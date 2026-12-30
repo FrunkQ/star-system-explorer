@@ -208,6 +208,21 @@ Status key: verified / corrected-metadata / corrected-physics / unverified / tex
 | `ocean` eddy K | Marshall and Radko 2003 | mesoscale eddy diffusivity order 1000 m2/s | unverified | order of magnitude |
 | `ocean_tests.rs` | Trenberth and Caron 2001 | ocean heat transport about 1 to 1.5 PW at 20 to 30 N, falling to under 0.5 PW by 60 N | unverified | test band 0.2 to 1.5 PW |
 | fudge OC1-gaps | Czaja and Marshall 2006 | Atlantic overturning carries about 0.5 PW north | unverified | quoted as the gap's size only |
+
+## OC3. Currents right round the world (`packs/base-physics/formulas/ocean.json` `sse.ocean.round_current`, `sse.ocean.round_steering`)
+
+Read on 30 Dec 2026 through Consensus (abstracts, and full text where it served it), not at the publishers.
+
+| Where | Reference as written (short) | Relied on | Status | What was checked |
+|---|---|---|---|---|
+| `round_current` | Marshall, Ambaum, Maddison, Munday and Novak 2017 | eddies hold the shear of a wind-driven round current at a stratification over f limit, so more wind does not make it faster; bottom friction sets the rest | exists (search) | the abstract's eddy saturation and frictional control |
+| `round_current` | Johnson and Bryden 1989 | eddies hand the wind's stress to the floor: tau = rho f^2 K shear / N^2 | exists (search) | the relation, by units and sign |
+| `round_current` `eddy_fading`, `eddy_grip` | Mak, Maddison, Marshall and Munday 2018 | eddy energy fades at 1e-7 per second; alpha of order 0.1 | exists (search) | both numbers as given there |
+| `round_current` `ridge_drag` | Donohue, Tracey, Watts, Chidichimo and Chereskin 2016 | 173.3 Sv through Drake Passage, 45.6 of it barotropic | exists (search) | both numbers in the abstract |
+| `round_current` | Munk and Palmen 1951 | the wind's stress is taken up mostly by pressure on ridges | exists (search) | the argument, not the paper's own page |
+| `round_current` `drift_share` | Wu 1975 | surface drift about 3.5% of the wind | exists (search) | the number |
+| `round_steering` | Killworth and Hughes 2002; Krupitsky, Kamenkovich, Naik and Cane 1996 | an equivalent-barotropic current follows f/F, F the depth its flow fills | exists (search) | the form; our straight-line profile of speed with depth is our own |
+| `ocean_cover_tests.rs` | Marshall, Ferreira, Campin and Enderton 2007 | an ocean with no land runs in zonal jets, west and east by latitude | exists (search) | the abstract |
 | `life_pigments` (VG1) | Kiang et al. 2007, Astrobiology 7, 252 | pigments follow the photon flux at the ground | exists (PubMed) | |
 | `life_pigments` | Arp et al. 2020, Science 368, 1490 | pigments sit on the spectrum's steep flanks, which steadies supply | exists (PubMed) | |
 | `life_pigments` | DasSarma and Schwieterman 2021, Int. J. Astrobiology 20(3) | retinal pigments and an early purple Earth | exists (search) | published online 2018 |

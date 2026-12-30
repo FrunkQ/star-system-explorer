@@ -228,8 +228,11 @@
     const styles = pack.styles;
     const pal = palette;
     // The old generator's layout needs the ship's needs, which are the kernel's (ship_sums).
+    // Whatever is opened while the kernel answers (a pack's craft, an example, a rocket: pressed in the first moments)
+    // stays: before 30 Dec 2026 this answer replaced it with the catalogue ship, and the press looked dead.
+    const was = untrack(() => opened);
     void ctx.session.shipSums({ ship: $state.snapshot(s) }).then((r) => {
-      if (!r.ok || ship !== s || untrack(() => opened) === key) return;
+      if (!r.ok || ship !== s || untrack(() => opened) !== was) return;
       const style = Object.keys(styles)[0]!;
       const old = designShip(s, needsFrom(r.sums.needs), style, styles[style]!, 1);
       const got = fromLayout(old, s, pal);

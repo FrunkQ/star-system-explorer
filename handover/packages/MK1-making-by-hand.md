@@ -15,7 +15,7 @@ No kind of thing ships in this package. Nothing changes on screen until PP2 adds
 
 ## To add a kind
 
-Add a row to `MAKE_KINDS`, then draw `<Maker>` beside the live screen with `ctx.making.desk` and `ctx.making.run`. What a sheet cannot say (a table's cells) goes in the `own` snippet and is set through `draft_set` with a dotted field, `rows.2.1`.
+Add a row to `makeKinds`, then draw `<Maker>` beside the live screen with `ctx.making.desk` and `ctx.making.run`. What a sheet cannot say (a table's cells) goes in the `own` snippet and is set through `draft_set` with a dotted field, `rows.2.1`.
 
 ## Decisions
 

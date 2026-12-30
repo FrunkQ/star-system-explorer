@@ -18,10 +18,11 @@
 //!   Stars go with the dark matter around them once the tidal radius reaches
 //!   into them (fudge F46).
 //! - **Gas stripping**: the host's hot gas pushes on the satellite's gas as
-//!   it moves (ram pressure ρ v²); once that beats the satellite's grip on
-//!   its gas, 2πG Σ_tot Σ_gas at its disc scale (Gunn and Gott 1972,
-//!   doi:10.1086/151605), its star formation stops. Small ones stop fast,
-//!   big ones keep going (Fillingham et al. 2015, doi:10.1093/mnras/stv2058).
+//!   it moves (ram pressure ρ v²), and the tide pulls at what lies outside its
+//!   reach. The orbit says how hard, step by step ([`Push`]); the satellite's
+//!   own galaxy says which parts of its disc let go (`landing::Gas::pushed`)
+//!   and goes on making stars from the rest. Small ones stop fast, big ones
+//!   keep going (Fillingham et al. 2015, doi:10.1093/mnras/stv2058).
 //! - **Shock heating**: each pass through the host's disc heats the
 //!   satellite impulsively (Garrison-Kimmel et al. 2017,
 //!   doi:10.1093/mnras/stx1710) and frees the loosely held part of it at
@@ -204,6 +205,8 @@ pub struct Host {
     radii: Vec<f64>,
     /// G in kpc³ M☉⁻¹ Gyr⁻².
     g: f64,
+    /// Which way its disc leans through time (AM3).
+    pub axis: crate::axis::Axis,
 }
 
 /// What one step reads off the host at a radius.
@@ -222,7 +225,7 @@ pub struct Here {
 }
 
 fn state_at(g: &Galaxy, t: f64) -> &GalaxyState {
-    let i = g.history.partition_point(|s| s.t_gyr <= t);
+    let i = g.history.partition_point(|s| s.date() <= t);
     if i == 0 {
         g.history.first().unwrap_or(&g.now)
     } else {
@@ -273,6 +276,7 @@ impl Host {
             n,
             radii: (0..n).map(|i| m::exp(l0 + dl * i as f64)).collect(),
             g,
+            axis: Default::default(),
         }
     }
 
@@ -461,16 +465,28 @@ impl DragTable {
     }
 }
 
-/// The satellite's own galaxy at infall, for gas stripping: stars, gas and
-/// disc scale length. Without it, gas stripping is not followed.
+/// The satellite's own galaxy at infall: how its stars lie.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Grip {
     pub stars_msun: f64,
-    pub gas_msun: f64,
     pub disc_kpc: f64,
-    /// Gas disc scale over the stellar disc's.
-    pub gas_scale: f64,
 }
+
+/// What an orbit did to a satellite's gas over a short while.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Push {
+    /// The while's end, on the galaxy's clock.
+    pub at: f64,
+    /// The hardest push of the host's hot gas, ρ v² (M☉/kpc³ (kpc/Gyr)²).
+    pub wind: f64,
+    /// How far out the satellite still held things, kpc, and the share of
+    /// what lay further that let go.
+    pub reach: f64,
+    pub gone: f64,
+}
+
+/// The longest while one [`Push`] stands for, Gyr.
+const WHILE: f64 = 0.005;
 
 /// A body at infall.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -759,7 +775,12 @@ pub struct Fate {
     pub stars_kept: f64,
     /// Heat from disc passes over its binding energy.
     pub heat: f64,
-    /// When its star formation stopped, if it has.
+    /// How far it tipped its host's disc over since its last pass, degrees
+    /// (AM3).
+    #[serde(skip)]
+    pub last_tip_deg: f64,
+    /// When its star formation stopped, if it has: its own galaxy says
+    /// (`feed::members`).
     pub quench_gyr: Option<f64>,
     /// When it reached the centre, if it has.
     pub merged_gyr: Option<f64>,
@@ -791,6 +812,9 @@ pub struct Fate {
     /// The stars that left, in batches that set off together (not sent).
     #[serde(skip)]
     pub leaving: Vec<Leaving>,
+    /// What its gas went through (`feed::members` takes it; not sent).
+    #[serde(skip)]
+    pub pushes: Vec<Push>,
     /// Each closest approach and each pass through the disc while bound
     /// (GH3 reads the host's responses off these).
     pub passes: Vec<Pass>,
@@ -871,10 +895,48 @@ pub(crate) fn between(a: (f64, Motion), b: (f64, Motion), t: f64) -> Motion {
 }
 
 impl Fate {
+    /// When it reaches the middle, if it does.
+    pub fn merges(&self) -> Option<f64> {
+        self.merged_gyr
+    }
+
+    /// The same fall seen from a turned frame.
+    // plumbing: turns every place and speed.
+    pub fn turned(&mut self, q: &crate::axis::Turn) {
+        for x in [&mut self.pos_kpc, &mut self.vel_kpc_gyr] {
+            *x = q.of(*x);
+        }
+        for p in self.track.iter_mut().chain(&mut self.path) {
+            p.1 = q.of(p.1);
+        }
+        for v in &mut self.path_v {
+            *v = q.of(*v);
+        }
+        for l in &mut self.leaving {
+            (l.pos_kpc, l.vel_kms) = (q.of(l.pos_kpc), q.of(l.vel_kms));
+        }
+    }
+
+    /// Read each pass against the way the disc leaned then: how far it went
+    /// round with the disc.
+    // plumbing: the angle between two arrows.
+    pub fn faces(&mut self, axis: &crate::axis::Axis) {
+        for k in 0..self.passes.len() {
+            let t = self.passes[k].date();
+            if let Some((x, v)) = self.motion_at(t) {
+                let turns = crate::tails::cross(x, v);
+                let l = m::sqrt(dot(turns, turns));
+                if l > 0.0 {
+                    self.passes[k].prograde = dot(turns, axis.at(t)) / l;
+                }
+            }
+        }
+    }
+
     /// When it stopped being a satellite and how: torn apart, merged, or (at
     /// the end of its follow) neither yet.
     pub fn ended(&self) -> (f64, &'static str) {
-        match (self.disrupted_gyr, self.merged_gyr) {
+        match (self.disrupted_gyr, self.merges()) {
             (Some(d), m) if m.is_none_or(|m| d <= m) => (d, TORN),
             (_, Some(m)) => (m, MERGED),
             _ => (self.t_gyr, SURVIVES),
@@ -1085,6 +1147,9 @@ pub struct Pass {
     /// orbit there over the body's own.
     pub inner_share: f64,
     pub slowness: f64,
+    /// How far it tipped the disc over, degrees (AM3).
+    #[serde(default)]
+    pub tips_deg: f64,
 }
 
 impl Pass {
@@ -1169,7 +1234,14 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
     let mut rt = b.r200_kpc;
     let mut inside_rt = m0;
     let mut heat = 0.0;
-    let mut quench = None;
+    let mut pushes: Vec<Push> = vec![];
+    let calm = |at: f64| Push {
+        at,
+        wind: 0.0,
+        reach: f64::INFINITY,
+        gone: 0.0,
+    };
+    let mut push = calm(t);
     let mut merged = None;
     let mut disrupted = None;
     let (mut peri_n, mut passes_n) = (0u32, 0u32);
@@ -1192,12 +1264,10 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
         |t: f64, disc: bool, x: [f64; 3], v: [f64; 3], (dark, held): (f64, f64), h: &Here| {
             let r = m::sqrt(dot(x, x));
             let s = m::sqrt(dot(v, v));
-            let lz = x[0] * v[1] - x[1] * v[0];
-            let l = m::sqrt({
-                let lx = x[1] * v[2] - x[2] * v[1];
-                let ly = x[2] * v[0] - x[0] * v[2];
-                lx * lx + ly * ly + lz * lz
-            });
+            let up = host.axis.at(t);
+            let off = dot(x, up);
+            let turns = crate::tails::cross(x, v);
+            let l = m::sqrt(dot(turns, turns));
             let (inner_share, slowness) = if disc {
                 let edge = (BRIGHT_SCALES * h.disc_kpc).max(1.0e-3);
                 let there = host.at(t, edge).mass.max(1.0);
@@ -1214,10 +1284,11 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
                 inner_share,
                 slowness,
                 r_kpc: r,
-                big_r_kpc: m::sqrt(x[0] * x[0] + x[1] * x[1]),
+                big_r_kpc: m::sqrt((r * r - off * off).max(0.0)),
                 speed_kms: s / kms_k,
-                vz_kms: v[2].abs() / kms_k,
-                prograde: if l > 0.0 { lz / l } else { 0.0 },
+                vz_kms: dot(v, up).abs() / kms_k,
+                prograde: if l > 0.0 { dot(turns, up) / l } else { 0.0 },
+                tips_deg: 0.0,
                 bound_msun: dark + stars0 * held,
                 v_c_kms: m::sqrt(g * h.mass.max(0.0) / r.max(1.0e-6)) / kms_k,
                 host_inside_msun: h.mass,
@@ -1244,16 +1315,6 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
     let slice = op.slice_gyr;
     let mut next_slice = t + slice;
     let mut steps = 0u64;
-    // The grip on its gas at its disc scale (Gunn and Gott): 2πG Σ_tot Σ_gas.
-    let grip = b.grip.map(|gr| {
-        let rd = gr.disc_kpc.max(1.0e-3);
-        let rg = rd * gr.gas_scale.max(1.0e-3);
-        let e1 = m::exp(-1.0);
-        let s_tot = gr.stars_msun / (2.0 * m::PI * rd * rd) * e1
-            + gr.gas_msun / (2.0 * m::PI * rg * rg) * m::exp(-rd / rg);
-        let s_gas = gr.gas_msun / (2.0 * m::PI * rg * rg) * m::exp(-rd / rg);
-        2.0 * m::PI * g * s_tot * s_gas
-    });
     // Acceleration: the host's pull, and the drag while bound.
     let accel = |x: [f64; 3], v: [f64; 3], t: f64, mass: f64, bound: bool| -> ([f64; 3], Here) {
         let r = m::sqrt(dot(x, x)).max(1.0e-6);
@@ -1300,7 +1361,8 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
         for k in 0..3 {
             v[k] += 0.5 * h * a[k];
         }
-        let z_before = x[2];
+        let up = host.axis.at(t + h);
+        let z_before = dot(x, up);
         for k in 0..3 {
             x[k] += h * v[k];
         }
@@ -1357,9 +1419,13 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
                 held -= (held - held_in) * gone;
             }
             near = near * m::exp(-0.25 * h / t_dyn) + had - (dark + stars0 * held);
+            push.wind = push.wind.max(here.hot * dot(v, v));
+            push.reach = push.reach.min(rt);
+            push.gone = 1.0 - (1.0 - push.gone) * (1.0 - gone);
             // A pass through the disc (impulsive heating, design 7.3).
-            let big_r = m::sqrt(x[0] * x[0] + x[1] * x[1]);
-            if z_before * x[2] < 0.0 && big_r < op.disc_reach * here.disc_kpc {
+            let z = dot(x, up);
+            let big_r = m::sqrt((r * r - z * z).max(0.0));
+            if z_before * z < 0.0 && big_r < op.disc_reach * here.disc_kpc {
                 passes_n += 1;
                 passes.push(pass_at(t, true, x, v, (dark, held), &here));
                 let sigma_d = here.disc_msun / (2.0 * m::PI * here.disc_kpc * here.disc_kpc)
@@ -1380,7 +1446,7 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
                     hi
                 };
                 let rh = holding(0.5);
-                let vz = v[2].abs().max(1.0e-6);
+                let vz = dot(v, up).abs().max(1.0e-6);
                 let de = 2.0 * g_m * g_m * rh * rh / (3.0 * vz * vz);
                 let bind = 0.5 * g * mass / rh.max(1.0e-6);
                 let jolt = de / bind.max(1.0e-30);
@@ -1390,19 +1456,22 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
                 let kept = unshaken(jolt);
                 let out = holding(kept);
                 dark = dark.min(halo.inside(out, dark));
+                pushes.push(Push {
+                    reach: out,
+                    gone: 1.0,
+                    ..calm(t)
+                });
                 if star_scale.is_some() {
                     held = held.min(within(out));
-                }
-            }
-            if let (Some(grip), None) = (grip, quench) {
-                if here.hot * dot(v, v) > grip {
-                    quench = Some(t);
                 }
             }
             if dark + stars0 * held < op.disrupt_below * m0 {
                 disrupted = Some(t);
                 bound = false;
-                quench = quench.or(Some(t));
+            }
+            if t - push.at >= WHILE || !bound {
+                pushes.push(Push { at: t, ..push });
+                push = calm(t);
             }
         }
         let k_now = kept_of(held, dark, disrupted.is_some());
@@ -1501,7 +1570,8 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
         dark_kept,
         stars_kept,
         heat,
-        quench_gyr: quench,
+        last_tip_deg: 0.0,
+        quench_gyr: None,
         merged_gyr: merged,
         disrupted_gyr: disrupted,
         pericentres: peri_n,
@@ -1517,6 +1587,7 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
         path,
         path_v,
         leaving,
+        pushes,
         passes,
     }
 }

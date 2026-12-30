@@ -322,7 +322,7 @@ export function deckMeter(ga: GroundAir, w: GroundWeather | null, sun: readonly 
       const [cx, cy] = [x + sun[0]! * reach, y + sun[1]! * reach];
       const [cover, depth] = deck.patch ? patchAt(deck.patch, cx, cy) : [deck.cover, deck.optical_depth];
       const { from, to } = lumpEdge(cover);
-      const cloud = smooth(from, to, patternAt(cx * per + du, cy * per + dv));
+      const cloud = smooth(from, to, deckAt(cx * per + du, cy * per + dv));
       return (1 - cloud * under(z) * (1 - Math.exp(-depth / up))) / opened;
     },
     sky: (clear, z) => (clear + (day * air.ground[1] - clear) * deck.cover * under(z)) / opened,
@@ -430,8 +430,30 @@ export function cloudOverhead(w: GroundWeather | null): number {
 }
 /** Pattern repeats a metre for a deck. */
 export const deckRepeats = (d: Pick<CloudDeck, "base_m" | "top_m">): number => 1 / (DECK_REPEATS * Math.max(200, d.top_m - d.base_m));
-/** How far the wind has carried a pattern of `per` repeats a metre by a time, in repeats, 0 to 1 each way. */
-export const deckDrift = (wind: readonly [number, number], time_s: number, per: number): [number, number] => [wrap01(-wind[0] * time_s * per), wrap01(-wind[1] * time_s * per)];
+/**
+ * The pattern is one small picture that repeats, and laid edge to edge it showed as a woven cloth from high up (30 Dec
+ * 2026). So each corner of a grid of repeats lays it its own way, slid and turned by its number (`laidAt`), and between
+ * three corners they are mixed as heights off a bell curve (Heitz and Neyret 2018, doi 10.1145/3233304), which keeps
+ * them as evenly spread as one alone: the cover holds, and nothing repeats short of DECK_CELLS repeats.
+ */
+export const DECK_CELLS = 61;
+/** How far one corner's pattern gives way to the next's: higher, sooner. */
+export const DECK_MIX = 1.5;
+/** How a corner lays the pattern: slid by so many repeats each way, and turned (rad). The first as it is, so the site is under cloud first. */
+export function laidAt(i: number, j: number): [number, number, number] {
+  const P = DECK_CELLS;
+  const m = (v: number) => v - P * Math.floor(v / P);
+  const [a, b] = [m(i), m(j)];
+  const [s, r] = [m(a * a * 23 + b * 47), m(b * b * 29 + a * 53)];
+  const [x, y] = [m(s * s * 7 + b * b * b * 3 + a * 13) / P, m(r * r * 11 + a * a * a * 5 + b * 31) / P];
+  return [x, y, 2 * Math.PI * (x * 7 + y * 3)];
+}
+/** An even spread from 0 to 1 as heights off a bell curve, near enough, and back again (gpu-weather.ts has both). */
+export const toBell = (u: number): number => 4.91 * (Math.max(u, 1e-6) ** 0.14 - Math.max(1 - u, 1e-6) ** 0.14);
+export const fromBell = (g: number): number => 1 / (1 + Math.exp(-g * (0.07056 * g * g + 1.5976)));
+/** How far the wind has carried a pattern of `per` repeats a metre by a time, in repeats, 0 to DECK_CELLS each way. */
+export const deckDrift = (wind: readonly [number, number], time_s: number, per: number): [number, number] =>
+  [wrap01((-wind[0] * time_s * per) / DECK_CELLS) * DECK_CELLS, wrap01((-wind[1] * time_s * per) / DECK_CELLS) * DECK_CELLS];
 
 /**
  * The share of a lamp's own light that reaches an eye straight, past the drops under the deck: what they scatter is
@@ -451,6 +473,22 @@ export const deckTable = (): Uint8Array => (laid ??= deckPattern());
 /** The shadow reads the pattern at its third size (gpu-weather.ts `sunShare`): four texels a side made one. */
 const SHADE_N = DECK_N / 4;
 let shade: Float32Array | null = null;
+/** The pattern at a place, in repeats, laid so that no repeat shows (gpu-weather.ts `scattered`, the same sum). */
+export function deckAt(x: number, y: number): number {
+  const [i, j] = [Math.floor(x), Math.floor(y)];
+  const [fx, fy] = [x - i, y - j];
+  const low = fx + fy < 1;
+  const corners = [low ? [0, 0, 1 - fx - fy] : [1, 1, fx + fy - 1], [1, 0, low ? fx : 1 - fy], [0, 1, low ? fy : 1 - fx]] as [number, number, number][];
+  let [sum, squares] = [0, 0];
+  for (const [a, b, near] of corners) {
+    const w = near ** DECK_MIX;
+    const [u, v, turn] = laidAt(i + a, j + b);
+    const [c, s] = [Math.cos(turn), Math.sin(turn)];
+    sum += w * toBell(patternAt((fx - a) * c - (fy - b) * s + u, (fx - a) * s + (fy - b) * c + v));
+    squares += w * w;
+  }
+  return fromBell(sum / Math.sqrt(squares));
+}
 function patternAt(u: number, v: number): number {
   if (!shade) {
     const t = deckTable();

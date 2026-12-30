@@ -260,7 +260,7 @@ export type { TrueBody, TrueLook } from "./true-body.ts";
 // Hot things glow in Visible and plumes above the limb (third audit R10 to R12, track TRUE).
 export { PLANT_FIRE_K, flamesOver, type Flame } from "./gpu-fire.ts";
 export { groundThen, readerThen } from "./face-then.ts";
-export { airFactsThen, CHAR, FIRE_SMOKE, readAirThen, seaStandsAt, steamSky, withSeaAt, type ThenAir } from "./ground-then.ts";
+export { airFactsThen, CHAR, FIRE_SMOKE, hazeUnder, readAirThen, seaStandsAt, steamSky, withSeaAt, type ThenAir } from "./ground-then.ts";
 export { daylightDilution, daylightFlux, drawnGlow, GLOW_FLOOR, hotGlow } from "./hot-glow.ts";
 export type { Daylight, HotGlow } from "./hot-glow.ts";
 export { plumeBrightness, plumeFacts, plumeGrains, plumeNote } from "./plumes.ts";

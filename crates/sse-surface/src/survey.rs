@@ -206,13 +206,14 @@ pub fn climate_map_under(
 ) -> Option<crate::climate_map::ClimateMap> {
     let now = sv.climate_map.as_ref()?;
     let mut heights = sv.atlas.heights(1);
+    let octaves = sv.atlas.octaves_at(1);
     Some(crate::climate_map::climate_map_over(
         &sv.settings,
         climate,
         &crate::plates::Grid::new(now.n),
         sv.envelope.reference_radius_m.max(1.0),
         sea && now.code.contains(&0),
-        |d| heights.at(d),
+        |d| (heights.at(d), sv.atlas.sea_stands_m(d, octaves)),
     ))
 }
 
@@ -458,7 +459,7 @@ fn chain(
             &crate::plates::Grid::new(w.climate_map.n),
             e.reference_radius_m.max(1.0),
             w.climate_map.code.contains(&0),
-            |d| mw.height(d, 1),
+            |d| (mw.height(d, 1), mw.water_m(d, 1)),
         ),
         None => w.climate_map.clone(),
     };

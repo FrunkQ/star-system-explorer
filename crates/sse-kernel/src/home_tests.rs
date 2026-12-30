@@ -251,7 +251,8 @@ fn a_wide_thin_galaxy_s_home_is_outside_its_bulge() {
 fn every_default_home_is_a_whole_lit_galaxy_within_its_wish() {
     // The universes of the GZ12 test (beta swapped for delta at the draw change).
     // As in sse-cosmos gz12_tests: "g3" and "alpha" fall among the 4 in 48.
-    for seed in ["gz12c", "gz12", "sse4", "beta", "delta", "gamma"] {
+    let seeds = ["gz12c", "gz12", "sse4", "beta", "delta", "gamma"];
+    sse_each::each(seeds, |seed| {
         let mut k = open(seed);
         let h = ask(&mut k, r#"{"op":"home_galaxy"}"#)["home"].clone();
         assert_eq!(h["fits_wish"], true, "{seed}: {h}");
@@ -307,5 +308,5 @@ fn every_default_home_is_a_whole_lit_galaxy_within_its_wish() {
                 g["address"]
             );
         }
-    }
+    });
 }

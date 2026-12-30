@@ -28,6 +28,8 @@ VES73 = "Vesic, A. S. 1973, Analysis of ultimate loads of shallow foundations, J
 CHR68 = "Christensen, E. M. et al. 1968, Lunar surface mechanical properties at the landing site of Surveyor 3, Journal of Geophysical Research 73, 4081: 20 to 60 kPa under a foot 20 to 30 cm wide, 2 to 5 cm down. doi:10.1029/JB073i012p04081"
 SCO68 = "Scott, R. F. and Roberson, F. I. 1968, Soil mechanics surface sampler: lunar surface tests, results, and analyses, Journal of Geophysical Research 73, 4045: the ground under Surveyor's feet and scoop gave way in general shear. doi:10.1029/JB073i012p04045"
 SCO71 = "Scott, R. F., Carrier, W. D., Costes, N. C. and Mitchell, J. K. 1971, Apollo 12 soil mechanics investigation, Geotechnique 21, 1: the lander's feet sank 2.5 to 5 cm, one of them 10 cm. doi:10.1680/geot.1971.21.1.1"
+SAX06 = "Saxton, K. E. and Rawls, W. J. 2006, Soil Water Characteristic Estimates by Texture and Organic Matter for Hydrologic Solutions, Soil Science Society of America Journal 70, 1569: how much water each kind of soil still holds once it has drained, at a suction of 33 kPa. doi:10.2136/sssaj2005.0117"
+LU06 = "Lu, N. and Likos, W. J. 2006, Suction Stress Characteristic Curve for Unsaturated Soil, Journal of Geotechnical and Geoenvironmental Engineering 132, 131: the pull of the liquid between a damp soil's grains, as a pressure holding them together. doi:10.1061/(ASCE)1090-0241(2006)132:2(131)"
 RUM62 = "Rumpf, H. 1962, The strength of granules and agglomerates, in Agglomeration, ed. W. A. Knepper, Interscience, 379: the strength of packed grains from the pull between two."
 
 inp = lambda p, l: {"port": p, "letter": l}
@@ -93,26 +95,44 @@ BLOWN = ("blown_bearing", "q", "blast.bearing", "Pa", "most pressure the ground 
 BEARS = ("bearing", "q", "blast.bearing", "Pa", "most pressure the ground bears before it gives way")
 REPOSE = ("repose", "a", "blast.repose", "1", "steepest slope loose ground stands at, radians")
 
-# 1. How strong the loose ground is.
+DAMP = ("damp_grip", "x", "blast.damp_grip", "Pa", "how much harder the liquid in damp ground holds its grains together")
+# 1. What the liquid in damp ground adds to its grip.
+atom("sse.blast.damp_grip",
+     [("surface_tension", "s", "material.surface_tension", "N m-1", "the liquid's surface tension"),
+      ("damp", "u", "blast.damp", "1", "how damp the ground is, 0 for dry to 1 for all it holds once drained"),
+      ("sorted_share", "w", "blast.sorted_share", "1", "how far the wind has carried the fine dust away, 0 to 1"), REPOSE],
+     [DAMP],
+     [par("held_pore", "d", 8.7e-6, [2e-6, 3e-5], "m", "width of the widest gaps between the grains that keep their liquid once the ground has drained"),
+      par("held_share", "h", 0.6, [0.2, 0.9], "1", "share of the gaps still full once the ground has drained")],
+     [LU06, SAX06],
+     "C = u h (4σ/d) tan φ (1 − w)",
+     "How much damp makes loose ground hold together",
+     "x = u * h * 4 * s / d * sin(a) / sqrt(1 - sin(a) * sin(a)) * (1 - w)",
+     {"text": "Lu and Likos 2006, suction stress; Saxton and Rawls 2006, a loam's drained water", "doi": "10.1061/(ASCE)1090-0241(2006)132:2(131)", "where": "the suction stress, as the share of the gaps that is full times the suction"},
+     "Dry sand runs through your fingers, damp sand makes a castle. The liquid in the small gaps pulls the grains together, and that pull is what carries you when you walk on a field.",
+     "Liquid held in a gap d wide is under a suction 4σ/d. Over the share of the gaps that is full it presses the grains together, and friction turns that into grip. Ground that has drained keeps liquid in the gaps narrower than about 9 μm (a suction of 33 kPa in water) which in a loam are about six tenths of them. As the ground dries the full share falls and the suction in what is left rises; only the first is followed here, so half dry ground comes out rather weak. Sand sorted by wind has no gaps so narrow, and its small grip when damp is left out. The gaps are a loam's, on any world and with any liquid, since the fine part of the ground is not known better. Clay soaked right through, which can be softer, and frozen ground, which is far harder, are not told apart.",
+     [(0.072, 1.0, 0.0, 0.59), (0.0755, 0.4, 0.3, 0.59), (0.018, 0.8, 0.0, 0.55)])
+
+# 2. How strong the loose ground is.
 atom("sse.blast.ground_strength",
      [GRAIN, ("fine_grain", "f", "surface.grain_diameter", "m", "size of the finest dust between the grains"),
       ("sorted_share", "w", "blast.sorted_share", "1", "how far the wind has carried the fine dust away, 0 to 1"),
       ("grain_cohesion", "c", "surface.grain_cohesion", "N m-1", "the grains' cohesion"),
-      REPOSE, SOIL, GRAV, ("width", "B", "blast.width", "m", "width of what presses on the ground")],
+      REPOSE, SOIL, GRAV, ("width", "B", "blast.width", "m", "width of what presses on the ground"), DAMP],
      [STICK, BEARS, ("deeper", "Q", "blast.bearing_gain", "Pa m-1", "how much more it bears for each metre deeper"),
       ("blown_bearing", "j", "blast.bearing", "Pa", "most pressure it bears from a jet of gas, which seeps in and lifts the grains' weight")],
      [par("local_shear", "k", 0.6666666666666666, [0.4, 1.0], "1", "share of its strength the loose top of the ground brings to bear against a jet"),
       par("settled_shear", "K", 1.0, [0.4, 1.0], "1", "share of its strength the settled ground under a foot brings to bear")],
      [TER43, VES73, SCO68, CHR68, RUM62, KOK12, MET09],
-     "C = γ (w/D + (1−w)/D_f); q = c N_c s_c + 0.3 ρ g B N_γ; against a jet only c, with ⅔ of c and tan φ",
+     "C = γ (w/D + (1−w)/D_f) + C_damp; q = c N_c s_c + 0.3 ρ g B N_γ; and ρ g N_q s_q more for each metre deeper; against a jet only c, with ⅔ of c and tan φ",
      "How much pressure loose ground bears",
-     "C = c * (w / G + (1 - w) / f)\nt = k * sin(a) / sqrt(1 - sin(a) * sin(a))\ne = sqrt(1 + t * t)\nN = exp(pi * t) * (e + t) * (e + t)\nj = k * C * ((N - 1) / t + N)\nT = K * sin(a) / sqrt(1 - sin(a) * sin(a))\nE = sqrt(1 + T * T)\nM = exp(pi * T) * (E + T) * (E + T)\nq = K * C * ((M - 1) / T + M) + 3 / 5 * s * g * B * (M + 1) * T\nQ = s * g * M",
+     "C = c * (w / G + (1 - w) / f) + x\nt = k * sin(a) / sqrt(1 - sin(a) * sin(a))\ne = sqrt(1 + t * t)\nN = exp(pi * t) * (e + t) * (e + t)\nj = k * C * ((N - 1) / t + N)\nT = K * sin(a) / sqrt(1 - sin(a) * sin(a))\nE = sqrt(1 + T * T)\nM = exp(pi * T) * (E + T) * (E + T)\nq = K * C * ((M - 1) / T + M) + 3 / 5 * s * g * B * (M + 1) * T\nQ = s * g * M * (1 + T)",
      {"text": "Terzaghi 1943, Theoretical Soil Mechanics; Vesic 1973", "doi": "10.1002/9780470172766", "where": "the bearing capacity equation"},
      "Press on loose ground and at first it holds. Press harder than its grains can grip and it squeezes out sideways, like stepping on a sandcastle. Fine dust clings together and makes it stronger; clean dune sand hardly holds at all.",
-     "The bearing capacity of a round footing on the surface, with Prandtl and Reissner's factors, and Vesic's shape factors. A foot presses on ground a foot's width down, which has settled and gives way all at once (general shear, as under Surveyor's feet), so all of its strength counts. A jet works on the loosest few centimetres at the top, for which Terzaghi takes two thirds. For the Moon's soil under a foot 25 cm wide this gives about 32 kPa, where Surveyor 3 found 20 to 60. The cohesion is the pull between two grains spread over the grains' own area (Rumpf), taken at the finest dust present, since that is what fills the gaps; where wind keeps the sand sorted, at the sand's own size. A jet of gas also soaks into the ground and carries the weight of the grains on its way out (diffusion-driven flow, Metzger et al. 2009), so against a jet only the grip counts. A crust cemented by salts or ice is stronger than this and is not known from orbit: the blocks that use this then dig too deep.",
-     [(1e-4, 1e-6, 0.0, 3e-4, 0.59, 1500.0, 1.6, 0.9), (2e-4, 1e-6, 0.4, 3e-4, 0.59, 1400.0, 3.7, 0.4), (3e-4, 1e-6, 1.0, 3e-4, 0.59, 1600.0, 9.0, 1.2)])
+     "The bearing capacity of a round footing on the surface, with Prandtl and Reissner's factors, and Vesic's shape factors. A foot presses on ground a foot's width down, which has settled and gives way all at once (general shear, as under Surveyor's feet), so all of its strength counts. A jet works on the loosest few centimetres at the top, for which Terzaghi takes two thirds. For the Moon's soil under a foot 25 cm wide this gives about 32 kPa, where Surveyor 3 found 20 to 60. The cohesion is the pull between two grains spread over the grains' own area (Rumpf), taken at the finest dust present, since that is what fills the gaps; where wind keeps the sand sorted, at the sand's own size. Damp adds its own (sse.blast.damp_grip). A jet of gas also soaks into the ground and carries the weight of the grains on its way out (diffusion-driven flow, Metzger et al. 2009), so against a jet only the grip counts. A crust cemented by salts or ice is stronger than this and is not known from orbit: the blocks that use this then dig too deep.",
+     [(1e-4, 1e-6, 0.0, 3e-4, 0.59, 1500.0, 1.6, 0.9, 0.0), (2e-4, 1e-6, 0.4, 3e-4, 0.59, 1400.0, 3.7, 0.4, 0.0), (3e-4, 1e-6, 1.0, 3e-4, 0.59, 1600.0, 9.0, 1.2, 0.0), (2e-4, 1e-6, 0.0, 3e-4, 0.59, 1500.0, 9.8, 1.0, 1.0e4)])
 
-# 2. Where the jet lands.
+# 3. Where the jet lands.
 atom("sse.blast.jet_on_ground",
      [THRUST, ("exit_width", "D", "launch.exit_width", "m", "width of one nozzle's mouth"),
       ("jet_width", "W", "launch.jet_width", "m", "width of one jet once the air has stopped it opening"),
@@ -131,7 +151,7 @@ atom("sse.blast.jet_on_ground",
      "In a vacuum the gas keeps the cosine power K = γ(γ−1)M² of a far jet, which with all its push on the ground gives the patch's radius. In air the jet cannot open past the width at which its pressure meets the air's (sse.launch.jet_width), then grows slowly by mixing. The narrower of the two holds. Several engines are spread over one patch as wide as their ring, so separate small pits under well-spaced engines come out as one shallower dish.",
      [(1.2e4, 1.5, 60.0, 0.0, 8.0, 4.7, 1.3), (3.0e3, 0.6, 1.1, 0.0, 1.5, 3.5, 1.2), (5.0e6, 1.3, 1.5, 2.5, 12.0, 3.5, 1.2)])
 
-# 3. The gas running out along the ground.
+# 4. The gas running out along the ground.
 atom("sse.blast.gas_outward",
      [WHERE, SPREAD, MIDDLE, ("falloff", "n", "blast.falloff", "1", "how fast the pressure falls outward"), THRUST, EXHAUST,
       ("exhaust_gamma", "y", "launch.exhaust_gamma", "1", "ratio of the exhaust's heat capacities"),
@@ -149,7 +169,7 @@ atom("sse.blast.gas_outward",
      [(3.0, 1.7, 1300.0, 6.7, 1.2e4, 3000.0, 1.3, 0.001, 0.0), (4.0, 0.7, 3200.0, 3.5, 3.0e3, 2900.0, 1.2, 700.0, 0.016), (30.0, 2.7, 2.1e5, 3.5, 5.0e6, 3100.0, 1.2, 1.0e5, 1.2)])
 
 RATE = ("wear", "z", "blast.wear", "m s-1", "depth of ground lost each second")
-# 4. Soil lost to a thin fast gas.
+# 5. Soil lost to a thin fast gas.
 atom("sse.blast.thin_gas_wear",
      [GAS, GOING, WHERE, GRAIN, GRAV, ("dug", "e", "blast.depth", "m", "how deep it is dug already")],
      [RATE],
@@ -171,7 +191,7 @@ atom("sse.blast.thin_gas_wear",
      "Metzger's law: the soil lost follows the energy the gas brings to the grains, over the work to lift a grain and to free it from its neighbours. The energy is that of a smooth (laminar) layer. The share, the threshold and the packing with depth are his fits to the Apollo landings, the only ones measured; on another airless world the gravity and the grains are its own but those stay the Moon's. Run for an Apollo landing these blocks sweep 3.5 cm at the deepest and 9 t in all, against his 3 to 12 cm and 11 to 26 t.",
      [(2e-4, 2000.0, 3.0, 7e-5, 1.6, 0.0), (2e-4, 2000.0, 3.0, 7e-5, 1.6, 0.05), (1e-6, 2500.0, 40.0, 7e-5, 1.6, 0.0)])
 
-# 5. Soil lost to the jet's wind.
+# 6. Soil lost to the jet's wind.
 atom("sse.blast.wind_wear",
      [GAS, GOING, WHERE, ("threshold", "t", "surface.threshold_friction_speed", "m s-1", "friction speed that starts the grains moving"), SOIL, GRAV],
      [RATE],
@@ -187,7 +207,7 @@ atom("sse.blast.wind_wear",
      "The sand a wind can carry past a line, over the distance it has had to pick it up in. Close in, where the gas is far faster than any wind, that is more than its drag could set moving, and the drag sets the pace: it can only hand on the push it has. The threshold is the same one the world's own dunes and dust use. For the InSight lander's push in Mars's air it moves dust out to 13 m and takes under 2 mm of ground; the dust round it was seen cleared to between 15 and 21 m, and less than a centimetre gone.",
      [(0.02, 120.0, 4.0, 1.4, 1400.0, 3.7), (1.2, 60.0, 30.0, 0.25, 1600.0, 9.0), (0.02, 10.0, 40.0, 1.4, 1400.0, 3.7)])
 
-# 6. The pit.
+# 7. The pit.
 atom("sse.blast.pit_growth",
      [THRUST, EXHAUST, SPREAD, MIDDLE, STICK, BLOWN, GRAIN, SOIL, GRAV,
       ("nozzle_height", "h", "blast.nozzle_height", "m", "height of the nozzles above the ground"),
@@ -209,7 +229,7 @@ atom("sse.blast.pit_growth",
      "Below the ground's bearing strength there is no pit, only wear: that is what parts the Moon's landings from Mars's. Above it, the volume follows the cratering scaling fitted to gas jets on gravel and on a sticky lunar soil stand-in, with the gas's density taken at the ground over the jet's own patch. It does not hold closely where there is air. For Tianwen-1's landing on Mars it gives a pit 0.69 m deep where 0.35 m was measured (Luo et al. 2023), and under InSight, whose twelve small pulsed engines are here spread into one jet, it gives none where pits of 0.1 m were seen. Take a depth in air as right to about a factor of two at best. A slow gas settling to a last depth is not in it.",
      [(3.0e3, 3000.0, 0.35, 7800.0, 300.0, 5000.0, 2e-4, 1400.0, 3.7, 1.0, 0.6), (3.0e3, 3000.0, 1.2, 660.0, 300.0, 5000.0, 2e-4, 1400.0, 3.7, 1.0, 0.6), (4.0e5, 3100.0, 0.9, 1.6e5, 1.5, 9000.0, 3e-4, 1600.0, 9.0, 12.0, 1.0)])
 
-# 7. The widest stone rolled away.
+# 8. The widest stone rolled away.
 atom("sse.blast.stone_moved",
      [GAS, GOING, ("time", "t", "blast.time", "s", "how long the jet blows on it"), SPREAD,
       ("stone_density", "s", "material.density", "kg m-3", "density of the stones"), GRAV, REPOSE],
@@ -225,7 +245,7 @@ atom("sse.blast.stone_moved",
      "A stone goes when the gas's drag beats the friction under it and has time to carry it clear of the patch under the jet. Half its face is taken as buried. Stones shield each other, and a stone set deep in hard ground holds better than this; both make the real swept patch a little smaller.",
      [(3e-4, 1900.0, 3.0, 1.3, 2900.0, 1.6, 0.59), (0.01, 1500.0, 2.0, 0.6, 2800.0, 3.7, 0.59), (1.2, 60.0, 4.0, 3.0, 2700.0, 9.0, 0.59)])
 
-# 8. The feet.
+# 9. The feet.
 atom("sse.blast.foot_sinks",
      [("mass_on_foot", "m", "blast.mass", "kg", "mass of the ship on this foot"), GRAV,
       ("touchdown_speed", "v", "blast.touchdown_speed", "m s-1", "speed down as it touches"),
