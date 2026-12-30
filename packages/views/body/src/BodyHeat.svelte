@@ -19,7 +19,7 @@
   import { opensFrom } from "../../../chart-grammar/src/index.ts";
   import Flow from "../../flow/src/Flow.svelte";
 
-  let { session, system, address, label, depth = "science" }: { session: ViewSession; system: string; address: string; label: string; depth?: Depth } = $props();
+  let { session, system, address, label, on = "", depth = "science" }: { session: ViewSession; system: string; address: string; label: string; /** What the world is read on: another edit, or a what-if, is read again. */ on?: string; depth?: Depth } = $props();
 
   const gm = untrack(() => session.seat.authority === "gm");
   let open = $state(false);
@@ -34,7 +34,7 @@
   let picked = $state<number | null>(null);
 
   $effect(() => {
-    void `${system}|${address}`;
+    void `${system}|${address}|${on}`;
     untrack(() => {
       env = null;
       sun = null;

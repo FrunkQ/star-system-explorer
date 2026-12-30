@@ -220,6 +220,8 @@ jobs:
       - run: node tests/ui/same-names.e2e.mjs
       # A figure typed on a card is the one that stands: Enter, Tab, a press elsewhere, two quickly, an earlier date.
       - run: node tests/ui/typed-figures.e2e.mjs
+      # A what-if's seas on the World screen before it is kept, and the campaign's own back when it is thrown away.
+      - run: node tests/ui/whatif-world.e2e.mjs
       - run: node tests/ui/ground-built.e2e.mjs --screens ui-screens/ground-built
       # What the table is sent of a thing the game master keeps to themselves, read off the wire.
       - run: node tests/ui/placed-secret.e2e.mjs --screens ui-screens/placed-secret
