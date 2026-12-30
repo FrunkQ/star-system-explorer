@@ -383,6 +383,7 @@
       <button type="button" class="ctl" onclick={() => (sending = true)}>Send</button>
       <button type="button" class="ctl" data-postcard-save disabled={!drawn} title={drawn ? "Save the picture as a PNG: drop it back on SSE4 and it reopens this view" : (blocker ?? "Still drawing")} onclick={() => void savePicture()}>Save picture</button>
       <label class="credit" title="A small starsystemx.com in a corner of the saved picture, and our logo for ten seconds when you fill the screen. The postcard itself stays clean."><input type="checkbox" checked={ours.on} onchange={(e) => setCredit(e.currentTarget.checked)} data-postcard-credit /> With our credit</label>
+      <a class="credit" href="./use-it.html" target="_blank" rel="noopener" data-postcard-use-it>Use it in your work</a>
     </div>
   </div>
   {#if saved}<p role="status" class="saved" data-postcard-save-warns>{saved}</p>{/if}
@@ -615,6 +616,10 @@
   .packs {
     font-size: 12px;
     padding-left: 18px;
+  }
+  a.credit {
+    color: var(--sse-accent-ink);
+    text-underline-offset: 3px;
   }
   .credit {
     display: inline-flex;

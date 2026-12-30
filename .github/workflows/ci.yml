@@ -326,6 +326,7 @@ jobs:
       - run: node tests/ui/phone-edit.e2e.mjs --screens ui-screens/phone-edit
       # The acknowledgements page (ACK1): every source with its check's state, from a "why?" to its papers and back.
       - run: node tests/ui/acknowledgements.e2e.mjs --screens ui-screens/acknowledgements
+      - run: node tests/ui/use-it.e2e.mjs --screens ui-screens/use-it
       - uses: actions/upload-artifact@v4
         with: { name: ui-two-screens, path: ui-screens }
 

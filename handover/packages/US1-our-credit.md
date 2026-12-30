@@ -23,10 +23,20 @@ Alex, 30 Dec: "show the sse logo for the first 10 seconds and fade... still hono
 - The logo is SSE3's, already built in for letterheads (`logos.json`). When V4 has its own, change it there; the emblem's
   crop is in `stamp.ts`.
 
+## The page (US2, the same pull request)
+
+Alex said yes to all three questions, 30 Dec 01:55: a public page, paid work fine except packs with their own terms, and
+wide saves with a plain background next.
+
+- `use-it.html` (`packages/shell/src/use-it/`), a static page like the acknowledgements, opened from Help and from beside
+  Save picture. Its pictures were all drawn by the app and are shipped page assets, 0.55 MB with the two logos.
+- The credit lines and the credits to pass on are data in `credits.ts`. Selling worlds is only "we are thinking about it".
+- "On the way" lists the loop, the plain background and clip saving: move a line to "Works today" when it lands.
+- Check: `tests/ui/use-it.e2e.mjs` (desk and phone, both themes, copy, logo download, the Help door).
+
 ## Not in it
 
 - Players' windows ("Fill this display") show no logo: that is the players' table, not a picture being filmed.
 - Clips: the app saves none yet. When it does, they open with the same ten seconds.
-- The public "Use it in your work" page waits for Alex's answers.
 
 Our own film scripts turn the credit off before they fill the screen (`scripts/trailer/out-and-in.mjs`).
