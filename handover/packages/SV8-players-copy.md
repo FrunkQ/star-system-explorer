@@ -109,3 +109,10 @@ player's machine and the ship was gone from their screens once clear of the worl
 ship's display in all flight). Such a course now goes as the numbers it is flown by, as one to a secret world does, with
 the world's name kept; the last stretch, flown round that world, goes as a coast round the star. `Knows::unplaced` in
 copy.rs picks them, `told_pieces` writes them.
+
+Joined to the seasons, coasts, currents and galaxy gas (PR 1495) and to renaming (PR 1483), 30 Dec. The currents, coasts,
+heights and colours of Earth are the same on a player's machine, and nothing had to be let through by name. Its ice ages
+are not: they come of the pull of the other planets, which a table may not have been told of, so that figure stays empty
+there (only the GM's climate page reads it). Renaming opened a leak: a secret thing renamed at a later date than it was
+placed, then revealed, still had its old name in its history in the copy. A thing now goes by the name its audience is
+told at every date. So a player who looks back sees the present name, where the GM sees the one it had.

@@ -377,6 +377,14 @@ export interface ViewTables {
   depth: Float32Array;
 }
 
+/** The zenith cosine of the lowest of the view tables' rows whose rays pass over the ground, from an eye at height z0 (m). */
+export function skyRow(radius_m: number, z0: number): number {
+  const n = VT_EL - 1;
+  const x = -Math.sqrt(Math.max(0, -horizonCosine(radius_m, Math.max(0, z0))));
+  const row = (2 * (Math.floor(((x + 1) / 2) * n) + 1)) / n - 1;
+  return row * Math.abs(row);
+}
+
 /** The slices' reach from an eye at height z0: past the horizon over hills 10 km high, at least 20 km. */
 export function viewReach(ga: Pick<GroundAir, "radius_m">, z0: number): number {
   return Math.max(20e3, Math.sqrt(2 * ga.radius_m * (Math.max(0, z0) + 10e3)));

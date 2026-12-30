@@ -92,8 +92,7 @@ try that was held. (The 25 Dec figures are from that thread's notes, not measure
   (observed 1.2).
 - India (0.3 m a year against 1.2) and Kansas are dry; the middle of Australia (0.7 against 0.26), the Atacama and Los
   Angeles are too wet. The climate's winds have no east and west, so there is no monsoon low and no dry high.
-- The Everglades at 25.5 N, 80.8 W lie below the sea in our heights, so nothing roots there. That needs the heights
-  mended, not the climate.
+- The Everglades were half under water in our heights. Mended by L7m (`SE1-seasons-and-low-coasts.md`).
 
 ## Checks whose expectation moved
 

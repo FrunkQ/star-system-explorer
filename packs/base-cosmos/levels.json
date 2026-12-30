@@ -41,6 +41,7 @@
       "flows": [
         { "name": "gather", "from": "web-cell.loose", "to": "progenitor", "carries": ["matter"], "about": "What a smaller halo had gathered by the time it fell in." },
         { "name": "arrive", "from": "progenitor", "to": "halo", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "A smaller halo falling in whole." },
+        { "name": "twist", "from": "progenitor", "to": "galaxy", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Turning a companion's pull gives the disc as it tips it over." },
         { "name": "drag", "from": "progenitor", "to": "halo", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Turning an orbit loses to what drags on it." },
         { "name": "stripped", "from": "progenitor", "to": "halo", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Matter pulled off a smaller halo on its way round: dark to the halo, stars to the remains, gas to the hot gas." },
         { "name": "merge", "from": "progenitor", "to": "halo", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "What is left of a smaller halo reaching the middle." }

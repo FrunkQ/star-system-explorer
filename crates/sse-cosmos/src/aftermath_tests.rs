@@ -16,7 +16,7 @@ fn the_far_label_is_the_full_one() {
     let w = world();
     let (mut disturbed, mut torn) = (0, 0);
     for mass in [1.0e11, 3.0e11, 1.0e12, 5.0e12] {
-        for i in 0..50 {
+        let reads = sse_each::each(0..50, |i| {
             let name = format!("a{i}");
             let mut f = fed(&w, "ge7b", mass, &name);
             let now = crate::patch::gyr_time(f.galaxy.now.t_gyr);
@@ -46,6 +46,9 @@ fn the_far_label_is_the_full_one() {
             )
             .unwrap();
             let far = read(&g, &sse_physics::read::<TailParams>(), now);
+            (name, full, far)
+        });
+        for (name, full, far) in reads {
             // One right at the edge of showing may fall either side of it.
             let edge = |a: &Aftermath| a.torn.iter().any(|t| t.share < 1.25 * SEEN_SHARE);
             if !edge(&far) && !edge(&full) {

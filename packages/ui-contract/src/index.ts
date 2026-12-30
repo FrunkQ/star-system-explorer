@@ -232,7 +232,7 @@ export { SIGNIFICANCE_PARTS, valueWords, fieldWords, evidenceWords, storyBrief }
 export type { SifterDoc, StoryEvidence, StoryHit, SiftAsk, SiftResult } from "./story.ts";
 export * from "./orbits.ts";
 export * from "./sky-clock.ts";
-export { climateBelts, currentTone, isExtrapolation, regimeWords } from "./climate.ts";
+export { climateBelts, currentKinds, currentTone, isExtrapolation, regimeWords } from "./climate.ts";
 export { HEAT_BOOK_FIELDS, HEAT_COLUMNS, HEAT_NODES, SUN_COLUMNS, ladderLengths, lifeLadder, lifePace, lifeWhy, SUN_NODES, booksClose, heatBooks, heatCaveats, heatColumn, heatMarksBy, heatRank, heatStepAt, heatWatts, heatWhen, heatWhy, sharePercent, sunBooks, sunColumn, sunRank, sunWhy, surfaceArea } from "./heat-flow.ts";
 export type { HeatBooks, HeatCaveat, HeatEnvelope, HeatEvent, HeatHistory, HeatStep, LifeRung, SunBooks, Sunlight } from "./heat-flow.ts";
 export type { ClimateBelt, ClimateSummary, CurrentLine } from "./climate.ts";
@@ -388,7 +388,9 @@ export { canPlaceWorlds, forAudience, partyFor, knowsAllPlaced, maySee, playersG
 export { newestOnly } from "./newest.ts";
 export { someNames, speaksOf, tableHides, type Hides } from "./card-secrets.ts";
 export { layShips, missingWords, shipsForCard, type ShipOnCard, type ShipsOnCard } from "./card-ships.ts";
-export { addPart, draftFaults, draftKey, draftName, pencilOf, draftsFrom, findThing, getAt, itemRows, keptAt, lookUp, partRows, setAt, setField, yoursIn, YOURS_PACK } from "./making.ts";
+export { addPart, draftFaults, draftKey, draftName, pencilOf, draftsFrom, findThing, getAt, itemRows, keptAt, lookUp, partRows, setAt, setField, yoursIn, YOURS_PACK, MAKING_ON } from "./making.ts";
 export type { Doc as MadeDoc, Draft, Fault as MakeFault, FieldRow, MadeFault, MadePart, MadeRow, MakeKind, Choice as FieldChoice } from "./making.ts";
 export { MakingDesk } from "./making-desk.ts";
+export { pageDraftFaults, pageKind, typedWords, wordsTyped } from "./page-kind.ts";
+export type { PageKindHolds } from "./page-kind.ts";
 export { fieldText, readField, readYmd } from "./field-text.ts";

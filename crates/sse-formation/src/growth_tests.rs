@@ -3,6 +3,7 @@ use crate::disc::{disc_params, Disc};
 use crate::growth::*;
 use crate::scenario::system;
 use sse_core::Seed;
+use sse_each::each;
 
 fn seed() -> Seed {
     Seed::from_text("f3-population")
@@ -111,9 +112,22 @@ fn population_of_10000_systems() {
     let mut t: Vec<Tally> = pops.iter().map(|_| Tally::default()).collect();
     let mut radii = [0usize; 16]; // 0.8 to 4.0 Earth radii in 0.2 bins
     for (k, (mass, feh)) in pops.iter().enumerate() {
-        for i in 0..2000u64 {
+        let grown = each(0..2000u64, |i| {
             let n = 100_000 * (k as u64 + 1) + i;
             let (_, g) = one(n, *mass, *feh);
+            let mut close_in = vec![];
+            if *mass == 1.0 {
+                for p in protoplanets(&g, &system(n)) {
+                    let period = 365.25 * sse_core::math::pow(p.a_au, 1.5);
+                    if period > 100.0 || p.gas > p.mass || p.mass < 1.0 {
+                        continue;
+                    }
+                    close_in.push(crate::early::early_life(&p, &fits, &sun).radius);
+                }
+            }
+            (g, close_in)
+        });
+        for (g, close_in) in grown {
             let tt = &mut t[k];
             tt.n += 1;
             tt.giants += g.bodies.iter().any(|b| b.is_giant() && b.a_au < 10.0) as usize;
@@ -127,17 +141,10 @@ fn population_of_10000_systems() {
                 tt.multis += 1;
                 tt.chained += (!g.chains().is_empty()) as usize;
             }
-            if *mass == 1.0 {
-                for p in protoplanets(&g, &system(n)) {
-                    let period = 365.25 * sse_core::math::pow(p.a_au, 1.5);
-                    if period > 100.0 || p.gas > p.mass || p.mass < 1.0 {
-                        continue;
-                    }
-                    let w = crate::early::early_life(&p, &fits, &sun);
-                    let bin = ((w.radius - 0.8) / 0.2) as i64;
-                    if (0..16).contains(&bin) {
-                        radii[bin as usize] += 1;
-                    }
+            for radius in close_in {
+                let bin = ((radius - 0.8) / 0.2) as i64;
+                if (0..16).contains(&bin) {
+                    radii[bin as usize] += 1;
                 }
             }
         }

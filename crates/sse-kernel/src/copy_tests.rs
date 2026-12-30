@@ -380,6 +380,48 @@ fn a_reveal_still_to_come_is_not_in_the_copy() {
     assert!(readable(&r["copy"]).contains("Tarn beacon"));
 }
 
+/// A cult's den renamed before anyone hears of it, at a later date than it
+/// was placed: the name it had is still in the GM's history of it.
+#[test]
+fn what_a_thing_was_called_before_is_not_in_the_copy() {
+    let mut k = full_of_secrets();
+    let den = done(
+        &mut k,
+        json!({"op":"create","under":TARN,"name":"Den of the Pale Choir","at_s":0,"known":"gm_only",
+            "design":{"id":"den","kind":"base","label":"Den"}}),
+        "created",
+    )["address"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let s = scene(&mut k, "gm", TARN);
+    let of = s["subjects"].as_array().unwrap();
+    let of = of.iter().find(|x| x["address"] == den.as_str()).unwrap();
+    let field = of["facts"].as_array().unwrap().iter();
+    let field = field
+        .filter_map(|f| f["field"].as_str())
+        .find(|f| f.starts_with("name"))
+        .unwrap()
+        .to_string();
+    let r = send(
+        &mut k,
+        json!({"op":"set_authored","edit":{"address":den,"field":field,"value":"Weather Hut","occurred_at_s":500}}),
+    );
+    assert_ne!(r["type"], "error", "{r}");
+    set(&mut k, json!({"address": den, "landmark": "known"}));
+    let copy = made(&mut k, json!({"audience":"everyone"}))["copy"].clone();
+    let read = readable(&copy);
+    assert!(read.contains("Weather Hut"));
+    assert!(!read.contains("Pale Choir"));
+    let mut p = tarn_screen();
+    take(&mut p, &copy);
+    let (a, b) = (
+        scene(&mut k, "everyone", TARN),
+        scene(&mut p, "everyone", TARN),
+    );
+    assert_eq!(differ(&a, &b), None);
+}
+
 /// The Solar System with a ferry docked at a station only the spies know of.
 #[test]
 fn ships_and_orbits_on_a_copy_are_those_the_gm_tells() {

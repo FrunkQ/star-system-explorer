@@ -5,6 +5,7 @@ use crate::leftovers::*;
 use crate::scenario::system;
 use crate::violent::upheave;
 use sse_core::Seed;
+use sse_each::each;
 
 fn seed() -> Seed {
     Seed::from_text("f3-population")
@@ -22,8 +23,8 @@ fn water(w: &crate::violent::WaterFrom) -> u64 {
 
 #[test]
 fn reservoirs_conserve_the_budgets() {
-    for n in 0..300 {
-        let l = run(n, 1.0, if n % 2 == 0 { 0.0 } else { 0.3 });
+    let feh = |n: u64| if n.is_multiple_of(2) { 0.0 } else { 0.3 };
+    for (n, l) in each(0..300, |n| (n, run(n, 1.0, feh(n)))) {
         assert!(l.budget.closes(), "system {n}: {:?}", l.budget);
         for w in &l.worlds {
             assert_eq!(w.ledger.solid(), w.solid, "system {n}: {}", w.id);
@@ -49,8 +50,7 @@ fn reservoirs_conserve_the_budgets() {
 #[test]
 fn a_resolved_object_is_the_same_whenever_it_is_asked_for() {
     let s = seed();
-    let mut checked = 0;
-    for n in 0..60 {
+    let checked = each(0..60, |n| {
         let l = run(n, 1.0, 0.3);
         for c in &l.clouds {
             let forward: Vec<SmallBody> = (1..=20).map(|k| c.resolve(&s, k)).collect();
@@ -74,9 +74,10 @@ fn a_resolved_object_is_the_same_whenever_it_is_asked_for() {
                 .find(|x| x.address == c.address)
                 .unwrap();
             assert_eq!(c2.resolve(&s, 7), c.resolve(&s, 7));
-            checked += 1;
         }
-    }
+        l.clouds.len()
+    });
+    let checked: usize = checked.into_iter().sum();
     assert!(checked > 50, "only {checked} clouds");
 }
 
@@ -85,8 +86,7 @@ fn population_of_reservoirs() {
     let (mut belt, mut outer, mut oort, mut trojans, mut giants, mut rings) = (0, 0, 0, 0, 0, 0);
     let mut scatterers = 0;
     let mut moons_per_giant = vec![];
-    for n in 0..1000 {
-        let l = run(n, 1.0, 0.0);
+    for l in each(0..1000, |n| run(n, 1.0, 0.0)) {
         let has = |k: &str| l.clouds.iter().any(|c| c.kind == k);
         belt += has("asteroid-belt") as u32;
         outer += has("outer-belt") as u32;
@@ -142,8 +142,7 @@ fn population_of_reservoirs() {
 fn most_systems_keep_small_bodies() {
     let mut none = 0;
     let n = 1000;
-    for i in 0..n {
-        let l = run(20_000 + i, 1.0, 0.0);
+    for l in each(0..n, |i| run(20_000 + i, 1.0, 0.0)) {
         if !l.clouds.iter().any(|c| c.around.is_none()) {
             none += 1;
         }

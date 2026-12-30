@@ -97,6 +97,15 @@ try {
   await page.waitForFunction((d) => document.querySelector("[data-ruler-date]")?.textContent !== d, date0, { timeout: 10000 });
   const caption = await page.locator("[data-ride-caption]").innerText();
   assert.match(caption, /\((recorded|estimated|authored|stated)\)/, `the event's own words and source mark: ${caption}`);
+  // What it says covers none of the view's own buttons.
+  const covered = await page.evaluate(() => {
+    const say = document.querySelector("[data-ride-caption]").getBoundingClientRect();
+    return [...document.querySelectorAll("main button")].filter((b) => {
+      const r = b.getBoundingClientRect();
+      return r.width > 0 && r.left < say.right && r.right > say.left && r.top < say.bottom && r.bottom > say.top;
+    }).map((b) => b.textContent || b.getAttribute("aria-label"));
+  });
+  assert.deepEqual(covered, []);
   assert.equal(await page.locator("[data-ride-go]").innerText(), "Go on");
   // At rest the chart catches up with the date (its reads go one at a time): the ship is at the event's world.
   await page.waitForTimeout(2000);

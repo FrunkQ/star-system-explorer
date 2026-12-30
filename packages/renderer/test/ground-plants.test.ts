@@ -249,6 +249,7 @@ test("a wood drawn at Full keeps its trees and bushes however slow the frames, a
       plants: new Uint8Array(4),
       levels: [{ filled: true, version: 1 }],
       levelAtNode: () => 0,
+      ready: () => true,
       growthAt: everywhere({ closure: 0.9 }),
       nodeOfLocal: (x: number, y: number) => [x / SPACING, y / SPACING],
       localOfNode: (i: number, j: number) => [i * SPACING, j * SPACING],
@@ -287,6 +288,7 @@ test("a plant drawn close up stands where it grows, wherever the eye is and whoe
     plants: new Uint8Array(4),
     levels: [{ filled: true, version: 1 }],
     levelAtNode: () => 0,
+    ready: () => true,
     growthAt: everywhere({ closure: 0.5 }),
     nodeOfLocal: (x: number, y: number) => [x / SPACING, y / SPACING],
     localOfNode: (i: number, j: number) => [i * SPACING, j * SPACING],
@@ -355,7 +357,7 @@ test("trees and bushes keep off what is built and a craft's landing place, and g
     const map = new GroundClipmap({ seed: 7, tiles, level: 10, samples: S, spacing_m, radius_m: (spacing_m * 2 ** 10 * S * 2) / Math.PI, site: { lat: 20, lon: 30 }, n: 31, levels: 7, beyond: () => ({ z: 0, cover: 0, material: 0, albedo: 0.15 }), detail: {}, living: look, woods } as unknown as ConstructorParameters<typeof GroundClipmap>[0]);
     map.update(0, 0);
     const field = new PlantField(map, look);
-    const tall = field.tall(0, 0, 250, 1e9).flatMap((c) => c.plants);
+    const tall = field.tall([0, 0, 0], 250, 1e9).flatMap((c) => c.plants);
     return { tall, grass: field.near("ground", 0, 0, 40, 1e5) };
   };
   const least = (ps: { x: number; y: number }[], x = 0) => ps.reduce((m, p) => Math.min(m, Math.hypot(p.x - x, p.y)), Infinity);

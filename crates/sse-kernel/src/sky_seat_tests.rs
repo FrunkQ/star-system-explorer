@@ -139,25 +139,30 @@ fn the_sun_moves_toward_cygnus_and_real_stars_lie_where_they_are_published() {
             "{name} at {got:?}, not l {l} b {b}"
         );
     }
-    // A star at the Sun's distance goes round the galaxy toward l 90, in
-    // Cygnus, as the Sun does: its own two places say so, a tenth of a
-    // million years apart.
+    // Stars at the Sun's distance go round the galaxy toward l 90, in
+    // Cygnus, as the Sun does: their own two places say so, a tenth of a
+    // million years apart. The middle one of five by speed, since any one may
+    // be a stray (one in nine near home goes faster than 270 km/s).
     let mut k = open();
     let near = send(
         &mut k,
         json!({"op": "local_stars", "radius_pc": 12, "t_myr": 13787}),
     );
-    let star = near["local"]["stars"][0]["address"].clone();
-    let mut at = |t: f64| {
+    let mut at = |star: &Value, t: f64| {
         let r = send(
             &mut k,
-            json!({"op": "sky_from_here", "observer": star, "t_myr": t, "limit_mag": -5, "band": "V", "galaxies": false}),
+            json!({"op": "sky_from_here", "observer": star["address"], "t_myr": t, "limit_mag": -5, "band": "V", "galaxies": false}),
         );
         v3(&r["sky"]["observer"]["xyz_pc"])
     };
-    let (p, q) = (at(13787.0), at(13787.1));
-    let v = [0, 1, 2].map(|i| q[i] - p[i]);
-    let speed = m::sqrt(v.iter().map(|x| x * x).sum::<f64>());
+    let mut five = [0, 1, 2, 3, 4].map(|i| {
+        let star = &near["local"]["stars"][i];
+        let (p, q) = (at(star, 13787.0), at(star, 13787.1));
+        let v = [0, 1, 2].map(|i| q[i] - p[i]);
+        (m::sqrt(v.iter().map(|x| x * x).sum::<f64>()), p, v)
+    });
+    five.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let (speed, p, v) = five[2];
     // Parsecs in a tenth of a million years: 150 to 270 km/s.
     assert!((15.0..28.0).contains(&speed), "{speed}");
     let (l, b) = sky::lb(&sky::axes(p), v.map(|x| x / speed));
