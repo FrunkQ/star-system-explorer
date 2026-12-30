@@ -388,7 +388,11 @@ export { canPlaceWorlds, forAudience, partyFor, knowsAllPlaced, maySee, playersG
 export { newestOnly } from "./newest.ts";
 export { someNames, speaksOf, tableHides, type Hides } from "./card-secrets.ts";
 export { layShips, missingWords, shipsForCard, type ShipOnCard, type ShipsOnCard } from "./card-ships.ts";
-export { addPart, draftFaults, draftKey, draftName, pencilOf, draftsFrom, findThing, getAt, itemRows, keptAt, lookUp, partRows, setAt, setField, yoursIn, YOURS_PACK } from "./making.ts";
+export { addPart, draftFaults, draftKey, draftName, pencilOf, draftsFrom, findThing, getAt, itemRows, keptAt, lookUp, partRows, setAt, setField, yoursIn, YOURS_PACK, MAKING_ON } from "./making.ts";
 export type { Doc as MadeDoc, Draft, Fault as MakeFault, FieldRow, MadeFault, MadePart, MadeRow, MakeKind, Choice as FieldChoice } from "./making.ts";
 export { MakingDesk } from "./making-desk.ts";
+export { pageDraftFaults, pageKind, typedWords, wordsTyped } from "./page-kind.ts";
+export type { PageKindHolds } from "./page-kind.ts";
+export { keptPlan, planDraftFaults, planDrawn, planKind, planTells, settlePlan } from "./plan-kind.ts";
+export type { DraftStep, PlanHere, PlanWorld } from "./plan-kind.ts";
 export { fieldText, readField, readYmd } from "./field-text.ts";

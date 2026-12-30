@@ -17,3 +17,6 @@ sse-physics.workspace = true
 sse-flow.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+sse-each.workspace = true

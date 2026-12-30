@@ -63,7 +63,7 @@
         <li class:mine={changes[f.id] !== undefined} data-figure={f.id}>
           <div class="what">
             <label for="figure-{f.id}">{f.name}</label> <span class="tag">{MARK_WORDS[f.mark]}</span>
-            <p>{f.why}</p>
+            {#if f.why}<p>{f.why}</p>{/if}
           </div>
           <div class="set">
             <input id="figure-{f.id}" type="range" min={f.least} max={f.most} step={f.by} value={v} aria-valuetext={say(f, v)} oninput={(e) => ctx.setScenario?.(f.id, e.currentTarget.valueAsNumber)} />

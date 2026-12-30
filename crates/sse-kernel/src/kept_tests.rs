@@ -99,12 +99,11 @@ fn session(k: &mut crate::Kernel, mars: &str) -> Vec<String> {
 /// and checking; and with nothing kept, the store keeps nothing.
 #[test]
 fn keep_on_equals_keep_off() {
-    let mut runs = vec![];
-    for mode in [Mode::Off, Mode::On, Mode::Check] {
+    let runs = sse_each::each([Mode::Off, Mode::On, Mode::Check], |mode| {
         let mut k = crate::sol_tests::open_sol(&[]);
         k.kept().set_mode(mode);
         let mars = address_of(&mut k, "Mars");
-        runs.push((mode, session(&mut k, &mars)));
+        let run = session(&mut k, &mars);
         let counts = k.kept().counts();
         match mode {
             Mode::Off => assert!(k.kept().is_empty(), "{counts:?}"),
@@ -122,7 +121,8 @@ fn keep_on_equals_keep_off() {
                 }
             }
         }
-    }
+        (mode, run)
+    });
     let (_, off) = &runs[0];
     for (mode, run) in &runs[1..] {
         for (i, (a, b)) in off.iter().zip(run).enumerate() {

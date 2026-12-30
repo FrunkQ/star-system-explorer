@@ -14,6 +14,9 @@ import { PACK_FORMAT } from "./pack-check.ts";
 import { aboutOf } from "./pack-label.ts";
 import { builtOnFor } from "./push-goes.ts";
 
+/** Where things are made by hand: the Edit desk (the commands refuse elsewhere; a screen asks `shows(MAKING_ON, desk)`). */
+export const MAKING_ON: { desks: readonly ["build"] } = { desks: ["build"] };
+
 export type Doc = { [k: string]: Json };
 export interface Choice { value: string; word: string }
 
@@ -25,9 +28,12 @@ export type FieldRow = {
   optional?: true;
   /** What the app fills in while it is empty, and where that comes from ("worked out", "our guess"). */
   decides?: (part: Json, doc: Doc) => { value: Json; mark: string } | null;
-  /** For a field kept in more than one shape: how it is read, and what the whole part becomes when it is written. */
-  read?: (part: Json) => Json | undefined;
-  write?: (part: Json, value: Json | undefined) => Json;
+  /** Few people change it: drawn folded away under "More". */
+  more?: true;
+  /** For a field kept in more than one shape: how it is read, and what the whole part becomes when it is written.
+   * `within` is the part an item sits in (a date counted from its step's first day). */
+  read?: (part: Json, within?: Json) => Json | undefined;
+  write?: (part: Json, value: Json | undefined, within?: Json) => Json;
 } & (
   | { kind: "words"; most?: number; long?: true }
   /** Kept in `unit`; with no `figure` it is a plain count. */
@@ -65,6 +71,11 @@ export interface MakeKind {
   sheet: readonly FieldRow[];
   parts: { at: string; word: string; most?: number; /** The part's key that says its kind; absent, all are the first kind. */ kind_at?: string; kinds: readonly MadePart[] };
   check: (doc: Doc, holds: unknown) => Fault[];
+  /** Puts a document in order as a draft opens and after each change (`was` is it before): ids that parts name each
+   * other by, one list where the record has two. It never adds or takes away a part. */
+  settle?: (doc: Doc, was?: Doc) => Doc;
+  /** The record a draft is saved as, where that is not the draft's document itself. */
+  kept?: (doc: Doc) => Doc;
   /** What its picks and check read of the packs in the campaign. */
   holds?: (packs: readonly PackDoc[]) => unknown;
   /** The screen that shows it. */
@@ -140,6 +151,7 @@ export function partKind(k: MakeKind, part: Json): MadePart | undefined {
 export function pencilOf(k: MakeKind, doc: Doc, more: Pick<Draft, "from" | "saved"> = {}): Draft {
   let next = 1;
   const id = () => `p${next++}`;
+  doc = k.settle ? k.settle(copy(doc)) : doc;
   const parts = draftParts(k, doc).map((p) => {
     const items = partKind(k, p)?.items;
     return { id: id(), items: items ? listAt(p, items.at).map(id) : [] };
@@ -173,7 +185,7 @@ function find(d: Draft, id: string): { part: number; item?: number } | null {
 }
 
 /** The part or item an id names, its sheet, and its place in the document. */
-export function lookUp(k: MakeKind, d: Draft, id: string): { value: Json; sheet: readonly FieldRow[]; path: string; kind: MadePart } | null {
+export function lookUp(k: MakeKind, d: Draft, id: string): { value: Json; sheet: readonly FieldRow[]; path: string; kind: MadePart; within?: Json } | null {
   const f = find(d, id);
   if (!f) return null;
   const part = draftParts(k, d.doc)[f.part];
@@ -184,7 +196,7 @@ export function lookUp(k: MakeKind, d: Draft, id: string): { value: Json; sheet:
   if (!kind.items) return null;
   const at = `${kind.items.at}.${f.item}`;
   const value = getAt(part, at);
-  return value === undefined ? null : { value, sheet: kind.items.sheet, path: `${path}.${at}`, kind };
+  return value === undefined ? null : { value, sheet: kind.items.sheet, path: `${path}.${at}`, kind, within: part };
 }
 
 /** Why a value does not fit its field's type, or null. What it says is the kind's own check's business. */
@@ -221,7 +233,7 @@ export function setField(k: MakeKind, d: Draft, part: string | null, field: stri
     if (!cell.length || getAt(on.value, head!) === undefined || !Array.isArray(getAt(on.value, head!)) || head === nested || names) return no(`It has no field called ${field}`);
     if (value === undefined || typeof value === "object") return no(`${field} is words, a number or yes or no`);
   }
-  const next = row?.write ? row.write(on.value, value) : setAt(on.value, field, value === undefined && row && !row.optional && !row.decides ? (row.kind === "words" || row.kind === "pick" ? "" : undefined) : value);
+  const next = row?.write ? row.write(on.value, value, "within" in on ? on.within : undefined) : setAt(on.value, field, value === undefined && row && !row.optional && !row.decides ? (row.kind === "words" || row.kind === "pick" ? "" : undefined) : value);
   if (next === null) return no(`It has no field called ${field}`);
   const doc = on.path ? setAt(d.doc, on.path, next) : next;
   return isDoc(doc) ? { ok: true, draft: { ...d, doc } } : no(`It has no field called ${field}`);
