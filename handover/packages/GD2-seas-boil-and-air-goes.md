@@ -107,6 +107,8 @@ the camera's 24 looks met:
   cell its last wet sample touched, though the drawn ground, smoothed, still lay under the water there; and the bed took
   the open ground's brightness without its colour. The sheet now runs one cell further under ground that stands above it
   (never over dry ground below it, `wetOnly`, `seenAt`), and the bed takes the mean colour too (`openGround`).
+- The sky went from orange to blue-green in one picture as the steam's cloud passed half cover (4,615.7808 million years):
+  today's dust was dropped there all at once. It now goes with the clear sky the cloud leaves (`hazeUnder`).
 
 **What the next package needs.** One kernel answer to "this world at this date" (Alex, 21:26: "yes to all", question 5): the
 accounts' sea, air, gases and warmth, which today only `read_living_cover` gives, read by the card, the globe, the climate

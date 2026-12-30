@@ -33,7 +33,7 @@
   import { carriedStar, discRadiance, holdDisc, sunThrough, findShore, hotGlow, keepStar, keptStar, liveFace, readLiveStar, readPlaceAndStar, STAR_SETTLE_MS, starGiven, starKey, type LiveStar, type StarReader } from "../../../renderer/src/index.ts";
   // This world at another date of its star's life (GD2).
   import { spanWords } from "../../../ui-contract/src/index.ts";
-  import { glowOver, granulesShow, shellOver, FIRE_SMOKE, PLANT_FIRE_K, flamesOver, readAirThen, seaStandsAt, steamSky, withSeaAt, type AirFacts, type Flame, type ThenAir, lookOf } from "../../../renderer/src/index.ts";
+  import { glowOver, granulesShow, shellOver, FIRE_SMOKE, hazeUnder, PLANT_FIRE_K, flamesOver, readAirThen, seaStandsAt, steamSky, withSeaAt, type AirFacts, type Flame, type ThenAir, lookOf } from "../../../renderer/src/index.ts";
   import { dateWords, growsKey, growsUnder, worldAtDate, type SceneSubject, type WorldAtDate } from "../../../ui-contract/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
@@ -662,7 +662,8 @@
   });
   /** GD2: the sky under the steam of a sea that boils (ground-then.ts), over today's weather. */
   const steamOver = (site_z: number) => (then && then.steam_pa > 0 ? steamSky(then.steam_pa, then.sea_left, world?.pressure_bar ?? 0, world?.gravity_m_s2 ?? 9.8, site_z) : null);
-  const steamHere = $derived((steamOver(0)?.deck?.cover ?? 0) > 0.5);
+  const steamCover = $derived(steamOver(0)?.deck?.cover ?? 0);
+  const steamHere = $derived(steamCover > 0.5);
   // ── The cloud the world was drawn with from orbit, laid out round the site (FE3, ground-cloud-patch.ts) ─────────
   let cloudPatch = $state.raw<CloudPatch | null>(null);
   let patchGen = 0;
@@ -775,7 +776,7 @@
   const airNow = $derived.by<GroundAir | null>(() => {
     if (!world) return null;
     const a = world.air;
-    const haze = thenAir?.burning ? FIRE_SMOKE : steamHere || dry ? null : hazeNow;
+    const haze = thenAir?.burning ? FIRE_SMOKE : dry ? null : hazeUnder(hazeNow, steamCover);
     const shape = a ? { ...airShapeOf(a, world.radius_m), ...(haze ? { haze } : {}) } : null;
     const key = JSON.stringify([world.radius_m, shape]);
     if (airKept?.key !== key) airKept = { key, air: groundAir(shape, world.radius_m) };
