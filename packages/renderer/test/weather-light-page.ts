@@ -1,12 +1,13 @@
 // Browser half of tests/ui/weather-light.e2e.mjs: small pictures of the weather's own shaders (gpu-weather.ts,
 // gpu-flash.ts), each read back as numbers, light 1 standing for a surface as bright as the day lights it.
-import { FloatType, Mesh, OrthographicCamera, PerspectiveCamera, PlaneGeometry, RenderTarget, Scene, Vector3, type Object3D } from "three";
+import { FloatType, LatheGeometry, Mesh, OrthographicCamera, PerspectiveCamera, PlaneGeometry, RenderTarget, Scene, Vector2, Vector3, type Object3D } from "three";
 import { MeshBasicNodeMaterial, WebGPURenderer, type Node } from "three/webgpu";
 import { cos, exp, float, sin, uniform, uv, vec3, vec4 } from "three/tsl";
 import { flashesBetween, type FlashAsk } from "../../ui-contract/src/index.ts";
 import { createAirTables } from "../src/air-tables.ts";
 import { createFlash } from "../src/gpu-flash.ts";
 import { createWeather, type WeatherFrame } from "../src/gpu-weather.ts";
+import { streaming } from "../src/streaming.ts";
 import type { CloudDeck, FallsHere } from "../src/ground-weather.ts";
 
 const N = 256;
@@ -18,7 +19,7 @@ const DAY = Math.PI; // a white surface under it is 1
 /** How bright air is that nothing shows through. */
 const HAZE = 0.4;
 
-export async function run(): Promise<{ backend: string; edge: number[]; lamp: { over: number; under: number; clear: number }; far: { below: number; horizon: number }; strike: { darkest: number; brightest: number }; rain: { share: number; widest: number } }> {
+export async function run(): Promise<{ backend: string; edge: number[]; lamp: { over: number; under: number; clear: number }; far: { below: number; horizon: number }; air: number; strike: { darkest: number; brightest: number }; rain: { share: number; widest: number } }> {
   const r = new WebGPURenderer({ canvas: document.createElement("canvas"), logarithmicDepthBuffer: true });
   await r.init();
   const out = new RenderTarget(N, N, { type: FloatType });
@@ -97,8 +98,20 @@ export async function run(): Promise<{ backend: string; edge: number[]; lamp: { 
       if (run) lit++;
       widest = Math.max(widest, run);
     }
+  // The glowing air round a craft on its way in, turning before an eye that takes four looks a pixel: nothing in it is
+  // brighter than its own light twice over (its two walls), and least of all one pixel along its edge.
+  const looks = new RenderTarget(N, N, { type: FloatType, samples: 4 });
+  const glow = new Mesh(new LatheGeometry(Array.from({ length: 41 }, (_, i) => new Vector2(Math.sqrt(Math.min(1, (3 * i) / 40)) * 1.3 + i / 80, -0.42 + 11 * (i / 40) ** 2)), 96), streaming(vec3(1, 1, 1), 3.2, 0.5, float(0), (x) => vec4(x, 1)));
+  cam.fov = 50;
+  cam.updateProjectionMatrix();
+  let air = 0;
+  for (let i = 0; i < 60; i++) {
+    glow.rotation.set(0.9 + 0.013 * i, 0.021 * i, 0.4);
+    glow.position.set(0, 9, -1);
+    air = (await read([glow], cam, 0, looks)).reduce((a, b) => Math.max(a, Number.isFinite(b) ? b : 1e9), air);
+  }
   const backend = (r.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "webgpu" : "webgl2";
   r.dispose();
   const strip = Array.from({ length: N }, (_, y) => edge[y * N]!);
-  return { backend, edge: strip, lamp, far, strike: { darkest: sky.reduce((a, b) => Math.min(a, b), 9), brightest: sky.reduce((a, b) => Math.max(a, b), 0) }, rain: { share: lit / BIG ** 2, widest } };
+  return { backend, edge: strip, lamp, far, air, strike: { darkest: sky.reduce((a, b) => Math.min(a, b), 9), brightest: sky.reduce((a, b) => Math.max(a, b), 0) }, rain: { share: lit / BIG ** 2, widest } };
 }

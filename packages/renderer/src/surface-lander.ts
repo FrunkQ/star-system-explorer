@@ -13,9 +13,10 @@ import { createWireShapes, wireAskKey, type WireAsk, type WirePaint } from "./gp
 import type { SurfaceLook } from "./materials/gpu-material.ts";
 import { flashAt, hueOf, chartMaterials, outline } from "./ground-built.ts";
 import type { ShipLamp } from "./running-lights.ts";
-import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Group, LatheGeometry, type LineSegments, Matrix4, Mesh, Quaternion, SphereGeometry, Vector2, Vector3, DoubleSide, type Material } from "three";
+import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Group, LatheGeometry, type LineSegments, Matrix4, Mesh, Quaternion, SphereGeometry, Vector2, Vector3, DoubleSide, type Material } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
-import { Fn, abs, attribute, cameraPosition, clamp, dot, exp, float, mix, normalWorld, normalize, positionLocal, positionWorld, sin, smoothstep, step, fract, uniform, uv, vec3, vec4 } from "three/tsl";
+import { attribute, clamp, dot, exp, float, mix, positionLocal, step, fract, uniform, uv, vec3, vec4 } from "three/tsl";
+import { streaming } from "./streaming.ts";
 import { disposeWireEdges } from "./wire-look.ts";
 import { LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO } from "../../ui-contract/src/index.ts";
 import type { ShipMesh, Surface } from "./ship-mesh.ts";
@@ -307,25 +308,8 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     faceMat.needsUpdate = true;
   };
   faceWears(null);
-  /** Light from a thin glowing shell: brighter where the eye looks along it, fading as it streams away, torn by the flow. */
-  const streaming = (radiance: Node<"vec3">, fade: number, torn: number) => {
-    const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending });
-    m.colorNode = Fn(() => {
-      const facing = abs(dot(normalize(normalWorld), normalize(cameraPosition.sub(positionWorld))));
-      const down = uv().y;
-      const round = uv().x.mul(2 * Math.PI);
-      const gust = sin(round.mul(7).add(down.mul(9)).sub(uFlicker.mul(23)))
-        .mul(sin(round.mul(3).sub(down.mul(31)).add(uFlicker.mul(41))))
-        // Told apart by their way round, they pinched to a star at the tip, where all ways round meet.
-        .mul(smoothstep(0, 0.2, down).mul(torn))
-        .add(1 - torn / 2);
-      const shell = mix(float(1), float(0.25), facing);
-      return vec4(paint.glow(radiance.mul(shell).mul(gust).mul(exp(down.mul(-fade)).mul(float(1).sub(down)))).xyz, 1);
-    })();
-    return m;
-  };
-  const sheathMat = streaming(uSheath, 3.2, 0.5);
-  const flameMat = streaming(uFlame, 2.2, 0.25);
+  const sheathMat = streaming(uSheath, 3.2, 0.5, uFlicker, paint.glow);
+  const flameMat = streaming(uFlame, 2.2, 0.25, uFlicker, paint.glow);
   const lathe = (n: number, at: (t: number) => [number, number]) => new LatheGeometry(Array.from({ length: n + 1 }, (_, i) => new Vector2(...at(i / n))), 96);
   const face = new Mesh(new SphereGeometry(1, 24, 10).scale(1, 1, 0.22), faceMat);
   // The bow wave stands a seventh of a nose radius off and wraps back past the hull (ship-abilities.ts `passGlow`).

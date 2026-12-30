@@ -149,3 +149,7 @@ Seen in software drawing on Samsa VI by day at 62 and 30 km. Not yet seen on the
 On the held green screen at 4K the ground's lines broke into dots in a valley's floor: the coarser level's flat faces ran on under the finer level's rim at the same height and stood over its lines. They now fall under the rim as True's do (PR 1482's `RIM_FALLS`), by their own wider cell. Seen broken before and whole after in software drawing at one moment of the landing; the PC's card has still to be looked at.
 
 The film script now also waits for the detailed ground after each launch: the flight begins some ten seconds before it is read, and a single look taken straight away showed a landing with no jungle.
+
+## Yellow sparks along the glowing air (30 Dec 2026)
+
+The first moving cut from the PC (RTX 4070, 1,780 pictures) showed what stills had not: yellow dots along the edge of the glowing air, one picture long, in about 40 pictures. The shell's fade was read at the pixel's middle, which at an edge seen side on can lie far off the face, and `exp` out there grows without end. It is read on the face now (`streaming.ts`, `onFace`), for the engines' flames too. `weather-light.e2e.mjs` turns the shell before an eye with four looks a pixel: without the mend its brightest pixel is not even a number, with it 2.2 times the shell's own light. To be seen in motion on the card before the final takes.
