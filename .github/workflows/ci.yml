@@ -267,6 +267,7 @@ jobs:
       - run: node tests/ui/made.e2e.mjs chromium firefox
       - run: node tests/ui/saves.e2e.mjs chromium firefox
       - run: node tests/ui/campaign-file.e2e.mjs
+      - run: node tests/ui/making.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/fresh.e2e.mjs chromium firefox --screens ui-screens
       # A page left open across a deploy: says so, keeps the campaign, reloads only when pressed.
       - run: node tests/ui/site-update.e2e.mjs chromium firefox --screens ui-screens
@@ -274,6 +275,7 @@ jobs:
       - run: node tests/ui/time.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/desk-memory.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/stepper.e2e.mjs chromium firefox --screens ui-screens
+      - run: node tests/ui/fill-picture.e2e.mjs --screens ui-screens/fill-picture
       - run: node tests/ui/rollcall.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/pack-needs.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/tactile.e2e.mjs chromium firefox --screens ui-screens
@@ -282,6 +284,7 @@ jobs:
       - run: node tests/ui/your-systems.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/perf.e2e.mjs --screens ui-screens
       - run: node tests/ui/enlarge.e2e.mjs
+      - run: node tests/ui/weather-light.e2e.mjs
       - run: node tests/ui/ladder-gpu.e2e.mjs
       - run: node tests/ui/grey-card.e2e.mjs
       - run: node tests/ui/settle-kit.e2e.mjs
@@ -324,6 +327,7 @@ jobs:
       - run: node tests/ui/phone-edit.e2e.mjs --screens ui-screens/phone-edit
       # The acknowledgements page (ACK1): every source with its check's state, from a "why?" to its papers and back.
       - run: node tests/ui/acknowledgements.e2e.mjs --screens ui-screens/acknowledgements
+      - run: node tests/ui/use-it.e2e.mjs --screens ui-screens/use-it
       - uses: actions/upload-artifact@v4
         with: { name: ui-two-screens, path: ui-screens }
 

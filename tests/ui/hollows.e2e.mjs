@@ -80,6 +80,11 @@ try {
     await gm.locator("[data-chip-tray]").getByRole("group", { name: "View style" }).getByRole("button", { name: "Wireframe" }).first().click();
     await settled(gm);
 
+    // Each laying of the ground is a pause: once for the flight, again as its fine tiles, its caves and its character
+    // come in, and once a change of tier; not once a frame while the tiles are on their way (it was, 29 Dec 2026).
+    const laid = Number(await gm.locator("[data-surface]").getAttribute("data-ground-laid"));
+    assert.ok(laid >= 1 && laid <= 6, `the ground was laid ${laid} times on the way down`);
+    if (process.env.SSE_DEBUG) console.log(`  the ground was laid ${laid} times`);
     const says = () => gm.locator("[data-ground-says]").innerText();
     const saying = (re) => gm.waitForFunction((t) => new RegExp(t).test(document.querySelector("[data-ground-says]")?.textContent ?? ""), re.source, { timeout: 20000 }).catch(async () => assert.fail(`the tools say "${await says()}", not ${re}`));
     const writes = () => gm.locator("[data-revision]").first().getAttribute("data-revision");
