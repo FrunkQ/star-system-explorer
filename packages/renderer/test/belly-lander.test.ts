@@ -8,7 +8,7 @@ import { Box3, Vector3, type BufferAttribute, type Mesh } from "three";
 import { vec4 } from "three/tsl";
 import { createLander, type LanderShip } from "../src/surface-lander.ts";
 import { stencil } from "../src/livery.ts";
-import { Library, readLooks, bellyShip, facePlaces, placeBuild, type FaceWear, craftLight, craftUp, flipUp, flipTurn, filmView, onCraft, shipFooting, touchdown, touchdownWords, type BellyShip, type PosedShip } from "../src/index.ts";
+import { Library, readLooks, bellyShip, facePlaces, placeBuild, type FaceWear, craftLight, craftUp, flipUp, flipTurn, filmView, onCraft, shipFooting, spotClear, touchdown, touchdownWords, type BellyShip, type PosedShip } from "../src/index.ts";
 
 const pack = JSON.parse(readFileSync(new URL("../../../packs/base-parts/pack.json", import.meta.url), "utf8"));
 const design = pack.provides.other.designs.find((d: { id: string }) => d.id === "kittiwake");
@@ -156,4 +156,15 @@ test("a face on it is on each side of its nose, and on its belly while that glow
   l.set({ ...at, flight: { ...flight, face: [0, 0, 0] } });
   assert.deepEqual(sheets.map((m) => m.visible), [true, true, false]);
   l.dispose();
+});
+
+test("a kept spot is chosen again only when something came to stand on it", () => {
+  const base = { x: 0, y: 0, r: 20 };
+  // Clear of everything: kept, whatever came or went.
+  assert.equal(spotClear([29, 0], 5, [base], 0), true);
+  // A building that came after the craft was down, over its spot.
+  assert.equal(spotClear([10, 0], 5, [base], 0), false);
+  // The best to be had when it was chosen, with the same things here: kept, not chosen again every frame.
+  assert.equal(spotClear([10, 0], 5, [base], 1), true);
+  assert.equal(spotClear(undefined, 5, [base], 0), true);
 });

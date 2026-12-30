@@ -122,3 +122,12 @@ goes now, with the star drawn there laid over only by what they are told. And a 
 picked ("gm") and that it did not suit the star. Such facts say only what the GM did, so no audience is shown them,
 whatever a data view says (`THE_GMS_DOING` in sse-observe's scene.rs). That the GM called a value impossible goes only as
 the mark on a value they are shown.
+
+A player's screen beside the GM's in True on Alex's PC (main 967e77825), 30 Dec. A base only the GM knew of was on neither
+the player's picture nor their page, seen from orbit or stood beside, until it was revealed; then it stood there and was
+named. Two things looked different and were not faults of the copy: the players' In orbit screen (LR4) turns by itself
+and has never drawn clouds, and a player follows the GM's place on the ground a few seconds late.
+
+Found on the way: beside a building, a landed craft and the GM's view could hop between two spots for ever. Choosing the
+craft's spot moves the eye, the eye sharpens the ground, sharper ground sets the building again, and setting it again
+wiped the choice. A kept spot now stays kept unless something that came since stands on it (`spotClear`, lander-rest.ts).
