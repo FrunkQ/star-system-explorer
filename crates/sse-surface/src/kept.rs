@@ -353,12 +353,14 @@ impl BroadMap {
 
     /// Height, m, and whether it is under the sea.
     pub fn ground(&self, d: [f64; 3]) -> (f64, bool) {
-        let (h, seas) = match self {
+        let (h, sea, seas) = match self {
             // The level the climate's own land is read at.
-            BroadMap::Measured { heights, seas } => (heights.height(d, 1), *seas),
-            BroadMap::Grown(g) => (g.height(d), g.seas),
+            BroadMap::Measured { heights, seas } => {
+                (heights.height(d, 1), heights.water_m(d, 1), *seas)
+            }
+            BroadMap::Grown(g) => (g.height(d), 0.0, g.seas),
         };
-        (h, seas && h <= 0.0)
+        (h, seas && h <= sea)
     }
 }
 

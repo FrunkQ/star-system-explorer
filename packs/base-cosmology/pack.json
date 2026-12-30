@@ -164,9 +164,9 @@
         "seen_share_max": 0.0425
        },
        "marks": {
-        "warp": {"half": 0.05, "fades_gyr": 1.0},
+        "warp": {"half": 5.0, "fades_gyr": 1.0},
         "ripples": {"half": 0.02, "fades_gyr": 1.0},
-        "tilt": {"half": 0.1, "fades_gyr": 4.0},
+        "tilt": {"half": 5.0, "fades_gyr": 4.0},
         "thick_disc": {"half": 0.1, "fades_gyr": 0.0},
         "driven_arms": {"half": 0.05, "fades_gyr": 0.5},
         "ring": {"half": 0.2, "fades_gyr": 0.3},

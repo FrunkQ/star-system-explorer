@@ -250,3 +250,273 @@ fn generated_relief_makes_no_islands_in_a_shallow_sea() {
     assert_eq!(islands, 0, "open Atlantic read as land");
     assert!(told > 250 && crossed == 0, "{crossed} of {told}");
 }
+
+/// SE1: a place's months against real ones, at 68 weather stations inland and on coasts from 71 N to 53 S (NOAA's GHCN
+/// daily records, means of 1991 to 2020). Before the sea's air was stirred ashore and held to what air can carry,
+/// the summer to winter swing was wrong by 14.2 K (18.2 between 30 and 45 N, 10.5 on coasts).
+#[test]
+fn seasons_swing_as_measured_inland_and_on_coasts() {
+    let ly = layers();
+    let swing = |x: &[f64]| {
+        let (lo, hi) = x
+            .iter()
+            .fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(*v), b.max(*v)));
+        hi - lo
+    };
+    // Squared error of the swing and stations counted: everywhere, on coasts, between 30 and 45 N.
+    let mut sums = [(0.0, 0.0); 3];
+    // January and July by the same measure, inland from 60 to 75 N.
+    let mut north = [0.0, 0.0, 0.0];
+    let mut kept = std::collections::BTreeMap::new();
+    for l in include_str!("../../../tests/fixtures/weather/stations.txt").lines() {
+        let v: Vec<&str> = l.split_whitespace().collect();
+        if l.starts_with('#') || v.len() != 17 {
+            continue;
+        }
+        let x: Vec<f64> = v[2..].iter().map(|x| x.parse().unwrap()).collect();
+        let (la, share) = (x[0], ly.air_land_at(dir(x[0], x[1])));
+        let ours: Vec<f64> = (0..12)
+            .map(|k| {
+                let phase = (30.4 * k as f64 + 15.0 - 79.0) / 365.0;
+                ly.climate
+                    .t_local(la.to_radians(), x[2], share, Some(phase))
+            })
+            .collect();
+        let off = swing(&ours) - swing(&x[3..]);
+        eprintln!("{:14} {la:6.1} swing off by {off:6.1}", v[0]);
+        kept.insert(v[0], off);
+        if v[1] == "in" && la > 60.0 {
+            for (e, k) in north.iter_mut().zip([0, 6]) {
+                let d = ours[k] - sse_core::sheet::T0C - x[3 + k];
+                *e += d * d;
+            }
+            north[2] += 1.0;
+        }
+        for (k, on) in [true, v[1] == "co", (30.0..45.0).contains(&la)]
+            .iter()
+            .enumerate()
+        {
+            if *on {
+                sums[k].0 += off * off;
+                sums[k].1 += 1.0;
+            }
+        }
+    }
+    let off = sums.map(|(e, n)| m::sqrt(e / n));
+    eprintln!("swing off by {off:.1?} K: everywhere, coasts, 30 to 45 N");
+    assert!(
+        sums[0].1 == 68.0 && off[0] < 10.0 && off[1] < 6.5 && off[2] < 8.0,
+        "{off:?}"
+    );
+    // A known miss, held at its size so nothing makes it worse unseen: northern inland winters are far too mild (one sea
+    // temperature to a latitude, no cold air pooled on the ground: fudges SE1-one-sea-per-band, SE1-no-cold-pool).
+    let [january, july] = [north[0], north[1]].map(|e| m::sqrt(e / north[2]));
+    eprintln!("inland from 60 N, January off by {january:.1} K, July {july:.1} K");
+    assert!(january < 19.0 && july < 5.0, "{january} {july}");
+    // The American middle west, where the wind dies between two belts.
+    for name in ["OklahomaCity", "Nashville", "Dallas", "Omaha"] {
+        assert!(kept[name].abs() < 5.0, "{name} {}", kept[name]);
+    }
+}
+
+/// SE1: no stripe. Going north down the middle of North America at one height, winters only get colder. The prevailing
+/// wind passes through nothing near 35 N, and the ground there once forgot the sea: 9 cm of snow lay across the United
+/// States between two bands of mild winters.
+#[test]
+fn winters_get_colder_northward_across_a_continent() {
+    let ly = layers();
+    let coldest = |la: f64, lo: f64| {
+        let c = ly.air_land_at(dir(la, lo));
+        ly.climate
+            .season_temps(la.to_radians(), 300.0, c)
+            .into_iter()
+            .fold(f64::INFINITY, f64::min)
+    };
+    for lo in [-97.0, -90.0] {
+        let t: Vec<f64> = (0..=10)
+            .map(|k| coldest(31.0 + 2.0 * k as f64, lo))
+            .collect();
+        for w in t.windows(2) {
+            assert!(w[1] < w[0] + 1.5, "{lo}: {t:.1?}");
+        }
+    }
+}
+
+/// L7m: how much of a square of 49 points about a place is under water, and the lowest ground in it, m.
+fn shore(la: f64, lo: f64) -> (u32, f64) {
+    let a = &earth().atlas;
+    let lv = a.level_for(1200.0);
+    let oc = a.octaves_at(lv);
+    let (mut wet, mut low) = (0, f64::INFINITY);
+    for j in -3..=3 {
+        for i in -3..=3 {
+            let d = dir(la + f64::from(j) * 0.05, lo + f64::from(i) * 0.05);
+            let h = a.height_at(d, lv);
+            wet += u32::from(h < a.sea_stands_m(d, oc));
+            low = low.min(h);
+        }
+    }
+    (wet, low)
+}
+
+/// L7m: real low land stays above the sea. The 20 km heights are kept in steps of 19 m, and ground under half a step
+/// was stored as sea level itself, so detail drowned about half of every delta.
+#[test]
+fn real_low_land_stays_dry() {
+    for (name, la, lo) in [
+        ("Everglades", 25.5, -80.8),
+        ("Ganges delta", 22.5, 89.5),
+        ("Mekong delta", 10.0, 105.8),
+        ("Nile delta", 31.2, 31.0),
+        ("Jiangsu", 33.5, 120.3),
+    ] {
+        let (wet, low) = shore(la, lo);
+        assert!(wet == 0 && low >= 0.0, "{name}: {wet} of 49 wet, {low} m");
+    }
+}
+
+/// L7m: real dry land below sea level stays low, and stays dry; an inland sea stands at its own level.
+#[test]
+fn land_below_the_sea_is_low_and_dry() {
+    for (name, la, lo, below) in [
+        ("Dead Sea shore", 31.5, 35.5, -300.0),
+        ("Volga lowland", 46.0, 48.0, -15.0),
+        ("north Caspian lowland", 47.5, 49.0, -10.0),
+        ("Qattara", 29.8, 27.3, -60.0),
+        ("Lake Eyre", -28.5, 137.3, -8.0),
+        ("Salton trough", 33.2, -115.8, -30.0),
+    ] {
+        let (wet, low) = shore(la, lo);
+        assert!(wet == 0 && low < below, "{name}: {wet} of 49 wet, {low} m");
+    }
+    let a = &earth().atlas;
+    let lv = a.level_for(1200.0);
+    let stands = a.sea_stands_m(dir(42.0, 50.5), a.octaves_at(lv));
+    assert!(
+        (stands + 29.0).abs() < 2.0,
+        "the Caspian stands at {stands} m"
+    );
+    assert_eq!(shore(42.0, 50.5).0, 49);
+    assert_eq!(shore(30.0, -50.0).0, 49);
+}
+
+/// A world of the fixtures with this much sea of this liquid, surveyed on its generated ground.
+fn sea_world(label: &str, oceans: f64, liquid: &str, hours: f64) -> Survey {
+    let s = settings();
+    let mut b = fixtures()
+        .into_iter()
+        .find(|f| f.body.label == label)
+        .unwrap()
+        .body;
+    b.oceans = oceans;
+    b.sea_liquid = Some(liquid.into());
+    let opts = SurveyOptions {
+        rotation_hours: Some(hours),
+        ..Default::default()
+    };
+    ground_measured(
+        &s,
+        Level::Orbit,
+        &b,
+        &Seed::from_text("oc3"),
+        b.age_gyr,
+        &opts,
+        None,
+    )
+    .unwrap()
+}
+
+/// OC3: with no coast to turn a gyre, the sea runs right round the world with the wind: west in the trades, east under
+/// the westerlies (Marshall and others 2007 ran such an ocean and found the same). Whatever the sea is made of.
+#[test]
+fn a_world_that_is_all_sea_has_currents_right_round_it() {
+    for (label, liquid, hours) in [("Earth", "h2o", 23.93), ("Titan", "ch4", 382.7)] {
+        let sv = sea_world(label, 4.0, liquid, hours);
+        let ly = sv.atlas.layers().unwrap();
+        assert!(ly.currents.len() >= 6, "{label}: {}", ly.currents.len());
+        for l in &ly.currents {
+            assert_eq!(l.part, "round", "{label} {}", l.gyre);
+            let v = l.speed_m_s.unwrap();
+            assert!((1e-3..1.5).contains(&v.abs()), "{label} {} {v} m/s", l.gyre);
+            assert_eq!(v > 0.0, l.transport_m3_s > 0.0);
+            // Drawn the way it flows, once round, on the map.
+            let (a, b) = (l.points[0], l.points[l.points.len() - 1]);
+            assert_eq!(b[1] - a[1], if v > 0.0 { 360.0 } else { -360.0 });
+            assert!(l.points.iter().all(|p| p[0].abs() < 87.0));
+        }
+        let kc = &ly.climate.world.climate;
+        let why = kc.why.join(" ");
+        assert!(!why.contains("gyres"), "{label}: {why}");
+        assert!(why.contains("right round the world"), "{label}: {why}");
+        // The wind's own way at each line.
+        for l in &ly.currents {
+            let mid = l.points.iter().map(|p| p[0]).sum::<f64>() / l.points.len() as f64;
+            let push = kc.lerp(&kc.ocean.as_ref().unwrap().stress_n_m2, mid);
+            if push.abs() > 0.01 {
+                assert_eq!(push > 0.0, l.speed_m_s.unwrap() > 0.0, "{label} at {mid}");
+            }
+        }
+    }
+}
+
+/// OC3: the one place Earth's sea runs all the way round is south of Cape Horn, and there it runs east. Observed: 173 Sv
+/// at Drake Passage (Donohue and others 2016); ours is far weaker (fudge OC3-weak-southern-ring), so only its place and way
+/// are held.
+#[test]
+fn earths_southern_ocean_runs_east_round_antarctica() {
+    let ring: Vec<_> = layers()
+        .currents
+        .iter()
+        .filter(|l| l.part == "round" && l.points[0][0] < 0.0)
+        .collect();
+    assert_eq!(ring.len(), 1);
+    assert!(ring[0].speed_m_s.unwrap() > 0.0);
+    assert!(
+        (1.0e7..3.0e8).contains(&ring[0].transport_m3_s),
+        "{}",
+        ring[0].transport_m3_s
+    );
+    assert!(ring[0]
+        .points
+        .iter()
+        .all(|p| (-66.0..-54.0).contains(&p[0])));
+}
+
+/// OC3: the sea floor brakes a current with its ridges and turns it where the depth changes, and does less of both the
+/// deeper the sea is.
+#[test]
+fn the_sea_floor_brakes_and_turns_a_current_less_in_a_deep_sea() {
+    let sv = sea_world("Earth", 4.0, "h2o", 23.93);
+    let kc = &sv.atlas.layers().unwrap().climate.world.climate;
+    let cs = settings().climate;
+    let at =
+        |depth: f64, relief: f64| sse_climate::ocean::round_current(&cs, kc, 45.0, depth, relief);
+    let (flat, ridged) = (at(4000.0, 0.0).unwrap(), at(4000.0, 1000.0).unwrap());
+    assert!(
+        ridged.speed_m_s < 0.8 * flat.speed_m_s,
+        "{ridged:?} {flat:?}"
+    );
+    let kept = |d: f64| at(d, 1000.0).unwrap().speed_m_s / at(d, 0.0).unwrap().speed_m_s;
+    assert!(kept(40_000.0) > kept(4000.0) + 0.1);
+    // Over the same thousand-metre rise it swings toward the equator, further in the shallower sea.
+    let turned = |d: f64| {
+        let x = at(d, 1000.0).unwrap();
+        let q = sse_physics::run(
+            "sse.ocean.round_steering",
+            &[
+                45f64.to_radians(),
+                x.speed_m_s,
+                x.transport_m2_s,
+                d,
+                d - 1000.0,
+            ],
+        )
+        .unwrap()[0];
+        45.0 - q.to_degrees()
+    };
+    let (shallow, deep) = (turned(4000.0), turned(40_000.0));
+    assert!(
+        shallow > 1.0 && deep > 0.0 && deep < 0.5 * shallow,
+        "{shallow} {deep}"
+    );
+}

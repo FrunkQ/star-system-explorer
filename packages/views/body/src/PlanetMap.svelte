@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import { stormAt, stormMarks, stormName, type StormMark } from "../../../ui-contract/src/index.ts";
-  import { currentTone, MAP_OVERLAYS, poiOrder, poisFromLandmarks, poiWords, worldMapPixels, zoneColour, type ClimateSummary, type CurrentLine, type Globe, type Landmark, type MapOverlay, type PointOfInterest } from "../../../ui-contract/src/index.ts";
+  import { currentKinds, currentTone, MAP_OVERLAYS, poiOrder, poisFromLandmarks, poiWords, worldMapPixels, zoneColour, type ClimateSummary, type CurrentLine, type Globe, type Landmark, type MapOverlay, type PointOfInterest } from "../../../ui-contract/src/index.ts";
 
   let {
     globe,
@@ -97,7 +97,9 @@
     if (d) out.push(d);
     return out;
   }
-  const drawn = $derived(currents.filter((l) => l.points.length >= 2).map((l) => ({ l, tone: currentTone(l.warm_k), d: paths(l) })));
+  // A current right round the world is drawn in lengths of thirty degrees, an arrow at the end of each.
+  const lengths = (l: CurrentLine) => l.points.flatMap((_, i) => (i % 3 === 0 && i + 1 < l.points.length ? paths({ points: l.points.slice(i, i + 4) }) : []));
+  const drawn = $derived(currents.filter((l) => l.points.length >= 2).map((l) => ({ l, tone: currentTone(l.warm_k), d: l.part === "round" ? lengths(l) : paths(l) })));
 
   // Points: the notable ones (the remarkable, and every named landscape feature that is not a plain crater).
   const points = $derived.by(() => {
@@ -154,9 +156,10 @@
       </defs>
       {#each [-60, -30, 0, 30, 60] as la (la)}<line x1="0" x2={W} y1={y(la)} y2={y(la)} class={la === 0 ? "eq" : "grid"} />{/each}
       {#if has("currents")}
+        {#each drawn as c, i (`under-${i}`)}{#each c.d as d, k (k)}<path {d} class="under" />{/each}{/each}
         {#each drawn as c, i (c.l.gyre + c.l.part + i)}
           {#each c.d as d, k (k)}
-            <path {d} class="line {c.tone}" marker-end={k === c.d.length - 1 ? `url(#pm-cur-${c.tone})` : undefined} data-current={c.tone} data-part={c.l.part} />
+            <path {d} class="line {c.tone}" marker-end={c.l.part === "round" || k === c.d.length - 1 ? `url(#pm-cur-${c.tone})` : undefined} data-current={c.tone} data-part={c.l.part} />
           {/each}
         {/each}
       {/if}
@@ -200,7 +203,7 @@
       {#if drawn.some((c) => c.tone === "warm")}<span class="cur warm">warm current</span>{/if}
       {#if drawn.some((c) => c.tone === "cold")}<span class="cur cold">cold current</span>{/if}
       {#if drawn.some((c) => c.tone === "mild")}<span class="cur mild" title="Within a degree of the water round it">current near the water's own temperature</span>{/if}
-      <span class="muted">gyres driven by the wind; arrows show the flow</span>
+      <span class="muted">{currentKinds(drawn.map((c) => c.l))}</span>
     {/if}
     {#if has("zones") && zones?.areas.length}<span class="muted">Zones follow latitude and height: the climate has no longitude yet, so no monsoons or dry-summer coasts.</span>{/if}
   </figcaption>
@@ -261,6 +264,15 @@
     stroke-width: 1.4;
     stroke-linecap: round;
     stroke-linejoin: round;
+  }
+  /* A pale edge under each line, so a grey one still reads on dark sea. */
+  .under {
+    fill: none;
+    stroke: var(--sse-ground);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.6;
   }
   .line.warm,
   .head.warm {

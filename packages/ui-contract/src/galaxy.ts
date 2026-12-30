@@ -298,7 +298,8 @@ export interface GalaxyMark {
   strength: number;
   /** It falls by a factor e over this; null lasts for good. */
   fades_gyr: number | null;
-  /** A few numbers for its shape: r_kpc (closest approach), prograde (-1 to 1), speed_kms. */
+  /** A few numbers for its shape: r_kpc (closest approach), prograde (-1 to 1), speed_kms, and
+   * deg, the angle a warp or tilt tipped the disc by. */
   shape: Record<string, number>;
 }
 
