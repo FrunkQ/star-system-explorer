@@ -59,7 +59,7 @@
 
 <section class="about" aria-label="About this pack" data-about-pack={pack?.id ?? ""}>
   {#if !pack || !page || !foot}
-    <p class="none" data-about-none>No added pack has pages yet. Add a pack from <b>Packs</b>, and what it is and how it is used shows here.</p>
+    <p class="none" data-about-none>No pack has pages yet. Add one from <b>Packs</b>.</p>
   {:else}
     {#if shown.length > 1}
       <nav class="which" aria-label="Packs">
