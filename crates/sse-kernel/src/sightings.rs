@@ -223,10 +223,7 @@ pub(crate) fn stands(
             _ => None,
         };
         out.push(Stand {
-            name: match state.get(&system, "name") {
-                Some(Value::Text(t)) => Some(t.clone()),
-                _ => None,
-            },
+            name: crate::adopt::name_of(&state.facts, Some(&system)),
             star: slot.map(|(a, _)| a.to_string()),
             cell: st.cell_at(path.xyz(t), t),
             xyz_pc: path.xyz(t),

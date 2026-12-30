@@ -185,7 +185,11 @@ fn from_system(
     let mut sys = NavSystem {
         name: spec.name.clone(),
         star_name: star
-            .and_then(|v| v.text("name").or_else(|| v.text("v3.name")))
+            .and_then(|v| {
+                v.text("name.common")
+                    .or_else(|| v.text("name"))
+                    .or_else(|| v.text("v3.name"))
+            })
             .filter(|n| *n != spec.name)
             .map(str::to_string),
         star_mass_msun: spec.star_mass,
