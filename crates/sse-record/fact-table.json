@@ -184,6 +184,7 @@
     {"id": "observe.dressing.held.**", "shape": "flag", "stability": "internal", "describes": "a dressing held back from players (rule id and copy)"},
     {"id": "observe.except.**", "shape": "text", "stability": "internal", "describes": "a disclosure exception for one audience and field"},
     {"id": "observe.tag_tier.*", "shape": "text", "stability": "internal", "describes": "disclosure tier of one tag"},
+    {"id": "observe.told.**", "shape": "map", "stability": "internal", "describes": "a cover story: what one audience is told in place of one fact (told), and the thing whose showing ends it (until)"},
     {"id": "observe.view", "shape": "text", "stability": "internal", "describes": "default disclosure view"},
     {"id": "observe.view.*", "shape": "text", "stability": "internal", "describes": "disclosure view for one audience"},
     {"id": "observe.view.*.default", "shape": "text", "on": ["u"], "stability": "internal", "describes": "default view of one audience"},

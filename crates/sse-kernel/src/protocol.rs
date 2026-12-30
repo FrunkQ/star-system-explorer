@@ -20,6 +20,19 @@ pub struct RoleAudience {
     pub label: String,
 }
 
+/// What an audience is told in place of a fact (`set_known`), and the thing
+/// whose showing ends it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct ToldInstead {
+    #[ts(type = "unknown")]
+    pub value: serde_json::Value,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub until: Option<String>,
+}
+
 /// A text field where null (`Some(None)`) says something different from the
 /// field left out (`None`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -1221,7 +1234,11 @@ pub enum Request {
     /// (null drops it). `scope` is `this` (the default), `children` (the
     /// thing and everything under it that has its own setting) or
     /// `{list: [addresses]}`. `from_s` is when the news reaches them (later
-    /// waits on the campaign clock; earlier: known since). ONE
+    /// waits on the campaign clock; earlier: known since). `told` with a
+    /// `field` is a cover story (SV5): they are told its `value` in place of
+    /// the true one, unmarked, until the field is next set or, with `until`,
+    /// they hear of the thing at that address. What the table (`everyone`) is
+    /// told, every seat with no setting of its own is told. ONE
     /// `observe.grant` event, so one undo. GM only.
     #[op(
         trivial,
@@ -1242,6 +1259,9 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional, type = "unknown")]
         scope: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        told: Option<ToldInstead>,
         #[serde(default)]
         #[ts(optional)]
         from_s: Option<i64>,

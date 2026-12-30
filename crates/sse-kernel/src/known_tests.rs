@@ -377,3 +377,118 @@ fn a_role_the_table_has_now_gets_a_row_of_its_own() {
     );
     assert_eq!(r["code"], "bad_audience", "{r}");
 }
+
+/// Tarn's people as one audience's scene has them.
+fn people(k: &mut crate::Kernel, audience: &str, at: i64) -> serde_json::Value {
+    let r = send(
+        k,
+        serde_json::json!({"op":"scene","audience":audience,"scope":TARN,"at_s":at}),
+    );
+    let subjects = r["scene"]["subjects"].as_array().unwrap().clone();
+    let tarn = subjects.iter().find(|s| s["address"] == TARN);
+    tarn.and_then(|s| {
+        let facts = s["facts"].as_array().unwrap();
+        facts
+            .iter()
+            .find(|f| f["field"] == "settlements.population")
+    })
+    .cloned()
+    .unwrap_or_default()
+}
+
+/// SV5: what they are told stands in the true value's place, unmarked, for as
+/// long as the thing behind it is a secret, and the true value is never sent.
+#[test]
+fn a_cover_story_is_told_until_what_it_hides_is_shown() {
+    let mut k = kernel();
+    let f = "settlements.population";
+    set(
+        &mut k,
+        serde_json::json!({"address": TARN, "landmark": "known"}),
+    );
+    set(
+        &mut k,
+        serde_json::json!({"address": BASE, "landmark": "gm_only"}),
+    );
+    let plain = people(&mut k, T, 0);
+    assert_eq!(plain["value"], 31337);
+    let r = set(
+        &mut k,
+        serde_json::json!({"address": TARN, "field": f, "landmark": null,
+            "told": {"value": 40, "until": BASE}, "from_s": 100, "at_s": 100}),
+    );
+    // Dated: not before it was said, and the same shape as the true one.
+    assert_eq!(people(&mut k, T, 99), plain);
+    let mut like = plain.clone();
+    like["value"] = 40.into();
+    assert_eq!(people(&mut k, T, 100), like);
+    assert!(!wire(&mut k, 100).contains("31337"));
+    // The GM has the true one, and is told what the table is told.
+    assert_eq!(people(&mut k, "gm", 100)["value"], 31337);
+    let t = known(&mut k, TARN, None, 100);
+    assert_eq!(
+        t["cover"],
+        serde_json::json!([{"field": f, "told": "40", "value": 40, "set_for": T, "until": BASE}])
+    );
+    // It ends the moment the base is shown, with nothing more to do.
+    set(
+        &mut k,
+        serde_json::json!({"address": BASE, "landmark": "known", "from_s": 200, "at_s": 200}),
+    );
+    assert_eq!(people(&mut k, T, 199), like);
+    assert_eq!(people(&mut k, T, 200), plain);
+    assert_eq!(
+        known(&mut k, TARN, None, 200)["cover"],
+        serde_json::json!([])
+    );
+    // And Undo takes it back as if it had not been said.
+    let u = send(
+        &mut k,
+        serde_json::json!({"op": "undo_known", "undo": r["undo"], "at_s": 150}),
+    );
+    assert_eq!(u["type"], "known_set", "{u}");
+    assert_eq!(people(&mut k, T, 150), plain);
+}
+
+/// A cover for the table holds for a seat with no setting of its own, a
+/// field set by hand ends one, and a thing kept back tells no story.
+#[test]
+fn a_cover_for_the_table_gives_way_to_a_seats_own_setting() {
+    let mut k = kernel();
+    let f = "settlements.population";
+    let tell = serde_json::json!({"address": TARN, "field": f, "landmark": null,
+        "audience": T, "told": {"value": "a few"}});
+    for who in [T, "crew"] {
+        set(
+            &mut k,
+            serde_json::json!({"address": TARN, "landmark": "known", "audience": who}),
+        );
+    }
+    set(&mut k, tell.clone());
+    assert_eq!(people(&mut k, T, 0)["value"], "a few");
+    assert_eq!(people(&mut k, "crew", 0)["value"], "a few");
+    assert_eq!(known(&mut k, TARN, None, 0)["cover"][0]["set_for"], T);
+    set(
+        &mut k,
+        serde_json::json!({"address": TARN, "field": f, "landmark": "known", "audience": "crew"}),
+    );
+    assert_eq!(people(&mut k, "crew", 0)["value"], 31337);
+    assert_eq!(people(&mut k, T, 0)["value"], "a few");
+    set(
+        &mut k,
+        serde_json::json!({"address": TARN, "field": f, "landmark": null, "audience": T}),
+    );
+    assert_eq!(people(&mut k, T, 0)["value"], 31337);
+    set(&mut k, tell);
+    set(
+        &mut k,
+        serde_json::json!({"address": TARN, "landmark": "gm_only"}),
+    );
+    assert!(people(&mut k, T, 0).is_null());
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "set_known", "audience": T, "address": TARN, "landmark": null,
+            "told": {"value": 1}, "at_s": 0}),
+    );
+    assert_eq!(r["code"], "bad_field", "{r}");
+}

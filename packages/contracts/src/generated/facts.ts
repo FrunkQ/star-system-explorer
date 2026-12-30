@@ -375,6 +375,7 @@ export const FACT_FAMILIES = {
   "observe.dressing.held.**": { shape: "flag", stability: "internal", describes: "a dressing held back from players (rule id and copy)" },
   "observe.except.**": { shape: "text", stability: "internal", describes: "a disclosure exception for one audience and field" },
   "observe.tag_tier.*": { shape: "text", stability: "internal", describes: "disclosure tier of one tag" },
+  "observe.told.**": { shape: "map", stability: "internal", describes: "a cover story: what one audience is told in place of one fact (told), and the thing whose showing ends it (until)" },
   "observe.view.*": { shape: "text", stability: "internal", describes: "disclosure view for one audience" },
   "observe.view.*.default": { shape: "text", stability: "internal", describes: "default view of one audience" },
   "part.*.bay_door": { shape: "number", unit: "m", stability: "settling", describes: "one part's bay door" },

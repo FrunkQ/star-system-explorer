@@ -466,7 +466,7 @@ SV1: what each audience knows of `address` at `at_s` (absent: now): per audience
 
 ## `set_known`
 
-SV1: set what `audience` knows: a thing's landmark (`landmark` null takes its own grant back) or, with `field`, one field's exception (null drops it). `scope` is `this` (the default), `children` (the thing and everything under it that has its own setting) or `{list: [addresses]}`. `from_s` is when the news reaches them (later waits on the campaign clock; earlier: known since). ONE `observe.grant` event, so one undo. GM only.
+SV1: set what `audience` knows: a thing's landmark (`landmark` null takes its own grant back) or, with `field`, one field's exception (null drops it). `scope` is `this` (the default), `children` (the thing and everything under it that has its own setting) or `{list: [addresses]}`. `from_s` is when the news reaches them (later waits on the campaign clock; earlier: known since). `told` with a `field` is a cover story (SV5): they are told its `value` in place of the true one, unmarked, until the field is next set or, with `until`, they hear of the thing at that address. What the table (`everyone`) is told, every seat with no setting of its own is told. ONE `observe.grant` event, so one undo. GM only.
 
 - trivial, writes (shared); touches known, record; needs gm; settling
 - Answers: `known_set`
@@ -479,6 +479,7 @@ SV1: set what `audience` knows: a thing's landmark (`landmark` null takes its ow
 | `landmark` | text | optional |  |
 | `field` | text | optional |  |
 | `scope` | any JSON | optional |  |
+| `told` | ToldInstead | optional |  |
 | `from_s` | date (universe seconds) | optional |  |
 | `at_s` | date (universe seconds) | required |  |
 

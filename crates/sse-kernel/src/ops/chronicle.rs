@@ -949,6 +949,7 @@ impl Kernel {
                     address: a,
                     field: None,
                     to: Some(sse_observe::Landmark::GmOnly),
+                    told: None,
                 });
             }
         }
@@ -958,6 +959,7 @@ impl Kernel {
                     address: a,
                     field: Some(f.clone()),
                     to: Some(sse_observe::Landmark::GmOnly),
+                    told: None,
                 });
             }
         }
