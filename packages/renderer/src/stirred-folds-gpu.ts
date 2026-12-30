@@ -9,6 +9,7 @@
 
 import { ClampToEdgeWrapping, Color, DataTexture, FloatType, Mesh, MeshBasicNodeMaterial, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, RenderTarget, RGBAFormat, RGFormat, RedFormat, Scene, type WebGPURenderer } from "three/webgpu";
 import { Continue, Fn, If, Loop, abs, clamp, cross, dot, exp, float, floor, int, ivec2, length, max, min, screenCoordinate, select, texture, textureLoad, uniform, vec2, vec3, vec4 } from "three/tsl";
+import { slope5, smooth5 } from "./gpu-curves.ts";
 import { constant } from "../../ui-contract/src/index.ts";
 import { REACH_R } from "./stirred-carry.ts";
 import { MOST_HOLDS, TURNER_TEXELS, type FoldPack, type Folds } from "./stirred-folds.ts";
@@ -135,9 +136,9 @@ function foldsProgram() {
   const rowRate = (lat: N): N => zonal(lat).div(A.mul(max(sinCos(lat.div(DEG)).y, 1e-6))).mul(DEG);
   /** A Gaussian vortex's turn rate at x of its radii (stirred-folds.ts `turnRate`). */
   const turnRate = (q: N, r: N, x: N): N => {
-    const t = clamp(float(REACH_R).sub(x).div(0.5), 0, 1).toVar();
-    const w = t.mul(t).mul(t).mul(float(10).add(t.mul(t.mul(6).sub(15))));
-    const dwNeg = t.mul(t).mul(float(1).sub(t)).mul(float(1).sub(t)).mul(30 / 0.5);
+    const t = float(REACH_R).sub(x).div(0.5).toVar();
+    const w = smooth5(t);
+    const dwNeg = slope5(t).mul(30 / 0.5);
     const ex = exp(float(0.5).mul(float(1).sub(x.mul(x)))).toVar();
     const v = q.mul(ex).div(r).mul(x.mul(w).add(dwNeg));
     return select(x.lessThan(1e-6), q.mul(ex).mul(w).div(r.mul(r)).negate(), v.negate().div(x.mul(r)));
