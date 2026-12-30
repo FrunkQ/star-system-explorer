@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { redoEdit, undoEdit } from "../src/edit.ts";
+import { editedAt, redoEdit, undoEdit } from "../src/edit.ts";
 import { applyEdits } from "../src/derivation.ts";
 import { Session } from "../src/session.ts";
 import { gmSeat } from "../src/seat.ts";
@@ -108,8 +108,8 @@ test("a real world, its moon, its star and the system are renamed, undone and do
     assert.equal(await listed(), SOL_TITLE);
     // Named the other way (Orac's `rename` types a common name), every reader agrees and the card types over that one.
     const mars = first.subjects.find((y) => y.label === "Mars")!.address;
-    assert.equal((await s.send({ kind: "rename", address: mars, layer: "common", text: "Ares", at_yr: ws.now_yr })).status, "applied");
-    assert.equal((await s.send({ kind: "rename", address: sys, layer: "common", text: "Hearth", at_yr: ws.now_yr })).status, "applied");
+    assert.equal((await s.send({ kind: "rename", address: mars, layer: "common", text: "Ares", at_yr: editedAt(ws) })).status, "applied");
+    assert.equal((await s.send({ kind: "rename", address: sys, layer: "common", text: "Hearth", at_yr: editedAt(ws) })).status, "applied");
     assert.equal(await listed(), "Hearth");
     const line = (await scene()).subjects.find((y) => y.address === mars)!.facts[0]!;
     assert.equal(line.value, "Ares");
@@ -117,7 +117,7 @@ test("a real world, its moon, its star and the system are renamed, undone and do
     assert.equal((await scene()).subjects.find((y) => y.address === mars)!.label, "Red Hills");
     // A thing nobody named: Undo takes the name away again.
     const own = "u:k/sys:9/body:1";
-    for (const [field, value] of [["body.mass", 6e24], ["orbit.semi_major_axis", 1.5e11]] as const) assert.equal((await s.send({ kind: "set_value", address: own, field, value, at_yr: ws.now_yr })).status, "applied");
+    for (const [field, value] of [["body.mass", 6e24], ["orbit.semi_major_axis", 1.5e11]] as const) assert.equal((await s.send({ kind: "set_value", address: own, field, value, at_yr: editedAt(ws) })).status, "applied");
     const nine = async () => {
       const r = await s.resolvedSystem("u:k/sys:9");
       assert.ok(r.ok);
