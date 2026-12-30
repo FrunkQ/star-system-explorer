@@ -5,7 +5,7 @@
 // out in its own vertex from a hash and the time. A Titan rain falls slowly in fat drops because its numbers say so.
 //
 // One TSL source for WebGPU and WebGL2. Everything is camera-relative, as in gpu-surface.ts.
-import { ClampToEdgeWrapping, DataTexture, DataUtils, DoubleSide, Group, HalfFloatType, InstancedBufferGeometry, BufferAttribute, LinearFilter, LinearMipmapLinearFilter, Mesh, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, Vector3, type BufferGeometry } from "three";
+import { ClampToEdgeWrapping, DataTexture, DataUtils, DoubleSide, Group, HalfFloatType, InstancedBufferGeometry, BufferAttribute, LinearFilter, LinearMipmapLinearFilter, Mesh, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, Vector3, Vector4, type BufferGeometry } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { Fn, If, abs, clamp, cross, dot, exp, float, floor, fract, hash, instanceIndex, length, max, min, mix, normalize, pow, select, smoothstep, sqrt, step, texture, uniform, uv, varying, vec2, vec3, vec4, positionLocal } from "three/tsl";
 import type { FlashAsk } from "../../ui-contract/src/index.ts";
@@ -13,7 +13,7 @@ import { tableUv, type AirTables } from "./air-tables.ts";
 import { createFlash } from "./gpu-flash.ts";
 import { fresnelNode } from "./sea-node.ts";
 import { PATCH_N, type CloudPatch } from "./ground-cloud-patch.ts";
-import { LUMP_HAIR, cloudLetsThrough, SOAK_PER_DEPTH, DECK_EDGE, DECK_N, UNDER_N, deckDrift, deckRepeats, deckTable, FILM_INDEX_UNKNOWN, landing, shellsAt, SHELLS, splashLasts, STREAK_S, wetness, type GroundWeather, type UnderDeck } from "./ground-weather.ts";
+import { LUMP_HAIR, cloudLetsThrough, SOAK_PER_DEPTH, DECK_EDGE, DECK_LAID, DECK_N, UNDER_N, deckDrift, deckRepeats, deckTable, FILM_INDEX_UNKNOWN, landing, shellsAt, SHELLS, splashLasts, STREAK_S, wetness, type GroundWeather, type UnderDeck } from "./ground-weather.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -157,7 +157,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
   const underRows = new Float32Array(UNDER_N * 2 * 4);
   const underUv = tableUv("under");
   const uPer = uniform(1e-4); // pattern repeats a metre
-  const uDrift = uniform(new Vector2(0, 0));
+  const uDrift = uniform(new Vector4(0, 0, 0, 0)); // of each laying (`DECK_LAID`)
   const uFine = uniform(new Vector3(1e-3, 0, 0)); // the underside's own lumps: repeats a metre, and their drift
   const uBroad = uniform(new Vector3(1e-5, 0, 0)); // the tops' broad pattern: repeats a metre, and its drift
   const uDay = uniform(new Vector3(0, 0, 0)); // light on level ground under a clear sky
@@ -181,10 +181,21 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     const at = xy.mul(float(0.5).div(sqrt(max(length(xy), float(1)).mul(uReach)))).add(0.5);
     return mix(vec2(uCover, uDepth), texture(patchTex, at).level(float(0)).xy, uPatched);
   };
+  /** One laying of the pattern (`DECK_LAID`) at a point of the site's plane, `finer` times finer. */
+  const strand = (xy: N, i: 0 | 1, finer: number, lod?: N): N => {
+    const [c, s] = DECK_LAID[i];
+    const at = vec2(xy.x.mul(c).sub(xy.y.mul(s)), xy.x.mul(s).add(xy.y.mul(c))).mul(uPer.mul(finer)).add((i ? uDrift.zw : uDrift.xy).mul(finer));
+    return lod === undefined ? texture(deckTex, at).x : texture(deckTex, at).level(lod).x;
+  };
+  /** Both layings, as evenly spread as one (ground-weather.ts `evenly`), so no repeat shows. */
+  const woven = (xy: N, finer: number, lod?: N): N => {
+    const sum: N = strand(xy, 0, finer, lod).add(strand(xy, 1, finer, lod)).toVar();
+    const past: N = float(2).sub(sum);
+    return select(sum.lessThan(1), sum.mul(sum).mul(0.5), float(1).sub(past.mul(past).mul(0.5)));
+  };
   /** How much cloud stands over a point of the site's plane, 0 to 1, where `share` of the ground round it is covered. */
   const cloudAt = (xy: N, share: N, lod?: N): N => {
-    const at = xy.mul(uPer).add(uDrift);
-    const x: N = lod === undefined ? texture(deckTex, at).x : texture(deckTex, at).level(lod).x;
+    const x: N = woven(xy, 1, lod);
     // `lumpEdge` (ground-weather.ts): the edge no wider than leaves the share as given.
     const half = max(min(float(DECK_EDGE), min(share, float(1).sub(share))), float(LUMP_HAIR));
     const e = float(1 + LUMP_HAIR).sub(share.mul(1 + 2 * LUMP_HAIR));
@@ -260,14 +271,14 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     const below = uDay.mul(uBelow).mul(9 / (7 * Math.PI)).mul(abs(d.z).mul(2).add(1).div(3)).mul(mix(float(1.3), float(0.66), mix(float(0.5), thick, smoothstep(float(0.02), float(0.2), abs(d.z)))));
     // Tops stand to different heights: the tall ones bright, the gaps between them in shade (fudge register, WX1-deck).
     // A broad pattern laid across the fine one at an angle, so no repeat shows from orbit; lost toward the horizon.
-    const fineHeads: N = texture(deckTex, xy.mul(uPer.mul(TOPS_FINER)).add(uDrift.mul(TOPS_FINER))).x;
+    const fineHeads: N = woven(xy, TOPS_FINER);
     const askew = vec2(xy.x.mul(ASKEW[0]).sub(xy.y.mul(ASKEW[1])), xy.x.mul(ASKEW[1]).add(xy.y.mul(ASKEW[0])));
     const broad: N = texture(deckTex, askew.mul(uBroad.x).add(vec2(uBroad.y, uBroad.z))).x;
     const heads: N = smoothstep(float(0.25), float(0.75), fineHeads.mul(0.4).add(broad.mul(0.6)));
     // The lumps on the lumps, for an eye close over the tops: from farther off they are too small to see and even out.
     const finer: N = TOPS_FINEST.reduce((sum: N, k) => {
       const n = TOPS_FINER * k;
-      const x: N = texture(deckTex, xy.mul(uPer.mul(n)).add(uDrift.mul(n))).x;
+      const x: N = strand(xy, 0, n);
       return sum.add(x.sub(0.5).mul(k ** (-1 / 3)).mul(smoothstep(float(SMOOTHED_M[0]), float(SMOOTHED_M[1]), float(1).div(uPer.mul(n * LUMPS_PER_REPEAT)))));
     }, float(0));
     const near = smoothstep(float(0.02), float(0.25), steep).mul(float(1).sub(smoothstep(float(1e5), float(3.5e5), from)));

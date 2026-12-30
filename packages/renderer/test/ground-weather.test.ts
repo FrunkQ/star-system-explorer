@@ -1,7 +1,7 @@
 // The weather over the ground view (WX1): the kernel's cloud and falling drops as the shaders take them.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { airUnderDeck, cloudLetsThrough, cloudOverhead, lumpEdge, deckExposure, deckMeter, deckPattern, deckSeen, DECK_N, groundWeather, landing, pastDrops, shellsAt, SHELLS, splashLasts, underDeck, UNDER_N, wetAlbedo, wetness, type FallsHere, shellPath } from "../src/ground-weather.ts";
+import { airUnderDeck, deckAt, deckDrift, cloudLetsThrough, cloudOverhead, lumpEdge, deckExposure, deckMeter, deckPattern, deckSeen, DECK_LAID, DECK_N, groundWeather, landing, pastDrops, shellsAt, SHELLS, splashLasts, underDeck, UNDER_N, wetAlbedo, wetness, type FallsHere, shellPath } from "../src/ground-weather.ts";
 import { adaptedExposureView, groundAir, skyOnGround, sunLux, sunThrough, type ViewSample } from "../src/ground-air.ts";
 import { patchAt, type CloudPatch } from "../src/ground-cloud-patch.ts";
 import type { PlaceWeather } from "../../ui-contract/src/index.ts";
@@ -89,6 +89,26 @@ test("the pattern covers the share of sky asked for, and stands over the site fi
   const p = deckPattern();
   assert.equal(p[0], 255);
   for (const c of [0.2, 0.5, 0.8]) assert.ok(Math.abs(p.reduce((n, v) => n + (v / 255 > 1 - c ? 1 : 0), 0) / DECK_N ** 2 - c) < 0.01, `cover ${c}`);
+});
+
+test("laid twice, the pattern keeps the share of sky and never repeats", () => {
+  const still = [0, 0, 0, 0];
+  assert.ok(deckAt(0, 0, still) > 0.98, "the site itself is under cloud");
+  // Points all over some 300 repeats, stepped by two odd parts of one.
+  const at = Array.from({ length: 40000 }, (_, i) => [i * 0.7548776662, i * 0.5698402910] as const);
+  const v = at.map(([x, y]) => deckAt(x % 311, y % 307, still));
+  for (const c of [0.2, 0.5, 0.8]) assert.ok(Math.abs(v.filter((x) => x > 1 - c).length / v.length - c) < 0.02, `cover ${c}`);
+  // One repeat on, whichever way, the sky is another sky: as unlike as two places taken at random (their correlation under a half).
+  const alike = (dx: number, dy: number) => {
+    let sum = 0;
+    for (let i = 0; i < 4000; i++) sum += (v[i]! - 0.5) * (deckAt((at[i]![0] % 311) + dx, (at[i]![1] % 307) + dy, still) - 0.5);
+    return sum / 4000 / (1 / 12);
+  };
+  assert.ok(alike(0, 0) > 0.95);
+  for (let k = 1; k <= 3; k++) for (const [c, s] of DECK_LAID) for (const [x, y] of [[c, -s], [s, c]] as const) assert.ok(alike((k * x) / (c * c + s * s), (k * y) / (c * c + s * s)) < 0.75, `${k} repeats on`);
+  // The wind carries both alike: what stood over the site stands downwind of it later.
+  const [wind, t, per] = [[7, -3] as const, 5000, 1 / 20000];
+  assert.ok(deckAt(wind[0] * t * per, wind[1] * t * per, deckDrift(wind, t, per)) > 0.98);
 });
 
 test("the drops fall and drift at their own speed, wrapping in their box", () => {

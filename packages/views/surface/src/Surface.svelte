@@ -2903,7 +2903,7 @@
       const g = patchPoint(wide, x, y);
       return Math.max(Math.abs(x), Math.abs(y)) < FAR_HALF + wide.step_m ? { ...g, z: g.z - 300 } : g;
     }) });
-    return [laid("wide", wide.n, ["true", "3d"]), laid("wide-lines", 49, ["wireframe"])];
+    return [{ ...laid("wide", wide.n, ["true", "3d"]), sheet: wide.step_m }, laid("wide-lines", 49, ["wireframe"])];
   }
   /** The length of the rocket stood on a pad here, metres: its pad's ground is cleared by it. */
   const padRocket = $derived(takeoff.standing && shipsPack ? (takeoff.rocket(shipsPack.palette)?.flown.length_m ?? 0) : 0);

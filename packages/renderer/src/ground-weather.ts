@@ -314,7 +314,7 @@ export function deckMeter(ga: GroundAir, w: GroundWeather | null, sun: readonly 
   const opened = Math.max(share, 1e-12) ** (1 - risen);
   const under = (z: number) => 1 - smooth(deck.base_m, deck.top_m, z);
   const per = deckRepeats(deck);
-  const [du, dv] = deckDrift(w!.wind, time_s, per);
+  const drift = deckDrift(w!.wind, time_s, per);
   const up = Math.max(sun_z, 0.05);
   const ground: DeckMeter["ground"] = {
     sun(x, y, z) {
@@ -322,7 +322,7 @@ export function deckMeter(ga: GroundAir, w: GroundWeather | null, sun: readonly 
       const [cx, cy] = [x + sun[0]! * reach, y + sun[1]! * reach];
       const [cover, depth] = deck.patch ? patchAt(deck.patch, cx, cy) : [deck.cover, deck.optical_depth];
       const { from, to } = lumpEdge(cover);
-      const cloud = smooth(from, to, patternAt(cx * per + du, cy * per + dv));
+      const cloud = smooth(from, to, deckAt(cx * per, cy * per, drift));
       return (1 - cloud * under(z) * (1 - Math.exp(-depth / up))) / opened;
     },
     sky: (clear, z) => (clear + (day * air.ground[1] - clear) * deck.cover * under(z)) / opened,
@@ -430,8 +430,17 @@ export function cloudOverhead(w: GroundWeather | null): number {
 }
 /** Pattern repeats a metre for a deck. */
 export const deckRepeats = (d: Pick<CloudDeck, "base_m" | "top_m">): number => 1 / (DECK_REPEATS * Math.max(200, d.top_m - d.base_m));
-/** How far the wind has carried a pattern of `per` repeats a metre by a time, in repeats, 0 to 1 each way. */
-export const deckDrift = (wind: readonly [number, number], time_s: number, per: number): [number, number] => [wrap01(-wind[0] * time_s * per), wrap01(-wind[1] * time_s * per)];
+/**
+ * The pattern is laid over the sky twice, each time turned by this cosine and sine (they carry a scale too, of 1 and
+ * 0.78), and the two are taken together (`evenly`): their repeats fall in step nowhere. Laid once, it showed as a woven
+ * cloth from 11 km up (30 Dec 2026). The turns keep both off north and east, where a row of them would point down a view.
+ */
+export const DECK_LAID = [[Math.cos(0.37), Math.sin(0.37)], [0.78 * Math.cos(2.5), 0.78 * Math.sin(2.5)]] as const;
+/** The share of the sky where two patterns laid at random, each spread evenly from 0 to 1, add up to less than `sum`: spread evenly again, so the cover holds. */
+export const evenly = (sum: number): number => (sum < 1 ? (sum * sum) / 2 : 1 - ((2 - sum) * (2 - sum)) / 2);
+/** How far the wind has carried each laying of a pattern of `per` repeats a metre by a time, in repeats, 0 to 1 each way. */
+export const deckDrift = (wind: readonly [number, number], time_s: number, per: number): [number, number, number, number] =>
+  DECK_LAID.flatMap(([c, s]) => [wrap01(-(wind[0] * c - wind[1] * s) * time_s * per), wrap01(-(wind[0] * s + wind[1] * c) * time_s * per)]) as [number, number, number, number];
 
 /**
  * The share of a lamp's own light that reaches an eye straight, past the drops under the deck: what they scatter is
@@ -451,6 +460,8 @@ export const deckTable = (): Uint8Array => (laid ??= deckPattern());
 /** The shadow reads the pattern at its third size (gpu-weather.ts `sunShare`): four texels a side made one. */
 const SHADE_N = DECK_N / 4;
 let shade: Float32Array | null = null;
+/** Both layings of the pattern at a place, in repeats (gpu-weather.ts `woven`, the same sum). */
+export const deckAt = (x: number, y: number, drift: readonly number[]): number => evenly(DECK_LAID.reduce((sum, [c, s], i) => sum + patternAt(x * c - y * s + drift[2 * i]!, x * s + y * c + drift[2 * i + 1]!), 0));
 function patternAt(u: number, v: number): number {
   if (!shade) {
     const t = deckTable();
