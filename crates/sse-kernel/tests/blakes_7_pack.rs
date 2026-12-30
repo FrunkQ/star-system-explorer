@@ -48,4 +48,25 @@ fn the_liberator_is_summed() {
     assert_eq!(rec["sustained"], false, "{rec}");
     let why = s["short_burns"].as_str().unwrap();
     assert!(why.contains("radiator and it has 0"), "{why}");
+    // The voyage planner's Liberator is this same ship.
+    let other = &pack["provides"]["other"];
+    let nav = &other["nav_ships"]["ships"]["fan.blakes-7.liberator"];
+    let dry = s["totals"]["dry_t"].as_f64().unwrap();
+    let wet = dry + s["totals"]["propellant_t"].as_f64().unwrap();
+    for (what, sum) in [("dry_t", dry), ("wet_t", wet), ("accel_g", g)] {
+        let said = nav[what].as_f64().unwrap();
+        assert!(
+            (said / sum - 1.0).abs() < 0.01,
+            "{what} {said}, her parts say {sum}"
+        );
+    }
+    // Standard by Twelve, her safe top, is 30,000 times light; a Federation ship at Time Distort 10 has under half of it.
+    let rule = |i: usize| -> sse_nav::ftl::FtlRule {
+        serde_json::from_value(other["ftl_rules"][i].clone()).unwrap()
+    };
+    let rating = nav["ftl"]["rating"].as_f64().unwrap();
+    assert_eq!(nav["ftl"]["rule"], "fan.blakes-7.standard-by");
+    let c = |i: usize, r: f64| rule(i).times_light(r).unwrap();
+    assert!((c(0, rating) - 30000.0).abs() < 1e-6, "{}", c(0, rating));
+    assert!((c(1, 10.0) - 12500.0).abs() < 1e-6, "{}", c(1, 10.0));
 }
