@@ -143,3 +143,7 @@ A look by day on the PC showed a hard white line along the horizon. Since "thin 
 The same pictures showed a step across the sky, high over the horizon, from an eye far up: the dome held the sky at its level row down to 0.6 degrees under level and then jumped to the true one. It is held only at the last row that passes over the ground for the eye's height (`ground-air.ts` `skyRow`).
 
 Seen in software drawing on Samsa VI by day at 62 and 30 km. Not yet seen on the PC's card, nor over thin cloud from low down, where the PC saw the widest band.
+
+## Broken lines on the green screen (30 Dec 2026)
+
+On the held green screen at 4K the ground's lines broke into dots in a valley's floor: the coarser level's flat faces ran on under the finer level's rim at the same height and stood over its lines. They now fall under the rim as True's do (PR 1482's `RIM_FALLS`), by their own wider cell. Seen broken before and whole after in software drawing at one moment of the landing; the PC's card has still to be looked at.

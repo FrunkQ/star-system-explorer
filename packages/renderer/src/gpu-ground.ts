@@ -711,9 +711,10 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const mid = placeAt(k, vec2(t4.x.add(t4.z).mul(0.5), t4.y.add(t4.w).mul(0.5)));
       // One cell of it runs on under the finer level's rim, falling away from it. The rim has a corner in the middle of each
       // of this level's edges, and rounding there left single pixels to neither: dashed pale lines over a lawn, sky seen
-      // through the ground (RTX 4070, 30 Dec 2026).
+      // through the ground (RTX 4070, 30 Dec 2026). Flat's faces fall too: level with the rim they stood over the finer
+      // level's own lines in a valley's floor, which broke into dots there (the same card, the same day).
       const past = d.x.greaterThan(t4.x.add(0.5)).and(d.x.lessThan(t4.z.sub(0.5))).and(d.y.greaterThan(t4.y.add(0.5))).and(d.y.lessThan(t4.w.sub(0.5)));
-      const laid = kind === "true" ? z.sub(select(past, s0.mul(RIM_FALLS), float(0))) : z;
+      const laid = kind === "wire" ? z : z.sub(select(past, s0.mul(uStep).mul(RIM_FALLS), float(0)));
       return select(inner, vec3(mid, laid), vec3(xy, laid));
     })();
     if (kind === "wire") ((m.vertexNode = light.lineAt(vNormal)), (m.depthNode = light.lineDepth(vNormal)));
