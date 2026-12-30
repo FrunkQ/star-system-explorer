@@ -572,14 +572,12 @@ too readily. The cause is that hot gas is spread like an isothermal ball (fudge 
 - **What it shows.** Discs swing about while young and settle: ten billion years ago the axis lay 11 to 142 degrees from today's; three billion
   years ago it was within 5 for nine of twelve galaxies, and 10, 25 and 133 for the other three. The last pass of a heavy companion goes round with the disc in 15 of 15.
   80% is seen for Milky Way sized galaxies and their biggest merger (Bell et al. 2026), so ours line up a little too well.
-- The Milky Way swings by 14 ± 2 degrees a billion years now (Thomas et al. 2026, a preprint). Not compared yet: a check for the Milky Way's own history.
 - **Marks** for a warp and a tilt carry degrees, and the picture bends by them.
 
 **How it is grown.** The axis hangs on the companions and their orbits hang on the axis. A first guess from what fell in grows the galaxy
 once; its books turn the frame; it is grown again. The first guess is off by about 35 degrees at the middle galaxy (fudge F47).
 
-**Limits.** A companion's own spin is still a draw. Marks take the way they point from the galaxy's address, not from the orbit. The fixed Milky Way
-keeps its axis still until its history is built.
+**Limits.** A companion's own spin is still a draw. Marks take the way they point from the galaxy's address, not from the orbit.
 
 **A slip caught by the recorded answers.** Every galaxy grown alone had moved by one part in 8,000. A rule for caught companions
 also touched galaxies nobody had caught. With that put right no galaxy grown alone moves by a bit.
@@ -593,6 +591,50 @@ also touched galaxies nobody had caught. With that put right no galaxy grown alo
 
 **Recorded answers that moved.** Galaxies fed by companions, and through home's galaxy everything placed in it: which star a system is set on, its
 neighbours, voyages, the sky, supernovae and the galaxy's own chart, tails and turning. No answer about a world itself moved.
+
+## GH7: the Milky Way's own history
+
+Kruijssen et al. (2020) gave the five biggest galaxies it swallowed, with dates and masses. Those were in already; now they come in the way they are measured
+to have, and the two big ones still to be seen are where they are seen.
+
+**What is known** (`came` in the Milky Way's row; sources beside it).
+
+| Companion | Known from | Given |
+|---|---|---|
+| Kraken | no direction is known | drawn |
+| Gaia-Enceladus | its stars | backwards, 15° from the plane; round 0.5; as fast as a circle at the halo's edge |
+| Helmi streams | their turning | leans 58° |
+| Sequoia | its stars | backwards, 150° |
+| Sagittarius | seen | its place and motion today |
+| Large Magellanic Cloud | seen | its place and motion today; fell in 1.1 billion years ago |
+
+**Seen ones** (`came.rs`). The path is found that ends where the galaxy is, with drag and stripping on the way. The plane is exact. What is looked for is
+how fast and how round it came in. The pack holds an earlier answer to start from, which only saves time. The Large Cloud ends within 1% of its place,
+Sagittarius within about a tenth, after four close passes.
+
+**The unknown ones are drawn to fit.** The known orbits are measured against today's disc, and Gaia-Enceladus and Sequoia are heavy and backwards. Drawing the
+small ones freely left the disc 130° over. So their directions are drawn given that all together make the disc that is there: each keeps its own draw, pulled toward
+the disc's side by one shared strength (Fisher 1953; the idea is Hoffman and Ribak's, 1991). Two in three then go round with the disc.
+
+**What comes out**, in six universes, nothing tuned. Disc 2.70 to 2.78 kpc (2.6 ± 0.5), stars 5.0 to 5.4e10 M☉ (5), 1.5 to 1.8 a year (1.65), gas 1.3 to 1.5e10. The disc leaned
+14 to 46° ten billion years ago and has stood within 2° for the last three. Gaia-Enceladus is torn apart seven billion years ago in all six.
+
+**Recorded answers that moved.** Only what stands in the Milky Way: which star a system is set on and its neighbours, a birthplace's metals, the sky, supernovae, voyages. No other
+galaxy, and no answer about a world itself.
+
+**Limits.**
+- Its gas turns by the spin in its row, so its disc keeps its measured size; only its direction comes from what fell in. Left to the companions alone the disc would be 3.2 to 4.1 kpc,
+  usual for its mass (fudge `GH7-size-as-measured`).
+- The Small Magellanic Cloud is not in. It goes round the Large one, and a companion of a companion has no orbit of its own here. Alone, it cannot be made to move as slowly as it does.
+- The disc swings by 14 ± 2 degrees a billion years now (Thomas et al. 2026, a preprint). Ours has moved about 1 in the last half billion. The pull of the Large Cloud on the disc is counted;
+  the dark halo it drags out of shape is not, which I suspect is the rest (fudge `GH7-disc-swings-too-little`).
+- Gaia-Enceladus takes two billion years to be torn apart. Its debris is usually dated at 8 to 11 billion years ago.
+- The Large Cloud's halo counts as part of the Milky Way's from the day it falls in, as for every companion, so the Milky Way's dark matter reads 1.0e12 M☉, not 0.9.
+- Sagittarius still holds about 7e8 M☉ of stars, and about 1e8 is measured, so it is drawn too bright. Four close passes strip its dark matter to a hundredth and its stars by under a half.
+- Helmi's galaxy lives on in two of the six and Sequoia in one: how round they came in is drawn.
+
+Found by the browser walks: Voyages chose its first star from where the stars stood at the start of the frame, and the planner flies from where they stand now, 0.09 Myr on. With the new
+stars near home the chosen star's neighbour had gone from 1.3 to 2.1 pc, out of a Jump-2 ship's reach, so no voyage was charted. The page now reads the stars at the planner's own time.
 
 ## Found on the way, owed
 - Nothing left from AM2 but the faults above.
