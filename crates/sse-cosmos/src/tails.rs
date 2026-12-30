@@ -105,6 +105,17 @@ pub struct Own {
     pub gas_msun: f64,
     /// Its gas disc's scale over its stars'.
     pub gas_scale: f64,
+    /// The share of that gas it still had at dates after, on the galaxy's
+    /// clock (AM6).
+    pub gas_left: Vec<(f64, f64)>,
+}
+
+impl Own {
+    /// The gas it still had at a date, solar masses.
+    pub fn gas_at(&self, t: f64) -> f64 {
+        let k = self.gas_left.partition_point(|x| x.0 <= t);
+        self.gas_msun * self.gas_left.get(k.max(1) - 1).map_or(1.0, |x| x.1)
+    }
 }
 
 impl PartialEq for Own {
@@ -141,7 +152,6 @@ pub fn with_own(
     c: &Cosmology,
     gp: &GalaxyParams,
     op: &OrbitParams,
-    seed: Seed,
 ) {
     for s in sats {
         let same = |m: &&Member| m.progenitor.address == s.from;
@@ -151,22 +161,22 @@ pub fn with_own(
         if mb.progenitor.psi < HEAVY_PSI {
             continue;
         }
-        let Ok(address) = s.from.parse::<Address>() else {
-            continue;
-        };
         let Some(fell) = s.fate.track.first().map(|t| t.0) else {
             continue;
         };
-        let then = state_at(&mb.galaxy, fell);
+        let then = mb.fell();
+        let since = mb.galaxy.history.iter().filter(|x| x.date() > then.date());
+        let left = |x: &crate::galaxy::GalaxyState| (x.date(), x.gas / then.gas.max(1.0));
         // Its stars as the rest of its story counts them.
         let brought = s.births.iter().map(|b| b.stars).sum::<f64>();
         s.own = Some(Own {
             pull: Host::new(c, gp, &mb.halo, &mb.galaxy, fell, fell, op),
-            spin: lean(seed, &address),
+            spin: mb.spin,
             disc_kpc: then.disc_kpc,
             stars_msun: brought * (1.0 - then.bulge / then.stars.max(1.0)).max(0.0),
             gas_msun: then.gas,
             gas_scale: then.gas_scale(gp.structure.gas_scale_factor),
+            gas_left: std::iter::once(then).chain(since).map(left).collect(),
         });
     }
 }
@@ -224,7 +234,7 @@ pub(crate) fn far(a: [f64; 3], b: [f64; 3]) -> f64 {
 }
 
 // plumbing: vectors.
-fn unit(a: [f64; 3]) -> [f64; 3] {
+pub(crate) fn unit(a: [f64; 3]) -> [f64; 3] {
     let l = m::sqrt(dot(a, a)).max(1.0e-300);
     a.map(|c| c / l)
 }
@@ -331,7 +341,7 @@ fn run(
     let axis = if arriving {
         p.own.spin
     } else {
-        [0.0, 0.0, 1.0]
+        p.host.axis.at(pass)
     };
     let aside = if axis[2].abs() < 0.9 {
         [0.0, 0.0, 1.0]
@@ -458,12 +468,7 @@ fn sheet(
     let (scale, stars, gas, gas_scale) = if arriving {
         // What it still holds as the sheet starts: the rest are its strands'.
         let (o, kept) = (p.own, p.fate.bound_at(from)?.1);
-        (
-            o.disc_kpc,
-            o.stars_msun * kept,
-            o.gas_msun * kept,
-            o.gas_scale,
-        )
+        (o.disc_kpc, o.stars_msun * kept, o.gas_at(from), o.gas_scale)
     } else {
         let stars = (then.stars - then.bulge).max(0.0);
         (then.disc_kpc, stars, then.gas, p.own.gas_scale)
@@ -565,7 +570,7 @@ fn sheet(
         spin: if arriving {
             p.own.spin
         } else {
-            [0.0, 0.0, 1.0]
+            p.host.axis.at(q.date())
         },
         prograde: if arriving {
             let (x, v) = p.companion(q.date());
