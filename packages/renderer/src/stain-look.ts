@@ -11,7 +11,7 @@ import { grainAlbedo, indexAt, indexTableOf, layerReflectance, seenColour } from
 import { bandsOf, GROUND_BANDS_NM, type ReflectanceTable } from "./ground-optics.ts";
 import type { Prepared } from "./surface.ts";
 import type { SurfaceTile } from "../../ui-contract/src/index.ts";
-import { bareColour, plantsLeave } from "../../ui-contract/src/index.ts";
+import { bareColour, drain, plantsLeave } from "../../ui-contract/src/index.ts";
 
 /**
  * A stain's grain size, µm, for a row whose optics are intrinsic (a film's or crystal's n and k): stains are fine
@@ -136,9 +136,15 @@ export async function readStains(k: StainReader, surface: unknown): Promise<Stai
  * (ground-optics.ts `withGround`), then this; covers and every kernel value are untouched.
  */
 export function stainTiles(tiles: readonly SurfaceTile[], stains: readonly StainHue[]): SurfaceTile[] {
+  return drain(stainTilesSteps(tiles, stains));
+}
+
+/** `stainTiles` a row a step. */
+export function* stainTilesSteps(tiles: readonly SurfaceTile[], stains: readonly StainHue[]): Generator<void, SurfaceTile[], void> {
   const ground = groundStains(stains);
   if (!ground.length) return tiles.slice();
-  return tiles.map((t) => {
+  const out: SurfaceTile[] = [];
+  for (const t of tiles) {
     const n = t.material.length;
     const rgb = new Float32Array(n * 3).fill(NaN);
     // What bare rock shows in the same place, for views near enough to tell it from the mantle (Land). Only where a
@@ -147,6 +153,7 @@ export function stainTiles(tiles: readonly SurfaceTile[], stains: readonly Stain
     const one = new Uint8Array(3);
     let any = false;
     for (let i = 0; i < n; i++) {
+      if (i % t.samples === 0) yield;
       if (t.cover[i] !== 0) {
         if (t.ground_rgb) for (let j = 0; j < 3; j++) rgb[i * 3 + j] = t.ground_rgb[i * 3 + j]!;
         continue;
@@ -162,8 +169,9 @@ export function stainTiles(tiles: readonly SurfaceTile[], stains: readonly Stain
       rgb.set(one, i * 3);
       any = true;
     }
-    return any ? { ...t, ground_rgb: rgb, ...(swept ? { rock_rgb: swept } : {}) } : t;
-  });
+    out.push(any ? { ...t, ground_rgb: rgb, ...(swept ? { rock_rgb: swept } : {}) } : t);
+  }
+  return out;
 }
 
 const toLin = (v: number) => {

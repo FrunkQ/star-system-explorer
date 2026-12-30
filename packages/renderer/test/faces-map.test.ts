@@ -43,7 +43,7 @@ test("the worker's copy of the tiles makes the same ground picture", () => {
   const page = trueSurface(tiles, 64, 32)!;
   const worker = trueSurface(structuredClone(tiles), 64, 32)!;
   assert.deepEqual([...worker.data], [...page.data]);
-  assert.deepEqual(worker.faces!.faces.map((f) => f && [...f.rgb]), page.faces!.faces.map((f) => f && [...f.rgb]));
+  assert.deepEqual(worker.faces!.faces.map((f) => f && [...f.rgba]), page.faces!.faces.map((f) => f && [...f.rgba]));
   assert.equal(worker.faces!.signature, page.faces!.signature);
   // And what comes back crosses again whole (the worker posts it to the page).
   assert.deepEqual([...structuredClone(worker).data], [...page.data]);
