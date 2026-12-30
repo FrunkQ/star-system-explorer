@@ -267,7 +267,7 @@ export interface FilmClock {
 export function filmClock(track: readonly FlownPoint[], ground_z: number, radius_m: number, cuts: readonly FilmCut[]): FilmClock {
   if (track.length < 2) return { t_s: track.map((p) => p.t_s), u: track.map(() => 0) };
   // Heights are over the curved ground under it, not over the site's level plane, which a far craft is well below.
-  const level = (ps: readonly FlownPoint[]) => ps.map((p) => ({ x: p.x, y: p.y, z: Math.hypot(p.x, p.y, p.z + radius_m) - radius_m }));
+  const level = (ps: readonly FlownPoint[]) => ps.map((p) => ({ t_s: p.t_s, x: p.x, y: p.y, z: Math.hypot(p.x, p.y, p.z + radius_m) - radius_m }));
   if (!cuts.length) return { t_s: track.map((p) => p.t_s), u: playbackKeys(level(track), ground_z) };
   const total = cuts.reduce((a, c) => a + c.shot.seconds, 0);
   const clock: FilmClock = { t_s: [cuts[0]!.from_s], u: [0] };

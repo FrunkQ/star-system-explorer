@@ -211,6 +211,8 @@ try {
       for (const u of arg("--at").split(",").map(Number)) {
         await at(u);
         await alertAt(u);
+        // The ground sharpens for this eye first: half laid, a pad and what lands on it stand at different heights.
+        for (const until = Date.now() + 60000; Date.now() < until && (await page.evaluate(() => !!document.querySelector("[data-surface][data-ground-laying]"))); await page.waitForTimeout(250)) await wind(0);
         seen = await settled(`${take} at ${u}`, seen);
         await picture(join(out, "look", `${take}-${u.toFixed(3)}.jpg`));
         const s = await now();

@@ -1588,7 +1588,13 @@
     if (!gpu || !near) return;
     // What is heaped over their rooms was dug there: the bare ground's own colour, whatever grows or lies on it.
     const soil = things[0] ? groundSoil(...things[0].at_m) : null;
-    const key = `${damsHere.map((d) => `${d.id}:${d.dam.crest_m}:${d.dam.water === "break"}:${clip ? clip.levelAt(...d.line[d.line.length >> 1]!) : -1}`)}|${builtText.length}|${things.length}|${lit}|${things.map((t) => `${t.id}:${clip ? clip.levelAt(...t.at_m) : -1}`)}|${lightParts["floodlight"] ? 1 : 0}|${soil?.map((v) => Math.round(1e3 * v)) ?? ""}`;
+    // By the heights under each one, and not only by how fine the ground is at its middle: finer ground can reach a pad's rim
+    // later, and a pad left on the coarser one stood two metres over the craft that landed on it (30 Dec 2026).
+    const under = (t: BuiltThing) => {
+      const r = t.model.slab?.radius_m ?? t.model.legs?.radius_m ?? 0;
+      return (r ? [[0, 0], [r, 0], [0, r], [-r, 0], [0, -r]] : [[0, 0]]).map(([dx, dy]) => Math.round(20 * bareGroundAt(t.at_m[0] + dx!, t.at_m[1] + dy!).z)).join("/");
+    };
+    const key = `${damsHere.map((d) => `${d.id}:${d.dam.crest_m}:${d.dam.water === "break"}:${clip ? clip.levelAt(...d.line[d.line.length >> 1]!) : -1}`)}|${builtText.length}|${things.length}|${lit}|${things.map((t) => `${t.id}:${clip ? clip.levelAt(...t.at_m) : -1}:${under(t)}`)}|${lightParts["floodlight"] ? 1 : 0}|${soil?.map((v) => Math.round(1e3 * v)) ?? ""}`;
     if (key === standsKey) return;
     standsKey = key;
     const half = near.half_m * 0.98;
@@ -3586,6 +3592,8 @@
   function craftAt(t: number, rest: [number, number] = touchdownNow()?.rest.at_m ?? [0, 0], blast: typeof late = null): NonNullable<typeof craft> {
     const R = world!.radius_m;
     const top = heightFar(0, 0);
+    // On a raised pad it comes down on the pad's top, not on the ground under it.
+    const pad = slabTop(rest[0], rest[1]) - heightFar(rest[0], rest[1]);
     // It comes down where it will stand (LR7: beside the aim when that spot was too steep): it moves across from 1,500 m
     // up and is over the spot by 100 m, so the last of the way is straight down and it does not lean as it lands.
     const at = (s: number): [number, number, number] => {
@@ -3597,7 +3605,7 @@
       const under = heightFar(x, y);
       if (blast && s > blast.from_s) p.z += blast.height(s) - telemetryAt(flightTel, s).altitude_m;
       // Never under the drawn ground: the kernel flies down to its own coarser ground (Kala Patthar, 18 m).
-      return [x, y, flownEyeZ(p.z, siteZ, top, Number.isFinite(under) ? under - curveDrop(Math.hypot(x, y), R) : Number.NaN, 0)];
+      return [x, y, flownEyeZ(p.z, siteZ, top, Number.isFinite(under) ? under - curveDrop(Math.hypot(x, y), R) : Number.NaN, 0) + (pad > 0 ? pad * near01 : 0)];
     };
     const h = 0.5;
     const end = track[track.length - 1]!.t_s;
