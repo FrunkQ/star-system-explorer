@@ -398,7 +398,6 @@ fn explore_when_the_living_fell_in() {
                         }),
                     );
                     print!("{m:.1e} z {z}: ");
-                    let clock = std::time::Instant::now();
                     let b = crate::came::came(
                         b,
                         x.came.as_ref().unwrap(),
@@ -406,7 +405,7 @@ fn explore_when_the_living_fell_in() {
                         (0.0, c.age_gyr()),
                         &op,
                     );
-                    print!("{:?} ", clock.elapsed());
+
                     let f = crate::infall::follow(&host, &b, c.age_gyr(), &op);
                     let v = |v: [f64; 3]| dot3(v) / crate::infall::kms();
                     println!(
