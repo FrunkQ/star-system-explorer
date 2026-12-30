@@ -351,7 +351,7 @@
   .lede { font-size: 14px; max-width: 46em; }
   .small { font-size: 12px; margin: 0; }
   .muted { color: var(--sse-ink-muted); }
-  .warn { color: var(--sse-alert, var(--sse-accent)); }
+  .warn { color: var(--sse-alert); }
   @media (max-width: 720px) {
     .body:has(.side) { grid-template-columns: minmax(0, 1fr); }
     .side { border-left: none; border-top: 1px solid var(--sse-rule); padding: 12px 0 0; }

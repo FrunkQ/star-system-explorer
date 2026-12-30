@@ -107,6 +107,8 @@ export interface AscentPlan {
   };
 }
 export interface AscentAsk {
+  /** A what-if to read the world on (ED17); left out, the campaign. */
+  branch?: string;
   system: string;
   body: string;
   rocket: FlownRocket;

@@ -186,6 +186,10 @@ impl Kernel {
     }
 
     pub(crate) fn read_field(&mut self, a: args::ReadField) -> Result<Response, Response> {
+        self.on_line(a.branch.clone(), |k| k.read_field_here(a))
+    }
+
+    fn read_field_here(&mut self, a: args::ReadField) -> Result<Response, Response> {
         Ok(match a {
             args::ReadField {
                 bodies,

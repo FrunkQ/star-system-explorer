@@ -1,12 +1,13 @@
 // The weather's own shaders in numbers: what thin cloud does to the sky at its far edge, how much of a lamp comes
 // through a thick deck, that a strike only ever adds light, and how strongly near rain shows. Builds
 // packages/renderer/test/weather-light-page.ts into a scratch folder and runs it on WebGL2 (as enlarge.e2e.mjs).
+// The page may come in more than one file (a part loaded only when wanted), so each is served by its own name.
 import "./chart-first.mjs";
 import { build } from "vite";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { createServer } from "node:http";
 import assert from "node:assert/strict";
 import { chromium } from "./harness.mjs";
@@ -17,7 +18,7 @@ await build({ logLevel: "warn", configFile: false, build: { outDir: dir, emptyOu
 const server = createServer((req, res) => {
   if (req.url === "/") return void res.writeHead(200, { "content-type": "text/html" }).end("<!doctype html><title>weather light</title>");
   try {
-    res.writeHead(200, { "content-type": "text/javascript" }).end(readFileSync(join(dir, "page.js")));
+    res.writeHead(200, { "content-type": "text/javascript" }).end(readFileSync(join(dir, basename(req.url))));
   } catch {
     res.writeHead(404).end();
   }

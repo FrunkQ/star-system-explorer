@@ -45,7 +45,9 @@ pack. Make up your own and it is built the same way.
 
 ![A blue ice giant, and a small cratered moon](docs/readme/05-worlds.jpg)
 
-A giant takes its colour from its own gases. A small moon is lumpy and cratered because of what hit it.
+A giant takes its colour from its own gases. A small moon is lumpy and cratered because of what hit it. Air and seas
+are followed gas by gas from a world's birth, so you can ask what it was like long ago, or what is left once its star
+has died.
 
 ### Then the ground under your feet
 
@@ -53,7 +55,8 @@ A giant takes its colour from its own gases. A small moon is lumpy and cratered 
 
 ![Dawn over high mountains on a world with real measured heights](docs/readme/07-everest-dawn.jpg)
 
-Land anywhere and stand at human height. Every level is paid for by the one above.
+Land anywhere and stand at human height, in that place's own weather and with its own plants if anything grows there.
+Every level is paid for by the one above.
 
 ## All of that physics is yours to change
 
@@ -68,43 +71,61 @@ Every paper, dataset and piece of code it rests on is credited on the
 
 ## A galaxy is no use unless you can get around it
 
-![The shipyard: a ship being put together from parts](docs/readme/09-shipyard.jpg)
+![The shipyard: a ship being put together from parts, with a spinning crew wheel](docs/readme/09-shipyard.jpg)
 
-Design ships in the shipyard from parts, and fly them between worlds on courses worked out from the real
-positions of the planets.
+Design ships in the shipyard from parts, and fly them between worlds on courses worked out from the real positions of
+the planets. Take off, dock, land, hop between bases, or drive.
+
+![A Saturn V takes off, climbs out of the air and drops its first stage](docs/readme/11-takeoff.jpg)
+
+The climb is worked out from the rocket's own numbers.
+
+## Build somewhere to go
+
+![Storage tanks at a refinery on the Moon, at dusk](docs/readme/10-moon-refinery.jpg)
+
+Say what a base is for and SSE4 lays it out for that site: rooms, power, tanks, landing pads and mines. Go bigger with
+stations, ringworlds and engines that push a star.
+
+![A mission plan: how many launches it takes to put the first twelve people on Mars](docs/readme/12-mission-plan.jpg)
+
+Or find out what it would take. Mission plans count every flight and every tanker. Change the figures, and they are
+counted again.
 
 ## Then play in it
 
 Share a campaign with your players, give each of them their own view, and run your game in a universe that has
-a real history behind it. Packs add real places, rules and craft.
+a real history behind it. One setting gives every old-style screen its look: green and red, amber and ice blue, seven
+more pairs or any single colour, on a tube or a vector display. Packs add real places, rules and craft, and each can carry pages that explain it. The store
+for packs and campaigns is [Explorers](https://explorers.starsystemx.com).
 
 Three helpers are there if you want them, using your own AI key, which never leaves your browser: Orac works on
 the physics, Minerva writes, and Tars answers questions.
 
 ## Where it is today
 
-- **Built:** the kernel (Rust, compiled to WebAssembly), which gives the same answer on every machine; about 470
-  physics formulas as blocks you can read, edit and cite; packs that stack; the True view on WebGPU (WebGL2 on phones)
-  beside Chart and Wireframe; one frame round the map at every level from the web to the ground; one table of commands
-  that the screens, the tests and the agents share.
-- **Part way:** the single engine that turns odds into real things covers stars and things made by hand, while
-  galaxies, systems, belts, landforms and rocks still use their own code. About 920 Rust functions, many of them small
-  helpers, still do physics outside a block. Many records still count time in years, not seconds. Ledgers in CI
-  let each of these only shrink.
-- **Not yet:** one unbroken picture from the web to the ground, and the final interface. Today's screens are working
-  layouts.
+This is an alpha. All of the above works now, and any of it may still change.
+
+**Still to come:**
+
+- One unbroken picture from the web to the ground. Today the zoom changes view on the way.
+- The engine that makes galaxies, stars and landforms making planetary systems and belts too.
+- The last of the physics moved into blocks. There are 864 formula blocks today, and about 540 Rust functions, many of
+  them small, that still do physics outside one.
+- Volcanoes over time, and life's own gases, in the account of a world's air.
+- The final interface. Today's screens are working layouts.
 
 ## How it is put together
 
 Everything runs in the browser. A universe is three stored things: a **seed**, a **stack of packs** (the physics and
 data) and a **chronicle** (every edit and event, in order). The kernel works out the rest when it is asked, in a Web
 Worker. The screens ask through one session, and the renderer only draws what comes back. In shared play the GM's browser
-is the only writer, and each player's browser replays the same changes and checks that it got the same result. The
+is the only writer, and each player's browser is sent a copy of its own that holds only what that player has been told. The
 server hands out files and introduces players to each other. It keeps no campaigns.
 
 | Path | What |
 |---|---|
-| `crates/` | The kernel, 48 crates. `sse-core` is the base (encoding, hashes, pinned maths, addresses, keyed draws); `sse-pack`, `sse-formula`, `sse-flow` and `sse-physics` turn packs into running physics; one crate per science (`sse-cosmos`, `sse-formation`, `sse-surface`, `sse-climate` and so on); `sse-kernel` is the message API; `sse-wasm` and `sse-cli` are the ways in (`sse-harness-wasm` is the device check's own) |
+| `crates/` | The kernel, 49 crates. `sse-core` is the base (encoding, hashes, pinned maths, addresses, keyed draws); `sse-pack`, `sse-formula`, `sse-flow` and `sse-physics` turn packs into running physics; one crate per science (`sse-cosmos`, `sse-formation`, `sse-surface`, `sse-climate`, `sse-nav` and so on); `sse-kernel` is the message API; `sse-wasm` and `sse-cli` are the ways in (`sse-harness-wasm` is the device check's own) |
 | `packs/`, `store-packs/` | Physics, data and game packs: the ones that ship with the app, and the ones for the store |
 | `packages/` | TypeScript and Svelte: `contracts` (types generated from Rust), `kernel-client`, `ui-contract` (the one session for GM and player screens), `renderer` (the only package that uses three.js), `views/*`, `chart-grammar`, `skins`, `sound`, `agents`, `shell` (the app) |
 | `worker/` | The Cloudflare Worker |

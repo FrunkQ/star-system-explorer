@@ -176,11 +176,17 @@ impl CosmologyPack {
             );
             o.insert("present_s".into(), present_s.into());
         }
-        let pack: Self =
+        let mut pack: Self =
             serde_json::from_value(json).map_err(|e| format!("cosmology settings: {e}"))?;
         for x in &pack.haloes.fixed {
             x.check()
                 .map_err(|e| format!("cosmology settings: fixed halo {}: {e}", x.key))?;
+        }
+        // The Sun's place goes round with the star grid (`slot::suns_place`).
+        let ages = present_s as f64 / sse_core::sheet::YR_JULIAN / 1.0e6;
+        let turn = pack.stars.cell_rotation_kms_kpc * crate::patch::KMS_PC_MYR / 1000.0 * ages;
+        for x in &mut pack.haloes.fixed {
+            x.past.sun_rad = turn;
         }
         Ok(pack)
     }

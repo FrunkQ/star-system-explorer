@@ -238,7 +238,8 @@ def small_bell(L, R, colour="#4e4a48"):
 def wing(L, R, span, top=FELT, under=TILES, edge="#5e6062", fin=False):
     """A swept wing or fin: bright above, tiles beneath, dark along its leading edge."""
     t = R * 1.1
-    reach = [(-0.05 * span, 0.0, L, t), (0.06 * span, 0.0, L * 0.86, t * 0.95), (0.24 * span, 0.0, L * 0.64, t * 0.8), (0.97 * span, L * 0.03, L * 0.24, t * 0.28), (span, L * 0.06, L * 0.2, t * 0.06)]
+    # A wing is set low, where the hull rounds under: its root runs far enough in to end inside it.
+    reach = [((-0.05 if fin else -0.16) * span, 0.0, L, t), (0.06 * span, 0.0, L * 0.86, t * 0.95), (0.24 * span, 0.0, L * 0.64, t * 0.8), (0.97 * span, L * 0.03, L * 0.24, t * 0.28), (span, L * 0.06, L * 0.2, t * 0.06)]
     st = [(r3(o), [r3((b - a) / 2), r3(h)], {"off": [r3(-(a + b) / 2), 0]}) for o, a, b, h in reach]
     marks = [band(0, -span, 2 * span, [84, 96], **under), band(0, -span, 2 * span, [263, 277], material="paint-smooth", colour=edge)] if fin else [band(0, -span, 2 * span, [90, 270], **under), band(0, -span, 2 * span, [263, 279], material="paint-smooth", colour=edge)]
     # Where its flaps are cut.

@@ -117,8 +117,8 @@
     background: var(--sse-panel-ground);
   }
   .bulb.lit {
-    background: var(--sse-accent);
-    box-shadow: 0 0 0 3px var(--sse-panel-ground), 0 0 0 4px var(--sse-accent);
+    background: var(--sse-alert);
+    box-shadow: 0 0 0 3px var(--sse-panel-ground), 0 0 0 4px var(--sse-alert);
   }
   .state {
     font-family: var(--sse-value-font);

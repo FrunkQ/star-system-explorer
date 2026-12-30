@@ -7,6 +7,7 @@ import { limbSegments } from "./limb.ts";
 import type { StageLight } from "./lights.ts";
 import { BackSide, DataUtils, HalfFloatType, RepeatWrapping, AmbientLight, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, SrcColorFactor, ZeroFactor, BufferGeometry, DoubleSide, Quaternion, RingGeometry, Color, DataTexture, DirectionalLight, Float32BufferAttribute, FrontSide, Line, LineBasicMaterial, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, type Object3D, OrthographicCamera, PerspectiveCamera, PointLight, Points, RGBAFormat, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
 import { ADDED } from "./added-light.ts";
+import { farFirst, keepShapes, letGo, nearFirst } from "./kept-shapes.ts";
 import { dotAngle, dotPx, dotSprite, ribbon, roundDots, setDots } from "./screen-dots.ts";
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, PointsNodeMaterial, SpriteNodeMaterial } from "three/webgpu";
 import { attribute, clamp, dot, float, fwidth, length, max, normalize, normalView, positionView, texture as textureNode, sRGBTransferEOTF, uniform, uv as uvNode, vec2, vec3, vec4, vertexColor } from "three/tsl";
@@ -310,6 +311,11 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
   // Light clouds, kept across frames by key (gpu-light-cloud.ts).
   const clouds = makeLightClouds();
   const scene = new Scene();
+  // The shapes of a frame, kept for the next (kept-shapes.ts), and the order that stands by when each was put in.
+  const kept = keepShapes();
+  let wired: Object3D[] = [];
+  renderer.setOpaqueSort(nearFirst);
+  renderer.setTransparentSort(farFirst);
   // The sky's stars: one geometry per sky, its colours rewritten when the pixel's size or the gain changes.
   const starMat = new PointsNodeMaterial({ size: 1, sizeAttenuation: false, ...ADDED, depthWrite: false, transparent: true });
   starMat.positionNode = attribute("dotAt", "vec3");
@@ -888,7 +894,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       }
       for (const it of o.items) {
         if (o.light && it.face && it.roche) {
-          const rm = new Mesh(rocheGeom(it.roche), rocheMat(it.face));
+          const rm = kept.mesh(rocheGeom(it.roche), rocheMat(it.face));
           rm.position.set(it.rel[0], it.rel[1], it.rel[2]);
           rm.scale.setScalar(it.radius);
           if (it.frame) {
@@ -899,7 +905,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           continue;
         }
         if (o.light && it.face) {
-          const sp = new Sprite(faceMat(it.face));
+          const sp = kept.sprite(faceMat(it.face));
           sp.position.set(it.rel[0], it.rel[1], it.rel[2]);
           sp.scale.setScalar((2 * it.radius) / it.face.disc);
           scene.add(sp);
@@ -920,8 +926,8 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         const surfaceMat = lit && it.surface?.texture.faces ? bakedMat(it, disc_pt) : null;
         const m =
           it.chart && it.mesh
-            ? new Mesh(chartGeom(it.id, it.mesh, it.chart), chartMat(it.id, it.chart))
-            : new Mesh(it.mesh ? meshGeom(it.mesh) : o.light || it.frame ? globeFor(disc_px, dist, it.radius) : limbSegments(disc_px) <= 32 ? sphere : globeFor(disc_px, dist, it.radius), it.emit !== undefined ? greyMat(it.emit, o.finish?.mapped && it.shines ? HEAT_COUNTS : 1) : lit ? (surfaceMat ?? litMat(it)) : mat(it.colour));
+            ? kept.mesh(chartGeom(it.id, it.mesh, it.chart), chartMat(it.id, it.chart))
+            : kept.mesh(it.mesh ? meshGeom(it.mesh) : o.light || it.frame ? globeFor(disc_px, dist, it.radius) : limbSegments(disc_px) <= 32 ? sphere : globeFor(disc_px, dist, it.radius), it.emit !== undefined ? greyMat(it.emit, o.finish?.mapped && it.shines ? HEAT_COUNTS : 1) : lit ? (surfaceMat ?? litMat(it)) : mat(it.colour));
         m.position.set(it.rel[0], it.rel[1], it.rel[2]);
         m.scale.setScalar(it.radius);
         if (it.frame) {
@@ -953,7 +959,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         }
         // A hot world's own light: a second skin added over the globe (hot-glow.ts).
         if (o.light && it.glow && Math.max(...it.glow) > 0) {
-          const gm = new Mesh(m.geometry, glowMat(it.glow));
+          const gm = kept.mesh(m.geometry, glowMat(it.glow));
           gm.scale.setScalar(1.0005);
           m.add(gm);
         }
@@ -961,7 +967,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         if (o.light && it.plumes && it.plumes.brightness > 0 && it.plumes.points.length) {
           const pm = plumeMat(it.plumes.brightness);
           pm.size = dot_px;
-          const pp = dotSprite({ dotAt: Float32Array.from(it.plumes.points) }, pm);
+          const pp = dotSprite({ dotAt: Float32Array.from(it.plumes.points) }, pm, (g) => kept.sprite(pm, g));
           pp.position.copy(m.position);
           pp.scale.setScalar(it.radius);
           scene.add(pp);
@@ -972,7 +978,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         if (airOver && !shells.has(airOver.key)) shells.set(airOver.key, makeAirShell(airOver.shape, airOver.luts));
         if (lit && it.clouds?.texture.decks) {
           const stands = airOver?.shape.above ? { shape: airOver.shape, shell: shells.get(airOver.key)! } : null;
-          const dm = new Mesh(globeFor(disc_px, dist, it.radius), deckMat(`${it.clouds.key}|decks`, it.clouds.texture.decks, it.clouds.next ?? null, it.clouds.time, it.id, stands));
+          const dm = kept.mesh(globeFor(disc_px, dist, it.radius), deckMat(`${it.clouds.key}|decks`, it.clouds.texture.decks, it.clouds.next ?? null, it.clouds.time, it.id, stands));
           dm.position.copy(m.position);
           dm.quaternion.copy(m.quaternion);
           dm.scale.copy(m.scale).multiplyScalar(CLOUD_LIFT);
@@ -981,7 +987,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           dress.set(dm, { of: m, what: "clouds" });
         }
         if (lit && it.clouds?.texture.filter) {
-          const fm = new Mesh(globeFor(disc_px, dist, it.radius), filterMat(it.clouds, it.clouds.texture.filter));
+          const fm = kept.mesh(globeFor(disc_px, dist, it.radius), filterMat(it.clouds, it.clouds.texture.filter));
           fm.position.copy(m.position);
           fm.quaternion.copy(m.quaternion);
           fm.scale.copy(m.scale).multiplyScalar(CLOUD_LIFT);
@@ -990,7 +996,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           dress.set(fm, { of: m, what: "shadow" });
         }
         if (lit && it.clouds) {
-          const cm = new Mesh(globeFor(disc_px, dist, it.radius), cloudMat(it.clouds, it.id));
+          const cm = kept.mesh(globeFor(disc_px, dist, it.radius), cloudMat(it.clouds, it.id));
           cm.position.copy(m.position);
           cm.quaternion.copy(m.quaternion);
           cm.scale.copy(m.scale).multiplyScalar(CLOUD_LIFT);
@@ -1006,7 +1012,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           // left a giant's bulging equator poking through its air (issue 1236, second pass).
           // Under an orthographic camera (the Body screen, the card) every ray runs along the view, not out from the origin.
           sh.set(it.rel, it.radius, toStar, STAR_LIGHT, m.quaternion, [m.scale.x / it.radius, m.scale.y / it.radius, m.scale.z / it.radius], o.ortho ? o.forward : null);
-          const am = new Mesh(globeFor(disc_px, dist, it.radius), sh.material);
+          const am = kept.mesh(globeFor(disc_px, dist, it.radius), sh.material);
           am.position.copy(m.position);
           am.quaternion.copy(m.quaternion);
           am.scale.copy(m.scale).multiplyScalar(sh.top);
@@ -1043,14 +1049,14 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
             }
             shadeOf(it.id).uRingScale.value = (3 / Math.PI) * RING_LOOK_SCALE;
           } else shadeOf(it.id).uRingScale.value = (3 / Math.PI) * ringLight(n, toLight, toEye);
-          const rm = new Mesh(rs.geom, rs.mat);
+          const rm = kept.mesh(rs.geom, rs.mat);
           rm.position.copy(m.position);
           rm.scale.setScalar(it.radius);
           rm.quaternion.copy(new Quaternion().setFromUnitVectors(zAxis, new Vector3(it.rings.normal[0], it.rings.normal[1], it.rings.normal[2]).normalize()));
           scene.add(rm);
         }
         if (it.ring && !(o.light && it.rings)) {
-          const r = new Mesh(torus, mat(it.colour));
+          const r = kept.mesh(torus, mat(it.colour));
           r.position.copy(m.position);
           r.scale.setScalar(it.radius);
           scene.add(r);
@@ -1060,7 +1066,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       // the large one drawn beside it, which was then made again, 400 MB, every frame.
       baker.trim(BAKE_BUDGET[ladderTier]);
       for (const ring of o.rings) {
-        const line = wide ? new Mesh(ribbon(ring.points, wide, o.ortho ? o.forward : undefined), ribbonMat(ring.colour, ring.over, ring.opacity ?? 1)) : new Line(thin(ring.points), lineMat(ring.colour, ring.over, ring.opacity ?? 1));
+        const line = wide ? kept.mesh(ribbon(ring.points, wide, o.ortho ? o.forward : undefined), ribbonMat(ring.colour, ring.over, ring.opacity ?? 1)) : kept.line(thin(ring.points), lineMat(ring.colour, ring.over, ring.opacity ?? 1));
         line.userData.dots = true;
         if (ring.over) line.renderOrder = 1;
         scene.add(line);
@@ -1073,7 +1079,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         if (!m) glowMats.set(g.key, (m = new SpriteMaterial({ map: tex, transparent: true, ...ADDED, depthWrite: false })));
         m.map = tex;
         m.rotation = g.roll ?? 0;
-        const sp = new Sprite(m);
+        const sp = kept.sprite(m);
         sp.position.set(it.rel[0], it.rel[1], it.rel[2]);
         sp.scale.setScalar(2 * g.radius);
         scene.add(sp);
@@ -1082,11 +1088,11 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       for (const d of o.dots ?? []) {
         const dm = dotMat(d);
         dm.size = dot_px;
-        scene.add(dotSprite({ dotAt: Float32Array.from(d.points.flat()) }, dm));
+        scene.add(dotSprite({ dotAt: Float32Array.from(d.points.flat()) }, dm, (g) => kept.sprite(dm, g)));
       }
       for (const fl of o.flows ?? []) {
         if (!fl.width || !fl.normal || fl.points.length < 2) {
-          const l = wide ? new Mesh(ribbon(fl.points, wide, o.ortho ? o.forward : undefined), glowMat(fl.colour, true)) : new Line(thin(fl.points), flowMat(fl.colour));
+          const l = wide ? kept.mesh(ribbon(fl.points, wide, o.ortho ? o.forward : undefined), glowMat(fl.colour, true)) : kept.line(thin(fl.points), flowMat(fl.colour));
           l.userData.dots = true;
           scene.add(l);
           continue;
@@ -1125,7 +1131,9 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         g.setAttribute("position", new Float32BufferAttribute(pos, 3));
         g.setAttribute("color", new Float32BufferAttribute(col, 3));
         g.setIndex(idx);
-        scene.add(new Mesh(g, discMat));
+        const band = kept.mesh(g, discMat);
+        band.userData.dots = true;
+        scene.add(band);
       }
       for (const dc of o.discs ?? []) {
         // Rings from the inner edge out, each its own colour; the annulus in the orbit's plane.
@@ -1155,7 +1163,9 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         g.setAttribute("position", new Float32BufferAttribute(pos, 3));
         g.setAttribute("color", new Float32BufferAttribute(col, 3));
         g.setIndex(idx);
-        scene.add(new Mesh(g, discMat));
+        const band = kept.mesh(g, discMat);
+        band.userData.dots = true;
+        scene.add(band);
       }
       if (o.stars && !o.ortho) {
         // One drawn pixel's angle: drawn smaller than the view (the tier's render scale), each spans more sky.
@@ -1298,12 +1308,22 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       card.drawn();
       // Lines, dots and Vector's spots are built each frame: let their geometry go (the shapes the module keeps stay).
       scene.traverse((x) => (x instanceof Line || x instanceof Points || ((x instanceof Sprite || x instanceof Mesh) && (x.userData.wireSpots || x.userData.dots))) && x !== starPoints && !x.userData[WIRE_KEEP] && !x.userData.lightCloud && x.geometry.dispose());
+      // The wireframe's shapes are its own, new each frame: those of the frame before go once this one has been drawn, so
+      // that what they share with it is never made again.
+      if (o.wire) {
+        for (const x of wired) letGo(x);
+        wired = [];
+        scene.traverse((x) => (x instanceof Line || x instanceof Points || x instanceof Sprite || x instanceof Mesh) && wired.push(x));
+      }
+      kept.drawn();
       worlds.clear();
       dress.clear();
       airGaps.length = 0;
       return came;
     },
     dispose() {
+      kept.dispose();
+      for (const x of wired) letGo(x);
       plains.forEach((m) => m.dispose());
       spaceBuilt?.dispose();
       forms?.dispose();

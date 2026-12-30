@@ -5,6 +5,7 @@
 // a shot only sets how fast the flight's clock runs while it is on. Pure: positions in the site's frame in metres,
 // seconds of the flight; nothing here draws.
 import type { DescentPlan, DescentSample, RideSample } from "../../ui-contract/src/index.ts";
+import { GREEN_TUBE } from "../../ui-contract/src/index.ts";
 import { handHeld, PULLS_AT, type Hand } from "./ground-hand.ts";
 import { hotGlow, type Daylight } from "./hot-glow.ts";
 import { passGlow } from "./ship-abilities.ts";
@@ -28,7 +29,7 @@ export const FILM_CAMERA_WORDS: Record<FilmCamera, { label: string; says: string
 };
 
 /** The ship's own screen: a green picture, bright on near black. */
-export const SHIP_SCREEN = { ink: "#5CFF8A", ground: "#02140A", /** Past the edge of its curved glass. */ rim: "#010302" };
+export const SHIP_SCREEN = { ink: GREEN_TUBE.ink, ground: "#02140A", /** Past the edge of its curved glass. */ rim: "#010302" };
 
 /** What ends a shot. Heights are metres above the site; heat is a share of the flight's peak. */
 export type FilmMark =
@@ -335,6 +336,14 @@ export function cutAt(cuts: readonly FilmCut[], t_s: number): { cut: FilmCut; sh
  * have made: 27 Dec 2026.)
  */
 export const shotShare = (choice: string, cut: { share: number } | null, u: number): number => (choice === "film" ? (cut?.share ?? 0) : u);
+
+/** The ground's own camera stays on her this long once she is down, seconds, while her engines wind down. */
+export const RESTS_S = 4;
+/** What is left of the flame this long after touchdown, 0 to 1. */
+export const windsDown = (rested_s: number): number => {
+  const t = Math.min(1, Math.max(0, rested_s / 0.7));
+  return 1 - t * t * (3 - 2 * t);
+};
 
 /**
  * How far the hand on the ground's camera has got at `u` of a film `length_s` long: since the camera came on (in the

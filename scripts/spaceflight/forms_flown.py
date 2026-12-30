@@ -52,7 +52,7 @@ def wing_form(L, R, outline, why, colours):
 
 
 def orbiter_wing():
-    reach = [(-0.4, 0.2, 18.0, 0.75), (0.8, 0.2, 14.2, 0.7), (2.4, 0.2, 10.4, 0.6), (9.1, 0.7, 3.5, 0.17), (9.22, 0.9, 3.2, 0.03)]
+    reach = [(-0.9, 0.2, 18.0, 0.75), (0.8, 0.2, 14.2, 0.7), (2.4, 0.2, 10.4, 0.6), (9.1, 0.7, 3.5, 0.17), (9.22, 0.9, 3.2, 0.03)]
     return wing_form(18.0, 0.6, reach, "photo-shuttle: a double delta, 81 then 45 degrees", ({"material": BLANKET}, [
         band(0, -1, 10, [90, 270], material=TILES), band(0, -1, 10, [262, 280], material="paint-smooth", colour=RCC)]))
 

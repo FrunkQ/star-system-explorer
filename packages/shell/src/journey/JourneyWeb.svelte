@@ -2,6 +2,8 @@
   The cosmic web on a journey (grand zoom GZ8, first part): the web cube's own view (Web3D, the same reads its screen
   makes), read centred on home and aimed by the journey. Home is found in the cube as the same catalogued halo moved
   by the cube's own Zel'dovich step (journey-play.ts `homeInCube`). Says ready once the cube and its galaxies are in.
+  It opens on its dark matter and gas (V9w8), the same lens the web's own screen opens on: coarse strands within a second or
+  two, then the fine ones with their haloes. Its light, the galaxies as points, is the other lens.
   Where the campaign keeps the place its way in starts from (V9w7), the journey flies from there along the strands first
   (GZM2): then the web is drawn as its strands, one cube of them holding the whole way and what is seen past it, so
   nothing is read or swapped on the way.
@@ -11,7 +13,7 @@
   import { onPhone } from "../../../chart-grammar/src/index.ts";
   import type { ViewSession as Session, WebCube as Cube, WebGalaxies as Galaxies, WebStrands as Strands, Vec3 as V3 } from "../../../ui-contract/src/index.ts";
   type HomeGalaxy = Extract<Awaited<ReturnType<Session["homeGalaxy"]>>, { ok: true }>["home"];
-  type Reads = { home: HomeGalaxy; cube: Cube; galaxies: Galaxies; strands?: Strands; route?: V3[] } | string;
+  type Reads = { home: HomeGalaxy; cube: Cube; galaxies: Galaxies; strands?: Strands; haloes?: Galaxies | null; route?: V3[] } | string;
   // The cube's side: twice the web's stop, so its edges never show while the journey rests there.
   const EXTENT_MPC = 200;
   const CUBE_N = 48;
@@ -19,7 +21,7 @@
   const STRANDS_N = onPhone() ? 72 : 128;
   const PAST_MPC = 60;
   const STRANDS_LEAST_MPC = 140;
-  async function readWay(s: Session, home: HomeGalaxy): Promise<Exclude<Reads, string> | null> {
+  async function readWay(s: Session, home: HomeGalaxy, first: (d: Drawable) => void): Promise<Exclude<Reads, string> | null> {
     const route = home.route;
     if (!route || route.length < 2 || !s.webStrands || !s.webGalaxies) return null;
     const lo = [0, 1, 2].map((q) => Math.min(...route.map((p) => p[q]!)));
@@ -32,38 +34,41 @@
     const floor = 1e11 * (extent_mpc / 100) ** 3;
     const c = await s.webCube({ centre, extent_mpc, n: CUBE_N });
     const st = await s.webStrands({ centre, extent_mpc, n: STRANDS_N });
+    if (c.ok && st.ok) first({ home, cube: c.web, strands: st.web, route: [...route] as V3[] });
     const g = await s.webGalaxies({ centre, extent_mpc, n: STRANDS_N, strands: true, galaxy_floor_msun: Math.min(floor, Math.max(floor / 4, home.mass_msun * 0.5)) });
     if (!c.ok || !st.ok || !g.ok) return null;
     // The way ends on the galaxy as this cube draws it (a finer or coarser one sets it down within a few Mpc).
     const drawn = homeInCube(g.web.galaxies, { ...home, position_mpc: route.at(-1)! })?.position ?? route.at(-1)!;
     return { home, cube: c.web, galaxies: g.web, strands: st.web, route: [...route.slice(0, -1), drawn] };
   }
+  /** The strands a zoom rests on: fewer than a flight along them needs, so the way down is ready sooner and goes smoothly. */
+  const REST_N = onPhone() ? 72 : 96;
+  /** The first strands, coarse enough to be in within a second or two: the picture until the rest is read. */
+  const FIRST_N = onPhone() ? 48 : 64;
+  /** What there is to draw so far. The galaxies are the slow read (10 to 20 s), so the strands never wait for them. */
+  type Drawable = { home: HomeGalaxy; cube: Cube; strands: Strands | null; route?: V3[] };
   // Kept by the session's node store (UR3): the web's layer, its backdrop and a second journey share one set of reads.
-  /** The dark matter and gas of the same web, for its lens: finer parcels in the cube the light is drawn from. */
-  async function readMatter(s: Session, cube: Cube): Promise<{ strands: Strands; haloes: Galaxies | null } | null> {
-    if (!s.webStrands) return null;
-    const { centre, extent: extent_mpc } = cube.volume;
-    const ask = { centre: [...centre] as V3, extent_mpc, n: STRANDS_N };
-    const st = await s.webStrands(ask);
-    if (!st.ok) return null;
-    const h = await s.webGalaxies?.({ ...ask, strands: true, galaxy_floor_msun: 1e11 * (extent_mpc / 100) ** 3 });
-    return { strands: st.web, haloes: h?.ok ? h.web : null };
-  }
-  async function readWeb(s: Session, fly: boolean): Promise<Reads> {
+  async function readWeb(s: Session, fly: boolean, first: (d: Drawable) => void): Promise<Reads> {
     const h = await s.homeGalaxy(fly);
     if (!h.ok) return `home galaxy: ${h.message}`;
     const home = h.home;
-    const way = fly ? await readWay(s, home) : null;
+    const way = fly ? await readWay(s, home, first) : null;
     if (way) return way;
     const centre: [number, number, number] = [...home.position_mpc];
-    const c = await s.webCube({ centre, extent_mpc: EXTENT_MPC, n: CUBE_N });
+    const at = { centre, extent_mpc: EXTENT_MPC };
+    const c = await s.webCube({ ...at, n: CUBE_N });
     if (!c.ok) return `web cube: ${c.message}`;
+    const coarse = await s.webStrands?.({ ...at, n: FIRST_N });
+    first({ home, cube: c.web, strands: coarse?.ok ? coarse.web : null });
     if (!s.webGalaxies) return "this seat does not read the web's galaxies";
     // The floor the web's own screen uses for a cube this big, but never above home, so home is lit in it.
-    const floor = Math.max(1e8, Math.min(1e11 * (EXTENT_MPC / 100) ** 3, home.mass_msun * 0.5));
-    const g = await s.webGalaxies({ centre, extent_mpc: EXTENT_MPC, n: CUBE_N, galaxy_floor_msun: floor });
+    const galaxy_floor_msun = Math.max(1e8, Math.min(1e11 * (EXTENT_MPC / 100) ** 3, home.mass_msun * 0.5));
+    const g = await s.webGalaxies({ ...at, n: CUBE_N, galaxy_floor_msun });
     if (!g.ok) return `web galaxies: ${g.message}`;
-    return { home, cube: c.web, galaxies: g.web };
+    // The same galaxies on the fine strands: the same floor and cube, so the kernel has their list already.
+    const st = coarse?.ok ? await s.webStrands!({ ...at, n: REST_N }) : null;
+    const on = st?.ok ? await s.webGalaxies({ ...at, n: REST_N, strands: true, galaxy_floor_msun }) : null;
+    return { home, cube: c.web, galaxies: g.web, ...(st?.ok ? { strands: st.web, haloes: on?.ok ? on.web : null } : {}) };
   }
 </script>
 
@@ -81,6 +86,7 @@
     onway,
     matter = false,
     onmatter,
+    ondrawn,
   }: {
     session: ViewSession;
     cam: JourneyCamera | null;
@@ -94,40 +100,47 @@
     matter?: boolean;
     /** How that lens is getting on: still reading, drawn, or not to be had here. */
     onmatter?: (is: "reading" | "ready" | "none") => void;
+    /** The web's first picture is on the screen. */
+    ondrawn?: () => void;
   } = $props();
 
   let cube = $state.raw<WebCube | null>(null);
   let galaxies = $state.raw<WebGalaxies | null>(null);
   let strands = $state.raw<Strands | null>(null);
+  let haloes = $state.raw<Galaxies | null>(null);
+  /** It flies in along the strands: they are what is drawn, whichever lens is asked for. */
+  let flies = $state(false);
   let target = $state<Vec3 | null>(null);
   $effect(() => {
-    void readWeb(session, untrack(() => fly)).then((r) => {
+    untrack(() => onmatter)?.("reading");
+    const first = (d: Drawable) => {
+      cube = d.cube;
+      strands = d.strands;
+      if (d.route) ((flies = true), untrack(() => onway)?.(d.route));
+      target = d.route?.at(-1) ?? [...d.home.position_mpc];
+    };
+    void readWeb(session, untrack(() => fly), first).then((r) => {
       if (typeof r === "string") return onready?.({ ok: false, note: r });
       cube = r.cube;
       galaxies = r.galaxies;
+      if (r.strands) strands = r.strands;
+      untrack(() => onmatter)?.(strands ? "ready" : "none");
       if (r.strands && r.route) {
-        strands = r.strands;
+        haloes = r.galaxies;
         target = r.route.at(-1)!;
         untrack(() => onway)?.(r.route);
         return onready?.({ ok: true, note: "flies in along the strands" });
       }
+      // (The way in was started on and could not be finished: the plain web takes over.)
+      flies = false;
+      haloes = r.haloes ?? null;
       const found = homeInCube(r.galaxies.galaxies, r.home);
       const p = r.home.position_mpc;
       target = found ? found.position : [p[0], p[1], p[2]];
       onready?.({ ok: true, note: found ? `home moved ${sayNumber(found.moved_mpc, 2)} Mpc by the cube's step` : "home is under the cube's light floor: aimed at its catalogue place" });
     });
   });
-  // Read at the first press, and kept.
-  let dark = $state.raw<{ strands: Strands; haloes: Galaxies | null } | null>(null);
-  let asked = false;
-  $effect(() => {
-    const c = cube;
-    if (!matter || !c || asked || strands) return;
-    asked = true;
-    untrack(() => onmatter)?.("reading");
-    void readMatter(session, c).then((r) => ((dark = r), onmatter?.(r ? "ready" : "none")));
-  });
-  const drawn = $derived(strands ?? (matter ? (dark?.strands ?? null) : null));
+  const drawn = $derived(flies || matter ? strands : null);
   const aim = $derived.by(() => {
     if (!cam || !target) return null;
     const { eye, target: at } = webEye(cam, target, WEB_CUBE_FOV);
@@ -136,5 +149,5 @@
 </script>
 
 {#if cube}
-  <Web3D {cube} {galaxies} strands={drawn} strandHaloes={strands ? galaxies : drawn ? (dark?.haloes ?? null) : null} look="true" hud={false} {inner} aim={aim ?? { eye: [target?.[0] ?? 0, target?.[1] ?? 0, (target?.[2] ?? 0) + 300], target: target ?? [0, 0, 0] }} />
+  <Web3D {cube} {galaxies} strands={drawn} strandHaloes={drawn ? haloes : null} {ondrawn} look="true" hud={false} {inner} aim={aim ?? { eye: [target?.[0] ?? 0, target?.[1] ?? 0, (target?.[2] ?? 0) + 300], target: target ?? [0, 0, 0] }} />
 {/if}

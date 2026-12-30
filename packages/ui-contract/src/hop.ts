@@ -61,6 +61,8 @@ export interface HopPlan {
 
 /** What `plan_hop` is asked. */
 export interface HopAsk {
+  /** A what-if to read the world on (ED17); left out, the campaign. */
+  branch?: string;
   system: string;
   body: string;
   /** A stock lander's id, or `{ ship }`. */
