@@ -46,6 +46,8 @@ mod budgets;
 mod built_ground;
 #[cfg(test)]
 mod built_ground_tests;
+#[cfg(test)]
+mod built_pairs_tests;
 mod caller;
 mod catalogue;
 #[cfg(test)]

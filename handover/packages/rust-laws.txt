@@ -675,3 +675,4 @@ crates/sse-surface/src/rain.rs plumbing 7 grew 2026-12-28: the rain grid (RN1): 
 crates/sse-nav/src/ground.rs plumbing 8 grew 2026-12-30: MG16, a planned ground's shares split between two ends and its map drawn to hold them: noise and distances on a grid that closes on itself, cells ranked; its warmth, air and width are blocks
 crates/sse-kernel/src/built_ground.rs plumbing 1 grew 2026-12-30: MG16, hands each zone of a planned ground to the life laws and its farms to the flow built.farm, and adds up the shares
 crates/sse-life/src/cover.rs plumbing 1 grew 2026-12-30: MG16, grams of carbon a year told in kilograms a second for the flow built.farm
+crates/sse-kernel/src/forms.rs plumbing 1 grew 2026-12-30: which side of a shell each star of several is on, from distances the climate keeps; the light itself is the insolation block

@@ -350,6 +350,9 @@ pub struct Anchor {
 /// Another body's light on a world.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct OtherLight {
+    /// Which star it is, for what is built round it; not carried with the world.
+    #[serde(skip)]
+    pub star: String,
     pub life: Box<LifeLine>,
     /// Orbit-averaged distance, AU: √(a_companion² + a_world²) for a world and
     /// a companion on unrelated circular orbits (the mean of d²).

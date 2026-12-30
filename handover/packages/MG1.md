@@ -31,9 +31,15 @@ contract area, `forms.test.ts`, `megastructures.e2e.mjs` (its True part is on th
 - **A structure put in place is the game master's alone** until shown, like anything placed (Alex, 27 Dec); it had started known. Its card on Edit has
   the same eye as everything else.
 
+## Several stars (30 Dec 2026)
+
+- A structure round one star of several takes, sends and glows by that star's light alone, on every world that star lights, its own or another's.
+- A shell also stands in the way of a star that is on its other side: one round a close pair dims both for the worlds beyond it.
+- The figures told for each world are shares of all the light it gets. With one star nothing moves. `built_pairs_tests.rs` holds all of it.
+
 ## Not done, and known
 
-- Fudge rows `MG1-*`: several stars, the light of distant systems, a mirror's beam in True, a station's pull, and the plain grounds.
+- Fudge rows `MG1-*`: the light of distant systems, a mirror's beam in True, a station's pull, and the plain grounds.
 - A voyage to a dock ends in an orbit at its height; the ship is then held from its card, as with any station.
 - What fits a dock is not worked out. Sheets (mirror, shade) have none. Players' seats are not shown structures yet.
 - SSE3's ring turning time and tether strength have no setting here: they follow from the weight wanted and the materials. The import says so.
