@@ -19,6 +19,7 @@ import type { SkyCone } from "./SkyCone";
 import type { StartFact } from "./StartFact";
 import type { SurfaceTile } from "./SurfaceTile";
 import type { TileRequest } from "./TileRequest";
+import type { TryEngine } from "./TryEngine";
 
 export type Request = { "op": "hello" } | { "op": "load_stack", packs: unknown[], } | { "op": "pack_fingerprint", packs?: unknown[], } | { "op": "plan_push", 
 /**
@@ -595,7 +596,31 @@ state?: string, } | { "op": "station_sums", population: number, living?: string,
 /**
  * A port (shipyard, dock, refined fuel): the rules' bonus berths.
  */
-port?: boolean, berths?: number, flux_w_m2?: number, frame?: { spin_radius_m?: number, height_m?: number, pyramid?: boolean, reach_m: number, size_m: number }, } | { "op": "settings_in_force", keys: Array<string>, every?: boolean, } | { "op": "base_sums", population: number, 
+port?: boolean, berths?: number, flux_w_m2?: number, frame?: { spin_radius_m?: number, height_m?: number, pyramid?: boolean, reach_m: number, size_m: number }, } | { "op": "built_forms", system: string, at_s?: bigint, 
+/**
+ * The star or world to try one at.
+ */
+try_at?: string, 
+/**
+ * The one to try: its kind and the figures set.
+ */
+try_form?: { type: string, settings?: Record<string, number> }, 
+/**
+ * The structure standing there that the one tried takes the place of.
+ */
+instead_of?: string, } | { "op": "warm_to", world: string, 
+/**
+ * The mean surface temperature wanted, K.
+ */
+t_k: number, at_s?: bigint, 
+/**
+ * A mirror or shade already there that this one takes the place of.
+ */
+instead_of?: string, 
+/**
+ * Figures to keep as set (its distance, what it reflects).
+ */
+form?: { type: string, settings?: Record<string, number> }, } | { "op": "settings_in_force", keys: Array<string>, every?: boolean, } | { "op": "base_sums", population: number, 
 /**
  * The world it stands on: its air, warmth, sunlight, day and radiation
  * in the open are read from it wherever they are not given below.
@@ -812,7 +837,23 @@ route_tier?: string, at_s: bigint, } | { "op": "roll_profile", program: string, 
  * Also the campaign's own systems that have a place among the
  * stars, wherever they are: `own: [{system, name, star, xyz_pc}]`.
  */
-own?: boolean, } | { "op": "local_stars", centre?: string, position_pc?: [number, number, number], radius_pc?: number, t_myr?: number, systems?: Array<string>, limit?: number, } | { "op": "sky_from_here", observer?: string, position_pc?: [number, number, number], t_myr?: number, limit_mag?: number, band?: string, bands?: Array<string>, cone?: SkyCone, 
+own?: boolean, } | { "op": "local_stars", centre?: string, position_pc?: [number, number, number], radius_pc?: number, t_myr?: number, systems?: Array<string>, limit?: number, } | { "op": "star_engines", 
+/**
+ * The system whose star is pushed.
+ */
+system: string, 
+/**
+ * How far ahead to follow the star, seconds.
+ */
+span_s?: number, 
+/**
+ * Places on each path (default 60, at most 400).
+ */
+points?: number, 
+/**
+ * An engine to try without writing it.
+ */
+try_form?: TryEngine, } | { "op": "sky_from_here", observer?: string, position_pc?: [number, number, number], t_myr?: number, limit_mag?: number, band?: string, bands?: Array<string>, cone?: SkyCone, 
 /**
  * Most stars listed, brightest first (default 20,000, the phone
  * tier of ruling 12; desktops ask 200,000). A cut list says

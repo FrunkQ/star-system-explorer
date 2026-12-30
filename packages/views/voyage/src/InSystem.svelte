@@ -435,6 +435,7 @@
     if (!r.ok) return void (flyNote = r.code === "not_gm" ? `Asked the GM to fly ${row.plain.toLowerCase()}: flights are committed on the GM's machine.` : `Not flown: ${r.message}`);
     ctx.workspace.setParty(partyFlying(plain<PartyShip>(party), r.flight, nowS) as typeof party);
     logged = loggedWords(r.entries, r.notes);
+    if (place?.kind === "dock") flyNote = `It arrives in an orbit by ${place.name}. Once there, hold it at the dock from its card.`;
     leaveFrom_s = null;
   }
   // The GM's Move ("teleport", Alex on question 24): any construct put anywhere at once, through the same picker.
@@ -462,7 +463,11 @@
     const state = moveState(p, nowS, siteSpots);
     const who = moving && moveWho ? moveWho : party?.ship;
     if (!who || !gm || !state || !ctx.session.changeFlight) return;
-    const r = await ctx.session.changeFlight({ construct: who, change: "move", when_s: nowS, to: state, at_s: nowS, ...(where ?? {}) });
+    // At a structure's dock (MG1) it is held there; anywhere else its log is told where it is.
+    const dock = state as { kind: string; to: string; port: string };
+    const r = dock.kind === "mounted"
+      ? await ctx.session.attachCraft({ address: who, on: dock.to, place: "outside", port: dock.port, system: scene.system, at_s: nowS })
+      : await ctx.session.changeFlight({ construct: who, change: "move", when_s: nowS, to: state, at_s: nowS, ...(where ?? {}) });
     if (!r.ok) return void (changeNote = `Not moved: ${r.message}`);
     const name = moveChoices.find((c) => c.construct === who)?.name ?? party?.name ?? "The ship";
     const words = `Moved by the GM (not flown): ${name} is at ${p.name}, ${nameOf(p.target.body)}.`;

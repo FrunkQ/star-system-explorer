@@ -58,7 +58,7 @@ impl Stars<'_> {
             [omega, kappa, nu].map(|w| w * MYR),
         );
         // Turned so that it passes the star where it stands.
-        path.phi0 = phi - path.at(t).1;
+        path.phi0 = phi - path.free_at(t).1;
         Ok(path)
     }
 }

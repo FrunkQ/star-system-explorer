@@ -1,0 +1,90 @@
+// Browser half of tests/ui/weather-light.e2e.mjs: small pictures of the weather's own shaders (gpu-weather.ts,
+// gpu-flash.ts), each read back as numbers, light 1 standing for a surface as bright as the day lights it.
+import { FloatType, Mesh, OrthographicCamera, PerspectiveCamera, PlaneGeometry, RenderTarget, Scene, Vector3, type Object3D } from "three";
+import { MeshBasicNodeMaterial, WebGPURenderer, type Node } from "three/webgpu";
+import { cos, float, sin, uniform, uv, vec3, vec4 } from "three/tsl";
+import { flashesBetween, type FlashAsk } from "../../ui-contract/src/index.ts";
+import { createAirTables } from "../src/air-tables.ts";
+import { createFlash } from "../src/gpu-flash.ts";
+import { createWeather, type WeatherFrame } from "../src/gpu-weather.ts";
+import type { CloudDeck, FallsHere } from "../src/ground-weather.ts";
+
+const N = 256;
+/** The rain's picture: as fine as a 4K film's. */
+const BIG = 1024;
+const PIXEL = 5e-4;
+const R = 6.4e6;
+const DAY = Math.PI; // a white surface under it is 1
+
+export async function run(): Promise<{ backend: string; edge: number[]; lamp: { over: number; under: number; clear: number }; strike: { darkest: number; brightest: number }; rain: { share: number; widest: number } }> {
+  const r = new WebGPURenderer({ canvas: document.createElement("canvas") });
+  await r.init();
+  const out = new RenderTarget(N, N, { type: FloatType });
+  const flat = new OrthographicCamera(-1, 1, 1, -1, -1, 1);
+  const fine = new RenderTarget(BIG, BIG, { type: FloatType });
+  const read = async (what: Object3D[], cam: PerspectiveCamera | OrthographicCamera, ground = 0, to = out) => {
+    const s = new Scene();
+    s.add(...what);
+    r.setClearColor(0xffffff * ground, 1);
+    r.setRenderTarget(to);
+    r.render(s, cam);
+    r.setRenderTarget(null);
+    const px = (await r.readRenderTargetPixelsAsync(to, 0, 0, to.width, to.width)) as Float32Array;
+    return Array.from({ length: to.width ** 2 }, (_, i) => px[i * 4 + 1]!);
+  };
+  const page = (c: Node<"vec4">) => {
+    const m = new MeshBasicNodeMaterial();
+    m.colorNode = c;
+    return new Mesh(new PlaneGeometry(2, 2), m);
+  };
+  const uEyeZ = uniform(0);
+  const weather = createWeather(uEyeZ, uniform(new Vector3(0, 0, 1)), createAirTables());
+  const set = (eye_z: number, deck: CloudDeck | null, falls: FallsHere | null, eye_m_s: [number, number, number] = [0, 0, 0], pixel = 1 / N) => {
+    uEyeZ.value = eye_z;
+    weather.set({ look: "true", weather: deck || falls ? { deck, falls, wind: [0, 0] } : null, eye: [0, 0, eye_z], eye_m_s, gravity_m_s2: 9.8, radius_m: R, time_s: 3, pixel, exposure: 1, daylight: [DAY, DAY, DAY], ground_albedo: 0.2 } as unknown as WeatherFrame, uniform(new Vector3(0, 0, 0)).value as never);
+  };
+
+  // A thin deck seen from above, level looks round where its far edge meets a sky as bright as the day: from just over the horizon of its underside up to level.
+  const thin = { cover: 1, base_m: 2000, top_m: 6000, lift_m: 2000, optical_depth: 0.3 } as CloudDeck;
+  set(11000, thin, null);
+  const down = uv().y.sub(1).mul(0.052);
+  const edge = await read([page(vec4(weather.through(vec3(1, 1, 1), vec3(cos(down), 0, sin(down)) as Node<"vec3">, float(1e7)), 1) as Node<"vec4">)], flat);
+
+  // A lamp's own light from the ground straight up to an eye over and under a thick deck, and with no weather at all.
+  const lampAt = async (eye_z: number, deck: CloudDeck | null) => {
+    set(eye_z, deck, null);
+    return (await read([page(vec4(vec3(weather.straight(vec3(0, 0, -1), float(eye_z))), 1) as Node<"vec4">)], flat))[0]!;
+  };
+  const thick = { ...thin, optical_depth: 25 };
+  const lamp = { over: await lampAt(9000, thick), under: await lampAt(1000, thick), clear: await lampAt(9000, null) };
+
+  // A strike before a sky brighter than what it has lit so far: a moment after it begins, most of it is still dark.
+  const ask: FlashAsk = { key: "weather-light", rate_m2_s: 1e-9, reach_m: 8000, cloud_m: 2000, widest_m: 6000 };
+  const f = flashesBetween(ask, 0, 1e5)[0]!;
+  const flash = createFlash();
+  const eye = [f.x, f.y - 5000, 1000] as const;
+  flash.set(ask, { look: "true", eye, site_z: 0, time_s: f.at_s + 1e-4, lux_per_unit: 1e5, exposure: 1, pixel: 1 / N, colour: [1, 1, 1], calm: false }, uniform(new Vector3()).value as never);
+  const cam = new PerspectiveCamera(60, 1, 0.01, 1e5);
+  cam.up.set(0, 0, 1);
+  cam.lookAt(0, 1, 0);
+  const sky = await read([flash.mesh], cam, 1);
+
+  // Heavy rain on a ship coming down through it, on black: how much of the picture its streaks light, and the widest any of them is (up the picture: they pass nearly level).
+  const rain: FallsHere = { kind: "rain", of: "water", rate_mm_h: 30, width_m: 0.0025, largest_m: 0.007, fall_m_s: 7, count_m3: 500, extinction_m: 1e-3, splash: 3, splash_height_m: 0.03, density_kg_m3: 998, viscosity_pa_s: 1e-3 };
+  set(500, null, rain, [60, 0, -30], PIXEL);
+  cam.fov = (2 * Math.atan((BIG * PIXEL) / 2) * 180) / Math.PI;
+  cam.updateProjectionMatrix();
+  const drops = await read([weather.group], cam, 0, fine);
+  const top = 0.12 * ((DAY * 1.2) / (2 * Math.PI)) * 1.5;
+  let [lit, widest] = [0, 0];
+  for (let y = 0; y < BIG; y++)
+    for (let x = 0, run = 0; x < BIG; x++) {
+      run = drops[x * BIG + y]! > top ? run + 1 : 0;
+      if (run) lit++;
+      widest = Math.max(widest, run);
+    }
+  const backend = (r.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "webgpu" : "webgl2";
+  r.dispose();
+  const strip = Array.from({ length: N }, (_, y) => edge[y * N]!);
+  return { backend, edge: strip, lamp, strike: { darkest: sky.reduce((a, b) => Math.min(a, b), 9), brightest: sky.reduce((a, b) => Math.max(a, b), 0) }, rain: { share: lit / BIG ** 2, widest } };
+}

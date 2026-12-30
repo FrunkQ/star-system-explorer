@@ -105,6 +105,7 @@ fn from_system(
 ) -> Result<(NavSystem, Option<f64>), Response> {
     let ss = sse_surface::settings();
     let w = worlds_at(ch, seed, system, at_s, run, &ss)?;
+    let docks = crate::forms::docks_in(&w, seed);
     let spec = w.spec.ok_or_else(|| {
         err(
             "no_orbits",
@@ -207,10 +208,14 @@ fn from_system(
                 a_out_au: d.a_out_au,
             })
             .collect(),
+        structures: vec![],
         system_names: unplaced,
         moons: None,
     };
     one_ephemeris(&mut sys, &w.facts, system, Some(seed));
+    if !docks.is_empty() {
+        sys.structures = structures(docks, &w.facts, system, sys.t0_s as i64, seed);
+    }
     if with_moons {
         let held: Vec<(Address, String)> = sys
             .bodies
@@ -221,6 +226,124 @@ fn from_system(
             .map(|m| sse_nav::MoonsKnown(std::rc::Rc::new(m)));
     }
     Ok((sys, t_read))
+}
+
+/// The structures a ship can hold to, each dock placed by the axes the chart
+/// draws its world turned to, so a held ship is where the structure is drawn.
+fn structures(
+    docks: Vec<(Address, String, Address, Vec<sse_nav::forms::Dock>)>,
+    facts: &crate::adopt::Facts,
+    system: &Address,
+    t0: i64,
+    seed: &sse_core::Seed,
+) -> Vec<sse_nav::docks::Structure> {
+    let zero_s = crate::clock::present_s();
+    docks
+        .into_iter()
+        .map(|(a, name, at, docks)| {
+            let star = facts.get(&at).is_some_and(sse_core::body::is_star);
+            let day = docks
+                .iter()
+                .find(|d| matches!(d.way, sse_nav::forms::DockWay::Ground { .. }))
+                .map_or(0.0, |d| d.turn_s);
+            let stand = if star {
+                None
+            } else {
+                turning(facts, system, &at, day, t0, seed)
+            }
+            .unwrap_or(sse_nav::docks::Stand {
+                x: [1.0, 0.0, 0.0],
+                z: [0.0, 0.0, 1.0],
+                turn_s: day,
+                from_s: t0,
+                zero_s,
+            });
+            sse_nav::docks::Structure {
+                address: a.to_string(),
+                name,
+                around: if star { "star".into() } else { at.to_string() },
+                docks: docks
+                    .iter()
+                    .map(|d| sse_nav::docks::Place::of(d, &stand))
+                    .collect(),
+            }
+        })
+        .collect()
+}
+
+/// How far from the date its docks were placed at a system still answers for
+/// them, s: a turn timed over a thousand turns is out by a degree in centuries.
+const DOCKS_HOLD_S: i64 = 3_000_000_000;
+
+/// A system's docks placed again by its worlds' axes about `at_s`, when that
+/// is far from its present. Nothing to do in a system without structures.
+pub(crate) fn docks_near(
+    sys: &mut NavSystem,
+    u: &crate::Universe,
+    system: Option<&str>,
+    at_s: i64,
+) -> Result<(), Response> {
+    let far = at_s.abs_diff(sys.t0_s as i64) > DOCKS_HOLD_S as u64;
+    let Some(a) = system.filter(|_| far && !sys.structures.is_empty()) else {
+        return Ok(());
+    };
+    let a = crate::in_universe(&u.root, a)?;
+    let ss = sse_surface::settings();
+    let run = u.runs.get(&a.to_string());
+    let w = worlds_at(&u.chronicle, &u.seed, &a, None, run, &ss)?;
+    let docks = crate::forms::docks_in(&w, &u.seed);
+    sys.structures = structures(docks, &w.facts, &a, at_s, &u.seed);
+    Ok(())
+}
+
+/// How many turns a world's own axes are followed to time one of them.
+const TURNS_TIMED: f64 = 1000.0;
+
+/// A world's axes at `t0` and how long it takes to turn once, timed by the
+/// axes the chart draws it by: `day_s`, its day as it is written, only says
+/// how many turns to count. Negative when it turns backwards.
+// plumbing: turns counted between two dates
+fn turning(
+    facts: &crate::adopt::Facts,
+    system: &Address,
+    at: &Address,
+    day_s: f64,
+    t0: i64,
+    seed: &sse_core::Seed,
+) -> Option<sse_nav::docks::Stand> {
+    let far = m::round(TURNS_TIMED * day_s.abs()) as i64;
+    let placed = crate::orbits::orbits_at(
+        facts,
+        system,
+        &[t0, t0 + m::round(day_s.abs() / 8.0) as i64, t0 + far],
+        Some(seed),
+    );
+    let me = placed.iter().find(|p| p.address == at.to_string())?;
+    let [x, z] = me.at.first()?.axes?;
+    // How far round its own axis longitude 0 has gone since.
+    let gone = |i: usize| -> Option<f64> {
+        let [q, _] = me.at.get(i)?.axes?;
+        let y = [
+            z[1] * x[2] - z[2] * x[1],
+            z[2] * x[0] - z[0] * x[2],
+            z[0] * x[1] - z[1] * x[0],
+        ];
+        let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        Some(m::atan2(dot(q, y), dot(q, x)))
+    };
+    let turn_s = if far > 0 {
+        let way = if gone(1)? < 0.0 { -1.0 } else { 1.0 };
+        far as f64 / (way * TURNS_TIMED + gone(2)? / m::TAU)
+    } else {
+        0.0
+    };
+    Some(sse_nav::docks::Stand {
+        x,
+        z,
+        turn_s,
+        from_s: t0,
+        zero_s: crate::clock::present_s(),
+    })
 }
 
 /// How far either side of NAV's reference time a planet is placed to read its

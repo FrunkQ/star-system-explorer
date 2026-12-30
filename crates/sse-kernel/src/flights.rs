@@ -397,7 +397,7 @@ pub(crate) fn on_release(
     root: &Address,
     carrier: &Address,
     carried: &Address,
-    place: &str,
+    (place, port): (&str, Option<&str>),
     push_m_s: Option<f64>,
     stood: Option<&Stood>,
     carrier_stood: Option<&Stood>,
@@ -405,6 +405,9 @@ pub(crate) fn on_release(
     eph: Option<&dyn Ephemeris>,
 ) -> Result<(Vec<String>, Vec<String>), Response> {
     let mut notes = vec![];
+    if let Some(d) = eph.and_then(|e| e.dock(&carrier.to_string(), port, at_s)) {
+        return part_from_dock(record, carrier, carried, &d, push_m_s, at_s, eph);
+    }
     let Some((who, wlog, piece)) = root_piece(record, root, carrier, at_s) else {
         let (own, _) = assemble(record, carried, UniverseTime::seconds(i64::MAX));
         if !own.pieces.is_empty() {
@@ -547,8 +550,52 @@ pub(crate) fn on_release(
             String::new()
         }
     );
-    let at = UniverseTime::seconds(at_s);
-    let publisher = Publisher::new("gm", "release", "1");
+    let mut ids = parted_ways(record, carrier, carried, state, &why, at_s)?;
+    if let Some(s) = parted {
+        ids.push(free_piece(record, carrier, carried, s, &why, at_s)?);
+    }
+    Ok((ids, notes))
+}
+
+/// `who`'s first piece on its own, once `from` no longer holds it.
+fn free_piece(
+    record: &mut Chronicle,
+    who: &Address,
+    from: &Address,
+    state: State,
+    why: &str,
+    at_s: i64,
+) -> Result<String, Response> {
+    let p = Piece {
+        from_s: at_s,
+        to_s: None,
+        state,
+        mark: Mark::Authored,
+        src: None,
+        why: Some(why.into()),
+        writer: Some("gm".into()),
+    };
+    let body = serde_json::to_string(&p).expect("plain");
+    let id = flights::write(
+        record,
+        &draft(who, Entry::Piece, body, vec![from.clone()]),
+        UniverseTime::seconds(at_s),
+        &Publisher::new("gm", "release", "1"),
+    )
+    .map_err(record_err)?;
+    Ok(id.hex())
+}
+
+/// A release in both logs: the split on the carrier's, and the first piece of
+/// the released one's own.
+fn parted_ways(
+    record: &mut Chronicle,
+    carrier: &Address,
+    carried: &Address,
+    state: State,
+    why: &str,
+    at_s: i64,
+) -> Result<Vec<String>, Response> {
     let ev = LogEvent {
         at_s,
         what: What::Split {
@@ -556,60 +603,82 @@ pub(crate) fn on_release(
         },
         mark: Mark::Authored,
         src: None,
-        why: Some(why.clone()),
+        why: Some(why.into()),
         writer: Some("gm".into()),
     };
-    let free = |state: State| Piece {
-        from_s: at_s,
-        to_s: None,
-        state,
-        mark: Mark::Authored,
-        src: None,
-        why: Some(why.clone()),
-        writer: Some("gm".into()),
-    };
-    let p = free(state);
+    let body = serde_json::to_string(&ev).expect("plain");
     let a = flights::write(
         record,
-        &draft(
-            carrier,
-            Entry::Event,
-            serde_json::to_string(&ev).expect("plain"),
-            vec![carried.clone()],
-        ),
-        at,
-        &publisher,
+        &draft(carrier, Entry::Event, body, vec![carried.clone()]),
+        UniverseTime::seconds(at_s),
+        &Publisher::new("gm", "release", "1"),
     )
     .map_err(record_err)?;
-    let b = flights::write(
-        record,
-        &draft(
-            carried,
-            Entry::Piece,
-            serde_json::to_string(&p).expect("plain"),
-            vec![carrier.clone()],
-        ),
-        at,
-        &publisher,
-    )
-    .map_err(record_err)?;
-    let mut ids = vec![a.hex(), b.hex()];
-    if let Some(s) = parted {
-        let c = flights::write(
-            record,
-            &draft(
-                carrier,
-                Entry::Piece,
-                serde_json::to_string(&free(s)).expect("plain"),
-                vec![carried.clone()],
-            ),
-            at,
-            &publisher,
-        )
-        .map_err(record_err)?;
-        ids.push(c.hex());
+    let b = free_piece(record, carried, carrier, state, why, at_s)?;
+    Ok(vec![a.hex(), b])
+}
+
+/// A ship let go from a structure's dock (MG1): it leaves with the speed the
+/// dock had, so one below the still point drops into a lower path or to the
+/// ground, and one far enough above it leaves the world for good. At the
+/// ground it is simply landed there. Its springs push it straight out.
+fn part_from_dock(
+    record: &mut Chronicle,
+    carrier: &Address,
+    carried: &Address,
+    d: &sse_nav::docks::Held,
+    push_m_s: Option<f64>,
+    at_s: i64,
+    eph: Option<&dyn Ephemeris>,
+) -> Result<(Vec<String>, Vec<String>), Response> {
+    let mut notes = vec![];
+    let name = |e: &dyn Ephemeris| e.name_of(&d.around);
+    let world = eph.map_or_else(|| d.around.clone(), name);
+    let state = if let Some(lon_deg) = d.lon_deg.filter(|_| d.then == "ground") {
+        Some(State::Landed {
+            body: d.around.clone(),
+            lat_deg: 0.0,
+            lon_deg,
+            place: None,
+            wrecked: None,
+            faces_deg: None,
+            buried: None,
+            drove: vec![],
+            drove_mj: None,
+        })
+    } else {
+        let push = push_m_s
+            .or_else(|| mount_settings().map(|s| s.push_m_s))
+            .unwrap_or(0.0);
+        let out = scale(d.r_m, push / norm(d.r_m));
+        eph.and_then(|e| e.mu_of(&d.around))
+            .and_then(|mu| elements_from_state(d.r_m, add(d.v_m_s, out), mu, at_s))
+            .map(|elements| State::Orbit {
+                around: d.around.clone(),
+                elements,
+            })
+    };
+    let Some(state) = state else {
+        notes.push(format!(
+            "{} is not flown round in this system, so {carried}'s log gets no free piece: give it one",
+            world
+        ));
+        return Ok((vec![], notes));
+    };
+    match d.then.as_str() {
+        "falls" => notes.push(format!(
+            "it goes too slowly there to stay up: its path meets the ground of {world}"
+        )),
+        "leaves" => notes.push(format!(
+            "it goes fast enough there to leave {world} for good"
+        )),
+        _ => {}
     }
-    Ok((ids, notes))
+    let why = format!("let go from {}", d.name);
+    Ok((
+        parted_ways(record, carrier, carried, state, &why, at_s)?,
+        notes,
+    ))
 }
 
 // ------------------------------------------------------------ AT2: two craft on one line
@@ -1532,6 +1601,14 @@ fn line_json(p: &Pair, at_s: i64) -> serde_json::Value {
     })
 }
 
+/// The dock of a structure a piece holds its craft to.
+fn dock_of(p: &Piece, at_s: i64, eph: &dyn Ephemeris) -> Option<sse_nav::docks::Held> {
+    let State::Mounted { to, port, .. } = &p.state else {
+        return None;
+    };
+    eph.dock(to, port.as_deref(), at_s)
+}
+
 /// What one audience has been shown, asked of its own scene of the system
 /// (`addresses`), so a ship is told in terms of what they know. Something
 /// they have not been shown is never named, and nothing says that it was
@@ -2224,6 +2301,17 @@ pub(crate) fn ships_at(
                     v["near"] = n;
                 }
             }
+            // Held to a structure: beside the world that stands by. A structure not shown is never pointed at.
+            let dock = log
+                .piece_at(at_s)
+                .filter(|(_, p)| !told.as_ref().is_some_and(|t| t.piece_names_hidden(p)))
+                .and_then(|(_, p)| dock_of(p, at_s, &eph));
+            if let Some(d) = dock {
+                if let Some(mut n) = near_json(&at, Some(&d.around), at_s, &eph) {
+                    n["with"] = d.around.into();
+                    v["near"] = n;
+                }
+            }
             if let Some(t) = &told {
                 t.picture(&mut v, &at, at_s);
             }
@@ -2439,6 +2527,7 @@ impl crate::Kernel {
                     t0_s: 0.0,
                     bodies: vec![],
                     belts: vec![],
+                    structures: vec![],
                     system_names: system_names(self.universe()?),
                     moons: None,
                 },

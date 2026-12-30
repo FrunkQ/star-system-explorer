@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| SX1-2 | flow `jet-engine`, `lifted_flow` (SX1) | At most a tenth of the star's light goes into lifting its gas, and the jet's own power comes from burning the gas and is not checked. The jet stops for good when the star leaves the main sequence or reaches 0.08 solar masses | The tenth is ours, no paper gives one. A giant's loose envelope and a brown dwarf need other engines | A working star-lifting scheme's own efficiency, the fusion power of what is burnt, and engines for giants and dwarfs | stand-in, SX1 (28 Dec 2026) |

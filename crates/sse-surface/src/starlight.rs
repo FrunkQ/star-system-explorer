@@ -45,8 +45,8 @@ fn block(id: &str, inputs: &[f64]) -> Option<f64> {
 /// The star's mass from the life line the world's light follows.
 fn star_msun(b: &Body) -> Option<f64> {
     match &b.climate {
-        Climate::Star { life, .. } => Some(life.initial_mass),
-        Climate::Fixed { then: Some(an), .. } => Some(an.life.initial_mass),
+        Climate::Star { life, .. } => Some(life.mass_now()),
+        Climate::Fixed { then: Some(an), .. } => Some(an.life.mass_now()),
         Climate::Fixed { then: None, .. } => None,
     }
 }
@@ -133,10 +133,18 @@ pub fn stars_w_m2(stars: &[(f64, f64)]) -> f64 {
 }
 
 /// Starlight arriving at `b`, W/m² facing the star, at `t_gyr` after the
-/// world formed: each star's own luminosity at that age, through the light
-/// door (LD1) with the law in force (`sse.climate.insolation`). None when
-/// nothing says how bright the star is.
+/// world formed: its stars' own ([`direct_w_m2`]) with what sunshades take
+/// and mirrors add there ([`crate::built`]). None when nothing says how
+/// bright the star is.
 pub fn starlight_w_m2(b: &Body, t_gyr: f64) -> Option<f64> {
+    direct_w_m2(b, t_gyr).map(|f| crate::built::arriving_w_m2(b, t_gyr, f))
+}
+
+/// The stars' own light at `b`, W/m², with nothing built in the way or
+/// added: each star's own luminosity `at` that age (thousand
+/// million years), through the light door
+/// (LD1) with the law in force (`sse.climate.insolation`).
+pub fn direct_w_m2(b: &Body, at: f64) -> Option<f64> {
     let l_sun = sse_physics::constant_or_base("L_sun")?;
     // Nothing in force: no block to run, so say so rather than guess.
     block("sse.climate.insolation", &[l_sun, AU])?;
@@ -155,7 +163,7 @@ pub fn starlight_w_m2(b: &Body, t_gyr: f64) -> Option<f64> {
             ..
         } => {
             let fits = Fits::new(*z);
-            let age = formed_myr + t_gyr * 1000.0;
+            let age = formed_myr + at * 1000.0;
             let d = b.star_au.unwrap_or(*a_au);
             let mut sources = vec![star(brightness * life.state_at(&fits, age).luminosity, d)];
             for o in others {
@@ -171,7 +179,7 @@ pub fn starlight_w_m2(b: &Body, t_gyr: f64) -> Option<f64> {
             let then = an.life.state_at(&fits, an.measured_myr).luminosity;
             let now = an
                 .life
-                .state_at(&fits, an.formed_myr + t_gyr * 1000.0)
+                .state_at(&fits, an.formed_myr + at * 1000.0)
                 .luminosity;
             // The measured light, carried by the life line's change since.
             let l = match an.luminosity_lsun {
