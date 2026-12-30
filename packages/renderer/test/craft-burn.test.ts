@@ -31,7 +31,7 @@ test("a craft gone to is first seen whole, whichever way it lies in the part of 
     // Its end, seen square on from there, is inside the clear part's edge, and not lost far inside it.
     const edge = Math.tan(fovY / 2) * clear;
     const end = 62 / visitFrom(62, fovY, clear);
-    assert.ok(end < edge && end > 0.8 * edge, `${clear}: ${end} of ${edge}`);
+    assert.ok(end < edge && end > 0.7 * edge, `${clear}: ${end} of ${edge}`);
   }
 });
 

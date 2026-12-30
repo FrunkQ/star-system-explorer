@@ -109,8 +109,8 @@ export const VISIT_FAR = 80;
 /** As near as it comes, in its own radii: clear of every part. */
 export const VISIT_NEAR = 1.15;
 
-/** Room left round a craft as it is first seen, over its own reach. */
-const VISIT_ROOM = 1.05;
+/** Room left round a craft as it is first seen, over its own reach: its nose clear of the view's buttons along the top. */
+const VISIT_ROOM = 1.2;
 /**
  * How far off the camera first stands from a craft that reaches `reach` from its middle: the whole of it in the part of
  * the picture nothing covers, whichever way it lies. `clear` is the lesser side of that part, a share of the picture's height.
