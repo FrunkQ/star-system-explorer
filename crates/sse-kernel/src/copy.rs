@@ -532,6 +532,12 @@ impl Kernel {
             rows.insert(a.clone(), row);
         }
         for (a, facts) in seats_among_the_stars(u, &told, &main, &whose.audience) {
+            // For their sky: on the system's own card only where they are shown it.
+            if let Some(s) = told.get(&a) {
+                let on_card = |f: &String| s.facts.iter().any(|x| x.field == *f);
+                let unsaid = facts.keys().filter(|f| !on_card(f)).cloned();
+                quietly.entry(a.clone()).or_default().extend(unsaid);
+            }
             // Nobody's doing: where a system is, and the star the sky has there.
             let mut payload = Payload::default();
             payload.set.insert(a.clone(), facts);
