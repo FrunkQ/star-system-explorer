@@ -95,7 +95,8 @@ counted again.
 ## Then play in it
 
 Share a campaign with your players, give each of them their own view, and run your game in a universe that has
-a real history behind it. Packs add real places, rules and craft, and each can carry pages that explain it. The store
+a real history behind it. One setting gives every old-style screen its look: green and red, amber and ice blue, seven
+more pairs or any single colour, on a tube or a vector display. Packs add real places, rules and craft, and each can carry pages that explain it. The store
 for packs and campaigns is [Explorers](https://explorers.starsystemx.com).
 
 Three helpers are there if you want them, using your own AI key, which never leaves your browser: Orac works on
@@ -112,8 +113,6 @@ This is an alpha. All of the above works now, and any of it may still change.
 - The last of the physics moved into blocks. There are 864 formula blocks today, and about 540 Rust functions, many of
   them small, that still do physics outside one.
 - Volcanoes over time, and life's own gases, in the account of a world's air.
-- Players' browsers holding only what their players have been told. Today a secret is hidden on screen, but someone who
-  digs through their browser's data could find it.
 - The final interface. Today's screens are working layouts.
 
 ## How it is put together
@@ -121,7 +120,7 @@ This is an alpha. All of the above works now, and any of it may still change.
 Everything runs in the browser. A universe is three stored things: a **seed**, a **stack of packs** (the physics and
 data) and a **chronicle** (every edit and event, in order). The kernel works out the rest when it is asked, in a Web
 Worker. The screens ask through one session, and the renderer only draws what comes back. In shared play the GM's browser
-is the only writer, and each player's browser replays the same changes and checks that it got the same result. The
+is the only writer, and each player's browser is sent a copy of its own that holds only what that player has been told. The
 server hands out files and introduces players to each other. It keeps no campaigns.
 
 | Path | What |
