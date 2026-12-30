@@ -5,6 +5,7 @@
 import { fact, isName, type PlayerScene } from "./player-scene.ts";
 import { landingTitle, ORBIT_SCREEN, type LandingShow } from "./landing.ts";
 import { toldDams, type Groundwork } from "./groundworks.ts";
+import type { PartyShip } from "./party.ts";
 import type { Shown, ShownPlace } from "./seat.ts";
 
 /** A scene as one audience is given it, or null while it is being read. */
@@ -110,6 +111,36 @@ export function forAudience(s: Shown, audience: string, look: Look, works: Works
     }
   }
   return out;
+}
+
+/**
+ * The party's ship as one audience may have it: undefined while what they know is being asked. It is the table's own
+ * ship, so its name goes; a place they have not been told of is told as the nearest place round it they have, and a
+ * voyage or a flight that ends at one goes unsaid. Only what a players' screen reads goes, never the flight's sums.
+ */
+export function partyFor(p: PartyShip | null, audience: string, look: Look): PartyShip | null | undefined {
+  if (!p || audience === "gm") return p;
+  let asking = false;
+  const ok = (address: string) => {
+    const r = maySee(look, audience, address, address);
+    if (r === null) asking = true;
+    return r === true;
+  };
+  let at = p.at;
+  while (at && !ok(at) && !asking) at = at.includes("/") ? at.slice(0, at.lastIndexOf("/")) : "";
+  const { voyage: v, flight: f } = p;
+  const voyage = !!v && [v.from, v.to].map(ok).every(Boolean);
+  const flight = !!f && [f.from, ...f.stops].map(ok).every(Boolean);
+  if (asking) return undefined;
+  return {
+    ship: p.ship,
+    name: p.name,
+    nav: p.nav,
+    at,
+    ...(voyage ? { voyage: { ...v! } } : {}),
+    ...(flight ? { flight: { id: f!.id, ship: f!.ship, from: f!.from, stops: [...f!.stops], depart_s: f!.depart_s, arrive_s: f!.arrive_s, legs: [] } } : {}),
+    ...(p.flight_controls ? { flight_controls: true } : {}),
+  };
 }
 
 /** Nothing a send named reaches this audience? Used to say so to the GM. */

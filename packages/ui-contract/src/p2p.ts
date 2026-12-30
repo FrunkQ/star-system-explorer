@@ -30,6 +30,8 @@ export const P2P_PROTOCOL = "sse.p2p/1";
 export const MANIFEST_GAP_MS = 1000;
 /** Changes made within this long of each other reach players' screens as one: a press never waits for a copy. */
 export const COPY_WAIT_MS = 100;
+/** The longest a change waits for others to share its copy, however slow copies are to make. */
+const COPY_WAIT_MOST_MS = 2000;
 /** Requests one screen may have waiting for the GM at once; more are declined, said, until some are answered. */
 export const MAX_WAITING_PER_SCREEN = 20;
 
@@ -500,7 +502,7 @@ export class GmHost {
   /** The stack as players may hold it, kept until the stack changes (packs are large). */
   #stack: { packs: PlayersStack; over: string } | null = null;
   /** The party's ship as one audience is told of it; undefined while that is being asked (it keeps what it had). */
-  partyAs: (party: Json, audience: string) => Json | null | undefined = (p) => p;
+  partyAs: (party: Json, audience: string) => Json | null | undefined = () => null;
   onChange: (s: HostState) => void = () => {};
   /** A screen said hello with its id, name and wanted role (Switchboard). */
   onScreen: (s: ScreenHello) => void = () => {};
@@ -748,9 +750,17 @@ export class GmHost {
     if (!this.#hub || !this.#players.size) return;
     this.#due ??= setTimeout(() => {
       this.#due = undefined;
-      this.#inTurn(() => this.#copies());
-    }, COPY_WAIT_MS);
+      this.#inTurn(async () => {
+        const began = Date.now();
+        await this.#copies();
+        this.#took = Date.now() - began;
+      });
+    }, this.#wait());
   }
+  // While a copy is made the GM's kernel does nothing else. In a vast campaign, where one takes up to a second, more
+  // changes are gathered into each, so most of the GM's presses never meet one.
+  #took = 0;
+  #wait = () => Math.min(Math.max(COPY_WAIT_MS, 2 * this.#took), COPY_WAIT_MOST_MS);
   #inTurn(f: () => Promise<void>) {
     this.#copying = this.#copying.then(f).catch((e: unknown) => {
       this.#problem = `A player's screen could not be brought up to date: ${(e as Error).message ?? String(e)}`;
@@ -763,6 +773,24 @@ export class GmHost {
       this.#stack = { packs, over: packs.added.length || packs.campaign ? JSON.stringify([packs.added, packs.campaign]) : "" };
     }
     return this.#stack;
+  }
+
+  /** Resolves once every change made so far has gone to the screens it is for. */
+  async upToDate(): Promise<void> {
+    while (this.#due !== undefined || this.#copying !== this.#copied) {
+      const now = this.#copying;
+      await now;
+      this.#copied = now;
+      if (this.#due !== undefined) await new Promise((r) => setTimeout(r, this.#wait()));
+    }
+  }
+  #copied: Promise<void> = this.#copying;
+  /** What one screen was last sent of the campaign, or null when it has had nothing yet. */
+  sent(peer: string): { seq: number; state_hash: string } | null {
+    const p = this.#players.get(peer);
+    if (!p) return null;
+    if (this.#full(p)) return { seq: this.#log.length, state_hash: this.#hash() };
+    return p.copy && { seq: p.seq, state_hash: p.copy.head };
   }
 
   /** Bring every player's screen's copy up to date: one copy is made for all the screens that hold the same. */
@@ -861,9 +889,9 @@ export class GmHost {
   }
 
   beat() {
-    for (const [to, p] of this.#players) {
-      if (this.#full(p)) this.#hub?.send({ t: "beat", run: this.#base.run, to, seq: this.#log.length, state_hash: this.#hash() });
-      else if (p.copy) this.#hub?.send({ t: "beat", run: this.#base.run, to, seq: p.seq, state_hash: p.copy.head });
+    for (const to of this.#players.keys()) {
+      const sent = this.sent(to);
+      if (sent) this.#hub?.send({ t: "beat", run: this.#base.run, to, ...sent });
     }
   }
 
@@ -1065,7 +1093,11 @@ export class PlayerReplica {
       // A joining screen asks again until it is live, so a slow one is sent several manifests while it loads the first.
       // One it is already in step with is not loaded again: each load opens the whole universe, and what the GM did
       // next (a hold, 22 Dec 2026) waited over a minute behind them. A resync still loads what it asked for.
-      if (this.#session && m.manifest.run === this.#run && m.(m.manifest.copy ? m.manifest.state_hash === this.#hash : m.manifest.log.length <= this.#seq) && this.#status.state !== "resync") return this.#heard();
+      if (this.#session && m.manifest.run === this.#run && (m.manifest.copy ? m.manifest.state_hash === this.#hash : m.manifest.log.length <= this.#seq) && this.#status.state !== "resync") {
+        this.#told(m.manifest);
+        this.#live();
+        return this.onUpdate();
+      }
       return this.#load(m.manifest);
     }
     if (!("run" in m) || m.run !== this.#run || !this.#session) return;
@@ -1121,6 +1153,21 @@ export class PlayerReplica {
     }
   }
 
+  /** Take what a manifest says besides the campaign itself. */
+  #told(man: Manifest) {
+    this.#seq = man.copy ? (man.seq ?? 0) : Math.max(this.#run === man.run ? this.#seq : 0, man.log.length);
+    this.#clock = man.clock_yr;
+    this.#clockWords = man.clock_words ?? "";
+    this.#clockTold = man.clock ? { ...man.clock } : undefined;
+    this.#seats = structuredClone(man.seats);
+    this.#shown = man.shown ? structuredClone(man.shown) : undefined;
+    this.#party = man.party === undefined ? undefined : structuredClone(man.party);
+    this.#layouts = man.layouts ? structuredClone(man.layouts) : [];
+    this.#session?.[GRANT_VIEWS](man.data_views);
+    this.dataViews = [...man.data_views];
+    this.#lastHeard = this.#now();
+  }
+
   async #load(man: Manifest) {
     // The kernel is named by its build id (the wasm's hash, launch review 3.1): two different builds never pass as one.
     const short = (k: string) => (/^[0-9a-f]{64}$/.test(k) ? k.slice(0, 12) : k);
@@ -1128,9 +1175,9 @@ export class PlayerReplica {
       this.#set({ state: "reload", reason: `The game master runs ${man.app} (kernel ${short(man.kernel)}); this screen has ${this.#versions.app} (kernel ${short(kernel)}). Reload to match.` });
     // An empty kernel version means "not known until a kernel starts": checked right after opening.
     if (man.protocol !== P2P_PROTOCOL || man.app !== this.#versions.app || (this.#versions.kernel && man.kernel !== this.#versions.kernel)) return mismatch(this.#versions.kernel || "unknown");
-    const as = JSON.stringify([man.run, man.you, man.seats.map((x) => [x.id, audienceOf(x), x.authority])]);
+    const who = JSON.stringify([man.run, man.you, man.seats.map((x) => [x.id, audienceOf(x), x.authority])]);
     // A copy sent again whole goes onto the kernel already open, for the same screen of the same session.
-    const s = man.copy && this.#session && this.#as === as ? this.#session : await this.#open(man);
+    const s = man.copy && this.#session && this.#as === who ? this.#session : await this.#open(man);
     const opened = s !== this.#session;
     if (!this.#versions.kernel) {
       const k = await s.kernelVersion();
@@ -1152,22 +1199,12 @@ export class PlayerReplica {
       }
       if (!man.log.length) hash = await s.stateHash();
     }
-    s[GRANT_VIEWS](man.data_views);
-    this.dataViews = [...man.data_views];
     if (hash !== man.state_hash) return this.#set({ state: "reload", reason: "This screen's kernel opened the universe differently from the game master's. Reload to match." });
     this.#session = s;
     this.#run = man.run;
-    this.#as = as;
-    this.#seq = man.copy ? (man.seq ?? 0) : man.log.length;
+    this.#as = who;
     this.#hash = hash;
-    this.#clock = man.clock_yr;
-    this.#clockWords = man.clock_words ?? "";
-    this.#clockTold = man.clock ? { ...man.clock } : undefined;
-    this.#seats = structuredClone(man.seats);
-    this.#shown = man.shown ? structuredClone(man.shown) : undefined;
-    this.#party = man.party === undefined ? undefined : structuredClone(man.party);
-    this.#layouts = man.layouts ? structuredClone(man.layouts) : [];
-    this.#lastHeard = this.#now();
+    this.#told(man);
     if (opened) this.onSession(s);
     this.#live();
     this.onUpdate();

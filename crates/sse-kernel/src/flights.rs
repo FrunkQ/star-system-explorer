@@ -1709,6 +1709,29 @@ pub(crate) fn told_pieces(
     };
     let ever = UniverseTime::seconds(i64::MAX);
     let (log, _) = assemble(&u.record, c, ever);
+    // A course planned to somewhere they do not know of is told as the numbers it is flown by.
+    if matches!(p.state, State::Course { .. }) && told.piece_names_hidden(&p) {
+        let flown = log.solved(&eph, parking_radii(), None).0.pieces;
+        let its = |q: &&Piece| q.from_s >= p.from_s && p.to_s.is_none_or(|e| q.from_s < e);
+        let parts: Vec<Piece> = flown.iter().filter(its).cloned().collect();
+        return parts
+            .iter()
+            .flat_map(|q| told_piece(u, &told, &log, c, q))
+            .collect();
+    }
+    told_piece(u, &told, &log, c, &p)
+}
+
+/// One piece of a log, with a course as the numbers it is flown by (`told_pieces`).
+fn told_piece(
+    u: &crate::Universe,
+    told: &Told,
+    log: &FlightLog,
+    c: &Address,
+    p: &Piece,
+) -> Vec<Piece> {
+    let eph = told.eph;
+    let ever = UniverseTime::seconds(i64::MAX);
     // Where its carriers went on to other pieces of their own.
     let mut starts = std::collections::BTreeSet::from([p.from_s]);
     let mut up = carrier_of(&u.root, c, &p.state);
@@ -1734,6 +1757,27 @@ pub(crate) fn told_pieces(
         if !told.piece_names_hidden(&q) {
             return Some(q.state);
         }
+        // Where it is bound is left out; how it flies stands on its own.
+        if let State::Course { course } = &q.state {
+            let mut course = course.clone();
+            if let Course::Coast { to, .. }
+            | Course::TwoBurns { to, .. }
+            | Course::Spiral { to, .. } = &mut course
+            {
+                *to = None;
+            }
+            let state = State::Course { course };
+            let bare = Piece { state, ..q.clone() };
+            let numbers = !matches!(
+                bare.state,
+                State::Course {
+                    course: Course::Lambert { .. } | Course::Planned { .. }
+                }
+            );
+            if numbers && !told.piece_names_hidden(&bare) {
+                return Some(bare.state);
+            }
+        }
         let with = match &q.state {
             State::Orbit { around: w, .. }
             | State::Landed { body: w, .. }
@@ -1746,7 +1790,7 @@ pub(crate) fn told_pieces(
         } else {
             with
         };
-        let at = where_followed(&u.record, &u.root, &log, t, &eph);
+        let at = where_followed(&u.record, &u.root, log, t, eph);
         let (r, v) = (at.r_m?, at.v_m_s?);
         let (r, v, mu) = match around.as_str() {
             "star" => (r, v, eph.star_mu()),

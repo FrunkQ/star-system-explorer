@@ -29,6 +29,26 @@ function unmarked(x: unknown): unknown {
   return Object.fromEntries(Object.entries(x).filter(([, v]) => !(isObj(v) && v.gm_only === true)).map(([k, v]) => [k, unmarked(v)]));
 }
 
+/**
+ * What a pack provides without the chains attached to things in it, and the blocks made only for them. What a chain
+ * set is on the audience's copy where they have been told it: run again here it would be set twice, and the chain
+ * itself says what the game master has done to a world.
+ */
+function withoutChains(provides: Obj): Obj {
+  const flows = Array.isArray(provides.flows) ? provides.flows : [];
+  const kept = flows.filter((f) => !(isObj(f) && f.attach));
+  if (kept.length === flows.length) return provides;
+  const names = (x: unknown) => new Set(JSON.stringify(x).match(/"local\.[^"@]+/g));
+  const theirs = names(flows.filter((f) => !kept.includes(f)));
+  const used = names([kept, provides.boxes ?? []]);
+  const formulas = (Array.isArray(provides.formulas) ? provides.formulas : []).flatMap((d) => {
+    if (!isObj(d) || !Array.isArray(d.atoms)) return [d];
+    const atoms = d.atoms.filter((a) => !isObj(a) || !theirs.has(`"${String(a.id)}`) || used.has(`"${String(a.id)}`));
+    return atoms.length ? [{ ...d, atoms }] : [];
+  });
+  return { ...provides, flows: kept, ...(provides.formulas ? { formulas } : {}) };
+}
+
 /** One pack as a player's screen may hold it; `shipped` for one that comes with the app, which anyone can read. */
 export function packForPlayers<P>(pack: P, shipped: boolean): P {
   const p = unmarked(pack) as Obj;
@@ -41,7 +61,7 @@ export function packForPlayers<P>(pack: P, shipped: boolean): P {
     const files = Object.entries(all.contents).filter(([path]) => named.includes(JSON.stringify(path)));
     if (files.length) other.contents = Object.fromEntries(files);
   }
-  return { ...p, provides: { ...p.provides, other } } as P;
+  return { ...p, provides: { ...withoutChains(p.provides), other } } as P;
 }
 
 /** The stack a player's screen loads: what the session opened with, and what the game master has put over it. */

@@ -1082,7 +1082,7 @@ pub fn error_kind(code: &str) -> &'static str {
         "missing_input" | "dimension" | "empty_batch" | "exclusive_tag" | "mixed_batch"
         | "not_a_giant" => "bad_argument",
         "already_adopted" | "already_imported" | "already_made" | "not_from_a_sheet" | "taken"
-        | "grown_from_star" => "conflict",
+        | "grown_from_star" | "is_a_copy" | "copy_behind" | "copy_differs" => "conflict",
         "not_started_here" | "not_enough" | "rules" | "capture_apart" | "voyage_too_far"
         | "program_limit" | "not_permitted" | "cannot_fly" | "too_many_tiles"
         | "nothing_to_fix" | "out_of_range" => "refused",
@@ -3612,11 +3612,16 @@ impl Kernel {
         at_s: i64,
         observe: Option<serde_json::Value>,
     ) -> Result<Response, Response> {
-        self.scene_with(audience, scope, data_view, at_s, observe, None)
+        let scene = self.scene_with(audience, scope, data_view, at_s, observe, None)?;
+        Ok(Response::Scene {
+            scene_hash: scene.hash().hex(),
+            scene: serde_json::to_value(&scene).expect("scenes are plain data"),
+        })
     }
 
-    /// `scene_op` with what the campaign's own chains set already worked out:
-    /// for a scene of the whole universe that is to have every system's.
+    /// The scene `scene_op` answers with. With `sets`, what the campaign's own
+    /// chains set is already worked out: for a scene of the whole universe
+    /// that is to have every system's.
     pub(crate) fn scene_with(
         &mut self,
         audience: String,
@@ -3625,15 +3630,12 @@ impl Kernel {
         at_s: i64,
         observe: Option<serde_json::Value>,
         sets: Option<world_chains::Sets>,
-    ) -> Result<Response, Response> {
+    ) -> Result<sse_observe::scene::Scene, Response> {
         let scope: Address = scope
             .parse()
             .map_err(|e| err("bad_address", format!("{e}")))?;
         if let Some(scene) = self.scene_of_copy(audience.clone(), &scope, at_s) {
-            return Ok(Response::Scene {
-                scene_hash: scene.hash().hex(),
-                scene: serde_json::to_value(&scene).expect("scenes are plain data"),
-            });
+            return Ok(scene);
         }
         let sets = match sets {
             Some(s) => s,
@@ -3748,12 +3750,8 @@ impl Kernel {
             campaign: &setup.campaign,
             notes: &notes,
         };
-        let scene = sse_observe::build_scene_through(&inp, &audience, &scope, data_view.as_deref())
-            .map_err(|e| err("bad_data_view", e))?;
-        Ok(Response::Scene {
-            scene_hash: scene.hash().hex(),
-            scene: serde_json::to_value(&scene).expect("scenes are plain data"),
-        })
+        sse_observe::build_scene_through(&inp, &audience, &scope, data_view.as_deref())
+            .map_err(|e| err("bad_data_view", e))
     }
 
     /// CT3: what the campaign's own chains set in the system `scope` is in.

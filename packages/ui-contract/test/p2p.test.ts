@@ -1,7 +1,7 @@
-// V4 acceptance in Node (H9.2): two kernels, one GM, players replaying the
-// GM's events over a room, agreeing by state hash; a late joiner; a player
-// with a different app version told to reload; a GM drop going read-only;
-// a divergence repaired from a snapshot.
+// V4 acceptance in Node (H9.2), on copies (SV8): two kernels, one GM, players
+// each holding their audience's copy of the campaign and its changes over a
+// room; a late joiner; a player with a different app version told to reload; a
+// GM drop going read-only; a divergence repaired from a whole copy.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -9,6 +9,7 @@ import { Session } from "../src/session.ts";
 import { gmSeat, sharedTableSeat, tableSeat } from "../src/seat.ts";
 import { enterFacts, type AuthoredFacts } from "../src/data-views.ts";
 import { GmHost, MANIFEST_GAP_MS, PlayerReplica, memoryRoom, type Hub, type Manifest, type ReplicaStatus } from "../src/p2p.ts";
+import { inStep } from "./in-step.ts";
 import type { PackDoc } from "../src/physics.ts";
 import { nodeKernel } from "./node-kernel.ts";
 import type { PartyShip } from "../src/party.ts";
@@ -20,7 +21,8 @@ const base: PackDoc = json("packs/base-physics/pack.json");
 const playerData: PackDoc = json("packages/shell/src/documents/kestrel.player-data.pack.json");
 const facts: AuthoredFacts = json("packages/shell/src/documents/kestrel.player-facts.json");
 const universe = { id: "kestrel", seed: "kestrel reach campaign" };
-const TARN = "u:kestrel/sys:1/body:3";
+const SYS = "u:kestrel/sys:1";
+const TARN = `${SYS}/body:3`;
 const settle = () => new Promise((r) => setTimeout(r, 30));
 // Waits on state, never a fixed pause. A V3 adopt is replayed by the phone's own kernel: seconds on a slow runner.
 async function until(f: () => boolean, what: string, ms = 4000) {
@@ -36,7 +38,7 @@ async function plainHost(gm: Session, hub: Hub, packs: unknown[]): Promise<GmHos
   return new GmHost(gm, hub, { run: "r", kernel: await gm.kernelVersion(), app: "a", universe, packs, opening_hash: await gm.stateHash(), clock_yr: 0 });
 }
 
-test("players replay the GM's events and agree by state hash; GM drop goes read-only; version mismatch reloads", async () => {
+test("players follow the GM on their own copies and see what their audience is told; GM drop goes read-only; version mismatch reloads", async () => {
   const kernels: ReturnType<typeof nodeKernel>[] = [];
   const kernel = () => {
     const k = nodeKernel();
@@ -64,11 +66,11 @@ test("players replay the GM's events and agree by state hash; GM drop goes read-
       return { p, seen };
     };
 
-    // A phone joins after the facts were entered: it replays the log.
+    // A phone joins after the facts were entered: it is given its copy of them.
     const phone = player("phone");
     await until(() => phone.p.status.state === "live", "phone live");
-    assert.equal((phone.p.status as { state_hash: string }).state_hash, await gm.stateHash());
-    assert.equal(await phone.p.session!.stateHash(), await gm.stateHash(), "phone and GM agree by state hash");
+    await inStep(host, "phone", phone.p, "the phone in step");
+    assert.notEqual((phone.p.status as { state_hash: string }).state_hash, await gm.stateHash(), "it is not told the campaign's own hash");
 
     // The GM edits: a desktop already in the room and the phone both follow.
     const desk = player("desk");
@@ -78,11 +80,10 @@ test("players replay the GM's events and agree by state hash; GM drop goes read-
     assert.equal(r.status, "applied");
     const r2 = await gm.send({ kind: "scan_toggle", address: TARN, audience: "everyone", at_yr: facts.at_yr });
     assert.equal(r2.status, "applied");
-    const want = await gm.stateHash();
-    await until(() => phone.p.status.state === "live" && (phone.p.status as { seq: number }).seq === host.state().seq && desk.p.status.state === "live" && (desk.p.status as { seq: number }).seq === host.state().seq, "both caught up");
-    assert.equal(await phone.p.session!.stateHash(), want);
-    assert.equal(await desk.p.session!.stateHash(), want);
-    // KR2c: a replayed change moves the player's stamps as its op says, so the player's screens redraw.
+    await inStep(host, "phone", phone.p, "the phone caught up");
+    await inStep(host, "desk", desk.p, "the desk caught up");
+    assert.equal(await phone.p.session!.stateHash(), await desk.p.session!.stateHash(), "two screens of one audience hold the same");
+    // KR2c: a change moves the player's stamps as what is in it says, so the player's screens redraw.
     assert.notEqual(phone.p.session!.stamp("system"), phoneSystem0, "the phone's system stamp moved with the GM's edit");
     // The players' scene shows the scanned disclosure, computed on their own kernel.
     const gs = await gm.scene(facts.scope, { audience: "everyone" });
@@ -127,6 +128,10 @@ test("players replay the GM's events and agree by state hash; GM drop goes read-
     const kittiwake: PartyShip = { ship: "u:kestrel/sys:1/c:1", name: "Kittiwake", nav: "fusion-torch", at: TARN, voyage: { from: "u:kestrel/sys:1/body:1", to: TARN, days: 12 } };
     host.setState({ party: kittiwake as unknown as Json });
     await settle();
+    assert.equal(phone.p.party(), undefined, "nobody has said how players are told of it: they are not");
+    host.partyAs = (p, audience) => (audience === "everyone" ? p : null);
+    host.setState({ party: kittiwake as unknown as Json });
+    await settle();
     assert.equal((phone.p.party() as { name: string }).name, "Kittiwake");
     assert.equal((phone.p.party() as unknown as PartyShip).voyage?.days, 12);
     assert.equal((host.manifest().party as { at: string }).at, TARN);
@@ -144,21 +149,20 @@ test("players replay the GM's events and agree by state hash; GM drop goes read-
     assert.deepEqual(hellos, [{ id: "scr-wall", name: "Wall TV", role: "table" }]);
     host.setState({ shown: { scope: facts.scope, title: "Kestrel" }, screens: { "scr-wall": { off: true, card: "Signal lost" } } });
     await settle();
-    assert.deepEqual(wall.shownFor("table", "scr-wall"), { off: true, card: "Signal lost" });
-    assert.deepEqual(phone.p.shownFor("table"), { scope: facts.scope, title: "Kestrel" }, "the other screens carry on");
-    assert.deepEqual(host.manifest().screens, { "scr-wall": { off: true, card: "Signal lost" } }, "a late joiner gets it on the manifest");
+    assert.deepEqual(wall.shown(), { off: true, card: "Signal lost" });
+    assert.deepEqual(phone.p.shown(), { scope: facts.scope, title: "Kestrel" }, "the other screens carry on");
     host.setState({ screens: {} });
     await settle();
-    assert.deepEqual(wall.shownFor("table", "scr-wall"), { scope: facts.scope, title: "Kestrel" }, "back with the table");
+    assert.deepEqual(wall.shown(), { scope: facts.scope, title: "Kestrel" }, "back with the table");
 
-    // A system the GM adds (a V3 import) reaches players' screens as an event: their kernels hold it too.
+    // A system the GM adds (a V3 import) reaches players' screens: their kernels hold it too.
     const added = await gm.adopt({ import_v3: readFileSync(new URL("tests/fixtures/v3/synthetic-sol.json", root), "utf8") });
     assert.ok(added.ok, added.ok ? "" : added.message);
     const sys = added.ok ? added.result.systems[0]! : "";
-    await until(() => phone.p.status.state === "live" && (phone.p.status as { seq: number }).seq === host.state().seq, "phone has the adopt", 30_000);
-    assert.equal(await phone.p.session!.stateHash(), await gm.stateHash(), "the adopt replays to the same state");
-    const theirs = await phone.p.session!.scene(sys, { audience: "everyone" });
-    assert.ok(theirs.ok, theirs.ok ? "" : `the player's kernel has the imported system: ${theirs.message}`);
+    await inStep(host, "phone", phone.p, "the phone has the adopt");
+    const [theirs, ours] = [await phone.p.session!.scene(sys, { audience: "everyone" }), await gm.scene(sys, { audience: "everyone" })];
+    assert.ok(theirs.ok && ours.ok, theirs.ok ? "" : `the player's kernel has the imported system: ${theirs.message}`);
+    assert.deepEqual(theirs.scene, ours.scene, "and shows it as this audience is told of it");
     assert.equal((await phone.p.session!.adopt({ import_v3: "{}" })).ok, false, "a player seat never adds a system");
 
     // A player tries to change the universe: its seat cannot (V5 carries requests).
@@ -195,7 +199,7 @@ test("players replay the GM's events and agree by state hash; GM drop goes read-
   }
 });
 
-test("a player that diverges asks for a snapshot and rebuilds in step", async () => {
+test("a player that diverges asks for a snapshot and is given it whole again", async () => {
   const kernels: ReturnType<typeof nodeKernel>[] = [];
   const kernel = () => {
     const k = nodeKernel();
@@ -216,22 +220,28 @@ test("a player that diverges asks for a snapshot and rebuilds in step", async ()
     const p = new PlayerReplica(room.hub("p"), open, { kernel: version, app: "a", now: () => 0 });
     p.onSession = () => (sessions += 1);
     const states: string[] = [];
+    const told = async () => {
+      const r = await p.session!.scene(SYS);
+      return r.ok ? JSON.stringify(r.scene) : r.message;
+    };
     p.onStatus = (s) => states.push(s.state);
     p.join();
     await until(() => p.status.state === "live", "live");
-    // The player misses an event (a dropped message): the next beat shows it is behind.
+    const first = (p.status as { seq: number }).seq;
+    // The player misses a change (a dropped message): the next beat shows it is behind.
     room.drop("gm");
-    await gm.send({ kind: "set_value", address: TARN, field: "a_au", value: 0.6, at_yr: 0 });
+    await gm.send({ kind: "set_value", address: TARN, field: "name", value: "Haven", at_yr: 0 });
+    await host.upToDate();
     await settle();
-    assert.equal((p.status as { seq: number }).seq, 0, "the event never arrived");
+    assert.equal((p.status as { seq: number }).seq, first, "the change never arrived");
     // The GM is heard again (players take the universe's changes from peer "gm" alone): its next beat shows the player
     // is behind, the player asks for a snapshot, and the GM's machine answers it.
     room.undrop("gm");
     host.beat();
-    await until(() => p.status.state === "live" && (p.status as { seq: number }).seq === 1, "rebuilt in step");
-    assert.ok(states.includes("resync"));
-    assert.equal(sessions, 2, "a fresh session was built from the snapshot");
-    assert.equal(await p.session!.stateHash(), await gm.stateHash());
+    await until(() => states.includes("resync"), "the player asks for it whole");
+    await inStep(host, "p", p, "given it whole");
+    assert.match(await told(), /Haven/);
+    assert.equal(sessions, 1, "on the kernel it has: its views carry on");
   } finally {
     await Promise.all(kernels.map((k) => k.close()));
   }
@@ -270,14 +280,16 @@ test("a screen that asks again while it joins opens the universe once, and hears
     };
     await again();
     await again();
-    assert.equal((await gm.send({ kind: "set_value", address: TARN, field: "a_au", value: 0.55, at_yr: 0 })).status, "applied");
-    await again(); // Answered with a longer log than the first.
+    assert.equal((await gm.send({ kind: "set_value", address: TARN, field: "name", value: "Haven", at_yr: 0 })).status, "applied");
+    await again(); // Answered with a copy that holds more than the first.
     host.setState({ shown: { off: true, card: "Back soon" } });
     letIn();
     await until(() => p.status.state === "live" && "off" in (p.shown() ?? {}), "the hold");
     await settle();
     assert.equal(opened, 1, "one load, however often it asked");
-    assert.equal(await p.session!.stateHash(), await gm.stateHash(), "and in step with the GM's edit");
+    await inStep(host, "p", p, "in step with the GM's edit");
+    const seen = await p.session!.scene(SYS);
+    assert.match(seen.ok ? JSON.stringify(seen.scene) : seen.message, /Haven/);
   } finally {
     for (const k of kernels) await k.close();
   }
@@ -307,19 +319,22 @@ test("V5: a player's request becomes an event only after the GM approves it", as
     await until(() => p.status.state === "live", "live");
 
     // The request travels; nothing changes until the GM acts.
+    const before = p.status as { seq: number; state_hash: string };
     const name = { kind: "set_value" as const, address: TARN, field: "name", value: "Haven", at_yr: 0 };
     const sent = await p.request(name);
     assert.ok(sent.ok);
     await until(() => host.requests().length === 1, "GM sees the request");
     assert.equal(host.state().seq, 0, "no event before approval");
-    assert.equal(await p.session!.stateHash(), await gm.stateHash());
+    assert.deepEqual(p.status, before);
     assert.equal(p.requests()[0]!.status, "waiting");
 
-    // Approved: the GM's session applies it; it reaches the player as an ordinary event.
+    // Approved: the GM's session applies it; it reaches the player as any change they know of does.
     await host.approve(host.requests()[0]!.id, "p");
-    await until(() => p.requests()[0]!.status === "approved" && (p.status as { seq: number }).seq === 1, "approved and replayed");
+    await until(() => p.requests()[0]!.status === "approved", "approved");
     assert.equal(host.state().seq, 1);
-    assert.equal(await p.session!.stateHash(), await gm.stateHash());
+    await inStep(host, "p", p, "and on the player's copy");
+    const named = await p.session!.scene(SYS);
+    assert.match(named.ok ? JSON.stringify(named.scene) : named.message, /Haven/);
     const hist = await gm.history(TARN);
     assert.ok(hist.length >= 1, "chronicled on the GM's side");
 
@@ -353,9 +368,9 @@ test("V5: a player's request becomes an event only after the GM approves it", as
   }
 });
 
-// Record writes (a ship made, a note, a kept tank level, a flight log entry) travel as `record` intents, so players stay
-// in step with the GM's state hash through them and through the changes after (party run-through, 24 Nov).
-test("record writes travel to players: a ship made, its tanks and its flight log keep the replica in step", async () => {
+// Record writes (a ship made, a note, a kept tank level, a flight log entry) travel as `record` intents, so what
+// players know of them is on their screens (party run-through, 24 Nov).
+test("record writes travel to players: a ship made and its flight log, and not the GM's note on it", async () => {
   const ks: ReturnType<typeof nodeKernel>[] = [];
   const kernel = () => {
     const k = nodeKernel();
@@ -392,8 +407,13 @@ test("record writes travel to players: a ship made, its tanks and its flight log
     assert.ok((await gm.addNote!({ address: ship, text: "the crew renamed the galley", audience: "gm", at_s: 0 })).ok);
     // A field change after them still replays to the same state.
     assert.equal((await gm.send({ kind: "set_value", address: TARN, field: "a_au", value: 0.6, at_yr: facts.at_yr })).status, "applied");
-    await until(() => p.status.state === "live" && (p.status as { seq: number }).seq === host.state().seq, "phone caught up");
-    assert.equal(await p.session!.stateHash(), await gm.stateHash(), "in step after record writes");
+    assert.equal((await gm.send({ kind: "set_known", address: ship, audience: "everyone", landmark: "known", scope: "this", at_yr: 0 })).status, "applied");
+    await inStep(host, "phone", p, "the phone in step after record writes");
+    const [theirs, ours] = [await p.session!.scene(SYS), await gm.scene(SYS, { audience: "everyone" })];
+    assert.ok(theirs.ok && ours.ok);
+    assert.deepEqual(theirs.scene, ours.scene);
+    assert.match(JSON.stringify(theirs.scene), /Beowulf/);
+    assert.ok(!JSON.stringify(theirs.scene).includes("galley"), "a GM note");
     // A player seat cannot send one.
     const t = await p.session!.send({ kind: "write", op: "set_kept", ask: { address: ship, kind: "fuel.propellant", value: 9, at_s: 0 } });
     assert.equal(t.status, "refused");

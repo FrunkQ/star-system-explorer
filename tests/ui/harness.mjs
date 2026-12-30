@@ -117,6 +117,38 @@ export async function settled(page, level = "proper", { timeout = 60000 } = {}) 
   return r;
 }
 
+/**
+ * Whether players' screens hold what the game master's machine last sent them. Each audience has its own copy of the
+ * campaign, so no player's hash is the game master's: the beat each screen is sent every two seconds says what its own
+ * should be. Call before the game master's page is opened; then `await inStep(player, ...)`.
+ */
+export async function beatsOf(gm) {
+  await gm.addInitScript(() => {
+    const w = /** @type {any} */ (window);
+    w.__beats = [];
+    const post = BroadcastChannel.prototype.postMessage;
+    BroadcastChannel.prototype.postMessage = function (m) {
+      if (m?.t === "beat") w.__beats.push({ at: Date.now(), hash: m.state_hash });
+      return post.call(this, m);
+    };
+  });
+  return async (...players) => {
+    // A change is on its way within a second: a beat from after that speaks of it.
+    const from = Date.now() + 1000;
+    await gm.waitForFunction((t) => /** @type {any} */ (window).__beats.some((b) => b.at > t), from, { timeout: 20000 });
+    for (const p of players) {
+      let is = "";
+      for (let i = 0; i < 80; i++) {
+        is = (await p.getAttribute("footer[data-state-hash]", "data-state-hash")) ?? "";
+        const sent = await gm.evaluate((t) => /** @type {any} */ (window).__beats.filter((b) => b.at > t).map((b) => b.hash), from);
+        if (sent.includes(is)) break;
+        if (i === 79) throw new Error(`a player's screen is at ${is}; the game master's machine sent ${[...new Set(sent)].join(", ")}`);
+        await p.waitForTimeout(250);
+      }
+    }
+  };
+}
+
 /** Where the page is now (`sse.where`, DR3c): the view record, screen, desk and the door's stamp. */
 export async function where(page) {
   await page.waitForFunction(() => typeof globalThis.sse?.where === "function");

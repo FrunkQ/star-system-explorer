@@ -423,6 +423,204 @@ fn ships_and_orbits_on_a_copy_are_those_the_gm_tells() {
     }
 }
 
+/// A ship under way to a world only the GM knows of flies the same course on
+/// the crew's copy, and nothing there says where it is bound.
+#[test]
+fn a_course_to_a_secret_world_is_told_without_its_end() {
+    let (mut k, _) = table();
+    let mars = world(&mut k, "Mars");
+    knows(&mut k, CREW, &mars, "gm_only");
+    const TUG: &str = "u:home/sys:sol/ship:tug";
+    let t = crate::clock::present_s();
+    done(
+        &mut k,
+        json!({"op":"set_authored_batch","occurred_at_s":t,"edits":[
+            {"address":TUG,"field":"name","value":"Tug"},
+            {"address":TUG,"field":"construct.mass","value":1.1e5}]}),
+        "authored",
+    );
+    knows(&mut k, CREW, TUG, "known");
+    done(
+        &mut k,
+        json!({"op":"log_flight","construct":TUG,"at_s":t,"piece":{"from_s":t,"to_s":t+900_000,"mark":"authored",
+            "state":{"kind":"course","course":{"kind":"two_burns","from_m":[1.5e11,0.0,0.0],"v_m_s":[0.0,29800.0,0.0],
+                "first_m_s2":[0.0,9.8,0.0],"second_m_s2":[0.0,-9.8,0.0],"burn_s":6000.0,"to":mars}}}}),
+        "flight_logged",
+    );
+    let r = made(&mut k, json!({"audience":CREW}));
+    let all = readable(&r["copy"]);
+    assert!(!all.contains(&mars) && !all.contains("Mars"), "{all}");
+    assert!(all.contains("two_burns"), "{all}");
+    let mut p = sol_screen();
+    take(&mut p, &r["copy"]);
+    let tug = |k: &mut Kernel, who: &str, at: i64| {
+        let q = json!({"op":"ships_at","system":SOL,"audience":who,"at_s":at});
+        let r = done(k, q, "ships_are");
+        let s = r["ships"].as_array().unwrap().iter();
+        s.clone()
+            .find(|s| s["construct"] == TUG)
+            .unwrap_or_else(|| panic!("no tug: {r}"))
+            .clone()
+    };
+    for at in [t + 3000, t + 400_000] {
+        let (a, b) = (tug(&mut p, CREW, at), tug(&mut k, "gm", at));
+        assert!(close(&a["r_m"], &b["r_m"]), "{at}: {a}\n is not \n{b}");
+        assert_eq!(a["burn"].is_object(), at < t + 6000, "{a}");
+        assert!(close(&a["burn"], &b["burn"]), "{at}: {a}\n is not \n{b}");
+    }
+}
+
+/// What a chain of the campaign's own sets: told as the plain value it is,
+/// on a screen that has no chain; and when it is kept from them, nothing at
+/// all, whatever ground is open.
+#[test]
+fn what_the_campaign_s_own_chain_sets_is_told_as_a_value_or_not_at_all() {
+    use crate::world_chains_tests::{chain, set as draft};
+    let (mut k, earth) = table();
+    let packs = [
+        pack("packs/base-reference/pack.json"),
+        pack("packs/base-physics/pack.json"),
+        pack("packs/base-nav/pack.json"),
+        pack("packages/shell/src/documents/kestrel.player-data.pack.json"),
+    ];
+    let o2 = "atmosphere.composition.o2";
+    let when = json!({"if": "range", "field": "body.mass", "above": 5e24, "below": 7e24});
+    let mine = chain("thicken", "(1 + x) / 2", [0.3, 0.65], o2, o2, when);
+    let tried = done(
+        &mut k,
+        json!({"op":"try_changes","draft":draft(mine)}),
+        "changes_tried",
+    );
+    assert_eq!(tried["ok"], true, "{tried}");
+    let mut with = packs.to_vec();
+    with.push(tried["pack"].clone());
+    done(
+        &mut k,
+        json!({"op":"load_stack","packs":with}),
+        "stack_loaded",
+    );
+    let o2_of = |k: &mut Kernel, who: &str| {
+        scene(k, who, SOL)["subjects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["address"] == earth.as_str())
+            .unwrap()["facts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["field"] == o2)
+            .cloned()
+    };
+    let ask = json!({"audience":CREW,"grounds":[earth]});
+    let r = made(&mut k, ask.clone());
+    let all = readable(&r["copy"]);
+    assert!(!all.contains("local.") && !all.contains("thicken"), "{all}");
+    let mut p = sol_screen();
+    take(&mut p, &r["copy"]);
+    let (is, gm) = (o2_of(&mut p, CREW).unwrap(), o2_of(&mut k, "gm").unwrap());
+    assert!(is["value"].as_f64().unwrap() > 0.5, "{is}");
+    assert_eq!(is["value"], gm["value"]);
+    // Kept from them: no value, no sign that there is one.
+    set(
+        &mut k,
+        json!({"address":earth,"audience":CREW,"field":o2,"landmark":"gm_only","at_s":crate::clock::present_s()}),
+    );
+    assert_eq!(o2_of(&mut k, CREW).map(|f| f["value"].clone()), None);
+    let r = made(&mut k, ask);
+    let secret = gm["value"].as_f64().unwrap().to_be_bytes();
+    for p in r["copy"]["put"].as_array().unwrap() {
+        let bytes = crate::adopt::unhex(p.as_str().unwrap()).unwrap();
+        assert!(!bytes.windows(8).any(|w| w == secret), "{p}");
+    }
+}
+
+/// A world's face is drawn for those who know all it shows, and for nobody
+/// else: one fact of it kept from them shuts it.
+#[test]
+fn a_face_is_open_only_to_those_who_know_all_it_shows() {
+    let (mut k, _) = table();
+    let moon = world(&mut k, "Moon");
+    knows(&mut k, CREW, &moon, "known");
+    let open = |k: &mut Kernel| {
+        let r = made(k, json!({"audience":CREW}));
+        let faces = take(&mut sol_screen(), &r["copy"])["faces"].clone();
+        faces.as_array().unwrap().contains(&json!(moon))
+    };
+    assert!(open(&mut k));
+    let facts = scene(&mut k, CREW, SOL)["subjects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["address"] == moon.as_str())
+        .unwrap()["facts"]
+        .clone();
+    let field = facts
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|f| f["field"].as_str())
+        .find(|f| f.starts_with("surface.") || f.starts_with("planet."))
+        .unwrap_or_else(|| panic!("{facts}"));
+    set(
+        &mut k,
+        json!({"address":moon,"audience":CREW,"field":field,"landmark":"gm_only","at_s":crate::clock::present_s()}),
+    );
+    assert!(!open(&mut k), "{field}");
+}
+
+/// Of what the campaign says of itself, players have its date and calendars.
+/// A tag the GM made up goes with the first thing it is told of.
+#[test]
+fn only_the_campaign_s_date_and_the_tags_they_are_told_of_go() {
+    let mut k = full_of_secrets();
+    let u = k.universe.as_mut().unwrap();
+    let root = u.root.clone();
+    for f in ["campaign.now", "campaign.plot"] {
+        let e = crate::clock::timeless_set(
+            &u.chronicle,
+            &root,
+            [(f.to_string(), sse_core::cbor::Value::Int(424_242))].into(),
+            sse_chronicle::Evidence::Authored,
+            vec![],
+            sse_chronicle::kinds::AUTHORED_SET,
+            sse_chronicle::Publisher::new("gm", "test", "1"),
+        )
+        .unwrap();
+        u.chronicle.append(e).unwrap();
+    }
+    for t in ["port", "traitors-den"] {
+        crate::declare_campaign_tag(k.universe.as_mut().unwrap(), t).unwrap();
+    }
+    let r = made(&mut k, json!({"audience":"everyone"}));
+    let all = readable(&r["copy"]);
+    assert!(all.contains("campaign.now"), "{all}");
+    assert!(
+        !all.contains("campaign.plot") && !all.contains("traitors"),
+        "{all}"
+    );
+}
+
+/// With no data views nothing can be told: the copy is empty, and opens.
+#[test]
+fn a_campaign_with_no_data_views_tells_players_nothing() {
+    let packs = [pack("packs/base-physics/pack.json")];
+    let mut k = screen(&packs);
+    done(
+        &mut k,
+        json!({"op":"open_universe","id":"home","seed":"home"}),
+        "universe_opened",
+    );
+    done(
+        &mut k,
+        json!({"op":"set_authored_batch","occurred_at_s":0,"edits":[{"address":SOL,"field":"name","value":"Quiet"}]}),
+        "authored",
+    );
+    let r = made(&mut k, json!({"audience":"everyone"}));
+    assert_eq!(r["parts"], 0, "{r}");
+    take(&mut screen(&packs), &r["copy"]);
+}
+
 /// The Solar System as the start sheet enters it, with every world's ground
 /// open: what one copy costs. Printed, never held to a figure.
 #[test]

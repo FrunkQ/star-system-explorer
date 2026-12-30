@@ -25,7 +25,7 @@
 
 use crate::protocol::args;
 use crate::protocol::Response;
-use crate::{err, flights, orbits, Kernel, Universe};
+use crate::{err, flights, orbits, tags, world_chains, Kernel, Universe};
 use serde::{Deserialize, Serialize};
 use sse_chronicle::{
     kinds, Chronicle, Event, EventBody, Evidence, Payload, Publisher, SessionStamp, State,
@@ -124,6 +124,10 @@ struct Header {
     root: String,
     seed: String,
 }
+
+/// What the campaign says of itself that every table has: its date and how
+/// it is written.
+const TABLES_OWN: [&str; 2] = [orbits::CAMPAIGN_NOW_FIELD, orbits::CAMPAIGN_CALENDARS_FIELD];
 
 /// What a world's drawn face shows.
 const FACE: [&str; 6] = [
@@ -300,7 +304,9 @@ fn plain(pack: &str) -> Publisher {
 }
 
 /// Events for the copy, gathered with where each stood, so that those of one
-/// date keep their order and no gap says that something was left out.
+/// thing on one date keep their order and no gap says that something was left
+/// out. Two things' events on a date need no order: numbered together, one
+/// change to a campaign entered on one date would number all of it again.
 #[derive(Default)]
 struct Gathered(Vec<(UniverseTime, u64, EventBody)>);
 
@@ -313,13 +319,14 @@ impl Gathered {
     fn placed(mut self) -> Vec<(u32, EventBody)> {
         self.0.sort_by_key(|(t, o, _)| (*t, *o));
         let mut out = Vec::with_capacity(self.0.len());
-        let (mut last, mut n) = (None, 0);
+        let mut last: BTreeMap<(UniverseTime, Option<Address>), (u64, u32)> = BTreeMap::new();
         for (t, o, body) in self.0 {
-            n = match last {
-                Some((lt, lo)) if lt == t => n + u32::from(lo != o),
-                _ => 0,
+            let of = (t, body.subject.first().cloned());
+            let n = match last.get(&of) {
+                Some((lo, n)) => n + u32::from(*lo != o),
+                None => 0,
             };
-            last = Some((t, o));
+            last.insert(of, (o, n));
             out.push((n, body));
         }
         out
@@ -360,13 +367,14 @@ type Line<'a> = Vec<(UniverseTime, usize, Option<&'a Value>)>;
 impl Kernel {
     /// The parts of the copy `whose` may hold.
     fn copy_parts(&mut self, whose: &Whose) -> Result<Parts, Response> {
-        let told = self.told_all(whose)?;
-        let faces = self.faces_open(&told)?;
+        let (told, sets) = self.told_all(whose)?;
         let names = self.facts();
         let u = self.universe()?;
         let root = u.root.clone();
         let ever = UniverseTime::seconds(i64::MAX);
         let (main, record) = (u.chronicle.state_at(ever), u.record.state_at(ever));
+
+        let faces = faces_open(u, &told, &main, &sets);
 
         // Everything the campaign ever spoke of that they have not been told of.
         let mut known: BTreeSet<Address> = told.keys().cloned().collect();
@@ -438,6 +446,9 @@ impl Kernel {
         let mut records = Gathered::default();
         let mut quietly: BTreeMap<Address, BTreeSet<String>> = BTreeMap::new();
         let mut rows: BTreeMap<Address, Told> = BTreeMap::new();
+        // What a thing is told to be that no event says: a value one of the
+        // campaign's chains set, or one told instead of the truth.
+        let mut only_told: BTreeMap<&Address, BTreeMap<String, Value>> = BTreeMap::new();
         for (a, s) in &told {
             let mut row = Told {
                 address: a.clone(),
@@ -456,13 +467,49 @@ impl Kernel {
                 let fact = main.get(a, &f.field).or_else(|| record.get(a, &f.field));
                 if f.value.is_none() || (fact.is_none() && f.field.starts_with("name.")) {
                     row.lines.push(f.clone());
-                } else if !f.marks.is_empty() {
+                } else if let (Some(v), None) = (&f.value, fact) {
+                    let of = only_told.entry(a).or_default();
+                    of.insert(f.field.clone(), v.clone());
+                }
+                if f.value.is_some() && !f.marks.is_empty() {
                     row.marks.insert(f.field.clone(), f.marks.clone());
                 }
             }
             rows.insert(a.clone(), row);
         }
+        for (a, facts) in only_told {
+            // As old as the thing itself.
+            let since = u
+                .chronicle
+                .events()
+                .iter()
+                .filter(|e| e.body.payload.set.contains_key(a))
+                .map(|e| (e.body.activated_at, e.body.occurred_at))
+                .min();
+            let (activated_at, occurred_at) =
+                since.unwrap_or((UniverseTime::seconds(0), UniverseTime::seconds(0)));
+            let mut payload = Payload::default();
+            payload.set.insert(a.clone(), facts);
+            mains.put(
+                0,
+                EventBody {
+                    kind: kinds::AUTHORED_SET.into(),
+                    subject: vec![a.clone()],
+                    occurred_at,
+                    activated_at,
+                    recognised_at: SessionStamp(0),
+                    causes: vec![],
+                    payload,
+                    evidence: Evidence::Resolved,
+                    publisher: plain("sse.kernel"),
+                },
+            );
+        }
 
+        let their_tags: BTreeSet<&str> = told
+            .values()
+            .flat_map(|s| s.tags.iter().map(String::as_str))
+            .collect();
         for (ch, state, out, of_record) in [
             (&u.chronicle, &main, &mut mains, false),
             (&u.record, &record, &mut records, true),
@@ -518,7 +565,11 @@ impl Kernel {
                     .get(a)
                     .and_then(|s| s.facts.iter().find(|x| x.field == f))
                     .and_then(|x| x.value.as_ref());
-                let campaign = !of_record && *a == root && f.starts_with("campaign.");
+                let campaign = *a == root
+                    && match f.strip_prefix(tags::CAMPAIGN_FIELD) {
+                        Some(tag) => of_record && their_tags.contains(tag),
+                        None => !of_record && TABLES_OWN.contains(&f),
+                    };
                 let picture = !of_record
                     && shown.is_none()
                     && ((pictured.contains(a) && PICTURE.iter().any(|p| f.starts_with(p)))
@@ -957,9 +1008,12 @@ impl Kernel {
 
     /// Every thing the audience is shown anywhere, as their scenes show it:
     /// each system's own, so with what the campaign's chains set in it.
-    fn told_all(&mut self, whose: &Whose) -> Result<BTreeMap<Address, SceneSubject>, Response> {
-        let mut sets = crate::world_chains::Sets::new();
-        if crate::world_chains::sets_any(|_| true) {
+    fn told_all(
+        &mut self,
+        whose: &Whose,
+    ) -> Result<(BTreeMap<Address, SceneSubject>, world_chains::Sets), Response> {
+        let mut sets = world_chains::Sets::new();
+        if world_chains::sets_any(|_| true) {
             let state = self
                 .universe()?
                 .chronicle
@@ -969,71 +1023,21 @@ impl Kernel {
                 sets.extend(self.sets_around(&sys, i64::MAX)?);
             }
         }
+        // With no data views nothing can be told, and nothing is.
+        if self.observe.setup.is_none() {
+            return Ok((BTreeMap::new(), sets));
+        }
         let root = self.universe()?.root.to_string();
-        let r = self.scene_with(
+        let scene = self.scene_with(
             whose.audience.clone(),
             root,
             whose.lens.clone(),
             i64::MAX,
             None,
-            Some(sets),
+            Some(sets.clone()),
         )?;
-        let Response::Scene { scene, .. } = r else {
-            return Err(r);
-        };
-        let scene: Scene = serde_json::from_value(scene).expect("scenes round-trip");
-        Ok(scene
-            .subjects
-            .into_iter()
-            .map(|s| (s.address.clone(), s))
-            .collect())
-    }
-
-    /// The worlds whose whole face they may see drawn: they have been given
-    /// something of what a face shows, and nothing it shows is kept from
-    /// them. A face is one picture, drawn whole or not at all. What the GM
-    /// added by hand to a world the universe made is not on the copy, so it
-    /// keeps no face shut: that would tell them of it.
-    fn faces_open(
-        &mut self,
-        told: &BTreeMap<Address, SceneSubject>,
-    ) -> Result<BTreeSet<Address>, Response> {
-        let shows = |f: &str| FACE.iter().any(|p| f.starts_with(p));
-        let all = self.told_all(&Whose {
-            audience: GM.into(),
-            ..Whose::default()
-        })?;
-        let u = self.universe()?;
-        let mut made: BTreeMap<&Address, BTreeSet<&str>> = BTreeMap::new();
-        for e in u.chronicle.events().iter().filter(|e| grown(e)) {
-            for (a, fields) in &e.body.payload.set {
-                let of = made.entry(a).or_default();
-                of.extend(fields.keys().map(|f| f.as_str()).filter(|f| shows(f)));
-            }
-        }
-        let main = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
-        let mut out = BTreeSet::new();
-        for (a, s) in told {
-            let given: BTreeSet<&str> = s
-                .facts
-                .iter()
-                .filter(|f| f.value.is_some() && shows(&f.field))
-                .map(|f| f.field.as_str())
-                .collect();
-            let by_hand =
-                |f: &str| main.get(a, f).is_some() && made.get(a).is_some_and(|m| !m.contains(f));
-            let whole = || {
-                all.get(a).is_some_and(|g| {
-                    g.facts.iter().all(|f| {
-                        !shows(&f.field) || given.contains(f.field.as_str()) || by_hand(&f.field)
-                    })
-                })
-            };
-            if !given.is_empty() && whole() {
-                out.insert(a.clone());
-            }
-        }
-        Ok(out)
+        let told = scene.subjects.into_iter();
+        Ok((told.map(|s| (s.address.clone(), s)).collect(), sets))
     }
 
     /// One entry of a known ship's log as its audience is told it.
@@ -1405,6 +1409,45 @@ impl Kernel {
             subjects,
         })
     }
+}
+
+/// The worlds whose whole face they may see drawn: they have been given
+/// something of what a face shows, and nothing it shows is kept from them. A
+/// face is one picture, drawn whole or not at all. What the GM added by hand to
+/// a world the universe made is not on the copy, so it keeps no face shut: that
+/// would tell them of it.
+fn faces_open(
+    u: &crate::Universe,
+    told: &BTreeMap<Address, SceneSubject>,
+    main: &State,
+    sets: &world_chains::Sets,
+) -> BTreeSet<Address> {
+    let shows = |f: &str| FACE.iter().any(|p| f.starts_with(p));
+    let mut made: BTreeMap<&Address, BTreeSet<&str>> = BTreeMap::new();
+    for e in u.chronicle.events().iter().filter(|e| grown(e)) {
+        for (a, fields) in &e.body.payload.set {
+            let of = made.entry(a).or_default();
+            of.extend(fields.keys().map(|f| f.as_str()).filter(|f| shows(f)));
+        }
+    }
+    let mut out = BTreeSet::new();
+    for (a, s) in told {
+        let given: BTreeSet<&str> = s
+            .facts
+            .iter()
+            .filter(|f| f.value.is_some() && shows(&f.field))
+            .map(|f| f.field.as_str())
+            .collect();
+        let kept = |f: &str| shows(f) && !given.contains(f);
+        let by_hand = |f: &str| made.get(a).is_some_and(|m| !m.contains(f));
+        let facts = main.facts.get(a).into_iter().flatten();
+        let shut = facts.map(|(f, _)| f).any(|f| kept(f) && !by_hand(f))
+            || sets.get(a).is_some_and(|row| row.keys().any(|f| kept(f)));
+        if !given.is_empty() && !shut {
+            out.insert(a.clone());
+        }
+    }
+    out
 }
 
 fn key_of(bytes: &[u8]) -> ContentHash {

@@ -10,6 +10,7 @@ import { gmSeat, tableSeat } from "../../packages/ui-contract/src/seat.ts";
 import { GmHost, PlayerReplica, memoryRoom, type Manifest } from "../../packages/ui-contract/src/p2p.ts";
 import { SHARED_WRITE_OPS, WRITE_WHEN_APPLIED, doorFor } from "../../packages/ui-contract/src/writes.ts";
 import { checkIntent } from "../../packages/ui-contract/src/intent.ts";
+import { inStep } from "../../packages/ui-contract/test/in-step.ts";
 import { nodeKernel } from "../../packages/ui-contract/test/node-kernel.ts";
 
 const root = new URL("../../", import.meta.url);
@@ -42,7 +43,7 @@ test("the door: shared writes, local writes, previews and the opening are each n
   }
 });
 
-test("writes once sent round the log now reach players: in step after set_home and a kept look-ahead, late joiners too", async () => {
+test("writes once sent round the log reach players: set_home and a kept look-ahead, late joiners too", async () => {
   const ks: ReturnType<typeof nodeKernel>[] = [];
   const kernel = () => {
     const k = nodeKernel();
@@ -80,16 +81,22 @@ test("writes once sent round the log now reach players: in step after set_home a
     assert.ok(kept.ok, JSON.stringify(kept));
     assert.notEqual(await gm.stateHash(), h0, "the writes moved the GM's universe");
     assert.deepEqual(host.manifest().log.map((e) => (e.intent.kind === "write" ? e.intent.op : e.intent.kind)), ["adopt", "set_home", "look_ahead", "commit_look_ahead"]);
-    // A logged change after them still replays to the GM's state.
+    // They are on the players' copies, with a change after them.
     assert.equal((await gm.send({ kind: "set_value", address: "u:kestrel/sys:@sn-sol", field: "name", value: "Tarnished", at_yr: 0 })).status, "applied");
-    const gmHash = await gm.stateHash();
-    const inStep = (p: PlayerReplica) => p.status.state === "live" && p.status.seq === 5 && p.status.state_hash === gmHash;
-    await until(() => inStep(a.p), "the player to replay all five events");
+    const same = async (p: PlayerReplica) => {
+      const [theirs, ours] = [await p.session!.scene("u:kestrel"), await gm.scene("u:kestrel", { audience: "everyone" })];
+      assert.ok(theirs.ok && ours.ok);
+      assert.deepEqual(theirs.scene, ours.scene);
+      assert.match(JSON.stringify(theirs.scene), /Tarnished/);
+    };
+    await inStep(host, "p1", a.p, "the player in step");
+    await same(a.p);
     assert.deepEqual([...new Set(a.seen)], ["live"], `never out of step: ${a.seen.join(", ")}`);
     const late = player("p2");
     await until(() => late.p.status.state !== "joining", "the late joiner");
-    assert.ok(inStep(late.p), JSON.stringify(late.p.status));
-    assert.equal(await late.p.session!.stateHash(), gmHash);
+    await inStep(host, "p2", late.p, "the late joiner in step");
+    await same(late.p);
+    assert.equal(await late.p.session!.stateHash(), await a.p.session!.stateHash(), "two screens of one audience hold the same");
   } finally {
     for (const k of ks) await k.close();
   }
