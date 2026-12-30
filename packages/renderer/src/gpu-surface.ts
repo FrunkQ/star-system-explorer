@@ -448,10 +448,20 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   tables.put("sky", noAir.irradiance);
   // The view tables (ground-air.ts `viewTables`): the air's march from the eye, per direction, worked out on the
   // processor when the eye's height or the sun's moves, so no pixel marches the air.
-  const vGas = lutTex(noView.gas, VT_W, VT_EL);
-  const vGrain = lutTex(noView.grain, VT_W, VT_EL);
-  const vMulti = lutTex(noView.multi, VT_W, VT_EL);
-  const vDepth = lutTex(noView.depth, VT_W, VT_EL);
+  // The four view tables one above another in one texture: a stage on WebGPU may read 16, and cloud seen from above asks
+  // for all four at every pixel. Each is read between its own rows' middles, so none runs into the next.
+  const VIEWS = ["gas", "grain", "multi", "depth"] as const;
+  type ViewTable = (typeof VIEWS)[number];
+  const viewTex = lutTex(new Float32Array(VT_W * VT_EL * 4 * VIEWS.length), VT_W, VT_EL * VIEWS.length);
+  const putViews = (vt: ViewTables) => {
+    const a = viewTex.image.data as Uint16Array;
+    VIEWS.forEach((name, k) => {
+      const from = vt[name];
+      for (let i = 0, o = k * from.length; i < from.length; i++) a[o + i] = DataUtils.toHalfFloat(from[i]!);
+    });
+    viewTex.needsUpdate = true;
+  };
+  putViews(noView);
   let airKey = noAir.key;
   let viewKey = "";
   // The tables on their way for a view that moved a little, a few rows a frame.
@@ -494,7 +504,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
    */
   const viewAt = (d: Node<"vec3">, lobe: Node<"float"> = float(1)) => {
     const nu = dot(d, uSun);
-    const x = sign(d.z).mul(sqrt(abs(d.z)));
+    const x = clamp(sign(d.z).mul(sqrt(abs(d.z))), -1, 1);
     const v = x.add(1).mul(0.5).mul((VT_EL - 1) / VT_EL).add(0.5 / VT_EL);
     const dh = vec2(d.x, d.y);
     const sh = vec2(uSun.x, uSun.y);
@@ -506,14 +516,15 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       mix(hgN(uGb, nu), hgN(uGd.y, nu).mul(lobe), uFd.y),
       mix(hgN(uGb, nu), hgN(uGd.z, nu).mul(lobe), uFd.z),
     );
-    const read = (t: DataTexture, block: Node<"float">) => texture(t, vec2(block.mul(VT_AZ).add(col).div(VT_W), v)).level(float(0)).xyz;
+    const read = (t: ViewTable, block: Node<"float">) =>
+      texture(viewTex, vec2(block.mul(VT_AZ).add(col).div(VT_W), v.add(VIEWS.indexOf(t)).div(VIEWS.length))).level(float(0)).xyz;
     return { ray, ph, read };
   };
   /** The sky's light along a unit direction d (to the top of the air, or the ground), the star's colour in. */
   const skyAlong = (d: Node<"vec3">) => {
     const { ray, ph, read } = viewAt(d);
     const sky = float(VT_SL + 1);
-    return uSunRgb.mul(read(vGas, sky).mul(uPeak.x).mul(ray).add(read(vGrain, sky).mul(uPeak.y).mul(ph)).add(read(vMulti, sky).mul(uPeak.z)).mul(uSkyK));
+    return uSunRgb.mul(read("gas", sky).mul(uPeak.x).mul(ray).add(read("grain", sky).mul(uPeak.y).mul(ph)).add(read("multi", sky).mul(uPeak.z)).mul(uSkyK));
   };
   /** Sunlight at a point (camera-relative position p; the eye when absent), through the air. */
   const sunT = (p?: Node<"vec3">) => transAt(p ? max(uEyeZ.add(p.z), 0) : uEyeZ, uSun.z);
@@ -540,9 +551,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const f = sc.sub(k0);
     const k1 = k0.add(1);
     const k = dist.mul(uRate);
-    const pick = (t: DataTexture) => mix(read(t, k0), read(t, k1), f).mul(k);
-    const light = uSunRgb.mul(pick(vGas).mul(uPeak.x).mul(ray).add(pick(vGrain).mul(uPeak.y).mul(ph)).add(pick(vMulti).mul(uPeak.z)));
-    return { light, trans: exp(pick(vDepth).negate()) };
+    const pick = (t: ViewTable) => mix(read(t, k0), read(t, k1), f).mul(k);
+    const light = uSunRgb.mul(pick("gas").mul(uPeak.x).mul(ray).add(pick("grain").mul(uPeak.y).mul(ph)).add(pick("multi").mul(uPeak.z)));
+    return { light, trans: exp(pick("depth").negate()) };
   };
   /**
    * What the eye sees of light `lit` leaving the point at camera-relative position p: dimmed by the air between and
@@ -1348,11 +1359,6 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       uEyeZ.value = f.eye[2];
       uExp.value = f.exposure;
       const ga = f.air ?? noAir;
-      const put = (t: DataTexture, data: Float32Array) => {
-        const a = t.image.data as Uint16Array;
-        for (let i = 0; i < data.length; i++) a[i] = DataUtils.toHalfFloat(data[i]!);
-        t.needsUpdate = true;
-      };
       if (ga.key !== airKey) {
         airKey = ga.key;
         tables.put("trans", ga.luts.transmittance);
@@ -1377,10 +1383,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       const show = (vt: ViewTables, key: string, z: number, sun: number) => {
         viewKey = key;
         viewShown = { air: ga.key, z, sun };
-        put(vGas, vt.gas);
-        put(vGrain, vt.grain);
-        put(vMulti, vt.multi);
-        put(vDepth, vt.depth);
+        putViews(vt);
         uSkyLevel.value = skyRow(ga.radius_m, z);
         uReach.value = vt.reach_m;
         uRate.value = vt.rate;
@@ -1667,7 +1670,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       pane.dispose();
       shadow.dispose();
       dome.geometry.dispose();
-      for (const t of [farTex, tables.texture, vGas, vGrain, vMulti, vDepth]) t.dispose();
+      for (const t of [farTex, tables.texture, viewTex]) t.dispose();
       stars.geometry.dispose();
       auroraSky?.dispose();
       shellLight?.dispose();
