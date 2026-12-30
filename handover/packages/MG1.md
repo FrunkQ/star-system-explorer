@@ -24,6 +24,13 @@ diagram and offers various docki ng points".
 `forms_tests.rs` (figures from outside the code, a row per kind: a setting, a block edit and a start each move it), the `megastructures`
 contract area, `forms.test.ts`, `megastructures.e2e.mjs` (its True part is on the PC's list). Epoch note `2026-12-28-megastructures.md`.
 
+## Mended after the merge (30 Dec 2026)
+
+- **A ringworld stopped the engine.** The ring hides the whole Sun from worlds in its plane. With no light at all their upper air came out at 0 K and the
+  gas escape sum divided by it. No air is now colder than the sky behind it (`sse_air::upper_air_k`); `worlds_in_the_dark_are_still_read` holds it.
+- **A structure put in place is the game master's alone** until shown, like anything placed (Alex, 27 Dec); it had started known. Its card on Edit has
+  the same eye as everything else.
+
 ## Not done, and known
 
 - Fudge rows `MG1-*`: several stars, the light of distant systems, a mirror's beam in True, a station's pull, and the plain grounds.
