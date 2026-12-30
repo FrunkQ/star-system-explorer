@@ -226,7 +226,7 @@ export { routeWays, type Blocked, type WayAsked } from "./base-ways.ts";
 export { CANS_MOST, makeOrbital, type MadeOrbital, type OrbitOrder } from "./base-orbit.ts";
 export { drawGlares, drawHung, LOOK_DOWN, standOff, type Hung, type SeenLamp } from "./afloat-picture.ts";
 export { deepOf, digReach, movedBy, pitOf, tipOf, type Dig } from "./base-digs.ts";
-export { grownMine, minedFor, type MineGrown, type WorkedAt } from "./mine-growth.ts";
+export { grownMine, minedFor, roomsOnDug, type MineGrown, type WorkedAt } from "./mine-growth.ts";
 export { makeRock } from "./base-rock.ts";
 export { aloftWords, belowTheRoof, makeFloating } from "./base-float.ts";
 export { smallPicture, type SmallScene } from "./small-picture.ts";
