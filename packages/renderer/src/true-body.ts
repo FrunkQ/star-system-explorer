@@ -91,7 +91,7 @@ function hasLiquid(t: TrueTexture): boolean {
   const c = t.faces;
   if (!c) return false;
   let w = wetSeen.get(c);
-  if (w === undefined) wetSeen.set(c, (w = c.faces.some((f) => !!f && f.liquid.some((x) => x > 0))));
+  if (w === undefined) wetSeen.set(c, (w = c.faces.some((f) => !!f && f.wet)));
   return w;
 }
 

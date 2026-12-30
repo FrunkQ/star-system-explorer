@@ -497,6 +497,64 @@ fn a_course_to_a_world_not_yet_measured_is_told_by_its_name() {
     assert_eq!(words(&mut p), words(&mut k));
 }
 
+/// A whole voyage to a world they know of but were never told the orbit of,
+/// and to one they know nothing of: their own machine has the ship where the
+/// GM's has it all the way there, and says where it is bound only if they know.
+#[test]
+fn a_voyage_to_a_world_with_no_orbit_told_is_followed_to_its_end() {
+    let (mut k, earth) = table();
+    let mars = world(&mut k, "Mars");
+    const TUG: &str = "u:home/sys:sol/ship:tug";
+    let t = crate::clock::present_s();
+    done(
+        &mut k,
+        json!({"op":"set_authored_batch","occurred_at_s":t,"edits":[
+            {"address":TUG,"field":"name","value":"Tug"},
+            {"address":TUG,"field":"construct.mass","value":1.1e5}]}),
+        "authored",
+    );
+    crate::ships_told_tests::orbit(&mut k, TUG, &earth, t);
+    knows(&mut k, CREW, TUG, "known");
+    let r = done(
+        &mut k,
+        json!({"op":"fly","construct":TUG,"ship":"nuclear-thermal","from":earth,"stops":[{"to":mars}],
+            "depart_s":t + 86_400,"at_s":t,"system":SOL}),
+        "flown",
+    );
+    let end = r["holds"][0]["arrive_s"].as_i64().unwrap();
+    for (step, named) in [("heard of", true), ("gm_only", false)] {
+        if !named {
+            knows(&mut k, CREW, &mars, step);
+        }
+        let r = made(&mut k, json!({"audience":CREW}));
+        assert_eq!(readable(&r["copy"]).contains(&mars), named);
+        let mut p = sol_screen();
+        take(&mut p, &r["copy"]);
+        let mut tug = |gm: bool, at: i64| {
+            let (k, who) = if gm { (&mut k, "gm") } else { (&mut p, CREW) };
+            let q = json!({"op":"ships_at","system":SOL,"audience":who,"at_s":at});
+            let r = done(k, q, "ships_are");
+            let mut s = r["ships"].as_array().unwrap().iter();
+            s.find(|s| s["construct"] == TUG).expect("a tug").clone()
+        };
+        for i in 1..=20 {
+            let at = t + 86_400 + (end - t - 86_400) * i / 20 - 60;
+            let (a, b) = (tug(false, at), tug(true, at));
+            let off = (0..3)
+                .map(|j| {
+                    (a["r_m"][j].as_f64().unwrap_or(f64::NAN) - b["r_m"][j].as_f64().unwrap()).abs()
+                })
+                .fold(0.0, f64::max);
+            assert!(off < 5.0e8, "{step} {i}: {off} m off: {a} is not {b}");
+            assert_eq!(
+                a["words"].as_str().unwrap().contains("Mars"),
+                named && b["words"].as_str().unwrap().contains("Mars"),
+                "{a}"
+            );
+        }
+    }
+}
+
 /// What a chain of the campaign's own sets: told as the plain value it is,
 /// on a screen that has no chain; and when it is kept from them, nothing at
 /// all, whatever ground is open.

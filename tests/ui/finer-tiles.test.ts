@@ -267,7 +267,18 @@ test("laying finer tiles recomposes only the faces they touch, and the picture i
   assert.equal(laid.faces!.signature, fresh.signature);
   for (let f = 0; f < 6; f++) {
     assert.deepEqual(laid.faces!.faces[f]!.height_m, fresh.faces[f]!.height_m, `face ${f}`);
-    assert.deepEqual(laid.faces!.faces[f]!.rgb, fresh.faces[f]!.rgb, `face ${f}`);
+    assert.deepEqual(laid.faces!.faces[f]!.rgba, fresh.faces[f]!.rgba, `face ${f}`);
+  }
+  // OB8: whatever comes next, only new ground is laid, and the picture is still the one composed afresh: a finer level
+  // on part of the face, the same level beside what is there, and a coarser tile that comes after finer ones on it.
+  let on = laid;
+  const all = [...base, ...fine];
+  for (const next of [[tile(2, 2, 0, 1, 900)], [tile(2, 2, 3, 3, 40), tile(2, 2, 2, 0, 41)], [tile(2, 1, 1, 0, 1200)], [tile(2, 1, 0, 1, 3)]]) {
+    on = withFiner(on, next);
+    all.push(...next);
+    const whole = composeFaces(all);
+    assert.equal(on.faces!.signature, whole.signature);
+    assert.deepEqual(on.faces!.faces, whole.faces);
   }
   assert.equal(laid.faces!.faces[0], tex.faces.faces[0], "an untouched face is the same picture");
   assert.notEqual(laid.faces!.faces[2], tex.faces.faces[2]);
