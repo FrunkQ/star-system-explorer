@@ -287,7 +287,8 @@ fn seasons_swing_as_measured_inland_and_on_coasts() {
         kept.insert(v[0], off);
         if v[1] == "in" && la > 60.0 {
             for (e, k) in north.iter_mut().zip([0, 6]) {
-                *e += (ours[k] - sse_core::sheet::T0C - x[3 + k]).powi(2);
+                let d = ours[k] - sse_core::sheet::T0C - x[3 + k];
+                *e += d * d;
             }
             north[2] += 1.0;
         }
