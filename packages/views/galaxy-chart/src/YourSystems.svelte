@@ -15,9 +15,11 @@
   import { YOUR_SYSTEMS_CONTROLS } from "./controls.ts";
   import HomeCell from "./HomeCell.svelte";
   import PlaceSystem from "./PlaceSystem.svelte";
+  import { StarEngines } from "../../star-engines/src/index.ts";
   import LocalMap, { type MapStar, type MapSystem } from "./LocalMap.svelte";
   import { assetId, keepAsset, listAssets, removeAsset, reviseAsset } from "../../../ui-contract/src/index.ts";
   import { LOCAL_REACHES_PC, MAP_FADES, MAP_FADE_WORDS, MAP_GRIDS, MAP_GRID_WORDS, PARSEC_GRIDS, MAP_TURNS, bearingTo, mapDistance, parsecInUnit, readLocalStars, sayNumber, starOnMap, systemShort, type LocalStar, type LocalStars, type MapFade, type MapGrid, type ViewStyle } from "../../../ui-contract/src/index.ts";
+  import { pathsOnMap, type StarEnginesRead } from "../../../ui-contract/src/index.ts";
   import { commitFields, drawAt, mapPointAt, nearestPlaced, pointNear, positionEdits, type MapPoint } from "../../../ui-contract/src/index.ts";
   import { AreaKey, Overlays, PEN_WORDS, Pencilled, penOf, penStyle, type Pen } from "../../../chart-grammar/src/index.ts";
   import { AREA_REACH_DEFAULT, areasFromHoldings, assignSlots, overlaySpecsOf, placeOnMap, reachInMapUnits, type AreaItem, type Holding, type ViewOverlay } from "../../../ui-contract/src/index.ts";
@@ -277,6 +279,12 @@
     (placed.length ? placed : centre && fieldStars.length ? [centre] : []).map((x) => ({ system: x.system, title: x.title, position: x.position!, pen: penFor(x), life: x.summary.life.length > 0, stars: x.summary.stars, href: link(x) })),
   );
 
+  // The engines on the centre system's star, and where they take it: both paths go on the map while the panel is open.
+  let enginesOpen = $state(false);
+  let engineRead = $state.raw<StarEnginesRead | null>(null);
+  let wholePaths = $state(false);
+  const enginePaths = $derived(enginesOpen && engineRead && centre?.position ? pathsOnMap(engineRead, centre.position, unit) : null);
+
   // A field star pressed: it says what it is, and on the GM's seat it can be grown into a system (the home cell's way).
   let star = $state<LocalStar | null>(null);
   let growNote = $state<string | null>(null);
@@ -460,6 +468,10 @@
           </select>
         </label>
       {/if}
+      {#if ctx.session.seat.authority === "gm" && ctx.session.starEngines && centre}
+        <button type="button" class="door" aria-expanded={enginesOpen} onclick={() => (enginesOpen = !enginesOpen)} data-map-engines-door>Move {centre.title} {enginesOpen ? "‹" : "›"}</button>
+        {#if enginePaths}<label><input type="checkbox" bind:checked={wholePaths} data-map-whole-paths /> Fit its whole path</label>{/if}
+      {/if}
       <label><input type="checkbox" checked={prefs.flatDistances} onchange={(e) => setPref("flatDistances", (e.currentTarget as HTMLInputElement).checked)} data-map-flat /> Distances leave height out</label>
       <button type="button" class="door" aria-pressed={listView} onclick={() => (listView = !listView)} data-map-list>{listView ? "Map" : "List"}</button>
       {#if ctx.session.seat.authority === "gm"}<button type="button" class="door" aria-expanded={pictureOpen} onclick={() => (pictureOpen = !pictureOpen)} data-map-picture-door>Picture behind {pictureOpen ? "‹" : "›"}</button>{/if}
@@ -514,6 +526,8 @@
         flatDistances={prefs.flatDistances}
         picture={mapPicture}
         chosen={star?.address ?? null}
+        paths={enginePaths}
+        {wholePaths}
         onpoint={(p) => void drop(p)}
         onsystem={linkTo}
         onstar={(s) => ((star = s), (growNote = null))}
@@ -524,6 +538,12 @@
           {#if areaOverlays.length}<Overlays overlays={areaOverlays} {at} {scale} {lift} />{/if}
         {/snippet}
       </LocalMap>
+    {/if}
+
+    {#if enginesOpen && centre}
+      <div class="engines">
+        {#key centre.system}<StarEngines session={ctx.session} workspace={ctx.workspace} system={centre.system} canEdit={canPlace} name={(a) => (a.startsWith(`${centre.system}/`) ? (centre.subjects.find((s) => s.address === a)?.label ?? systemShort(a)) : systemShort(a))} onread={(r) => (engineRead = r)} />{/key}
+      </div>
     {/if}
 
     <aside class="unplaced">
@@ -640,6 +660,12 @@
     flex-wrap: wrap;
     gap: 16px;
     align-items: flex-start;
+  }
+  /* Beside the map, so both paths are in sight while the engine is set; under it on a narrow screen. */
+  .engines {
+    flex: 1 1 340px;
+    max-width: 460px;
+    min-width: 0;
   }
   .hint {
     color: var(--sse-ink-muted);

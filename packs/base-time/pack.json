@@ -312,6 +312,8 @@
        "keep_design",
        "designs",
        "ship_sums",
+       "built_forms",
+       "warm_to",
        "set_tech",
        "tech_of",
        "tech_reading",

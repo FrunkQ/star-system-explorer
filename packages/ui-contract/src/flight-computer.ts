@@ -18,7 +18,7 @@ export interface PlaceRow {
   name: string;
   target: { body: string; r_m?: number; l_point?: string; id?: string };
   default_aim: FlightAim;
-  figures?: { altitude_m?: number; radius_m?: number; period_s?: number; distance_m?: number; gravity_g?: number };
+  figures?: { altitude_m?: number; radius_m?: number; period_s?: number; distance_m?: number; gravity_g?: number; dock_speed_m_s?: number; match_m_s?: number };
   verdict: { can: "yes" | "cost" | "no"; words: string; way_out?: string[] };
   notes?: string[];
 }
@@ -51,7 +51,7 @@ export interface FlightNowRead {
 }
 
 /** The order the list shows a world's places in: orbits, L-points, things there, the ground, the air, a point. */
-const KIND_ORDER = ["low_orbit", "sync_orbit", "high_orbit", "construct", "site", "ground", "dive", "l_point", "point"];
+const KIND_ORDER = ["low_orbit", "sync_orbit", "high_orbit", "construct", "dock", "site", "ground", "dive", "l_point", "point"];
 
 /** A world's places in list order; out-of-reach ones stay, after the reachable ones of the same kind. */
 export function placesInOrder(p: PlacesFound | null): PlaceRow[] {
@@ -75,6 +75,10 @@ export type SiteSpots = ReadonlyMap<string, { lat_deg: number; lon_deg: number }
 export function moveState(place: PlaceRow, at_s: number, sites?: SiteSpots): Json | null {
   const r = place.target.r_m;
   if ((place.kind === "low_orbit" || place.kind === "sync_orbit" || place.kind === "high_orbit") && typeof r === "number" && r > 0) return { kind: "orbit", around: place.target.body, elements: { a_m: r, e: 0, epoch_s: Math.round(at_s) } };
+  if (place.kind === "dock" && place.target.id) {
+    const [to, port] = place.target.id.split("#");
+    return { kind: "mounted", to: to!, port: port ?? "" };
+  }
   if (place.kind === "construct" && place.target.id) return { kind: "docked", to: place.target.id };
   const site = place.kind === "site" && place.target.id && place.verdict.can !== "no" ? sites?.get(place.target.id) : undefined;
   if (site) return { kind: "landed", body: place.target.body, lat_deg: site.lat_deg, lon_deg: site.lon_deg, place: place.target.id! };

@@ -5,6 +5,8 @@ export { tree, pathTo, relative, basis, project, projectExact, projectFlattened,
 export type { Vec3, FrameNode, Tree, Camera, Pixel } from "./frames.ts";
 export type { Gpu, GpuDots, GpuHalo, GpuItem, GpuLight, GpuRing, WireDraw, WireShape } from "./gpu.ts";
 export * from "./wire-look.ts";
+export { ballPlace, byItsStar, cableWay, dockPlace, formAnchor, formLight, formMeshes, logHeight, nightsOf, onLogScale, ringAt as formRingAt, shellRadius, standsAt, type FormDraw, type FormMesh, type FormPart } from "./forms.ts";
+export type { GpuForm } from "./gpu-forms.ts";
 export { cloudMeter, cloudNoise, dustOrder, GALAXY_BANDS, GALAXY_CLOUDS, GALAXY_SHAPES, galaxyLightCloud, galaxyLightWords, lightFacePicture, TELESCOPE, telescopeColour } from "./galaxy-light.ts";
 export type { GalaxyBand, GalaxyLightCloud } from "./galaxy-light.ts";
 export { galaxyLightCloudOff } from "./galaxy-light-runner.ts";
@@ -177,7 +179,7 @@ export function stationLayer(...a: Parameters<typeof import("./gpu-station.ts").
   return async (d: StageDevice) => (await import("./gpu-station.ts")).stationLayer(...a)(d);
 }
 
-export { curveDrop, eyeLevel, descentTrack, floorFromRefusal, flownEyeZ, groundBack, groundColours, groundMesh, heightAt as groundHeightAt, horizonDistance, levelFor, localToDir, patchHasSea, patchKeys, patchPoint, wetCover, COVER_ICE, playbackKeys, readPatch, siteFrame, sunSeenFrom, tileSpot, wetOnly } from "./surface-patch.ts";
+export { curveDrop, eyeLevel, nearSea, descentTrack, floorFromRefusal, flownEyeZ, groundBack, groundColours, groundMesh, heightAt as groundHeightAt, horizonDistance, levelFor, localToDir, patchHasSea, patchKeys, patchPoint, seenAt, wetCover, COVER_ICE, playbackKeys, readPatch, siteFrame, sunSeenFrom, tileSpot, wetOnly } from "./surface-patch.ts";
 export type { GroundPoint, Patch, TileKey as SurfaceTileKey } from "./surface-patch.ts";
 // The baked ground below the fact floor (GU2).
 export { finestLevel, levelCentre, levelSpacing, stackPlan, stackSignature, STACK_HALF_TILES, STACK_LEVELS, STACK_N, STACK_PX_PER_SAMPLE, STACK_TILES, STACK_TOP, type GroundStack, type StackLevel, type StackView } from "./ground-stack.ts";
@@ -335,5 +337,10 @@ export { lineEnd, pairNow, type HeldLine, type LineEnd } from "./pair.ts";
 export { carriedOn, drawnShares, firstLook, darkLight, darkLux, hangingHeading, hangs, spaceLight, spaceModel, starlight, turning, type SpaceLight, type SpaceModel, drawnShare } from "./space-built.ts";
 export { brokenDrawn, brokenModel, partMiddles, type BrokenDrawn } from "./space-broken.ts";
 export type { GpuBuilt } from "./gpu-space-built.ts";
+// A megastructure's hull (MY0 to MY2): its dress, its surfaces, and how it looks as a speck. Its drawing is gpu-hull.ts.
+export { checkDress, MAX_DOCKS, farLook, readHullTables, wear, type HullDress, type HullFeature, type HullTables, type Worn } from "./hull-dress.ts";
+export { dressOf, formMiddle, hasHull, hullsOf, nextPort, portedHull, type FormDress, type FormMiddle, type OpenPort } from "./form-hull.ts";
+export { hullOf, usualFeatures, type Hull, type HullShape } from "./hull-sheets.ts";
+export { HullTiles, type HullPort } from "./hull-tiles.ts";
 export { linear255 } from "./srgb.ts";
 export { nameInk, nameLines, type NameInk } from "./name-paint.ts";

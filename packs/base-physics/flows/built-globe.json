@@ -1,0 +1,84 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.built-globe",
+  "version": "0.1.0",
+  "hook": "built.globe",
+  "starts": [
+    "built.worked"
+  ],
+  "inputs": [
+    {
+      "name": "mass",
+      "kind": "body.mass"
+    },
+    {
+      "name": "radius",
+      "kind": "body.radius"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "g",
+      "atom": "sse.planet.surface_gravity"
+    },
+    {
+      "id": "esc",
+      "atom": "sse.planet.escape_velocity"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.mass",
+      "to": "g.mass"
+    },
+    {
+      "from": "in.radius",
+      "to": "g.radius"
+    },
+    {
+      "from": "in.mass",
+      "to": "esc.mass"
+    },
+    {
+      "from": "in.radius",
+      "to": "esc.radius"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "built.ground_gravity",
+      "from": "g.g"
+    },
+    {
+      "kind": "built.leave_speed",
+      "from": "esc.v_esc"
+    }
+  ],
+  "tests": [
+    {
+      "name": "a station of a thousand million million tonnes, 160 km across",
+      "inputs": {
+        "mass": {
+          "value": 1e+18,
+          "unit": "kg"
+        },
+        "radius": {
+          "value": 80000.0,
+          "unit": "m"
+        }
+      },
+      "expect": {
+        "built.ground_gravity": {
+          "value": 0.010429,
+          "unit": "m_s2",
+          "tol": 1.04e-05
+        },
+        "built.leave_speed": {
+          "value": 40.85,
+          "unit": "m_s",
+          "tol": 0.0409
+        }
+      }
+    }
+  ]
+}

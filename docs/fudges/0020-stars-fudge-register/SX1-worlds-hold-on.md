@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| SX1-4 | `hold_limit`, `stir_time` (SX1) | Worlds follow the star unchanged while the push is under a quarter of the star's pull on them. Past that, and where a long steady push would stretch their orbits, the screen and the look-ahead say so and the orbits drawn leave it out | Working it out needs each orbit stepped under the push for millions of years | Orbits under a steady push (Namouni and Guzzo 2007), and the loosest worlds let go | said on screen, SX1 (28 Dec 2026) |

@@ -223,7 +223,7 @@ pub struct StationSums {
 
 /// Whether a structure needing `need` J/kg is ordinary (the ladder's first
 /// built rung carries it) or not, and then the first rung that does.
-fn verdict(what: &str, need: f64, limits: &StationLimits) -> Option<Strength> {
+pub(crate) fn verdict(what: &str, need: f64, limits: &StationLimits) -> Option<Strength> {
     let mut ladder = limits.strength.clone();
     ladder.sort_by(|a, b| a.v.total_cmp(&b.v));
     let ordinary = ladder.iter().find(|m| m.mark == "built")?.clone();

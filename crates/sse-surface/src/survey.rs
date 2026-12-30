@@ -207,7 +207,7 @@ pub fn climate_map_under(
     let now = sv.climate_map.as_ref()?;
     let mut heights = sv.atlas.heights(1);
     Some(crate::climate_map::climate_map_over(
-        &sv.settings.climate,
+        &sv.settings,
         climate,
         &crate::plates::Grid::new(now.n),
         sv.envelope.reference_radius_m.max(1.0),
@@ -453,7 +453,7 @@ fn chain(
     // L7: on a real world the zones and extremes read the measured land and heights, not the generated plate run.
     let climate_map = match atlas.measured() {
         Some(mw) => crate::climate_map::climate_map_over(
-            &s.climate,
+            s,
             &climate,
             &crate::plates::Grid::new(w.climate_map.n),
             e.reference_radius_m.max(1.0),
