@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { MOTION, movingGalaxy, satelliteAt, starAt, TAILS, tailShown, tailsShow, takenFrom, tidalStars, turnedAt, type MovingGalaxy, type MovingLights } from "../src/galaxy-motion.ts";
+import { MOTION, movingGalaxy, restMoment, satelliteAt, starAt, TAILS, tailShown, tailsShow, takenFrom, tidalStars, turnedAt, type MovingGalaxy, type MovingLights } from "../src/galaxy-motion.ts";
 import { turnedBy } from "../src/turned.ts";
 import type { GalaxyLightPart, GalaxyMotion, GalaxyTails, MotionStrand, TailDisc, TidalDwarf } from "../../ui-contract/src/index.ts";
 import { gmSeat } from "../../ui-contract/src/seat.ts";
@@ -347,6 +347,21 @@ test("tails: one still there at the present is drawn whole then, not faded out",
   assert.equal(tailShown(d, now - 10 * MYR), 1);
   assert.equal(tailShown({ ...d, to_s: now - 5 * MYR }, now), 0);
   assert.ok(tailsShow(pulled([d]), now));
+});
+
+test("tails: at rest a galaxy is drawn at the date it is asked for, not at the present", () => {
+  const now = Number(PRESENT_S);
+  const then = now - 300 * MYR;
+  const read = pulled([sheet("host", { from_s: now - 600 * MYR, to_s: now - 0.6 * MYR, tick_s: 4 * MYR })]);
+  assert.equal(restMoment(read, now), now);
+  assert.equal(restMoment(read, then), then);
+  // The meeting over and its tail gone, the chart's own light is that date's; before its first pass the galaxy it meets is
+  // already drawn as it is when time plays.
+  const over = { ...read, meetings: [{ ...read.meetings[0]!, ends_s: then, discs: [sheet("host", { from_s: then - 200 * MYR, to_s: then + 50 * MYR })] }] };
+  assert.equal(restMoment(over, then - 900 * MYR), then - 900 * MYR);
+  assert.equal(restMoment(over, then + 40 * MYR), then + 40 * MYR);
+  assert.equal(restMoment(over, then + 60 * MYR), null);
+  assert.equal(restMoment(null, now), null);
 });
 
 test("companions take the colour of the date shown: read again at another date, their light goes smoothly from one to the other", () => {
