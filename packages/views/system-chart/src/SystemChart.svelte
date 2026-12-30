@@ -987,7 +987,7 @@
   }
   .sel {
     fill: none;
-    stroke: var(--sse-accent);
+    stroke: var(--sse-target);
     stroke-width: 1.2;
     stroke-dasharray: 2 3;
     transform-box: fill-box;

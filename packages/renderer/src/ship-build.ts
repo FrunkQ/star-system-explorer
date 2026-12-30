@@ -467,9 +467,10 @@ const SCORCH: readonly [reach: number, ragged: number, hue: string, over: boolea
   [0.46, 0.6, "#2E2B28", true],
   [0.25, 0.5, "#1B1917", true],
 ];
-/** Just above paint on a pad, metres: a flat plate is a hundredth of the build's widest body thick each way
- * (ship-mesh.ts), and a pad reaches twelve. */
-const PAINT_UP = 0.13;
+/** A pad's paint and soot lie flat on it, metres up: a skin each, far enough apart to be told from one another. As plates
+ * they stood 13 cm high, and from the ground a burn mark was a black star on the pad (RTX 4070, 30 Dec 2026). */
+const PAINT_UP = 0.014;
+const SKIN = 0.005;
 
 /** A landing pad's marking on the face at `x`: a ring of short strips near its rim, a target in its middle (a small ring
  * with strips pointing in to it), the pad's number at two sides, each upright to a craft coming in from its own side, and
@@ -477,7 +478,7 @@ const PAINT_UP = 0.13;
 function padMarking(x: number, R: number, y: number, z: number, system: SystemKind, label: string, key: string, number?: number): Piece[] {
   const own = { system, label, part: key, member: key } as const;
   // A strip starts at its root and runs `span` along +y, turned by `roll_deg` (-90 runs it along +z).
-  const strip = (cy: number, cz: number, span: number, wide: number, roll_deg: number): Piece => ({ ...own, shape: "panel", x0: x, x1: x, r0: 0, r1: 0, y: y + cy, z: z + cz, span, flat: wide, roll_deg });
+  const strip = (cy: number, cz: number, span: number, wide: number, roll_deg: number): Piece => ({ ...own, shape: "panel", x0: x, x1: x, r0: 0, r1: 0, y: y + cy, z: z + cz, span, flat: wide, roll_deg, thick_m: PAINT_UP });
   const out: Piece[] = [];
   const ring = (r: number, wide: number, n: number) => {
     for (let k = 0; k < n; k++) {
@@ -523,7 +524,7 @@ function padMarking(x: number, R: number, y: number, z: number, system: SystemKi
     });
     // From the middle round and back, so that its face is a fan whatever its edge does.
     const outline: [number, number][] = [[0, 0], ...edge, edge[0]!];
-    const top = x + (over ? PAINT_UP + 0.012 * j : 0.012 * (j + 1));
+    const top = x + (over ? PAINT_UP : 0) + SKIN * (over ? j - 1 : j + 1);
     out.push({ ...own, shape: "body", x0: x, x1: top, r0: reach * R, r1: reach * R, y, z, sides: n, prism: { foot: outline, head: outline }, tone: "dark", hue });
   });
   return out;

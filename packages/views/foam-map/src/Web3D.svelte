@@ -41,6 +41,7 @@
     home = null,
     route = null,
     onpick,
+    ondrawn,
   }: {
     cube: WebCube;
     /** The cube's galaxies (True's light), once they are read. */
@@ -96,6 +97,8 @@
     route?: readonly (readonly [number, number, number])[] | null;
     /** A press on the picture picked this galaxy (its address), or none. Absent: a press picks nothing. */
     onpick?: (address: string | null) => void;
+    /** The first picture is on the screen (its shaders built, or drawn on the canvas). */
+    ondrawn?: () => void;
   } = $props();
 
   const isTrue = $derived(look === "true");
@@ -243,6 +246,7 @@
     });
     stage = st;
     untrack(() => onport)?.(st.port);
+    void st.port.settled("rough").then(() => stage === st && untrack(() => ondrawn)?.());
     return () => {
       untrack(() => onport)?.(null);
       st.dispose();

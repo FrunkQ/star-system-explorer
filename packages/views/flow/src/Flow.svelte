@@ -125,7 +125,7 @@
     fill: var(--sse-ink);
   }
   .node.nowhere {
-    fill: var(--sse-alert, var(--sse-accent));
+    fill: var(--sse-alert);
   }
   .band {
     fill: none;
@@ -148,7 +148,7 @@
     stroke: var(--sse-ink-muted);
   }
   .band.dashed {
-    stroke: var(--sse-alert, var(--sse-accent));
+    stroke: var(--sse-alert);
     stroke-dasharray: 6 4;
   }
   .band.hair {

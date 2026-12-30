@@ -640,10 +640,10 @@
     color: var(--sse-ink);
   }
   .travel .light.failed {
-    color: var(--sse-warn, var(--sse-accent));
+    color: var(--sse-alert);
   }
   .problem {
-    color: var(--sse-warn, var(--sse-accent));
+    color: var(--sse-alert);
     font-size: 13px;
   }
   .hint,
@@ -652,7 +652,7 @@
     font-size: 13px;
   }
   .sub.warn {
-    color: var(--sse-warn, var(--sse-accent));
+    color: var(--sse-alert);
   }
   .cols {
     display: grid;
