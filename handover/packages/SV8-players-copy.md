@@ -131,3 +131,10 @@ and has never drawn clouds, and a player follows the GM's place on the ground a 
 Found on the way: beside a building, a landed craft and the GM's view could hop between two spots for ever. Choosing the
 craft's spot moves the eye, the eye sharpens the ground, sharper ground sets the building again, and setting it again
 wiped the choice. A kept spot now stays kept unless something that came since stands on it (`spotClear`, lander-rest.ts).
+
+"And what is inside it" (30 Dec, reported by a user, Mr. Wagyu). Hiding a star with what is inside it left its planets on
+players' screens, and hiding a planet left its moons: the kernel looked only under the thing's address, and a planet's
+address is beside its star's. `set_known` with scope `children` now reaches what goes round the thing at any depth, by the
+one rule for hosts (`goes_round`, known.rs), as one change with one Undo; showing works the same way. A world added to the
+star later is as known as its system, not as its star. In the popup, picking how far it reaches after what it is set to
+now sends it; before, that second press did nothing.
