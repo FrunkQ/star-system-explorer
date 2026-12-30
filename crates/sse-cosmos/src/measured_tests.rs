@@ -116,7 +116,7 @@ fn the_milky_way_has_its_own_past() {
             let ap = &hs.params.assembly;
             let t = tree(c, hs.seed, &h, 0.0, ap, Level::Survey).unwrap();
             let mut least = f64::INFINITY;
-            for x in &past.swallowed {
+            for x in past.known() {
                 let at = format!("{}/prog:{}", h.address, x.key);
                 let p = t.progenitors.iter().find(|p| p.address == at).unwrap();
                 assert!((p.mass_at_infall_msun / x.mass_msun - 1.0).abs() < 1e-9);
@@ -124,7 +124,7 @@ fn the_milky_way_has_its_own_past() {
                 least = least.min(p.psi);
             }
             for p in t.progenitors.iter().filter(|p| p.psi > least) {
-                let known = past.swallowed.iter().any(|x| p.address.ends_with(&x.key));
+                let known = past.known().any(|x| p.address.ends_with(&x.key));
                 assert!(known || p.z_infall > 3.9, "{seed}: {p:?}");
             }
             assert!(t.progenitors.iter().map(|p| p.psi).sum::<f64>() < 1.0);
