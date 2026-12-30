@@ -356,10 +356,13 @@
     showed[i] = p === "hold" ? (showed[i] ?? null) : p;
     return p;
   };
-  /** At the web's stop the picture may be of the matter that shaped it instead of its light (Alex, 26 Dec 2026: "show the
-   * other lenses as it says shaped by dark matter"). Travelling on goes by the light. */
-  let webLens = $state<"light" | "matter">("light");
-  let matterIs = $state<"reading" | "ready" | "none" | null>(null);
+  /** The web is seen by the matter that shaped it, its strands, as its own screen opens (Alex, 30 Dec 2026: "I never see the
+   * galactic filaments"), or by its light, chosen at its stop. The journey travels on by whichever is shown. */
+  let webLens = $state<"light" | "matter">("matter");
+  let matterIs = $state<"reading" | "ready" | "none">("reading");
+  /** The web's first picture is on the screen. Until it is, nothing points at the empty space, and words say what is coming. */
+  let webDrawn = $state(false);
+  const drawingWeb = $derived(frame?.rung === "web" && !webDrawn && !failed);
   const atStop = $derived(!!frame?.stop && released <= (plan?.stops.filter((s) => s.hold_s === null).indexOf(frame.stop!) ?? -1));
   const done = $derived(!!frame?.done);
   // Pictures made ahead for other screens wait while it rides, its stops too: the system behind stirs its giants' faces, long
@@ -470,7 +473,7 @@
   });
   const markAt = $derived.by(() => {
     // On the system's own screen its names take over: the sun's is one of them, and the mark's words would lie on a planet's.
-    if (!frame || !marked || dipping || (roomShows && !through && !!goes && goes.within === undefined)) return null;
+    if (!frame || !marked || dipping || drawingWeb || (roomShows && !through && !!goes && goes.within === undefined)) return null;
     const { x: midX, y: midY, px } = laid;
     const v = frame.views;
     // On the flight along the strands the galaxy is ahead, not in the middle: where it is, or the edge it lies beyond.
@@ -585,7 +588,7 @@
             {#if !mayRead(i)}
               <!-- Not read yet: its turn in the warm-up comes after the levels needed before it. -->
             {:else if e.rung === "web"}
-              <JourneyWeb {session} cam={turned(webBehind ? (camOf(i + 1) ?? camFor(i)) : camFor(i))} matter={webLens === "matter" && atStop} onmatter={(is) => (matterIs = is)} onready={readyOf(i)} fly={!reduced && i === 0} onway={(r) => t === 0 && (route = r)} inner={webBehind ? { radius_mpc: NEARBY_MPC, alpha: camOf(i)?.opacity ?? 0 } : null} />
+              <JourneyWeb {session} cam={turned(webBehind ? (camOf(i + 1) ?? camFor(i)) : camFor(i))} matter={webLens === "matter"} onmatter={(is) => (matterIs = is)} ondrawn={() => (webDrawn = true)} onready={readyOf(i)} fly={!reduced && i === 0} onway={(r) => t === 0 && (route = r)} inner={webBehind ? { radius_mpc: NEARBY_MPC, alpha: camOf(i)?.opacity ?? 0 } : null} />
             {:else if e.rung === "cluster"}
               {@const c = camFor(i)}
               <Nearby {session} handed={homeHanded} coarse oncoarse={coarseOf(i)} picture={pic === "coarse" ? "coarse" : "proper"} seen="free" scale="real" hud={false} names={marked} given={galaxyNames} look="true" onchart={() => {}} aim={c ? nearbyAim(c, 560) : nearbyAim({ width_m: e.stop_m, eye_dir: [0.85, 0, 0.52] }, 560)} onread={(ok) => readyOf(i)({ ok, note: ok ? "" : "the galaxies nearby could not be read" })} />
@@ -593,12 +596,14 @@
           </div>
           {/if}
         {/each}
+        {#if drawingWeb}<p class="drawing" role="status" data-journey-drawing>Drawing the strands of the cosmic web here…</p>{/if}
         {#if frame?.stop && atStop}
           <div class="caption" data-journey-caption>
             <b>{RUNG_WORDS[frame.rung]}</b>
             <span>{t === 0 ? (gettingReady ? (film ? "Filming starts once every level is ready." : "The way down is getting ready, and the journey goes smoothly once it is. Press Space to go now on whatever is ready.") : `Press Zoom in, or Space, to ${goesWords}.`) : "Press Go on to travel on."}</span>
+            {#if frame.rung === "web" && webDrawn && (route || (webLens === "matter" && matterIs !== "none"))}<span data-journey-strands>The strands are dark matter, in blue, and its gas, in red. Galaxies form along them.</span>{/if}
             {#if frame.rung === "web" && !gettingReady && !route && session.webStrands && matterIs !== "none"}
-              <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions --><span class="lens" data-journey-web-lens={webLens === "matter" ? (matterIs ?? "reading") : "light"} onclick={giveBack}><Segmented label="Lens" slide options={[{ value: "light", label: "Light", hint: "The web by the light of its galaxies" }, { value: "matter", label: "Dark matter", hint: "The dark matter that pulled the web together, in blue, and its gas in red to white by how hot it is" }]} value={webLens} onchange={(v) => (webLens = v as typeof webLens)} /></span>
+              <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions --><span class="lens" data-journey-web-lens={webLens === "matter" ? matterIs : "light"} onclick={giveBack}><Segmented label="Lens" slide options={[{ value: "light", label: "Light", hint: "The web by the light of its galaxies" }, { value: "matter", label: "Dark matter", hint: "The dark matter that pulled the web together, in blue, and its gas in red to white by how hot it is" }]} value={webLens} onchange={(v) => (webLens = v as typeof webLens)} /></span>
             {/if}
             {#if waitLine && t === 0}<span class="wait" data-journey-wait>{waitLine}</span>{/if}
           </div>
@@ -773,6 +778,16 @@
   }
   .layer.hidden {
     visibility: hidden;
+  }
+  .drawing {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    display: grid;
+    place-items: center;
+    color: #e8e8e8;
+    font-size: 15px;
+    z-index: 9;
   }
   .lens {
     align-self: flex-start;
