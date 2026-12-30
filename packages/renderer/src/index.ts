@@ -30,7 +30,7 @@ export { equirect, infraredSoft, starCss, thermalGrey, THERMAL_DECADES, THERMAL_
 export type { TrueTexture } from "./true-look.ts";
 // R1 to R3, R6: air in True (clouds, hazes, giants from their cloud decks), true-air.ts.
 export { flowAtWidth, flowFace, gasAbove, gasInFront, gasTint, readAirTiles, readCloudDecks, readCloudRows, readTrueAir, readTrueFace, readRoughAir, readRoughFace, readGasAbsorb, withGasAbsorb, sheetColours, CLOUD_ROW_NAMES, trueGiant, withAir, AIR_REFS, type AirFlow, type AirLook, type FaceReader, type FlowStorm } from "./true-air.ts";
-export type { CloudDecks } from "./cloud-cover.ts";
+export { decksAreFor, type CloudDecks } from "./cloud-cover.ts";
 // VP-A3: the air's look-up tables (Hillaire 2020) for its rim and terminator in True.
 export { airLuts, airShapeOf, AIR_LUT_REFS, type AirLuts, type AirShape } from "./air-luts.ts";
 // GU1: the sky and light at the ground on the shared tables, with the dust in the air at the site.

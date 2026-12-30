@@ -592,8 +592,8 @@ export function deckHeights(cells: readonly WeatherCell[], n: number): { heights
   return { heights: sum.map(([w, b, t]) => (w! > 0 ? { base_m: b! / w!, top_m: t! / w! } : { base_m: 0, top_m: 0 })) };
 }
 
-/** A world's True surface with its clouds and haze laid over it, at the surface's own size. */
-export function withAir(ground: TrueTexture, tiles: readonly WeatherTile[], colourOf: ColourOf, tint: Rgb | null = null, seed = ""): AirLook {
+/** A world's True surface with its clouds and haze laid over it, at the surface's own size. `seed` and `at_s` (absolute seconds) place its cloud banks (FE3i). */
+export function withAir(ground: TrueTexture, tiles: readonly WeatherTile[], colourOf: ColourOf, tint: Rgb | null = null, seed = "", at_s?: number): AirLook {
   const cells = tiles.flatMap((t) => t.cells);
   if (!cells.length) return { tex: ground, said: [] };
   const st = stackOf(cells, colourOf);
@@ -603,7 +603,7 @@ export function withAir(ground: TrueTexture, tiles: readonly WeatherTile[], colo
   const n = st.cover ? st.slots - 1 : 0;
   const layers = Array.from({ length: n }, () => new Uint8Array(ground.width * ground.height * 4));
   const tex = paint(st, g, ground.width, ground.height, tint, null, c, DEEP_AIR, f, n ? layers : null);
-  const decks: CloudDecks | undefined = n ? { width: ground.width, height: ground.height, layers, freq: coverFrequency(spacing(st.n)), offsets: coverOffsets(seed), zonal: new Float32Array(ground.height * 4), ...deckHeights(cells, n) } : undefined;
+  const decks: CloudDecks | undefined = n ? { width: ground.width, height: ground.height, layers, freq: coverFrequency(spacing(st.n)), offsets: coverOffsets(seed, at_s), ...(at_s !== undefined ? { banks: { seed, at_s } } : {}), zonal: new Float32Array(ground.height * 4), ...deckHeights(cells, n) } : undefined;
   return { tex, said: words(st, false), ground, clouds: { width: ground.width, height: ground.height, data: c, mean: [0, 0, 0], filter: f, ...(decks ? { decks } : {}) } };
 }
 
@@ -1198,10 +1198,12 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
     const at_s = opts.at_s ?? (now?.ok ? Number(now.at_s) : undefined);
     return at_s !== undefined ? { at_s, day: at_s / constant("day") } : {};
   };
-  const early = opts.rough && opts.sky ? await readAirTiles(k, system, body, { ...(await when()), n: AIR_N_GROUND }) : null;
+  const date: { at_s?: number } = await when();
+  const at_s = date.at_s;
+  const early = opts.rough && opts.sky ? await readAirTiles(k, system, body, { ...date, n: AIR_N_GROUND }) : null;
   if (early?.ok) {
     const { shell } = await gasOver(k, system, body, early.tiles);
-    const l = withAir(opts.rough!, early.tiles, sheetColours(await readSheetSubstances(k), await readCloudRows(k)), null, `${system}|${body}`);
+    const l = withAir(opts.rough!, early.tiles, sheetColours(await readSheetSubstances(k), await readCloudRows(k)), null, `${system}|${body}`, at_s);
     opts.sky!(shell ? { ...l, air: shell } : l);
     await breathe();
   }
@@ -1219,8 +1221,6 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   // the quick picture first; Alex 9 Dec: the side globe showed a world seconds before the main view did).
   if (ground) opts.ground?.(ground);
   const groundWhy = s.ok ? String((s.refused[0] as { why?: string } | undefined)?.why ?? "no surface tiles") : s.message;
-  const date: { at_s?: number } = await when();
-  const at_s = date.at_s;
   const air = ground && early?.ok ? early : await readAirTiles(k, system, body, { ...date, colour: giantDeck, n: ground ? AIR_N_GROUND : giantDeck ? GIANT_AIR_N : AIR_N });
   const { shell, haze } = ground ? await gasOver(k, system, body, air.ok ? air.tiles : null) : { shell: null, haze: undefined };
   const hazeSaid = haze ? [`Its haze is drawn in its air's rim and tints the light on its ground; it is spread up like the gas, as the weather gives no haze height yet.`] : [];
@@ -1235,7 +1235,7 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   if (!air.ok) return ground ? withStains(withGas({ tex: ground, ground, said: [`Its clouds are not shown: ${air.message}`] })) : groundWhy;
   const colours = sheetColours(await readSheetSubstances(k), await readCloudRows(k));
   await breathe();
-  if (ground) return withStains(withGas(withAir(ground, air.tiles, colours, null, `${system}|${body}`)));
+  if (ground) return withStains(withGas(withAir(ground, air.tiles, colours, null, `${system}|${body}`, at_s)));
   // The kernel's colours from above hold the deep air and the gas over the decks; only without them are those read here.
   const seen = air.tiles.every((t) => t.cells.every((c) => !!c.seen_rgb));
   const gg = seen ? null : await readGiantGas(k, system, body);
@@ -1333,7 +1333,7 @@ export async function readCloudDecks(k: FaceReader, system: string, body: string
   if (!air.ok) return null;
   const colours = sheetColours(await readSheetSubstances(k), await readCloudRows(k));
   const ground: TrueTexture = { width, height, data: new Uint8Array(width * height * 4), mean: [0, 0, 0] };
-  const d = withAir(ground, air.tiles, colours, null, `${system}|${body}`).clouds?.decks;
+  const d = withAir(ground, air.tiles, colours, null, `${system}|${body}`, at_s).clouds?.decks;
   if (!d) return null;
   // RC3: what carries this picture from its date, the kernel's flow (the same the kernel carried the day's cloud by):
   // its rows' wind for each deck, and its storms for the GPU's folds (gpu-cloud-decks.ts, deck-folds.ts).
