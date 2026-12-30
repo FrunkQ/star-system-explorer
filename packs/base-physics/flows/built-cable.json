@@ -1,0 +1,111 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.built-cable",
+  "version": "0.1.0",
+  "hook": "built.cable",
+  "starts": [
+    "built.worked"
+  ],
+  "inputs": [
+    {
+      "name": "mass",
+      "kind": "body.mass"
+    },
+    {
+      "name": "radius",
+      "kind": "body.radius"
+    },
+    {
+      "name": "balance",
+      "kind": "station.balance_radius"
+    },
+    {
+      "name": "safety",
+      "kind": "station.safety"
+    },
+    {
+      "name": "taper",
+      "kind": "station.taper"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "g",
+      "atom": "sse.planet.surface_gravity"
+    },
+    {
+      "id": "need",
+      "atom": "sse.station.cable_strength"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.mass",
+      "to": "g.mass"
+    },
+    {
+      "from": "in.radius",
+      "to": "g.radius"
+    },
+    {
+      "from": "g.g",
+      "to": "need.gravity"
+    },
+    {
+      "from": "in.radius",
+      "to": "need.world_radius"
+    },
+    {
+      "from": "in.balance",
+      "to": "need.balance_radius"
+    },
+    {
+      "from": "in.safety",
+      "to": "need.safety"
+    },
+    {
+      "from": "in.taper",
+      "to": "need.taper"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "built.cable_strength",
+      "from": "need.strength_need"
+    }
+  ],
+  "tests": [
+    {
+      "name": "the Earth's 48.5 MJ/kg to the still point, eased by a taper of e",
+      "inputs": {
+        "mass": {
+          "value": 5.9722e+24,
+          "unit": "kg"
+        },
+        "radius": {
+          "value": 6371000.0,
+          "unit": "m"
+        },
+        "balance": {
+          "value": 42164000.0,
+          "unit": "m"
+        },
+        "safety": {
+          "value": 1,
+          "unit": "one"
+        },
+        "taper": {
+          "value": 2.718281828459045,
+          "unit": "one"
+        }
+      },
+      "expect": {
+        "built.cable_strength": {
+          "value": 48500000.0,
+          "unit": "j_kg",
+          "tol": 146000.0
+        }
+      }
+    }
+  ]
+}

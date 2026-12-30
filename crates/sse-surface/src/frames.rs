@@ -353,10 +353,13 @@ pub fn surface_frames(
         let mut rain = Vec::with_capacity(nc);
         let mut runoff = Vec::with_capacity(nc);
         let mut glaciated = Vec::with_capacity(nc);
+        let dry_land: Vec<bool> = elev.iter().map(|z| sl.is_none() || *z > 0.0).collect();
+        let radius_m = e.reference_radius_m.max(1.0);
+        let share = crate::rain::on_cells(&s, &wc, radius_m, &grid, &elev, &dry_land);
         for (i, d) in grid.dirs.iter().enumerate() {
             let lat = sphere::latitude(*d).to_degrees();
-            let land = sl.is_none() || elev[i] > 0.0;
-            let w = wc.water_at(&s.climate, lat, elev[i].max(0.0));
+            let land = dry_land[i];
+            let w = wc.water_with(&s.climate, lat, elev[i].max(0.0), share[i]);
             temp.push(w.t_k);
             rain.push(w.precip_m_yr);
             runoff.push(if land { w.runoff_m_yr } else { 0.0 });

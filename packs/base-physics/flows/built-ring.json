@@ -1,0 +1,169 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.built-ring",
+  "version": "0.1.0",
+  "hook": "built.ring",
+  "starts": [
+    "built.worked"
+  ],
+  "inputs": [
+    {
+      "name": "gravity",
+      "kind": "station.gravity"
+    },
+    {
+      "name": "mass",
+      "kind": "body.mass"
+    },
+    {
+      "name": "distance",
+      "kind": "built.distance"
+    },
+    {
+      "name": "load",
+      "kind": "station.load_share"
+    },
+    {
+      "name": "safety",
+      "kind": "station.safety"
+    },
+    {
+      "name": "noon",
+      "kind": "built.noon_light"
+    },
+    {
+      "name": "night_share",
+      "kind": "built.night_share"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "pull",
+      "atom": "sse.built.ring_pull"
+    },
+    {
+      "id": "spin",
+      "atom": "sse.station.spin_rate"
+    },
+    {
+      "id": "hoop",
+      "atom": "sse.station.hoop_strength"
+    },
+    {
+      "id": "floor",
+      "atom": "sse.built.floor_light"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.gravity",
+      "to": "pull.gravity"
+    },
+    {
+      "from": "in.mass",
+      "to": "pull.mass"
+    },
+    {
+      "from": "in.distance",
+      "to": "pull.distance"
+    },
+    {
+      "from": "pull.outward",
+      "to": "spin.gravity"
+    },
+    {
+      "from": "in.distance",
+      "to": "spin.spin_radius"
+    },
+    {
+      "from": "in.gravity",
+      "to": "hoop.gravity"
+    },
+    {
+      "from": "in.distance",
+      "to": "hoop.spin_radius"
+    },
+    {
+      "from": "in.load",
+      "to": "hoop.load_share"
+    },
+    {
+      "from": "in.safety",
+      "to": "hoop.safety"
+    },
+    {
+      "from": "in.noon",
+      "to": "floor.noon"
+    },
+    {
+      "from": "in.night_share",
+      "to": "floor.night_share"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "built.mean_light",
+      "from": "floor.mean_light"
+    },
+    {
+      "kind": "station.spin_rate",
+      "from": "spin.spin_rate"
+    },
+    {
+      "kind": "station.strength_need",
+      "from": "hoop.strength_need"
+    }
+  ],
+  "tests": [
+    {
+      "name": "a ring at 1 AU with the Earth's weight on its floor turns once in nine days",
+      "inputs": {
+        "gravity": {
+          "value": 9.80665,
+          "unit": "m_s2"
+        },
+        "mass": {
+          "value": 1.98841e+30,
+          "unit": "kg"
+        },
+        "distance": {
+          "value": 149597870700.0,
+          "unit": "m"
+        },
+        "load": {
+          "value": 0,
+          "unit": "one"
+        },
+        "safety": {
+          "value": 1,
+          "unit": "one"
+        },
+        "noon": {
+          "value": 1361,
+          "unit": "w_m2"
+        },
+        "night_share": {
+          "value": 0.5,
+          "unit": "one"
+        }
+      },
+      "expect": {
+        "station.spin_rate": {
+          "value": 1.289e-06,
+          "unit": "hz",
+          "tol": 1.29e-09
+        },
+        "station.strength_need": {
+          "value": 1467050000000.0,
+          "unit": "j_kg",
+          "tol": 1470000000.0
+        },
+        "built.mean_light": {
+          "value": 680.5,
+          "unit": "w_m2",
+          "tol": 6.81e-07
+        }
+      }
+    }
+  ]
+}

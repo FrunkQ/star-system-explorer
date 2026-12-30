@@ -152,6 +152,10 @@ pub fn scatter(
     };
     let shared = carry(1, 0);
     let n = cell.layers.len().min(3);
+    // Decks that share a field sit over one another more than chance would have them, which would open the sky: the
+    // same step past saturation for every deck keeps the season's total.
+    let seasons = [0, 1, 2].map(|k| cell.layers.get(k).map_or(0.0, |l| l.cloud_cover));
+    let lift = overlap_lift(sy, seasons);
     #[allow(clippy::needless_range_loop)]
     for k in 0..n {
         let mean = cell.layers[k].cloud_cover;
@@ -163,7 +167,7 @@ pub fn scatter(
         let eta = a * shared + m::sqrt(1.0 - a * a) * own + fronts[k];
         // Cloudy where the water passes saturation: the threshold that keeps the expected cover (Tompkins 2002).
         let spread = sy.edge_spread;
-        let t = m::sqrt(1.0 + spread * spread) * inv_phi(1.0 - mean);
+        let t = m::sqrt(1.0 + spread * spread) * inv_phi(1.0 - mean) - lift;
         let cover = phi((eta - t) / spread.max(1e-3));
         let l = &mut cell.layers[k];
         if let Some(t) = sy.in_cloud_tau.get(&l.cloud_type) {
@@ -531,6 +535,49 @@ fn to_curve(f: impl Fn(f64) -> [f64; 2], x: f64, y: f64) -> (f64, f64) {
         }
     }
     (best.1, best.2)
+}
+
+// code block: sse.weather.sky
+/// How much nearer saturation every deck must be for the mean of the day's total cover to be the season's, whose decks
+/// lie at random over one another: the clear share is the mean over the shared field of the product of the decks' own.
+fn overlap_lift(sy: &Synoptic, covers: [f64; 3]) -> f64 {
+    let cloudy = |c: f64| c > 1e-6 && c < 1.0 - 1e-6;
+    if covers.iter().filter(|c| cloudy(**c)).count() < 2 {
+        return 0.0;
+    }
+    let v = 1.0 + sy.edge_spread * sy.edge_spread;
+    let decks = [0, 1, 2].map(|k| {
+        let a = sy.shared[k].clamp(0.0, 1.0);
+        let t = m::sqrt(v) * inv_phi(1.0 - covers[k]);
+        (cloudy(covers[k]), a, t, m::sqrt(v - a * a))
+    });
+    let want: f64 = covers
+        .iter()
+        .filter(|c| cloudy(**c))
+        .map(|c| 1.0 - c)
+        .product();
+    let bell = |x: f64| m::exp(-0.5 * x * x);
+    let mut lift = 0.0;
+    // Newton on a smooth, falling curve; the mean over the field by whole steps of its spread.
+    for _ in 0..3 {
+        let (mut clear, mut slope, mut all) = (0.0, 0.0, 0.0);
+        for i in -4..=4 {
+            let s = i as f64;
+            let (mut open, mut falls) = (1.0, 0.0);
+            for (_, a, t, w) in decks.iter().filter(|d| d.0) {
+                let x = (t - lift - a * s) / w;
+                let p = phi(x).max(1e-12);
+                open *= p;
+                falls += bell(x) / (m::sqrt(core::f64::consts::TAU) * w * p);
+            }
+            let share = bell(s);
+            clear += share * open;
+            slope += share * open * falls;
+            all += share;
+        }
+        lift += (clear - want * all) / slope.max(1e-9);
+    }
+    lift
 }
 
 // plumbing: statistics, the normal curve.

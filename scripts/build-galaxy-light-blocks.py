@@ -1448,6 +1448,30 @@ atoms.append(atom(
     "Mixing length one third of the height times the stir's speed; where the gas is thin its height is held at half its distance from the middle. The stirring speed is the measured one for cold gas, atomic and molecular, by date.",
     ex, constants={"G": "sheet/G"}))
 
+# SX1: what steps a pushed star's path (crates/sse-cosmos/src/pushed.rs).
+def pull(R, z, v, D, s, n, h=0.3 * KPC):
+    S = R * R + z * z
+    p = v * v * (S / (D * D)) ** s / S
+    q = p + max(n * n - v * v / (D * D), 0) / math.sqrt(1 + (z / h) ** 2)
+    return dict(R=R, z=z, v=v, D=D, s=s, n=n, p=p, q=q)
+
+BT08_323 = "Binney, J. and Tremaine, S. 2008, Galactic Dynamics, 2nd edition, Princeton University Press: section 3.2.3, orbits near a circular one. doi:10.1515/9781400828722"
+atoms.append(atom(
+    "sse.galaxy.pull",
+    [("radius", "R"), ("height", "z"), ("circular_speed", "v"), ("home_radius", "D"), ("speed_slope", "s"), ("height_rate", "n")],
+    [("inward", "p"), ("down", "q")],
+    [{"param": "disc_height", "letter": "h", "default": 9.257032744474102e+18, "range": [1000000000000000.0, 1e+20], "description": "height over which the disc's pull stops growing"}],
+    [BT08_323],
+    "p = v² (S/D²)ˢ / S;  q = p + (ν² - v²/D²) / √(1 + (z/h)²)",
+    "A galaxy's pull on a star, at any place",
+    "S = R * R + z * z\np = v * v * (S / (D * D)) ^ s / S\nq = p + max(n * n - v * v / (D * D), 0) / sqrt(1 + (z / h) ^ 2)",
+    {"R": {"kind": "galaxy.radius", "unit": "m", "name": "distance from the galaxy's axis"}, "z": {"kind": "galaxy.height", "unit": "m", "name": "height above the middle of the disc"}, "v": {"kind": "galaxy.circular_speed", "unit": "m/s", "name": "speed of a circular orbit at the star's home distance"}, "D": {"kind": "galaxy.home_radius", "unit": "m", "name": "the star's home distance: the middle of its swing in and out"}, "s": {"kind": "galaxy.speed_slope", "unit": "1", "name": "how the circular speed changes with distance"}, "n": {"kind": "galaxy.height_rate", "unit": "s-1", "name": "how fast stars bob through the disc there"}, "h": {"kind": "galaxy.disc_height", "unit": "m", "name": "height over which the disc's pull stops growing"}},
+    {"p": {"kind": "galaxy.pull_rate_inward", "unit": "s-2", "name": "pull toward the axis for each metre from it"}, "q": {"kind": "galaxy.pull_rate_down", "unit": "s-2", "name": "pull toward the disc for each metre above it"}},
+    {"text": "Binney, J. and Tremaine, S. 2008, Galactic Dynamics, 2nd edition, Princeton University Press", "doi": "10.1515/9781400828722", "where": "section 3.2.3, orbits near a circular one"},
+    "Push a star and the galaxy pushes back: it swings round on a new path instead of flying off in a straight line.",
+    "A round pull that gives the circular speed v at the home distance D, rising or falling as distance to the power s, with the disc's own pull laid over it so that a star near the middle bobs at the rate the disc sets. The disc's part stops growing about one thickness up. It is good near the home distance; the pull never runs out, so no star is ever thrown clear of the galaxy by it.",
+    [pull(8 * KPC, 0.02 * KPC, 2.3e5, 8.178 * KPC, -0.05, 2.4e-15), pull(9 * KPC, 0.5 * KPC, 2.3e5, 8.178 * KPC, -0.05, 2.4e-15)]))
+
 d = {"format": "sse.formulas/1", "family": "sse.galaxy",
      "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), how hard a splash hits it and what arms a passing galaxy raises (GE3b), and how a torn satellite's stars string out, widen and mix (GH4b), what its turning is and does (AM1), and how its gas cools, lands, makes stars and blows away, how companions fall in, and when a disc is steady (AM2); how winds lift, throw out and bring back gas, how hot gas cools and a black hole keeps it hot, what falls in at all, how holes grow, what mergers do, and how metals spread (AM5). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
      "atoms": atoms}

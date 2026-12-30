@@ -1,7 +1,7 @@
 //! RB2: the climate's laws are blocks in force, so an edit to one reaches
 //! the climate that reads it.
 
-const RB2: [&str; 22] = [
+const RB2: [&str; 19] = [
     "sse.climate.easterly_share",
     "sse.climate.sea_ice_share",
     "sse.climate.surface_torque_weight",
@@ -21,9 +21,6 @@ const RB2: [&str; 22] = [
     "sse.ocean.shelf_swing_gain",
     "sse.ocean.sverdrup_transport",
     "sse.ocean.wind_stress",
-    "sse.surface.rain_along",
-    "sse.surface.rain_march_step",
-    "sse.surface.sea_moisture_pickup",
 ];
 
 fn physics(edit: Option<&str>) -> std::sync::Arc<sse_physics::Physics> {

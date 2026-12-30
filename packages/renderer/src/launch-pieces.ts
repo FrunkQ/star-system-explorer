@@ -61,8 +61,8 @@ export function launchPieces(roof: string, w: number, h: number, T: number, { ca
       // The brick that lines it, a coping along its edge, and the seams of the hardstand.
       box(...side(t - 0.35, t), -0.97 * h, 0.97 * h, 0, T, "trim");
       box(...side(t - 0.5, t + 0.9), -0.94 * h, 0.94 * h, T, T + 0.25, "trim");
-      for (const k of [-0.62, -0.31, 0, 0.31, 0.62]) box(...side(t + 0.9, 0.86 * w), k * h - 0.12, k * h + 0.12, T, T + 0.02, "dark");
-      box(...side(0.52 * w - 0.12, 0.52 * w + 0.12), -0.93 * h, 0.93 * h, T, T + 0.02, "dark");
+      for (const k of [-0.62, -0.31, 0, 0.31, 0.62]) box(...side(t + 0.9, 0.86 * w), k * h - 0.12, k * h + 0.12, T, T + 0.06, "dark");
+      box(...side(0.52 * w - 0.12, 0.52 * w + 0.12), -0.93 * h, 0.93 * h, T, T + 0.06, "dark");
       box(...side(0.855 * w, 0.87 * w), -0.94 * h, 0.94 * h, T, T + 0.5);
     }
     box(-t, t, -h, h, 0, 0.12, "dark");
@@ -80,7 +80,8 @@ export function launchPieces(roof: string, w: number, h: number, T: number, { ca
       box(-hole, hole, zc + hole, h + out, x0, x1, tone);
       box(-hole, hole, -h - out, zc - hole, x0, x1, tone);
     };
-    deck(lo, T, 0);
+    // The box between its two edge plates, so no two tops lie in one plane.
+    deck(lo + 0.5 * u, T - 0.45 * u, 0);
     deck(lo, lo + 0.5 * u, 0.25 * u, "trim");
     deck(T - 0.45 * u, T, 0.25 * u, "trim");
     // Doors and plating joints on its sides.
@@ -120,7 +121,7 @@ export function launchPieces(roof: string, w: number, h: number, T: number, { ca
     const post = Math.max(0.12, 0.055 * w);
     const n = Math.min(22, Math.max(3, Math.round(T / Math.max(3.6, 1.05 * w))));
     const each = T / n;
-    for (const y of [-1, 1]) for (const z of [-1, 1]) box(y * (w - post) - post, y * (w - post) + post, z * (h - post) - post, z * (h - post) + post, 0, T);
+    for (const y of [-1, 1]) for (const z of [-1, 1]) box(y * (w - post) - post, y * (w - post) + post, z * (h - post) - post, z * (h - post) + post, 0, T + 0.05);
     const thin = 0.5 * post;
     for (let k = 0; k < n; k++) {
       const [x0, x1] = [k * each, (k + 1) * each];

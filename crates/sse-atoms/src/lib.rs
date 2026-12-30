@@ -786,6 +786,11 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("climate.seasonal_storage", "a column's seasonal heat storage: year frequency times heat capacity"),
     ("climate.swing_gain", "a place's seasonal departure from its sea against its band's land column's"),
     ("climate.easterly_share", "the easterlies' surface wind over the westerlies' eddy wind, at most 1"),
+    ("climate.vapour_share", "water in the air by mass"),
+    ("climate.latent_heat", "heat taken to boil a kilogram of the liquid (J/kg)"),
+    ("climate.air_heat_capacity", "heat a kilogram of the air holds per kelvin (J/kg/K)"),
+    ("climate.air_temperature", "temperature of the air (K)"),
+    ("climate.moist_spread", "spreading rate of heat and water together over that of temperature alone"),
     ("climate.ice_edge_temperature", "sea temperature at which half the sea is under ice"),
     ("climate.ice_edge_width", "spread of sea temperature over which ice cover goes from full to none"),
     ("climate.sea_ice_share", "share of a sea under ice, 0 to 1"),
@@ -826,10 +831,27 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("ocean.wind_speed", "mean wind speed over the sea at a given height"),
     ("ocean.wind_stress", "the wind's eastward stress on the sea"),
     ("ocean.year_frequency", "the year's angular frequency, 2 pi over the year"),
-    ("surface.moisture_carried", "the air's water against what it took up off its band's sea"),
-    ("surface.moisture_kept_share", "share of the air's water still in it"),
-    ("surface.rained_share", "share of the air's water that rains out over a stretch"),
-    ("surface.stretch", "distance the air crosses"),
+    ("climate.eddy_water_ratio", "how readily storms spread water, over how readily they spread heat"),
+    ("climate.moist_heat_slope", "rise of the air's heat, warmth and water together, per radian northward (K)"),
+    ("climate.overturning_share", "share of the poleward heat the overturning winds carry at a place, 0 to 1"),
+    ("climate.overturning_stability", "heat the overturning winds carry off for each kilogram of air they bring in, as a warming of that air (K)"),
+    ("climate.water_drift", "speed northward at which the overturning winds carry the water in the air (m/s)"),
+    ("climate.water_heat", "heat in the air's water, as the warming it would give the air (K)"),
+    ("climate.water_stirring", "how readily storms stir the water in the air sideways (m²/s)"),
+    ("surface.column_fullness", "water in the air at a place over what its band's own air would hold above that ground"),
+    ("surface.residence_ratio", "how long water stays in a band's air before it rains, over how long it stays in the world's"),
+    ("surface.vapour_wind", "wind at the height the water in the air rides at (m/s)"),
+    ("surface.rain_here", "rain at a place (kg/m²/s)"),
+    ("surface.rain_steepness", "rain added for each unit the air is fuller (kg/m²/s)"),
+    ("surface.sea_giving", "water a sea would give wholly dry air (kg/m²/s)"),
+    ("surface.air_climb", "height a wind lifts its air up a slope (m)"),
+    ("surface.band_evaporation", "evaporation from a whole band of latitude (kg/m²/s)"),
+    ("surface.band_rain", "rain on a whole band of latitude (kg/m²/s)"),
+    ("surface.column_water", "water in the air over each square metre (kg/m²)"),
+    ("surface.lapse_rate", "how fast air cools with height (K/m)"),
+    ("surface.vapour_pressure_full", "pressure of the vapour that fills the air at the ground (Pa)"),
+    ("surface.air_humidity", "how full of water the air is, 0 to 1"),
+    ("surface.air_filling_rate", "share of the water already in the air by which a sea gives it less, each second (1/s)"),
     ("ocean.world_radius", "the world's radius, for its seas"),
     ("ocean.wind_curl", "curl of the wind's stress on the sea"),
     ("ocean.gyre_transport", "water a gyre carries across a latitude, northward positive"),
@@ -846,8 +868,6 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("ocean.sea_air_exchange", "heat the sea gives the air per square metre per kelvin of difference"),
     ("ocean.band_sea_area", "sea area of one latitude band"),
     ("ocean.sink_warming", "how much warmer the sea stays where the overturning's water sinks and gives up its heat"),
-    ("surface.moisture_reach", "distance inland over which moisture blown off the sea falls to 1/e, with the land evaporating part of its rain again"),
-    ("surface.rain_reach", "distance over which passing air rains out its water to 1/e, before the land gives any back"),
     ("surface.lying_depth", "depth of snow or of an air's frost lying on the ground (m)"),
     ("surface.snow_cover_fraction", "share of the ground hidden by lying snow or frost, 0 to 1"),
     ("surface.night_inversion", "how far the ground cools below the air above it at night (K)"),
@@ -923,6 +943,11 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("galaxy.disc_stability", "how steady a galaxy's disc is against its own pull: below 1 it falls into clumps"),
     ("galaxy.star_random_energy", "mean square of a galaxy disc stars' random speed, all directions"),
     ("galaxy.specific_star_formation", "new stars each second as a share of a galaxy's disc"),
+    ("galaxy.height", "height above the middle of a galaxy's disc"),
+    ("galaxy.home_radius", "the middle of a star's swing in and out in its galaxy"),
+    ("galaxy.height_rate", "how fast stars bob through a galaxy's disc"),
+    ("galaxy.pull_rate_inward", "a galaxy's pull toward its axis, for each metre from it"),
+    ("galaxy.pull_rate_down", "a galaxy's pull toward its disc, for each metre above it"),
     ("galaxy.orbit_rate", "how fast a galaxy's disc turns at a place"),
     ("galaxy.disc_mass", "mass of a galaxy's whole disc, stars and gas"),
     ("galaxy.arm_contrast", "how much gas and new stars gather in a galaxy's arms: 0 is a smooth disc, 1 has nothing between the arms"),
@@ -1361,11 +1386,38 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("station.safety", "safety factor a structure is built to"),
     ("station.strength_need", "strength over density a structure needs"),
     ("station.height", "height of a standing structure"),
-    ("station.taper", "how much a taper eases a tower's foot"),
+    ("station.taper", "how much a taper eases what a tower's foot or a cable must bear"),
+    ("station.world_radius", "radius of the world a cable hangs over"),
+    ("station.balance_radius", "distance from a world's centre where a cable hangs weightless"),
     ("station.power", "electric power a station needs"),
     ("station.panel_efficiency", "share of sunlight solar panels turn into power"),
     ("station.sunlight", "sunlight falling on a station's panels"),
     ("station.solar_area", "solar panel area"),
+    // Megastructures (MG1, formulas/built.json).
+    ("built.count", "how many of a thing were built"),
+    ("built.reflects", "share of the light on it a mirror sends back"),
+    ("built.stops", "share of the light on it a sheet stops"),
+    ("built.disc_share", "share of a world's sunlit face a sheet's light or shadow fills"),
+    ("built.light_sent", "light mirrors send a world, over its star's own"),
+    ("built.light_kept_off", "share of its star's light a shade keeps off a world"),
+    ("built.cover", "share of a star's sky that collectors fill"),
+    ("built.efficiency", "share of the light they catch that collectors turn into power"),
+    ("built.sent_away", "share of the power gathered that leaves the system"),
+    ("built.power", "power gathered from a star"),
+    ("built.waste_heat", "heat a structure must give off"),
+    ("built.distance", "distance of a structure from the middle of what it stands by"),
+    ("built.temperature", "temperature a structure runs at"),
+    ("built.glow_inside", "warmth a shell's glow gives a world inside it, as sunlight"),
+    ("built.outward", "outward push a ring's spin must make"),
+    ("built.noon_light", "light on a ring's floor at noon"),
+    ("built.night_share", "share of a ring's day that is night"),
+    ("built.mean_light", "light on a ring's floor, night and day together"),
+    ("built.turn", "time a structure takes to go once round"),
+    ("built.felt", "pull felt at a level of a structure"),
+    ("built.escape_distance", "distance past which a thing let go never comes back"),
+    ("built.cable_strength", "strength over density a hanging cable needs"),
+    ("shadow.offset_ratio", "how far a band passes from a star's middle, over the star's radius"),
+    ("shadow.half_width_ratio", "half a band's width where it crosses a star, over the star's radius"),
     // What a base on the ground needs (BM1).
     ("base.inside_pressure", "pressure of the air inside"),
     ("base.outside_pressure", "pressure of the air outside"),
@@ -1410,6 +1462,20 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("base.skin_mass", "mass of a square metre of an envelope's skin"),
     ("base.envelope_radius", "radius of a floating base's envelope"),
     ("base.envelope_area", "area of an envelope's skin"),
+    // Engines that move a star.
+    ("engine.mirror_half_angle", "half the angle a star mirror spans, seen from its star"),
+    ("engine.mirror_reflectance", "share of the light a star mirror sends straight back"),
+    ("engine.mirror_thrust", "push of a star mirror on its star"),
+    ("engine.jet_thrust", "push of a star engine's jet on its star"),
+    ("engine.star_thrust", "push of an engine on its star"),
+    ("engine.star_push", "how fast an engine changes its star's speed"),
+    ("engine.open_side_brightening", "light on the side a star mirror leaves open, over what it was"),
+    ("engine.wanted_mass_flow", "gas a star engine is set to throw each second"),
+    ("engine.star_mass_flow", "gas a star engine takes from its star each second"),
+    ("engine.most_mass_flow", "most gas a star's light could lift off it each second"),
+    ("engine.jet_speed", "speed of a star engine's jet far from the star"),
+    ("engine.hold_limit", "how far out a pushed star keeps its worlds"),
+    ("engine.stir_time", "how soon a steady push on a star stretches a round orbit"),
     // Flight (TV7).
     ("flight.closing_speed", "speed of a ship towards its target"),
     ("flight.acceleration", "acceleration a ship's drive gives at full thrust"),
@@ -2313,7 +2379,9 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
 ];
 
 /// Units the base-physics flows take that the built-in table lacks (sse_core::Units::standard): a ship's room in
-/// cubic metres for the tank wall flow (CM14c part 3), and angular momentum for a galaxy's turning (AM1).
+/// cubic metres for the tank wall flow (CM14c part 3), angular momentum for a galaxy's turning (AM1),
+/// the gas and thrust of an engine on a star (SX1), and strength over density and turns a second for a
+/// megastructure (MG1).
 pub fn units() -> Vec<sse_core::quantity::Unit> {
     let unit = |id: &str, symbol: &str, dim| sse_core::quantity::Unit {
         id: id.into(),
@@ -2327,21 +2395,48 @@ pub fn units() -> Vec<sse_core::quantity::Unit> {
         unit("m3", "m³", [3, 0, 0, 0, 0, 0, 0]),
         unit("n_m", "N/m", [0, 1, -2, 0, 0, 0, 0]),
         unit("kg_m2_s", "kg m²/s", [2, 1, -1, 0, 0, 0, 0]),
+        unit("kg_s", "kg/s", [0, 1, -1, 0, 0, 0, 0]),
+        unit("n", "N", [1, 1, -2, 0, 0, 0, 0]),
+        unit("j_kg", "J/kg", [2, 0, -2, 0, 0, 0, 0]),
+        unit("hz", "Hz", [0, 0, -1, 0, 0, 0, 0]),
     ]
 }
 
-/// Quantity kinds for the base-physics pack, from the atoms' port kinds.
+/// Kinds no port has: what a flow publishes a shared block's answer as, where
+/// another flow already publishes the port's own kind.
+const PUBLISHED_AS: [(&str, Dimension, &str); 2] = [
+    (
+        "built.ground_gravity",
+        Dimension::ACCELERATION,
+        "pull at the ground of a built world",
+    ),
+    (
+        "built.leave_speed",
+        Dimension::VELOCITY,
+        "speed that leaves a built world for good",
+    ),
+];
+
+/// Quantity kinds for the base-physics pack, from the atoms' port kinds and
+/// [`PUBLISHED_AS`].
 pub fn kinds() -> BTreeMap<String, QuantityKind> {
     let desc: BTreeMap<&str, &str> = KIND_DESCRIPTIONS.iter().copied().collect();
-    let mut out: BTreeMap<String, QuantityKind> = BTreeMap::new();
+    let kind = |id: &str, dim, description: &str| QuantityKind {
+        id: id.to_string(),
+        dim,
+        range: range_of(id, dim),
+        description: description.to_string(),
+    };
+    let mut out: BTreeMap<String, QuantityKind> = PUBLISHED_AS
+        .iter()
+        .map(|(id, dim, words)| (id.to_string(), kind(id, *dim, words)))
+        .collect();
     let reg = registry();
     for d in reg.decls() {
         for p in d.inputs.iter().chain(d.outputs.iter()) {
-            out.entry(p.kind.clone()).or_insert_with(|| QuantityKind {
-                id: p.kind.clone(),
-                dim: p.dim,
-                range: range_of(&p.kind, p.dim),
-                description: desc.get(p.kind.as_str()).unwrap_or(&"").to_string(),
+            out.entry(p.kind.clone()).or_insert_with(|| {
+                let words = desc.get(p.kind.as_str()).unwrap_or(&"");
+                kind(&p.kind, p.dim, words)
             });
         }
     }

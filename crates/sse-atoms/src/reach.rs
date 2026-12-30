@@ -337,9 +337,6 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.ocean.shelf_swing_gain", Reach::Follows(&[])),
     ("sse.ocean.sverdrup_transport", Reach::Follows(&[])),
     ("sse.ocean.wind_stress", Reach::Follows(&[])),
-    ("sse.surface.rain_along", Reach::Follows(&[])),
-    ("sse.surface.rain_march_step", Reach::Follows(&[])),
-    ("sse.surface.sea_moisture_pickup", Reach::Follows(&[])),
     ("sse.climate.insolation", Reach::Follows(&[])),
     (
         "sse.climate.equilibrium_temperature",
@@ -443,6 +440,15 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.launch.steer_to_orbit", Reach::Follows(&[])),
     ("sse.launch.orbit_reached", Reach::Follows(&[])),
     ("sse.launch.jet_width", Reach::Follows(&[])),
+    // SX1: engines that push a star.
+    ("sse.engine.mirror_thrust", Reach::Follows(&["c"])),
+    ("sse.engine.open_side_light", Reach::Follows(&[])),
+    ("sse.engine.lifted_flow", Reach::Follows(&["G"])),
+    ("sse.engine.jet_thrust", Reach::Follows(&[])),
+    ("sse.engine.star_push", Reach::Follows(&[])),
+    ("sse.engine.hold_limit", Reach::Follows(&["G"])),
+    ("sse.engine.stir_time", Reach::Follows(&["G"])),
+    ("sse.galaxy.pull", Reach::Follows(&[])),
     // What a landing ship does to open ground (LB1): closed forms, run moment by moment.
     ("sse.blast.ground_strength", Reach::Follows(&[])),
     ("sse.blast.jet_on_ground", Reach::Follows(&[])),

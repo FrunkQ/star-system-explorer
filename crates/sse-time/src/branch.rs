@@ -24,6 +24,9 @@ use sse_resolve::books::BOOKS_PAGE;
 use std::collections::BTreeMap;
 
 pub const REQUEST: &str = "time.request";
+/// Beside the mass a look-ahead writes for a star its engines draw on:
+/// `{mass, left}`, kg, what it has without them and what was written.
+pub const BEFORE_ENGINES: &str = "star.before_engines";
 
 /// What a look-ahead was asked to do. Stored whole in the chronicle.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -154,7 +157,8 @@ pub fn snapshot_facts(
     let star = addr(&sp.star_address)?;
     let s = &snap.star;
     let mut set = BTreeMap::new();
-    let sf: BTreeMap<String, Value> = [
+    let left = s.mass * sheet("M_sun")?;
+    let mut sf: BTreeMap<String, Value> = [
         ("star.phase", Value::Text(s.phase.clone())),
         (
             "star.luminosity",
@@ -162,12 +166,22 @@ pub fn snapshot_facts(
         ),
         ("body.radius", Value::Float(s.radius_rsun * sheet("R_sun")?)),
         ("star.effective_temperature", Value::Float(s.teff)),
-        ("body.mass", Value::Float(s.mass * sheet("M_sun")?)),
+        ("body.mass", Value::Float(left)),
         ("star.colour", Value::Text(s.colour.clone())),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_string(), v))
     .collect();
+    if !sp.engines.is_empty() {
+        let own = sp.star_mass * sheet("M_sun")?;
+        sf.insert(
+            BEFORE_ENGINES.to_string(),
+            Value::Map(BTreeMap::from([
+                ("mass".to_string(), Value::Float(own)),
+                ("left".to_string(), Value::Float(left)),
+            ])),
+        );
+    }
     set.insert(star.clone(), sf);
     let mut subject = vec![star];
     for p in &snap.planets {

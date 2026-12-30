@@ -158,6 +158,8 @@ export interface ScreenSeat {
   copyLink(address: string): Promise<void>;
   sendToPlayers(address: string): Promise<void>;
   // Push to the store (publish/publish.svelte.ts): each returns why it stopped, in words, or nothing when done.
+  /** Open a pack's own pages (About this pack, track PP) on a pack and a page; left out: the newest added pack, its introduction. */
+  aboutPack(pack?: string, page?: string): void;
   publish(pick: string[]): Promise<Ran>;
   publishSet(field: (typeof PUBLISH_FIELDS)[number], value: string): Promise<Ran>;
   publishConnect(): Promise<Ran>;
@@ -438,6 +440,12 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   { id: "share", words: "Share with the players: make the players' link and open their screen.", args: [], run: (s) => s.shareOpen() },
   // Push to the store (PS4, handover/design/SSE4-push-to-store-design.md section 10): one sheet from any pick, each step
   // a command, so a person, a test, Orac or a walk publishes the same way. Nothing reaches the store before publish_send.
+  {
+    id: "about_pack",
+    words: "Open About this pack: what an added pack is and how it is used, from its own pages.",
+    args: [text("pack", "The pack's id; left out: the newest added pack that has pages.", { optional: true }), text("page", "The page's id; left out: its introduction.", { optional: true })],
+    run: (s, a) => s.aboutPack(opt(a, "pack"), opt(a, "page")),
+  },
   {
     id: "publish",
     words: "Open Publish to Explorers on a pick: the whole campaign, a whole pack, or things (a ship, parts), filled in.",

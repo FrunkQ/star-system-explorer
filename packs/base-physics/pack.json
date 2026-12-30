@@ -690,6 +690,808 @@
       },
       {
         "format": "sse.flow/1",
+        "hook": "built.cable",
+        "id": "sse.base.built-cable",
+        "inputs": [
+          {
+            "kind": "body.mass",
+            "name": "mass"
+          },
+          {
+            "kind": "body.radius",
+            "name": "radius"
+          },
+          {
+            "kind": "station.balance_radius",
+            "name": "balance"
+          },
+          {
+            "kind": "station.safety",
+            "name": "safety"
+          },
+          {
+            "kind": "station.taper",
+            "name": "taper"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.planet.surface_gravity",
+            "id": "g"
+          },
+          {
+            "atom": "sse.station.cable_strength",
+            "id": "need"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "need.strength_need",
+            "kind": "built.cable_strength"
+          }
+        ],
+        "starts": [
+          "built.worked"
+        ],
+        "tests": [
+          {
+            "expect": {
+              "built.cable_strength": {
+                "tol": 146000.0,
+                "unit": "j_kg",
+                "value": 48500000.0
+              }
+            },
+            "inputs": {
+              "balance": {
+                "unit": "m",
+                "value": 42164000.0
+              },
+              "mass": {
+                "unit": "kg",
+                "value": 5.9722e+24
+              },
+              "radius": {
+                "unit": "m",
+                "value": 6371000.0
+              },
+              "safety": {
+                "unit": "one",
+                "value": 1
+              },
+              "taper": {
+                "unit": "one",
+                "value": 2.718281828459045
+              }
+            },
+            "name": "the Earth's 48.5 MJ/kg to the still point, eased by a taper of e"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.mass",
+            "to": "g.mass"
+          },
+          {
+            "from": "in.radius",
+            "to": "g.radius"
+          },
+          {
+            "from": "g.g",
+            "to": "need.gravity"
+          },
+          {
+            "from": "in.radius",
+            "to": "need.world_radius"
+          },
+          {
+            "from": "in.balance",
+            "to": "need.balance_radius"
+          },
+          {
+            "from": "in.safety",
+            "to": "need.safety"
+          },
+          {
+            "from": "in.taper",
+            "to": "need.taper"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
+        "hook": "built.collector",
+        "id": "sse.base.built-collector",
+        "inputs": [
+          {
+            "kind": "star.luminosity",
+            "name": "luminosity"
+          },
+          {
+            "kind": "built.cover",
+            "name": "cover"
+          },
+          {
+            "kind": "built.efficiency",
+            "name": "efficiency"
+          },
+          {
+            "kind": "built.sent_away",
+            "name": "sent_away"
+          },
+          {
+            "kind": "built.distance",
+            "name": "distance"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.built.starlight_caught",
+            "id": "caught"
+          },
+          {
+            "atom": "sse.built.shell_temperature",
+            "id": "heat"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "caught.power",
+            "kind": "built.power"
+          },
+          {
+            "from": "caught.waste_heat",
+            "kind": "built.waste_heat"
+          },
+          {
+            "from": "heat.temperature",
+            "kind": "built.temperature"
+          },
+          {
+            "from": "heat.glow_inside",
+            "kind": "built.glow_inside"
+          }
+        ],
+        "starts": [
+          "built.worked"
+        ],
+        "tests": [
+          {
+            "expect": {
+              "built.power": {
+                "tol": 9.57e+16,
+                "unit": "w",
+                "value": 9.57e+25
+              },
+              "built.temperature": {
+                "tol": 0.787,
+                "unit": "k",
+                "value": 393.6
+              },
+              "built.waste_heat": {
+                "tol": 3.83e+17,
+                "unit": "w",
+                "value": 3.828e+26
+              }
+            },
+            "inputs": {
+              "cover": {
+                "unit": "one",
+                "value": 1
+              },
+              "distance": {
+                "unit": "m",
+                "value": 149597870700.0
+              },
+              "efficiency": {
+                "unit": "one",
+                "value": 0.25
+              },
+              "luminosity": {
+                "unit": "w",
+                "value": 3.828e+26
+              },
+              "sent_away": {
+                "unit": "one",
+                "value": 0
+              }
+            },
+            "name": "a whole shell round the Sun at 1 AU: 394 K, all of the light given back as heat"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.luminosity",
+            "to": "caught.luminosity"
+          },
+          {
+            "from": "in.cover",
+            "to": "caught.cover"
+          },
+          {
+            "from": "in.efficiency",
+            "to": "caught.efficiency"
+          },
+          {
+            "from": "in.sent_away",
+            "to": "caught.sent_away"
+          },
+          {
+            "from": "caught.waste_heat",
+            "to": "heat.waste_heat"
+          },
+          {
+            "from": "in.distance",
+            "to": "heat.distance"
+          },
+          {
+            "from": "in.cover",
+            "to": "heat.cover"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
+        "hook": "built.globe",
+        "id": "sse.base.built-globe",
+        "inputs": [
+          {
+            "kind": "body.mass",
+            "name": "mass"
+          },
+          {
+            "kind": "body.radius",
+            "name": "radius"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.planet.surface_gravity",
+            "id": "g"
+          },
+          {
+            "atom": "sse.planet.escape_velocity",
+            "id": "esc"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "g.g",
+            "kind": "built.ground_gravity"
+          },
+          {
+            "from": "esc.v_esc",
+            "kind": "built.leave_speed"
+          }
+        ],
+        "starts": [
+          "built.worked"
+        ],
+        "tests": [
+          {
+            "expect": {
+              "built.ground_gravity": {
+                "tol": 0.0000104,
+                "unit": "m_s2",
+                "value": 0.010429
+              },
+              "built.leave_speed": {
+                "tol": 0.0409,
+                "unit": "m_s",
+                "value": 40.85
+              }
+            },
+            "inputs": {
+              "mass": {
+                "unit": "kg",
+                "value": 1e+18
+              },
+              "radius": {
+                "unit": "m",
+                "value": 80000.0
+              }
+            },
+            "name": "a station of a thousand million million tonnes, 160 km across"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.mass",
+            "to": "g.mass"
+          },
+          {
+            "from": "in.radius",
+            "to": "g.radius"
+          },
+          {
+            "from": "in.mass",
+            "to": "esc.mass"
+          },
+          {
+            "from": "in.radius",
+            "to": "esc.radius"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
+        "hook": "built.level",
+        "id": "sse.base.built-level",
+        "inputs": [
+          {
+            "kind": "body.mass",
+            "name": "mass"
+          },
+          {
+            "kind": "built.distance",
+            "name": "distance"
+          },
+          {
+            "kind": "built.turn",
+            "name": "turn"
+          },
+          {
+            "kind": "launch.climb_speed",
+            "name": "climb"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.built.let_go",
+            "id": "at"
+          },
+          {
+            "atom": "sse.launch.orbit_reached",
+            "id": "path"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "at.felt",
+            "kind": "built.felt"
+          },
+          {
+            "from": "at.along_speed",
+            "kind": "launch.along_speed"
+          },
+          {
+            "from": "at.escape_distance",
+            "kind": "built.escape_distance"
+          },
+          {
+            "from": "path.lowest",
+            "kind": "launch.lowest"
+          },
+          {
+            "from": "path.highest",
+            "kind": "launch.highest"
+          }
+        ],
+        "starts": [
+          "built.worked"
+        ],
+        "tests": [
+          {
+            "expect": {
+              "built.escape_distance": {
+                "tol": 53100.0,
+                "unit": "m",
+                "value": 53123000.0
+              },
+              "launch.along_speed": {
+                "tol": 3.07,
+                "unit": "m_s",
+                "value": 3074.7
+              },
+              "launch.highest": {
+                "tol": 84300.0,
+                "unit": "m",
+                "value": 42164000.0
+              },
+              "launch.lowest": {
+                "tol": 84300.0,
+                "unit": "m",
+                "value": 42164000.0
+              }
+            },
+            "inputs": {
+              "climb": {
+                "unit": "m_s",
+                "value": 0
+              },
+              "distance": {
+                "unit": "m",
+                "value": 42164000.0
+              },
+              "mass": {
+                "unit": "kg",
+                "value": 5.9722e+24
+              },
+              "turn": {
+                "unit": "s",
+                "value": 86164.1
+              }
+            },
+            "name": "let go at the still point over the Earth a thing stays put"
+          },
+          {
+            "expect": {
+              "launch.along_speed": {
+                "tol": 0.494,
+                "unit": "m_s",
+                "value": 493.75
+              },
+              "launch.lowest": {
+                "tol": 139.0,
+                "unit": "m",
+                "value": 13936.0
+              }
+            },
+            "inputs": {
+              "climb": {
+                "unit": "m_s",
+                "value": 0
+              },
+              "distance": {
+                "unit": "m",
+                "value": 6771000.0
+              },
+              "mass": {
+                "unit": "kg",
+                "value": 5.9722e+24
+              },
+              "turn": {
+                "unit": "s",
+                "value": 86164.1
+              }
+            },
+            "name": "let go 400 km up it falls to the ground"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.mass",
+            "to": "at.mass"
+          },
+          {
+            "from": "in.distance",
+            "to": "at.distance"
+          },
+          {
+            "from": "in.turn",
+            "to": "at.turn"
+          },
+          {
+            "from": "in.distance",
+            "to": "path.centre_distance"
+          },
+          {
+            "from": "at.along_speed",
+            "to": "path.along_speed"
+          },
+          {
+            "from": "in.climb",
+            "to": "path.climb_speed"
+          },
+          {
+            "from": "at.gravity_strength",
+            "to": "path.gravity_strength"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
+        "hook": "built.mirror",
+        "id": "sse.base.built-mirror",
+        "inputs": [
+          {
+            "kind": "built.count",
+            "name": "count"
+          },
+          {
+            "kind": "built.reflects",
+            "name": "reflects"
+          },
+          {
+            "kind": "built.disc_share",
+            "name": "share"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.built.light_sent",
+            "id": "sent"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "sent.light_sent",
+            "kind": "built.light_sent"
+          }
+        ],
+        "starts": [
+          "built.worked"
+        ],
+        "tests": [
+          {
+            "expect": {
+              "built.light_sent": {
+                "tol": 1e-12,
+                "unit": "one",
+                "value": 1
+              }
+            },
+            "inputs": {
+              "count": {
+                "unit": "one",
+                "value": 1
+              },
+              "reflects": {
+                "unit": "one",
+                "value": 1
+              },
+              "share": {
+                "unit": "one",
+                "value": 1
+              }
+            },
+            "name": "one mirror as wide as its world, all of it reflecting, doubles the light"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.count",
+            "to": "sent.count"
+          },
+          {
+            "from": "in.reflects",
+            "to": "sent.reflects"
+          },
+          {
+            "from": "in.share",
+            "to": "sent.share"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
+        "hook": "built.ring",
+        "id": "sse.base.built-ring",
+        "inputs": [
+          {
+            "kind": "station.gravity",
+            "name": "gravity"
+          },
+          {
+            "kind": "body.mass",
+            "name": "mass"
+          },
+          {
+            "kind": "built.distance",
+            "name": "distance"
+          },
+          {
+            "kind": "station.load_share",
+            "name": "load"
+          },
+          {
+            "kind": "station.safety",
+            "name": "safety"
+          },
+          {
+            "kind": "built.noon_light",
+            "name": "noon"
+          },
+          {
+            "kind": "built.night_share",
+            "name": "night_share"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.built.ring_pull",
+            "id": "pull"
+          },
+          {
+            "atom": "sse.station.spin_rate",
+            "id": "spin"
+          },
+          {
+            "atom": "sse.station.hoop_strength",
+            "id": "hoop"
+          },
+          {
+            "atom": "sse.built.floor_light",
+            "id": "floor"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "floor.mean_light",
+            "kind": "built.mean_light"
+          },
+          {
+            "from": "spin.spin_rate",
+            "kind": "station.spin_rate"
+          },
+          {
+            "from": "hoop.strength_need",
+            "kind": "station.strength_need"
+          }
+        ],
+        "starts": [
+          "built.worked"
+        ],
+        "tests": [
+          {
+            "expect": {
+              "built.mean_light": {
+                "tol": 6.81e-7,
+                "unit": "w_m2",
+                "value": 680.5
+              },
+              "station.spin_rate": {
+                "tol": 1.29e-9,
+                "unit": "hz",
+                "value": 1.289e-6
+              },
+              "station.strength_need": {
+                "tol": 1470000000.0,
+                "unit": "j_kg",
+                "value": 1467050000000.0
+              }
+            },
+            "inputs": {
+              "distance": {
+                "unit": "m",
+                "value": 149597870700.0
+              },
+              "gravity": {
+                "unit": "m_s2",
+                "value": 9.80665
+              },
+              "load": {
+                "unit": "one",
+                "value": 0
+              },
+              "mass": {
+                "unit": "kg",
+                "value": 1.98841e+30
+              },
+              "night_share": {
+                "unit": "one",
+                "value": 0.5
+              },
+              "noon": {
+                "unit": "w_m2",
+                "value": 1361
+              },
+              "safety": {
+                "unit": "one",
+                "value": 1
+              }
+            },
+            "name": "a ring at 1 AU with the Earth's weight on its floor turns once in nine days"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.gravity",
+            "to": "pull.gravity"
+          },
+          {
+            "from": "in.mass",
+            "to": "pull.mass"
+          },
+          {
+            "from": "in.distance",
+            "to": "pull.distance"
+          },
+          {
+            "from": "pull.outward",
+            "to": "spin.gravity"
+          },
+          {
+            "from": "in.distance",
+            "to": "spin.spin_radius"
+          },
+          {
+            "from": "in.gravity",
+            "to": "hoop.gravity"
+          },
+          {
+            "from": "in.distance",
+            "to": "hoop.spin_radius"
+          },
+          {
+            "from": "in.load",
+            "to": "hoop.load_share"
+          },
+          {
+            "from": "in.safety",
+            "to": "hoop.safety"
+          },
+          {
+            "from": "in.noon",
+            "to": "floor.noon"
+          },
+          {
+            "from": "in.night_share",
+            "to": "floor.night_share"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
+        "hook": "built.shade",
+        "id": "sse.base.built-shade",
+        "inputs": [
+          {
+            "kind": "built.stops",
+            "name": "stops"
+          },
+          {
+            "kind": "built.disc_share",
+            "name": "share"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.built.light_stopped",
+            "id": "kept"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "kept.light_kept_off",
+            "kind": "built.light_kept_off"
+          }
+        ],
+        "starts": [
+          "built.worked"
+        ],
+        "tests": [
+          {
+            "expect": {
+              "built.light_kept_off": {
+                "tol": 1e-12,
+                "unit": "one",
+                "value": 0.018
+              }
+            },
+            "inputs": {
+              "share": {
+                "unit": "one",
+                "value": 0.018
+              },
+              "stops": {
+                "unit": "one",
+                "value": 1
+              }
+            },
+            "name": "Angel 2006: 1.8 % of the Sun covered by an opaque sheet"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.stops",
+            "to": "kept.stops"
+          },
+          {
+            "from": "in.share",
+            "to": "kept.share"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
         "hook": "galaxy.turning",
         "id": "sse.base.galaxy-turning",
         "inputs": [
@@ -1231,6 +2033,262 @@
           {
             "from": "in.face_area",
             "to": "speed.face_area"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
+        "hook": "star.jet_engine",
+        "id": "sse.base.jet-engine",
+        "inputs": [
+          {
+            "kind": "star.luminosity",
+            "name": "luminosity"
+          },
+          {
+            "kind": "star.mass",
+            "name": "mass"
+          },
+          {
+            "kind": "star.radius",
+            "name": "radius"
+          },
+          {
+            "kind": "engine.wanted_mass_flow",
+            "name": "wanted_mass_flow"
+          },
+          {
+            "kind": "engine.jet_speed",
+            "name": "jet_speed"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.engine.lifted_flow",
+            "id": "lift"
+          },
+          {
+            "atom": "sse.engine.jet_thrust",
+            "id": "thrust"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "lift.mass_flow",
+            "kind": "engine.star_mass_flow"
+          },
+          {
+            "from": "thrust.thrust",
+            "kind": "engine.jet_thrust"
+          }
+        ],
+        "starts": [
+          {
+            "at": "built.worked",
+            "when": {
+              "if": "all",
+              "of": [
+                {
+                  "above": 0,
+                  "field": "star.luminosity",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "star.mass",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "star.radius",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "engine.wanted_mass_flow",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "engine.jet_speed",
+                  "if": "range"
+                }
+              ]
+            }
+          }
+        ],
+        "tests": [
+          {
+            "expect": {
+              "engine.jet_thrust": {
+                "tol": 1e+18,
+                "unit": "n",
+                "value": 1.944e+21
+              }
+            },
+            "inputs": {
+              "jet_speed": {
+                "unit": "m_s",
+                "value": 10800000.0
+              },
+              "luminosity": {
+                "unit": "l_sun",
+                "value": 1.0
+              },
+              "mass": {
+                "unit": "m_sun",
+                "value": 1.0
+              },
+              "radius": {
+                "unit": "r_sun",
+                "value": 1.0
+              },
+              "wanted_mass_flow": {
+                "unit": "kg_s",
+                "value": 180000000000000.0
+              }
+            },
+            "name": "The Sun, 1.8e14 kg/s at 3.6 percent of light speed: about 2e21 N (Caplan 2019)"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.wanted_mass_flow",
+            "to": "lift.wanted"
+          },
+          {
+            "from": "in.luminosity",
+            "to": "lift.luminosity"
+          },
+          {
+            "from": "in.mass",
+            "to": "lift.mass"
+          },
+          {
+            "from": "in.radius",
+            "to": "lift.radius"
+          },
+          {
+            "from": "lift.mass_flow",
+            "to": "thrust.mass_flow"
+          },
+          {
+            "from": "in.jet_speed",
+            "to": "thrust.jet_speed"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
+        "hook": "star.mirror_engine",
+        "id": "sse.base.mirror-engine",
+        "inputs": [
+          {
+            "kind": "star.luminosity",
+            "name": "luminosity"
+          },
+          {
+            "kind": "engine.mirror_half_angle",
+            "name": "half_angle"
+          },
+          {
+            "kind": "engine.mirror_reflectance",
+            "name": "reflectance"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.engine.mirror_thrust",
+            "id": "thrust"
+          },
+          {
+            "atom": "sse.engine.open_side_light",
+            "id": "light"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "thrust.thrust",
+            "kind": "engine.mirror_thrust"
+          },
+          {
+            "from": "light.brightening",
+            "kind": "engine.open_side_brightening"
+          }
+        ],
+        "starts": [
+          {
+            "at": "built.worked",
+            "when": {
+              "if": "all",
+              "of": [
+                {
+                  "above": 0,
+                  "field": "star.luminosity",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "engine.mirror_half_angle",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "engine.mirror_reflectance",
+                  "if": "range"
+                }
+              ]
+            }
+          }
+        ],
+        "tests": [
+          {
+            "expect": {
+              "engine.mirror_thrust": {
+                "tol": 4000000000000000.0,
+                "unit": "n",
+                "value": 6.38e+17
+              }
+            },
+            "inputs": {
+              "half_angle": {
+                "unit": "one",
+                "value": 1.5707963267948966
+              },
+              "luminosity": {
+                "unit": "l_sun",
+                "value": 1.0
+              },
+              "reflectance": {
+                "unit": "one",
+                "value": 1.0
+              }
+            },
+            "name": "The Sun with a mirror over half its sky (Badescu and Cathcart 2006: L/2c)"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.luminosity",
+            "to": "thrust.luminosity"
+          },
+          {
+            "from": "in.half_angle",
+            "to": "thrust.half_angle"
+          },
+          {
+            "from": "in.reflectance",
+            "to": "thrust.reflectance"
+          },
+          {
+            "from": "in.half_angle",
+            "to": "light.half_angle"
+          },
+          {
+            "from": "in.reflectance",
+            "to": "light.reflectance"
           }
         ]
       },
@@ -2651,6 +3709,86 @@
           {
             "from": "rad.radius",
             "to": "teff.radius"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
+        "hook": "star.push",
+        "id": "sse.base.star-push",
+        "inputs": [
+          {
+            "kind": "engine.star_thrust",
+            "name": "thrust"
+          },
+          {
+            "kind": "star.mass",
+            "name": "mass"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.engine.star_push",
+            "id": "push"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "push.push",
+            "kind": "engine.star_push"
+          }
+        ],
+        "starts": [
+          {
+            "at": "built.worked",
+            "when": {
+              "if": "all",
+              "of": [
+                {
+                  "above": 0,
+                  "field": "engine.star_thrust",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "star.mass",
+                  "if": "range"
+                }
+              ]
+            }
+          }
+        ],
+        "tests": [
+          {
+            "expect": {
+              "engine.star_push": {
+                "tol": 2e-12,
+                "unit": "m_s2",
+                "value": 1.006e-9
+              }
+            },
+            "inputs": {
+              "mass": {
+                "unit": "m_sun",
+                "value": 1.0
+              },
+              "thrust": {
+                "unit": "n",
+                "value": 2e+21
+              }
+            },
+            "name": "2e21 N on the Sun gives 1e-9 m/s² (Caplan 2019)"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.thrust",
+            "to": "push.thrust"
+          },
+          {
+            "from": "in.mass",
+            "to": "push.mass"
           }
         ]
       }
@@ -10971,6 +12109,291 @@
               "Robinson, T. D. and Catling, D. C. 2014, Common 0.1 bar tropopause in thick atmospheres set by pressure-dependent infrared transparency, Nature Geosci. 7, 12. doi:10.1038/ngeo2020"
             ],
             "shown": "T ≤ T_bare (p / 0.1 bar)^(R / c_p)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "R": "sheet/R_gas"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 2500000.0,
+                  "M": 0.02,
+                  "S": 0.24957516840216545,
+                  "T": 300.0,
+                  "cp": 1000.0,
+                  "q": 0.018
+                }
+              ],
+              "explain": {
+                "curious": "Warm air carries heat twice over: in its warmth and in the water it holds. In the tropics more than half the heat on the move is in the water.",
+                "science": "An energy balance that diffuses temperature with D already moves the latent heat, since D is fitted to the whole transport. Written as a diffusion of h = T + Lq/cₚ the same flux needs D dT/dh, and dq/dT follows Clausius and Clapeyron: L M q / (R T²). Using D itself on h counts the water's heat twice."
+              },
+              "formula": "S = 1 / (1 + q * L / cp * L * M / (R * T * T))",
+              "inputs": {
+                "L": {
+                  "kind": "climate.latent_heat",
+                  "name": "heat taken to boil a kilogram of the liquid",
+                  "unit": "J kg-1"
+                },
+                "M": {
+                  "kind": "material.molar_mass",
+                  "name": "molar mass of the liquid",
+                  "unit": "kg mol-1"
+                },
+                "R": {
+                  "kind": "constant.R_gas",
+                  "name": "gas constant",
+                  "unit": "J mol-1 K-1"
+                },
+                "T": {
+                  "kind": "climate.air_temperature",
+                  "name": "temperature of the air",
+                  "unit": "K"
+                },
+                "cp": {
+                  "kind": "climate.air_heat_capacity",
+                  "name": "heat a kilogram of the air holds per kelvin",
+                  "unit": "J kg-1 K-1"
+                },
+                "q": {
+                  "kind": "climate.vapour_share",
+                  "name": "water in the air by mass",
+                  "unit": "1"
+                }
+              },
+              "name": "How much less readily heat and water spread together than heat alone",
+              "outputs": {
+                "S": {
+                  "kind": "climate.moist_spread",
+                  "name": "spreading rate of heat and water together over that of temperature alone",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Siler, N., Roe, G. H. and Armour, K. C. 2018, J. Climate 31, 7481",
+                "url": "https://doi.org/10.1175/JCLI-D-18-0081.1",
+                "where": "poleward heat as a diffusion of moist static energy"
+              }
+            },
+            "id": "sse.climate.moist_spread",
+            "inputs": [
+              {
+                "letter": "q",
+                "port": "vapour_share"
+              },
+              {
+                "letter": "L",
+                "port": "latent_heat"
+              },
+              {
+                "letter": "cp",
+                "port": "air_heat_capacity"
+              },
+              {
+                "letter": "M",
+                "port": "molar_mass"
+              },
+              {
+                "letter": "T",
+                "port": "temperature"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "S",
+                "port": "share"
+              }
+            ],
+            "positive": [
+              {
+                "port": "air_heat_capacity",
+                "says": "the air's heat capacity"
+              },
+              {
+                "port": "temperature",
+                "says": "temperature"
+              }
+            ],
+            "references": [
+              "North, G. R. 1975, Theory of energy-balance climate models, J. Atmos. Sci. 32, 2033: all the heat the air carries poleward as one diffusion down the gradient of surface temperature. doi:10.1175/1520-0469(1975)032<2033:TOEBCM>2.0.CO;2",
+              "Siler, N., Roe, G. H. and Armour, K. C. 2018, Insights into the zonal-mean response of the hydrologic cycle to global warming from a diffusive energy balance model, J. Climate 31, 7481: the same heat as a diffusion of moist static energy, with a smaller diffusivity. doi:10.1175/JCLI-D-18-0081.1"
+            ],
+            "shown": "S = 1 / (1 + (L q / cₚ) L M / (R T²))",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 0.17,
+                  "K": 979200.0000000002,
+                  "L": 2500000.0,
+                  "Ra": 6000000.0,
+                  "W": 30.0,
+                  "e": 1.0,
+                  "g": 10.0,
+                  "q": 30.0,
+                  "s": -20.0,
+                  "v": -0.4896,
+                  "w": 0.6
+                },
+                {
+                  "D": 0.17,
+                  "K": 2448000.0000000005,
+                  "L": 2500000.0,
+                  "Ra": 6000000.0,
+                  "W": 30.0,
+                  "e": 1.0,
+                  "g": 10.0,
+                  "q": 30.0,
+                  "s": -20.0,
+                  "v": -0.0,
+                  "w": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "Near the equator the winds sweep water toward the rainiest belt. Further out, storms stir it every way, and that is how rain gets deep inland.",
+                "science": "The energy balance carries heat D cos φ ∂h/∂φ. Its overturning share w moves water the other way at q / g of that heat, and the rest diffuses. Both are fluxes of water across a line of latitude; over the water L W the column holds they are a speed v and a diffusivity K."
+              },
+              "formula": "v = D * Ra * w * s * q / (g * L * W)\nK = D * Ra ^ 2 * e * (1 - w) * q / (L * W)",
+              "inputs": {
+                "D": {
+                  "kind": "climate.diffusion",
+                  "name": "how readily the world's air spreads heat and water poleward",
+                  "unit": "W m-2 K-1"
+                },
+                "L": {
+                  "kind": "climate.latent_heat",
+                  "name": "heat taken to boil a kilogram of the liquid",
+                  "unit": "J kg-1"
+                },
+                "Ra": {
+                  "kind": "ocean.world_radius",
+                  "name": "the world's radius",
+                  "unit": "m"
+                },
+                "W": {
+                  "kind": "surface.column_water",
+                  "name": "water in the air over each square metre",
+                  "unit": "kg m-2"
+                },
+                "e": {
+                  "kind": "climate.eddy_water_ratio",
+                  "name": "how readily storms spread water, over how readily they spread heat",
+                  "unit": "1"
+                },
+                "g": {
+                  "kind": "climate.overturning_stability",
+                  "name": "heat the overturning winds carry off for each kilogram of air they bring in, as a warming of that air",
+                  "unit": "K"
+                },
+                "q": {
+                  "kind": "climate.water_heat",
+                  "name": "heat in the air's water, as the warming it would give the air",
+                  "unit": "K"
+                },
+                "s": {
+                  "kind": "climate.moist_heat_slope",
+                  "name": "rise of the air's heat, warmth and water together, per radian northward",
+                  "unit": "K"
+                },
+                "w": {
+                  "kind": "climate.overturning_share",
+                  "name": "share of the heat the overturning winds carry here",
+                  "unit": "1"
+                }
+              },
+              "name": "How fast the winds carry water over the globe",
+              "outputs": {
+                "K": {
+                  "kind": "climate.water_stirring",
+                  "name": "how readily storms stir the water in the air sideways",
+                  "unit": "m2 s-1"
+                },
+                "v": {
+                  "kind": "climate.water_drift",
+                  "name": "speed northward at which the overturning winds carry the water in the air",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "text": "Siler, N., Roe, G. H. and Armour, K. C. 2018, J. Climate 31, 7481",
+                "url": "https://doi.org/10.1175/JCLI-D-18-0081.1",
+                "where": "the split of the moist static energy flux between eddies and the Hadley cell"
+              }
+            },
+            "id": "sse.climate.water_carry",
+            "inputs": [
+              {
+                "letter": "D",
+                "port": "heat_spread"
+              },
+              {
+                "letter": "Ra",
+                "port": "world_radius"
+              },
+              {
+                "letter": "e",
+                "port": "eddy_ratio"
+              },
+              {
+                "letter": "w",
+                "port": "overturning_share"
+              },
+              {
+                "letter": "s",
+                "port": "heat_slope"
+              },
+              {
+                "letter": "q",
+                "port": "water_heat"
+              },
+              {
+                "letter": "g",
+                "port": "overturning_stability"
+              },
+              {
+                "letter": "L",
+                "port": "latent_heat"
+              },
+              {
+                "letter": "W",
+                "port": "column_water"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "v",
+                "port": "water_drift"
+              },
+              {
+                "letter": "K",
+                "port": "water_stirring"
+              }
+            ],
+            "positive": [
+              {
+                "port": "overturning_stability",
+                "says": "heat the overturning winds carry off"
+              },
+              {
+                "port": "latent_heat",
+                "says": "the heat to boil the liquid"
+              },
+              {
+                "port": "column_water",
+                "says": "water in the air"
+              }
+            ],
+            "references": [
+              "Siler, N., Roe, G. H. and Armour, K. C. 2018, Insights into the zonal-mean response of the hydrologic cycle to global warming from a diffusive energy balance model, J. Climate 31, 7481: eddies carry water down its gradient, the overturning winds carry it in their lower branch toward the rising air. doi:10.1175/JCLI-D-18-0081.1",
+              "Neelin, J. D. and Held, I. M. 1987, Modeling tropical convergence based on the moist static energy budget, Monthly Weather Review 115, 3: the heat the overturning winds export for each kilogram of air they bring in. doi:10.1175/1520-0493(1987)115<0003:MTCBOT>2.0.CO;2"
+            ],
+            "shown": "v = D R w (∂h/∂φ) q / (g L W),  K = D R² e (1 − w) q / (L W)",
             "version": "1.0.0"
           }
         ],
@@ -25929,115 +27352,529 @@
             "equation": {
               "examples": [
                 {
-                  "L": 9377560.975609755,
-                  "R": 3844800.0,
-                  "beta": 0.59,
-                  "tau": 768960.0,
-                  "u": 5.0
-                },
-                {
-                  "L": 3844800.0,
-                  "R": 3844800.0,
-                  "beta": 0.0,
-                  "tau": 768960.0,
-                  "u": -5.0
-                },
-                {
-                  "L": 0.0,
-                  "R": 0.0,
-                  "beta": 0.59,
-                  "tau": 768960.0,
-                  "u": 0.0
+                  "G": 0.0065,
+                  "L": 2500000.0,
+                  "T": 288.15,
+                  "W": 24.201053538461537,
+                  "h": 0.8,
+                  "p": 1706.0
                 }
               ],
               "explain": {
-                "curious": "Rain inland is not only sea water blown in: the land evaporates much of what falls on it, and the wind carries that on to fall again further in. So continents dry out slowly away from the sea, over thousands of kilometres, not all at once.",
-                "science": "Along the wind, u dW/dx = E - P, with rain P = W / tau and the land returning a share beta of it, E = beta P. The column water then falls as e^(-x/L) with L = u tau / (1 - beta). The rain itself falls at P = W / tau, so a stretch x of ground gets a share 1 - e^(-x/R) of the water passing over it, R = u tau; a climb that wrings out more than that is seen against it."
+                "curious": "All the water in the air over you would make a puddle about two and a half centimetres deep.",
+                "science": "Vapour at the ground has density h p M / (R T). Air that cools at Γ with height holds less by Clausius and Clapeyron, over a scale height R T² / (L M Γ), L a kilogram. The two multiply to h p T / (L Γ)."
               },
-              "formula": "L = abs(u) * tau / (1 - beta)\nR = abs(u) * tau",
+              "formula": "W = h * p * T / (L * G)",
               "inputs": {
-                "beta": {
-                  "kind": "model.land_recycled_share",
-                  "name": "share of land rain evaporated again",
+                "G": {
+                  "kind": "surface.lapse_rate",
+                  "name": "how fast air cools with height",
+                  "unit": "K m-1"
+                },
+                "L": {
+                  "kind": "climate.latent_heat",
+                  "name": "heat taken to boil a kilogram of the liquid",
+                  "unit": "J kg-1"
+                },
+                "T": {
+                  "kind": "climate.air_temperature",
+                  "name": "temperature of the air",
+                  "unit": "K"
+                },
+                "h": {
+                  "kind": "surface.air_humidity",
+                  "name": "how full of water the air is",
                   "unit": "1"
                 },
-                "tau": {
-                  "kind": "model.vapour_residence_time",
-                  "name": "time vapour stays in the air",
-                  "unit": "s"
+                "p": {
+                  "kind": "surface.vapour_pressure_full",
+                  "name": "pressure of the vapour that fills the air at the ground",
+                  "unit": "Pa"
+                }
+              },
+              "name": "Water a column of air holds",
+              "outputs": {
+                "W": {
+                  "kind": "surface.column_water",
+                  "name": "water in the air over each square metre",
+                  "unit": "kg m-2"
+                }
+              },
+              "source": {
+                "doi": "10.1029/95JD00770",
+                "text": "Weaver, C. P. and Ramanathan, V. 1995, J. Geophys. Res. 100, 11585",
+                "where": "the scale height of water vapour"
+              }
+            },
+            "id": "sse.surface.column_water",
+            "inputs": [
+              {
+                "letter": "h",
+                "port": "relative_humidity"
+              },
+              {
+                "letter": "p",
+                "port": "saturation_pressure"
+              },
+              {
+                "letter": "T",
+                "port": "temperature"
+              },
+              {
+                "letter": "L",
+                "port": "latent_heat"
+              },
+              {
+                "letter": "G",
+                "port": "lapse_rate"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "W",
+                "port": "column_water"
+              }
+            ],
+            "positive": [
+              {
+                "port": "latent_heat",
+                "says": "the heat to boil the liquid"
+              },
+              {
+                "port": "lapse_rate",
+                "says": "cooling with height"
+              }
+            ],
+            "references": [
+              "Weaver, C. P. and Ramanathan, V. 1995, Journal of Geophysical Research 100, 11585: Deductions from a simple climate model; the water vapour scale height R T² / (L Γ) follows from Clausius and Clapeyron along the lapse rate. doi:10.1029/95JD00770"
+            ],
+            "shown": "W = h p T / (L Γ)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "R": "sheet/R_gas"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "G": 0.0065,
+                  "L": 2500000.0,
+                  "M": 0.02,
+                  "T": 300.0,
+                  "u": 5.0,
+                  "v": 8.936988889206333,
+                  "z0": 0.01,
+                  "zr": 10.0
+                }
+              ],
+              "explain": {
+                "curious": "Most of the water in the air rides a kilometre or two up, where the wind is nearly twice what you feel on the ground.",
+                "science": "Vapour thins by 1/e over H = R T² / (L M Γ). The wind there follows from the wind near the ground by the law of the wall, ln(H / z₀) over ln(zᵣ / z₀). That law holds strictly for the lowest hundred metres; carried up to H it gives about 1.8, near the ratio measured between the wind above the ground's drag and the wind at ten metres."
+              },
+              "formula": "H = R * T ^ 2 / (L * M * G)\nv = u * max(ln(H / z0) / ln(zr / z0), 1)",
+              "inputs": {
+                "G": {
+                  "kind": "surface.lapse_rate",
+                  "name": "how fast air cools with height",
+                  "unit": "K m-1"
+                },
+                "L": {
+                  "kind": "climate.latent_heat",
+                  "name": "heat taken to boil a kilogram of the liquid",
+                  "unit": "J kg-1"
+                },
+                "M": {
+                  "kind": "material.molar_mass",
+                  "name": "molar mass of the liquid",
+                  "unit": "kg mol-1"
+                },
+                "R": {
+                  "kind": "constant.R_gas",
+                  "name": "gas constant",
+                  "unit": "J mol-1 K-1"
+                },
+                "T": {
+                  "kind": "climate.air_temperature",
+                  "name": "temperature of the air",
+                  "unit": "K"
                 },
                 "u": {
                   "kind": "weather.wind_speed_10m",
                   "name": "wind near the ground",
                   "unit": "m/s"
-                }
-              },
-              "name": "How far inland the sea's moisture reaches",
-              "outputs": {
-                "L": {
-                  "kind": "surface.moisture_reach",
-                  "name": "distance inland over which the sea's moisture falls to 1/e",
+                },
+                "z0": {
+                  "kind": "surface.roughness_length",
+                  "name": "roughness of open ground",
                   "unit": "m"
                 },
-                "R": {
-                  "kind": "surface.rain_reach",
-                  "name": "distance over which the air rains out its water to 1/e, before the land gives any back",
+                "zr": {
+                  "kind": "surface.wind_height",
+                  "name": "height the wind near the ground is given at",
                   "unit": "m"
+                }
+              },
+              "name": "The wind that carries the water",
+              "outputs": {
+                "v": {
+                  "kind": "surface.vapour_wind",
+                  "name": "wind at the height the water in the air rides at",
+                  "unit": "m s-1"
                 }
               },
               "source": {
-                "doi": "10.1175/1520-0442(1993)006<1077:EOCPR>2.0.CO;2",
-                "text": "Brubaker, K. L., Entekhabi, D. and Eagleson, P. S. 1993, Journal of Climate 6, 1077",
-                "where": "the one-dimensional moisture budget along the wind: u dW/dx = E - P"
+                "doi": "10.1002/qj.49708135027",
+                "text": "Charnock, H. 1955, Quarterly Journal of the Royal Meteorological Society 81, 639",
+                "where": "the neutral log wind profile"
               }
             },
-            "id": "sse.surface.moisture_reach",
+            "id": "sse.surface.vapour_wind",
             "inputs": [
               {
                 "letter": "u",
                 "port": "wind_speed_10m"
+              },
+              {
+                "letter": "T",
+                "port": "temperature"
+              },
+              {
+                "letter": "L",
+                "port": "latent_heat"
+              },
+              {
+                "letter": "M",
+                "port": "molar_mass"
+              },
+              {
+                "letter": "G",
+                "port": "lapse_rate"
+              },
+              {
+                "letter": "z0",
+                "port": "roughness_length"
+              },
+              {
+                "letter": "zr",
+                "port": "reference_height"
               }
             ],
             "outputs": [
               {
-                "letter": "L",
-                "port": "moisture_reach"
-              },
-              {
-                "letter": "R",
-                "port": "rain_reach"
+                "letter": "v",
+                "port": "vapour_wind"
               }
             ],
-            "params": [
+            "positive": [
               {
-                "default": 768960.0,
-                "description": "time water vapour stays in the air between evaporating and falling, s: 8.9 days, Earth's global mean (van der Ent and Tuinenburg 2017). A value read off Earth's air: the world's own column water over its rain would replace it",
-                "letter": "tau",
-                "param": "vapour_residence_time",
-                "range": [
-                  43200.0,
-                  5184000.0
-                ]
+                "port": "temperature",
+                "says": "temperature"
               },
               {
-                "default": 0.59,
-                "description": "share of the rain on land that evaporates from it again and so is carried on, 0 to 1: 0.59 on Earth's land (Oki and Kanae 2006: 65,500 of 111,000 km3 a year). A value read off Earth's land: the climate's own land column would replace it",
-                "letter": "beta",
-                "param": "land_recycled_share",
-                "range": [
-                  0.0,
-                  0.95
-                ]
+                "port": "latent_heat",
+                "says": "the heat to boil the liquid"
+              },
+              {
+                "port": "lapse_rate",
+                "says": "cooling with height"
+              },
+              {
+                "port": "roughness_length",
+                "says": "the ground's roughness"
+              },
+              {
+                "port": "reference_height",
+                "says": "the height the wind is given at"
               }
             ],
             "references": [
-              "Brubaker, K. L., Entekhabi, D. and Eagleson, P. S. 1993, Journal of Climate 6, 1077: Estimation of continental precipitation recycling; a one-dimensional moisture budget along the wind, water carried in from the sea topped up by the land's own evaporation. doi:10.1175/1520-0442(1993)006<1077:EOCPR>2.0.CO;2",
-              "van der Ent, R. J. and Savenije, H. H. G. 2011, Atmospheric Chemistry and Physics 11, 1853: Length and time scales of atmospheric moisture recycling; continental recycling length scales of thousands of kilometres. doi:10.5194/acp-11-1853-2011",
-              "van der Ent, R. J. and Tuinenburg, O. A. 2017, Hydrology and Earth System Sciences 21, 779: The residence time of water in the atmosphere revisited; 8 to 10 days. doi:10.5194/hess-21-779-2017",
-              "Oki, T. and Kanae, S. 2006, Science 313, 1068: Global hydrological cycles and world water resources; land precipitation 111,000 km3 a year, land evapotranspiration 65,500. doi:10.1126/science.1128845"
+              "Weaver, C. P. and Ramanathan, V. 1995, Journal of Geophysical Research 100, 11585: Deductions from a simple climate model; the water vapour scale height R T² / (L Γ) follows from Clausius and Clapeyron along the lapse rate. doi:10.1029/95JD00770",
+              "Charnock, H. 1955, Quarterly Journal of the Royal Meteorological Society 81, 639: the logarithmic profile of wind with height over a surface of known roughness. doi:10.1002/qj.49708135027"
             ],
-            "shown": "L = |u| τ / (1 − β),  R = |u| τ",
-            "version": "1.1.0"
+            "shown": "v = u ln(H / z₀) / ln(zᵣ / z₀),  H = R T² / (L M Γ)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "E": 0.00004,
+                  "F": 6.400000000000002e-6,
+                  "G": 0.00020000000000000006,
+                  "W": 25.0,
+                  "h": 0.8
+                }
+              ],
+              "explain": {
+                "curious": "Dry wind off a desert drinks fast from the first sea it crosses. Air that is already humid takes up little.",
+                "science": "Evaporation goes as the air's want of water. At the usual fullness h it is E, so into dry air it is G = E / (1 − h), and it falls in step with the column m as G − F m, reaching E where m is W and nothing where the air is full at W / h. A sea warmer than its band has a larger W, and fills its air fuller."
+              },
+              "formula": "G = E / (1 - h)\nF = E * h / ((1 - h) * W)",
+              "inputs": {
+                "E": {
+                  "kind": "surface.band_evaporation",
+                  "name": "evaporation from the whole band",
+                  "unit": "kg m-2 s-1"
+                },
+                "W": {
+                  "kind": "surface.column_water",
+                  "name": "water in air that full at this sea's own temperature",
+                  "unit": "kg m-2"
+                },
+                "h": {
+                  "kind": "surface.air_humidity",
+                  "name": "how full of water the air over a sea usually is",
+                  "unit": "1"
+                }
+              },
+              "name": "How fast a sea fills the air over it",
+              "outputs": {
+                "F": {
+                  "kind": "surface.air_filling_rate",
+                  "name": "share of the water already in the air that this is less by, each second",
+                  "unit": "s-1"
+                },
+                "G": {
+                  "kind": "surface.sea_giving",
+                  "name": "water the sea would give wholly dry air",
+                  "unit": "kg m-2 s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1029/95JC03205",
+                "text": "Fairall, C. W. et al. 1996, Journal of Geophysical Research 101, 3747",
+                "where": "the bulk formula for evaporation"
+              }
+            },
+            "id": "sse.surface.sea_fills_air",
+            "inputs": [
+              {
+                "letter": "E",
+                "port": "band_evaporation"
+              },
+              {
+                "letter": "h",
+                "port": "relative_humidity"
+              },
+              {
+                "letter": "W",
+                "port": "column_water"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "G",
+                "port": "sea_giving"
+              },
+              {
+                "letter": "F",
+                "port": "sea_filling_rate"
+              }
+            ],
+            "positive": [
+              {
+                "port": "column_water",
+                "says": "water in the air"
+              }
+            ],
+            "references": [
+              "Fairall, C. W. et al. 1996, Bulk parameterization of air-sea fluxes for Tropical Ocean-Global Atmosphere Coupled-Ocean Atmosphere Response Experiment, Journal of Geophysical Research 101, 3747: a sea's evaporation goes as the difference between the water its skin's air would hold and the water in the air above it. doi:10.1029/95JC03205"
+            ],
+            "shown": "G = E / (1 − h),  F = E h / ((1 − h) W)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "B": 0.00003,
+                  "P": 0.00003,
+                  "S": 0.00006,
+                  "f": 1.0,
+                  "r": 1.0
+                },
+                {
+                  "B": 0.00003,
+                  "P": 7.5e-6,
+                  "S": 0.00003,
+                  "f": 0.5,
+                  "r": 1.0
+                },
+                {
+                  "B": 0.00001,
+                  "P": 1.25e-6,
+                  "S": 7.500000000000001e-6,
+                  "f": 0.5,
+                  "r": 2.0
+                }
+              ],
+              "explain": {
+                "curious": "Where it rains often, somewhat drier air still rains. Where rain is rare, drier air hardly rains at all: that is how the Sahara and the Congo can lie side by side.",
+                "science": "Air as full as its band's gives the band's rain B. With less water in it there is less to fall, one power of f; and it is further from raining at all, which matters the more the rarer rain already is there. The band's residence time (its column water over its rain) over the world's own says how rare: under the rising air and in the storm belts it is under 1, under sinking air over 1. The form is a stand-in for the spread of wet and dry days (fudge RN1-rain-by-fullness); it has no number of its own to fit. S = ∂P/∂f is given so that a solver may step to the balance directly."
+              },
+              "formula": "P = B * f ^ (1 + min(r, 30))\nS = (1 + min(r, 30)) * B * f ^ min(r, 30)",
+              "inputs": {
+                "B": {
+                  "kind": "surface.band_rain",
+                  "name": "rain on the whole band",
+                  "unit": "kg m-2 s-1"
+                },
+                "f": {
+                  "kind": "surface.column_fullness",
+                  "name": "water in the air here over what the band's own air would hold above this ground",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "surface.residence_ratio",
+                  "name": "how long water stays in this band's air before it rains, over how long it stays in the world's",
+                  "unit": "1"
+                }
+              },
+              "name": "How much rain falls from air drier than its band's",
+              "outputs": {
+                "P": {
+                  "kind": "surface.rain_here",
+                  "name": "rain here",
+                  "unit": "kg m-2 s-1"
+                },
+                "S": {
+                  "kind": "surface.rain_steepness",
+                  "name": "rain added for each unit the air is fuller",
+                  "unit": "kg m-2 s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1175/1520-0442(2004)017<1517:RBWVPA>2.0.CO;2",
+                "text": "Bretherton, C. S., Peters, M. E. and Back, L. E. 2004, Journal of Climate 17, 1517",
+                "where": "rain against column relative humidity"
+              }
+            },
+            "id": "sse.surface.rain_by_fullness",
+            "inputs": [
+              {
+                "letter": "B",
+                "port": "band_rain"
+              },
+              {
+                "letter": "f",
+                "port": "column_fullness"
+              },
+              {
+                "letter": "r",
+                "port": "residence_ratio"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "P",
+                "port": "rain_here"
+              },
+              {
+                "letter": "S",
+                "port": "rain_steepness"
+              }
+            ],
+            "positive": [
+              {
+                "port": "column_fullness",
+                "says": "how full the air is"
+              }
+            ],
+            "references": [
+              "Bretherton, C. S., Peters, M. E. and Back, L. E. 2004, Relationships between water vapor path and precipitation over the tropical oceans, Journal of Climate 17, 1517: rain rises steeply with how full of water the column of air is. doi:10.1175/1520-0442(2004)017<1517:RBWVPA>2.0.CO;2"
+            ],
+            "shown": "P = B f¹⁺ʳ,  S = (1 + r) B fʳ",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "N": 0.01,
+                  "U": 5.0,
+                  "h": 2000.0,
+                  "z": 500.0
+                },
+                {
+                  "N": 0.01,
+                  "U": -5.0,
+                  "h": 300.0,
+                  "z": 300.0
+                }
+              ],
+              "explain": {
+                "curious": "A slow wind meeting a tall mountain mostly goes round it, not over. That is why even the wettest slopes get metres of rain a year and not tens of metres.",
+                "science": "Lifting air a height z in stable air costs N² z² / 2 a kilogram, and the wind brings U² / 2: air can climb U / N, and air that starts lower than h - U / N flows round. Where air does not spring back (N = 0) the block is not asked: all of it goes over."
+              },
+              "formula": "z = min(max(h, 0), abs(U) / N)",
+              "inputs": {
+                "N": {
+                  "kind": "climate.buoyancy_frequency",
+                  "name": "how strongly lifted air springs back",
+                  "unit": "s-1"
+                },
+                "U": {
+                  "kind": "weather.wind_speed_10m",
+                  "name": "wind near the ground",
+                  "unit": "m/s"
+                },
+                "h": {
+                  "kind": "surface.air_rise",
+                  "name": "height of the ground in the wind's way",
+                  "unit": "m"
+                }
+              },
+              "name": "How far a wind climbs before it goes round",
+              "outputs": {
+                "z": {
+                  "kind": "surface.air_climb",
+                  "name": "height the wind lifts its air up the slope",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1017/S0022112080002303",
+                "text": "Hunt, J. C. R. and Snyder, W. H. 1980, Journal of Fluid Mechanics 96, 671",
+                "where": "the dividing streamline height, Hs = h (1 - F), F = U / (N h)"
+              }
+            },
+            "id": "sse.surface.climb_over",
+            "inputs": [
+              {
+                "letter": "U",
+                "port": "wind_speed_10m"
+              },
+              {
+                "letter": "N",
+                "port": "buoyancy_frequency"
+              },
+              {
+                "letter": "h",
+                "port": "air_rise"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "z",
+                "port": "air_climb"
+              }
+            ],
+            "positive": [
+              {
+                "port": "buoyancy_frequency",
+                "says": "how strongly lifted air springs back"
+              }
+            ],
+            "references": [
+              "Hunt, J. C. R. and Snyder, W. H. 1980, Journal of Fluid Mechanics 96, 671: Experiments on stably and neutrally stratified flow over a model three-dimensional hill; air below the height h (1 - U / (N h)) goes round the hill, air above it goes over. doi:10.1017/S0022112080002303"
+            ],
+            "shown": "z = min(h, |U| / N)",
+            "version": "1.0.0"
           },
           {
             "cost": "trivial",
@@ -26794,7 +28631,7 @@
               ],
               "explain": {
                 "curious": "Wind pushed up a mountain range cools and drops its rain on the near side, so the far side lies in a rain shadow: the Great Basin behind the Sierra Nevada, the Atacama behind the Andes.",
-                "science": "Air lifted by Δz above any ground it has crossed since leaving the sea loses a share 1 − e^(−Δz/H) of its water, which falls on that windward slope; ground lower than that top lies in the lee and gets only what is left. Read by the surface's wetness march (EW1), one cell at a time downwind."
+                "science": "Air lifted by Δz above any ground it has crossed since leaving the sea loses a share 1 − e^(−Δz/H) of its water, which falls on that windward slope; ground lower than that top lies in the lee and gets only what is left. The rain sum asks it for the most a climb can wring out (RN1)."
               },
               "formula": "f = 1 - exp(-max(dz, 0) / H)",
               "inputs": {
@@ -26852,329 +28689,6 @@
               "Roe, G. H. 2005, Annual Review of Earth and Planetary Sciences 33, 645: orographic precipitation; air forced up a range cools, condenses and rains out on the windward side, leaving the lee in a rain shadow. doi:10.1146/annurev.earth.33.092203.122541"
             ],
             "shown": "f = 1 − e^(−Δz/H)",
-            "version": "1.0.0"
-          },
-          {
-            "cost": "trivial",
-            "equation": {
-              "examples": [
-                {
-                  "L": 1500000.0,
-                  "f": 0.12482668095705252,
-                  "k": 0.8751733190429475,
-                  "x": 200000.0
-                }
-              ],
-              "explain": {
-                "curious": "Air off the sea loses its water as rain the further it blows inland.",
-                "science": "Air carrying its water a reach L before it rains out keeps e^(−x/L) of it over a stretch x and drops 1 − e^(−x/L). The wetness march (EW1) steps it cell by cell downwind."
-              },
-              "formula": "k = exp(-x / L)\nf = 1 - k",
-              "inputs": {
-                "L": {
-                  "kind": "surface.moisture_reach",
-                  "name": "how far the air carries its water before it rains out (block sse.surface.moisture_reach)",
-                  "unit": "m"
-                },
-                "x": {
-                  "kind": "surface.stretch",
-                  "name": "the distance the air crosses",
-                  "unit": "m"
-                }
-              },
-              "name": "How much of the air's water rains out over a stretch",
-              "outputs": {
-                "f": {
-                  "kind": "surface.rained_share",
-                  "name": "share that fell over the stretch",
-                  "unit": "1"
-                },
-                "k": {
-                  "kind": "surface.moisture_kept_share",
-                  "name": "share of the air's water still in it after the stretch",
-                  "unit": "1"
-                }
-              },
-              "source": {
-                "doi": "10.5194/hess-21-779-2017",
-                "text": "van der Ent, R. J. and Tuinenburg, O. A. 2017, Hydrology and Earth System Sciences 21, 779",
-                "where": "moisture rained out exponentially over its residence time"
-              }
-            },
-            "id": "sse.surface.rain_along",
-            "inputs": [
-              {
-                "letter": "x",
-                "port": "stretch"
-              },
-              {
-                "letter": "L",
-                "port": "reach"
-              }
-            ],
-            "outputs": [
-              {
-                "letter": "k",
-                "port": "kept_share"
-              },
-              {
-                "letter": "f",
-                "port": "rained_share"
-              }
-            ],
-            "params": [],
-            "positive": [
-              {
-                "port": "reach",
-                "says": "reach"
-              }
-            ],
-            "references": [
-              "van der Ent, R. J. and Tuinenburg, O. A. 2017, Hydrology and Earth System Sciences 21, 779: the residence time of water in the atmosphere revisited; moisture carried downwind is rained out exponentially over the wind's reach. doi:10.5194/hess-21-779-2017"
-            ],
-            "shown": "f = 1 − e^(−x/L)",
-            "version": "1.0.0"
-          },
-          {
-            "cost": "trivial",
-            "equation": {
-              "examples": [
-                {
-                  "b": 0.6,
-                  "f": 0.3,
-                  "k": 1.0,
-                  "k2": 0.7,
-                  "m": 0.05,
-                  "p": 0.1,
-                  "q": 0.8,
-                  "q2": 0.4928,
-                  "r": 0.12,
-                  "wet": 1
-                },
-                {
-                  "b": 0.6,
-                  "f": 0.0,
-                  "k": 0.5,
-                  "k2": 0.5,
-                  "m": 0.05,
-                  "p": 0.1,
-                  "q": 0.04,
-                  "q2": 0.0352,
-                  "r": 0.12,
-                  "wet": 0.024
-                }
-              ],
-              "explain": {
-                "curious": "Rain falls where the wind brings wet air; a mountain range takes the rain on its windward side and leaves the lee in its shadow.",
-                "science": "A cell is as wet as its band times the water the air brings, plus what a climb wrings out onto it (its share against the cell's own fall). The air then carries on what neither the cell's rain nor the climb took, never drier than the floor that air coming round from other directions keeps, less what the ranges it crossed took (EW1)."
-              },
-              "formula": "W = q * (1 + f / p)\nwet = clamp(b * W, 0, 1)\nk2 = k * (1 - f)\nq2 = max(q * (1 - r) * (1 - f), min(m * k2, q))",
-              "inputs": {
-                "b": {
-                  "kind": "surface.wet_share",
-                  "name": "the band's own wetness",
-                  "unit": "1"
-                },
-                "f": {
-                  "kind": "surface.rain_out_share",
-                  "name": "share a climb here wrings out (block sse.surface.orographic_rainout)",
-                  "unit": "1"
-                },
-                "k": {
-                  "kind": "surface.moisture_kept_share",
-                  "name": "what the climbs since the sea have left of the air's water",
-                  "unit": "1"
-                },
-                "m": {
-                  "kind": "surface.moisture_kept_share",
-                  "name": "the least water air keeps, what reaches from as far as moisture reaches at all",
-                  "unit": "1"
-                },
-                "p": {
-                  "kind": "surface.rained_share",
-                  "name": "share that falls as rain over the cell before the land gives any back",
-                  "unit": "1"
-                },
-                "q": {
-                  "kind": "surface.moisture_carried",
-                  "name": "the air's water arriving, against what it took up off the sea",
-                  "unit": "1"
-                },
-                "r": {
-                  "kind": "surface.rained_share",
-                  "name": "share it rains out crossing this cell (block sse.surface.rain_along)",
-                  "unit": "1"
-                }
-              },
-              "name": "One step of the air's water downwind",
-              "outputs": {
-                "k2": {
-                  "kind": "surface.moisture_kept_share",
-                  "name": "what the climbs have left, after this one",
-                  "unit": "1"
-                },
-                "q2": {
-                  "kind": "surface.moisture_carried",
-                  "name": "the air's water leaving downwind",
-                  "unit": "1"
-                },
-                "wet": {
-                  "kind": "surface.wet_share",
-                  "name": "the cell's wetness, 0 to 1",
-                  "unit": "1"
-                }
-              },
-              "source": {
-                "doi": "10.1146/annurev.earth.33.092203.122541",
-                "text": "Roe, G. H. 2005, Annual Review of Earth and Planetary Sciences 33, 645",
-                "where": "the windward slope takes what the climb wrings out; the lee gets what is left"
-              }
-            },
-            "id": "sse.surface.rain_march_step",
-            "inputs": [
-              {
-                "letter": "q",
-                "port": "carried"
-              },
-              {
-                "letter": "r",
-                "port": "rained_share"
-              },
-              {
-                "letter": "f",
-                "port": "rain_out_share"
-              },
-              {
-                "letter": "p",
-                "port": "falling_share"
-              },
-              {
-                "letter": "m",
-                "port": "floor"
-              },
-              {
-                "letter": "k",
-                "port": "climbs_left"
-              },
-              {
-                "letter": "b",
-                "port": "band_wetness"
-              }
-            ],
-            "outputs": [
-              {
-                "letter": "q2",
-                "port": "carried_on"
-              },
-              {
-                "letter": "wet",
-                "port": "wetness"
-              },
-              {
-                "letter": "k2",
-                "port": "climbs_left_on"
-              }
-            ],
-            "params": [],
-            "positive": [
-              {
-                "port": "falling_share",
-                "says": "falling share"
-              }
-            ],
-            "references": [
-              "van der Ent, R. J. and Tuinenburg, O. A. 2017, Hydrology and Earth System Sciences 21, 779: the residence time of water in the atmosphere revisited; moisture carried downwind is rained out exponentially over the wind's reach. doi:10.5194/hess-21-779-2017",
-              "Roe, G. H. 2005, Annual Review of Earth and Planetary Sciences 33, 645: orographic precipitation; the windward slope takes what a climb wrings out, the lee gets what is left. doi:10.1146/annurev.earth.33.092203.122541"
-            ],
-            "shown": "wet = b q (1 + f/p),  q′ = max(q (1 − r)(1 − f), min(q_floor k′, q))",
-            "version": "1.0.0"
-          },
-          {
-            "cost": "trivial",
-            "equation": {
-              "examples": [
-                {
-                  "n": 4.0,
-                  "p0": 1700.0,
-                  "p1": 3170.0,
-                  "u": 1.8647058823529412
-                },
-                {
-                  "n": 4.0,
-                  "p0": 0.0,
-                  "p1": 3170.0,
-                  "u": 1.0
-                }
-              ],
-              "explain": {
-                "curious": "Air over a warm current picks up much more water than air over a cold one, so coasts beside cold currents are dry.",
-                "science": "The water air takes up off a sea goes as the liquid's saturation vapour pressure at the sea's temperature (Clausius-Clapeyron), so against the band's mean sea it is e_sat(T_here)/e_sat(T_band), held to at most n (EW1)."
-              },
-              "formula": "u = if p0 > 0 then clamp(p1 / p0, 0, n) else 1",
-              "inputs": {
-                "n": {
-                  "kind": "model.most_moisture_pickup",
-                  "name": "most water air takes up against the band's mean sea",
-                  "unit": "1"
-                },
-                "p0": {
-                  "kind": "material.vapour_pressure",
-                  "name": "the same at the band's mean sea",
-                  "unit": "Pa"
-                },
-                "p1": {
-                  "kind": "material.vapour_pressure",
-                  "name": "the liquid's saturation vapour pressure at this sea's temperature",
-                  "unit": "Pa"
-                }
-              },
-              "name": "How much water air takes off a sea warmer or colder than its band's",
-              "outputs": {
-                "u": {
-                  "kind": "surface.moisture_carried",
-                  "name": "the water the air takes up here against what it takes off the band's mean sea",
-                  "unit": "1"
-                }
-              },
-              "source": {
-                "doi": "10.1175/JCLI3990.1",
-                "text": "Held, I. M. and Soden, B. J. 2006, Journal of Climate 19, 5686",
-                "where": "the air's water follows the saturation vapour pressure (Clausius-Clapeyron)"
-              }
-            },
-            "id": "sse.surface.sea_moisture_pickup",
-            "inputs": [
-              {
-                "letter": "p1",
-                "port": "vapour_pressure_here"
-              },
-              {
-                "letter": "p0",
-                "port": "vapour_pressure_band"
-              }
-            ],
-            "outputs": [
-              {
-                "letter": "u",
-                "port": "pickup"
-              }
-            ],
-            "params": [
-              {
-                "default": 4.0,
-                "description": "the most a warm current's air is taken to carry against its band's mean sea: a cap on the Clausius-Clapeyron ratio (a guard where the band's sea is near its freezing point)",
-                "letter": "n",
-                "param": "most_pickup",
-                "range": [
-                  1.0,
-                  32.0
-                ]
-              }
-            ],
-            "references": [
-              "Held, I. M. and Soden, B. J. 2006, Journal of Climate 19, 5686: robust responses of the hydrological cycle to global warming; the air's water follows the saturation vapour pressure of the surface it takes it from (Clausius-Clapeyron). doi:10.1175/JCLI3990.1"
-            ],
-            "shown": "u = e_sat(T_here) / e_sat(T_band)",
             "version": "1.0.0"
           },
           {
@@ -64747,6 +66261,89 @@
             ],
             "shown": "T = e^(−τ / |sin B|)",
             "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "f": 1.0,
+                  "h": 1.0,
+                  "tolerance": 1e-9,
+                  "y": 0.0
+                },
+                {
+                  "f": 0.6089977810442294,
+                  "h": 0.5,
+                  "tolerance": 1e-9,
+                  "y": 0.0
+                },
+                {
+                  "f": 0.1955011094778853,
+                  "h": 0.5,
+                  "tolerance": 1e-9,
+                  "y": 1.0
+                },
+                {
+                  "f": 0.0,
+                  "h": 1.0,
+                  "tolerance": 1e-9,
+                  "y": 3.0
+                }
+              ],
+              "explain": {
+                "curious": "A ring round a star casts a shadow only along its own plane. A world a little above that plane sees the whole star over the ring's edge.",
+                "science": "Area of the unit disc between the lines y - h and y + h: the integral of 2 sqrt(1 - t^2), over pi."
+              },
+              "formula": "a = min(max(y - h, 0 - 1), 1)\nb = min(max(y + h, 0 - 1), 1)\nf = max(0, (b * sqrt(max(0, 1 - b * b)) + asin(b) - a * sqrt(max(0, 1 - a * a)) - asin(a)) / pi)",
+              "inputs": {
+                "h": {
+                  "kind": "shadow.half_width_ratio",
+                  "name": "half the band's width there, over the star's radius",
+                  "unit": "1"
+                },
+                "y": {
+                  "kind": "shadow.offset_ratio",
+                  "name": "how far the band's middle passes from the star's, over the star's radius",
+                  "unit": "1"
+                }
+              },
+              "name": "How much of a star's face a band hides",
+              "outputs": {
+                "f": {
+                  "kind": "shadow.covered_share",
+                  "name": "share of the star's face hidden",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapters 4 and 13",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+                "where": "appendix E: the area of a circle between two parallel lines"
+              }
+            },
+            "id": "sse.shade.strip_overlap",
+            "inputs": [
+              {
+                "letter": "y",
+                "port": "offset_ratio"
+              },
+              {
+                "letter": "h",
+                "port": "half_width_ratio"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "f",
+                "port": "covered_share"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. appendix E: geometry of the circle. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+            ],
+            "shown": "f = [t √(1 − t²) + asin t] from y − h to y + h, over π",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.shade",
@@ -90693,6 +92290,120 @@
             ],
             "shown": "A = P / (e F)",
             "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "R": 6400000.0,
+                  "f": 100.0,
+                  "g": 9.8,
+                  "k": 1.5,
+                  "r": 42164000.0,
+                  "s": 15813562.689076131,
+                  "tolerance": 1e-12
+                },
+                {
+                  "R": 3389500.0,
+                  "f": 100.0,
+                  "g": 3.72,
+                  "k": 1.5,
+                  "r": 20428000.0,
+                  "s": 3094200.3723484273,
+                  "tolerance": 1e-12
+                },
+                {
+                  "R": 1700000.0,
+                  "f": 100.0,
+                  "g": 1.62,
+                  "k": 1.5,
+                  "r": 61500000.0,
+                  "s": 859850.5810528245,
+                  "tolerance": 1e-12
+                }
+              ],
+              "explain": {
+                "curious": "A space elevator is a cable that hangs from the sky. Every metre has to hold up all the cable below it, so it is thickest where it hangs weightless and thinnest at the ground. A small world that spins fast needs only cord you can buy; the Earth needs something nobody has made by the kilometre yet.",
+                "science": "In the turning frame a uniform-stress cable's cross-section grows as exp(rho dU / sigma), with dU = g R (1 - 3R/2r + R^3/2r^3) the climb from the ground to where the pull of gravity and the turning balance. Solved for sigma / rho at the taper allowed. For a moon that keeps one face to its planet the balance point is its Lagrange point, and the same sum holds because its turn and its planet's tide add to the same terms."
+              },
+              "formula": "x = R / r\ns = if r <= R or f <= 1 then 0 else max(k, 0) * max(g, 0) * max(R, 0) * (1 - 3 * x / 2 + x^3 / 2) / ln(f)",
+              "inputs": {
+                "R": {
+                  "kind": "station.world_radius",
+                  "name": "radius of the world it hangs over",
+                  "unit": "m"
+                },
+                "f": {
+                  "kind": "station.taper",
+                  "name": "its thickest cross-section over its cross-section at the ground",
+                  "unit": "1"
+                },
+                "g": {
+                  "kind": "station.gravity",
+                  "name": "surface gravity",
+                  "unit": "m s-2"
+                },
+                "k": {
+                  "kind": "station.safety",
+                  "name": "safety factor",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "station.balance_radius",
+                  "name": "distance from the world's centre where it hangs weightless",
+                  "unit": "m"
+                }
+              },
+              "name": "The strength for its weight a hanging cable needs",
+              "outputs": {
+                "s": {
+                  "kind": "built.cable_strength",
+                  "name": "tensile strength over density needed",
+                  "unit": "J kg-1"
+                }
+              },
+              "source": {
+                "text": "Aravind, P. K. 2007, American Journal of Physics 75, 125",
+                "url": "https://doi.org/10.1119/1.2404957",
+                "where": "the tapered tower (taper ratio against the material's strength over density)"
+              }
+            },
+            "id": "sse.station.cable_strength",
+            "inputs": [
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "R",
+                "port": "world_radius"
+              },
+              {
+                "letter": "r",
+                "port": "balance_radius"
+              },
+              {
+                "letter": "k",
+                "port": "safety"
+              },
+              {
+                "letter": "f",
+                "port": "taper"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "s",
+                "port": "strength_need"
+              }
+            ],
+            "references": [
+              "Aravind, P. K. 2007, American Journal of Physics 75, 125: the physics of the space elevator, the tension in a hanging cable and the taper that holds its stress even. doi:10.1119/1.2404957",
+              "Pearson, J. 1975, Acta Astronautica 2, 785: the orbital tower. doi:10.1016/0094-5765(75)90021-1"
+            ],
+            "shown": "s = k g R (1 − 3R/2r + R³/2r³) / ln f",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.station",
@@ -97599,6 +99310,149 @@
             ],
             "shown": "κ = h σ / 3, h = σ² / (π G Σ), σ = 10.9 + 11.0 z km/s",
             "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 2.5234671261436402e+20,
+                  "R": 2.4685420651930937e+20,
+                  "n": 2.4e-15,
+                  "p": 8.700164605773761e-31,
+                  "q": 5.788367999429185e-30,
+                  "s": -0.05,
+                  "tolerance": 1e-9,
+                  "v": 230000.0,
+                  "z": 6.171355162982734e+17
+                },
+                {
+                  "D": 2.5234671261436402e+20,
+                  "R": 2.7771098233422302e+20,
+                  "n": 2.4e-15,
+                  "p": 6.7718098391629175e-31,
+                  "q": 3.2132690089932806e-30,
+                  "s": -0.05,
+                  "tolerance": 1e-9,
+                  "v": 230000.0,
+                  "z": 1.5428387907456836e+19
+                }
+              ],
+              "explain": {
+                "curious": "Push a star and the galaxy pushes back: it swings round on a new path instead of flying off in a straight line.",
+                "science": "A round pull that gives the circular speed v at the home distance D, rising or falling as distance to the power s, with the disc's own pull laid over it so that a star near the middle bobs at the rate the disc sets. The disc's part stops growing about one thickness up. It is good near the home distance; the pull never runs out, so no star is ever thrown clear of the galaxy by it."
+              },
+              "formula": "S = R * R + z * z\np = v * v * (S / (D * D)) ^ s / S\nq = p + max(n * n - v * v / (D * D), 0) / sqrt(1 + (z / h) ^ 2)",
+              "inputs": {
+                "D": {
+                  "kind": "galaxy.home_radius",
+                  "name": "the star's home distance: the middle of its swing in and out",
+                  "unit": "m"
+                },
+                "R": {
+                  "kind": "galaxy.radius",
+                  "name": "distance from the galaxy's axis",
+                  "unit": "m"
+                },
+                "h": {
+                  "kind": "galaxy.disc_height",
+                  "name": "height over which the disc's pull stops growing",
+                  "unit": "m"
+                },
+                "n": {
+                  "kind": "galaxy.height_rate",
+                  "name": "how fast stars bob through the disc there",
+                  "unit": "s-1"
+                },
+                "s": {
+                  "kind": "galaxy.speed_slope",
+                  "name": "how the circular speed changes with distance",
+                  "unit": "1"
+                },
+                "v": {
+                  "kind": "galaxy.circular_speed",
+                  "name": "speed of a circular orbit at the star's home distance",
+                  "unit": "m/s"
+                },
+                "z": {
+                  "kind": "galaxy.height",
+                  "name": "height above the middle of the disc",
+                  "unit": "m"
+                }
+              },
+              "name": "A galaxy's pull on a star, at any place",
+              "outputs": {
+                "p": {
+                  "kind": "galaxy.pull_rate_inward",
+                  "name": "pull toward the axis for each metre from it",
+                  "unit": "s-2"
+                },
+                "q": {
+                  "kind": "galaxy.pull_rate_down",
+                  "name": "pull toward the disc for each metre above it",
+                  "unit": "s-2"
+                }
+              },
+              "source": {
+                "doi": "10.1515/9781400828722",
+                "text": "Binney, J. and Tremaine, S. 2008, Galactic Dynamics, 2nd edition, Princeton University Press",
+                "where": "section 3.2.3, orbits near a circular one"
+              }
+            },
+            "id": "sse.galaxy.pull",
+            "inputs": [
+              {
+                "letter": "R",
+                "port": "radius"
+              },
+              {
+                "letter": "z",
+                "port": "height"
+              },
+              {
+                "letter": "v",
+                "port": "circular_speed"
+              },
+              {
+                "letter": "D",
+                "port": "home_radius"
+              },
+              {
+                "letter": "s",
+                "port": "speed_slope"
+              },
+              {
+                "letter": "n",
+                "port": "height_rate"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "p",
+                "port": "inward"
+              },
+              {
+                "letter": "q",
+                "port": "down"
+              }
+            ],
+            "params": [
+              {
+                "default": 9.257032744474102e+18,
+                "description": "height over which the disc's pull stops growing",
+                "letter": "h",
+                "param": "disc_height",
+                "range": [
+                  1000000000000000.0,
+                  1e+20
+                ]
+              }
+            ],
+            "references": [
+              "Binney, J. and Tremaine, S. 2008, Galactic Dynamics, 2nd edition, Princeton University Press: section 3.2.3, orbits near a circular one. doi:10.1515/9781400828722"
+            ],
+            "shown": "p = v² (S/D²)ˢ / S;  q = p + (ν² - v²/D²) / √(1 + (z/h)²)",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.galaxy",
@@ -104421,6 +106275,1333 @@
         "format": "sse.formulas/1"
       },
       {
+        "about": "Physics blocks whose maths is a formula: engines that move a star, and what their push does to the worlds round it (stellar engines, track MG). The flows sse.base.mirror-engine, sse.base.jet-engine and sse.base.star-push run them.",
+        "atoms": [
+          {
+            "constants": {
+              "c": "sheet/c"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 6.67128190396304e+17,
+                  "L": 4e+26,
+                  "psi": 1.5707963267948966,
+                  "q": 1.0,
+                  "tolerance": 1e-9
+                },
+                {
+                  "F": 6.67128190396304e+17,
+                  "L": 4e+26,
+                  "psi": 3.141592653589793,
+                  "q": 0.5,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "A star shines equally in all directions, so its light pushes it nowhere. Hang a huge mirror on one side and the light escapes only on the other, like a very gentle rocket.",
+                "science": "The mirror hangs where the star's pull on it balances the light's push, so the two move together. With a mirror over half the sky the push is L/2c, 6.4e17 N for the Sun. The often quoted 1.28e18 N is L/c, the limit of a mirror that leaves only a pinhole. The push runs along the line from star to mirror and nowhere else. Light the mirror absorbs is taken to be shed evenly and to push nothing."
+              },
+              "formula": "F = q * L * (1 - cos(psi)) / (2 * c)",
+              "inputs": {
+                "L": {
+                  "kind": "star.luminosity",
+                  "name": "the star's light",
+                  "unit": "W"
+                },
+                "c": {
+                  "kind": "constant.c",
+                  "name": "speed of light",
+                  "unit": "m/s"
+                },
+                "psi": {
+                  "kind": "engine.mirror_half_angle",
+                  "name": "half the angle the mirror spans, seen from the star, in radians",
+                  "unit": "1"
+                },
+                "q": {
+                  "kind": "engine.mirror_reflectance",
+                  "name": "share of the light the mirror sends straight back",
+                  "unit": "1"
+                }
+              },
+              "name": "The push of starlight a mirror turns back",
+              "outputs": {
+                "F": {
+                  "kind": "engine.mirror_thrust",
+                  "name": "push on the star, toward the mirror",
+                  "unit": "N"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.actaastro.2005.09.005",
+                "text": "Badescu, V. and Cathcart, R. B. 2006, Acta Astronautica 58, 119: use of class A and class C stellar engines to control Sun movement in the galaxy",
+                "where": "the thrust of a class A engine, L (1 - cos psi) / 2c"
+              }
+            },
+            "id": "sse.engine.mirror_thrust",
+            "inputs": [
+              {
+                "letter": "L",
+                "port": "luminosity"
+              },
+              {
+                "letter": "psi",
+                "port": "half_angle"
+              },
+              {
+                "letter": "q",
+                "port": "reflectance"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "F",
+                "port": "thrust"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Badescu, V. and Cathcart, R. B. 2006, Acta Astronautica 58, 119: use of class A and class C stellar engines to control Sun movement in the galaxy. doi:10.1016/j.actaastro.2005.09.005",
+              "Forgan, D. H. 2013, Journal of the British Interplanetary Society 66, 144: on the possibility of detecting class A stellar engines using exoplanet transit curves. https://arxiv.org/abs/1306.1672"
+            ],
+            "shown": "F = q L (1 - cos ψ) / 2c",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "b": 1.3333333333333333,
+                  "psi": 1.0471975511965976,
+                  "q": 1.0,
+                  "tolerance": 1e-9
+                },
+                {
+                  "b": 1.5,
+                  "psi": 1.5707963267948966,
+                  "q": 0.5,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "The light a star mirror catches has to leave somewhere. It goes back into the star and out again on the open side, so worlds there grow brighter.",
+                "science": "All the light the mirror returns is taken up by the star and leaves through the open part of the sky, share (1 + cos psi)/2. A mirror over half the sky doubles the light on the open side; worlds behind the mirror get none of the star's own."
+              },
+              "formula": "b = 1 + q * (1 - cos(psi)) / (1 + cos(psi))",
+              "inputs": {
+                "psi": {
+                  "kind": "engine.mirror_half_angle",
+                  "name": "half the angle the mirror spans, seen from the star, in radians",
+                  "unit": "1"
+                },
+                "q": {
+                  "kind": "engine.mirror_reflectance",
+                  "name": "share of the light the mirror sends straight back",
+                  "unit": "1"
+                }
+              },
+              "name": "Extra light on the side a mirror leaves open",
+              "outputs": {
+                "b": {
+                  "kind": "engine.open_side_brightening",
+                  "name": "light reaching a world on the open side, over what it had",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.actaastro.2005.09.005",
+                "text": "Badescu, V. and Cathcart, R. B. 2006, Acta Astronautica 58, 119: use of class A and class C stellar engines to control Sun movement in the galaxy",
+                "where": "the star takes back the mirror's light and sheds it again"
+              }
+            },
+            "id": "sse.engine.open_side_light",
+            "inputs": [
+              {
+                "letter": "psi",
+                "port": "half_angle"
+              },
+              {
+                "letter": "q",
+                "port": "reflectance"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "b",
+                "port": "brightening"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Badescu, V. and Cathcart, R. B. 2006, Acta Astronautica 58, 119: use of class A and class C stellar engines to control Sun movement in the galaxy. doi:10.1016/j.actaastro.2005.09.005"
+            ],
+            "shown": "b = 1 + q (1 - cos ψ) / (1 + cos ψ)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "G": "sheet/G"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 4e+26,
+                  "M": 2e+30,
+                  "R": 700000000.0,
+                  "m": 209759825000374.62,
+                  "tolerance": 1e-9,
+                  "top": 209759825000374.62,
+                  "w": 1000000000000000.0
+                },
+                {
+                  "L": 4e+26,
+                  "M": 2e+30,
+                  "R": 700000000.0,
+                  "m": 1000000000000.0,
+                  "tolerance": 1e-9,
+                  "top": 209759825000374.62,
+                  "w": 1000000000000.0
+                }
+              ],
+              "explain": {
+                "curious": "A star holds its gas tightly. Lifting it takes energy, and the only supply big enough is the star itself.",
+                "science": "Each kilogram costs G M / R, 1.9e11 J for the Sun, so all the Sun's light could lift about 2e15 kg/s. The share put to work is a setting."
+              },
+              "formula": "top = e * L * R / (G * M)\nm = min(w, top)",
+              "inputs": {
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "L": {
+                  "kind": "star.luminosity",
+                  "name": "the star's light",
+                  "unit": "W"
+                },
+                "M": {
+                  "kind": "star.mass",
+                  "name": "mass of the star",
+                  "unit": "kg"
+                },
+                "R": {
+                  "kind": "star.radius",
+                  "name": "radius of the star",
+                  "unit": "m"
+                },
+                "e": {
+                  "kind": "engine.lifting_share",
+                  "name": "share of the star's light that goes into lifting gas",
+                  "unit": "1"
+                },
+                "w": {
+                  "kind": "engine.wanted_mass_flow",
+                  "name": "gas the engine is set to throw",
+                  "unit": "kg/s"
+                }
+              },
+              "name": "How much gas a star's own light can lift off it",
+              "outputs": {
+                "m": {
+                  "kind": "engine.star_mass_flow",
+                  "name": "gas the engine gets, and the star loses",
+                  "unit": "kg/s"
+                },
+                "top": {
+                  "kind": "engine.most_mass_flow",
+                  "name": "most the light could lift",
+                  "unit": "kg/s"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.actaastro.2019.08.027",
+                "text": "Caplan, M. E. 2019, Acta Astronautica 165, 96: stellar engines, design considerations for maximizing acceleration",
+                "where": "mass is lifted from the star with the star's own light; energy to lift m from the surface is G M m / R"
+              }
+            },
+            "id": "sse.engine.lifted_flow",
+            "inputs": [
+              {
+                "letter": "w",
+                "port": "wanted"
+              },
+              {
+                "letter": "L",
+                "port": "luminosity"
+              },
+              {
+                "letter": "M",
+                "port": "mass"
+              },
+              {
+                "letter": "R",
+                "port": "radius"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "m",
+                "port": "mass_flow"
+              },
+              {
+                "letter": "top",
+                "port": "most"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.1,
+                "description": "share of the star's light that goes into lifting gas",
+                "letter": "e",
+                "param": "efficiency",
+                "range": [
+                  0.0,
+                  1.0
+                ]
+              }
+            ],
+            "references": [
+              "Caplan, M. E. 2019, Acta Astronautica 165, 96: stellar engines, design considerations for maximizing acceleration. doi:10.1016/j.actaastro.2019.08.027",
+              "Matloff, G. L. 2017, Journal of the British Interplanetary Society 70, 458: star lifting, an application for alien megastructures https://ui.adsabs.harvard.edu/abs/2017JBIS...70..458M"
+            ],
+            "shown": "ṁ = min(ṁ wanted, η L R / G M)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 1e+21,
+                  "m": 100000000000000.0,
+                  "tolerance": 1e-9,
+                  "v": 10000000.0
+                }
+              ],
+              "explain": {
+                "curious": "Throw gas one way and you are pushed the other. Throw enough and a star will move.",
+                "science": "Only gas that leaves for good counts. A second jet aimed back at the star keeps the engine from falling in; it moves momentum between the two and adds nothing to the pair. The often quoted 1e12 kg/s cannot give 1e-9 m/s^2 on the Sun, which needs 2e21 N: even at the speed of light that takes 7e12 kg/s. Fusing helium to carbon gives at most 3.6 percent of light speed."
+              },
+              "formula": "F = m * v",
+              "inputs": {
+                "m": {
+                  "kind": "engine.star_mass_flow",
+                  "name": "gas thrown clear of the star each second",
+                  "unit": "kg/s"
+                },
+                "v": {
+                  "kind": "engine.jet_speed",
+                  "name": "speed of the jet far from the star",
+                  "unit": "m/s"
+                }
+              },
+              "name": "The push of a jet",
+              "outputs": {
+                "F": {
+                  "kind": "engine.jet_thrust",
+                  "name": "push on the star, away from the jet",
+                  "unit": "N"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.actaastro.2019.08.027",
+                "text": "Caplan, M. E. 2019, Acta Astronautica 165, 96: stellar engines, design considerations for maximizing acceleration",
+                "where": "the active engine; its size from the abstract, up to 1e-9 m/s^2 for the Sun"
+              }
+            },
+            "id": "sse.engine.jet_thrust",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "mass_flow"
+              },
+              {
+                "letter": "v",
+                "port": "jet_speed"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "F",
+                "port": "thrust"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Caplan, M. E. 2019, Acta Astronautica 165, 96: stellar engines, design considerations for maximizing acceleration. doi:10.1016/j.actaastro.2019.08.027",
+              "Svoronos, A. A. 2020, Acta Astronautica 176, 306: the star tug, an active stellar engine capable of accelerating a star to relativistic velocities. doi:10.1016/j.actaastro.2020.07.005"
+            ],
+            "shown": "F = ṁ v",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 6.38441678209263e+17,
+                  "M": 2e+30,
+                  "a": 3.1922083910463154e-13,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "A star is so heavy that even a great push barely stirs it. What makes a star engine work is patience.",
+                "science": "The engine's own mass is left out: a mirror is a hundred-billionth of its star."
+              },
+              "formula": "a = F / M",
+              "inputs": {
+                "F": {
+                  "kind": "engine.star_thrust",
+                  "name": "push on the star",
+                  "unit": "N"
+                },
+                "M": {
+                  "kind": "star.mass",
+                  "name": "mass of the star",
+                  "unit": "kg"
+                }
+              },
+              "name": "How hard an engine pushes its star",
+              "outputs": {
+                "a": {
+                  "kind": "engine.star_push",
+                  "name": "how fast the star's speed changes",
+                  "unit": "m s-2"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.actaastro.2005.09.005",
+                "text": "Badescu, V. and Cathcart, R. B. 2006, Acta Astronautica 58, 119: use of class A and class C stellar engines to control Sun movement in the galaxy",
+                "where": "Newton's second law, applied to the star"
+              }
+            },
+            "id": "sse.engine.star_push",
+            "inputs": [
+              {
+                "letter": "F",
+                "port": "thrust"
+              },
+              {
+                "letter": "M",
+                "port": "mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "a",
+                "port": "push"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Badescu, V. and Cathcart, R. B. 2006, Acta Astronautica 58, 119: use of class A and class C stellar engines to control Sun movement in the galaxy. doi:10.1016/j.actaastro.2005.09.005"
+            ],
+            "shown": "a = F / M",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "G": "sheet/G"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 2e+30,
+                  "a": 1e-9,
+                  "d": 91339339826823.78,
+                  "tolerance": 1e-9
+                },
+                {
+                  "M": 2e+30,
+                  "a": 3.2e-13,
+                  "d": 5106024321818297.0,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "Only the star is pushed. Its worlds follow because it pulls them along, and the farthest ones are held most weakly.",
+                "science": "At √(GM/a) the push equals the star's pull. Orbits that start round come loose at 0.3 to 0.5 of that distance, by how they are tilted to the push. A quarter, where the push is a sixteenth of the pull, is inside all of them."
+              },
+              "formula": "d = k * sqrt(G * M / a)",
+              "inputs": {
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "M": {
+                  "kind": "star.mass",
+                  "name": "mass of the star",
+                  "unit": "kg"
+                },
+                "a": {
+                  "kind": "engine.star_push",
+                  "name": "how hard the star is pushed",
+                  "unit": "m s-2"
+                },
+                "k": {
+                  "kind": "engine.hold_share",
+                  "name": "share of the distance where push and pull are equal",
+                  "unit": "1"
+                }
+              },
+              "name": "How far out a pushed star keeps its worlds",
+              "outputs": {
+                "d": {
+                  "kind": "engine.hold_limit",
+                  "name": "worlds nearer than this go with the star",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1007/s10569-007-9087-4",
+                "text": "Namouni, F. and Guzzo, M. 2007, Celestial Mechanics and Dynamical Astronomy 99, 31: the accelerated Kepler problem",
+                "where": "section 6, the boundary of initially circular orbits; the share is a safe one inside it"
+              }
+            },
+            "id": "sse.engine.hold_limit",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "mass"
+              },
+              {
+                "letter": "a",
+                "port": "push"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "d",
+                "port": "distance"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.25,
+                "description": "share of the distance where push and pull are equal",
+                "letter": "k",
+                "param": "share",
+                "range": [
+                  0.01,
+                  1.0
+                ]
+              }
+            ],
+            "references": [
+              "Namouni, F. and Guzzo, M. 2007, Celestial Mechanics and Dynamical Astronomy 99, 31: the accelerated Kepler problem. doi:10.1007/s10569-007-9087-4"
+            ],
+            "shown": "d = k √(G M / a)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "G": "sheet/G"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 2e+30,
+                  "a": 1e-9,
+                  "d": 4495000000000.0,
+                  "t": 5706655155690.585,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "A push that never lets up slowly pulls round orbits into long ones, even where it could never tear a world away.",
+                "science": "Averaged over an orbit, a steady push swings the eccentricity from 0 to the sine of the angle between the push and the orbit's axis, and back. A push along the axis does no harm. Worlds that turn each other's orbits faster than this are partly protected, so it is the soonest it can happen."
+              },
+              "formula": "t = pi * sqrt(G * M / d) / (3 * a)",
+              "inputs": {
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "M": {
+                  "kind": "star.mass",
+                  "name": "mass of the star",
+                  "unit": "kg"
+                },
+                "a": {
+                  "kind": "engine.star_push",
+                  "name": "how hard the star is pushed",
+                  "unit": "m s-2"
+                },
+                "d": {
+                  "kind": "orbit.semi_major_axis",
+                  "name": "the world's distance from the star",
+                  "unit": "m"
+                }
+              },
+              "name": "How soon a steady push stretches an orbit",
+              "outputs": {
+                "t": {
+                  "kind": "engine.stir_time",
+                  "name": "time for a round orbit to become as stretched as it will",
+                  "unit": "s"
+                }
+              },
+              "source": {
+                "doi": "10.1007/s10569-007-9087-4",
+                "text": "Namouni, F. and Guzzo, M. 2007, Celestial Mechanics and Dynamical Astronomy 99, 31: the accelerated Kepler problem",
+                "where": "section 5, the secular resonance: a round orbit's eccentricity swings between 0 and the sine of its tilt to the push"
+              }
+            },
+            "id": "sse.engine.stir_time",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "mass"
+              },
+              {
+                "letter": "d",
+                "port": "distance"
+              },
+              {
+                "letter": "a",
+                "port": "push"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "t",
+                "port": "time"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Namouni, F. and Guzzo, M. 2007, Celestial Mechanics and Dynamical Astronomy 99, 31: the accelerated Kepler problem. doi:10.1007/s10569-007-9087-4"
+            ],
+            "shown": "t = π √(G M / d) / 3a",
+            "version": "1.0.0"
+          }
+        ],
+        "family": "stellar-engine",
+        "format": "sse.formulas/1"
+      },
+      {
+        "about": "Megastructures (MG1): what each does to light, heat and weight. The kernel runs them in the flows that start when a built thing is worked out (built.worked); the shapes are crates/sse-nav/src/forms.rs.",
+        "atoms": [
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 0.081,
+                  "f": 0.09,
+                  "n": 1.0,
+                  "r": 0.9,
+                  "tolerance": 1e-12
+                },
+                {
+                  "A": 2.16,
+                  "f": 0.8,
+                  "n": 3.0,
+                  "r": 0.9,
+                  "tolerance": 1e-12
+                },
+                {
+                  "A": 0.0,
+                  "f": 0.5,
+                  "n": 0.0,
+                  "r": 0.9,
+                  "tolerance": 1e-12
+                }
+              ],
+              "explain": {
+                "curious": "A mirror behind a world catches sunlight that would have gone past and throws it back. A mirror as wide as the world doubles its light, less what the mirror soaks up.",
+                "science": "Each mirror returns its reflectivity times the share of the world's cross-section its beam fills; mirrors that do not shade each other add."
+              },
+              "formula": "A = max(n, 0) * min(max(r, 0), 1) * max(f, 0)",
+              "inputs": {
+                "f": {
+                  "kind": "built.disc_share",
+                  "name": "share of the world's sunlit face one mirror's light fills",
+                  "unit": "1"
+                },
+                "n": {
+                  "kind": "built.count",
+                  "name": "how many mirrors",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "built.reflects",
+                  "name": "share of the light on it a mirror sends back",
+                  "unit": "1"
+                }
+              },
+              "name": "The light mirrors send onto a world",
+              "outputs": {
+                "A": {
+                  "kind": "built.light_sent",
+                  "name": "light sent to the world, over its star's own",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Zubrin, R. M. and McKay, C. P. 1993, Technological requirements for terraforming Mars, AIAA 93-2005",
+                "url": "https://doi.org/10.2514/6.1993-2005",
+                "where": "orbiting mirrors"
+              }
+            },
+            "id": "sse.built.light_sent",
+            "inputs": [
+              {
+                "letter": "n",
+                "port": "count"
+              },
+              {
+                "letter": "r",
+                "port": "reflects"
+              },
+              {
+                "letter": "f",
+                "port": "share"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "A",
+                "port": "light_sent"
+              }
+            ],
+            "references": [
+              "Zubrin, R. M. and McKay, C. P. 1993, Technological requirements for terraforming Mars, AIAA 93-2005: orbiting mirrors that send extra sunlight onto the pole, the light returned being the mirror's area times what it reflects. doi:10.2514/6.1993-2005"
+            ],
+            "shown": "A = n r f",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "K": 0.018,
+                  "f": 0.018,
+                  "k": 1.0,
+                  "tolerance": 1e-12
+                },
+                {
+                  "K": 0.2,
+                  "f": 0.4,
+                  "k": 0.5,
+                  "tolerance": 1e-12
+                },
+                {
+                  "K": 1.0,
+                  "f": 1.0,
+                  "k": 1.0,
+                  "tolerance": 1e-12
+                }
+              ],
+              "explain": {
+                "curious": "A thin sheet between a world and its star is a permanent small eclipse. Covering under two hundredths of the Sun would undo a doubling of the Earth's carbon dioxide.",
+                "science": "The flux removed is the opacity times the covered share of the star's disc, averaged over the world's disc."
+              },
+              "formula": "K = min(max(k, 0), 1) * min(max(f, 0), 1)",
+              "inputs": {
+                "f": {
+                  "kind": "built.disc_share",
+                  "name": "share of the star's face it covers, over the world's sunlit side",
+                  "unit": "1"
+                },
+                "k": {
+                  "kind": "built.stops",
+                  "name": "share of the light on it a sheet stops",
+                  "unit": "1"
+                }
+              },
+              "name": "The light a sunshade keeps off a world",
+              "outputs": {
+                "K": {
+                  "kind": "built.light_kept_off",
+                  "name": "share of the star's light kept off the world",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Angel, R. 2006, PNAS 103, 17184",
+                "url": "https://doi.org/10.1073/pnas.0608163103",
+                "where": "the shadowing efficiency"
+              }
+            },
+            "id": "sse.built.light_stopped",
+            "inputs": [
+              {
+                "letter": "k",
+                "port": "stops"
+              },
+              {
+                "letter": "f",
+                "port": "share"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "K",
+                "port": "light_kept_off"
+              }
+            ],
+            "references": [
+              "Angel, R. 2006, PNAS 103, 17184: feasibility of cooling Earth with a cloud of small spacecraft near the inner Lagrange point; the light kept off is the share of the Sun's face covered times how opaque the sheet is. doi:10.1073/pnas.0608163103"
+            ],
+            "shown": "K = k f",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 4e+26,
+                  "P": 1e+26,
+                  "W": 4e+26,
+                  "b": 0.0,
+                  "c": 1.0,
+                  "e": 0.25,
+                  "tolerance": 1e-12
+                },
+                {
+                  "L": 4e+26,
+                  "P": 3e+25,
+                  "W": 9e+25,
+                  "b": 1.0,
+                  "c": 0.3,
+                  "e": 0.25,
+                  "tolerance": 1e-12
+                },
+                {
+                  "L": 4e+26,
+                  "P": 0.0,
+                  "W": 0.0,
+                  "b": 1.0,
+                  "c": 0.0,
+                  "e": 0.25,
+                  "tolerance": 1e-12
+                }
+              ],
+              "explain": {
+                "curious": "Whatever a star-sized power plant does with its light, the energy ends as heat, and the heat has to go somewhere. The star goes dark to the eye and the collectors glow in the infrared instead. Only power beamed away leaves the books.",
+                "science": "Energy balance: caught light = c L. The share e becomes work; work done on the spot ends as heat, so only the part e b sent away is missing from the waste heat."
+              },
+              "formula": "c0 = min(max(c, 0), 1)\ne0 = min(max(e, 0), 1)\nP = max(L, 0) * c0 * e0\nW = max(L, 0) * c0 * (1 - e0 * min(max(b, 0), 1))",
+              "inputs": {
+                "L": {
+                  "kind": "star.luminosity",
+                  "name": "light the star gives off",
+                  "unit": "W"
+                },
+                "b": {
+                  "kind": "built.sent_away",
+                  "name": "share of that power sent out of the system",
+                  "unit": "1"
+                },
+                "c": {
+                  "kind": "built.cover",
+                  "name": "share of the star's sky the collectors fill",
+                  "unit": "1"
+                },
+                "e": {
+                  "kind": "built.efficiency",
+                  "name": "share of what they catch turned into power",
+                  "unit": "1"
+                }
+              },
+              "name": "What a shell of collectors does with starlight",
+              "outputs": {
+                "P": {
+                  "kind": "built.power",
+                  "name": "power gathered",
+                  "unit": "W"
+                },
+                "W": {
+                  "kind": "built.waste_heat",
+                  "name": "heat it must give off",
+                  "unit": "W"
+                }
+              },
+              "source": {
+                "text": "Wright, J. T. 2020, Serbian Astronomical Journal 200, 1",
+                "url": "https://doi.org/10.2298/SAJ2000001W",
+                "where": "the energy balance of a shell"
+              }
+            },
+            "id": "sse.built.starlight_caught",
+            "inputs": [
+              {
+                "letter": "L",
+                "port": "luminosity"
+              },
+              {
+                "letter": "c",
+                "port": "cover"
+              },
+              {
+                "letter": "e",
+                "port": "efficiency"
+              },
+              {
+                "letter": "b",
+                "port": "sent_away"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "P",
+                "port": "power"
+              },
+              {
+                "letter": "W",
+                "port": "waste_heat"
+              }
+            ],
+            "references": [
+              "Wright, J. T. 2020, Serbian Astronomical Journal 200, 1: Dyson spheres; what a shell takes in, what it uses and the waste heat it must give off. doi:10.2298/SAJ2000001W",
+              "Dyson, F. J. 1960, Science 131, 1667: search for artificial stellar sources of infrared radiation. doi:10.1126/science.131.3414.1667"
+            ],
+            "shown": "P = c e L,  W = c L (1 − e b)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "s": "constants/sigma_SB"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "I": 5658.842421045168,
+                  "R": 150000000000.0,
+                  "T": 397.43303949413456,
+                  "W": 4e+26,
+                  "c": 1.0,
+                  "tolerance": 1e-9
+                },
+                {
+                  "I": 1424.1893767800839,
+                  "R": 299000000000.0,
+                  "T": 281.49715083317835,
+                  "W": 4e+26,
+                  "c": 1.0,
+                  "tolerance": 1e-9
+                },
+                {
+                  "I": 998.6192507726765,
+                  "R": 150000000000.0,
+                  "T": 348.05809414352603,
+                  "W": 1.2e+26,
+                  "c": 0.3,
+                  "tolerance": 1e-9
+                },
+                {
+                  "I": 0.0,
+                  "R": 150000000000.0,
+                  "T": 0.0,
+                  "W": 0.0,
+                  "c": 0.0,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "A closed shell at the Earth's distance would run at about 120 °C, too hot to live on: its inner face cannot cool, because all it sees is more shell. That is why most designs are bigger.",
+                "science": "Both faces radiate sigma T^4. Of the inner face's glow a share c lands on the shell again, so the net loss is 4 pi R^2 c (2 - c) sigma T^4 = W. A world inside sees the shell over a share c of its sky; the flux on its disc that would warm it as much is 4 c sigma T^4."
+              },
+              "formula": "c0 = min(max(c, 0), 1)\nF = if c0 <= 0 or R <= 0 then 0 else max(W, 0) / (4 * pi * R * R * c0 * (2 - c0))\nT = (F / s) ^ (1/4)\nI = 4 * c0 * F",
+              "inputs": {
+                "R": {
+                  "kind": "built.distance",
+                  "name": "its distance from the star",
+                  "unit": "m"
+                },
+                "W": {
+                  "kind": "built.waste_heat",
+                  "name": "heat it must give off",
+                  "unit": "W"
+                },
+                "c": {
+                  "kind": "built.cover",
+                  "name": "share of the star's sky it fills",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "constant.sigma_SB",
+                  "name": "Stefan-Boltzmann constant",
+                  "unit": "W m-2 K-4"
+                }
+              },
+              "name": "How hot a shell of collectors runs",
+              "outputs": {
+                "I": {
+                  "kind": "built.glow_inside",
+                  "name": "sunlight-worth of warmth it gives a world inside it",
+                  "unit": "W m-2"
+                },
+                "T": {
+                  "kind": "built.temperature",
+                  "name": "its temperature",
+                  "unit": "K"
+                }
+              },
+              "source": {
+                "text": "Dyson, F. J. 1960, Science 131, 1667",
+                "url": "https://doi.org/10.1126/science.131.3414.1667",
+                "where": "a shell at twice the Earth's distance glows near ten micrometres"
+              }
+            },
+            "id": "sse.built.shell_temperature",
+            "inputs": [
+              {
+                "letter": "W",
+                "port": "waste_heat"
+              },
+              {
+                "letter": "R",
+                "port": "distance"
+              },
+              {
+                "letter": "c",
+                "port": "cover"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "T",
+                "port": "temperature"
+              },
+              {
+                "letter": "I",
+                "port": "glow_inside"
+              }
+            ],
+            "references": [
+              "Wright, J. T. 2020, Serbian Astronomical Journal 200, 1: Dyson spheres; what a shell takes in, what it uses and the waste heat it must give off. doi:10.2298/SAJ2000001W",
+              "Dyson, F. J. 1960, Science 131, 1667: search for artificial stellar sources of infrared radiation. doi:10.1126/science.131.3414.1667"
+            ],
+            "shown": "T⁴ = W / (4π R² c (2 − c) σ),  I = 4 c σ T⁴",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "G": "constants/G"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 6e+24,
+                  "a": 11.966503707189723,
+                  "g": 9.5,
+                  "r": 12742000.0,
+                  "tolerance": 1e-9
+                },
+                {
+                  "M": 6e+24,
+                  "a": 8.734767438109317,
+                  "g": 0.0,
+                  "r": 6771000.0,
+                  "tolerance": 1e-9
+                },
+                {
+                  "M": 2e+30,
+                  "a": 9.505932711111111,
+                  "g": 9.5,
+                  "r": 150000000000.0,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "A ring round a world has its floor facing in, so the world's own pull lifts people off it. The ring must spin faster than an orbit before anyone has any weight at all.",
+                "science": "On the inner face of a ring turning at omega, the weight outward is omega^2 r - G M / r^2. Solved for omega^2 r at the weight wanted."
+              },
+              "formula": "a = max(g, 0) + (if r <= 0 then 0 else G * max(M, 0) / (r * r))",
+              "inputs": {
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "M": {
+                  "kind": "body.mass",
+                  "name": "mass of what it goes round",
+                  "unit": "kg"
+                },
+                "g": {
+                  "kind": "station.gravity",
+                  "name": "weight wanted on its floor",
+                  "unit": "m s-2"
+                },
+                "r": {
+                  "kind": "built.distance",
+                  "name": "its distance from the middle",
+                  "unit": "m"
+                }
+              },
+              "name": "The turning a ring needs to feel heavy against its world's own pull",
+              "outputs": {
+                "a": {
+                  "kind": "built.outward",
+                  "name": "outward push its spin must make",
+                  "unit": "m s-2"
+                }
+              },
+              "source": {
+                "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapters 4 and 13",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+                "where": "chapters 4 and 13"
+              }
+            },
+            "id": "sse.built.ring_pull",
+            "inputs": [
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "M",
+                "port": "mass"
+              },
+              {
+                "letter": "r",
+                "port": "distance"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "a",
+                "port": "outward"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapters 4 and 13: uniform circular motion and gravitation. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+            ],
+            "shown": "ω² r = g + G M / r²",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 1000.0,
+                  "S": 500.0,
+                  "n": 0.5,
+                  "tolerance": 1e-12
+                },
+                {
+                  "F": 945.0,
+                  "S": 378.0,
+                  "n": 0.6,
+                  "tolerance": 1e-12
+                },
+                {
+                  "F": 1000.0,
+                  "S": 1000.0,
+                  "n": 0.0,
+                  "tolerance": 1e-12
+                }
+              ],
+              "explain": {
+                "curious": "A ring's floor faces its star all the time, so it is always noon. Panels nearer in, circling at another pace, make its nights.",
+                "science": "The floor is square on to the star at every hour, so the mean flux is the noon flux times the lit share of the time."
+              },
+              "formula": "S = max(F, 0) * (1 - min(max(n, 0), 1))",
+              "inputs": {
+                "F": {
+                  "kind": "built.noon_light",
+                  "name": "light falling on its floor at noon",
+                  "unit": "W m-2"
+                },
+                "n": {
+                  "kind": "built.night_share",
+                  "name": "share of the time its shadow panels stand in the way",
+                  "unit": "1"
+                }
+              },
+              "name": "The light on a ring's floor through its nights",
+              "outputs": {
+                "S": {
+                  "kind": "built.mean_light",
+                  "name": "light on its floor, night and day together",
+                  "unit": "W m-2"
+                }
+              },
+              "source": {
+                "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapters 4 and 13",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+                "where": "chapter 33: intensity, energy over time"
+              }
+            },
+            "id": "sse.built.floor_light",
+            "inputs": [
+              {
+                "letter": "F",
+                "port": "noon"
+              },
+              {
+                "letter": "n",
+                "port": "night_share"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "S",
+                "port": "mean_light"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapters 4 and 13: uniform circular motion and gravitation. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+            ],
+            "shown": "S = F (1 − n)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "G": "constants/G"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 6e+24,
+                  "T": 86164.1,
+                  "f": 0.0010476171011480906,
+                  "m": 400457999999999.94,
+                  "r": 42164000.0,
+                  "tolerance": 1e-9,
+                  "u": 3074.647391337228,
+                  "x": 53205923.0147479
+                },
+                {
+                  "M": 6e+24,
+                  "T": 86164.1,
+                  "f": 8.698762684908411,
+                  "m": 400457999999999.94,
+                  "r": 6771000.0,
+                  "tolerance": 1e-9,
+                  "u": 493.74911030130846,
+                  "x": 53205923.0147479
+                },
+                {
+                  "M": 6.4169e+23,
+                  "T": 88642.66,
+                  "f": -4.8988170412295196e-6,
+                  "m": 42828315669999.99,
+                  "r": 20428000.0,
+                  "tolerance": 1e-9,
+                  "u": 1447.9812480250996,
+                  "x": 25737257.7146788
+                }
+              ],
+              "explain": {
+                "curious": "Up a space elevator you get lighter and lighter, weigh nothing at the still point, and beyond it you hang from the ceiling. Let go high enough and the turning throws you out of orbit for free.",
+                "science": "Turning with the world, u = omega r. The felt pull is G M / r^2 - omega^2 r. Escape needs u^2 = 2 G M / r, so omega^2 r^3 = 2 G M: the cube root of two, 1.26 times the still distance."
+              },
+              "formula": "w = if T <= 0 then 0 else 2 * pi / T\nu = w * r\nf = (if r <= 0 then 0 else G * M / (r * r)) - w * w * r\nm = G * M\nx = if w <= 0 then 0 else cbrt(2 * G * M / (w * w))",
+              "inputs": {
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "M": {
+                  "kind": "body.mass",
+                  "name": "mass of what it goes round",
+                  "unit": "kg"
+                },
+                "T": {
+                  "kind": "built.turn",
+                  "name": "time to go once round",
+                  "unit": "s"
+                },
+                "r": {
+                  "kind": "built.distance",
+                  "name": "distance from the middle",
+                  "unit": "m"
+                }
+              },
+              "name": "Standing at a height on something that turns",
+              "outputs": {
+                "f": {
+                  "kind": "built.felt",
+                  "name": "pull felt there, inward; outward when below 0",
+                  "unit": "m s-2"
+                },
+                "m": {
+                  "kind": "launch.gravity_strength",
+                  "name": "mass times the constant of gravity",
+                  "unit": "m3 s-2"
+                },
+                "u": {
+                  "kind": "launch.along_speed",
+                  "name": "level speed, as seen from the stars",
+                  "unit": "m s-1"
+                },
+                "x": {
+                  "kind": "built.escape_distance",
+                  "name": "distance past which a thing let go never comes back",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "text": "Aravind, P. K. 2007, American Journal of Physics 75, 125",
+                "url": "https://doi.org/10.1119/1.2404957",
+                "where": "the climber let go"
+              }
+            },
+            "id": "sse.built.let_go",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "mass"
+              },
+              {
+                "letter": "r",
+                "port": "distance"
+              },
+              {
+                "letter": "T",
+                "port": "turn"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "u",
+                "port": "along_speed"
+              },
+              {
+                "letter": "f",
+                "port": "felt"
+              },
+              {
+                "letter": "m",
+                "port": "gravity_strength"
+              },
+              {
+                "letter": "x",
+                "port": "escape_distance"
+              }
+            ],
+            "references": [
+              "Aravind, P. K. 2007, American Journal of Physics 75, 125: the physics of the space elevator; a load let go above 1.26 times the still distance leaves for good. doi:10.1119/1.2404957",
+              "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapters 4 and 13: uniform circular motion and gravitation. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+            ],
+            "shown": "u = 2π r / T,  f = G M / r² − (2π/T)² r,  x³ = 2 G M (T / 2π)²",
+            "version": "1.0.0"
+          }
+        ],
+        "family": "sse.built",
+        "format": "sse.formulas/1"
+      },
+      {
         "about": "Physics blocks whose maths is a formula: what a landing or leaving ship does to open ground (LB1). The ship's figures come from its own design, the gravity, air and soil from the world it lands on; crates/sse-nav/src/blast.rs runs the blocks moment by moment.",
         "atoms": [
           {
@@ -110494,6 +113675,342 @@
         "range": null
       },
       {
+        "description": "strength over density a hanging cable needs",
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.cable_strength",
+        "range": null
+      },
+      {
+        "description": "how many of a thing were built",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.count",
+        "range": null
+      },
+      {
+        "description": "share of a star's sky that collectors fill",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.cover",
+        "range": null
+      },
+      {
+        "description": "share of a world's sunlit face a sheet's light or shadow fills",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.disc_share",
+        "range": null
+      },
+      {
+        "description": "distance of a structure from the middle of what it stands by",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.distance",
+        "range": null
+      },
+      {
+        "description": "share of the light they catch that collectors turn into power",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.efficiency",
+        "range": null
+      },
+      {
+        "description": "distance past which a thing let go never comes back",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.escape_distance",
+        "range": null
+      },
+      {
+        "description": "pull felt at a level of a structure",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.felt",
+        "range": null
+      },
+      {
+        "description": "warmth a shell's glow gives a world inside it, as sunlight",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.glow_inside",
+        "range": null
+      },
+      {
+        "description": "pull at the ground of a built world",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.ground_gravity",
+        "range": null
+      },
+      {
+        "description": "speed that leaves a built world for good",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.leave_speed",
+        "range": null
+      },
+      {
+        "description": "share of its star's light a shade keeps off a world",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.light_kept_off",
+        "range": null
+      },
+      {
+        "description": "light mirrors send a world, over its star's own",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.light_sent",
+        "range": null
+      },
+      {
+        "description": "light on a ring's floor, night and day together",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.mean_light",
+        "range": null
+      },
+      {
+        "description": "share of a ring's day that is night",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.night_share",
+        "range": null
+      },
+      {
+        "description": "light on a ring's floor at noon",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.noon_light",
+        "range": null
+      },
+      {
+        "description": "outward push a ring's spin must make",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.outward",
+        "range": null
+      },
+      {
+        "description": "power gathered from a star",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.power",
+        "range": null
+      },
+      {
+        "description": "share of the light on it a mirror sends back",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.reflects",
+        "range": null
+      },
+      {
+        "description": "share of the power gathered that leaves the system",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.sent_away",
+        "range": null
+      },
+      {
+        "description": "share of the light on it a sheet stops",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.stops",
+        "range": null
+      },
+      {
+        "description": "temperature a structure runs at",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "built.temperature",
+        "range": null
+      },
+      {
+        "description": "time a structure takes to go once round",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.turn",
+        "range": null
+      },
+      {
+        "description": "heat a structure must give off",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.waste_heat",
+        "range": null
+      },
+      {
         "description": "how tall a tube is over how wide",
         "dim": [
           0,
@@ -110760,6 +114277,34 @@
         "range": null
       },
       {
+        "description": "heat a kilogram of the air holds per kelvin (J/kg/K)",
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "climate.air_heat_capacity",
+        "range": null
+      },
+      {
+        "description": "temperature of the air (K)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "climate.air_temperature",
+        "range": null
+      },
+      {
         "description": "the storms' strength, 0 to 1",
         "dim": [
           0,
@@ -110970,6 +114515,20 @@
         "range": null
       },
       {
+        "description": "how readily storms spread water, over how readily they spread heat",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.eddy_water_ratio",
+        "range": null
+      },
+      {
         "description": "the share of the wind scale the eddies carry",
         "dim": [
           0,
@@ -111138,6 +114697,20 @@
         "range": null
       },
       {
+        "description": "heat taken to boil a kilogram of the liquid (J/kg)",
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.latent_heat",
+        "range": null
+      },
+      {
         "description": "Lindzen and Farrell's factor",
         "dim": [
           0,
@@ -111194,6 +114767,34 @@
         "range": null
       },
       {
+        "description": "rise of the air's heat, warmth and water together, per radian northward (K)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "climate.moist_heat_slope",
+        "range": null
+      },
+      {
+        "description": "spreading rate of heat and water together over that of temperature alone",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.moist_spread",
+        "range": null
+      },
+      {
         "description": "how much of a night the air has to cool",
         "dim": [
           0,
@@ -111233,6 +114834,34 @@
           0
         ],
         "id": "climate.olr_slope_share",
+        "range": null
+      },
+      {
+        "description": "share of the poleward heat the overturning winds carry at a place, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.overturning_share",
+        "range": null
+      },
+      {
+        "description": "heat the overturning winds carry off for each kilogram of air they bring in, as a warming of that air (K)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "climate.overturning_stability",
         "range": null
       },
       {
@@ -111583,6 +115212,62 @@
           0
         ],
         "id": "climate.troposphere_depth",
+        "range": null
+      },
+      {
+        "description": "water in the air by mass",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.vapour_share",
+        "range": null
+      },
+      {
+        "description": "speed northward at which the overturning winds carry the water in the air (m/s)",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.water_drift",
+        "range": null
+      },
+      {
+        "description": "heat in the air's water, as the warming it would give the air (K)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "climate.water_heat",
+        "range": null
+      },
+      {
+        "description": "how readily storms stir the water in the air sideways (m²/s)",
+        "dim": [
+          2,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.water_stirring",
         "range": null
       },
       {
@@ -114008,6 +117693,188 @@
         "range": null
       },
       {
+        "description": "how far out a pushed star keeps its worlds",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "engine.hold_limit",
+        "range": null
+      },
+      {
+        "description": "speed of a star engine's jet far from the star",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "engine.jet_speed",
+        "range": null
+      },
+      {
+        "description": "push of a star engine's jet on its star",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "engine.jet_thrust",
+        "range": null
+      },
+      {
+        "description": "half the angle a star mirror spans, seen from its star",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "engine.mirror_half_angle",
+        "range": null
+      },
+      {
+        "description": "share of the light a star mirror sends straight back",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "engine.mirror_reflectance",
+        "range": null
+      },
+      {
+        "description": "push of a star mirror on its star",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "engine.mirror_thrust",
+        "range": null
+      },
+      {
+        "description": "most gas a star's light could lift off it each second",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "engine.most_mass_flow",
+        "range": null
+      },
+      {
+        "description": "light on the side a star mirror leaves open, over what it was",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "engine.open_side_brightening",
+        "range": null
+      },
+      {
+        "description": "gas a star engine takes from its star each second",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "engine.star_mass_flow",
+        "range": null
+      },
+      {
+        "description": "how fast an engine changes its star's speed",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "engine.star_push",
+        "range": null
+      },
+      {
+        "description": "push of an engine on its star",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "engine.star_thrust",
+        "range": null
+      },
+      {
+        "description": "how soon a steady push on a star stretches a round orbit",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "engine.stir_time",
+        "range": null
+      },
+      {
+        "description": "gas a star engine is set to throw each second",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "engine.wanted_mass_flow",
+        "range": null
+      },
+      {
         "description": "mass thrown out by an explosion",
         "dim": [
           0,
@@ -115940,6 +119807,34 @@
         "range": null
       },
       {
+        "description": "height above the middle of a galaxy's disc",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.height",
+        "range": null
+      },
+      {
+        "description": "how fast stars bob through a galaxy's disc",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.height_rate",
+        "range": null
+      },
+      {
         "description": "mass a galaxy's black hole gains for each kilogram of stars made",
         "dim": [
           0,
@@ -115965,6 +119860,20 @@
           0
         ],
         "id": "galaxy.hole_merger_meal",
+        "range": null
+      },
+      {
+        "description": "the middle of a star's swing in and out in its galaxy",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.home_radius",
         "range": null
       },
       {
@@ -116441,6 +120350,34 @@
           0
         ],
         "id": "galaxy.population_age",
+        "range": null
+      },
+      {
+        "description": "a galaxy's pull toward its disc, for each metre above it",
+        "dim": [
+          0,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.pull_rate_down",
+        "range": null
+      },
+      {
+        "description": "a galaxy's pull toward its axis, for each metre from it",
+        "dim": [
+          0,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.pull_rate_inward",
         "range": null
       },
       {
@@ -127738,6 +131675,34 @@
         "range": null
       },
       {
+        "description": "half a band's width where it crosses a star, over the star's radius",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shadow.half_width_ratio",
+        "range": null
+      },
+      {
+        "description": "how far a band passes from a star's middle, over the star's radius",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shadow.offset_ratio",
+        "range": null
+      },
+      {
         "description": "radius of a body in front of a world over the world's own radius",
         "dim": [
           0,
@@ -130768,6 +134733,20 @@
         "range": null
       },
       {
+        "description": "distance from a world's centre where a cable hangs weightless",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "station.balance_radius",
+        "range": null
+      },
+      {
         "description": "gravity at a spun hull's rim or a world's surface",
         "dim": [
           1,
@@ -130922,7 +134901,7 @@
         "range": null
       },
       {
-        "description": "how much a taper eases a tower's foot",
+        "description": "how much a taper eases what a tower's foot or a cable must bear",
         "dim": [
           0,
           0,
@@ -130933,6 +134912,20 @@
           0
         ],
         "id": "station.taper",
+        "range": null
+      },
+      {
+        "description": "radius of the world a cable hangs over",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "station.world_radius",
         "range": null
       },
       {
@@ -130961,6 +134954,48 @@
           0
         ],
         "id": "surface.across_wind_distance",
+        "range": null
+      },
+      {
+        "description": "height a wind lifts its air up a slope (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.air_climb",
+        "range": null
+      },
+      {
+        "description": "share of the water already in the air by which a sea gives it less, each second (1/s)",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.air_filling_rate",
+        "range": null
+      },
+      {
+        "description": "how full of water the air is, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.air_humidity",
         "range": null
       },
       {
@@ -131076,6 +135111,34 @@
         "range": null
       },
       {
+        "description": "evaporation from a whole band of latitude (kg/m²/s)",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.band_evaporation",
+        "range": null
+      },
+      {
+        "description": "rain on a whole band of latitude (kg/m²/s)",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.band_rain",
+        "range": null
+      },
+      {
         "description": "the thickness of the rock over the gap",
         "dim": [
           1,
@@ -131115,6 +135178,34 @@
           0
         ],
         "id": "surface.cold_ion_flux",
+        "range": null
+      },
+      {
+        "description": "water in the air at a place over what its band's own air would hold above that ground",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.column_fullness",
+        "range": null
+      },
+      {
+        "description": "water in the air over each square metre (kg/m²)",
+        "dim": [
+          -2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.column_water",
         "range": null
       },
       {
@@ -132042,6 +136133,20 @@
         "range": null
       },
       {
+        "description": "how fast air cools with height (K/m)",
+        "dim": [
+          -1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "surface.lapse_rate",
+        "range": null
+      },
+      {
         "description": "the heat it takes to boil off a kilogram",
         "dim": [
           2,
@@ -132193,48 +136298,6 @@
           0
         ],
         "id": "surface.mean_wind_speed",
-        "range": null
-      },
-      {
-        "description": "the air's water against what it took up off its band's sea",
-        "dim": [
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "id": "surface.moisture_carried",
-        "range": null
-      },
-      {
-        "description": "share of the air's water still in it",
-        "dim": [
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "id": "surface.moisture_kept_share",
-        "range": null
-      },
-      {
-        "description": "distance inland over which moisture blown off the sea falls to 1/e, with the land evaporating part of its rain again",
-        "dim": [
-          1,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "id": "surface.moisture_reach",
         "range": null
       },
       {
@@ -132434,6 +136497,20 @@
         "range": null
       },
       {
+        "description": "rain at a place (kg/m²/s)",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.rain_here",
+        "range": null
+      },
+      {
         "description": "how much rain falls, in metres a year",
         "dim": [
           0,
@@ -132462,31 +136539,17 @@
         "range": null
       },
       {
-        "description": "distance over which passing air rains out its water to 1/e, before the land gives any back",
+        "description": "rain added for each unit the air is fuller (kg/m²/s)",
         "dim": [
+          -2,
           1,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "id": "surface.rain_reach",
-        "range": null
-      },
-      {
-        "description": "share of the air's water that rains out over a stretch",
-        "dim": [
-          0,
-          0,
-          0,
+          -1,
           0,
           0,
           0,
           0
         ],
-        "id": "surface.rained_share",
+        "id": "surface.rain_steepness",
         "range": null
       },
       {
@@ -132585,6 +136648,20 @@
           0
         ],
         "id": "surface.renewal_power",
+        "range": null
+      },
+      {
+        "description": "how long water stays in a band's air before it rains, over how long it stays in the world's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.residence_ratio",
         "range": null
       },
       {
@@ -132756,6 +136833,20 @@
         "range": null
       },
       {
+        "description": "water a sea would give wholly dry air (kg/m²/s)",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.sea_giving",
+        "range": null
+      },
+      {
         "description": "the peak sensible heat flux into the air (W m-2)",
         "dim": [
           0,
@@ -132893,20 +136984,6 @@
           0
         ],
         "id": "surface.storm_rain",
-        "range": null
-      },
-      {
-        "description": "distance the air crosses",
-        "dim": [
-          1,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "id": "surface.stretch",
         "range": null
       },
       {
@@ -133159,6 +137236,34 @@
           0
         ],
         "id": "surface.valley_sediment",
+        "range": null
+      },
+      {
+        "description": "pressure of the vapour that fills the air at the ground (Pa)",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.vapour_pressure_full",
+        "range": null
+      },
+      {
+        "description": "wind at the height the water in the air rides at (m/s)",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.vapour_wind",
         "range": null
       },
       {
@@ -135630,6 +139735,66 @@
         "offset": 0.0,
         "scale": 1.0,
         "symbol": "kg m²/s"
+      },
+      {
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "kg_s",
+        "offset": 0.0,
+        "scale": 1.0,
+        "symbol": "kg/s"
+      },
+      {
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "n",
+        "offset": 0.0,
+        "scale": 1.0,
+        "symbol": "N"
+      },
+      {
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "j_kg",
+        "offset": 0.0,
+        "scale": 1.0,
+        "symbol": "J/kg"
+      },
+      {
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "hz",
+        "offset": 0.0,
+        "scale": 1.0,
+        "symbol": "Hz"
       }
     ]
   },
