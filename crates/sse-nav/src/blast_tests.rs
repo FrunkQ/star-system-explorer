@@ -1,4 +1,4 @@
-use crate::blast::{ask, scar, Blaster, Feet, Laws, Moment, Scar, Soil};
+use crate::blast::{ask, scar, Blaster, Damp, Feet, Laws, Moment, Scar, Soil};
 use crate::scenario::settings;
 
 /// Coming straight down from `from_m` at a speed that eases to `end_m_s` at the ground.
@@ -28,6 +28,7 @@ fn moon() -> Soil {
         sorted: 0.0,
         cohesion_n_m: 2.9e-4,
         repose_deg: 34.0,
+        damp: None,
     }
 }
 
@@ -135,6 +136,48 @@ fn a_ship_on_short_legs_is_stopped_by_the_ground_as_well() {
 }
 
 #[test]
+fn damp_ground_holds_a_heavy_ship_that_dry_sand_does_not() {
+    // The Kittiwake: 111 t on four feet a metre wide. On Earth's open ground it sank 0.95 m, all its soil bone dry.
+    let earth = |share, sorted| Soil {
+        gravity_m_s2: 9.81,
+        air_pressure_pa: 1.0e5,
+        air_density_kg_m3: 1.2,
+        grain_m: 1.0e-4,
+        threshold_m_s: Some(0.22),
+        sorted,
+        damp: Some(Damp {
+            share,
+            tension_n_m: 0.072,
+        }),
+        ..moon()
+    };
+    let b = Blaster {
+        feet: Some(Feet {
+            count: 4,
+            width_m: 1.0,
+            give_m: 0.18,
+        }),
+        ..apollo()
+    };
+    let sunk = |s: &Soil| {
+        let r = run(&b, s, &down(40.0, 1.0, 1.0e6), 890.0, 1.0e5, 3.0);
+        r.foot_m.unwrap()
+    };
+    let (dry, half, wet, dune) = (
+        sunk(&earth(0.0, 0.0)),
+        sunk(&earth(0.5, 0.0)),
+        sunk(&earth(1.0, 0.0)),
+        sunk(&earth(1.0, 1.0)),
+    );
+    println!("{dry} {half} {wet} {dune}");
+    // Damp ground bears it with a dent under the tenth of a foot's width at which ground gives way.
+    assert!(wet < 0.1, "{wet}");
+    assert!(wet < half && half < dry);
+    // Sand sorted by the wind has no fine gaps to hold liquid in: damp adds nothing there.
+    assert!((dune - sunk(&earth(0.0, 1.0))).abs() < 1e-9);
+}
+
+#[test]
 fn the_moon_bears_what_surveyor_3_found() {
     // Christensen et al. 1968: 20 to 60 kPa under a foot 20 to 30 cm wide, 2 to 5 cm down.
     let l = Laws::take().unwrap();
@@ -151,6 +194,7 @@ fn the_moon_bears_what_surveyor_3_found() {
             s.grain_density_kg_m3 * p.solid_share,
             s.gravity_m_s2,
             0.25,
+            0.0,
         ],
     )
     .unwrap();

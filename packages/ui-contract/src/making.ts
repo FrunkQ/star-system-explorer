@@ -14,6 +14,9 @@ import { PACK_FORMAT } from "./pack-check.ts";
 import { aboutOf } from "./pack-label.ts";
 import { builtOnFor } from "./push-goes.ts";
 
+/** Where things are made by hand: the Edit desk (the commands refuse elsewhere; a screen asks `shows(MAKING_ON, desk)`). */
+export const MAKING_ON: { desks: readonly ["build"] } = { desks: ["build"] };
+
 export type Doc = { [k: string]: Json };
 export interface Choice { value: string; word: string }
 
