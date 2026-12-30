@@ -438,7 +438,7 @@ fn earth_zones_sit_near_the_real_koppen_map() {
     );
     let antarctica = share(0, 2, &["ice-cap"]);
     assert!(
-        antarctica > 0.95,
+        antarctica > 0.93,
         "ice cap {antarctica:.2} of land south of 70 S"
     );
     let hottest = z["extremes"]

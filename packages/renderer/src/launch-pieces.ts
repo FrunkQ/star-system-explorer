@@ -59,13 +59,13 @@ export function launchPieces(roof: string, w: number, h: number, T: number, { ca
       const side = (a: number, b: number): P2 => (s > 0 ? [a, b] : [-b, -a]);
       taper([...side(t, w), -h, h], [...side(t, 0.87 * w), -0.94 * h, 0.94 * h], 0, T);
       // The brick that lines it, a coping along its edge, and the seams of the hardstand.
-      box(...side(t - 0.35, t), -0.97 * h, 0.97 * h, 0, T, "trim");
-      box(...side(t - 0.5, t + 0.9), -0.94 * h, 0.94 * h, T, T + 0.25, "trim");
-      for (const k of [-0.62, -0.31, 0, 0.31, 0.62]) box(...side(t + 0.9, 0.86 * w), k * h - 0.12, k * h + 0.12, T, T + 0.06, "dark");
-      box(...side(0.52 * w - 0.12, 0.52 * w + 0.12), -0.93 * h, 0.93 * h, T, T + 0.06, "dark");
-      box(...side(0.855 * w, 0.87 * w), -0.94 * h, 0.94 * h, T, T + 0.5);
+      box(...side(t - 0.35, t + 0.1), -0.97 * h, 0.97 * h, 0, T - 0.1, "trim");
+      box(...side(t - 0.5, t + 0.9), -0.935 * h, 0.935 * h, T - 0.15, T + 0.25, "trim");
+      for (const k of [-0.62, -0.31, 0, 0.31, 0.62]) box(...side(t + 0.9, 0.86 * w), k * h - 0.12, k * h + 0.12, T - 0.1, T + 0.06, "dark");
+      box(...side(0.52 * w - 0.12, 0.52 * w + 0.12), -0.93 * h, 0.93 * h, T - 0.1, T + 0.06, "dark");
+      box(...side(0.855 * w, 0.87 * w), -0.94 * h, 0.94 * h, T - 0.05, T + 0.5);
     }
-    box(-t, t, -h, h, 0, 0.12, "dark");
+    box(-t - 0.2, t + 0.2, -h, h, 0, 0.12, "dark");
     taper([-0.92 * t, 0.92 * t, -0.2 * h, 0.2 * h], [-0.92 * t, 0.92 * t, -0.012 * h, 0.012 * h], 0.1, 0.86 * T, "trim");
     return;
   }
@@ -87,7 +87,7 @@ export function launchPieces(roof: string, w: number, h: number, T: number, { ca
     // Doors and plating joints on its sides.
     for (const s of [-1, 1]) {
       for (let k = -5; k <= 5; k++) box(...((s > 0 ? [w, w + 0.06] : [-w - 0.06, -w]) as P2), (k / 5.5) * h - 0.08, (k / 5.5) * h + 0.08, lo + 0.5 * u, T - 0.45 * u, "trim");
-      if (u === 1) for (const k of [-0.55, 0.12, 0.62]) box(...((s > 0 ? [w, w + 0.09] : [-w - 0.09, -w]) as P2), k * h - 0.6, k * h + 0.6, lo + 0.7, lo + 2.8, "dark");
+      if (u === 1) for (const k of [-0.55, 0.12, 0.62]) box(...((s > 0 ? [w - 0.05, w + 0.09] : [-w - 0.09, -w + 0.05]) as P2), k * h - 0.6, k * h + 0.6, lo + 0.7, lo + 2.8, "dark");
       for (let k = -3; k <= 3; k++) box((k / 3.5) * w - 0.08, (k / 3.5) * w + 0.08, ...((s > 0 ? [h, h + 0.06] : [-h - 0.06, -h]) as P2), lo + 0.5 * u, T - 0.45 * u, "trim");
     }
     // The hole's lining, burnt black.
@@ -126,7 +126,7 @@ export function launchPieces(roof: string, w: number, h: number, T: number, { ca
     for (let k = 0; k < n; k++) {
       const [x0, x1] = [k * each, (k + 1) * each];
       // A floor with a beam round it, and one long brace each way on every open side.
-      box(-w, w, -h, h, x1 - 0.18, x1, "trim");
+      box(-w + 0.03, w - 0.03, -h + 0.03, h - 0.03, x1 - 0.18, x1, "trim");
       for (const s of [-1, 1]) {
         box(...((s > 0 ? [w - 2 * thin, w] : [-w, -w + 2 * thin]) as P2), -h, h, x1 - 0.5, x1 + 0.02);
         box(-w, w, ...((s > 0 ? [h - 2 * thin, h] : [-h, -h + 2 * thin]) as P2), x1 - 0.5, x1 + 0.02);
@@ -138,11 +138,11 @@ export function launchPieces(roof: string, w: number, h: number, T: number, { ca
       }
       if (clad) {
         // Walls on the sides the weather and the flame come from, a seam at each floor, and lit windows on the stair.
-        for (const s of [-1, 1]) box(...((s > 0 ? [w - 0.05, w + 0.08] : [-w - 0.08, -w + 0.05]) as P2), -h, 0.35 * h, x0 + 0.15, x1 - 0.1);
-        box(-w, -0.2 * w, -h - 0.08, -h + 0.05, x0 + 0.15, x1 - 0.1);
-        box(0.55 * w, w, -h - 0.1, -h + 0.05, x0 + 0.3 * each, x0 + 0.65 * each, "dark");
+        for (const s of [-1, 1]) box(...((s > 0 ? [w - 0.05, w + 0.08] : [-w - 0.08, -w + 0.05]) as P2), -h - 0.03, 0.35 * h, x0 + 0.15, x1 - 0.1);
+        box(-w - 0.03, -0.2 * w, -h - 0.08, -h + 0.05, x0 + 0.15, x1 - 0.1);
+        box(0.55 * w, w - 0.03, -h - 0.1, -h + 0.05, x0 + 0.3 * each, x0 + 0.65 * each, "dark");
       }
-      for (const up of [0.55, 1.1]) if (x1 + up < T + 1.2) for (const s of [-1, 1]) (box(s * w - 0.04, s * w + 0.04, -h, h, x1 + up - 0.04, x1 + up + 0.04, "trim"), box(-w, w, s * h - 0.04, s * h + 0.04, x1 + up - 0.04, x1 + up + 0.04, "trim"));
+      for (const up of [0.55, 1.1]) if (x1 + up < T + 1.2) for (const s of [-1, 1]) (box(s * w - 0.04, s * w + 0.04, -h - 0.06, h + 0.06, x1 + up - 0.04, x1 + up + 0.04, "trim"), box(-w - 0.06, w + 0.06, s * h - 0.04, s * h + 0.04, x1 + up - 0.04, x1 + up + 0.04, "trim"));
       // A flight of stairs, the other way about on each floor.
       const [from, goes] = k % 2 ? [0.7 * h, -1.2 * h] : [-0.5 * h, 1.2 * h];
       box(0.55 * w, 0.8 * w, from - 0.35, from, x0, x1 - 0.18, "trim", [0, goes]);
@@ -167,7 +167,7 @@ export function launchPieces(roof: string, w: number, h: number, T: number, { ca
         box(s * y - 0.08, s * y + 0.08, (k % 2 ? b : a) - 0.08, (k % 2 ? b : a) + 0.08, 0.62 * T + 0.3, 0.62 * T + deep, undefined, [0, k % 2 ? a - b : b - a]);
       }
     }
-    box(-0.8 * w, 0.8 * w, 0.55 * back, back, 0.62 * T - 0.4, 0.62 * T + deep, "dark");
+    box(-0.8 * w, 0.8 * w, 0.55 * back, back + 0.05, 0.62 * T - 0.4, 0.62 * T + deep + 0.05, "dark");
     box(-0.6 * w, 0.6 * w, -0.4 * w, 0.4 * w, 0.62 * T + deep, T);
     can(0, -0.7 * arm, 0.5 * T, 0.62 * T, 0.12, 0.12, "dark", 6);
     return;
@@ -177,7 +177,7 @@ export function launchPieces(roof: string, w: number, h: number, T: number, { ca
     // A walkway in a frame from the tower's face (north) to the rocket's skin, with a cuff at its tip and its hoses hung under.
     const half = Math.min(1.5, 0.16 * h);
     const c = Math.max(0.07, 0.05 * T);
-    box(-half, half, -0.94 * h, h, 0, 0.12, "trim");
+    box(-half, half, -0.94 * h, h - 0.02, 0.02, 0.12, "trim");
     for (const y of [-half, half]) {
       for (const x of [0.06, T - c]) box(y - c, y + c, -0.94 * h, h, x, x + 2 * c);
       const n = Math.max(3, Math.round((1.9 * h) / Math.max(1.6, T)));
@@ -187,7 +187,7 @@ export function launchPieces(roof: string, w: number, h: number, T: number, { ca
         if (k < n) box(y - 0.5 * c, y + 0.5 * c, z - 0.5 * c, z + 0.5 * c, 0.1, T - 0.1, undefined, [0, -(1.94 * h) / n]);
       }
     }
-    box(-1.25 * half, 1.25 * half, -h, -0.9 * h, -0.12 * T, 1.05 * T, "light");
+    box(-1.25 * half, 1.25 * half, -h, -0.9 * h, -0.12 * T, 1.12 * T, "light");
     for (const y of [-0.55, 0, 0.55]) pipe("z", -0.9 * h, h, y * half, -0.16, 0.13, y ? "dark" : "light");
     return;
   }
@@ -235,7 +235,7 @@ export function launchPieces(roof: string, w: number, h: number, T: number, { ca
       for (const x of [0.06, 0.48, 0.88]) {
         box(...side(inside + 0.25 * t, w - 0.1 * t), -h, 0.8 * h, x * T, (x + 0.06) * T);
         // A roller each side of the tower's post.
-        box(...side(inside - 0.02 * t, inside + 0.3 * t), -0.86 * h, -0.8 * h, x * T, (x + 0.08) * T, "dark");
+        box(...side(inside - 0.02 * t, inside + 0.3 * t), -0.86 * h, -0.8 * h, x * T - 0.04, (x + 0.08) * T, "dark");
       }
       for (const [a, b] of [[0.12, 0.48], [0.54, 0.88]] as const) box(...side(inside + 0.4 * t, inside + 0.7 * t), -0.8 * h, -0.8 * h + 0.4 * t, a * T, b * T, undefined, [0, 1.45 * h]);
       // The hinge pin, and the ram that swings the arm.
@@ -269,7 +269,7 @@ export function launchPieces(roof: string, w: number, h: number, T: number, { ca
       }
       box(y - c, y + c, -h, -h + 1.4 * c, low(-h), top);
       box(s > 0 ? w - 2.2 * c : -w, s > 0 ? w : -w + 2.2 * c, -h, 0.45 * h, top, T, "light");
-      for (let k = 0; k < 8; k++) box(y - 0.5 * c, y + 0.5 * c, -0.95 * h + (k / 8) * 1.4 * h, -0.95 * h + (k / 8) * 1.4 * h + 0.7 * c, top - 3.2 * c, top, "dark");
+      for (let k = 0; k < 8; k++) box(y - 0.5 * c, y + 0.5 * c, -0.95 * h + (k / 8) * 1.4 * h, -0.95 * h + (k / 8) * 1.4 * h + 0.7 * c, top - 3.2 * c, top - 0.04, "dark");
     }
     for (let k = 0; k <= n; k++) {
       const z = Math.min(h - 0.6 * c, Math.max(-h + 0.6 * c, h - (k / n) * 2 * h));
@@ -285,7 +285,8 @@ export function launchPieces(roof: string, w: number, h: number, T: number, { ca
   for (let i = 0; i < sides; i++) {
     const a = (2 * Math.PI * (i + 0.5)) / sides;
     const [cy, cz, half] = [((ri + ro) / 2) * Math.cos(a), ((ri + ro) / 2) * Math.sin(a), (ro - ri) / 2 + 0.05];
-    can(cy, cz, T - lip, T, half, half, i % 5 ? undefined : "trim", 8);
+    const proud = i % 5 ? 0 : -0.03;
+    can(cy, cz, T - lip - proud, T + proud, half, half, proud ? "trim" : undefined, 8);
   }
   for (let i = 0; i < 6; i++) {
     const a = (Math.PI * i) / 3;

@@ -1343,18 +1343,26 @@
   },
   {
    "id": "sse.surface.air_mass_reach",
-   "version": "1.0.0",
+   "version": "2.0.0",
    "cost": "trivial",
    "inputs": [
     {
      "port": "wind_speed_10m",
      "letter": "u"
+    },
+    {
+     "port": "air_stirring",
+     "letter": "K"
     }
    ],
    "outputs": [
     {
-     "port": "air_mass_reach",
-     "letter": "L"
+     "port": "reach_east",
+     "letter": "E"
+    },
+    {
+     "port": "reach_west",
+     "letter": "Wt"
     }
    ],
    "params": [
@@ -1373,15 +1381,20 @@
     "McKinnon, K. A., Stine, A. and Huybers, P. 2013, Journal of Climate 26, 7852: the time air parcels have spent over land and over ocean, weighted back along their paths, explains 84% of the extratropical annual cycle's variance; an energy balance with land and ocean and an advecting atmosphere reproduces it. doi:10.1175/JCLI-D-13-00021.1",
     "Kanno, Y., Yamamoto, A. et al. 2026, Journal of Climate, Wintertime marine cold air outbreaks over the northwest Pacific: Lagrangian climatology and downstream impacts; the most pronounced air-mass transformation occurs within 2 to 3 days of the air first meeting the ocean. doi:10.1175/JCLI-D-25-0620.1"
    ],
-   "shown": "L = |u| τ",
+   "shown": "L = τ (√(u² + 4K/τ) ± u) / 2",
    "equation": {
-    "name": "How far the wind carries air before the ground below remakes it",
-    "formula": "L = abs(u) * tau",
+    "name": "How far air is carried before the ground below remakes it",
+    "formula": "r = sqrt(u ^ 2 + 4 * K / tau)\nE = tau * (r + u) / 2\nWt = tau * (r - u) / 2",
     "inputs": {
      "u": {
       "kind": "weather.wind_speed_10m",
       "unit": "m/s",
-      "name": "prevailing wind near the ground"
+      "name": "prevailing wind near the ground, toward the east"
+     },
+     "K": {
+      "kind": "climate.air_stirring",
+      "unit": "m2 s-1",
+      "name": "how readily storms stir the air sideways"
      },
      "tau": {
       "kind": "model.air_mass_time",
@@ -1390,10 +1403,15 @@
      }
     },
     "outputs": {
-     "L": {
+     "E": {
       "kind": "surface.air_mass_reach",
       "unit": "m",
-      "name": "distance downwind over which air takes on the ground's temperature"
+      "name": "distance east of a coast over which air keeps the nature of the ground it left"
+     },
+     "Wt": {
+      "kind": "surface.air_mass_reach",
+      "unit": "m",
+      "name": "the same distance west of a coast"
      }
     },
     "source": {
@@ -1402,24 +1420,30 @@
      "where": "a place's temperature mixes its land and ocean end members by how long its air has been over each"
     },
     "explain": {
-     "curious": "Air coming off the sea keeps the sea's mild temperature for a while after it crosses the coast, and air coming off a frozen continent keeps its cold out over the sea. That is why west coasts in the westerlies are mild and east coasts are bitter.",
-     "science": "Air carried by the band's prevailing wind relaxes to the ground beneath with one e-folding time; the share of a place's air that has come over land weights the climate's land and sea temperatures there. One time for every world."
+     "curious": "Air coming off the sea keeps the sea's mild temperature for a while after it crosses the coast, and air coming off a frozen continent keeps its cold out over the sea. The wind carries it one way, and storms stir it both ways, so no place is out of the sea's reach only because its winds are light.",
+     "science": "The share c of the air that has come over land obeys u ∂c/∂x − K ∇²c = (ground − c) / τ. Past a coast it fades exponentially, over the longer length downwind and the shorter one upwind. Their product is K τ and their difference u τ. With no stirring the first is |u| τ and the second nothing. One time τ for every world."
     },
     "examples": [
      {
-      "u": 10.0,
+      "u": 3.0,
+      "K": 0.0,
       "tau": 216000.0,
-      "L": 2160000.0
-     },
-     {
-      "u": -5.0,
-      "tau": 216000.0,
-      "L": 1080000.0
+      "E": 648000.0,
+      "Wt": 0.0
      },
      {
       "u": 0.0,
+      "K": 1800000.0,
       "tau": 216000.0,
-      "L": 0.0
+      "E": 623538.2907247959,
+      "Wt": 623538.2907247959
+     },
+     {
+      "u": -5.0,
+      "K": 1800000.0,
+      "tau": 216000.0,
+      "E": 284863.6250920512,
+      "Wt": 1364863.6250920512
      }
     ]
    }
@@ -7790,70 +7814,6 @@
       "z": 5000.0,
       "T": 90.0,
       "p": 0.000829368816061399
-     }
-    ]
-   }
-  },
-  {
-   "id": "sse.surface.air_memory",
-   "version": "1.0.0",
-   "cost": "trivial",
-   "inputs": [
-    {
-     "port": "crossed",
-     "letter": "x"
-    },
-    {
-     "port": "reach",
-     "letter": "L"
-    }
-   ],
-   "outputs": [
-    {
-     "port": "kept",
-     "letter": "a"
-    }
-   ],
-   "references": [
-    "McKinnon, K. A., Stine, A. R. and Huybers, P. 2013, Journal of Climate 26, 7852: the spatial structure of the annual cycle in surface temperature. doi:10.1175/JCLI-D-13-00021.1"
-   ],
-   "shown": "a = e^(−x/L)",
-   "equation": {
-    "name": "How much air remembers of where it came from",
-    "formula": "a = if L > 0 then exp(-x / L) else 0",
-    "inputs": {
-     "x": {
-      "kind": "surface.cell_width",
-      "unit": "m",
-      "name": "how far the air has gone over this ground"
-     },
-     "L": {
-      "kind": "surface.air_reach",
-      "unit": "m",
-      "name": "how far it goes before it takes on the ground beneath"
-     }
-    },
-    "outputs": {
-     "a": {
-      "kind": "surface.kept_share",
-      "unit": "1",
-      "name": "how much of its old nature it keeps, 0 to 1"
-     }
-    },
-    "source": {
-     "text": "McKinnon, K. A., Stine, A. R. and Huybers, P. 2013, Journal of Climate 26, 7852: the spatial structure of the annual cycle in surface temperature",
-     "doi": "10.1175/JCLI-D-13-00021.1",
-     "where": "air takes on the nature of the land or sea it crosses"
-    },
-    "explain": {
-     "curious": "A sea breeze keeps a coast mild, but a thousand kilometres inland the sea is forgotten. That is why Siberia freezes and Ireland does not.",
-     "science": "The memory fades exponentially with the distance crossed."
-    },
-    "examples": [
-     {
-      "x": 100000.0,
-      "L": 500000.0,
-      "a": 0.8187307530779818
      }
     ]
    }

@@ -344,7 +344,7 @@ pub fn components(
     let laws = Laws::held();
     let mut out = vec![];
     for mb in members {
-        let stars0 = crate::feed::state_at(&mb.galaxy, mb.stopped()).stars;
+        let stars0 = mb.galaxy.now.stars;
         let total = stars0 * mb.fate.leaving.iter().map(|l| l.share).sum::<f64>();
         if total < rp.min_stars_msun {
             continue;
@@ -382,7 +382,7 @@ pub fn components(
             prograde: f.passes.last().map_or(0.0, |p| p.prograde),
             lost,
             batches,
-            births: births_of(mb, gp, rings, rp, seed, mb.stopped()),
+            births: births_of(mb, gp, rings, rp, seed),
         });
     }
     out
@@ -439,12 +439,11 @@ pub fn satellites(
         if f.track.is_empty() {
             continue;
         }
-        let stop = mb.stopped();
-        let mut births = births_of(mb, gp, rings, rp, seed, stop);
+        let mut births = births_of(mb, gp, rings, rp, seed);
         if births.iter().map(|b| b.stars).sum::<f64>() < rp.min_stars_msun {
             births.clear();
         }
-        let half_kpc = 1.68 * crate::feed::state_at(&mb.galaxy, stop).disc_kpc.max(0.01);
+        let half_kpc = 1.68 * mb.galaxy.now.disc_kpc.max(0.01);
         out.push(Satellite {
             from: mb.progenitor.address.clone(),
             fate: f.clone(),
@@ -464,8 +463,8 @@ fn births_of(
     rings: &RingParams,
     rp: &RemainsParams,
     seed: Seed,
-    stop: f64,
 ) -> Vec<Birth> {
+    let stop = mb.ends();
     let addr: Address = match mb.progenitor.address.parse() {
         Ok(a) => a,
         Err(_) => return vec![],

@@ -12,7 +12,7 @@ use sse_core::math as m;
 use sse_core::sheet::{PC, YR_JULIAN};
 use sse_physics::Law;
 
-const KPC: f64 = 1.0e3 * PC;
+pub(crate) const KPC: f64 = 1.0e3 * PC;
 const KMS: f64 = 1.0e3;
 const GYR: f64 = 1.0e9 * YR_JULIAN;
 
@@ -54,6 +54,8 @@ pub(crate) struct Laws {
     gorges: Law,
     merger: Law,
     stirring: Law,
+    held: Law,
+    hot_edge: Law,
     sun: f64,
 }
 
@@ -82,6 +84,8 @@ impl Laws {
             gorges: law("sse.galaxy.hole_gorges"),
             merger: law("sse.galaxy.merger_burst"),
             stirring: law("sse.galaxy.metal_stirring"),
+            held: law("sse.galaxy.gas_held"),
+            hot_edge: law("sse.galaxy.hot_gas_edge"),
             sun: sse_physics::constant_or_base("M_sun").expect("the sheet has M_sun"),
         }
     }
@@ -253,6 +257,57 @@ impl Laws {
         out.iter().map(|k| k * GYR / (KPC * KPC)).collect()
     }
 
+    /// The push that blows the gas off each place of a disc, by the gas and
+    /// all it holds (solar masses a square parsec), in M☉/kpc³ (kpc/Gyr)².
+    pub fn holds(&self, gas: &[f64], all: &[f64]) -> Vec<f64> {
+        let column = self.sun / (PC * PC);
+        let si = |x: &[f64]| x.iter().map(|x| x * column).collect::<Vec<f64>>();
+        let mut out = vec![0.0; gas.len()];
+        self.held
+            .run_many(&[&si(gas), &si(all)], &mut out)
+            .unwrap_or_else(|e| panic!("{e}"));
+        let one = self.sun / (KPC * GYR * GYR);
+        out.iter().map(|p| p / one).collect()
+    }
+
+    /// The share of a companion's `gas` solar masses of hot gas, reaching
+    /// `reach` kpc out in a halo of `speed` km/s, that is still there after
+    /// `span` Gyr of what its orbit does to it.
+    pub fn hot_gas_left(
+        &self,
+        reach: f64,
+        gas: f64,
+        speed: f64,
+        span: f64,
+        by: &[crate::infall::Push],
+    ) -> f64 {
+        let calm = (0.0_f64, f64::INFINITY, 1.0_f64);
+        let (wind, tide, stays) = by.iter().fold(calm, |(w, r, s), p| {
+            (w.max(p.wind), r.min(p.reach), s * (1.0 - p.gone))
+        });
+        if gas <= 0.0 || reach <= 0.0 {
+            return 1.0;
+        }
+        // Isothermal, so what lies inside a radius goes as the radius.
+        let mut left = 1.0 - (1.0 - tide / reach).max(0.0) * (1.0 - stays);
+        if wind > 0.0 {
+            let one = self.sun / (KPC * GYR * GYR);
+            let ins = [
+                gas * self.sun,
+                reach * KPC,
+                speed.max(1.0) * KMS,
+                wind * one,
+            ];
+            let mut out = [0.0; 2];
+            self.hot_edge
+                .run_into(&ins, &mut out)
+                .unwrap_or_else(|e| panic!("{e}"));
+            let [edge, time] = [out[0] / KPC, out[1] / GYR];
+            left *= 1.0 - (1.0 - edge / reach).max(0.0) * (span / time.max(1.0e-9)).min(1.0);
+        }
+        left
+    }
+
     /// How much gas turns per mass once it has cooled out of hot gas that
     /// turns `hot` per mass.
     pub fn cools(&self, hot: f64) -> f64 {
@@ -372,6 +427,24 @@ pub(crate) struct Left {
     pub turn: f64,
 }
 
+/// What an orbit took from a companion's gas in one step: the share gone from
+/// each bin of turning, where all circle at `speed` km/s.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Taken {
+    pub step: usize,
+    speed: f64,
+    share: [f64; BINS],
+}
+
+impl Taken {
+    /// The share gone `kpc` out.
+    // plumbing: finds the bin.
+    pub fn at(&self, kpc: f64) -> f64 {
+        let place = m::ln((kpc * self.speed / LEAST).max(1.0)) / m::ln(MOST / LEAST);
+        self.share[((place * BINS as f64) as usize).min(BINS - 1)]
+    }
+}
+
 pub(crate) struct Gas {
     msun: [f64; BINS],
     /// What winds threw out, not yet back.
@@ -467,6 +540,34 @@ impl Gas {
             }
         }
         [made, lifted]
+    }
+
+    /// The orbit pulls at the gas: each bin goes whole where the wind beats
+    /// the disc's hold on it, and bit by bit where it lies out of reach. Says
+    /// what was taken from where, and how much in all.
+    pub fn pushed(&mut self, speed: f64, step: usize, by: &[crate::infall::Push]) -> (Taken, f64) {
+        let kpc = 1.0 / speed.max(1.0);
+        let pc2 = |i: usize| {
+            let (a, b) = (self.edges[i] * kpc, self.edges[i + 1] * kpc);
+            m::PI * (b * b - a * a) * 1.0e6
+        };
+        let gas: [f64; BINS] = core::array::from_fn(|i| self.msun[i] / pc2(i));
+        let all: [f64; BINS] = core::array::from_fn(|i| gas[i] + self.stars[i] / pc2(i));
+        let holds = self.laws.holds(&gas, &all);
+        let wind = by.iter().map(|p| p.wind).fold(0.0, f64::max);
+        let share: [f64; BINS] = core::array::from_fn(|i| {
+            if wind > holds[i] {
+                return 1.0;
+            }
+            let out = by.iter().filter(|p| self.mid[i] * kpc > p.reach);
+            1.0 - out.map(|p| 1.0 - p.gone).product::<f64>()
+        });
+        let mut msun = 0.0;
+        for (gas, share) in self.msun.iter_mut().zip(share) {
+            msun += *gas * share;
+            *gas *= 1.0 - share;
+        }
+        (Taken { step, speed, share }, msun)
     }
 
     /// Winds push hot gas out of the halo.

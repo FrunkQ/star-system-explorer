@@ -33,6 +33,7 @@
   import { besideOf, CraftFaces, craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, type CraftHere, carried } from "./crafts.ts";
   import { docksDrawn, formAnchor, formDrawn, formLines, formMiddle, formShapes, hasHull, HULL_NEAR, lightAfter, NO_FORMS, type FormHere, type FormMiddle, type FormPlace } from "./forms.ts";
   import { bandLines, CENTRE_DRAWN, hasChildren, layout, layoutReal, placedBodies, restOfSystem, shellDots, type Band3D, type Body3D, openSpace } from "./bodies.ts";
+  import { keepFigures, keepWorn, mayBeSeen, type Figure, type Worn } from "./worn.ts";
 
   let {
     wire = null,
@@ -1260,11 +1261,31 @@
     }
     return out;
   }
+  // The worlds' pictures as the scene reads them (worn.ts): the same objects until something it draws has changed.
+  let keptFigures: ReadonlyMap<string, Figure> | null = null;
+  const figures = $derived((keptFigures = keepFigures(keptFigures, airs)));
+  let keptWorn: Worn<NonNullable<ReturnType<typeof surfaces.get>>, NonNullable<ReturnType<typeof airs.get>>> | null = null;
+  const worn = $derived.by(() => {
+    // Only in visible light does a world wear them; by its heat or in X-rays it is a ball of one shade.
+    const whole: string[] = [];
+    const shapes: string[] = [];
+    // The world a craft stands by lights it with its colour, in every band.
+    const spots = crafts.length && centreId ? [centreId] : [];
+    if (isTrue && lay) {
+      const { f } = basis(cam.eye, cam.look, cam.roll);
+      const see = (to: string[], id: string, rel: Vec3, radius: number) => mayBeSeen(rel, radius, f, cam.fovY, cam.width / cam.height) && to.push(id);
+      const lit = trueBand === "visible" && !mag;
+      const drawn = lit ? whole : shapes;
+      for (const b of shown) see(drawn, b.id, relOf(b.id), sizeOf(b, b === lay.centre));
+      for (const [id, q] of restDrawn) if (lit || q.disc_px >= REST_SPOT_PX) see(q.disc_px < REST_SPOT_PX ? spots : drawn, id, q.rel, q.radius);
+    }
+    return (keptWorn = keepWorn(keptWorn, surfaces, airs, { whole, shapes, spots }));
+  });
   // The axes a world's globe is drawn turned to, as the items below give them to the drawing (gpu.ts): its spin frame;
   // else its pole when it is drawn flattened or stretched along it; else unturned. Its ground's tiles are on these.
   function ownAxes(b: (typeof bodies)[number]): Axes {
     if (b.axes) return spinFrame(b.axes);
-    const a = airs.get(b.id);
+    const a = figures.get(b.id);
     // A locked moon is turned long axis to its host (P10b), unless it has its own figure (as true-body.ts).
     if (a?.stretch && b.parent && !b.small && !b.figure) return towardBasis(poleOf(b.tilt_rad), towardHost(b.id, b.parent));
     return globeAxes(null, a?.flatten ? poleOf(b.tilt_rad) : null);
@@ -1913,7 +1934,7 @@
     const camera: StageCamera = { forward: f, up: u, fovY: cam.fovY, near: nearPlane, centre };
     if (isTrue) {
       // True: worlds in their own surfaces, a world not read yet plain and faint; only the selected orbit drawn.
-      const tex = (b: Body3D) => surfaces.get(b.id);
+      const tex = (b: Body3D) => worn.surfaces.get(b.id);
       halo = null;
       companionHalos = new Map();
       // Shadows and eclipses (renderer eclipse.ts): every body where it really is, each world's casters turned onto
@@ -1959,7 +1980,7 @@
           const visible = emit === undefined && !isStar;
           const pf = visible ? plumes.get(b.id) : undefined;
           const toLight = lightOf(b);
-          const a = airs.get(b.id);
+          const a = worn.airs.get(b.id);
           const look = trueFace({ key: b.id, star: isStar, colour: isStar ? (b.parent === null && starColour) || colour(b) : faint, ...(b.radius_m ? { radius_m: b.radius_m } : {}), ...(a?.ground && a.clouds ? { surface: a.ground, clouds: a.clouds, cloudsNext: a.cloudsNext ?? null, cloudsAt_s: pictureT } : t ? { surface: t, ...(!ROLL_OFF && a?.flow && a.faceAt_s !== undefined && epoch_s !== undefined && epoch_s + pictureT !== a.faceAt_s ? { roll: { flow: a.flow, since_s: Math.max(-GIANT_ROLL_CAP_S, Math.min(GIANT_ROLL_CAP_S, epoch_s + pictureT - a.faceAt_s)) } } : {}) } : {}), ...(a?.air && emit === undefined ? { air: a.air } : {}), ...(a?.flatten ? { flatten: a.flatten } : {}), ...(a?.stretch && b.parent ? { stretch: a.stretch, toward: towardHost(b.id, b.parent) } : {}), ...(b.rings && emit === undefined ? { rings: b.rings, ...(b.ring_kernel ? { ring_kernel: b.ring_kernel } : {}) } : {}), pole: b.axes ? b.axes[1] : poleOf(b.tilt_rad), ...(face ? { face } : {}), ...(visible && b.t_k ? { heat: { t_k: b.t_k, star: daylightOf(b) } } : {}), ...(pf && b.radius_m ? { plumes: { facts: pf, toLight, toEye: neg(relOf(b.id)) } } : {}), ...(b.small ? { figure: b.small.figure } : b.figure ? { figure: b.figure } : {}), ...(visible && !mag ? { aurora: auroraOf(b) } : {}) });
           const shade = emit === undefined && !isStar ? shadeOf(b) : null;
           // GP5: a star drawn out by its partner is drawn as its shape, to the pair's own scale (its size against the
@@ -2066,7 +2087,7 @@
     const b = centreBody;
     const here = b?.radius_m && perM > 0 ? crafts.filter((c) => c.with === b.id && c.model) : [];
     if (!b || !here.length) return undefined;
-    const m = surfaces.get(b.id)?.mean;
+    const m = worn.surfaces.get(b.id)?.mean;
     const albedo: Vec3 = m ? [linear255(m[0]), linear255(m[1]), linear255(m[2])] : [0.3, 0.3, 0.3];
     const star = byId(root);
     const away = Math.hypot(...(ships?.now.ships.find((x) => x.construct === here[0]!.id)?.r_m ?? [0, 0, 0]));

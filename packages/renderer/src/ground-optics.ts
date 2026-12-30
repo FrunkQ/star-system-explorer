@@ -6,7 +6,7 @@
 // Space weathering darkens and reddens soil (nanophase iron, Hapke 2001): blend in log space, so a mature fraction m
 // gives fresh^(1-m) * mature^m, the same as fresh * (mature/fresh)^m.
 import type { SurfaceTile } from "../../ui-contract/src/index.ts";
-import { bareColour, dustyFrostAt, frostAt, softenGround, SURFACE_MATERIALS as MATERIALS, SURFACE_COVERS as COVERS } from "../../ui-contract/src/index.ts";
+import { bareColour, drain, dustyFrostAt, frostAt, softenGroundSteps, SURFACE_MATERIALS as MATERIALS, SURFACE_COVERS as COVERS } from "../../ui-contract/src/index.ts";
 import type { StainHue } from "./stain-look.ts";
 import ROWS from "./ground-rows.json" with { type: "json" };
 import { GRAIN_UM, grainAlbedo, indexAt, indexTableOf, layerReflectance } from "./sheet-optics.ts";
@@ -207,16 +207,23 @@ export function landTone(wet: number, mantle: number): number {
  * colour's linear value, so True's physical lighting shows the ground as dark as the kernel says it is.
  */
 export function withGround(tiles: readonly SurfaceTile[], o: GroundOptics, stains: readonly StainHue[] = []): SurfaceTile[] {
+  return drain(withGroundSteps(tiles, o, stains));
+}
+
+/** `withGround` a row a step. */
+export function* withGroundSteps(tiles: readonly SurfaceTile[], o: GroundOptics, stains: readonly StainHue[] = []): Generator<void, SurfaceTile[], void> {
   // Then softened over its neighbours (natural outlines, ui-contract softenGround), so ground colour has no square patches.
   // The snow is drawn at the kernel's own albedo for it (IC2), so a frosted place is as bright as the kernel says.
   const clean = cleanSnowAlbedo(tiles);
   // IC4: where the air carries dust, the frost brings it down and takes its colour too.
   const dust = airDust(stains);
   const frost = clean === undefined ? undefined : dust ? dustyFrostAt(clean, dust) : frostAt(clean);
-  return tiles.map((t) => {
-    const g = softenGround(withRows(t, o, clean, landUnderSea(t.address)));
-    return frost && t.snow?.length ? { ...g, frost_rgb: frost } : g;
-  });
+  const out: SurfaceTile[] = [];
+  for (const t of tiles) {
+    const g = yield* softenGroundSteps(yield* withRows(t, o, clean, landUnderSea(t.address)));
+    out.push(frost && t.snow?.length ? { ...g, frost_rgb: frost } : g);
+  }
+  return out;
 }
 
 /** IC4: the reflectance of the dust a world's air carries: its stain the air lays on the ground's dust mantle (PQ19), where that has been measured. */
@@ -247,11 +254,12 @@ export function groundUnderSnow(a: number, f: number, clean: number | undefined)
   return Math.max(0, (a - f * clean) / (1 - f));
 }
 
-function withRows(t: SurfaceTile, o: GroundOptics, clean?: number, land = false): SurfaceTile {
+function* withRows(t: SurfaceTile, o: GroundOptics, clean?: number, land = false): Generator<void, SurfaceTile, void> {
   const n = t.material.length;
   const rgb = new Float32Array(n * 3).fill(NaN);
   let any = false;
   for (let i = 0; i < n; i++) {
+    if (i % t.samples === 0) yield;
     // Bare ground, and the ground under snow or frost that does not hide it all (PQ15c: the picture fades between them).
     const cover = COVERS[t.cover[i]!] ?? "none";
     const under = cover === "ice" && (t.snow?.[i] ?? 0) > 0 && t.snow![i]! < 255;

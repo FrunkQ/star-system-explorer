@@ -508,15 +508,20 @@ pub struct CurrentLine {
     /// `gyre-<n>-<basin>`: the gyre (south to north) and the basin along
     /// its middle latitude (west to east from longitude −180°).
     pub gyre: String,
-    /// `boundary` or `interior`.
+    /// `boundary` or `interior`; `round` for a current that runs right
+    /// round the world (OC3), whose `gyre` is `round-<n>-<line>`.
     pub part: String,
     /// The line's surface water against its basin's mean over the year, K
     /// (positive: warm, negative: cold).
     pub warm_k: f64,
     /// The same by season (the climate's seasons, from northern spring).
     pub season_k: Vec<f64>,
-    /// The gyre's interior transport through this basin, m³/s (north positive).
+    /// The gyre's interior transport through this basin, m³/s (north
+    /// positive); a round current's whole transport, east positive.
     pub transport_m3_s: f64,
+    /// OC3: a round current's surface speed along this line, m/s.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speed_m_s: Option<f64>,
     /// (lat, lon) degrees, in the direction of flow.
     pub points: Vec<[f64; 2]>,
 }
@@ -603,9 +608,12 @@ fn at_sea(
 /// to sea; the interior line runs back two thirds of the way across.
 // plumbing: draws each gyre as a line on the map; its warmth share is the
 // block's.
+#[allow(clippy::too_many_arguments)]
 pub fn current_lines(
+    cs: &sse_climate::ClimateSettings,
     kc: &sse_climate::Climate,
     liq: &[bool],
+    hgt: &[f64],
     nlat: usize,
     nlon: usize,
     step_deg: f64,
@@ -759,6 +767,7 @@ pub fn current_lines(
                     warm_k: year * (1.0 - share),
                     season_k: season.iter().map(|x| x * (1.0 - share)).collect(),
                     transport_m3_s: transport,
+                    speed_m_s: None,
                     points,
                 });
             }
@@ -769,9 +778,163 @@ pub fn current_lines(
                     warm_k: -year * share,
                     season_k: season.iter().map(|x| -x * share).collect(),
                     transport_m3_s: transport,
+                    speed_m_s: None,
                     points,
                 });
             }
+        }
+    }
+    out.extend(round_lines(cs, kc, liq, hgt, nlat, nlon, step_deg, rk_km));
+    out
+}
+
+/// Latitude between a wide round current's lines on the map, degrees.
+const ROUND_LINE_DEG: f64 = 10.0;
+
+/// How far apart a round current's points are along its circle, degrees.
+const ROUND_POINT_DEG: usize = 10;
+
+/// Slower than this the sea is as good as still and no line is drawn, m/s.
+const ROUND_STILL_M_S: f64 = 1e-3;
+
+/// The nearest to a pole a round line is drawn, degrees: nearer, the circle
+/// is a dot on the globe and the flat map's own edge.
+const ROUND_POLE_DEG: f64 = 86.0;
+
+/// OC3: the currents that run right round the world, wherever the sea does:
+/// rows of the grid with no land in them, whether that is a whole water
+/// world or the strip south of Cape Horn. Neighbouring rows that run the same
+/// way are one current, drawn as a line for every ten degrees of its width,
+/// each with its own speed (`sse_climate::ocean::round_current`) and bent by
+/// the floor under it (`sse.ocean.round_steering`).
+// plumbing: groups rows, reads depths and draws lines; the speed and the
+// steering are the blocks'.
+#[allow(clippy::too_many_arguments)]
+fn round_lines(
+    cs: &sse_climate::ClimateSettings,
+    kc: &sse_climate::Climate,
+    liq: &[bool],
+    hgt: &[f64],
+    nlat: usize,
+    nlon: usize,
+    step_deg: f64,
+    rk_km: f64,
+) -> Vec<CurrentLine> {
+    let Ok(steer) = sse_physics::law("sse.ocean.round_steering") else {
+        return vec![];
+    };
+    if hgt.len() != liq.len() {
+        return vec![];
+    }
+    let lat_of = |i: usize| -90.0 + (i as f64 + 0.5) * step_deg;
+    // Each open row's current and its mean depth.
+    let rows: Vec<Option<(sse_climate::ocean::RoundCurrent, f64)>> = (0..nlat)
+        .map(|i| {
+            let r = i * nlon..(i + 1) * nlon;
+            if !liq[r.clone()].iter().all(|w| *w) {
+                return None;
+            }
+            let n = nlon as f64;
+            let depth = (hgt[r.clone()].iter().map(|h| -h).sum::<f64>() / n).max(1.0);
+            let relief = m::sqrt(
+                hgt[r]
+                    .iter()
+                    .map(|h| (h + depth) * (h + depth))
+                    .sum::<f64>()
+                    / n,
+            );
+            sse_climate::ocean::round_current(cs, kc, lat_of(i), depth, relief)
+                .filter(|x| x.speed_m_s.abs() >= ROUND_STILL_M_S)
+                .map(|x| (x, depth))
+        })
+        .collect();
+    // The sea's depth about a place, over the breadth of a big ridge: the
+    // current feels the floor's broad shape, not one seamount.
+    let depth_about = |i: usize, lon: f64| {
+        let reach = (0.5 * ROUND_LINE_DEG / step_deg).round() as i64;
+        let j = ((lon + 180.0) / step_deg).floor() as i64;
+        let (mut sum, mut k) = (0.0, 0.0);
+        for di in -reach / 2..=reach / 2 {
+            let ii = i as i64 + di;
+            if ii < 0 || ii >= nlat as i64 {
+                continue;
+            }
+            for dj in -reach..=reach {
+                let c = ii as usize * nlon + (j + dj).rem_euclid(nlon as i64) as usize;
+                if liq[c] {
+                    sum -= hgt[c];
+                    k += 1.0;
+                }
+            }
+        }
+        if k > 0.0 {
+            sum / k
+        } else {
+            0.0
+        }
+    };
+    let east = |i: usize| rows[i].map(|x| x.0.speed_m_s > 0.0);
+    let row_m = step_deg.to_radians() * rk_km * 1000.0;
+    let season = vec![0.0; kc.seasons.len()];
+    let mut out = vec![];
+    let (mut i, mut no) = (0, 0);
+    while i < nlat {
+        let Some(e) = east(i) else {
+            i += 1;
+            continue;
+        };
+        let a = i;
+        while i < nlat && east(i) == Some(e) {
+            i += 1;
+        }
+        no += 1;
+        let count = i - a;
+        let transport = rows[a..i]
+            .iter()
+            .flatten()
+            .map(|x| x.0.transport_m2_s * row_m)
+            .sum::<f64>();
+        let lines = ((count as f64 * step_deg / ROUND_LINE_DEG).round() as usize).clamp(1, count);
+        // Each line keeps to its own share of the current's width, so no two
+        // cross and none leaves the open sea.
+        let half = 0.5 * count as f64 * step_deg / lines as f64;
+        for k in 0..lines {
+            let mid = lat_of(a) - 0.5 * step_deg + (2 * k + 1) as f64 * half;
+            let row = (a + ((k as f64 + 0.5) / lines as f64 * count as f64) as usize).min(i - 1);
+            let Some((x, depth)) = rows[row] else {
+                continue;
+            };
+            let mut points: Vec<[f64; 2]> = (0..=360 / ROUND_POINT_DEG)
+                .map(|p| {
+                    let lon = -180.0 + (p * ROUND_POINT_DEG) as f64;
+                    let la = steer
+                        .run1(&[
+                            mid.to_radians(),
+                            x.speed_m_s,
+                            x.transport_m2_s,
+                            depth,
+                            depth_about(row, lon).max(1.0),
+                        ])
+                        .map_or(mid, f64::to_degrees);
+                    // Drawn bends flatten off gently inside the line's own share.
+                    let (room, bend) = (0.9 * half, la - mid);
+                    let la = mid + room * bend / (room + bend.abs());
+                    [la.clamp(-ROUND_POLE_DEG, ROUND_POLE_DEG), lon]
+                })
+                .collect();
+            if !e {
+                points.reverse();
+            }
+            out.push(CurrentLine {
+                gyre: format!("round-{no}-{}", k + 1),
+                part: "round".into(),
+                // It keeps near its latitude, so its water is its latitude's.
+                warm_k: 0.0,
+                season_k: season.clone(),
+                transport_m3_s: transport,
+                speed_m_s: Some(x.speed_m_s),
+                points,
+            });
         }
     }
     out

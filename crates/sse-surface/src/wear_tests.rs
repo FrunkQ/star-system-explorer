@@ -460,7 +460,11 @@ fn rivers_glaciers_and_dunes_read_the_one_climates_water_and_wind() {
             .collect();
         cs.iter().filter(|&&c| w.glaciated[c]).count() as f64 / cs.len().max(1) as f64
     };
-    assert!(share(60.0, 90.0) > 0.9 && share(0.0, 15.0) < share(30.0, 45.0));
+
+    let polar = share(60.0, 90.0);
+    // SE1: 0.9 before the shores of polar land warmed in summer as real ones do (real Earth: about half).
+    assert!(polar > 0.85, "ice on {polar} of polar land");
+    assert!(share(0.0, 15.0) < share(30.0, 45.0));
     let tropical_low = land
         .iter()
         .filter(|&&c| lat(c).abs() < 15.0 && w.glaciated[c])

@@ -34,7 +34,7 @@ function drawn(t: TrueTexture) {
   let n = 0;
   for (const f of t.faces?.faces ?? []) {
     if (!f) continue;
-    for (let k = 0; k < f.n * f.n; k++) for (let c = 0; c < 3; c++) sum[c] += f.rgb[k * 3 + c]!;
+    for (let k = 0; k < f.n * f.n; k++) for (let c = 0; c < 3; c++) sum[c] += f.rgba[k * 4 + c]!;
     n += f.n * f.n;
   }
   return { faces: n ? sum.map((v) => Math.round(v / n)) : null, flat: t.mean };

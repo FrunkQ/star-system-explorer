@@ -102,12 +102,14 @@ try {
   if ((await page.locator(S).getAttribute("data-phase")) === "flying") await page.locator("[data-skip]").click();
   await page.waitForSelector(`${S}[data-phase='down']`, { timeout: 60000 });
   await view(page, "View style", "True", page.locator(S));
-  await page.locator("[data-rockets-open]").click();
+  // Pressed on the page itself: a forest keeps a slow machine too busy for a mouse's press to be answered in time.
+  await page.locator("[data-rockets-open]").waitFor({ timeout: 120000 });
+  await page.evaluate(() => document.querySelector("[data-rockets-open]").click());
   await page.locator("[data-rocket-pick]").waitFor({ timeout: 120000 });
   await page.locator("[data-rocket-find]").fill(arg("--rocket", "Saturn V with"));
   await page.locator("[data-pad-pick]").selectOption(arg("--pad", "apollo"));
-  await page.locator("[data-rocket-stand]").click();
-  await page.waitForSelector(`${S}[data-rocket='ready'][data-rocket-drawn]`, { timeout: 180000, state: "attached" });
+  await page.evaluate(() => document.querySelector("[data-rocket-stand]").click());
+  await page.waitForSelector(`${S}[data-rocket='ready'][data-rocket-drawn]`, { timeout: 300000, state: "attached" });
   log("stands:", (report.says = await page.locator("[data-rocket-says]").innerText()));
 
   // The picture alone, in a window of the film's size.

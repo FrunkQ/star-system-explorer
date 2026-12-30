@@ -4,7 +4,7 @@ use crate::accounts::UNIT_MSUN;
 use crate::galaxy::GalaxyParams;
 use crate::gh3_tests::{fed, haloes, world, World};
 use crate::turning::{self, turn_of, Turning, POOLS, UNIT_TURN};
-use sse_core::{Address, Seed};
+use sse_core::{math as m, Address};
 use sse_resolve::books::{Account, Books};
 use sse_resolve::harness::two_ends;
 use sse_resolve::Levels;
@@ -21,8 +21,8 @@ fn kept(w: &World, seed: &str, mass: f64, name: &str) -> (crate::feed::Fed, Turn
     let f = fed(w, seed, mass, name);
     let h = haloes(w, seed).median(mass, name);
     let gp = GalaxyParams::default();
-    let (t, b) = turning::books(&w.c, &gp, &h, &f, Seed::from_text(seed)).unwrap();
-    assert_eq!(t, turning::of(&w.c, &gp, &h, &f, Seed::from_text(seed)));
+    let (t, b) = turning::books(&w.c, &gp, &h, &f).unwrap();
+    assert_eq!(t, turning::of(&w.c, &gp, &h, &f));
     (f, t, b)
 }
 
@@ -123,10 +123,10 @@ fn am1_report() {
     let h = haloes(&w, "am1").median(1.0e12, "s1");
     let mut f = None;
     clock("grow", &mut || f = Some(fed(&w, "am1", 1.0e12, "s1")));
-    let (f, gp, seed) = (f.unwrap(), GalaxyParams::default(), Seed::from_text("am1"));
-    clock("books", &mut || drop(turning::of(&w.c, &gp, &h, &f, seed)));
+    let (f, gp) = (f.unwrap(), GalaxyParams::default());
+    clock("books", &mut || drop(turning::of(&w.c, &gp, &h, &f)));
     clock("every line", &mut || {
-        drop(turning::books(&w.c, &gp, &h, &f, seed))
+        drop(turning::books(&w.c, &gp, &h, &f))
     });
 }
 
@@ -269,4 +269,82 @@ fn am2_report() {
             println!("  {n:18} {:.4} {:.4} {:.4}", v[3], v[10], v[16]);
         }
     }
+}
+
+/// The twist against the pull itself, added up star by star over a thin
+/// exponential disc: a far companion's far side pull less its near side's.
+#[test]
+fn a_companion_tips_a_disc_as_its_pull_says() {
+    use crate::tails::{add, cross, dot, unit};
+    let g = 4.300_91e-6; // kpc (km/s)^2 / Msun
+    let (disc, rd, msun) = (5.0e10, 3.0, 2.0e10);
+    let there = [40.0, 10.0, 30.0];
+    let pull = |x: [f64; 3]| {
+        let d = add(there, x, -1.0);
+        let r2 = dot(d, d);
+        d.map(|c| g * msun * c / (r2 * m::sqrt(r2)))
+    };
+    let middle = pull([0.0; 3]);
+    let (mut twist, mut all) = ([0.0; 3], 0.0);
+    let (rings, spokes) = (400, 64);
+    for i in 0..rings {
+        let r = 15.0 * rd * (f64::from(i) + 0.5) / f64::from(rings);
+        let each = r * m::exp(-r / rd);
+        all += each * f64::from(spokes);
+        for k in 0..spokes {
+            let a = 2.0 * m::PI * f64::from(k) / f64::from(spokes);
+            let x = [r * m::cos(a), r * m::sin(a), 0.0];
+            twist = add(twist, cross(x, add(pull(x), middle, -1.0)), each);
+        }
+    }
+    let twist = twist.map(|t| t * disc / all);
+    // Over a tenth of a Gyr, at 200 km/s.
+    let j = [0.0, 0.0, 2.0 * disc * rd * 200.0 / turning::UNIT_TURN];
+    let new = turning::Laws::new().tipped(j, msun, (disc, rd), &[(0.1, there)]);
+    let gyr = 1.0e9 * sse_core::sheet::YR_JULIAN / (1.0e3 * sse_core::sheet::PC) * 1000.0;
+    let want = twist.map(|t| t * 0.1 * gyr / turning::UNIT_TURN);
+    let got = add(new, j, -1.0);
+    let size = |a: [f64; 3]| m::sqrt(dot(a, a));
+    assert!(dot(unit(got), unit(want)) > 0.999, "{got:?} {want:?}");
+    // The far-off rule leaves out the pull's finer shape and holds back a
+    // near one: at 17 scale lengths, a few parts in a hundred.
+    let ratio = size(got) / size(want);
+    assert!((0.93..1.03).contains(&ratio), "{ratio}");
+    // It only swings the disc: its turning is as long as it was.
+    assert!((size(new) / j[2] - 1.0).abs() < 1.0e-12);
+}
+
+/// Today's disc stands upright in its own frame, young discs lay every way,
+/// and big companions end going round with the disc far more often than
+/// against it, for their own turning made it (Bell et al. 2026 find four in
+/// five of the Milky Way's size turn with their biggest merger).
+#[test]
+fn discs_swing_about_while_young_and_settle_with_what_fed_them() {
+    let w = world();
+    let (mut old, mut late) = (vec![], vec![]);
+    let (mut with, mut against) = (0, 0);
+    for i in 0..12 {
+        let name = format!("s{i}");
+        let f = fed(&w, "am1", 1.0e12, &name);
+        let h = haloes(&w, "am1").median(1.0e12, &name);
+        let axis = turning::of(&w.c, &GalaxyParams::default(), &h, &f).axis();
+        let now = f.galaxy.now.t_gyr;
+        let lean = |ago: f64| crate::axis::degrees([0.0, 0.0, 1.0], axis.at(now - ago));
+        assert!(lean(0.0) < 0.1, "{name} {}", lean(0.0));
+        // The tails and the passes read the very same axis.
+        let theirs = f.host.axis.at(now - 6.0);
+        assert!(crate::axis::degrees(theirs, axis.at(now - 6.0)) < 0.1);
+        old.push(lean(10.0));
+        late.push(lean(3.0));
+        let heavy = f.members.iter().filter(|b| b.progenitor.psi > 0.1);
+        for p in heavy.filter_map(|b| b.fate.passes.last()) {
+            with += u32::from(p.prograde > 0.0);
+            against += u32::from(p.prograde < 0.0);
+        }
+    }
+    old.sort_by(f64::total_cmp);
+    late.sort_by(f64::total_cmp);
+    println!("lean 10 Gyr ago {old:.0?}, 3 Gyr ago {late:.0?}; with {with} against {against}");
+    assert!(old[6] > 30.0 && late[6] < 20.0, "{old:?} {late:?}");
+    assert!(with > 2 * against && against + with > 8, "{with} {against}");
 }

@@ -7,6 +7,7 @@
 import type { AscentPlan, AscentSample } from "../../ui-contract/src/index.ts";
 import type { FilmClock, FilmView } from "./landing-film.ts";
 import type { StagedRocket } from "./rocket-stages.ts";
+import { clearedTo } from "./ground-built.ts";
 
 type V3 = [number, number, number];
 
@@ -229,6 +230,10 @@ function coasted(track: readonly (readonly [number, number, number])[], t: numbe
   return [wa * a[1] + wb * b[1] + wc * c[1], wa * a[2] + wb * b[2] + wc * c[2]];
 }
 
+/** How far round a rocket's pad no tree is let stand: the rule for everything built (`clearedTo`), for a pad 1.1 lengths of
+ * its rocket out and the rocket on it. A Saturn V's is 450 m, about Launch Complex 39A's own quarter of a square mile. */
+export const padCleared = (length_m: number): number => clearedTo(1.1 * length_m, length_m);
+
 export interface TakeoffPlace {
   plan: AscentPlan;
   rocket: StagedRocket;
@@ -238,6 +243,8 @@ export interface TakeoffPlace {
   /** The tower's top over the nozzles, metres, and how far from the middle the pad reaches. */
   clear_m: number;
   pad_m: number;
+  /** How tall what grows here stands, metres (0 or left out: nothing does). */
+  tops_m?: number;
   /** The drawn ground's height at a point (NaN where none is drawn). */
   ground: (x: number, y: number) => number;
 }
@@ -287,10 +294,11 @@ export function takeoffView(camera: TakeoffCamera, p: TakeoffPlace, t_s: number,
     return { eye, forward, up: upright(forward), fov_deg: 62 };
   }
   if (camera === "track") {
-    // From a few kilometres off, south of its way, a lens that keeps it the same size until no lens could.
+    // From a few kilometres off, south of its way, a lens that keeps it the same size until no lens could. In a wood it
+    // stands on a mast over the tops: a tree drawn may be a fifth taller than its kind.
     const far = Math.max(3500, 18 * L);
     const e: V3 = [Math.sin(h), Math.cos(h), 0];
-    const eye = stand(far * (0.25 * e[0] + 0.97 * e[1]), far * (0.25 * e[1] - 0.97 * e[0]), 2.2);
+    const eye = stand(far * (0.25 * e[0] + 0.97 * e[1]), far * (0.25 * e[1] - 0.97 * e[0]), p.tops_m ? 1.3 * p.tops_m + 3 : 2.2);
     const d = Math.hypot(mid[0] - eye[0], mid[1] - eye[1], mid[2] - eye[2]);
     const forward = onto(eye, add(r.at, r.nose, 0.15 * L));
     return { eye, forward, up: upright(forward), fov_deg: Math.min(40, Math.max(1.6, (2 * Math.atan((1.15 * L) / d) * 180) / Math.PI)) };
