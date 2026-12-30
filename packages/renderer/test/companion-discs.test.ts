@@ -59,3 +59,21 @@ test("a companion that would burn out beside its host shortens the exposure half
   assert.equal(besideHeavy(cd, 8 / cd, 0), 1, "inside the galaxy, the galaxy is the picture");
   assert.equal(besideHeavy(0, 1, 1), 1);
 });
+
+test("a small companion's disc is a small one's thickness, and its cells stand level, so none shows as a bar", () => {
+  const cells = (half: number) => {
+    const c = companionDisc(12345, half, "visible", true);
+    const high: number[] = [];
+    // The thin disc's old light, clear of the bulge: a round cell is the thick disc's or the bulge's.
+    for (let i = 0; i < c.lum.length; i++) if (c.kind[i] === 0 && Math.hypot(c.at[3 * i]!, c.at[3 * i + 1]!) > half) high.push(Math.sqrt(c.shape[6 * i + 2]!) / half);
+    return high.sort((a, b) => a - b);
+  };
+  const [small, large] = [cells(0.8), cells(3)];
+  for (const high of [small, large]) {
+    const thin = high[0]!;
+    assert.ok(thin < 0.08, `the thin disc stands ${thin} of its half-light radius`);
+    const between = high.filter((h) => h > 1.02 * thin && h < 0.15);
+    assert.equal(between.length, 0, `${between.length} cells of ${high.length} stand at other heights`);
+  }
+  assert.ok(Math.abs(small[0]! / large[0]! - 1) < 0.01);
+});

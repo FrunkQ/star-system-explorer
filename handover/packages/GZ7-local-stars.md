@@ -197,6 +197,18 @@ screen the pose now goes over to the card's look and lens on the way (`endingOn`
   edge of every fade and dropped the rest of that step. A step shorter than a third of the fade now goes straight in
   (`journeyStep`); slow devices still stop there first.
 
+## A small neighbour's streaks (30 Dec 2026)
+
+- In the 4K film (Varrow in cell 1199,0,0) a companion galaxy at the right edge was streaked at 25 to 27 s. A companion's
+  disc is laid by our own galaxy's drawing, which gave it our disc's heights in kpc, and its few wide cells in many
+  different heights: each tall one showed as a bar across the arms. A companion's heights now go with its scale length
+  (`heights_rd_kpc`) and its cells stand level (`flat`). Our own galaxy's drawing is unchanged.
+- Ixora came in over the whole rest of the fade after Varrow had gone, so at 27 s it had about 15% of its light. It now
+  comes in quickly as soon as Varrow is out (`TURNS.world`).
+- Open: at 28 s that galaxy becomes a plain oval lying another way. The system's sky draws it from the kernel's tilt and
+  position angle (`cosmos.galaxy.sky.v1`), and the zoom from the renderer's own (`keyedSpin`): one galaxy, two spins. It
+  should be one spin in the kernel for both (core lane). The sky picture (1,024 wide) is also too coarse for its arms.
+
 ## The galaxy's north (core lane)
 
 - `sky::axes` called the disc's +z north, but our disc turns anticlockwise about its +z and the real galaxy turns clockwise
