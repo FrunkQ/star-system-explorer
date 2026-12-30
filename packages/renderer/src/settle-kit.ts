@@ -37,7 +37,7 @@ export function kitTexture(data: Float32Array, width: number, height: number): D
 }
 
 /** One texel by index. The texture is data, so three.js's flip check is left out (as stirred-gpu.ts does). */
-const load = (tex: DataTexture, x: N, y: N): N => {
+export const load = (tex: DataTexture, x: N, y: N): N => {
   const node = textureLoad(tex, ivec2(int(x), int(y)));
   (node as unknown as { setupUV: (b: unknown, uv: N) => N }).setupUV = (_b, uv) => uv;
   return node;
