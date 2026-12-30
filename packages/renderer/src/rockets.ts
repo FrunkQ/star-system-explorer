@@ -31,7 +31,7 @@ export interface RocketStage {
    * it and at this clock. */
   ride?: { along?: number; clock_deg?: number };
   /** Parts on this stage's hull whose mass its own dry mass already counts (the orbiter's wings and fin). */
-  extras?: { key: string; part: string; along: number; clock_deg: number }[];
+  extras?: ({ key: string; part: string } & Pick<BuiltPart, "along" | "clock_deg" | "out_m" | "turn_deg">)[];
 }
 
 export interface Rocket {
@@ -131,7 +131,7 @@ export function rocketRecipe(rk: Rocket, palette: PartsPalette): { build: BuildR
       parts.push({ key, part: p.id, on: below, place: "hull", along: s.ride.along ?? Math.min(0.5, p.shape.length_m / 2 / under.shape.length_m), clock_deg: s.ride.clock_deg ?? 0 });
     } else parts.push({ key, part: p.id, ...(below ? { on: below, place: "front" as const } : {}) });
     engines(key, p, key, s.engines);
-    for (const x of s.extras ?? []) if (partOf(x.part)) parts.push({ key: `${key}-${x.key}`, part: x.part, on: key, place: "hull", along: x.along, clock_deg: x.clock_deg, mass_in: key });
+    for (const x of s.extras ?? []) if (partOf(x.part)) parts.push({ ...x, key: `${key}-${x.key}`, on: key, place: "hull", mass_in: key });
     if (s.ride) return;
     below = key;
     top = p;

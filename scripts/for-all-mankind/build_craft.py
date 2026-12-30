@@ -18,11 +18,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from forms_fam import LOOKS, OWN as OWN_FORMS, form_for, tidy  # noqa: E402
+from form_kit import low_wing  # noqa: E402  (forms_fam puts its folder on the path)
 
 ROOT = HERE.parent.parent
 OUT = ROOT / "store-packs" / "for-all-mankind-parts"
 NS = "fan.for-all-mankind-parts"
-VERSION = "0.1.4"
+VERSION = "0.1.5"
 # How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
 # intro and a how to use). Checked by tests/ui/store-packs.test.ts.
 INTRODUCTION = {
@@ -329,8 +330,9 @@ def shuttle(slug, name, year, about, L, R, engines, crew, cargo, tank_l):
     s.put("hold", "cargo-hold-round", L=round(L * 0.27, 2), R=R, paint=WHITE)
     s.put("cabin", "command-module", L=round(L * 0.17, 2), R=round(R * 0.96, 2), paint=WHITE)
     s.put("nose", "heat-shield", R=round(R * 0.62, 2), paint=BLACK)
-    for i, clock in enumerate((90, 270)):
-        s.put(f"wing-{i + 1}", "swept-wing", "hull", "tank", clock_deg=clock, along=0.3, L=round(19 * k, 2), R=round(0.47 * k, 3), sym="wing", paint=WHITE)
+    # Low, so that its underside and the hull's are one, as the real orbiter's are: the wing's root is 1.1 of its radius deep.
+    for i, at in enumerate(low_wing(R, R * 0.94, R - 1.1 * 0.47 * k - 0.04)):
+        s.put(f"wing-{i + 1}", "swept-wing", "hull", "tank", **at, along=0.3, L=round(19 * k, 2), R=round(0.47 * k, 3), sym="wing", paint=WHITE)
     s.put("fin", "swept-wing", "hull", "tail", clock_deg=0, along=0.9, L=round(9 * k, 2), R=round(0.4 * k, 3), paint=WHITE)
     return s
 
@@ -352,7 +354,7 @@ def polaris_plane():
     s.put("cabin", "habitat-4m", L=8.0, R=1.9, paint=WHITE)
     s.put("bridge", "hull-section", L=3.6, R=1.9, ends=[1, 0.35], paint=WHITE)
     for i, clock in enumerate((90, 270)):
-        s.put(f"wing-{i + 1}", "swept-wing", "hull", "tank", clock_deg=clock, along=0.35, L=10.0, R=0.32, sym="wing", paint=WHITE)
+        s.put(f"wing-{i + 1}", "swept-wing", "hull", "tank", **low_wing(1.9, 1.7, 1.9 - 1.1 * 0.32 - 0.04)[i], along=0.35, L=10.0, R=0.32, sym="wing", paint=WHITE)
         s.put(f"fin-{i + 1}", "swept-wing", "hull", "tail", clock_deg=38 if clock == 90 else 322, along=0.6, L=4.4, R=0.2, sym="fin", paint=BLUE)
     return s
 

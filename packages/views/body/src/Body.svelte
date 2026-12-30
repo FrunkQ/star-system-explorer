@@ -169,14 +169,17 @@
   const thenKey = $derived(then?.key ?? "");
   // The world alone, as words: another date brings another scene, which must not shut what is open on this one.
   const worldKey = $derived(`${scene.system}|${subject?.address}`);
+  // What the world is read on (ED17): the campaign as last edited, or the open what-if with its changes so far. What was
+  // read of the world before an edit, or on the other line, is not shown for this one.
+  const lineKey = $derived(ws.branch ? `${ws.branch.id}|${ws.branch.edits.length}` : `${ws.undo.length}|${ws.redo.length}`);
   $effect(() => {
     const key = worldKey;
     untrack(() => {
-      climate = climates.get(`${key}|${thenKey}`) ?? null;
+      climate = climates.get(`${key}|${lineKey}|${thenKey}`) ?? null;
       climateOpen = false;
       climateBusy = false;
       climateFailed = null;
-      places = mapPlaces.get(key) ?? null;
+      places = mapPlaces.get(`${key}|${lineKey}`) ?? null;
       mapOpen = false;
       mapBusy = false;
       mapFailed = null;
@@ -283,18 +286,18 @@
    * `pressed`: a person pressed for it, so it goes ahead of the page's own reads. The answer takes milliseconds, but in
    * its turn it waited behind the sky's, the weather's and the picture's (2 s on one core in Chromium, 29 Dec 2026).
    */
-  async function readClimate(withPlaces: boolean, pressed = false): Promise<string | null> {
+  async function readClimate(withPlaces: boolean, pressed = false, afresh = false): Promise<string | null> {
     if (pressed && ctx.session.urgently) return ctx.session.urgently((s) => climateFrom(s, withPlaces));
-    return climateFrom(ctx.session, withPlaces);
+    return climateFrom(ctx.session, withPlaces, afresh);
   }
-  async function climateFrom(session: typeof ctx.session, withPlaces: boolean): Promise<string | null> {
+  async function climateFrom(session: typeof ctx.session, withPlaces: boolean, afresh = false): Promise<string | null> {
     const sub = subject;
     if (!sub) return GONE;
     const system = scene.system;
     for (;;) {
-      const [at, under] = [thenKey, then?.under];
-      const key = `${system}|${sub.address}|${at}`;
-      const needPlaces = withPlaces && !places;
+      const [at, on, under] = [thenKey, lineKey, then?.under];
+      const key = `${system}|${sub.address}|${on}|${at}`;
+      const needPlaces = withPlaces && (!places || (afresh && !mapPlaces.has(`${system}|${sub.address}|${on}`)));
       const had = climates.get(key);
       if (had && !needPlaces) {
         climate = had;
@@ -312,21 +315,28 @@
         const facts = (rs?.ok ? rs.result.facts : {}) as Record<string, Record<string, Json>>;
         const f = facts[sub.address] ?? {};
         places = { list: r.places ?? [], made: poisFromRecord(facts, sub.address), measured: f["surface.heights"] !== undefined && f["surface.heights"] !== null };
-        mapPlaces.set(`${system}|${sub.address}`, places);
+        mapPlaces.set(`${system}|${sub.address}|${on}`, places);
       }
-      if (at === thenKey) return null;
+      if (at === thenKey && on === lineKey) return null;
     }
   }
   // The date moved: whatever shows the climate reads that date's, the last one staying up until it is in.
   let following = false;
+  let readOn = untrack(() => lineKey);
   $effect(() => {
     void thenKey;
+    const on = lineKey;
     untrack(() => {
+      const moved = on !== readOn;
+      readOn = on;
       if (!subject || !climate) return;
-      if (!(climateOpen || mapOpen || zonesOnGlobe)) return void (climate = climates.get(`${scene.system}|${subject.address}|${thenKey}`) ?? null);
+      // The map's places keep their marks until this line's are in.
+      const mine = mapPlaces.get(`${scene.system}|${subject.address}|${on}`);
+      if (moved && (mine || !mapOpen)) places = mine ?? null;
+      if (!(climateOpen || mapOpen || zonesOnGlobe)) return void (climate = climates.get(`${scene.system}|${subject.address}|${on}|${thenKey}`) ?? null);
       if (following) return;
       following = true;
-      void readClimate(false).finally(() => (following = false));
+      void readClimate(mapOpen, false, moved && mapOpen && !mine).finally(() => (following = false));
     });
   });
   const globeZones = $derived(zonesOnGlobe ? (climate?.zones ?? null) : null);
@@ -534,16 +544,17 @@
   const lump = $derived(lumpOf && lumpOf.address === subject?.address ? lumpOf.shape : null);
   // The camera (camera.ts): an incident meter's reading, a grey card face-on in the star's light at this world, sets
   // auto's shutter time; compensation and Manual scale the globe's exposure from it. Read once per world.
-  let starLux = $state<{ address: string; lux: number } | null>(null);
+  let starLux = $state<{ address: string; on: string; lux: number } | null>(null);
   $effect(() => {
     const sub = subject;
     const sys = scene.system;
-    if (!sub || starLux?.address === sub.address) return;
+    const on = lineKey;
+    if (!sub || (starLux?.address === sub.address && starLux.on === on)) return;
     untrack(() =>
       void ctx.session.resolvedSystem(sys).then((rs) => {
-        if (subject?.address !== sub.address) return;
+        if (subject?.address !== sub.address || on !== lineKey) return;
         const star = rs.ok ? starFluxAt((rs as { result: { facts: Record<string, Record<string, unknown>> } }).result.facts, sub.address) : null;
-        starLux = { address: sub.address, lux: star ? luxOfStar(star) : 0 };
+        starLux = { address: sub.address, on, lux: star ? luxOfStar(star) : 0 };
       }),
     );
   });
@@ -613,12 +624,12 @@
     async load() {
       const sub = subject;
       if (!sub || lapse.loading) return;
-      const key = `${scene.system}|${sub.address}`;
+      const key = `${worldKey}|${lineKey}`;
       lapse.loading = true;
       lapse.error = null;
       const r = await ctx.session.surfaceFrames({ system: scene.system, body: sub.address, detail: "orbit" });
       lapse.loading = false;
-      if (key !== `${scene.system}|${subject?.address}`) return;
+      if (key !== `${worldKey}|${lineKey}`) return;
       if (!r.ok) return void (lapse.error = r.message);
       lapseData = r.frames as unknown as RawFrames;
       lapseKey = key;
@@ -657,9 +668,9 @@
     r.setTime(lapse.t_myr);
     lapse.loaded = true;
   }
-  // A different world closes the time lapse.
+  // A different world, or an edit to what it is read on, closes the time lapse.
   $effect(() => {
-    const key = `${scene.system}|${subject?.address}`;
+    const key = `${worldKey}|${lineKey}`;
     if (untrack(() => lapseKey) && key !== untrack(() => lapseKey)) untrack(() => lapse.close());
   });
 
@@ -1248,7 +1259,7 @@
       {/if}
       {#if params.heat !== false && subject && subject.kind !== "star"}
         <!-- Energy flow (track HF's screen): the world's heat books over its life, from its core history, in the Power card's grammar. -->
-        <BodyHeat session={ctx.session} system={scene.system} address={subject.address} label={subject.label} depth={ws.depth ?? "science"} />
+        <BodyHeat session={ctx.session} system={scene.system} address={subject.address} label={subject.label} on={lineKey} depth={ws.depth ?? "science"} />
       {/if}
     </InfoPanel>
   </div>
