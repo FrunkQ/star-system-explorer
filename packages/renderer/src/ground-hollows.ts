@@ -217,56 +217,76 @@ export function carved(m: HollowMesh, hollows: readonly { hollow: Hollow; over: 
  */
 export function welded<M extends HollowMesh>(m: M, only: (i: number) => boolean = () => true): M {
   const n0 = m.positions.length / 3;
-  const pos = Array.from(m.positions);
+  const pos = m.positions;
+  /** The places of the vertices made here; they are never read back, so what was there stays as it is. */
+  const made: number[] = [];
   const cols = (["albedo", "chart", "kernel_z", "cave", "caveSide", "ground", "pin"] as const).flatMap((k) => {
     const from = m[k];
-    return from ? [{ k, w: from.length / n0, v: Array.from(from) }] : [];
+    return from ? [{ k, w: from.length / n0, from, more: [] as number[] }] : [];
   });
   /** A vertex at `at` that carries the mean of what these carry, each by its weight. */
   const blend = (of: readonly (readonly [i: number, w: number])[], at: readonly number[]) => {
     // Whether rock is roofed (caveSide's last) is one or the other, never between.
-    for (const c of cols) for (let k = 0; k < c.w; k++) c.v.push(c.k === "caveSide" && k === 2 ? c.v[of[0]![0] * c.w + k]! : of.reduce((a, [i, w]) => a + w * c.v[i * c.w + k]!, 0));
-    pos.push(...at);
-    return pos.length / 3 - 1;
+    for (const c of cols) for (let k = 0; k < c.w; k++) c.more.push(c.k === "caveSide" && k === 2 ? c.from[of[0]![0] * c.w + k]! : of.reduce((a, [i, w]) => a + w * c.from[i * c.w + k]!, 0));
+    made.push(at[0]!, at[1]!, at[2]!);
+    return n0 + made.length / 3 - 1;
   };
   const P = (i: number): P3 => [pos[i * 3]!, pos[i * 3 + 1]!, pos[i * 3 + 2]!];
-  // One vertex for each place, in order east.
-  const places = new Map<string, number>();
+  // One vertex for each place, in order east. (By number, not by a text key: a landing's caves have a million corners.)
+  const places = new Map<number, number[]>();
+  const corners: P3[] = [];
+  const seen = new Uint8Array(n0);
   for (const i of m.indices) {
-    const key = P(i).map((v) => Math.round(v / WELD_M)).join();
-    if (!places.has(key)) places.set(key, i);
+    if (seen[i]) continue;
+    seen[i] = 1;
+    const [x, y, z] = [Math.round(pos[i * 3]! / WELD_M), Math.round(pos[i * 3 + 1]! / WELD_M), Math.round(pos[i * 3 + 2]! / WELD_M)];
+    const key = x * 0x4000000 + y;
+    const at = places.get(key);
+    if (!at) places.set(key, [z]);
+    else if (at.includes(z)) continue;
+    else at.push(z);
+    corners.push(P(i));
   }
-  const corners = [...places.values()].map(P).sort((a, b) => a[0] - b[0]);
+  corners.sort((a, b) => a[0] - b[0]);
+  const east = Float64Array.from(corners, (c) => c[0]);
   const eastOf = (x: number) => {
-    let [lo, hi] = [0, corners.length];
+    let [lo, hi] = [0, east.length];
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (corners[mid]![0] < x) lo = mid + 1;
+      if (east[mid]! < x) lo = mid + 1;
       else hi = mid;
     }
     return lo;
+  };
+  /** The corners lying along the edge from a to b, in order from a. */
+  const along = (a: number, b: number): { t: number; c: P3 }[] => {
+    const [ax, ay, az] = [pos[a * 3]!, pos[a * 3 + 1]!, pos[a * 3 + 2]!];
+    const [bx, by, bz] = [pos[b * 3]!, pos[b * 3 + 1]!, pos[b * 3 + 2]!];
+    const [dx, dy, dz] = [bx - ax, by - ay, bz - az];
+    const long = Math.hypot(dx, dy, dz);
+    const on: { t: number; c: P3 }[] = [];
+    // Nothing further than this from the edge's own box can lie along it.
+    const near = 2 * WELD_M;
+    const [y0, y1, z0, z1] = [Math.min(ay, by) - near, Math.max(ay, by) + near, Math.min(az, bz) - near, Math.max(az, bz) + near];
+    const last = Math.max(ax, bx) + WELD_M;
+    for (let q = eastOf(Math.min(ax, bx) - WELD_M); q < east.length && east[q]! <= last; q++) {
+      const c = corners[q]!;
+      if (c[1] < y0 || c[1] > y1 || c[2] < z0 || c[2] > z1) continue;
+      const u = ((c[0] - ax) * dx + (c[1] - ay) * dy + (c[2] - az) * dz) / (long * long || 1);
+      if (u * long > WELD_M && (1 - u) * long > WELD_M && Math.hypot(ax + u * dx - c[0], ay + u * dy - c[1], az + u * dz - c[2]) < WELD_M) on.push({ t: u, c });
+    }
+    return on.length > 1 ? on.sort((p, q) => p.t - q.t) : on;
   };
   const out: number[] = [];
   for (let t = 0; t < m.indices.length; t += 3) {
     const f = [m.indices[t]!, m.indices[t + 1]!, m.indices[t + 2]!];
     if (!f.every(only)) {
-      out.push(...f);
+      out.push(f[0]!, f[1]!, f[2]!);
       continue;
     }
     const ring = f.flatMap((a, k) => {
       const b = f[(k + 1) % 3]!;
-      const [A, B] = [P(a), P(b)];
-      const d = [B[0] - A[0], B[1] - A[1], B[2] - A[2]] as const;
-      const long = Math.hypot(...d);
-      const on: { t: number; c: P3 }[] = [];
-      const last = Math.max(A[0], B[0]) + WELD_M;
-      for (let q = eastOf(Math.min(A[0], B[0]) - WELD_M); q < corners.length && corners[q]![0] <= last; q++) {
-        const c = corners[q]!;
-        const u = ((c[0] - A[0]) * d[0] + (c[1] - A[1]) * d[1] + (c[2] - A[2]) * d[2]) / (long * long || 1);
-        if (u * long > WELD_M && (1 - u) * long > WELD_M && Math.hypot(A[0] + u * d[0] - c[0], A[1] + u * d[1] - c[1], A[2] + u * d[2] - c[2]) < WELD_M) on.push({ t: u, c });
-      }
-      on.sort((p, q) => p.t - q.t);
-      return [a, ...on.map(({ t: u, c }) => blend([[a, 1 - u], [b, u]], c))];
+      return [a, ...along(a, b).map(({ t: u, c }) => blend([[a, 1 - u], [b, u]], c))];
     });
     // A face a hair wide is nothing: the faces beside it have its corners, and meet there.
     const [A, B, C] = [P(f[0]!), P(f[1]!), P(f[2]!)];
@@ -280,5 +300,11 @@ export function welded<M extends HollowMesh>(m: M, only: (i: number) => boolean 
     const mid = blend(f.map((i) => [i, 1 / 3] as const), A.map((x, k) => (x + B[k]! + C[k]!) / 3));
     ring.forEach((i, k) => out.push(mid, i, ring[(k + 1) % ring.length]!));
   }
-  return { ...m, ...Object.fromEntries(cols.map(({ k, v }) => [k, new Float32Array(v)])), positions: new Float32Array(pos), indices: new Uint32Array(out) };
+  const grown = (from: Float32Array, more: readonly number[]) => {
+    const v = new Float32Array(from.length + more.length);
+    v.set(from);
+    v.set(more, from.length);
+    return v;
+  };
+  return { ...m, ...Object.fromEntries(cols.map(({ k, from, more }) => [k, grown(from, more)])), positions: grown(pos, made), indices: new Uint32Array(out) };
 }
