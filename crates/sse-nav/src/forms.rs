@@ -1414,7 +1414,7 @@ fn says(belts: &[Belt], lie: Lie, r_m: f64, below: f64) -> Vec<String> {
     if (263.0..=308.0).contains(&t) {
         return vec![];
     }
-    let c = (t - 273.15).round();
+    let c = (t - sse_core::sheet::T0C).round();
     let what = if t > 288.0 { "hot" } else { "cold" };
     let au = r_m * (t / 288.0) * (t / 288.0) / sse_core::sheet::AU;
     let au = au_words(au);
@@ -1733,8 +1733,9 @@ mod tests {
     fn the_shipped_forms_read() {
         let p: serde_json::Value =
             serde_json::from_str(sse_builtin::text("packs/base-ships/pack.json")).unwrap();
-        let r: super::FormRules =
-            serde_json::from_value(p["provides"]["other"]["built_forms"].clone()).unwrap();
+        let mut j = p["provides"]["other"]["built_forms"].clone();
+        sse_reference::refs::resolve_refs(&mut j, &sse_reference::Reference::base()).unwrap();
+        let r: super::FormRules = serde_json::from_value(j).unwrap();
         assert_eq!(r.types.len(), 12);
         for t in &r.types {
             for s in &t.settings {

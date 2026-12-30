@@ -31,3 +31,7 @@ ground first, with standing on it and weather in 4.1.
 - Fudge rows `MG16-*`: the shares are a choice, air does not carry heat from belt to belt, the map is a drawing, crops are green where they can be.
 - No hills, rivers, weather or standing on it: 4.1 (MG14's ground of any shape). Heavy industry on the far face is a figure, not yet drawn.
 - Heat alone does not stop growth below boiling: the life laws' cover has no upper limit of its own.
+
+## After the first online run
+
+The ledger of typed constants (`scripts/audit-matter.py`) refused figures typed by hand. The air pressure and the heat to warm air in the ground rules now read the master sheet (`constants/atm`, `mixtures/dry-air`: 1,004 J/kg/K, was 1,005), and `built_forms` is read against the sheet in force, so an edited sheet reaches it. The worked examples of two blocks use other worlds' gravity. Run that audit with the other five before a push.
