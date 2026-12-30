@@ -272,6 +272,17 @@ export function resultsOf(surfaces: unknown, address: string): Record<string, Js
   return out;
 }
 
+/**
+ * What a world whose day somebody set by hand says of its tides: the kernel keeps the day, and gives the time tides
+ * would take to turn one face of it to what it orbits (`held_from_lock_s`, on such a world's surface record only).
+ * Null for any other world.
+ */
+export function heldDaySays(lock_s: unknown, cls: string, opts: SayOptions = {}): string | null {
+  if (typeof lock_s !== "number" || !Number.isFinite(lock_s)) return null;
+  const t = say(lock_s, "time", { class: cls }, { ...opts, sig: 2 }).text;
+  return `kept as it was set; tides would lock it to its ${cls === "moon" ? "planet" : "star"} in about ${t}`;
+}
+
 export interface Followed {
   label: string;
   before: string;
