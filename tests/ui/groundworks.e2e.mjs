@@ -267,10 +267,19 @@ try {
     const toWall = (Math.atan2(-lakeward[1], -lakeward[0]) * 180) / Math.PI;
     const heading = async () => Number(/(\d+)°/.exec(await gm.locator(S).innerText())?.[1]);
     const off = async () => ((((toWall - (await heading())) % 360) + 540) % 360) - 180;
-    for (let i = 0; i < 60; i++) {
+    // The button is held until it faces there, as a person holds it: a walk turns by the frames drawn while it is held, so
+    // on a slow machine a short press turns it by next to nothing.
+    for (let i = 0; i < 20; i++) {
       const turn = await off();
       if (Math.abs(turn) <= 12) break;
-      await gm.getByRole("button", { name: turn > 0 ? "Turn right" : "Turn left" }).click({ delay: 60 });
+      await gm.getByRole("button", { name: turn > 0 ? "Turn right" : "Turn left" }).hover();
+      await gm.mouse.down();
+      for (const till = Date.now() + 15000; Date.now() < till; ) {
+        const left = await off();
+        if (Math.abs(left) <= 12 || Math.sign(left) !== Math.sign(turn)) break;
+      }
+      await gm.mouse.up();
+      await gm.waitForTimeout(300);
     }
     assert.ok(Math.abs(await off()) <= 12, `the walk has turned to the wall: ${await heading()}°`);
     await settled(gm);

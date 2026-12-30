@@ -929,6 +929,9 @@
             "name": "Research",
             "ships_fuelled": 0.02,
             "about": "More laboratories, near something worth studying",
+            "wares": [
+              "samples"
+            ],
             "rooms": {
               "lab": 12
             },
@@ -1494,15 +1497,54 @@
               "each_m3": 250.0,
               "most": 12,
               "dug": {
-                "kg_day": 40000.0,
-                "days": 1826.0,
+                "kg_each": 73040000.0,
                 "kg_m3": 2700.0,
                 "swell": 1.3,
                 "waste": 0.75,
-                "why": "five years of digging, a big open mine's worth of rock moved for each person working it; broken rock takes about a third more room, and three parts in four are thrown away",
+                "why": "a big open mine's worth of rock for each person working it, so the bigger the base the deeper its hole; broken rock takes about a third more room, and three parts in four are thrown away",
                 "src": "authored"
               },
               "why": "the part of the rock dug that is worth sending, ground and kept dry until a ship is full",
+              "src": "authored"
+            },
+            {
+              "id": "rock",
+              "name": "Rock for its own use",
+              "keep": "silo",
+              "kg_day": 1000.0,
+              "days": 10.0,
+              "kg_m3": 2000.0,
+              "each_m3": 120.0,
+              "most": 4,
+              "dug": {
+                "kg_each": 7304000.0,
+                "kg_m3": 2700.0,
+                "swell": 1.3,
+                "waste": 0.75,
+                "why": "a mine beside a base that is there for something else: one in ten of its people dig",
+                "src": "authored"
+              },
+              "why": "what one in ten of its people digs that is worth keeping: stone to build with, and metal and water to be had from it",
+              "src": "authored"
+            },
+            {
+              "id": "samples",
+              "name": "Cores and samples",
+              "keep": "",
+              "kg_day": 0.0,
+              "days": 1.0,
+              "kg_m3": 2000.0,
+              "each_m3": 1.0,
+              "most": 1,
+              "dug": {
+                "kg_each": 1460800.0,
+                "kg_m3": 2700.0,
+                "swell": 1.3,
+                "waste": 0.75,
+                "why": "a trial pit to look into the ground, not to sell it: one fiftieth of a mine for each person",
+                "src": "authored"
+              },
+              "why": "samples go to its laboratories, so none wait outside",
               "src": "authored"
             },
             {
