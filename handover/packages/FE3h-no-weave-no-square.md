@@ -9,15 +9,21 @@ From 11 km up the far cloud looked like cloth. The deck's lumps come from one sq
 thicknesses (about 20 km), squared to north and east, so dozens of repeats stood in rows. The heads on the tops repeated
 three times as often.
 
-The picture is now laid twice, turned by 0.37 and 2.5 radians, the second at 0.78 of the scale, and the two are added.
-Their repeats fall in step nowhere. The sum of two even spreads is not even, so it is spread evenly again by its own
-distribution (`evenly`), and the share of sky covered is still the kernel's: 0.35 and 0.70 asked for, 0.35 and 0.70 found.
-The site is still under cloud first, and the wind carries both alike. The sums on the CPU (`deckAt`) and in the shader
-(`woven`) are the same.
+First try: the picture laid twice at two turns and scales, and added. In software drawing the rows went; on a real card
+at 57 km up they were still there, finer (a repeat every 17 pixels instead of 39). Two layings a repeat apart are still
+about half alike, and the heads on the tops had finer lumps laid once.
 
-Cost: one more read of the same picture wherever cloud or its shade is worked out, and one for the heads.
+Now each corner of a triangle grid, one repeat to a side, lays the picture its own way: slid and turned by the corner's
+number (`laidAt`). Between three corners the readings are mixed as heights off a bell curve and spread evenly again (Heitz
+and Neyret 2018). Checked over 40,000 places: the share of sky is kept (0.10, 0.35, 0.70 and 0.90 asked for, each found
+within 0.015), and a place one repeat on is no more like the first than any other (under 0.1, where edge to edge is 1).
+Nothing comes round again for 61 repeats, over 1,000 km. The site is still under cloud first. The sums on the CPU
+(`deckAt`) and in the shader (`scattered`) are the same. The deck, the heads on its tops, their larger lumps and the
+broad swell all read it this way.
 
-Left: the finest lumps, seen only from close over the tops, still come from one laying.
+Cost: three reads of the same small picture in place of one, wherever cloud or its shade is worked out.
+
+Left: the very finest lumps (about 48 to a deck's repeat), seen only from close over the tops, still repeat.
 
 ## The square
 
