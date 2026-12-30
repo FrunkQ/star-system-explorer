@@ -5,12 +5,14 @@
 //
 //   node scripts/trailer/landing-film.mjs --out DIR [--takes film,outside,window,chase,above,ground] [--fps 60]
 //        [--width 1920] [--height 1080] [--scale 1] [--later-h 18.5] [--flight-s 60] [--gpu --channel chrome] [--base URL]
-//        [--heat-s 4] [--tail-s 3] [--every 1] [--from-u 0] [--to-u 1] [--draw-ms 0] [--storm-min 10] [--quality full] [--scan 0] [--no-encode] [--at U,U,U] [--storm-at S]
+//        [--heat-s 4] [--tail-s 3] [--every 1] [--from-u 0] [--to-u 1] [--draw-ms 0] [--storm-min 10] [--quality full] [--scan 0] [--no-encode] [--at U,U,U] [--storm-at S] [--alert U,U]
 //
 // Lightning: flashes are keyed draws from the kernel's rate at the place, the same on every screen. Nothing is added
 // here: the start is slid by up to --storm-min minutes to a moment when some fall while the camera can see them. Every
 // take of one run has the same start; report.json and the log name it, and `--storm-at` with that number films another
 // run in the same minute of the storm, so the two cut together.
+// `--alert 0.9,0.97`: the game master calls a red alert on the ship's screen at the first share of the film and calls it off at
+// the second.
 // `--every N` takes one picture in N, 100 at most (a quick look). Writes DIR/<take>/00000.jpg..., DIR/<take>.json (each picture's
 // `data-film-now`: height, speed, heat, face temperature, camera and craft), DIR/<take>.mp4 and DIR/report.json.
 import { execFileSync, spawn } from "node:child_process";
@@ -135,6 +137,9 @@ try {
     return last;
   };
   const pick = (id) => page.evaluate((v) => document.querySelector(`[data-film-view="${v}"]`).click(), id);
+  // --alert U,U: called and called off as the game master does it, by the button beside the ship's screen.
+  const [alertFrom, alertTo] = (arg("--alert") ?? "-1").split(",").map(Number);
+  const alertAt = (u) => (alertFrom >= 0 ? page.evaluate((want) => { const b = document.querySelector("[data-call-alert]"); if (b && (b.getAttribute("aria-pressed") === "true") !== want) b.click(); }, u >= alertFrom && u < (alertTo || 1)) : null);
   // The picture alone: its canvas and the ship's own screen fill the window.
   const bare = async () => {
     // A page part that holds its own layout would keep the picture to its own size.
@@ -145,7 +150,7 @@ try {
     await page.addStyleTag({
       content: `html,body{background:#000!important} body *{visibility:hidden!important}
         ${surface} .picture{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;z-index:9999!important}
-        ${surface} .picture canvas,${surface} [data-film-screen],${surface} [data-film-screen] *,${surface} [data-falling],${surface} [data-falling] *{visibility:visible!important}`,
+        ${surface} .picture canvas,${surface} [data-film-screen],${surface} [data-film-screen] *,${surface} [data-landing-display],${surface} [data-landing-display] *,${surface} [data-falling],${surface} [data-falling] *{visibility:visible!important}`,
     });
   };
   const picture = async (file) => {
@@ -202,6 +207,7 @@ try {
       await pick(take);
       for (const u of arg("--at").split(",").map(Number)) {
         await at(u);
+        await alertAt(u);
         seen = await settled(`${take} at ${u}`, seen);
         await picture(join(out, "look", `${take}-${u.toFixed(3)}.jpg`));
         const s = await now();
@@ -264,6 +270,7 @@ try {
       // Down: a few seconds more on the ground, which have no figures of the flight.
       const s = await now();
       if (s ? s.u >= toU : ++after > (tailS * fps) / every) break;
+      if (s) await alertAt(s.u);
       // Drawn again with no time gone: the picture on the canvas can be one step behind.
       await wind(0);
       // And until the ground round the camera is all laid, so that every take of a moment shows the same trees.
