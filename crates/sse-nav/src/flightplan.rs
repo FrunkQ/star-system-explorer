@@ -1849,7 +1849,9 @@ impl FlightLog {
                 for k in 0..per {
                     let t = a + (((b - a) as f64) * k as f64 / (per - 1) as f64) as i64;
                     let t = if k + 1 == per { b } else { t };
-                    if let Some(r) = place(t) {
+                    // Its last moment is the next piece's: where that one has no place here, this one's own end stands.
+                    let own = || self.at_piece(i, t, eph).filter(|_| t == end);
+                    if let Some(r) = place(t).or_else(own) {
                         pts.push(TrackPoint { t_s: t, r_m: r });
                     }
                 }

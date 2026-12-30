@@ -105,23 +105,22 @@ try {
   await shot(held, "3-voyage");
   step("on its way, on the same screen");
 
-  // Nobody at the table has Mars's orbit, so their kernel can work out only the way clear of Earth: the display draws that
-  // much, says where it ends and that the tanks' share is the least it can be, and never calls that place the arrival.
-  const bound = () => held.locator(D).getAttribute("data-bound");
+  // Nobody at the table has Mars's orbit, but it is their own ship: the way there is drawn whole, with nothing measured
+  // against a world their charts can't place.
   const says = await held.locator(D).innerText();
-  assert.equal(await bound(), null, says);
-  assert.doesNotMatch(says, /mars|uncharted/i);
-  assert.match(says, /CHART ENDS HERE/);
-  assert.doesNotMatch(says, /ON ARRIVAL/);
+  assert.match(says, /MARS ON ARRIVAL/);
+  assert.doesNotMatch(says, /CHART ENDS|NOT ON THE CHARTS|uncharted/i);
+  assert.doesNotMatch(says, /SPEED|DISTANCE/);
+  // The burn at the far end needs Mars's pull, so the tanks' share is the least it can be.
   assert.match(says, /OVER \d+% OF TANKS/);
   // Told of it, the same screen measures against it.
   await go(gm, "system");
   await desk(gm, "Edit");
   assert.equal((await drive("select", { address: EARTH.replace(/earth$/, "mars") })).status, "done");
   await known(gm.locator(".area-card span.known[data-known]:not([data-known-field])"));
-  await held.waitForSelector("[data-ship-screen='cruise'][data-bound='Mars']", { timeout: 60000 }).catch(async () => assert.fail(`never told of Mars: ${await held.locator(D).innerText()}`));
+  await held.waitForFunction(() => /AGAINST MARS/.test(document.querySelector("[data-ship-screen='cruise'][data-bound='Mars']")?.textContent ?? ""), null, { timeout: 60000 }).catch(async () => assert.fail(`never told of Mars: ${await held.locator(D).innerText()}`));
   assert.match(await held.locator(D).innerText(), /MARS ON ARRIVAL/);
-  assert.doesNotMatch(await held.locator(D).innerText(), /CHART ENDS|OVER \d+%/);
+  assert.doesNotMatch(await held.locator(D).innerText(), /OVER \d+%/);
   assert.match(await held.locator(D).innerText(), /SPEED[\s\S]*AGAINST MARS/);
   await shot(held, "3b-told-of-mars");
   step("told of Mars, and measured against it");

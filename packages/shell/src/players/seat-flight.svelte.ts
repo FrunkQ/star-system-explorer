@@ -73,7 +73,7 @@ export class SeatFlight {
     const system = systemOf(w.party.at) ?? systemOf(w.party.flight?.legs[0]?.from ?? "") ?? systemOf(w.party.ship) ?? undefined;
     const ask = { construct: w.party.ship, at_s: w.at_s, ...(system ? { system } : {}) };
     const f = await w.s.flightFigures?.({ ...ask, ship: w.party.nav });
-    const flight = JSON.stringify([w.party.ship, w.party.at, f?.ok ? [f.figures.voyage, f.figures.target?.id] : null]);
+    const flight = JSON.stringify([w.party.ship, w.party.at, f?.ok ? [f.figures.voyage, f.figures.target?.id, f.figures.figures.some((x) => x.id === "range_target")] : null]);
     const t = flight === this.#trackFor && trackCovers(this.#track, w.at_s) ? null : await w.s.flightTrack?.({ ...ask, points: 160 });
     if (w.party.ship !== this.#ship) return;
     if (t) (this.#track = t.ok ? t.track : undefined), (this.#trackFor = flight);

@@ -500,13 +500,16 @@ pub(crate) fn figures(
 
     // Against the target: speed, range, and braking at full thrust.
     let target = destination(&log, e);
+    // Named even where this machine has no orbit to measure against.
+    if let Some(to) = &target {
+        out["target"] = json!({ "id": to, "name": eph.name_of(to) });
+    }
     if let (Some(to), Some(r), Some(v)) = (&target, here.r_m, here.v_m_s) {
         if let Some((p, w, _)) = eph.place(to, Instant::seconds(t)) {
             let dr: V3 = sub(r, p);
             let dv: V3 = sub(v, w);
             let (range, speed) = (norm(dr), norm(dv));
             let name = eph.name_of(to);
-            out["target"] = json!({ "id": to, "name": name });
             let read = json!({ "inputs": [], "words": format!("the ship's place and speed on its log and {name}'s on its orbit, at this second") });
             figs.push(figure(
                 "speed_target",
