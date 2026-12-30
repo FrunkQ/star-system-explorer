@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| SX1-3 | `packs/base-physics/formulas/stellar-engine.json`, flow `mirror-engine` (SX1) | The mirror is a perfect cap at rest over the star, however wide. The light it sends back leaves by the open side and does not heat the star, so the star's own size, light and life stay as they were | Badescu and Cathcart's thrust is worked for such a cap. Their fuller sums say the star does respond | The star's answer to light sent back on to it: a hotter face, a slightly larger star, and a mirror that must be held where light and gravity balance | stand-in, SX1 (28 Dec 2026) |

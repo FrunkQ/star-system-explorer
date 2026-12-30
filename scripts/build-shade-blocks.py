@@ -60,6 +60,26 @@ atoms.append({"id": "sse.shade.ring_slant", "version": "1.0.0", "cost": "trivial
   "explain": {"curious": "A ring is a thin sheet of ice and dust. When the star sits low over it, the light crosses the sheet on a long slant and much of it is stopped, so the ring throws a broad shadow across the winter half of its world.",
    "science": "Extinction through a slab of normal optical depth tau along a ray at elevation B above its plane: the slant optical depth is tau / sin B, so the transmission is exp(-tau / sin B). Light the ring scatters forward or re-emits as heat onto the world is left out (fudge SH-ringshine)."},
   "examples": ex}})
+def strip(y, h):
+    """Share of the unit disc between two parallel lines h either side of one y from its middle."""
+    def area(t):
+        t = max(-1.0, min(1.0, t))
+        return t * math.sqrt(max(0.0, 1 - t * t)) + math.asin(t)
+    return (area(y + h) - area(y - h)) / math.pi
+
+ex = [dict(y=y, h=h, f=strip(y, h), tolerance=1e-09) for (y, h) in [(0.0, 1.0), (0.0, 0.5), (1.0, 0.5), (3.0, 1.0)]]
+atoms.append({"id": "sse.shade.strip_overlap", "version": "1.0.0", "cost": "trivial",
+ "inputs": [inp("offset_ratio", "y"), inp("half_width_ratio", "h")],
+ "outputs": [inp("covered_share", "f")],
+ "references": ["Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. appendix E: geometry of the circle. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"],
+ "shown": "f = [t √(1 − t²) + asin t] from y − h to y + h, over π",
+ "equation": {"name": "How much of a star's face a band hides",
+  "formula": "a = min(max(y - h, 0 - 1), 1)\nb = min(max(y + h, 0 - 1), 1)\nf = max(0, (b * sqrt(max(0, 1 - b * b)) + asin(b) - a * sqrt(max(0, 1 - a * a)) - asin(a)) / pi)",
+  "inputs": {"y": {"kind": "shadow.offset_ratio", "unit": "1", "name": "how far the band's middle passes from the star's, over the star's radius"}, "h": {"kind": "shadow.half_width_ratio", "unit": "1", "name": "half the band's width there, over the star's radius"}},
+  "outputs": {"f": {"kind": "shadow.covered_share", "unit": "1", "name": "share of the star's face hidden"}},
+  "source": {"text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapters 4 and 13", "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718", "where": "appendix E: the area of a circle between two parallel lines"},
+  "explain": {"curious": "A ring round a star casts a shadow only along its own plane. A world a little above that plane sees the whole star over the ring's edge.", "science": "Area of the unit disc between the lines y - h and y + h: the integral of 2 sqrt(1 - t^2), over pi."},
+  "examples": ex}})
 doc = {"format": "sse.formulas/1", "family": "sse.shade",
        "about": "How much of a world's starlight is taken by what passes in front of it (SH1): a body's disc covering the world's, and a ring's slant path.",
        "atoms": atoms}

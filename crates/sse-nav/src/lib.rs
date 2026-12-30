@@ -25,12 +25,14 @@ pub mod computer;
 pub mod courses;
 pub mod descent;
 pub mod design;
+pub mod docks;
 pub mod drift;
 pub mod endurance;
 pub mod entry;
 pub mod fleet;
 pub mod flightlog;
 pub mod flightplan;
+pub mod forms;
 pub mod ftl;
 pub mod hazards;
 pub mod hop;
@@ -657,6 +659,9 @@ pub struct NavSystem {
     pub bodies: Vec<NavBody>,
     #[serde(default)]
     pub belts: Vec<Belt>,
+    /// Structures a ship can hold to (MG1), with where each dock is.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub structures: Vec<docks::Structure>,
     /// The campaign's own systems by address, with their names: only for the words of a craft between the stars.
     #[serde(skip)]
     pub system_names: std::collections::BTreeMap<String, String>,

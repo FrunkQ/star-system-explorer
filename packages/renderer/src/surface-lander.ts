@@ -15,7 +15,7 @@ import { flashAt, hueOf, chartMaterials, outline } from "./ground-built.ts";
 import type { ShipLamp } from "./running-lights.ts";
 import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Group, LatheGeometry, type LineSegments, Matrix4, Mesh, Quaternion, SphereGeometry, Vector2, Vector3, DoubleSide, type Material } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
-import { Fn, abs, attribute, cameraPosition, clamp, dot, exp, float, mix, normalWorld, normalize, positionLocal, positionWorld, sin, step, fract, uniform, uv, vec3, vec4 } from "three/tsl";
+import { Fn, abs, attribute, cameraPosition, clamp, dot, exp, float, mix, normalWorld, normalize, positionLocal, positionWorld, sin, smoothstep, step, fract, uniform, uv, vec3, vec4 } from "three/tsl";
 import { disposeWireEdges } from "./wire-look.ts";
 import { LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO } from "../../ui-contract/src/index.ts";
 import type { ShipMesh, Surface } from "./ship-mesh.ts";
@@ -121,7 +121,10 @@ export interface LanderFlight {
 export interface LanderPaint {
   /** `look`: how it shines and which way it faces at the pixel, where it is more than plain paint. */
   lit(albedo: Node<"vec3">, look?: SurfaceLook): Node<"vec4">;
+  /** Light it gives out itself, to add to what it sends back. */
   glow(radiance: Node<"vec3">): Node<"vec4">;
+  /** The whole of a lamp's own face. */
+  lamp(radiance: Node<"vec3">): Node<"vec4">;
   ink: Node<"vec4">;
   /** The diagram's paper: what fills a thing drawn as an outline there. */
   paper: Node<"vec4">;
@@ -208,7 +211,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   const legTrue = new MeshBasicNodeMaterial();
   legTrue.colorNode = finish(vec3(0.28, 0.27, 0.26));
   const lampMat = new MeshBasicNodeMaterial();
-  lampMat.colorNode = paint.glow(uLamp);
+  lampMat.colorNode = paint.lamp(uLamp);
   const inkMat = new MeshBasicNodeMaterial({ wireframe: false });
   inkMat.colorNode = paint.ink;
   const inkWire = new MeshBasicNodeMaterial({ wireframe: true });
@@ -313,7 +316,8 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       const round = uv().x.mul(2 * Math.PI);
       const gust = sin(round.mul(7).add(down.mul(9)).sub(uFlicker.mul(23)))
         .mul(sin(round.mul(3).sub(down.mul(31)).add(uFlicker.mul(41))))
-        .mul(torn)
+        // Told apart by their way round, they pinched to a star at the tip, where all ways round meet.
+        .mul(smoothstep(0, 0.2, down).mul(torn))
         .add(1 - torn / 2);
       const shell = mix(float(1), float(0.25), facing);
       return vec4(paint.glow(radiance.mul(shell).mul(gust).mul(exp(down.mul(-fade)).mul(float(1).sub(down)))).xyz, 1);
@@ -379,7 +383,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     if (!b) {
       const on = uniform(1);
       const mat = new MeshBasicNodeMaterial();
-      mat.colorNode = paint.glow(uLamp.mul(vec3(...hueOf(l))).mul(on) as Node<"vec3">);
+      mat.colorNode = paint.lamp(uLamp.mul(vec3(...hueOf(l))).mul(on) as Node<"vec3">);
       burns.set(id, (b = { mat, on, l }));
     }
     return b.mat;

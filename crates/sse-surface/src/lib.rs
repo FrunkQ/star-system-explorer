@@ -15,6 +15,7 @@
 
 pub mod air_mass;
 pub mod atlas;
+pub mod built;
 pub mod caves;
 pub mod climate;
 pub mod climate_map;
@@ -341,6 +342,10 @@ pub struct Anchor {
     /// how it changes; this gives how bright it is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub luminosity_lsun: Option<f64>,
+    /// How far from the star the world was when it was measured, over how far
+    /// it is now; none where its orbit has not changed since.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub was_nearer: Option<f64>,
 }
 
 /// Another body's light on a world.
@@ -520,11 +525,23 @@ pub struct Body {
     /// is shaded by.
     #[serde(default, skip_serializing_if = "sse_climate::shade::Shade::is_empty")]
     pub shade: sse_climate::shade::Shade,
+    /// MG1: sunshades and mirrors people have put at the world, and what each
+    /// does to its starlight, worked out by the kernel from their size and
+    /// place.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub built: Vec<built::BuiltLight>,
     /// HF6.1: what the moon's host and its partners in step can pay for its
     /// tidal heat, worked out by the kernel from the whole system. Published
     /// beside the heat the moon makes; nothing reads it for physics yet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tide_orbit: Option<TideOrbit>,
+}
+
+impl Body {
+    /// Its age today, thousand million years: the date all else about it is of.
+    pub fn now(&self) -> f64 {
+        self.age_gyr
+    }
 }
 
 impl Body {
@@ -811,7 +828,7 @@ const HELD_TURN: f64 = 0.005;
 /// doi:10.1086/109947, and Mercury. Else the time the tides take says. A turn
 /// that is neither may be older than the orbit (the day a formed world was
 /// born with, a world since moved inward), so it does not outvote the tides.
-fn keeps_one_face(s: &EnvelopeSettings<'_>, b: &Body, o: &Orbit) -> bool {
+pub fn keeps_one_face(s: &EnvelopeSettings<'_>, b: &Body, o: &Orbit) -> bool {
     if let Some(h) = b.spin_hours.filter(|h| *h != 0.0) {
         let (days, _) = starlight::period_days(o.a_au, o.host_msun, b.mass_earth);
         let turns = days * 24.0 / h.abs();
@@ -922,7 +939,17 @@ struct Ctx<'a> {
 }
 
 impl Ctx<'_> {
+    /// The mean surface temperature at a date, with what is built there.
     fn t_surface(&self, t_gyr: f64) -> f64 {
+        let albedo = match &self.b.climate {
+            Climate::Star { albedo, .. } => *albedo,
+            Climate::Fixed { .. } => self.b.bond_albedo.unwrap_or(self.s.albedo_default),
+        };
+        built::warmed_k(self.b, albedo, t_gyr, self.t_unbuilt(t_gyr))
+    }
+
+    /// The same as its stars, its own heat and its air alone make it.
+    fn t_unbuilt(&self, t_gyr: f64) -> f64 {
         match &self.b.climate {
             Climate::Fixed {
                 t_surface_k,
@@ -959,15 +986,15 @@ impl Ctx<'_> {
                     // force (BE6), so an edited working moves the ratio too.
                     _ if l_now > 0.0 => {
                         let d = crate::starlight::star_place(self.b).map_or(1.0, |p| p.d_au);
-                        let bare = |l| {
+                        let bare = |l, d| {
                             sse_physics::warmth::bare_k(
                                 crate::starlight::stars_w_m2(&[(l, d)]),
                                 albedo,
                             )
                         };
-                        let now = bare(l_now);
+                        let now = bare(l_now, d * an.was_nearer.unwrap_or(1.0));
                         if now > 0.0 {
-                            scaled(bare(l), now)
+                            scaled(bare(l, d), now)
                         } else {
                             *t_surface_k
                         }
@@ -1056,27 +1083,23 @@ impl Ctx<'_> {
             Some((birth, tau)) => rounded_heat(birth, t_gyr, tau),
             None => self.tidal,
         };
-        own + self
-            .b
-            .tidal_history
-            .iter()
-            .filter(|x| t_gyr >= x.from_gyr && t_gyr < x.to_gyr)
-            .map(|x| x.w_m2)
-            .sum::<f64>()
+        own + self.past_tides(t_gyr)
     }
 
     /// The tidal heat given at a date (HF4c.1): a measured heat where one is
     /// given, plus any past span covering it. The world's own response adds
     /// to the spans in the history.
     fn tidal_given_at(&self, t_gyr: f64) -> f64 {
-        self.b.tidal_w_m2.unwrap_or(0.0)
-            + self
-                .b
-                .tidal_history
-                .iter()
-                .filter(|x| t_gyr >= x.from_gyr && t_gyr < x.to_gyr)
-                .map(|x| x.w_m2)
-                .sum::<f64>()
+        self.b.tidal_w_m2.unwrap_or(0.0) + self.past_tides(t_gyr)
+    }
+
+    /// What the past spans covering a date add.
+    fn past_tides(&self, t_gyr: f64) -> f64 {
+        let spans = self.b.tidal_history.iter();
+        spans
+            .filter(|x| t_gyr >= x.from_gyr && t_gyr < x.to_gyr)
+            .map(|x| x.w_m2)
+            .sum()
     }
 
     /// The tide's heat at a date per unit of the world's Im k2, W/m² (HF4c.1),
@@ -1238,7 +1261,7 @@ fn ctx_of<'a>(s: EnvelopeSettings<'a>, b: &'a Body) -> Ctx<'a> {
     };
     let tidal = match (&b.tidal_w_m2, &b.orbit, rounding) {
         (Some(x), _, _) => *x,
-        (None, _, Some((birth, tau))) => rounded_heat(birth, b.age_gyr, tau),
+        (None, _, Some((birth, tau))) => rounded_heat(birth, b.now(), tau),
         (None, Some(o), None) => tidal_flux(&s, b, o),
         _ => 0.0,
     };
@@ -1278,7 +1301,7 @@ fn classify(
     cx: &Ctx,
 ) -> (Vec<RegimeSpan>, Vec<RegimeEvent>, String) {
     // Sample dates: 0, the magma ocean's end, then every step to the present.
-    let age = b.age_gyr.max(0.0);
+    let age = b.now().max(0.0);
     let mut dates = vec![0.0];
     let me = b.magma_end_myr / 1000.0;
     if me > 0.0 && me < age {
@@ -1344,7 +1367,7 @@ fn classify(
 /// them); the rest are the first pass's.
 fn before_history<'a>(s: EnvelopeSettings<'a>, b: &'a Body) -> (SurfaceEnvelope, Ctx<'a>) {
     let cx = ctx_of(s, b);
-    let age = b.age_gyr.max(0.0);
+    let age = b.now().max(0.0);
     let (timeline, events, regime) = classify(s, b, &cx);
     let def = &s.regimes[&regime];
     let r = b.radius_earth * R_EARTH_M;

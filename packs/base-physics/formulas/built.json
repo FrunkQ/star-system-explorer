@@ -1,0 +1,713 @@
+{
+ "format": "sse.formulas/1",
+ "family": "sse.built",
+ "about": "Megastructures (MG1): what each does to light, heat and weight. The kernel runs them in the flows that start when a built thing is worked out (built.worked); the shapes are crates/sse-nav/src/forms.rs.",
+ "atoms": [
+  {
+   "id": "sse.built.light_sent",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "count",
+     "letter": "n"
+    },
+    {
+     "port": "reflects",
+     "letter": "r"
+    },
+    {
+     "port": "share",
+     "letter": "f"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "light_sent",
+     "letter": "A"
+    }
+   ],
+   "references": [
+    "Zubrin, R. M. and McKay, C. P. 1993, Technological requirements for terraforming Mars, AIAA 93-2005: orbiting mirrors that send extra sunlight onto the pole, the light returned being the mirror's area times what it reflects. doi:10.2514/6.1993-2005"
+   ],
+   "shown": "A = n r f",
+   "equation": {
+    "name": "The light mirrors send onto a world",
+    "formula": "A = max(n, 0) * min(max(r, 0), 1) * max(f, 0)",
+    "inputs": {
+     "n": {
+      "kind": "built.count",
+      "unit": "1",
+      "name": "how many mirrors"
+     },
+     "r": {
+      "kind": "built.reflects",
+      "unit": "1",
+      "name": "share of the light on it a mirror sends back"
+     },
+     "f": {
+      "kind": "built.disc_share",
+      "unit": "1",
+      "name": "share of the world's sunlit face one mirror's light fills"
+     }
+    },
+    "outputs": {
+     "A": {
+      "kind": "built.light_sent",
+      "unit": "1",
+      "name": "light sent to the world, over its star's own"
+     }
+    },
+    "source": {
+     "text": "Zubrin, R. M. and McKay, C. P. 1993, Technological requirements for terraforming Mars, AIAA 93-2005",
+     "url": "https://doi.org/10.2514/6.1993-2005",
+     "where": "orbiting mirrors"
+    },
+    "explain": {
+     "curious": "A mirror behind a world catches sunlight that would have gone past and throws it back. A mirror as wide as the world doubles its light, less what the mirror soaks up.",
+     "science": "Each mirror returns its reflectivity times the share of the world's cross-section its beam fills; mirrors that do not shade each other add."
+    },
+    "examples": [
+     {
+      "n": 1.0,
+      "r": 0.9,
+      "f": 0.09,
+      "A": 0.081,
+      "tolerance": 1e-12
+     },
+     {
+      "n": 3.0,
+      "r": 0.9,
+      "f": 0.8,
+      "A": 2.16,
+      "tolerance": 1e-12
+     },
+     {
+      "n": 0.0,
+      "r": 0.9,
+      "f": 0.5,
+      "A": 0.0,
+      "tolerance": 1e-12
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.built.light_stopped",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "stops",
+     "letter": "k"
+    },
+    {
+     "port": "share",
+     "letter": "f"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "light_kept_off",
+     "letter": "K"
+    }
+   ],
+   "references": [
+    "Angel, R. 2006, PNAS 103, 17184: feasibility of cooling Earth with a cloud of small spacecraft near the inner Lagrange point; the light kept off is the share of the Sun's face covered times how opaque the sheet is. doi:10.1073/pnas.0608163103"
+   ],
+   "shown": "K = k f",
+   "equation": {
+    "name": "The light a sunshade keeps off a world",
+    "formula": "K = min(max(k, 0), 1) * min(max(f, 0), 1)",
+    "inputs": {
+     "k": {
+      "kind": "built.stops",
+      "unit": "1",
+      "name": "share of the light on it a sheet stops"
+     },
+     "f": {
+      "kind": "built.disc_share",
+      "unit": "1",
+      "name": "share of the star's face it covers, over the world's sunlit side"
+     }
+    },
+    "outputs": {
+     "K": {
+      "kind": "built.light_kept_off",
+      "unit": "1",
+      "name": "share of the star's light kept off the world"
+     }
+    },
+    "source": {
+     "text": "Angel, R. 2006, PNAS 103, 17184",
+     "url": "https://doi.org/10.1073/pnas.0608163103",
+     "where": "the shadowing efficiency"
+    },
+    "explain": {
+     "curious": "A thin sheet between a world and its star is a permanent small eclipse. Covering under two hundredths of the Sun would undo a doubling of the Earth's carbon dioxide.",
+     "science": "The flux removed is the opacity times the covered share of the star's disc, averaged over the world's disc."
+    },
+    "examples": [
+     {
+      "k": 1.0,
+      "f": 0.018,
+      "K": 0.018,
+      "tolerance": 1e-12
+     },
+     {
+      "k": 0.5,
+      "f": 0.4,
+      "K": 0.2,
+      "tolerance": 1e-12
+     },
+     {
+      "k": 1.0,
+      "f": 1.0,
+      "K": 1.0,
+      "tolerance": 1e-12
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.built.starlight_caught",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "luminosity",
+     "letter": "L"
+    },
+    {
+     "port": "cover",
+     "letter": "c"
+    },
+    {
+     "port": "efficiency",
+     "letter": "e"
+    },
+    {
+     "port": "sent_away",
+     "letter": "b"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "power",
+     "letter": "P"
+    },
+    {
+     "port": "waste_heat",
+     "letter": "W"
+    }
+   ],
+   "references": [
+    "Wright, J. T. 2020, Serbian Astronomical Journal 200, 1: Dyson spheres; what a shell takes in, what it uses and the waste heat it must give off. doi:10.2298/SAJ2000001W",
+    "Dyson, F. J. 1960, Science 131, 1667: search for artificial stellar sources of infrared radiation. doi:10.1126/science.131.3414.1667"
+   ],
+   "shown": "P = c e L,  W = c L (1 − e b)",
+   "equation": {
+    "name": "What a shell of collectors does with starlight",
+    "formula": "c0 = min(max(c, 0), 1)\ne0 = min(max(e, 0), 1)\nP = max(L, 0) * c0 * e0\nW = max(L, 0) * c0 * (1 - e0 * min(max(b, 0), 1))",
+    "inputs": {
+     "L": {
+      "kind": "star.luminosity",
+      "unit": "W",
+      "name": "light the star gives off"
+     },
+     "c": {
+      "kind": "built.cover",
+      "unit": "1",
+      "name": "share of the star's sky the collectors fill"
+     },
+     "e": {
+      "kind": "built.efficiency",
+      "unit": "1",
+      "name": "share of what they catch turned into power"
+     },
+     "b": {
+      "kind": "built.sent_away",
+      "unit": "1",
+      "name": "share of that power sent out of the system"
+     }
+    },
+    "outputs": {
+     "P": {
+      "kind": "built.power",
+      "unit": "W",
+      "name": "power gathered"
+     },
+     "W": {
+      "kind": "built.waste_heat",
+      "unit": "W",
+      "name": "heat it must give off"
+     }
+    },
+    "source": {
+     "text": "Wright, J. T. 2020, Serbian Astronomical Journal 200, 1",
+     "url": "https://doi.org/10.2298/SAJ2000001W",
+     "where": "the energy balance of a shell"
+    },
+    "explain": {
+     "curious": "Whatever a star-sized power plant does with its light, the energy ends as heat, and the heat has to go somewhere. The star goes dark to the eye and the collectors glow in the infrared instead. Only power beamed away leaves the books.",
+     "science": "Energy balance: caught light = c L. The share e becomes work; work done on the spot ends as heat, so only the part e b sent away is missing from the waste heat."
+    },
+    "examples": [
+     {
+      "L": 4e+26,
+      "c": 1.0,
+      "e": 0.25,
+      "b": 0.0,
+      "P": 1e+26,
+      "W": 4e+26,
+      "tolerance": 1e-12
+     },
+     {
+      "L": 4e+26,
+      "c": 0.3,
+      "e": 0.25,
+      "b": 1.0,
+      "P": 3e+25,
+      "W": 9e+25,
+      "tolerance": 1e-12
+     },
+     {
+      "L": 4e+26,
+      "c": 0.0,
+      "e": 0.25,
+      "b": 1.0,
+      "P": 0.0,
+      "W": 0.0,
+      "tolerance": 1e-12
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.built.shell_temperature",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "waste_heat",
+     "letter": "W"
+    },
+    {
+     "port": "distance",
+     "letter": "R"
+    },
+    {
+     "port": "cover",
+     "letter": "c"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "glow_inside",
+     "letter": "I"
+    }
+   ],
+   "constants": {
+    "s": "constants/sigma_SB"
+   },
+   "references": [
+    "Wright, J. T. 2020, Serbian Astronomical Journal 200, 1: Dyson spheres; what a shell takes in, what it uses and the waste heat it must give off. doi:10.2298/SAJ2000001W",
+    "Dyson, F. J. 1960, Science 131, 1667: search for artificial stellar sources of infrared radiation. doi:10.1126/science.131.3414.1667"
+   ],
+   "shown": "T⁴ = W / (4π R² c (2 − c) σ),  I = 4 c σ T⁴",
+   "equation": {
+    "name": "How hot a shell of collectors runs",
+    "formula": "c0 = min(max(c, 0), 1)\nF = if c0 <= 0 or R <= 0 then 0 else max(W, 0) / (4 * pi * R * R * c0 * (2 - c0))\nT = (F / s) ^ (1/4)\nI = 4 * c0 * F",
+    "inputs": {
+     "W": {
+      "kind": "built.waste_heat",
+      "unit": "W",
+      "name": "heat it must give off"
+     },
+     "R": {
+      "kind": "built.distance",
+      "unit": "m",
+      "name": "its distance from the star"
+     },
+     "c": {
+      "kind": "built.cover",
+      "unit": "1",
+      "name": "share of the star's sky it fills"
+     },
+     "s": {
+      "kind": "constant.sigma_SB",
+      "unit": "W m-2 K-4",
+      "name": "Stefan-Boltzmann constant"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "built.temperature",
+      "unit": "K",
+      "name": "its temperature"
+     },
+     "I": {
+      "kind": "built.glow_inside",
+      "unit": "W m-2",
+      "name": "sunlight-worth of warmth it gives a world inside it"
+     }
+    },
+    "source": {
+     "text": "Dyson, F. J. 1960, Science 131, 1667",
+     "url": "https://doi.org/10.1126/science.131.3414.1667",
+     "where": "a shell at twice the Earth's distance glows near ten micrometres"
+    },
+    "explain": {
+     "curious": "A closed shell at the Earth's distance would run at about 120 °C, too hot to live on: its inner face cannot cool, because all it sees is more shell. That is why most designs are bigger.",
+     "science": "Both faces radiate sigma T^4. Of the inner face's glow a share c lands on the shell again, so the net loss is 4 pi R^2 c (2 - c) sigma T^4 = W. A world inside sees the shell over a share c of its sky; the flux on its disc that would warm it as much is 4 c sigma T^4."
+    },
+    "examples": [
+     {
+      "W": 4e+26,
+      "R": 150000000000.0,
+      "c": 1.0,
+      "T": 397.43303949413456,
+      "I": 5658.842421045168,
+      "tolerance": 1e-09
+     },
+     {
+      "W": 4e+26,
+      "R": 299000000000.0,
+      "c": 1.0,
+      "T": 281.49715083317835,
+      "I": 1424.1893767800839,
+      "tolerance": 1e-09
+     },
+     {
+      "W": 1.2e+26,
+      "R": 150000000000.0,
+      "c": 0.3,
+      "T": 348.05809414352603,
+      "I": 998.6192507726765,
+      "tolerance": 1e-09
+     },
+     {
+      "W": 0.0,
+      "R": 150000000000.0,
+      "c": 0.0,
+      "T": 0.0,
+      "I": 0.0,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.built.ring_pull",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "distance",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "outward",
+     "letter": "a"
+    }
+   ],
+   "constants": {
+    "G": "constants/G"
+   },
+   "references": [
+    "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapters 4 and 13: uniform circular motion and gravitation. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+   ],
+   "shown": "ω² r = g + G M / r²",
+   "equation": {
+    "name": "The turning a ring needs to feel heavy against its world's own pull",
+    "formula": "a = max(g, 0) + (if r <= 0 then 0 else G * max(M, 0) / (r * r))",
+    "inputs": {
+     "g": {
+      "kind": "station.gravity",
+      "unit": "m s-2",
+      "name": "weight wanted on its floor"
+     },
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "mass of what it goes round"
+     },
+     "r": {
+      "kind": "built.distance",
+      "unit": "m",
+      "name": "its distance from the middle"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     }
+    },
+    "outputs": {
+     "a": {
+      "kind": "built.outward",
+      "unit": "m s-2",
+      "name": "outward push its spin must make"
+     }
+    },
+    "source": {
+     "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapters 4 and 13",
+     "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+     "where": "chapters 4 and 13"
+    },
+    "explain": {
+     "curious": "A ring round a world has its floor facing in, so the world's own pull lifts people off it. The ring must spin faster than an orbit before anyone has any weight at all.",
+     "science": "On the inner face of a ring turning at omega, the weight outward is omega^2 r - G M / r^2. Solved for omega^2 r at the weight wanted."
+    },
+    "examples": [
+     {
+      "g": 9.5,
+      "M": 6e+24,
+      "r": 12742000.0,
+      "a": 11.966503707189723,
+      "tolerance": 1e-09
+     },
+     {
+      "g": 0.0,
+      "M": 6e+24,
+      "r": 6771000.0,
+      "a": 8.734767438109317,
+      "tolerance": 1e-09
+     },
+     {
+      "g": 9.5,
+      "M": 2e+30,
+      "r": 150000000000.0,
+      "a": 9.505932711111111,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.built.floor_light",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "noon",
+     "letter": "F"
+    },
+    {
+     "port": "night_share",
+     "letter": "n"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "mean_light",
+     "letter": "S"
+    }
+   ],
+   "references": [
+    "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapters 4 and 13: uniform circular motion and gravitation. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+   ],
+   "shown": "S = F (1 − n)",
+   "equation": {
+    "name": "The light on a ring's floor through its nights",
+    "formula": "S = max(F, 0) * (1 - min(max(n, 0), 1))",
+    "inputs": {
+     "F": {
+      "kind": "built.noon_light",
+      "unit": "W m-2",
+      "name": "light falling on its floor at noon"
+     },
+     "n": {
+      "kind": "built.night_share",
+      "unit": "1",
+      "name": "share of the time its shadow panels stand in the way"
+     }
+    },
+    "outputs": {
+     "S": {
+      "kind": "built.mean_light",
+      "unit": "W m-2",
+      "name": "light on its floor, night and day together"
+     }
+    },
+    "source": {
+     "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapters 4 and 13",
+     "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+     "where": "chapter 33: intensity, energy over time"
+    },
+    "explain": {
+     "curious": "A ring's floor faces its star all the time, so it is always noon. Panels nearer in, circling at another pace, make its nights.",
+     "science": "The floor is square on to the star at every hour, so the mean flux is the noon flux times the lit share of the time."
+    },
+    "examples": [
+     {
+      "F": 1000.0,
+      "n": 0.5,
+      "S": 500.0,
+      "tolerance": 1e-12
+     },
+     {
+      "F": 945.0,
+      "n": 0.6,
+      "S": 378.0,
+      "tolerance": 1e-12
+     },
+     {
+      "F": 1000.0,
+      "n": 0.0,
+      "S": 1000.0,
+      "tolerance": 1e-12
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.built.let_go",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "distance",
+     "letter": "r"
+    },
+    {
+     "port": "turn",
+     "letter": "T"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "along_speed",
+     "letter": "u"
+    },
+    {
+     "port": "felt",
+     "letter": "f"
+    },
+    {
+     "port": "gravity_strength",
+     "letter": "m"
+    },
+    {
+     "port": "escape_distance",
+     "letter": "x"
+    }
+   ],
+   "constants": {
+    "G": "constants/G"
+   },
+   "references": [
+    "Aravind, P. K. 2007, American Journal of Physics 75, 125: the physics of the space elevator; a load let go above 1.26 times the still distance leaves for good. doi:10.1119/1.2404957",
+    "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapters 4 and 13: uniform circular motion and gravitation. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+   ],
+   "shown": "u = 2π r / T,  f = G M / r² − (2π/T)² r,  x³ = 2 G M (T / 2π)²",
+   "equation": {
+    "name": "Standing at a height on something that turns",
+    "formula": "w = if T <= 0 then 0 else 2 * pi / T\nu = w * r\nf = (if r <= 0 then 0 else G * M / (r * r)) - w * w * r\nm = G * M\nx = if w <= 0 then 0 else cbrt(2 * G * M / (w * w))",
+    "inputs": {
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "mass of what it goes round"
+     },
+     "r": {
+      "kind": "built.distance",
+      "unit": "m",
+      "name": "distance from the middle"
+     },
+     "T": {
+      "kind": "built.turn",
+      "unit": "s",
+      "name": "time to go once round"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     }
+    },
+    "outputs": {
+     "u": {
+      "kind": "launch.along_speed",
+      "unit": "m s-1",
+      "name": "level speed, as seen from the stars"
+     },
+     "f": {
+      "kind": "built.felt",
+      "unit": "m s-2",
+      "name": "pull felt there, inward; outward when below 0"
+     },
+     "m": {
+      "kind": "launch.gravity_strength",
+      "unit": "m3 s-2",
+      "name": "mass times the constant of gravity"
+     },
+     "x": {
+      "kind": "built.escape_distance",
+      "unit": "m",
+      "name": "distance past which a thing let go never comes back"
+     }
+    },
+    "source": {
+     "text": "Aravind, P. K. 2007, American Journal of Physics 75, 125",
+     "url": "https://doi.org/10.1119/1.2404957",
+     "where": "the climber let go"
+    },
+    "explain": {
+     "curious": "Up a space elevator you get lighter and lighter, weigh nothing at the still point, and beyond it you hang from the ceiling. Let go high enough and the turning throws you out of orbit for free.",
+     "science": "Turning with the world, u = omega r. The felt pull is G M / r^2 - omega^2 r. Escape needs u^2 = 2 G M / r, so omega^2 r^3 = 2 G M: the cube root of two, 1.26 times the still distance."
+    },
+    "examples": [
+     {
+      "M": 6e+24,
+      "r": 42164000.0,
+      "T": 86164.1,
+      "u": 3074.647391337228,
+      "f": 0.0010476171011480906,
+      "m": 400457999999999.94,
+      "x": 53205923.0147479,
+      "tolerance": 1e-09
+     },
+     {
+      "M": 6e+24,
+      "r": 6771000.0,
+      "T": 86164.1,
+      "u": 493.74911030130846,
+      "f": 8.698762684908411,
+      "m": 400457999999999.94,
+      "x": 53205923.0147479,
+      "tolerance": 1e-09
+     },
+     {
+      "M": 6.4169e+23,
+      "r": 20428000.0,
+      "T": 88642.66,
+      "u": 1447.9812480250996,
+      "f": -4.8988170412295196e-06,
+      "m": 42828315669999.99,
+      "x": 25737257.7146788,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  }
+ ]
+}

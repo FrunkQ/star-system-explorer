@@ -54,6 +54,8 @@
     onrest,
     onleave,
     under,
+    paths = null,
+    wholePaths = false,
     picture = null,
     compassCentre = null,
     fade = "view",
@@ -88,6 +90,9 @@
     compassCentre?: MapPoint | null;
     /** How the overlay fades away from the middle: by view (True and Vector fade, as a HUD; the others even), even, softly or fast. */
     fade?: MapFade;
+    /** Where an engine takes the centre system's star, and where it would have gone. The map keeps its own frame unless `wholePaths` asks for all of both. */
+    paths?: { free: readonly MapPoint[]; pushed: readonly MapPoint[] } | null;
+    wholePaths?: boolean;
     under?: import("svelte").Snippet<[(p: readonly number[]) => { x: number; y: number }, number]>;
   } = $props();
 
@@ -105,7 +110,7 @@
   const shownTurn = $derived<MapTurn>(flat ? { yaw_deg: 0, tilt_deg: 90 } : (dragged ?? turn));
 
   // One frame for every turn: the points' bounding ball, so the picture does not jump as it turns.
-  const everything = $derived<MapPoint[]>([...systems.map((s) => s.position), ...stars.map((s) => s.at)]);
+  const everything = $derived<MapPoint[]>([...systems.map((s) => s.position), ...stars.map((s) => s.at), ...(paths && wholePaths ? [...paths.free, ...paths.pushed] : [])]);
   const middle = $derived.by<MapPoint>(() => {
     if (!everything.length) return { x: 0, y: 0, z: 0 };
     const lo = [Infinity, Infinity, Infinity];
@@ -347,6 +352,18 @@
       </g>
     {/if}
     {#if under}{@render under((q) => at({ x: q[0] ?? 0, y: q[1] ?? 0, z: 0 }), 1 / upp)}{/if}
+    {#if paths}
+      {@const line = (ps: readonly MapPoint[]) => ps.map((q) => at(q)).map((q) => `${q.x},${q.y}`).join(" ")}
+      <g class="paths" data-star-paths style={isWire ? `stroke: ${ink.line.stroke}` : undefined}>
+        <polyline class="was" points={line(paths.free)} data-star-path="old"><title>Where the star would go left alone</title></polyline>
+        <polyline class="now" points={line(paths.pushed)} data-star-path="new"><title>Where its engine takes it</title></polyline>
+        {#if paths.free.length}
+          {@const a = at(paths.free.at(-1)!)}
+          {@const b = at(paths.pushed.at(-1)!)}
+          <circle class="was" cx={a.x} cy={a.y} r={5 * k} /><circle class="end" cx={b.x} cy={b.y} r={4 * k} />
+        {/if}
+      </g>
+    {/if}
     {#each routes as r (r.a + "|" + r.b)}
       {@const p = byId.get(r.a)}
       {@const q = byId.get(r.b)}
@@ -414,6 +431,25 @@
 </figure>
 
 <style>
+  .paths {
+    fill: none;
+    stroke: var(--sse-accent);
+    pointer-events: none;
+  }
+  .paths * {
+    vector-effect: non-scaling-stroke;
+  }
+  .paths .now {
+    stroke-width: 2px;
+  }
+  .paths .was {
+    stroke-width: 1.4px;
+    stroke-dasharray: 5 4;
+    opacity: 0.8;
+  }
+  .paths .end {
+    fill: var(--sse-accent);
+  }
   .map {
     margin: 0;
     flex: 1 1 420px;

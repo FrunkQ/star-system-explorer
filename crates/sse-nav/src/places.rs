@@ -16,6 +16,7 @@ use crate::canfly::{best_landing, can_fly, reason, Aim, Stop, Verdict};
 use crate::computer::{chart_aims, span_words, Dials, Offer};
 use crate::courses::hohmann_dv;
 use crate::entry::at_world;
+use crate::kepler::norm;
 use crate::{
     Endpoint, NavBody, NavSettings, NavSystem, Prefer, RoutePlan, RouteRequest, Ship, AU, G0,
     M_EARTH_KG, M_SUN_KG,
@@ -92,7 +93,7 @@ pub struct PlaceVerdict {
 
 #[derive(Clone, PartialEq, Debug, Serialize)]
 pub struct Place {
-    /// low_orbit, sync_orbit, high_orbit, l_point, construct, site, ground, dive, point.
+    /// low_orbit, sync_orbit, high_orbit, l_point, construct, dock, site, ground, dive, point.
     pub kind: String,
     pub name: String,
     pub target: Target,
@@ -330,6 +331,31 @@ pub fn places_for(
         let (a, c) = hohmann_dv(mu, r_park, r);
         a + c
     };
+    let from_here = |extra: f64, what: &str| -> PlaceVerdict {
+        if left_here >= extra {
+            PlaceVerdict {
+                can: "yes".into(),
+                words: if extra > 0.0 {
+                    format!("already here: {:.2} km/s to {what}", extra / 1000.0)
+                } else {
+                    "already here".into()
+                },
+                way_out: vec![],
+                dose_msv: None,
+            }
+        } else {
+            PlaceVerdict {
+                can: "no".into(),
+                words: format!(
+                    "{what} takes {:.2} km/s and the ship has {:.2} km/s",
+                    extra / 1000.0,
+                    left_here / 1000.0
+                ),
+                way_out: vec!["more fuel".into()],
+                dose_msv: None,
+            }
+        }
+    };
     let orbit_verdict = |r: f64, what: &str| -> PlaceVerdict {
         let extra = if (r - r_park).abs() < 1.0 {
             0.0
@@ -338,31 +364,7 @@ pub fn places_for(
         };
         match &hold {
             Some(v) => from_trip(v, extra, what),
-            None => {
-                if left_here >= extra {
-                    PlaceVerdict {
-                        can: "yes".into(),
-                        words: if extra > 0.0 {
-                            format!("already here: {:.2} km/s to {what}", extra / 1000.0)
-                        } else {
-                            "already here".into()
-                        },
-                        way_out: vec![],
-                        dose_msv: None,
-                    }
-                } else {
-                    PlaceVerdict {
-                        can: "no".into(),
-                        words: format!(
-                            "{what} takes {:.2} km/s and the ship has {:.2} km/s",
-                            extra / 1000.0,
-                            left_here / 1000.0
-                        ),
-                        way_out: vec!["more fuel".into()],
-                        dose_msv: None,
-                    }
-                }
-            }
+            None => from_here(extra, what),
         }
     };
     let figs = |r: f64| -> BTreeMap<String, f64> {
@@ -553,6 +555,11 @@ pub fn places_for(
         None => land_here(),
     };
     for k in known {
+        // A structure with docks is listed by its docks, below.
+        let mut whole = sys.structures.iter().filter(|x| !x.docks.is_empty());
+        if whole.any(|x| x.address == k.id) {
+            continue;
+        }
         let (kind, aim, verdict) = match k.kind.as_str() {
             "construct" => {
                 let r = k.r_m.unwrap_or(r_park);
@@ -586,6 +593,38 @@ pub fn places_for(
             verdict,
             notes: vec![],
         });
+    }
+    // The docks of structures here (MG1): the climb to one, and the change
+    // of speed from an orbit at its height to the dock's own.
+    for x in &sys.structures {
+        if sys.body(&x.around).is_none_or(|w| w.address != b.address) {
+            continue;
+        }
+        for d in x.docks.iter().filter(|d| d.then != "ground") {
+            let (at, v) = d.at(t0_s as i64);
+            let (r, along) = (norm(at), norm(v));
+            let meets = (m::TAU * r / period(mu, r) - along).abs();
+            let extra = climb(r) + meets;
+            let name = format!("{}, {}", x.name, d.name.to_lowercase());
+            let verdict = match trip(Aim::Dock) {
+                Some(v) => from_trip(&v, extra, &name),
+                None => from_here(extra, &name),
+            };
+            let mut figures = figs(r);
+            figures.remove("period_s");
+            figures.insert("dock_speed_m_s".into(), along);
+            figures.insert("match_m_s".into(), meets);
+            let mut p = orbit("dock", name, r, verdict);
+            p.target.id = Some(format!("{}#{}", x.address, d.id));
+            p.default_aim = Aim::Dock;
+            p.figures = figures;
+            if d.then == "falls" {
+                p.notes.push(
+                    "it goes slower than an orbit at that height: the ship is held up until it has hold".into(),
+                );
+            }
+            out.push(p);
+        }
     }
     // The ground, or a dive into deep air.
     let ground = b.air.as_ref().is_none_or(|a| a.ground);

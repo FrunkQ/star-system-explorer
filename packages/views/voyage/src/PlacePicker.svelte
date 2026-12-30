@@ -46,7 +46,7 @@
   });
   const rows = $derived(placesInOrder(found));
   const key = (p: PlaceRow) => `${p.kind}:${p.target.l_point ?? p.target.id ?? p.name}`;
-  const KIND: Record<string, string> = { low_orbit: "Orbit", sync_orbit: "Orbit", high_orbit: "Orbit", l_point: "L-point", construct: "Station or ship", site: "Site", ground: "Ground", dive: "Into the air", point: "Point in space" };
+  const KIND: Record<string, string> = { low_orbit: "Orbit", sync_orbit: "Orbit", high_orbit: "Orbit", l_point: "L-point", construct: "Station or ship", dock: "Dock", site: "Site", ground: "Ground", dive: "Into the air", point: "Point in space" };
   const km = (m: number) => say(m, "length", { class: "planet", what: "orbit" }).text;
   function figures(p: PlaceRow): string {
     const f = p.figures ?? {};
@@ -56,6 +56,7 @@
       if (!/km/.test(p.name)) out.push(`${km(f.altitude_m)} up`);
     } else if (f.radius_m !== undefined) out.push(`${km(f.radius_m)} from the centre`);
     if (f.period_s !== undefined) out.push(`once round in ${spanWords(f.period_s)}`);
+    if (f.dock_speed_m_s !== undefined) out.push(`goes at ${say(f.dock_speed_m_s, "speed").text}`);
     if (f.distance_m !== undefined) out.push(`${km(f.distance_m)} away`);
     if (f.gravity_g !== undefined) out.push(`${Math.round(f.gravity_g * 100) / 100} g`);
     return out.join(" · ");
