@@ -1832,7 +1832,9 @@
     flewDown = false;
     const back = Math.max(12, 3 * landerSize);
     // Where the lander set down (LR7): the aim, or the nearest fit ground when the aimed spot was too steep for it.
-    downAt = performance.now() - rested_s * 1000;
+    // By the picture's time, as the frames that count from it go (a film holds it, or starts it hours on).
+    downAt = pictureNow() - rested_s * 1000;
+    downPage = performance.now() - rested_s * 1000;
     rested_s = 0;
     const at = touchdownNow()?.rest.at_m ?? [0, 0];
     const [x, y, ahead] = standBack(back, true);
@@ -1957,6 +1959,8 @@
   let touchedKey = "";
   /** When it came down (the page's clock), and how long its spot may still be chosen again on finer ground. */
   let downAt = 0;
+  /** The same on the page's own clock: the ground sharpens however the picture's time goes. */
+  let downPage = 0;
   /** Where the walk started on coming down (null: at the GM's pose), to follow the spot while it is still being chosen. */
   let walkFrom: [number, number] | null = null;
   const TOUCHDOWN_SETTLE_MS = 10000;
@@ -1989,7 +1993,7 @@
     // walk leaves where it started or it has stood a few seconds; then kept, so it never wanders once walked to.
     const lod = `${clip ? clip.levelAt(aim[0], aim[1]) : -1}|${keepsOff.length}`;
     const moved = !walkFrom || walk.x !== walkFrom[0] || walk.y !== walkFrom[1];
-    const settled = performance.now() - downAt > (moved ? 0 : TOUCHDOWN_SETTLE_MS);
+    const settled = performance.now() - downPage > (moved ? 0 : TOUCHDOWN_SETTLE_MS);
     if (touched && touchedKey.startsWith(key) && (marked || settled || touchedKey === `${key}|${lod}`)) return touched;
     const t = touchdown(footing, landerH, landerTurn, aim, groundZ, given ? { ...TOUCHDOWN, reach_heights: 0 } : TOUCHDOWN, given || deckHere || !clip ? undefined : boulders, given || deckHere ? undefined : (x, y) => keepsOff.every((o) => Math.hypot(o.x - x, o.y - y) > o.r + landerReach));
     // A walk still where it started keeps the lander in frame when the spot is chosen again.

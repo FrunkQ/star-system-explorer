@@ -329,7 +329,7 @@
         {#each hull.cells as c, i (i)}
           <path class="thin" d={box(hull.X + c.x, hull.Y - 0.5 * fs, c.wide, hull.H)} />
           <path class="solid" d={box(hull.X + c.x, hull.Y - 0.5 * fs, c.wide * c.full, hull.H)} />
-          {@render word(hull.X + c.x, hull.Y + hull.H + 0.6 * fs, hull.cells.length > 1 ? `${["NOSE", "MID", "STERN"][i]} ${heatOf(c.k)}` : "", "small dim")}
+          {@render word(hull.X + c.x, hull.Y + hull.H + 0.6 * fs, hull.cells.length > 1 ? `${["NOSE", "MID", "STERN"][i]} ${heatOf(c.k).replace(/\s*[^\d\s]+$/, "")}` : "", "small dim")}
         {/each}
         {#if limit_k}{@render word(hull.X + hull.W, hull.Y + hull.H + 1.7 * fs, `LIMIT ${heatOf(limit_k)}`, "small dim", "end")}{/if}
       </g>
