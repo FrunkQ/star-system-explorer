@@ -105,10 +105,26 @@ try {
   await shot(held, "3-voyage");
   step("on its way, on the same screen");
 
-  // Mars isn't on the crew's charts unless they were told of it, and the display says what they know alone.
+  // Nobody at the table has Mars's orbit, so their kernel can work out only the way clear of Earth: the display draws that
+  // much, says where it ends and that the tanks' share is the least it can be, and never calls that place the arrival.
+  const bound = () => held.locator(D).getAttribute("data-bound");
   const says = await held.locator(D).innerText();
-  const told = await held.evaluate(() => document.querySelector("[data-ship-screen]")?.getAttribute("data-bound"));
-  assert.ok(told === "Uncharted" ? !/mars/i.test(says) : new RegExp(told, "i").test(says), `bound for ${told}: ${says}`);
+  assert.equal(await bound(), null, says);
+  assert.doesNotMatch(says, /mars|uncharted/i);
+  assert.match(says, /CHART ENDS HERE/);
+  assert.doesNotMatch(says, /ON ARRIVAL/);
+  assert.match(says, /OVER \d+% OF TANKS/);
+  // Told of it, the same screen measures against it.
+  await go(gm, "system");
+  await desk(gm, "Edit");
+  assert.equal((await drive("select", { address: EARTH.replace(/earth$/, "mars") })).status, "done");
+  await known(gm.locator(".area-card span.known[data-known]:not([data-known-field])"));
+  await held.waitForSelector("[data-ship-screen='cruise'][data-bound='Mars']", { timeout: 60000 }).catch(async () => assert.fail(`never told of Mars: ${await held.locator(D).innerText()}`));
+  assert.match(await held.locator(D).innerText(), /MARS ON ARRIVAL/);
+  assert.doesNotMatch(await held.locator(D).innerText(), /CHART ENDS|OVER \d+%/);
+  assert.match(await held.locator(D).innerText(), /SPEED[\s\S]*AGAINST MARS/);
+  await shot(held, "3b-told-of-mars");
+  step("told of Mars, and measured against it");
 
   // Another view sent to the table: this screen keeps the display.
   await go(gm, "system");

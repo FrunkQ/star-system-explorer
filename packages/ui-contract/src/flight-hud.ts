@@ -81,8 +81,9 @@ export interface FlightBurn {
   name: string;
   kind: string;
   in_s: number;
-  length_s: number;
-  dv_m_s: number;
+  /** None where the size of the burn is not known. */
+  length_s: number | null;
+  dv_m_s: number | null;
   share: number;
 }
 

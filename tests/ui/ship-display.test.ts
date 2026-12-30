@@ -156,3 +156,16 @@ test("the frame is laid out the same whatever is on it, and folds up on a narrow
   assert.equal(k.draw([[0, 0], null]), "");
   assert.ok(k.pieces([[0, 0], [10, 0], null, [20, 0], [30, 0]]).split("M").length === 3);
 });
+
+test("a chart that holds only the start of the way says so, and gives no place once the ship is past it", () => {
+  const points = [0, 1000, 2000].map((t_s) => ({ t_s, r_m: [1e9 + t_s, 0, 0] as [number, number, number] }));
+  const track = { construct: "s", name: "", from_s: 0, to_s: 90000, runs: [{ from_s: 0, to_s: 2000, pen: "ink" as const, recorded: true, mark: "", points, words: "" }], marks: [], ticks: [], tick_s: 1, notes: [] };
+  assert.equal(wayOf(track, 500)!.whole, false);
+  assert.equal(wayOf(track, 5000), null);
+  assert.equal(wayOf({ ...track, to_s: 2000 }, 5000)!.whole, true);
+  const v = voyage();
+  const plan = (f: FlightFiguresRead) => cruiseFrame(f, "B").bars.find((b) => b.id === "plan")!.text!;
+  assert.doesNotMatch(plan(v), /OVER/);
+  const unsized = v.burns!.map((b, i) => (i ? { ...b, dv_m_s: null } : b));
+  assert.match(plan({ ...v, burns: unsized }), /^OVER \d+% OF TANKS$/);
+});

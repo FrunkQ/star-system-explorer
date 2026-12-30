@@ -65,11 +65,13 @@
     <path class="thin" d={k.pieces(ahead.map(eye.point))} />
     {#each gates as g, i (g.t_s)}<path class={i === 0 ? "thick" : ""} d={k.draw(g.corners.map(eye.point), true)} data-diamond /><path class="point" d={k.points(g.corners.map(eye.point))} />{/each}
     {@const end = eye.point(way.end)}
-    {#if end}
+    {#if end && !way.whole}
+      <text text-anchor="middle" transform={k.stand(end[0], end[1] - 2.4 * k.u)}>CHART ENDS HERE</text>
+    {:else if end}
       <g class="target">
         <path class="thick" d={k.brackets(end[0], end[1], 3.6 * k.u)} />
         <path d={k.draw([[end[0] - 0.9 * k.u, end[1]], [end[0] + 0.9 * k.u, end[1]]]) + k.draw([[end[0], end[1] - 0.9 * k.u], [end[0], end[1] + 0.9 * k.u]])} />
-        <text text-anchor="middle" transform={k.stand(end[0], end[1] - 4.6 * k.u)}>{(target?.name ?? "").toUpperCase()} ON ARRIVAL</text>
+        <text text-anchor="middle" transform={k.stand(end[0], end[1] - 4.6 * k.u)}>{target ? `${target.name.toUpperCase()} ON ARRIVAL` : "ARRIVAL"}</text>
       </g>
     {/if}
     {@const ship = eye.point(way.ship)}
@@ -77,6 +79,8 @@
       <path class="solid" d={k.diamond(ship[0], ship[1], 1.5 * k.u)} />
       <path d={k.ring(ship[0], ship[1], 2.6 * k.u)} />
     {/if}
+  {:else if flying && path && track}
+    <text text-anchor="middle" transform={k.stand(w / 2, 0.46 * h)}>COURSE NOT ON THE CHARTS</text>
   {:else if read.round}
     <!-- The world as it fills the view from this height. -->
     {@const r = read.round}
@@ -97,7 +101,7 @@
     <path class="thin" d={k.draw([[b.x, y], [b.x + b.w, y]])} />
     <path class="thick" d={k.draw([[b.x, y], [at(read.at_s), y]])} />
     {#each read.burns ?? [] as n, i (i)}
-      {@const [x0, x1] = [at(read.at_s + n.in_s), at(read.at_s + n.in_s + n.length_s)]}
+      {@const [x0, x1] = [at(read.at_s + n.in_s), at(read.at_s + n.in_s + (n.length_s ?? 0))]}
       <path class={n.share >= 1 ? "solid" : "box"} d={k.box(Math.min(x0, b.x + b.w - 0.9 * k.u), y - 1.5 * k.u, Math.max(0.9 * k.u, x1 - x0), 3 * k.u)} />
     {/each}
     <g class="target"><path class="thick" d={k.box(b.x + b.w - 1.1 * k.u, y - 2.4 * k.u, 2.2 * k.u, 4.8 * k.u)} /></g>

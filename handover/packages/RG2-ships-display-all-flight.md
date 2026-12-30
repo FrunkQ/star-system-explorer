@@ -39,3 +39,18 @@ the whole time. i wanna try a multiscreen setup" and "and deep space".
 ## Goldens
 
 `areas/flying.jsonl`, two replies (`flight_figures`): each gained `burns`. Nothing else in them moved.
+
+## On each player's own copy of the campaign (joined to SV8, 30 Dec)
+
+A players' screen now works a flight out from its own copy, which holds a world's orbit only where the audience has been
+shown it. Bound for a world they can name but have no orbit for (Mars, before anyone scans it), their kernel can solve only
+the way clear of the world they left: two and a half days of 264. The display had drawn that as the whole flight, with
+"arrival" at the end of it, and the tanks' share without its "at least".
+
+- `wayOf` says whether the path is `whole`. Where it isn't, its end reads "CHART ENDS HERE"; once the ship is past it, no
+  path is drawn and the screen reads "COURSE NOT ON THE CHARTS" (unit test only; not looked at in a browser).
+- A plan with a burn of unknown size reads "OVER 52% OF TANKS". `FlightBurn.dv_m_s` and `length_s` can be null.
+- Once the audience is told of the world, the same screen fills in by itself (`ship-display.e2e`).
+- Open, and the copy's to settle (`copy.rs`, `told_pieces`): a course to a world they don't know of at all is sent as the
+  numbers it is flown by, so it draws whole, while one to a world they can name is not. So the more they know, the less
+  they see of their own flight.

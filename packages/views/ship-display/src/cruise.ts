@@ -43,13 +43,13 @@ export function cruiseFrame(f: FlightFiguresRead, craft: string): DisplayFrame {
   const [speed, range, tanks, needed, now, peak, braking] = (["speed_target", "range_target", "dv_tanks", "dv_needed", "g_now", "g_peak", "braking"] as const).map((id) => fig(f, id));
   const target = (f.target?.name ?? "").toUpperCase();
   const burns = f.burns ?? [];
-  const on = burns.find((b) => b.in_s <= 0 && b.in_s + b.length_s > 0);
+  const on = burns.find((b) => b.in_s <= 0 && b.in_s + (b.length_s ?? 0) > 0);
   const next = burns.find((b) => b.in_s > 0);
   const left = to === null ? null : Math.max(0, to - at);
   // Its first burn still to come: it has not left yet.
   const waits = !!next && next === burns[0];
   const bars: Bar[] = [
-    ...(needed?.of_tanks !== undefined && tanks ? [{ id: "plan", says: "PLAN USES", v: Math.min(1, needed.of_tanks), text: `${share(needed.of_tanks)} OF TANKS`, bad: !!needed.short_m_s && needed.short_m_s > 0 }] : []),
+    ...(needed?.of_tanks !== undefined && tanks ? [{ id: "plan", says: "PLAN USES", v: Math.min(1, needed.of_tanks), text: `${burns.some((b) => b.dv_m_s == null) ? "OVER " : ""}${share(needed.of_tanks)} OF TANKS`, bad: !!needed.short_m_s && needed.short_m_s > 0 }] : []),
     ...(braking?.of_range !== undefined && braking.of_range >= 0.01 ? [{ id: "braking", says: "TO STOP", v: Math.min(1, braking.of_range), text: braking.of_range > 1 ? "PAST IT" : `${Math.round(braking.of_range * 100)}% OF WAY` }] : []),
     ...(on ? [{ id: "burn", says: "BURN", v: on.share }] : []),
     ...(now ? [{ id: "g", says: "FELT", v: now.value / Math.max(0.01, peak?.limit_g ?? peak?.value ?? 1), text: `${now.value < 0.005 ? "0" : sayNumber(now.value, 3, { decimals: 2 })} g` }] : []),
@@ -57,7 +57,7 @@ export function cruiseFrame(f: FlightFiguresRead, craft: string): DisplayFrame {
   return {
     phase: "cruise",
     craft,
-    doing: waits ? "Waiting to leave" : on ? burnWords(on.name, on.kind) : target ? `Coasting to ${f.target!.name}` : f.words,
+    doing: waits ? "Waiting to leave" : on ? burnWords(on.name, on.kind) : target ? `Coasting to ${f.target!.name}` : f.words || "Coasting",
     clock: left === null ? "" : `ARRIVES IN ${until(left)}`,
     about: target ? `AT ${target}` : "",
     left: speed
@@ -137,7 +137,7 @@ export function starFrame(f: FlightFiguresRead, craft: string): DisplayFrame {
       : beta !== undefined
         ? { title: "SPEED", value: Math.max(1e-4, beta * 100), says: ofLight(beta), decades: 0.9, least: 1e-3, most: 100, short, marks: [{ v: 100, says: "LIGHT", red: true }], under: [...(rate !== undefined && rate < 0.995 ? [{ says: `1 DAY HERE IS ${sayNumber(1 / rate, 2, { decimals: 2 })} AT HOME` }] : []), ...(on ? [{ says: on.push_m_s2 > 0 ? `PUSH ${sayNumber(on.push_m_s2 / g0, 3, { decimals: 2 })} g` : "NO PUSH", dim: true }] : [])] }
         : null,
-    right: togo !== null ? { title: "DISTANCE", value: Math.max(1, togo), says: lightYears(togo), decades: 0.75, least: 1000, unit: togo > 0.1 * LIGHT_YEAR_M ? LIGHT_YEAR_M : togo > 0.05 * AU ? AU : 1000, short, marks: [], under: [{ says: `TO ${to}` }, ...(s.word_back_s !== undefined && from ? [{ says: `WORD HOME TAKES ${years(s.word_back_s)}`, dim: true }] : [])] } : null,
+    right: togo !== null ? { title: "DISTANCE", value: Math.max(1, togo), says: lightYears(togo), decades: 0.75, least: 1000, unit: togo > 0.1 * LIGHT_YEAR_M ? LIGHT_YEAR_M : togo > 0.05 * AU ? AU : 1000, short, marks: [], under: [...(to ? [{ says: `TO ${to}` }] : []), ...(s.word_back_s !== undefined && from ? [{ says: `WORD HOME TAKES ${years(s.word_back_s)}`, dim: true }] : [])] } : null,
     bars: [
       ...(s.fuel && s.fuel.at_start_t > 0 ? [{ id: "fuel", says: "FUEL", v: s.fuel.left_t / s.fuel.at_start_t, bad: s.fuel.left_t / s.fuel.at_start_t < 0.02 && !!after }] : []),
       ...(most > 0 && on ? [{ id: "g", says: "FELT", v: on.push_m_s2 / most, text: `${sayNumber(on.push_m_s2 / g0, 3, { decimals: 2 })} g` }] : []),
@@ -177,12 +177,17 @@ export interface CruiseWay {
   points: TrackPoint[];
   ship: V3;
   end: V3;
+  /** Whether it goes all the way: a chart without the world it is bound for can hold the first of it alone. */
+  whole: boolean;
 }
-/** One line of points through all a voyage's runs, in order. */
+/** One line of points through all a voyage's runs, in order; none once the ship is past the last of it that is known. */
 export function wayOf(track: Track | undefined, at_s: number): CruiseWay | null {
   const points = (track?.runs ?? []).filter((r) => r.points.length > 1).flatMap((r) => r.points).sort((a, b) => a.t_s - b.t_s);
   if (points.length < 2) return null;
-  return { points, ship: placeOn(points, at_s), end: points[points.length - 1]!.r_m };
+  const last = points[points.length - 1]!;
+  const whole = last.t_s >= track!.to_s - 60;
+  if (!whole && at_s > last.t_s) return null;
+  return { points, ship: placeOn(points, at_s), end: last.r_m, whole };
 }
 export function placeOn(ps: readonly TrackPoint[], t: number): V3 {
   const i = ps.findIndex((p) => p.t_s >= t);
