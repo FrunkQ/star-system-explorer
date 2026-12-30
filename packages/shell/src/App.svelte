@@ -627,7 +627,12 @@
       if (wait <= 0) bump();
       else trailing = setTimeout(bump, wait);
     }, ["system", "sky", "stack", "known"]);
-    return () => (stop?.(), clearTimeout(trailing));
+    ws.reviseNow = () => {
+      if (trailing === undefined) return;
+      clearTimeout(trailing);
+      bump();
+    };
+    return () => (stop?.(), clearTimeout(trailing), (ws.reviseNow = undefined));
   });
   // The Grand Zoom (GZ3/GZ8): a journey from the cosmic web down to a place, played over the chart room. Opened from
   // More (down to the place in front) or by a link whose way in starts at the web (`#chart/world/...?from=web`, the

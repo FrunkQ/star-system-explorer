@@ -62,7 +62,10 @@
   let pencil = $state<number | null>(null);
   let typed = $state<{ si: number; sig: number } | null>(null);
   let held = $state<string | undefined>(undefined);
-  let busy = $state(false);
+  // How many changes are on their way. Another can be made meanwhile: `turn` moves with each new figure in hand, so an
+  // answer that comes back late never takes away one typed or dragged since (ED16).
+  let saving = $state(0);
+  let turn = 0;
   let problem = $state<string | null>(null);
   let track: HTMLDivElement | undefined = $state();
 
@@ -114,8 +117,9 @@
   const stopAt = (v: number) => walls.reduce((x, w) => (w.at > domain.lo && x >= w.at ? domain.lo + (w.at - domain.lo) * 0.999 : x), v);
   let dragging = false;
   function down(e: PointerEvent) {
-    if (!editable || busy) return;
+    if (!editable) return;
     dragging = true;
+    turn++;
     track!.setPointerCapture(e.pointerId);
     held = shown !== null ? say(shown, handle.part.kind, about, { depth, reading: read }).rung : undefined;
     pencil = stopAt(stripValue(domain, posAt(e)));
@@ -129,15 +133,22 @@
     dragging = false;
     await settle();
   }
-  async function settle(how: { source: "computed" | "typed"; sig?: number } = { source: "computed" }) {
+  async function settle(how: { source: "computed" | "typed"; sig?: number } = { source: "computed" }, way = sign) {
     const v = pencil;
     held = undefined;
     if (v === null) return;
-    busy = true;
-    const why = await oncommit(sign * v, how);
-    busy = false;
-    problem = why;
-    pencil = null;
+    const mine = ++turn;
+    problem = null;
+    saving++;
+    let why: string | null;
+    try {
+      why = await oncommit(way * v, how);
+    } catch (e) {
+      why = `It was not set: ${e instanceof Error ? e.message : String(e)}`;
+    }
+    saving--;
+    if (why) problem = why;
+    if (mine === turn) pencil = null;
   }
   function key(e: KeyboardEvent) {
     if (e.key === "Escape") {
@@ -153,6 +164,7 @@
     }
     if (!editable) return;
     if (e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "ArrowDown") {
+      turn++;
       const from = pencil ?? shown ?? domain.lo;
       if (held === undefined && shown !== null) held = say(shown, handle.part.kind, about, { depth, reading: read }).rung;
       pencil = stripStep(domain, from, e.key === "ArrowRight" || e.key === "ArrowUp" ? 1 : -1, e.shiftKey);
@@ -163,27 +175,42 @@
     }
   }
   let entry = $state("");
+  let opened = "";
   let editing = $state(false);
+  // The unit a bare number is in: the one the figure shows, or for a figure not set yet the one it would show.
+  const unitShown = $derived((said ?? say(stripValue(domain, 0.5), handle.part.kind, about, { depth, reading: read })).unit);
   function startTyping() {
     if (!editable) return;
-    entry = said?.text.replace(/^about /, "") ?? "";
+    entry = opened = said?.text.replace(/^about /, "") ?? "";
+    problem = null;
     editing = true;
   }
-  async function typedIn(e: KeyboardEvent) {
+  /** The entry takes the keyboard as it opens, its figure selected: typing replaces it. */
+  const takeKeys = (el: HTMLInputElement) => (el.focus({ preventScroll: true }), el.select());
+  function entryKey(e: KeyboardEvent) {
     // The entry's own keys never reach the strip's (an Enter here would set the value twice).
     e.stopPropagation();
     if (e.key === "Escape") {
       editing = false;
       e.preventDefault();
-      return;
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      void takeEntry();
     }
-    if (e.key !== "Enter") return;
-    e.preventDefault();
+  }
+  // Tab, or a press anywhere else, sets what was typed, as the card's own figures do: only Esc drops it (ED16). The
+  // window losing focus is not leaving the entry, and taking hold of the line replaces what was typed.
+  function entryLeft(e: FocusEvent) {
+    if (!editing || e.currentTarget === document.activeElement) return;
+    if (dragging || entry.trim() === opened || !entry.trim()) return void (editing = false);
+    void takeEntry();
+  }
+  async function takeEntry() {
     const text = entry.trim();
     // A bare number is in the unit the figure shows (a shape has none).
-    const bare = /^[-+−]?\d[\d.,]*(e[-+]?\d+)?$/i.test(text);
-    let r: ReturnType<typeof readFigure> = readFigure(bare && said?.unit ? `${text} ${said.unit}` : text, handle.part.kind);
-    if (!r.ok && bare && said && !said.unit) {
+    const bare = /^[-+−]?(\d[\d.,]*|\.\d+)(e[-+]?\d+)?$/i.test(text);
+    let r: ReturnType<typeof readFigure> = readFigure(bare && unitShown ? `${text} ${unitShown}` : text, handle.part.kind);
+    if (!r.ok && bare && !unitShown) {
       const x = Number(text.replace("−", "-").replace(",", "."));
       if (Number.isFinite(x)) r = { ok: true, si: x, unit: "one", sig: text.replace(/^[-+−]?0*\.?0*/, "").replace(/[^\d]/g, "").length || 1, terms: 1 };
     }
@@ -193,16 +220,18 @@
       const si = t.ok ? fromTime(Math.abs(t.si)) : null;
       if (t.ok && si !== null) r = { ...t, si };
     }
-    if (!r.ok) {
-      problem = r.as ? `${r.why}. Type a ${handle.part.kind}${fromTime ? " or a year" : ""}.` : r.why;
-      return;
-    }
+    // What could not be read stays in the entry, with why, to be put right.
+    if (!r.ok) return void (problem = r.as ? `${r.why}. Type a ${handle.part.kind}${fromTime ? " or a year" : ""}.` : r.why);
+    if (r.si < 0 && !handle.part.signed) return void (problem = "It can't be less than nothing.");
+    if (r.si === 0 && domain.scale === "log" && !domain.zero) return void (problem = "It has to be more than nothing.");
     editing = false;
     // Typed values are taken exactly as typed, past the strip's end if need be: the strip stretches to hold them.
     stretched = stretchTo(domain, Math.abs(r.si));
     typed = { si: Math.abs(r.si), sig: r.sig };
     pencil = Math.abs(r.si);
-    await settle({ source: "typed", sig: r.sig });
+    // A sign typed is the way it turns; without one it keeps the way it has.
+    const way = handle.part.signed && /^[-+−]/.test(text) ? (r.si < 0 ? -1 : 1) : sign;
+    await settle({ source: "typed", sig: r.sig }, way);
   }
   $effect(() => {
     void value;
@@ -215,7 +244,7 @@
   <div class="head">
     <span class="name">{depth === "curious" ? handle.names.curious : handle.names.science}</span>
     {#if editing}
-      <input class="entry" data-strip-entry bind:value={entry} onkeydown={typedIn} onblur={() => (editing = false)} aria-label={`Type a ${handle.part.kind} for ${handle.names.science}`} />
+      <input class="entry" data-strip-entry bind:value={entry} use:takeKeys onkeydown={entryKey} onblur={entryLeft} aria-label={`Type a ${handle.part.kind} for ${handle.names.science}`} />
     {:else}
       <button type="button" class="figure" class:pencil={pencil !== null} data-strip-figure disabled={!editable} onclick={startTyping} title={editable ? "Type a value, in any unit" : undefined}>
         {#if said}{said.number}{#if said.unit}<span class="unit">{said.unit.startsWith("°") || said.unit === "%" ? "" : " "}{said.unit}</span>{/if}{:else}none{/if}
@@ -268,6 +297,7 @@
   <p class="verdict" aria-live="polite">
     {#if problem}<span class="problem">{problem}</span>
     {:else if !editable}Where this world sits among the reference worlds.
+    {:else if pencil !== null && saving}Setting it…
     {:else if pencil !== null}{#if pauseSaid}<span class="pause" data-strip-pause>Held here: {pauseSaid}.</span>{" "}{/if}Let go, or press Enter, to set it. Esc puts it back.
     {:else}Drag along the line, use the arrow keys (Shift for bigger steps), or press the figure to type a value in any unit.{#if trying}
         <span data-strip-trying>A try: it opens a what-if, and nothing is kept unless you press Keep it.</span>{/if}{/if}

@@ -263,11 +263,13 @@ export function beltBand(sma_m: number | undefined, inner_m: number | undefined,
   return undefined;
 }
 function f(field: string, label: string, value: number | string, unit?: string, source: SceneFact["source"] = "authored", kernel?: SceneFact["kernel"]): SceneFact {
+  // Shown to three figures; but what a person set is kept whole, so 5,123 km does not read back as 5,120 (ED16).
   const v = typeof value === "number" ? round(value) : value;
+  const whole = typeof value === "number" && source === "authored" && kernel ? roundTo(value, 12) : v;
   // A value the universe holds at a kernel field can be typed over (it becomes the GM's, authored); one the physics
   // works out from others cannot.
   const editable = !!kernel && source !== "derived";
-  return { field, label, value: v, ...(unit ? { unit } : {}), display: unit ? `${v} ${unit}` : String(v), editable, source, ...(kernel ? { kernel } : {}) };
+  return { field, label, value: whole, ...(unit ? { unit } : {}), display: unit ? `${v} ${unit}` : String(v), editable, source, ...(kernel ? { kernel } : {}) };
 }
 /** The kernel field a shown value is held at, and how many SI units one shown unit is. */
 const at = (field: string, per_unit = 1): SceneFact["kernel"] => ({ field, per_unit });
