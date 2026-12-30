@@ -12,6 +12,8 @@
   import { DIAL_CHOICES, DIAL_WORDS, RIDE_STOP_WORDS, ZOOM_DIALS, flightEvents, TRAVELOGUE_WORD, arriveByOf, arriveWords, dialsOf, fromPresent, isTravelogue, routeEvents, stopCaption, travelFor, travelLine, withAlong, withDial, zoomFroms, type Approach, type ArriveBy, type RideEvent, type TravelDials } from "../../../ui-contract/src/index.ts";
   import { drawStill, stillBlocker } from "./still.ts";
   import Send from "./Send.svelte";
+  import { credit as ours, setCredit } from "../credit/credit.svelte.ts";
+  import { withCredit } from "../credit/stamp.ts";
   import type { Packed } from "./pack.ts";
 
   let {
@@ -222,8 +224,16 @@
   let warned = false;
   let saved = $state<string | null>(null);
   async function savePicture() {
-    const c = drawn;
-    if (!c) return;
+    if (!drawn) return;
+    let c = drawn;
+    // Our small credit goes on the file alone (US1): the postcard, its kept picture and what Send sends stay clean.
+    if (ours.on) {
+      try {
+        c = (await withCredit(c)).canvas;
+      } catch {
+        // The picture still saves; it just goes without the credit.
+      }
+    }
     const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/png"));
     if (!blob) return void (note = "The browser would not make the picture.");
     let record: Postcard = shownCard;
@@ -372,6 +382,7 @@
       {#if onkeep}<button type="button" class="ctl" data-postcard-keep onclick={onkeep}>Keep this system</button>{/if}
       <button type="button" class="ctl" onclick={() => (sending = true)}>Send</button>
       <button type="button" class="ctl" data-postcard-save disabled={!drawn} title={drawn ? "Save the picture as a PNG: drop it back on SSE4 and it reopens this view" : (blocker ?? "Still drawing")} onclick={() => void savePicture()}>Save picture</button>
+      <label class="credit" title="A small starsystemx.com in a corner of the saved picture, and our logo for ten seconds when you fill the screen. The postcard itself stays clean."><input type="checkbox" checked={ours.on} onchange={(e) => setCredit(e.currentTarget.checked)} data-postcard-credit /> With our credit</label>
     </div>
   </div>
   {#if saved}<p role="status" class="saved" data-postcard-save-warns>{saved}</p>{/if}
@@ -604,6 +615,13 @@
   .packs {
     font-size: 12px;
     padding-left: 18px;
+  }
+  .credit {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 13px;
+    cursor: pointer;
   }
   .foot {
     grid-column: 1 / -1;

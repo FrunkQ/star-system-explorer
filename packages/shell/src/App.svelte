@@ -141,6 +141,8 @@
   import { tablePort } from "./run/table-port.ts";
   import { createWorkspace } from "./workspace.svelte.ts";
   import { loadPref, savePref } from "./prefs.ts";
+  import { credit, setCredit } from "./credit/credit.svelte.ts";
+  import OpeningLogo from "./credit/OpeningLogo.svelte";
   import { createSymbols } from "./symbols.svelte.ts";
   import PerfReadout from "./PerfReadout.svelte";
   import { noteWorldChosen, pictureWorlds, warmCount, warmWorlds } from "../../views/body/src/warm-worlds.ts";
@@ -3104,6 +3106,7 @@
     fill: setFilled,
     perf: () => (perfOn = !perfOn),
     pictureNotes: () => setNotesAlways(!pictureNotes.always),
+    credit: (on) => setCredit(on ?? !credit.on),
     openViewMore: () => document.querySelector<HTMLButtonElement>("[data-view-controls] [data-view-more]")?.click(),
     sound: () => document.querySelector<HTMLButtonElement>(".sound .toggle")?.click(),
     help: (page) => openHelp(page ?? (reportsDot ? "report" : newsDot ? "new" : "start")),
@@ -3330,6 +3333,7 @@
     <!-- The top edge: the pointer there brings the bar back over the picture. -->
     <div class="fill-edge" aria-hidden="true" onpointerenter={() => (peek = true)}></div>
     {#if fillNote}<p class="fill-note" role="status" data-fill-note>The picture alone. F or Esc brings everything back; the bar is at the top edge.</p>{/if}
+    {#if credit.on}<OpeningLogo dark={ws.view?.style === "true" || (ws.view?.style === "wireframe" && ws.view.wire === "vector")} />{/if}
   {/if}
   <!-- svelte-ignore a11y_no_static_element_interactions (the pointer leaving the bar only hides it again in Fill the screen) -->
   <header class="bar" bind:this={barEl} onpointerleave={() => (peek = false)}>
@@ -3418,6 +3422,7 @@
           <button type="button" data-more-help onclick={() => ((moreOpen = false), void drive("help"))}>Help and what's new{#if newsDot || reportsDot}<span class="news-dot" aria-hidden="true" title="Something new"></span>{/if} <kbd>?</kbd></button>
           <button type="button" data-more-zoom onclick={() => ((moreOpen = false), void drive("journey"))} title="One continuous zoom from the cosmic web down to the place in front">Grand Zoom</button>
           <button type="button" data-more-picture-notes aria-pressed={pictureNotes.always} onclick={() => ((moreOpen = false), void drive("picture_notes"))} title="How each picture is drawn (scale, light, clock): open on every picture, or behind its About this picture press">Picture notes <small>{pictureNotes.always ? "always open" : "on press"}</small></button>
+          <button type="button" data-more-credit aria-pressed={credit.on} onclick={() => ((moreOpen = false), void drive("credit"))} title="A small starsystemx.com on saved pictures, and our logo for ten seconds when you fill the screen">Our credit <small>{credit.on ? "on" : "off"}</small></button>
           <button type="button" data-more-perf aria-pressed={perfOn} onclick={() => ((moreOpen = false), void drive("perf"))} title="Time every chunk of the app on this device, for the minimum spec">Performance readout <small>{perfOn ? "on" : "off"}</small></button>
         </div>
       {/if}
@@ -3839,6 +3844,9 @@
   .app[data-filled] > .status,
   .app[data-filled] :global([data-chart-overlay]),
   .app[data-filled] :global([data-words-line]),
+  .app[data-filled] :global([data-camera-bar]),
+  .app[data-filled] :global([data-picture-notes]),
+  .app[data-filled] :global([data-fill-hides]),
   .app[data-filled] :global(.area-card) {
     display: none;
   }

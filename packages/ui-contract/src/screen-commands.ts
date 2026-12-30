@@ -110,6 +110,7 @@ export interface ScreenSeat {
   fill(on: boolean): void;
   perf(): void;
   pictureNotes(): void;
+  credit(on?: boolean): void;
   openViewMore(): void;
   sound(): void;
   // Doors and dialogs that stay in the page.
@@ -405,6 +406,12 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
     run: (s, a) => s.fill(a.on === undefined ? !s.state().filled : (a.on as boolean)),
   },
   { id: "picture_notes", words: "Show how each picture is drawn on every picture, or only behind its About this picture press.", args: [], run: (s) => s.pictureNotes() },
+  {
+    id: "credit",
+    words: "Our credit on or off: the small mark on a saved picture, and the logo for the first ten seconds of Fill the screen.",
+    args: [{ name: "on", kind: "boolean", words: "On or off; left out: the other way.", optional: true }],
+    run: (s, a) => s.credit(a.on as boolean | undefined),
+  },
   { id: "perf", words: "Turn the performance readout on or off.", args: [], run: (s) => s.perf() },
   { id: "view_more", words: "Open the view controls' More (the lens and light).", args: [], run: (s) => s.openViewMore() },
   { id: "sound", words: "Turn the sound on or off.", args: [], run: (s) => s.sound() },

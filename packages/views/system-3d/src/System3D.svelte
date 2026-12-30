@@ -2550,14 +2550,14 @@
       <button type="button" class="ship-pin form-pin" class:up class:sel={f.address === selection} style="left: {p.x}px; top: {p.y}px" aria-pressed={f.address === selection} aria-label="{f.label}, {f.name}" title="{f.label}: {f.name}" data-form={f.address} onclick={() => (onselect(f.address), pressFrames && hasHull(f) && void visitForm(f.address))}>{#if labels && named}<span class="name">{f.label}</span>{/if}</button>
     {/if}
   {/each}
-  <div class="bar">
+  <div class="bar" data-fill-hides>
     {#if visited}<button type="button" onclick={endVisit}>‹ {between ? (byId(root)?.name ?? title) : centreBody?.name}</button><span>Beside <b>{visited.name}</b></span>
     {:else if visitedForm}<button type="button" onclick={endVisit}>‹ {centreBody?.name}</button><span>At <b>{visitedForm.f.label}</b></span>
     {:else if centreId !== root}<button type="button" onclick={leave}>‹ {byId(root)?.name ?? title}</button><span>{hasChildren(bodies, centreId) ? "Moons of" : "Close up of"} <b>{byId(centreId)?.name}</b></span>{/if}
     {#if canEnter}<button type="button" onclick={() => enter(canEnter.id)}>Moons of {canEnter.name} ›</button>{/if}
   </div>
   {#if cameraTools}
-    <div class="cam" class:narrow role="group" aria-label="Camera" data-camera-move={camMove} data-zoom-mm={zoomMm} data-fov={drawn(fovDeg, 3)} data-roll={Math.round((roll * 180) / Math.PI)} data-following={following ?? undefined}>
+    <div class="cam" class:narrow role="group" aria-label="Camera" data-fill-hides data-camera-move={camMove} data-zoom-mm={zoomMm} data-fov={drawn(fovDeg, 3)} data-roll={Math.round((roll * 180) / Math.PI)} data-following={following ?? undefined}>
       {#snippet moves()}
         <button type="button" aria-pressed={!lookingAround} title={MOVE_HELP.orbit} onclick={() => setMove("orbit")} data-camera-orbit>Orbit</button>
         <button type="button" aria-pressed={camMove === "look"} title={MOVE_HELP.look} onclick={() => setMove("look")} data-camera-look>Look around</button>
@@ -2702,7 +2702,7 @@
       data-fly-stick={stick ? "on" : "off"}
     ><span class="knob" style="transform: translate({(stick?.[0] ?? 0) * 30}px, {(stick?.[1] ?? 0) * 30}px)"></span></div>
   {/if}
-  <div class="zoom" role="group" aria-label="Zoom">
+  <div class="zoom" role="group" aria-label="Zoom" data-fill-hides>
     <button type="button" aria-label="Zoom in" disabled={atFloor} onclick={() => zoomBy(1 / 1.25)}>+</button>
     <button type="button" aria-label="Zoom out" onclick={() => zoomBy(1.25)}>−</button>
   </div>

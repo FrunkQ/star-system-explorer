@@ -274,6 +274,7 @@ jobs:
       - run: node tests/ui/time.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/desk-memory.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/stepper.e2e.mjs chromium firefox --screens ui-screens
+      - run: node tests/ui/fill-picture.e2e.mjs --screens ui-screens/fill-picture
       - run: node tests/ui/rollcall.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/pack-needs.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/tactile.e2e.mjs chromium firefox --screens ui-screens
