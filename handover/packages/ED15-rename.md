@@ -42,3 +42,7 @@ Ships and stations: their flight log carries its own copy of the name, so renami
 
 `packages/ui-contract/test/rename.test.ts` (the real Solar System through the kernel) and `tests/ui/rename.e2e.mjs` (a real
 browser, with a reload; in CI).
+
+A docked ship's card waited on a read of its system behind the background ones, and on CI once ran past 15 s
+(`players-ships.e2e.mjs`, not reproduced here). The read is now asked with `urgently`: its rows showed in 0.1 to 2.0 s on two
+cores, 1.5 to 4.0 s before.

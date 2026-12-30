@@ -115,7 +115,9 @@
     void ws.revision;
     const a = craftAt;
     if (!a) return void (craft = null);
-    void ctx.session.scene(a.slice(0, a.lastIndexOf("/"))).then((r) => {
+    // A person chose it and its rows wait on this: ahead of the reads made in the background.
+    const read = (s: typeof ctx.session) => s.scene(a.slice(0, a.lastIndexOf("/")));
+    void (ctx.session.urgently ? ctx.session.urgently(read) : read(ctx.session)).then((r) => {
       if (craftAt !== a) return;
       // A read that failed says nothing of it: what is known of the same craft stays until the next one.
       if (r.ok) craft = r.scene.subjects.find((x) => x.address === a) ?? null;
