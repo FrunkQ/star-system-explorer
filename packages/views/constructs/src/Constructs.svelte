@@ -211,6 +211,8 @@
     const radius_m = Number((read?.facts as Record<string, Record<string, Json>> | undefined)?.[world ?? ""]?.["body.radius"] ?? surface?.reference_radius_m ?? 0);
     const round = world && spot && radius_m ? await builtRound(session, { system: scene.system, body: world, radius_m, site: { lat: spot.lat_deg, lon: spot.lon_deg }, since_present_s: sincePresent(ws.time?.view_s ?? at), choices: [] }) : [];
     const r = await keepGrown(session, ws, { address: c.address, name: nameOf(c), world: world ?? "", radius_m, was: (factOf(c, DESIGN_FIELD) ?? null) as Json, old: blocks, build: b, palette, at_yr: secondsToYears(at), round });
+    // Shown as kept at once: the record is read back a moment later.
+    if (r.build && current?.address === c.address) blocks = r.build;
     blocksSaid = r.message ? { of: c.address, words: r.message } : null;
     return r.ok;
   }

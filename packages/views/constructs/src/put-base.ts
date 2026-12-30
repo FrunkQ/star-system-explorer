@@ -84,7 +84,7 @@ const [PIT, TIP] = ["mine pit", "spoil tip"] as const;
  * one Undo. `was` is what its design field says now, `old` the build that is, `round` what stands about it. Says how deep the
  * pit is now, or why it was not kept.
  */
-export async function keepGrown(session: ViewSession, workspace: Workspace, o: { address: string; name: string; world: string; radius_m: number; was: Json; old: BuildRecipe; build: BuildRecipe; palette: PartsPalette; at_yr: number; round: readonly LandingBuilt[] }): Promise<{ ok: boolean; message?: string }> {
+export async function keepGrown(session: ViewSession, workspace: Workspace, o: { address: string; name: string; world: string; radius_m: number; was: Json; old: BuildRecipe; build: BuildRecipe; palette: PartsPalette; at_yr: number; round: readonly LandingBuilt[] }): Promise<{ ok: boolean; message?: string; build?: BuildRecipe }> {
   const here = o.round.find((b) => b.id === o.address);
   const at_s = secondsNotAfter(await clockNow(session, workspace));
   const standing = here && session.groundworksOn ? await session.groundworksOn({ world: o.world, at_s }) : null;
@@ -109,7 +109,8 @@ export async function keepGrown(session: ViewSession, workspace: Workspace, o: {
   const r = await session.send({ kind: "set_value", address: o.address, field: DESIGN_FIELD, value: build, at_yr: o.at_yr });
   if (r.status !== "applied") return { ok: false, message: r.status === "refused" ? r.reason : r.status === "error" ? r.message : "Sent to the game master." };
   workspace.noteApplied({ address: o.address, field: DESIGN_FIELD, before: { value: plainJson(o.was), display: `${o.name} as it was` }, after: { value: build, display: `${o.name}'s blocks` }, event_id: r.event_id, at_yr: o.at_yr });
-  if (!g) return { ok: true };
+  const kept = { ok: true, build: (build as { build: unknown }).build as BuildRecipe };
+  if (!g) return kept;
   const ids: { id: string }[] = [...works];
   for (const [had, digs] of [[pits, g.pit], [tips, g.tip ? [g.tip] : []]] as const) {
     for (let i = 0; i < Math.max(had.length, digs.length); i++) {
@@ -122,11 +123,11 @@ export async function keepGrown(session: ViewSession, workspace: Workspace, o: {
       // It stays the thing's own, so who does not know of the base is not told of its hole.
       const now: GroundworkDraft | null = d ? { world: o.world, id, shape: { line: like.shape.line, half_width_m: d.half_width_m, side_m: d.side_m, change: { by_m: d.by_m } }, ...(like.name ? { name: like.name } : {}), ...(like.kind ? { kind: like.kind } : {}), ...(like.made_by ? { made_by: like.made_by } : {}), made_for: o.address, ...(like.natural !== undefined ? { natural: like.natural } : {}) } : null;
       const done = await commitGroundwork(session, workspace, was, now, at_s, true);
-      if (done.status !== "applied") return { ok: true, message: `Its rooms are kept, and not all of its pit was dug: ${done.status === "refused" ? done.reason : done.status === "error" ? done.message : "it waits for the game master's screen"}.` };
+      if (done.status !== "applied") return { ...kept, message: `Its rooms are kept, and not all of its pit was dug: ${done.status === "refused" ? done.reason : done.status === "error" ? done.message : "it waits for the game master's screen"}.` };
     }
   }
   const m = (x: number) => say(x, "length", undefined, { sig: 2 }).text;
-  return { ok: true, message: `It has grown, so its pit is dug on: ${m(deepOf(g.pit))} deep and ${m(2 * digReach(g.pit))} across${movedBy(tip?.digs ?? []) && g.tip ? ", with more on its tip" : ""}.${g.short ? " What stands round it leaves no room to dig all it would." : ""}` };
+  return { ...kept, message: `It has grown, so its pit is dug on: ${m(deepOf(g.pit))} deep and ${m(2 * digReach(g.pit))} across${movedBy(tip?.digs ?? []) && g.tip ? ", with more on its tip" : ""}.${g.short ? " What stands round it leaves no room to dig all it would." : ""}` };
 }
 /** How far something reaches whose shape is not read here (a landed ship), m. */
 const LANDED_REACH_M = 40;
