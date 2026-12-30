@@ -244,11 +244,14 @@
   });
   /** The place in view, as the table would be shown it: on the Land screen, with the landing the GM is flying. */
   let lastLanding = $state.raw<Json | null>(null);
+  /** The last landing of the campaign's own world, the only kind a player's screen is sent: one on a what-if stays here (ED17). */
+  let toldLanding = $state.raw<Json | null>(null);
+  const landingToTell = () => (!ws.branch || (toldLanding as { body?: string } | null)?.body === ws.selection ? toldLanding : null);
   const LAND_SCREEN = "players.land.screen.json";
   // A send made on the Land screen before its first landing arrived waits for it, then goes again with it.
   let landingAwaited = false;
   const here = (): Shown => {
-    landingAwaited = ws.screen === "surface" && !lastLanding;
+    landingAwaited = ws.screen === "surface" && !landingToTell();
     return hereNow();
   };
   /** Where the GM is, as a send would carry it, with nothing set aside: what the bar and the Switchboard compare and say. */
@@ -256,7 +259,8 @@
     // A send is the postcard (PV1): where the GM is and how they are looking, whole; the live date follows the campaign's now.
     const star = primaryOf(scene)?.address;
     const rec = { ...sendOf(whereabouts()), ...(star ? { star } : {}) };
-    if (ws.screen === "surface" && lastLanding) return { ...rec, title: landingTitle(lastLanding, selName), screen: LAND_SCREEN, landing: lastLanding };
+    const landing = landingToTell();
+    if (ws.screen === "surface" && landing) return { ...rec, title: landingTitle(landing, selName), screen: LAND_SCREEN, landing };
     // A world's own screen (not Land): the table is shown it in orbit, turning below (LR4).
     const world = orbitWorld;
     const air = world && orbitAir?.key === `${scene.system}|${world.address}` && orbitAir.air ? { air: orbitAir.air } : {};
@@ -275,7 +279,8 @@
   const stillHere = (key: string) => SCREENS[key]?.players?.seat === "still";
   const stageEl = () => document.querySelector<HTMLElement>("main.stage .area-chart");
   function keepPhoto(picture: string | null, key: string, rec: ViewRecord) {
-    if (!picture || picture.length > PHOTO_MOST_CHARS) return;
+    // A photograph goes to players, so none is kept of what is only being tried (ED17).
+    if (!picture || picture.length > PHOTO_MOST_CHARS || ws.branch) return;
     const doc = SCREENS[key];
     const what = rail.flatMap((g) => g.lines).find((l) => l.screen === key)?.label ?? doc?.label ?? "view";
     const t = new Date();
@@ -317,6 +322,7 @@
       const el = stageEl();
       if (!el) return;
       const rec = { ...recNow(), instrument: instrumentOf(was) };
+      if (ws.branch) return;
       const shot = expose(el);
       void develop(shot).then((pic) => keepPhoto(pic, was, rec));
     });
@@ -500,7 +506,7 @@
       if (railScale === "world" && key === "system" && !(exact && to.pose)) void inSpace();
     }
     // A landing site (Voyages' "Land here"): the Land screen picks it up once it has read the world.
-    if (to.site && world) ((ws.landing_site = { body: world, ...to.site }), (lastLanding = null));
+    if (to.site && world) ((ws.landing_site = { body: world, ...to.site }), (lastLanding = toldLanding = null));
     if (typeof to.at_s === "number" && ws.time) ws.setClock!(lookAt(ws.time, fromPresent(to.at_s)));
     else if (typeof to.at_yr === "number") ws.setTime(to.at_yr);
     if (to.view) setView({ ...to.view, framed: (ws.view?.framed ?? 0) + 1 });
@@ -1176,7 +1182,7 @@
     drawPostcard: async (id) => {
       const b = (ws.bookmarks ?? []).find((x) => x.id === id);
       if (!b || !session || !isPostcard(b)) return "That postcard is not in this campaign any more";
-      const r = await drawStill(viewContext(), scene, envelope(b as Card & { at_yr: number }, { how: "here" }, { id: b.id, name: b.name }), 1200);
+      const r = await drawStill({ ...viewContext(), session }, scene, envelope(b as Card & { at_yr: number }, { how: "here" }, { id: b.id, name: b.name }), 1200);
       return r.ok ? r.photo.canvas : r.why;
     },
     takePostcard: () => {
@@ -1529,6 +1535,8 @@
     ws.players_online = share?.state.players ?? 0;
     ws.sendLanding = (show) => {
       lastLanding = show;
+      if (ws.branch) return;
+      toldLanding = show;
       const sh = share?.state.shown;
       if (landingAwaited && share && ws.screen === "surface" && sh && "scope" in sh && sh.scope === scene.system && !sh.landing) return void share.show(here());
       landingAwaited = false;

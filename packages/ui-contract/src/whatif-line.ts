@@ -11,6 +11,10 @@ const PLACED: Readonly<Record<string, number>> = { pictureKey: 2, surfaceTiles: 
 const ASKED: Readonly<Record<string, number>> = { surveyClimate: 2, surfaceFrames: 0, weather: 0, livingCover: 0, groundCharacter: 0, readField: 0, ringStructure: 0, lifeView: 0, readWorldStack: 0, surveyCaves: 0, planDescent: 0, planAscent: 0, planHop: 0 };
 
 const lines = new WeakMap<ViewSession, Map<string, ViewSession>>();
+const campaigns = new WeakMap<ViewSession, ViewSession>();
+
+/** The campaign's own session behind `session`: what anything that leaves this machine is read from, what-if or not. */
+export const campaignOf = (session: ViewSession): ViewSession => campaigns.get(session) ?? session;
 
 /** `session` with its world reads on the what-if `branch`; the session itself with none open. */
 export function onWhatIf(session: ViewSession, branch: string | undefined): ViewSession {
@@ -35,6 +39,7 @@ export function onWhatIf(session: ViewSession, branch: string | undefined): View
   // One what-if is open at a time.
   mine.clear();
   mine.set(branch, line);
+  campaigns.set(line, session);
   return line;
 }
 

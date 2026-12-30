@@ -22,3 +22,13 @@ Megastructures (`built_forms`, `warm_to`, `star_engines`), dams (`read_dams`) an
 - `crates/sse-kernel/src/whatif_reads_tests.rs`: five reads on a what-if equal the same reads once kept; the campaign's answers and state hash do not move.
 - `packages/ui-contract/test/whatif-line.test.ts`.
 - `tests/ui/whatif-world.e2e.mjs` in CI; fails on the build before.
+
+## Players never see a what-if (30 Dec 2026)
+
+With the World screen's reads on the what-if, three things that leave the game master's machine would have carried it, and are now stopped:
+
+- A landing flown on a what-if's world stays on the game master's screen (`ws.sendLanding` in App.svelte); players keep the last one of the campaign's world. A view sent before any such landing goes again with one once the what-if is closed.
+- A postcard packed for sending, and a listing's pictures, are read from the campaign (`campaignOf`).
+- No photograph of an instrument is kept for players while a what-if is open.
+
+`tests/ui/whatif-world.e2e.mjs` lands on a what-if Mars at 3 AU with a player's screen on Mars: the player's "Outside" does not change. It fails with the first of these taken out. The players' screens run their own kernels on the campaign's main line, so no other read can reach a branch.

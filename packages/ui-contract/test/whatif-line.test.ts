@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { onWhatIf, type ViewSession } from "../src/index.ts";
+import { campaignOf, onWhatIf, type ViewSession } from "../src/index.ts";
 
 class Fake {
   asked: unknown[][] = [];
@@ -53,4 +53,12 @@ test("the campaign's own session is handed back with no what-if open, and one wh
   assert.equal(onWhatIf(s, undefined), s);
   assert.equal(onWhatIf(s, "a"), onWhatIf(s, "a"));
   assert.notEqual(onWhatIf(s, "a"), onWhatIf(s, "b"));
+});
+
+test("what leaves this machine is read from the campaign's own session (ED17)", () => {
+  const s = new Fake();
+  const v = onWhatIf(s as unknown as ViewSession, "b1");
+  void (campaignOf(v) as unknown as Fake).resolvedSystem("sys");
+  assert.deepEqual(s.asked, [["resolvedSystem", "sys"]]);
+  assert.equal(campaignOf(s as unknown as ViewSession), s as unknown as ViewSession);
 });
