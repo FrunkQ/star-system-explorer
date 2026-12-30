@@ -34,6 +34,7 @@ pub mod forcing;
 pub mod ice;
 pub mod ocean;
 pub mod saltation;
+pub mod sea_air;
 pub mod settings;
 pub mod shade;
 pub mod stages;
@@ -90,6 +91,8 @@ mod ice_tests;
 mod land_sea_tests;
 #[cfg(test)]
 mod ocean_tests;
+#[cfg(test)]
+mod sea_air_tests;
 #[cfg(test)]
 mod shade_tests;
 #[cfg(test)]

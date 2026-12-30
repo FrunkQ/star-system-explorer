@@ -284,14 +284,7 @@ fn smooth(on: &Ground) -> Vec<f64> {
 /// turned the other way: the monsoon's westerly.
 // plumbing: moves the climate's own wind along its circulation cell.
 fn wind_under(climate: &Climate, rises: f64, lat: f64) -> f64 {
-    let edge = climate.circulation.hadley_edge_deg;
-    let under = if rises.abs() >= edge || lat.abs() >= edge {
-        lat
-    } else if lat > rises {
-        (lat - rises) / (edge - rises) * edge
-    } else {
-        (lat - rises) / (edge + rises) * edge
-    };
+    let under = climate.circulation.under(rises, lat);
     let u = match climate.wind10_at(under) {
         (0.0, _) => climate.wind_at(under),
         (u, _) => u,

@@ -19,7 +19,7 @@
 //! that and the response shapes are fudge F47.
 
 use crate::assembly::{Progenitor, Tree, FILL_STREAM};
-use crate::axis::{Axis, Turn};
+use crate::axis::{Axis, Stood, Turn};
 use crate::cosmology::Cosmology;
 use crate::galaxy::{Galaxy, GalaxyParams, GalaxyState};
 use crate::haloes::{Halo, Haloes};
@@ -236,6 +236,15 @@ impl Member {
         self.spin = q.of(self.spin);
     }
 
+    /// The same companion in its host's frame, out of the one `members`
+    /// followed it in.
+    pub fn stands(&mut self, how: &Stood) {
+        if let Some(q) = how.drawn.get(&self.progenitor.address) {
+            self.turned(q);
+        }
+        self.turned(&how.all);
+    }
+
     /// When its own story ends, Gyr: it came apart, merged, or is still
     /// going at the end of its follow. Its galaxy is grown to here.
     pub fn ends(&self) -> f64 {
@@ -266,6 +275,16 @@ impl Member {
 }
 
 impl GalaxyState {
+    /// How much its disc turns, stars and cold gas together, kpc km/s: twice
+    /// the scale length times the speed, for a disc that thins outwards by e
+    /// (Mo, Mao and White 1998, doi:10.1046/j.1365-8711.1998.01227.x).
+    // plumbing: the mean of the two.
+    pub fn turns(&self) -> f64 {
+        let disc = (self.stars - self.bulge).max(0.0);
+        let wide = disc * self.disc_kpc + self.gas * self.gas_kpc;
+        2.0 * self.v_c * wide / (disc + self.gas).max(1.0)
+    }
+
     /// When it was, on the galaxy's clock.
     pub fn date(&self) -> f64 {
         self.t_gyr
@@ -284,6 +303,22 @@ pub fn state_at(g: &Galaxy, t: f64) -> &GalaxyState {
 /// companion's fall is known; till then this says which plane they cross.
 // plumbing: arrows added up, each by how much the disc gained then.
 fn leans_about(host: &Halo, galaxy: &Galaxy, fell: impl Iterator<Item = (f64, [f64; 3])>) -> Axis {
+    let turns = turns_about(host, galaxy, fell).into_iter();
+    let up = |(t, x): (f64, [f64; 3])| {
+        let size = m::sqrt(dot(x, x));
+        (size > 0.0).then(|| (t, x.map(|c| c / size)))
+    };
+    Axis(turns.filter_map(up).collect())
+}
+
+/// The turning a galaxy's disc has gathered by each date, in units that only
+/// its direction, and its size against another's, are read from.
+// plumbing: arrows added up.
+fn turns_about(
+    host: &Halo,
+    galaxy: &Galaxy,
+    fell: impl Iterator<Item = (f64, [f64; 3])>,
+) -> Vec<(f64, [f64; 3])> {
     let mut fell: Vec<_> = fell.collect();
     fell.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut fell = fell.into_iter().peekable();
@@ -300,12 +335,37 @@ fn leans_about(host: &Halo, galaxy: &Galaxy, fell: impl Iterator<Item = (f64, [f
             (holds - had).max(0.0) / host.mass_at(s.z).max(1.0),
         );
         had = holds;
-        let size = m::sqrt(dot(disc, disc));
-        if size > 0.0 {
-            out.push((s.date(), disc.map(|x| x / size)));
-        }
+        out.push((s.date(), disc));
     }
-    Axis(out)
+    out
+}
+
+/// The turning today's disc has if its halo spins as its row says, in the
+/// units of `turns_about`: along +z.
+// plumbing: the halo's spin law, added up as the disc grew.
+fn spun(
+    c: &Cosmology,
+    gp: &GalaxyParams,
+    host: &Halo,
+    galaxy: &Galaxy,
+    laws: &crate::turning::Laws,
+) -> [f64; 3] {
+    let (mut sum, mut had) = (0.0, 0.0);
+    for s in &galaxy.history {
+        let holds = s.stars + s.gas;
+        let (edge, speed) = gp.virial(c, host.mass_at(s.z), 1.0 / (1.0 + s.z));
+        sum += laws.halo_turns(host.spin, edge, speed) * (holds - had).max(0.0);
+        had = holds;
+    }
+    [0.0, 0.0, sum]
+}
+
+/// The orbit a companion is known to have come in on.
+// plumbing: finds it by its key.
+fn came<'a>(host: &'a Halo, address: &str) -> Option<&'a crate::haloes::Came> {
+    let key = address.rsplit_once("prog:")?.1;
+    let mut all = host.past.known();
+    all.find(|x| x.key == key)?.came.as_ref()
 }
 
 /// Every member's galaxy and orbit in the host's potential, followed to
@@ -329,17 +389,49 @@ pub fn members(
         .map(|p| p.t_infall_gyr)
         .fold(t_to, f64::min);
     let mut pot = Host::new(c, gp, host, host_galaxy, first, t_to, op);
-    // A galaxy whose past is known stands as it is known (GH7).
-    if host.past.is_empty() {
-        let laws = crate::turning::Laws::new();
-        let fell = tree.progenitors.iter().chain(others).map(|p| {
-            let b = body_of(c, gp, op, host, p, &d, None);
+    let place = |p: &Progenitor, grip, pot: &Host| {
+        let b = body_of(c, gp, op, host, p, &d, grip);
+        match came(host, &p.address) {
+            Some(w) => crate::came::came(b, w, pot, (host.past.sun_rad, c.age_gyr()), op),
+            None => b,
+        }
+    };
+    let laws = crate::turning::Laws::new();
+    let all = || tree.progenitors.iter().chain(others);
+    let mut fell: Vec<_> = (all())
+        .map(|p| {
+            let b = place(p, None, &pot);
             let rest = (host.mass_at(p.z_infall) - p.mass_at_infall_msun).max(1.0);
-            let j = laws.orbit(p.mass_at_infall_msun, rest, (b.pos_kpc, b.vel_kpc_gyr));
-            (p.t_infall_gyr, j)
-        });
-        pot.axis = leans_about(host, host_galaxy, fell);
+            let (at, motion) = b.starts();
+            (at, laws.orbit(p.mass_at_infall_msun, rest, motion))
+        })
+        .collect();
+    let mut turns = BTreeMap::new();
+    if all().any(|p| came(host, &p.address).is_some()) {
+        // What each adds to today's disc: the measured ones were measured
+        // against it, so the rest came in as they had to for it to be as it is.
+        let mut given = crate::axis::Given {
+            want: spun(c, gp, host, host_galaxy, &laws),
+            ..Default::default()
+        };
+        for (p, x) in all().zip(&fell) {
+            let adds = turns_about(host, host_galaxy, std::iter::once(*x));
+            let adds = adds.last().map_or([0.0; 3], |a| a.1);
+            if came(host, &p.address).is_some() {
+                given.known = add(given.known, adds, 1.0);
+            } else {
+                given.drawn.push((p.address.clone(), adds));
+            }
+        }
+        turns = given.turns(given.want);
+        for (p, x) in all().zip(&mut fell) {
+            if let Some(q) = turns.get(&p.address) {
+                x.1 = q.of(x.1);
+            }
+        }
+        pot.given = Some(given);
     }
+    pot.axis = leans_about(host, host_galaxy, fell.into_iter());
     let mut out = vec![];
     for p in &tree.progenitors {
         let m0 = crate::assembly::mass_today_for(c, p.mass_at_infall_msun, p.z_infall);
@@ -358,8 +450,16 @@ pub fn members(
                 stars_msun: at.stars,
                 disc_kpc: at.disc_kpc,
             };
-            let body = body_of(c, gp, op, host, p, &d, Some(grip));
-            let mut f = infall::follow(&pot, &body, t_to, op);
+            let body = place(p, Some(grip), &pot);
+            let mut f = match turns.get(&p.address) {
+                // Followed as it was drawn, past the disc as it lies from there.
+                Some(q) => {
+                    let mut from_there = pot.clone();
+                    from_there.axis = pot.axis.turned(&q.back());
+                    infall::follow(&from_there, &body, t_to, op)
+                }
+                None => infall::follow(&pot, &body, t_to, op),
+            };
             let (pushes, ends) = (std::mem::take(&mut f.pushes), f.ended().0);
             fate = Some(f);
             (pushes, ends)
@@ -612,7 +712,7 @@ pub struct Assembled {
     /// AM3: how its frame was turned to stand its disc of today upright, for
     /// anything else that follows its companions (not sent).
     #[serde(skip)]
-    pub frame: Option<Turn>,
+    pub frame: Option<Stood>,
 }
 
 /// The host's running state the feed acts on (galaxy.rs steps it).
@@ -930,12 +1030,13 @@ pub(crate) fn light(
     let d = fill_draws(hs, host)?;
     let each = fell.iter().map(|p| {
         let b = body_of(c, gp, op, host, p, &d, None);
+        let (at, motion) = b.starts();
         Light {
             from: p.address.clone(),
             share: p.psi,
-            at: b.t_infall_gyr,
+            at,
             msun: p.mass_at_infall_msun,
-            motion: (b.pos_kpc, b.vel_kpc_gyr),
+            motion,
         }
     });
     Ok(each.collect())
@@ -1056,12 +1157,23 @@ pub(crate) fn fed_by(
         host: Arc::new(pot.clone()),
         light,
     };
-    // A galaxy whose past is known has a known spin too (its row's), so its gas
-    // turns by that until its companions' own orbits are known as well (GH7).
-    if !host.past.is_empty() {
-        return fed;
+    let mut books = crate::turning::of(c, gp, host, &fed);
+    let mut drawn = BTreeMap::new();
+    if let Some(given) = &pot.given {
+        // The books follow what each brought more closely than a sum can, so
+        // what is asked for is set right by what they say came of it.
+        let has = fed.galaxy.now.turns();
+        let mut ask = given.want;
+        for _ in 0..DRAWN_TURNS {
+            let turns = given.turns(ask);
+            fed.turn_drawn(&drawn, &turns);
+            drawn = turns;
+            books = crate::turning::of(c, gp, host, &fed);
+            let got = books.disc_turns();
+            let per = given.want[2] / has;
+            ask = [0, 1, 2].map(|j| ask[j] + (if j == 2 { has } else { 0.0 } - got[j]) * per);
+        }
     }
-    let books = crate::turning::of(c, gp, host, &fed);
     let first = fed.stands_up(&mut pot, &books);
     let tips = |fed: &Fed| -> BTreeMap<String, f64> {
         let last = |m: &Member| (m.progenitor.address.clone(), m.fate.last_tip_deg);
@@ -1074,21 +1186,22 @@ pub(crate) fn fed_by(
             *tips_deg = merged[from];
         }
     }
-    let hot = books.hot_turns();
-    fed.galaxy = grow(
-        &fed.arrivals,
-        Some(&|t| {
-            let k = hot.partition_point(|h| h.0 <= t);
-            hot.get(k.max(1) - 1).map_or(0.0, |h| h.1)
-        }),
-    );
+    // How much a galaxy's gas turns is what its companions brought. Where the
+    // disc itself was measured, its size stands, and only the way it points is
+    // theirs (GH7).
+    let hot = hot_by(&books);
+    let brought: Option<&dyn Fn(f64) -> f64> = pot.given.is_none().then_some(&hot);
+    fed.galaxy = grow(&fed.arrivals, brought);
     // Its stars and gas came out a little other than they did, and so did the
     // way its disc leans: the frame is that of the disc as it is.
     let books = crate::turning::of(c, gp, host, &fed);
     let second = fed.stands_up(&mut pot, &books);
     fed.host = Arc::new(pot);
     if let Some(a) = fed.galaxy.assembled.as_mut() {
-        a.frame = Some(first.then(&second));
+        a.frame = Some(Stood {
+            drawn,
+            all: first.then(&second),
+        });
         for mark in &mut a.marks {
             let by = fed.members.iter();
             let mut by = by.filter(|m| m.progenitor.address == mark.caused_by);
@@ -1110,7 +1223,41 @@ pub(crate) fn fed_by(
     fed
 }
 
+/// How much gas that cools turns at a date, by these books.
+// plumbing: finds the row.
+fn hot_by(books: &crate::turning::Turning) -> impl Fn(f64) -> f64 {
+    let hot = books.hot_turns();
+    move |t| {
+        let k = hot.partition_point(|h| h.0 <= t);
+        hot.get(k.max(1) - 1).map_or(0.0, |h| h.1)
+    }
+}
+
+/// How often the companions with drawn orbits are asked again for the disc
+/// there is: each time leaves a small share of what was missing.
+const DRAWN_TURNS: usize = 6;
+
 impl Fed {
+    /// Turn each companion whose orbit was drawn from how it stood to how it
+    /// stands.
+    // plumbing: turns every arrow.
+    fn turn_drawn(&mut self, from: &BTreeMap<String, Turn>, to: &BTreeMap<String, Turn>) {
+        let by = |a: &String| {
+            let q = to.get(a)?;
+            Some(from.get(a).map_or(*q, |was| was.back().then(q)))
+        };
+        for mb in &mut self.members {
+            if let Some(q) = by(&mb.progenitor.address) {
+                mb.turned(&q);
+            }
+        }
+        for x in &mut self.light {
+            if let Some(q) = by(&x.from) {
+                x.motion = (q.of(x.motion.0), q.of(x.motion.1));
+            }
+        }
+    }
+
     /// Turn the frame so that the disc of today stands upright in it by these
     /// books, read every pass against the disc as it leaned then, and say how
     /// far each tipped it.
