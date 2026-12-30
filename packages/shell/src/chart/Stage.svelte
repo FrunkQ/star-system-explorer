@@ -282,6 +282,12 @@
       border-top: var(--sse-line) solid var(--sse-ink);
       box-shadow: 0 -6px 18px rgb(0 0 0 / 0.14);
     }
+    /* The low sheet is the one thing that scrolls: an opened figure's own scroller inside it hid its line. */
+    .framed .area-card :global([data-dock]) {
+      position: static;
+      max-height: none;
+      overflow: visible;
+    }
   }
   .card-at > * {
     pointer-events: auto;
