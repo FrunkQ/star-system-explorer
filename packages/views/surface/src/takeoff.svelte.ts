@@ -175,7 +175,7 @@ export class Takeoff {
   }
 
   /** The camera at this moment, playing the film on by the time watched. Null: not leaving, or nothing drawn to leave with. */
-  pose(now: number, aspect: number, height: (x: number, y: number) => number): { eye: V3; forward: V3; up: V3; fov_deg: number } | null {
+  pose(now: number, aspect: number, height: (x: number, y: number) => number, tops_m = 0): { eye: V3; forward: V3; up: V3; fov_deg: number } | null {
     const [p, s] = [this.plan, this.scene];
     if (!this.flying || !p || !s) return null;
     if (this.played) this.u = playOn(this.clock, this.u, Math.min(2, (now - this.played) / 1000), this.clock.length_s, this.pace);
@@ -195,7 +195,7 @@ export class Takeoff {
       const { fwd, ...look } = climbLens(this.climb_of, t, s.foot_z + p.rocket.length_m * 1.02);
       return { ...look, forward: fwd };
     }
-    const v = takeoffView(camera, { plan: p, rocket: s.rocket, foot_z: s.foot_z, ground_z: s.ground_z, clear_m: s.pad.clear_m - s.pad.stand_m, pad_m: s.pad.radius_m, ground: height }, t, cut?.share ?? 0);
+    const v = takeoffView(camera, { plan: p, rocket: s.rocket, foot_z: s.foot_z, ground_z: s.ground_z, clear_m: s.pad.clear_m - s.pad.stand_m, pad_m: s.pad.radius_m, ground: height, tops_m }, t, cut?.share ?? 0);
     // Framed for a wide picture: a tall one sees as much across.
     const fov = aspect >= 1.2 ? v.fov_deg : (2 * Math.atan(Math.tan((v.fov_deg * Math.PI) / 360) * Math.min(2, 1.2 / aspect)) * 180) / Math.PI;
     return { ...v, fov_deg: fov };

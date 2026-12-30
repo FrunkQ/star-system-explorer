@@ -31,7 +31,7 @@
   import { designRefOf, facesHere, landingReadings, landingSpells, spellOn, whyFace, type FaceSpell, type LandingFace, type MoodReader } from "../../../ui-contract/src/index.ts";
   import { CALM, facePlaces, FacePlay, faceWorn, poseOf, type FaceWear, type LanderFace, type PoseData } from "../../../renderer/src/index.ts";
   import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, landerOverhead, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow, DEFAULT_LANDERS } from "../../../ui-contract/src/index.ts";
-  import { lightsSetting, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckMeter, groundWeather, hullSeen, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, groundMarch, isPhone, levelCount, seedOf, siteFrame, localToDir, nearSea, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, shotShare, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, flownAt, gatesAhead, playOn, playRate, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, seenAt, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow, blastOf, dustNow, stoneRoom, feetAt, nozzlesAft, scarShapes, flipUp, flipTurn, tailFeet, tailSole, caveLooks, siteCloud, COVER_ICE, inTheWay, vehicleEdge, cellsHit, groundBack } from "../../../renderer/src/index.ts";
+  import { lightsSetting, padCleared, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckMeter, groundWeather, hullSeen, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, groundMarch, isPhone, levelCount, seedOf, siteFrame, localToDir, nearSea, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, shotShare, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, flownAt, gatesAhead, playOn, playRate, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, seenAt, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow, blastOf, dustNow, stoneRoom, feetAt, nozzlesAft, scarShapes, flipUp, flipTurn, tailFeet, tailSole, caveLooks, siteCloud, COVER_ICE, inTheWay, vehicleEdge, cellsHit, groundBack } from "../../../renderer/src/index.ts";
   import { carriedStar, discRadiance, holdDisc, sunThrough, findShore, hotGlow, keepStar, keptStar, liveFace, readLiveStar, readPlaceAndStar, STAR_SETTLE_MS, starGiven, starKey, type LiveStar, type StarReader } from "../../../renderer/src/index.ts";
   import { cavesWithin } from "../../../renderer/src/index.ts";
   // This world at another date of its star's life (GD2).
@@ -43,7 +43,7 @@
   import { SURFACE_CONTROLS } from "./controls.ts";
   import { BUILT_MOST, BUILT_REACH_M, builtFrom, builtRound, craftOverhead, type Overhead, whoLanded } from "./built-here.ts";
   import { BESIDE_M, besideSpot, stepNearer, putAhead, heldList, heldPins, heldPlaces, heldRound, packParts, type HeldPlace, heldAcross } from "./held-here.ts";
-  import { onTheGround, standToWatch, bellyMean, Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, lampPoint, builtWay, covers, flashAt, standThings, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing, standOnDeck } from "../../../renderer/src/index.ts";
+  import { onTheGround, standToWatch, bellyMean, Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, lampPoint, builtWay, clearedTo, clearing, covers, flashAt, standThings, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing, standOnDeck } from "../../../renderer/src/index.ts";
   import { between, Drive, driveEye, drovePiece, standOf, toldDrive, tracksFor, type DrivePose } from "./driving.ts";
   import { stackPalette, epochSecond, lookAtSecond, packDesigns, packGroups, seenSecond, weatherDay, PRESENT_S, readPartsFile, shipChoices, sincePresent, type DesignGroup, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign, roughAir, type RoughAir, type RideSample } from "../../../ui-contract/src/index.ts";
   import GoDown from "./GoDown.svelte";
@@ -1572,6 +1572,8 @@
   /** Where the first of them stands, metres east and north of the site. */
   let builtAt = $state("");
   const clearList: { x: number; y: number; r: number }[] = [];
+  /** Where no trees stand: round all of that, and round the craft that comes down here. */
+  const woodsList: { x: number; y: number; r: number; low?: number }[] = [];
   /** The yards and tracks worn round what stands here (ground-tracks.ts). */
   const wornHere = $derived(wornGround(things.filter((t) => (t.model.slab || t.model.legs) && !t.model.field && !t.wrecked).map((t) => ({ at_m: t.at_m, radius_m: t.model.slab?.radius_m ?? t.model.legs!.radius_m, doors: t.model.doors.map((d) => onTheGround(t, d)), ways: t.model.ways }))));
   /** The top of a slab under a point, metres; NaN off every slab. */
@@ -2919,9 +2921,13 @@
     }) });
     return [laid("wide", wide.n, ["true", "3d"]), laid("wide-lines", 49, ["wireframe"])];
   }
-  /** How far round a rocket's pad the ground is cleared of what grows and lies on it, metres. */
-  const padClears = $derived(takeoff.standing && shipsPack ? 2.6 * (takeoff.rocket(shipsPack.palette)?.flown.length_m ?? 0) * 0.5 : 0);
+  /** The length of the rocket stood on a pad here, metres: its pad's ground is cleared by it. */
+  const padRocket = $derived(takeoff.standing && shipsPack ? (takeoff.rocket(shipsPack.palette)?.flown.length_m ?? 0) : 0);
   let builtPad = 0;
+  /** How far round the craft that comes down here nothing grows, metres; with none, room for whoever stands here. A larger
+   * one than the ground was built for builds it again, never a smaller. */
+  const landerClears = $derived(clearedTo(landerReach, landerH || 1.8, false));
+  let builtLander = 0;
   /** The tier the ground was last laid for; null: with no tiles to bake from, when no tier changes it. */
   let builtTier: ClipmapTier | null = null;
   /** Whether the ground was laid as wide as the flight down sees (`wideGround`). */
@@ -2935,16 +2941,18 @@
   function buildMeshes() {
     if (!gpu || !near || !far) return;
     const tier = tierNow ?? clipmapTier("gpu-basic");
-    if (built && (clipTiles.length ? tier : null) === builtTier && builtChar === groundChar && builtPending === charPending && builtThings === things && builtPad === padClears && builtReach === takeoff.reach && builtDeep >= worksDeep && (builtFlown || !fliesDown())) return;
+    if (built && (clipTiles.length ? tier : null) === builtTier && builtChar === groundChar && builtPending === charPending && builtThings === things && builtPad === padRocket && landerClears < builtLander + 0.5 && builtReach === takeoff.reach && builtDeep >= worksDeep && (builtFlown || !fliesDown())) return;
     builtFlown = fliesDown();
     groundLaid = untrack(() => groundLaid) + 1;
     // Not `clipTier`: before the baked ground's tiles arrive there is none, and the whole ground was laid again every frame.
     builtTier = clipTiles.length ? tier : null;
     builtDeep = Math.max(1, worksDeep);
     builtThings = things;
-    builtPad = padClears;
+    builtPad = padRocket;
+    builtLander = landerClears;
     builtReach = takeoff.reach;
-    clearList.splice(0, clearList.length, ...things.flatMap(covers), ...(padClears ? [{ x: 0, y: 0, r: padClears }] : []));
+    clearList.splice(0, clearList.length, ...things.flatMap(covers), ...(padRocket ? [{ x: 0, y: 0, r: 1.3 * padRocket }] : []));
+    woodsList.splice(0, woodsList.length, ...things.flatMap(clearing), ...(padRocket ? [{ x: 0, y: 0, r: padCleared(padRocket) }] : []), { x: 0, y: 0, r: landerClears, low: landerClears });
     built = true;
     builtChar = groundChar;
     builtPending = charPending;
@@ -2990,6 +2998,7 @@
           drowned,
           holes: holeList,
           clear: clearList,
+          woods: woodsList,
           worn: wornHere,
           ...(clipLiving ? { living: clipLiving } : {}),
         })
@@ -3683,7 +3692,7 @@
       if (flyU >= 1) (toGround(), (flewDown = true));
     } else if (takeoff.flying && takeoff.scene && takeoff.plan) {
       // A player's screen is told to watch before its own kernel has worked the climb out.
-      const v = takeoff.pose(now, w / h, heightFar)!;
+      const v = takeoff.pose(now, w / h, heightFar, (clipLiving?.kinds ?? []).reduce((t, k) => (k.part === "tall" ? Math.max(t, k.height_m) : t), 0))!;
       eye = v.eye;
       fwd = v.forward;
       filmLens = { eye, fwd, up: v.up, fov_deg: v.fov_deg };
