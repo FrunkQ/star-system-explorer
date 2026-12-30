@@ -49,6 +49,24 @@ export interface KeptGlow {
   at_ms: number;
 }
 
+/** What a part of the glow says of the strands it leaves out (kernel `sky_glow` with `strands_apart`). */
+export interface StrandTables {
+  steps_kpc: Float32Array;
+  /** Three numbers a pixel. */
+  dirs: Float32Array;
+  /** By pixel, step and band: the share of the pixel's own light one solar mass a cubic kiloparsec adds. */
+  light: Float32Array;
+  /** The strands themselves, with the first part: 8 numbers a box, 12 a bead, eight beads a box. */
+  boxes?: Float32Array;
+  beads?: Float32Array;
+}
+/** Adds up the strands' light for a picture (renderer strand-light.ts). */
+export interface StrandLight {
+  /** Per pixel of a part and band: the share the strands add. The parts come in order, the beads with the first. */
+  add(part: StrandTables): Promise<Float32Array>;
+  done(): void;
+}
+
 /** The galaxies seen from the place, brightest first (kernel `sky_from_here` with `galaxies`). */
 export interface KeptGalaxies {
   n: number;
@@ -300,7 +318,14 @@ export function stepOf(steps: readonly SkyStep[], i: number): number {
 type Listener = (sky: KeptSky) => void;
 const now = () => (typeof performance !== "undefined" ? performance.now() : 0);
 
+type GlowRun = { nside: number; bands: { band: string; mag_arcsec2: number[] }[]; strands?: StrandTables };
+
 export class SkyStore {
+  /**
+   * Opens what adds up the glow's strands off the kernel (the renderer sets it); null, or an answer of null where
+   * there is no graphics card for it, and the kernel reads them itself.
+   */
+  strandLight: (() => Promise<StrandLight | null>) | null = null;
   #kept = new Map<string, KeptSky>();
   #reading = new Map<string, Promise<void>>();
   #listeners = new Map<string, Set<Listener>>();
@@ -424,13 +449,8 @@ export class SkyStore {
     const bands = [SKY_BLUE, SKY_EYE];
     let kept = have;
     if (!kept.glow) {
-      // Each part is the next run of the map's pixels, so the parts are laid end to end.
-      const runs: { nside: number; bands: { band: string; mag_arcsec2: number[] }[] }[] = [];
-      for (let part = 0; part < SKY_PARTS; part++) {
-        const g = await r.skyGlow({ ...lane, ...(kept.xyz_pc ? { position_pc: kept.xyz_pc } : {}), limit_mag: SKY_LIMIT, band: SKY_EYE, bands, nside: SKY_GLOW_NSIDE, part });
-        if (!g.ok) throw new Error(g.message);
-        runs.push(g.glow as (typeof runs)[number]);
-      }
+      const ask = { ...lane, ...(kept.xyz_pc ? { position_pc: kept.xyz_pc } : {}), limit_mag: SKY_LIMIT, band: SKY_EYE, bands, nside: SKY_GLOW_NSIDE };
+      const runs = (await this.#glowOnGpu(r, ask)) ?? (await glowRuns(r, ask));
       const glow: KeptGlow = { nside: runs[0]!.nside, mag_arcsec2: Object.fromEntries(runs[0]!.bands.map((b, i) => [b.band, Float32Array.from(runs.flatMap((g) => g.bands[i]!.mag_arcsec2))])), at_ms: now() };
       kept = { ...(this.#kept.get(key) ?? kept), glow };
       kept.bytes = bytesOf(kept.points) + domeBytes(kept);
@@ -459,6 +479,24 @@ export class SkyStore {
     kept = { ...(this.#kept.get(key) ?? kept), nebulae: readNebulae(nebulae, now()) };
     kept.bytes = bytesOf(kept.points) + domeBytes(kept);
     this.#keep(key, kept);
+  }
+
+  /** The glow with its strands added up by `strandLight`; null where it cannot, for the kernel's own. */
+  async #glowOnGpu(r: SkyReader, ask: Record<string, unknown>): Promise<GlowRun[] | null> {
+    const gpu = (await this.strandLight?.().catch(() => null)) ?? null;
+    if (!gpu) return (this.strandLight = null);
+    try {
+      return await glowRuns(r, { ...ask, strands_apart: true }, async (run) => {
+        if (!(run.strands?.light instanceof Float32Array)) throw new Error("the kernel gave no strands");
+        const adds = await gpu.add(run.strands);
+        run.bands.forEach((b, i) => (b.mag_arcsec2 = b.mag_arcsec2.map((m, p) => m - 2.5 * Math.log10(1 + adds[p * run.bands.length + i]!))));
+      });
+    } catch (e) {
+      console.warn(`the glow's strands are left to the kernel: ${e instanceof Error ? e.message : String(e)}`);
+      return null;
+    } finally {
+      gpu.done();
+    }
   }
 
   async #fill(r: SkyReader, observer: string | null, key: string, upTo: number, soon: boolean): Promise<void> {
@@ -512,6 +550,19 @@ export class SkyStore {
       if (kept !== by_now) this.#keep(key, by_now ? { ...kept, ...(by_now.glow ? { glow: by_now.glow } : {}), ...(by_now.galaxies ? { galaxies: by_now.galaxies } : {}), ...(by_now.nebulae ? { nebulae: by_now.nebulae } : {}) } : kept);
     }
   }
+}
+
+/** The glow in `SKY_PARTS` parts, each the next run of the map's pixels, so they are laid end to end. */
+async function glowRuns(r: SkyReader, ask: Record<string, unknown>, each?: (run: GlowRun) => Promise<void>): Promise<GlowRun[]> {
+  const runs: GlowRun[] = [];
+  for (let part = 0; part < SKY_PARTS; part++) {
+    const g = await r.skyGlow!({ ...ask, part });
+    if (!g.ok) throw new Error(g.message);
+    const run = g.glow as GlowRun;
+    await each?.(run);
+    runs.push(run);
+  }
+  return runs;
 }
 
 /** One star step, asked in `SKY_PARTS` parts one after another (each behind clicks and edits) and merged. */

@@ -220,6 +220,8 @@ jobs:
       - run: node tests/ui/same-names.e2e.mjs
       # A figure typed on a card is the one that stands: Enter, Tab, a press elsewhere, two quickly, an earlier date.
       - run: node tests/ui/typed-figures.e2e.mjs
+      # A what-if's seas on the World screen before it is kept, and the campaign's own back when it is thrown away.
+      - run: node tests/ui/whatif-world.e2e.mjs
       - run: node tests/ui/ground-built.e2e.mjs --screens ui-screens/ground-built
       # What the table is sent of a thing the game master keeps to themselves, read off the wire.
       - run: node tests/ui/placed-secret.e2e.mjs --screens ui-screens/placed-secret
@@ -283,6 +285,7 @@ jobs:
       - run: node tests/ui/tactile.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/atlas.e2e.mjs --screens ui-screens
       - run: node tests/ui/kits.e2e.mjs --screens ui-screens/kits
+      - run: node tests/ui/old-screens.e2e.mjs --screens ui-screens/old-screens
       - run: node tests/ui/your-systems.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/perf.e2e.mjs --screens ui-screens
       - run: node tests/ui/enlarge.e2e.mjs
@@ -290,6 +293,8 @@ jobs:
       - run: node tests/ui/ladder-gpu.e2e.mjs
       - run: node tests/ui/grey-card.e2e.mjs
       - run: node tests/ui/settle-kit.e2e.mjs
+      # The sky picture's strands of torn galaxies on the graphics card (DL4), against the same sum in float64.
+      - run: node tests/ui/strand-light.e2e.mjs
       - run: node tests/ui/deck-folds.e2e.mjs
       - run: node tests/ui/hazard.e2e.mjs --screens ui-screens
       # The Formation screen (F10a): how a grown system was made, read from its record; the slice moves the ruler.

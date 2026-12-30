@@ -51,14 +51,15 @@
       "target": {
         "css": "nav.place [data-level-go=\"filament\"]"
       },
-      "turn": "Your turn: press Filament.",
+      "turn": "Your turn: press Filament. Its strands take a moment to draw.",
       "done": {
-        "scale": "web"
+        "scale": "web",
+        "shows": ".foam[data-web-drawn]"
       }
     },
     {
       "id": "back-system",
-      "caption": "The way back down is always on the line, one press away: the system you came from is still named under System.",
+      "caption": "These are the strands of the cosmic web, and galaxies form along them: in True, blue is the dark matter that pulled them together and red is hot gas. The way back down is always on the line, one press away: the system you came from is still named under System.",
       "target": {
         "css": "nav.place [data-level-go=\"system\"]"
       },

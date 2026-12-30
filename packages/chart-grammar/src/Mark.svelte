@@ -37,7 +37,7 @@
   });
 </script>
 
-<g aria-hidden="true" data-mark="{mark.shape} {mark.fill_pattern}{mark.colour ? ` ${mark.colour}` : ''}{mark.ring ? ' ring' : ''}">
+<g class="mark" aria-hidden="true" data-mark="{mark.shape} {mark.fill_pattern}{mark.colour ? ` ${mark.colour}` : ''}{mark.ring ? ' ring' : ''}">
   <path {d} fill={under} stroke={ink} stroke-width={edge} />
   {#if patterned}<path {d} fill="url(#{prefix}-m-{mark.fill_pattern})" />{/if}
   {#if mark.ring}
@@ -60,6 +60,10 @@
 </g>
 
 <style>
+  /* "none" is no shadow, so the whole rule is dropped where the look gives no glow. */
+  .mark {
+    filter: drop-shadow(var(--sse-point-glow));
+  }
   .glyph {
     font-family: var(--sse-font-mono);
     font-size: 9px;

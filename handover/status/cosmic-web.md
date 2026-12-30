@@ -22,6 +22,7 @@ Boundaries agreed 24 Nov 2026:
 | UR1 | Light finished: shaped emitters (any covariance, drawn as their projection with the whole light kept); the web's glow shaped as its matter is, (c²/12) D Dᵀ, so filaments are needles and sheets discs; Life coloured by safety with conformity | done (this PR) | packages/UR1.md |
 | V9w6 | Dark matter and gas: a lens True opens on at the Web and Filament levels; every strand the seed holds down to what the parcels show, each size held once collapsed; gas by temperature and pressure; four editable blocks | done (PR 1301) | packages/V9w6.md |
 | V9w7 | Pick a home galaxy from the web: the rule for where life is likelier is an editable block, marked on the strands; the way in is kept with the campaign, and `home_galaxy {route}` gives the way along the strands to home for the Grand Zoom to fly | done (this PR) | packages/V9w7.md |
+| V9w8 | The strands are drawn first, within seconds, in the Grand Zoom (which now opens and travels on them), at the Web and Filament levels, and before the guided walk moves on | done (this PR) | packages/V9w8.md |
 
 ## Next
 - The Dark matter and gas lens at Galaxies nearby, Galaxy (needs `dark` on `scene_node`) and below (packages/V9w6.md, plan at its foot).

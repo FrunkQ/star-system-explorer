@@ -112,7 +112,7 @@ pub(crate) fn ice_temps(cs: &ClimateSettings, k: &Climate, albedo: f64) -> Vec<V
     let cp_air = 3.5 * crate::conditions::R_GAS / c.mean_molar_kg.max(1e-6);
     let rho = c.pressure_bar * 1.0e5 * c.mean_molar_kg
         / (crate::conditions::R_GAS * c.t_surface_k.max(1.0));
-    let h_air = rho * cp_air * cs.moisture.exchange_m_s;
+    let h_air = rho * cp_air * cs.land_sea.land_exchange_m_s;
     let inertia = ebm::seasonal_inertia(cs, c);
     k.seasons
         .iter()

@@ -40,7 +40,7 @@ const MISSED: readonly [number, number] = [0.27, -0.2];
 /** The furthest a hand falls behind, a share of the picture. */
 const MOST_BEHIND = 0.14;
 /** The wobble, a share of the picture (root mean square), with the long lens and with the wide one. */
-const WOBBLE = [0.02, 0.004] as const;
+const WOBBLE = [0.02, 0.007] as const;
 /** It pulls back when the craft is this many of its own sizes up. */
 export const PULLS_AT = 26;
 

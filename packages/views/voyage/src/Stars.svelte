@@ -127,25 +127,25 @@
 
   // The home cell: the one at the Sun's distance from the galaxy's centre.
   const session = untrack(() => ctx.session);
-  session.starCell({ own: true }).then(async (now) => {
+  session.starCell({ own: true }).then((now) => {
     if (!now.ok) return void (failed = now.message);
-    // The cell as drawn at its frame's start (the positions plan_voyage uses).
-    const r = await session.starCell({ cell: now.cell.cell, t_myr: now.cell.frame_start_myr });
-    if (!r.ok) return void (failed = r.message);
-    cell = r.cell;
+    // The stars where they stand now, as plan_voyage has them. Read at the frame's start, up to 0.1 Myr earlier, a
+    // neighbour 1.3 pc off then could be 2.2 pc off now, and the ship was offered a start with nowhere to go.
+    const systems = now.cell.systems;
+    cell = now.cell;
     // Offered together with the start below: a choice made before it was set would be undone by it.
     own = now.cell.own ?? [];
     // Start from the system nearest the cell's middle, and say it has fuel (a home port).
-    const mid = r.cell.systems.reduce<[number, number, number]>((a, s) => [a[0] + s.xyz_pc[0] / r.cell.systems.length, a[1] + s.xyz_pc[1] / r.cell.systems.length, a[2] + s.xyz_pc[2] / r.cell.systems.length], [0, 0, 0]);
+    const mid = systems.reduce<[number, number, number]>((a, s) => [a[0] + s.xyz_pc[0] / systems.length, a[1] + s.xyz_pc[1] / systems.length, a[2] + s.xyz_pc[2] / systems.length], [0, 0, 0]);
     const d = (p: readonly number[]) => Math.hypot(p[0]! - mid[0], p[1]! - mid[1], p[2]! - mid[2]);
     // Prefer one with a neighbour within 2 pc, so a Jump-2 ship has somewhere to go.
-    const near = (p: readonly number[]) => r.cell.systems.some((o) => o.xyz_pc !== p && Math.hypot(o.xyz_pc[0] - p[0]!, o.xyz_pc[1] - p[1]!, o.xyz_pc[2] - p[2]!) <= 2);
-    const byMid = [...r.cell.systems].sort((a, b) => d(a.xyz_pc) - d(b.xyz_pc));
+    const near = (p: readonly number[]) => systems.some((o) => o.xyz_pc !== p && Math.hypot(o.xyz_pc[0] - p[0]!, o.xyz_pc[1] - p[1]!, o.xyz_pc[2] - p[2]!) <= 2);
+    const byMid = [...systems].sort((a, b) => d(a.xyz_pc) - d(b.xyz_pc));
     const start = byMid.find((s) => near(s.xyz_pc)) ?? byMid[0];
     if (!start) return void (failed = "this cell holds no stars");
     // The party's ship starts where it is, when that is a star of this cell.
     const at = untrack(() => (ctx.workspace.party ? systemOfPlace(ctx.workspace.party.at) : null));
-    const partyStar = at ? (r.cell.systems.find((s) => s.address === at) ?? ownAt(at)) : undefined;
+    const partyStar = at ? (systems.find((s) => s.address === at) ?? ownAt(at)) : undefined;
     home = from = (partyStar ?? start).address;
     if (partyStar) return void ((visited = [partyStar.address]), (knownFuel = { [partyStar.address]: ["port"] }));
     visited = [start.address];
@@ -339,6 +339,7 @@
         <g class="star" class:home={s.address === home} class:here={s.address === from} class:dest={v && s.address === v.to} class:seen={visited.includes(s.address)} class:picked={s.address === picked}>
           {#if s.fuel.length}<circle class="fuel" cx={p.x} cy={p.y} r="6" />{/if}
           <circle class="dot" cx={p.x} cy={p.y} r={s.address === from || (v && s.address === v.to) ? 4 : 2.4} />
+          {#if v && s.address === v.to}<circle class="goal" cx={p.x} cy={p.y} r="9" />{/if}
           <circle class="hit" role="button" tabindex="-1" aria-label={name(s.address)} data-star={s.address} cx={p.x} cy={p.y} r="8" onclick={() => pick(s.address)} onkeydown={(e) => e.key === "Enter" && pick(s.address)} />
           {#if own.some((o) => o.system === s.address)}<text class="own" data-own={s.address} x={p.x + 7} y={p.y + 4}>{name(s.address)}</text>{/if}
         </g>
@@ -433,7 +434,7 @@
     margin: 4px 0;
   }
   .power.nowhere {
-    color: var(--sse-alert, var(--sse-accent));
+    color: var(--sse-alert);
   }
   .voy {
     color: var(--sse-ink);
@@ -582,9 +583,16 @@
   .star.seen .dot {
     fill: var(--sse-ink);
   }
-  .star.here .dot,
-  .star.dest .dot {
+  .star.here .dot {
     fill: var(--sse-accent);
+  }
+  .star.dest .dot {
+    fill: var(--sse-target);
+  }
+  .star .goal {
+    fill: none;
+    stroke: var(--sse-target);
+    stroke-width: 1.5;
   }
   .star.picked .dot {
     stroke: var(--sse-accent);

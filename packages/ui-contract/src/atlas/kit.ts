@@ -41,7 +41,7 @@ export interface KitLayout {
 export interface Palette {
   id: string;
   name: string;
-  tokens: { ground: string; "ground-raised"?: string; ink: string; "ink-muted": string; accent: string; "accent-ink": string };
+  tokens: { ground: string; "ground-raised"?: string; ink: string; "ink-muted": string; accent: string; "accent-ink": string; /** The second ink of a one-colour look, for targets and warnings (tube.ts). Without it a one-colour look keeps its own, and any other uses the accent. */ alert?: string; /** Its ink for targets alone, where it has more than two (tube.ts, colour vector). */ target?: string };
 }
 
 export interface KitDoc {
@@ -124,12 +124,14 @@ const TEXT_TOKENS = ["ink", "ink-muted", "accent-ink"] as const;
 export function checkPalette(p: Palette): string[] {
   const out: string[] = [];
   for (const k of ["ground", ...TEXT_TOKENS, "accent"] as const) if (lum(p.tokens[k]) === null) out.push(`The palette ${p.id} gives ${k} as "${p.tokens[k]}"; use a colour as #rrggbb.`);
+  const alert = p.tokens.alert;
+  if (alert !== undefined && lum(alert) === null) out.push(`The palette ${p.id} gives alert as "${alert}"; use a colour as #rrggbb.`);
   if (out.length) return out;
   for (const g of ["ground", "ground-raised"] as const) {
     const ground = p.tokens[g];
     if (!ground) continue;
-    for (const k of TEXT_TOKENS) {
-      const c = contrastOf(p.tokens[k], ground)!;
+    for (const k of alert ? ([...TEXT_TOKENS, "alert"] as const) : TEXT_TOKENS) {
+      const c = contrastOf(p.tokens[k]!, ground)!;
       if (c < 4.5) out.push(`In the palette ${p.id}, ${k} on ${g} has a contrast of ${sayNumber(c, 2, { decimals: 1 })} to 1; text needs 4.5. Darken or lighten one of them.`);
     }
   }
