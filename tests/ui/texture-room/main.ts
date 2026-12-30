@@ -15,11 +15,13 @@ import { openDevice } from "../../../packages/renderer/src/stage/device.ts";
 import { groundScene, systemScene, WARM_PX, worldScene } from "../../../packages/renderer/src/stage/warm-scenes.ts";
 
 type Row = { scene: string; shaders: number; vertex: number; fragment: number };
-type Out = { backend?: string; limit?: number; row?: Row; errors?: string[]; error?: string };
+type Out = { backend?: string; limit?: number; row?: Row; /** Graphics buffers more after a dozen further frames than before them, by what was drawn. */ grew?: Record<string, number>; errors?: string[]; error?: string };
 const w = window as unknown as { __done?: Out };
 const errors: string[] = [];
 let row: Row | null = null;
 let limit = 0;
+/** Graphics buffers made and not yet let go. */
+let buffers = 0;
 
 // Each device counts what its pipelines read: the textures of the layouts a pipeline is made with, by stage.
 type Entry = { visibility: number; texture?: unknown };
@@ -42,6 +44,17 @@ if (adapter) {
         return made;
       };
     };
+    wrap("createBuffer", (_, made) => {
+      buffers++;
+      const b = made as { destroy(): void };
+      const go = b.destroy.bind(b);
+      let gone = false;
+      b.destroy = () => {
+        if (!gone) buffers--;
+        gone = true;
+        go();
+      };
+    });
     wrap("createBindGroupLayout", (q: { entries: Entry[] }, made) => entries.set(made, [...q.entries]));
     wrap("createPipelineLayout", (q: { bindGroupLayouts: object[] }, made) => layouts.set(made, [...q.bindGroupLayouts]));
     const pipeline = (q: { layout: object }) => {
@@ -73,6 +86,7 @@ async function run(): Promise<Out> {
   const tier = scene as ClipmapTier;
   row = { scene, shaders: 0, vertex: 0, fragment: 0 };
   let backend: string;
+  const grew: Record<string, number> = {};
   // A rocket's flame and cloud (LP3) are drawn over the ground, through its light and air.
   const launching = scene === "launch";
   if (tier in CLIPMAP_TIERS || launching) {
@@ -128,11 +142,23 @@ async function run(): Promise<Out> {
     backend = g.backend;
     const asked = scene === "system" ? systemScene() : worldScene(scene === "globe");
     await until(() => g.draw(asked, "whole"), () => g.builds.idle());
+    // A view held still holds what it holds: each frame drew its worlds, lines and dots on new shapes whose buffers were
+    // never let go, and the graphics process grew by 0.4 GB a minute (30 Dec 2026).
+    const lines = { rings: [{ points: [[-1, 0, -4], [0, 1, -4], [1, 0, -4]] as [number, number, number][], colour: "#88aaff" }], dots: [{ points: [[0, 0, -4], [0.5, 0.5, -4]] as [number, number, number][], colour: "#ffffff" }] };
+    for (const [what, more] of Object.entries({ still: {}, "lines and dots": lines, "sharp lines and dots": { ...lines, ratio: 2 }, wireframe: { ...lines, wire: { look: "vector" as const, line: "#ffffff" } } })) {
+      const some = async (n: number) => {
+        for (let i = 0; i < n; i++) (g.draw({ ...asked, ...more }, "whole"), await g.builds.idle());
+      };
+      await some(4);
+      const had = buffers;
+      await some(12);
+      grew[what] = buffers - had;
+    }
   }
   // The device's errors arrive after the draw; a rocket's are the last asked for, and a refused shader's took over half a
   // second (shader-words.test.ts holds the usual cause without waiting).
   await new Promise((r) => setTimeout(r, launching ? 4000 : 500));
-  return { backend, limit, row, errors: [...new Set(errors)] };
+  return { backend, limit, row, grew, errors: [...new Set(errors)] };
 }
 run().then(
   (o) => (w.__done = o),

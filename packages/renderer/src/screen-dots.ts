@@ -15,13 +15,14 @@ export const dotAngle = (pixel: number, ratio: number, render_scale = 1): number
 /**
  * One sprite drawn once per place: a square of the material's `size` pixels at each. `each` holds what differs from one
  * to the next, three numbers each; the material reads them by name (`attribute("dotAt", "vec3")` as its position).
+ * `had` gives a sprite kept from the frame before (kept-shapes.ts) to draw it with.
  */
-export function dotSprite(each: Readonly<Record<string, Float32Array>>, material: PointsNodeMaterial): Sprite {
+export function dotSprite(each: Readonly<Record<string, Float32Array>>, material: PointsNodeMaterial, had?: (geo: BufferGeometry) => Sprite): Sprite {
   const geo = new BufferGeometry();
   geo.setAttribute("position", new Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
   geo.setAttribute("uv", new Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
   geo.setIndex([0, 1, 2, 0, 2, 3]);
-  const s = new Sprite(material as unknown as ConstructorParameters<typeof Sprite>[0]);
+  const s = had?.(geo) ?? new Sprite(material as unknown as ConstructorParameters<typeof Sprite>[0]);
   s.geometry = geo;
   setDots(s, each);
   s.frustumCulled = false;
