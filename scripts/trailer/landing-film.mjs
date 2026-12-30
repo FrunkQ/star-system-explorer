@@ -243,7 +243,7 @@ try {
       const score = all.reduce((sum, f) => (f.at_s - from > k + lowFrom + 1 && f.at_s - from < k + flightS - 1 ? sum + near(f) : sum), 0);
       if (score > best + 1e-9) ((best = score), (slide = k));
     }
-    report.lightning = { storm_at_s: +(from + slide).toFixed(3), slid_s: slide, flashes: all.filter((f) => f.at_s - from >= slide && f.at_s - from < slide + flightS).map((f) => ({ film_s: +(f.at_s - from - slide).toFixed(2), km: +(Math.hypot(f.x, f.y) / 1000).toFixed(1), size_km: +(f.size_m / 1000).toFixed(1) })) };
+    report.lightning = { storm_at_s: +(from + slide).toFixed(3), slid_s: slide, flashes: all.filter((f) => f.at_s - from >= slide && f.at_s - from < slide + flightS).map((f) => ({ film_s: +(f.at_s - from - slide).toFixed(2), km: +(Math.hypot(f.x, f.y) / 1000).toFixed(1), x_m: Math.round(f.x), y_m: Math.round(f.y), size_km: +(f.size_m / 1000).toFixed(1) })) };
     log("lightning", JSON.stringify(report.lightning));
   } else report.errors.push("no lightning at this place and time");
 
