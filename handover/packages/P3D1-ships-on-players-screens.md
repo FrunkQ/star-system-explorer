@@ -200,3 +200,11 @@ in Chrome.
   own shape, and is never laid again for a smaller one, so 8 trees came and went from run to run. The guess is no longer
   used while the shape is being read (`craftDue`, `Surface.svelte`). Read in the code; the unlucky order was not caught in a run.
 - Checked here on a software device, which builds its shaders in line, with the wait put in by hand. Owed: seen on the PC.
+
+## Players told late where the party's ship is, 30 Dec 2026
+
+`party.e2e` went red online on the players' header (15 s after the ship reached Mars). Measured with three copies on two
+cores: what the table knows of a place (`look`, `share.svelte.ts`) was read in the kernel's ordinary queue, behind 20 of
+the game master's own voyage sums, and took 13 s; the reads themselves take a tenth of a second. They now go first
+(`session.urgently`): the longest was 2.2 s in nine runs, one sum already under way, and all nine passed. What each
+audience is told is unchanged; only when it is asked.
