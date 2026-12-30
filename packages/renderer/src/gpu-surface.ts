@@ -997,7 +997,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   // What stands on an empty canvas while True's shaders are built: the ground's own colour, darker with the sun down.
   const plainNode = Fn(() => {
     const day = clamp(uSun.z.mul(4).add(0.4), float(0.12), float(1));
-    return vec4(attribute("albedo", "vec3").mul(1.5).mul(flatShade()).mul(day), 1);
+    return vec4(attribute("albedo", "vec3").mul(2).mul(flatShade()).mul(day), 1);
   })();
   // One set of materials per layer: a finer ring is pulled toward the eye where it overlaps a coarser one.
   const layers = new Map<number, { true: MeshBasicNodeMaterial; plain: MeshBasicNodeMaterial; chart: MeshBasicNodeMaterial; wire: MeshBasicNodeMaterial; line: LineBasicNodeMaterial; lineAdd: LineBasicNodeMaterial; fill: MeshBasicNodeMaterial; fillLit: MeshBasicNodeMaterial }>();
@@ -1032,11 +1032,13 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     }
     return e;
   };
+  const plainSky = new Color();
   /**
    * Plain ground on a canvas with nothing on it: no last picture to keep, and in WebGL2 True's shaders were 19 s in the
    * building over an empty page (RTX 4070, 30 Dec 2026). The tiles' own ground, which every look has, in a small shader.
    */
-  const drawPlain = () => {
+  const drawPlain = (f: SurfaceFrame) => {
+    const day = Math.min(1, Math.max(0.03, f.sun[2] * 4 + 0.4));
     const shown: Object3D[] = [];
     for (const x of [...scene.children, ...site.children]) if (x !== site && x.visible) ((x.visible = false), shown.push(x));
     const worn = order.filter((s) => !s.looks || s.looks.includes("3d")).map((s) => {
@@ -1046,7 +1048,10 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       m.visible = true;
       return { m, was };
     });
-    renderer.setClearColor(bg, 1);
+    // The sky one colour: the sunlight its air takes out of a straight look up, so none where there is no air.
+    const air = f.tau.map((t, c) => (1 - Math.exp(-t)) * f.sunRgb[c]!);
+    const most = Math.max(...air);
+    renderer.setClearColor(plainSky.setRGB(...(air.map((v) => (most > 1e-3 ? (0.5 * day * v) / most : 0)) as [number, number, number]), LinearSRGBColorSpace), 1);
     renderer.render(scene, camera);
     for (const { m, was } of worn) ((m.material = was), (m.visible = false));
     for (const x of shown) x.visible = true;
@@ -1690,7 +1695,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       else if (!isTrue) renderer.render(scene, camera);
       else if (!(finish ??= startFinish(renderer)).render(scene, camera, { exposure: 1, pixel_deg: (pxAngle * 180) / Math.PI, late, ...(f.quality ?? {}) })) {
         // Asked for again as the shaders come, so what stands in follows the eye. Nothing of it is kept as a picture.
-        if (picturedAt === canvasSize() || !drawPlain()) return "held";
+        if (picturedAt === canvasSize() || !drawPlain(f)) return "held";
         return "part";
       } else if (!missing) trueWhole = true;
       picturedAt = canvasSize();
