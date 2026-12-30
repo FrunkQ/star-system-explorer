@@ -135,7 +135,7 @@ Three views of the same knowledge, each one press away on the Run desk:
 
 - Knowledge does not spread by itself. No gossip, no news travelling along links, no spies. Those arrive with 4.1's living civilisations, and they will write the same grants.
 - No per-player secrets within a crew unless the GM makes more seats. One table, one eye, is the default.
-- No strict enforcement beyond what is ruled: ordinary seats hold the seed, so generated worlds are hidden on trust; authored secrets and the whole record are never sent (record 8A).
+- No strict enforcement beyond what is ruled: ordinary seats hold the seed, so generated worlds are hidden on trust; authored secrets and the whole record are never sent (record 8A). True since SV8 (30 Dec 2026, `packages/SV8-players-copy.md`): each audience's screens hold a copy of the campaign with only what it has been told.
 
 ## 11. Work packages and who takes them
 

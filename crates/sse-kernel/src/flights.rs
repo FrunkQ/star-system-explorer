@@ -1614,6 +1614,7 @@ fn dock_of(p: &Piece, at_s: i64, eph: &dyn Ephemeris) -> Option<sse_nav::docks::
 /// they have not been shown is never named, and nothing says that it was
 /// left out: a known ship at a secret station is told as a ship on that
 /// orbit, and one at a secret world by the nearest thing they do know.
+#[derive(Clone, Copy)]
 struct Told<'a> {
     addresses: &'a [String],
     nav: &'a sse_nav::NavSystem,
@@ -1762,6 +1763,169 @@ impl Told<'_> {
             }
         }
     }
+}
+
+/// SV8: a piece of `c`'s log that names something not in `shown`, told in
+/// terms of what is: where it was, as an orbit round the nearest thing they
+/// know of. One piece for each its carriers flew while it was held. Empty
+/// where that can not be worked out.
+pub(crate) fn told_pieces(
+    u: &crate::Universe,
+    nav: &sse_nav::NavSystem,
+    (shown, placed): (&[String], &[String]),
+    c: &Address,
+    body: &str,
+) -> Vec<Piece> {
+    let Ok(p) = sse_core::json::from_text::<Piece>(body) else {
+        return vec![];
+    };
+    let eph = Lenient { inner: nav };
+    let told = Told {
+        addresses: shown,
+        nav,
+        eph: &eph,
+    };
+    // Of what they know, what their own machine can place.
+    let there = Told {
+        addresses: placed,
+        ..told
+    };
+    let ever = UniverseTime::seconds(i64::MAX);
+    let (log, _) = assemble(&u.record, c, ever);
+    // A course planned to somewhere they do not know of, or know of without its orbit, is told as the numbers it is flown by.
+    if matches!(p.state, State::Course { .. }) && there.piece_names_hidden(&p) {
+        let log = log.solved(&eph, parking_radii(), None).0;
+        let its = |q: &&Piece| q.from_s >= p.from_s && p.to_s.is_none_or(|e| q.from_s < e);
+        let parts: Vec<Piece> = log.pieces.iter().filter(its).cloned().collect();
+        return parts
+            .iter()
+            .flat_map(|q| told_piece(u, (&told, &there), &log, c, q))
+            .collect();
+    }
+    told_piece(u, (&told, &there), &log, c, &p)
+}
+
+/// One piece of a log, with a course as the numbers it is flown by (`told_pieces`).
+fn told_piece(
+    u: &crate::Universe,
+    (told, there): (&Told, &Told),
+    log: &FlightLog,
+    c: &Address,
+    p: &Piece,
+) -> Vec<Piece> {
+    let eph = told.eph;
+    let ever = UniverseTime::seconds(i64::MAX);
+    // Where its carriers went on to other pieces of their own.
+    let mut starts = std::collections::BTreeSet::from([p.from_s]);
+    let mut up = carrier_of(&u.root, c, &p.state);
+    for _ in 0..DEPTH {
+        let Some(a) = up else { break };
+        let (l, _) = assemble(&u.record, &a, ever);
+        starts.extend(
+            l.pieces
+                .iter()
+                .map(|q| q.from_s)
+                .filter(|t| *t > p.from_s && p.to_s.is_none_or(|e| *t < e)),
+        );
+        up = l
+            .piece_at(p.from_s)
+            .and_then(|(_, q)| carrier_of(&u.root, &a, &q.state));
+    }
+    let starts: Vec<i64> = starts.into_iter().collect();
+    let state_at = |t: i64| -> Option<State> {
+        let q = match &p.state {
+            State::Docked { .. } | State::Mounted { .. } => root_piece(&u.record, &u.root, c, t)?.2,
+            _ => p.clone(),
+        };
+        let course = matches!(q.state, State::Course { .. });
+        if !(if course { there } else { told }).piece_names_hidden(&q) {
+            return Some(q.state);
+        }
+        // Where it is bound is left out, unless they know of it; how it flies stands on its own.
+        let mut bound = None;
+        if let State::Course { course } = &q.state {
+            let mut course = course.clone();
+            if let Course::Coast { to, .. }
+            | Course::TwoBurns { to, .. }
+            | Course::Spiral { to, .. } = &mut course
+            {
+                bound = to.take().filter(|w| !told.hidden(w));
+            }
+            let named = {
+                let mut named = course.clone();
+                if let Course::Coast { to, .. }
+                | Course::TwoBurns { to, .. }
+                | Course::Spiral { to, .. } = &mut named
+                {
+                    to.clone_from(&bound);
+                }
+                State::Course { course: named }
+            };
+            let state = State::Course { course };
+            let bare = Piece { state, ..q.clone() };
+            let numbers = !matches!(
+                bare.state,
+                State::Course {
+                    course: Course::Lambert { .. } | Course::Planned { .. }
+                }
+            );
+            if numbers && !there.piece_names_hidden(&bare) {
+                return Some(named);
+            }
+        }
+        let with = match &q.state {
+            State::Orbit { around: w, .. }
+            | State::Landed { body: w, .. }
+            | State::Aloft { body: w, .. }
+            | State::Hop { body: w, .. } => w.clone(),
+            _ => "star".into(),
+        };
+        let around = if told.hidden(&with) {
+            told.host(&with)
+        } else {
+            with
+        };
+        let at = where_followed(&u.record, &u.root, log, t, eph);
+        let (r, v) = (at.r_m?, at.v_m_s?);
+        let (r, v, mu) = match around.as_str() {
+            "star" => (r, v, eph.star_mu()),
+            w => {
+                let (there, going, mu) = eph.place(w, Instant::seconds(t))?;
+                (sub(r, there), sub(v, going), mu)
+            }
+        };
+        let elements = elements_from_state(r, v, mu, t)?;
+        // The last of the way to a world with no orbit here: round the star, to where it gets there.
+        if let (Some(to), "star", Some(end)) = (bound, around.as_str(), p.to_s) {
+            let there = where_followed(&u.record, &u.root, log, end - 1, eph).r_m;
+            let gap = there.map(|r| sub(r, elements.state(mu, (end - 1 - t) as f64).0));
+            return Some(State::Course {
+                course: Course::Coast {
+                    around,
+                    elements,
+                    to: Some(to),
+                    from_off_m: [0.0; 3],
+                    to_off_m: gap.unwrap_or_default(),
+                },
+            });
+        }
+        Some(State::Orbit { around, elements })
+    };
+    starts
+        .iter()
+        .enumerate()
+        .filter_map(|(i, t)| {
+            Some(Piece {
+                from_s: *t,
+                to_s: starts.get(i + 1).copied().or(p.to_s),
+                state: state_at(*t)?,
+                mark: p.mark,
+                src: None,
+                why: None,
+                writer: None,
+            })
+        })
+        .collect()
 }
 
 /// How long a burn the log keeps as an instant may take, each side of it, for its engines to be looked at.
@@ -2360,7 +2524,7 @@ impl crate::Kernel {
         let u = self.universe()?;
         let w = crate::NavAsk::need(Some(&mut *u), fixture, nav, system, None)?;
         let mut s = crate::nav::flight_system(w.source(Some(u), &[], false))?;
-        s.system_names = system_names(u);
+        s.system_names.extend(system_names(u));
         let key = match &w {
             crate::NavAsk::Fixture(f) => Some(format!("fixture:{f}")),
             crate::NavAsk::Inline(_) => None,
