@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| OC3 weak southern ring (`crates/sse-surface/src/ocean_cover.rs` `round_lines`) | Earth’s ring of current round Antarctica carries about 23 Sv at about 1 cm/s, against 173 Sv measured (Donohue and others 2016) | Two causes. The climate’s year-mean westerlies push weakly at 57 to 61° S, and only rows of the map with no land at all count, so the ring is three rows wide where the real one bends round the capes over about ten degrees. The gyre lines north of it are drawn as before | Rings traced along the sea’s own open path instead of a straight circle of latitude, and the westerlies’ place (the weather owner’s) | open, 30 Dec 2026 |

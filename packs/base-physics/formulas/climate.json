@@ -3971,6 +3971,356 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.climate.air_stirring",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "heat_spread",
+     "letter": "D"
+    },
+    {
+     "port": "world_radius",
+     "letter": "Ra"
+    },
+    {
+     "port": "air_heat_capacity",
+     "letter": "C"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "air_stirring",
+     "letter": "K"
+    }
+   ],
+   "references": [
+    "North, G. R., Mengel, J. G. and Short, D. A. 1983, Journal of Geophysical Research 88, 6576: storms carry heat down its gradient as a diffusion, over land and sea alike. doi:10.1029/JC088iC11p06576"
+   ],
+   "shown": "K = D R² / C",
+   "equation": {
+    "name": "How readily storms stir the air sideways",
+    "formula": "K = if C > 0 then D * Ra ^ 2 / C else 0",
+    "inputs": {
+     "D": {
+      "kind": "climate.diffusion",
+      "unit": "W m-2 K-1",
+      "name": "how readily the world's air spreads heat poleward"
+     },
+     "Ra": {
+      "kind": "ocean.world_radius",
+      "unit": "m",
+      "name": "the world's radius"
+     },
+     "C": {
+      "kind": "air.column_heat_capacity",
+      "unit": "J m-2 K-1",
+      "name": "heat a column of the air holds per kelvin"
+     }
+    },
+    "outputs": {
+     "K": {
+      "kind": "climate.air_stirring",
+      "unit": "m2 s-1",
+      "name": "how readily storms stir the air sideways"
+     }
+    },
+    "source": {
+     "text": "North, G. R., Mengel, J. G. and Short, D. A. 1983, Journal of Geophysical Research 88, 6576",
+     "doi": "10.1029/JC088iC11p06576",
+     "where": "heat carried as a diffusion on the sphere"
+    },
+    "explain": {
+     "curious": "Weather mixes air sideways as well as blowing it along. Even where the wind has no usual direction, storms still bring sea air ashore.",
+     "science": "The energy balance's heat transport D is per radian of a world of radius R and per unit area of its surface. Divided by the heat its air column holds, it is the eddy diffusivity of the air itself, about two million m² a second on Earth."
+    },
+    "examples": [
+     {
+      "D": 0.5,
+      "Ra": 6000000.0,
+      "C": 10000000.0,
+      "K": 1800000.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.sea_air_inland",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "reach_east",
+     "letter": "P"
+    },
+    {
+     "port": "reach_west",
+     "letter": "Q"
+    },
+    {
+     "port": "land_width",
+     "letter": "a"
+    },
+    {
+     "port": "sea_width",
+     "letter": "b"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "sea_air_share",
+     "letter": "s"
+    }
+   ],
+   "references": [
+    "McKinnon, K. A., Stine, A. R. and Huybers, P. 2013, Journal of Climate 26, 7852: the annual cycle at a place follows the time its air has spent over land and over ocean. doi:10.1175/JCLI-D-13-00021.1"
+   ],
+   "positive": [
+    {
+     "port": "land_width",
+     "says": "the width of the land"
+    },
+    {
+     "port": "sea_width",
+     "says": "the width of the sea"
+    }
+   ],
+   "shown": "s = Σ L² (1 − e^(−b/L)) (1 − e^(−a/L)) / ((1 − e^(−(a+b)/L)) a Σ L)",
+   "equation": {
+    "name": "How much of the air over a band's land is still the sea's",
+    "formula": "Pd = max(P, a / 32 ^ 4)\nQd = max(Q, a / 32 ^ 4)\nps = Pd ^ 2 * (1 - exp(-b / Pd)) * (1 - exp(-a / Pd)) / (1 - exp(-(a + b) / Pd))\nqs = Qd ^ 2 * (1 - exp(-b / Qd)) * (1 - exp(-a / Qd)) / (1 - exp(-(a + b) / Qd))\ns = (ps + qs) / ((Pd + Qd) * a)",
+    "inputs": {
+     "P": {
+      "kind": "surface.air_mass_reach",
+      "unit": "m",
+      "name": "how far east of a coast air keeps the nature of the ground it left"
+     },
+     "Q": {
+      "kind": "surface.air_mass_reach",
+      "unit": "m",
+      "name": "how far west"
+     },
+     "a": {
+      "kind": "climate.land_width",
+      "unit": "m",
+      "name": "width of each stretch of land round the band"
+     },
+     "b": {
+      "kind": "climate.sea_width",
+      "unit": "m",
+      "name": "width of each stretch of sea between them"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "climate.sea_air_share",
+      "unit": "1",
+      "name": "share of the air over the land that is still the sea's, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "McKinnon, K. A., Stine, A. R. and Huybers, P. 2013, Journal of Climate 26, 7852",
+     "doi": "10.1175/JCLI-D-13-00021.1",
+     "where": "air remade by the ground under it, averaged over a stretch of land"
+    },
+    "explain": {
+     "curious": "Break a continent into islands and every place gets sea air. Join the islands up and the middle is left with hot summers and hard winters.",
+     "science": "Land and sea alternate round a latitude. The carried share's equation is solved across one land and one sea and averaged over the land. It falls to the reach over the land's width across a wide continent, and rises to the sea's share of the band where land and sea are finer than the reach, so more coasts can never bring more sea air than the band's own air holds."
+    },
+    "examples": [
+     {
+      "P": 800000.0,
+      "Q": 400000.0,
+      "a": 4000000.0,
+      "b": 8000000.0,
+      "s": 0.16576078830710078
+     },
+     {
+      "P": 800000.0,
+      "Q": 400000.0,
+      "a": 20000.0,
+      "b": 60000.0,
+      "s": 0.7497657859868905
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.land_sea_coupling",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "air_density",
+     "letter": "r"
+    },
+    {
+     "port": "specific_heat",
+     "letter": "c"
+    },
+    {
+     "port": "exchange_speed",
+     "letter": "v"
+    },
+    {
+     "port": "radiative_restoring",
+     "letter": "B"
+    },
+    {
+     "port": "sea_air_share",
+     "letter": "s"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "land_sea_coupling",
+     "letter": "k"
+    }
+   ],
+   "references": [
+    "North, G. R., Mengel, J. G. and Short, D. A. 1983, Journal of Geophysical Research 88, 6576: land and sea columns of one band, each with its own heat capacity, joined by the air's heat transport. doi:10.1029/JC088iC11p06576",
+    "McKinnon, K. A., Stine, A. R. and Huybers, P. 2013, Journal of Climate 26, 7852. doi:10.1175/JCLI-D-13-00021.1"
+   ],
+   "shown": "k = (ρ c_p C|U| + B) s",
+   "equation": {
+    "name": "How firmly the sea holds its land's seasons",
+    "formula": "k = (r * c * v + B) * s",
+    "inputs": {
+     "r": {
+      "kind": "ocean.air_density",
+      "unit": "kg m-3",
+      "name": "density of the air at the ground"
+     },
+     "c": {
+      "kind": "air.specific_heat",
+      "unit": "J kg-1 K-1",
+      "name": "heat a kilogram of the air holds per kelvin"
+     },
+     "v": {
+      "kind": "ocean.exchange_speed",
+      "unit": "m s-1",
+      "name": "how fast the ground and the air trade heat"
+     },
+     "B": {
+      "kind": "climate.radiative_restoring",
+      "unit": "W m^-2 K^-1",
+      "name": "outgoing heat per kelvin of surface (the climate's B)"
+     },
+     "s": {
+      "kind": "climate.sea_air_share",
+      "unit": "1",
+      "name": "share of the air over the land that is still the sea's"
+     }
+    },
+    "outputs": {
+     "k": {
+      "kind": "climate.land_sea_coupling",
+      "unit": "W m^-2 K^-1",
+      "name": "heat the land takes from its sea per kelvin between them, per square metre of land"
+     }
+    },
+    "source": {
+     "text": "North, G. R., Mengel, J. G. and Short, D. A. 1983, Journal of Geophysical Research 88, 6576",
+     "doi": "10.1029/JC088iC11p06576",
+     "where": "land and sea columns joined by the air"
+    },
+    "explain": {
+     "curious": "Sea air can only warm the land as fast as the ground takes heat out of it.",
+     "science": "A column of land loses its warmth to the air over it at ρ c_p C|U| + B per kelvin. Only the share of that air that is still the sea's stands at the sea's temperature, so the pull toward the sea is that rate times the share, never more than the rate itself."
+    },
+    "examples": [
+     {
+      "r": 1.25,
+      "c": 1000.0,
+      "v": 0.01,
+      "B": 2.5,
+      "s": 0.2,
+      "k": 3.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.frozen_sea_capacity",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "sea",
+     "letter": "Cs"
+    },
+    {
+     "port": "land",
+     "letter": "Cl"
+    },
+    {
+     "port": "sea_ice_share",
+     "letter": "i"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "sea_now",
+     "letter": "C"
+    }
+   ],
+   "references": [
+    "North, G. R., Mengel, J. G. and Short, D. A. 1983, Journal of Geophysical Research 88, 6576: sea ice, like land, stores little heat through the year against open water. doi:10.1029/JC088iC11p06576"
+   ],
+   "shown": "C = (1 − i) C_sea + i C_land",
+   "equation": {
+    "name": "How much heat a sea stores through the year once ice covers it",
+    "formula": "C = (1 - i) * Cs + i * Cl",
+    "inputs": {
+     "Cs": {
+      "kind": "climate.sea_column_capacity",
+      "unit": "J m-2 K-1",
+      "name": "heat an open sea and the air over it store per kelvin"
+     },
+     "Cl": {
+      "kind": "climate.land_column_capacity",
+      "unit": "J m-2 K-1",
+      "name": "the same for solid ground"
+     },
+     "i": {
+      "kind": "climate.sea_ice_share",
+      "unit": "1",
+      "name": "share of the sea under ice"
+     }
+    },
+    "outputs": {
+     "C": {
+      "kind": "climate.sea_column_capacity",
+      "unit": "J m-2 K-1",
+      "name": "heat the sea's surface and the air over it store per kelvin"
+     }
+    },
+    "source": {
+     "text": "North, G. R., Mengel, J. G. and Short, D. A. 1983, Journal of Geophysical Research 88, 6576",
+     "doi": "10.1029/JC088iC11p06576",
+     "where": "heat capacity of land, open water and sea ice"
+    },
+    "explain": {
+     "curious": "Open water is slow to cool because the whole top of the sea has to cool with it. Put a lid of ice on it and the lid goes cold like a snowfield, which is why frozen seas give their shores winters as hard as the middle of a continent.",
+     "science": "The surface of a frozen sea is a solid skin over water held at its freezing point, so it stores through the year about what solid ground does. The heat that leaks up through metres of ice, and the heat of freezing itself, are left out."
+    },
+    "examples": [
+     {
+      "Cs": 200000000.0,
+      "Cl": 15000000.0,
+      "i": 0.0,
+      "C": 200000000.0
+     },
+     {
+      "Cs": 200000000.0,
+      "Cl": 10000000.0,
+      "i": 0.5,
+      "C": 105000000.0
+     }
+    ]
+   }
   }
  ]
 }

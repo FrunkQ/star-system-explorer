@@ -2147,7 +2147,7 @@ impl Atlas {
         let mut p = match &self.plates {
             Some(ps) => {
                 let [a_lo, a_hi] = self.model.def().albedo;
-                let liquid = ps.oceans && h < 0.0;
+                let liquid = ps.oceans && h < self.sea_stands_m(d, octaves);
                 crate::sketch::Point {
                     height_m: h,
                     albedo: if liquid { a_lo } else { a_hi },
@@ -2158,6 +2158,15 @@ impl Atlas {
         };
         p.height_m = h;
         (h, p)
+    }
+
+    /// L7m: the level the sea stands at at a direction, m from the datum, or would stand at were the ground low enough:
+    /// the datum on every generated world, and on a measured one but where its map says otherwise
+    /// ([`crate::measured::Measured::water_m`]).
+    pub fn sea_stands_m(&self, d: [f64; 3], octaves: u32) -> f64 {
+        self.measured().map_or(0.0, |mw| {
+            mw.water_m(d, self.measured_level_to(mw, mw.top(), octaves))
+        })
     }
 
     /// L7: a measured world's height read with `lt` as its finest level: the map at the level the octaves ask for,
@@ -2211,7 +2220,9 @@ impl Atlas {
                     h += amp * (n * (1.0 - r) + folded * r);
                 }
                 if self.plates.as_ref().is_some_and(|ps| ps.oceans) {
-                    h = kept_ashore(mw.height(d, lv), h, mw.step_at(d, lt));
+                    let sea = mw.water_m(d, lv);
+                    let map = mw.height(d, lv) - sea;
+                    h = sea + kept_ashore(map, h - sea, mw.shore_step_at(d, lt));
                 }
             }
         }
@@ -3011,7 +3022,18 @@ impl Atlas {
                 }
                 material.push(g.material);
                 cover.push(g.cover);
-                lake_dm.push(m::round(g.lake_m * 10.0) as u32);
+                // L7m: a sea that stands off the datum (the Caspian) is drawn at its own level, as a lake is.
+                let sea = if p.liquid {
+                    self.sea_stands_m(dirs[c], oct)
+                } else {
+                    0.0
+                };
+                let deep = if sea == 0.0 {
+                    g.lake_m
+                } else {
+                    (sea - h).max(0.0)
+                };
+                lake_dm.push(m::round(deep * 10.0) as u32);
                 age.push(m::round(g.age_myr) as u32);
                 if let Some(f) = g.flow {
                     flow.push(f);

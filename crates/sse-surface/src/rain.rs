@@ -549,7 +549,7 @@ fn settle(f: &Field, w: &mut [f64]) {
 /// ring, into `r` (Sherman and Morrison's step on the plain tridiagonal
 /// solve).
 // plumbing: linear algebra.
-fn around(lo: &[f64], di: &mut [f64], up: &[f64], r: &mut [f64]) {
+pub(crate) fn around(lo: &[f64], di: &mut [f64], up: &[f64], r: &mut [f64]) {
     let n = di.len();
     let g = -di[0];
     let far = lo[0] / g;
