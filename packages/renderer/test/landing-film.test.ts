@@ -65,6 +65,18 @@ test("a craft slowed by its engine slows all the way down, though its samples st
   const down = (t: number) => (telemetryAt(tel, t - 0.1).altitude_m - telemetryAt(tel, t + 0.1).altitude_m) / 0.2;
   for (const t of [5, 12, 15, 18, 19.5, 21]) assert.ok(Math.abs(down(t) - telemetryAt(tel, t).speed_m_s) < 1.5, `${t} s: ${down(t)} m/s against a stated ${telemetryAt(tel, t).speed_m_s}`);
   assert.ok(down(19.5) < 16 && down(21.7) < 3, `${down(19.5)}, ${down(21.7)}`);
+  // Told when the engine lit, it falls on at its own speed until then.
+  d.events = [{ t_s: 12.5, kind: "burn", text: "" }];
+  const lit = toTouchdown(d);
+  assert.ok(Math.abs(telemetryAt(lit, 12.4).speed_m_s - 55) < 0.5 && telemetryAt(lit, 12.4).thrust === 0, `${telemetryAt(lit, 12.4).speed_m_s} m/s before it lights`);
+  assert.ok(telemetryAt(lit, 14).speed_m_s < 50 && telemetryAt(lit, 14).thrust > 0, "and slows after");
+  // Lit after the kernel's last sample, it still burns: harder as the air holds less of it, and never past full.
+  d.telemetry = d.telemetry.slice(0, 2);
+  d.outcome = { ...d.outcome, duration_s: 22 };
+  const late = toTouchdown(d, { gravity_m_s2: 9.8, full_m_s2: 20 });
+  const [t0, t1] = [telemetryAt(late, 13).thrust, telemetryAt(late, 21).thrust];
+  assert.ok(telemetryAt(late, 12.4).thrust === 0 && t0 > 0.2 && t1 > t0 && t1 <= 1, `${t0}, ${t1}`);
+  for (let i = 1; i < lit.length; i++) assert.ok(lit[i]!.t_s > lit[i - 1]!.t_s && lit[i]!.altitude_m <= lit[i - 1]!.altitude_m);
   for (let i = 1; i < tel.length; i++) assert.ok(tel[i]!.altitude_m <= tel[i - 1]!.altitude_m && tel[i]!.t_s > tel[i - 1]!.t_s);
 });
 

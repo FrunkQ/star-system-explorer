@@ -118,14 +118,30 @@ function eased(rise: number, dt: number, v0: number, v1: number, f: number): [nu
   const g = 1 - f;
   return [rise * f * f * (3 - 2 * f) + dt * f * g * (a * g - b * f), 6 * f * g * mean + a * g * (1 - 3 * f) + b * f * (3 * f - 2)];
 }
+/** With the moment its engine lights among the samples: until then it falls on as it was falling, and only from there is it slowed. */
+function withLighting(tel: DescentSample[], lit_s: number | undefined): DescentSample[] {
+  const i = tel.findIndex((s) => s.thrust > 0);
+  const [before, a, b] = [tel[i - 2], tel[i - 1], tel[i]];
+  if (lit_s === undefined || !a || !b || !(lit_s > a.t_s + 0.05 && lit_s < b.t_s - 0.05) || a.altitude_m > NEAR_M) return tel;
+  const dt = lit_s - a.t_s;
+  const on = (of: (s: DescentSample) => number) => (before && a.t_s > before.t_s ? of(a) + ((of(a) - of(before)) / (a.t_s - before.t_s)) * dt : of(a));
+  const vertical_m_s = on((s) => s.vertical_m_s);
+  const flat = Math.max(0, on(alongGround));
+  const altitude_m = a.altitude_m + ((a.vertical_m_s + vertical_m_s) / 2) * dt;
+  const downrange_km = a.downrange_km + ((alongGround(a) + flat) / 2) * (dt / 1000);
+  // Not where the samples leave no room for it.
+  if (!(altitude_m > b.altitude_m && downrange_km <= b.downrange_km + 1e-3)) return tel;
+  return [...tel.slice(0, i), { ...a, t_s: lit_s, altitude_m, vertical_m_s, downrange_km: Math.min(downrange_km, b.downrange_km), speed_m_s: Math.hypot(vertical_m_s, flat) }, ...tel.slice(i)];
+}
+const alongGround = (s: DescentSample) => Math.sqrt(Math.max(0, s.speed_m_s ** 2 - s.vertical_m_s ** 2));
+
 /**
  * The last of the flight, its samples (up to ten seconds apart) joined by a curve that keeps the speed each one states. By straight lines
  * between them a craft came down at one steady speed all through its burn and stopped dead on the pad (30 Dec 2026).
  */
 function slowedAsStated(tel: DescentSample[], lit_s: number | undefined): DescentSample[] {
-  const flat = (s: DescentSample) => Math.sqrt(Math.max(0, s.speed_m_s ** 2 - s.vertical_m_s ** 2));
-  return tel.flatMap((b, i) => {
-    const a = tel[i - 1];
+  return withLighting(tel, lit_s).flatMap((b, i, all) => {
+    const a = all[i - 1];
     const dt = a ? b.t_s - a.t_s : 0;
     if (!a || !(dt > 0.5) || a.altitude_m > NEAR_M) return [b];
     const n = Math.ceil(dt / 0.25);
@@ -133,7 +149,7 @@ function slowedAsStated(tel: DescentSample[], lit_s: number | undefined): Descen
       ...Array.from({ length: n - 1 }, (_, k) => {
         const f = (k + 1) / n;
         const [down, vertical_m_s] = eased(b.altitude_m - a.altitude_m, dt, a.vertical_m_s, b.vertical_m_s, f);
-        const [along, over] = eased((b.downrange_km - a.downrange_km) * 1000, dt, flat(a), flat(b), f);
+        const [along, over] = eased((b.downrange_km - a.downrange_km) * 1000, dt, alongGround(a), alongGround(b), f);
         const mid = telemetryAt([a, b], a.t_s + dt * f);
         if (lit_s !== undefined && a.thrust === 0 && b.thrust > 0) mid.thrust = mid.t_s > lit_s ? b.thrust : 0;
         return { ...mid, altitude_m: a.altitude_m + down, vertical_m_s, downrange_km: a.downrange_km + along / 1000, speed_m_s: Math.hypot(vertical_m_s, over) };
@@ -143,15 +159,35 @@ function slowedAsStated(tel: DescentSample[], lit_s: number | undefined): Descen
   });
 }
 
+/** What a landing's engine has to work against, and what it can give at full, m/s² of the craft's own mass. */
+export interface LandingEngine {
+  gravity_m_s2: number;
+  full_m_s2: number;
+}
+
 /** The flight's telemetry, its engine lit on time, ended where the flight ended: the kernel's samples stop short of the touchdown by up to a step. */
-export function toTouchdown(d: DescentPlan["descent"]): DescentSample[] {
+export function toTouchdown(d: DescentPlan["descent"], engine: LandingEngine | null = null): DescentSample[] {
   const tel = d.telemetry;
   const lit_s = d.events.find((e) => e.kind === "burn")?.t_s;
   const last = tel[tel.length - 1];
   const whole = (all: DescentSample[]) => litOnTime(slowedAsStated(all, lit_s), lit_s);
+  // What the engine gives where the kernel says nothing of it: weight, and the slowing left to do from here, less what the air still holds.
+  const push = (from: DescentSample, steady_m_s: number) => (s: DescentSample): number => {
+    if (!engine) return last!.thrust || 1;
+    const slows = (from.vertical_m_s ** 2 - d.outcome.touchdown_m_s ** 2) / (2 * Math.max(1, from.altitude_m));
+    const air = engine.gravity_m_s2 * Math.min(1, (s.vertical_m_s / steady_m_s) ** 2);
+    return Math.min(1, Math.max(0.05, (engine.gravity_m_s2 + Math.max(0, slows) - air) / engine.full_m_s2));
+  };
   const end = d.outcome.duration_s;
   if (!last || !(end > last.t_s + 0.05) || !(last.altitude_m > 0)) return whole(tel);
-  return whole([...tel, { ...last, t_s: end, altitude_m: 0, speed_m_s: d.outcome.touchdown_m_s, vertical_m_s: -d.outcome.touchdown_m_s, downrange_km: d.outcome.downrange_km, heat_w_cm2: 0 }]);
+  const down: DescentSample = { ...last, t_s: end, altitude_m: 0, speed_m_s: d.outcome.touchdown_m_s, vertical_m_s: -d.outcome.touchdown_m_s, downrange_km: d.outcome.downrange_km, heat_w_cm2: 0 };
+  if (lit_s === undefined || !(lit_s < end)) return whole([...tel, down]);
+  // Burning already at the last sample: on from what that says. Lit after it: the whole burn is worked out (30 Dec 2026: it had no flame).
+  if (last.thrust > 0) return whole([...tel, engine ? { ...down, thrust: push(last, Infinity)(down) } : down]);
+  const all = whole([...tel, { ...down, phase: "powered", thrust: 1 }]);
+  const lit = telemetryAt(all, lit_s);
+  const share = push(lit, Math.max(1, Math.abs(lit.vertical_m_s)));
+  return all.map((s) => (s.t_s > lit_s ? { ...s, phase: "powered", thrust: share(s) } : s));
 }
 
 /** The first sample of the film: in reach of the ground laid for it, and once the air has begun to heat the craft. */

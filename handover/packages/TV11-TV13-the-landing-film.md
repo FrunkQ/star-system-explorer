@@ -121,3 +121,5 @@ Also: a walker put down past the walk's edge (1,900 m) was pulled 127 m back by 
 ## It slows all the way down
 
 The kernel's samples can stand ten seconds apart, and the page joined them by straight lines, so a craft fell at one steady 35 m/s all through its burn and stopped dead on the pad. The last 3 km are now joined by a curve that keeps the speed each sample states (`slowedAsStated`).
+
+It falls on as it was falling until its engines light, and is slowed only from there (`withLighting`). When they light after the kernel's last sample, nothing said they burned and no flame was drawn. The burn is then worked out from the weight, the slowing left to do and the air's drag, against what the engine can give (`LandingEngine`). The kernel sampling its own burn more finely would do this better; that is a kernel change, not made.
