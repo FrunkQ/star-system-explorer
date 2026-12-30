@@ -1,0 +1,113 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.mirror-engine",
+  "version": "0.1.0",
+  "hook": "star.mirror_engine",
+  "starts": [
+    {
+      "at": "built.worked",
+      "when": {
+        "if": "all",
+        "of": [
+          {
+            "if": "range",
+            "field": "star.luminosity",
+            "above": 0
+          },
+          {
+            "if": "range",
+            "field": "engine.mirror_half_angle",
+            "above": 0
+          },
+          {
+            "if": "range",
+            "field": "engine.mirror_reflectance",
+            "above": 0
+          }
+        ]
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "name": "luminosity",
+      "kind": "star.luminosity"
+    },
+    {
+      "name": "half_angle",
+      "kind": "engine.mirror_half_angle"
+    },
+    {
+      "name": "reflectance",
+      "kind": "engine.mirror_reflectance"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "thrust",
+      "atom": "sse.engine.mirror_thrust"
+    },
+    {
+      "id": "light",
+      "atom": "sse.engine.open_side_light"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.luminosity",
+      "to": "thrust.luminosity"
+    },
+    {
+      "from": "in.half_angle",
+      "to": "thrust.half_angle"
+    },
+    {
+      "from": "in.reflectance",
+      "to": "thrust.reflectance"
+    },
+    {
+      "from": "in.half_angle",
+      "to": "light.half_angle"
+    },
+    {
+      "from": "in.reflectance",
+      "to": "light.reflectance"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "engine.mirror_thrust",
+      "from": "thrust.thrust"
+    },
+    {
+      "kind": "engine.open_side_brightening",
+      "from": "light.brightening"
+    }
+  ],
+  "tests": [
+    {
+      "name": "The Sun with a mirror over half its sky (Badescu and Cathcart 2006: L/2c)",
+      "inputs": {
+        "luminosity": {
+          "value": 1.0,
+          "unit": "l_sun"
+        },
+        "half_angle": {
+          "value": 1.5707963267948966,
+          "unit": "one"
+        },
+        "reflectance": {
+          "value": 1.0,
+          "unit": "one"
+        }
+      },
+      "expect": {
+        "engine.mirror_thrust": {
+          "value": 6.38e+17,
+          "unit": "n",
+          "tol": 4000000000000000.0
+        }
+      }
+    }
+  ]
+}

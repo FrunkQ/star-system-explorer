@@ -229,6 +229,7 @@ jobs:
       - run: node tests/ui/base-afloat.e2e.mjs --screens ui-screens/base-afloat
       - run: node tests/ui/base-yard.e2e.mjs --screens ui-screens/base-yard
       - run: node tests/ui/local-galaxy.e2e.mjs --screens ui-screens/local-galaxy
+      - run: node tests/ui/star-engines.e2e.mjs --screens ui-screens/star-engines
       - run: node tests/ui/lenses.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/sound.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/whatif.e2e.mjs chromium firefox --screens ui-screens
@@ -270,6 +271,7 @@ jobs:
       - run: node tests/ui/made.e2e.mjs chromium firefox
       - run: node tests/ui/saves.e2e.mjs chromium firefox
       - run: node tests/ui/campaign-file.e2e.mjs
+      - run: node tests/ui/making.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/fresh.e2e.mjs chromium firefox --screens ui-screens
       # A page left open across a deploy: says so, keeps the campaign, reloads only when pressed.
       - run: node tests/ui/site-update.e2e.mjs chromium firefox --screens ui-screens
@@ -285,6 +287,7 @@ jobs:
       - run: node tests/ui/your-systems.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/perf.e2e.mjs --screens ui-screens
       - run: node tests/ui/enlarge.e2e.mjs
+      - run: node tests/ui/weather-light.e2e.mjs
       - run: node tests/ui/ladder-gpu.e2e.mjs
       - run: node tests/ui/grey-card.e2e.mjs
       - run: node tests/ui/settle-kit.e2e.mjs
@@ -308,6 +311,8 @@ jobs:
       - run: node tests/ui/ship-states.e2e.mjs --screens ui-screens/ship-states
       # Ships attached to one another and let go (AT1), from a ship's card.
       - run: node tests/ui/attach-ships.e2e.mjs --screens ui-screens/attach-ships
+      # Megastructures (MG1): put at a world by hand, worked out, drawn, set to a chain and taken back.
+      - run: node tests/ui/megastructures.e2e.mjs --screens ui-screens/megastructures
       # The players see those ships in their own 3D view (P3D1), as they know them.
       - run: node tests/ui/players-ships.e2e.mjs --screens ui-screens/players-ships
       # The game master destroys a ship (DS1): a count stopped, one run out, undone, and a hull giving way.

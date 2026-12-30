@@ -1,7 +1,7 @@
 // True 3D pieces joined to the drawn ground (GU10): cave passages as holes, walls and floors one can stand on.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { caveSolids, follow, followGround, followTops, groundMaterialMesh, heapAt, heapLevel, holesNear, inHole, openingView, standAt } from "../src/ground-solids.ts";
+import { caveSolids, cavesWithin, follow, followGround, followTops, groundMaterialMesh, heapAt, heapLevel, holesNear, inHole, openingView, standAt } from "../src/ground-solids.ts";
 
 // Flat ground at 100 m. A passage running east: roofed, then a fallen stretch (a trench), then roofed to a blind end,
 // with a shaft down at its first node. Its roof is 6 m thick over a 24 m passage.
@@ -503,4 +503,18 @@ test("a long roofed tube with one opening reads the drawn ground near every vert
     if (Math.hypot(m.positions[t * 3]! - m.positions[i * 3]!, m.positions[t * 3 + 1]! - m.positions[i * 3 + 1]!) > 4 * Math.SQRT2 + 1e-6) far++;
   }
   assert.equal(far, 0, `${far} vertices take a reading from beyond their own cell`);
+});
+
+test("only the caves the baked ground reaches are shaped: one that comes within reach is whole, one beyond is left out", () => {
+  const tube = (id: string, xs: readonly number[], y: number) => ({
+    id,
+    kind: "lava-tube",
+    nodes: xs.map((x_m) => ({ x_m, y_m: y, ground_m: 100, floor_m: 70 })),
+    segments: xs.slice(1).map((_, i) => ({ from: i, to: i + 1, width_m: 20, height_m: 24, roofed: true })),
+  });
+  const all = { passages: [tube("near", [0, 100], 50), tube("across", [-9000, 9000], 0), tube("comes-in", [7000, 6000, 4990], 0), tube("east", [5200, 9000], 0), tube("north", [-100, 100], 5200), tube("corner", [5200, 9000], 5200)] };
+  assert.deepEqual(cavesWithin(all, 5000).passages.map((p) => p.id), ["near", "across", "comes-in"]);
+  assert.equal(cavesWithin(all, 5000).passages[2], all.passages[2], "the same passage, so what was shaped from it is kept");
+  assert.equal(cavesWithin(all, 5180).passages.length, 6, "a rim at the edge of what is seen counts");
+  for (const none of [null, undefined, {}, { passages: [] }]) assert.deepEqual(cavesWithin(none, 5000).passages, []);
 });

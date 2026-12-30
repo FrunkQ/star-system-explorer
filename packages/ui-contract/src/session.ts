@@ -97,6 +97,7 @@ import { unpackTile, type SurfaceTile } from "./globe.ts";
 import { unpackLiving } from "./living.ts";
 import type { LifeView } from "./life.ts";
 import type { Adopted, FormationRan, FormationRequest, ListedSystem, SystemResolved, V3Imported } from "./make.ts";
+import { readStarEngines } from "./star-engines.ts";
 import { shedAsks, shedShell, type LookedAhead, type SystemSpec } from "./fate.ts";
 import type { ShedShell } from "./scene.ts";
 import { SKY_BLUE, SKY_EYE } from "./sky-store.ts";
@@ -431,6 +432,8 @@ export interface ViewSession {
   setLink?(ask: { id: string; a: string; b: string; name?: string; kind?: string; one_way?: boolean; withdraw?: boolean }): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
   /** The galaxy's stars within a reach of a system, each with its velocity against it (kernel `local_stars`, LG1). Read only; GM only. */
   localStars?(ask: { centre?: string; radius_pc?: number; t_myr?: number; systems?: string[]; limit?: number }): Promise<{ ok: true; local: Json } | { ok: false; code: string; message: string }>;
+  /** What the engines on a system's star do, with one tried and not written if asked (kernel `star_engines`). Read only; GM only. */
+  starEngines?(ask: { system: string; span_s?: number; points?: number; try_form?: Json }): Promise<{ ok: true; read: import("./star-engines.ts").StarEnginesRead } | { ok: false; code: string; message: string }>;
   /** One map layer's holdings under a place (kernel command `holdings` with `inside`, OV3): one answer per place held there. */
   holdingsIn?(ask: { bounds: string; layer: string; audience?: string }): Promise<{ ok: true; holdings: import("./overlay.ts").Holding[] } | { ok: false; code: string; message: string }>;
   /** Candidate courses (V8, kernel `plan_route`, T3): from an inline system any seat may ask about; an adopted `system` is GM only. Writes nothing. */
@@ -442,7 +445,7 @@ export interface ViewSession {
   flightLog(ask: { construct: string; at_s?: number; where_at?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; log: Json; entries: Json[]; at?: Json } | { ok: false; code: string; message: string }>;
   shipAtWorld(ask: import("./ship-at-world.ts").ShipAtWorldAsk): Promise<{ ok: true; report: import("./ship-at-world.ts").ShipAtWorldReport } | { ok: false; code: string; message: string }>;
   /** AT1: `address` held by `on` at the place its berth says (renderer berth.ts), and let go again; both in the flight logs. GM only. */
-  attachCraft(ask: { address: string; on: string; place: "front" | "behind" | "inside" | "hull" | "outside"; port?: string; own_port?: string; berth: NonNullable<NonNullable<import("./ships.ts").ShipNow["held"]>["berth"]> & { come?: { at_m: [number, number, number]; x: [number, number, number]; y: [number, number, number]; clear_m: number; over_s: number } }; heading?: import("./ships.ts").HeadingSaid; ends?: import("./ships.ts").LineEnds; made?: import("./ships.ts").LineMade; system: string; at_s: number }): Promise<{ ok: true; notes: string[] } | { ok: false; code: string; message: string }>;
+  attachCraft(ask: { address: string; on: string; place: "front" | "behind" | "inside" | "hull" | "outside"; port?: string; own_port?: string; /** Where the builds meet; none at a structure's dock. */ berth?: NonNullable<NonNullable<import("./ships.ts").ShipNow["held"]>["berth"]> & { come?: { at_m: [number, number, number]; x: [number, number, number]; y: [number, number, number]; clear_m: number; over_s: number } }; heading?: import("./ships.ts").HeadingSaid; ends?: import("./ships.ts").LineEnds; made?: import("./ships.ts").LineMade; system: string; at_s: number }): Promise<{ ok: true; notes: string[] } | { ok: false; code: string; message: string }>;
   /** AT3: which way a free craft points and how fast it turns, from an exact second (kernel `point_construct`). GM only. */
   pointCraft(ask: { address: string; heading?: Pick<import("./ships.ts").HeadingSaid, "of" | "x" | "y">; rpm?: number; from_rpm?: number; axis?: [number, number, number]; over_s?: number; at_s: number }): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
   /** AT2: a word to the line between a held craft and its carrier (kernel `line_construct`): so much out, or turning so fast, `over_s` seconds on. */
@@ -565,6 +568,11 @@ export interface ViewSession {
   shipSums(ask: import("./ship-sums.ts").ShipSumsAsk): Promise<{ ok: true; sums: import("./ship-sums.ts").ShipSums } | { ok: false; code: string; message: string }>;
   /** A station's figures from the kernel's station blocks (SS2 `station_sums`): ask once for what its shape is sized
    * from, then with the shape's `frame` for spin, strength, escape speed and berths. */
+  /** MG1: the system's megastructures worked out, and one tried out where it is not built (kernel `built_forms`), at a
+   * date (left out: the system's own present). One tried `instead_of` another is worked out as if that were gone. */
+  builtForms(system: string, tried?: { at: string; form: import("./built-forms.ts").FormAsk; instead_of?: string } | null, at_s?: bigint): Promise<{ ok: true; forms: import("./built-forms.ts").FormHere[]; tried?: import("./built-forms.ts").BuiltForm } | { ok: false; code: string; message: string }>;
+  /** MG1: the mirror or shade that makes a world this warm, K, or why none can (kernel `warm_to`). */
+  warmTo(ask: { world: string; t_k: number; instead_of?: string; form?: import("./built-forms.ts").FormAsk }): Promise<{ ok: true; warmed: import("./built-forms.ts").WarmedTo } | { ok: false; code: string; message: string }>;
   stationSums(ask: import("./station-sums.ts").StationSumsAsk): Promise<{ ok: true; sums: import("./station-sums.ts").StationSums } | { ok: false; code: string; message: string }>;
   /** SD5: settings blocks by key as the packs in force have them, the topmost pack's first (`settings_in_force`); a key no
    * pack carries is missing. A screen reads its rules here, never from a built-in pack file. */
@@ -937,6 +945,8 @@ export class Session implements ViewSession {
   #added: PackDoc[] = [];
   #campaign: PackDoc | null = null;
   #stackHash = "";
+  /** What `stack` last answered, and the stack it was copied from. */
+  #stackTold: { of: readonly unknown[]; info: StackInfo } | null = null;
   /**
    * Requests run one after another, so a trial's temporary stack is never seen by another call. Four lanes, taken in
    * order whenever the kernel is free: asks a person is waiting on (`urgently`), every other ask in its turn, world
@@ -1310,7 +1320,15 @@ export class Session implements ViewSession {
   }
 
   stack(): StackInfo {
-    return { base: structuredClone([...this.#opening, ...this.#added]), added: structuredClone(this.#added), campaign: structuredClone(this.#campaign), hash: this.#stackHash };
+    const of = [this.#opening, this.#added, this.#campaign, this.#stackHash] as const;
+    // Copied once for each stack in force, so nobody can reach the session's own, and shared until the stack changes: it
+    // is asked for all over the app at every change, and copying tens of megabytes of packs each time held a page for 12
+    // of its 65 busy seconds (29 Dec 2026). Read it, never write in it.
+    if (!this.#stackTold || this.#stackTold.of.some((v, i) => v !== of[i])) {
+      const [opening, added, campaign] = structuredClone([this.#opening, this.#added, this.#campaign] as const);
+      this.#stackTold = { of, info: { base: [...opening, ...added], added, campaign, hash: this.#stackHash } };
+    }
+    return this.#stackTold.info;
   }
 
   flowDoc(flow: string) {
@@ -2495,6 +2513,18 @@ export class Session implements ViewSession {
     return r.type === "ship_sums_are" ? { ok: true, sums: (r as unknown as { sums: import("./ship-sums.ts").ShipSums }).sums } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
+  async builtForms(system: string, tried?: { at: string; form: import("./built-forms.ts").FormAsk; instead_of?: string } | null, at_s?: bigint): ReturnType<ViewSession["builtForms"]> {
+    const r = await this.#call({ op: "built_forms", system, ...(tried ? { try_at: tried.at, try_form: tried.form, ...(tried.instead_of ? { instead_of: tried.instead_of } : {}) } : {}), ...(at_s !== undefined ? { at_s } : {}) } as unknown as Json);
+    if (r.type !== "built_forms_are") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+    const a = r as unknown as { forms: import("./built-forms.ts").FormHere[]; tried?: import("./built-forms.ts").BuiltForm };
+    return { ok: true, forms: a.forms, ...(a.tried ? { tried: a.tried } : {}) };
+  }
+
+  async warmTo(ask: { world: string; t_k: number; instead_of?: string; form?: import("./built-forms.ts").FormAsk }): ReturnType<ViewSession["warmTo"]> {
+    const r = await this.#call({ op: "warm_to", ...ask } as unknown as Json);
+    return r.type === "warmed_to" ? { ok: true, warmed: r as unknown as import("./built-forms.ts").WarmedTo } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
   /** A fleet filled in orbit (MS2, kernel `fleet_plan`): each ship's fuel, the tankers and stores, what boils away. */
   async fleetPlan(ask: ReturnType<typeof import("./scenario.ts").fleetAsk>): Promise<{ ok: true; plan: import("./scenario.ts").FleetPlan } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "fleet_plan", ...ask } as unknown as Json);
@@ -2814,6 +2844,13 @@ export class Session implements ViewSession {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the galaxy's stars are drawn on the game master's machine" };
     const r = await this.#call({ op: "local_stars", ...ask } as unknown as Json);
     return r.type === "local_stars_read" ? { ok: true, local: (r as unknown as { local: Json }).local } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async starEngines(ask: { system: string; span_s?: number; points?: number; try_form?: Json }): Promise<{ ok: true; read: import("./star-engines.ts").StarEnginesRead } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "a star's engines are worked out on the game master's machine" };
+    const r = await this.#call({ op: "star_engines", ...ask } as unknown as Json);
+    const read = r.type === "star_engines_read" ? readStarEngines((r as unknown as { engines: Json }).engines) : null;
+    return read ? { ok: true, read } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async holdingsIn(ask: { bounds: string; layer: string; audience?: string }): Promise<{ ok: true; holdings: import("./overlay.ts").Holding[] } | { ok: false; code: string; message: string }> {

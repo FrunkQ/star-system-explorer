@@ -53,6 +53,24 @@ pub struct BuiltTo {
     pub made: Option<serde_json::Value>,
 }
 
+/// An engine a screen tries out before it is written: a built thing's form.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct TryEngine {
+    /// The engine it stands in for; a new one when there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub address: Option<String>,
+    /// `shkadov-thruster` or `caplan-thruster`.
+    pub form: String,
+    #[serde(default)]
+    pub settings: std::collections::BTreeMap<String, f64>,
+    /// `{from_s, to_s, when, off}`, as the form's own `runs`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "unknown")]
+    pub runs: Option<serde_json::Value>,
+}
+
 /// Cost class of an operation in deterministic work units (build plan 2).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "kebab-case")]
@@ -4615,6 +4633,62 @@ pub enum Request {
         )]
         frame: Option<sse_nav::station::Frame>,
     },
+    /// MG1: the megastructures of a system, worked out: each one's parts in
+    /// metres where they stand, its figures, what it needs to hold together,
+    /// what stands in its way and what it does to its world's warmth. With
+    /// `try_at` and `try_form` one that is not built yet is worked out too,
+    /// and nothing is kept.
+    #[op(
+        light,
+        reads,
+        needs = "gm",
+        answers = "built_forms_are",
+        edge = "a few blocks per structure"
+    )]
+    BuiltForms {
+        system: String,
+        #[serde(default)]
+        #[ts(optional)]
+        at_s: Option<i64>,
+        /// The star or world to try one at.
+        #[serde(default)]
+        #[ts(optional)]
+        try_at: Option<String>,
+        /// The one to try: its kind and the figures set.
+        #[serde(default)]
+        #[ts(optional, type = "{ type: string, settings?: Record<string, number> }")]
+        try_form: Option<sse_nav::forms::Form>,
+        /// The structure standing there that the one tried takes the place of.
+        #[serde(default)]
+        #[ts(optional)]
+        instead_of: Option<String>,
+    },
+    /// MG1: the mirror or the sunshade that makes a world a chosen warmth,
+    /// sized by asking the world's own climate. Where none can, it says why.
+    /// Nothing is built: `create` with the form it gives builds it.
+    #[op(
+        light,
+        reads,
+        needs = "gm",
+        answers = "warmed_to",
+        edge = "a hundred reads of one world's temperature"
+    )]
+    WarmTo {
+        world: String,
+        /// The mean surface temperature wanted, K.
+        t_k: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        at_s: Option<i64>,
+        /// A mirror or shade already there that this one takes the place of.
+        #[serde(default)]
+        #[ts(optional)]
+        instead_of: Option<String>,
+        /// Figures to keep as set (its distance, what it reflects).
+        #[serde(default)]
+        #[ts(optional, type = "{ type: string, settings?: Record<string, number> }")]
+        form: Option<sse_nav::forms::Form>,
+    },
     /// SD5: settings blocks by key as the packs in force have them (a pack's
     /// `provides.other.<key>`): the topmost loaded pack's, else the built-in
     /// one, so a campaign's pack reaches the screens. A key no pack carries is
@@ -6377,6 +6451,35 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         limit: Option<u32>,
+    },
+    /// What the engines on a system's star do: each engine's push and dates,
+    /// where the star goes with them and without, over `span_s` (default
+    /// ten million years, at most two billion) from the campaign's now, the stars it ends up
+    /// beside either way, how far out its worlds go with it, and what is left
+    /// of the star. `try_form` reads an engine that is not in the record, or
+    /// is there with other settings (name its `address`), and writes nothing.
+    /// Read only.
+    #[op(
+        medium,
+        reads,
+        answers = "star_engines_read",
+        edge = "grows the campaign's galaxy, ages the star once under its engines and steps its path at half a million years a step; both are kept, so a second read is cheap"
+    )]
+    StarEngines {
+        /// The system whose star is pushed.
+        system: String,
+        /// How far ahead to follow the star, seconds.
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        span_s: Option<i64>,
+        /// Places on each path (default 60, at most 400).
+        #[serde(default)]
+        #[ts(optional)]
+        points: Option<u32>,
+        /// An engine to try without writing it.
+        #[serde(default)]
+        #[ts(optional)]
+        try_form: Option<TryEngine>,
     },
     /// Y2 (night sky design 4.3): the stars seen from a place at a time down
     /// to a limiting magnitude. The observer is a star system's address (a
@@ -8561,6 +8664,35 @@ pub enum Response {
         #[ts(type = "unknown")]
         sums: serde_json::Value,
     },
+    /// `built_forms`: each structure `{address, host, label, type, name,
+    /// settings, parts, figures, strength?, problems?, takes, adds, around?,
+    /// docks?: [{id, name, at_m, along_m_s, felt_m_s2, low_m, high_m?, then}],
+    /// chains, stopped?, worlds: [{address, label, takes, adds, glows,
+    /// without_k, with_k}]}`, those that stand with what was set on them
+    /// (`kept`), and the one tried.
+    BuiltFormsAre {
+        #[ts(type = "unknown[]")]
+        forms: Vec<serde_json::Value>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "unknown")]
+        tried: Option<serde_json::Value>,
+    },
+    /// `warm_to`: how warm the world is without it, what was asked, the form
+    /// that does it and how warm that makes it, or why none can.
+    WarmedTo {
+        world: String,
+        now_k: f64,
+        want_k: f64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "{ type: string, settings: Record<string, number> }")]
+        form: Option<sse_nav::forms::Form>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        gives_k: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        why: Option<String>,
+    },
     /// `settings_in_force`: each block by its key.
     SettingsAre {
         #[ts(type = "Record<string, unknown>")]
@@ -9101,6 +9233,18 @@ pub enum Response {
     LocalStarsRead {
         #[ts(type = "unknown")]
         local: serde_json::Value,
+    },
+    /// `star_engines`: `{system, star?, why?, now_s, span_s,
+    /// engines: [{address, name, form, figures, off, running, push_m_s2,
+    /// thrust_n, mass_flow_kg_s, brightening, runs: [{from_s, to_s, ended}]}],
+    /// faults, follow? {push_m_s2, at_s, holds_au, outside: [address]},
+    /// stirred: [{address, within_s}], lifetime? {years, moved_km,
+    /// speed_m_s}, path: [{at_s, free_pc, pushed_pc, free_here,
+    /// pushed_here, apart_pc, apart, faster_kms}], beside? {free, pushed} (the nearest stars at the end of
+    /// each path), star_then {now, without, with}}`.
+    StarEnginesRead {
+        #[ts(type = "unknown")]
+        engines: serde_json::Value,
     },
     /// `sky_from_here`: `{galaxy, observer {address?, star?, xyz_pc}, t_myr,
     /// frame,

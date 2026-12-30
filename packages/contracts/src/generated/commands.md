@@ -2281,6 +2281,38 @@ SS2: the one set of station sums. Ask once with the record's figures for what a 
 | `flux_w_m2` | number (W/m²) | optional |  |
 | `frame` | Frame | optional |  |
 
+## `built_forms`
+
+MG1: the megastructures of a system, worked out: each one's parts in metres where they stand, its figures, what it needs to hold together, what stands in its way and what it does to its world's warmth. With `try_at` and `try_form` one that is not built yet is worked out too, and nothing is kept.
+
+- light, reads; needs gm; settling
+- Answers: `built_forms_are`
+- Edge: a few blocks per structure
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | required |  |
+| `at_s` | date (universe seconds) | optional |  |
+| `try_at` | text | optional | The star or world to try one at. |
+| `try_form` | Form | optional | The one to try: its kind and the figures set. |
+| `instead_of` | text | optional | The structure standing there that the one tried takes the place of. |
+
+## `warm_to`
+
+MG1: the mirror or the sunshade that makes a world a chosen warmth, sized by asking the world's own climate. Where none can, it says why. Nothing is built: `create` with the form it gives builds it.
+
+- light, reads; needs gm; settling
+- Answers: `warmed_to`
+- Edge: a hundred reads of one world's temperature
+
+| argument | type | | what |
+|---|---|---|---|
+| `world` | text | required |  |
+| `t_k` | number (kelvin) | required | The mean surface temperature wanted, K. |
+| `at_s` | date (universe seconds) | optional |  |
+| `instead_of` | text | optional | A mirror or shade already there that this one takes the place of. |
+| `form` | Form | optional | Figures to keep as set (its distance, what it reflects). |
+
 ## `settings_in_force`
 
 SD5: settings blocks by key as the packs in force have them (a pack's `provides.other.<key>`): the topmost loaded pack's, else the built-in one, so a campaign's pack reaches the screens. A key no pack carries is left out of the answer. With `every` each key answers with a list instead, the built-in block and then each pack's, bottom first, for what packs add to rather than replace (a tech ladder's advances).
@@ -3259,6 +3291,21 @@ LG1 (the Local galaxy map, parity F1): every star system within `radius_pc` (def
 | `t_myr` | number (million years) | optional |  |
 | `systems` | list of text | optional |  |
 | `limit` | integer | optional |  |
+
+## `star_engines`
+
+What the engines on a system's star do: each engine's push and dates, where the star goes with them and without, over `span_s` (default ten million years, at most two billion) from the campaign's now, the stars it ends up beside either way, how far out its worlds go with it, and what is left of the star. `try_form` reads an engine that is not in the record, or is there with other settings (name its `address`), and writes nothing. Read only.
+
+- medium, reads; needs seat; settling
+- Answers: `star_engines_read`
+- Edge: grows the campaign's galaxy, ages the star once under its engines and steps its path at half a million years a step; both are kept, so a second read is cheap
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | required | The system whose star is pushed. |
+| `span_s` | integer (seconds) | optional | How far ahead to follow the star, seconds. |
+| `points` | integer | optional | Places on each path (default 60, at most 400). |
+| `try_form` | TryEngine | optional | An engine to try without writing it. |
 
 ## `sky_from_here`
 
