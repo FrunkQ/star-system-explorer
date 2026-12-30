@@ -248,7 +248,7 @@ fn between_the_stars_it_reads_both_clocks_and_round_a_world_its_height() {
     let span = 2.0 * (c / g * gamma * beta);
     let aboard = 2.0 * c / g * (gamma * beta).asinh();
     let (a, b) = (T0 + D, T0 + D + span.round() as i64);
-    let pc = 4.0 * ly / 3.085_677_581_491_367_3e16;
+    let pc = 4.0 * ly / 3.085_677_581_491_367e16;
     let leg = json!({ "from_s": a, "to_s": b, "mark": "planned", "state": { "kind": "between_stars", "leg": {
         "from": "u:sol/sys:a", "to": "u:sol/sys:b", "means": "flight", "from_pc": [0, 0, 0], "to_pc": [pc, 0, 0],
         "distance_pc": pc, "peak_beta": beta, "coast": false, "propellant_t": 30.0, "propellant_left_t": 10.0 } } });

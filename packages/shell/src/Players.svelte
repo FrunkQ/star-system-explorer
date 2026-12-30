@@ -19,7 +19,7 @@
   import Journey from "./journey/Journey.svelte";
   import { lastOf, DEFAULT_VIEW, seatLevel, type SeatFill, type ViewChoice } from "../../ui-contract/src/index.ts";
   import { screenJourney, travelKey } from "../../ui-contract/src/index.ts";
-  import { controlSetOf, kitScreen, resolveKit, reroot, SAMPLE_UNIVERSE, screenFor, situationOf, sentPart, withSentPart, DEFAULT_FREEDOM, FREEDOM_WORDS } from "../../ui-contract/src/index.ts";
+  import { controlSetOf, kitScreen, resolveKit, reroot, SAMPLE_UNIVERSE, screenFor, SHIP_DISPLAY, situationOf, sentPart, withSentPart, DEFAULT_FREEDOM, FREEDOM_WORDS } from "../../ui-contract/src/index.ts";
   import { sayNumber, checkPlayerScene, checkScreen, screenKey, landingViewKey, enterFacts, gmSeat, markerFor, observeOf, playerSubjectOf, subjectName, type AuthoredFacts, type CheckedScreen, type PlayerScene, type ScreenDoc, type Vocab, type ViewSession } from "../../ui-contract/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
   import { PlayerReplica, SealedReplica, audienceOf, broadcastHub, relayHub, sharedTableSeat, type Hub, type OwnRequest, type ReplicaStatus, type Shown, type HeldGround } from "../../ui-contract/src/index.ts";
@@ -48,6 +48,7 @@
   import { STATE_FIELD, craftStateOf, type Intent, groundGrant, landingShowOf, type LandingGround, type PartyShip, type TableClock } from "../../ui-contract/src/index.ts";
   import { kitLookOf } from "./atlas/kitlook.ts";
   import { SeatSystem } from "./players/seat-system.svelte.ts";
+  import { SeatFlight } from "./players/seat-flight.svelte.ts";
   import { DEFAULT_JOIN, joinLine, joinWordsOf, seatKeyOf, type JoinWords, type SeatBrand } from "../../ui-contract/src/index.ts";
 
   // A theme names its vocabulary layer (H8.4); the screen's is the fallback.
@@ -56,7 +57,8 @@
   let screenDoc = $state<ScreenDoc | null>(null);
   let checked = $state<{ ok: true; screen: CheckedScreen } | { ok: false; errors: string[] } | null>(null);
   // V10: a seat names the screens it opens; `?screen=` picks one, else the seat's first.
-  let seatScreen: string | null = null;
+  let seatScreen = $state<string | null>(null);
+  const chosenScreen = () => new URLSearchParams(location.search).get("screen") ?? seatScreen;
   // The interface kit the role wears (AT14): its layout for the situation when no layout was chosen for the role.
   let seatKit = $state<string | undefined>(undefined);
   // The kit's look in the palette chosen on the role card (AT15 part 2): the role wears it over the player's own theme.
@@ -67,9 +69,9 @@
     // What the GM sent names its own screen (a landing is watched on the Landing screen), else the link's, else the
     // seat's chosen layout, else its kit's layout for the situation, else the Bridge.
     const sent = shown && "scope" in shown ? shown.screen : undefined;
-    const picked = screenFor({ sent, chosen: new URLSearchParams(location.search).get("screen") ?? seatScreen, kit: seatKit, shown, kitScreen });
+    const picked = screenFor({ sent, chosen: chosenScreen(), kit: seatKit, shown, kitScreen });
     // A send that names no screen of its own puts its instrument's part, or its photograph, in the box that takes what is sent (PV1, PV2).
-    const part = sent ? null : sentPart(shown);
+    const part = sent || picked === SHIP_DISPLAY ? null : sentPart(shown);
     return part && PLAYER_STACK.some((v) => v.id === part) ? withSentPart(await pickedDoc(picked), part, fillsBox, declaredIds) : pickedDoc(picked);
   }
   const fillsBox = (view: string) => PLAYER_STACK.find((v) => v.id === view)?.box === "fill";
@@ -208,6 +210,13 @@
   $effect(() => {
     if (seatSystem) seatSystem.light = perfEdge?.tier === "basic";
   });
+  // The party's ship for its own display (RG2), read only while that is what this screen shows.
+  const seatFlight = isSealed ? null : new SeatFlight();
+  const showsShip = $derived(checked?.ok === true && checked.screen.mounts.some((m) => m.module.id === "sse.view.ship-display"));
+  $effect(() => {
+    const [t, p, sc] = [told, party, seatSystem?.picture?.scene ?? null];
+    if (sessionReady && session && showsShip) untrack(() => seatFlight?.follow(session!, sc, p, t));
+  });
   const landingNow = () => watching;
   const shownNow = () => shown ?? null;
   const ground: LandingGround | undefined = isSealed
@@ -300,7 +309,8 @@
     }
   }
   const landingView = {
-    get: () => (readOnly && !clean ? null : landingPick),
+    // A screen left on the ship's display sees a landing and a takeoff as the ship's own screen (RG2).
+    get: () => landingPick && !(readOnly && !clean) ? landingPick : chosenScreen() === SHIP_DISPLAY ? "screen" : null,
     ...(clean
       ? {}
       : {
@@ -771,7 +781,7 @@
   {:else}
     <div class="tube" use:curvedGlass={{ strength: glass, presses: true }}>
     {#key vocabId}
-      <main class="grid" use:deliver={arrival} out:deliverOut|global={powerOff()} class:read-only={readOnly} data-read-only={readOnly ? "" : undefined} data-freedom={freedom}><ScreenRuntime screen={checked.screen} {scene} {vocab} {mark} {live} landing={landingNow} {landingView} picture={seatSystem ? () => seatSystem.picture : undefined} {ground} shown={shownNow} {controlSet} still={clean} {freedom} {places} {...bare ? {} : { frame: (f: SeatFill | null) => (fill = f), ownView: () => seatView, panel: panelHead, ...(canAsk ? { foot: askGm } : {}) }} bind:panelOpen bind:selection /></main>
+      <main class="grid" use:deliver={arrival} out:deliverOut|global={powerOff()} class:read-only={readOnly} data-read-only={readOnly ? "" : undefined} data-freedom={freedom}><ScreenRuntime screen={checked.screen} {scene} {vocab} {mark} {live} landing={landingNow} {landingView} picture={seatSystem ? () => seatSystem.picture : undefined} flight={seatFlight ? () => seatFlight.view : undefined} {ground} shown={shownNow} {controlSet} still={clean} {freedom} {places} {...bare ? {} : { frame: (f: SeatFill | null) => (fill = f), ownView: () => seatView, panel: panelHead, ...(canAsk ? { foot: askGm } : {}) }} bind:panelOpen bind:selection /></main>
       {#if bare}{@render steeredNotes()}{/if}
     {/key}
     </div>

@@ -50,6 +50,7 @@
   import FilmHud from "./FilmHud.svelte";
   import { ALERT_GROUND, displayView, landingAlarms, landingCraft, landingFigures, pathLeft, redAlert } from "../../../renderer/src/index.ts";
   import LandingDisplay from "./LandingDisplay.svelte";
+  import { ClimbDisplay, groundFrame, ShipFrame } from "../../ship-display/src/index.ts";
   import BuiltNames from "./BuiltNames.svelte";
   import { filterLayers } from "../../../skins/player/src/filters.ts";
   import { crtGlass, curvedGlass, DAY_S, FilterChain, GlassSlider, InfoPanel, onPhone, opensFrom, reducedMotion, WeatherCard } from "../../../chart-grammar/src/index.ts";
@@ -1346,6 +1347,30 @@
     if (!watching) return;
     const l = show?.launch ?? null;
     untrack(() => takeoff.follow(l));
+  });
+  // The ship's own screen on the way up (RG2): over the picture while it flies, and on by itself to orbit once the film is done.
+  $effect(() => void (takeoff.own = seatView));
+  const climbOn = $derived(phase === "down" && takeoff.onScreen);
+  let ranOn_s = $state(0);
+  $effect(() => {
+    if (!climbOn || !takeoff.gone || !takeoff.climb_of) return void (ranOn_s = 0);
+    const from = performance.now();
+    const left = (takeoff.climb_of.orbit_s ?? takeoff.t_s) + 6 - untrack(() => takeoff.t_s);
+    let id = 0;
+    const step = () => {
+      ranOn_s = Math.min(Math.max(0, left), ((performance.now() - from) / 1000) * RUNS_ON_AT);
+      if (ranOn_s < left) id = requestAnimationFrame(step);
+    };
+    step();
+    return () => cancelAnimationFrame(id);
+  });
+  /** How many seconds of the climb it runs on by in each second watched, once the film has left it. */
+  const RUNS_ON_AT = 8;
+  let screenAt = $state(0);
+  $effect(() => {
+    if (!(climbOn || seatView === "screen") || calm) return;
+    const id = setInterval(() => (screenAt = performance.now() / 1000), 400);
+    return () => clearInterval(id);
   });
   // Flown on paper as soon as it stands, so the launch starts at the press.
   $effect(() => {
@@ -3880,7 +3905,7 @@
     const eyeL: [number, number, number] = over ? [eye[0], eye[1], over.height_m] : eye;
     const lens = phase === "flying" || takeoff.flying ? filmLens : null;
     // The ship's own screen (Alex, 19 Dec 2026): the filled Wireframe in green, whatever style the rest is in.
-    const screen = phase === "flying" && shotOn.screen;
+    const screen = (phase === "flying" && shotOn.screen) || (takeoff.flying && climbOn);
     const lookNow = screen ? "wireframe" : look;
     const wireNow = screen ? screenWire : shown.wire;
     const sun = sunDirection(site!.lat, sunHour, sunDecl);
@@ -4109,8 +4134,10 @@
   const screenFeed = $derived(filterLayers([{ kind: "scanlines", strength: 0.7, spacing: Math.max(3, Math.round(h / 360)) }, { kind: "grain", strength: 0.5 }, { kind: "vignette", strength: 0.8 }, { kind: "flicker", strength: 0.8 }], { reducedMotion: reducedMotion() }));
   /** The ship's own screen is a CRT: its glass is curved (Alex, 27 Dec 2026), unless the players' whole screen is one already, or more contrast is asked for. */
   const onScreen = $derived(phase === "flying" && shotOn.screen);
+  /** A screen that holds the ship's own display, once it is down and nothing is leaving. */
+  const seatDown = $derived(seatView === "screen" && phase === "down" && !climbOn);
   const moreContrast = typeof matchMedia === "function" && matchMedia("(prefers-contrast: more)").matches;
-  const screenGlass = $derived(onScreen && !moreContrast && !groundEl?.closest("[data-crt-glass]") ? crtGlass.strength : 0);
+  const screenGlass = $derived((onScreen || climbOn || seatDown) && !moreContrast && !groundEl?.closest("[data-crt-glass]") ? crtGlass.strength : 0);
   const faceNow = $derived.by(() => {
     const k = tel ? craftLight(tel.heat_w_cm2, 0, null).face_k : 0;
     return tel && tel.heat_w_cm2 >= 0.5 ? `${say(k, "temperature").text}` : "";
@@ -4497,10 +4524,16 @@
         <!-- Drawn bent, not bent by the page: its lines are as smooth as the picture's. With no graphics card the page bends all of it. -->
         <LandingDisplay craft={landerCraft} {ride} t_s={flyT} lens={filmLens} {w} {h} radius_m={world.radius_m} site={{ at: at.site, ring_m: deckHere?.deck.radius_m ?? landerSize, label: deckHere?.deck.name ?? "Landing site" }} {track} left={trackLeft} place={(t) => craftAt(t, at.rest).at} reach_m={Math.max(2, 0.7 * landerSize)} cloud={cloudOver} names={{ craft: flownPick?.name ?? plan?.lander.name ?? "", phase: tel?.phase ?? "" }} f={display.f} alarms={display.alarms} alert={display.alert} seconds={at.at_s} glass={using === "canvas" ? 0 : screenGlass} still={calm} path={el("trajectory")} horizon={el("horizon")} figures={el("landing")} />
       {/if}
+      {#if climbOn && takeoff.climb_of && w > 0 && h > 0}
+        {@const over = takeoff.flying && !!filmLens && using !== "canvas"}
+        <div class="ship-tube" style:background={over ? undefined : SHIP_SCREEN.ground}><ClimbDisplay climb={takeoff.climb_of} craft={takeoff.standing?.name ?? ""} world={subject?.label ?? ""} t_s={takeoff.flying || takeoff.gone ? takeoff.t_s + ranOn_s : Math.min(-10, takeoff.t_s)} {w} {h} glass={using === "canvas" ? 0 : screenGlass} seconds={screenAt} still={calm} called={alertCalled} lens={over ? filmLens : null} path={el("trajectory")} figures={el("landing")} /></div>
+      {:else if seatDown && w > 0 && h > 0}
+        <div class="ship-tube" style:background={SHIP_SCREEN.ground}><ShipFrame frame={groundFrame(flownPick?.name ?? plan?.lander.name ?? "", subject?.label ?? "", site ? `${fmtLat(site.lat)} ${fmtLon(site.lon)}` : "")} {w} {h} glass={using === "canvas" ? 0 : screenGlass} seconds={screenAt} still={calm} called={alertCalled} /></div>
+      {/if}
       <!-- The graphics card bends its own picture (gpu-tube.ts); this bends what the page lays over it to match. -->
       <div class="tube over" class:crt={screenGlass > 0 && using !== "canvas"} use:curvedGlass={{ strength: using === "canvas" ? 0 : screenGlass }}>
-      {#if phase === "flying" && shotOn.screen}<div class="feed" data-film-screen={screenWire}><FilterChain layers={screenFeed} within /></div>{/if}
-      {#if fallingHere && (look !== "true" || (phase === "flying" && shotOn.screen))}
+      {#if (phase === "flying" && shotOn.screen) || climbOn || seatDown}<div class="feed" data-film-screen={screenWire}><FilterChain layers={screenFeed} within /></div>{/if}
+      {#if fallingHere && !climbOn && !seatDown && (look !== "true" || (phase === "flying" && shotOn.screen))}
         {#if look === "wireframe" || (phase === "flying" && shotOn.screen)}
           <span class="falling said" class:in-frame={phase === "flying" && shotOn.screen} class:on-dark={shown.wire === "vector"} role="status" style:color={phase === "flying" && shotOn.screen ? SHIP_SCREEN.ink : undefined} data-falling="text">[{fallingHere.name.toUpperCase()}]</span>
         {:else}
@@ -4519,7 +4552,7 @@
       {#if look === "3d" && phase === "down" && builtTops.length && el("names")}
         <BuiltNames tops={builtTops} lens={{ eye: eyeNow, fwd: [Math.cos(headNow[1]) * Math.cos(headNow[0]), Math.cos(headNow[1]) * Math.sin(headNow[0]), Math.sin(headNow[1])], up: [0, 0, 1], fov_deg: 60 }} {w} {h} />
       {/if}
-      {#if hud && !display}
+      {#if hud && !display && !climbOn && !seatDown}
         <!-- The one HUD's elements on the ground (19.3, 21.5), each by its own tick: the compass and ranges are the grid
              and scale; height and caves the depth; the air, wind and sea the outside; landmarks the names. -->
         <div class="hud" data-surface-hud>
@@ -4581,7 +4614,7 @@
           </div>
         {/if}
       {:else if takeoff.flying || rocketsOut}
-        {#if el("landing") && takeoff.now}
+        {#if el("landing") && takeoff.now && !climbOn}
           <div class="log" data-ascent-log>
             <p class="clock">T{takeoff.t_s < 0 ? "-" : "+"}{fmtT(Math.abs(takeoff.t_s))} {#if takeoff.flying}· {fmtM(takeoff.now.altitude_m)} · {say(takeoff.now.speed_m_s, "speed").text} · {fmtM(takeoff.now.downrange_km * 1000)} downrange{/if}</p>
             {#each takeoff.events.slice(-1) as e (e.t_s + e.kind)}<p>T{e.t_s < 0 ? "-" : "+"}{fmtT(Math.abs(e.t_s))} {e.text}</p>{/each}
@@ -4719,6 +4752,10 @@
   }
   /* Clear of the scale bar in the corner, which stays pinned there (ScaleMark). */
   /* At the foot, to the right of the scale bar, so it neither lies under that nor over the ground a press is for. */
+  .ship-tube {
+    position: absolute;
+    inset: 0;
+  }
   /* On a display that is full screen, only while the pointer is over it. */
   @media (hover: hover) {
     :global(:fullscreen) .seat-view:not(:focus-within) {

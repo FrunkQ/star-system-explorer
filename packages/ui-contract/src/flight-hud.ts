@@ -112,6 +112,33 @@ export interface StarLeg {
   };
 }
 
+/** All the ship's own display draws of a flight (RG2): the craft, its figures, its path, and the worlds it passes. */
+export interface ShipOnDisplay {
+  craft: string;
+  read: FlightFiguresRead;
+  track?: import("./ships.ts").Track;
+  /** Each world this audience knows: where it is now and the ring it moves on, metres from the star. */
+  worlds: { id: string; name: string; at: [number, number, number]; ring: [number, number, number][] }[];
+  star: string;
+}
+
+/**
+ * A flight's figures as the people aboard may read them: a place their charts don't hold keeps its name back, and is
+ * "uncharted" until they know it.
+ */
+export function chartedOnly(f: FlightFiguresRead, known: (address: string) => boolean): FlightFiguresRead {
+  const name = <T extends { id: string; name: string }>(x: T): T => (known(x.id) ? x : { ...x, name: "Uncharted" });
+  const out: FlightFiguresRead = { ...f, notes: [] };
+  if (f.target) out.target = name(f.target);
+  if (f.round) out.round = name(f.round);
+  if (f.star) out.star = { ...f.star, from: f.star.from && name(f.star.from), to: f.star.to && name(f.star.to) };
+  if (f.light && !known(f.light.to)) delete out.light;
+  // The kernel's own sentences name places too.
+  const hidden = [f.target, f.round, f.star?.from, f.star?.to].some((x) => x && !known(x.id)) || (!!f.light && !known(f.light.to));
+  if (hidden) out.words = "";
+  return out;
+}
+
 const pad = (n: number) => String(Math.floor(n)).padStart(2, "0");
 
 /** A span of time as a flight clock reads it: "22 min 09 s", "5 h 12 min", "100 days 4 h". */

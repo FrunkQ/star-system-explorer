@@ -101,7 +101,7 @@
     {/each}
     <g class="target"><path class="thick" d={k.box(b.x + b.w - 1.1 * k.u, y - 2.4 * k.u, 2.2 * k.u, 4.8 * k.u)} /></g>
     <path class="solid" d={k.diamond(at(read.at_s), y - 3.6 * k.u, 1.4 * k.u)} />
-    <text class="small dim" text-anchor="end" transform={k.stand(b.x + b.w, b.y + b.h)}>{read.at_s < from ? "NOT LEFT YET" : `${Math.round((100 * (read.at_s - from)) / (to - from))}% OF THE TIME GONE`}</text>
+    <text class="small dim" text-anchor="end" transform={k.stand(b.x + b.w, b.y + b.h)}>{read.at_s < from ? "NOT LEFT YET" : `${Math.round((100 * (read.at_s - from)) / (to - from))}% OF TIME GONE`}</text>
   {/if}
 {/snippet}
 

@@ -94,6 +94,11 @@ export function orbitFrame(f: FlightFiguresRead, craft: string, leaves_s: number
   };
 }
 
+/** Down, and nothing leaving: a screen left on the ship's display says so. */
+export function groundFrame(craft: string, world: string, at: string): DisplayFrame {
+  return { phase: "ground", craft, doing: world ? `On the ground at ${world}` : "On the ground", clock: "DOWN", about: at, left: null, right: null, bars: [], next: null, alarms: [], notes: [] };
+}
+
 // ── Between the stars ───────────────────────────────────────────────────────────────────────────────────────────────
 
 const years = (s: number) => spanWords(s).toUpperCase();

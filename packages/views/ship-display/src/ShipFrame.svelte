@@ -100,8 +100,11 @@
       {@const n = Math.min(frame.bars.length, k.narrow ? 2 : 5)}
       {@const bx = edge.x + (k.narrow ? 1.5 : 3.5) * u}
       {@const by = h - edge.y - 1.5 * u - (n - 1 - i) * 1.25 * fs}
-      {@const wide = (k.narrow ? 5 : 9) * fs}
       {@const at = bx + 6.9 * fs}
+      {@const last = frame.bars[n - 1]!}
+      <!-- As long as they can be with the foot row's own words clear of what comes next beside them. -->
+      {@const room = 0.575 * w - 0.31 * fs * (frame.next ? `${frame.next.says} ${frame.next.in}`.length + 4 : 0) - at - (1.6 + 0.62 * (last.text ?? share(last.v)).length) * fs}
+      {@const wide = k.narrow ? 5 * fs : Math.max(3 * fs, Math.min(9 * fs, room))}
       <g class:red={b.bad} data-bar={b.id}>
         {@render word(bx, by, b.says)}
         <path class="thin" d={k.box(at, by - 0.72 * fs, wide, 0.72 * fs)} />

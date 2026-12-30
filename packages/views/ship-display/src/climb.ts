@@ -117,9 +117,10 @@ export const climbPlace = (c: Climb, t_s: number): { at: V3; up: V3; on: V3 } =>
 const RAD = Math.PI / 180;
 /**
  * The screen's own eye when it flies up: behind the craft's nose, looking where it is going, so the path comes at it. It
- * looks along the way it will have gone a little later, which leads into each turn.
+ * looks along the way it will have gone a little later, which leads into each turn. `stands_m`: how high its eye is over
+ * the pad's ground as it stands there, where a real ground is drawn round it.
  */
-export function climbLens(c: Climb, t_s: number): Lens {
+export function climbLens(c: Climb, t_s: number, stands_m = 0): Lens {
   const now = climbPlace(c, t_s);
   const end = c.plan.ascent.telemetry[c.plan.ascent.telemetry.length - 1]!.t_s;
   const lead = Math.min(end, Math.max(0.5, t_s) * 1.35 + 6);
@@ -132,7 +133,7 @@ export function climbLens(c: Climb, t_s: number): Lens {
   const over = norm(plus(now.up, straight, -rise));
   const up = Math.abs(rise) > 0.9995 ? ([-now.on[0], -now.on[1], -now.on[2]] as V3) : over;
   const fwd = norm(plus([straight[0] * Math.cos(down), straight[1] * Math.cos(down), straight[2] * Math.cos(down)], up, -Math.sin(down)));
-  return { eye: now.at, fwd, up: norm(cross(cross(fwd, up), fwd)), fov_deg: 62 };
+  return { eye: plus(now.at, [0, 0, 1], stands_m), fwd, up: norm(cross(cross(fwd, up), fwd)), fov_deg: 62 };
 }
 
 export interface ClimbGate {

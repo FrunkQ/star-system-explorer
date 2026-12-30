@@ -1,0 +1,132 @@
+// The ship's display left up for a whole flight (RG2), against the built shell (scripts/build-shell.sh first).
+// Usage: node tests/ui/ship-display.e2e.mjs [--screens <dir>]
+// A second screen at the table is opened on the ship's display and never touched again. It waits with no ship, shows the
+// orbit once the party has one, goes over to the voyage when the game master flies it to Mars, and stays put when the
+// game master sends the table another view. (The way up and the landing on it: takeoff.e2e and landing-table.e2e.)
+import "./chart-first.mjs";
+import assert from "node:assert/strict";
+import { desk, go, view, way } from "./nav.mjs";
+import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness.mjs";
+
+const { screens } = cli();
+const server = await serve();
+const shot = shooter(screens, { settle: 800 });
+const t0 = Date.now();
+const step = (s) => console.log(`ship display e2e: ${((Date.now() - t0) / 1000).toFixed(0)} s: ${s}`);
+
+try {
+  const browser = await chromium.launch();
+  const context = await browser.newContext({ deviceScaleFactor: screens ? 2 : 1 });
+  const errors = [];
+  const gm = await context.newPage();
+  await gm.setViewportSize({ width: 1440, height: 900 });
+  gm.setDefaultTimeout(15000);
+  collectErrors(gm, errors, "gm");
+  await startAt(gm, server.base, "sol");
+  const earth = gm.locator('.area-chart .body[aria-label^="Earth,"]').first();
+  await earth.waitFor({ timeout: 30000 });
+  await go(gm, "packs");
+  const packs = gm.locator("[role=region][aria-label=Packs]");
+  await packs.getByRole("button", { name: "Add the Traveller pack" }).click();
+  await packs.locator("[aria-label=Proposal]").getByRole("button", { name: "Accept" }).click();
+  await gm.waitForFunction(() => [...document.querySelectorAll("[data-pack]")].some((e) => e.dataset.pack === "sse.traveller"));
+  await go(gm, "system");
+  await earth.locator(".hit").click();
+  const EARTH = `${decodeURIComponent(gm.url()).match(/u:[^/]+\/sys:[\w@-]+/)?.[0]}/body:earth`;
+  await desk(gm, "Edit");
+  const drive = (c, a) => gm.evaluate(([x, y]) => globalThis.sse.drive(x, y), [c, a]);
+  assert.equal((await drive("add_construct", { at: EARTH })).status, "done");
+  const form = gm.locator("[data-add-construct]");
+  await form.locator('[data-construct-design="kittiwake"]').click({ timeout: 60000 });
+  await form.locator("[data-construct-name]").fill("Beowulf");
+  await form.locator("[data-construct-add]").click();
+  await form.waitFor({ state: "hidden", timeout: 30000 }).catch(async () => assert.fail(await form.innerText()));
+  const ship = await gm.locator("[data-ship-card]").getAttribute("data-ship-card");
+  const popup = context.waitForEvent("page", { timeout: 3000 }).catch(() => null);
+  await gm.getByRole("button", { name: "Share with players" }).click();
+  (await popup)?.close();
+  const link = await gm.locator("[data-players-link]").first().getAttribute("data-players-link");
+  const known = async (eyes) => {
+    await eyes.locator("[data-known-open]").first().click();
+    const pop = gm.locator("[data-known-pop]");
+    await pop.locator('[data-known-audience="everyone"] [data-known-step="known"]').click();
+    await gm.keyboard.press("Escape");
+    await pop.waitFor({ state: "detached", timeout: 5000 });
+  };
+  assert.equal((await drive("select", { address: EARTH })).status, "done");
+  await known(gm.locator(".area-card span.known[data-known]:not([data-known-field])"));
+  await go(gm, "system");
+  await way(gm, "Ships and stations");
+  await known(gm.locator('ul[aria-label="Constructs"] li', { hasText: "Beowulf" }));
+
+  // The screen that stays: opened on the ship's display, and left.
+  const held = await context.newPage();
+  held.setDefaultTimeout(30000);
+  await held.setViewportSize({ width: 1600, height: 900 });
+  collectErrors(held, errors, "held");
+  const url = new URL(link);
+  url.searchParams.set("screen", "players.ship.screen.json");
+  await held.goto(url.href);
+  const D = "[data-ship-screen]";
+  const phase = (want) => held.waitForSelector(`[data-ship-screen='${want}']`, { timeout: 60000 }).catch(async () => assert.fail(`the display is at ${await held.locator(D).getAttribute("data-ship-screen").catch(() => "nothing")}, not ${want}: ${await held.locator("body").innerText()}`));
+  await phase("waiting");
+  await shot(held, "1-waiting");
+  step("up, with no ship to show");
+
+  await go(gm, "system");
+  await view(gm, "View style", "3D");
+  await gm.locator("[data-send-view]").click();
+  await view(gm, "View style", "Chart");
+  assert.equal((await drive("select", { address: ship })).status, "done");
+  const card = gm.locator("[data-ship-card]");
+  await card.locator("[data-party-ship]").click();
+  await card.locator('[data-party-ship][aria-pressed="true"]').waitFor();
+  await phase("orbit");
+  assert.match(await held.locator(D).innerText(), /Beowulf[\s\S]*Earth/i);
+  await shot(held, "2-orbit");
+  step("in orbit of Earth");
+
+  await go(gm, "voyages");
+  const ins = gm.locator(".insys");
+  await gm.waitForFunction(() => document.querySelector(".insys [data-ship]")?.value === "party");
+  await ins.locator('[data-pick-map] .body[aria-label^="Mars"]').first().dispatchEvent("pointerdown");
+  await ins.locator("[data-flight-computer] [data-fly-this]").first().click({ timeout: 90000 });
+  await ins.locator("[data-flight]").waitFor({ timeout: 60000 });
+  await phase("cruise");
+  assert.match(await held.locator(D).innerText(), /ARRIVES IN|LEAVES IN/);
+  // Its path is drawn with the worlds' rings, though the date is the one it was parked at; and no words lie on others.
+  await held.locator(`${D} [data-diamond]`).nth(3).waitFor({ state: "attached" });
+  const over = await held.locator(`${D} svg text`).evaluateAll((all) => {
+    const at = all.map((t) => ({ says: t.textContent, b: t.getBoundingClientRect() })).filter((t) => t.b.width > 0 && t.says.trim());
+    return at.flatMap((a, i) => at.slice(i + 1).filter((c) => Math.min(a.b.right, c.b.right) - Math.max(a.b.left, c.b.left) > 3 && Math.min(a.b.bottom, c.b.bottom) - Math.max(a.b.top, c.b.top) > 0.45 * Math.min(a.b.height, c.b.height)).map((c) => `${a.says} | ${c.says}`));
+  });
+  assert.deepEqual(over, [], "words over words");
+  await shot(held, "3-voyage");
+  step("on its way, on the same screen");
+
+  // Mars isn't on the crew's charts unless they were told of it, and the display says what they know alone.
+  const says = await held.locator(D).innerText();
+  const told = await held.evaluate(() => document.querySelector("[data-ship-screen]")?.getAttribute("data-bound"));
+  assert.ok(told === "Uncharted" ? !/mars/i.test(says) : new RegExp(told, "i").test(says), `bound for ${told}: ${says}`);
+
+  // Another view sent to the table: this screen keeps the display.
+  await go(gm, "system");
+  await view(gm, "View style", "3D");
+  await gm.locator("[data-send-view]").click();
+  await held.waitForTimeout(2500);
+  await phase("cruise");
+  assert.equal(await held.locator(".s3d").count(), 0);
+
+  // The same on a phone's shape: nothing runs off its sides.
+  await held.setViewportSize({ width: 390, height: 780 });
+  await held.waitForTimeout(500);
+  const off = await held.locator(`${D} svg text`).evaluateAll((all) => all.filter((t) => { const b = t.getBoundingClientRect(); return b.width > 0 && (b.left < -2 || b.right > innerWidth + 2); }).map((t) => t.textContent));
+  assert.deepEqual(off, [], "words off the sides of a phone");
+  await shot(held, "4-phone");
+
+  assert.deepEqual(errors, []);
+  await browser.close();
+  console.log("ship-display.e2e: ok");
+} finally {
+  server.kill();
+}
