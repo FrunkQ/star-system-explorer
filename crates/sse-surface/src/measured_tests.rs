@@ -190,6 +190,12 @@ fn a_world_holds_more_than_one_patch() {
     }
     let gulf = read(25.9961, -97.13);
     assert!(gulf < -1.0, "the Gulf off Starbase reads {gulf} m");
+    // Where the laser survey measured the waves past the beach, the sea stands, not a metre of land: a spit 1.2 km long
+    // off Boca Chica and a saw edge along Cape Canaveral, both red before `waves_off` (build-real-detail.py).
+    for (la, lo) in [(26.0247, -97.147), (28.656, -80.6214)] {
+        let sea = read(la, lo);
+        assert!(sea < -1.0, "the sea off the beach reads {sea} m");
+    }
     assert_eq!(earth.top_at(dir(27.988, 86.925)), 7);
 }
 
