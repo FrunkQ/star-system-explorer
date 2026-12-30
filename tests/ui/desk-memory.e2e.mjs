@@ -7,7 +7,7 @@
 import "./chart-first.mjs";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { desk, depth } from "./nav.mjs";
+import { desk, depth, view } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve } from "./harness.mjs";
 
 const { screens, engines } = cli();
@@ -24,10 +24,10 @@ try {
       if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${name}-${n}.png` }));
     };
     const ready = () => page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
-    const vc = page.locator(".viewbar [data-view-controls]");
+    const vc = page.locator("[data-frame-chips]");
     const styleNow = () => vc.getAttribute("data-style");
     const depthNow = () => page.locator(".app").getAttribute("data-depth");
-    const pick = (group, label) => vc.getByRole("group", { name: group }).getByRole("button", { name: label, exact: true }).click();
+    const pick = (group, label) => view(page, group, label);
     await startAt(page, base);
     await ready();
 
@@ -35,7 +35,7 @@ try {
     await desk(page, "Explore");
     assert.equal(await styleNow(), "chart");
     await pick("Seen from", "Tilted");
-    await page.waitForFunction(() => document.querySelector(".viewbar [data-view-controls]")?.getAttribute("data-style") === "3d");
+    await page.waitForFunction(() => document.querySelector("[data-frame-chips]")?.getAttribute("data-style") === "3d");
     await depth(page, "Science");
     assert.equal(await depthNow(), "science");
 
@@ -51,21 +51,21 @@ try {
 
     // Back to Explore: its own choices come back.
     await desk(page, "Explore");
-    await page.waitForFunction(() => document.querySelector(".viewbar [data-view-controls]")?.getAttribute("data-style") === "3d");
+    await page.waitForFunction(() => document.querySelector("[data-frame-chips]")?.getAttribute("data-style") === "3d");
     assert.equal(await vc.getAttribute("data-seen"), "tilted");
     assert.equal(await depthNow(), "science");
     await shot("2-explore");
 
     // And Build's, again, and after a reload.
     await desk(page, "Edit");
-    await page.waitForFunction(() => document.querySelector(".viewbar [data-view-controls]")?.getAttribute("data-style") === "chart");
+    await page.waitForFunction(() => document.querySelector("[data-frame-chips]")?.getAttribute("data-style") === "chart");
     assert.equal(await depthNow(), "curious");
     await page.reload();
     await ready();
     assert.equal(await styleNow(), "chart");
     assert.equal(await depthNow(), "curious");
     await desk(page, "Explore");
-    await page.waitForFunction(() => document.querySelector(".viewbar [data-view-controls]")?.getAttribute("data-style") === "3d");
+    await page.waitForFunction(() => document.querySelector("[data-frame-chips]")?.getAttribute("data-style") === "3d");
     assert.equal(await depthNow(), "science");
 
     // The ruler's span by desk (top-level 12.1): Explore at a system opens on human time with "Whole life ›", Build on

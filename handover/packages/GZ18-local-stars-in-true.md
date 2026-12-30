@@ -21,6 +21,6 @@ No merge was missing. Every level opened in True, but this one's True was still 
 ## Left
 
 - The joins are a change of screen, not one continuous drawn picture as the Grand Zoom's film is: to the galaxy and to a system. Alex, 30 Dec 2026: later, after the films and launch pieces; it is held in `status/render-engine.md` (UR4 to UR7).
-- System is the last level outside the shared frame; it is the next package.
+- System was the last level outside the shared frame; it follows in UF6.
 - With the card open as a sheet on a phone, headless Chromium photographs the picture behind as blank. The Galaxy level does the same. Not looked at on a real phone.
 - Not yet looked at on the PC's graphics card; all pictures here are from the software one.
