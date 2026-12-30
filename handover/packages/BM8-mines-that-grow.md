@@ -38,7 +38,13 @@ rooms stood off to one side, and the bare trodden ground round a base was one di
 over the pit and its tip: darker, and swept of rocks. `discsOver` (`ground-tracks.ts`) now covers the rooms with a few discs, one where they stand
 together and up to eight where they are spread, for the trodden ground and for what plants and rocks keep off.
 
+The same pictures showed the reactor's track running straight over the pit's edge. A way was looked for no more than 80 m to the side, so round a
+mine it could find none and went straight. It now looks as far as whatever is in its way reaches (`base-ways.ts`). What is added in the Base yard,
+and its new power, keep off the mine too (`offMine`): they did not know it was there.
+
 ## Checks
+
+- `base-maker.test.ts`: a way round a pit 280 m across. `mine-growth.test.ts`: pads and a reactor added by a mine. Each red without its mend.
 
 - `mine-growth.test.ts`: with rooms put down past the mine, neither the pit nor the tip is trodden or cleared, and every room still has bare ground
   under it. Red with the one disc.

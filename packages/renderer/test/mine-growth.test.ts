@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { deepOf, digReach, groundReach, grownMine, makeBase, minedFor, movedBy, waresOf, withRoom, coveredBy, type BasePlan, type BuildRecipe, type BuiltWay, type Dig, type MadeBase, buildOfPlan, builtModel, covers, wornGround, type BuiltThing } from "../src/index.ts";
+import { deepOf, digReach, groundReach, grownMine, makeBase, minedFor, movedBy, waresOf, withRoom, coveredBy, type BasePlan, type BuildRecipe, type BuiltWay, type Dig, type MadeBase, buildOfPlan, builtModel, covers, withPiece, withPower, wornGround, type BuiltThing } from "../src/index.ts";
 import type { BaseDesignRules, BaseSums, PartsPalette } from "../../ui-contract/src/index.ts";
 
 const read = (p: string) => JSON.parse(readFileSync(new URL(`../../../packs/${p}/pack.json`, import.meta.url), "utf8")).provides.other;
@@ -124,4 +124,16 @@ test("rooms added away to one side leave the ground between as it was: nothing i
     for (const [x, y] of thing.model.legs!.at) assert.ok(bare.some((d) => Math.hypot(d.x - x, d.y - y) <= d.r), "a room in the weeds");
     assert.ok(bare.length <= 8);
   }
+});
+
+test("what is stood by a mine afterwards, and the ways to it, keep off the pit and the tip", async () => {
+  const m = await make(30, "mining");
+  const pad = kept.get("landing-pad")!;
+  let pieces = m.pieces;
+  for (let i = 0; i < 40; i++) pieces = withPiece({ ...m, pieces }, "landing-pad", pad, palette);
+  const sums = { power_w: 6e5, source: "reactor", source_why: "asked", reactor: "fission", standoff_m: 330, radiator_m2: 100, stores: [], links: [] } as unknown as BaseSums;
+  const next = withPower({ ...m, pieces }, sums, palette);
+  assert.ok(next.pieces.some((p) => p.id === "reactor"));
+  const stood = next.pieces.slice(1).map((p) => ({ east_m: p.east_m, north_m: p.north_m, reach_m: groundReach(p.recipe, palette) }));
+  clear(next.plan, stood, [pitOfBase(m), tipOfBase(m)], next.plan.ways);
 });
