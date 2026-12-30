@@ -267,6 +267,7 @@ jobs:
       - run: node tests/ui/made.e2e.mjs chromium firefox
       - run: node tests/ui/saves.e2e.mjs chromium firefox
       - run: node tests/ui/campaign-file.e2e.mjs
+      - run: node tests/ui/making.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/fresh.e2e.mjs chromium firefox --screens ui-screens
       # A page left open across a deploy: says so, keeps the campaign, reloads only when pressed.
       - run: node tests/ui/site-update.e2e.mjs chromium firefox --screens ui-screens

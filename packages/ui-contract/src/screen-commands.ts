@@ -177,10 +177,12 @@ export interface ScreenSeat {
   /** Put the ships of the plan open on Mission scenarios on the map, or take them off again (MS4). */
   scenarioFly(): Ran | Promise<Ran>;
   scenarioUnfly(): Ran | Promise<Ran>;
+  /** Making and editing by hand (track MK): the drafts and what can be done to one. */
+  making: import("./making-desk.ts").MakingDesk;
 }
 
 /** An argument's type. A list of words is a choice of one of them. */
-export type ArgKind = "address" | "text" | "number" | "boolean" | "place" | "record" | readonly string[];
+export type ArgKind = "address" | "text" | "number" | "boolean" | "place" | "record" | "value" | readonly string[];
 
 export interface ArgSpec {
   name: string;
@@ -234,6 +236,8 @@ export const TAKE_THEN = ["wall", "stay"] as const;
 const pick = (name: string, kind: readonly string[], words: string, more: Partial<ArgSpec> = {}): ArgSpec => ({ name, kind, words, ...more });
 const str = (a: CommandArgs, k: string) => a[k] as string;
 const opt = (a: CommandArgs, k: string) => (a[k] === undefined ? undefined : (a[k] as string));
+
+const onEdit = (s: SeatState) => (s.desk === "build" ? null : "Go to the Edit desk first");
 
 /** The commands that are not on one object. Grouped as the design's verb list groups them. */
 const SCREEN_ONLY: readonly ScreenCommand[] = [
@@ -479,6 +483,32 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   { id: "scenario_fly", words: "Put the ships of the plan open on Mission scenarios on the map, with the figures as they stand, in place of its pack's own flights: a small pack added to the campaign.", args: [], run: (s) => s.scenarioFly() },
   { id: "scenario_unfly", words: "Take the ships of the plan open on Mission scenarios off the map again; its pack's own flights come back.", args: [], run: (s) => s.scenarioUnfly() },
   { id: "scenario_reset", words: "Put a figure of the plan open on Mission scenarios back to the pack's own, or all of them.", args: [text("figure", "The figure's id; left out: every one.", { optional: true })], run: (s, a) => s.scenarioReset(opt(a, "figure")) },
+  // Making and editing by hand (track MK). Orac fills the same draft a hand does; only draft_save changes the campaign.
+  { id: "make_new", words: "Start a new thing of a kind, in pencil: it is not saved yet.", args: [text("kind", "What to make, as the kinds table names it.")], why: onEdit, run: (s, a) => s.making.make(str(a, "kind")) },
+  { id: "start_from", words: "Start your own copy of a thing the campaign holds, in pencil.", args: [text("kind", "What it is."), text("thing", "Its id, or its pack's id, a slash and that.")], why: onEdit, run: (s, a) => s.making.startFrom(str(a, "kind"), str(a, "thing")) },
+  { id: "draft_open", words: "Change one of yours, or go back to its draft.", args: [text("kind", "What it is."), text("id", "Its id.")], why: onEdit, run: (s, a) => s.making.edit(str(a, "kind"), str(a, "id")) },
+  { id: "draft_part", words: "Open a part of the draft in front.", args: [text("part", "The part's id; left out: close it.", { optional: true })], why: onEdit, run: (s, a) => s.making.open(opt(a, "part") ?? null) },
+  {
+    id: "draft_set",
+    words: "Change one field of the draft in front.",
+    args: [text("part", "The part's id, or the part's, a slash and the item's; left out: the thing itself.", { optional: true }), text("field", "The field, as its sheet names it."), { name: "value", kind: "value", words: "Words, a number, or yes or no; left out: cleared, or left to the app.", optional: true }],
+    why: onEdit,
+    run: (s, a) => s.making.set(opt(a, "part") ?? null, str(a, "field"), a.value as string | number | boolean | undefined),
+  },
+  {
+    id: "draft_add",
+    words: "Add a part to the draft in front, or an item inside a part.",
+    args: [text("kind", "The kind of part; left out: the first kind.", { optional: true }), text("inside", "The part an item goes in.", { optional: true }), text("after", "The part or item it follows; left out: at the end.", { optional: true })],
+    why: onEdit,
+    run: (s, a) => s.making.add({ kind: opt(a, "kind"), inside: opt(a, "inside"), after: opt(a, "after") }),
+  },
+  { id: "draft_move", words: "Move a part of the draft in front up or down.", args: [text("part", "The part's id."), { name: "by", kind: "number", words: "Places down; below zero is up." }], why: onEdit, run: (s, a) => s.making.move(str(a, "part"), a.by as number) },
+  { id: "draft_remove", words: "Take a part out of the draft in front.", args: [text("part", "The part's id.")], why: onEdit, run: (s, a) => s.making.remove(str(a, "part")) },
+  { id: "draft_undo", words: "Take back the last change to the draft in front.", args: [], why: onEdit, run: (s) => s.making.undo() },
+  { id: "draft_save", words: "Save the draft in front in the campaign: one change, one Undo.", args: [], why: onEdit, run: (s) => s.making.save() },
+  { id: "draft_drop", words: "Throw the draft in front away. What was saved stays.", args: [], why: onEdit, run: (s) => s.making.drop() },
+  { id: "yours_remove", words: "Take one of yours out of the campaign. Undo brings it back.", args: [text("kind", "What it is."), text("id", "Its id.")], why: onEdit, run: (s, a) => s.making.removeYours(str(a, "kind"), str(a, "id")) },
+  { id: "yours_move", words: "Move one of yours up or down among its kind.", args: [text("kind", "What it is."), text("id", "Its id."), { name: "by", kind: "number", words: "Places down; below zero is up." }], why: onEdit, run: (s, a) => s.making.moveYours(str(a, "kind"), str(a, "id"), a.by as number) },
   // Changes.
   {
     id: "undo",
@@ -596,7 +626,7 @@ export function checkArgs(c: ScreenCommand, a: CommandArgs): { why: string; arg:
       continue;
     }
     const k = x.kind;
-    const ok = Array.isArray(k) ? k.includes(v as string) : k === "address" || k === "text" ? typeof v === "string" : k === "number" ? typeof v === "number" && Number.isFinite(v) : k === "boolean" ? typeof v === "boolean" : k === "place" ? isPlace(v) : k === "record" ? isRecord(v) : false;
+    const ok = Array.isArray(k) ? k.includes(v as string) : k === "address" || k === "text" ? typeof v === "string" : k === "number" ? typeof v === "number" && Number.isFinite(v) : k === "boolean" ? typeof v === "boolean" : k === "place" ? isPlace(v) : k === "record" ? isRecord(v) : k === "value" ? ["string", "number", "boolean"].includes(typeof v) : false;
     if (!ok) return { why: `${c.id}: ${x.name} must be ${Array.isArray(k) ? `one of ${k.join(", ")}` : `a ${k}`}`, arg: x.name };
   }
   return null;
