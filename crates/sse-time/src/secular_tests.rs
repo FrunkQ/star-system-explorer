@@ -62,7 +62,7 @@ fn ring_terms_match_laplace_lagrange() {
         } else {
             (ak / aj, aj)
         };
-        let want = 0.125 * al * crate::secular::laplace(1.5, 1.0, al) / a_out;
+        let want = 0.125 * al * crate::secular::laplace(1.5, [1.0, 2.0], al)[0] / a_out;
         assert!(
             (c2 / want - 1.0).abs() < 1.0e-9,
             "{aj} {ak}: {c2} vs {want}"

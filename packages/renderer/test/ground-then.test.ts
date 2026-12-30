@@ -37,6 +37,10 @@ test("ground above the new shore is bare, the rest still sea, and the ice has go
   for (let i = 0; i < N / 2; i++) assert.equal(t!.cover[i], map[0]!.elevation_dm[i]! / 10 < -2000 ? 1 : 0, `column ${i}`);
   assert.equal(t!.cover[N - 1], 0, "the lake on the hill has boiled dry");
   assert.equal(t!.snow, undefined);
+  // A lake's own depth goes with its water (L7j).
+  const lake_dm = new Uint32Array(N * N);
+  lake_dm[N - 1] = 300;
+  assert.equal(withSeaAt([{ ...map[0]!, lake_dm }], -2000)[0]!.lake_dm![N - 1], 0);
   assert.equal(map[0]!.cover[15], 4, "the map itself is untouched");
 });
 

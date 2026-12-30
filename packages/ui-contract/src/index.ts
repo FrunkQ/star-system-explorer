@@ -177,7 +177,7 @@ export { worldAtDate, faceUnder, growsKey, growsUnder, dateWords } from "./world
 export type { WorldAtDate, WorldFate, UnderStar } from "./world-then.ts";
 export { checkWorldStack, formatKm, kindPhrase, regionCounts, cutRadius } from "./world.ts";
 export type { WorldStack, WorldShell, WorldRegion, WorldFeature, LadderLine, WorldStackRead } from "./world.ts";
-export { direction as cubeDirection, faceOf, sampleAt, sampleColour, bareColour, liquidBody, liquidSurface, frostAt, dustyFrostAt, globeStats, viewToWorld, MATERIALS as SURFACE_MATERIALS, COVERS as SURFACE_COVERS, edgeNoise, naturalDirection, naturalEdge, sampleNatural, globeCellAngle, NATURAL_WARP, ROUGHNESS, softenGround, SOFT_GROUND_CELLS, unpackTile, plantsLeave } from "./globe.ts";
+export { direction as cubeDirection, faceOf, sampleAt, sampleColour, bareColour, liquidBody, liquidSurface, frostAt, dustyFrostAt, globeStats, viewToWorld, MATERIALS as SURFACE_MATERIALS, COVERS as SURFACE_COVERS, edgeNoise, naturalDirection, naturalEdge, sampleNatural, globeCellAngle, NATURAL_WARP, ROUGHNESS, softenGround, SOFT_GROUND_CELLS, unpackTile, plantsLeave, topHeight, waterDepth } from "./globe.ts";
 export type { SurfaceTile, Globe, LiquidOptics } from "./globe.ts";
 export { R_EARTH_KM, R_JUPITER_KM, R_SUN_KM, checkReferences, itemFromReference, itemFromSubject, radiusKm, reachKm, starColour, tempFromBV, layoutLineup, layoutPortraits, PORTRAIT_LABEL_PX, canvasScale, sizeWords, scaleBar, formatKmLength } from "./compare.ts";
 export type { ReferenceObject, ReferenceDoc, CompareItem, Placed, Lineup, Portraits, SolDoc } from "./compare.ts";
@@ -385,3 +385,7 @@ export { canPlaceWorlds, forAudience, knowsAllPlaced, maySee, playersGet, type L
 export { newestOnly } from "./newest.ts";
 export { someNames, speaksOf, tableHides, type Hides } from "./card-secrets.ts";
 export { layShips, missingWords, shipsForCard, type ShipOnCard, type ShipsOnCard } from "./card-ships.ts";
+export { addPart, draftFaults, draftKey, draftName, pencilOf, draftsFrom, findThing, getAt, itemRows, keptAt, lookUp, partRows, setAt, setField, yoursIn, YOURS_PACK } from "./making.ts";
+export type { Doc as MadeDoc, Draft, Fault as MakeFault, FieldRow, MadeFault, MadePart, MadeRow, MakeKind, Choice as FieldChoice } from "./making.ts";
+export { MakingDesk } from "./making-desk.ts";
+export { fieldText, readField, readYmd } from "./field-text.ts";

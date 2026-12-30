@@ -1,0 +1,16 @@
+# L7i: lakes and rocks off the grid (29 Dec 2026)
+
+Seen by the film thread on Samsa VI under the drop ship: a squarish teal patch, straight cut coasts, land shapes that look embossed. Three causes, all in the generated ground (a real world's map is not touched by the first two unless it has drawn lakes).
+
+1. **Lakes filled whole plate cells** (about 300 km on Samsa VI). The wear fills a basin with sediment to its brim, so a lake's cell and the dry cells round it stand at one height to within centimetres, and PQ17's rule (water wherever the ground is under the lake's level, in its cell and the four beside it) stopped only at the cells' square sides. Now water lies wherever the ground is under the lake's level in any square of the grid with the lake at a corner (`PlateSurface::lake_over`). Past half way to a dry cell its level comes down, by the height of the fine relief at that cell's middle (about 3 m a km on an Earth), so the lake ends in shallows where a level plain's hollows would otherwise be cut off like a wall.
+   **Lakes stood too high.** The wear lets water out of a cell by its four sides only, but the ground between cells also has a way out at a corner: 173 of the test Earth's 819 lake cells leaked there, and the water hung over ground kilometres below. No lake leaked at a side. Each lake now stands no higher than the lowest such pass (`lake_levels`, `corner_pass`), so no ground moves; 592 of the 636 cells with more than a metre of water keep it. A brim raised round the lakes was built first and dropped: it made up landforms to hold the wrong level.
+2. **The kind of rock** (sediment, continental, oceanic) was read from one cell. Along an edge it is now the kind with the larger share of the place, shaken by a noise fixed to the ground (`rock_near`). Away from edges nothing changes.
+3. **Lakes were drawn as pits.** The renderer put every wet sample at the sea's level, so a lake at 4,000 m had a 4 km cliff for a shore, and its water was coloured as if it had no depth. Tiles now carry `lake_dm`, how deep a lake stands over the ground (absent where none lies); `topHeight` and `waterDepth` (ui-contract `globe.ts`) read it.
+
+**Gates.** `shores_and_rocks_do_not_follow_the_grid`: the share of the test Earth's edges that lie on a cell's side, where chance gives 0.125. Shores 0.318 before (red), 0.127 now; rocks 0.171 now. The same test asks that under 5% of shores hold water 100 m or more over the dry ground beside them: 23% without the passes (red). On Samsa VI (level 4, one side) 58% before the passes, none now. `texture-ladder.test.ts`: a lake at 4,000 m lies flat at its own level.
+
+**Tests moved.** The cave tests are unchanged and pass. Counted round the test's first cave country with one probe: 88 springs in 505 caves now, 62 in 358 before (17% both). `lakes_fill_their_basins_to_their_level` allows for a lake reaching into the corner cells, as it now can.
+
+**Speed.** Samsa VI's 64 level-4 tiles in the browser's kernel: 27 to 28 s before, 28 to 29 s after.
+
+**Left.** Coasts of the sea still run in long smooth or straight stretches where the plate cells are joined, since the fine relief is small beside a 300 km cell. A crust age is still read from one cell (nothing draws it on a world with air). The landing view does not yet draw a generated lake as a water surface.
