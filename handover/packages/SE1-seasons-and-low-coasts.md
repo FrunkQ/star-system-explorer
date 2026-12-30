@@ -67,6 +67,14 @@ the next package to do, then the still winter air. The station test holds the mi
 Ice keeps: Greenland's and Antarctica's ice balance stays positive on 87 and 98 of 100 places (92 and 100 before). Low
 shores in the high Arctic now melt bare in summer, as Svalbard's and Ellesmere Island's do.
 
+**Rain on land** moves with the seasons: summer's rising air now goes to 13 N (was 10), so more rain reaches the Sahel and
+the desert's south, and storms carry more in winter. Against NOAA's GPCP v2.3 (2005, 2008 and 2010, land north of 60 S)
+the correlation of roots goes from 0.48 to 0.51 and their error from 0.39 to 0.37. Year's rain, m, before, after, real:
+Sahel (13 N 10 E) 0.41, 0.58, 0.54; Nagpur 0.26, 0.32, 1.30; Sahara (23 N 10 E) 0.07, 0.10, 0.05; Egypt 0.10, 0.13, 0.00.
+Deserts are a little wetter, for the reason RN1 logged: no dry air sinks by longitude. Tried and dropped: letting air over
+land hold what the land's own temperature allows (error 0.38, Sahara 0.13). Later step: the page's rain figure is the
+whole band's, not the place's own.
+
 ## L7m: low coasts
 
 Earth's 19.5 km heights are kept in steps of 19 m, so ground under about 10 m was stored as sea level itself and the
@@ -96,6 +104,12 @@ Alex chose "Yes, change the four checks" on the card, 30 Dec 2026 00:50 UTC (cms
   and the ice cap in `water_tests::earths_wettest_and_driest_bands_rank_as_observed` ask at 1,000 m, not at sea level.
 - `wear_tests::rivers_glaciers_and_dunes_read_the_one_climates_water_and_wind`: ice on more than 0.85 of polar land (was
   0.9; it is 0.897).
+
+Three more, put to Alex on a card, 30 Dec 01:40 UTC (cmsg_01GfHXPYo5jriztTyorb19BHX6seR8FneN2eH11RiQ63jP):
+
+- `the_real_earth_grows_where_it_should` and `a_world_set_to_jungle_is_read_as_one`: the middle of the Sahara below 0.2
+  covered (was 0.12; it is 0.19, real under 0.05), Nagpur below 0.8 (was 0.7; it is 0.78, nearer its real rain).
+- `earth_zones_sit_near_the_real_koppen_map`: ice cap over 0.93 of land south of 70 S (was 0.95; it is 0.94).
 
 `land_sea_tests` now give Earth its real count of coasts, where they gave one continent to a band; the observed ranges
 they check are the same. `cover_tests::air_off_a_continent_carries_its_land_downwind` moved to `air_mass.rs`.
