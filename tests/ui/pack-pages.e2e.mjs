@@ -12,7 +12,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
-import { more, pinClock } from "./nav.mjs";
+import { go, more, pinClock } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, startAt } from "./harness.mjs";
 
 const { screens } = cli();
@@ -60,6 +60,23 @@ try {
   const browser = pinClock(await chromium.launch());
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const errors = collectErrors(page);
+  // The kernel's answers to `ship_sums` can be held back (the Shipyard check below), as a slow machine would.
+  await page.addInitScript(() => {
+    const held = [];
+    window.__letShipSums = () => ((window.__holdShipSums = false), held.splice(0).forEach((f) => f()));
+    const W = window.Worker;
+    window.Worker = class extends W {
+      #asked = new Set();
+      postMessage(m, ...rest) {
+        if (JSON.stringify(m ?? null).includes('"ship_sums"') && m?.id !== undefined) this.#asked.add(m.id);
+        return super.postMessage(m, ...rest);
+      }
+      addEventListener(type, f, ...rest) {
+        if (type !== "message") return super.addEventListener(type, f, ...rest);
+        return super.addEventListener(type, (e) => (window.__holdShipSums && this.#asked.has(e.data?.id) ? held.push(() => f(e)) : f(e)), ...rest);
+      }
+    };
+  });
   await page.goto(server.base);
   const sheet = page.locator("[data-start]");
   await sheet.waitFor({ timeout: 60000 });
@@ -129,6 +146,96 @@ try {
   await about.locator("[data-page-opens]").click();
   await page.waitForSelector("[data-builder-screen]", { timeout: 30000 }).catch(() => assert.fail("the page's button did not open the ship builder"));
 
+  // A pack's craft pressed in the Shipyard's first moments opens (before 30 Dec 2026 the catalogue ship's late
+  // answer replaced it, and the press looked dead). The answer is held back here, so the press always comes first.
+  await page.evaluate(() => (window.__holdShipSums = true));
+  await go(page, "about-pack");
+  await go(page, "ship-builder");
+  const yard = page.locator("[data-builder-screen] [data-builder]");
+  await yard.locator("[data-example-ships]").waitFor({ timeout: 30000 });
+  await yard.locator("[data-example-ships]").click();
+  await page.locator("[data-craft]").filter({ hasText: "Liberator" }).first().click();
+  await page.waitForFunction(() => document.querySelector("[data-builder] [data-name]")?.value === "Liberator", null, { timeout: 30000 });
+  await page.evaluate(() => window.__letShipSums());
+  await page.waitForTimeout(2500);
+  assert.equal(await yard.locator("[data-name]").inputValue(), "Liberator", "the craft pressed early is still the one open after the catalogue ship's answer came");
+
+  // Pages of your own (PP2), on the Edit desk. Off it there is only the way there.
+  await go(page, "about-pack");
+  assert.equal(await about.locator("[data-page-new]").count(), 0, "nothing is made off the Edit desk");
+  await about.locator("[data-page-to-edit]").click();
+  await about.locator("[data-page-new]").waitFor({ timeout: 10000 });
+
+  // Your own copy of a pack's page: what you do not hold yourself is said, kept out of the page, and stops Save.
+  await about.locator('[data-about-pick="fan.pages-check"]').click();
+  await about.locator("[data-page-copy]").click();
+  const editor = about.locator("[data-page-editor]");
+  const live = about.locator("[data-page-live]");
+  await editor.waitFor({ timeout: 10000 });
+  assert.deepEqual(await live.locator("[data-block]").evaluateAll((els) => els.map((e) => e.getAttribute("data-block"))), ["lead", "steps", "open"], "the copy shows what a page of yours can");
+  assert.match(await live.locator("[data-page-left]").innerText(), /^3 parts are not shown/);
+  assert.ok(await editor.locator("[data-draft-save]").isDisabled(), "Save waits for what is broken");
+  await editor.locator("[data-draft-drop]").click();
+  await editor.locator("[data-draft-drop-sure]").click();
+  await editor.waitFor({ state: "detached" });
+
+  // A new page: a title, words with a little emphasis, a table, a step that opens a screen. The page beside it is
+  // drawn by the same blocks, and what is typed is only ever words.
+  await about.locator("[data-page-new]").click();
+  await editor.waitFor({ timeout: 10000 });
+  const rows = editor.locator("[data-maker] > [data-parts] > ol > li");
+  const addPart = async (kind) => {
+    await editor.locator("[data-maker] > [data-parts] > [data-part-add]").click();
+    await page.locator(`[data-add-kind="${kind}"]`).click();
+  };
+  assert.ok(await editor.locator("[data-draft-save]").isDisabled(), "a blank page cannot be saved");
+  await editor.locator('[data-maker] .own [data-field="title"] input').fill("House rules");
+  await rows.nth(0).locator("[data-part-open]").click();
+  await rows.nth(0).locator("textarea").fill(`We play **hard** science. ${MARKUP}`);
+  await live.locator("h1").filter({ hasText: "House rules" }).waitFor({ timeout: 5000 });
+  assert.equal(await live.locator('[data-block="words"] b').innerText(), "hard");
+  assert.ok((await live.locator('[data-block="words"]').innerText()).includes(MARKUP), "typed markup is shown as the words it is");
+  assert.equal(await about.locator(".page img, .page script, .page iframe, .page [onclick]").count(), 0);
+  assert.equal(await page.evaluate(() => window.__packRan), undefined, "nothing typed ran");
+  await addPart("table");
+  const cells = editor.locator("[data-table-cells] input");
+  await cells.nth(3).waitFor({ timeout: 5000 });
+  for (const [i, t] of ["Ship", "Crew", "Liberator", "Seven"].entries()) await cells.nth(i).fill(t);
+  await editor.locator('[data-field="#rows"] input').fill("2");
+  await editor.locator('[data-field="#rows"] input').press("Tab");
+  await cells.nth(5).fill("None");
+  await live.locator("td").filter({ hasText: "None" }).waitFor({ timeout: 5000 });
+  assert.deepEqual(await live.locator("th, td").allInnerTexts(), ["Ship", "Crew", "Liberator", "Seven", "", "None"]);
+  await addPart("steps");
+  const step = rows.nth(2).locator("[data-parts] > ol > li").nth(0);
+  await step.locator("textarea").waitFor({ timeout: 5000 });
+  assert.ok(await editor.locator("[data-draft-save]").isDisabled(), "an empty step stops Save");
+  await step.locator("textarea").fill("Open the Shipyard.");
+  await step.locator('[data-field="opens"] select').selectOption("screen:ship-builder");
+  await live.locator("[data-step-opens]").waitFor({ timeout: 5000 });
+  await shot(page, "editing");
+
+  // Saved, it is a page of the campaign's own pack, shown like any pack's; and it can be changed and taken out.
+  await editor.locator("[data-draft-save]").click();
+  await editor.waitFor({ state: "detached", timeout: 30000 });
+  const mine = page.locator('[data-about-pack="campaign.yours"]');
+  await mine.locator('[data-page="page-1"]').waitFor({ timeout: 30000 });
+  assert.equal(await mine.locator(".page h1").innerText(), "House rules");
+  assert.deepEqual(await mine.locator("[data-block]").evaluateAll((els) => els.map((e) => e.getAttribute("data-block"))), ["words", "table", "steps"]);
+  assert.equal(await mine.locator("[data-about-faults]").count(), 0, "a page of yours owes no introduction");
+  await shot(page, "yours");
+  await mine.locator("[data-page-change]").click();
+  await editor.waitFor({ timeout: 10000 });
+  await editor.locator('[data-maker] .own [data-field="title"] input').fill("Table rules");
+  await editor.locator("[data-draft-save]").click();
+  await editor.waitFor({ state: "detached", timeout: 30000 });
+  await mine.locator(".page h1").filter({ hasText: "Table rules" }).waitFor({ timeout: 30000 });
+  await mine.locator("[data-step-opens]").click();
+  await page.waitForSelector("[data-builder-screen]", { timeout: 30000 }).catch(() => assert.fail("a step of your page did not open the ship builder"));
+  await go(page, "about-pack");
+  await mine.locator("[data-page-remove]").click();
+  await page.waitForFunction(() => !document.querySelector('[data-about-pick="campaign.yours"]') && document.querySelector("[data-about-pack]")?.getAttribute("data-about-pack") !== "campaign.yours", null, { timeout: 30000 });
+
   assert.deepEqual(errors, [], "no page errors");
 
   // Mission plans on a page (the `scenario` block): Starship to Mars keeps its introduction and adds a page of its
@@ -169,7 +276,7 @@ try {
   assert.match(await page2.locator("[data-scenario-answer]").innerText(), /^334 launches/, "Open the plan opens Mission scenarios on that plan");
   assert.deepEqual(errors2, [], "no page errors with the plans");
   await browser.close();
-  console.log("pack-pages e2e: a shipped pack's introduction and a pack's own pages drawn; markup shown as words; a link leaves on the second press; a page opens a screen; three mission plans from the planner's own count");
+  console.log("pack-pages e2e: a shipped pack's introduction and a pack's own pages drawn; markup shown as words; a link leaves on the second press; a page opens a screen; a craft pressed early in the Shipyard stays open; a page of your own made by hand, saved, changed and taken out; three mission plans from the planner's own count");
 } catch (e) {
   failed = true;
   console.error(e);
