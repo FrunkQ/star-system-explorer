@@ -81,10 +81,7 @@ pub(crate) fn authored(state: &State, system: &Address) -> Authored {
     let stars = stars_of(state, system);
     let mass = |r: &BTreeMap<String, Value>| r.get("body.mass").and_then(as_f64).unwrap_or(0.0);
     let row = state.facts.get(system);
-    let age_gyr = row
-        .and_then(|r| r.get("system.age"))
-        .and_then(as_f64)
-        .map(|s| s / JULIAN_YEAR_S / 1.0e9);
+    let age_s = row.and_then(|r| r.get("system.age")).and_then(as_f64);
     let feh = row
         .and_then(|r| r.get("star.metallicity_z"))
         .and_then(as_f64)
@@ -106,7 +103,9 @@ pub(crate) fn authored(state: &State, system: &Address) -> Authored {
     Authored {
         wanted: Wanted {
             mass_msun: primary.filter(|x| *x > 0.0),
-            age_gyr: age_gyr.filter(|x| *x >= 0.0),
+            age_gyr: age_s
+                .map(|s| s / JULIAN_YEAR_S / 1.0e9)
+                .filter(|x| *x >= 0.0),
             companions: primary.map(|_| companions.len()),
         },
         feh,
