@@ -17,6 +17,7 @@ import { BufferAttribute, BufferGeometry, DoubleSide, Group, Matrix4, Mesh, Sphe
 import { MeshBasicNodeMaterial, type Node, LineBasicNodeMaterial } from "three/webgpu";
 import { attribute, distance, float, select, uniform, vec2, vec3 } from "three/tsl";
 import { keyedShare, type PartsPalette } from "../../ui-contract/src/index.ts";
+import { discsOver } from "./ground-tracks.ts";
 import { chunkLevels, floorsOf, liftOf, type Floors } from "./ground-levels.ts";
 import { settle, shipFooting, tailFeet } from "./lander-rest.ts";
 import { domePanes } from "./works-pieces.ts";
@@ -81,6 +82,8 @@ export interface BuiltModel {
   /** With no slab but rooms on legs (room-pieces.ts): where the legs stand, (y, z), and how far out the rooms reach.
    * It is founded as a slab is, level over the highest ground, each leg carried down. */
   legs?: { at: [number, number][]; radius_m: number };
+  /** The ground its rooms and legs cover, as a few discs about (y, z): one where they stand together, more where they are spread. */
+  ground?: { at: [number, number]; r: number }[];
   /** The ground its rooms cover, each an outline (y, z): what is made up under them on a slope. `legs`: it stands on legs,
    * and has a platform only where they would be long. `hollow`: only its edge stands on the ground, and its foundation is seen from inside too. */
   skirts?: { o: [number, number][]; soil: boolean; legs?: boolean; hollow?: boolean; on?: number }[];
@@ -304,7 +307,7 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
     mesh,
     ...(forms.length ? { formed: formedOf(forms, paint, o.forms!, albedo.hull ?? HULL) } : {}),
     ...(slab ? { slab: { radius_m: slab.part.shape.radius_m, sides: slab.part.shape.sides ?? 24, top_m: slab.x0 + slab.part.shape.length_m } } : {}),
-    ...(feet.length ? { legs: { at: feet, radius_m: Math.max(...feet.map((p) => Math.hypot(...p))) } } : {}),
+    ...(feet.length ? { legs: { at: feet, radius_m: Math.max(...feet.map((p) => Math.hypot(...p))) }, ground: discsOver([...skirts.map((k) => k.o), ...legs.map((p) => [p])]) } : {}),
     ...(own ? { feet: own } : {}),
     ...(skirts.length ? { skirts } : {}),
     ...(plan ? { floors: { plan, of: Uint16Array.from(of), posts, feet: [...posts, ...skirts.flatMap((k) => pointsOver(k.o, !k.legs).map((at) => ({ at, on: k.on ?? 0 })))] } } : {}),
@@ -454,13 +457,20 @@ const lies = (t: BuiltThing): number => (t.faces_deg !== undefined ? t.faces_deg
 const LYING = { most: 24, past_m: 2 } as const;
 
 /**
- * The ground a thing covers, as discs plants and rocks keep off: one for what stands (its footprint), and for a long
+ * The ground a thing covers, as discs plants and rocks keep off: one for what stands (its footprint), a few for rooms that
+ * are spread about, and for a long
  * wreck a row of them along it, each as wide as it is there, so the woods come up to its sides.
  */
 export function covers(t: BuiltThing): { x: number; y: number; r: number }[] {
   const [lo, hi] = t.model.bounds;
   const len = hi[0] - lo[0];
   const wide = Math.max(1, hi[1] - lo[1], hi[2] - lo[2]);
+  if (t.model.ground && !t.model.slab) {
+    return t.model.ground.map((g) => {
+      const [x, y] = onTheGround(t, g.at);
+      return { x, y, r: g.r + 2 };
+    });
+  }
   if (!t.wrecked || t.model.slab || t.model.legs || len < 2 * wide) return [{ x: t.at_m[0], y: t.at_m[1], r: footprint(t) }];
   const n = Math.min(LYING.most, Math.ceil((3 * len) / wide));
   const side = Array.from({ length: n }, () => [Infinity, -Infinity] as [number, number]);

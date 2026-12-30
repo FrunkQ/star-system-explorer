@@ -1,6 +1,6 @@
 // A mine before and after its base grows (BM8), in True: the same two views of its pit each time. To look at, never a gate.
 //
-//   node scripts/trailer/grown-mine.mjs --screens <dir> [--channel chrome] [--headed] [--people 30] [--rooms 40] [--times midday,dawn] [--style True] [--scale 1]
+//   node scripts/trailer/grown-mine.mjs --screens <dir> [--channel chrome] [--headed] [--people 30] [--rooms 40] [--times midday,dawn] [--views over,edge] [--style True] [--scale 1]
 //
 // Needs the built shell (scripts/build-shell.sh) or --base <address>. On AC-ProArt: --channel chrome --headed.
 import { mkdirSync } from "node:fs";
@@ -70,9 +70,9 @@ try {
   const away = Math.atan2(at(pit)[0] - at(tip)[0], at(pit)[1] - at(tip)[1]);
   const times = arg("times", "midday,dawn").split(",");
   const views = [
-    { id: "over", back: 2.6, height_m: 1.5 * r, pitch_deg: -30 },
+    { id: "over", back: 2.2, height_m: 2.3 * r, pitch_deg: -42 },
     { id: "edge", back: 1.75, height_m: 0.45 * r, pitch_deg: -20 },
-  ];
+  ].filter((v) => arg("views", "over,edge").split(",").includes(v.id));
   const shoot = async (when) => {
     for (const time of times) for (const v of views) {
       const [lat_deg, lon_deg] = [at(pit)[0] + (v.back * r * Math.sin(away)) / M, at(pit)[1] + (v.back * r * Math.cos(away)) / M];

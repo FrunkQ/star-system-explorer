@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { deepOf, digReach, groundReach, grownMine, makeBase, minedFor, movedBy, waresOf, withRoom, coveredBy, type BasePlan, type BuildRecipe, type BuiltWay, type Dig, type MadeBase } from "../src/index.ts";
+import { deepOf, digReach, groundReach, grownMine, makeBase, minedFor, movedBy, waresOf, withRoom, coveredBy, type BasePlan, type BuildRecipe, type BuiltWay, type Dig, type MadeBase, buildOfPlan, builtModel, covers, wornGround, type BuiltThing } from "../src/index.ts";
 import type { BaseDesignRules, BaseSums, PartsPalette } from "../../ui-contract/src/index.ts";
 
 const read = (p: string) => JSON.parse(readFileSync(new URL(`../../../packs/${p}/pack.json`, import.meta.url), "utf8")).provides.other;
@@ -103,4 +103,25 @@ test("with something standing at its edge the pit goes down, not out", async () 
   assert.ok(deepOf(g.pit) > 1.3 * deepOf(pit.digs) && digReach(g.pit) < r + 1.2);
   assert.ok(g.short);
   clear(bigger(m, 60), [hut], [{ ...pit, digs: g.pit }, { ...tip, digs: [g.tip!] }], g.ways);
+});
+
+test("rooms added away to one side leave the ground between as it was: nothing is trodden or cleared over the mine", async () => {
+  const m = await make(30, "mining");
+  const [pit, tip] = [pitOfBase(m), tipOfBase(m)];
+  // Rooms put down past the mine, as far out from the base again.
+  const cell = m.plan.cell_m;
+  const [e, n] = [Math.round((2 * pit.east_m) / cell), Math.round((2 * pit.north_m) / cell)];
+  let plan = m.plan;
+  for (let i = 0; i < 20; i++) plan = withRoom(plan, { part: "room-quarters", e: e + 3 * (i % 5), n: n + 3 * Math.floor(i / 5), turn: 0 }).plan;
+  assert.ok(plan.rooms.length >= m.plan.rooms.length + 20);
+  for (const p of [m.plan, plan]) {
+    const thing = { id: "b", at_m: [0, 0], model: builtModel(buildOfPlan(p, palette), palette) } as unknown as BuiltThing;
+    const bare = covers(thing);
+    const ends = [{ at_m: [0, 0] as const, radius_m: thing.model.legs!.radius_m, ground: bare.map((b) => ({ ...b, r: b.r - 2 })) }];
+    const yards = wornGround(ends).map((w) => ({ x: w.ax, y: w.ay, r: w.r }));
+    for (const w of [pit, tip]) for (const d of [...bare, ...yards]) assert.ok(Math.hypot(d.x - w.east_m, d.y - w.north_m) > d.r, `the middle of ${w.id} is ${p === plan ? "bare once it has grown" : "bare"}`);
+    // Every foot still has bare ground under it.
+    for (const [x, y] of thing.model.legs!.at) assert.ok(bare.some((d) => Math.hypot(d.x - x, d.y - y) <= d.r), "a room in the weeds");
+    assert.ok(bare.length <= 8);
+  }
 });
