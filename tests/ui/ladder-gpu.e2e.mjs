@@ -42,6 +42,11 @@ try {
     const bakeOk = colourErr <= 0.03 && normalErr <= 0.02 && tiltMax > 0.003 && lit > 0 && dark === 0;
     console.log(`${bakeOk ? "ok" : "FAIL"} ${label} texture bake: colour within ${colourErr.toFixed(4)}, normal within ${normalErr.toFixed(4)} (largest true tilt ${(tiltMax * 180 / Math.PI).toFixed(2)}°); lit globe ${lit} pixels lit, ${dark} black or not a number`);
     if (!bakeOk) failed = true;
+    // DL12: the tiles laid into the atlas, against the processor's.
+    const l = out.lay;
+    const layOk = l.edges <= l.texels * 1e-3 && l.wet === 0 && l.height_m <= l.span_m * 1e-6;
+    console.log(`${layOk ? "ok" : "FAIL"} ${label} tiles laid: ${l.texels} texels, ${l.edges} on the other side of a rough edge, ${l.off} off by one level, ${l.wet} wrongly wet or dry, height within ${(l.height_m * 1000).toFixed(1)} mm of ${(l.span_m / 1000).toFixed(0)} km`);
+    if (!layOk) failed = true;
     // Finer ground laid on one face: the same two cubes, holding what a bake from nothing holds.
     const q2 = out.part;
     const partOk = q2.kept && q2.partErr <= 0.002 && q2.moved > 0.05 && JSON.stringify(q2.drawn) === JSON.stringify({ whole: [0], rims: [2, 3, 4, 5] });
