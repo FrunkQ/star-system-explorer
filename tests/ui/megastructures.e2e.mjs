@@ -139,7 +139,7 @@ try {
     await shot(gm, "8-hull-near");
   }
 
-  // Placed, only the game master knows of it; one press on its eye and the table does too.
+  // A closed shell round the Sun: how the star looks from other systems, and another look the table is told.
   await go(gm, "system-edit");
   await edit.locator("[data-strip-construct]").click();
   await edit.locator("[data-construct-where]").selectOption({ index: 0 });
@@ -154,11 +154,24 @@ try {
   const shell = gm.locator("[data-chart-form]", { hasText: "Night Shell" });
   await shell.waitFor({ timeout: 30000 });
   await drive(gm, "select", { address: await shell.getAttribute("data-chart-form") });
-  const card = gm.locator("[data-form-card]");
-  await card.locator('[data-known="gm_only"]').waitFor({ timeout: 30000 });
-  await shot(gm, "9-who-knows");
-  await card.locator('[data-known="gm_only"] [data-known-eye]').click();
-  await card.locator('[data-known="known"]').waitFor({ timeout: 30000 });
+  const afar = gm.locator("[data-from-afar]");
+  await afar.waitFor({ timeout: 30000 });
+  assert.match(await afar.locator("[data-afar-true]").innerText(), /heat the eye can't see/);
+  assert.match(await afar.locator("[data-afar-told]").innerText(), /an ordinary star, until they know of Night Shell/);
+  await afar.locator("[data-afar-begin]").click();
+  await afar.locator("[data-afar-light]").fill("0.02");
+  await afar.locator("[data-afar-heat]").fill("3000 K");
+  await shot(gm, "9-appear-as");
+  await afar.locator("[data-afar-tell]").click();
+  await afar.locator("[data-afar-stop]").waitFor({ timeout: 30000 }).catch(async () => assert.fail(await afar.innerText()));
+  assert.match(await afar.locator("[data-afar-told]").innerText(), /0\.02 times the Sun's light, glowing at .*until they know of Night Shell/);
+  await shot(gm, "10-appears-as");
+  await afar.locator("[data-afar-stop]").click();
+  await afar.locator("[data-afar-stop]").waitFor({ state: "hidden", timeout: 30000 });
+  assert.match(await afar.locator("[data-afar-told]").innerText(), /an ordinary star/);
+  // Placed, only the game master knows of it; one press on its eye and the table sees the star as it is.
+  await gm.locator('[data-form-card] [data-known="gm_only"] [data-known-eye]').click();
+  await afar.locator("[data-afar-told]", { hasText: "as it really looks" }).waitFor({ timeout: 30000 }).catch(async () => assert.fail(await afar.innerText()));
   assert.deepEqual(errors, []);
   console.log("megastructures: put, worked out, held to and drawn");
 

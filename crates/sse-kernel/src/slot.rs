@@ -54,7 +54,7 @@ type Row<'a> = (&'a Address, &'a BTreeMap<String, Value>);
 
 /// A system's own stars: the primary first (the star with no host, the
 /// heaviest if several), then its companions.
-fn stars_of<'a>(state: &'a State, system: &Address) -> Vec<Row<'a>> {
+pub(crate) fn stars_of<'a>(state: &'a State, system: &Address) -> Vec<Row<'a>> {
     let mut stars: Vec<Row> = state
         .facts
         .iter()

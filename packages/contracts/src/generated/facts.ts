@@ -290,6 +290,7 @@ export const FACTS = {
   "star.sample_age": { shape: "number", unit: "s", stability: "internal", describes: "age picked in the reference gallery" },
   "star.sample_feh": { shape: "number", unit: "1", stability: "internal", describes: "[Fe/H] picked in the reference gallery" },
   "star.sample_mass": { shape: "number", unit: "kg", stability: "internal", describes: "mass picked in the reference gallery" },
+  "star.seen_from_afar": { shape: "map", stability: "settling", describes: "how it looks from other systems, where that is said outright: luminosity_w and temperature_k, either or both (none written: worked out from the star and what stands round it)" },
   "star.slot_of": { shape: "ref", stability: "internal", describes: "the drawn star slot this kept star comes from" },
   "star.spectral_type": { shape: "text", stability: "settled", describes: "MK spectral type as written (G2V)" },
   "star.transfer_rate": { shape: "number", unit: "kg s-1", stability: "settling", describes: "gas it is giving its partner now" },

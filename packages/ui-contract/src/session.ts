@@ -566,7 +566,7 @@ export interface ViewSession {
    * from, then with the shape's `frame` for spin, strength, escape speed and berths. */
   /** MG1: the system's megastructures worked out, and one tried out where it is not built (kernel `built_forms`), at a
    * date (left out: the system's own present). One tried `instead_of` another is worked out as if that were gone. */
-  builtForms(system: string, tried?: { at: string; form: import("./built-forms.ts").FormAsk; instead_of?: string } | null, at_s?: bigint): Promise<{ ok: true; forms: import("./built-forms.ts").FormHere[]; tried?: import("./built-forms.ts").BuiltForm } | { ok: false; code: string; message: string }>;
+  builtForms(system: string, tried?: { at: string; form: import("./built-forms.ts").FormAsk; instead_of?: string } | null, at_s?: bigint): Promise<{ ok: true; forms: import("./built-forms.ts").FormHere[]; tried?: import("./built-forms.ts").BuiltForm; afar?: import("./built-forms.ts").StarAfar[] } | { ok: false; code: string; message: string }>;
   /** MG1: the mirror or shade that makes a world this warm, K, or why none can (kernel `warm_to`). */
   warmTo(ask: { world: string; t_k: number; instead_of?: string; form?: import("./built-forms.ts").FormAsk }): Promise<{ ok: true; warmed: import("./built-forms.ts").WarmedTo } | { ok: false; code: string; message: string }>;
   stationSums(ask: import("./station-sums.ts").StationSumsAsk): Promise<{ ok: true; sums: import("./station-sums.ts").StationSums } | { ok: false; code: string; message: string }>;
@@ -2499,11 +2499,20 @@ export class Session implements ViewSession {
     return r.type === "ship_sums_are" ? { ok: true, sums: (r as unknown as { sums: import("./ship-sums.ts").ShipSums }).sums } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
+  /** How each system's stars were last seen from afar, as built_forms said it. */
+  readonly #afar = new Map<string, string>();
+
   async builtForms(system: string, tried?: { at: string; form: import("./built-forms.ts").FormAsk; instead_of?: string } | null, at_s?: bigint): ReturnType<ViewSession["builtForms"]> {
     const r = await this.#call({ op: "built_forms", system, ...(tried ? { try_at: tried.at, try_form: tried.form, ...(tried.instead_of ? { instead_of: tried.instead_of } : {}) } : {}), ...(at_s !== undefined ? { at_s } : {}) } as unknown as Json);
     if (r.type !== "built_forms_are") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
-    const a = r as unknown as { forms: import("./built-forms.ts").FormHere[]; tried?: import("./built-forms.ts").BuiltForm };
-    return { ok: true, forms: a.forms, ...(a.tried ? { tried: a.tried } : {}) };
+    const a = r as unknown as { forms: import("./built-forms.ts").FormHere[]; tried?: import("./built-forms.ts").BuiltForm; afar?: import("./built-forms.ts").StarAfar[] };
+    // A star seen another way from other systems is in every kept sky as it was.
+    const looks = JSON.stringify(a.afar ?? null);
+    if (!tried && looks !== (this.#afar.get(system) ?? "null")) {
+      this.#afar.set(system, looks);
+      skyStore.clear();
+    }
+    return { ok: true, forms: a.forms, ...(a.tried ? { tried: a.tried } : {}), ...(a.afar ? { afar: a.afar } : {}) };
   }
 
   async warmTo(ask: { world: string; t_k: number; instead_of?: string; form?: import("./built-forms.ts").FormAsk }): ReturnType<ViewSession["warmTo"]> {

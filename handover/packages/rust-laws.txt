@@ -577,7 +577,7 @@ crates/sse-cosmos/src/rings.rs plumbing 1 grew 2026-12-28: an implicit step of d
 crates/sse-cosmos/src/scenario.rs plumbing 1 grew 2026-12-28: reads a table once
 crates/sse-cosmos/src/sky.rs plumbing 1 grew 2026-12-27: turns a place back by a speed over a radius times a time; the laws are blocks
 crates/sse-cosmos/src/star_tree.rs plumbing 3 grew 2026-12-28: a sum over the ages
-crates/sse-cosmos/src/stars.rs plumbing 9 grew 2026-12-28: how far and how long since the frame in force began, and the kept rows of a star an engine draws down; a column by each layer's share; the laws are blocks
+crates/sse-cosmos/src/stars.rs plumbing 10 grew 2026-12-30: what a structure's own flow says it keeps and lets out, laid over its star's light, its warmth carried to a brighter or fainter date by the fourth root (fudge MG1-far-warmth-carried); how far and how long since the frame in force began, and the kept rows of a star an engine draws down; a column by each layer's share; the laws are blocks
 crates/sse-cosmos/src/strands.rs plumbing 8
 crates/sse-cosmos/src/supply.rs plumbing 14 grew 2026-12-28: marches the feeding laws along the grid, cuts the way in even steps, and reads the grid both ways; the laws are blocks
 crates/sse-cosmos/src/tail_dwarfs.rs plumbing 8

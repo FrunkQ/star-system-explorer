@@ -5,6 +5,7 @@
 <script lang="ts">
   import { KnownTo } from "../../../chart-grammar/src/index.ts";
   import { knownAt, withdrawBodies, type FormHere, type IntentResult, type KnownChange, type KnownTo as KnownRead, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
+  import FromAfar from "./FromAfar.svelte";
   import FormMaker from "./FormMaker.svelte";
   import FormSays from "./FormSays.svelte";
 
@@ -48,6 +49,7 @@
     <FormMaker {session} {workspace} at={form.host} label={host} {on} standing={form} onadded={() => (changing = false)} />
   {:else}
     <FormSays {form} {workspace} thing={form.address} />
+    {#if on === "star" && session.seat.authority === "gm"}<FromAfar {session} {workspace} {form} star={host} />{/if}
   {/if}
   {#if gm}
     <div class="row">

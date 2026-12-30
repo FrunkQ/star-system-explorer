@@ -8637,10 +8637,16 @@ pub enum Response {
     /// docks?: [{id, name, at_m, along_m_s, felt_m_s2, low_m, high_m?, then}],
     /// chains, stopped?, worlds: [{address, label, takes, adds, glows,
     /// without_k, with_k}]}`, those that stand with what was set on them
-    /// (`kept`), and the one tried.
+    /// (`kept`), and the one tried. `afar` is how each star with one all round
+    /// it, or with a look said outright, is seen from other systems, beside
+    /// the star's own: `[{star, luminosity_w, temperature_k,
+    /// own_luminosity_w, own_temperature_k}]`.
     BuiltFormsAre {
         #[ts(type = "unknown[]")]
         forms: Vec<serde_json::Value>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "unknown[]")]
+        afar: Option<Vec<serde_json::Value>>,
         #[serde(skip_serializing_if = "Option::is_none")]
         #[ts(optional, type = "unknown")]
         tried: Option<serde_json::Value>,
