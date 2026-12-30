@@ -619,6 +619,9 @@ the disc's side by one shared strength (Fisher 1953; the idea is Hoffman and Rib
 **What comes out**, in six universes, nothing tuned. Disc 2.70 to 2.78 kpc (2.6 ± 0.5), stars 5.0 to 5.4e10 M☉ (5), 1.5 to 1.8 a year (1.65), gas 1.3 to 1.5e10. The disc leaned
 14 to 46° ten billion years ago and has stood within 2° for the last three. Gaia-Enceladus is torn apart seven billion years ago in all six.
 
+**Recorded answers that moved.** Only what stands in the Milky Way: which star a system is set on and its neighbours, a birthplace's metals, the sky, supernovae, voyages. No other
+galaxy, and no answer about a world itself.
+
 **Limits.**
 - Its gas turns by the spin in its row, so its disc keeps its measured size; only its direction comes from what fell in. Left to the companions alone the disc would be 3.2 to 4.1 kpc,
   usual for its mass (fudge `GH7-size-as-measured`).
@@ -626,6 +629,7 @@ the disc's side by one shared strength (Fisher 1953; the idea is Hoffman and Rib
 - The disc swings by 14 ± 2 degrees a billion years now (Thomas et al. 2026, a preprint). Ours has moved about 1 in the last half billion. The pull of the Large Cloud on the disc is counted;
   the dark halo it drags out of shape is not, which I suspect is the rest (fudge `GH7-disc-swings-too-little`).
 - Gaia-Enceladus takes two billion years to be torn apart. Its debris is usually dated at 8 to 11 billion years ago.
+- The Large Cloud's halo counts as part of the Milky Way's from the day it falls in, as for every companion, so the Milky Way's dark matter reads 1.0e12 M☉, not 0.9.
 - Helmi's galaxy lives on in two of the six and Sequoia in one: how round they came in is drawn.
 
 ## Found on the way, owed
