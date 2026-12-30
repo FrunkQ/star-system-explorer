@@ -137,19 +137,21 @@
 <section class="ride" aria-label="Riding the route of {name}" data-ride={route.ship} data-ride-t={sayNumber(t, 3, { decimals: 2 })} data-ride-at={frame ? Math.round(frame.at_s) : ""} data-ride-stop={stopNo ?? ""} data-ride-stops={plan?.stops.length ?? ""} data-ride-done={done ? "" : undefined}>
   <nav class="line" aria-label="Where the ride is">
     <span class="what">{name}</span>
-    <span class="track" role="progressbar" aria-label="Along the route" aria-valuemin="0" aria-valuemax="100" aria-valuenow={frame ? Math.round(frame.along * 100) : 0}>
-      {#if plan}
-        {#each plan.events as e}<span class="tick" style:left={tickAt(e.at_s)} title={stopCaption({ events: [e] }, "captions")} data-ride-event={e.kind}></span>{/each}
-        <span class="now" style:left={frame ? `${frame.along * 100}%` : "0%"}></span>
-      {/if}
-    </span>
+    <div class="way">
+      {#if failed}<p class="said" role="status" data-ride-failed>{failed}</p>{:else if caption}<p class="said" role="status" data-ride-caption>{caption}</p>{/if}
+      {#if undrawn}<p class="said" role="status" data-ride-undrawn>Not drawn here: the log tells this stretch in words.</p>{/if}
+      <span class="track" role="progressbar" aria-label="Along the route" aria-valuemin="0" aria-valuemax="100" aria-valuenow={frame ? Math.round(frame.along * 100) : 0}>
+        {#if plan}
+          {#each plan.events as e}<span class="tick" style:left={tickAt(e.at_s)} title={stopCaption({ events: [e] }, "captions")} data-ride-event={e.kind}></span>{/each}
+          <span class="now" style:left={frame ? `${frame.along * 100}%` : "0%"}></span>
+        {/if}
+      </span>
+    </div>
     <span class="date" data-ride-date>{frame ? dateWords(frame.at_s) : failed ? "" : "Reading the route…"}</span>
     <button type="button" class="quiet" onclick={backUp} disabled={!plan} data-ride-back>Back up</button>
     <button type="button" class="go" onclick={goOn} disabled={!plan} data-ride-go>{!plan ? "Reading…" : done ? "Again" : atStop ? (t === 0 ? "Ride" : "Go on") : playing ? "Riding…" : "Go on"}</button>
     <button type="button" class="quiet" onclick={onclose} aria-label="Leave the ride" data-ride-leave>Leave</button>
   </nav>
-  {#if failed}<p class="said" role="status" data-ride-failed>{failed}</p>{:else if caption}<p class="said" role="status" data-ride-caption>{caption}</p>{/if}
-  {#if undrawn}<p class="said" role="status" data-ride-undrawn>Not drawn here: the log tells this stretch in words.</p>{/if}
 </section>
 
 <style>
@@ -162,12 +164,9 @@
     color: var(--sse-ink);
     pointer-events: none;
   }
-  .line,
-  .said {
+  .line {
     pointer-events: auto;
     background: var(--sse-ground);
-  }
-  .line {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -178,10 +177,14 @@
   .what {
     font-weight: 600;
   }
-  .track {
-    position: relative;
+  /* What is said stands in the band, over the line: a box under it lay on the view's own buttons. */
+  .way {
     flex: 1;
     min-width: 160px;
+  }
+  .track {
+    display: block;
+    position: relative;
     height: 18px;
     border-bottom: 2px solid var(--sse-ink-muted, var(--sse-ink));
   }
@@ -227,10 +230,8 @@
     opacity: 0.6;
   }
   .said {
-    display: inline-block;
-    margin: 8px 12px;
-    padding: 6px 10px;
-    border: 1px solid var(--sse-rule);
-    max-width: 60ch;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.25;
   }
 </style>
