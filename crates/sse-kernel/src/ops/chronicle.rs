@@ -137,8 +137,13 @@ impl Kernel {
 
     pub(crate) fn branch_set(
         &mut self,
-        args::BranchSet { branch, edit }: args::BranchSet,
+        args::BranchSet { branch, mut edit }: args::BranchSet,
     ) -> Result<Response, Response> {
+        edit.occurred_at_s = self.edit_holds_from(
+            &[(&edit.address, &edit.field)],
+            edit.occurred_at_s,
+            Some(&branch),
+        );
         let facts = self.facts();
         let u = self.universe()?;
         let b = *u

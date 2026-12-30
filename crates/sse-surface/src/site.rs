@@ -134,8 +134,9 @@ pub fn site_over(
     // below the sea's level on dry land stays dry.
     let here = from_lat_lon(lat_deg, lon_deg);
     let own = heights.borrow_mut().at(here);
-    let liquid_level = if own < 0.0 {
-        Some(0.0)
+    let sea = a.sea_stands_m(here, a.octaves_at(level));
+    let liquid_level = if own < sea {
+        Some(sea)
     } else {
         a.lake_over(here, own)
     }

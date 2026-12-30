@@ -3,8 +3,8 @@
 // Every diagram shows the same two switches at the top of the stage: View style (Chart, 3D, True, Wireframe) and Seen
 // from (Above, Tilted, Edge-on, Free). What a view cannot do stays listed, disabled, with its reason. On the system
 // chart, Tilted turns the flat chart into 3D; dragging switches to Free and the hint says how Free is worked; the
-// choice is kept on the device. The galaxy chart follows it in 3D; Galaxies nearby, flat for now, shows Chart seen
-// from above with the rest disabled.
+// choice is kept on the device. The galaxy chart and Galaxies nearby follow it on the frame's chips; Halo cells, a
+// flat page, shows Chart seen from above with the rest disabled.
 // On a phone the controls sit over the chart with nothing off the side. Choosing writes nothing.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
@@ -81,7 +81,7 @@ try {
     assert.equal(await bar.locator("[data-sensor-open]").evaluate((e) => e === document.activeElement), true, "Escape gives the keyboard back to the sensor");
     await bar.locator("[data-bar-hud]").click();
     assert.equal(await gm.locator("[data-hud-fields]").getByRole("group", { name: "HUD", exact: true }).count(), 1);
-    assert.deepEqual((await gm.locator("[data-hud-fields] [data-hud-element]").evaluateAll((x) => x.map((e) => e.dataset.hudElement))).slice(0, 2), ["names", "orbits"]);
+    assert.deepEqual((await gm.locator("[data-hud-fields] [data-hud-element]").evaluateAll((x) => x.map((e) => e.dataset.hudElement))).slice(0, 3), ["names", "scale", "orbits"]);
     await shot(gm, "cb1-hud-box");
     await gm.keyboard.press("Escape");
     // The shutter keeps a postcard and the view stays in front (it no longer jumps to the wall).
@@ -124,17 +124,36 @@ try {
   assert.equal(await again.locator(".viewbar [data-view-controls]").getAttribute("data-seen"), "edge");
   await again.close();
 
-  // The galaxy chart (V9t) follows the same choice: 3D, edge-on, the disc turned.
+  // The galaxy chart (V9t) follows the same choice: 3D, edge-on, the disc turned. Above a system the controls are the one
+  // frame's chips under the picture (UF1), each opening its options, with the same words and reasons.
+  const chips = gm.locator("[data-frame-chips]");
+  const tray = async (part) => {
+    await chips.locator(`[data-frame-chip="${part}"]`).click();
+    const g = gm.locator("[data-chip-tray]").getByRole("group", { name: part, exact: true });
+    await g.waitFor();
+    return g;
+  };
   await go(gm, "galaxy");
   await gm.locator(".gal").waitFor({ timeout: 30000 });
-  assert.equal(await vc.getAttribute("data-style"), "3d");
-  assert.equal(await vc.getAttribute("data-seen"), "edge");
+  assert.equal(await gm.locator(".viewbar").count(), 0, "one set of controls, not two");
+  assert.equal(await chips.getAttribute("data-style"), "3d");
+  assert.equal(await chips.getAttribute("data-seen"), "edge");
   await gm.locator("[data-galaxy-3d][data-seen='edge']").waitFor({ timeout: 20000 });
+  assert.deepEqual(await (await tray("View style")).locator("button").allInnerTexts(), ["Chart", "3D", "True", "Wireframe"]);
+  await gm.keyboard.press("Escape");
+  assert.deepEqual(await (await tray("Seen from")).locator("button").allInnerTexts(), ["Above", "Tilted", "Edge-on", "Free"]);
+  await gm.keyboard.press("Escape");
   await more(gm, /Night chart/);
   await shot(gm, "rule12-galaxy-night");
-  // Galaxies nearby is flat for now: Chart from above, everything else listed and disabled, the choice untouched.
+  // Galaxies nearby turns its chart in space (18.10), so it has no 3D of its own and keeps the way it is seen from.
   await go(gm, "cluster");
-  await gm.locator(".viewbar [data-view-controls]").waitFor();
+  await gm.waitForFunction(() => document.querySelector("[data-frame-chips]")?.getAttribute("data-style") === "chart", null, { timeout: 30000 });
+  assert.equal(await chips.getAttribute("data-seen"), "edge");
+  assert.deepEqual(await (await tray("View style")).locator("button").allInnerTexts(), ["Chart", "True", "Wireframe"]);
+  await gm.keyboard.press("Escape");
+  // Its Halo cells page is flat: Chart from above, everything else listed and disabled with its reason, the choice untouched.
+  await go(gm, "cells");
+  await vc.waitFor();
   await gm.waitForFunction(() => document.querySelector(".viewbar [data-view-controls]")?.getAttribute("data-style") === "chart", null, { timeout: 30000 });
   assert.equal(await vc.getAttribute("data-seen"), "above");
   assert.ok(await style.getByRole("button", { name: "3D" }).isDisabled());

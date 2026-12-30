@@ -10,13 +10,13 @@ import type { GalaxyMark } from "../../ui-contract/src/index.ts";
 /** Stand-in shapes for each kind of mark (fudge register, "galaxy-marks.ts SCAR_SHAPES"). Lengths in disc scale
  * lengths unless named otherwise. */
 export const SCAR_SHAPES = {
-  /** The warp starts at this radius and lifts the edge by up to this share of the radius (the Milky Way's outer disc
-   * rises 1 to 3 kpc by 16 kpc, about a tenth). */
-  warp: { start_rd: 3.5, max_rise: 0.15 },
+  /** The warp starts at this radius and lifts the edge by at most this angle (the Milky Way's outer disc rises 1 to 3 kpc
+   * by 16 kpc, about 6 degrees). */
+  warp: { start_rd: 3.5, max_deg: 8.5 },
   /** Ripples: up to 0.3 kpc high (a few hundred parsecs), first wavelength 1.5 scale lengths (several kpc), wound
    * tighter as stars drift out of step: the wavelength halves every `wind_gyr`. */
   ripples: { max_kpc: 0.3, wavelength_rd: 1.5, wind_gyr: 0.5, max_wind: 3 },
-  /** The outer disc tilts against the inner by up to this. */
+  /** The outer disc tilts against the inner by at most this. */
   tilt: { max_deg: 10, from_rd: 3 },
   /** A collisional ring expands at about the Cartwheel's measured 50 to 90 km/s; its width is a share of its radius
    * and its middle is emptied by up to `hole` (Lynds and Toomre 1976; Appleton and Struck-Marcell 1996). */
@@ -49,6 +49,14 @@ function phaseOf(m: GalaxyMark): number {
 
 /** Many weak marks add like chances, so the whole never passes 1: 1 − Π(1 − s). */
 const union = (xs: number[]) => 1 - xs.reduce((a, s) => a * (1 - Math.min(1, Math.max(0, s))), 1);
+
+/** How far a disc bends now, in degrees: the angle the companion tipped it by (the kernel's books, AM3), which its edge
+ * lags behind and makes up as the mark fades, and never more than `most`. */
+function bends(ms: { mark: GalaxyMark; strength: number }[], most: number): { deg: number; phase: number } {
+  const m = ms[0];
+  if (!m || !(m.mark.strength > 0)) return { deg: 0, phase: 0 };
+  return { deg: (Math.min(most, m.mark.shape.deg ?? 0) * m.strength) / m.mark.strength, phase: phaseOf(m.mark) };
+}
 
 /** A disc bends or brightens one way at a time: the strongest live mark of a kind sets its direction and size
  * (older, weaker ones of the same kind have mostly been overwritten by it). */
@@ -99,9 +107,9 @@ export function scarsAt(marks: readonly GalaxyMark[], t_gyr: number, disc_kpc: n
   const of = (kind: string) => live.filter((l) => l.mark.kind === kind);
   const vec = (kind: string) => strongest(of(kind).map((l) => ({ s: l.strength, phase: phaseOf(l.mark) })));
 
-  const w = vec("warp");
-  const tilt = vec("tilt");
   const S = SCAR_SHAPES;
+  const w = bends(of("warp"), S.warp.max_deg);
+  const tilt = bends(of("tilt"), S.tilt.max_deg);
   // Ripples from several passes add, but their sum stays a few hundred parsecs: each takes its share of the union.
   const rip = of("ripples").slice(0, 4);
   const ripSum = rip.reduce((a, l) => a + l.strength, 0);
@@ -129,9 +137,9 @@ export function scarsAt(marks: readonly GalaxyMark[], t_gyr: number, disc_kpc: n
   return {
     t_gyr,
     disc_kpc: rd,
-    warp: { rise: S.warp.max_rise * w.amp, phase: w.phase, start_kpc: S.warp.start_rd * rd },
+    warp: { rise: Math.tan((w.deg * Math.PI) / 180), phase: w.phase, start_kpc: S.warp.start_rd * rd },
     ripples,
-    tilt_deg: S.tilt.max_deg * tilt.amp,
+    tilt_deg: tilt.deg,
     tilt_phase: tilt.phase,
     thick: of("thick_disc")[0]?.strength ?? 0,
     rings,

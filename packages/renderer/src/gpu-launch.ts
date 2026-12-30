@@ -114,9 +114,10 @@ export function createLaunch(paint: LanderPaint): LaunchOnGround {
           });
         const down = s.div(u.len);
         // Torn from its edge in, more the further it has run.
-        // Its last half goes from the edge in, so it ends in rags and not at a line.
-        const ends = smoothstep(0.45, 1, down).mul(fold.mul(0.55).add(0.95));
-        const torn = clamp(core.sub(fold.mul(0.42).add(0.16).mul(smoothstep(0, 0.45, down))).sub(ends), 0, 1.6).mul(smoothstep(0.03, 0.22, core));
+        // Its last two thirds go from the edge in, so it ends in rags and not at a line. Five jets lie over one another in
+        // the middle: counted as more than one full flame there, no tearing would ever reach it.
+        const ends = smoothstep(0.35, 1, down).mul(fold.mul(1.1).add(1.35));
+        const torn = clamp(min(core, 1.7).sub(fold.mul(0.42).add(0.16).mul(smoothstep(0, 0.45, down))).sub(ends), 0, 1.6).mul(smoothstep(0.03, 0.22, core));
         const thin = u.r.div(R);
         const dense = torn.mul(thin.mul(thin)).mul(u.thick).div(u.r).mul(exp(down.mul(down).mul(-2.2))).mul(smoothstep(1, 0.72, down));
         const take = float(1).sub(exp(dense.mul(step).negate()));
@@ -178,7 +179,8 @@ export function createLaunch(paint: LanderPaint): LaunchOnGround {
       const f2 = folds(vec3(c.x.mul(6.3).sub(s.mul(2.3)), c.y.mul(6.3).add(s), roll.mul(1.6).sub(s)));
       const lump = f1.mul(0.24).add(f2.mul(0.13));
       const rr = length(c).add(lump);
-      const body = smoothstep(1, 0.42, rr);
+      // Its lumps reach past its own disc, and must be gone before the square it is drawn on ends.
+      const body = smoothstep(1, 0.42, rr).mul(smoothstep(1, 0.82, length(c)));
       const up = clamp(float(1).sub(dot(c, c)), 0, 1);
       // A ball's own roundness, broken by the same lumps that break its edge.
       const n: N = normalize(vR.mul(c.x.add(f1.mul(0.5)).add(f2.mul(0.35))).add(vO.mul(c.y.add(f1.mul(0.35)).sub(f2.mul(0.5)))).add(vF.mul(up.sqrt().add(0.12))));

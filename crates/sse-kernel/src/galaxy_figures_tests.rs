@@ -8,6 +8,8 @@ use serde_json::{json, Value};
 
 /// A galaxy with a near-equal companion, two discs' tails and small ones too.
 const AT: &str = "u:h2/cell:1.-1.-1/halo:0";
+/// One whose tails gather into small galaxies of their own.
+const GATHERS: &str = "u:h2/cell:1.0.0/halo:0";
 
 fn send(k: &mut Kernel, v: Value) -> Value {
     serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
@@ -61,12 +63,15 @@ fn chart(k: &mut Kernel) -> Value {
 }
 
 fn tails(k: &mut Kernel) -> Value {
-    let r = send(
-        k,
-        json!({"op": "galaxy_tails", "address": AT, "over_msun": 1e8}),
-    );
-    assert_eq!(r["type"], "galaxy_tails_read", "{r}");
-    r["tails"].clone()
+    let of = |at: &str| {
+        let r = send(
+            k,
+            json!({"op": "galaxy_tails", "address": at, "over_msun": 1e8}),
+        );
+        assert_eq!(r["type"], "galaxy_tails_read", "{r}");
+        r["tails"].clone()
+    };
+    json!([AT, GATHERS].map(of))
 }
 
 /// Every named figure, at the top of its usual range, moves what a GM sees of
