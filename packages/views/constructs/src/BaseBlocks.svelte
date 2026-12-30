@@ -7,7 +7,7 @@
   import type { PartsPalette } from "../../../ui-contract/src/index.ts";
   import FloorPlan from "./FloorPlan.svelte";
 
-  let { build, palette, onkeep }: { build: BuildRecipe; palette: PartsPalette; onkeep: (b: BuildRecipe) => Promise<boolean> } = $props();
+  let { build, palette, said = null, onkeep }: { build: BuildRecipe; palette: PartsPalette; said?: string | null; onkeep: (b: BuildRecipe) => Promise<boolean> } = $props();
   const first = $derived(planOfBuild(build, palette));
   let changed = $state.raw<BasePlan | null>(null);
   let busy = $state(false);
@@ -34,11 +34,15 @@
       <button type="button" disabled={!changed || busy} onclick={keep} data-blocks-keep>{busy ? "Keeping…" : "Keep these changes"}</button>
       {#if changed}<button type="button" class="quiet" onclick={() => (changed = null)}>Put it back</button>{/if}
     </div>
+    {#if said && !changed}<p aria-live="polite" data-blocks-said>{said}</p>{/if}
     <FloorPlan {plan} {palette} {style} onchange={(p) => (changed = p)} />
   </section>
 {/if}
 
 <style>
+  p {
+    margin: 0;
+  }
   section {
     display: grid;
     gap: 8px;

@@ -102,3 +102,58 @@ lines and interference; every Wireframe look must work.
 stops, moves; a player's picture follows a pressed view). Every shot looked at in Wireframe, Chart, the green screen and True on
 software GL: project files `sse4/handover-screens/TV11-screens/`. True on a real graphics card is owed.
 Fudge rows: FILM-shake, FILM-craft, FILM-window, WX1-deck.
+
+## A walk goes by how long the key was down (29 Dec 2026)
+
+PR 1474's online run went red at `run-through.e2e.mjs:167`: the table never saw the GM walk. `poseAt` stepped the walker once a drawn frame, the first frame as no time and the rest as at most 0.1 s, so a picture slower than the press (1.5 s there) moved nobody, and any slow picture walked slowly. The camera controller now counts how long each walk key was down (`walked()`), a press between two frames among it, and the walk goes by that: at most a second at once, in steps of a tenth so no wall is stepped over. Shown by holding each frame back 1.7 s: the old build does not move, the new one walks 1.4 m; at ordinary speed 2.1 m in the 1.5 s press, which is 1.4 m/s. How slow the online machine really was is not measured.
+
+Also: a walker put down past the walk's edge (1,900 m) was pulled 127 m back by the first step. Noted, not mended: just after that landing (Mars, off a landmark) the standing place flips between 1,824 and 2,026 m west a few times before it settles.
+
+## Fourth look: a dotted band and bright dots under lightning (30 Dec 2026)
+
+- The band on the ship's screen was the planet's own far ground (`wide-lines`, 1,000 to 3,600 km off), bending away past the horizon and showing through the hills on the RTX 4070. Not once in software drawing, at any size, so the mend is by reasoning and is not proved until the next look on the card. The ground's depth buffer is logarithmic and each shader writes its own depth, so `polygonOffset` and the pull in `vertexNode` do nothing; the depth was also read off the face at its edges, the fault `faceDepth()` already mended for True. Now every ground look reads it on the face, lines carry their pull in it (`pulledDepth`, corner.ts), and lines whose look passes more than 12 km under the world's round are not drawn.
+- The bright dots under lightning, by the horizon: the flash's mesh had the same depth. It reads it on the face too. Same caveat.
+
+## The film's cuts (Alex, 30 Dec 2026)
+
+"enter clouds from outside camera - leave clouds from ground camera", "intercuts to inside and greenscreen", "window view with plasma outside". Then, of the sound: "The onboard sound can be the one continuous piece that holds it all together. Only switching away right at the end when it disappears into the clouds to change the view from the ground and hear those engines fire up from below." So under low cloud `LANDING_FILM` is: outside, window, outside at the hottest, window, chase, ship's screen, outside into the cloud, window in it, ship's screen flying blind in it, then the ground from the mist to the touchdown with no cut. Seen from the ground only when the cloud's base is under 3 km (`low_cloud`), else from above and behind as before: a craft coming out of high cloud is a dot from the ground.
+
+## It slows all the way down
+
+The kernel's samples can stand ten seconds apart, and the page joined them by straight lines, so a craft fell at one steady 35 m/s all through its burn and stopped dead on the pad. The last 3 km are now joined by a curve that keeps the speed each sample states (`slowedAsStated`).
+
+It falls on as it was falling until its engines light, and is slowed only from there (`withLighting`). When they light after the kernel's last sample, nothing said they burned and no flame was drawn. The burn is then worked out from the weight, the slowing left to do and the air's drag, against what the engine can give (`LandingEngine`). The kernel sampling its own burn more finely would do this better; that is a kernel change, not made.
+
+## The same place grows the same wood (30 Dec 2026)
+
+Three runs down to one spot drew 2,807, 2,932 and 2,807 trees, so two takes of one landing need not match. What stood depended on how the eye came there, in three ways: a chunk of trees kept the ground it was first read from, finer or coarser than another run's; the reach of the trees came in when there were too many and went out again only with plenty to spare; and the low plants were not laid again when finer ground came in under them.
+
+Now a chunk is read from the finest level that holds all of it, the reach is worked out from the trees themselves, and once the eye rests everything is laid for exactly that eye. `plants-same-place.test.ts` comes to one spot four ways, with cards to spare and with too few; it fails on the old code. The film script waits for the ground to be laid before each picture (`data-ground-laying`).
+
+Not covered: a tree's sun and its near or far shape while the eye is moving still follow the last few steps, as before.
+
+## A late line moved the ground tools (30 Dec 2026)
+
+PR 1484 went red at `groundworks.e2e.mjs:211`: the dam tool was picked, the ground pressed, and the page said another tool's words. The tools stand over what the landing did to the ground, at the foot of the picture, six pixels under the press. One line more there lifts them, and the press takes the tool then under it. That fits what the page said; the extra line itself was not caught here in four runs. What the landing did now waits until the tools are put away, which also leaves more of the ground in sight.
+
+## Far cloud by day, from above (30 Dec 2026)
+
+A look by day on the PC showed a hard white line along the horizon. Since "thin cloud seen level sends back what its slant does" far cloud is as bright as its long way through makes it, which is right, but it was drawn as if no air stood between it and the eye. `gpu-weather.ts` `deckOn` now puts the air before the deck when the eye is over it (`airTo`, the view tables the ground already uses), and the meter's twin (`ground-weather.ts` `deckMeter`) does the same. `weather-light.e2e.mjs` measures it: far cloud 0.995 before, 0.402 after, where the air's own light is 0.4.
+
+The same pictures showed a step across the sky, high over the horizon, from an eye far up: the dome held the sky at its level row down to 0.6 degrees under level and then jumped to the true one. It is held only at the last row that passes over the ground for the eye's height (`ground-air.ts` `skyRow`).
+
+Seen in software drawing on Samsa VI by day at 62 and 30 km. Not yet seen on the PC's card, nor over thin cloud from low down, where the PC saw the widest band.
+
+## Broken lines on the green screen (30 Dec 2026)
+
+On the held green screen at 4K the ground's lines broke into dots in a valley's floor: the coarser level's flat faces ran on under the finer level's rim at the same height and stood over its lines. They now fall under the rim as True's do (PR 1482's `RIM_FALLS`), by their own wider cell. Seen broken before and whole after in software drawing at one moment of the landing; the PC's card has still to be looked at.
+
+The film script now also waits for the detailed ground after each launch: the flight begins some ten seconds before it is read, and a single look taken straight away showed a landing with no jungle.
+
+## Yellow sparks along the glowing air (30 Dec 2026)
+
+The first moving cut from the PC (RTX 4070, 1,780 pictures) showed what stills had not: yellow dots along the edge of the glowing air, one picture long, in about 40 pictures. The shell's fade was read at the pixel's middle, which at an edge seen side on can lie far off the face, and `exp` out there grows without end. It is read on the face now (`streaming.ts`, `onFace`), for the engines' flames too. `weather-light.e2e.mjs` turns the shell before an eye with four looks a pixel: without the mend its brightest pixel is not even a number, with it 2.2 times the shell's own light. To be seen in motion on the card before the final takes.
+
+## Three seconds less grey before the engines (30 Dec 2026)
+
+In the first moving cut the ground camera watched her come out of the mist well, and then fall for four seconds more with nothing changing before the engines lit. The ground shot is now two shots from one camera, joined with no cut to see: "mist" to 450 m in 3.5 s (it took about 5), and "down" from there in 10.5 s (about 12). With every shot in, the film is 57 seconds rather than 60, and the film script says so (`--flight-s 57`); the app still plays any landing in 60 unless told otherwise. Worked out from the first cut's figures, not yet filmed.

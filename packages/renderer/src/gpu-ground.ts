@@ -33,6 +33,8 @@ import { createStandingGpu, type StandingMesh } from "./gpu-standing.ts";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
 
+/** How far the cell of a level that runs on under the finer one's rim falls, as a share of that cell. */
+const RIM_FALLS = 0.15;
 /**
  * Ground steeper than this (the up part of its normal, cos 53 degrees: a picture projected from above is stretched
  * 1.7 times down it there) takes its material pictures on the wall itself (fudge register, "Walls take their pictures
@@ -73,6 +75,8 @@ export interface GroundLight {
   wireShows(p: N, n: N, cell_m: N): N;
   /** Where on the page a line's corner is drawn, its ground's normal `n`: a hair before the ground it lies on (vec4, clip space). */
   lineAt(n: N): N;
+  /** And its depth there. */
+  lineDepth(n: N): N;
   /** What fills its faces in the two filled Wireframe looks (vec4), so near ground hides what is behind and under it. */
   faces: Record<"flat" | "flat-lit", () => N>;
   /**
@@ -589,7 +593,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
     ((m.polygonOffset = true), (m.polygonOffsetFactor = -4), (m.polygonOffsetUnits = -8));
     // Filled faces lie a hair behind their own lines instead.
     if (kind === "flat" || kind === "flat-lit") ((m.polygonOffsetFactor = 4), (m.polygonOffsetUnits = 16));
-    if (kind === "true") m.depthNode = faceDepth();
+    if (kind !== "wire") m.depthNode = faceDepth();
     m.positionNode = Fn(() => {
       const k = int(uK);
       const t8 = P(k, 8);
@@ -705,15 +709,21 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       // corners gave a shadow's edge a tooth at every triangle.
       vShade.assign(vec2(atan(best), sky));
       const mid = placeAt(k, vec2(t4.x.add(t4.z).mul(0.5), t4.y.add(t4.w).mul(0.5)));
-      return select(inner, vec3(mid, z), vec3(xy, z));
+      // One cell of it runs on under the finer level's rim, falling away from it. The rim has a corner in the middle of each
+      // of this level's edges, and rounding there left single pixels to neither: dashed pale lines over a lawn, sky seen
+      // through the ground (RTX 4070, 30 Dec 2026). Flat's faces fall too: level with the rim they stood over the finer
+      // level's own lines in a valley's floor, which broke into dots there (the same card, the same day).
+      const past = d.x.greaterThan(t4.x.add(0.5)).and(d.x.lessThan(t4.z.sub(0.5))).and(d.y.greaterThan(t4.y.add(0.5))).and(d.y.lessThan(t4.w.sub(0.5)));
+      const laid = kind === "wire" ? z : z.sub(select(past, s0.mul(uStep).mul(RIM_FALLS), float(0)));
+      return select(inner, vec3(mid, laid), vec3(xy, laid));
     })();
-    if (kind === "wire") m.vertexNode = light.lineAt(vNormal);
+    if (kind === "wire") ((m.vertexNode = light.lineAt(vNormal)), (m.depthNode = light.lineDepth(vNormal)));
     m.colorNode = Fn(() => {
       const k = int(uK);
       const t4 = P(k, 4);
       const d = vDelta;
       // Faces with fewer cells run on a little under the finer level's rim, whose cells need not end where theirs bend.
-      const under: N = kind === "flat" || kind === "flat-lit" ? uStep.sub(1) : float(0);
+      const under: N = kind === "flat" || kind === "flat-lit" ? uStep.sub(1) : float(kind === "true" ? 1 : 0);
       Discard(d.x.greaterThan(t4.x.add(under)).and(d.x.lessThan(t4.z.sub(under))).and(d.y.greaterThan(t4.y.add(under))).and(d.y.lessThan(t4.w.sub(under))));
       // Where a true 3D piece takes the ground away (a cave's opening or mouth), nothing of the height map is drawn.
       const site = vec2(positionWorld.x, positionWorld.y).add(uEyeXY);
@@ -1068,7 +1078,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       params.needsUpdate = true;
       const drawn = finest + 1;
       const rocksDrawn = finest >= 0 ? rocks.place(c, f.eye, f.sun, f.look === "true", f.sun_radius) : 0;
-      const grown = plants.place(c, f.eye, f.sun, f.look === "true" && finest >= 0, f.sun_radius);
+      const grown = plants.place(c, f.eye, f.sun, f.look === "true" && finest >= 0, f.sun_radius, want);
       if (grown.far_m > 0) uCarpet.value.set(CARPET_FROM * grown.far_m, grown.far_m);
       // The rock's ground structure from the kernel's recipe once level 0 is baked (and again when it bakes anew).
       if (c.levels[0]!.filled && standingRefined !== c.levels[0]!.version) {

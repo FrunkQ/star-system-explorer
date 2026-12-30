@@ -7,7 +7,7 @@ import { limbSegments } from "./limb.ts";
 import type { StageLight } from "./lights.ts";
 import { BackSide, DataUtils, HalfFloatType, RepeatWrapping, AmbientLight, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, SrcColorFactor, ZeroFactor, BufferGeometry, DoubleSide, Quaternion, RingGeometry, Color, DataTexture, DirectionalLight, Float32BufferAttribute, FrontSide, Line, LineBasicMaterial, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, type Object3D, OrthographicCamera, PerspectiveCamera, PointLight, Points, RGBAFormat, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
 import { ADDED } from "./added-light.ts";
-import { dotAngle, dotPx, dotSprite, ribbon, setDots } from "./screen-dots.ts";
+import { dotAngle, dotPx, dotSprite, ribbon, roundDots, setDots } from "./screen-dots.ts";
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, PointsNodeMaterial, SpriteNodeMaterial } from "three/webgpu";
 import { attribute, clamp, dot, float, fwidth, length, max, normalize, normalView, positionView, texture as textureNode, sRGBTransferEOTF, uniform, uv as uvNode, vec2, vec3, vec4, vertexColor } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
@@ -313,7 +313,8 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
   // The sky's stars: one geometry per sky, its colours rewritten when the pixel's size or the gain changes.
   const starMat = new PointsNodeMaterial({ size: 1, sizeAttenuation: false, ...ADDED, depthWrite: false, transparent: true });
   starMat.positionNode = attribute("dotAt", "vec3");
-  starMat.colorNode = vec4(attribute("light", "vec3"), 1);
+  const starDot = roundDots(starMat);
+  starMat.colorNode = vec4(attribute("light", "vec3").mul(starDot.fall), 1);
   const starPoints = dotSprite({ dotAt: new Float32Array(3), light: new Float32Array(3) }, starMat);
   starPoints.renderOrder = -1;
   let starSig = "";
@@ -485,7 +486,6 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     const size = had && had >= want / 2 && had <= want * 2 ? had : want;
     bakedSize.set(it.surface.key, size);
     const b = baker.get(it.surface.key, c, size, c.radius_m);
-    baker.trim(BAKE_BUDGET[ladderTier]);
     b.setStack(it.surface.texture.stack ?? null);
     // Shadows and the glint (gpu-shade.ts): the bake's colour cube carries where the ground is liquid in its alpha.
     if (!worn.has(b.material)) {
@@ -1056,6 +1056,9 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           scene.add(r);
         }
       }
+      // Once a frame, when every world in it has asked for its own: trimmed as each one asked, a small world threw out
+      // the large one drawn beside it, which was then made again, 400 MB, every frame.
+      baker.trim(BAKE_BUDGET[ladderTier]);
       for (const ring of o.rings) {
         const line = wide ? new Mesh(ribbon(ring.points, wide, o.ortho ? o.forward : undefined), ribbonMat(ring.colour, ring.over, ring.opacity ?? 1)) : new Line(thin(ring.points), lineMat(ring.colour, ring.over, ring.opacity ?? 1));
         line.userData.dots = true;
@@ -1157,7 +1160,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       if (o.stars && !o.ortho) {
         // One drawn pixel's angle: drawn smaller than the view (the tier's render scale), each spans more sky.
         // Drawn at more pixels a point of the page, a star stays that point across and as bright.
-        starMat.size = dot_px;
+        starDot.size(dot_px);
         const pixel = dotAngle(o.fovY / Math.max(1, o.height), o.ratio ?? 1, Math.max(0.25, Math.min(1, o.finish?.render_scale ?? 1)));
         const k = (Math.PI / (pixel * pixel)) * (o.stars.gain ?? 1);
         const sig = `${o.stars.key}|${k}|${o.stars.version ?? ""}`;

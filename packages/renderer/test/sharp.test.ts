@@ -43,6 +43,9 @@ test("the sharpest ratio is the screen's own, at most 2, never under 1, and with
   assert.equal(sharpest(1280, 720, 1.5, "webgpu"), 1.5);
   assert.equal(sharpest(390, 844, 3, "webgl2"), 2);
   assert.equal(sharpest(1280, 720, 0.8, "webgpu"), 1, "a page zoomed out is drawn as it was");
+  assert.equal(sharpest(960, 540, 4, "webgpu", true), 4, "a film of a small page fills a 4K picture");
+  assert.equal(sharpest(960, 540, 4, "webgpu"), 2, "and only a film does");
+  assert.equal(sharpest(1920, 1080, 4, "webgpu", true), 2, "never a larger picture than 4K");
   assert.equal(sharpest(1280, 720, Number.NaN, "webgpu"), 1);
   const r = sharpest(2560, 1440, 2, "webgpu");
   assert.ok(Math.abs(2560 * 1440 * r * r - MOST_PIXELS.webgpu) < 1);
