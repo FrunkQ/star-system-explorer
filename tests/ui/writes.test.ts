@@ -15,7 +15,7 @@ import { nodeKernel } from "../../packages/ui-contract/test/node-kernel.ts";
 
 const root = new URL("../../", import.meta.url);
 const text = (p: string) => readFileSync(new URL(p, root), "utf8");
-const packs = [JSON.parse(text("packs/base-physics/pack.json")), JSON.parse(text("packs/base-time/pack.json"))];
+const packs = [JSON.parse(text("packs/base-physics/pack.json")), JSON.parse(text("packs/base-time/pack.json")), JSON.parse(text("packages/shell/src/documents/kestrel.player-data.pack.json"))];
 const universe = { id: "kestrel", seed: "k" };
 async function until(f: () => boolean, what: string, ms = 30000) {
   for (let i = 0; i < ms / 20; i++) {

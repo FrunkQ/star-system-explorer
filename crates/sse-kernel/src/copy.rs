@@ -192,6 +192,8 @@ const MOTION: [&str; 14] = [
 /// tells of any ship to whoever knows it is there, whoever set it. Nothing of
 /// it goes for the time it is held to something they do not know of.
 const CRAFT: [&str; 3] = ["mount.", "construct.heading", BROKEN];
+/// What the GM says grows on a world: the picture of its ground shows it.
+const PLANTS: &str = "life.plants.";
 const MOUNTED_ON: &str = "mount.on";
 
 /// The things `of` a world a picture of it or its place needs: itself, what
@@ -598,8 +600,10 @@ impl Kernel {
                 }
                 if picture {
                     // As the universe made it. A thing the GM made has only
-                    // the facts they gave it.
-                    if born_grown.contains(a) {
+                    // the facts they gave it, and what grows round those the
+                    // GM has put on a world is in front of their eyes.
+                    let stood_on = whose.grounds.contains(a) && f.starts_with(PLANTS);
+                    if born_grown.contains(a) && !stood_on {
                         life.retain(|(_, i, _)| grown(order[*i]));
                     }
                 }

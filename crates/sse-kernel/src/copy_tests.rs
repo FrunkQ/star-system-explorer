@@ -388,18 +388,9 @@ fn ships_and_orbits_on_a_copy_are_those_the_gm_tells() {
     knows(&mut k, CREW, &mars, "gm_only");
     let t = crate::clock::present_s();
     for who in [CREW, SPIES] {
-        let before = std::time::Instant::now();
         let r = made(&mut k, json!({"audience":who,"grounds":[earth]}));
-        println!(
-            "{who}: {} parts, {} bytes, {:?}",
-            r["parts"],
-            r["copy"].to_string().len(),
-            before.elapsed()
-        );
         let mut p = sol_screen();
-        let before = std::time::Instant::now();
         take(&mut p, &r["copy"]);
-        println!("taken in {:?}", before.elapsed());
         assert_eq!(
             differ(&scene(&mut p, who, SOL), &scene(&mut k, who, SOL)),
             None
@@ -468,6 +459,42 @@ fn a_course_to_a_secret_world_is_told_without_its_end() {
         assert_eq!(a["burn"].is_object(), at < t + 6000, "{a}");
         assert!(close(&a["burn"], &b["burn"]), "{at}: {a}\n is not \n{b}");
     }
+}
+
+/// A world known of but never scanned has no orbit a screen could fly to: a
+/// ship bound for it is still said to be bound for it by name.
+#[test]
+fn a_course_to_a_world_not_yet_measured_is_told_by_its_name() {
+    let (mut k, _) = table();
+    let mars = world(&mut k, "Mars");
+    const TUG: &str = "u:home/sys:sol/ship:tug";
+    let t = crate::clock::present_s();
+    done(
+        &mut k,
+        json!({"op":"set_authored_batch","occurred_at_s":t,"edits":[
+            {"address":TUG,"field":"name","value":"Tug"},
+            {"address":TUG,"field":"construct.mass","value":1.1e5}]}),
+        "authored",
+    );
+    knows(&mut k, CREW, TUG, "known");
+    done(
+        &mut k,
+        json!({"op":"log_flight","construct":TUG,"at_s":t,"piece":{"from_s":t,"to_s":t+900_000,"mark":"authored",
+            "state":{"kind":"course","course":{"kind":"two_burns","from_m":[1.5e11,0.0,0.0],"v_m_s":[0.0,29800.0,0.0],
+                "first_m_s2":[0.0,9.8,0.0],"second_m_s2":[0.0,-9.8,0.0],"burn_s":6000.0,"to":mars}}}}),
+        "flight_logged",
+    );
+    let r = made(&mut k, json!({"audience":CREW}));
+    let mut p = sol_screen();
+    take(&mut p, &r["copy"]);
+    let q = json!({"op":"ships_at","system":SOL,"audience":CREW,"at_s":t + 3000});
+    let words = |k: &mut Kernel| {
+        let r = done(k, q.clone(), "ships_are");
+        let mut s = r["ships"].as_array().unwrap().iter();
+        s.find(|s| s["construct"] == TUG).unwrap()["words"].clone()
+    };
+    assert_eq!(words(&mut p), "under thrust on its way to Mars");
+    assert_eq!(words(&mut p), words(&mut k));
 }
 
 /// What a chain of the campaign's own sets: told as the plain value it is,
@@ -601,6 +628,29 @@ fn only_the_campaign_s_date_and_the_tags_they_are_told_of_go() {
     );
 }
 
+/// What the GM says grows on a world is seen by those standing on it, and is
+/// no word of theirs before. Anything else they set there stays as it was.
+#[test]
+fn what_the_gm_grows_on_a_world_is_seen_by_those_on_it() {
+    let (mut k, earth) = table();
+    done(
+        &mut k,
+        json!({"op":"set_authored_batch","occurred_at_s":crate::clock::present_s(),"edits":[
+            {"address":earth,"field":"life.plants.growth","value":"jungle"},
+            {"address":earth,"field":"body.albedo","value":0.123456}]}),
+        "authored",
+    );
+    let secret = 0.123_456_f64.to_be_bytes();
+    for (grounds, seen) in [(json!([]), false), (json!([earth]), true)] {
+        let r = made(&mut k, json!({"audience":CREW,"grounds":grounds}));
+        assert_eq!(readable(&r["copy"]).contains("jungle"), seen, "{grounds}");
+        for p in r["copy"]["put"].as_array().unwrap() {
+            let bytes = crate::adopt::unhex(p.as_str().unwrap()).unwrap();
+            assert!(!bytes.windows(8).any(|w| w == secret), "{p}");
+        }
+    }
+}
+
 /// With no data views nothing can be told: the copy is empty, and opens.
 #[test]
 fn a_campaign_with_no_data_views_tells_players_nothing() {
@@ -625,6 +675,7 @@ fn a_campaign_with_no_data_views_tells_players_nothing() {
 /// open: what one copy costs. Printed, never held to a figure.
 #[test]
 #[ignore = "a timing, run by hand in release"]
+#[allow(clippy::disallowed_methods)] // a timing on this machine, not a kernel
 fn the_copy_timed() {
     let (mut k, _) = table();
     let worlds: Vec<String> = scene(&mut k, "gm", SOL)["subjects"]

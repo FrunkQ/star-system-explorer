@@ -178,6 +178,12 @@ fn from_system(
                 motion: None,
             })
         })
+        .collect::<Vec<NavBody>>();
+    // A world with no orbit to fly to (one whose figures are not known here) still goes by its name.
+    let unplaced = view
+        .iter()
+        .filter(|v| !bodies.iter().any(|b| b.address == v.address.to_string()))
+        .filter_map(|v| Some((v.address.to_string(), v.text("name")?.to_string())))
         .collect();
     let now_s = crate::adopt::present_of(&spec) as f64;
     let t_read = (w.at_s != i64::MAX).then_some(w.at_s as f64);
@@ -201,7 +207,7 @@ fn from_system(
                 a_out_au: d.a_out_au,
             })
             .collect(),
-        system_names: Default::default(),
+        system_names: unplaced,
         moons: None,
     };
     one_ephemeris(&mut sys, &w.facts, system, Some(seed));

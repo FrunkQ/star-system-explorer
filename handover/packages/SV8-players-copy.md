@@ -38,7 +38,8 @@ record stays with the GM (test: `a_new_kind_of_fact_or_record_is_kept_back`).
 - How each thing is shown (the data view, a rounded value's words, "not yet scanned") goes as a row, since a player's kernel
   can't work it out from facts it was never sent.
 - The physical facts of a world whose ground is open to them (the landing they are sent), or whose face is, go unseen, as
-  the universe made them: never a value the GM set and has not told. Hidden diggings show the natural ground.
+  the universe made them: never a value the GM set and has not told. Hidden diggings show the natural ground. The one
+  exception is what the GM says grows there: players put on a world see its plants, so they are sent then.
 - Of what the campaign says of itself, its date and its calendars. A tag the GM made up goes with the first thing they are
   told has it.
 - A world's face is drawn only for those who know all it shows. The GM's kernel says which (`faces`), as the screen can no
@@ -90,3 +91,8 @@ The sector's second is the kernel's, and a press that lands inside it waits for 
 - `tests/contract/areas/players-copy.json`: a hidden moon, absent from the bytes until it is revealed.
 - `tests/ui/permission-room.test.ts`, `placed-secret.test.ts` and `placed-secret.e2e.mjs` read every message whole, packed
   parts opened. `players-packs.test.ts`, `players-see.test.ts`: packs and the party's ship.
+
+Found by the browser tests, 30 Dec: a screen was told to look before the change it was to look at had been copied (a
+world's new plants never showed). The word to look now waits for any copy still being made. And a ship bound for a world
+the table has not scanned was "on its way to" an address: such a world has no orbit on a player's machine, so the
+flight words took no name from it. A world with no orbit now goes by its name.

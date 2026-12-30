@@ -209,9 +209,9 @@ test("a player that diverges asks for a snapshot and is given it whole again", a
   try {
     const room = memoryRoom();
     const gk = kernel();
-    const gm = await Session.open(gk.client, gmSeat(), universe, [base], gk.scratch);
+    const gm = await Session.open(gk.client, gmSeat(), universe, [base, playerData], gk.scratch);
     const version = await gm.kernelVersion();
-    const host = await plainHost(gm, room.hub("gm"), [base]);
+    const host = await plainHost(gm, room.hub("gm"), [base, playerData]);
     const open = async (m: Manifest) => {
       const k = kernel();
       return Session.open(k.client, tableSeat(), m.universe, m.packs, k.scratch);

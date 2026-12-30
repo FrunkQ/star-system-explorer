@@ -2406,7 +2406,7 @@ impl crate::Kernel {
         let u = self.universe()?;
         let w = crate::NavAsk::need(Some(&mut *u), fixture, nav, system, None)?;
         let mut s = crate::nav::flight_system(w.source(Some(u), &[], false))?;
-        s.system_names = system_names(u);
+        s.system_names.extend(system_names(u));
         let key = match &w {
             crate::NavAsk::Fixture(f) => Some(format!("fixture:{f}")),
             crate::NavAsk::Inline(_) => None,

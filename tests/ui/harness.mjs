@@ -128,19 +128,20 @@ export async function beatsOf(gm) {
     w.__beats = [];
     const post = BroadcastChannel.prototype.postMessage;
     BroadcastChannel.prototype.postMessage = function (m) {
-      if (m?.t === "beat") w.__beats.push({ at: Date.now(), hash: m.state_hash });
+      if (m?.t === "beat") w.__beats.push(m.state_hash);
       return post.call(this, m);
     };
   });
   return async (...players) => {
-    // A change is on its way within a second: a beat from after that speaks of it.
-    const from = Date.now() + 1000;
-    await gm.waitForFunction((t) => /** @type {any} */ (window).__beats.some((b) => b.at > t), from, { timeout: 20000 });
+    // A change is on its way within a second: a beat from after that speaks of it. (Counted: a page's clock may be pinned.)
+    await new Promise((r) => setTimeout(r, 1000));
+    const from = await gm.evaluate(() => /** @type {any} */ (window).__beats.length);
+    await gm.waitForFunction((n) => /** @type {any} */ (window).__beats.length > n, from, { timeout: 60000, polling: 500 });
     for (const p of players) {
       let is = "";
       for (let i = 0; i < 80; i++) {
         is = (await p.getAttribute("footer[data-state-hash]", "data-state-hash")) ?? "";
-        const sent = await gm.evaluate((t) => /** @type {any} */ (window).__beats.filter((b) => b.at > t).map((b) => b.hash), from);
+        const sent = await gm.evaluate((n) => /** @type {any} */ (window).__beats.slice(n), from);
         if (sent.includes(is)) break;
         if (i === 79) throw new Error(`a player's screen is at ${is}; the game master's machine sent ${[...new Set(sent)].join(", ")}`);
         await p.waitForTimeout(250);

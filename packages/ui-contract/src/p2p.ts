@@ -690,8 +690,9 @@ export class GmHost {
     if (s.shown) this.#shown = structuredClone(s.shown);
     if (s.party !== undefined) this.#party = s.party === null ? undefined : structuredClone(s.party);
     for (const [peer, p] of this.#players) {
-      // A world's ground opens to a screen with the landing it is shown: its copy goes first, then the word to look.
-      if (p.copy && !same(p.copy.whose, this.#whose(p))) p.waits = true;
+      // The word to look never goes before what it speaks of: a change still being copied, or the ground of a world
+      // a screen is shown a landing on.
+      if (p.copy && (this.#due !== undefined || this.#making || !same(p.copy.whose, this.#whose(p)))) p.waits = true;
       if (p.waits) this.#copySoon();
       else this.#tell(peer, p);
     }
@@ -746,13 +747,15 @@ export class GmHost {
   // Copies are made one at a time, behind whatever the GM is doing, and changes close together are made one copy.
   #copying: Promise<void> = Promise.resolve();
   #due: ReturnType<typeof setTimeout> | undefined;
+  #making = false;
   #copySoon() {
     if (!this.#hub || !this.#players.size) return;
     this.#due ??= setTimeout(() => {
       this.#due = undefined;
       this.#inTurn(async () => {
         const began = Date.now();
-        await this.#copies();
+        this.#making = true;
+        await this.#copies().finally(() => (this.#making = false));
         this.#took = Date.now() - began;
       });
     }, this.#wait());
