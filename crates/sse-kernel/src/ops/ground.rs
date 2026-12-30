@@ -124,7 +124,11 @@ impl Kernel {
         )
     }
 
-    pub(crate) fn weather(
+    pub(crate) fn weather(&mut self, a: args::Weather) -> Result<Response, Response> {
+        self.on_line(a.branch.clone(), |k| k.weather_here(a))
+    }
+
+    fn weather_here(
         &mut self,
         args::Weather {
             want,
@@ -147,6 +151,7 @@ impl Kernel {
             light_t_k,
             height_m,
             sea,
+            ..
         }: args::Weather,
     ) -> Result<Response, Response> {
         let mut epoch_myr = 0.0;
@@ -215,7 +220,11 @@ impl Kernel {
         Ok(read)
     }
 
-    pub(crate) fn survey_surface(
+    pub(crate) fn survey_surface(&mut self, a: args::SurveySurface) -> Result<Response, Response> {
+        self.on_line(a.branch.clone(), |k| k.survey_surface_here(a))
+    }
+
+    fn survey_surface_here(
         &mut self,
         args::SurveySurface {
             system,
@@ -231,6 +240,7 @@ impl Kernel {
             sea_left,
             air_left,
             steam_pa,
+            ..
         }: args::SurveySurface,
     ) -> Result<Response, Response> {
         let tiles = tiles.unwrap_or_default();
@@ -252,7 +262,11 @@ impl Kernel {
         Ok(Response::SurfaceSurveyed { survey })
     }
 
-    pub(crate) fn survey_caves(
+    pub(crate) fn survey_caves(&mut self, a: args::SurveyCaves) -> Result<Response, Response> {
+        self.on_line(a.branch.clone(), |k| k.survey_caves_here(a))
+    }
+
+    fn survey_caves_here(
         &mut self,
         args::SurveyCaves {
             system,
@@ -264,6 +278,7 @@ impl Kernel {
             lat_deg,
             lon_deg,
             radius_km,
+            ..
         }: args::SurveyCaves,
     ) -> Result<Response, Response> {
         let quick = quick.unwrap_or(false);
@@ -282,6 +297,13 @@ impl Kernel {
 
     pub(crate) fn read_ground_character(
         &mut self,
+        a: args::ReadGroundCharacter,
+    ) -> Result<Response, Response> {
+        self.on_line(a.branch.clone(), |k| k.read_ground_character_here(a))
+    }
+
+    fn read_ground_character_here(
+        &mut self,
         args::ReadGroundCharacter {
             system,
             body,
@@ -293,6 +315,7 @@ impl Kernel {
             packed,
             points,
             site,
+            ..
         }: args::ReadGroundCharacter,
     ) -> Result<Response, Response> {
         let tiles = tiles.unwrap_or_default();
@@ -313,6 +336,13 @@ impl Kernel {
 
     pub(crate) fn read_living_cover(
         &mut self,
+        a: args::ReadLivingCover,
+    ) -> Result<Response, Response> {
+        self.on_line(a.branch.clone(), |k| k.read_living_cover_here(a))
+    }
+
+    fn read_living_cover_here(
+        &mut self,
         args::ReadLivingCover {
             system,
             body,
@@ -326,6 +356,7 @@ impl Kernel {
             sea_left,
             air_left,
             steam_pa,
+            ..
         }: args::ReadLivingCover,
     ) -> Result<Response, Response> {
         let tiles = tiles.unwrap_or_default();
@@ -357,7 +388,11 @@ impl Kernel {
         Ok(Response::LivingRead { living })
     }
 
-    pub(crate) fn surface_frames(
+    pub(crate) fn surface_frames(&mut self, a: args::SurfaceFrames) -> Result<Response, Response> {
+        self.on_line(a.branch.clone(), |k| k.surface_frames_here(a))
+    }
+
+    fn surface_frames_here(
         &mut self,
         args::SurfaceFrames {
             system,
@@ -367,6 +402,7 @@ impl Kernel {
             options,
             detail,
             frames_max,
+            ..
         }: args::SurfaceFrames,
     ) -> Result<Response, Response> {
         let w = self.world_ask(fixture, system, body, at_s)?;
@@ -418,7 +454,11 @@ impl Kernel {
         Ok(Response::DamsRead { dams })
     }
 
-    pub(crate) fn plan_descent(
+    pub(crate) fn plan_descent(&mut self, a: args::PlanDescent) -> Result<Response, Response> {
+        self.on_line(a.branch.clone(), |k| k.plan_descent_here(a))
+    }
+
+    fn plan_descent_here(
         &mut self,
         args::PlanDescent {
             system,
@@ -434,6 +474,7 @@ impl Kernel {
             deck,
             rough,
             blast,
+            ..
         }: args::PlanDescent,
     ) -> Result<Response, Response> {
         let quick = quick.unwrap_or(false);
@@ -457,7 +498,11 @@ impl Kernel {
         Ok(Response::DescentPlanned { descent })
     }
 
-    pub(crate) fn plan_ascent(
+    pub(crate) fn plan_ascent(&mut self, a: args::PlanAscent) -> Result<Response, Response> {
+        self.on_line(a.branch.clone(), |k| k.plan_ascent_here(a))
+    }
+
+    fn plan_ascent_here(
         &mut self,
         args::PlanAscent {
             system,
@@ -472,6 +517,7 @@ impl Kernel {
             heading_deg,
             orbit_m,
             pad_height_m,
+            ..
         }: args::PlanAscent,
     ) -> Result<Response, Response> {
         let w = self.world_ask(fixture, system, body, at_s)?;
@@ -492,7 +538,11 @@ impl Kernel {
         Ok(Response::AscentPlanned { ascent })
     }
 
-    pub(crate) fn plan_hop(
+    pub(crate) fn plan_hop(&mut self, a: args::PlanHop) -> Result<Response, Response> {
+        self.on_line(a.branch.clone(), |k| k.plan_hop_here(a))
+    }
+
+    fn plan_hop_here(
         &mut self,
         args::PlanHop {
             system,
@@ -515,6 +565,7 @@ impl Kernel {
             start,
             reserve,
             back_cargo_kg,
+            ..
         }: args::PlanHop,
     ) -> Result<Response, Response> {
         let to = match (to_lat_deg, to_lon_deg) {
@@ -552,9 +603,13 @@ impl Kernel {
         Ok(Response::HopPlanned { hop })
     }
 
-    pub(crate) fn life_view(
+    pub(crate) fn life_view(&mut self, a: args::LifeView) -> Result<Response, Response> {
+        self.on_line(a.branch.clone(), |k| k.life_view_here(a))
+    }
+
+    fn life_view_here(
         &mut self,
-        args::LifeView { body, fixture }: args::LifeView,
+        args::LifeView { body, fixture, .. }: args::LifeView,
     ) -> Result<Response, Response> {
         Ok(match (body, fixture) {
             (Some(b), None) => {
