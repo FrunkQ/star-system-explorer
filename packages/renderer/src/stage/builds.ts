@@ -37,12 +37,27 @@ interface Insides {
     /** WebGL2 only: takes a linked program into use. */
     _completeCompile?(o: Made, pipeline: object): void;
   };
-  _pipelines: { isReady(o: Made): boolean };
+  _pipelines: {
+    isReady(o: Made): boolean;
+    /** Both are asked only for what nothing draws with any more: a pipeline first, then the programs it was made of. */
+    _releasePipeline?(p: Pipe): void;
+    _releaseProgram?(p: Program): void;
+  };
+}
+interface Program {
+  usedTimes: number;
+}
+interface Pipe extends Program {
+  vertexProgram?: Program;
+  fragmentProgram?: Program;
 }
 interface Made {
   object: Object3D;
   pipeline: object;
 }
+
+/** Pipelines kept that nothing draws with just now; the longest unused goes first. */
+export const KEPT = 24;
 
 const known = new WeakMap<WebGPURenderer, Builds>();
 const NONE: ReadonlySet<Object3D> = new Set();
@@ -98,6 +113,33 @@ export function buildsOf(renderer: WebGPURenderer): Builds {
     inside.backend._completeCompile = (o, pipeline) => {
       if (!letGo.has(pipeline) && inside.backend.get(pipeline).programGPU) complete(o, pipeline);
     };
+  // three.js throws a pipeline away the moment nothing draws with it, and a view that lays its scene again (a texture
+  // arrived, a world's face changed) built the same one again from nothing: a world's own shader each time a 3D view was
+  // opened. Built once, it is kept for the next that asks (three.js finds it by its text).
+  const pipes = inside._pipelines;
+  const dropPipe = pipes._releasePipeline?.bind(pipes);
+  const dropProgram = pipes._releaseProgram?.bind(pipes);
+  if (dropPipe && dropProgram) {
+    const idle = new Set<Pipe>();
+    const madeOf = (p: Pipe) => [p.vertexProgram, p.fragmentProgram].filter((g) => !!g);
+    const held = (g: Program) => [...idle].some((p) => madeOf(p).includes(g));
+    pipes._releasePipeline = (p) => {
+      // A compute pipeline, or one still being built, goes as three.js would have it.
+      if (!p.vertexProgram || building.has(p)) return dropPipe(p);
+      idle.delete(p);
+      idle.add(p);
+      for (const old of idle) {
+        if (idle.size <= KEPT) break;
+        idle.delete(old);
+        if (old.usedTimes > 0) continue;
+        dropPipe(old);
+        for (const g of madeOf(old)) if (g.usedTimes === 0 && !held(g)) dropProgram(g);
+      }
+    };
+    pipes._releaseProgram = (g) => {
+      if (!held(g)) dropProgram(g);
+    };
+  }
   const isReady = inside._pipelines.isReady.bind(inside._pipelines);
   inside._pipelines.isReady = (o) => {
     const ready = isReady(o);

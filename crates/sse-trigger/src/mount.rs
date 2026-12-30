@@ -438,6 +438,8 @@ pub struct MountAsk<'a> {
     pub stand_off_m: Option<f64>,
     pub bond: Option<Bond>,
     pub lines: &'a [String],
+    /// The docks of a carrier that is a structure: any number hold to one.
+    pub docks: &'a [String],
     pub push_m_s: Option<f64>,
     /// Where it sits on the carrier, measured from the two builds.
     pub berth: Option<Berth>,
@@ -734,9 +736,15 @@ pub fn mount(
     // A berth measured from the builds stands for a port the carrier keeps no facts of (a craft built to a named design).
     let measured =
         |r: &BTreeMap<String, Value>, p: &str| ask.berth.is_some() && port(r, p).is_none();
+    let docked = |p: &str| ask.docks.iter().any(|d| d == p);
     if let Some(p) = ask.port {
-        let Some(pf) = port(host, p).or_else(|| measured(host, p).then(BTreeMap::new)) else {
-            let have = port_ids(host);
+        let known = match ask.docks.is_empty() {
+            true => measured(host, p),
+            false => docked(p),
+        };
+        let Some(pf) = port(host, p).or_else(|| known.then(BTreeMap::new)) else {
+            let mut have = port_ids(host);
+            have.extend(ask.docks.iter().cloned());
             return Err(format!(
                 "{h} has no port {p:?}; ports: {}",
                 if have.is_empty() {
@@ -754,7 +762,10 @@ pub fn mount(
                 ));
             }
         }
-        if let Some((x, _)) = others.iter().find(|(_, m)| m.port.as_deref() == Some(p)) {
+        let holds = others
+            .iter()
+            .find(|(_, m)| m.port.as_deref() == Some(p) && !docked(p));
+        if let Some((x, _)) = holds {
             return Err(format!("{h}'s port {p:?} already holds {x}"));
         }
         let allowed = words(pf.get("lines"));

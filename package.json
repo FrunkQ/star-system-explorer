@@ -23,6 +23,7 @@
     "packages/views/constructs",
     "packages/views/window",
     "packages/views/story-finder",
+    "packages/views/star-engines",
     "packages/views/time-ruler",
     "packages/views/flow-editor",
     "packages/views/physics-draft",

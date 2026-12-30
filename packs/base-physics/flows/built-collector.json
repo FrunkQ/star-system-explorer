@@ -1,0 +1,133 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.built-collector",
+  "version": "0.1.0",
+  "hook": "built.collector",
+  "starts": [
+    "built.worked"
+  ],
+  "inputs": [
+    {
+      "name": "luminosity",
+      "kind": "star.luminosity"
+    },
+    {
+      "name": "cover",
+      "kind": "built.cover"
+    },
+    {
+      "name": "efficiency",
+      "kind": "built.efficiency"
+    },
+    {
+      "name": "sent_away",
+      "kind": "built.sent_away"
+    },
+    {
+      "name": "distance",
+      "kind": "built.distance"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "caught",
+      "atom": "sse.built.starlight_caught"
+    },
+    {
+      "id": "heat",
+      "atom": "sse.built.shell_temperature"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.luminosity",
+      "to": "caught.luminosity"
+    },
+    {
+      "from": "in.cover",
+      "to": "caught.cover"
+    },
+    {
+      "from": "in.efficiency",
+      "to": "caught.efficiency"
+    },
+    {
+      "from": "in.sent_away",
+      "to": "caught.sent_away"
+    },
+    {
+      "from": "caught.waste_heat",
+      "to": "heat.waste_heat"
+    },
+    {
+      "from": "in.distance",
+      "to": "heat.distance"
+    },
+    {
+      "from": "in.cover",
+      "to": "heat.cover"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "built.power",
+      "from": "caught.power"
+    },
+    {
+      "kind": "built.waste_heat",
+      "from": "caught.waste_heat"
+    },
+    {
+      "kind": "built.temperature",
+      "from": "heat.temperature"
+    },
+    {
+      "kind": "built.glow_inside",
+      "from": "heat.glow_inside"
+    }
+  ],
+  "tests": [
+    {
+      "name": "a whole shell round the Sun at 1 AU: 394 K, all of the light given back as heat",
+      "inputs": {
+        "luminosity": {
+          "value": 3.828e+26,
+          "unit": "w"
+        },
+        "cover": {
+          "value": 1,
+          "unit": "one"
+        },
+        "efficiency": {
+          "value": 0.25,
+          "unit": "one"
+        },
+        "sent_away": {
+          "value": 0,
+          "unit": "one"
+        },
+        "distance": {
+          "value": 149597870700.0,
+          "unit": "m"
+        }
+      },
+      "expect": {
+        "built.power": {
+          "value": 9.57e+25,
+          "unit": "w",
+          "tol": 9.57e+16
+        },
+        "built.waste_heat": {
+          "value": 3.828e+26,
+          "unit": "w",
+          "tol": 3.83e+17
+        },
+        "built.temperature": {
+          "value": 393.6,
+          "unit": "k",
+          "tol": 0.787
+        }
+      }
+    }
+  ]
+}
