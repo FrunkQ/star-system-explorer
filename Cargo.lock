@@ -633,6 +633,7 @@ dependencies = [
  "sse-builtin",
  "sse-chronicle",
  "sse-core",
+ "sse-each",
  "sse-flow",
  "sse-nebula",
  "sse-pack",
@@ -640,6 +641,10 @@ dependencies = [
  "sse-reference",
  "sse-resolve",
 ]
+
+[[package]]
+name = "sse-each"
+version = "0.1.0"
 
 [[package]]
 name = "sse-field"
@@ -680,6 +685,7 @@ dependencies = [
  "sse-chronicle",
  "sse-core",
  "sse-cosmos",
+ "sse-each",
  "sse-flow",
  "sse-pack",
  "sse-physics",
@@ -792,6 +798,7 @@ dependencies = [
  "sse-codes",
  "sse-core",
  "sse-cosmos",
+ "sse-each",
  "sse-field",
  "sse-flow",
  "sse-formation",
@@ -1093,6 +1100,7 @@ dependencies = [
  "serde_json",
  "sse-builtin",
  "sse-core",
+ "sse-each",
  "sse-flow",
  "sse-formation",
  "sse-kept",
@@ -1186,6 +1194,7 @@ dependencies = [
  "sse-builtin",
  "sse-climate",
  "sse-core",
+ "sse-each",
  "sse-flow",
  "sse-pack",
  "sse-physics",

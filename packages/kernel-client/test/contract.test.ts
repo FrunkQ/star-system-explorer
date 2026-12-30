@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { Worker } from "node:worker_threads";
 import { KernelClient, MEASURE_TRIES, runContract, type Port } from "../src/index.ts";
 
@@ -73,13 +74,19 @@ test("every contract area through a fresh worker matches its native golden", asy
   const packs = fixturePacks();
   const areas = readdirSync(new URL("tests/contract/areas/", root)).filter((f) => f.endsWith(".json")).sort();
   assert.ok(areas.length > 0, "at least one contract area");
-  for (const f of areas) {
+  // A core each: an area shares nothing with another.
+  const queue = [...areas];
+  const lane = async () => {
+    for (let f; (f = queue.shift()); ) await area(f);
+  };
+  const area = (f: string) => {
     const name = f.slice(0, -5);
-    await withWorker(async (client) => {
+    return withWorker(async (client) => {
       const got = await runContract(client, JSON.parse(read(`tests/contract/areas/${f}`)), packs as never);
       sameLines(got, read(`tests/golden/areas/${name}.jsonl`).trimEnd().split("\n"), `area ${name}`);
     });
-  }
+  };
+  await Promise.all(Array.from({ length: availableParallelism() }, lane));
 });
 
 test("jobs report progress in work units and can be cancelled", async () => {
