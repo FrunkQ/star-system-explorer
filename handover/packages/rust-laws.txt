@@ -555,15 +555,16 @@ crates/sse-cosmos/src/accounts.rs plumbing 2 grew 2026-12-27: writes mass lines 
 crates/sse-cosmos/src/aftermath.rs plumbing 2
 crates/sse-cosmos/src/arms.rs plumbing 8 grew 2026-12-27: reads the arms' table between its dates, turns and adds the sets a pass raised; the laws are blocks
 crates/sse-cosmos/src/assembly.rs plumbing 4 grew 2026-12-27: solves for a date, tabulates bins, keyed draws and their running budget; the laws are blocks
+crates/sse-cosmos/src/axis.rs plumbing 5 grew 2026-12-29: a line between two arrows, a turn as a matrix, two turns as one, an arrow turned, an angle from sine and cosine
 crates/sse-cosmos/src/cosmology.rs plumbing 3 grew 2026-12-28: a centred step; the growth table read backwards; steps to a date's root; the laws are blocks
 crates/sse-cosmos/src/envelope.rs plumbing 7 grew 2026-12-27: reads the disc at a date and between rings, two layers by their shares, a proportion; the laws are blocks
 crates/sse-cosmos/src/estimate.rs plumbing 20 grew 2026-12-28: averages worked galaxies onto a grid of mass, half-mass date, spin and hole draw, fills each mass when first asked, reads it between its lines; the laws are blocks
 crates/sse-cosmos/src/event_tree.rs plumbing 2 grew 2026-12-27: the share of a circle inside a box; a sum over rings; the laws are blocks
-crates/sse-cosmos/src/feed.rs plumbing 3 grew 2026-12-27: one less a sum; places the light companions; the laws are blocks
+crates/sse-cosmos/src/feed.rs plumbing 7 grew 2026-12-29: turns arrows, adds up the steps in which a companion lost gas, adds up arrows for a first guess of the axis, copies angles; the laws are blocks
 crates/sse-cosmos/src/galaxy.rs plumbing 4 grew 2026-12-29: whole steps from a galaxy's first date to the present; a ratio of two sizes; a draw turned into its distribution; reads a halo's line on the galaxy's own steps, once for all that share it
 crates/sse-cosmos/src/haloes.rs plumbing 4 grew 2026-12-28: a sum; fills the record; a keyed draw; readies a cache; the laws are blocks
-crates/sse-cosmos/src/infall.rs plumbing 9 grew 2026-12-27: reads tables, halves to a root, turns about an axis, a leapfrog; the laws are blocks
-crates/sse-cosmos/src/landing.rs plumbing 10 grew 2026-12-29: lays out bins of turning, adds and moves what they hold, an implicit step, reads the cooling table between its rows and adds up its two columns; the laws are blocks
+crates/sse-cosmos/src/infall.rs plumbing 11 grew 2026-12-29: turns every place and speed; the angle between two arrows; the laws are blocks
+crates/sse-cosmos/src/landing.rs plumbing 11 grew 2026-12-29: finds the bin a place falls in; the laws are blocks
 crates/sse-cosmos/src/layers.rs plumbing 8 grew 2026-12-28: spans of age: a search, a grid, integrals of an exponential, sums and lines between rows; the law is a block
 crates/sse-cosmos/src/ledger.rs plumbing 1 grew 2026-12-27: a subtraction that closes each halo; the laws are blocks
 crates/sse-cosmos/src/measured.rs plumbing 3 grew 2026-12-27: stencil weights, least squares, linear algebra; the laws are blocks
@@ -582,7 +583,7 @@ crates/sse-cosmos/src/strands.rs plumbing 8
 crates/sse-cosmos/src/supply.rs plumbing 14 grew 2026-12-28: marches the feeding laws along the grid, cuts the way in even steps, and reads the grid both ways; the laws are blocks
 crates/sse-cosmos/src/tail_dwarfs.rs plumbing 8
 crates/sse-cosmos/src/tails.rs plumbing 15
-crates/sse-cosmos/src/turning.rs plumbing 6 grew 2026-12-27: adds up flows by step, reads its rows, writes transfers in date order, light companions among them; the laws are blocks
+crates/sse-cosmos/src/turning.rs plumbing 12 grew 2026-12-29: adds up flows by step and arrows between dates, reads its rows, gives the twist its direction, turns a chord to its angle; the laws are blocks
 crates/sse-cosmos/src/web.rs plumbing 5 grew 2026-12-28: counts draws under a limit; picks and sums octaves; keeps and empties what was last read; the laws are blocks
 crates/sse-cosmos/src/web_light.rs plumbing 1
 crates/sse-cosmos/src/web_route.rs plumbing 3

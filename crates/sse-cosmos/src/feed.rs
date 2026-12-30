@@ -5,8 +5,9 @@
 //! when, is read off that orbit:
 //! - stars it loses along the way join the **stellar halo** at the slice
 //!   they leave;
-//! - gas pushed out by the host's hot gas joins the host's **hot reservoir**
-//!   when its star formation stops, and cools back in through G3's return;
+//! - gas the host's hot gas and tides take from it, a little at each pass,
+//!   and what its own winds lift, join the host's **hot gas** as they go, and
+//!   cool from there (AM6);
 //! - what is left when it reaches the centre (stars, gas and its black hole)
 //!   arrives in one **merger**, which the host answers by its ratios:
 //!   bulge growth, a burst, fresh gas, disc heating;
@@ -18,12 +19,15 @@
 //! that and the response shapes are fudge F47.
 
 use crate::assembly::{Progenitor, Tree, FILL_STREAM};
+use crate::axis::{Axis, Turn};
 use crate::cosmology::Cosmology;
 use crate::galaxy::{Galaxy, GalaxyParams, GalaxyState};
 use crate::haloes::{Halo, Haloes};
 use crate::infall::{self, Fate, Grip, Host, OrbitParams, Pass};
+use crate::tails::{add, dot};
 use crate::turning::Way;
 use serde::{Deserialize, Serialize};
+use sse_core::math as m;
 use sse_core::{Address, Draws, Stream};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -138,9 +142,11 @@ impl Default for ResponseParams {
         let k = |half: f64, fades_gyr: f64| MarkKind { half, fades_gyr };
         let marks = [
             // Design 9.4's table; lasting times from its "Lasts" column.
-            ("warp", k(0.05, 1.0)),
+            // A warp and a tilt by the angle the disc was tipped, degrees: half
+            // strength at about the Milky Way's own warp.
+            ("warp", k(5.0, 1.0)),
             ("ripples", k(0.02, 1.0)),
-            ("tilt", k(0.1, 4.0)),
+            ("tilt", k(5.0, 4.0)),
             ("thick_disc", k(0.1, 0.0)),
             ("driven_arms", k(0.05, 0.5)),
             // A companion of a third of the galaxy's mass makes a clear ring
@@ -218,22 +224,35 @@ pub struct Member {
     pub halo: Halo,
     pub galaxy: Galaxy,
     pub fate: Fate,
+    /// The axis its own disc turns about, right-handed.
+    pub spin: [f64; 3],
 }
 
 impl Member {
-    /// When its own star formation stopped: its gas pushed out, or the end of
-    /// its follow, Gyr.
-    pub fn stopped(&self) -> f64 {
-        let f = &self.fate;
-        let end = f.t_gyr;
-        f.quench_gyr.unwrap_or(end).min(end)
+    /// The same companion seen from a turned frame.
+    // plumbing: turns every arrow.
+    pub fn turned(&mut self, q: &Turn) {
+        self.fate.turned(q);
+        self.spin = q.of(self.spin);
+    }
+
+    /// When its own story ends, Gyr: it came apart, merged, or is still
+    /// going at the end of its follow. Its galaxy is grown to here.
+    pub fn ends(&self) -> f64 {
+        self.fate.ended().0
+    }
+
+    /// The galaxy it was when it fell in.
+    pub fn fell(&self) -> &GalaxyState {
+        let g = &self.galaxy;
+        g.caught.as_ref().map_or(&g.now, |x| &x.fell)
     }
 
     /// The stars that left at each slice of its track, by what the orbit
     /// took: the track point they had gone by, and solar masses.
     pub fn stars_lost(&self) -> Vec<(usize, f64)> {
         let f = &self.fate;
-        let stars0 = state_at(&self.galaxy, self.stopped()).stars;
+        let stars0 = self.galaxy.now.stars;
         (1..f.kept.len().min(f.track.len()))
             .map(|i| (i, (f.kept[i - 1] - f.kept[i]).max(0.0) * stars0))
             .filter(|l| l.1 > 0.0)
@@ -242,18 +261,56 @@ impl Member {
 
     /// The mean metal fraction of its stars.
     pub fn star_metals(&self) -> f64 {
-        star_metals(&self.galaxy, self.stopped())
+        star_metals(&self.galaxy)
+    }
+}
+
+impl GalaxyState {
+    /// When it was, on the galaxy's clock.
+    pub fn date(&self) -> f64 {
+        self.t_gyr
     }
 }
 
 /// The galaxy's state at a time (the history point at or before it).
 pub fn state_at(g: &Galaxy, t: f64) -> &GalaxyState {
-    let k = g.history.partition_point(|s| s.t_gyr <= t);
+    let k = g.history.partition_point(|s| s.date() <= t);
     &g.history[k.max(1) - 1]
+}
+
+/// Which way a galaxy's disc leans through time, before anything is followed:
+/// what cools onto it turns the way all that has fallen in goes round, for
+/// that is what its hot gas was handed. The books say it better once every
+/// companion's fall is known; till then this says which plane they cross.
+// plumbing: arrows added up, each by how much the disc gained then.
+fn leans_about(host: &Halo, galaxy: &Galaxy, fell: impl Iterator<Item = (f64, [f64; 3])>) -> Axis {
+    let mut fell: Vec<_> = fell.collect();
+    fell.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut fell = fell.into_iter().peekable();
+    let (mut hot, mut disc, mut had) = ([0.0; 3], [0.0; 3], 0.0);
+    let mut out = vec![];
+    for s in &galaxy.history {
+        while let Some((_, j)) = fell.next_if(|x| x.0 <= s.date()) {
+            hot = add(hot, j, 1.0);
+        }
+        let holds = s.stars + s.gas;
+        disc = add(
+            disc,
+            hot,
+            (holds - had).max(0.0) / host.mass_at(s.z).max(1.0),
+        );
+        had = holds;
+        let size = m::sqrt(dot(disc, disc));
+        if size > 0.0 {
+            out.push((s.date(), disc.map(|x| x / size)));
+        }
+    }
+    Axis(out)
 }
 
 /// Every member's galaxy and orbit in the host's potential, followed to
 /// `t_to` (the host's own galaxy gives the potential: one pass, F47).
+/// `others` of its tree are not followed, but turn its disc all the same.
 #[allow(clippy::too_many_arguments)]
 pub fn members(
     c: &Cosmology,
@@ -262,7 +319,7 @@ pub fn members(
     op: &OrbitParams,
     host: &Halo,
     host_galaxy: &Galaxy,
-    tree: &Tree,
+    (tree, others): (&Tree, &[Progenitor]),
     t_to: f64,
 ) -> Result<(Host, Vec<Member>), String> {
     let d = fill_draws(hs, host)?;
@@ -271,7 +328,18 @@ pub fn members(
         .iter()
         .map(|p| p.t_infall_gyr)
         .fold(t_to, f64::min);
-    let pot = Host::new(c, gp, host, host_galaxy, first, t_to, op);
+    let mut pot = Host::new(c, gp, host, host_galaxy, first, t_to, op);
+    // A galaxy whose past is known stands as it is known (GH7).
+    if host.past.is_empty() {
+        let laws = crate::turning::Laws::new();
+        let fell = tree.progenitors.iter().chain(others).map(|p| {
+            let b = body_of(c, gp, op, host, p, &d, None);
+            let rest = (host.mass_at(p.z_infall) - p.mass_at_infall_msun).max(1.0);
+            let j = laws.orbit(p.mass_at_infall_msun, rest, (b.pos_kpc, b.vel_kpc_gyr));
+            (p.t_infall_gyr, j)
+        });
+        pot.axis = leans_about(host, host_galaxy, fell);
+    }
     let mut out = vec![];
     for p in &tree.progenitors {
         let m0 = crate::assembly::mass_today_for(c, p.mass_at_infall_msun, p.z_infall);
@@ -282,21 +350,38 @@ pub fn members(
         halo.supply.end(p.z_infall);
         halo.mass = p.mass_at_infall_msun;
         halo.mergers.retain(|x| x.z >= p.z_infall);
-        let g = crate::galaxy::evolve(c, gp, &halo);
-        let at = state_at(&g, p.t_infall_gyr);
-        let grip = Grip {
-            stars_msun: at.stars,
-            gas_msun: at.gas,
-            disc_kpc: at.disc_kpc,
-            gas_scale: at.gas_scale(gp.structure.gas_scale_factor),
+        // Its orbit starts with the galaxy it is as it falls in; its galaxy
+        // goes on under what the orbit does to it.
+        let mut fate = None;
+        let mut follow = |at: &GalaxyState| {
+            let grip = Grip {
+                stars_msun: at.stars,
+                disc_kpc: at.disc_kpc,
+            };
+            let body = body_of(c, gp, op, host, p, &d, Some(grip));
+            let mut f = infall::follow(&pot, &body, t_to, op);
+            let (pushes, ends) = (std::mem::take(&mut f.pushes), f.ended().0);
+            fate = Some(f);
+            (pushes, ends)
         };
-        let body = body_of(c, gp, op, host, p, &d, Some(grip));
-        let fate = infall::follow(&pot, &body, t_to, op);
+        let g = crate::galaxy::evolve_caught(
+            c,
+            gp,
+            &halo,
+            crate::galaxy::Catch {
+                at: p.t_infall_gyr,
+                follow: &mut follow,
+            },
+        );
+        let mut fate = fate.ok_or("a companion's galaxy never reached its infall")?;
+        let stopped = g.caught.as_ref().and_then(|x| x.stopped);
+        fate.quench_gyr = stopped.or(fate.disrupted_gyr);
         out.push(Member {
             progenitor: p.clone(),
             halo,
             galaxy: g,
             fate,
+            spin: crate::tails::lean(hs.seed, &paddr),
         });
     }
     Ok((pot, out))
@@ -313,12 +398,14 @@ pub enum Arrival {
         stars: f64,
         z: f64,
     },
-    /// Gas pushed out joins the host's hot reservoir.
+    /// Gas it lost joins the host's hot gas.
     Hot {
         t_gyr: f64,
         from: String,
         gas: f64,
         z: f64,
+        /// How much of it was cold: that part trails behind it.
+        cold: f64,
     },
     /// What is left reaches the centre.
     Merge {
@@ -331,6 +418,9 @@ pub enum Arrival {
         z_gas: f64,
         black_hole: f64,
         prograde: f64,
+        /// How far its last fall tipped the disc over, degrees (AM3).
+        #[serde(default)]
+        tips_deg: f64,
     },
     /// A closest approach or a pass through the disc.
     Pass { from: String, pass: Pass },
@@ -353,17 +443,17 @@ impl Arrival {
             | Arrival::Hot { t_gyr, .. }
             | Arrival::Merge { t_gyr, .. }
             | Arrival::Infall { t_gyr, .. } => *t_gyr,
-            Arrival::Pass { pass, .. } => pass.t_gyr,
+            Arrival::Pass { pass, .. } => pass.date(),
         }
     }
 }
 
-/// The mean metal fraction of a galaxy's stars formed by a time (each
-/// history step's new stars at that step's gas metals).
-fn star_metals(g: &Galaxy, t_gyr: f64) -> f64 {
+/// The mean metal fraction of a galaxy's stars (each history step's new
+/// stars at that step's gas metals).
+fn star_metals(g: &Galaxy) -> f64 {
     let (mut m, mut z) = (0.0_f64, 0.0_f64);
     let mut prev = 0.0;
-    for s in g.history.iter().take_while(|s| s.t_gyr <= t_gyr) {
+    for s in &g.history {
         let new = (s.stars - prev).max(0.0);
         m += new;
         z += new * s.z_gas;
@@ -376,6 +466,33 @@ fn star_metals(g: &Galaxy, t_gyr: f64) -> f64 {
     }
 }
 
+/// A companion's lost gas is handed over in lots: one goes once it holds this
+/// share of the gas the companion fell in with, hot and cold, or spans this
+/// many Gyr.
+const LOT_SHARE: f64 = 0.05;
+const LOT_SPAN: f64 = 0.25;
+
+/// The gas a companion lost along its way, in lots: the date the lot was all
+/// gone, solar masses, its metals', and how much of it was cold.
+// plumbing: adds up steps.
+fn lots(g: &Galaxy, ends: f64) -> Vec<[f64; 4]> {
+    let Some(x) = g.caught.as_ref() else {
+        return vec![];
+    };
+    let mut out = vec![];
+    let whole = x.fell.gas + x.fell.hot_msun;
+    let (mut from, mut lot) = (x.fell.t_gyr, [0.0; 4]);
+    for (i, [t, gas, metals, cold]) in x.lost.iter().enumerate() {
+        lot = [t.min(ends), lot[1] + gas, lot[2] + metals, lot[3] + cold];
+        let full = lot[1] >= LOT_SHARE * whole || t - from >= LOT_SPAN;
+        if lot[1] > 0.0 && (full || i + 1 == x.lost.len()) {
+            out.push(lot);
+            (from, lot) = (*t, [0.0; 4]);
+        }
+    }
+    out
+}
+
 /// What each member brings, read off its orbit.
 pub fn arrivals(c: &Cosmology, members: &[Member]) -> Vec<Arrival> {
     let cosmic = c.p.omega_b / c.p.omega_m;
@@ -384,16 +501,20 @@ pub fn arrivals(c: &Cosmology, members: &[Member]) -> Vec<Arrival> {
         let f = &mb.fate;
         let from = mb.progenitor.address.clone();
         let g = &mb.galaxy;
-        // Its own star formation runs until its gas is pushed out.
-        let at = state_at(g, mb.stopped());
+        // It makes stars from what gas it still has until its story ends.
+        let at = &g.now;
         let stars0 = at.stars;
         let z_stars = mb.star_metals();
-        let fell = state_at(g, mb.progenitor.t_infall_gyr);
+        let fell = mb.fell();
         out.push(Arrival::Infall {
             t_gyr: mb.progenitor.t_infall_gyr,
             from: from.clone(),
             share: mb.progenitor.psi,
-            gas: (cosmic * mb.progenitor.mass_at_infall_msun - fell.stars - fell.gas).max(0.0),
+            gas: (cosmic * mb.progenitor.mass_at_infall_msun
+                - fell.stars
+                - fell.gas
+                - fell.hot_msun)
+                .max(0.0),
         });
         for (i, stars) in mb.stars_lost() {
             out.push(Arrival::Halo {
@@ -403,18 +524,26 @@ pub fn arrivals(c: &Cosmology, members: &[Member]) -> Vec<Arrival> {
                 z: z_stars,
             });
         }
-        // Gas pushed out when its star formation stopped (if before the end).
-        let mut gas_left = at.gas;
-        if let Some(q) = f.quench_gyr {
-            if q < f.t_gyr || f.merged_gyr.is_none() {
-                out.push(Arrival::Hot {
-                    t_gyr: q,
-                    from: from.clone(),
-                    gas: at.gas,
-                    z: at.z_gas,
-                });
-                gas_left = 0.0;
+        let mut lost = lots(g, mb.ends());
+        // Once it is gone, the gas it still held is the host's as well: all of
+        // it if it came apart, and its hot gas if it merged: the last of it can
+        // reach the middle on the step that pulls it apart.
+        if let (end, true) = (mb.ends(), f.ended().1 != infall::SURVIVES) {
+            let cold = if f.merges().is_some() { 0.0 } else { at.gas };
+            let gas = cold + at.hot_msun;
+            let metals = g.caught.as_ref().map_or(0.0, |x| x.hot_metals);
+            if gas > 0.0 {
+                lost.push([end, gas, cold * at.z_gas + metals, cold]);
             }
+        }
+        for [t, gas, metals, cold] in lost {
+            out.push(Arrival::Hot {
+                t_gyr: t,
+                from: from.clone(),
+                gas,
+                z: metals / gas,
+                cold,
+            });
         }
         for p in &f.passes {
             out.push(Arrival::Pass {
@@ -422,7 +551,7 @@ pub fn arrivals(c: &Cosmology, members: &[Member]) -> Vec<Arrival> {
                 pass: p.clone(),
             });
         }
-        if let Some(tm) = f.merged_gyr {
+        if let Some(tm) = f.merges() {
             let kept = f.kept.last().copied().unwrap_or(1.0);
             let prograde = f.passes.last().map_or(0.0, |p| p.prograde);
             out.push(Arrival::Merge {
@@ -431,10 +560,11 @@ pub fn arrivals(c: &Cosmology, members: &[Member]) -> Vec<Arrival> {
                 bound_msun: f.dark_kept * mb.progenitor.mass_at_infall_msun,
                 stars: kept * stars0,
                 z_stars,
-                gas: gas_left,
+                gas: at.gas,
                 z_gas: at.z_gas,
                 black_hole: at.black_hole,
                 prograde,
+                tips_deg: 0.0,
             });
         }
     }
@@ -479,6 +609,10 @@ pub struct Assembled {
     pub moves: crate::turning::Moves,
     #[serde(skip)]
     pub turning: Option<Arc<crate::turning::Turning>>,
+    /// AM3: how its frame was turned to stand its disc of today upright, for
+    /// anything else that follows its companions (not sent).
+    #[serde(skip)]
+    pub frame: Option<Turn>,
 }
 
 /// The host's running state the feed acts on (galaxy.rs steps it).
@@ -518,8 +652,6 @@ pub(crate) struct Pools<'a> {
     pub bulge: &'a mut f64,
     pub metals: &'a mut f64,
     pub bh: &'a mut f64,
-    pub ejected: &'a mut f64,
-    pub ejected_metals: &'a mut f64,
     pub inflow: &'a mut f64,
     pub agn: &'a mut Vec<(f64, f64)>,
     pub moves: &'a mut crate::turning::Moves,
@@ -558,14 +690,17 @@ impl Feeding<'_> {
         moved
     }
 
-    /// The loose gas the haloes falling in before `t_end` bring with them.
-    pub fn brought(&mut self, t_end: f64) -> f64 {
-        let mut sum = 0.0;
+    /// What joins the hot gas before `t_end`, and its metals: the loose gas of
+    /// haloes falling in, and what companions lost along their way.
+    pub fn brought(&mut self, t_end: f64) -> [f64; 2] {
+        let mut sum = [0.0; 2];
         while self.next_infall < self.arrivals.len()
             && self.arrivals[self.next_infall].date() < t_end
         {
-            if let Arrival::Infall { gas, .. } = self.arrivals[self.next_infall] {
-                sum += gas;
+            match self.arrivals[self.next_infall] {
+                Arrival::Infall { gas, .. } => sum[0] += gas,
+                Arrival::Hot { gas, z, .. } => sum = [sum[0] + gas, sum[1] + gas * z],
+                _ => {}
             }
             self.next_infall += 1;
         }
@@ -597,14 +732,10 @@ impl Feeding<'_> {
                 }
                 Arrival::Infall { .. } => {}
                 Arrival::Hot {
-                    t_gyr,
-                    from,
-                    gas,
-                    z,
+                    t_gyr, from, cold, ..
                 } => {
-                    *pl.ejected += gas;
-                    *pl.ejected_metals += gas * z;
-                    self.mark("gas_trail", &from, t_gyr, gas / pl.gas.max(1.0), &[]);
+                    // The gas itself is in the hot gas already (`brought`).
+                    self.mark("gas_trail", &from, t_gyr, cold / pl.gas.max(1.0), &[]);
                 }
                 Arrival::Merge {
                     t_gyr,
@@ -616,6 +747,7 @@ impl Feeding<'_> {
                     z_gas,
                     black_hole,
                     prograde,
+                    tips_deg,
                 } => {
                     self.out.merged += 1;
                     let mu = (bound_msun + stars + gas) / mh.max(1.0);
@@ -670,7 +802,8 @@ impl Feeding<'_> {
                     }
                     let thin = (*pl.stars - *pl.bulge).max(1.0);
                     self.mark("thick_disc", &from, t_gyr, heated / thin, &[]);
-                    self.mark("tilt", &from, t_gyr, mu, &[("prograde", prograde)]);
+                    let shape = [("prograde", prograde), ("deg", tips_deg)];
+                    self.mark("tilt", &from, t_gyr, tips_deg, &shape);
                     // A small meal on a backwards orbit reaches the centre:
                     // its last pass came as close in as a pass can.
                     let held = (mh - disc) / disc.max(1.0);
@@ -694,7 +827,7 @@ impl Feeding<'_> {
                         let x = p.bound_msun / p.disc_msun.max(1.0)
                             * (p.v_c_kms / p.vz_kms.max(1.0)).min(10.0);
                         self.heat(pl, self.rp.heat_k * x);
-                        self.mark("ripples", &from, p.t_gyr, x, &shape);
+                        self.mark("ripples", &from, p.date(), x, &shape);
                         // A fast, straight pass near the centre punches a ring.
                         let straight = {
                             let q = p.vz_kms / p.speed_kms.max(1.0);
@@ -702,20 +835,22 @@ impl Feeding<'_> {
                         };
                         let inner = sse_core::math::exp(-p.big_r_kpc / p.disc_kpc.max(1.0e-3));
                         let splash = splash(p.inner_share, p.slowness);
-                        self.mark("ring", &from, p.t_gyr, splash * straight * inner, &shape);
+                        self.mark("ring", &from, p.date(), splash * straight * inner, &shape);
                     } else {
                         let mu = p.bound_msun / p.host_inside_msun.max(1.0);
-                        self.mark("warp", &from, p.t_gyr, mu, &shape);
+                        let [r, way, speed] = shape;
+                        let bent = [r, way, speed, ("deg", p.tips_deg)];
+                        self.mark("warp", &from, p.date(), p.tips_deg, &bent);
                         let slow = (p.v_c_kms / p.speed_kms.max(1.0)).min(1.0);
                         let fwd = 0.5 * (1.0 + p.prograde);
-                        self.mark("driven_arms", &from, p.t_gyr, mu * slow * fwd, &shape);
-                        self.mark("warm_side", &from, p.t_gyr, mu, &shape);
+                        self.mark("driven_arms", &from, p.date(), mu * slow * fwd, &shape);
+                        self.mark("warm_side", &from, p.date(), mu, &shape);
                         let held = (p.host_inside_msun - p.disc_msun) / p.disc_msun.max(1.0);
                         let x = self
                             .rp
                             .leading_arm
                             .drive(p.prograde, mu, p.r_kpc, p.disc_kpc, held);
-                        self.mark("leading_arm", &from, p.t_gyr, x, &shape);
+                        self.mark("leading_arm", &from, p.date(), x, &shape);
                         if self.rp.pass_bursts {
                             let before = *pl.gas;
                             let burst = (gp.pass_burst * mu.min(1.0) * *pl.gas).min(*pl.gas);
@@ -858,7 +993,7 @@ pub fn evolve_fed(
         &hs.params.assembly,
         crate::assembly::Level::Chart,
     )?;
-    let (pot, mut members) = members(c, hs, gp, op, host, &unfed, &tree, now)?;
+    let (pot, mut members) = members(c, hs, gp, op, host, &unfed, (&tree, &[]), now)?;
     // A merger taken out takes its member out of the tree.
     let removed: Vec<&str> = edits
         .iter()
@@ -869,7 +1004,7 @@ pub fn evolve_fed(
         .map(|mg| mg.from.as_str())
         .collect();
     members.retain(|mb| !removed.contains(&mb.progenitor.address.as_str()));
-    let mut fed = fed_by(c, hs, gp, rp, host, edits, tree, members, pot, vec![]);
+    let mut fed = fed_by(c, gp, rp, host, edits, tree, members, pot, vec![]);
     if let Some(a) = fed.galaxy.assembled.as_mut() {
         a.members = fed.members.len() as u32;
         a.torn_apart = fed
@@ -883,37 +1018,42 @@ pub fn evolve_fed(
 
 /// The host grown with these members. It grows once to learn how much its hot
 /// gas turns through time, which hardly rests on its disc, then again with
-/// that gas landing where it must.
+/// that gas landing where it must. The same books say which way its disc
+/// leaned through time: the frame is turned so that today's stands upright,
+/// and each pass is read against the disc as it stood then (AM3).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn fed_by(
     c: &Cosmology,
-    hs: &Haloes,
     gp: &GalaxyParams,
     rp: &ResponseParams,
     host: &Halo,
     edits: &[crate::galaxy::Edit],
     tree: Tree,
     members: Vec<Member>,
-    pot: Host,
+    mut pot: Host,
     light: Vec<Light>,
 ) -> Fed {
-    let mut arr = arrivals(c, &members);
-    arr.extend(light.iter().map(|x| Arrival::Infall {
-        t_gyr: x.at,
-        from: x.from.clone(),
-        share: x.share,
-        gas: x.msun * c.p.omega_b / c.p.omega_m,
-    }));
-    arr.sort_by(|a, b| a.date().total_cmp(&b.date()));
-    let grow = |turns: Option<&dyn Fn(f64) -> f64>| {
-        crate::galaxy::evolve_feeding(c, gp, host, edits, Some((rp, &arr)), turns)
+    let list = |members: &[Member], light: &[Light]| {
+        let mut arr = arrivals(c, members);
+        arr.extend(light.iter().map(|x| Arrival::Infall {
+            t_gyr: x.at,
+            from: x.from.clone(),
+            share: x.share,
+            gas: x.msun * c.p.omega_b / c.p.omega_m,
+        }));
+        arr.sort_by(|a, b| a.date().total_cmp(&b.date()));
+        arr
     };
+    let grow = |arr: &[Arrival], turns: Option<&dyn Fn(f64) -> f64>| {
+        crate::galaxy::evolve_feeding(c, gp, host, edits, Some((rp, arr)), turns)
+    };
+    let arr = list(&members, &light);
     let mut fed = Fed {
         tree,
         members,
-        arrivals: arr.clone(),
-        galaxy: grow(None),
-        host: Arc::new(pot),
+        galaxy: grow(&arr, None),
+        arrivals: arr,
+        host: Arc::new(pot.clone()),
         light,
     };
     // A galaxy whose past is known has a known spin too (its row's), so its gas
@@ -921,12 +1061,77 @@ pub(crate) fn fed_by(
     if !host.past.is_empty() {
         return fed;
     }
-    let hot = crate::turning::of(c, gp, host, &fed, hs.seed).hot_turns();
-    fed.galaxy = grow(Some(&|t| {
-        let k = hot.partition_point(|h| h.0 <= t);
-        hot.get(k.max(1) - 1).map_or(0.0, |h| h.1)
-    }));
+    let books = crate::turning::of(c, gp, host, &fed);
+    let first = fed.stands_up(&mut pot, &books);
+    let tips = |fed: &Fed| -> BTreeMap<String, f64> {
+        let last = |m: &Member| (m.progenitor.address.clone(), m.fate.last_tip_deg);
+        fed.members.iter().map(last).collect()
+    };
+    let merged = tips(&fed);
+    fed.arrivals = list(&fed.members, &fed.light);
+    for a in &mut fed.arrivals {
+        if let Arrival::Merge { from, tips_deg, .. } = a {
+            *tips_deg = merged[from];
+        }
+    }
+    let hot = books.hot_turns();
+    fed.galaxy = grow(
+        &fed.arrivals,
+        Some(&|t| {
+            let k = hot.partition_point(|h| h.0 <= t);
+            hot.get(k.max(1) - 1).map_or(0.0, |h| h.1)
+        }),
+    );
+    // Its stars and gas came out a little other than they did, and so did the
+    // way its disc leans: the frame is that of the disc as it is.
+    let books = crate::turning::of(c, gp, host, &fed);
+    let second = fed.stands_up(&mut pot, &books);
+    fed.host = Arc::new(pot);
+    if let Some(a) = fed.galaxy.assembled.as_mut() {
+        a.frame = Some(first.then(&second));
+        for mark in &mut a.marks {
+            let by = fed.members.iter();
+            let mut by = by.filter(|m| m.progenitor.address == mark.caused_by);
+            let Some(fate) = by.next().map(|m| &m.fate) else {
+                continue;
+            };
+            let near = |p: &&Pass| p.date() == mark.began_gyr;
+            let pass = fate.passes.iter().find(near);
+            let way = pass.or(fate.passes.last()).map(|p| p.prograde);
+            if let Some((x, way)) = mark.shape.get_mut("prograde").zip(way) {
+                *x = way;
+            }
+            if let Some(deg) = mark.shape.get_mut("deg") {
+                *deg = pass.map_or(fate.last_tip_deg, |p| p.tips_deg);
+                mark.strength = rp.strength(&mark.kind, *deg).0;
+            }
+        }
+    }
     fed
+}
+
+impl Fed {
+    /// Turn the frame so that the disc of today stands upright in it by these
+    /// books, read every pass against the disc as it leaned then, and say how
+    /// far each tipped it.
+    // plumbing: turns every arrow and copies the books' angles.
+    fn stands_up(&mut self, pot: &mut Host, books: &crate::turning::Turning) -> Turn {
+        let axis = books.axis();
+        let q = Turn::upright(axis.at(f64::INFINITY));
+        pot.axis = axis.turned(&q);
+        for (mb, b) in self.members.iter_mut().zip(&books.brought) {
+            mb.turned(&q);
+            mb.fate.faces(&pot.axis);
+            for (p, deg) in mb.fate.passes.iter_mut().zip(&b.tips_deg) {
+                p.tips_deg = *deg;
+            }
+            mb.fate.last_tip_deg = b.tips_deg.last().copied().unwrap_or(0.0);
+        }
+        for x in &mut self.light {
+            x.motion = (q.of(x.motion.0), q.of(x.motion.1));
+        }
+        q
+    }
 }
 
 /// GH4: give a fed galaxy its components, so its envelope holds the remains
@@ -944,7 +1149,7 @@ pub fn with_remains(
     let comps = crate::remains::components(&fed.members, &fed.host, gp, op, rings, rp, seed);
     crate::remains::name(fed, &comps, op, rp);
     let mut sats = crate::remains::satellites(&fed.members, gp, rings, rp, seed);
-    crate::tails::with_own(&mut sats, &fed.members, c, gp, op, seed);
+    crate::tails::with_own(&mut sats, &fed.members, c, gp, op);
     if let Some(a) = fed.galaxy.assembled.as_mut() {
         a.components = comps;
         a.satellites = sats;

@@ -93560,7 +93560,7 @@
         "format": "sse.formulas/1"
       },
       {
-        "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), how hard a splash hits it and what arms a passing galaxy raises (GE3b), and how a torn satellite's stars string out, widen and mix (GH4b), what its turning is and does (AM1), and how its gas cools, lands, makes stars and blows away, how companions fall in, and when a disc is steady (AM2); how winds lift, throw out and bring back gas, how hot gas cools and a black hole keeps it hot, what falls in at all, how holes grow, what mergers do, and how metals spread (AM5). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
+        "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), how hard a splash hits it and what arms a passing galaxy raises (GE3b), and how a torn satellite's stars string out, widen and mix (GH4b), what its turning is and does (AM1), and how its gas cools, lands, makes stars and blows away, how companions fall in, and when a disc is steady (AM2); how winds lift, throw out and bring back gas, how hot gas cools and a black hole keeps it hot, what falls in at all, how holes grow, what mergers do, and how metals spread (AM5); and what push blows a companion's cold and hot gas away (AM6), and how a companion tips a disc over (AM3). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
         "atoms": [
           {
             "cost": "trivial",
@@ -100057,6 +100057,388 @@
               "Übler, H. et al. 2019, ApJ 880, 48: the evolution and origin of ionized gas velocity dispersion from z about 2.6 to 0.6 with KMOS3D. doi:10.3847/1538-4357/ab27cc"
             ],
             "shown": "κ = h σ / 3, h = σ² / (π G Σ), σ = 10.9 + 11.0 z km/s",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "G": "sheet/G"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "O": 0.1253014423336139,
+                  "S": 0.020883573722268983,
+                  "p": 1.097353320008937e-12,
+                  "tolerance": 1e-9
+                },
+                {
+                  "O": 0.0062650721166806955,
+                  "S": 0.0020883573722268985,
+                  "p": 5.486766600044686e-15,
+                  "tolerance": 1e-9
+                },
+                {
+                  "O": 2.0883573722268984,
+                  "S": 0.20883573722268986,
+                  "p": 1.828922200014895e-10,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "A small galaxy falling into a big one flies through the thin hot gas round it, and feels a wind. The wind peels its cold gas away from the outside in, for there the disc's pull is weakest. Each time it swings close the wind is stronger, and a little more goes.",
+                "science": "The wind's push is its density times its speed squared. The rule is for a disc that meets the wind face on; one tilted to it fares much the same until it flies within about 30 degrees of edge on. The pull of the galaxy's dark halo and bulge is left out, and so is the gas its own exploding stars loosen, which work against each other."
+              },
+              "formula": "p = 2 * pi * G * O * S",
+              "inputs": {
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "O": {
+                  "kind": "galaxy.disc_surface_density",
+                  "name": "stars and gas on each square metre of the disc",
+                  "unit": "kg m-2"
+                },
+                "S": {
+                  "kind": "galaxy.gas_surface_density",
+                  "name": "gas on each square metre of the disc",
+                  "unit": "kg m-2"
+                }
+              },
+              "name": "The push it takes to blow the gas off a galaxy's disc",
+              "outputs": {
+                "p": {
+                  "kind": "galaxy.gas_hold",
+                  "name": "push of a wind that the disc's pull on its gas can just withstand",
+                  "unit": "Pa"
+                }
+              },
+              "source": {
+                "doi": "10.1086/151605",
+                "text": "Gunn and Gott 1972, ApJ 176, 1",
+                "where": "section V"
+              }
+            },
+            "id": "sse.galaxy.gas_held",
+            "inputs": [
+              {
+                "letter": "S",
+                "port": "galaxy.gas_surface_density"
+              },
+              {
+                "letter": "O",
+                "port": "galaxy.disc_surface_density"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "p",
+                "port": "galaxy.gas_hold"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Gunn, J. E. and Gott, J. R. 1972, ApJ 176, 1: on the infall of matter into clusters of galaxies and some effects on their evolution; section V, a galaxy's gas is pushed off where the wind it meets beats its disc's pull. doi:10.1086/151605",
+              "Roediger, E. and Brüggen, M. 2006, MNRAS 369, 567: ram pressure stripping of disc galaxies, the role of the inclination angle; a tilt matters little until within about 30 degrees of edge on. doi:10.1111/j.1365-2966.2006.10335.x",
+              "Roediger, E. and Brüggen, M. 2007, MNRAS 380, 1399: ram pressure stripping of disc galaxies orbiting in clusters I; the rule of Gunn and Gott follows the edge of the gas along a whole orbit well, though the gas leaves more slowly. doi:10.1111/j.1365-2966.2007.12241.x",
+              "Kulier, A. et al. 2023, ApJ 954, 177: ram pressure stripping in the EAGLE simulation; the disc rule loses cold gas somewhat slower than whole simulated galaxies do. doi:10.3847/1538-4357/aceda3"
+            ],
+            "shown": "ρ v² > 2π G Σ_disc Σ_gas",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "P": 1e-14,
+                  "R": 3.0856775814913673e+21,
+                  "V": 70000.0,
+                  "a": 2.0,
+                  "b": 0.6666666666666666,
+                  "m": 9.94204935e+39,
+                  "r": 5.0126893437687444e+20,
+                  "t": 3.2192289839443948e+16,
+                  "tolerance": 1e-9
+                },
+                {
+                  "P": 1e-15,
+                  "R": 1.8514065488948203e+21,
+                  "V": 40000.0,
+                  "a": 2.0,
+                  "b": 0.6666666666666666,
+                  "m": 1.98840987e+39,
+                  "r": 5.229643861615066e+20,
+                  "t": 3.3801904331416136e+16,
+                  "tolerance": 1e-9
+                },
+                {
+                  "P": 1e-13,
+                  "R": 9.257032744474102e+20,
+                  "V": 25000.0,
+                  "a": 2.0,
+                  "b": 0.6666666666666666,
+                  "m": 1.98840987e+38,
+                  "r": 1.4617298965857237e+19,
+                  "t": 2.704152346513291e+16,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "Every big galaxy sits in a cloud of thin hot gas, from which its new stars will be made. When it falls into a bigger one, a wind strips that cloud from the outside. What is left keeps feeding it for billions of years, so a large companion can go on shining blue long after it was caught.",
+                "science": "Hot gas as an isothermal sphere in a halo whose mass goes as its radius, so G M / R is the halo's speed squared, and sound goes at √(5/6) of that speed. The two figures were set once against computer runs of one galaxy and then matched the others to a tenth, for companions under about a tenth of the bigger one's mass."
+              },
+              "formula": "r = V * sqrt(a * m / (4 * pi * R * P))\nt = b * R / (V * sqrt(5 / 6))",
+              "inputs": {
+                "P": {
+                  "kind": "galaxy.wind_push",
+                  "name": "push of the wind it meets: the thin gas's density times the speed squared",
+                  "unit": "Pa"
+                },
+                "R": {
+                  "kind": "galaxy.halo_radius",
+                  "name": "how far out that gas goes now",
+                  "unit": "m"
+                },
+                "V": {
+                  "kind": "galaxy.halo_speed",
+                  "name": "speed of a circular orbit at the edge of the galaxy's halo",
+                  "unit": "m s-1"
+                },
+                "a": {
+                  "kind": "model.hot_gas_grip",
+                  "name": "how firmly the halo holds its gas",
+                  "unit": "1"
+                },
+                "b": {
+                  "kind": "model.hot_gas_haste",
+                  "name": "how long the stripping takes, over a sound crossing",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "galaxy.hot_gas_mass",
+                  "name": "mass of the galaxy's own hot gas",
+                  "unit": "kg"
+                }
+              },
+              "name": "How far out a galaxy keeps its hot gas in a wind",
+              "outputs": {
+                "r": {
+                  "kind": "galaxy.hot_gas_edge",
+                  "name": "how far out the gas can stay",
+                  "unit": "m"
+                },
+                "t": {
+                  "kind": "galaxy.hot_gas_strip_time",
+                  "name": "time in which all that lies further out is swept off",
+                  "unit": "s"
+                }
+              },
+              "source": {
+                "doi": "10.1111/j.1365-2966.2007.12577.x",
+                "text": "McCarthy et al. 2008, MNRAS 383, 593",
+                "where": "sections 3.1 and 3.2"
+              }
+            },
+            "id": "sse.galaxy.hot_gas_edge",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "galaxy.hot_gas_mass"
+              },
+              {
+                "letter": "R",
+                "port": "galaxy.halo_radius"
+              },
+              {
+                "letter": "V",
+                "port": "galaxy.halo_speed"
+              },
+              {
+                "letter": "P",
+                "port": "galaxy.wind_push"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "r",
+                "port": "galaxy.hot_gas_edge"
+              },
+              {
+                "letter": "t",
+                "port": "galaxy.hot_gas_strip_time"
+              }
+            ],
+            "params": [
+              {
+                "default": 2.0,
+                "description": "how firmly a halo holds its hot gas, over G M ρ / R (a ball whose mass goes as its radius: π/2)",
+                "letter": "a",
+                "param": "hot_gas_grip",
+                "range": [
+                  1.5,
+                  3.0
+                ]
+              },
+              {
+                "default": 0.6666666666666666,
+                "description": "how long the stripping takes, over the time sound takes to cross the gas",
+                "letter": "b",
+                "param": "hot_gas_haste",
+                "range": [
+                  0.5,
+                  0.7
+                ]
+              }
+            ],
+            "references": [
+              "McCarthy, I. G. et al. 2008, MNRAS 383, 593: ram pressure stripping the hot gaseous haloes of galaxies in groups and clusters; the rule of Gunn and Gott for a ball of hot gas, and how long the stripping takes. doi:10.1111/j.1365-2966.2007.12577.x"
+            ],
+            "shown": "ρ v² > 2 G M(R) ρ_gas(R) / R, over 2/3 of a sound crossing",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "G": "sheet/G"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 9.94204935e+40,
+                  "R": 9.257032744474101e+19,
+                  "T": 5.973802600026582e+48,
+                  "c": 0.7,
+                  "m": 1.98840987e+40,
+                  "r": 9.257032744474102e+20,
+                  "s": 2.2,
+                  "tolerance": 1e-9
+                },
+                {
+                  "M": 7.95363948e+40,
+                  "R": 7.714193953728417e+19,
+                  "T": -9.200495682971821e+48,
+                  "c": -0.4,
+                  "m": 5.965229610000001e+39,
+                  "r": 3.7028130977896405e+20,
+                  "s": 2.2,
+                  "tolerance": 1e-9
+                },
+                {
+                  "M": 1.193045922e+41,
+                  "R": 1.0799871535219786e+20,
+                  "T": 5.085681955132587e+48,
+                  "c": 0.1,
+                  "m": 3.97681974e+41,
+                  "r": 1.8514065488948203e+21,
+                  "s": 2.2,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "A companion pulls harder on the near side of a disc than on the far side. If it stands above or below the disc, that tips the disc over, a little on each pass, and the whole sheet of stars swings round like a spinning top. Over the poles, or level with the disc, it does not tip it at all.",
+                "science": "A thin exponential disc, whose stars lie 6 R_d² from the middle on average (squared), and a companion far outside it. Closer than a couple of scale lengths the far-off rule would run away, so there it is held back; that figure is a choice, not a measurement. The disc leans as one sheet, as computer runs find for all but its outermost edge."
+              },
+              "formula": "T = 9 * G * m * M * R * R * c * sqrt(1 - c * c) / ((r * r + s * R * s * R) * sqrt(r * r + s * R * s * R))",
+              "inputs": {
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "M": {
+                  "kind": "galaxy.disc_mass",
+                  "name": "mass of the disc",
+                  "unit": "kg"
+                },
+                "R": {
+                  "kind": "galaxy.disc_scale_length",
+                  "name": "the disc's scale length",
+                  "unit": "m"
+                },
+                "c": {
+                  "kind": "galaxy.companion_overhead",
+                  "name": "where it stands over the disc: 1 over a pole, 0 level with it, -1 over the other pole",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "galaxy.satellite_held_mass",
+                  "name": "what the companion still holds",
+                  "unit": "kg"
+                },
+                "r": {
+                  "kind": "galaxy.companion_distance",
+                  "name": "distance of the companion from the disc's middle",
+                  "unit": "m"
+                },
+                "s": {
+                  "kind": "model.twist_softens",
+                  "name": "where the twist stops growing",
+                  "unit": "1"
+                }
+              },
+              "name": "How hard a companion twists a disc over",
+              "outputs": {
+                "T": {
+                  "kind": "galaxy.companion_twist",
+                  "name": "the twist: how fast it changes the disc's turning",
+                  "unit": "kg m2 s-2"
+                }
+              },
+              "source": {
+                "doi": "10.3847/1538-4357/ae80a2",
+                "text": "Wang et al. 2026, ApJ",
+                "where": "appendix F, summed over an exponential disc"
+              }
+            },
+            "id": "sse.galaxy.companion_twist",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "galaxy.satellite_held_mass"
+              },
+              {
+                "letter": "M",
+                "port": "galaxy.disc_mass"
+              },
+              {
+                "letter": "R",
+                "port": "galaxy.disc_scale_length"
+              },
+              {
+                "letter": "r",
+                "port": "galaxy.companion_distance"
+              },
+              {
+                "letter": "c",
+                "port": "galaxy.companion_overhead"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "T",
+                "port": "galaxy.companion_twist"
+              }
+            ],
+            "params": [
+              {
+                "default": 2.2,
+                "description": "how far out the twist stops growing as the companion comes closer, in disc scale lengths",
+                "letter": "s",
+                "param": "twist_softens",
+                "range": [
+                  1.0,
+                  4.0
+                ]
+              }
+            ],
+            "references": [
+              "Wang, Y. et al. 2026, ApJ 1006, 160: a universal dance of galactic disks; how a distant mass twists a ring of matter, 3/2 G m M r² sin β cos β / R³ (appendix F). doi:10.3847/1538-4357/ae80a2",
+              "Huang, S. and Carlberg, R. G. 1997, ApJ 480, 503: sinking satellites and tilting disk galaxies; a disc leans as one, and by how much. doi:10.1086/303977"
+            ],
+            "shown": "9 G m M R_d² (n·z)(n × z) / r³",
             "version": "1.0.0"
           },
           {
@@ -120107,6 +120489,20 @@
         "range": null
       },
       {
+        "description": "distance of a companion galaxy from a disc's middle",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.companion_distance",
+        "range": null
+      },
+      {
         "description": "companion's mass over a galaxy's own, both inside the bright part of its disc",
         "dim": [
           0,
@@ -120118,6 +120514,34 @@
           0
         ],
         "id": "galaxy.companion_mass_ratio",
+        "range": null
+      },
+      {
+        "description": "where a companion galaxy stands over a disc: 1 over a pole, 0 level with it, -1 over the other pole",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.companion_overhead",
+        "range": null
+      },
+      {
+        "description": "how hard a companion galaxy tips a disc over: how fast it changes the disc's turning",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.companion_twist",
         "range": null
       },
       {
@@ -120443,6 +120867,20 @@
         "range": null
       },
       {
+        "description": "push of a wind that a galaxy disc's pull on its gas can just withstand",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.gas_hold",
+        "range": null
+      },
+      {
         "description": "hot gas a galaxy's black hole keeps from cooling each second",
         "dim": [
           0,
@@ -120695,6 +121133,20 @@
         "range": null
       },
       {
+        "description": "how far out a companion galaxy can keep its hot gas",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.hot_gas_edge",
+        "range": null
+      },
+      {
         "description": "mass of the hot gas in a galaxy's halo",
         "dim": [
           0,
@@ -120706,6 +121158,20 @@
           0
         ],
         "id": "galaxy.hot_gas_mass",
+        "range": null
+      },
+      {
+        "description": "time in which a companion galaxy's loose hot gas is swept off",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.hot_gas_strip_time",
         "range": null
       },
       {
@@ -121672,6 +122138,20 @@
           0
         ],
         "id": "galaxy.wind_metals",
+        "range": null
+      },
+      {
+        "description": "push of a galaxy's thin hot gas on a companion flying through it",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.wind_push",
         "range": null
       },
       {

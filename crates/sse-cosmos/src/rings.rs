@@ -373,6 +373,16 @@ pub fn evolve(
                 *u += b * add / came.max(1.0e-30);
             }
         }
+        // What the orbit of a caught galaxy took from each place (AM6).
+        let taken = gal.caught.as_ref().map_or(&[][..], |x| &x.taken);
+        let within = |q: usize| taken.partition_point(|x| x.step < q);
+        for x in &taken[within(k * every)..within((k + 1) * every)] {
+            for ((g, units), r) in gas.iter_mut().zip(&mut units).zip(&mid) {
+                let left = 1.0 - x.at(*r);
+                *g *= left;
+                *units = units.map(|u| u * left);
+            }
+        }
         let lies: Vec<f64> = gas.iter().map(|g| g.max(1.0)).collect();
         let column: Vec<f64> = gas.iter().zip(&area).map(|(g, a)| g / a).collect();
         let old: Vec<f64> = (0..nr).map(|i| stars_so_far[i] / area[i]).collect();
