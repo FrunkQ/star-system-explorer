@@ -138,9 +138,13 @@ test("nothing jumps as the stages part: the camera goes over to what is left, an
   for (let t = 100.02; t < 101.99; t += 1 / 60) {
     const f = flameAt(plan, rocket.jets, ascentAt([on, out], t))!;
     assert.ok(Math.abs(f.length_m / was.length_m - 1) < 0.05 && Math.abs(f.open / was.open - 1) < 0.05, `the flame is as long and wide at ${t.toFixed(2)} s`);
-    assert.ok(f.thrust < was.thrust, "and dims");
+    assert.ok(f.thrust < was.thrust && f.thick < was.thick, "and dims, and thins with it");
     was = f;
   }
+  assert.ok(was.thick < 0.05, "to nothing: no shadow is left where it was");
+  // Its last sample may be past the parting: it is out by then, and not in one picture.
+  const near = (t: number) => flameAt(plan, rocket.jets, ascentAt(plan.ascent.telemetry, t))?.thick ?? 0;
+  assert.ok(near(159) > 2 && near(159.98) < 0.1 && near(159.6) > near(159.8), `${near(159)}, ${near(159.6)}, ${near(159.8)}, ${near(159.98)}`);
 });
 
 test("every camera sees the rocket at every moment it is used", () => {

@@ -50,6 +50,8 @@
   stepped the air from the eye outward, and from 92 km the air is all at the far end: 43% out there, 113% from 200 km. The
   steps now start where a look meets the air, and the tables' rows crowd to the eye's own horizon (8% and 7%). Near the
   ground nothing changes to speak of.
+- A flame going out thins as it dims, and is out by the parting: at its old thickness it stood there as a dark shadow (the
+  second 4K film, 30 Dec 2026).
 
 ## Not done
 
