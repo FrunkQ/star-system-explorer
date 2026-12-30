@@ -196,3 +196,36 @@ test("only liquids and sea ice are drawn wet", async () => {
   assert.equal(wetCover(4, 0), false, "ice on land is ground");
   assert.equal(wetCover(4, 3), true, "sea ice floats on the sea");
 });
+
+test("L7j: a lake high on land lies flat at its own level over its bed, and is no sea", async () => {
+  const { patchKeys, readPatch, patchHasSea } = await import("../src/index.ts");
+  const { patchPoint, groundMesh, wetOnly } = await import("../src/surface-patch.ts");
+  const R = 6e6;
+  const S = 64;
+  // A bowl's floor from 1,000 m up, its water standing at 1,040 m, on the level whose samples are about 2 km apart.
+  const level = 6;
+  const spacing = (R * Math.PI) / 2 / 2 ** level / S;
+  const half = 60 * spacing;
+  const bowl = (key: { face: number; level: number; x: number; y: number }) => {
+    const elevation_dm = Array.from({ length: S * S }, (_, q) => 10_000 + 20 * (((q % S) * 7 + Math.floor(q / S) * 3) % 40));
+    const lake_dm = elevation_dm.map((e) => Math.max(0, 10_400 - e));
+    return { address: "w", key, samples: S, spacing_m: spacing, epoch_myr: 0, elevation_dm, lake_dm, material: new Array(S * S).fill(1), cover: lake_dm.map((d) => (d > 0 ? 1 : 0)), albedo: new Array(S * S).fill(70), slope_ddeg: new Array(S * S).fill(0), surface_age_myr: new Array(S * S).fill(0), pending: [], hash: `${key.face}/${key.x}/${key.y}` };
+  };
+  const p = readPatch(patchKeys(10, 20, half, level, R, S).map(bowl) as never, 10, 20, R, half, 121);
+  assert.equal(p.missing, 0);
+  let [wet, deepest] = [0, 0];
+  for (let k = 0; k < p.cover.length; k++) {
+    if (!p.cover[k]) continue;
+    wet++;
+    deepest = Math.max(deepest, p.height_m[k]! - p.floor_m[k]!);
+    assert.ok(p.height_m[k]! >= 1040 - 1e-3, `its water at ${p.height_m[k]}`);
+    if (p.floor_m[k]! < 1040) assert.ok(Math.abs(p.height_m[k]! - 1040) < 0.01, `level: ${p.height_m[k]}`);
+  }
+  assert.ok(wet > 1000 && deepest > 20, `${wet} wet points, ${deepest} m deep`);
+  assert.ok(!patchHasSea(p), "no tide on a lake");
+  const sheet = wetOnly(groundMesh("sea", p.n, p.half_m, 0, 1e12, (x, y) => patchPoint(p, x, y)));
+  assert.ok(sheet.indices.length > 0);
+  // Without its lakes the same water is taken for the sea's and lies on its own bed.
+  const old = readPatch(patchKeys(10, 20, half, level, R, S).map(bowl).map(({ lake_dm: _, ...t }) => t) as never, 10, 20, R, half, 121);
+  assert.ok(old.cover.every((c, k) => !c || old.height_m[k] === old.floor_m[k]), "the fault this mends");
+});

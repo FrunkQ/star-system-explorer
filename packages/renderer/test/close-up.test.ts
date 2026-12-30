@@ -2,7 +2,7 @@
 // ground under it for the detail ladder.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CLOSE_FLOOR_M, CLOSE_REACH, STAR_CLOSE_SHARE, closeMin, globeAxes, grazeLook, intoAxes, fromAxes, outlineRadius, groundUnder, orbitEye, orbitOf, standOver, zoomNear, type Axes } from "../src/close-up.ts";
+import { CLOSE_FLOOR_M, CLOSE_REACH, STAR_CLOSE_SHARE, closeMin, nearOut, globeAxes, grazeLook, intoAxes, fromAxes, outlineRadius, groundUnder, orbitEye, orbitOf, standOver, zoomNear, type Axes } from "../src/close-up.ts";
 
 test("the camera comes down to a few km over a big world, a small share of the radius over a small one", () => {
   const earth = 6.371e6;
@@ -94,4 +94,19 @@ test("over a star the camera stops where the whole disc fills the view, its face
   const r = outlineRadius(1, 1.5);
   assert.ok(Math.abs(Math.atan(r / 1.5) - Math.asin(1 / 1.5)) < 1e-12, `${r}`);
   assert.ok(r > 1.3 && r < 1.4, `${r}`);
+});
+
+test("the near plane goes out with the eye, so far clouds stay above their ground", () => {
+  // Depth steps (one part in 2^24 of the buffer) between a world's ground and its clouds, 0.2% of a radius up.
+  const steps = (near: number, d: number, r: number) => ((near / (d - 1.002 * r) - near / (d - r)) / 2 ** -24);
+  const world = { at: [0, 0, 0] as const, r: 0.55 };
+  for (const d of [2, 5, 10, 16, 30, 60]) {
+    const near = Math.max(1e-3, nearOut([d, 0, 0], d, [world]));
+    assert.ok(steps(near, d, 0.55) > 3, `from ${d}: ${steps(near, d, 0.55)} steps`);
+  }
+  // Held at 1e-3, as it was, the ground and the clouds shared a step at the intro film's distance.
+  assert.ok(steps(1e-3, 16, 0.55) < 0.1);
+  // A moon beside the eye is not cut through.
+  assert.ok(nearOut([16, 0, 0], 16, [world, { at: [15.8, 0, 0], r: 0.1 }]) < 0.0011);
+  assert.equal(nearOut([0.1, 0, 0], 0.1, [world]), 0);
 });

@@ -27,7 +27,7 @@
   import { reducedMotion } from "../../../chart-grammar/src/motion.ts";
   import HeatKey from "../../../chart-grammar/src/HeatKey.svelte";
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
-  import { groundAhead } from "../../../renderer/src/close-up.ts";
+  import { groundAhead, nearOut } from "../../../renderer/src/close-up.ts";
   import { rangeRingLines } from "./range-rings.ts";
   import { shipNames } from "../../system-chart/src/ship-names.ts";
   import { besideOf, CraftFaces, craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, visitFrom, type CraftHere, carried } from "./crafts.ts";
@@ -495,7 +495,7 @@
     centre,
   });
   // The near plane comes down under the camera's height, so the ground is never clipped.
-  const nearPlane = $derived(closeUp ? Math.min(1e-3, Math.max(1e-9, (dist - centreR) * 0.2)) : visitedForm ? Math.min(1e-3, Math.max(1e-9, visitedForm.gap(eyeAt) * 0.2)) : visitAt ? Math.min(1e-3, Math.max(1e-9, (Math.hypot(...eyeAt) - centreR) * 0.05)) : lookingAround && centreR > 0 ? Math.min(1e-3, Math.max(1e-9, (Math.hypot(...eyeAt) - centreR) * 0.2)) : 1e-3);
+  const nearIn = $derived(closeUp ? Math.min(1e-3, Math.max(1e-9, (dist - centreR) * 0.2)) : visitedForm ? Math.min(1e-3, Math.max(1e-9, visitedForm.gap(eyeAt) * 0.2)) : visitAt ? Math.min(1e-3, Math.max(1e-9, (Math.hypot(...eyeAt) - centreR) * 0.05)) : lookingAround && centreR > 0 ? Math.min(1e-3, Math.max(1e-9, (Math.hypot(...eyeAt) - centreR) * 0.2)) : 1e-3);
   // The ground under the camera, for the detail ladder's deep tiles (VP3 part 4), at most five times a second.
   let groundAt = 0;
   let groundSent: string | null = null;
@@ -1289,6 +1289,17 @@
   // "all system can be there", "just spots of the right colour"): every body this frame does not lay out, at its true
   // place, size and phase, lit by the same star. Mag draws fields round the frame's own worlds only.
   const rest = $derived(isTrue && lay && !mag ? restOfSystem(moving, lay, realScale) : []);
+  // Out from the worlds it goes with the camera (close-up.ts `nearOut`), but for a ship beside it, a head turned,
+  // or megastructures about, which can stand far out from their world.
+  const nearPlane = $derived(
+    !isTrue || visitAt || lookingAround || !lay || forms.length
+      ? nearIn
+      : Math.max(nearIn, nearOut(eyeAt, dist, [...lay.nodes.map((n) => ({ at: n.local as Vec3, r: worldR(n.id) })), ...rest.map((x) => ({ at: x.local as Vec3, r: x.radius }))])),
+  );
+  const worldR = (id: string): number => {
+    const b = bodies.find((x) => x.id === id);
+    return !b ? 0 : b.id === centreBody?.id ? centreR : realScale ? (lay?.dist(b.radius_m ?? 0) ?? 0) : sizeOf(b, false);
+  };
   const restAt = $derived(new Map(rest.map((r) => [r.b.id, r])));
   /**
    * Beyond REST_PULL display units a body is drawn nearer along the same line, its radius shrunk in proportion, so it
