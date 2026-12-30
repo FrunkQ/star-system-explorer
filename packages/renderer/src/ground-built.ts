@@ -56,6 +56,8 @@ export interface BuiltLamp {
   /** A marker that flashes: once in this many seconds, lit for `lit` of it (half when not given). Absent: steady. */
   flash_s?: number;
   lit?: number;
+  /** A running light seen only from its own side (running-lights.ts). */
+  arc?: { mid_deg: number; half_deg: number };
   /** The floor it stands on, where the design has more than one (ground-levels.ts). */
   on?: number;
 }

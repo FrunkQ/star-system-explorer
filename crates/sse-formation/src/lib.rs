@@ -55,6 +55,8 @@ mod rb6_tests;
 #[cfg(test)]
 mod scoreboard_tests;
 #[cfg(test)]
+mod secular_once_tests;
+#[cfg(test)]
 mod spectral_tests;
 #[cfg(test)]
 mod stages_tests;

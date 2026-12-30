@@ -7,7 +7,7 @@ import type { BuiltModel } from "./ground-built.ts";
 import { glareOf, glarePicture } from "./lamp-glare.ts";
 import { lampRgb } from "./lights.ts";
 import type { NameInk } from "./name-paint.ts";
-import { beatAt } from "./running-lights.ts";
+import { beatAt, shownFrom } from "./running-lights.ts";
 
 /** A model afloat: how far its foot is from the eye, east, north and up, m. Its own long axis stands up. */
 export interface Hung {
@@ -145,7 +145,9 @@ export function drawHung(fh: FromHere, p_bar: number, mu0: number, view: InsideV
       if (x < 0 || y < 0 || x >= w || y >= h) continue;
       // It is fixed on the skin, so only what is clearly nearer hides it.
       if (depth[Math.floor(y) * w + Math.floor(x)]! > 1.01 / far) continue;
-      lamps.push({ x, y, through: Math.exp((-far * (takes[0]! + takes[1]! + takes[2]!)) / 3), tall_m: (far * h) / f, lamp });
+      // Its own axes: the build's x stands up here, and its y points east.
+      const seen = shownFrom(lamp, [-z, -e]);
+      if (seen > 0) lamps.push({ x, y, through: seen * Math.exp((-far * (takes[0]! + takes[1]! + takes[2]!)) / 3), tall_m: (far * h) / f, lamp });
     }
   return { pixels: took, lamps };
 }
