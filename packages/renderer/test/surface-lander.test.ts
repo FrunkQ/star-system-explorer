@@ -45,7 +45,7 @@ test("a design's own look wins over the standard one, field by field", () => {
 test("the stock lander puts the livery on after coming through air, and takes it off again", () => {
   const pack = JSON.parse(readFileSync(new URL("../../../packs/base-ships/pack.json", import.meta.url), "utf8"));
   const library = new Library(readLooks(pack.provides.other));
-  const lander = createLander({ lit: (a) => vec4(a, 1), glow: (r) => vec4(r, 1), ink: vec4(0, 0, 0, 1), wire: { ink: vec4(0, 0, 0, 1), flat: vec4(1, 1, 1, 1), lit: vec4(1, 1, 1, 1) } });
+  const lander = createLander({ lit: (a) => vec4(a, 1), glow: (r) => vec4(r, 1), lamp: (r) => vec4(r, 1), ink: vec4(0, 0, 0, 1), wire: { ink: vec4(0, 0, 0, 1), flat: vec4(1, 1, 1, 1), lit: vec4(1, 1, 1, 1) } });
   const wearing = () => {
     let n = 0;
     lander.group.traverse((o) => void (n += (o as Mesh).geometry?.attributes["facing"] && (o as Mesh).material !== plain ? 1 : 0));
@@ -66,7 +66,7 @@ test("the stock lander puts the livery on after coming through air, and takes it
 });
 
 test("the drawn lander's pads sit on the ground it settled on, at any heading", () => {
-  const lander = createLander({ lit: (a) => vec4(a, 1), glow: (r) => vec4(r, 1), ink: vec4(0, 0, 0, 1), wire: { ink: vec4(0, 0, 0, 1), flat: vec4(1, 1, 1, 1), lit: vec4(1, 1, 1, 1) } });
+  const lander = createLander({ lit: (a) => vec4(a, 1), glow: (r) => vec4(r, 1), lamp: (r) => vec4(r, 1), ink: vec4(0, 0, 0, 1), wire: { ink: vec4(0, 0, 0, 1), flat: vec4(1, 1, 1, 1), lit: vec4(1, 1, 1, 1) } });
   // A 19 degree slope falling to the south-east, with ripples a pad's width across.
   const ground = (x: number, y: number) => 5 + Math.tan(0.33) * (0.8 * x - 0.6 * y) + 0.08 * Math.sin(1.7 * x + 0.4 * y);
   for (const heading of [0, 72]) {
@@ -88,7 +88,7 @@ test("the drawn lander's pads sit on the ground it settled on, at any heading", 
 });
 
 test("in Wireframe the lander shows its edges, filled where the look hides what is behind, and True puts its paint back", () => {
-  const lander = createLander({ lit: (a) => vec4(a, 1), glow: (r) => vec4(r, 1), ink: vec4(0, 0, 0, 1), wire: { ink: vec4(0, 0, 0, 1), flat: vec4(1, 1, 1, 1), lit: vec4(1, 1, 1, 1) } });
+  const lander = createLander({ lit: (a) => vec4(a, 1), glow: (r) => vec4(r, 1), lamp: (r) => vec4(r, 1), ink: vec4(0, 0, 0, 1), wire: { ink: vec4(0, 0, 0, 1), flat: vec4(1, 1, 1, 1), lit: vec4(1, 1, 1, 1) } });
   lander.set({ at_m: [0, 0], ground_m: 0, heading_deg: 0, height_m: 5, lamp_m: 0, lamp_rgb: [0, 0, 0] } as unknown as Parameters<typeof lander.set>[0]);
   const shown = () => {
     const out = { lines: 0, faces: 0 };
@@ -112,7 +112,7 @@ test("in Wireframe the lander shows its edges, filled where the look hides what 
 });
 
 test("a lander wears the face it is given, in True alone, and takes it off again", () => {
-  const paint = { lit: (a: never) => vec4(a, 1), glow: (r: never) => vec4(r, 1), ink: vec4(0, 0, 0, 1), wire: { ink: vec4(0, 0, 0, 1), flat: vec4(1, 1, 1, 1), lit: vec4(1, 1, 1, 1) } } as unknown as Parameters<typeof createLander>[0];
+  const paint = { lit: (a: never) => vec4(a, 1), glow: (r: never) => vec4(r, 1), lamp: (r: never) => vec4(r, 1), ink: vec4(0, 0, 0, 1), wire: { ink: vec4(0, 0, 0, 1), flat: vec4(1, 1, 1, 1), lit: vec4(1, 1, 1, 1) } } as unknown as Parameters<typeof createLander>[0];
   const l = createLander(paint);
   const sheets = () => l.group.children.filter((o) => (o as Mesh).geometry?.getAttribute("face"));
   const stood = { at_m: [0, 0] as [number, number], ground_m: 0, heading_deg: 0, height_m: 4, lights: false };

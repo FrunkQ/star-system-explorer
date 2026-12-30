@@ -143,7 +143,7 @@ test("a face on it is on each side of its nose, and on its belly while that glow
   const looks = JSON.parse(readFileSync(new URL("../../../packs/base-ships/pack.json", import.meta.url), "utf8")).provides.other;
   const wear = faces.wears.kittiwake as FaceWear;
   const places = facePlaces(placeBuild(design.made.build, pack.provides.other.palette).placed, wear)!;
-  const l = createLander({ lit: (a: never) => vec4(a, 1), glow: (r: never) => vec4(r, 1), ink: vec4(0, 0, 0, 1), wire: { ink: vec4(0, 0, 0, 1), flat: vec4(1, 1, 1, 1), lit: vec4(1, 1, 1, 1) } } as unknown as Parameters<typeof createLander>[0]);
+  const l = createLander({ lit: (a: never) => vec4(a, 1), glow: (r: never) => vec4(r, 1), lamp: (r: never) => vec4(r, 1), ink: vec4(0, 0, 0, 1), wire: { ink: vec4(0, 0, 0, 1), flat: vec4(1, 1, 1, 1), lit: vec4(1, 1, 1, 1) } } as unknown as Parameters<typeof createLander>[0]);
   const flight = { up: [0, 0, 1] as [number, number, number], legs_out: false, chute_m: 0, face: [1, 0.3, 0.1] as [number, number, number], sheath: [0, 0, 0] as [number, number, number], flame: [0, 0, 0] as [number, number, number], t_s: 1 };
   const at = { at_m: [0, 0] as [number, number], ground_m: 0, heading_deg: 0, height_m: 1, lights: false, face: { wear, places }, ship: { mesh: { surfaces: {}, bounds: [[0, 0, 0], [1, 1, 1]] }, belly: ship, library: new Library(readLooks(looks)), livery: {}, albedo: {} } as unknown as LanderShip };
   l.set({ ...at, flight });
