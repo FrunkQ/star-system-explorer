@@ -114,6 +114,8 @@ export interface LanderFlight {
   face_k?: number;
   sheath: readonly [number, number, number];
   flame: readonly [number, number, number];
+  /** How much longer the flame is than its usual length. Absent: 1. */
+  flame_long?: number;
   /** The flight's second, for the flicker. */
   t_s: number;
 }
@@ -320,7 +322,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   flames.add(flame);
   /** One more flame for each more nozzle, all of one shape. */
   const jetFlames = [flame];
-  const flameTo = (jets: readonly { at: readonly [number, number, number]; r: number }[]) => {
+  const flameTo = (jets: readonly { at: readonly [number, number, number]; r: number }[], long = 1) => {
     while (jetFlames.length < jets.length) {
       const m = new Mesh(flame.geometry, flame.material);
       (m.renderOrder = flame.renderOrder), (m.userData["glows"] = true), (m.frustumCulled = false);
@@ -331,7 +333,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     jetFlames.forEach((m, i) => {
       const j = jets[i];
       m.visible = !!j;
-      if (j) m.position.set(...j.at), m.scale.setScalar(j.r);
+      if (j) m.position.set(...j.at), m.scale.set(j.r, j.r, j.r * long);
     });
   };
   // The parachute: a dome of gores, its lines down to the craft's top.
@@ -733,7 +735,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       // A belly lander's own tiles glow; the air stands off them as it does off any face.
       face.visible = !ownStates && !across;
       uBelly.value = across ? 1 : 0;
-      flameTo((fl?.on_high && base.high) || base.jets || [{ at: [0, 0, base.z], r: base.r }]);
+      flameTo((fl?.on_high && base.high) || base.jets || [{ at: [0, 0, base.z], r: base.r }], fl?.flame_long);
       if (across) flight.position.set(0, -base.r, 0.5);
       else flight.position.set(0, 0, base.z);
       uBase_m.value = base.r * s;

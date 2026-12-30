@@ -215,15 +215,25 @@
   }
 
   // Typing: the selected zone's edges (where they are joins) and its share, exactly as typed, in any unit of the kind.
-  let typing = $state<{ what: "inner" | "outer" | "share"; text: string; why?: string } | null>(null);
+  let typing = $state<{ what: "inner" | "outer" | "share"; text: string; opened: string; why?: string } | null>(null);
   function startTyping(what: "inner" | "outer" | "share") {
     const s = spans[selected!]!;
-    typing = { what, text: what === "share" ? share(s.share).text : dist(what === "inner" ? s.inner_m : s.outer_m).text };
+    const text = what === "share" ? share(s.share).text : dist(what === "inner" ? s.inner_m : s.outer_m).text;
+    typing = { what, text, opened: text.trim() };
   }
   function typed(e: KeyboardEvent) {
     if (!typing || selected === null) return;
     if (e.key === "Escape") return void (typing = null);
-    if (e.key !== "Enter") return;
+    if (e.key === "Enter") take();
+  }
+  // Leaving the entry keeps what was typed; only Esc drops it (ED16, as the strip's).
+  function left(e: FocusEvent) {
+    if (!typing || e.currentTarget === document.activeElement) return;
+    if (typing.text.trim() === typing.opened || !typing.text.trim()) return void (typing = null);
+    take();
+  }
+  function take() {
+    if (!typing || selected === null) return;
     const s = spans[selected]!;
     const kind = typing.what === "share" ? "share" : "length";
     const shown = typing.what === "share" ? share(s.share) : dist(typing.what === "inner" ? s.inner_m : s.outer_m);
@@ -372,7 +382,7 @@
           <span class="lead">{word}</span>
           {#if typing?.what === what}
             <!-- svelte-ignore a11y_autofocus -->
-            <input class="entry" data-profile-entry={what} bind:value={typing.text} onkeydown={typed} onblur={() => (typing = null)} autofocus aria-label={`Type ${s.name}'s ${what === "share" ? "share of the ring" : `${what} edge`}`} />
+            <input class="entry" data-profile-entry={what} bind:value={typing.text} onkeydown={typed} onblur={left} autofocus aria-label={`Type ${s.name}'s ${what === "share" ? "share of the ring" : `${what} edge`}`} />
           {:else if can}
             <button type="button" class="figure" data-profile-figure={what} onclick={() => startTyping(what)}>{what === "share" ? share(s.share).text : dist(what === "inner" ? s.inner_m : s.outer_m).text}</button>
           {:else}

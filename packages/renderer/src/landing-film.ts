@@ -5,6 +5,7 @@
 // a shot only sets how fast the flight's clock runs while it is on. Pure: positions in the site's frame in metres,
 // seconds of the flight; nothing here draws.
 import type { DescentPlan, DescentSample, RideSample } from "../../ui-contract/src/index.ts";
+import { handHeld, PULLS_AT, type Hand } from "./ground-hand.ts";
 import { hotGlow, type Daylight } from "./hot-glow.ts";
 import { passGlow } from "./ship-abilities.ts";
 import { curveDrop, playbackKeys } from "./surface-patch.ts";
@@ -266,7 +267,7 @@ export interface FilmClock {
 export function filmClock(track: readonly FlownPoint[], ground_z: number, radius_m: number, cuts: readonly FilmCut[]): FilmClock {
   if (track.length < 2) return { t_s: track.map((p) => p.t_s), u: track.map(() => 0) };
   // Heights are over the curved ground under it, not over the site's level plane, which a far craft is well below.
-  const level = (ps: readonly FlownPoint[]) => ps.map((p) => ({ x: p.x, y: p.y, z: Math.hypot(p.x, p.y, p.z + radius_m) - radius_m }));
+  const level = (ps: readonly FlownPoint[]) => ps.map((p) => ({ t_s: p.t_s, x: p.x, y: p.y, z: Math.hypot(p.x, p.y, p.z + radius_m) - radius_m }));
   if (!cuts.length) return { t_s: track.map((p) => p.t_s), u: playbackKeys(level(track), ground_z) };
   const total = cuts.reduce((a, c) => a + c.shot.seconds, 0);
   const clock: FilmClock = { t_s: [cuts[0]!.from_s], u: [0] };
@@ -334,6 +335,24 @@ export function cutAt(cuts: readonly FilmCut[], t_s: number): { cut: FilmCut; sh
  * have made: 27 Dec 2026.)
  */
 export const shotShare = (choice: string, cut: { share: number } | null, u: number): number => (choice === "film" ? (cut?.share ?? 0) : u);
+
+/**
+ * How far the hand on the ground's camera has got at `u` of a film `length_s` long: since the camera came on (in the
+ * film's own cut of it, or from the start where it is held all the way down) and since the craft was low enough to pull
+ * back for. `size_m`: the craft's own size.
+ */
+export function handAt(c: FilmClock, cuts: readonly FilmCut[], tel: readonly DescentSample[], u: number, length_s: number, size_m: number, held: boolean): { on_t_s: number; since_s: number; pull_s: number } {
+  let on = c.t_s[0]!;
+  if (!held) {
+    const t = filmTime(c, u);
+    let k = cuts.findIndex((x) => t < x.to_s);
+    if (k < 0) k = cuts.length - 1;
+    while (k > 0 && cuts[k - 1]!.shot.camera === cuts[k]?.shot.camera) k--;
+    on = cuts[k]?.from_s ?? on;
+  }
+  const low = crosses(tel, 0, (s) => s.altitude_m, PULLS_AT * size_m, true);
+  return { on_t_s: on, since_s: (u - filmPlace(c, on)) * length_s, pull_s: (u - (low === null ? 1 : filmPlace(c, low))) * length_s };
+}
 
 /** Where the craft is at a second of the flight (between samples in a straight line). */
 export function flownAt(track: readonly FlownPoint[], t_s: number): FlownPoint {
@@ -452,6 +471,8 @@ export interface FilmPlace {
   radius_m: number;
   /** Where the walk starts beside the landing place, at eye height. */
   stand: V3;
+  /** Who holds the ground's own camera, and how far they are through the shot (ground-hand.ts). */
+  hand?: Hand;
   /** The drawn ground's height at a point (NaN where none is drawn). */
   ground: (x: number, y: number) => number;
 }
@@ -482,13 +503,7 @@ export function filmView(camera: FilmCamera, p: FilmPlace, share: number): FilmV
     const down = Math.acos(p.radius_m / (p.radius_m + alt)) + (WINDOW_DOWN_DEG * Math.PI) / 180;
     return { eye, forward: norm([0, 1, 2].map((k) => ahead[k]! * Math.cos(down) - up[k]! * Math.sin(down)) as V3), up, fov_deg: 60 };
   }
-  if (camera === "ground") {
-    const to: V3 = [mid[0] - p.stand[0], mid[1] - p.stand[1], mid[2] - p.stand[2]];
-    const d = Math.hypot(...to);
-    // A long lens far off, opening out as it nears: the craft stays about a seventh of the picture high.
-    const fov_deg = Math.min(60, Math.max(6, (2 * Math.atan((3.5 * H) / d) * 180) / Math.PI));
-    return { eye: p.stand, forward: norm(to), up: Math.abs(to[2] / d) > 0.995 ? ahead : [0, 0, 1], fov_deg };
-  }
+  if (camera === "ground") return handHeld(p.stand, mid, H, p.hand);
   const r = RIGS[camera];
   const turn = camera === "outside" ? DRIFT * (share - 0.5) : 0;
   const [c, s] = [Math.cos(turn), Math.sin(turn)];
