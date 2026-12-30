@@ -127,6 +127,8 @@ fi
 # Warning only until Alex says the check may fail (and join CI).
 python3 scripts/test-citations.py >/dev/null
 python3 scripts/citations.py --check --warn
+# Which CI jobs a pull request needs (localised checks, Alex 30 Dec 2026).
+python3 scripts/test-ci-areas.py >/dev/null 2>&1
 # The fudge register and the build rulings are one file per entry (scripts/registers.py).
 python3 scripts/test-registers.py >/dev/null
 python3 scripts/registers.py --check
