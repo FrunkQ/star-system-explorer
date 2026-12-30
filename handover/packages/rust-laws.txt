@@ -622,7 +622,7 @@ crates/sse-nav/src/pair.rs plumbing 3 grew 2026-12-27: turning a way about a lin
 crates/sse-nav/src/star_burns.rs plumbing 2 grew 2026-12-27: a speed written as a share of light's or as way covered per second aboard, there and back; the burns are blocks
 crates/sse-record/src/groundlay.rs plumbing 6 grew 2026-12-28: geometry of a dug or filled shape: a unit vector, a place as a direction, the cap round a line, the distance to it, the fade at its side, the distance to a pair of ruts beside it
 crates/sse-sky/src/glow.rs plumbing 1
-crates/sse-surface/src/atlas.rs plumbing 14 grew 2026-12-29: a tile's heights and covers alone, for a reader of nothing else; the cube-face grid, which features touch a tile, slopes between samples, rounding for storing, and the scattered drawn form of worn pits with its scaling (how tall they stand is sse.crater.pit_height); the laws are blocks
+crates/sse-surface/src/atlas.rs plumbing 28 grew 2026-12-29: a tile's heights and covers alone, for a reader of nothing else; the cube-face grid, which features touch a tile, slopes between samples, rounding for storing, and the scattered drawn form of worn pits with its scaling (how tall they stand is sse.crater.pit_height), where a lake or a kind of rock ends between two plate cells (L7i), how a coast wanders between them, its sizes and the bound on coarser ground (L7k, a fudge row); the laws are blocks
 crates/sse-surface/src/caves.rs plumbing 3 grew 2026-12-27: walks the cells round a site and reads a key back to a place; the laws are blocks
 crates/sse-surface/src/climate.rs plumbing 2 grew 2026-12-27: counts land and coast cells by latitude
 crates/sse-surface/src/climate_map.rs plumbing 4

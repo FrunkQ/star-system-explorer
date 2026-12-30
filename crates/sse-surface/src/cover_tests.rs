@@ -146,6 +146,13 @@ fn tile_hashes_stream_as_tuples() {
         .unwrap()
         .hex()
     };
+    // L7i: a tile with lakes hashes how deep they stand with the rest.
+    let old = |t: &crate::atlas::Tile| match old(t) {
+        h if t.lake_dm.is_empty() => h,
+        h => sse_core::ContentHash::of(&(h.as_bytes(), &t.lake_dm))
+            .unwrap()
+            .hex(),
+    };
     let (_, _, moon) = moon(&s);
     let (_, _, _, worn) = earth(&s);
     let (_, layered) = earth_layered(&s, |_| {});
@@ -1120,4 +1127,42 @@ fn air_off_a_continent_carries_its_land_downwind() {
         .all(|c| (c - 1.0).abs() < 1e-9));
     let local = air_land_row(&liquid, 100.0e3, 0.0, false);
     assert!(local[25] == 1.0 && local[45] == 0.0);
+}
+
+/// L7k: a landing on a lake is a splashdown at the lake's own level, however high the lake stands.
+#[test]
+fn a_site_under_a_lake_is_under_its_liquid() {
+    let (_, a) = earth_layered(&settings(), |_| {});
+    let lim = crate::site::SiteLimits {
+        slope_limit_deg: 12.0,
+        roughness_limit_m: 2.0,
+        site_radius_m: 100.0,
+    };
+    let (mut lakes, mut wet) = (0, 0);
+    for key in (0..6).flat_map(|f| (0..16).map(move |k| TileKey::new(f, 2, k % 4, k / 4).unwrap()))
+    {
+        let t = a.build(key);
+        // Deep enough that the finest relief doesn't stand out of the water; a few a tile are plenty.
+        let deep = |q: &usize| t.lake_dm.get(*q).is_some_and(|x| *x > 1000);
+        for q in (0..t.lake_dm.len()).filter(deep).step_by(97) {
+            let n = t.samples as usize;
+            let at = |tile: u32, i: usize| {
+                -1.0 + 2.0 * ((tile as usize * n + i) as f64 + 0.5) / (4 * n) as f64
+            };
+            let d = crate::atlas::direction(key.face, at(key.x, q % n), at(key.y, q / n));
+            let (lat, lon) = sse_core::sphere::lat_lon(d);
+            let r = crate::site::site(&a, lat, lon, &lim);
+            assert!(r.height_m >= 0.0 || r.liquid_level_m == Some(0.0));
+            if r.height_m < 0.0 {
+                continue;
+            }
+            lakes += 1;
+            if let Some(level) = r.liquid_level_m {
+                wet += 1;
+                assert!(level > r.height_m && r.under_liquid.is_some() && !r.ok);
+            }
+        }
+    }
+    println!("lake sites {lakes}, under liquid {wet}");
+    assert!(lakes > 10 && wet * 10 >= lakes * 9, "{wet} of {lakes}");
 }

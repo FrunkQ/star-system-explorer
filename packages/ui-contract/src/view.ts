@@ -75,6 +75,10 @@ export interface Workspace {
   setParty?(p: import("./party.ts").PartyShip | null): void;
   /** "Could be…" suggestions the GM asked to stop, as "address#record" (ED10); kept with the campaign. */
   could_quiet?: string[];
+  /** Things being made or changed by hand, not saved yet (making.ts); kept with the campaign, never sent. */
+  drafts?: import("./making.ts").Draft[];
+  /** The draft in front, by its key, and the part open in it. */
+  making?: { draft: string; part: string | null } | null;
   /** The readings chosen by pressing a unit (figures.ts `withChoice`), per kind and scale class; kept with the campaign. */
   unit_choices?: import("./figures.ts").UnitChoices;
   /** Keep a reading for a kind and what it is about (null puts the scheme's back). */
@@ -280,6 +284,8 @@ export interface ViewContext {
   openHelp?(page: import("./screen-commands.ts").HelpPage): void;
   /** A view adopted systems into the campaign (e.g. "Grow a system here"): the shell puts them on its list so they open like any other. */
   adopted?(systems: readonly { system: string; title: string }[], note: string, state_hash: string): void;
+  /** Making and editing by hand (track MK): the drafts, and the one door that changes them; why not, in words. */
+  making?: { desk: import("./making-desk.ts").MakingDesk; run(command: string, args?: Record<string, Json>): Promise<string | undefined> };
   /** MS2: try a figure of the scenario in front, or put it back (the `scenario_set` and `scenario_reset` commands). */
   openScenario?(scenario: string): void;
   setScenario?(figure: string, value: number): void;
