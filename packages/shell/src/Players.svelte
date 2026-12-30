@@ -318,7 +318,7 @@
   // A window the GM opened on one of their own displays (PB9) says so: the board marks it "this computer".
   const hello = { id: screenId, name: screenName, role: seatId, ...(new URLSearchParams(location.search).get("clean") === "1" ? { output: true } : {}), ...(new URLSearchParams(location.search).get("local") === "1" ? { local: true } : {}) };
   // What this screen is shown: its own line if the GM gave it one, else its seat's, else the table's.
-  const shownFor = (r: PlayerReplica) => r.shownFor(seatId, screenId);
+  const shownFor = (r: PlayerReplica) => r.shown();
   if (isSealed) {
     const id = `player-${Math.random().toString(36).slice(2, 10)}`;
     void roomHub(id).then((hub) => {
@@ -671,7 +671,7 @@
     <SeatFrame at={level} names={levelNames} {standBy} {fill} words={screenDoc?.label ?? ""} kicker="{screenDoc?.label ?? "…"}{screenDoc?.data_view ? ` · seen through ${screenDoc.data_view}` : ""} · audience {scene?.audience ?? "…"}" {freedom} {choice} onchoice={(c) => (seatView = c)} date={clockWords} notes={steeredNotes}>
       {#snippet lead()}{#if brand}<span class="brand" data-brand>{#if brand.logo}<img src={brand.logo} alt="" />{/if}{brand.name}</span>{/if}{/snippet}
       {#snippet ship()}
-        {#if party}<button type="button" class="ship" aria-expanded={partyOpen} onclick={() => (partyOpen = !partyOpen)} data-party-ship={party.ship} data-party-at={party.at} title={party.voyage ? `Last voyage: ${placeName(party.voyage.from)} to ${placeName(party.voyage.to)}, ${dayWords(party.voyage.days)}` : undefined}>Aboard <strong>{party.name}</strong>, {!party.at && party.flight ? `on its way to ${placeName(party.flight.stops[party.flight.stops.length - 1] ?? "")}` : party.at === scopeNow() ? "in this system" : `at ${placeName(party.at)}`}</button>{/if}
+        {#if party}<button type="button" class="ship" aria-expanded={partyOpen} onclick={() => (partyOpen = !partyOpen)} data-party-ship={party.ship} data-party-at={party.at} title={party.voyage ? `Last voyage: ${placeName(party.voyage.from)} to ${placeName(party.voyage.to)}, ${dayWords(party.voyage.days)}` : undefined}>Aboard <strong>{party.name}</strong>{!party.at && party.flight ? `, on its way to ${placeName(party.flight.stops[party.flight.stops.length - 1] ?? "")}` : !party.at ? "" : party.at === scopeNow() ? ", in this system" : `, at ${placeName(party.at)}`}</button>{/if}
         <!-- The party's ship card (track MC, MC8): what the table knows of it, opened from the line above. -->
         {#if party && partyOpen}<div class="party-pop" use:opensFrom={() => document.querySelector("header [data-party-ship]")}><PartyShipCard session={cardSession} {party} tick={stateHash} onask={joined && link.state === "live" ? askGmFor : undefined} /></div>{/if}
       {/snippet}

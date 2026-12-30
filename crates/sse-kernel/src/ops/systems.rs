@@ -422,8 +422,9 @@ impl Kernel {
                 (f, Some(u.seed))
             }
         };
-        // An audience is told of the orbits it knows, worked out from the things it knows of: what is left out is
-        // not named, counted or missed.
+        // An audience is told of the orbits it knows, worked out from the things it knows of and nothing else: what is
+        // left out is not named, counted or missed. A world whose orbit is not yet scanned pulls on nothing here, or
+        // its star's sway would say where it is.
         let known = match audience.as_deref().filter(|w| *w != "gm") {
             Some(who) => {
                 let all = self.shown_to(who, &system, |_| true)?;
@@ -435,6 +436,11 @@ impl Kernel {
                         .any(|f| f["field"] == "orbit.semi_major_axis" && !f["value"].is_null())
                 })?;
                 facts.retain(|x, _| *x == a || all.contains(&x.to_string()));
+                for (x, f) in facts.iter_mut() {
+                    if !orbits.contains(&x.to_string()) {
+                        f.remove("orbit.semi_major_axis");
+                    }
+                }
                 Some(orbits)
             }
             None => None,

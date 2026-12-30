@@ -8,4 +8,4 @@ Owner thread: "Plan colony missions to Mars and Moon" (opened 28 Dec 2026). Desi
 | MS2 changing the figures: fuel, tankers, stores and what boils away; braking in the air for NAV is left for MS5 | merged, PR 1446 | `packages/MS2-changing-the-figures.md` |
 | MS3 the Moon scenario, with sourced pushes | built as a worked-out plan, no flown logs; merged, PR 1446 | `packages/MS2-changing-the-figures.md` |
 | MS4 "Fly it": a plan's ships on the map, the Moon's too | merged, PR 1446 | `packages/MS4-fly-it.md` |
-| MS5 making your own plan, by hand or with Orac; changing the window or the road | not started; built on MK1 (`status/making-by-hand.md`), after PP2 | |
+| MS5 making and changing a plan by hand, dates and roads included, on MK1's editor | built | `packages/MS5-plan-editor.md` |
