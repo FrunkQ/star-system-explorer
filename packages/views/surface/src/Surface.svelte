@@ -47,6 +47,8 @@
   import GoDown from "./GoDown.svelte";
   import SurfaceMap, { paintWorld } from "./SurfaceMap.svelte";
   import FilmHud from "./FilmHud.svelte";
+  import { ALERT_GROUND, displayView, landingAlarms, landingCraft, landingFigures, pathLeft, redAlert } from "../../../renderer/src/index.ts";
+  import LandingDisplay from "./LandingDisplay.svelte";
   import BuiltNames from "./BuiltNames.svelte";
   import { filterLayers } from "../../../skins/player/src/filters.ts";
   import { crtGlass, curvedGlass, DAY_S, FilterChain, GlassSlider, InfoPanel, onPhone, opensFrom, reducedMotion, WeatherCard } from "../../../chart-grammar/src/index.ts";
@@ -3107,7 +3109,7 @@
   /** The shot on, for the HUD and for tests. */
   let shotOn = $state<{ id: string; camera: FilmCamera; screen: boolean }>({ id: "", camera: "window", screen: false });
   /** The film pictured for the tests and the overlay: what the camera is this frame. */
-  let filmLens = $state.raw<{ eye: [number, number, number]; fwd: [number, number, number]; up: [number, number, number]; fov_deg: number } | null>(null);
+  let filmLens = $state.raw<{ eye: [number, number, number]; fwd: [number, number, number]; up: [number, number, number]; fov_deg: number; /** The ship's screen's own: the picture's clock, the spot it comes down on, and that spot's place beside the aim. */ screen?: { at_s: number; site: [number, number, number]; rest: [number, number] } } | null>(null);
 
   // Walking: position, facing, and the keys held.
   let walk = $state({ x: 0, y: 0, yaw: Math.PI / 2, pitch: -0.05 });
@@ -3377,7 +3379,7 @@
       ...(flownPick ? { design: flownPick.id } : {}),
       phase: p,
       flight_s: flightS,
-      ...(p === "flying" ? { fly_u: Math.round(flyU * 1000) / 1000, film: { camera: filmPick, pace: pacePick } } : {}),
+      ...(p === "flying" ? { fly_u: Math.round(flyU * 1000) / 1000, film: { camera: filmPick, pace: pacePick, ...(alertPick === undefined ? {} : { alert: alertPick }) } } : {}),
       ...(p === "down" ? { pose: roundPose({ x_m: walk.x, y_m: walk.y, yaw: walk.yaw, pitch: walk.pitch, drone, lamps, ...(below > 1 && caveForPlayers() ? { below_m: below } : {}), ...toldDrive(driven, standHere) }) } : {}),
       ...(p === "down" && takeoff.standing && !watching ? { launch: takeoff.show()! } : {}),
       ...(p === "down" && touched && !watching ? { rest: [Math.round(touched.rest.at_m[0] * 100) / 100, Math.round(touched.rest.at_m[1] * 100) / 100] as [number, number] } : {}),
@@ -3417,7 +3419,7 @@
   // The choosing moments (a site, a lander, landing, taking off) go at once; the pose goes from the frame loop.
   $effect(() => {
     if (watching) return;
-    void [site, landerKey, phase, filmPick, pacePick, world, sunHour, sunDecl, drone, look, seaRead, seaHere, hazeRead, roughHere, ownModel, ownFace, standHere, worksForPlayers, damsForPlayers, siteWeather, weatherAll, plantsKey, takeoff.standing, takeoff.flying, takeoff.gone, takeoff.camera, takeoff.pace];
+    void [site, landerKey, phase, filmPick, pacePick, alertPick, world, sunHour, sunDecl, drone, look, seaRead, seaHere, hazeRead, roughHere, ownModel, ownFace, standHere, worksForPlayers, damsForPlayers, siteWeather, weatherAll, plantsKey, takeoff.standing, takeoff.flying, takeoff.gone, takeoff.camera, takeoff.pace];
     untrack(() => publish(pictureNow(), true));
   });
 
@@ -3529,12 +3531,11 @@
 
   /** The craft at a second of its flight: its base on the drawn ground's own height, where it heads and which way up. */
   let craft: { at: [number, number, number]; heading: [number, number, number]; up: [number, number, number]; velocity: [number, number, number] } | null = null;
-  function craftAt(t: number): NonNullable<typeof craft> {
+  function craftAt(t: number, rest: [number, number] = touchdownNow()?.rest.at_m ?? [0, 0]): NonNullable<typeof craft> {
     const R = world!.radius_m;
     const top = heightFar(0, 0);
     // It comes down where it will stand (LR7: beside the aim when that spot was too steep): it moves across from 1,500 m
     // up and is over the spot by 100 m, so the last of the way is straight down and it does not lean as it lands.
-    const rest = touchdownNow()?.rest.at_m ?? [0, 0];
     const at = (s: number): [number, number, number] => {
       const p = flownAt(track, s);
       const alt = Math.hypot(p.x, p.y, p.z + R) - R - siteZ;
@@ -3610,14 +3611,18 @@
       const back: [number, number, number] = flip ? [-steady.up[2], 0, steady.up[0]] : steady.heading;
       craft = { ...steady, up: rocked(steady.up, back, steady.up, rock) };
       const stand = standBy();
-      const v = filmView(camera, { at: craft.at, height_m: landerSize || 3, ...(landerShip?.belly ? { mid_m: landerH / 2, windscreen: onCraft(craft.at, craft.heading, craft.up, ...landerShip.belly.bow) } : {}), heading: craft.heading, radius_m: world.radius_m, stand, ground: heightFar }, shotShare(filmChoice, cut, flyU));
+      const seen = filmView(camera, { at: craft.at, height_m: landerSize || 3, ...(landerShip?.belly ? { mid_m: landerH / 2, windscreen: onCraft(craft.at, craft.heading, craft.up, ...landerShip.belly.bow) } : {}), heading: craft.heading, radius_m: world.radius_m, stand, ground: heightFar }, shotShare(filmChoice, cut, flyU));
+      // The ship's screen keeps the landing site in its picture (RG1).
+      const rest: [number, number] = screen ? (touchdownNow()?.rest.at_m ?? [0, 0]) : [0, 0];
+      const comesDown = craftAt(track[track.length - 1]!.t_s, rest).at;
+      const v = screen ? displayView(seen, comesDown, world.radius_m) : seen;
       // From the window the whole view turns with the hull. A jolt rattles what flies with the craft, never the ground's own camera.
       const aboard = camera === "window";
       const turn = (d: [number, number, number]) => (aboard ? rocked(d, steady.heading, v.up, rock) : d);
       const viewUp = turn(v.up);
       eye = v.eye;
       fwd = camera === "ground" || calm ? turn(v.forward) : turned(turn(v.forward), viewUp, sx, sy);
-      filmLens = { eye, fwd, up: viewUp, fov_deg: v.fov_deg };
+      filmLens = { eye, fwd, up: viewUp, fov_deg: v.fov_deg, ...(screen ? { screen: { at_s: now / 1000, site: comesDown, rest } } : {}) };
       flyT = t;
       const rate = playRate(clockOfFilm, flyU, flightS, pace);
       if (Math.abs(rate - playRateNow) > 0.05 * playRateNow || (rate === 0) !== (playRateNow === 0)) playRateNow = rate;
@@ -3956,7 +3961,7 @@
       ...(lookNow === "true" && auroraPlan?.layers.length && world.air && world.host_lsun && world.orbit_m ? { aurora: skyAurora(auroraPlan, world.host_lsun, world.orbit_m) } : {}),
       ...(screen ? { tube: { glass: screenGlass, rim: SHIP_SCREEN.rim } } : {}),
       ground: screen ? SHIP_SCREEN.ground : tok("--sse-ground"),
-      ink: screen ? SHIP_SCREEN.ink : tok("--sse-ink"),
+      ink: screen ? (display?.alert ? ALERT_GROUND : SHIP_SCREEN.ink) : tok("--sse-ink"),
       contour_m: contourFor(eyeL[2] - siteZ),
       ...(skyHere ? { weather: { here: skyHere, time_s: flashTime, gravity_m_s2: world.gravity_m_s2 ?? plan?.gravity_m_s2 ?? 9.8, ...(inAir && shotOn.camera !== "ground" ? { eye_m_s: over ? over.turn(inAir.velocity) : inAir.velocity } : {}), ...(phase === "down" ? { ground_z: groundZ } : {}), ...(lightningHere ? { lightning: { ask: lightningHere, site_z: siteZ, lux_per_unit: luxUnit, colour: linear(thermalColour(CHANNEL_K)), calm, time_s: flashTime } } : {}) } } : {}),
       ...(lookNow === "true" ? { fire: fireNow(flashTime), dust: dustHere(now) } : {}),
@@ -4077,6 +4082,17 @@
     return tel && tel.heat_w_cm2 >= 0.5 ? `${say(k, "temperature").text}` : "";
   });
   const tel = $derived(plan && phase === "flying" && flightTel.length ? telemetryAt(flightTel, flyT) : null);
+  /** The ship's own screen (RG1): the figures against the craft's limits, and a red alert from them or from the game master. */
+  let alertPick = $state<boolean | undefined>();
+  const alertCalled = $derived(watching ? show?.film?.alert : alertPick);
+  const landerCraft = $derived(plan && flightTel.length ? landingCraft(plan, flightTel) : null);
+  const trackLeft = $derived(pathLeft(track));
+  const display = $derived.by(() => {
+    if (!onScreen || !landerCraft) return null;
+    const f = landingFigures(landerCraft, ride, flyT);
+    const alarms = landingAlarms(landerCraft, f);
+    return { f, alarms, alert: redAlert(alertCalled, alarms) };
+  });
   const rideNow = $derived.by(() => {
     const { rock_deg, swing_s, jolt_g, gust_m_s, load } = rideAt(ride, plan?.descent.telemetry ?? [], flyT);
     return { rock_deg, swing_s, jolt_g, gust_m_s, load };
@@ -4442,6 +4458,11 @@
       <div class="tube" class:crt={screenGlass > 0 && using === "canvas"} use:curvedGlass={{ strength: using === "canvas" ? screenGlass : 0 }}>
       <canvas bind:this={canvas} class:hidden={using === "canvas"} data-quality={quality || undefined}></canvas>
       <canvas bind:this={line} class:hidden={using !== "canvas"}></canvas>
+      {#if display && landerCraft && filmLens?.screen && world}
+        {@const at = filmLens.screen}
+        <!-- Drawn bent, not bent by the page: its lines are as smooth as the picture's. With no graphics card the page bends all of it. -->
+        <LandingDisplay craft={landerCraft} {ride} t_s={flyT} lens={filmLens} {w} {h} radius_m={world.radius_m} site={{ at: at.site, ring_m: deckHere?.deck.radius_m ?? landerSize, label: deckHere?.deck.name ?? "Landing site" }} {track} left={trackLeft} place={(t) => craftAt(t, at.rest).at} reach_m={Math.max(2, 0.7 * landerSize)} cloud={cloudOver} names={{ craft: flownPick?.name ?? plan?.lander.name ?? "", phase: tel?.phase ?? "" }} f={display.f} alarms={display.alarms} alert={display.alert} seconds={at.at_s} glass={using === "canvas" ? 0 : screenGlass} still={calm} path={el("trajectory")} horizon={el("horizon")} figures={el("landing")} />
+      {/if}
       <!-- The graphics card bends its own picture (gpu-tube.ts); this bends what the page lays over it to match. -->
       <div class="tube over" class:crt={screenGlass > 0 && using !== "canvas"} use:curvedGlass={{ strength: using === "canvas" ? 0 : screenGlass }}>
       {#if phase === "flying" && shotOn.screen}<div class="feed" data-film-screen={screenWire}><FilterChain layers={screenFeed} within /></div>{/if}
@@ -4452,8 +4473,8 @@
           <span class="falling" role="img" aria-label={fallingHere.name} title={fallingHere.name} data-falling="icon"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19.5a5.5 5.5 0 0 1 .6-11A7.5 7.5 0 0 1 24 10.6a4.5 4.5 0 0 1-.6 8.9z" />{#if fallingHere.flakes}<path d="M10 23v4M8.3 24l3.4 2M11.7 24l-3.4 2M16.5 25v4M14.8 26l3.4 2M18.2 26l-3.4 2M23 23v4M21.3 24l3.4 2M24.7 24l-3.4 2" />{:else}<path d="M11 23l-1.6 4M17 23l-2.4 6M23 23l-1.6 4" />{/if}</svg></span>
         {/if}
       {/if}
-      {#if phase === "flying" && filmLens && world && (el("trajectory") || el("horizon"))}
-        <FilmHud lens={filmLens} {w} {h} radius_m={world.radius_m} colour={shotOn.screen ? SHIP_SCREEN.ink : undefined} gates={el("trajectory") && (shotOn.camera === "window" || shotOn.camera === "chase") ? gatesAhead(track, clockOfFilm, flyU, flightS, pace) : []} horizon={el("horizon") && shotOn.camera === "window"} />
+      {#if !display && phase === "flying" && filmLens && world && (el("trajectory") || el("horizon"))}
+        <FilmHud lens={filmLens} {w} {h} radius_m={world.radius_m} gates={el("trajectory") && (shotOn.camera === "window" || shotOn.camera === "chase") ? gatesAhead(track, clockOfFilm, flyU, flightS, pace) : []} horizon={el("horizon") && shotOn.camera === "window"} />
       {/if}
       </div>
       </div>
@@ -4464,7 +4485,7 @@
       {#if look === "3d" && phase === "down" && builtTops.length && el("names")}
         <BuiltNames tops={builtTops} lens={{ eye: eyeNow, fwd: [Math.cos(headNow[1]) * Math.cos(headNow[0]), Math.cos(headNow[1]) * Math.sin(headNow[0]), Math.sin(headNow[1])], up: [0, 0, 1], fov_deg: 60 }} {w} {h} />
       {/if}
-      {#if hud}
+      {#if hud && !display}
         <!-- The one HUD's elements on the ground (19.3, 21.5), each by its own tick: the compass and ranges are the grid
              and scale; height and caves the depth; the air, wind and sea the outside; landmarks the names. -->
         <div class="hud" data-surface-hud>
@@ -4500,7 +4521,7 @@
         <button class="feels" onclick={openFace} title="Open the rules that give your ship this face" data-face-why={faceShown}>{facePack.expressions[faceShown]?.label ?? "Calm"}<span>Why this face?</span></button>
       {/if}
       {#if phase === "flying" && plan}
-        {#if el("landing")}
+        {#if el("landing") && !display}
           <!-- The figures of this moment and the last thing that happened; the whole log is in the card. -->
           <div class="log" data-descent-log>
             <p class="clock">T+{fmtT(flyT)} {#if tel}· {fmtM(tel.altitude_m)} · {Math.round(tel.speed_m_s)} m/s · {tel.phase}{/if}</p>
@@ -4515,7 +4536,10 @@
             </div>
             <label>Moment <input type="range" min="0" max="1" step="0.001" value={flyU} oninput={(e) => ((flyU = Math.min(0.999, Number(e.currentTarget.value))), groundStage?.invalidate())} aria-valuetext="T+{fmtT(flyT)}" data-film-at /></label>
             <label>Play speed <input type="range" min="0" max="1" step="0.02" value={paceAt} oninput={(e) => (paceAt = Number(e.currentTarget.value))} aria-valuetext={paceSays} data-film-pace /> <span class="says">{paceSays}</span></label>
-            {#if onScreen}<GlassSlider />{/if}
+            {#if display}
+              <button aria-pressed={display.alert} onclick={() => (alertPick = !display.alert)} title={display.alert ? "Take the ship's screen, and the players', out of red alert" : "Call a red alert on the ship's screen, and on the players'"} data-call-alert>Red alert</button>
+              <GlassSlider />
+            {/if}
             <button onclick={skip} data-skip>Skip to the ground</button>
           </div>
         {/if}

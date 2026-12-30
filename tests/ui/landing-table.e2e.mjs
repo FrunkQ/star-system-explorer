@@ -101,6 +101,21 @@ try {
   assert.equal(await film.locator('[data-film-view="chase"]').getAttribute("aria-pressed"), "true");
   await pl.waitForFunction(() => document.querySelector("[data-surface]")?.getAttribute("data-shot") === "chase", null, { timeout: 15000 });
   await shot(pl, "landing-player-chase");
+  // The ship's own screen (RG1): the landing display on both screens, the way down ahead on it, and a red alert the game
+  // master calls and stands down. Players see it in words too, and have nothing to press.
+  const display = (p) => p.locator("[data-landing-display]");
+  await film.locator('[data-film-view="screen"]').click();
+  await display(gm).waitFor({ timeout: 15000 });
+  await display(pl).waitFor({ timeout: 15000 });
+  assert.ok(Number(await display(gm).getAttribute("data-diamonds")) >= 2, "diamonds stand on the way ahead");
+  assert.equal(await display(pl).getAttribute("data-alert"), null, "nothing is wrong until something is");
+  assert.equal(await pl.locator("[data-call-alert]").count(), 0, "a red alert is the game master's to call");
+  await gm.locator("[data-call-alert]").click();
+  await pl.waitForSelector("[data-landing-display][data-alert='red']", { timeout: 15000 });
+  assert.match(await pl.locator("[data-landing-display] [data-red-alert]").textContent(), /RED ALERT/, "said in words, not by colour alone");
+  await shot(pl, "landing-player-red-alert");
+  await gm.locator("[data-call-alert]").click();
+  await pl.waitForSelector("[data-landing-display]:not([data-alert])", { timeout: 15000 });
   await gm.locator("[data-skip]").click();
   await pl.waitForSelector("[data-surface][data-phase='down']", { timeout: 30000 });
   const before = await pl.locator("[data-surface]").getAttribute("data-walk");

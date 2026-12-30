@@ -1481,7 +1481,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       const roof = f.weather?.here.deck;
       const under = isTrue && roof ? airUnderDeck(ga, roof, f.eye[2]) : null;
       const dim = (c: number) => (roof && under && f.eye[2] < roof.base_m ? 1 - roof.cover + roof.cover * under.ground[c]! : 1);
-      pane.set(f.window ? { ...f.window, daylight: daylight.map((v, c) => v * dim(c)) as [number, number, number] } : null, camera, f.look, f.exposure);
+      pane.set(f.window && !f.tube ? { ...f.window, daylight: daylight.map((v, c) => v * dim(c)) as [number, number, number] } : null, camera, f.look, f.exposure);
       if (f.fire && isTrue && !fire) ((fire = createFire()), site.add(fire.mesh));
       fire?.set(isTrue ? (f.fire ?? null) : null, { eye: asked.eye, exposure: f.exposure, time_s: f.fire?.time_s ?? 0 });
       if (f.dust && isTrue && !dust) ((dust = createLandingDust()), site.add(dust.group));
