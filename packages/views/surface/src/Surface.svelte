@@ -3837,7 +3837,7 @@
       lights: lights && (tel?.altitude_m ?? 0) < 3000,
       lamp: landerLamp,
       face: faceOn,
-      flight: { up: c.up, ...(flip && flipTurn(flyT, litAt, flip.s) < 1 ? { on_belly: true } : {}), ...(highEngines && (tel?.altitude_m ?? Infinity) < highEngines.from_m ? { on_high: true } : {}), legs_out: (tel?.speed_m_s ?? 0) < 150, engines_down: enginesDown(), chute_m: tel?.phase === "parachute" ? chuteRadius(chuteArea) : 0, face: g.face, face_k: g.face_k, sheath: g.sheath, flame: g.flame, flame_long: Math.min(1.8, Math.max(0.75 * windsDown(rested_s), burnNow())), t_s: flyT },
+      flight: { up: c.up, ...(flip && flipTurn(flyT, litAt, flip.s) < 1 ? { on_belly: true } : {}), ...(highEngines && (tel?.altitude_m ?? Infinity) < highEngines.from_m ? { on_high: true } : {}), legs_out: (tel?.speed_m_s ?? 0) < 150, engines_down: enginesDown(), chute_m: tel?.phase === "parachute" ? chuteRadius(chuteArea) : 0, face: g.face, face_k: g.face_k, sheath: g.sheath, flame: g.flame, flame_long: Math.min(1.8, Math.max(0.75 * windsDown(rested_s), burnNow())), t_s: skyAt_s },
     });
   }
   /** The window for this frame: the fire past it, and what runs on it under the cloud. */

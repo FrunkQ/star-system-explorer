@@ -41,6 +41,8 @@ try {
   ok(Math.abs(r.far.horizon - 0.4) < 0.1, "by the horizon it goes into the haze of the air before it, no hard white line");
   ok(r.strike.darkest > 0.995, "a strike not lit yet hides none of the sky");
   ok(r.strike.brightest > 1.0001, "and what is lit shows");
+  ok(r.strike.inCloud < 1e-3, "a strike's shape is lost in thick cloud");
+  ok(r.strike.inRain > 1e-3 && r.strike.inRain < 0.1, "and dimmed, not lost, through 5 km of rain");
   ok(r.air > 0.3 && r.air < 4, "the glowing air round a craft has no spark along its edge");
   ok(r.rain.share > 1e-4, "rain shows");
   ok(r.rain.share < 0.01 && r.rain.widest <= 6, "near drops are thin and faint, not broad bright spindles");

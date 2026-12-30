@@ -185,3 +185,12 @@ Of the final film: "An inside view of the intrumenets dueing that sequence to sh
 - The ship's screen shows the hull's skin while it is over 600 K: at the nose, half way and at the stern, against the limit its tiles are stated to take. It is the kernel's heating glowed away (`skinAt`) and the belly's own fall from nose to stern (`bellyShare`), the two the hull's glow is drawn from.
 - Bells glow while they burn and cool by their own light once the flame is out (`bellNow`, fudge row F-TV13-bells): about 1,250 K at the touch, 1,000 K a quarter of a minute later. `data-film-now` says `bell_k` and `shot`.
 - The film's storm can be started anywhere: a stretch with three bolts within 5 km on the way down (`--storm-at 20800.5`) lets their thunder arrive before the film ends.
+- `film.json` says `alert` on each picture the ship's screen is in red alert, for the sound.
+- The hull panel's small labels ran into each other at 4K; they leave out the unit, which the large figure has.
+- What is counted from a touchdown (the bells' cooling) is counted by the picture's time. By the page's, a storm started hours on made the bells cold at once. The campaign's running clock is read the same way, so a film can step it.
+- A craft told a heading in orbit keeps its roof side while its engines burn (`standing`, `crafts.ts`): it snapped upside down when they lit, seen while trying out a burn out of orbit for the film's opening.
+
+## What the 4K take of the whole landing showed (30 Dec 2026, RTX 4070)
+
+- The glowing air's streaks jumped from picture to picture in the hottest shot instead of streaming. They ran by the flight's second, and that shot flies nearly nine seconds in one: the pattern moved a whole repeat a picture. They run by the picture's second now, as rain does, the engines' flames too.
+- A strike 17 km off stood as a sharp little hook in the window while she was inside thick cloud. A strike's channel now comes through cloud and rain as a lamp does (`straight`, `gpu-weather.ts`), and only its light fills the cloud. `weather-light.e2e.mjs` asks both: lost in thick cloud, dimmed and not lost through 5 km of rain.

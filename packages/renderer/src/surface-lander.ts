@@ -116,7 +116,7 @@ export interface LanderFlight {
   flame: readonly [number, number, number];
   /** How much longer the flame is than its usual length. Absent: 1. */
   flame_long?: number;
-  /** The flight's second, for the flicker. */
+  /** The picture's second, for the flicker: a flight shown faster than it flies would make its streaks jump, not stream. */
   t_s: number;
 }
 
