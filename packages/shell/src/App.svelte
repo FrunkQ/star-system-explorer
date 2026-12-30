@@ -48,7 +48,7 @@
   import Ride from "./journey/Ride.svelte";
   import { galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, type Pose, tableLandmarks, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, overToWorld, journeyPose, endingOn, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
   import { enterSol, packSystems, readSol, unverifiedRows, SOL_TITLE, type SheetEntered, type SolSheet } from "../../ui-contract/src/index.ts";
-  import { fmtAge, listedTitle, namesInLayer, relabel, runFlowNow, sceneAt, sceneFromResolved, reachStart, thingsOf, draftChain, draftStarts, PAGE_BUILT, WORLD_RESOLVED, SYSTEM_FORMED, type LookedAhead, type OwnFrom, type SystemSpec } from "../../ui-contract/src/index.ts";
+  import { fmtAge, formerNames, heldName, listedTitle, typedName, namesInLayer, relabel, runFlowNow, sceneAt, sceneFromResolved, reachStart, thingsOf, draftChain, draftStarts, PAGE_BUILT, WORLD_RESOLVED, SYSTEM_FORMED, type LookedAhead, type OwnFrom, type SystemSpec } from "../../ui-contract/src/index.ts";
   import { viewOptions, describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, levelLens, levelLensKey, withLevelHud, levelHudKey, deviceHud, hudChosen, LENS_PICKED, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
   import AgentsPanel from "../../agents/src/AgentsPanel.svelte";
   import type { OracHost } from "../../agents/src/OracTab.svelte";
@@ -210,6 +210,8 @@
   // Orac is not connected yet (A2): its sample requests come from a fixture document.
   for (const r of (oracDoc as unknown as { requests: ChangeRequest[] }).requests) ws.fileRequest(r);
   let scene = $state<SystemScene>(base);
+  // The campaign's own system goes by the name the GM gave it, else the sample's (ED15).
+  const ownTitle = $derived(String(typedName(ws.applied, base.system) ?? base.title));
 
   // Each screen document is checked before anything mounts; the GM switches between them.
   const SCREENS: Record<string, ScreenDoc> = { system: workspaceDoc as unknown as ScreenDoc, physics: physicsDoc as unknown as ScreenDoc, packs: packsDoc as unknown as ScreenDoc, reference: referenceDoc as unknown as ScreenDoc, screens: screensDoc as unknown as ScreenDoc, data: dataDoc as unknown as ScreenDoc, symbols: symbolsDoc as unknown as ScreenDoc, body: bodyDoc as unknown as ScreenDoc, compare: compareDoc as unknown as ScreenDoc, life: lifeDoc as unknown as ScreenDoc, styles: stylesScreenDoc as unknown as ScreenDoc, window: windowDoc as unknown as ScreenDoc, stories: storiesDoc as unknown as ScreenDoc, cutaway: cutawayDoc as unknown as ScreenDoc, ...Object.fromEntries(MORE_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(GAME_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(RENDER_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(RUN_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ATLAS_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ROLLCALL_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SCENARIO_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ABOUT_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(POSTCARD_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(EXOTIC_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(FORMATION_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SMALL_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(BLEND_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SYSTEM_EDIT_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(BUILDER_SCREENS.map((m) => [m.value, m.doc])), ...PLACE_SCREENS };
@@ -630,7 +632,12 @@
       if (wait <= 0) bump();
       else trailing = setTimeout(bump, wait);
     }, ["system", "sky", "stack", "known"]);
-    return () => (stop?.(), clearTimeout(trailing));
+    ws.reviseNow = () => {
+      if (trailing === undefined) return;
+      clearTimeout(trailing);
+      bump();
+    };
+    return () => (stop?.(), clearTimeout(trailing), (ws.reviseNow = undefined));
   });
   // The Grand Zoom (GZ3/GZ8): a journey from the cosmic web down to a place, played over the chart room. Opened from
   // More (down to the place in front) or by a link whose way in starts at the web (`#chart/world/...?from=web`, the
@@ -674,7 +681,7 @@
   /** The campaign's other systems that a zoom may name as it passes: those the table has at least heard of ("Known to"). The
    * star of a hidden one is still drawn, with nothing said of it (Alex, 27 Dec 2026). */
   async function namedBeside(system: string): Promise<{ system: string; name: string }[]> {
-    const all = [{ system: base.system, title: base.title }, ...adoptedSystems].filter((x) => x.system !== system && x.title);
+    const all = [{ system: base.system, title: ownTitle }, ...adoptedSystems].filter((x) => x.system !== system && x.title);
     const told = await tableLandmarks(session!, all.map((x) => x.system), BigInt(knownAt(ws).at_s));
     return all.filter((x) => (told.get(x.system) ?? "gm_only") !== "gm_only").map((x) => ({ system: x.system, name: x.title }));
   }
@@ -932,7 +939,7 @@
       // U10: the campaign kept in this browser reopens first; players then join from it.
       const reopened = await reopenKept(s);
       const packs = [...opened, ...s.stack().added, ...(s.stack().campaign ? [s.stack().campaign] : [])];
-      share = await createShare(s, { universe: base.universe, packs, ...(reopened ? { opening_export: reopened } : {}), clock_yr: campaignYr, views: () => observeOf(s.stack().base)?.setup.views.map((v) => v.id) ?? [], scope: factsAuthored.scope });
+      share = await createShare(s, { universe: base.universe, packs, ...(reopened ? { opening_export: reopened } : {}), clock_yr: campaignYr, views: () => observeOf(s.stack().base)?.setup.views.map((v) => v.id) ?? [], scope: factsAuthored.scope, formerly: (a) => formerNames(ws, a) });
       // Grounds on held screens (PC5): the campaign's postcards, and the postcard sets (PC6: the base set, then the stack's).
       void loadSets(s.stack().base);
       share.setGrounds({ bookmarks: () => ws.bookmarks ?? [], sets: () => postcardSets.list });
@@ -1098,7 +1105,7 @@
     return makeCampaignSave({
       campaign: { id: campaignId(), universe: ROOT, seed: universe.seed },
       ...(seats ? { seats } : {}),
-      title: base.title,
+      title: ownTitle,
       root: ROOT,
       made_by: { app: APP_VERSION, build: id.build, ...(id.epoch !== null ? { epoch: id.epoch } : {}) },
       state_hash: await s.stateHash(),
@@ -1157,7 +1164,7 @@
       tier: status.tier,
       state_hash: status.hash,
       stack_hash: status.stack,
-      campaign: { title: base.title, events: save ? savedEvents(save) : null, saved_at: savedAt },
+      campaign: { title: ownTitle, events: save ? savedEvents(save) : null, saved_at: savedAt },
       notes: [failure, keptNote, saveProblem].filter((x): x is string => !!x),
     };
   }
@@ -1906,7 +1913,7 @@
       s.resolvedSystem(v.system, at_s).then((r) => {
         if (g !== generation) return;
         if (!r.ok) return void (whatNote = `Could not read ${v.title} back: ${r.message}`);
-        const read0 = sceneFromResolved(r.result, v.title, at_s);
+        const read0 = sceneFromResolved(r.result, heldName(r.result.facts[v.system]) ?? v.title, at_s);
         // The Solar System's sheet marks a few values unverified: those bodies carry the mark on the GM's view.
         const marks = v.system === SOL ? solUnverified : null;
         const read = marks?.size ? { ...read0, subjects: read0.subjects.map((x) => (marks.has(x.address) ? { ...x, stamps: [...x.stamps, "unverified"] } : x)) } : read0;
@@ -1925,7 +1932,7 @@
       return;
     }
     // A now moved by a kept look-ahead can pass the fixture's ruler: the ruler grows to keep it in view.
-    const at = { ...base, now_yr: now, span_yr: [base.span_yr[0], Math.max(base.span_yr[1], now * 1.25)] as [number, number] };
+    const at = { ...base, title: ownTitle, now_yr: now, span_yr: [base.span_yr[0], Math.max(base.span_yr[1], now * 1.25)] as [number, number] };
     // Bodies pasted or added by hand into the campaign's own system live in the universe, not the fixture: they are read back from it
     // and set in beside the fixture's (a withdrawn one, by Undo or Cut, has left the read-back).
     const added = pastedSubjects(s, at);
@@ -1987,6 +1994,23 @@
   // The viewed system's real-sky anchor (its J2000.0 as a universe second).
   let viewAnchor = $state<bigint | null>(null);
   let viewingSpec = $state<SystemSpec | null>(null);
+  // A system renamed, or its renaming undone: the list of systems and the one in view go by its name now (ED15).
+  const systemsNamed = $derived(adoptedSystems.map((x) => `${x.system}=${JSON.stringify(typedName(ws.applied, x.system) ?? null)}`).join("\n"));
+  let namedBefore = "";
+  $effect(() => {
+    const now = systemsNamed;
+    const s = session;
+    if (!s || now === untrack(() => namedBefore)) return;
+    namedBefore = now;
+    if (!Object.keys(untrack(() => ws.applied)).some((k) => /\/sys:[^/]*#name(\.common)?$/.test(k))) return;
+    void s.listSystems().then((r) => {
+      if (!r.ok) return;
+      const titles = new Map(r.systems.map((x) => [x.system, listedTitle(x)]));
+      if (adoptedSystems.some((x) => (titles.get(x.system) ?? x.title) !== x.title)) adoptedSystems = adoptedSystems.map((x) => ({ ...x, title: titles.get(x.system) ?? x.title }));
+      const title = viewing && titles.get(viewing.system);
+      if (viewing && title && title !== viewing.title) viewing = { ...viewing, title };
+    });
+  });
   function showSystem(system: string) {
     const a = adoptedSystems.find((x) => x.system === system);
     ws.select(null);
@@ -3363,7 +3387,7 @@
       {place}
       {steps}
       title={scene.title}
-      baseTitle={base.title}
+      baseTitle={ownTitle}
       session={session ?? null}
       systemAddress={scene.system}
       subjects={scene.subjects}

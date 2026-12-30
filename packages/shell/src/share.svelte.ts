@@ -61,7 +61,7 @@ function roomId(): string {
   return [...b].map((x) => x.toString(36).padStart(2, "0")).join("").slice(0, 10);
 }
 
-export async function createShare(session: Session, opening: { universe: { id: string; seed: string }; packs: unknown[]; opening_export?: Json; clock_yr: number; views: () => string[]; scope: string }, hubFor: (room: string, id: string) => Hub = (room, id) => multiHub(id, [broadcastHub(room, id), relayHub(document.baseURI, room, id, { key: gmRoomKey() })])): Promise<Share> {
+export async function createShare(session: Session, opening: { universe: { id: string; seed: string }; packs: unknown[]; opening_export?: Json; clock_yr: number; views: () => string[]; scope: string; /** What a renamed thing was called before (players-see.ts). */ formerly?: (address: string) => readonly string[] }, hubFor: (room: string, id: string) => Hub = (room, id) => multiHub(id, [broadcastHub(room, id), relayHub(document.baseURI, room, id, { key: gmRoomKey() })])): Promise<Share> {
   const run = roomId();
   const id = await session.kernelIdentity();
   const host = new GmHost(session, null, { run, kernel: id.build, ...(id.epoch !== null ? { epoch: id.epoch } : {}), app: APP_VERSION, universe: opening.universe, packs: opening.packs, ...(opening.opening_export !== undefined ? { opening_export: opening.opening_export } : {}), opening_hash: await session.stateHash(), clock_yr: opening.clock_yr, seats: defaultPlan().seats });
@@ -158,7 +158,7 @@ export async function createShare(session: Session, opening: { universe: { id: s
   // What each line was last really sent, so a send waiting on what its role knows leaves the screen as it is.
   const sent = new Map<string, Shown>();
   function safe(line: string, s: Shown, audience: string): Shown {
-    const got = forAudience(s, audience, look, works);
+    const got = forAudience(s, audience, look, works, opening.formerly);
     if (got) sent.set(line, got);
     return got ?? sent.get(line) ?? { off: true };
   }
@@ -202,7 +202,7 @@ export async function createShare(session: Session, opening: { universe: { id: s
     const out = { shown: safe("", wire.shown, "everyone"), roles: {} as Record<string, Shown>, screens: {} as Record<string, Shown> };
     const gets: Record<string, string> = {};
     const tell = (dest: string, x: Shown, audience: string) => {
-      const g = playersGet(x, audience, look, works);
+      const g = playersGet(x, audience, look, works, opening.formerly);
       if (g) gets[dest] = g;
     };
     tell("everyone", wire.shown, "everyone");
