@@ -431,6 +431,16 @@ pub fn tree(
         let key = key.map_err(|e| format!("{e:?}"))?.to_string();
         push(key, x.mass_msun, x.z, x.mass_msun / into, i);
     }
+    // And those known to be coming in now.
+    let from = KNOWN + 8 * host.past.swallowed.len() as u64;
+    for (i, x) in (from..).step_by(8).zip(&host.past.arriving) {
+        if x.z >= z_read {
+            let into = host.mass_at(x.z) - x.mass_msun;
+            let key = addr.child_key("prog", &x.key);
+            let key = key.map_err(|e| format!("{e:?}"))?.to_string();
+            push(key, x.mass_msun, x.z, x.mass_msun / into, i);
+        }
+    }
     progenitors.sort_by(|a, b| {
         b.psi
             .total_cmp(&a.psi)

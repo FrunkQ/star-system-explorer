@@ -182,6 +182,7 @@ pub(crate) fn join(c: &Cosmology, reach_mpc: f64, haloes: &mut [Halo], at: &[[f6
             key,
             mass_msun: small,
             z,
+            came: None,
         });
     }
 }

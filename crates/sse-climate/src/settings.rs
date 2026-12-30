@@ -228,6 +228,8 @@ pub struct LandSeaSettings {
     /// Coasts a line along a band crosses when the world does not say
     /// (2: one continent and one sea per band).
     pub coasts_per_band: f64,
+    /// Bulk exchange speed of heat between the ground and the air, C_H |U|, m/s: one for every belt's land and ice.
+    pub land_exchange_m_s: f64,
     pub source: String,
 }
 
@@ -477,8 +479,6 @@ pub struct HeatCapacity {
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Moisture {
-    /// Bulk exchange velocity C_E |U|, m/s.
-    pub exchange_m_s: f64,
     /// Relative humidity of the air over the liquid.
     pub humidity: f64,
     /// Eddy moisture transport as a multiple of the heat diffusivity.
