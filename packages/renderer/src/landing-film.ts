@@ -55,8 +55,8 @@ export const LOW_CLOUD_M = 3000;
 
 /**
  * The film a landing opens with: orbit's edge, the fire, the fall, the cloud, the ground coming up. Under low cloud it is
- * swallowed as seen from outside and comes out as seen from the ground (Alex, 30 Dec 2026); the long parts are cut with the view from
- * aboard and with the ship's own screen.
+ * swallowed as seen from outside, flies blind by the ship's own screen, and is then watched from the ground from the mist to the touchdown,
+ * with no cut (Alex, 30 Dec 2026: the sound stays aboard until then). The long parts are cut with the view from aboard and the ship's screen.
  */
 export const LANDING_FILM: readonly FilmShot[] = [
   { id: "edge", camera: "outside", seconds: 5, until: { at: "heat-rises", share: 0.72 } },
@@ -67,11 +67,13 @@ export const LANDING_FILM: readonly FilmShot[] = [
   { id: "screen", camera: "window", screen: true, seconds: 6, until: { at: "height", m: 14000 } },
   { id: "over", camera: "above", seconds: 4, until: { at: "cloud", edge: "top", else_m: 7000 }, low_cloud: false },
   { id: "into", camera: "outside", seconds: 6, until: { at: "cloud", edge: "top", share: 0.35, else_m: 7000 }, low_cloud: true },
-  { id: "cloud", camera: "window", seconds: 5, until: { at: "cloud", edge: "base", share: 0.1, else_m: 2500 } },
-  { id: "out", camera: "ground", seconds: 8, until: { at: "height", m: 300 }, low_cloud: true },
+  { id: "cloud", camera: "window", seconds: 4, until: { at: "cloud", edge: "base", share: 0.35, else_m: 2500 }, low_cloud: true },
+  { id: "final", camera: "window", screen: true, seconds: 5, until: { at: "cloud", edge: "base", share: 0.1, else_m: 2500 }, low_cloud: true },
+  { id: "down", camera: "ground", seconds: 17, until: { at: "touchdown" }, low_cloud: true },
+  { id: "cloud", camera: "window", seconds: 6, until: { at: "cloud", edge: "base", else_m: 2500 }, low_cloud: false },
   { id: "under", camera: "chase", seconds: 6, until: { at: "height", m: 500 }, low_cloud: false },
-  { id: "final", camera: "window", screen: true, seconds: 6, until: { at: "height", m: 100 } },
-  { id: "down", camera: "ground", seconds: 7, until: { at: "touchdown" } },
+  { id: "final", camera: "window", screen: true, seconds: 6, until: { at: "height", m: 100 }, low_cloud: false },
+  { id: "down", camera: "ground", seconds: 7, until: { at: "touchdown" }, low_cloud: false },
 ];
 
 /** One shot as cut into this flight: from when to when, seconds of the flight. */

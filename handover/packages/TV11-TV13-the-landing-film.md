@@ -116,7 +116,7 @@ Also: a walker put down past the walk's edge (1,900 m) was pulled 127 m back by 
 
 ## The film's cuts (Alex, 30 Dec 2026)
 
-"enter clouds from outside camera - leave clouds from ground camera", "intercuts to inside and greenscreen", "window view with plasma outside". `LANDING_FILM` is now twelve shots at most: outside, window, outside at the hottest, window, chase, ship's screen, outside into the cloud, window in it, ground as it comes out, ship's screen near the pad, ground for the touchdown. Seen from the ground only when the cloud's base is under 3 km (`low_cloud`), else from above and behind as before: a craft coming out of high cloud is a dot from the ground.
+"enter clouds from outside camera - leave clouds from ground camera", "intercuts to inside and greenscreen", "window view with plasma outside". Then, of the sound: "The onboard sound can be the one continuous piece that holds it all together. Only switching away right at the end when it disappears into the clouds to change the view from the ground and hear those engines fire up from below." So under low cloud `LANDING_FILM` is: outside, window, outside at the hottest, window, chase, ship's screen, outside into the cloud, window in it, ship's screen flying blind in it, then the ground from the mist to the touchdown with no cut. Seen from the ground only when the cloud's base is under 3 km (`low_cloud`), else from above and behind as before: a craft coming out of high cloud is a dot from the ground.
 
 ## It slows all the way down
 
