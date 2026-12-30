@@ -32,8 +32,8 @@
   root.dataset.theme = theme;
 
   const talk = SUPPORT_LINKS.find((l) => l.label === "Discord")?.href;
-  const NOW = ["Fill the screen: press F on the Play desk", "Labels off: turn off HUD", "Plain black behind a world: turn off Sky", "Time running at the speed you pick"];
-  const COMING = ["A loop with no visible join", "Green or any plain colour behind", "Save a clip. For now, record your screen"];
+  const NOW = ["Fill the screen: press F on the Play desk", "Labels off: turn off HUD", "Black, green or any plain colour behind a world: turn off Sky, then pick one", "Time running at the speed you pick"];
+  const COMING = ["A loop with no visible join", "Save a clip. For now, record your screen"];
   const ALSO = [
     { src: titan, alt: "A huge storage tank in orange haze on Titan", title: "Fan films and indie sci-fi", words: "Establishing shots, landings and places you could never film." },
     { src: giant, alt: "A swollen star on the horizon of a burnt world", title: "Explainer videos", words: "Orbits, climates and “what if” worlds. This is a sun near the end of its life." },
@@ -77,6 +77,7 @@
   <section>
     <h2>Plan your shots (previz)</h2>
     <p>Block out a space scene before you pay for effects. Real sizes, real sunlight, and a camera with real lenses.</p>
+    <p>Take a postcard of a world, a system or a ship, turn it over and save it square, wide (1920 × 1080) or in 4K. From the ground, fill the screen and take a screenshot for now.</p>
     {@render pair({ src: high, alt: "A Moon refinery seen from above", words: "The wide: a Moon refinery from the air" }, { src: refinery, alt: "Refinery tanks on the Moon at dusk, from ground level", words: "The low angle: tanks at dusk, from the ground" })}
   </section>
 
@@ -106,7 +107,7 @@
   <section>
     <h2>Also good for</h2>
     <div class="three">
-      {#each ALSO as a (a.title)}
+      {#each ALSO as a (a.src)}
         <div><div class="pic"><img src={a.src} alt={a.alt} loading="lazy" />{#if a.mark}<span class="mark">{a.mark}</span>{/if}</div><h3>{a.title}</h3><p>{a.words}</p></div>
       {/each}
     </div>

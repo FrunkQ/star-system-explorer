@@ -12,7 +12,7 @@ test("every option is listed in the same order; what a view cannot do says why",
   assert.deepEqual(o.seen.map((x) => x.label), ["Above", "Tilted", "Edge-on", "Free"]);
   assert.equal(o.styles[2]!.unavailable, WHY_TRUE_HELD);
   assert.match(o.styles[3]!.unavailable!, /not drawn here yet/);
-  assert.deepEqual(o.shown, { style: "chart", seen: "above", scale: "readable", hud: true, sky: true, band: "visible", framed: 0, exposure: "eye", skyLight: "lifted", ev: 0, relief: 1, wire: "lines", camera: { mode: "auto", comp_ev: 0, shutter_s: 1 / 125 } }, "a flat chart is seen from above");
+  assert.deepEqual(o.shown, { style: "chart", seen: "above", scale: "readable", hud: true, sky: true, behind: null, band: "visible", framed: 0, exposure: "eye", skyLight: "lifted", ev: 0, relief: 1, wire: "lines", camera: { mode: "auto", comp_ev: 0, shutter_s: 1 / 125 } }, "a flat chart is seen from above");
   assert.ok(o.seen.every((x) => !x.unavailable), "turning a flat chart is offered when it has 3D");
 });
 
@@ -65,10 +65,10 @@ test("picking a fixed Seen from reframes, even the one shown; Free keeps the han
 test("a style a view cannot draw falls back to Chart, and the choice is kept for the next view", () => {
   const galaxy = flatChart();
   const o = viewOptions(galaxy, { style: "3d", seen: "free" });
-  assert.deepEqual(o.shown, { style: "chart", seen: "above", scale: "readable", hud: true, sky: true, band: "visible", framed: 0, exposure: "eye", skyLight: "lifted", ev: 0, relief: 1, wire: "lines", camera: { mode: "auto", comp_ev: 0, shutter_s: 1 / 125 } });
+  assert.deepEqual(o.shown, { style: "chart", seen: "above", scale: "readable", hud: true, sky: true, behind: null, band: "visible", framed: 0, exposure: "eye", skyLight: "lifted", ev: 0, relief: 1, wire: "lines", camera: { mode: "auto", comp_ev: 0, shutter_s: 1 / 125 } });
   assert.ok(o.seen.slice(1).every((x) => x.unavailable), "a flat-only view cannot be turned");
   assert.equal(o.turnable, false);
-  assert.deepEqual(viewOptions(system, { style: "3d", seen: "free" }).shown, { style: "3d", seen: "free", scale: "readable", hud: true, sky: true, band: "visible", framed: 0, exposure: "eye", skyLight: "lifted", ev: 0, relief: 1, wire: "lines", camera: { mode: "auto", comp_ev: 0, shutter_s: 1 / 125 } });
+  assert.deepEqual(viewOptions(system, { style: "3d", seen: "free" }).shown, { style: "3d", seen: "free", scale: "readable", hud: true, sky: true, behind: null, band: "visible", framed: 0, exposure: "eye", skyLight: "lifted", ev: 0, relief: 1, wire: "lines", camera: { mode: "auto", comp_ev: 0, shutter_s: 1 / 125 } });
 });
 
 test("a kept choice is read back safely", () => {
@@ -223,4 +223,16 @@ test("a postcard's view keeps the date of the weather that was on, and nothing t
   assert.deepEqual(kept({ day: 0 }), { day: 0 });
   assert.equal(kept({ at_s: 5 }), undefined);
   assert.equal(kept("today"), undefined);
+});
+
+test("A plain colour behind: only with the Sky off, black is no colour, and both are remembered (US3)", () => {
+  const spec: ViewControlsSpec = { styles: { chart: true, true: true }, sky: true };
+  const green = { style: "true", seen: "free", sky: false, behind: "#00B140" } as const;
+  assert.equal(viewOptions(spec, green).shown.behind, "#00b140");
+  assert.equal(viewOptions(spec, { ...green, sky: true }).shown.behind, null);
+  assert.equal(viewOptions(spec, { ...green, behind: "#000000" }).shown.behind, null);
+  assert.equal(viewOptions(spec, { ...green, behind: "red" }).shown.behind, null);
+  const read = readViewChoice(JSON.stringify(green));
+  assert.deepEqual([read.sky, read.behind], [false, "#00b140"]);
+  assert.equal(readViewChoice(JSON.stringify({ ...green, sky: true })).sky, undefined, "on is the default, so not kept");
 });

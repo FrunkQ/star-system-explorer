@@ -74,6 +74,7 @@
     skyMark = null,
     long = false,
     skyLight = "eye",
+    behind = null,
     exposure = 1,
     heatColours = true,
     onmetered,
@@ -182,6 +183,8 @@
     long?: boolean;
     /** True: how the sky behind is lit (view-controls.ts `SkyLight`). */
     skyLight?: SkyLight;
+    /** True, with no sky: the plain colour behind everything, "#rrggbb" (view-controls.ts `behindColour`); null for black. */
+    behind?: string | null;
     /** True: the camera's brightness over the view's own exposure (ui-contract camera.ts `exposureScale`), in the shared finish. */
     exposure?: number;
     /** True's infrared in false colour by temperature; false: in grey, for a composite to lay in one colour. */
@@ -1488,6 +1491,7 @@
   // never as none (the frame's words say so).
   const starR_m = $derived(byId(root)?.radius_m ?? constant("R_sun"));
   /** Between the stars: the stars' own light on a craft, all there is to see it by, and the Sun's from 1 au, which it is told against. */
+  const plainBehind = $derived(behind ? ([1, 3, 5].map((i) => parseInt(behind.slice(i, i + 2), 16) / 255) as Vec3) : null);
   const starlit = $derived(between && sky ? starlight(sky.dirs, sky.share) : null);
   const sunFlux = daylightFlux({ t_k: constant("T_sun"), r_m: constant("R_sun"), d_m: constant("au") });
   const sunLux = starLuxAtTop(sunFlux, constant("T_sun"));
@@ -2018,7 +2022,9 @@
             glare: halo === null && !(visited && !star && !mag && trueBand === "visible"),
             ...(hot && !mag ? { soft: infraredSoft() } : {}),
             ...(keyed ? { mapped: true } : exposure !== 1 ? { exposure } : {}),
+            ...(plainBehind ? { behind: plainBehind } : {}),
           },
+          ...(plainBehind ? { clear: true } : {}),
           ...(sky && trueBand === "visible" && !mag ? { stars: between ? starsDrawn(sky, longGain(sky.share, cam.fovY / h), "lifted") : starsDrawn(sky, skyLight === "lifted" ? longGain(sky.share, cam.fovY / h) : 1) } : {}),
         },
         camera,

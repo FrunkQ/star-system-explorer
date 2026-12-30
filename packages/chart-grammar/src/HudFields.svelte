@@ -5,10 +5,14 @@
      there is one list. -->
 <script lang="ts">
   import Segmented from "./Segmented.svelte";
-  import { HUD_PRESET_WORDS, hudList, hudPresetOf, hudPresets, hudTicked, viewOptions, withField, withHudPreset, withHudTick, type BandLimits, type HudPreset, type Level, type ViewChoice, type ViewControlsSpec } from "../../ui-contract/src/index.ts";
+  import { BEHIND_COLOURS, HUD_PRESET_WORDS, hudList, hudPresetOf, hudPresets, hudTicked, viewOptions, withField, withHudPreset, withHudTick, type BandLimits, type HudPreset, type Level, type ViewChoice, type ViewControlsSpec } from "../../ui-contract/src/index.ts";
 
   let { spec, choice, onchange, limits = {}, onpicked, level = null }: { spec: ViewControlsSpec; choice: ViewChoice; onchange: (c: ViewChoice) => void; limits?: BandLimits; onpicked?: () => void; level?: Level | null } = $props();
   const o = $derived(viewOptions(spec, choice, limits));
+  // A plain colour behind (US3), offered once the Sky is off. "Own" starts on a colour no other choice has.
+  const OWN_BEHIND = "#ff00ff";
+  const BEHINDS = [...BEHIND_COLOURS.map((c) => ({ value: c.id as string, label: c.label })), { value: "own", label: "Own" }];
+  const behindPick = $derived(BEHIND_COLOURS.find((c) => c.hex === (o.shown.behind ?? "#000000"))?.id ?? "own");
   const skyOffered = $derived(o.skies.some((x) => !x.unavailable));
   // The one HUD (one render engine design 19): the level's elements in the one order, quiet where this view does not
   // draw them one by one yet; then the quick choices over them (Off, Names, Names and lines; Off and On where it draws
@@ -49,6 +53,13 @@
       <span class="k" aria-hidden="true">Sky</span>
       <Segmented label="Sky" value={o.shown.sky ? "on" : "off"} options={o.skies} onchange={(v: "off" | "on") => (onpicked?.(), onchange({ ...choice, sky: v === "on" }))} />
     </div>
+    {#if !o.shown.sky}
+      <div class="field" title="What stands behind the picture: black, or a plain colour that video software can take out" data-behind={o.shown.behind ?? "#000000"}>
+        <span class="k" aria-hidden="true">Behind</span>
+        <Segmented label="Behind" value={behindPick} options={BEHINDS} onchange={(v: string) => (onpicked?.(), onchange({ ...choice, behind: BEHIND_COLOURS.find((c) => c.id === v)?.hex ?? OWN_BEHIND }))} />
+        {#if behindPick === "own"}<input type="color" aria-label="Colour behind" data-behind-own value={o.shown.behind} oninput={(e) => onchange({ ...choice, behind: e.currentTarget.value })} />{/if}
+      </div>
+    {/if}
   {/if}
   <p class="never">Dials, guides and buttons are never on a postcard.</p>
 </div>
