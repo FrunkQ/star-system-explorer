@@ -15,7 +15,7 @@ export { audienceOf, gmSeat, tableSeat, sharedTableSeat, within, waitingLineFits
 export type { Seat, AutoApprove, Decision, HeldGround, ShownPlace, SentPhoto } from "./seat.ts";
 export { EVERYONE, defaultPlan, isDefaultPlan, slug, grantField, addSeat, updateSeat, oneLayoutPerRole, removeSeat, checkSeats, startIntents, discoverIntent, joinLink, seatKeyOf, withEmbed, outputLink, sealedLink, fogViews } from "./seats.ts";
 export type { Audience, SeatChange, SeatPlan } from "./seats.ts";
-export { SPLITS, isSplit, displayLink, partLinks, displaysFrom, displayMap, screenKey, KEPT_SCREENS, keptScreensFrom, keepScreen, forgetScreen, placeKept } from "./displays.ts";
+export { SPLITS, isSplit, displayLink, partLinks, displaysFrom, displayMap, screenKey, landingViewKey, KEPT_SCREENS, keptScreensFrom, keepScreen, forgetScreen, placeKept } from "./displays.ts";
 export type { Split, Display, KeptScreen } from "./displays.ts";
 export type { CalendarRead, ViewSession, KernelIdentity, IntentResult, HistoryEvent, DeviceEdge, DeriveRef, InputValue, Derived, Explanation, StackInfo, TrialResult, StackCandidate, Probe, SceneOptions, AtomInfo, BlockChecked, FlowEdited, FlowStartsRead, FiguresRead, ChangesTried, BlockFormAnswer, ClassifyAsk, ClassifyPreview, ClassSample, ClassSampled, LabCellAsk, LabGiant, LabGiants, PackCalendar, StabilityCheck, SmallDesign, GroundCharacterAsk, GroundCharacterRead } from "./session.ts";
 export { flowParams, editFlow, diffFlow, providerOf, checkRequest, flowColumns, paramText, publishedText, siText } from "./physics.ts";
@@ -385,3 +385,7 @@ export { canPlaceWorlds, forAudience, knowsAllPlaced, maySee, playersGet, type L
 export { newestOnly } from "./newest.ts";
 export { someNames, speaksOf, tableHides, type Hides } from "./card-secrets.ts";
 export { layShips, missingWords, shipsForCard, type ShipOnCard, type ShipsOnCard } from "./card-ships.ts";
+export { addPart, draftFaults, draftKey, draftName, pencilOf, draftsFrom, findThing, getAt, itemRows, keptAt, lookUp, partRows, setAt, setField, yoursIn, YOURS_PACK } from "./making.ts";
+export type { Doc as MadeDoc, Draft, Fault as MakeFault, FieldRow, MadeFault, MadePart, MadeRow, MakeKind, Choice as FieldChoice } from "./making.ts";
+export { MakingDesk } from "./making-desk.ts";
+export { fieldText, readField, readYmd } from "./field-text.ts";

@@ -142,7 +142,7 @@ try {
   // The Play desk can give the picture the whole window, which the levels below the galaxy need.
   if (starter) (await page.getByRole("button", { name: "Play", exact: true }).first().click(), await page.waitForTimeout(3000), await page.screenshot({ path: join(out, "play.png") }));
   await more(page, "Grand Zoom");
-  if (starter) (await page.waitForSelector("[data-journey-player]", { timeout: 180000 }), await drive(page, "fill", { on: true }));
+  if (starter) (await page.waitForSelector("[data-journey-player]", { timeout: 180000 }), await drive(page, "credit", { on: false }), await drive(page, "fill", { on: true }));
   await page.waitForSelector("[data-journey-player]", { timeout: 180000 });
   await page.waitForFunction(() => document.querySelector("[data-journey-go]")?.textContent?.trim() === "Zoom in", null, { timeout: 900000, polling: 1000 });
   log("every level ready");

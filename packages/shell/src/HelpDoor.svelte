@@ -70,6 +70,7 @@
   <a class="linkbtn" href={DISCUSSIONS_URL} target="_blank" rel="noopener">Questions and ideas</a>
   {#if discord}<a class="linkbtn" href={discord.href} target="_blank" rel="noopener">Discord</a>{/if}
   <a class="linkbtn" href="./acknowledgements.html" target="_blank" rel="noopener" data-help-acknowledgements>Acknowledgements</a>
+  <a class="linkbtn" href="./use-it.html" target="_blank" rel="noopener" data-help-use-it>Use it in your work</a>
 </p>
 <Segmented label="Help page" value={page} options={PAGES} onchange={choose} slide />
 
