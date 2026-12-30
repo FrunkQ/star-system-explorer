@@ -75,6 +75,13 @@ Deserts are a little wetter, for the reason RN1 logged: no dry air sinks by long
 land hold what the land's own temperature allows (error 0.38, Sahara 0.13). Later step: the page's rain figure is the
 whole band's, not the place's own.
 
+**Open: the storm belts' rain.** `sse-weather`'s `earth_has_three_cells_and_belts_in_the_right_places` asks for more rain
+at 47.5 N than at 27.5 N. It is now 0.70 m against 0.73 on that fixture: the subtropics are right (real 0.70), the storm
+belt was too dry before too (real 0.92). Cause: evaporation has one exchange speed for all belts (fudge
+`climate.moisture.exchange_m_s`). A trial with each belt's own wind mends it (0.93) but dries the calm belts, which need
+gusts from rising air: a package of its own. Tried and dropped: evaporation on the heat a sea lets go in winter (no
+wetter storm belts). Alex has a card for the check (cmsg_01GfHXPYo5jriztTyorb19BH9j8YKnDrPtQ2A2L46Um7kk).
+
 ## L7m: low coasts
 
 Earth's 19.5 km heights are kept in steps of 19 m, so ground under about 10 m was stored as sea level itself and the
