@@ -402,8 +402,8 @@ pub fn members(
         .map(|p| {
             let b = place(p, None, &pot);
             let rest = (host.mass_at(p.z_infall) - p.mass_at_infall_msun).max(1.0);
-            let j = laws.orbit(p.mass_at_infall_msun, rest, (b.pos_kpc, b.vel_kpc_gyr));
-            (p.t_infall_gyr, j)
+            let (at, motion) = b.starts();
+            (at, laws.orbit(p.mass_at_infall_msun, rest, motion))
         })
         .collect();
     let mut turns = BTreeMap::new();
@@ -1030,12 +1030,13 @@ pub(crate) fn light(
     let d = fill_draws(hs, host)?;
     let each = fell.iter().map(|p| {
         let b = body_of(c, gp, op, host, p, &d, None);
+        let (at, motion) = b.starts();
         Light {
             from: p.address.clone(),
             share: p.psi,
-            at: b.t_infall_gyr,
+            at,
             msun: p.mass_at_infall_msun,
-            motion: (b.pos_kpc, b.vel_kpc_gyr),
+            motion,
         }
     });
     Ok(each.collect())

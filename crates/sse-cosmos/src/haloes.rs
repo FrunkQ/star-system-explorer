@@ -180,7 +180,6 @@ pub struct Told {
 }
 
 impl Came {
-    // plumbing: ranges.
     fn check(&self) -> Result<(), &'static str> {
         match self {
             Came::Told(w)

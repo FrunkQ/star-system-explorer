@@ -28,8 +28,9 @@ fn size(a: [f64; 3]) -> f64 {
 /// circle's there, and turning by `round` of what a circle of its energy
 /// does.
 // plumbing: that circle found by halving, and speeds by Pythagoras.
-fn set_off(mut b: Body, pot: &Host, on: &Plane, angle: f64, swift: f64, round: f64) -> Body {
-    let (t, r) = (b.t_infall_gyr, size(b.pos_kpc));
+fn set_off(b: Body, pot: &Host, on: &Plane, angle: f64, swift: f64, round: f64) -> Body {
+    let (t, (x, _)) = b.starts();
+    let r = size(x);
     let here = pot.at(t, r);
     let speed = swift * m::sqrt(r * here.pull);
     let energy = 0.5 * speed * speed + here.phi;
@@ -47,17 +48,18 @@ fn set_off(mut b: Body, pot: &Host, on: &Plane, angle: f64, swift: f64, round: f
     let side = (round * circle / r).min(speed);
     let inward = m::sqrt((speed * speed - side * side).max(0.0));
     let (n, along) = (on.at(angle), on.at(angle + 0.5 * m::PI));
-    b.pos_kpc = n.map(|x| x * r);
-    b.vel_kpc_gyr = [0, 1, 2].map(|j| side * along[j] - inward * n[j]);
-    b
+    b.starting((
+        n.map(|x| x * r),
+        [0, 1, 2].map(|j| side * along[j] - inward * n[j]),
+    ))
 }
 
 /// How it was drawn: its speed over a circle's, how round, and two angles
 /// that say where from.
 // plumbing: `set_off` the other way round.
 fn as_drawn(b: &Body, pot: &Host) -> ([f64; 2], [f64; 2]) {
-    let (x, v) = (b.pos_kpc, b.vel_kpc_gyr);
-    let (t, r, speed) = (b.t_infall_gyr, size(x), size(v));
+    let (t, (x, v)) = b.starts();
+    let (r, speed) = (size(x), size(v));
     let swift = speed / m::sqrt(r * pot.at(t, r).pull);
     let turn = size(cross(x, v));
     let (mut lo, mut hi) = (0.0, 1.0);
@@ -65,7 +67,8 @@ fn as_drawn(b: &Body, pot: &Host) -> ([f64; 2], [f64; 2]) {
     for _ in 0..40 {
         let mid = 0.5 * (lo + hi);
         let c = set_off(b.clone(), pot, &flat, 0.0, swift, mid);
-        if size(cross(c.pos_kpc, c.vel_kpc_gyr)) < turn {
+        let (_, (x, v)) = c.starts();
+        if size(cross(x, v)) < turn {
             lo = mid;
         } else {
             hi = mid;
@@ -197,7 +200,7 @@ fn seen(b: Body, w: &Seen, pot: &Host, (sun, now): (f64, f64), op: &OrbitParams)
             now,
             op,
         );
-        (f.merged_gyr.is_none()).then_some((f.pos_kpc, f.vel_kpc_gyr))
+        f.motion()
     };
     let on_orbit = |e: &Ends| e.orbit_off(&want, |r| pot.at(now, r).phi);
     let orbit = |at| fate(at).map_or(f64::INFINITY, |(x, v)| on_orbit(&Ends::of(x, v)));

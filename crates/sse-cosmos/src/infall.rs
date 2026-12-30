@@ -904,6 +904,12 @@ impl Fate {
         self.merged_gyr
     }
 
+    /// Where it ends up and how it moves, if it never reached the middle.
+    pub fn motion(&self) -> Option<Motion> {
+        let there = (self.pos_kpc, self.vel_kpc_gyr);
+        self.merges().is_none().then_some(there)
+    }
+
     /// The same fall seen from a turned frame.
     // plumbing: turns every place and speed.
     pub fn turned(&mut self, q: &crate::axis::Turn) {
@@ -1163,6 +1169,19 @@ impl Pass {
     }
 }
 
+impl Body {
+    /// When it starts, from where and how fast.
+    pub fn starts(&self) -> (f64, Motion) {
+        (self.t_infall_gyr, (self.pos_kpc, self.vel_kpc_gyr))
+    }
+
+    /// The same body starting from another place at another speed.
+    pub fn starting(mut self, (x, v): Motion) -> Body {
+        (self.pos_kpc, self.vel_kpc_gyr) = (x, v);
+        self
+    }
+}
+
 /// Where a disc is at its brightest for its size: an exponential disc's own
 /// circular speed peaks 2.2 scale lengths out (Freeman 1970).
 const BRIGHT_SCALES: f64 = 2.2;
@@ -1170,7 +1189,8 @@ const BRIGHT_SCALES: f64 = 2.2;
 /// The step a body takes, from its own orbit near closest approach in the
 /// host at infall (cut 2): a function of the body alone.
 pub fn step_for(host: &Host, b: &Body, op: &OrbitParams) -> f64 {
-    step_from(host, b.t_infall_gyr, (b.pos_kpc, b.vel_kpc_gyr), op)
+    let (t, motion) = b.starts();
+    step_from(host, t, motion, op)
 }
 
 fn step_from(host: &Host, t: f64, (x0, v0): Motion, op: &OrbitParams) -> f64 {
@@ -1211,9 +1231,7 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
     let drag = DragTable::new();
     let g = host.g();
     let dt = step_for(host, b, op);
-    let mut x = b.pos_kpc;
-    let mut v = b.vel_kpc_gyr;
-    let mut t = b.t_infall_gyr;
+    let (mut t, (mut x, mut v)) = b.starts();
     let m0 = b.mass_msun;
     // Its stars lie in an exponential disc of the galaxy's own scale, the rest
     // of it in its halo. Deep in, the stars hold themselves together.
