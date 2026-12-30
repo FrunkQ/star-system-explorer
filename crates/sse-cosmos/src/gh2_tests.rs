@@ -375,13 +375,14 @@ fn still_host(mass_msun: f64, c: f64) -> (Host, f64) {
         disc_kpc: 1.0,
     };
     let host = Host {
-        slices: vec![slice],
+        slices: vec![slice].into(),
         l0,
         dl,
         n,
         radii,
         g,
         axis: Default::default(),
+        given: None,
     };
     (host, edge)
 }
@@ -566,7 +567,7 @@ fn heavy_haloes_sink_as_fast_as_simulated_ones() {
     let rs = edge / c;
     let middle = 1.0e12 / (4.0 * m::PI * rs * rs * rs * nfw_mu(c));
     let radii = host.radii.clone();
-    let s = &mut host.slices[0];
+    let s = &mut std::sync::Arc::make_mut(&mut host.slices)[0];
     for (i, r) in radii.iter().enumerate() {
         let x = r / rs;
         s.rho[i] = middle / (x * (1.0 + x) * (1.0 + x));

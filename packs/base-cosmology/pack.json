@@ -111,10 +111,13 @@
         "known_since_z": 4.0,
         "swallowed": [
          { "key": "kraken", "mass_msun": 8.3e10, "z": 2.26 },
-         { "key": "gaia-enceladus", "mass_msun": 9.5e10, "z": 1.35 },
-         { "key": "helmi-streams", "mass_msun": 5.5e10, "z": 1.75 },
-         { "key": "sequoia", "mass_msun": 5.0e10, "z": 1.46 },
-         { "key": "sagittarius", "mass_msun": 8.7e10, "z": 0.76 }
+         { "key": "gaia-enceladus", "mass_msun": 9.5e10, "z": 1.35, "came": { "lean_deg": 165.0, "round": 0.5, "swift": 1.0 } },
+         { "key": "helmi-streams", "mass_msun": 5.5e10, "z": 1.75, "came": { "lean_deg": 58.0 } },
+         { "key": "sequoia", "mass_msun": 5.0e10, "z": 1.46, "came": { "lean_deg": 150.0 } },
+         { "key": "sagittarius", "mass_msun": 8.7e10, "z": 0.76, "came": { "at_kpc": [17.9, 2.6, -6.6], "moves_kms": [239.5, -29.6, 213.5], "try_first": [1.355, 0.36] } }
+        ],
+        "arriving": [
+         { "key": "large-magellanic-cloud", "mass_msun": 1.3e11, "z": 0.08, "came": { "at_kpc": [-0.6, -41.3, -27.1], "moves_kms": [-63.9, -213.8, 206.6], "try_first": [1.061, 0.484] } }
         ]
        }
       },

@@ -196,6 +196,17 @@ impl Turning {
         crate::axis::Axis(self.rows.iter().filter_map(lies).collect())
     }
 
+    /// How much its disc turns now, stars and cold gas together, per mass
+    /// (kpc km/s), and which way.
+    // plumbing: reads the last row.
+    pub fn disc_turns(&self) -> [f64; 3] {
+        let Some(r) = self.rows.last() else {
+            return [0.0; 3];
+        };
+        let holds = (r.pools[DISC][0] + r.pools[GAS][0]).max(1) as f64;
+        whole_disc(&r.pools).map(|j| j * UNIT_TURN / (holds * crate::accounts::UNIT_MSUN))
+    }
+
     /// How much gas that cools onto the disc turns per mass (kpc km/s) at
     /// each date (`landing::Laws::cools`).
     // plumbing: reads the rows.
@@ -244,6 +255,13 @@ impl Laws {
             twist: law("sse.galaxy.companion_twist"),
             sun: sse_physics::constant_or_base("M_sun").expect("the sheet has M_sun"),
         }
+    }
+
+    /// How much matter turns in a halo of this spin, per mass, kpc km/s.
+    // plumbing: the spin law the other way round, for it is linear.
+    pub fn halo_turns(&self, spin: f64, edge: f64, speed: f64) -> f64 {
+        let one = self.spin.run1(&[1.0, 1.0, edge, speed]);
+        spin / one.unwrap_or_else(|e| panic!("{e}"))
     }
 
     /// The turning of a companion about the middle it shares with its host,

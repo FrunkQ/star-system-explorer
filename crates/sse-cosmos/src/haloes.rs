@@ -85,12 +85,17 @@ impl Fixed {
     /// A pack's row, before it is used: keys no drawn halo or member can
     /// have, and a past that fits in its mass.
     pub fn check(&self) -> Result<(), String> {
-        let keys = std::iter::once(&self.key).chain(self.past.swallowed.iter().map(|x| &x.key));
+        let keys = std::iter::once(&self.key).chain(self.past.known().map(|x| &x.key));
         for key in keys {
             let letters = key.chars().take_while(|c| c.is_ascii_lowercase()).count();
             sse_core::address::Segment::new("halo", key).map_err(|e| format!("{e:?}"))?;
             if letters < 4 {
                 return Err(format!("{key}: a key starts with four letters or more"));
+            }
+        }
+        for x in self.past.known() {
+            if let Some(w) = &x.came {
+                w.check().map_err(|e| format!("{}: {e}", x.key))?;
             }
         }
         let fell: f64 = self.past.swallowed.iter().map(|x| x.mass_msun).sum();
@@ -109,6 +114,14 @@ impl Fixed {
 pub struct Past {
     /// The great galaxies known to have fallen into it.
     pub swallowed: Vec<Swallowed>,
+    /// Those known to be coming in now, over and above the halo's own mass:
+    /// each adds its own as it falls in, and is still there to be seen.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub arriving: Vec<Swallowed>,
+    /// Which way the Sun lies from its middle today, radians round from +x:
+    /// what is seen from the Sun is placed by it. Set as the pack is read.
+    #[serde(skip)]
+    pub sun_rad: f64,
     /// When the web stopped feeding it, where its growth is known.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fed_until_z: Option<f64>,
@@ -123,6 +136,66 @@ pub struct Swallowed {
     /// Its halo's mass when it fell in, solar masses.
     pub mass_msun: f64,
     pub z: f64,
+    /// How it came in, where that is measured; drawn if not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub came: Option<Came>,
+}
+
+/// The orbit a galaxy came in on, as far as it is measured: the rest is drawn.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Came {
+    /// It is still there: its path is the one that brought it to where it is.
+    Seen(Seen),
+    /// It is gone, and its stars or its stream tell how it went round.
+    Told(Told),
+}
+
+/// Where a galaxy is today and how it moves, from its host's middle: x the way
+/// the Sun looks at that middle, y the way the Sun goes round, z to the north.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Seen {
+    pub at_kpc: [f64; 3],
+    pub moves_kms: [f64; 3],
+    /// Where the search for its path starts: how fast and how round it came
+    /// in, as an earlier search found. It only saves time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub try_first: Option<[f64; 2]>,
+}
+
+/// How a galaxy went round, against the host's disc as it is today.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Told {
+    /// The angle between the axis it went round and the disc's: 0 goes round
+    /// with the disc, 180 against it.
+    pub lean_deg: f64,
+    /// Its turning over that of a circle of the same energy.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub round: Option<f64>,
+    /// Its speed at the halo's edge over that of a circle there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub swift: Option<f64>,
+}
+
+impl Came {
+    // plumbing: ranges.
+    fn check(&self) -> Result<(), &'static str> {
+        match self {
+            Came::Told(w)
+                if !((0.0..=180.0).contains(&w.lean_deg)
+                    && w.round.is_none_or(|r| (0.0..=1.0).contains(&r))
+                    && w.swift.is_none_or(|v| v > 0.0)) =>
+            {
+                Err("its orbit leans by 0 to 180 degrees, is round by 0 to 1, and has a speed")
+            }
+            Came::Seen(w) if w.at_kpc.iter().all(|x| *x == 0.0) => {
+                Err("it is seen somewhere other than the middle")
+            }
+            _ => Ok(()),
+        }
+    }
 }
 
 impl Default for HaloParams {
@@ -278,7 +351,12 @@ pub struct Halo {
 
 impl Past {
     pub fn is_empty(&self) -> bool {
-        self.swallowed.is_empty() && self.fed_until_z.is_none()
+        self.known().next().is_none() && self.fed_until_z.is_none()
+    }
+
+    /// Every galaxy known to have fallen in, or to be falling in.
+    pub fn known(&self) -> impl Iterator<Item = &Swallowed> {
+        self.swallowed.iter().chain(&self.arriving)
     }
 }
 
@@ -289,7 +367,9 @@ impl Halo {
     pub fn mass_at(&self, z: f64) -> f64 {
         let come = |x: &&Swallowed| x.z < 0.0 && x.z >= z;
         let taken: f64 = self.took.iter().filter(come).map(|x| x.mass_msun).sum();
-        self.mass * self.supply.share_at(z) + taken
+        let new = self.past.arriving.iter().filter(|x| x.z >= z);
+        let new: f64 = new.map(|x| x.mass_msun).sum();
+        self.mass * self.supply.share_at(z) + taken + new
     }
 }
 

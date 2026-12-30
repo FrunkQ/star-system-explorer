@@ -197,7 +197,7 @@ struct Slice {
 /// The host's potential through time.
 #[derive(Clone, Debug)]
 pub struct Host {
-    slices: Vec<Slice>,
+    slices: std::sync::Arc<Vec<Slice>>,
     l0: f64,
     dl: f64,
     n: usize,
@@ -207,6 +207,9 @@ pub struct Host {
     g: f64,
     /// Which way its disc leans through time (AM3).
     pub axis: crate::axis::Axis,
+    /// Where some of its companions' orbits are known, what the others must
+    /// add up to with them (GH7).
+    pub given: Option<crate::axis::Given>,
 }
 
 /// What one step reads off the host at a radius.
@@ -270,13 +273,14 @@ impl Host {
             }
         }
         Host {
-            slices,
+            slices: slices.into(),
             l0,
             dl,
             n,
             radii: (0..n).map(|i| m::exp(l0 + dl * i as f64)).collect(),
             g,
             axis: Default::default(),
+            given: None,
         }
     }
 
@@ -646,7 +650,7 @@ fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
 
 /// Where a rising law reaches the share `u` of the way from `lo` to `hi`.
 // plumbing: finds the place by halving.
-fn where_share(below: impl Fn(f64) -> f64, lo: f64, hi: f64, u: f64) -> f64 {
+pub(crate) fn where_share(below: impl Fn(f64) -> f64, lo: f64, hi: f64, u: f64) -> f64 {
     let (a, b) = (below(lo), below(hi));
     let (mut lo, mut hi) = (lo, hi);
     for _ in 0..40 {
