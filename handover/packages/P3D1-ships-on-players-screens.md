@@ -208,3 +208,16 @@ cores: what the table knows of a place (`look`, `share.svelte.ts`) was read in t
 the game master's own voyage sums, and took 13 s; the reads themselves take a tenth of a second. They now go first
 (`session.urgently`): the longest was 2.2 s in nine runs, one sum already under way, and all nine passed. What each
 audience is told is unchanged; only when it is asked.
+
+## Every ground shader in True was written out twice, 30 Dec 2026
+
+The 32 s of the empty ground were one program's link, the land's. Its text held the whole colouring twice, some 3,150 lines
+in each branch of one `if`: `through` in `gpu-weather.ts` ended in a `select` (under the cloud deck, or over it), and three.js
+writes whatever a `select` is the first to ask for into both of its branches. What it was handed is a surface's finished colour,
+so the lander, rocks, plants, standing rock and sheets had the same. The colour, the deck and the murk are now kept in variables before the choice.
+Letters in each fragment text at the aurora test's site: the land 361,000 to 209,000, the lander 335,000 to 184,000, standing
+rock 262,000 to 156,000, the far sheet 207,000 to 118,000, plants 160,000 to 106,000. The light is the same to the last bit
+in 1.18 million values under, in and over thin, thick and no cloud, with and without rain. `weather-light.e2e` now counts it
+(red before). Owed: how long the link takes now, on the PC.
+
+**The rule:** before a `select` (or `If`), keep in a variable (`toVar`) anything long that both sides use.

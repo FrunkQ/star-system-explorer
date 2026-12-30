@@ -29,7 +29,7 @@ try {
   await p.goto(`http://127.0.0.1:${server.address().port}/`);
   const r = await p.evaluate(async () => (await import("/page.js")).run());
   const edge = { darkest: Math.min(...r.edge), brightest: Math.max(...r.edge) };
-  console.log(`  ${r.backend}`, JSON.stringify({ edge, lamp: r.lamp, far: r.far, air: r.air, strike: r.strike, rain: r.rain }));
+  console.log(`  ${r.backend}`, JSON.stringify({ edge, lamp: r.lamp, far: r.far, written: r.written, air: r.air, strike: r.strike, rain: r.rain }));
   const wrong = [];
   const ok = (yes, why) => yes || wrong.push(why);
   ok(edge.darkest > 0.85, "thin cloud at its far edge, before a sky as bright as the day, is about as bright, never a dark line");
@@ -38,6 +38,7 @@ try {
   ok(r.lamp.over < 1e-3, "a lamp under a thick deck is lost from above");
   ok(r.far.below > 0.7, "cloud straight below is white");
   ok(Math.abs(r.far.horizon - 0.4) < 0.1, "by the horizon it goes into the haze of the air before it, no hard white line");
+  ok(r.written === 1, "a surface's colour is written once in its shader, not in each branch of the choice under it (WebGL2 took 32 s to build the land's)");
   ok(r.strike.darkest > 0.995, "a strike not lit yet hides none of the sky");
   ok(r.strike.brightest > 1.0001, "and what is lit shows");
   ok(r.air > 0.3 && r.air < 4, "the glowing air round a craft has no spark along its edge");
