@@ -265,7 +265,7 @@ export type { PlumeFacts } from "./plumes.ts";
 // Lava tube openings cut into the ground at a landing site (third audit, TRUE6).
 export { caveCut, caveOpenings, nearestOpening, openingLine } from "./cave-mouths.ts";
 export type { CaveOpening } from "./cave-mouths.ts";
-export { blockedAt, caveSolids, groundMaterialMesh, holesNear, inBlock, inHole, insideSolid, standAt } from "./ground-solids.ts";
+export { blockedAt, caveSolids, cavesWithin, groundMaterialMesh, holesNear, inBlock, inHole, insideSolid, standAt } from "./ground-solids.ts";
 export type { Block as GroundBlock, GroundSolid, Hole as GroundHole, Piece as GroundPiece } from "./ground-solids.ts";
 export { hollowsAmong, hollowVolume, withHollows, type CaveGround, type DugHollow } from "./ground-dug.ts";
 export { caveLooks, type CaveLook } from "./cave-looks.ts";
