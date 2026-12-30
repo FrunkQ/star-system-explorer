@@ -648,7 +648,7 @@ pub(crate) fn satellites_seen(
     // Seen from our own disc, as it stands today (AM3).
     let ours = st.env.galaxy.assembled.as_ref();
     if let Some(q) = ours.and_then(|a| a.frame.as_ref()) {
-        members.iter_mut().for_each(|mb| mb.turned(q));
+        members.iter_mut().for_each(|mb| mb.stands(q));
     }
     let mut out = vec![];
     let (mut drawn, mut merged) = (0u64, 0u64);
