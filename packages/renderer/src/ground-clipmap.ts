@@ -190,8 +190,8 @@ export interface ClipmapSetup {
   sea_m?: number;
   /** Raise or lower along a direction (a lumpy small body's shape over its mean radius, as readPatch's `lump`). */
   lump?: (d: V3) => number;
-  /** The ground where no tile was given: height (m), cover, material, albedo. */
-  beyond: (d: V3) => { z: number; cover: number; material: number; albedo: number; bare?: GroundPoint["bare"]; plants?: GroundPoint["plants"] };
+  /** The ground where no tile was given: height (m), cover, the liquid's depth over it (m; the sea's when left out), material, albedo. */
+  beyond: (d: V3) => { z: number; cover: number; depth?: number; material: number; albedo: number; bare?: GroundPoint["bare"]; plants?: GroundPoint["plants"] };
   /** The ground's character for the whole site: what a node with no `character` tile over it draws from. */
   detail: GroundDetail;
   /**
@@ -708,6 +708,8 @@ export class GroundClipmap {
     let rock: GroundPoint["bare"];
     if (this.plants) this.plants.fill(0, q * 4, q * 4 + 4);
     let canopy = 0;
+    /** The liquid's depth where it is not the sea's: a lake's own (L7j). */
+    let deep: number | undefined;
     const inFace = i >= 0 && j >= 0 && i < this.N0 && j < this.N0;
     const t = inFace ? this.byKey.get(`${this.face}/${s.level}/${Math.floor(i / S)}/${Math.floor(j / S)}`) : undefined;
     const d = s.lump ? this.dirOfNode(i, j) : null;
@@ -715,6 +717,7 @@ export class GroundClipmap {
       const a = (j - Math.floor(j / S) * S) * S + (i - Math.floor(i / S) * S);
       z = t.elevation_dm[a]! / 10;
       cover = t.cover[a]!;
+      if ((t.lake_dm?.[a] ?? 0) > 0) deep = t.lake_dm![a]! / 10;
       material = t.material[a]!;
       albedo = t.albedo[a]! / 1000;
       age = t.surface_age_myr[a] ?? 0;
@@ -779,6 +782,7 @@ export class GroundClipmap {
       const b = s.beyond(d ?? this.dirOfNode(i, j));
       z = b.z;
       cover = b.cover;
+      deep = b.depth;
       material = b.material;
       albedo = b.albedo;
       plants = b.plants;
@@ -788,7 +792,7 @@ export class GroundClipmap {
     const L = this.levels[0]!;
     // The drawn ground is the floor; where a liquid covers it the sea is drawn over it as its own surface.
     L.h[q] = z;
-    const depth = cover !== 0 ? Math.max(0, (s.sea_m ?? 0) - z) : 0;
+    const depth = cover !== 0 ? (deep ?? Math.max(0, (s.sea_m ?? 0) - z)) : 0;
     // Ice on land is ground (snow structures, rocks where the kernel has them); only a liquid or sea ice is wet.
     const wet = wetCover(cover, depth);
     // A sea is a sheet of its own, seen from over it: what is drawn here shows only where the ground stands out of it, the

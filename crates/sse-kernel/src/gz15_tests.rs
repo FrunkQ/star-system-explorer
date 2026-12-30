@@ -220,14 +220,19 @@ fn a_cube_of_strands_comes_on_the_lane() {
         assert_eq!(r.to_string().contains("bad_request"), !ok, "{extra}");
     }
     // The same galaxies, moved.
-    let mut galaxies = |strands: bool| {
+    let mut galaxies = |strands: bool, t_gyr: f64| {
         let r = k.handle_json(&ask(json!({"strands": strands, "haloes": true,
-            "galaxy_floor_msun": 1.0e12})));
+            "t_gyr": t_gyr, "galaxy_floor_msun": 1.0e12})));
         slice(&r)["galaxies"].as_array().unwrap().clone()
     };
-    let (fine, plain) = (galaxies(true), galaxies(false));
+    let (fine, plain) = (galaxies(true, 13.0), galaxies(false, 13.0));
     assert!(fine.len() > 10 && plain.len() > 10);
     assert_ne!(fine[0]["position"], plain[0]["position"]);
+    // Their haloes are found once for every time and both ways of moving them
+    // (the tests' store works each reuse out again and compares).
+    assert!(galaxies(false, 6.0).len() < plain.len());
+    let kept = k.kept().counts()["web.cube_haloes"].clone();
+    assert_eq!((kept.misses, kept.hits), (1, 2), "{kept:?}");
 }
 
 /// V9w7: a home picked from the web, the way in kept with it, and the way

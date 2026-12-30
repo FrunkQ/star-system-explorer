@@ -214,3 +214,17 @@ export function orbitOf(dir: Vec3, radii: number, r: number): Orbit {
   const d = norm(dir);
   return { yaw: Math.atan2(d[1], d[0]), pitch: Math.asin(Math.max(-1, Math.min(1, d[2]))), dist: radii * r };
 }
+
+/** How far out the near plane goes, as a share of the way to the nearest world's surface: nothing drawn is that close. */
+const NEAR_SHARE = 0.01;
+
+/**
+ * The least the near plane may be, for an eye `eye` whose view turns about something `dist` away, among `worlds` (middle
+ * and radius, all in the drawing's units). A near plane held in close leaves the depth buffer too few steps far off to
+ * tell a world's clouds from the ground 0.2% of a radius under them, so it goes out as the eye does.
+ */
+export function nearOut(eye: readonly [number, number, number], dist: number, worlds: readonly { at: readonly [number, number, number]; r: number }[]): number {
+  let clear = dist;
+  for (const w of worlds) clear = Math.min(clear, Math.hypot(eye[0] - w.at[0], eye[1] - w.at[1], eye[2] - w.at[2]) - w.r);
+  return Math.max(0, clear * NEAR_SHARE);
+}

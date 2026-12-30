@@ -804,6 +804,9 @@ pub fn powered_pass(
         let (mut lo, mut hi) = (r_min, r_max);
         for _ in 0..80 {
             let mid = 0.5 * (lo + hi);
+            if kepler::settled(mid, lo, hi) {
+                break;
+            }
             if bend(mid) >= turn {
                 lo = mid;
             } else {
@@ -820,7 +823,10 @@ pub fn powered_pass(
 /// the way, two Lambert arcs joined at it, the pass a patched-conic flyby
 /// with a push at closest approach where the turn or the speeds need one.
 /// The search is over which world, the departure and each leg's time; the
-/// cheapest pass of each world that helps is offered.
+/// cheapest pass of each world that helps is offered, the first found where
+/// two cost the same. The first leg is solved once for all the second legs
+/// tried after it, and a point is given up once the burns already known cost
+/// as much as the best so far: every burn is nought or more, so it cannot win.
 fn flybys(
     c: &Ctx,
     t0: f64,
@@ -858,6 +864,18 @@ fn flybys(
         rv: V3,
         vout: V3,
     }
+    /// The leg to the third world: the ends, that world's velocity, the
+    /// ship's velocities out and in, and the departure burn.
+    struct First {
+        ra: V3,
+        rv: V3,
+        vv: V3,
+        v1: V3,
+        vin_h: V3,
+        dep: f64,
+    }
+    // No arrival burn is less than one with no excess speed.
+    let least_arr = end_burn(s, tb, 0.0);
     for b in sys.bodies.iter().filter(|b| !skip(b)) {
         let mu_b = b.mu();
         if mu_b <= 0.0 || b.radius_m <= 0.0 {
@@ -878,15 +896,44 @@ fn flybys(
         let a_v = b.a_au * AU;
         let th1 = hohmann_time(mu, norm(r1), a_v);
         let th2 = hohmann_time(mu, a_v, norm(r2));
-        let eval = |td: f64, t1: f64, t2: f64| -> Option<Pt> {
-            if t1 <= 0.0 || t2 <= 0.0 {
+        let first = |td: f64, t1: f64| -> Option<First> {
+            if t1 <= 0.0 {
                 return None;
             }
             let (ra, va, _) = end_state(sys, &req.from, t0, td);
             let (rv, vv) = sys.at(b, td + t1);
-            let (rb, vb, _) = end_state(sys, c.to, t0, td + t1 + t2);
             let (v1, vin_h) = kepler::lambert(ra, rv, t1, mu)?;
+            let dep = end_burn(s, fb, norm(sub(v1, va)));
+            Some(First {
+                ra,
+                rv,
+                vv,
+                v1,
+                vin_h,
+                dep,
+            })
+        };
+        // `best` is the cost to beat, if there is one yet.
+        let eval = |l: &First, td: f64, t1: f64, t2: f64, best: Option<f64>| -> Option<Pt> {
+            let &First {
+                ra,
+                rv,
+                vv,
+                v1,
+                vin_h,
+                dep,
+            } = l;
+            let beaten = |so_far: f64| best.is_some_and(|x| so_far >= x);
+            if t2 <= 0.0 || beaten(dep + least_arr) {
+                return None;
+            }
+            let (rb, vb, _) = end_state(sys, c.to, t0, td + t1 + t2);
             let (vout_h, v2) = kepler::lambert(rv, rb, t2, mu)?;
+            let v_inf = norm(sub(v2, vb));
+            let arr = end_burn(s, tb, v_inf);
+            if beaten(dep + arr) {
+                return None;
+            }
             let vin = sub(vin_h, vv);
             let vout = sub(vout_h, vv);
             let (vi, vo) = (norm(vin), norm(vout));
@@ -900,10 +947,10 @@ fn flybys(
                 td,
                 t1,
                 t2,
-                dep: end_burn(s, fb, norm(sub(v1, va))),
+                dep,
                 pass,
-                arr: end_burn(s, tb, norm(sub(v2, vb))),
-                v_inf: norm(sub(v2, vb)),
+                arr,
+                v_inf,
                 rp,
                 vi,
                 vo,
@@ -928,13 +975,13 @@ fn flybys(
         let mut best: Option<Pt> = None;
         for i in 0..nd {
             for j in 0..nt {
+                let (td, t1) = (t0 + step_td * i as f64, th1 * lo + s1 * j as f64);
+                let Some(l) = first(td, t1) else {
+                    continue;
+                };
                 for k in 0..nt {
-                    let p = eval(
-                        t0 + step_td * i as f64,
-                        th1 * lo + s1 * j as f64,
-                        th2 * lo + s2 * k as f64,
-                    );
-                    if let Some(p) = p {
+                    let t2 = th2 * lo + s2 * k as f64;
+                    if let Some(p) = eval(&l, td, t1, t2, best.as_ref().map(cost)) {
                         if best.as_ref().is_none_or(|b| cost(&p) < cost(b)) {
                             best = Some(p);
                         }
@@ -954,10 +1001,14 @@ fn flybys(
         for _ in 0..f.refine {
             let (ctd, c1, c2) = (p.td, p.t1, p.t2);
             for a in -1i32..=1 {
+                let x = (ctd + h0 * a as f64).clamp(t0, t0 + window);
                 for bb in -1i32..=1 {
+                    let t1 = c1 + h1 * bb as f64;
+                    let Some(l) = first(x, t1) else {
+                        continue;
+                    };
                     for cc in -1i32..=1 {
-                        let x = (ctd + h0 * a as f64).clamp(t0, t0 + window);
-                        if let Some(q) = eval(x, c1 + h1 * bb as f64, c2 + h2 * cc as f64) {
+                        if let Some(q) = eval(&l, x, t1, c2 + h2 * cc as f64, Some(cost(&p))) {
                             if cost(&q) < cost(&p) {
                                 p = q;
                             }
