@@ -308,7 +308,7 @@ try {
       for (let w = 0; w < 60 && (await page.evaluate(() => !!document.querySelector("[data-surface][data-ground-laying]"))); w++) await wind(0);
       const file = `${String(k++).padStart(5, "0")}.jpg`;
       await picture(join(out, take, file));
-      records.push({ file, ...s });
+      records.push({ file, ...s, ...((await page.evaluate(() => !!document.querySelector("[data-red-alert]"))) ? { alert: true } : {}) });
       if (s && k % 100 === 0) log(take, k, "u", s.u.toFixed(3), (s.altitude_m / 1000).toFixed(1), "km", s.camera, s.quality);
     }
     writeFileSync(join(out, `${take}.json`), JSON.stringify(records));
