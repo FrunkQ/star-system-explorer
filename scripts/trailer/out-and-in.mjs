@@ -46,6 +46,8 @@ const from = Number(arg("--from-t", "0"));
 const until = Number(arg("--to-t", "1e9"));
 const roomMs = Number(arg("--room-ms", "300"));
 const [fps, every, width, height, scale, rest, web] = [["--fps", 30], ["--every", 1], ["--width", 1920], ["--height", 1080], ["--scale", 1], ["--rest", 0], ["--web", 0]].map(([k, d]) => Number(arg(k, d)));
+/** A size given for a page 1920 points wide, on this one: a film of its stars takes a small page and many pixels a point. */
+const words = (px) => (px * width) / 1920;
 mkdirSync(join(out, "frames"), { recursive: true });
 const t0 = Date.now();
 const log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4), ...a);
@@ -154,9 +156,9 @@ try {
         ? `/* A few labels: the ring on the destination, the galaxies passed, and the worlds' names over their orbit lines. */
       [data-journey-mark],[data-journey-mark] *,[data-journey-layer]:not(.hidden) [data-nearby-name],body:has([data-journey-room]) [data-body] .name{visibility:visible!important}
       body:has([data-journey-room]) [data-body] .name{background:none!important;border:0!important;box-shadow:none!important;color:#e8e8e8!important;font-style:normal!important;text-shadow:0 0 3px #000,0 0 3px #000!important}
-      /* Big enough to read in a video on a phone. */
-      [data-journey-mark] p{font-size:27px!important}[data-journey-mark] p span{font-size:20px!important}[data-nearby-name]{font-size:12px!important}
-      body:has([data-journey-room]) [data-body] .name{font-size:27px!important}
+      /* Big enough to read in a video on a phone, whatever the page's own width. */
+      [data-journey-mark] p{font-size:${words(27)}px!important}[data-journey-mark] p span{font-size:${words(20)}px!important}[data-nearby-name]{font-size:${words(12)}px!important}
+      body:has([data-journey-room]) [data-body] .name{font-size:${words(27)}px!important}
       /* The star's own name waits until the ring that says the same has gone. */
       body:has([data-journey-mark]) [data-body*="/star:"] .name{visibility:hidden!important}`
         : "[data-nearby-name]{visibility:hidden!important}"}
