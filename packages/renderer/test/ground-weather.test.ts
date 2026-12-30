@@ -257,6 +257,8 @@ test("OB4: the meter reads the shade a cloud lays on the ground, so ground under
   /** How bright grey ground at the eye's feet is drawn, and the share of the clear sky's light on it: `off` metres north of the site. */
   const drawn = (cover: number, depth: number, off: number, reads = true) => {
     const w = groundWeather(place({ cloud_cover: cover, clouds: cover ? [{ kind: "cumulus", of: "water", cover, base_m: 900, top_m: 2300, optical_depth: depth }] : [] }), 0);
+    // A day it stands under the pattern's thickest lump.
+    if (w) w.from = [0, 0];
     const m = deckMeter(air, w, sun, 2, 0);
     const opened = deckExposure(w);
     const share = w ? 1 - cover * (1 - airUnderDeck(air, w.deck!, 0).ground[1]) : 1;
@@ -266,7 +268,7 @@ test("OB4: the meter reads the shade a cloud lays on the ground, so ground under
     return { L: (k * 0.18 * light) / Math.PI, light: light / (sun[2]! * T[1]! + E[1]!) };
   };
   const clear = drawn(0, 0, 0);
-  // The site stands under a lump whenever there is one: none of the sun, and the sky's light.
+  // Under a lump: none of the sun, and the sky's light.
   const shadow = 0.6322 / 0.7748 * 900; // where the shadow of the lump over the site falls, north of it
   const under = drawn(0.4, 6, shadow);
   assert.ok(under.light < 0.5, `in the shade: ${under.light} of the clear light`);
