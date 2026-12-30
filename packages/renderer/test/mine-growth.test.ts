@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { deepOf, digReach, groundReach, grownMine, makeBase, minedFor, movedBy, waresOf, withRoom, coveredBy, type BasePlan, type BuildRecipe, type BuiltWay, type Dig, type MadeBase, buildOfPlan, builtModel, covers, withPiece, withPower, wornGround, type BuiltThing } from "../src/index.ts";
+import { deepOf, digReach, groundReach, grownMine, makeBase, minedFor, movedBy, waresOf, withRoom, coveredBy, type BasePlan, type BuildRecipe, type BuiltWay, type Dig, type MadeBase, buildOfPlan, builtModel, covers, roomsOnDug, withPiece, withPower, wornGround, type BuiltThing } from "../src/index.ts";
 import type { BaseDesignRules, BaseSums, PartsPalette } from "../../ui-contract/src/index.ts";
 
 const read = (p: string) => JSON.parse(readFileSync(new URL(`../../../packs/${p}/pack.json`, import.meta.url), "utf8")).provides.other;
@@ -136,4 +136,20 @@ test("what is stood by a mine afterwards, and the ways to it, keep off the pit a
   assert.ok(next.pieces.some((p) => p.id === "reactor"));
   const stood = next.pieces.slice(1).map((p) => ({ east_m: p.east_m, north_m: p.north_m, reach_m: groundReach(p.recipe, palette) }));
   clear(next.plan, stood, [pitOfBase(m), tipOfBase(m)], next.plan.ways);
+});
+
+test("a plan says which rooms stand on the pit or the tip, to the metre, and says nothing of the rest", async () => {
+  const m = await make(30, "mining");
+  const dug = [pitOfBase(m), tipOfBase(m)].map((d) => ({ name: d.id, east_m: d.east_m, north_m: d.north_m, r_m: digReach(d.digs) }));
+  assert.deepEqual(roomsOnDug(m.plan, palette, dug), []);
+  const tip = dug[1]!;
+  const { cell_m } = m.plan;
+  const root = m.plan.rooms[0]!;
+  const at = { part: "room-quarters", e: Math.round(tip.east_m / cell_m + root.e) + 0.5, n: Math.round(tip.north_m / cell_m + root.n) + 0.5, turn: 0 };
+  assert.deepEqual(roomsOnDug(withRoom(m.plan, at).plan, palette, dug), [{ name: "tip", rooms: 1 }]);
+  // The nearest wall of its first room to a spot due east: just short of the edge, then just over it.
+  const wall = Math.max(...coveredBy(root, byId.get(root.part)!).map(([x]) => (x + 1 - root.e) * cell_m));
+  const one = { ...m.plan, rooms: [root] };
+  const over = (by: number) => roomsOnDug(one, palette, [{ name: "pit", east_m: wall + 50, north_m: 0, r_m: 50 + by }]).length;
+  assert.deepEqual([over(-0.1), over(0.1)], [0, 1]);
 });

@@ -198,6 +198,19 @@ try {
   await blocks.click({ timeout: 30000 });
   const plan = gm.locator("[data-base-blocks] [data-floor-svg]");
   const parts = await plan.locator("[data-room]").count();
+  // Its pit is marked on the plan; a block held over it is warned of, and may still go there.
+  const warned = gm.locator("[data-base-blocks] [data-floor-dug]");
+  await gm.locator("[data-base-blocks] [data-floor-whole]").check({ timeout: 30000 });
+  const marked = gm.locator('[data-base-blocks] [data-beyond="mine pit"] circle');
+  assert.equal(await warned.count(), 0, "no block stands on it yet");
+  await gm.locator('[data-base-blocks] [data-block="room-lab"]').click();
+  await marked.hover();
+  await gm.waitForFunction(() => /would stand on the mine pit/.test(document.querySelector("[data-floor-dug]")?.textContent ?? ""), undefined, { timeout: 5000 });
+  await marked.click();
+  await gm.waitForFunction(() => /One block stands on the mine pit/.test(document.querySelector("[data-floor-dug]")?.textContent ?? ""), undefined, { timeout: 5000 });
+  await shot(gm, "6a-on-the-pit");
+  await gm.locator("[data-base-blocks] button.quiet", { hasText: "Put it back" }).click();
+  await gm.locator("[data-base-blocks] [data-floor-whole]").uncheck();
   await pressPlan(gm.locator("[data-base-blocks]"), "room-lab");
   await shot(gm, "6-blocks");
   await gm.locator("[data-blocks-keep]").click();
