@@ -28,6 +28,8 @@ export interface Shot {
   world?: { down: V3; half_deg: number };
   /** Hull wear over the design's own, 0 to 1. */
   wear?: number;
+  /** The Running lights slider, 0 to 1; absent: as the design has it. */
+  lights?: number;
   /** A face to put on it, and its expression. */
   face?: FaceWear;
   mood?: PoseData;
@@ -97,7 +99,8 @@ w.__open = async (width, height, packs) => {
     if (!design) throw new Error(`no design ${s.design}: ${designs.map((x) => x.id).join(", ")}`);
     const b = design.build;
     const plain = s.wear === undefined ? b : { ...b, looks: { ...b.looks, livery: { ...b.looks?.livery, wear: s.wear } } };
-    const build = s.face ? { ...plain, looks: { ...plain.looks, face: s.face } } : plain;
+    const lit = s.lights === undefined ? plain : { ...plain, running_lights: s.lights };
+    const build = s.face ? { ...lit, looks: { ...lit.looks, face: s.face } } : lit;
     const state = design.states?.[0];
     const m = spaceModel(build, all, skin, [readLooks(own)], state && !state.spin ? { state } : null);
     if (!m) throw new Error(`${s.design} has no parts here`);
@@ -115,7 +118,7 @@ w.__open = async (width, height, packs) => {
     const far = 1e5;
     if (s.world) stand.at(down.map((v, i) => v * far + [-eye.x, -eye.y, -eye.z][i]!) as V3, far * Math.sin(s.world.half_deg * RAD), s.sun);
     stand.mesh.visible = !!s.world;
-    built.set([{ id: s.design, model: m, rel: [-eye.x, -eye.y, -eye.z], per_m: 1, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], light: { star: 1, world: [0.11, 0.12, 0.145] }, lux: 1e5, sun: s.sun, down, t_s: null, turned_s: 0, ...(s.mood ? { face: { pose: poseOf(s.mood), ...(s.look ? { look: s.look } : {}) } } : {}) }], camera.near, height / (s.fov * RAD), camera, s.world ? { rel: down.map((v, i) => v * far + [-eye.x, -eye.y, -eye.z][i]!) as V3, radius: far * Math.sin(s.world.half_deg * RAD) } : null);
+    built.set([{ id: JSON.stringify([s.design, s.lights, s.wear, s.face]), model: m, rel: [-eye.x, -eye.y, -eye.z], per_m: 1, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], light: { star: 1, world: [0.11, 0.12, 0.145] }, lux: 1e5, sun: s.sun, down, t_s: null, turned_s: 0, ...(s.mood ? { face: { pose: poseOf(s.mood), ...(s.look ? { look: s.look } : {}) } } : {}) }], camera.near, height / (s.fov * RAD), camera, s.world ? { rel: down.map((v, i) => v * far + [-eye.x, -eye.y, -eye.z][i]!) as V3, radius: far * Math.sin(s.world.half_deg * RAD) } : null);
     for (let i = 0; i < 4; i++) await d.renderer.renderAsync(scene, camera);
     await done();
     // Each frame is waited for, and the middling one taken: a card still waking up, or a queue, tells nothing of the shader.

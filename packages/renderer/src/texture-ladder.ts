@@ -12,7 +12,7 @@
 //   a face, and the surface normal tilted by the real slope between neighbouring texels (Horn 1981's idea, on the
 //   sphere), so craters and ranges catch the light near the terminator where the sun grazes them.
 import { channelsOf, dustOf, groundStains, stainTexel, type StainHue } from "./stain-look.ts";
-import { cubeDirection, edgeNoise, plantsLeave, ROUGHNESS, say, SURFACE_COVERS as COVERS, sampleColour, type SurfaceTile, type Tier } from "../../ui-contract/src/index.ts";
+import { cubeDirection, edgeNoise, plantsLeave, ROUGHNESS, say, SURFACE_COVERS as COVERS, sampleColour, topHeight, type SurfaceTile, type Tier } from "../../ui-contract/src/index.ts";
 
 /** The kernel's samples along a tile's edge (atlas settings `tile_samples`: 256 on the sample Sol; read `tile.samples` where a tile is at hand). */
 export const TILE_SAMPLES = 256;
@@ -184,7 +184,7 @@ export function composeFaces(tiles: readonly SurfaceTile[], stains: readonly Sta
         tc[k * 3 + 2] = c[2];
         const wet = (COVERS[t.cover[k]!] ?? "none") !== "none" && COVERS[t.cover[k]!] !== "ice" ? 1 : 0;
         tw[k] = wet;
-        th[k] = wet ? 0 : t.elevation_dm[k]! / 10;
+        th[k] = topHeight(t, k);
       }
       const c0 = Math.round(x0);
       const r0 = Math.round(y0);
@@ -475,7 +475,7 @@ function levelReader(tiles: readonly SurfaceTile[], level: number) {
   const byKey = new Map<number, SurfaceTile>();
   let S = 0;
   for (const t of tiles) if (t.key.level === level) (byKey.set((t.key.face * n + t.key.y) * n + t.key.x, t), (S = t.samples));
-  // Each tile's samples unpacked once, on first touch: r, g, b, height (seas 0), wet.
+  // Each tile's samples unpacked once, on first touch: r, g, b, height (`topHeight`: seas 0), wet.
   const unpacked = new Map<number, Float32Array>();
   const unpack = (id: number, t: SurfaceTile) => {
     const a = new Float32Array(S * S * 5);
@@ -483,7 +483,7 @@ function levelReader(tiles: readonly SurfaceTile[], level: number) {
       const c = sampleColour(t, k, 1);
       const cov = COVERS[t.cover[k]!] ?? "none";
       const wet = cov !== "none" && cov !== "ice";
-      a.set([c[0], c[1], c[2], wet ? 0 : t.elevation_dm[k]! / 10, wet ? 1 : 0], k * 5);
+      a.set([c[0], c[1], c[2], topHeight(t, k), wet ? 1 : 0], k * 5);
     }
     unpacked.set(id, a);
     return a;

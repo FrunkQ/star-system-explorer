@@ -27,7 +27,7 @@
   import { reducedMotion } from "../../../chart-grammar/src/motion.ts";
   import HeatKey from "../../../chart-grammar/src/HeatKey.svelte";
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
-  import { groundAhead } from "../../../renderer/src/close-up.ts";
+  import { groundAhead, nearOut } from "../../../renderer/src/close-up.ts";
   import { rangeRingLines } from "./range-rings.ts";
   import { shipNames } from "../../system-chart/src/ship-names.ts";
   import { besideOf, CraftFaces, craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, type CraftHere, carried } from "./crafts.ts";
@@ -74,6 +74,7 @@
     skyMark = null,
     long = false,
     skyLight = "eye",
+    behind = null,
     exposure = 1,
     heatColours = true,
     onmetered,
@@ -182,6 +183,8 @@
     long?: boolean;
     /** True: how the sky behind is lit (view-controls.ts `SkyLight`). */
     skyLight?: SkyLight;
+    /** True, with no sky: the plain colour behind everything, "#rrggbb" (view-controls.ts `behindColour`); null for black. */
+    behind?: string | null;
     /** True: the camera's brightness over the view's own exposure (ui-contract camera.ts `exposureScale`), in the shared finish. */
     exposure?: number;
     /** True's infrared in false colour by temperature; false: in grey, for a composite to lay in one colour. */
@@ -492,7 +495,7 @@
     centre,
   });
   // The near plane comes down under the camera's height, so the ground is never clipped.
-  const nearPlane = $derived(closeUp ? Math.min(1e-3, Math.max(1e-9, (dist - centreR) * 0.2)) : visitedForm ? Math.min(1e-3, Math.max(1e-9, visitedForm.gap(eyeAt) * 0.2)) : visitAt ? Math.min(1e-3, Math.max(1e-9, (Math.hypot(...eyeAt) - centreR) * 0.05)) : lookingAround && centreR > 0 ? Math.min(1e-3, Math.max(1e-9, (Math.hypot(...eyeAt) - centreR) * 0.2)) : 1e-3);
+  const nearIn = $derived(closeUp ? Math.min(1e-3, Math.max(1e-9, (dist - centreR) * 0.2)) : visitedForm ? Math.min(1e-3, Math.max(1e-9, visitedForm.gap(eyeAt) * 0.2)) : visitAt ? Math.min(1e-3, Math.max(1e-9, (Math.hypot(...eyeAt) - centreR) * 0.05)) : lookingAround && centreR > 0 ? Math.min(1e-3, Math.max(1e-9, (Math.hypot(...eyeAt) - centreR) * 0.2)) : 1e-3);
   // The ground under the camera, for the detail ladder's deep tiles (VP3 part 4), at most five times a second.
   let groundAt = 0;
   let groundSent: string | null = null;
@@ -1286,6 +1289,17 @@
   // "all system can be there", "just spots of the right colour"): every body this frame does not lay out, at its true
   // place, size and phase, lit by the same star. Mag draws fields round the frame's own worlds only.
   const rest = $derived(isTrue && lay && !mag ? restOfSystem(moving, lay, realScale) : []);
+  // Out from the worlds it goes with the camera (close-up.ts `nearOut`), but for a ship beside it, a head turned,
+  // or megastructures about, which can stand far out from their world.
+  const nearPlane = $derived(
+    !isTrue || visitAt || lookingAround || !lay || forms.length
+      ? nearIn
+      : Math.max(nearIn, nearOut(eyeAt, dist, [...lay.nodes.map((n) => ({ at: n.local as Vec3, r: worldR(n.id) })), ...rest.map((x) => ({ at: x.local as Vec3, r: x.radius }))])),
+  );
+  const worldR = (id: string): number => {
+    const b = bodies.find((x) => x.id === id);
+    return !b ? 0 : b.id === centreBody?.id ? centreR : realScale ? (lay?.dist(b.radius_m ?? 0) ?? 0) : sizeOf(b, false);
+  };
   const restAt = $derived(new Map(rest.map((r) => [r.b.id, r])));
   /**
    * Beyond REST_PULL display units a body is drawn nearer along the same line, its radius shrunk in proportion, so it
@@ -1488,6 +1502,7 @@
   // never as none (the frame's words say so).
   const starR_m = $derived(byId(root)?.radius_m ?? constant("R_sun"));
   /** Between the stars: the stars' own light on a craft, all there is to see it by, and the Sun's from 1 au, which it is told against. */
+  const plainBehind = $derived(behind ? ([1, 3, 5].map((i) => parseInt(behind.slice(i, i + 2), 16) / 255) as Vec3) : null);
   const starlit = $derived(between && sky ? starlight(sky.dirs, sky.share) : null);
   const sunFlux = daylightFlux({ t_k: constant("T_sun"), r_m: constant("R_sun"), d_m: constant("au") });
   const sunLux = starLuxAtTop(sunFlux, constant("T_sun"));
@@ -2018,7 +2033,9 @@
             glare: halo === null && !(visited && !star && !mag && trueBand === "visible"),
             ...(hot && !mag ? { soft: infraredSoft() } : {}),
             ...(keyed ? { mapped: true } : exposure !== 1 ? { exposure } : {}),
+            ...(plainBehind ? { behind: plainBehind } : {}),
           },
+          ...(plainBehind ? { clear: true } : {}),
           ...(sky && trueBand === "visible" && !mag ? { stars: between ? starsDrawn(sky, longGain(sky.share, cam.fovY / h), "lifted") : starsDrawn(sky, skyLight === "lifted" ? longGain(sky.share, cam.fovY / h) : 1) } : {}),
         },
         camera,
@@ -2550,14 +2567,14 @@
       <button type="button" class="ship-pin form-pin" class:up class:sel={f.address === selection} style="left: {p.x}px; top: {p.y}px" aria-pressed={f.address === selection} aria-label="{f.label}, {f.name}" title="{f.label}: {f.name}" data-form={f.address} onclick={() => (onselect(f.address), pressFrames && hasHull(f) && void visitForm(f.address))}>{#if labels && named}<span class="name">{f.label}</span>{/if}</button>
     {/if}
   {/each}
-  <div class="bar">
+  <div class="bar" data-fill-hides>
     {#if visited}<button type="button" onclick={endVisit}>‹ {between ? (byId(root)?.name ?? title) : centreBody?.name}</button><span>Beside <b>{visited.name}</b></span>
     {:else if visitedForm}<button type="button" onclick={endVisit}>‹ {centreBody?.name}</button><span>At <b>{visitedForm.f.label}</b></span>
     {:else if centreId !== root}<button type="button" onclick={leave}>‹ {byId(root)?.name ?? title}</button><span>{hasChildren(bodies, centreId) ? "Moons of" : "Close up of"} <b>{byId(centreId)?.name}</b></span>{/if}
     {#if canEnter}<button type="button" onclick={() => enter(canEnter.id)}>Moons of {canEnter.name} ›</button>{/if}
   </div>
   {#if cameraTools}
-    <div class="cam" class:narrow role="group" aria-label="Camera" data-camera-move={camMove} data-zoom-mm={zoomMm} data-fov={drawn(fovDeg, 3)} data-roll={Math.round((roll * 180) / Math.PI)} data-following={following ?? undefined}>
+    <div class="cam" class:narrow role="group" aria-label="Camera" data-fill-hides data-camera-move={camMove} data-zoom-mm={zoomMm} data-fov={drawn(fovDeg, 3)} data-roll={Math.round((roll * 180) / Math.PI)} data-following={following ?? undefined}>
       {#snippet moves()}
         <button type="button" aria-pressed={!lookingAround} title={MOVE_HELP.orbit} onclick={() => setMove("orbit")} data-camera-orbit>Orbit</button>
         <button type="button" aria-pressed={camMove === "look"} title={MOVE_HELP.look} onclick={() => setMove("look")} data-camera-look>Look around</button>
@@ -2702,7 +2719,7 @@
       data-fly-stick={stick ? "on" : "off"}
     ><span class="knob" style="transform: translate({(stick?.[0] ?? 0) * 30}px, {(stick?.[1] ?? 0) * 30}px)"></span></div>
   {/if}
-  <div class="zoom" role="group" aria-label="Zoom">
+  <div class="zoom" role="group" aria-label="Zoom" data-fill-hides>
     <button type="button" aria-label="Zoom in" disabled={atFloor} onclick={() => zoomBy(1 / 1.25)}>+</button>
     <button type="button" aria-label="Zoom out" onclick={() => zoomBy(1.25)}>−</button>
   </div>

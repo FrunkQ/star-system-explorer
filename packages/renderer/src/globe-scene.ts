@@ -11,7 +11,7 @@
 //
 // The camera looks straight on (orthographic) from three radii out, the globe at unit size: only small numbers reach
 // the GPU (rendering rule 3). Presentation only: nothing here reaches the kernel or the state hash.
-import { cubeDirection, SURFACE_COVERS, type SurfaceTile } from "../../ui-contract/src/index.ts";
+import { cubeDirection, SURFACE_COVERS, topHeight, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { lightDir, lookup, viewRotation, type Prepared } from "./surface.ts";
 import type { Plan } from "./recipe.ts";
 import type { GpuItem, GpuRing } from "./gpu.ts";
@@ -190,7 +190,7 @@ function wornFaces(p: Prepared, tiles: readonly SurfaceTile[]): Composite {
         const cover = SURFACE_COVERS[f.cover[k]!] ?? "none";
         const wet = cover !== "none" && cover !== "ice";
         liquid[k] = wet ? 1 : 0;
-        height_m[k] = wet ? 0 : f.elev[k]!;
+        height_m[k] = topHeight(f.tile, k);
       }
     return { n, rgb: new Uint8Array(f.rgb), height_m, liquid, level: 0 };
   });

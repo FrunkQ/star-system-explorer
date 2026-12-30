@@ -2,7 +2,7 @@
 // its light at the eye makes it, so a lamp is the same lamp on a boat and on a ship a kilometre long. It is drawn off the hull toward the viewer so the hull behind it does not cut it.
 import { CanvasTexture, type Camera, Group, type Matrix4, type PerspectiveCamera, Sprite, SpriteMaterial, SRGBColorSpace, Vector3 } from "three";
 import { lampRgb } from "./lights.ts";
-import { beatAt, type ShipLamp } from "./running-lights.ts";
+import { beatAt, shownFrom, type ShipLamp } from "./running-lights.ts";
 
 /** How wide the glare of a 2,000 lumen lamp is, as a share of the view's height, in a view this many metres tall at the lamp (fudge register, MS3-glare). */
 const GLARE = 0.034;
@@ -116,8 +116,15 @@ export function lampGlares(): LampGlares {
         const far = to.length();
         // The stand's scale is how many of the view's own lengths go to a metre: space is not drawn in metres.
         const { share, light } = glareOf(l.flux_lm, (far * tall) / m.getMaxScaleOnAxis());
-        const size = far * tall * share;
+        let size = far * tall * share;
         s.material.opacity = Math.max(s.material.opacity, light);
+        // Its arc is round the ship as it stands: the eye along the ship's own axes.
+        if (l.arc) {
+          const seen = shownFrom(l, [face.set(1, 0, 0).transformDirection(m).dot(to), face.set(0, 1, 0).transformDirection(m).dot(to)]);
+          s.visible = seen > 0;
+          if (!s.visible) continue;
+          size *= Math.cbrt(seen);
+        }
         const facing = l.out ? face.set(...l.out).transformDirection(m).dot(to) / far : 1;
         const nearer = Math.min(0.5, clearOf(share, facing) * tall);
         s.position.copy(at).addScaledVector(to, nearer);

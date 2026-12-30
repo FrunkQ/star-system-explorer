@@ -93,12 +93,8 @@ pub(crate) fn plan_ascent(a: Ask) -> Result<serde_json::Value, Response> {
     let ground = site_over(&sv.atlas, a.lat_deg, a.lon_deg, &limits, &|d, h| {
         works.over(d, h)
     });
-    // Over a sea the pad stands on a platform at its surface, the datum.
-    let stands_m = if ground.under_liquid.is_some() {
-        0.0
-    } else {
-        ground.height_m
-    };
+    // Over a sea or a lake the pad stands on a platform at its surface.
+    let stands_m = ground.liquid_level_m.unwrap_or(ground.height_m);
     let g = sv.envelope.gravity_m_s2;
     let air_fn = air_over(&layers.air, &sv.settings.cover, g);
     // The day the climate reads, its sense with it.
@@ -123,7 +119,7 @@ pub(crate) fn plan_ascent(a: Ask) -> Result<serde_json::Value, Response> {
             source: "site".into(),
             why: format!(
                 "the pad stands on a platform over {:.0} m of {l}",
-                -ground.height_m
+                stands_m - ground.height_m
             ),
         });
     }
