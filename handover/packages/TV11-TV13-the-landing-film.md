@@ -153,3 +153,7 @@ The film script now also waits for the detailed ground after each launch: the fl
 ## Yellow sparks along the glowing air (30 Dec 2026)
 
 The first moving cut from the PC (RTX 4070, 1,780 pictures) showed what stills had not: yellow dots along the edge of the glowing air, one picture long, in about 40 pictures. The shell's fade was read at the pixel's middle, which at an edge seen side on can lie far off the face, and `exp` out there grows without end. It is read on the face now (`streaming.ts`, `onFace`), for the engines' flames too. `weather-light.e2e.mjs` turns the shell before an eye with four looks a pixel: without the mend its brightest pixel is not even a number, with it 2.2 times the shell's own light. To be seen in motion on the card before the final takes.
+
+## Three seconds less grey before the engines (30 Dec 2026)
+
+In the first moving cut the ground camera watched her come out of the mist well, and then fall for four seconds more with nothing changing before the engines lit. The ground shot is now two shots from one camera, joined with no cut to see: "mist" to 450 m in 3.5 s (it took about 5), and "down" from there in 10.5 s (about 12). With every shot in, the film is 57 seconds rather than 60, and the film script says so (`--flight-s 57`); the app still plays any landing in 60 unless told otherwise. Worked out from the first cut's figures, not yet filmed.

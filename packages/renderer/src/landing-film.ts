@@ -56,7 +56,8 @@ export const LOW_CLOUD_M = 3000;
 /**
  * The film a landing opens with: orbit's edge, the fire, the fall, the cloud, the ground coming up. Under low cloud it is
  * swallowed as seen from outside, flies blind by the ship's own screen, and is then watched from the ground from the mist to the touchdown,
- * with no cut (Alex, 30 Dec 2026: the sound stays aboard until then). The long parts are cut with the view from aboard and the ship's screen.
+ * with no cut (Alex, 30 Dec 2026: the sound stays aboard until then). "mist" and "down" are one picture to the eye: the first only gives her fall
+ * out of the grey less of the film than her burn. The long parts are cut with the view from aboard and the ship's screen.
  */
 export const LANDING_FILM: readonly FilmShot[] = [
   { id: "edge", camera: "outside", seconds: 5, until: { at: "heat-rises", share: 0.72 } },
@@ -69,7 +70,8 @@ export const LANDING_FILM: readonly FilmShot[] = [
   { id: "into", camera: "outside", seconds: 6, until: { at: "cloud", edge: "top", share: 0.35, else_m: 7000 }, low_cloud: true },
   { id: "cloud", camera: "window", seconds: 4, until: { at: "cloud", edge: "base", share: 0.35, else_m: 2500 }, low_cloud: true },
   { id: "final", camera: "window", screen: true, seconds: 5, until: { at: "cloud", edge: "base", share: 0.1, else_m: 2500 }, low_cloud: true },
-  { id: "down", camera: "ground", seconds: 17, until: { at: "touchdown" }, low_cloud: true },
+  { id: "mist", camera: "ground", seconds: 3.5, until: { at: "height", m: 450 }, low_cloud: true },
+  { id: "down", camera: "ground", seconds: 10.5, until: { at: "touchdown" }, low_cloud: true },
   { id: "cloud", camera: "window", seconds: 6, until: { at: "cloud", edge: "base", else_m: 2500 }, low_cloud: false },
   { id: "under", camera: "chase", seconds: 6, until: { at: "height", m: 500 }, low_cloud: false },
   { id: "final", camera: "window", screen: true, seconds: 6, until: { at: "height", m: 100 }, low_cloud: false },

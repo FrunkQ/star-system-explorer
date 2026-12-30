@@ -32,7 +32,10 @@ test("a flight with fire and cloud is cut into every shot, end to end, on its ow
   for (let i = 1; i < cuts.length; i++) assert.equal(cuts[i]!.from_s, cuts[i - 1]!.to_s, "no time is skipped at a cut");
   const height = (id: string) => telemetryAt(tel, cuts.find((c) => c.shot.id === id)!.to_s).altitude_m;
   assert.ok(Math.abs(height("into") - 6165) < 1 && Math.abs(height("final") - 1710) < 1, "swallowed well under the cloud's top, watched from the ground before it is out of the base");
-  assert.deepEqual(cuts.slice(-4).map((c) => [c.shot.camera, !!c.shot.screen]), [["outside", false], ["window", false], ["window", true], ["ground", false]], "in as seen from outside, blind by the ship's screen, then from the ground to the touchdown");
+  assert.deepEqual(cuts.slice(-5).map((c) => [c.shot.camera, !!c.shot.screen]), [["outside", false], ["window", false], ["window", true], ["ground", false], ["ground", false]], "in as seen from outside, blind by the ship's screen, then from the ground to the touchdown");
+  const [mist, down] = cuts.slice(-2) as [typeof cuts[0], typeof cuts[0]];
+  const at = { at: [0, 0, 460] as [number, number, number], height_m: 17, heading: [1, 0, 0] as [number, number, number], radius_m: R, stand: [30, 0, 1.7] as [number, number, number], ground: () => 0 };
+  assert.deepEqual(filmView(mist.shot.camera, at, 1), filmView(down.shot.camera, at, 0), "no cut is seen where the mist ends");
   const blaze = cuts.find((c) => c.shot.id === "blaze")!;
   assert.ok(blaze.from_s < 330 && blaze.to_s > 330, "the hottest moment is seen from outside");
 });
