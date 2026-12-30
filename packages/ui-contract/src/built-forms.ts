@@ -84,6 +84,8 @@ export interface BuiltForm {
   takes: number;
   adds: number;
   host: string;
+  /** How big what it is built round is, for a picture whose viewer has not been told. */
+  host_radius_m?: number;
   label: string;
   /** Absent on one only tried. */
   address?: string;

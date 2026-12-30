@@ -37,11 +37,22 @@ contract area, `forms.test.ts`, `megastructures.e2e.mjs` (its True part is on th
 - A shell also stands in the way of a star that is on its other side: one round a close pair dims both for the worlds beyond it.
 - The figures told for each world are shares of all the light it gets. With one star nothing moves. `built_pairs_tests.rs` holds all of it.
 
+## On players' screens
+
+Built after PR 1498. A structure players have been told of is drawn on their flat chart and in their 3D picture; one they have not is nowhere.
+
+- `built_forms` and `built_ground` take an `audience`. Anything it has not been shown is left out, its plan is what it was told, and it can try
+  nothing (`forms_told`, `leave_untold`). The star from afar is given only when nothing was left out.
+- A shown structure takes along what its picture is scaled by: the size, mass, turning and light of what it is built round (`BUILT_ROUND` in
+  `copy.rs`), sent without appearing on a card. Each form also says `host_radius_m` itself.
+- One feed for every picture, `forms-feed.svelte.ts`. Where players know no world's distance, the 3D picture is scaled by what is built.
+- A player's card for a structure still says only what they know as facts, so usually "of its own". Not mended here.
+
 ## Not done, and known
 
 - Fudge rows `MG1-*`: the light of distant systems, a mirror's beam in True, a station's pull, and the plain grounds.
 - A voyage to a dock ends in an orbit at its height; the ship is then held from its card, as with any station.
-- What fits a dock is not worked out. Sheets (mirror, shade) have none. Players' seats are not shown structures yet.
+- What fits a dock is not worked out. Sheets (mirror, shade) have none.
 - SSE3's ring turning time and tether strength have no setting here: they follow from the weight wanted and the materials. The import says so.
 - A world with no climate (no air data at all) is not listed among those a structure changes.
 - What a stellar engine does to its star is SX1 (`SX1-stellar-engines.md`), and how a hull looks close up is MY4.

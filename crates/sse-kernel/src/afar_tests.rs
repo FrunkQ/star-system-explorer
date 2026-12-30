@@ -187,9 +187,18 @@ fn a_players_sky_does_not_give_a_hidden_shell_away() {
         let mut p = Kernel::new();
         done(&mut p, json!({"op": "load_stack", "packs": packs}));
         done(&mut p, json!({"op": "take_copy", "copy": r["copy"]}));
-        mapped(&mut p)
+        // What stands there as they are told, on the GM's machine and theirs.
+        let of = |k: &mut Kernel| {
+            let ask = json!({"op": "built_forms", "system": SYS, "audience": "everyone"});
+            let r = send(k, ask);
+            assert_eq!(r["type"], "built_forms_are", "{r}");
+            r["forms"].clone()
+        };
+        let forms = of(&mut p);
+        assert_eq!(of(gm), forms);
+        (mapped(&mut p), forms)
     };
-    let bare = theirs(&mut gm);
+    let (bare, _) = theirs(&mut gm);
     assert_eq!(bare, mapped(&mut gm));
     build(
         &mut gm,
@@ -198,17 +207,43 @@ fn a_players_sky_does_not_give_a_hidden_shell_away() {
     set(&mut gm, THING, json!({"landmark": "gm_only"}));
     let dimmed = mapped(&mut gm);
     assert!(dimmed[1] < 0.5 * bare[1], "{dimmed:?}");
-    assert_eq!(theirs(&mut gm), bare);
+    assert_eq!(theirs(&mut gm), (bare, json!([])));
+    let told = |k: &mut Kernel, more: Value| {
+        let mut ask = json!({"op": "built_forms", "system": SYS, "audience": "everyone"});
+        let more = more.as_object().unwrap().clone();
+        ask.as_object_mut().unwrap().extend(more);
+        send(k, ask)
+    };
+    assert!(told(&mut gm, json!({})).get("afar").is_none());
+    let tried = told(
+        &mut gm,
+        json!({"try_at": star, "try_form": {"type": "dyson-sphere"}}),
+    );
+    assert_eq!(tried["code"], "not_permitted", "{tried}");
+    let ground =
+        json!({"op": "built_ground", "system": SYS, "address": THING, "audience": "everyone"});
+    assert_eq!(send(&mut gm, ground)["code"], "unknown_form");
     set(
         &mut gm,
         &star,
         json!({"field": crate::afar::SAID, "landmark": null,
             "told": {"value": {"luminosity_w": 0.25 * L_SUN, "temperature_k": 3000.0}, "until": THING}}),
     );
-    let [l, t] = theirs(&mut gm);
+    let ([l, t], forms) = theirs(&mut gm);
+    assert_eq!(forms, json!([]));
     near(l, 0.25, 1e-9);
     assert_eq!(t, 3000.0);
     assert_eq!(mapped(&mut gm), dimmed);
     set(&mut gm, THING, json!({"landmark": "known"}));
-    assert_eq!(theirs(&mut gm), dimmed);
+    // Shown the shell, they have what the GM has of it.
+    let (seen, forms) = theirs(&mut gm);
+    assert_eq!(seen, dimmed);
+    let all = send(&mut gm, json!({"op": "built_forms", "system": SYS}));
+    assert_eq!(forms, all["forms"]);
+    assert_eq!(forms[0]["address"], THING);
+    // The star itself no more than heard of, the shell is as wide, and the
+    // star's card says no more than it did.
+    set(&mut gm, &star, json!({"landmark": "heard_of"}));
+    let (_, heard) = theirs(&mut gm);
+    assert_eq!(heard[0]["parts"], forms[0]["parts"]);
 }

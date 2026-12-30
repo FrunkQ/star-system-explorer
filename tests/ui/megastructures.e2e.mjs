@@ -217,8 +217,23 @@ try {
   // Placed, only the game master knows of it; one press on its eye and the table sees the star as it is.
   await gm.locator('[data-form-card] [data-known="gm_only"] [data-known-eye]').click();
   await afar.locator("[data-afar-told]", { hasText: "as it really looks" }).waitFor({ timeout: 30000 }).catch(async () => assert.fail(await afar.innerText()));
-  await player.waitForFunction(() => document.documentElement.outerHTML.includes("Night Shell"), null, { timeout: 40000 }).catch(() => {});
-  assert.match(JSON.stringify(await kernelAsk(theirs, { op: "scene", audience: "everyone", scope: root, at_s: LATER })), /Night Shell/, "shown, the shell is in their copy");
+  // The table is on this system: the shell is drawn on a player's own screen, and the ringworld nobody has told them of is not.
+  await player.locator("[data-chart-form]", { hasText: "Night Shell" }).waitFor({ timeout: 60000 }).catch(async () => {
+    await shot(player, "11-player-failed");
+    assert.fail(`nothing built on the player's chart: ${(await player.locator("body").innerText()).slice(0, 1500)}`);
+  });
+  assert.equal(await player.locator("[data-chart-form]").count(), 1, "only what they were shown");
+  assert.ok(!(await player.content()).includes("The Long Shore"), "nor a word of the other");
+  await shot(player, "11-player");
+  // And in the 3D picture, sent to them.
+  await view(gm, "View style", "3D");
+  await gm.locator("[data-send-view]").click();
+  await player.locator(".s3d [data-form]", { hasText: "Night Shell" }).waitFor({ timeout: 60000 }).catch(async () => {
+    await shot(player, "12-player-failed");
+    assert.fail("nothing built in the player's 3D picture");
+  });
+  assert.equal(await player.locator(".s3d [data-form]").count(), 1, "only what they were shown, in 3D too");
+  await shot(player, "12-player-3d");
   assert.deepEqual(errors, []);
   console.log("megastructures: put, worked out, held to and drawn");
 

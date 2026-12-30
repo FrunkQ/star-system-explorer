@@ -397,6 +397,10 @@ impl Page<'_> {
         let mut v = serde_json::to_value(&b).ok()?;
         v["host"] = at.to_string().into();
         v["label"] = label.clone().into();
+        // A screen whose card doesn't say how big that is draws from this.
+        if let Some(r) = self.w.facts.get(at).map(|r| num(r, "body.radius")) {
+            v["host_radius_m"] = r.into();
+        }
         let mut worlds = vec![];
         for x in &self.w.bodies {
             let star = star_over(&x.address, &self.w.facts);
@@ -484,6 +488,28 @@ impl Kernel {
         adopt::worlds_at(&u.chronicle, &u.seed, &a, at_s, u.runs.get(system), &s)
     }
 
+    /// The same as `audience` (absent: the GM) is told of them, and whether
+    /// anything built was left out. Only the GM tries one out.
+    pub(crate) fn forms_told(
+        &mut self,
+        system: &str,
+        audience: Option<String>,
+        at_s: Option<i64>,
+        tries: bool,
+    ) -> Result<(Worlds, bool), Response> {
+        let who = audience.unwrap_or_else(|| "gm".into());
+        if tries && who != "gm" {
+            return Err(err(
+                "not_permitted",
+                "only the game master may try a structure out",
+            ));
+        }
+        let mut w = self.worlds_for_forms(system, at_s)?;
+        let a = in_universe(&self.universe()?.root, system)?;
+        let kept = self.leave_untold(&who, &a, at_s, &mut w.facts)?;
+        Ok((w, kept))
+    }
+
     #[cfg(test)]
     pub(crate) fn worlds_for_tests(&mut self, system: &str) -> Vec<sse_surface::Body> {
         self.worlds_for_forms(system, None).expect("worlds").bodies
@@ -493,13 +519,14 @@ impl Kernel {
         &mut self,
         args::BuiltForms {
             system,
+            audience,
             at_s,
             try_at,
             try_form,
             instead_of,
         }: args::BuiltForms,
     ) -> Result<Response, Response> {
-        let w = self.worlds_for_forms(&system, at_s)?;
+        let (w, kept) = self.forms_told(&system, audience, at_s, try_form.is_some())?;
         let seed = self.universe()?.seed;
         let p = sse_physics::read::<ShipParts>();
         let (Some(rules), Some(limits)) = (&p.forms, &p.limits) else {
@@ -557,7 +584,10 @@ impl Kernel {
         Ok(Response::BuiltFormsAre {
             forms: out,
             tried,
-            afar: crate::afar::said_of(&state, &w.facts, &a),
+            // To say how a star looks from afar would say what is kept back.
+            afar: (!kept)
+                .then(|| crate::afar::said_of(&state, &w.facts, &a))
+                .flatten(),
         })
     }
 

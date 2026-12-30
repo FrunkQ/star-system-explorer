@@ -7,11 +7,15 @@ use crate::protocol::args;
 use crate::protocol::Response;
 use crate::{err, latest_hash, Kernel};
 use sse_chronicle::{Publisher, UniverseTime};
+use sse_core::cbor::Value;
 use sse_core::{Address, ContentHash};
 use sse_observe::known::{covers, exceptions, KnownChange, Landmark};
 use sse_observe::scene::{Scene, GM};
 use sse_observe::EVERYONE;
 use std::collections::{BTreeMap, BTreeSet};
+
+/// What a thing is built to.
+const PLAN: &str = "construct.design";
 
 fn bad(code: &str, m: impl Into<String>) -> Response {
     err(code, m)
@@ -76,6 +80,47 @@ impl Kernel {
             }
         }
         Ok(out)
+    }
+
+    /// Leaves out of a system's facts the things `audience` may not hear of,
+    /// and the plans of those they know no plan of. Says if anything went.
+    pub(crate) fn leave_untold(
+        &mut self,
+        audience: &str,
+        system: &Address,
+        at_s: Option<i64>,
+        facts: &mut BTreeMap<Address, BTreeMap<String, Value>>,
+    ) -> Result<bool, Response> {
+        if audience == GM {
+            return Ok(false);
+        }
+        let told = self.known_scene(audience, system, at_s.unwrap_or(i64::MAX))?;
+        let shown: BTreeMap<&Address, Option<&Value>> = told
+            .subjects
+            .iter()
+            .map(|s| {
+                let plan = s.facts.iter().find(|f| f.field == PLAN);
+                (&s.address, plan.and_then(|f| f.value.as_ref()))
+            })
+            .collect();
+        let mut kept = false;
+        facts.retain(|a, r| match shown.get(a) {
+            Some(plan) => {
+                if r.get(PLAN) != *plan {
+                    kept = true;
+                    r.remove(PLAN);
+                    r.extend(plan.map(|v| (PLAN.to_string(), v.clone())));
+                }
+                true
+            }
+            // What nobody has a word for is no secret: only what is built is.
+            None => {
+                let built = r.contains_key(PLAN);
+                kept |= built;
+                !built
+            }
+        });
+        Ok(kept)
     }
 
     fn in_scene(&mut self, audience: &str, a: &Address, at_s: i64) -> Result<bool, Response> {

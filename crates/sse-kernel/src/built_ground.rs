@@ -114,13 +114,14 @@ impl Kernel {
         &mut self,
         args::BuiltGround {
             system,
+            audience,
             at_s,
             address,
             try_at,
             try_form,
         }: args::BuiltGround,
     ) -> Result<Response, Response> {
-        let w = self.worlds_for_forms(&system, at_s)?;
+        let (w, _) = self.forms_told(&system, audience, at_s, try_form.is_some())?;
         let u = self.universe()?;
         let (seed, root) = (u.seed, u.root.clone());
         let (host, form, thing) = match (address, try_at, try_form) {

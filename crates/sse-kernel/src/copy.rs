@@ -188,6 +188,19 @@ const MOTION: [&str; 14] = [
     "system.",
 ];
 
+/// What a megastructure they are shown is measured against: the size, pull
+/// and turning of what it is built round, and its system's stars' light. Sent
+/// on the same terms: with none of it a ring they know of has no width.
+const BUILT_ROUND: [&str; 7] = [
+    "body.kind",
+    "body.mass",
+    "body.radius",
+    "body.rotation_period",
+    "spin.",
+    "star.effective_temperature",
+    "star.luminosity",
+];
+
 /// How a craft they know of is held, points and came apart: what `ships_at`
 /// tells of any ship to whoever knows it is there, whoever set it. Nothing of
 /// it goes for the time it is held to something they do not know of.
@@ -492,6 +505,19 @@ impl Kernel {
                 with_hosts(a, &main, &mut moving);
             }
         }
+        let mut built_round = BTreeSet::new();
+        for (a, s) in &told {
+            let form = |f: &SceneFact| {
+                f.field == "construct.design"
+                    && matches!(&f.value, Some(Value::Map(m)) if m.contains_key("form"))
+            };
+            if s.facts.iter().any(form) {
+                if let Some(h) = sse_core::body::host_of(a, main.facts.get(a)) {
+                    with_hosts(&h, &main, &mut built_round);
+                }
+            }
+        }
+        built_round.retain(|a| known.contains(a));
         moving.retain(|a| known.contains(a));
         pictured.retain(|a| known.contains(a));
 
@@ -652,7 +678,9 @@ impl Kernel {
                 let picture = !of_record
                     && shown.is_none()
                     && ((pictured.contains(a) && PICTURE.iter().any(|p| f.starts_with(p)))
-                        || (moving.contains(a) && MOTION.iter().any(|p| f.starts_with(p))))
+                        || (moving.contains(a) && MOTION.iter().any(|p| f.starts_with(p)))
+                        || (built_round.contains(a)
+                            && BUILT_ROUND.iter().any(|p| f.starts_with(p))))
                     && names.knows(f)
                     && !sse_observe::THE_GMS_DOING.contains(&f)
                     && main

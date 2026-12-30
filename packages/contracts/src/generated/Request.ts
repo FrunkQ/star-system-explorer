@@ -649,7 +649,7 @@ state?: string, } | { "op": "station_sums", population: number, living?: string,
 /**
  * A port (shipyard, dock, refined fuel): the rules' bonus berths.
  */
-port?: boolean, berths?: number, flux_w_m2?: number, frame?: { spin_radius_m?: number, height_m?: number, pyramid?: boolean, reach_m: number, size_m: number }, } | { "op": "built_forms", system: string, at_s?: bigint, 
+port?: boolean, berths?: number, flux_w_m2?: number, frame?: { spin_radius_m?: number, height_m?: number, pyramid?: boolean, reach_m: number, size_m: number }, } | { "op": "built_forms", system: string, audience?: string, at_s?: bigint, 
 /**
  * The star or world to try one at.
  */
@@ -661,7 +661,7 @@ try_form?: { type: string, settings?: Record<string, number> },
 /**
  * The structure standing there that the one tried takes the place of.
  */
-instead_of?: string, } | { "op": "built_ground", system: string, at_s?: bigint, 
+instead_of?: string, } | { "op": "built_ground", system: string, audience?: string, at_s?: bigint, 
 /**
  * The structure whose ground is wanted.
  */

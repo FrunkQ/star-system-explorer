@@ -2311,15 +2311,16 @@ SS2: the one set of station sums. Ask once with the record's figures for what a 
 
 ## `built_forms`
 
-MG1: the megastructures of a system, worked out: each one's parts in metres where they stand, its figures, what it needs to hold together, what stands in its way and what it does to its world's warmth. With `try_at` and `try_form` one that is not built yet is worked out too, and nothing is kept.
+MG1: the megastructures of a system, worked out: each one's parts in metres where they stand, its figures, what it needs to hold together, what stands in its way and what it does to its world's warmth. With `try_at` and `try_form` one that is not built yet is worked out too, and nothing is kept. An `audience` (absent: the GM) is given what it has been told of, and tries nothing.
 
-- light, reads; needs gm; settling
+- light, reads; needs seat; settling
 - Answers: `built_forms_are`
 - Edge: a few blocks per structure
 
 | argument | type | | what |
 |---|---|---|---|
 | `system` | address | required |  |
+| `audience` | text | optional |  |
 | `at_s` | date (universe seconds) | optional |  |
 | `try_at` | text | optional | The star or world to try one at. |
 | `try_form` | Form | optional | The one to try: its kind and the figures set. |
@@ -2327,15 +2328,16 @@ MG1: the megastructures of a system, worked out: each one's parts in metres wher
 
 ## `built_ground`
 
-MG16: the ground people live on, on a structure that has any: a ringworld's floor, the strip round a spun Dyson sphere, the top of a Birch planet. For one that stands (`address`) or one tried (`try_at` with `try_form`), it gives how it lies, each belt's climate, what grows where, how many people its farms feed, and a map of one stretch of it, which is repeated all the way round.
+MG16: the ground people live on, on a structure that has any: a ringworld's floor, the strip round a spun Dyson sphere, the top of a Birch planet. For one that stands (`address`) or one tried (`try_at` with `try_form`), it gives how it lies, each belt's climate, what grows where, how many people its farms feed, and a map of one stretch of it, which is repeated all the way round. An `audience` (absent: the GM) is given what it has been told of, and tries nothing.
 
-- light, reads; needs gm; settling
+- light, reads; needs seat; settling
 - Answers: `built_ground_is`
 - Edge: a map of 131,072 cells laid out
 
 | argument | type | | what |
 |---|---|---|---|
 | `system` | address | required |  |
+| `audience` | text | optional |  |
 | `at_s` | date (universe seconds) | optional |  |
 | `address` | address | optional | The structure whose ground is wanted. |
 | `try_at` | text | optional | The star to try one at. |

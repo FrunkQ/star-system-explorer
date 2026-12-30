@@ -2547,8 +2547,13 @@ export class Session implements ViewSession {
   /** How each system's stars were last seen from afar, as built_forms said it. */
   readonly #afar = new Map<string, string>();
 
+  /** The audience a read is for, where this screen is not the game master's. */
+  #asTold(): { audience?: string } {
+    return this.seat.authority === "gm" ? {} : { audience: audienceOf(this.seat) };
+  }
+
   async builtForms(system: string, tried?: { at: string; form: import("./built-forms.ts").FormAsk; instead_of?: string } | null, at_s?: bigint): ReturnType<ViewSession["builtForms"]> {
-    const r = await this.#call({ op: "built_forms", system, ...(tried ? { try_at: tried.at, try_form: tried.form, ...(tried.instead_of ? { instead_of: tried.instead_of } : {}) } : {}), ...(at_s !== undefined ? { at_s } : {}) } as unknown as Json);
+    const r = await this.#call({ op: "built_forms", system, ...this.#asTold(), ...(tried ? { try_at: tried.at, try_form: tried.form, ...(tried.instead_of ? { instead_of: tried.instead_of } : {}) } : {}), ...(at_s !== undefined ? { at_s } : {}) } as unknown as Json);
     if (r.type !== "built_forms_are") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const a = r as unknown as { forms: import("./built-forms.ts").FormHere[]; tried?: import("./built-forms.ts").BuiltForm; afar?: import("./built-forms.ts").StarAfar[] };
     // A star seen another way from other systems is in every kept sky as it was.
@@ -2561,7 +2566,7 @@ export class Session implements ViewSession {
   }
 
   async builtGround(system: string, of: { address: string } | { at: string; form: import("./built-forms.ts").FormAsk }, at_s?: bigint): ReturnType<ViewSession["builtGround"]> {
-    const r = await this.#call({ op: "built_ground", system, ...("form" in of ? { try_at: of.at, try_form: of.form } : of), ...(at_s !== undefined ? { at_s } : {}) } as unknown as Json);
+    const r = await this.#call({ op: "built_ground", system, ...this.#asTold(), ...("form" in of ? { try_at: of.at, try_form: of.form } : of), ...(at_s !== undefined ? { at_s } : {}) } as unknown as Json);
     if (r.type !== "built_ground_is") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const a = r as unknown as { ground?: import("./built-forms.ts").BuiltGround; map?: string };
     return { ok: true, ...(a.ground && a.map ? { of: { ground: a.ground, map: a.map } } : {}) };

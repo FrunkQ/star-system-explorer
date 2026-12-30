@@ -4700,15 +4700,19 @@ pub enum Request {
     /// what stands in its way and what it does to its world's warmth. With
     /// `try_at` and `try_form` one that is not built yet is worked out too,
     /// and nothing is kept.
+    /// An `audience` (absent: the GM) is given what it has been told of,
+    /// and tries nothing.
     #[op(
         light,
         reads,
-        needs = "gm",
         answers = "built_forms_are",
         edge = "a few blocks per structure"
     )]
     BuiltForms {
         system: String,
+        #[serde(default)]
+        #[ts(optional)]
+        audience: Option<String>,
         #[serde(default)]
         #[ts(optional)]
         at_s: Option<i64>,
@@ -4731,15 +4735,19 @@ pub enum Request {
     /// with `try_form`), it gives how it lies, each belt's climate, what
     /// grows where, how many people its farms feed, and a map of one stretch
     /// of it, which is repeated all the way round.
+    /// An `audience` (absent: the GM) is given what it has been told of,
+    /// and tries nothing.
     #[op(
         light,
         reads,
-        needs = "gm",
         answers = "built_ground_is",
         edge = "a map of 131,072 cells laid out"
     )]
     BuiltGround {
         system: String,
+        #[serde(default)]
+        #[ts(optional)]
+        audience: Option<String>,
         #[serde(default)]
         #[ts(optional)]
         at_s: Option<i64>,
