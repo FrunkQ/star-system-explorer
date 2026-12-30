@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DataUtils } from "three";
 import { airShapeOf } from "../src/air-luts.ts";
-import { adaptedExposureIn, adaptedExposureView, airFromTables, sunLux, viewLooks, type ViewSample, airyG, cellNear, discRadiance, grainPhase, groundAir, hazeAt, heightAlong, holdDisc, faceDim, meanG, rayLength, scatterAlong, skyFromTables, skyOnGround, skyRadiance, sunThrough, viewTables } from "../src/ground-air.ts";
+import { adaptedExposureIn, adaptedExposureView, airFromTables, sunLux, viewLooks, type ViewSample, airyG, cellNear, discRadiance, grainPhase, groundAir, hazeAt, heightAlong, horizonCosine, holdDisc, faceDim, meanG, rayLength, scatterAlong, skyFromTables, skyOnGround, skyRadiance, sunThrough, viewTables } from "../src/ground-air.ts";
 import { STRUCTURES } from "../src/ground-materials.ts";
 import { albedoOfColour, readAirTiles, readTrueAir } from "../src/true-air.ts";
 import type { WeatherCell } from "../src/weather.ts";
@@ -427,4 +427,26 @@ test("sunlit sand and snow are drawn pale, not mid-grey: the meter closes only a
   const [grey, sand, snow] = [over(0.18), over(0.4), over(0.9)];
   assert.ok(Math.abs(sand / grey - 0.4 / 0.18) < 0.1, `sand is as much brighter than a grey card as it reflects: ${sand} and ${grey}`);
   assert.ok(snow > 0.7 && snow < 0.85, `snow sits just under white (this sum leaves out the air and the ground's own shape of reflection): ${snow}`);
+});
+
+test("seen from high up the air over the ground has no rings in it: the tables follow the march down every look", () => {
+  const R = 6.371e6;
+  const ga = groundAir(airShapeOf({ rayleigh_m: [5.8e-6, 13.5e-6, 33.1e-6], scale_height_m: 8000 }, R), R);
+  const sun = [0.6, 0, 0.8];
+  for (const z0 of [2, 8000, 20e3, 38e3, 60e3, 92e3, 200e3]) {
+    const vt = viewTables(ga, z0, sun[2]!);
+    const horizon = horizonCosine(R, z0);
+    for (let i = 0; i < 120; i++) {
+      const mu = horizon - 1e-5 - (i / 119) ** 2 * (0.98 + horizon);
+      const h = Math.sqrt(1 - mu * mu);
+      const d = [-0.8 * h, 0.6 * h, mu];
+      const [lk, tl, mr, tm] = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
+      const L = rayLength(ga, z0, mu);
+      airFromTables(ga, vt, d, sun, L, lk, tl);
+      scatterAlong(ga, z0, d, sun, L, mr, 1000, tm);
+      // 113% out from 200 km and 43% from 92 km while the steps crowded to the eye (30 Dec 2026).
+      assert.ok(Math.abs(lk[1]! / mr[1]! - 1) < 0.09, `from ${z0} m, looking ${mu.toFixed(3)} down: ${lk[1]} vs ${mr[1]}`);
+      assert.ok(Math.abs(tl[1]! - tm[1]!) < 0.04, `through, from ${z0} m, ${mu.toFixed(3)}: ${tl[1]} vs ${tm[1]}`);
+    }
+  }
 });

@@ -42,6 +42,14 @@
   of the ground's levels meet (`gpu-ground.ts`, one cell of the coarser now runs on under the finer's rim).
 - The flame tears before it ends only if the jets lying over one another count as one; a puff's lumps must be gone before the
   square it is drawn on ends, or the smoke has straight edges.
+- The whole film in 4K on the RTX 4070 (30 Dec 2026) showed three faults after 57 s. The escape tower fell back through the
+  rocket: what is shed off the front now has its own push, ahead and to one side. The picture jumped at the parting: the
+  camera's place was read from what is left of the rocket, which shortens in one picture; it now goes over in 6 s. The
+  high flame shrank in one picture: between a burning sample and a shut one the jet's width went to nothing halfway.
+- From high up the sea had wide rings and the horizon hard dark lines. The view tables (`ground-air.ts`, every ground view)
+  stepped the air from the eye outward, and from 92 km the air is all at the far end: 43% out there, 113% from 200 km. The
+  steps now start where a look meets the air, and the tables' rows crowd to the eye's own horizon (8% and 7%). Near the
+  ground nothing changes to speak of.
 
 ## Not done
 

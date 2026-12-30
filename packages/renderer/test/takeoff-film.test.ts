@@ -98,6 +98,51 @@ test("it leaves the pad without a jerk, and every piece goes on from where it wa
   assert.ok(Math.abs(Math.hypot(far.at[0], far.at[1], far.at[2] + 6.371e6) - 6.371e6 - 1000) < 1e-3);
 });
 
+test("an escape tower flies off ahead and to one side, and never through the rocket", () => {
+  const p = climb();
+  p.ascent.events.push({ kind: "shed", t_s: 192, text: "escape tower let go" } as (typeof p.ascent.events)[number]);
+  const tower = rocket.bodies.find((b) => b.kind === "shed" && b.name === "escape tower")!;
+  const top = Math.max(...rocket.bodies.filter((b) => b !== tower).map((b) => b.to_m));
+  const at = (t: number) => bodiesAt(p, rocket, 20, t).find((b) => b.key === tower.key)!;
+  assert.ok(dist(at(191.999).at, at(192.001).at) < 5, "it goes from where it stood");
+  let [led, passed] = [false, false];
+  for (let t = 192.05; t < 240; t += 0.05) {
+    const w = rocketAt(p, 20, t);
+    const b = at(t);
+    for (const x of [tower.from_m, tower.to_m]) {
+      const q = [0, 1, 2].map((k) => b.at[k]! + b.nose[k]! * x - w.at[k]!);
+      const along = q.reduce((a, v, k) => a + v * w.nose[k]!, 0);
+      const aside = Math.hypot(...q.map((v, k) => v - along * w.nose[k]!));
+      if (along > top + 20) led = true;
+      if (along < top) (passed = true), assert.ok(aside > 15, `${(t - 192).toFixed(2)} s after it is ${aside.toFixed(1)} m off the rocket's side, ${along.toFixed(0)} m up it`);
+    }
+  }
+  assert.ok(led && passed, "it goes ahead, and then the rocket goes past it");
+});
+
+test("nothing jumps as the stages part: the camera goes over to what is left, and the flame goes out as wide as it burnt", () => {
+  const place = { plan, rocket, foot_z: 20, ground_z: 0, clear_m: 120, pad_m: 130, ground: () => 0 };
+  for (const camera of ["beside", "behind", "track"] as const) {
+    // Where the rocket's middle is in the picture, a sixtieth of a second apart, over the parting.
+    const seen = (t: number) => {
+      const v = takeoffView(camera, place, t, 0.3);
+      const r = rocketAt(plan, 20, t);
+      const d = [0, 1, 2].map((k) => r.at[k]! + r.nose[k]! * 60 - v.eye[k]!);
+      const far = d.reduce((a, x, k) => a + x * v.forward[k]!, 0);
+      return d.map((x, k) => (x / far - v.forward[k]!) / Math.tan((v.fov_deg * Math.PI) / 360));
+    };
+    for (let t = 159; t < 168; t += 1 / 60) assert.ok(dist(seen(t), seen(t + 1 / 60)) < 0.02, `${camera}: no jump at ${t.toFixed(2)} s`);
+  }
+  const [on, out] = [{ ...ascentAt(plan.ascent.telemetry, 100), t_s: 100 }, { ...ascentAt(plan.ascent.telemetry, 100), t_s: 102, engines: 0, thrust: 0, jet_m: 0, jet_deg: 0 }];
+  let was = flameAt(plan, rocket.jets, ascentAt([on, out], 100.01))!;
+  for (let t = 100.02; t < 101.99; t += 1 / 60) {
+    const f = flameAt(plan, rocket.jets, ascentAt([on, out], t))!;
+    assert.ok(Math.abs(f.length_m / was.length_m - 1) < 0.05 && Math.abs(f.open / was.open - 1) < 0.05, `the flame is as long and wide at ${t.toFixed(2)} s`);
+    assert.ok(f.thrust < was.thrust, "and dims");
+    was = f;
+  }
+});
+
 test("every camera sees the rocket at every moment it is used", () => {
   const p = { plan, rocket, foot_z: 40, ground_z: 10, clear_m: 125, pad_m: 122, ground: () => 10 };
   for (const camera of TAKEOFF_CAMERAS)
