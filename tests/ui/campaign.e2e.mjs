@@ -14,7 +14,7 @@ import { gunzipSync } from "node:zlib";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
-import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+import { beatsOf, chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens, engines } = cli();
 const server = await serve();
@@ -33,6 +33,7 @@ try {
     const hash = () => gm.locator("[data-state-hash]").getAttribute("data-state-hash");
     const kept = () => gm.evaluate(() => JSON.parse(localStorage.getItem("sse4.campaign") ?? "null"));
     const keptWith = (h) => gm.waitForFunction((x) => JSON.parse(localStorage.getItem("sse4.campaign") ?? "null")?.state_hash === x, h, { timeout: 15000 });
+    const inStep = await beatsOf(gm);
     await startAt(gm, base);
     await ready();
     const h0 = await hash();
@@ -72,7 +73,7 @@ try {
     collectErrors(p, errors, "player");
     await p.goto(link);
     await p.waitForSelector("footer[data-link='live'][data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
-    assert.equal(await p.getAttribute("footer[data-state-hash]", "data-state-hash"), await hash(), "the player agrees by state hash");
+    await inStep(p);
     await p.close();
 
     // Save campaign: a file.

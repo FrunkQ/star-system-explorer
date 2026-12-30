@@ -5,9 +5,9 @@
   the other can. It asks its context's session for what it draws, and the session answers for its own seat.
 -->
 <script lang="ts" module>
-  import { composeFaces, withFiner, TILE_SAMPLES, type FieldReadJson, type LiveStar } from "../../../renderer/src/index.ts";
+  import { composeFaces, TILE_SAMPLES, type FieldReadJson, type LiveStar } from "../../../renderer/src/index.ts";
   // Every world's True look, read once for the page and shared with the body card's globe (body/src/true-store.ts).
-  import { trueSurfaces, truePlumes, trueSaid, trueAirs, finerGround, readRoughWorld, readTrueWorld, roughAir, trueRough, onStirred, onTrue, noteClockRunning, type TrueAir } from "../../body/src/true-store.ts";
+  import { trueSurfaces, truePlumes, trueSaid, trueAirs, layFiner, readRoughWorld, readTrueWorld, roughAir, trueRough, onStirred, onTrue, noteClockRunning, type TrueAir } from "../../body/src/true-store.ts";
   /** read_field's Solar System fixture, read once for the page (Mag, V10e). */
   let solFields: Promise<FieldReadJson[]> | null = null;
 </script>
@@ -531,17 +531,13 @@
   // PQ0: finer ground for every world drawn large (renderer ground-wants.ts, noted by the drawing), largest first,
   // a few times a second; worlds not on screen are warmed to level 1 when the page is idle (finer-tiles.ts holds
   // back on a hot device, data saver, Light, or a slow measured read). One reader for the page; kept for this system.
-  function laidFiner(sys: string, address: string, fine: Parameters<typeof withFiner>[1]) {
+  async function laidFiner(sys: string, address: string, fine: Parameters<typeof layFiner>[1]) {
     const key = `${sys}|${address}`;
-    const now = trueSurfaces.get(key);
-    if (!now || typeof now === "string") return;
-    const t = withFiner(now, fine);
-    if (t !== now) {
-      trueSurfaces.set(key, t);
-      surfaces = new Map(surfaces).set(address, t);
-    }
-    const a = finerGround(key, fine);
-    if (a) airs = new Map(airs).set(address, a);
+    const { face, air } = await layFiner(key, fine);
+    // The view may have gone to another system, or the look moved on, while it was laid.
+    if (scene.system !== sys) return;
+    if (face && trueSurfaces.get(key) === face) surfaces = new Map(surfaces).set(address, face);
+    if (air && trueAirs.get(key)?.ground === air.ground) airs = new Map(airs).set(address, trueAirs.get(key)!);
   }
   /** Worlds whose finer ground is being read now, for the note ("Focussing"). */
   let focussing = $state<string[]>([]);
@@ -553,6 +549,11 @@
       const t = trueSurfaces.get(`${sys}|${address}`);
       return !!t && typeof t !== "string" && !!(t.faces || trueAirs.get(`${sys}|${address}`)?.ground?.faces);
     };
+    const laidLevel = (address: string) => {
+      const t = trueSurfaces.get(`${sys}|${address}`);
+      const faces = trueAirs.get(`${sys}|${address}`)?.ground?.faces ?? (t && typeof t !== "string" ? t.faces : undefined);
+      return faces ? Math.max(0, ...faces.faces.map((f) => f?.level ?? 0)) : -1;
+    };
     const tick = () => {
       setGroundHost({ data_saver: !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData }, qualityNow());
       const busy: string[] = [];
@@ -560,7 +561,8 @@
       for (const w of groundWants()) {
         if (!addresses.has(w.id) || !hasFaces(w.id)) continue;
         seen.add(w.id);
-        if (readLevel(w.level, w.disc_px) > w.have) busy.push(w.id);
+        // Read is what has been laid, not what the last frame drew: a world out of sight is not drawn again for it.
+        if (readLevel(w.level, w.disc_px) > Math.max(w.have, laidLevel(w.id))) busy.push(w.id);
         wantFiner(ctx.session, sys, w.id, w.level, w.toward, w.disc_px, (fine) => laidFiner(sys, w.id, fine));
       }
       for (const address of addresses) {
@@ -1064,7 +1066,7 @@
 {/if}
 {#if dims === "3d"}
   {#snippet in3d(band: string, base: boolean)}
-    <System3D {forms} {hullTables} onbetween={(is) => (betweenStars = is)} labels={!shownView.hud || namesOn} orbitLines={orbitsOn} wire={shownView.style === "wireframe" ? shownView.wire : null} bodies={bodies3d} bands={bands3d} heldOrbits={heldOrbits} shed={scene.shed ?? null} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} heatColours={!viewed.composite} trueLook={looksTrue} surfaces={surfacesShown} airs={airsShown} {umbras} {plumes} pairs={pairFlows.flows} aurorae={aurorae?.key.startsWith(`${scene.system}|`) ? aurorae.map : undefined} {starColour} {trueNote} progress={surfaceProgress} star={liveStar} starStands={scene.star_then?.stands_s ?? 0} {companionStars} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={shownView.sky ? (skyBehind ?? undefined) : undefined} onsky={(hit) => (skyHit = ctx.session.seat.authority === "gm" ? hit : null)} skyMark={skyHit && keptSky && looksTrue ? skyHit : null} long={shownView.exposure === "long"} skyLight={shownView.skyLight} exposure={looksTrue ? exposureScale(shownView.camera, metered3d?.auto_s, metered3d?.eye_scale) : 1} onmetered={(m) => ((metered3d = m), (ctx.workspace.metered = m))} onground={(g) => (groundView = g)} {groundDown} ondown={goDown} onport={onport3d} busy={() => !!reading?.inView} clock={ctx.workspace.clock ?? null} epoch_s={ctx.workspace.time ? Number(ctx.workspace.time.epoch_s) : undefined} ships={ctx.ships?.() ?? null} tracks={tracksOn} {course} {crafts} {craftsAt_s} onship={(c) => ctx.workspace.select(c)} pressFrames={framesOnPress ?? pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} zoomAsk={ctx.workspace.zoomAsk ?? null} onzoomask={() => (ctx.workspace.zoomAsk = null)} onzoom={(z) => (ctx.workspace.zoom = z)} onframing={(f) => (ctx.workspace.framing = f)} {cameraTools} covered={cover} />
+    <System3D {forms} {hullTables} onbetween={(is) => (betweenStars = is)} labels={!shownView.hud || namesOn} orbitLines={orbitsOn} wire={shownView.style === "wireframe" ? shownView.wire : null} bodies={bodies3d} bands={bands3d} heldOrbits={heldOrbits} shed={scene.shed ?? null} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} heatColours={!viewed.composite} trueLook={looksTrue} surfaces={surfacesShown} airs={airsShown} {umbras} {plumes} pairs={pairFlows.flows} aurorae={aurorae?.key.startsWith(`${scene.system}|`) ? aurorae.map : undefined} {starColour} {trueNote} progress={surfaceProgress} star={liveStar} starStands={scene.star_then?.stands_s ?? 0} {companionStars} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={shownView.sky ? (skyBehind ?? undefined) : undefined} onsky={(hit) => (skyHit = ctx.session.seat.authority === "gm" ? hit : null)} skyMark={skyHit && keptSky && looksTrue ? skyHit : null} long={shownView.exposure === "long"} skyLight={shownView.skyLight} behind={shownView.behind} exposure={looksTrue ? exposureScale(shownView.camera, metered3d?.auto_s, metered3d?.eye_scale) : 1} onmetered={(m) => ((metered3d = m), (ctx.workspace.metered = m))} onground={(g) => (groundView = g)} {groundDown} ondown={goDown} onport={onport3d} busy={() => !!reading?.inView} clock={ctx.workspace.clock ?? null} epoch_s={ctx.workspace.time ? Number(ctx.workspace.time.epoch_s) : undefined} ships={ctx.ships?.() ?? null} tracks={tracksOn} {course} {crafts} {craftsAt_s} onship={(c) => ctx.workspace.select(c)} pressFrames={framesOnPress ?? pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} zoomAsk={ctx.workspace.zoomAsk ?? null} onzoomask={() => (ctx.workspace.zoomAsk = null)} onzoom={(z) => (ctx.workspace.zoom = z)} onframing={(f) => (ctx.workspace.framing = f)} {cameraTools} covered={cover} />
   {/snippet}
   {#if viewed.composite}
     <!-- Composite (XO17): the system drawn once per band and laid into one picture. -->

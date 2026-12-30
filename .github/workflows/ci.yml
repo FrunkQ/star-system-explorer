@@ -218,6 +218,8 @@ jobs:
       - run: node tests/ui/by-hand.e2e.mjs --screens ui-screens/by-hand
       # Two worlds of one name: every strip still opens, and again after a reload.
       - run: node tests/ui/same-names.e2e.mjs
+      # A figure typed on a card is the one that stands: Enter, Tab, a press elsewhere, two quickly, an earlier date.
+      - run: node tests/ui/typed-figures.e2e.mjs
       - run: node tests/ui/ground-built.e2e.mjs --screens ui-screens/ground-built
       # What the table is sent of a thing the game master keeps to themselves, read off the wire.
       - run: node tests/ui/placed-secret.e2e.mjs --screens ui-screens/placed-secret
@@ -267,6 +269,7 @@ jobs:
       - run: node tests/ui/made.e2e.mjs chromium firefox
       - run: node tests/ui/saves.e2e.mjs chromium firefox
       - run: node tests/ui/campaign-file.e2e.mjs
+      - run: node tests/ui/making.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/fresh.e2e.mjs chromium firefox --screens ui-screens
       # A page left open across a deploy: says so, keeps the campaign, reloads only when pressed.
       - run: node tests/ui/site-update.e2e.mjs chromium firefox --screens ui-screens
@@ -274,6 +277,7 @@ jobs:
       - run: node tests/ui/time.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/desk-memory.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/stepper.e2e.mjs chromium firefox --screens ui-screens
+      - run: node tests/ui/fill-picture.e2e.mjs --screens ui-screens/fill-picture
       - run: node tests/ui/rollcall.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/pack-needs.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/tactile.e2e.mjs chromium firefox --screens ui-screens
@@ -321,10 +325,14 @@ jobs:
       - run: node tests/ui/pack-intro.e2e.mjs --screens ui-screens/pack-intro
       # A pack's pages (PP1): About this pack draws them from the app's own blocks; a pack's markup is shown as words.
       - run: node tests/ui/pack-pages.e2e.mjs --screens ui-screens/pack-pages
+      # Mission plans: a pack's plan changed by its figures and flown (MS1 to MS4), and a plan made by hand (MS5).
+      - run: node tests/ui/scenarios.e2e.mjs --screens ui-screens/scenarios
+      - run: node tests/ui/plan-maker.e2e.mjs --screens ui-screens/plan-maker
       # Editing on a phone (3 Dec 2026): the chart ends above the stuck ruler, Undo and Redo in More, Undo shows at once.
       - run: node tests/ui/phone-edit.e2e.mjs --screens ui-screens/phone-edit
       # The acknowledgements page (ACK1): every source with its check's state, from a "why?" to its papers and back.
       - run: node tests/ui/acknowledgements.e2e.mjs --screens ui-screens/acknowledgements
+      - run: node tests/ui/use-it.e2e.mjs --screens ui-screens/use-it
       - uses: actions/upload-artifact@v4
         with: { name: ui-two-screens, path: ui-screens }
 
@@ -345,10 +353,10 @@ jobs:
             tests: body-pictures bookmarks chart-feel clip cluster delivery editing embed foam galaxy galaxy-names galaxy3d groundworks hollows known-replay known takeoff
             expected: ""
           - group: 2
-            tests: bug-hunt for-all-mankind landing-table listen mag pack-systems page-turn party picker place-notes place playbook power reference replay run-through
-            expected: "object-menu|Build object selector and menus;view-controls|Build galaxy charts and histories"
+            tests: bug-hunt for-all-mankind landing-table listen mag pack-systems page-turn party picker place-notes place playbook power reference replay run-through view-controls
+            expected: "object-menu|Build object selector and menus"
           - group: 3
-            tests: route scenarios sector ships-with-faces starship-to-mars start stations steer stirred-folds story surface surface-map switchboard system-edit table voyage weather-card window
+            tests: rename route scenarios sector ships-with-faces starship-to-mars start stations steer stirred-folds story surface surface-map switchboard system-edit table voyage weather-card window
             expected: ""
     env: { SSE_TRUE: "off" }
     steps:

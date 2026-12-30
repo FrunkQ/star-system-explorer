@@ -218,8 +218,7 @@ fn run_areas(stack: &[Value]) -> Vec<(String, String, Value)> {
         .filter(|p| p.extension().is_some_and(|e| e == "json"))
         .collect();
     files.sort();
-    let mut out = vec![];
-    for f in files {
+    let ran = sse_each::each(files, |f| {
         let area = f.file_stem().unwrap().to_string_lossy().to_string();
         let mut reqs: Value = serde_json::from_str(&std::fs::read_to_string(&f).unwrap()).unwrap();
         for r in reqs.as_array_mut().unwrap() {
@@ -228,13 +227,15 @@ fn run_areas(stack: &[Value]) -> Vec<(String, String, Value)> {
             }
         }
         let lines = crate::contract::run(&reqs, &packs);
+        let mut out = vec![];
         for (r, line) in reqs.as_array().unwrap().iter().zip(lines) {
             let op = r["op"].as_str().unwrap_or("?").to_string();
             let v: Value = serde_json::from_str(&line).unwrap();
             out.push((area.clone(), op, masked(&v)));
         }
-    }
-    out
+        out
+    });
+    ran.into_iter().flatten().collect()
 }
 
 fn load_ok(stack: &[Value]) -> Result<(), Vec<String>> {
@@ -303,11 +304,11 @@ fn findings() -> (BTreeMap<String, bool>, BTreeSet<String>) {
         load_ok(&stack).unwrap_or_else(|e| panic!("the stack loads with a chain: {e:?}"));
         stack
     };
-    let a = run_areas(&with_chain(base));
-    let b = run_areas(&with_chain(edited));
+    let ran = sse_each::each([base, edited], |stack| run_areas(&with_chain(stack)));
+    let [a, b] = &ran[..] else { unreachable!() };
     assert_eq!(a.len(), b.len());
     let mut moved: BTreeMap<String, bool> = BTreeMap::new();
-    for ((_, op, x), (_, _, y)) in a.iter().zip(&b) {
+    for ((_, op, x), (_, _, y)) in a.iter().zip(b) {
         // A case that is refused on the shipped stack reads no physics.
         if x["type"] == "error" {
             continue;

@@ -11,6 +11,8 @@ packs/base-sol/ground/earth-canaveral-L6.srg
 packs/base-sol/ground/earth-canaveral-L7.srg
 packs/base-sol/ground/earth-canaveral-L8.srg
 packs/base-sol/ground/earth-canaveral-L9.srg
+packs/base-sol/ground/earth-coast-L0.srg
+packs/base-sol/ground/earth-coast-L1.srg
 packs/base-sol/ground/earth-detail-L2.srg
 packs/base-sol/ground/earth-detail-L3.srg
 packs/base-sol/ground/earth-detail-L4.srg
@@ -29,6 +31,8 @@ packs/base-sol/ground/earth-starbase-L6.srg
 packs/base-sol/ground/earth-starbase-L7.srg
 packs/base-sol/ground/earth-starbase-L8.srg
 packs/base-sol/ground/earth-starbase-L9.srg
+packs/base-sol/ground/earth-water-L0.srg
+packs/base-sol/ground/earth-water-L1.srg
 packs/base-sol/ground/mars-L0.srg
 packs/base-sol/ground/mars-L1.srg
 packs/base-sol/ground/mercury-L0.srg

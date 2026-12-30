@@ -11,7 +11,7 @@
 //
 // The camera looks straight on (orthographic) from three radii out, the globe at unit size: only small numbers reach
 // the GPU (rendering rule 3). Presentation only: nothing here reaches the kernel or the state hash.
-import { cubeDirection, SURFACE_COVERS, type SurfaceTile } from "../../ui-contract/src/index.ts";
+import { cubeDirection, SURFACE_COVERS, topHeight, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { lightDir, lookup, viewRotation, type Prepared } from "./surface.ts";
 import type { Plan } from "./recipe.ts";
 import type { GpuItem, GpuRing } from "./gpu.ts";
@@ -184,15 +184,18 @@ function wornFaces(p: Prepared, tiles: readonly SurfaceTile[]): Composite {
     if (!f) return null;
     const n = f.s;
     const height_m = new Float32Array(n * n);
-    const liquid = new Uint8Array(n * n);
+    const rgba = new Uint8Array(n * n * 4);
+    let any = false;
+    for (let k = 0; k < n * n; k++) for (let ch = 0; ch < 3; ch++) rgba[k * 4 + ch] = f.rgb[k * 3 + ch]!;
     if (relief)
       for (let k = 0; k < n * n; k++) {
         const cover = SURFACE_COVERS[f.cover[k]!] ?? "none";
         const wet = cover !== "none" && cover !== "ice";
-        liquid[k] = wet ? 1 : 0;
-        height_m[k] = wet ? 0 : f.elev[k]!;
+        rgba[k * 4 + 3] = wet ? 255 : 0;
+        any ||= wet;
+        height_m[k] = topHeight(f.tile, k);
       }
-    return { n, rgb: new Uint8Array(f.rgb), height_m, liquid, level: 0 };
+    return { n, rgba, height_m, wet: any, level: 0 };
   });
   const t = tiles.find((x) => x.spacing_m > 0);
   // No tiles kept: finer ground laid over it (texture-ladder.ts `withFiner`) would hide what it wears.

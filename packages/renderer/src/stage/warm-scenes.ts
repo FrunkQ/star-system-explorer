@@ -34,7 +34,7 @@ function clouds(): NonNullable<GpuItem["clouds"]> {
 /** One of each kind of world, and a star: `kind` keeps the keys of two scenes apart. */
 function items(kind: string): GpuItem[] {
   const faces = {
-    faces: Array.from({ length: 6 }, () => ({ n: 2, rgb: new Uint8Array(12).fill(128), height_m: new Float32Array(4), liquid: new Uint8Array(4), level: 0 })),
+    faces: Array.from({ length: 6 }, () => ({ n: 2, rgba: new Uint8Array(16).fill(128), height_m: new Float32Array(4), wet: false, level: 0 })),
     signature: "warm",
     radius_m: 6e6,
     tiles: [],

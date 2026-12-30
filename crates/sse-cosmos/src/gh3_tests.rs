@@ -56,10 +56,10 @@ fn explore() {
             let a = f.galaxy.assembled.as_ref().unwrap();
             let n = &f.galaxy.now;
             println!(
-                "M {mass:.0e} {i}: {:.2?} stars {:.2e} (unfed {:.2e}) bulge {:.2} exsitu {:.3} halo {:.2e} z {:.2e} thick {:.2} big {:.2} merged {} torn {} of {} marks {} bh {:.2e} (unfed {:.2e}) {:?}",
+                "M {mass:.0e} {i}: {:.2?} stars {:.2e} (unfed {:.2e}) bulge {:.2} exsitu {:.3} halo {:.2e} z {:.2e} thick {:.2} big {:.2} merged {} torn {} of {} marks {} bh {:.2e} (unfed {:.2e}) gas {:.3} {:?}",
                 t0.elapsed(), n.stars, u.now.stars, n.bulge / n.stars, a.exsitu_msun / n.stars,
                 a.stellar_halo_msun, a.stellar_halo_z, a.thick_disc_msun / (n.stars - n.bulge).max(1.0),
-                a.biggest_share, a.merged, a.torn_apart, a.members, a.marks.len(), n.black_hole, u.now.black_hole, f.galaxy.morphology
+                a.biggest_share, a.merged, a.torn_apart, a.members, a.marks.len(), n.black_hole, u.now.black_hole, n.gas / n.stars, f.galaxy.morphology
             );
             let mut kinds = std::collections::BTreeMap::<String, (u32, f64)>::new();
             for m in &a.marks {
@@ -168,6 +168,7 @@ fn a_gaia_sausage_like_meal_gives_a_thick_disc_and_two_families() {
         z_gas: 1.0e-3,
         black_hole: 1.0e5,
         prograde: -0.3,
+        tips_deg: 5.0,
     };
     let quiet = crate::galaxy::evolve_feeding(&w.c, &gp, &h, &[], Some((&rp, &[])), None);
     let meal = crate::galaxy::evolve_feeding(&w.c, &gp, &h, &[], Some((&rp, &[merge])), None);
@@ -238,8 +239,7 @@ fn leading_arms_are_rare() {
         // A population claim, so a population: about 2% of spirals lead now
         // (46 of 2,379 swept, 7 Dec 2026), and a few hundred spirals keep a
         // share that far under the data's bound from failing by chance.
-        for i in 0..150 {
-            let f = fed(&w, "lead0", mass, &format!("l{i}"));
+        for f in sse_each::each(0..150, |i| fed(&w, "lead0", mass, &format!("l{i}"))) {
             use crate::galaxy::Morphology::{Barred, Disc};
             if !matches!(f.galaxy.morphology, Disc | Barred) {
                 continue;
@@ -284,6 +284,7 @@ fn a_small_backwards_pass_leaves_a_leading_arm() {
             speed_kms: 400.0,
             vz_kms: 0.0,
             prograde,
+            tips_deg: 0.0,
             bound_msun: 1.0e9,
             v_c_kms: 200.0,
             host_inside_msun: 1.0e11,
@@ -328,6 +329,7 @@ fn only_a_heavy_companion_splashes_a_ring() {
                 speed_kms: 400.0,
                 vz_kms: 400.0,
                 prograde: 0.0,
+                tips_deg: 0.0,
                 // A whole halo far heavier than what crosses the bright disc.
                 bound_msun: 1.0e11,
                 v_c_kms: 200.0,

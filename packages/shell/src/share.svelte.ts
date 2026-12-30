@@ -3,7 +3,7 @@
 // shares. A room is a random id; the players' link opens players.html with it.
 // The GM serves both at once: BroadcastChannel for other windows and screens
 // of this computer, and the site's relay (worker/index.js) for other devices.
-import { BoardHistory, CardDeck, GROUND_TURN_MS, campaignGrounds, groundCandidates, groundTurns, holdGround, pickGround, stampFor, forAudience, knowsAllPlaced, playersGet, type PlayerScene, type Groundwork, type Card, type GroundSet, type HoldCard, boardWire, holdingCardsOn, driveTo, emptyBoard, hold, rejoin, release, screenHello, send as boardSend, withReach, type Board, type PlayersReach } from "../../ui-contract/src/index.ts";
+import { BoardHistory, CardDeck, GROUND_TURN_MS, campaignGrounds, groundCandidates, groundTurns, holdGround, pickGround, stampFor, forAudience, partyFor, knowsAllPlaced, playersGet, type PartyShip, type PlayerScene, type Groundwork, type Card, type GroundSet, type HoldCard, boardWire, holdingCardsOn, driveTo, emptyBoard, hold, rejoin, release, screenHello, send as boardSend, withReach, type Board, type PlayersReach } from "../../ui-contract/src/index.ts";
 import { GmHost, SealedHost, sealedLink, observeOf, addSeat, checkSeats, updateSeat, oneLayoutPerRole, type SeatChange, broadcastHub, gmRoomKey, defaultPlan, discoverIntent, joinLink, multiHub, relayHub, removeSeat, startIntents, type Audience, type HostState, type Hub, type Json, type PlayerRequest, type SeatPlan, type Session, type Shown, type PackDoc, type HoldingCard } from "../../ui-contract/src/index.ts";
 import { playTravel, readyLights, travelKey, waitingTravel, type ReadyLight, type ScreenReady } from "../../ui-contract/src/index.ts";
 
@@ -59,7 +59,7 @@ function roomId(): string {
   return [...b].map((x) => x.toString(36).padStart(2, "0")).join("").slice(0, 10);
 }
 
-export async function createShare(session: Session, opening: { universe: { id: string; seed: string }; packs: unknown[]; opening_export?: Json; clock_yr: number; views: () => string[]; scope: string }, hubFor: (room: string, id: string) => Hub = (room, id) => multiHub(id, [broadcastHub(room, id), relayHub(document.baseURI, room, id, { key: gmRoomKey() })])): Promise<Share> {
+export async function createShare(session: Session, opening: { universe: { id: string; seed: string }; packs: unknown[]; opening_export?: Json; clock_yr: number; views: () => string[]; scope: string; /** What a renamed thing was called before (players-see.ts). */ formerly?: (address: string) => readonly string[] }, hubFor: (room: string, id: string) => Hub = (room, id) => multiHub(id, [broadcastHub(room, id), relayHub(document.baseURI, room, id, { key: gmRoomKey() })])): Promise<Share> {
   const run = roomId();
   const id = await session.kernelIdentity();
   const host = new GmHost(session, null, { run, kernel: id.build, ...(id.epoch !== null ? { epoch: id.epoch } : {}), app: APP_VERSION, universe: opening.universe, packs: opening.packs, ...(opening.opening_export !== undefined ? { opening_export: opening.opening_export } : {}), opening_hash: await session.stateHash(), clock_yr: opening.clock_yr, seats: defaultPlan().seats });
@@ -126,6 +126,8 @@ export async function createShare(session: Session, opening: { universe: { id: s
       });
     return null;
   }
+  // The party's ship goes to every role as that role may have it; what is still being asked goes with the push after.
+  host.partyAs = (p, audience) => partyFor(p as unknown as PartyShip, audience, look) as unknown as Json | null | undefined;
   // The worked ground each role is told of on a world, kept as long.
   const grounds = new Map<string, Groundwork[] | "asking">();
   function works(audience: string, world: string, at_s?: number): Groundwork[] | null {
@@ -154,7 +156,7 @@ export async function createShare(session: Session, opening: { universe: { id: s
   // What each line was last really sent, so a send waiting on what its role knows leaves the screen as it is.
   const sent = new Map<string, Shown>();
   function safe(line: string, s: Shown, audience: string): Shown {
-    const got = forAudience(s, audience, look, works);
+    const got = forAudience(s, audience, look, works, opening.formerly);
     if (got) sent.set(line, got);
     return got ?? sent.get(line) ?? { off: true };
   }
@@ -198,7 +200,7 @@ export async function createShare(session: Session, opening: { universe: { id: s
     const out = { shown: safe("", wire.shown, "everyone"), roles: {} as Record<string, Shown>, screens: {} as Record<string, Shown> };
     const gets: Record<string, string> = {};
     const tell = (dest: string, x: Shown, audience: string) => {
-      const g = playersGet(x, audience, look, works);
+      const g = playersGet(x, audience, look, works, opening.formerly);
       if (g) gets[dest] = g;
     };
     tell("everyone", wire.shown, "everyone");

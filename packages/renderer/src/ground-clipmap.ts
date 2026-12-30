@@ -190,8 +190,8 @@ export interface ClipmapSetup {
   sea_m?: number;
   /** Raise or lower along a direction (a lumpy small body's shape over its mean radius, as readPatch's `lump`). */
   lump?: (d: V3) => number;
-  /** The ground where no tile was given: height (m), cover, material, albedo. */
-  beyond: (d: V3) => { z: number; cover: number; material: number; albedo: number; bare?: GroundPoint["bare"]; plants?: GroundPoint["plants"] };
+  /** The ground where no tile was given: height (m), cover, the liquid's depth over it (m; the sea's when left out), material, albedo. */
+  beyond: (d: V3) => { z: number; cover: number; depth?: number; material: number; albedo: number; bare?: GroundPoint["bare"]; plants?: GroundPoint["plants"] };
   /** The ground's character for the whole site: what a node with no `character` tile over it draws from. */
   detail: GroundDetail;
   /**
@@ -226,6 +226,9 @@ export interface ClipmapSetup {
   holes?: readonly Hole[];
   /** Ground cleared for what stands on it (ground-built.ts `footprint`): discs in site metres where nothing grows and no rock lies. */
   clear?: readonly { x: number; y: number; r: number }[];
+  /** Ground kept clear of trees and bushes round what is built and where a craft stands (ground-built.ts `clearing`): grass
+   * and stones may lie there, but nothing at all grows within `low`. */
+  woods?: readonly { x: number; y: number; r: number; low?: number }[];
   /** Ground worn bare between and round what is built (ground-tracks.ts): nothing grows there, and rain makes mud of it. */
   worn?: readonly WornStrip[];
   /** What this world's plants look like (VG4), when its tiles carry a living cover: drawn round the eye (ground-plants.ts). */
@@ -677,11 +680,11 @@ export class GroundClipmap {
     return this.levels.slice(0, finest + 1).every((l) => l.filled);
   }
 
-  /** What the open ground of a rock sends back here, thousandths, worked out once for the tiles. */
-  private open(material: number): number | null {
+  /** What the open ground of a rock looks like here, worked out once for the tiles. */
+  private open(material: number): ReturnType<ReturnType<typeof openGround>> {
     return (this.opens ??= openGround(this.s.tiles))(material);
   }
-  private opens: ((material: number) => number | null) | undefined;
+  private opens: ReturnType<typeof openGround> | undefined;
 
   /** Level 0: the kernel's own sample at node (i, j); where no tile was given, from `beyond`. */
   private bakeKernel(i: number, j: number) {
@@ -705,6 +708,8 @@ export class GroundClipmap {
     let rock: GroundPoint["bare"];
     if (this.plants) this.plants.fill(0, q * 4, q * 4 + 4);
     let canopy = 0;
+    /** The liquid's depth where it is not the sea's: a lake's own (L7j). */
+    let deep: number | undefined;
     const inFace = i >= 0 && j >= 0 && i < this.N0 && j < this.N0;
     const t = inFace ? this.byKey.get(`${this.face}/${s.level}/${Math.floor(i / S)}/${Math.floor(j / S)}`) : undefined;
     const d = s.lump ? this.dirOfNode(i, j) : null;
@@ -712,6 +717,7 @@ export class GroundClipmap {
       const a = (j - Math.floor(j / S) * S) * S + (i - Math.floor(i / S) * S);
       z = t.elevation_dm[a]! / 10;
       cover = t.cover[a]!;
+      if ((t.lake_dm?.[a] ?? 0) > 0) deep = t.lake_dm![a]! / 10;
       material = t.material[a]!;
       albedo = t.albedo[a]! / 1000;
       age = t.surface_age_myr[a] ?? 0;
@@ -724,7 +730,7 @@ export class GroundClipmap {
         this.plants.set([lv.closure[a]!, lv.ground[a]!, lv.moist[a]!, Math.min(255, Math.round(tall * 2))], q * 4);
         // No carpet of far crowns over what is built. The plants themselves are asked one by one (ground-plants.ts): a
         // node here is tens of metres across, and clearing the whole of it for a track left a bare field either side.
-        if (!((s.clear?.length || s.worn?.length || this.works.length || s.drowned) && this.cleared(...this.localOfNode(i, j), s.spacing_m / 2))) canopy = (tall * lv.closure[a]!) / 255;
+        if (!this.unwooded(...this.localOfNode(i, j), s.spacing_m / 2) && !((s.clear?.length || s.worn?.length || this.works.length || s.drowned) && this.cleared(...this.localOfNode(i, j), s.spacing_m / 2))) canopy = (tall * lv.closure[a]!) / 255;
       }
       const gt = this.charByKey.get(`${this.face}/${s.level}/${Math.floor(i / S)}/${Math.floor(j / S)}`);
       const g = gt;
@@ -776,6 +782,7 @@ export class GroundClipmap {
       const b = s.beyond(d ?? this.dirOfNode(i, j));
       z = b.z;
       cover = b.cover;
+      deep = b.depth;
       material = b.material;
       albedo = b.albedo;
       plants = b.plants;
@@ -785,7 +792,7 @@ export class GroundClipmap {
     const L = this.levels[0]!;
     // The drawn ground is the floor; where a liquid covers it the sea is drawn over it as its own surface.
     L.h[q] = z;
-    const depth = cover !== 0 ? Math.max(0, (s.sea_m ?? 0) - z) : 0;
+    const depth = cover !== 0 ? (deep ?? Math.max(0, (s.sea_m ?? 0) - z)) : 0;
     // Ice on land is ground (snow structures, rocks where the kernel has them); only a liquid or sea ice is wet.
     const wet = wetCover(cover, depth);
     // A sea is a sheet of its own, seen from over it: what is drawn here shows only where the ground stands out of it, the
@@ -796,7 +803,9 @@ export class GroundClipmap {
     // Its bumps and rocks come out over the last of the water, not at once; deeper they stay flat, or a rough shelf
     // would grow islands. A lake's own level is not known here, so its bed stays flat.
     const out = !wet ? 1 : floor && z <= (s.sea_m ?? 0) ? Math.max(0, 1 - depth / SHOAL_M) : 0;
-    const c = groundColours(floor ? { z, cover: 0, material, albedo: (this.open(material) ?? albedo * 1000) / 1000, depth: 0, ...(bare ? { bare } : {}) } : { z, cover, material, albedo, depth, ...(this.liquid ? { liquid: this.liquid } : {}), ...(bare && !wet ? { bare } : {}), ...(plants && !wet ? { plants } : {}) });
+    const shown = floor ? this.open(material) : null;
+    if (shown?.bare && !bare) ((bare = shown.bare), (rock = shown.rock));
+    const c = groundColours(floor ? { z, cover: 0, material, albedo: shown ? shown.albedo / 1000 : albedo, depth: 0, ...(bare ? { bare } : {}) } : { z, cover, material, albedo, depth, ...(this.liquid ? { liquid: this.liquid } : {}), ...(bare && !wet ? { bare } : {}), ...(plants && !wet ? { plants } : {}) });
     this.look.set([c.albedo[0], c.albedo[1], c.albedo[2], !wet ? -canopy : out > 0 ? 0 : 1], q * 4);
     const over = snow > 0.02 ? snow : s.air ? dust : 0;
     const contrast = bare && rock && (!wet || floor) ? coverContrast(bare, rock, over) : ([0, 0, 0] as const);
@@ -1042,6 +1051,11 @@ export class GroundClipmap {
       return z;
     }
     return Number.NaN;
+  }
+
+  /** Is this spot kept clear of trees and bushes, or (`low`) of everything that grows? `more`: how far a plant here reaches. */
+  unwooded(x: number, y: number, more = 0, low = false): boolean {
+    return !!this.s.woods?.some((c) => Math.hypot(x - c.x, y - c.y) < (low ? (c.low ?? -Infinity) : c.r) + more);
   }
 
   /** Is this spot (and `more` metres round it) on ground cleared for something built? Worn ground asks only for `foot`. */

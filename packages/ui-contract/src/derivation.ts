@@ -75,13 +75,14 @@ export function applyEdits(scene: SystemScene, applied: Applied): SystemScene {
   const subjects = scene.subjects.map((s) => {
     const facts = s.facts.map((f) => {
       const a = applied[`${s.address}#${f.field}`];
-      return a ? { ...f, value: a.value, display: a.display, source: "authored" as const } : f;
+      return a && !(f.field === "name" && a.value === null) ? { ...f, value: a.value, display: a.display, source: "authored" as const } : f;
     });
     const name = applied[`${s.address}#name`];
     const a_au = applied[`${s.address}#a_au`];
     return {
       ...s,
-      label: name ? String(name.value) : s.label,
+      // A name taken away again (Undo of a first naming) leaves what the thing went by.
+      label: name && name.value !== null ? String(name.value) : s.label,
       orbit: s.orbit && a_au && typeof a_au.value === "number" ? { ...s.orbit, a_au: a_au.value } : s.orbit,
       facts,
       stamps: Object.keys(applied).some((k) => k.startsWith(`${s.address}#`)) && !s.stamps.includes("authored") ? [...s.stamps, "authored"] : s.stamps,

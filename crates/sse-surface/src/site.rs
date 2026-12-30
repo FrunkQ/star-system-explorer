@@ -6,8 +6,8 @@
 //!   rings of eight) across the site; the tilt of that plane, and the
 //!   steepest step between neighbouring samples at the finest spacing.
 //! - **Roughness**: the RMS of the samples about that plane.
-//! - **Liquid**: below the datum on a world with surface liquid, the landing
-//!   is a splashdown.
+//! - **Liquid**: below the sea's level, or a lake's, on a world with surface
+//!   liquid, the landing is a splashdown.
 //! - **Air at the site**: density and sound speed from the cover's air
 //!   profile, for the descent to read.
 
@@ -43,6 +43,10 @@ pub struct SiteReport {
     pub relief_m: f64,
     /// The liquid the site lies under, if any.
     pub under_liquid: Option<String>,
+    /// How high that liquid stands from the datum, m: 0 for a sea, a lake's own
+    /// level for a lake.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub liquid_level_m: Option<f64>,
     pub ok: bool,
     pub why: Vec<String>,
 }
@@ -126,11 +130,21 @@ pub fn site_over(
         .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), p| {
             (lo.min(p.2), hi.max(p.2))
         });
-    let liquid = a
-        .layers()
-        .and_then(|l| l.climate.liquid.clone())
-        // A hole dug below the sea's level on dry land stays dry.
-        .filter(|_| h0 < 0.0 && heights.borrow_mut().at(from_lat_lon(lat_deg, lon_deg)) < 0.0);
+    // The water is where the world's own ground lies under it: a hole dug
+    // below the sea's level on dry land stays dry.
+    let here = from_lat_lon(lat_deg, lon_deg);
+    let own = heights.borrow_mut().at(here);
+    let sea = a.sea_stands_m(here, a.octaves_at(level));
+    let liquid_level = if own < sea {
+        Some(sea)
+    } else {
+        a.lake_over(here, own)
+    }
+    .filter(|level| h0 < *level);
+    let liquid = liquid_level.and_then(|level| {
+        let name = a.layers()?.climate.liquid.clone()?;
+        Some((name, level))
+    });
     let mut why = vec![format!(
         "read at atlas level {level} ({:.0} m samples) across {:.0} m",
         spacing, lim.site_radius_m
@@ -157,9 +171,9 @@ pub fn site_over(
     } else {
         why.push(format!("ground smooth to {:.1} m", roughness));
     }
-    if let Some(l) = &liquid {
+    if let Some((l, level)) = &liquid {
         ok = false;
-        why.push(format!("under {:.0} m of {l}: a splashdown", -h0));
+        why.push(format!("under {:.0} m of {l}: a splashdown", level - h0));
     }
     SiteReport {
         lat_deg,
@@ -171,7 +185,8 @@ pub fn site_over(
         local_slope_deg: local,
         roughness_m: roughness,
         relief_m: hi - lo,
-        under_liquid: liquid,
+        liquid_level_m: liquid.as_ref().map(|l| l.1),
+        under_liquid: liquid.map(|l| l.0),
         ok,
         why,
     }

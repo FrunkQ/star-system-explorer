@@ -91,10 +91,9 @@ fn galaxies_of_one_web_differ_in_their_arms() {
     assert!(strong - weak > 0.2, "contrast {weak} to {strong}");
     // Open spirals: the brightest nearby ones run from about 10 to 35 degrees
     // (Yu and Ho 2020, doi:10.3847/1538-4357/abac5b).
-    // Known miss (fudge AM5-known-misses): 0.75 was asked for, ours is 0.7503.
     for a in &armed {
         assert!(
-            (0.17..0.76).contains(&a.tan_pitch),
+            (0.17..0.75).contains(&a.tan_pitch),
             "tan pitch {}",
             a.tan_pitch
         );

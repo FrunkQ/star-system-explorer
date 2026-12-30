@@ -23,6 +23,7 @@
     exposure = 1,
     axes = null,
     stars = true,
+    behind = null,
   }: {
     ctx: ViewContext;
     system: string | null;
@@ -42,6 +43,8 @@
     axes?: readonly [readonly [number, number, number], readonly [number, number, number]] | null;
     /** The view's Sky switch (Alex, 4 Dec 2026): off leaves black space, with no stars or galaxy glow. */
     stars?: boolean;
+    /** With the Sky off, the plain colour in its place (view-controls.ts `behindColour`); null for black. */
+    behind?: string | null;
   } = $props();
 
   /** The sharpest picture drawn, pixels a side. */
@@ -107,9 +110,14 @@
     if (c.width !== nw || c.height !== nh) ((c.width = nw), (c.height = nh));
     const g = c.getContext("2d");
     if (!g) return;
-    const img = g.createImageData(nw, nh);
-    paintSpaceBehind(img, stars ? sky : null, lon, lat, { light, exposure, axes });
-    g.putImageData(img, 0, 0);
+    if (!stars && behind) {
+      g.fillStyle = behind;
+      g.fillRect(0, 0, nw, nh);
+    } else {
+      const img = g.createImageData(nw, nh);
+      paintSpaceBehind(img, stars ? sky : null, lon, lat, { light, exposure, axes });
+      g.putImageData(img, 0, 0);
+    }
     paintedAt = now;
     // What the last picture cost, for the walk's checks and a reader's eye.
     c.dataset.paintPx = String(n);
@@ -129,6 +137,7 @@
     void exposure;
     void axes;
     void stars;
+    void behind;
     const t = turn;
     untrack(() => {
       if (t !== lastTurn) {
@@ -144,7 +153,7 @@
   });
 </script>
 
-<canvas class="space" bind:this={canvas} aria-hidden="true" data-space-behind={sky && stars ? "stars" : "black"} data-space-nebulae={sky?.nebulae && stars ? sky.nebulae.n : undefined} style:width="{cssW}px" style:height="{cssH}px"></canvas>
+<canvas class="space" bind:this={canvas} aria-hidden="true" data-space-behind={sky && stars ? "stars" : !stars && behind ? "plain" : "black"} data-space-nebulae={sky?.nebulae && stars ? sky.nebulae.n : undefined} style:width="{cssW}px" style:height="{cssH}px"></canvas>
 
 <style>
   .space {

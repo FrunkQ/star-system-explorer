@@ -1310,11 +1310,7 @@ fn shade_of(
     let num = |r: &BTreeMap<String, Value>, k: &str| r.get(k).and_then(as_f64);
     let deg = |r: &BTreeMap<String, Value>, k: &str| num(r, k).map(|x| x * 180.0 / m::PI);
     let name = |x: &Address, r: &BTreeMap<String, Value>| {
-        r.get("name")
-            .or_else(|| r.get("v3.name"))
-            .and_then(as_text)
-            .map(str::to_string)
-            .unwrap_or_else(|| x.to_string())
+        crate::names::typed_common(r).unwrap_or_else(|| x.to_string())
     };
     let is_ring =
         |r: &BTreeMap<String, Value>| r.get("body.kind").and_then(as_text) == Some("ring");
@@ -1709,12 +1705,7 @@ pub(crate) fn bodies_from_facts(
         };
         let mut body = sse_surface::Body {
             address: a.clone(),
-            label: r
-                .get("name")
-                .or_else(|| r.get("v3.name"))
-                .and_then(as_text)
-                .map(str::to_string)
-                .unwrap_or_else(|| a.to_string()),
+            label: crate::names::typed_common(r).unwrap_or_else(|| a.to_string()),
             mass_earth,
             radius_earth: radius / R_EARTH,
             // A measured core share (catalogued or typed) wins; else K3's typed
@@ -2195,6 +2186,40 @@ pub(crate) fn worlds_at(
     worlds_with(ch, system, at_s, run, s, &sets)
 }
 
+/// The second a system is read at when no date is named, or none for its
+/// latest event. Once the one clock has moved this system (its own age shift,
+/// or campaign time elapsed), "now" is its present on its own dates, not the
+/// latest event: a kept look-ahead's future must not read as the present.
+fn present_second(
+    ch: &Chronicle,
+    all: &sse_chronicle::State,
+    system: &Address,
+    run: Option<&SystemRun>,
+    s: &sse_surface::SurfaceSettings,
+) -> Result<Option<i64>, Response> {
+    let moved =
+        crate::clock::age_shift_myr(all, system) != 0.0 || crate::clock::elapsed_myr(ch) != 0.0;
+    if !moved {
+        return Ok(None);
+    }
+    Ok(
+        worlds_with(ch, system, Some(i64::MAX), run, s, &Sets::new())?
+            .spec
+            .and_then(|sp| season_date(i64::MAX, Some(&sp))),
+    )
+}
+
+/// The second a plain read of a system is read at (`i64::MAX`: its latest).
+pub(crate) fn read_second(
+    ch: &Chronicle,
+    system: &Address,
+    run: Option<&SystemRun>,
+) -> Result<i64, Response> {
+    let all = ch.state_at(UniverseTime::seconds(i64::MAX));
+    let s = sse_surface::settings();
+    Ok(present_second(ch, &all, system, run, &s)?.unwrap_or(i64::MAX))
+}
+
 /// [`worlds_at`] with the values in `sets` laid over the record's.
 fn worlds_with(
     ch: &Chronicle,
@@ -2205,15 +2230,8 @@ fn worlds_with(
     sets: &Sets,
 ) -> Result<Worlds, Response> {
     let all = ch.state_at(UniverseTime::seconds(i64::MAX));
-    // Once the one clock has moved this system (its own age shift, or campaign
-    // time elapsed), "now" is its present on its own dates, not the latest
-    // event: a kept look-ahead's future must not read as the present.
-    let moved =
-        crate::clock::age_shift_myr(&all, system) != 0.0 || crate::clock::elapsed_myr(ch) != 0.0;
     let present_s = match at_s {
-        None if moved => worlds_with(ch, system, Some(i64::MAX), run, s, &Sets::new())?
-            .spec
-            .and_then(|sp| season_date(i64::MAX, Some(&sp))),
+        None => present_second(ch, &all, system, run, s)?,
         _ => None,
     };
     let at_s = at_s.or(present_s).unwrap_or(i64::MAX);
@@ -2880,13 +2898,9 @@ pub(crate) fn belt_of(
     )
 }
 
-/// A body's name from its facts (`name`, else `v3.name`).
+/// A body's name from its facts, as every other reader has it.
 pub(crate) fn name_of(facts: &Facts, a: Option<&Address>) -> Option<String> {
-    let r = facts.get(a?)?;
-    r.get("name")
-        .or_else(|| r.get("v3.name"))
-        .and_then(as_text)
-        .map(str::to_string)
+    crate::names::typed_common(facts.get(a?)?)
 }
 
 /// PQ12: fresh ice settling on a world from its own plumes and the rings its
@@ -3014,6 +3028,7 @@ pub(crate) const PACKED_CHANNELS: &[(&str, usize, bool)] = &[
     ("plume_s", 1, false),
     ("plume_so2", 1, false),
     ("top_rgb", 2, false),
+    ("lake_dm", 4, false),
 ];
 
 /// KR5: a tile with its channels as packed numbers (see the `packed` field
@@ -3027,7 +3042,7 @@ pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Val
     }
     let t = &mut tile;
     let take = std::mem::take::<Vec<u8>>;
-    let chans: [(&str, Vec<u8>); 18] = [
+    let chans: [(&str, Vec<u8>); 19] = [
         (
             "elevation_dm",
             le(&std::mem::take(&mut t.elevation_dm), i32::to_le_bytes),
@@ -3063,6 +3078,10 @@ pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Val
         (
             "top_rgb",
             le(&std::mem::take(&mut t.top_rgb), u16::to_le_bytes),
+        ),
+        (
+            "lake_dm",
+            le(&std::mem::take(&mut t.lake_dm), u32::to_le_bytes),
         ),
     ];
     let mut packed = serde_json::Map::new();
@@ -3926,9 +3945,7 @@ pub(crate) fn systems_of(ch: &Chronicle, root: &Address) -> Vec<serde_json::Valu
                 Some(ADOPT_FORMATION) => "formation",
                 _ => "facts",
             };
-            let name = ["name", "v3.name"]
-                .iter()
-                .find_map(|k| st.get(&sys, k).and_then(as_text).map(str::to_string));
+            let name = name_of(&st.facts, Some(&sys));
             serde_json::json!({
                 "system": sys.to_string(),
                 "source": source,

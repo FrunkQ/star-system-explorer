@@ -4,13 +4,15 @@
 // overlay. A record for people, never a test gate. Films go to project files, never the repo.
 //
 //   node scripts/trailer/landing-film.mjs --out DIR [--takes film,outside,window,chase,above,ground] [--fps 60]
-//        [--width 1920] [--height 1080] [--scale 1] [--later-h 18.5] [--flight-s 60] [--gpu --channel chrome] [--base URL]
-//        [--heat-s 4] [--tail-s 3] [--every 1] [--from-u 0] [--to-u 1] [--draw-ms 0] [--storm-min 10] [--quality full] [--scan 0] [--no-encode] [--at U,U,U] [--storm-at S]
+//        [--width 1920] [--height 1080] [--scale 1] [--later-h 18.5] [--flight-s 57] [--gpu --channel chrome] [--base URL]
+//        [--heat-s 4] [--tail-s 3] [--every 1] [--from-u 0] [--to-u 1] [--draw-ms 0] [--storm-min 10] [--quality full] [--scan 0] [--no-encode] [--at U,U,U] [--storm-at S] [--alert U,U]
 //
 // Lightning: flashes are keyed draws from the kernel's rate at the place, the same on every screen. Nothing is added
 // here: the start is slid by up to --storm-min minutes to a moment when some fall while the camera can see them. Every
 // take of one run has the same start; report.json and the log name it, and `--storm-at` with that number films another
 // run in the same minute of the storm, so the two cut together.
+// `--alert 0.9,0.97`: the game master calls a red alert on the ship's screen at the first share of the film and calls it off at
+// the second.
 // `--every N` takes one picture in N, 100 at most (a quick look). Writes DIR/<take>/00000.jpg..., DIR/<take>.json (each picture's
 // `data-film-now`: height, speed, heat, face temperature, camera and craft), DIR/<take>.mp4 and DIR/report.json.
 import { execFileSync, spawn } from "node:child_process";
@@ -30,7 +32,7 @@ const flag = (k) => argv.includes(k);
 const n = (k, d) => Number(arg(k, d));
 const out = resolve(arg("--out", "/tmp/landing-film"));
 const takes = arg("--takes", "film,outside,window,chase,above,ground").split(",").filter(Boolean);
-const [fps, width, height, scale, laterH, flightS, heatS, tailS, every, fromU, toU, drawMs, stormMin, scanH] = [n("--fps", 60), n("--width", 1920), n("--height", 1080), n("--scale", 1), n("--later-h", 18.5), n("--flight-s", 60), n("--heat-s", 4), n("--tail-s", 3), n("--every", 1), n("--from-u", 0), n("--to-u", 1), n("--draw-ms", 0), n("--storm-min", 10), n("--scan", 0)];
+const [fps, width, height, scale, laterH, flightS, heatS, tailS, every, fromU, toU, drawMs, stormMin, scanH] = [n("--fps", 60), n("--width", 1920), n("--height", 1080), n("--scale", 1), n("--later-h", 18.5), n("--flight-s", 57), n("--heat-s", 4), n("--tail-s", 3), n("--every", 1), n("--from-u", 0), n("--to-u", 1), n("--draw-ms", 0), n("--storm-min", 10), n("--scan", 0)];
 mkdirSync(out, { recursive: true });
 const t0 = Date.now();
 const log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4), ...a);
@@ -135,6 +137,9 @@ try {
     return last;
   };
   const pick = (id) => page.evaluate((v) => document.querySelector(`[data-film-view="${v}"]`).click(), id);
+  // --alert U,U: called and called off as the game master does it, by the button beside the ship's screen.
+  const [alertFrom, alertTo] = (arg("--alert") ?? "-1").split(",").map(Number);
+  const alertAt = (u) => (alertFrom >= 0 ? page.evaluate((want) => { const b = document.querySelector("[data-call-alert]"); if (b && (b.getAttribute("aria-pressed") === "true") !== want) b.click(); }, u >= alertFrom && u < (alertTo || 1)) : null);
   // The picture alone: its canvas and the ship's own screen fill the window.
   const bare = async () => {
     // A page part that holds its own layout would keep the picture to its own size.
@@ -145,7 +150,7 @@ try {
     await page.addStyleTag({
       content: `html,body{background:#000!important} body *{visibility:hidden!important}
         ${surface} .picture{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;z-index:9999!important}
-        ${surface} .picture canvas,${surface} [data-film-screen],${surface} [data-film-screen] *,${surface} [data-falling],${surface} [data-falling] *{visibility:visible!important}`,
+        ${surface} .picture canvas,${surface} [data-film-screen],${surface} [data-film-screen] *,${surface} [data-landing-display],${surface} [data-landing-display] *,${surface} [data-falling],${surface} [data-falling] *{visibility:visible!important}`,
     });
   };
   const picture = async (file) => {
@@ -182,6 +187,9 @@ try {
     // The card beside the picture keeps room for itself: closed, the picture has the whole window.
     await card(false);
     await page.evaluate(() => globalThis.ssePictureTime.hold());
+    // The flight begins before the detailed ground is read (some ten seconds), and nothing grows until it is laid.
+    const there = () => page.evaluate(() => Number(document.querySelector("[data-surface]").dataset.groundLevels) > 0);
+    for (const until = Date.now() + 60000; !(await there()); await wind(0), await page.waitForTimeout(250)) if (Date.now() > until) return void report.errors.push("the detailed ground never came");
   };
   await launch();
   await bare();
@@ -202,6 +210,9 @@ try {
       await pick(take);
       for (const u of arg("--at").split(",").map(Number)) {
         await at(u);
+        await alertAt(u);
+        // The ground sharpens for this eye first: half laid, a pad and what lands on it stand at different heights.
+        for (const until = Date.now() + 60000; Date.now() < until && (await page.evaluate(() => !!document.querySelector("[data-surface][data-ground-laying]"))); await page.waitForTimeout(250)) await wind(0);
         seen = await settled(`${take} at ${u}`, seen);
         await picture(join(out, "look", `${take}-${u.toFixed(3)}.jpg`));
         const s = await now();
@@ -216,7 +227,7 @@ try {
   await at(0);
   const first = await now();
   const heights = [];
-  for (let u = 0; u < 1; u += 0.02) (await at(u), heights.push(await now()));
+  for (let i = 0; i < 50; i++) (await at(i / 50), heights.push(await now()));
   const hottest = heights.reduce((a, b) => (b.heat_w_cm2 > a.heat_w_cm2 ? b : a));
   log("hottest", hottest.heat_w_cm2.toFixed(1), "W/cm2 at", (hottest.altitude_m / 1000).toFixed(1), "km, u", hottest.u);
   // A flash counts where the camera is near or under the cloud: from the shot that goes into it, to the ground.
@@ -234,7 +245,7 @@ try {
       const score = all.reduce((sum, f) => (f.at_s - from > k + lowFrom + 1 && f.at_s - from < k + flightS - 1 ? sum + near(f) : sum), 0);
       if (score > best + 1e-9) ((best = score), (slide = k));
     }
-    report.lightning = { storm_at_s: +(from + slide).toFixed(3), slid_s: slide, flashes: all.filter((f) => f.at_s - from >= slide && f.at_s - from < slide + flightS).map((f) => ({ film_s: +(f.at_s - from - slide).toFixed(2), km: +(Math.hypot(f.x, f.y) / 1000).toFixed(1), size_km: +(f.size_m / 1000).toFixed(1) })) };
+    report.lightning = { storm_at_s: +(from + slide).toFixed(3), slid_s: slide, flashes: all.filter((f) => f.at_s - from >= slide && f.at_s - from < slide + flightS).map((f) => ({ film_s: +(f.at_s - from - slide).toFixed(2), km: +(Math.hypot(f.x, f.y) / 1000).toFixed(1), x_m: Math.round(f.x), y_m: Math.round(f.y), size_km: +(f.size_m / 1000).toFixed(1) })) };
     log("lightning", JSON.stringify(report.lightning));
   } else report.errors.push("no lightning at this place and time");
 
@@ -246,7 +257,12 @@ try {
     await at(0);
     await pick(take);
     // Everything this camera meets is built before the first picture counts: a shader still building would leave a picture old.
-    for (let u = fromU, old = null; u < toU; u += 0.1) (await at(u), (old = await settled(`${take} at ${u.toFixed(1)}`, old)));
+    // In whole steps: tenths added up fall just short of 1, and one step more put her on the ground, where there is no film to wind.
+    for (let i = 0, old = null; i < Math.round((toU - fromU) * 1000) / 100; i++) {
+      const u = fromU + i / 10;
+      await at(u);
+      old = await settled(`${take} at ${u.toFixed(1)}`, old);
+    }
     await page.evaluate((ms) => globalThis.ssePictureTime.hold(ms), start + fromU * flightS * 1000);
     // The jump in time is let go by before the flight is set to its start, or it would be played.
     for (let i = 0; i < 2; i++) await wind(0);
@@ -259,8 +275,11 @@ try {
       // Down: a few seconds more on the ground, which have no figures of the flight.
       const s = await now();
       if (s ? s.u >= toU : ++after > (tailS * fps) / every) break;
+      if (s) await alertAt(s.u);
       // Drawn again with no time gone: the picture on the canvas can be one step behind.
       await wind(0);
+      // And until the ground round the camera is all laid, so that every take of a moment shows the same trees.
+      for (let w = 0; w < 60 && (await page.evaluate(() => !!document.querySelector("[data-surface][data-ground-laying]"))); w++) await wind(0);
       const file = `${String(k++).padStart(5, "0")}.jpg`;
       await picture(join(out, take, file));
       records.push({ file, ...s });

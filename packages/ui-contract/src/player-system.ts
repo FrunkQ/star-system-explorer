@@ -26,6 +26,8 @@ export function systemKnown(scene: PlayerScene): SystemResolved {
 }
 
 const isCraft = (address: string) => /\/(construct|craft):[^/]*$/.test(address);
+/** A belt or the comets' cloud, which a name given to it brings into the scene: never a world out of its place. */
+const isCloud = (address: string) => /\/cloud:[^/]*$/.test(address);
 const isSystem = (scope: string) => /\/sys:[^/]*$/.test(scope);
 
 /** A player's scene of a star system as the chart's own scene; null for a scene of anything else. */
@@ -46,7 +48,7 @@ export function systemFromPlayer(scene: PlayerScene): SystemScene | null {
   // Known to be here, but not where: named in the note, never placed by guess.
   const have = new Set(subjects.map((s) => s.address));
   for (const s of scene.subjects) {
-    if (s.address === scene.scope || have.has(s.address) || isCraft(s.address)) continue;
+    if (s.address === scene.scope || have.has(s.address) || isCraft(s.address) || isCloud(s.address)) continue;
     const up = s.address.slice(0, s.address.lastIndexOf("/"));
     subjects.push({ address: s.address, kind: "planet", label: subjectName(s), parent: have.has(up) ? up : star, unplaced: true, facts: [], stamps: [], tags: [] });
   }
@@ -59,22 +61,4 @@ function starOf(scene: PlayerScene, top: PlayerSubject): SceneSubject {
   const alone: PlayerScene = { ...scene, subjects: [{ ...top, address: at }] };
   const s = sceneFromResolved(systemKnown(alone)).subjects[0];
   return s ? { ...s, address: top.address, label: subjectName(top) } : { address: top.address, kind: "star", label: subjectName(top), facts: [], stamps: [], tags: [] };
-}
-
-/** The facts a world's drawn face shows. */
-const PAINTS = /^(surface|atmosphere|ocean|planet|life|settlements)\./;
-
-/**
- * The worlds whose whole face an audience may see drawn: it has been given something of what the face shows, and
- * nothing the face shows is being kept from it (`all` is the game master's scene). A face is one picture, so it is
- * drawn whole or not at all.
- */
-export function facesOpen(own: PlayerScene, all: PlayerScene): string[] {
-  const gm = new Map(all.subjects.map((s) => [s.address, s]));
-  return own.subjects.flatMap((s) => {
-    const given = new Set(s.facts.filter((f) => PAINTS.test(f.field) && f.value !== undefined && f.value !== null).map((f) => f.field));
-    if (!given.size) return [];
-    const whole = gm.get(s.address)?.facts.every((f) => !PAINTS.test(f.field) || given.has(f.field));
-    return whole ? [s.address] : [];
-  });
 }

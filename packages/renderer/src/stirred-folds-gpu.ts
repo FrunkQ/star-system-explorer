@@ -9,6 +9,7 @@
 
 import { ClampToEdgeWrapping, Color, DataTexture, FloatType, Mesh, MeshBasicNodeMaterial, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, RenderTarget, RGBAFormat, RGFormat, RedFormat, Scene, type WebGPURenderer } from "three/webgpu";
 import { Continue, Fn, If, Loop, abs, clamp, cross, dot, exp, float, floor, int, ivec2, length, max, min, screenCoordinate, select, texture, textureLoad, uniform, vec2, vec3, vec4 } from "three/tsl";
+import { slope5, smooth5 } from "./gpu-curves.ts";
 import { constant } from "../../ui-contract/src/index.ts";
 import { REACH_R } from "./stirred-carry.ts";
 import { MOST_HOLDS, TURNER_TEXELS, type FoldPack, type Folds } from "./stirred-folds.ts";
@@ -66,6 +67,13 @@ function foldsProgram() {
   const uStep = uniform(1);
   const age_s = uniform(0);
 
+  // One of two worked-out numbers, without a branch, exactly (`mix` may round). three.js writes each `select` as an if
+  // and an else, and a software card's WebGPU takes more memory to build the loop with every branch in it: over 14 GB with
+  // the 70 there were, enough to lose the machine (30 Dec 2026), 0.1 GB without. Both sides must be finite.
+  const pick = (on: N, a: N, b: N): N => {
+    const f = float(on).toVar();
+    return a.mul(f).add(b.mul(float(1).sub(f)));
+  };
   // Sine and cosine: a quarter turn taken off, then the series (stirred-gpu.ts `sinCos`).
   const sinCos = (a: N): N => {
     const q = floor(a.mul(2 / Math.PI).add(0.5)).toVar();
@@ -76,8 +84,8 @@ function foldsProgram() {
     const cs = series([1, -1 / 2, 1 / 24, -1 / 720, 1 / 40320, -1 / 3628800, 1 / 479001600]).toVar();
     const m = q.sub(floor(q.div(4)).mul(4)).toVar();
     const odd = m.equal(1).or(m.equal(3)).toVar();
-    const sx = select(odd, cs, sn).mul(select(m.greaterThanEqual(2), float(-1), float(1)));
-    const cx = select(odd, sn, cs).mul(select(m.equal(1).or(m.equal(2)), float(-1), float(1)));
+    const sx = pick(odd, cs, sn).mul(pick(m.greaterThanEqual(2), float(-1), float(1)));
+    const cx = pick(odd, sn, cs).mul(pick(m.equal(1).or(m.equal(2)), float(-1), float(1)));
     return vec2(sx, cx).toVar();
   };
   // The arc tangent (stirred-gpu.ts `atan2`).
@@ -87,15 +95,15 @@ function foldsProgram() {
     const big = max(ax, ay);
     const t0 = min(ax, ay).div(max(big, 1e-30)).toVar();
     const far = t0.greaterThan(Math.SQRT2 - 1).toVar();
-    const tt = select(far, t0.sub(1).div(t0.add(1)), t0).toVar();
+    const tt = pick(far, t0.sub(1).div(t0.add(1)), t0).toVar();
     const t2 = tt.mul(tt).toVar();
     let series: N = float(-1 / 15);
     for (const k of [13, 11, 9, 7, 5, 3]) series = series.mul(t2).add((k % 4 === 1 ? 1 : -1) / k);
     series = series.mul(t2).add(1).mul(tt);
-    const r1 = series.add(select(far, float(Math.PI / 4), float(0))).toVar();
-    const r2 = select(ay.greaterThan(ax), float(Math.PI / 2).sub(r1), r1).toVar();
-    const r3 = select(x.lessThan(0), float(Math.PI).sub(r2), r2).toVar();
-    return select(y.lessThan(0), r3.negate(), r3);
+    const r1 = series.add(pick(far, float(Math.PI / 4), float(0))).toVar();
+    const r2 = pick(ay.greaterThan(ax), float(Math.PI / 2).sub(r1), r1).toVar();
+    const r3 = pick(x.lessThan(0), float(Math.PI).sub(r2), r2).toVar();
+    return pick(y.lessThan(0), r3.negate(), r3);
   };
   const unitOf = (lat: N, lon: N): N => {
     const a = sinCos(lat.div(DEG));
@@ -110,7 +118,7 @@ function foldsProgram() {
     const c = length(a.sub(b)).toVar();
     const c2 = c.mul(c).toVar();
     const near = c.mul(float(1).add(c2.mul(float(1 / 24).add(c2.mul(float(3 / 640).add(c2.mul(5 / 7168)))))));
-    return select(c.lessThan(0.5), near, atan2(length(cross(a, b)), dot(a, b)));
+    return pick(c.lessThan(0.5), near, atan2(length(cross(a, b)), dot(a, b)));
   };
   const smooth = (x: N): N => {
     const t = clamp(x, 0, 1).toVar();
@@ -128,9 +136,9 @@ function foldsProgram() {
   const rowRate = (lat: N): N => zonal(lat).div(A.mul(max(sinCos(lat.div(DEG)).y, 1e-6))).mul(DEG);
   /** A Gaussian vortex's turn rate at x of its radii (stirred-folds.ts `turnRate`). */
   const turnRate = (q: N, r: N, x: N): N => {
-    const t = clamp(float(REACH_R).sub(x).div(0.5), 0, 1).toVar();
-    const w = t.mul(t).mul(t).mul(float(10).add(t.mul(t.mul(6).sub(15))));
-    const dwNeg = t.mul(t).mul(float(1).sub(t)).mul(float(1).sub(t)).mul(30 / 0.5);
+    const t = float(REACH_R).sub(x).div(0.5).toVar();
+    const w = smooth5(t);
+    const dwNeg = slope5(t).mul(30 / 0.5);
     const ex = exp(float(0.5).mul(float(1).sub(x.mul(x)))).toVar();
     const v = q.mul(ex).div(r).mul(x.mul(w).add(dwNeg));
     return select(x.lessThan(1e-6), q.mul(ex).mul(w).div(r.mul(r)).negate(), v.negate().div(x.mul(r)));
@@ -183,7 +191,7 @@ function foldsProgram() {
         const ex = d.mul(pe).div(len).toVar();
         const ny = d.mul(pn).div(len).toVar();
         const round = kk.equal(1).toVar();
-        const x = select(round, d.div(r), length(vec2(ex.div(kk), ny.mul(kk))).div(r)).toVar();
+        const x = pick(round, d.div(r), length(vec2(ex.div(kk), ny.mul(kk))).div(r)).toVar();
         If(x.greaterThanEqual(REACH_R), () => Continue());
         // Held jets: a turn keeps its radius, so cloud inside a fully held core's distance stays inside.
         const t1 = at(tex.turners, base.add(1)).toVar();
@@ -201,12 +209,12 @@ function foldsProgram() {
           const hh = lane(8 + 3 * j);
           const dc = abs(hl.sub(vlat)).div(DEG).mul(A);
           const w = max(hw.div(DEG).mul(A), 1);
-          g.assign(g.mul(select(float(j).lessThan(nh), float(1).sub(hh.mul(smooth(d.sub(dc.sub(w)).div(w)))), float(1))));
+          g.assign(g.mul(pick(float(j).lessThan(nh), float(1).sub(hh.mul(smooth(d.sub(dc.sub(w)).div(w)))), float(1))));
         }
         // A storm's shield: an eddy turns cloud only out to the nearest living storm's outline (stirred-folds.ts).
         const D = ag.w;
         const ws = r.mul(0.5);
-        g.assign(select(t1.x.lessThan(0.5), g.mul(float(1).sub(smooth(d.sub(D.sub(ws)).div(ws)))), g));
+        g.assign(pick(t1.x.lessThan(0.5), g.mul(float(1).sub(smooth(d.sub(D.sub(ws)).div(ws)))), g));
         If(g.lessThanEqual(0), () => Continue());
         const ang = turnRate(q, r, x).mul(T).mul(g).toVar();
         const cs = sinCos(ang).toVar();
@@ -220,8 +228,8 @@ function foldsProgram() {
         const Y2 = X.mul(cs.x).add(Y.mul(cs.y)).div(kk).toVar();
         const la2 = vlat.add(Y2.div(A).mul(DEG)).toVar();
         const lo2 = cLon.add(X2.div(A.mul(max(sinCos(la2.div(DEG)).y, 1e-6))).mul(DEG)).toVar();
-        const qla = select(round, latOf(qr), la2).toVar();
-        const qlo = select(round, lonOf(qr), lo2).toVar();
+        const qla = pick(round, latOf(qr), la2).toVar();
+        const qlo = pick(round, lonOf(qr), lo2).toVar();
         pla.assign(qla);
         rate.assign(select(held, rate, rowRate(qla)));
         plo.assign(wrapLon(qlo.sub(rate.mul(s))));

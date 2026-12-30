@@ -47,7 +47,7 @@
   import Ride from "./journey/Ride.svelte";
   import { galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, type Pose, tableLandmarks, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, overToWorld, journeyPose, endingOn, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
   import { enterSol, packSystems, readSol, unverifiedRows, SOL_TITLE, type SheetEntered, type SolSheet } from "../../ui-contract/src/index.ts";
-  import { fmtAge, listedTitle, namesInLayer, relabel, runFlowNow, sceneAt, sceneFromResolved, reachStart, thingsOf, draftChain, draftStarts, PAGE_BUILT, WORLD_RESOLVED, SYSTEM_FORMED, type LookedAhead, type OwnFrom, type SystemSpec } from "../../ui-contract/src/index.ts";
+  import { fmtAge, formerNames, heldName, listedTitle, typedName, namesInLayer, relabel, runFlowNow, sceneAt, sceneFromResolved, reachStart, thingsOf, draftChain, draftStarts, PAGE_BUILT, WORLD_RESOLVED, SYSTEM_FORMED, type LookedAhead, type OwnFrom, type SystemSpec } from "../../ui-contract/src/index.ts";
   import { viewOptions, describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, levelLens, levelLensKey, withLevelHud, levelHudKey, deviceHud, hudChosen, LENS_PICKED, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
   import AgentsPanel from "../../agents/src/AgentsPanel.svelte";
   import type { OracHost } from "../../agents/src/OracTab.svelte";
@@ -133,6 +133,9 @@
   import { SCENARIO_SCREENS } from "./scenarios/screens.scenarios.svelte.ts";
   import { ABOUT_SCREEN, ABOUT_SCREENS, about } from "./packs/about.svelte.ts";
   import { trying } from "./scenarios/trying.svelte.ts";
+  import { draftsFrom, MakingDesk } from "../../ui-contract/src/index.ts";
+  import { makeKinds } from "./making/kinds.ts";
+  import { planHere } from "./scenarios/here.svelte.ts";
   import { folderRead, heldRoll, packFolder } from "./rollcall/feed.ts";
   import { ShipsFeed } from "./chart/ships-feed.svelte.ts";
   import { OrbitsFeed } from "./chart/orbits-feed.svelte.ts";
@@ -141,6 +144,8 @@
   import { tablePort } from "./run/table-port.ts";
   import { createWorkspace } from "./workspace.svelte.ts";
   import { loadPref, savePref } from "./prefs.ts";
+  import { credit, setCredit } from "./credit/credit.svelte.ts";
+  import OpeningLogo from "./credit/OpeningLogo.svelte";
   import { createSymbols } from "./symbols.svelte.ts";
   import PerfReadout from "./PerfReadout.svelte";
   import { noteWorldChosen, pictureWorlds, warmCount, warmWorlds } from "../../views/body/src/warm-worlds.ts";
@@ -205,9 +210,13 @@
   // Orac is not connected yet (A2): its sample requests come from a fixture document.
   for (const r of (oracDoc as unknown as { requests: ChangeRequest[] }).requests) ws.fileRequest(r);
   let scene = $state<SystemScene>(base);
+  // The campaign's own system goes by the name the GM gave it, else the sample's (ED15).
+  const ownTitle = $derived(String(typedName(ws.applied, base.system) ?? base.title));
 
   // Each screen document is checked before anything mounts; the GM switches between them.
   const SCREENS: Record<string, ScreenDoc> = { system: workspaceDoc as unknown as ScreenDoc, physics: physicsDoc as unknown as ScreenDoc, packs: packsDoc as unknown as ScreenDoc, reference: referenceDoc as unknown as ScreenDoc, screens: screensDoc as unknown as ScreenDoc, data: dataDoc as unknown as ScreenDoc, symbols: symbolsDoc as unknown as ScreenDoc, body: bodyDoc as unknown as ScreenDoc, compare: compareDoc as unknown as ScreenDoc, life: lifeDoc as unknown as ScreenDoc, styles: stylesScreenDoc as unknown as ScreenDoc, window: windowDoc as unknown as ScreenDoc, stories: storiesDoc as unknown as ScreenDoc, cutaway: cutawayDoc as unknown as ScreenDoc, ...Object.fromEntries(MORE_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(GAME_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(RENDER_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(RUN_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ATLAS_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ROLLCALL_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SCENARIO_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ABOUT_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(POSTCARD_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(EXOTIC_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(FORMATION_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SMALL_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(BLEND_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SYSTEM_EDIT_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(BUILDER_SCREENS.map((m) => [m.value, m.doc])), ...PLACE_SCREENS };
+  // What can be made by hand (track MK); a page may open any of these screens, named as the rail names them.
+  const MAKE_KINDS = makeKinds(Object.entries(SCREENS).map(([value, d]) => ({ value, word: d.label ?? value })).sort((a, b) => a.word.localeCompare(b.word)), () => planHere);
   const checks = Object.fromEntries(Object.entries(SCREENS).map(([k, d]) => [k, checkScreen(d, REGISTRY)]));
   const badScreens = Object.values(checks).flatMap((c) => (c.ok ? [] : c.errors));
   const screen = $derived.by((): CheckedScreen | null => {
@@ -625,7 +634,12 @@
       if (wait <= 0) bump();
       else trailing = setTimeout(bump, wait);
     }, ["system", "sky", "stack", "known"]);
-    return () => (stop?.(), clearTimeout(trailing));
+    ws.reviseNow = () => {
+      if (trailing === undefined) return;
+      clearTimeout(trailing);
+      bump();
+    };
+    return () => (stop?.(), clearTimeout(trailing), (ws.reviseNow = undefined));
   });
   // The Grand Zoom (GZ3/GZ8): a journey from the cosmic web down to a place, played over the chart room. Opened from
   // More (down to the place in front) or by a link whose way in starts at the web (`#chart/world/...?from=web`, the
@@ -669,7 +683,7 @@
   /** The campaign's other systems that a zoom may name as it passes: those the table has at least heard of ("Known to"). The
    * star of a hidden one is still drawn, with nothing said of it (Alex, 27 Dec 2026). */
   async function namedBeside(system: string): Promise<{ system: string; name: string }[]> {
-    const all = [{ system: base.system, title: base.title }, ...adoptedSystems].filter((x) => x.system !== system && x.title);
+    const all = [{ system: base.system, title: ownTitle }, ...adoptedSystems].filter((x) => x.system !== system && x.title);
     const told = await tableLandmarks(session!, all.map((x) => x.system), BigInt(knownAt(ws).at_s));
     return all.filter((x) => (told.get(x.system) ?? "gm_only") !== "gm_only").map((x) => ({ system: x.system, name: x.title }));
   }
@@ -921,7 +935,7 @@
       // U10: the campaign kept in this browser reopens first; players then join from it.
       const reopened = await reopenKept(s);
       const packs = [...opened, ...s.stack().added, ...(s.stack().campaign ? [s.stack().campaign] : [])];
-      share = await createShare(s, { universe: base.universe, packs, ...(reopened ? { opening_export: reopened } : {}), clock_yr: campaignYr, views: () => observeOf(s.stack().base)?.setup.views.map((v) => v.id) ?? [], scope: factsAuthored.scope });
+      share = await createShare(s, { universe: base.universe, packs, ...(reopened ? { opening_export: reopened } : {}), clock_yr: campaignYr, views: () => observeOf(s.stack().base)?.setup.views.map((v) => v.id) ?? [], scope: factsAuthored.scope, formerly: (a) => formerNames(ws, a) });
       // Grounds on held screens (PC5): the campaign's postcards, and the postcard sets (PC6: the base set, then the stack's).
       void loadSets(s.stack().base);
       share.setGrounds({ bookmarks: () => ws.bookmarks ?? [], sets: () => postcardSets.list });
@@ -1016,6 +1030,9 @@
     ws.overlay_anchors = save.workspace.overlay_anchors ?? {};
     ws.unit_choices = save.workspace.unit_choices ?? {};
     ws.could_quiet = save.workspace.could_quiet ?? [];
+    const rawDrafts = [...(save.workspace.drafts ?? []), ...(save.workspace.unread?.drafts ?? [])] as Json[];
+    ws.drafts = draftsFrom(rawDrafts, MAKE_KINDS);
+    ws.making = null;
     ws.party = save.workspace.party ?? null;
     // What this app cannot read (a newer kind of bookmark, say) is carried forward in the save untouched and said,
     // never dropped silently and lost at the next autosave (launch review 3.6).
@@ -1031,6 +1048,7 @@
     const playRaw = save.workspace.playbook ?? u.playbook;
     unread = {
       ...(rawMarks.some((r) => !markIds.has(idOf(r))) ? { bookmarks: rawMarks.filter((r) => !markIds.has(idOf(r))) } : {}),
+      ...(rawDrafts.some((r) => !draftsFrom([r], MAKE_KINDS).length) ? { drafts: rawDrafts.filter((r) => !draftsFrom([r], MAKE_KINDS).length) } : {}),
       ...(rawLayouts.some((r) => !layoutIds.has(idOf(r))) ? { layouts: rawLayouts.filter((r) => !layoutIds.has(idOf(r))) } : {}),
       ...(playRaw && !ws.playbook.chapters.length && (playRaw as { chapters?: unknown[] }).chapters?.length ? { playbook: playRaw as unknown as Json } : {}),
     };
@@ -1051,7 +1069,7 @@
     else if (now !== null && made !== null && made > now) keptNote += ` It was made with a newer generator (epoch ${made}) than this build (epoch ${now}): reload for the newest build before changing it.`;
     if (!im.stack_matches) keptNote += " The physics loaded now differs from the physics it was kept with: results may differ.";
     if (im.state_hash !== save.state_hash) keptNote += " Its state differs from when it was kept.";
-    const notRead = (unread.bookmarks?.length ?? 0) + (unread.layouts?.length ?? 0) + (unread.playbook ? 1 : 0);
+    const notRead = (unread.bookmarks?.length ?? 0) + (unread.drafts?.length ?? 0) + (unread.layouts?.length ?? 0) + (unread.playbook ? 1 : 0);
     if (notRead) keptNote += ` ${notRead} kept ${notRead === 1 ? "thing this SSE4 cannot read is" : "things this SSE4 cannot read are"} carried forward untouched.`;
     // A bookmark from another version says which way it differs, in words (launch review 3.11).
     const markWhy = (unread.bookmarks ?? []).map(cardRefusal).find((x) => !!x);
@@ -1069,7 +1087,7 @@
   /** The workspace as the campaign file keeps it: the one list, so the autosave watches exactly what is saved. */
   function workspaceNow(): CampaignSave["workspace"] {
     void madeChanges;
-    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(ws.homes?.length ? { homes: ws.homes } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade() })) as CampaignSave["workspace"];
+    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], ...(ws.drafts?.length ? { drafts: ws.drafts } : {}), party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(ws.homes?.length ? { homes: ws.homes } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade() })) as CampaignSave["workspace"];
   }
   async function currentSave(): Promise<CampaignSave | null> {
     const s = session;
@@ -1082,7 +1100,7 @@
     return makeCampaignSave({
       campaign: { id: campaignId(), universe: ROOT, seed: universe.seed },
       ...(seats ? { seats } : {}),
-      title: base.title,
+      title: ownTitle,
       root: ROOT,
       made_by: { app: APP_VERSION, build: id.build, ...(id.epoch !== null ? { epoch: id.epoch } : {}) },
       state_hash: await s.stateHash(),
@@ -1141,7 +1159,7 @@
       tier: status.tier,
       state_hash: status.hash,
       stack_hash: status.stack,
-      campaign: { title: base.title, events: save ? savedEvents(save) : null, saved_at: savedAt },
+      campaign: { title: ownTitle, events: save ? savedEvents(save) : null, saved_at: savedAt },
       notes: [failure, keptNote, saveProblem].filter((x): x is string => !!x),
     };
   }
@@ -1890,7 +1908,7 @@
       s.resolvedSystem(v.system, at_s).then((r) => {
         if (g !== generation) return;
         if (!r.ok) return void (whatNote = `Could not read ${v.title} back: ${r.message}`);
-        const read0 = sceneFromResolved(r.result, v.title, at_s);
+        const read0 = sceneFromResolved(r.result, heldName(r.result.facts[v.system]) ?? v.title, at_s);
         // The Solar System's sheet marks a few values unverified: those bodies carry the mark on the GM's view.
         const marks = v.system === SOL ? solUnverified : null;
         const read = marks?.size ? { ...read0, subjects: read0.subjects.map((x) => (marks.has(x.address) ? { ...x, stamps: [...x.stamps, "unverified"] } : x)) } : read0;
@@ -1909,7 +1927,7 @@
       return;
     }
     // A now moved by a kept look-ahead can pass the fixture's ruler: the ruler grows to keep it in view.
-    const at = { ...base, now_yr: now, span_yr: [base.span_yr[0], Math.max(base.span_yr[1], now * 1.25)] as [number, number] };
+    const at = { ...base, title: ownTitle, now_yr: now, span_yr: [base.span_yr[0], Math.max(base.span_yr[1], now * 1.25)] as [number, number] };
     // Bodies pasted or added by hand into the campaign's own system live in the universe, not the fixture: they are read back from it
     // and set in beside the fixture's (a withdrawn one, by Undo or Cut, has left the read-back).
     const added = pastedSubjects(s, at);
@@ -1971,6 +1989,23 @@
   // The viewed system's real-sky anchor (its J2000.0 as a universe second).
   let viewAnchor = $state<bigint | null>(null);
   let viewingSpec = $state<SystemSpec | null>(null);
+  // A system renamed, or its renaming undone: the list of systems and the one in view go by its name now (ED15).
+  const systemsNamed = $derived(adoptedSystems.map((x) => `${x.system}=${JSON.stringify(typedName(ws.applied, x.system) ?? null)}`).join("\n"));
+  let namedBefore = "";
+  $effect(() => {
+    const now = systemsNamed;
+    const s = session;
+    if (!s || now === untrack(() => namedBefore)) return;
+    namedBefore = now;
+    if (!Object.keys(untrack(() => ws.applied)).some((k) => /\/sys:[^/]*#name(\.common)?$/.test(k))) return;
+    void s.listSystems().then((r) => {
+      if (!r.ok) return;
+      const titles = new Map(r.systems.map((x) => [x.system, listedTitle(x)]));
+      if (adoptedSystems.some((x) => (titles.get(x.system) ?? x.title) !== x.title)) adoptedSystems = adoptedSystems.map((x) => ({ ...x, title: titles.get(x.system) ?? x.title }));
+      const title = viewing && titles.get(viewing.system);
+      if (viewing && title && title !== viewing.title) viewing = { ...viewing, title };
+    });
+  });
   function showSystem(system: string) {
     const a = adoptedSystems.find((x) => x.system === system);
     ws.select(null);
@@ -2688,6 +2723,9 @@
     for (const h of handles) h.update(s);
   });
 
+  // Things made by hand (track MK): one desk for every kind in the table.
+  const making = new MakingDesk(() => session, ws, MAKE_KINDS);
+
   let undoNote = $state<string | null>(null);
   async function undo(back: boolean) {
     if (!session) return;
@@ -3104,6 +3142,7 @@
     fill: setFilled,
     perf: () => (perfOn = !perfOn),
     pictureNotes: () => setNotesAlways(!pictureNotes.always),
+    credit: (on) => setCredit(on ?? !credit.on),
     openViewMore: () => document.querySelector<HTMLButtonElement>("[data-view-controls] [data-view-more]")?.click(),
     sound: () => document.querySelector<HTMLButtonElement>(".sound .toggle")?.click(),
     help: (page) => openHelp(page ?? (reportsDot ? "report" : newsDot ? "new" : "start")),
@@ -3192,6 +3231,7 @@
       }),
     publishSend: (release) => publishSheet.send(release),
     publishRelease: () => publishSheet.release(),
+    making,
     scenarioOpen: (scenario) => (session ? (trying.open(session, scenario) ?? toScreen("scenarios")) : "Open a campaign first"),
     scenarioSet: (figure, value) => trying.set(figure, value),
     scenarioReset: (figure) => trying.reset(figure),
@@ -3239,7 +3279,7 @@
 
   /** The context every view is mounted with (and a postcard's still is drawn with). */
   function viewContext(params: Record<string, Json> = {}): ViewContext {
-    return { session: session!, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), goBeside: (c) => void seeCraft(c), putOnGround: (g) => void drive("add_construct", { at: g.world, lat: g.lat_deg, lon: g.lon_deg }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), openScenario: (scenario) => void drive("scenario_open", { scenario }), setScenario: (figure, value) => void drive("scenario_set", { figure, value }), resetScenario: (figure) => void drive("scenario_reset", figure ? { figure } : {}), flyScenario: async (on) => { const r = await drive(on ? "scenario_fly" : "scenario_unfly"); return r.status === "done" ? undefined : r.why; }, toEdit: () => void drive("desk", { desk: "build" }), pages: { screens: PAGE_SCREENS, open: (a) => fromStart(a) }, startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(oracHost ? { askOrac: (r: string) => void drive("agents", { orac: r }) } : {}), openHelp: (page) => void drive("help", { page }), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
+    return { session: session!, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), goBeside: (c) => void seeCraft(c), putOnGround: (g) => void drive("add_construct", { at: g.world, lat: g.lat_deg, lon: g.lon_deg }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), making: { desk: making, run: async (c, a) => { const r = await drive(c, a); return r.status === "done" ? undefined : r.why; } }, openScenario: (scenario) => void drive("scenario_open", { scenario }), setScenario: (figure, value) => void drive("scenario_set", { figure, value }), resetScenario: (figure) => void drive("scenario_reset", figure ? { figure } : {}), flyScenario: async (on) => { const r = await drive(on ? "scenario_fly" : "scenario_unfly"); return r.status === "done" ? undefined : r.why; }, toEdit: () => void drive("desk", { desk: "build" }), pages: { screens: PAGE_SCREENS, open: (a) => fromStart(a) }, startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(oracHost ? { askOrac: (r: string) => void drive("agents", { orac: r }) } : {}), openHelp: (page) => void drive("help", { page }), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
   }
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
     const h = m.module.mount(node, viewContext(m.params), shown);
@@ -3330,6 +3370,7 @@
     <!-- The top edge: the pointer there brings the bar back over the picture. -->
     <div class="fill-edge" aria-hidden="true" onpointerenter={() => (peek = true)}></div>
     {#if fillNote}<p class="fill-note" role="status" data-fill-note>The picture alone. F or Esc brings everything back; the bar is at the top edge.</p>{/if}
+    {#if credit.on}<OpeningLogo dark={ws.view?.style === "true" || (ws.view?.style === "wireframe" && ws.view.wire === "vector")} />{/if}
   {/if}
   <!-- svelte-ignore a11y_no_static_element_interactions (the pointer leaving the bar only hides it again in Fill the screen) -->
   <header class="bar" bind:this={barEl} onpointerleave={() => (peek = false)}>
@@ -3340,7 +3381,7 @@
       {place}
       {steps}
       title={scene.title}
-      baseTitle={base.title}
+      baseTitle={ownTitle}
       session={session ?? null}
       systemAddress={scene.system}
       subjects={scene.subjects}
@@ -3418,6 +3459,7 @@
           <button type="button" data-more-help onclick={() => ((moreOpen = false), void drive("help"))}>Help and what's new{#if newsDot || reportsDot}<span class="news-dot" aria-hidden="true" title="Something new"></span>{/if} <kbd>?</kbd></button>
           <button type="button" data-more-zoom onclick={() => ((moreOpen = false), void drive("journey"))} title="One continuous zoom from the cosmic web down to the place in front">Grand Zoom</button>
           <button type="button" data-more-picture-notes aria-pressed={pictureNotes.always} onclick={() => ((moreOpen = false), void drive("picture_notes"))} title="How each picture is drawn (scale, light, clock): open on every picture, or behind its About this picture press">Picture notes <small>{pictureNotes.always ? "always open" : "on press"}</small></button>
+          <button type="button" data-more-credit aria-pressed={credit.on} onclick={() => ((moreOpen = false), void drive("credit"))} title="A small starsystemx.com on saved pictures, and our logo for ten seconds when you fill the screen">Our credit <small>{credit.on ? "on" : "off"}</small></button>
           <button type="button" data-more-perf aria-pressed={perfOn} onclick={() => ((moreOpen = false), void drive("perf"))} title="Time every chunk of the app on this device, for the minimum spec">Performance readout <small>{perfOn ? "on" : "off"}</small></button>
         </div>
       {/if}
@@ -3839,6 +3881,9 @@
   .app[data-filled] > .status,
   .app[data-filled] :global([data-chart-overlay]),
   .app[data-filled] :global([data-words-line]),
+  .app[data-filled] :global([data-camera-bar]),
+  .app[data-filled] :global([data-picture-notes]),
+  .app[data-filled] :global([data-fill-hides]),
   .app[data-filled] :global(.area-card) {
     display: none;
   }

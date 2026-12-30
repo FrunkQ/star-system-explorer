@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| The ship's landing display (RG1), `renderer/src/landing-display.ts` (`landingFigures`, `landingAlarms`, `NEAR_LIMIT`, `FUEL_LOW`, `STOP_LOOK_S`) | Fuel left at a moment is the whole burn's fuel shared out by the thrust so far; the distance needed to stop is a straight fall braked at full thrust, with no help from the air; a warning begins at three quarters of a limit and at a tenth of the fuel | The kernel's telemetry gives thrust, height, speed, load and heat at each moment, not the fuel left, and the display must follow the film at any speed | The kernel's own mass at each moment of the descent, and its own braking solution from there | stand-in |

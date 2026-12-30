@@ -5,15 +5,19 @@ fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-fn contract_lines() -> Vec<String> {
-    let reqs: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(root().join("tests/contract/requests.json")).unwrap(),
-    )
-    .unwrap();
-    crate::contract::run(
-        &reqs,
-        &crate::contract::load_packs(&root().join("tests/fixtures/packs")),
-    )
+/// The core sequence's answers, worked out once for all the tests here.
+fn contract_lines() -> &'static [String] {
+    static KEPT: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    KEPT.get_or_init(|| {
+        let reqs: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(root().join("tests/contract/requests.json")).unwrap(),
+        )
+        .unwrap();
+        crate::contract::run(
+            &reqs,
+            &crate::contract::load_packs(&root().join("tests/fixtures/packs")),
+        )
+    })
 }
 
 /// Native half of the contract test. Set SSE_BLESS=1 to rewrite the golden.
@@ -177,12 +181,14 @@ fn contract_areas_match_their_goldens() {
     let gdir = root().join("tests/golden/areas");
     let bless = std::env::var("SSE_BLESS").is_ok();
     let mut names = Vec::new();
-    for (name, p) in area_files() {
-        let reqs = area_requests(&p);
-        let lines: Vec<String> = crate::contract::run(&reqs, &packs)
+    let ran = sse_each::each(area_files(), |(name, p)| {
+        let lines: Vec<String> = crate::contract::run(&area_requests(&p), &packs)
             .iter()
             .map(|l| crate::contract::mask_ops(l))
             .collect();
+        (name, lines)
+    });
+    for (name, lines) in ran {
         let path = gdir.join(format!("{name}.jsonl"));
         if bless {
             std::fs::create_dir_all(&gdir).unwrap();

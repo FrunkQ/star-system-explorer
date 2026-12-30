@@ -13,7 +13,7 @@
 // pictures are the tier knob (Light 3 rungs at quarter size, High 6 at half); a render scale below 1 draws the scene
 // smaller and enlarges it by Catmull-Rom (enlarge.ts) rather than the screen's bilinear; and at rest the finish keeps
 // the running mean of the jittered half-float scene (`accumulate`), so glare and exposure act on the averaged picture.
-import { AgXToneMapping, DataTexture, HalfFloatType, LinearMipmapLinearFilter, NeutralToneMapping, NoBlending, NoToneMapping, RenderTarget, RGBAFormat, LinearSRGBColorSpace, SRGBColorSpace, UnsignedByteType, Vector2, type Camera, type Object3D, type Scene } from "three";
+import { AgXToneMapping, DataTexture, HalfFloatType, LinearMipmapLinearFilter, NeutralToneMapping, NoBlending, NoToneMapping, RenderTarget, RGBAFormat, LinearSRGBColorSpace, SRGBColorSpace, UnsignedByteType, Vector2, Vector3, type Camera, type Object3D, type Scene } from "three";
 import { MeshBasicNodeMaterial, QuadMesh, RenderPipeline, type Node, type WebGPURenderer } from "three/webgpu";
 import { clamp, float, fract, log, max, min, mix, pow, renderOutput, screenCoordinate, screenUV, select, sin, smoothstep, sqrt, texture, uniform, vec3, vec4, dot, vec2 } from "three/tsl";
 import { GlareBlurNode } from "./glare-blur.ts";
@@ -28,6 +28,8 @@ export interface FinishFrame {
    * brightness where it is light alone (an air's limb), and empty space stays clear. Absent: opaque.
    */
   clear?: boolean;
+  /** With `clear`: the plain colour empty space is given instead, as the screen shows it (sRGB, 0 to 1), and the picture is opaque. */
+  behind?: readonly [number, number, number];
   /** Scales linear light before tone mapping: 1 shows a white surface in the star's daylight as white. */
   exposure: number;
   /**
@@ -160,7 +162,12 @@ export function startFinish(renderer: WebGPURenderer): Finish {
   const n = fract(sin(dot(screenCoordinate.xy, vec2(12.9898, 78.233))).mul(43758.5453));
   const uClear = uniform(0);
   const lit = shown.rgb.add(vec3(n.sub(0.5).div(255)));
-  pipe.outputNode = vec4(lit, mix(float(1), clamp(max(sharp.a, max(lit.r, max(lit.g, lit.b))), 0, 1), uClear));
+  const cover = clamp(max(sharp.a, max(lit.r, max(lit.g, lit.b))), 0, 1);
+  // A plain colour behind (US3): laid under the finished picture, so no tone map or glare moves it off the colour asked for.
+  const uBehind = uniform(new Vector3());
+  const uPlain = uniform(0);
+  // What is solid hides it; light alone (a star's glow, an air's limb) is screened over it, or it would ring itself with dark.
+  pipe.outputNode = vec4(lit.add(uBehind.mul(clamp(sharp.a, 0, 1).oneMinus()).mul(clamp(lit, 0, 1).oneMinus()).mul(uPlain)), mix(float(1), cover, uClear.mul(uPlain.oneMinus())));
 
   // The finish's own shaders built in the background: its passes drawn into a small picture of the canvas's kind (format,
   // samples, depth), so the same pipelines serve the canvas. Drawing on the canvas with one missing would clear it.
@@ -284,6 +291,8 @@ export function startFinish(renderer: WebGPURenderer): Finish {
       uExposure.value = f.exposure;
       uStretch.value = Math.max(0, f.stretch ?? 0);
       uClear.value = f.clear ? 1 : 0;
+      uPlain.value = f.clear && f.behind ? 1 : 0;
+      if (f.behind) uBehind.value.set(...f.behind);
       pipe.render();
       return true;
     },

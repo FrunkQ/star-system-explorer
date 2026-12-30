@@ -6,12 +6,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Session } from "../../packages/ui-contract/src/session.ts";
 import { gmSeat, sharedTableSeat, type Seat } from "../../packages/ui-contract/src/seat.ts";
-import { GM_PEER, GmHost, PlayerReplica, entryShown, memoryRoom, type LogEntry, type Manifest, type Wire } from "../../packages/ui-contract/src/p2p.ts";
+import { GM_PEER, GmHost, PlayerReplica, memoryRoom, type Manifest, type Wire } from "../../packages/ui-contract/src/p2p.ts";
+import { inStep } from "../../packages/ui-contract/test/in-step.ts";
 import { nodeKernel } from "../../packages/ui-contract/test/node-kernel.ts";
 
 const root = new URL("../../", import.meta.url);
 const text = (p: string) => readFileSync(new URL(p, root), "utf8");
-const packs = [JSON.parse(text("packs/base-physics/pack.json")), JSON.parse(text("packs/base-time/pack.json"))];
+const packs = [JSON.parse(text("packs/base-physics/pack.json")), JSON.parse(text("packs/base-time/pack.json")), JSON.parse(text("packages/shell/src/documents/kestrel.player-data.pack.json"))];
 const universe = { id: "kestrel", seed: "k" };
 const SECRET = "The duke is the smuggler";
 const CREW_ONLY = "Our hidden cache is on the third moon";
@@ -20,6 +21,11 @@ const vesh: Seat = { id: "vesh", label: "Vesh", audience: "vesh", authority: "pl
 // A role with full control: another GM screen. What it sees comes from its seat's authority, not from being the host.
 const coGm: Seat = { id: "second", label: "Second GM", audience: "gm", authority: "gm", may_send: ["set_value"], sealed: false };
 
+/** A message in plain text, its copies' packed parts too (canonical CBOR as hex: its texts are UTF-8 as they are). */
+function plainly(m: Wire): string {
+  return JSON.stringify(m, (_, v) => (typeof v === "string" && v.length > 16 && v.length % 2 === 0 && /^[0-9a-f]+$/.test(v) ? Buffer.from(v, "hex").toString("utf8") : v));
+}
+
 async function until(f: () => boolean, what: string, ms = 30000) {
   for (let i = 0; i < ms / 20; i++) {
     if (f()) return;
@@ -27,17 +33,6 @@ async function until(f: () => boolean, what: string, ms = 30000) {
   }
   assert.fail(`timed out waiting for ${what}`);
 }
-
-test("which log entries a seat is sent: notes by audience, everything else whole", () => {
-  const note = (audience: unknown): LogEntry => ({ seq: 1, event_id: "e", state_hash: "h", intent: { kind: "write", op: "add_note", ask: { address: "u:k", text: "t", audience } as never } });
-  assert.equal(entryShown(note("gm"), "crew"), false, "a GM note");
-  assert.equal(entryShown(note(undefined), "crew"), false, "a note with no audience is the GM's (the kernel's default)");
-  assert.equal(entryShown(note(["crew"]), "crew"), true);
-  assert.equal(entryShown(note(["crew"]), "vesh"), false, "another audience's note");
-  assert.equal(entryShown(note("everyone"), "vesh"), true);
-  assert.equal(entryShown(note("gm"), "gm"), true, "the GM sees all");
-  assert.equal(entryShown({ seq: 1, event_id: "e", state_hash: "h", intent: { kind: "write", op: "set_home", ask: { galaxy: "x" } as never } }, "crew"), true, "a change to the universe goes to all");
-});
 
 test("a GM note never reaches a player: not live, not on a late join, not on a resync; and the player stays in step", async () => {
   const ks: ReturnType<typeof nodeKernel>[] = [];
@@ -58,7 +53,7 @@ test("a GM note never reaches a player: not live, not on a late join, not on a r
       const hub = room.hub(id);
       const got: string[] = [];
       heard.set(id, got);
-      hub.onMessage((m: Wire) => got.push(JSON.stringify(m)));
+      hub.onMessage((m: Wire) => got.push(plainly(m)));
       const p = new PlayerReplica(hub, (m: Manifest) => {
         const k = kernel();
         const s = m.seats.find((x) => x.id === (m.you ?? "table")) ?? sharedTableSeat();
@@ -76,11 +71,10 @@ test("a GM note never reaches a player: not live, not on a late join, not on a r
     assert.ok((await gm.addNote({ address: SYS, text: SECRET, audience: "gm" })).ok);
     assert.ok((await gm.addNote({ address: SYS, text: CREW_ONLY, audience: ["crew"] })).ok);
     assert.ok((await gm.setHome("u:kestrel/cell:0.0.0/halo:0")).ok, "a change to the universe after them");
-    const h = await gm.stateHash();
-    await until(() => ship.status.state === "live" && (ship.status as { state_hash: string }).state_hash === h, "the crew in step");
-    await until(() => rival.status.state === "live" && (rival.status as { state_hash: string }).state_hash === h, "the rival in step");
+    await inStep(host, "ship", ship, "the crew in step");
+    await inStep(host, "rival", rival, "the rival in step");
 
-    // Live: neither GM note went out; the crew's own note reached the crew, never the rival.
+    // Live: no GM note went out; the crew's own note reached the crew, never the rival.
     const all = (id: string) => heard.get(id)!.join("\n");
     assert.ok(!all("ship").includes(SECRET) && !all("rival").includes(SECRET), "a GM note in a live event");
     assert.ok(all("ship").includes(CREW_ONLY), "the crew's note reaches the crew");
@@ -109,7 +103,7 @@ test("a GM note never reaches a player: not live, not on a late join, not on a r
     assert.deepEqual(man.manifest.seats.map((s) => s.id), ["table"], "a screen is told only its own seat");
     assert.equal(man.manifest.you, "table");
 
-    // A resync (a snapshot asked for) gives the same withheld log.
+    // A resync (a snapshot asked for) gives the same copy.
     const before = heard.get("rival")!.length;
     rival.join({ id: "scr-rival", name: "rival", role: "vesh" }, host.seatKey("vesh"));
     await until(() => heard.get("rival")!.length > before, "the resync answered");

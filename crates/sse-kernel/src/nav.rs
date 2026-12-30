@@ -179,13 +179,23 @@ fn from_system(
                 motion: None,
             })
         })
+        .collect::<Vec<NavBody>>();
+    // A world with no orbit to fly to (one whose figures are not known here) still goes by its name.
+    let unplaced = view
+        .iter()
+        .filter(|v| !bodies.iter().any(|b| b.address == v.address.to_string()))
+        .filter_map(|v| Some((v.address.to_string(), v.text("name")?.to_string())))
         .collect();
     let now_s = crate::adopt::present_of(&spec) as f64;
     let t_read = (w.at_s != i64::MAX).then_some(w.at_s as f64);
     let mut sys = NavSystem {
         name: spec.name.clone(),
         star_name: star
-            .and_then(|v| v.text("name").or_else(|| v.text("v3.name")))
+            .and_then(|v| {
+                v.text("name.common")
+                    .or_else(|| v.text("name"))
+                    .or_else(|| v.text("v3.name"))
+            })
             .filter(|n| *n != spec.name)
             .map(str::to_string),
         star_mass_msun: spec.star_mass,
@@ -203,7 +213,7 @@ fn from_system(
             })
             .collect(),
         structures: vec![],
-        system_names: Default::default(),
+        system_names: unplaced,
         moons: None,
     };
     one_ephemeris(&mut sys, &w.facts, system, Some(seed));

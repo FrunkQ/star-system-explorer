@@ -87,6 +87,11 @@ try {
     const app = page.locator(".app");
     await page.locator("body").press("f");
     await page.waitForSelector(".app[data-filled]");
+    // Our logo opens it (US1): there at first, gone by itself after ten seconds and a fade, never in the way of a press.
+    const logo = page.locator("[data-opening-logo]");
+    assert.ok(await logo.isVisible(), "our logo opens the filled screen");
+    assert.equal(await logo.evaluate((e) => getComputedStyle(e).pointerEvents), "none");
+    await shot("4-logo");
     assert.ok(!(await page.locator("[data-campaign-clock]").isVisible()), "no clock");
     assert.ok(!(await page.locator(".viewbar").isVisible()), "no view controls");
     await page.mouse.move(700, 400);
@@ -96,6 +101,7 @@ try {
     const pic = await page.locator(".area-chart").boundingBox();
     const winH = await page.evaluate(() => window.innerHeight);
     assert.ok(pic && pic.y <= 1 && pic.height >= winH - 10, `the picture fills the window (${winH} px): ${JSON.stringify(pic)}`);
+    await logo.waitFor({ state: "detached", timeout: 20000 });
     await shot("4-filled");
     await page.mouse.move(700, 2);
     await page.waitForSelector(".app[data-peek]");

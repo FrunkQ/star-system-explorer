@@ -450,9 +450,8 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
             ));
         }
         // A valley under a lake or a sea is no place for a wall.
-        let dry = |s: &&sse_surface::atlas::valleys::Step| {
-            sv.atlas.lake_level_at(s.at).is_none_or(|l| s.floor_m >= l)
-        };
+        let dry =
+            |s: &&sse_surface::atlas::valleys::Step| sv.atlas.lake_over(s.at, s.floor_m).is_none();
         for s in steps.iter().filter(dry).take(LOOKED_AT) {
             if dams.len() >= a.most.min(MOST) {
                 break;

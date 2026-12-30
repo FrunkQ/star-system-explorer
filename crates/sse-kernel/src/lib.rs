@@ -62,6 +62,9 @@ pub mod contract;
 mod conventions;
 #[cfg(test)]
 mod conventions_tests;
+mod copy;
+#[cfg(test)]
+mod copy_tests;
 mod cosmos;
 mod dams;
 mod descent;
@@ -73,6 +76,9 @@ mod dust;
 mod dust_tests;
 #[cfg(test)]
 mod eclipse_tests;
+mod edit_date;
+#[cfg(test)]
+mod edit_date_tests;
 #[cfg(test)]
 mod faces_tests;
 #[cfg(test)]
@@ -405,6 +411,11 @@ struct Universe {
     /// pack's recorded flights), and every log solved once per system. A
     /// cache only; dropped with the universe; never hashed.
     flights: flights::Drawn,
+    /// SV8: what this universe is a copy of, on a player's screen: how each
+    /// thing they have been told of is shown. None on the GM's machine.
+    copy: Option<copy::Held>,
+    /// SV8: the copies last made of it for each audience, by their hashes.
+    made: copy::Made,
 }
 
 impl Universe {
@@ -1080,7 +1091,7 @@ pub fn error_kind(code: &str) -> &'static str {
         "missing_input" | "dimension" | "empty_batch" | "exclusive_tag" | "mixed_batch"
         | "not_a_giant" => "bad_argument",
         "already_adopted" | "already_imported" | "already_made" | "not_from_a_sheet" | "taken"
-        | "grown_from_star" => "conflict",
+        | "grown_from_star" | "is_a_copy" | "copy_behind" | "copy_differs" => "conflict",
         "not_started_here" | "not_enough" | "rules" | "capture_apart" | "voyage_too_far"
         | "program_limit" | "not_permitted" | "cannot_fly" | "too_many_tiles"
         | "nothing_to_fix" | "out_of_range" => "refused",
@@ -1937,7 +1948,10 @@ impl Kernel {
         // An imported save brings events this kernel did not write: the
         // gate holds the kernel's own writes, so it skips an import.
         #[cfg(debug_assertions)]
-        let gate = !matches!(req, Request::ImportChronicle { .. });
+        let gate = !matches!(
+            req,
+            Request::ImportChronicle { .. } | Request::TakeCopy { .. }
+        );
         #[cfg(debug_assertions)]
         let before = self.event_counts();
         let asked = req.op();
@@ -2101,6 +2115,12 @@ impl Kernel {
                         format!("{} is not a write an intent can carry", d.op),
                     ));
                 }
+                // What a person typed stands (ED16); a `write` keeps the date it names.
+                let req = if matches!(k.doc.kind.as_str(), "set_value" | "set_values") {
+                    self.dated_to_hold(req)
+                } else {
+                    req
+                };
                 let r = self.dispatch(req)?;
                 (
                     "kernel".into(),
@@ -3607,10 +3627,35 @@ impl Kernel {
         at_s: i64,
         observe: Option<serde_json::Value>,
     ) -> Result<Response, Response> {
+        let scene = self.scene_with(audience, scope, data_view, at_s, observe, None)?;
+        Ok(Response::Scene {
+            scene_hash: scene.hash().hex(),
+            scene: serde_json::to_value(&scene).expect("scenes are plain data"),
+        })
+    }
+
+    /// The scene `scene_op` answers with. With `sets`, what the campaign's own
+    /// chains set is already worked out: for a scene of the whole universe
+    /// that is to have every system's.
+    pub(crate) fn scene_with(
+        &mut self,
+        audience: String,
+        scope: String,
+        data_view: Option<String>,
+        at_s: i64,
+        observe: Option<serde_json::Value>,
+        sets: Option<world_chains::Sets>,
+    ) -> Result<sse_observe::scene::Scene, Response> {
         let scope: Address = scope
             .parse()
             .map_err(|e| err("bad_address", format!("{e}")))?;
-        let sets = self.sets_around(&scope, at_s)?;
+        if let Some(scene) = self.scene_of_copy(audience.clone(), &scope, at_s) {
+            return Ok(scene);
+        }
+        let sets = match sets {
+            Some(s) => s,
+            None => self.sets_around(&scope, at_s)?,
+        };
         let draft = match observe {
             None => None,
             Some(v) => Some(
@@ -3632,7 +3677,24 @@ impl Kernel {
             .universe
             .as_ref()
             .ok_or_else(|| err("no_universe", "open a universe first"))?;
-        let mut state = u.chronicle.state_at(UniverseTime::seconds(at_s));
+        // What players know is what they know now: news dated later than the
+        // campaign's own now has not reached them, whatever date is asked.
+        let now = (audience != sse_observe::scene::GM && at_s == i64::MAX)
+            .then(|| orbits::campaign_now(&u.chronicle, &u.root).0)
+            .flatten();
+        let to_come = |e: &&Event| {
+            now.is_some_and(|n| {
+                e.body.activated_at > e.body.occurred_at
+                    && e.body.activated_at > UniverseTime::seconds(n)
+            })
+        };
+        let mut state = sse_chronicle::fold(
+            u.chronicle
+                .events()
+                .iter()
+                .filter(|e| e.body.kind != sse_chronicle::kinds::OBSERVE_GRANT || !to_come(e)),
+            UniverseTime::seconds(at_s),
+        );
         // Paste support: withdrawn subjects are not in the scene.
         withdraw::drop_withdrawn(&mut state.facts);
         world_chains::lay_over(&mut state.facts, &sets);
@@ -3684,7 +3746,10 @@ impl Kernel {
             .unwrap_or_default();
         let views = setup.views_by_id();
         let disclosure = with_record(&setup.disclosure, &self.observe.record);
-        let notes = sse_record::notes_at(u.record.events(), UniverseTime::seconds(at_s));
+        let notes = sse_record::notes_at(
+            u.record.events().iter().filter(|e| !to_come(e)),
+            UniverseTime::seconds(at_s),
+        );
         // Kept values and actors live in the record; the GM machine
         // folds them in here and filters them like any fact.
         for (a, f) in u.record.state_at(UniverseTime::seconds(at_s)).facts {
@@ -3700,12 +3765,8 @@ impl Kernel {
             campaign: &setup.campaign,
             notes: &notes,
         };
-        let scene = sse_observe::build_scene_through(&inp, &audience, &scope, data_view.as_deref())
-            .map_err(|e| err("bad_data_view", e))?;
-        Ok(Response::Scene {
-            scene_hash: scene.hash().hex(),
-            scene: serde_json::to_value(&scene).expect("scenes are plain data"),
-        })
+        sse_observe::build_scene_through(&inp, &audience, &scope, data_view.as_deref())
+            .map_err(|e| err("bad_data_view", e))
     }
 
     /// CT3: what the campaign's own chains set in the system `scope` is in.

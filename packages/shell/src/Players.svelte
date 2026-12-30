@@ -20,7 +20,7 @@
   import { lastOf, DEFAULT_VIEW, seatLevel, type SeatFill, type ViewChoice } from "../../ui-contract/src/index.ts";
   import { screenJourney, travelKey } from "../../ui-contract/src/index.ts";
   import { controlSetOf, kitScreen, resolveKit, reroot, SAMPLE_UNIVERSE, screenFor, situationOf, sentPart, withSentPart, DEFAULT_FREEDOM, FREEDOM_WORDS } from "../../ui-contract/src/index.ts";
-  import { sayNumber, checkPlayerScene, checkScreen, screenKey, enterFacts, gmSeat, markerFor, observeOf, playerSubjectOf, subjectName, type AuthoredFacts, type CheckedScreen, type PlayerScene, type ScreenDoc, type Vocab, type ViewSession } from "../../ui-contract/src/index.ts";
+  import { sayNumber, checkPlayerScene, checkScreen, screenKey, landingViewKey, enterFacts, gmSeat, markerFor, observeOf, playerSubjectOf, subjectName, type AuthoredFacts, type CheckedScreen, type PlayerScene, type ScreenDoc, type Vocab, type ViewSession } from "../../ui-contract/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
   import { PlayerReplica, SealedReplica, audienceOf, broadcastHub, relayHub, sharedTableSeat, type Hub, type OwnRequest, type ReplicaStatus, type Shown, type HeldGround } from "../../ui-contract/src/index.ts";
   import { APP_VERSION } from "./share.svelte.ts";
@@ -287,10 +287,38 @@
     }
   })();
   const screenName = (new URLSearchParams(location.search).get("name") ?? "").slice(0, 40) || `Screen ${screenId.slice(4).toUpperCase()}`;
+  // Where this screen sees a landing from (RG1): its own choice, kept for this display, or `?landing=screen` in a clean
+  // output's link, which has no controls. On Watch the game master has the screen, and their view wins.
+  const landingAsked = new URLSearchParams(location.search).get("landing");
+  const landingKept = () => landingViewKey(location.search, screenId);
+  let landingPick = $state<string | null>(landingAsked ?? readLandingPick());
+  function readLandingPick(): string | null {
+    try {
+      return localStorage.getItem(landingKept());
+    } catch {
+      return null;
+    }
+  }
+  const landingView = {
+    get: () => (readOnly && !clean ? null : landingPick),
+    ...(clean
+      ? {}
+      : {
+          set: (v: string | null) => {
+            landingPick = v;
+            try {
+              if (v) localStorage.setItem(landingKept(), v);
+              else localStorage.removeItem(landingKept());
+            } catch {
+              /* a private window: it lasts this visit */
+            }
+          },
+        }),
+  };
   // A window the GM opened on one of their own displays (PB9) says so: the board marks it "this computer".
   const hello = { id: screenId, name: screenName, role: seatId, ...(new URLSearchParams(location.search).get("clean") === "1" ? { output: true } : {}), ...(new URLSearchParams(location.search).get("local") === "1" ? { local: true } : {}) };
   // What this screen is shown: its own line if the GM gave it one, else its seat's, else the table's.
-  const shownFor = (r: PlayerReplica) => r.shownFor(seatId, screenId);
+  const shownFor = (r: PlayerReplica) => r.shown();
   if (isSealed) {
     const id = `player-${Math.random().toString(36).slice(2, 10)}`;
     void roomHub(id).then((hub) => {
@@ -643,7 +671,7 @@
     <SeatFrame at={level} names={levelNames} {standBy} {fill} words={screenDoc?.label ?? ""} kicker="{screenDoc?.label ?? "…"}{screenDoc?.data_view ? ` · seen through ${screenDoc.data_view}` : ""} · audience {scene?.audience ?? "…"}" {freedom} {choice} onchoice={(c) => (seatView = c)} date={clockWords} notes={steeredNotes}>
       {#snippet lead()}{#if brand}<span class="brand" data-brand>{#if brand.logo}<img src={brand.logo} alt="" />{/if}{brand.name}</span>{/if}{/snippet}
       {#snippet ship()}
-        {#if party}<button type="button" class="ship" aria-expanded={partyOpen} onclick={() => (partyOpen = !partyOpen)} data-party-ship={party.ship} data-party-at={party.at} title={party.voyage ? `Last voyage: ${placeName(party.voyage.from)} to ${placeName(party.voyage.to)}, ${dayWords(party.voyage.days)}` : undefined}>Aboard <strong>{party.name}</strong>, {!party.at && party.flight ? `on its way to ${placeName(party.flight.stops[party.flight.stops.length - 1] ?? "")}` : party.at === scopeNow() ? "in this system" : `at ${placeName(party.at)}`}</button>{/if}
+        {#if party}<button type="button" class="ship" aria-expanded={partyOpen} onclick={() => (partyOpen = !partyOpen)} data-party-ship={party.ship} data-party-at={party.at} title={party.voyage ? `Last voyage: ${placeName(party.voyage.from)} to ${placeName(party.voyage.to)}, ${dayWords(party.voyage.days)}` : undefined}>Aboard <strong>{party.name}</strong>{!party.at && party.flight ? `, on its way to ${placeName(party.flight.stops[party.flight.stops.length - 1] ?? "")}` : !party.at ? "" : party.at === scopeNow() ? ", in this system" : `, at ${placeName(party.at)}`}</button>{/if}
         <!-- The party's ship card (track MC, MC8): what the table knows of it, opened from the line above. -->
         {#if party && partyOpen}<div class="party-pop" use:opensFrom={() => document.querySelector("header [data-party-ship]")}><PartyShipCard session={cardSession} {party} tick={stateHash} onask={joined && link.state === "live" ? askGmFor : undefined} /></div>{/if}
       {/snippet}
@@ -743,7 +771,7 @@
   {:else}
     <div class="tube" use:curvedGlass={{ strength: glass, presses: true }}>
     {#key vocabId}
-      <main class="grid" use:deliver={arrival} out:deliverOut|global={powerOff()} class:read-only={readOnly} data-read-only={readOnly ? "" : undefined} data-freedom={freedom}><ScreenRuntime screen={checked.screen} {scene} {vocab} {mark} {live} landing={landingNow} picture={seatSystem ? () => seatSystem.picture : undefined} {ground} shown={shownNow} {controlSet} still={clean} {freedom} {places} {...bare ? {} : { frame: (f: SeatFill | null) => (fill = f), ownView: () => seatView, panel: panelHead, ...(canAsk ? { foot: askGm } : {}) }} bind:panelOpen bind:selection /></main>
+      <main class="grid" use:deliver={arrival} out:deliverOut|global={powerOff()} class:read-only={readOnly} data-read-only={readOnly ? "" : undefined} data-freedom={freedom}><ScreenRuntime screen={checked.screen} {scene} {vocab} {mark} {live} landing={landingNow} {landingView} picture={seatSystem ? () => seatSystem.picture : undefined} {ground} shown={shownNow} {controlSet} still={clean} {freedom} {places} {...bare ? {} : { frame: (f: SeatFill | null) => (fill = f), ownView: () => seatView, panel: panelHead, ...(canAsk ? { foot: askGm } : {}) }} bind:panelOpen bind:selection /></main>
       {#if bare}{@render steeredNotes()}{/if}
     {/key}
     </div>

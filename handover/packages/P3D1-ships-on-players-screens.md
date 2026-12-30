@@ -95,8 +95,8 @@ Traveller pack's own hash, as its data views say more now (0.1.1).
 
 - **Next: sealed seats.** They have no kernel, so they keep the plain picture. They are the seats where secrets matter most: the GM's machine
   would have to send each what it may draw.
-- Ordinary player screens replay the campaign's record, so what is hidden there is hidden, not secret (as before). Nothing drawn or asked for
-  reads past the audience.
+- Ordinary player screens replayed the campaign's record, so what was hidden there was hidden, not secret. Since SV8
+  (`SV8-players-copy.md`) they hold only what their audience has been told.
 - Only the table as a whole can be shown or not shown a ship from the screens today: the Known to list has no row for a role made on the
   Switchboard, and the role's Discoveries list worlds of the opening system only. The kernel answers each role; the tests set it there.
 - A thing's address counts what was put at a world before it (`ship:2`). It is in a player's data, not on the screen.

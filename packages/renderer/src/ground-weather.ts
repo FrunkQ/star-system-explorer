@@ -4,7 +4,7 @@
 // run on. No drop is simulated: how fast, how thick, how slanted and how high it splashes is the kernel's, where each
 // streak is drawn is the shader's.
 import type { FlashAsk, PlaceWeather } from "../../ui-contract/src/index.ts";
-import { meanG, skyOnGround, sunThrough, type GroundAir } from "./ground-air.ts";
+import { meanG, scatterAlong, skyOnGround, sunThrough, type GroundAir } from "./ground-air.ts";
 import type { CloudDecks } from "./cloud-cover.ts";
 import { patchAt, patchMean, type CloudPatch, type Shower, type SiteCloud } from "./ground-cloud-patch.ts";
 
@@ -299,8 +299,11 @@ export function deckMeter(ga: GroundAir, w: GroundWeather | null, sun: readonly 
     const dz = d[2]!;
     // From above it, only as high as the deck's own horizon: over that is clear sky.
     if (dz < 0) {
-      const { len } = shellPath(eye_z, dz, deck.base_m, deck.top_m, ga.radius_m);
-      return { hides: eye_z <= deck.top_m || len > 0 ? hides(risen, dz) : 0, L: top(len / Math.max(1, deck.top_m - deck.base_m)) / WHITE_GIVEN };
+      const { from, len } = shellPath(eye_z, dz, deck.base_m, deck.top_m, ga.radius_m);
+      const [haze, lets] = [[0, 0, 0], [1, 1, 1]];
+      // And the air between: at the horizon it is most of what is seen.
+      if (eye_z > deck.top_m) scatterAlong(ga, eye_z, d, sun, from, haze, 8, lets);
+      return { hides: eye_z <= deck.top_m || len > 0 ? hides(risen, dz) : 0, L: (top(len / Math.max(1, deck.top_m - deck.base_m)) / WHITE_GIVEN) * lets[1]! + haze[1]! };
     }
     // Three times as bright overhead as at the horizon (Moon and Spencer 1942).
     const i = Math.round(Math.sqrt(Math.min(1, dz)) * (UNDER_N - 1)) * 3 + 1;
@@ -318,8 +321,8 @@ export function deckMeter(ga: GroundAir, w: GroundWeather | null, sun: readonly 
       const reach = Math.max(0, deck.base_m - z) / up;
       const [cx, cy] = [x + sun[0]! * reach, y + sun[1]! * reach];
       const [cover, depth] = deck.patch ? patchAt(deck.patch, cx, cy) : [deck.cover, deck.optical_depth];
-      const e = 1 + DECK_EDGE - cover * (1 + 2 * DECK_EDGE);
-      const cloud = smooth(e - DECK_EDGE, e + DECK_EDGE, patternAt(cx * per + du, cy * per + dv));
+      const { from, to } = lumpEdge(cover);
+      const cloud = smooth(from, to, patternAt(cx * per + du, cy * per + dv));
       return (1 - cloud * under(z) * (1 - Math.exp(-depth / up))) / opened;
     },
     sky: (clear, z) => (clear + (day * air.ground[1] - clear) * deck.cover * under(z)) / opened,
@@ -393,6 +396,38 @@ export const DECK_N = 256;
 const DECK_REPEATS = 14;
 /** How soft a cloud's edge is, as a share of the pattern's range. */
 export const DECK_EDGE = 0.14;
+/**
+ * Between which two levels of the pattern a lump's edge runs, for a share of cloud: every level is as common as any
+ * other, so an edge centred on `1 - share` and no wider than there is room for covers just that share. (A fixed width
+ * drew 10% as 2% and 90% as 98%.) The hair over keeps no cloud and whole cover exact. gpu-weather.ts does the same sum.
+ */
+export function lumpEdge(share: number): { from: number; to: number } {
+  const half = Math.max(LUMP_HAIR, Math.min(DECK_EDGE, share, 1 - share));
+  const middle = 1 - share + 2 * LUMP_HAIR * (0.5 - share);
+  return { from: middle - half, to: middle + half };
+}
+export const LUMP_HAIR = 0.002;
+
+/** Lower than this (sine of the height above level) the sky is haze and far cloud, not what stands over a person. */
+const OVERHEAD_FROM = 0.17;
+/**
+ * The share of the sky over the site that the deck drawn covers, 0 to 1: looks spread evenly over the dome, each read
+ * where it meets the deck's base. The kernel's share is the mean of a weather cell far wider than the sky one place
+ * sees, so a place in a half-covered cell mostly stands under a bank or under a gap.
+ */
+export function cloudOverhead(w: GroundWeather | null): number {
+  const d = w?.deck;
+  if (!d) return 0;
+  if (!d.patch) return d.cover;
+  const [rings, looks] = [12, 16];
+  let sum = 0;
+  for (let i = 0; i < rings; i++) {
+    const up = OVERHEAD_FROM + ((i + 0.5) / rings) * (1 - OVERHEAD_FROM);
+    const out = (Math.max(1, d.lift_m) * Math.sqrt(1 - up * up)) / up;
+    for (let j = 0; j < looks; j++) sum += patchAt(d.patch, out * Math.cos((2 * Math.PI * (j + 0.5)) / looks), out * Math.sin((2 * Math.PI * (j + 0.5)) / looks))[0];
+  }
+  return sum / (rings * looks);
+}
 /** Pattern repeats a metre for a deck. */
 export const deckRepeats = (d: Pick<CloudDeck, "base_m" | "top_m">): number => 1 / (DECK_REPEATS * Math.max(200, d.top_m - d.base_m));
 /** How far the wind has carried a pattern of `per` repeats a metre by a time, in repeats, 0 to 1 each way. */

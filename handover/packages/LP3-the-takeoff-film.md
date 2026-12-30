@@ -32,6 +32,16 @@
 - Two plates of the mount shared one top plane and flickered. `launch-pad.test.ts` now looks for that in every pad.
 - The camera on the hull rode on the side facing the ground and showed the Earth over the sky. It rides on the other side.
 - The film script stands the pad at Launch Complex 39A, 28.6084 N 80.6043 W, at 17:00 UTC on a dry day it looks for.
+- The Cape has had a forest since RN1 (29 Dec 2026), and it grew up to the mount and hid the rocket. One rule now keeps woods
+  off everything built and every landing place (`clearedTo`, `clearing` in `ground-built.ts`; fudge LP2-cleared), on any
+  world with plants: a thing's own ground and three of its heights, one height for a craft in the wild or a landing deck (Alex wants the
+  jungle close round its pad, 25 Dec 2026). It replaces a
+  fixed 9 m round a landing. Grass and stones may still lie there. The camera 3.5 km off stands on a mast over the tops.
+- The second look (RTX 4070, 30 Dec 2026) found red stripes at the arms' ends: rails and end block shared a plane. The check in
+  `launch-pad.test.ts` now asks every face of every pad. It also found dashed pale lines over the lawn: pinholes where two
+  of the ground's levels meet (`gpu-ground.ts`, one cell of the coarser now runs on under the finer's rim).
+- The flame tears before it ends only if the jets lying over one another count as one; a puff's lumps must be gone before the
+  square it is drawn on ends, or the smoke has straight edges.
 
 ## Not done
 

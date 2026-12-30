@@ -54,6 +54,8 @@ export interface AppliedEdit {
   event_id: string;
   /** Made in one deed with the entry before it: Undo and Redo take the two together. */
   joined?: true;
+  /** When it was dated, where that is not the time in view: taking it back is dated no earlier, or it would still stand. */
+  at_yr?: number;
 }
 
 /** Shared, reactive state of one workspace: what is selected, what time it is, what mode. */
@@ -75,6 +77,10 @@ export interface Workspace {
   setParty?(p: import("./party.ts").PartyShip | null): void;
   /** "Could be…" suggestions the GM asked to stop, as "address#record" (ED10); kept with the campaign. */
   could_quiet?: string[];
+  /** Things being made or changed by hand, not saved yet (making.ts); kept with the campaign, never sent. */
+  drafts?: import("./making.ts").Draft[];
+  /** The draft in front, by its key, and the part open in it. */
+  making?: { draft: string; part: string | null } | null;
   /** The readings chosen by pressing a unit (figures.ts `withChoice`), per kind and scale class; kept with the campaign. */
   unit_choices?: import("./figures.ts").UnitChoices;
   /** Keep a reading for a kind and what it is about (null puts the scheme's back). */
@@ -204,6 +210,8 @@ export interface Workspace {
   applied: Record<string, { value: Json; display: string; event_id: string }>;
   /** Bumped whenever an intent is applied, so views can refresh history. */
   revision: number;
+  /** Set by the shell: a move of the revision held back for a run of writes is made now (a person's own edit, ED16). */
+  reviseNow?(): void;
   /** Edits that can be undone, newest last; undone edits that can be redone. */
   undo: AppliedEdit[];
   redo: AppliedEdit[];
@@ -278,6 +286,8 @@ export interface ViewContext {
   openHelp?(page: import("./screen-commands.ts").HelpPage): void;
   /** A view adopted systems into the campaign (e.g. "Grow a system here"): the shell puts them on its list so they open like any other. */
   adopted?(systems: readonly { system: string; title: string }[], note: string, state_hash: string): void;
+  /** Making and editing by hand (track MK): the drafts, and the one door that changes them; why not, in words. */
+  making?: { desk: import("./making-desk.ts").MakingDesk; run(command: string, args?: Record<string, Json>): Promise<string | undefined> };
   /** MS2: try a figure of the scenario in front, or put it back (the `scenario_set` and `scenario_reset` commands). */
   openScenario?(scenario: string): void;
   setScenario?(figure: string, value: number): void;
@@ -348,6 +358,8 @@ export interface PlayerContext {
   mark?(subject: import("./player-scene.ts").PlayerSubject): Mark;
   /** The landing the table is watching now (landing.ts `LandingShow`, as the GM sent it), or null. Read it in an effect: it changes. */
   landing?(): import("./landing.ts").LandingShow | null;
+  /** Where this screen sees a landing from, when that is its own and not the game master's; null to go with the game master. */
+  landing_view?: { get(): string | null; set?(v: string | null): void };
   /**
    * The system this screen is at, set out for the picture the game master's chart draws (system-chart SystemPicture):
    * what this seat's own kernel answers for its own audience, at the campaign's date. Null while it is being read.

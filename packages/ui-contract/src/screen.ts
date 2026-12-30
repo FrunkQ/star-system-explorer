@@ -89,6 +89,8 @@ export interface RailEntry {
    * nowhere. Absent: always shown.
    */
   needs?: string[];
+  /** The desks where the thing it needs can be made on the screen itself, so it shows there without it. */
+  made_on?: Desk[];
   /** The desks the entry is listed on (three desks design section 5); left out: all three. */
   desks?: Desk[];
   /**
@@ -118,7 +120,7 @@ function checkRail(rail: unknown): string[] {
     if (typeof r.label !== "string" || !r.label.trim()) errors.push("rail: an entry needs a label");
     if (typeof r.order !== "number" || !Number.isFinite(r.order)) errors.push("rail: an entry needs a numeric order");
     if (r.needs !== undefined && !(Array.isArray(r.needs) && r.needs.every((n) => typeof n === "string" && n))) errors.push("rail: needs must be a list of pack keys");
-    errors.push(...checkDesks(r.desks, `rail ${String(r.scale)}`));
+    errors.push(...checkDesks(r.desks, `rail ${String(r.scale)}`), ...checkDesks(r.made_on, `rail ${String(r.scale)}: made_on`));
     if (r.level !== undefined && !((r.level === "local" && r.scale === "galaxy") || (r.level === "ground" && r.scale === "world"))) errors.push(`rail: level ${String(r.level)} is not a level of scale ${String(r.scale)}`);
     if (seen.has(r.scale)) errors.push(`rail: scale ${r.scale} is listed twice`);
     seen.add(r.scale);
@@ -129,11 +131,11 @@ function checkRail(rail: unknown): string[] {
 /**
  * The rail at one scale, from the screens' own entries: grouped in the fixed group order, ordered within each group.
  * Screens are given as id → document; a screen without an entry for the scale is not on it, nor one whose entry
- * `needs` something `has` says the stack lacks. Given a desk, an entry not listed on that desk is left out too.
+ * `needs` something `has` says the stack lacks, unless it can be made there (`made_on`). Given a desk, an entry not listed on that desk is left out too.
  */
 export function railOf(screens: Readonly<Record<string, Pick<ScreenDoc, "rail">>>, scale: RailScale, has: (need: string) => boolean = () => true, desk?: Desk): { group: RailGroup; words: string; lines: RailLine[] }[] {
   const lines: RailLine[] = [];
-  for (const [screen, doc] of Object.entries(screens)) for (const r of doc.rail ?? []) if (r.scale === scale && (r.needs ?? []).every(has) && (!desk || shows(r, desk))) lines.push({ ...r, screen });
+  for (const [screen, doc] of Object.entries(screens)) for (const r of doc.rail ?? []) if (r.scale === scale && ((r.needs ?? []).every(has) || (!!desk && !!r.made_on?.includes(desk))) && (!desk || shows(r, desk))) lines.push({ ...r, screen });
   return RAIL_GROUPS.map((group) => ({
     group,
     words: RAIL_GROUP_WORDS[group],

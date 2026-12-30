@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| OC3 liquid expansion (`packs/base-physics/formulas/ocean.json` `sse.ocean.round_current` `expansion` 1.7e-4 per K) | Every sea swells with warmth as sea water near 10 °C does, and only warmth makes its layers: no salt | The sheet holds no thermal expansion for its liquids. Liquid methane swells ten or more times as much (from memory, not looked up), so a methane sea is really more strongly layered than drawn; fresh melt under polar ice, which layers a cold sea, is left out | Each liquid’s expansion on the master data sheet, and salt carried by the sea | open, 30 Dec 2026 |

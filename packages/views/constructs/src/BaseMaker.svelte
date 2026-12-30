@@ -7,13 +7,13 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { CANS_MOST, buildOfPlan, craterNear, digReach, makeBase, makeFloating, makeOrbital, makeRock, linksOf, shipsFuelled, groundReach, restyled, stationPackData, type BasePlan, type BuildRecipe, type Bowl, type MadeBase, type MadeOrbital } from "../../../renderer/src/index.ts";
+  import { CANS_MOST, craterNear, digsOf, digReach, makeBase, makeFloating, makeOrbital, makeRock, linksOf, shipsFuelled, groundReach, restyled, stationPackData, waresOf, type BasePlan, type BuildRecipe, type Bowl, type MadeBase, type MadeOrbital } from "../../../renderer/src/index.ts";
   import { baseOrders, findSite, packDesigns, placeWords, putConstructs, readBaseSpot, readPartsFile, say, sayNumber, shapeOf, spotBeside, systemOfPlace, type AloftAir, type AloftSpot, type BaseDesignRules, type BaseOrderRow, type BaseSite, type BaseSpot, type ConstructPlace, type DressingCandidate, type GroundSpot, type PartsFile, type PowerKind, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
   import Afloat from "./Afloat.svelte";
   import BasePicture from "./BasePicture.svelte";
   import FloorPlan from "./FloorPlan.svelte";
   import WhoKnows from "./WhoKnows.svelte";
-  import { movedApart, plainJson, putAt, putBase, standsApart } from "./put-base.ts";
+  import { movedApart, plainJson, putAt, putBase, standsApart, withPlan } from "./put-base.ts";
   import { fuelled, POWER_CHOICES } from "./power-choice.ts";
 
   let { session, workspace, place: start, star, taken = [], known = $bindable(), onadded }: {
@@ -59,6 +59,8 @@
   let power = $state("");
   let dome = $state(false);
   let launch = $state(false);
+  /** Asked for a mine, or for none; until then, what it is for says. */
+  let mine = $state<boolean | null>(null);
   let seed = $state(untrack(() => Math.max(1, Number((workspace.time?.view_s ?? 0n) % 997n) || 1)));
   /** In orbit, wrapped round a small asteroid. */
   let rock = $state(false);
@@ -133,21 +135,21 @@
   let gen = 0;
   const kept = $derived(new Map([...packDesigns(session.stack().base).map((d) => d.design), ...(parts?.designs ?? [])].flatMap((d) => ((d.made as { build?: BuildRecipe }).build ? [[d.id, (d.made as unknown as { build: BuildRecipe }).build] as const] : []))));
   const palette = $derived(parts?.palette ?? null);
-  type Asked = { people: number; purpose: string; seed: number; style?: string; row?: BaseOrderRow; power: PowerKind[]; dome?: boolean; launch?: boolean; rock?: boolean; aloft?: { bar: number; lat: number; fill: string } };
-  const asks = (o: Asked) => ({ name: "", people: o.people, purpose: o.purpose, seed: o.seed, ...(o.style ? { style: o.style } : {}), ...(o.dome ? { dome: true } : {}), ...(o.launch ? { launch: true } : {}), ...(o.row?.words ? { words: o.row.words } : {}), ...(o.row?.pads !== undefined ? { pads: o.row.pads } : {}) });
+  type Asked = { people: number; purpose: string; seed: number; style?: string; row?: BaseOrderRow; power: PowerKind[]; dome?: boolean; launch?: boolean; mine?: boolean; rock?: boolean; aloft?: { bar: number; lat: number; fill: string } };
+  const asks = (o: Asked) => ({ name: "", people: o.people, purpose: o.purpose, seed: o.seed, ...(o.style ? { style: o.style } : {}), ...(o.dome ? { dome: true } : {}), ...(o.launch ? { launch: true } : {}), ...(o.mine !== undefined ? { mine: o.mine } : {}), ...(o.row?.words ? { words: o.row.words } : {}), ...(o.row?.pads !== undefined ? { pads: o.row.pads } : {}) });
   /** A station or colony laid out for this world's sky, or why it could not be. */
   async function inOrbit(o: Asked): Promise<(MadeOrbital & { aloft?: AloftSpot; air?: AloftAir }) | string> {
     const n = Math.max(1, o.people);
     const job = rules!.purposes.find((p) => p.id === o.purpose);
     if (o.aloft && world) {
-      const r = await session.baseSums({ population: n, world: world.world, aloft_bar: o.aloft.bar, latitude_deg: o.aloft.lat, ...(o.aloft.fill ? { fill: o.aloft.fill } : {}), power: o.power, wares: job?.wares ?? [], ships_fuelled: shipsFuelled(job, o.row?.pads ?? job?.pads ?? 1), links: linksOf(rules!, job) });
+      const r = await session.baseSums({ population: n, world: world.world, aloft_bar: o.aloft.bar, latitude_deg: o.aloft.lat, ...(o.aloft.fill ? { fill: o.aloft.fill } : {}), power: o.power, wares: waresOf(rules!, job, false), ships_fuelled: shipsFuelled(job, o.row?.pads ?? job?.pads ?? 1), links: linksOf(rules!, job) });
       if (!r.ok) return sentence(`${r.message}.`);
       const a = r.sums.aloft!;
       const over = world.ground?.lon_deg ?? ((world.angle_deg + 540) % 360) - 180;
       return { ...makeFloating(asks(o), rules!, palette!, r.sums), aloft: { p_bar: a.p_bar, z_m: a.z_m, lat_deg: o.aloft.lat, lon_deg: over, drift_deg_day: a.drift_deg_day, ...(r.sums.lift?.implausible ? { implausible: r.sums.lift.implausible } : {}) }, air: a };
     }
     // No air there, a day of an hour and a half round the world, and the world's own sunlight.
-    const fuel = await session.baseSums({ population: n, pressure_pa: 0, latitude_deg: 0, solar_day_s: 5400, power: o.power, ...(world ? { world: world.world } : {}), wares: job?.wares ?? [], ships_fuelled: shipsFuelled(job, o.row?.pads ?? job?.pads ?? 1), links: linksOf(rules!, job) });
+    const fuel = await session.baseSums({ population: n, pressure_pa: 0, latitude_deg: 0, solar_day_s: 5400, power: o.power, ...(world ? { world: world.world } : {}), wares: waresOf(rules!, job, !!o.rock), ships_fuelled: shipsFuelled(job, o.row?.pads ?? job?.pads ?? 1), links: linksOf(rules!, job) });
     if (!fuel.ok) return fuel.message;
     const light = fuel.sums.insolation_w_m2;
     const sums = await session.stationSums({ population: n, living: n > CANS_MOST && !o.rock ? "home" : "post", ...(light !== undefined ? { flux_w_m2: light } : {}) });
@@ -181,7 +183,7 @@
   /** How much wider than what it covers a dome may be, for a crater to fit it (fudge register, BM2-dome). */
   const DOME_WIDER = 3;
   $effect(() => {
-    const o: Asked = { people: Math.max(0, Math.min(200_000, Math.round(Number(people) || 0))), purpose, seed, ...(styleId ? { style: styleId } : {}), ...(order ? { row: order.row } : {}), power: fuelled(power), dome, launch, rock: rock && isOrbit, ...(floats ? { aloft: { bar, lat: Math.max(-89, Math.min(89, Number(lat) || 0)), fill } } : {}) };
+    const o: Asked = { people: Math.max(0, Math.min(200_000, Math.round(Number(people) || 0))), purpose, seed, ...(styleId ? { style: styleId } : {}), ...(order ? { row: order.row } : {}), power: fuelled(power), dome, launch, ...(mine !== null && !isOrbit ? { mine } : {}), rock: rock && isOrbit, ...(floats ? { aloft: { bar, lat: Math.max(-89, Math.min(89, Number(lat) || 0)), fill } } : {}) };
     const [orb, sp, sm] = [isOrbit, spot, site];
     void shapes;
     if (!rules || !palette || (!orb && (!sp || !sm))) return;
@@ -242,7 +244,7 @@
   let byHand = $state(false);
   function planned(plan: BasePlan) {
     if (!made || !palette) return;
-    made = { ...made, plan, pieces: made.pieces.map((p, i) => (i === 0 ? { ...p, recipe: buildOfPlan(plan, palette!) } : p)) };
+    made = withPlan(made, plan, palette);
   }
   function pieceMoved(id: string, east_m: number, north_m: number) {
     if (made) made = { ...made, ...movedApart(made, id, east_m, north_m) };
@@ -307,7 +309,7 @@
     <div class="row">
       <label>For <input type="number" min="0" max="200000" step="1" bind:value={people} data-base-people /> people</label>
       <label>Purpose
-        <select bind:value={purpose} data-base-purpose>{#each rules?.purposes ?? [] as p (p.id)}<option value={p.id} title={p.about}>{p.name}</option>{/each}</select>
+        <select bind:value={purpose} onchange={() => (mine = null)} data-base-purpose>{#each rules?.purposes ?? [] as p (p.id)}<option value={p.id} title={p.about}>{p.name}</option>{/each}</select>
       </label>
       {#if world}
         <span class="seg" role="group" aria-label="Where">
@@ -329,7 +331,8 @@
       {/if}
       {#if !byHand}
         {#if !isOrbit}<label title="A clear roof over all of it, on the rim of a crater where one near is the right size"><input type="checkbox" bind:checked={dome} data-base-dome /> Clear dome</label>
-        <label title="Somewhere for rockets to leave from, with a tower: a steel ring on legs for a small base, a table over a flame trench for a big one"><input type="checkbox" bind:checked={launch} data-base-launch /> Launch pad</label>{/if}
+        <label title="Somewhere for rockets to leave from, with a tower: a steel ring on legs for a small base, a table over a flame trench for a big one"><input type="checkbox" bind:checked={launch} data-base-launch /> Launch pad</label>
+        <label title="A pit dug out beside it with its spoil heaped by it: the bigger the base, the deeper the pit"><input type="checkbox" checked={mine ?? (!!rules && digsOf(rules, rules.purposes.find((p) => p.id === purpose)))} onchange={(e) => (mine = e.currentTarget.checked)} data-base-mine /> Mine</label>{/if}
         <label>Power
           <select bind:value={power} data-base-power>{#each POWER_CHOICES as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select>
         </label>
