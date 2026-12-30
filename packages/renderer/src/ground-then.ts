@@ -64,7 +64,7 @@ function bared(tiles: readonly SurfaceTile[], coverAt: (cover: number, elevation
   const sends = openGround(tiles);
   return tiles.map(({ snow, lake_dm, ...t }) => {
     const cover = Uint8Array.from(t.cover, (c, k) => coverAt(c, t.elevation_dm[k]! / 10));
-    const albedo = Array.from(t.albedo, (a, k) => (cover[k] === 0 && (t.cover[k] !== 0 || snow?.[k]! > 0) ? (sends(t.material[k]!) ?? a) : a));
+    const albedo = Array.from(t.albedo, (a, k) => (cover[k] === 0 && (t.cover[k] !== 0 || snow?.[k]! > 0) ? (sends(t.material[k]!)?.albedo ?? a) : a));
     // A lake whose water is gone has no depth left either.
     return { ...t, cover, albedo: Uint16Array.from(albedo), ...(lake_dm ? { lake_dm: Uint32Array.from(lake_dm, (d, k) => (cover[k] === 0 ? 0 : d)) } : {}) };
   });
