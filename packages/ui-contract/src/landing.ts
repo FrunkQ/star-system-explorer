@@ -37,6 +37,8 @@ export interface LandingSite {
   roughness_m: number;
   relief_m: number;
   under_liquid?: string | null;
+  /** How high that liquid stands from the datum, m: 0 for a sea, a lake's own level. */
+  liquid_level_m?: number;
   ok: boolean;
   why: string[];
 }
@@ -329,7 +331,7 @@ export interface LandingShow {
   flight_s: number;
   fly_u?: number;
   /** TV13: the camera the game master has on the way down (the film's own cuts, or one held) and the Play speed, 0 still to 1 the film's own. */
-  film?: { camera: string; pace: number };
+  film?: { camera: string; pace: number; /** The game master called a red alert on the ship's own screen, or called it off; absent: its instruments decide. */ alert?: boolean };
   pose?: LandingPose;
   launch?: LaunchShow;
   /**

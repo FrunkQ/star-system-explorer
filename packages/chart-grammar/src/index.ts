@@ -61,3 +61,6 @@ export type { Playing } from "./deliver.ts";
 export { pageTurn, turnDrag, turnCommits, curlTurn, curlAt, easeTurn, CURL_MS } from "./page-turn.ts";
 export type { TurnDrag, PageTurnOptions, Curl, CurlTurnOptions } from "./page-turn.ts";
 export { ageClock, ageWords, dateFrom, starsOf, timeLead, type AgeOf } from "./clocks.ts";
+export { default as PartsList } from "./PartsList.svelte";
+export { default as FieldSheet } from "./FieldSheet.svelte";
+export { default as Maker } from "./Maker.svelte";

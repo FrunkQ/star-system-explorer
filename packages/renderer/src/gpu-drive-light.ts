@@ -1,6 +1,7 @@
 // Engines burning in space, drawn (TV12): drive-light.ts says what shines and how brightly; this puts it on a ship's
 // bells, behind them, and on the hulls near them. gpu-space-built.ts holds one of these for each ship it draws.
-import { AdditiveBlending, NormalBlending, BackSide, BufferAttribute, BufferGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Group, LatheGeometry, Matrix4, Mesh, PlaneGeometry, PointLight, Quaternion, Vector2, Vector3, type PerspectiveCamera } from "three";
+import { NormalBlending, BackSide, BufferAttribute, BufferGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Group, LatheGeometry, Matrix4, Mesh, PlaneGeometry, PointLight, Quaternion, Vector2, Vector3, type PerspectiveCamera } from "three";
+import { ADDED } from "./added-light.ts";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { acos, attribute, dot, exp, float, Fn, frontFacing, length, Loop, max, min, normalize, positionLocal, positionWorld, select, uniform, uv, vec3, vec4 } from "three/tsl";
 import { bellHeat, burnLight, BY_EYE, inInfrared, luminance, JET_AT, jetWidths, PLUME_SPREAD, starGrey, engineHeat, towards, type JetInAir, type BurnLamp, type BurnLight, type Burner } from "./drive-light.ts";
@@ -30,7 +31,7 @@ const MOST = 6e4;
 
 /** Light adds to what is behind it; a mapped colour stands in its place. */
 const glowing = (colorNode: Node, side: typeof BackSide | typeof DoubleSide = DoubleSide, mapped = false) => {
-  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: mapped ? NormalBlending : AdditiveBlending, side });
+  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, ...(mapped ? { blending: NormalBlending } : ADDED), side });
   m.colorNode = colorNode as never;
   return m;
 };
