@@ -924,6 +924,15 @@ fn a_known_system_has_its_place_among_the_stars() {
             .unwrap_or_else(|| panic!("{r}"));
         all.iter().find(|s| s["centre"] == true).unwrap().clone()
     };
+    // Heard of at long range, its place is for the sky alone: their card for it says no more than the GM's view of them does.
+    tell(&mut k, SYS, json!({"landmark":"heard_of"}));
+    let (mut p, all) = theirs(&mut k);
+    assert!(all.contains("star_slot"), "{all}");
+    let (x, y) = (
+        scene(&mut p, "everyone", SYS),
+        scene(&mut k, "everyone", SYS),
+    );
+    assert_eq!(differ(&x, &y), None);
     // Not a word of a system they do not know.
     tell(&mut k, SYS, json!({"landmark":"gm_only"}));
     let (mut p, all) = theirs(&mut k);
