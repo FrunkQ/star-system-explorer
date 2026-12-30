@@ -66,7 +66,7 @@
   import { LANDING_MARK, WHEEL_TRACKS, scarSays, type GroundShape, type LandingScar, bowed, dugFor, floodPlaces, toldDams, madeGround, oneWork, spotBeside, commitGroundwork, commitGroundworks, damSays, damShape, damThrough, lakeSide, type Dam, type DamWater, GROUND_TOOLS, nextGroundworkId, rockSays, secondsNotAfter, newestOnly, spotSays, toolShape, type GroundTool, type Groundwork, type GroundworkDraft } from "../../../ui-contract/src/index.ts";
   import GroundSpot from "./GroundSpot.svelte";
   import GroundTools from "./GroundTools.svelte";
-  import { Takeoff } from "./takeoff.svelte.ts";
+  import { runOn, Takeoff } from "./takeoff.svelte.ts";
   import TakeoffPanel from "./TakeoffPanel.svelte";
   import { topsOf, type NamedTop, damModel, damStand, tilesNear, GroundWorks, lakeAt, lakeMesh, floodMesh, hollowsAmong, hollowVolume, withHollows, type CaveGround, type FloodHere, type LakeHere, rockMoved, workedCells, workedMesh, type DrawnWork } from "../../../renderer/src/index.ts";
   import { access, groundPlace, mayScout, placeKey, poisFromCaves, poisFromLandmarks, poisFromRecord, poiWords, PLACED_IS_KNOWN, type PointOfInterest } from "../../../ui-contract/src/index.ts";
@@ -1354,22 +1354,13 @@
   let ranOn_s = $state(0);
   $effect(() => {
     if (!climbOn || !takeoff.gone || !takeoff.climb_of) return void (ranOn_s = 0);
-    const from = performance.now();
     const left = (takeoff.climb_of.orbit_s ?? takeoff.t_s) + 6 - untrack(() => takeoff.t_s);
-    let id = 0;
-    const step = () => {
-      ranOn_s = Math.min(Math.max(0, left), ((performance.now() - from) / 1000) * RUNS_ON_AT);
-      if (ranOn_s < left) id = requestAnimationFrame(step);
-    };
-    step();
-    return () => cancelAnimationFrame(id);
+    return runOn(left, (s) => (ranOn_s = s));
   });
-  /** How many seconds of the climb it runs on by in each second watched, once the film has left it. */
-  const RUNS_ON_AT = 8;
   let screenAt = $state(0);
   $effect(() => {
     if (!(climbOn || seatView === "screen") || calm) return;
-    const id = setInterval(() => (screenAt = performance.now() / 1000), 400);
+    const id = setInterval(() => (screenAt = pictureNow() / 1000), 400);
     return () => clearInterval(id);
   });
   // Flown on paper as soon as it stands, so the launch starts at the press.

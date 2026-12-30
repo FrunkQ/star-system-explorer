@@ -2,7 +2,7 @@
 // (`plan_ascent`) from the rocket's own build; the renderer cuts the film (takeoff-film.ts) and draws it (gpu-launch.ts).
 // The Surface view keeps one of these and asks it for the camera and the picture each frame; a seat's is set from what the
 // game master's screen sent, and plans the same climb on its own kernel.
-import { packDesigns, type AscentAsk, type AscentPlan, type LaunchShow, type Part, type PartsPalette, type ViewSession } from "../../../ui-contract/src/index.ts";
+import { packDesigns, pictureFrame, pictureNow, type AscentAsk, type AscentPlan, type LaunchShow, type Part, type PartsPalette, type ViewSession } from "../../../ui-contract/src/index.ts";
 import { ascentAt, BIG_FLAME_K, flameBright, cutAt, cutTakeoff, filmTime, flameAt, FLAMES, heldBuilds, lampOf, launchCloud, launchScene, launchStands, PAD_LOOKS, playOn, playRate, rocketAt, rocketRecipe, stagedRocket, takeoffClock, takeoffSpan, takeoffView, TAKEOFF_FILM, type BuildRecipe, type RocketFlame, type LampLight, type LaunchScene, type PadLook, type PlacedFlame, type StagedRocket, type SurfaceGpu, type TakeoffCamera, type TakeoffCut, type TakeoffShot } from "../../../renderer/src/index.ts";
 import { climbLens, climbOf } from "../../ship-display/src/index.ts";
 import { packParts } from "./held-here.ts";
@@ -324,6 +324,20 @@ function toOrbit(p: AscentPlan): TakeoffCut[] {
   const orbit = p.ascent.events.find((e) => e.kind === "orbit")?.t_s;
   const last = p.ascent.telemetry[p.ascent.telemetry.length - 1]?.t_s ?? film_end;
   return [{ shot: SCREEN_SHOT[0]!, from_s: from, to_s: orbit !== undefined ? orbit + 6 : Math.max(film_end, last) }];
+}
+/** How many seconds of the climb go by in each second watched, once the film has left it. */
+const RUNS_ON_AT = 8;
+/** Runs a screen on by itself for so many seconds of the climb, on the one picture time (a held picture is stepped). Gives its stop. */
+export function runOn(left_s: number, at: (gone_s: number) => void): () => void {
+  const from = pictureNow();
+  let stop = () => {};
+  const step = () => {
+    const gone = Math.min(Math.max(0, left_s), ((pictureNow() - from) / 1000) * RUNS_ON_AT);
+    at(gone);
+    if (gone < left_s) stop = pictureFrame(step);
+  };
+  step();
+  return () => stop();
 }
 const add = (a: Readonly<V3>, b: Readonly<V3>, k: number): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 /** A rocket nobody has flown yet stands where it is. */

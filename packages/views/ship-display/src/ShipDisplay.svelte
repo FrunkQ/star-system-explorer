@@ -6,7 +6,7 @@
 <script lang="ts">
   import { crtGlass, FilterChain, reducedMotion } from "../../../chart-grammar/src/index.ts";
   import { filterLayers } from "../../../skins/player/src/filters.ts";
-  import type { PlayerContext } from "../../../ui-contract/src/index.ts";
+  import { pictureNow, type PlayerContext } from "../../../ui-contract/src/index.ts";
   import CruiseDisplay from "./CruiseDisplay.svelte";
   import DeepDisplay from "./DeepDisplay.svelte";
   import ShipFrame from "./ShipFrame.svelte";
@@ -20,7 +20,7 @@
   // The flash only: twice a second is enough, and a screen left on all evening costs next to nothing.
   $effect(() => {
     if (still) return;
-    const id = setInterval(() => (seconds = performance.now() / 1000), 400);
+    const id = setInterval(() => (seconds = pictureNow() / 1000), 400);
     return () => clearInterval(id);
   });
   const on = $derived(ctx.flight?.() ?? null);
