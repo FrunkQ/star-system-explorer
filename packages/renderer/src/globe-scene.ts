@@ -184,15 +184,18 @@ function wornFaces(p: Prepared, tiles: readonly SurfaceTile[]): Composite {
     if (!f) return null;
     const n = f.s;
     const height_m = new Float32Array(n * n);
-    const liquid = new Uint8Array(n * n);
+    const rgba = new Uint8Array(n * n * 4);
+    let any = false;
+    for (let k = 0; k < n * n; k++) for (let ch = 0; ch < 3; ch++) rgba[k * 4 + ch] = f.rgb[k * 3 + ch]!;
     if (relief)
       for (let k = 0; k < n * n; k++) {
         const cover = SURFACE_COVERS[f.cover[k]!] ?? "none";
         const wet = cover !== "none" && cover !== "ice";
-        liquid[k] = wet ? 1 : 0;
+        rgba[k * 4 + 3] = wet ? 255 : 0;
+        any ||= wet;
         height_m[k] = topHeight(f.tile, k);
       }
-    return { n, rgb: new Uint8Array(f.rgb), height_m, liquid, level: 0 };
+    return { n, rgba, height_m, wet: any, level: 0 };
   });
   const t = tiles.find((x) => x.spacing_m > 0);
   // No tiles kept: finer ground laid over it (texture-ladder.ts `withFiner`) would hide what it wears.

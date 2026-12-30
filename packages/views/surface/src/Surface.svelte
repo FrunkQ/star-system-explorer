@@ -39,6 +39,7 @@
   import { glowOver, granulesShow, shellOver, FIRE_SMOKE, PLANT_FIRE_K, flamesOver, readAirThen, seaStandsAt, steamSky, withSeaAt, type AirFacts, type Flame, type ThenAir, lookOf } from "../../../renderer/src/index.ts";
   import { dateWords, growsKey, growsUnder, worldAtDate, type SceneSubject, type WorldAtDate } from "../../../ui-contract/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
+  import { cloudOverhead } from "../../../renderer/src/index.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import { BUILT_MOST, BUILT_REACH_M, builtFrom, builtRound, craftOverhead, type Overhead, whoLanded } from "./built-here.ts";
   import { BESIDE_M, besideSpot, stepNearer, putAhead, heldList, heldPins, heldPlaces, heldRound, packParts, type HeldPlace, heldAcross } from "./held-here.ts";
@@ -3111,7 +3112,8 @@
       { ...groundMesh("far", nf.n, nf.half_m, nm ? nm.half_m - 2 * nf.step_m : innerHole(nf), R, sunk(nf)), sheet: nf.step_m },
       ...(nm ? [{ ...groundMesh("mid", nm.n, nm.half_m, innerHole(nm), R, sunk(nm), 1), sheet: nm.step_m }] : []),
       clip ? { ...nearMesh, looks: ["3d"] } : nearMesh,
-      ...(clip ? [{ ...nearSea(nr, nc, bakedHalf, R), looks: ["true", "wireframe"] as ("true" | "wireframe")[] }] : []),
+      // As far as the baked ground lies with the walker at the edge of the ground that can be walked.
+      ...(clip ? [{ ...nearSea(nr, nc, bakedHalf + WALK_HALF, R), looks: ["true", "wireframe"] as ("true" | "wireframe")[] }] : []),
       ...(clip && riversDrawn ? [{ ...riversDrawn, looks: ["true", "wireframe"] as ("true" | "wireframe")[] }] : []),
       // True draws the caves in the ground's own material (above); the other looks keep the mesh here.
       ...solids.map((sd) => ({ ...sd.mesh, looks: ["wireframe"] as ("true" | "wireframe")[] })),
@@ -4439,7 +4441,7 @@
       {/if}
     </div>
     {#if weatherHere || weatherBusy || weatherFailed}
-      <WeatherCard where={site.label || latLonWords(site.lat, site.lon)} weather={weatherHere} hour={localHour} busy={weatherBusy} failed={weatherFailed} shown={watching ? null : { on: weatherAll, set: (on) => (weatherAll = on) }} />
+      <WeatherCard where={site.label || latLonWords(site.lat, site.lon)} weather={weatherHere} hour={localHour} over={cloudPatch && weatherHere ? cloudOverhead(skyHere) : null} busy={weatherBusy} failed={weatherFailed} shown={watching ? null : { on: weatherAll, set: (on) => (weatherAll = on) }} />
     {/if}
     {#if !watching && subject}
       <ListenPanel reads={ctx!.session} {system} body={subject.address} lat={site.lat} lon={site.lon} day={campaignDay} when={weatherHere} />

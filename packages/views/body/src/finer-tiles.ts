@@ -11,13 +11,13 @@
 //
 // The first two worlds' reads are timed (BuildTimes): on a device where level 1 of the side in view takes too long,
 // live views stop at level 1, or keep level 0, and the performance readout says which and why (Quality, Auto).
-import { backgroundHeld, BuildTimes, countPictures, sayNumber, WarmCache, type SurfaceTile, type WarmHost } from "../../../ui-contract/src/index.ts";
+import { backgroundHeld, BuildTimes, countPictures, inSlices, sayNumber, SLICE_MS, WarmCache, type SurfaceTile, type WarmHost } from "../../../ui-contract/src/index.ts";
 import { composePatchSteps, type PatchPicture, tilesFacing, type TileKey } from "../../../renderer/src/texture-ladder.ts";
 import { AHEAD_HALF_TILES, aheadPlan, aheadShare, aimAhead, levelSpacing, wantedAt, speedCap, stackPlan, stackSignature, STACK_HALF_TILES, STACK_LEVELS, STACK_N, STACK_TILES, type GroundStack, type StackLevel, type StackView } from "../../../renderer/src/ground-stack.ts";
 import { normal16Steps } from "../../../renderer/src/texture-ladder-gpu.ts";
-import { stainTiles, type StainHue } from "../../../renderer/src/stain-look.ts";
+import { stainTilesSteps, type StainHue } from "../../../renderer/src/stain-look.ts";
 import { floorFromRefusal } from "../../../renderer/src/surface-patch.ts";
-import { groundRowsOf, readGroundOptics, withGround, type MatterReader } from "../../../renderer/src/ground-optics.ts";
+import { groundRowsOf, readGroundOptics, withGroundSteps, type MatterReader } from "../../../renderer/src/ground-optics.ts";
 import { liquidOf, withLiquid } from "../../../renderer/src/liquid-optics.ts";
 import { grown, type LivingReader } from "../../../renderer/src/living-look.ts";
 
@@ -100,7 +100,7 @@ async function grounded(session: FinerReader, system: string, body: string, read
   // A sea coloured by its own liquid's optics (renderer liquid-optics.ts), as the world's record said when its globe was read.
   const wet = liquidOf(undefined, tiles[0]?.address);
   if (!session.readMatter) return withLiquid(tiles, wet);
-  return withLiquid(withGround(tiles, await readGroundOptics(session as MatterReader, groundRowsOf(undefined, tiles[0]?.address))), wet);
+  return withLiquid(await inSlices(withGroundSteps(tiles, await readGroundOptics(session as MatterReader, groundRowsOf(undefined, tiles[0]?.address)))), wet);
 }
 
 // ------------------------------------------------------------------ how deep, on this device
@@ -161,7 +161,8 @@ interface Job {
   toward: readonly number[];
   /** Disc size on screen (px); 0 for a world warmed ahead. */
   px: number;
-  got: (tiles: SurfaceTile[]) => void;
+  /** Lays them on the world's picture; the next are read once it has. */
+  got: (tiles: SurfaceTile[]) => void | Promise<void>;
   /** When its first level-1 tile was asked for, for the timing. */
   started?: number;
 }
@@ -188,7 +189,7 @@ export const groundDepthNow = () => depth;
  * Ask for a world's finer ground: on screen (`px` its disc) to `level`, or warmed ahead (`px` 0) to WARM_LEVEL when
  * idle. A newer ask for the same world replaces the older; the reader starts if it is not running.
  */
-export function wantFiner(session: FinerReader, system: string, body: string, level: number, toward: readonly number[], px: number, got: (tiles: SurfaceTile[]) => void): void {
+export function wantFiner(session: FinerReader, system: string, body: string, level: number, toward: readonly number[], px: number, got: (tiles: SurfaceTile[]) => void | Promise<void>): void {
   keepSystem(system);
   const key = `${system}|${body}`;
   const was = jobs.get(key);
@@ -314,7 +315,7 @@ async function pump(): Promise<void> {
       }
       live.started = undefined;
     }
-    if (tiles.length) live.got(finerTiles(key));
+    if (tiles.length) await live.got(finerTiles(key));
     // Past the budget: worlds warmed ahead go first, then the least recently seen.
     if (cache.bytes > FINER_BUDGET_BYTES)
       for (const gone of cache.shed(cache.bytes - FINER_BUDGET_BYTES, 0)) {
@@ -374,7 +375,7 @@ export const STACK_SHOW_INNER = 0.85;
 /** OB2: a level over the ground ahead is laid again once it shows less than this share of the ground that wants it, where a new place for it would show more. */
 export const AHEAD_KEEP_SHARE = 0.6;
 /** Most of a frame a level's laying may take before it lets the page draw (ms). */
-export const STACK_SLICE_MS = 6;
+export const STACK_SLICE_MS = SLICE_MS;
 /** Order tiles were last wanted, for dropping the oldest past the budget. */
 const nearUsed = new Map<string, number>();
 let nearTick = 0;
@@ -579,7 +580,7 @@ export function nearStack(session: FinerReader, system: string, body: string, ra
       const unready = raw.filter((t) => !prepared.has(tileKey(t.key)));
       if (unready.length) {
         const got = await grounded(session, system, body, unready);
-        for (const t of opts.stains?.length ? stainTiles(got, opts.stains) : got) prepared.set(tileKey(t.key), t);
+        for (const t of opts.stains?.length ? await inSlices(stainTilesSteps(got, opts.stains)) : got) prepared.set(tileKey(t.key), t);
       }
       const tiles = raw.map((t) => prepared.get(tileKey(t.key)) ?? t);
       // Prepared copies only for the tiles still held.

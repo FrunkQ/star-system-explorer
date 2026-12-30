@@ -485,7 +485,6 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     const size = had && had >= want / 2 && had <= want * 2 ? had : want;
     bakedSize.set(it.surface.key, size);
     const b = baker.get(it.surface.key, c, size, c.radius_m);
-    baker.trim(BAKE_BUDGET[ladderTier]);
     b.setStack(it.surface.texture.stack ?? null);
     // Shadows and the glint (gpu-shade.ts): the bake's colour cube carries where the ground is liquid in its alpha.
     if (!worn.has(b.material)) {
@@ -1056,6 +1055,9 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           scene.add(r);
         }
       }
+      // Once a frame, when every world in it has asked for its own: trimmed as each one asked, a small world threw out
+      // the large one drawn beside it, which was then made again, 400 MB, every frame.
+      baker.trim(BAKE_BUDGET[ladderTier]);
       for (const ring of o.rings) {
         const line = wide ? new Mesh(ribbon(ring.points, wide, o.ortho ? o.forward : undefined), ribbonMat(ring.colour, ring.over, ring.opacity ?? 1)) : new Line(thin(ring.points), lineMat(ring.colour, ring.over, ring.opacity ?? 1));
         line.userData.dots = true;
