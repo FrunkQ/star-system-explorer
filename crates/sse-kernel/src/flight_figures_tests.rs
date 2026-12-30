@@ -229,3 +229,70 @@ fn an_uncharted_leg_still_shows_its_leaving_burn_without_a_size() {
         "{b}"
     );
 }
+
+/// RG2: between the stars the crew's own figures: how far, how fast, both clocks and the turn, and round a world how
+/// high it is.
+#[test]
+fn between_the_stars_it_reads_both_clocks_and_round_a_world_its_height() {
+    let mut k = open();
+    let round = figures(&mut k, T0 + 60, None);
+    let h = round["round"]["height_m"].as_f64().unwrap();
+    assert!((h - (7.0e6 - 6.371e6)).abs() < 2.0e4, "{round}");
+    assert!((round["round"]["speed_m_s"].as_f64().unwrap() - 7546.0).abs() < 10.0);
+
+    // Four light years at a steady 1 g, turning over half way: 5.6 years at home, 3.5 aboard.
+    let (c, g, ly) = (299_792_458.0_f64, 9.80665_f64, 9.460_730_472_580_8e15_f64);
+    let half = 2.0 * ly;
+    let gamma = 1.0 + g * half / (c * c);
+    let beta = (1.0 - 1.0 / (gamma * gamma)).sqrt();
+    let span = 2.0 * (c / g * gamma * beta);
+    let aboard = 2.0 * c / g * (gamma * beta).asinh();
+    let (a, b) = (T0 + D, T0 + D + span.round() as i64);
+    let pc = 4.0 * ly / 3.085_677_581_491_367_3e16;
+    let leg = json!({ "from_s": a, "to_s": b, "mark": "planned", "state": { "kind": "between_stars", "leg": {
+        "from": "u:sol/sys:a", "to": "u:sol/sys:b", "means": "flight", "from_pc": [0, 0, 0], "to_pc": [pc, 0, 0],
+        "distance_pc": pc, "peak_beta": beta, "coast": false, "propellant_t": 30.0, "propellant_left_t": 10.0 } } });
+    let r = ask(
+        &mut k,
+        json!({"op": "log_flight", "construct": SHIP, "piece": leg, "at_s": 0}),
+    );
+    assert_eq!(r["type"], "flight_logged", "{r}");
+    let at = |k: &mut Kernel, t: i64| {
+        let f = figures(k, t, Some(json!("fusion-torch")));
+        assert_eq!(
+            f["figures"],
+            json!([]),
+            "no in-system figure stands between the stars"
+        );
+        f["star"].clone()
+    };
+    let start = at(&mut k, a);
+    assert_eq!(start["course"]["aboard_s"], 0.0, "{start}");
+    assert!((start["fuel"]["left_t"].as_f64().unwrap() - 40.0).abs() < 1e-9);
+    let mid = at(&mut k, a + (b - a) / 2);
+    let m = &mid["course"];
+    let near = |v: &J, want: f64| {
+        let v = v.as_f64().unwrap();
+        assert!((v / want - 1.0).abs() < 1e-6, "{v} is not {want}: {mid}");
+    };
+    near(&m["gone_m"], half);
+    near(&m["of_light"], beta);
+    near(&m["aboard_s"], aboard / 2.0);
+    near(&m["aboard_whole_s"], aboard);
+    near(&m["aboard_rate"], 1.0 / gamma);
+    near(&mid["word_back_s"], half / c);
+    let kinds: Vec<_> = m["stretches"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(kinds, ["push", "brake"], "{mid}");
+    near(&m["stretches"][1]["aboard_s"], aboard / 2.0);
+    let end = at(&mut k, b - 1);
+    assert!(
+        (end["fuel"]["left_t"].as_f64().unwrap() - 10.0).abs() < 0.01,
+        "{end}"
+    );
+    assert!(end["course"]["of_light"].as_f64().unwrap() < 1e-6, "{end}");
+}

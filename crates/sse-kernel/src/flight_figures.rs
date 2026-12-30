@@ -286,6 +286,30 @@ pub(crate) fn figures(
         }
     }
 
+    if let Some(w) = here.with.as_ref().filter(
+        |_| matches!(log.piece_at(t), Some((_, p)) if matches!(p.state, State::Orbit { .. })),
+    ) {
+        // Round a world: how high over its ground and how fast against it, for the craft's own display (RG2).
+        if let (Some(r), Some(v), Some((p, pv, _)), Some(radius)) = (
+            here.r_m,
+            here.v_m_s,
+            eph.place(w, Instant::seconds(t)),
+            eph.radius_of(w),
+        ) {
+            out["round"] = json!({ "id": w, "name": eph.name_of(w), "radius_m": radius,
+                "height_m": norm(sub(r, p)) - radius, "speed_m_s": norm(sub(v, pv)) });
+        }
+    }
+    if let Some((_, p)) = log.piece_at(t) {
+        if let State::BetweenStars { leg } = &p.state {
+            out["star"] = star(leg, p, t, a.ship.as_ref(), c_light, &eph);
+            out["voyage"] = json!({ "from_s": p.from_s, "to_s": p.to_s });
+            out["figures"] = json!([]);
+            out["notes"] = json!([]);
+            return Ok(out);
+        }
+    }
+
     let Some((s, e)) = voyage_at(&log, t) else {
         out["figures"] = json!([]);
         out["notes"] = json!(["no voyage on this log: nothing to fly"]);
@@ -465,6 +489,15 @@ pub(crate) fn figures(
         figs.push(f);
     }
 
+    // Every burn of the voyage, for a display that lays them out along it (RG2).
+    out["burns"] = timed
+        .iter()
+        .map(|(b, _)| {
+            json!({ "name": burn_name(b), "kind": b.kind, "in_s": b.start_s, "length_s": b.len_s, "dv_m_s": b.dv_m_s, "share": share_done(b) })
+        })
+        .collect::<Vec<_>>()
+        .into();
+
     // Against the target: speed, range, and braking at full thrust.
     let target = destination(&log, e);
     if let (Some(to), Some(r), Some(v)) = (&target, here.r_m, here.v_m_s) {
@@ -586,6 +619,45 @@ pub(crate) fn figures(
     out["figures"] = figs.into();
     out["notes"] = notes.into();
     Ok(out)
+}
+
+/// A leg between the stars as the craft's own display reads it (RG2): `sse_nav`'s star course, the systems by name, how
+/// long word takes to each, and the propellant left where the leg says what it burns.
+fn star(
+    leg: &Value,
+    p: &sse_nav::flightlog::Piece,
+    t: i64,
+    ship: Option<&sse_nav::Ship>,
+    c_light: f64,
+    eph: &dyn Ephemeris,
+) -> Value {
+    let named = |k: &str| {
+        leg[k]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .map(|s| json!({ "id": s, "name": eph.system_name(s) }))
+    };
+    let mut v = json!({ "from": named("from"), "to": named("to"), "means": leg["means"] });
+    let Some(c) = sse_nav::flightplan::star_course(leg, p, t) else {
+        return v;
+    };
+    if let Some(gone) = c.gone_m {
+        v["word_back_s"] = (gone / c_light).into();
+        v["word_ahead_s"] = ((c.whole_m - gone) / c_light).into();
+    }
+    if let (Some(burns), Some(left)) = (
+        leg["propellant_t"].as_f64(),
+        leg["propellant_left_t"].as_f64(),
+    ) {
+        let share = ship.filter(|s| s.exhaust_km_s > 0.0).and_then(|s| {
+            sse_nav::flightplan::propellant_share(leg, p, t, s.exhaust_km_s * 1000.0)
+        });
+        if let Some(share) = share {
+            v["fuel"] = json!({ "left_t": left + burns * (1.0 - share), "at_start_t": left + burns, "at_end_t": left });
+        }
+    }
+    v["course"] = serde_json::to_value(c).expect("plain");
+    v
 }
 
 /// A distance in a few plain words: metres, km or millions of km.
