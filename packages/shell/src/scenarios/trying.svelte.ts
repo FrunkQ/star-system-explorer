@@ -1,6 +1,6 @@
 // The figures being tried on Mission scenarios (MS2), kept while the page is and never in the pack or the campaign.
 // The commands `scenario_set` and `scenario_reset` change them; the screen says which plan is in front and reads them.
-import { askScenario, changedScenario, flownId, flyScenario, packFigure, fitFigure, packScenarios, stackPacks, type PackDoc, type Ran, type Scenario, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
+import { askScenario, changedScenario, flownId, flyScenario, packFigure, fitFigure, packScenarios, stackPacks, type PackDoc, type Ran, type Scenario, type ViewSession, type Workspace, YOURS_PACK } from "../../../ui-contract/src/index.ts";
 
 class Trying {
   /** The plan asked for, by pack and scenario id, kept while the page is; none asked for is the first. */
@@ -36,7 +36,7 @@ class Trying {
     const changes = $state.snapshot(this.changes);
     const sc = changedScenario(plan, changes);
     try {
-      const doc = flyScenario(source, sc, await askScenario(session, sc, true), changes);
+      const doc = flyScenario(source, sc, await askScenario(session, sc, true), changes, source.id === YOURS_PACK ? plan : undefined);
       if ("why" in doc) return String(doc.why);
       return this.#stack(session, ws, [...(st.added as PackDoc[]).filter((p) => p.id !== doc.id), doc]);
     } catch (e) {

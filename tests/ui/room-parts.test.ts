@@ -14,6 +14,7 @@ import { Session } from "../../packages/ui-contract/src/session.ts";
 import { gmSeat, tableSeat } from "../../packages/ui-contract/src/seat.ts";
 import { GmHost, PART_CHARS, PART_WIRE_MAX, PlayerReplica, ZIP_ABOVE, partJoiner, relayHub, splitWire, wireOut, type Manifest, type Wire } from "../../packages/ui-contract/src/p2p.ts";
 import type { Json } from "../../packages/ui-contract/src/json.ts";
+import { inStep } from "../../packages/ui-contract/test/in-step.ts";
 import { nodeKernel } from "../../packages/ui-contract/test/node-kernel.ts";
 
 const root = new URL("../../", import.meta.url);
@@ -82,7 +83,7 @@ async function until(f: () => boolean, what: string, ms = 120000) {
   assert.fail(`timed out waiting for ${what}`);
 }
 
-test("Sol today stacked: the live event and the opening handover reach players through the real room, in parts", async () => {
+test("Sol today stacked: the change and the opening handover reach players through the real room, in parts", async () => {
   const sol = bundlePack(read("pack.json"), read, list);
   assert.deepEqual(sol.problems, []);
   const parts = bundlePack(readIn(partsDir)("pack.json"), readIn(partsDir), listIn(partsDir));
@@ -120,18 +121,20 @@ test("Sol today stacked: the live event and the opening handover reach players t
     };
     const a = player("p1");
     await until(() => a.status.state === "live", "the first player to join");
-    // The live event: Sol today stacked while the player watches.
+    // Live: Sol today stacked while the player watches.
     assert.equal((await gm.send({ kind: "stack_packs", packs: [parts.pack, sol.pack] })).status, "applied");
-    const gmHash = await gm.stateHash();
-    await until(() => a.status.state === "live" && a.status.seq === 1, "the player to take the stacking event");
-    assert.equal(await a.session!.stateHash(), gmHash);
+    await inStep(host, "p1", a, "the player to take the new packs");
+    assert.deepEqual(a.session!.stack().added.map((p) => p.id), [parts.pack, sol.pack].map((p) => (p as { id: string }).id));
     // The opening handover: a player joining now gets a manifest carrying the pack.
     assert.ok(JSON.stringify(host.manifest()).length > MAX);
     const before = longest.total;
     const late = player("p2");
     await until(() => late.status.state !== "joining", "the late joiner");
     assert.equal(late.status.state, "live", JSON.stringify(late.status));
-    assert.equal(await late.session!.stateHash(), gmHash);
+    await inStep(host, "p2", late, "the late joiner in step");
+    assert.equal(late.session!.stack().hash, a.session!.stack().hash);
+    // What the packs hold for the GM to put into play stays at home.
+    assert.ok(!JSON.stringify(late.session!.stack()).includes('"postcard_sets"'));
     assert.ok(longest.chars <= PART_WIRE_MAX, `no message to the room past one part (${longest.chars})`);
     // Zipped (save size, 6 Dec 2026): the 5.5 million character handover goes as well under a quarter of that.
     const handover = longest.total - before;

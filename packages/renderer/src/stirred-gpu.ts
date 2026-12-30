@@ -24,8 +24,9 @@
 
 import { ClampToEdgeWrapping, DataTexture, type Texture, FloatType, Mesh, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, RedFormat, RGBAFormat, RenderTarget, RGFormat, Scene } from "three";
 import { MeshBasicNodeMaterial, type WebGPURenderer } from "three/webgpu";
-import { Fn, If, Loop, abs, atan, ceil, clamp, cross, dot, exp, float, floor, int, ivec2, length, max, min, normalize, screenCoordinate, select, sqrt, outputStruct, property, textureLoad, uniform, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, If, Loop, mix, step as step2, abs, atan, ceil, clamp, cross, dot, exp, float, floor, int, ivec2, length, max, min, normalize, screenCoordinate, select, sqrt, outputStruct, property, textureLoad, uniform, vec2, vec3, vec4 } from "three/tsl";
 import { CELL_DEG, COLS, EDDY_TEXELS, GRID_D, ROWS, SPLIT, STORM_TEXELS, W, legSteps, type PackedCarry } from "./stirred-pack.ts";
+import { slope5, smooth5 } from "./gpu-curves.ts";
 import { constant } from "../../ui-contract/src/index.ts";
 
 export { packCarry, mostSteps, legSteps, type PackedCarry } from "./stirred-pack.ts";
@@ -104,6 +105,9 @@ export function carryProgram() {
   const sidesS = uniform(0);
   const orientN = uniform(0);
   const orientS = uniform(0);
+  /** How near a side's middle lies to the pole, over its corner's distance: cos(π / sides). */
+  const flatN = uniform(1);
+  const flatS = uniform(1);
   const rJet = uniform(0);
   const LN = uniform(1);
   const aKm = uniform(1);
@@ -118,11 +122,15 @@ export function carryProgram() {
   const jets = uniform(1);
   const bins = uniform(1);
   const listW = uniform(W);
+  /** Four sides, told as a number the compiler cannot know, so it leaves the loop a loop. */
+  const uSides = uniform(int(4));
   // The table's textures are data read by index, never pictures, so they are never flipped. On WebGL three.js adds a
   // flip check per texture (a uniform it declares as it builds), and inside a shader function of its own that uniform
   // is given the texture's name (three r187): the check is left out here.
   const at = (tex: DataTexture, i: N, w: N = W): N => {
-    const node = textureLoad(tex, ivec2(int(i).mod(int(w)), int(i).div(int(w))));
+    const k = int(i).toVar();
+    // Whole rows are a power of two (stirred-pack.ts `W`), which costs no division.
+    const node = textureLoad(tex, w === W ? ivec2(k.bitAnd(int(W - 1)), k.shiftRight(int(Math.log2(W)))) : ivec2(k.mod(int(w)), k.div(int(w))));
     (node as unknown as { setupUV: (b: unknown, uv: N) => N }).setupUV = (_b, uv) => uv;
     return node;
   };
@@ -148,6 +156,8 @@ export function carryProgram() {
     uStorms.value = p.stormCount;
     sidesN.value = poleN?.polygon_sides ?? 0;
     sidesS.value = poleS?.polygon_sides ?? 0;
+    flatN.value = Math.cos(Math.PI / Math.max(sidesN.value, 1));
+    flatS.value = Math.cos(Math.PI / Math.max(sidesS.value, 1));
     orientN.value = poleN?.orient_lon_deg ?? 0;
     orientS.value = poleS?.orient_lon_deg ?? 0;
     rJet.value = (((90 - t.polar_jet_lat_deg) / DEG) * t.radius_m) / 1000;
@@ -166,52 +176,56 @@ export function carryProgram() {
     listW.value = p.listW;
   };
 
-  const unitOf = (lat: N, lon: N): N => {
-    const a = sinCos(lat.div(DEG));
-    const b = sinCos(lon.div(DEG));
-    return vec3(a.y.mul(b.y), a.y.mul(b.x), a.x);
-  };
   // Sine and cosine written out for the same reason: a quarter turn taken off (π/2 in two parts, so nothing is lost
   // taking it), then the series to the twelfth power, good to the float's grain over the quarter turn left.
-  const sinCos: N = inline(Fn(([a]: [N]) => {
-    const q = floor(a.mul(2 / Math.PI).add(0.5));
-    const r = a.sub(q.mul(1.5707963705062866)).sub(q.mul(-4.371139000186243e-8));
-    const r2 = r.mul(r);
+  // Two angles at once cost the shader no more lines than one. What two branches share is worked out before them, here and
+  // below: three.js writes it out again in each branch otherwise.
+  const sinCos2 = (a: N): { s: N; c: N } => {
+    const q = floor(a.mul(2 / Math.PI).add(0.5)).toVar();
+    const r = a.sub(q.mul(1.5707963705062866)).sub(q.mul(-4.371139000186243e-8)).toVar();
+    const r2 = r.mul(r).toVar();
     // Horner's rule on r²: sin r = r (1 − r²/3! + r⁴/5! − …), cos r = 1 − r²/2! + r⁴/4! − ….
-    const series = (terms: number[]): N => terms.reduceRight((acc: N, c: number) => acc.mul(r2).add(c), float(0));
-    const sn = r.mul(series([1, -1 / 6, 1 / 120, -1 / 5040, 1 / 362880, -1 / 39916800]));
-    const cs = series([1, -1 / 2, 1 / 24, -1 / 720, 1 / 40320, -1 / 3628800, 1 / 479001600]);
-    const m = q.sub(floor(q.div(4)).mul(4));
+    const series = (terms: number[]): N => terms.slice(0, -1).reduceRight((acc: N, c: number) => acc.mul(r2).add(c), vec2(terms[terms.length - 1]!, terms[terms.length - 1]!));
+    const sn = r.mul(series([1, -1 / 6, 1 / 120, -1 / 5040, 1 / 362880, -1 / 39916800])).toVar();
+    const cs = series([1, -1 / 2, 1 / 24, -1 / 720, 1 / 40320, -1 / 3628800, 1 / 479001600]).toVar();
     // The quarter turns taken off: 0 (s, c), 1 (c, −s), 2 (−s, −c), 3 (−c, s).
-    const odd = m.equal(1).or(m.equal(3));
-    const sx = select(odd, cs, sn).mul(select(m.greaterThanEqual(2), float(-1), float(1)));
-    const cx = select(odd, sn, cs).mul(select(m.equal(1).or(m.equal(2)), float(-1), float(1)));
-    return vec2(sx, cx);
-  }), { name: "ssSinCos", type: "vec2", inputs: [{ name: "a", type: "float" }] });
+    const half = floor(q.div(2)).toVar();
+    const odd = q.sub(half.mul(2)).toVar();
+    const flip = vec2(1, 1).sub(half.sub(floor(half.div(2)).mul(2)).mul(2)).toVar();
+    return { s: mix(sn, cs, odd).mul(flip).toVar(), c: mix(cs, sn.negate(), odd).mul(flip).toVar() };
+  };
+  const sinCos = (a: N): N => {
+    const { s, c } = sinCos2(vec2(a, 0));
+    return vec2(s.x, c.x).toVar();
+  };
+  const unitOf = (lat: N, lon: N): N => {
+    const { s, c } = sinCos2(vec2(lat, lon).div(DEG));
+    return vec3(c.x.mul(c.y), c.x.mul(s.y), s.x).toVar();
+  };
   // The arc tangent written out: some GPUs' own (SwiftShader's among them) are off by 1e-4 radians, kilometres on a
   // giant, where this is good to the float's own grain. Halved twice to under tan(π/8), then eight terms of the series.
-  const atan2: N = inline(Fn(([y, x]: [N, N]) => {
-    const ax = abs(x);
-    const ay = abs(y);
-    const big = max(ax, ay);
-    const tt = min(ax, ay).div(max(big, 1e-30)).toVar();
-    const far = tt.greaterThan(Math.SQRT2 - 1);
-    tt.assign(select(far, tt.sub(1).div(tt.add(1)), tt));
-    const t2 = tt.mul(tt);
-    let series: N = float(-1 / 15);
+  const atan2Two = (y: N, x: N): N => {
+    const both = (v: number): N => vec2(v, v);
+    const ax = abs(x).toVar();
+    const ay = abs(y).toVar();
+    const t0 = min(ax, ay).div(max(max(ax, ay), both(1e-30))).toVar();
+    const far = step2(both(Math.SQRT2 - 1), t0).toVar();
+    const tt = mix(t0, t0.sub(1).div(t0.add(1)), far).toVar();
+    const t2 = tt.mul(tt).toVar();
+    let series: N = both(-1 / 15);
     for (const k of [13, 11, 9, 7, 5, 3]) series = series.mul(t2).add((k % 4 === 1 ? 1 : -1) / k);
-    series = series.mul(t2).add(1).mul(tt);
-    const r = series.add(select(far, float(Math.PI / 4), float(0))).toVar();
-    r.assign(select(ay.greaterThan(ax), float(Math.PI / 2).sub(r), r));
-    r.assign(select(x.lessThan(0), float(Math.PI).sub(r), r));
-    return select(y.lessThan(0), r.negate(), r);
-  }), { name: "ssAtan2", type: "float", inputs: [{ name: "y", type: "float" }, { name: "x", type: "float" }] });
-  const latOf = (q: N): N => atan2(q.z, length(q.xy)).mul(DEG);
-  const lonOf = (q: N): N => atan2(q.y, q.x).mul(DEG);
+    const r = series.mul(t2).add(1).mul(tt).add(far.mul(Math.PI / 4)).toVar();
+    r.assign(mix(r, both(Math.PI / 2).sub(r), step2(ax, ay)));
+    r.assign(mix(r, both(Math.PI).sub(r), step2(x, both(-1e-37))));
+    return r.mul(both(1).sub(step2(y, both(-1e-37)).mul(2)));
+  };
+  /** A place's latitude and longitude, degrees. */
+  const latLonOf = (q: N): N => atan2Two(q.zy, vec2(length(q.xy), q.x)).mul(DEG).toVar();
+  const latOf = (q: N): N => latLonOf(q).x;
   // A place's frame from the place itself, with no angles taken: east along the row, north up the meridian (at a pole,
   // east is taken as it is at longitude 0, as the processor's frame takes it).
   const eastOf = (q: N): N => {
-    const l = length(q.xy);
+    const l = length(q.xy).toVar();
     return select(l.greaterThan(1e-12), vec3(q.y.negate(), q.x, 0).div(max(l, 1e-12)), vec3(0, 1, 0));
   };
   const northOf = (q: N, e: N): N => cross(q, e);
@@ -233,8 +247,8 @@ export function carryProgram() {
   // The angle between two places: near, from the chord by the arc sine's series (2 asin(c/2) = c + c³/24 + 3c⁵/640 +
   // 5c⁷/7168, good to 1e-8 under half a radian); far, where it is only weighed against a storm's reach, the device's own.
   const angle = (a: N, b: N): N => {
-    const c = length(a.sub(b));
-    const c2 = c.mul(c);
+    const c = length(a.sub(b)).toVar();
+    const c2 = c.mul(c).toVar();
     const near = c.mul(float(1).add(c2.mul(float(1 / 24).add(c2.mul(float(3 / 640).add(c2.mul(5 / 7168)))))));
     return select(c.lessThan(0.5), near, atan(length(cross(a, b)), dot(a, b)));
   };
@@ -242,7 +256,6 @@ export function carryProgram() {
     const x = l.add(180).sub(floor(l.add(180).div(360)).mul(360));
     return x.sub(180);
   };
-  const smooth5 = (x: N): N => x.mul(x).mul(x).mul(x.mul(x.mul(6).sub(15)).add(10));
 
   const zonal: N = inline(Fn(([lat]: [N]) => {
     const x = clamp(lat.add(90).div(uStep), 0, uCount.sub(1));
@@ -267,64 +280,51 @@ export function carryProgram() {
       const ts = tt.sub(float(Math.PI).div(sides));
       const sc = sinCos(ts);
       const c = sc.y;
-      const k = rJet.mul(sinCos(float(Math.PI).div(sides)).y);
+      const k = rJet.mul(select(lat.greaterThanEqual(0), flatN, flatS));
       out.assign(vec2(k.div(c) as N, k.mul(sc.x).div(c.mul(c)) as N));
     });
     return out;
   }), { name: "ssPolygon", type: "vec2", inputs: [{ name: "lat", type: "float" }, { name: "lon", type: "float" }] });
 
-  /** The bands' and polar jet's wind, m/s [east, north] (stirred-carry.ts `bandWind`). */
-  const bandWind: N = inline(Fn(([lat, lon]: [N, N]) => {
-    const r = float(90).sub(abs(lat)).div(DEG).mul(aKm);
-    const pe = polygon(lat, lon);
+  /**
+   * The bands' and polar jet's wind, m/s east and north, and their stream function, m²/s (stirred-carry.ts `bandWind`
+   * and `bandPsi`): the two read the same edge, so they are worked out as one.
+   */
+  const bands: N = inline(Fn(([lat, lon, cosLat]: [N, N, N]) => {
+    const h = select(lat.greaterThanEqual(0), float(1), float(-1)).toVar();
+    const r = float(90).sub(abs(lat)).div(DEG).mul(aKm).toVar();
+    const pe = polygon(lat, lon).toVar();
     const edge = pe.x;
     const slope = pe.y;
-    const out = vec2(zonal(lat), 0).toVar();
+    // The row whose band is read here, and how the wind there turns to follow the edge: this row, unturned, away from it.
+    const latRho = lat.toVar();
+    const rho = r.toVar();
+    const turn = vec2(1, 0).toVar();
     If(slope.notEqual(0).or(edge.notEqual(rJet)), () => {
-      const h = select(lat.greaterThanEqual(0), float(1), float(-1));
-      const inside = r.lessThan(edge);
-      const x = r.div(edge);
-      const q = float(1).sub(x.mul(x));
-      const trIn = x.mul(4).mul(q).div(edge);
-      const z = r.sub(edge).div(LN);
-      const tOut = exp(z.mul(z).negate());
-      const trOut = z.mul(-2).div(LN).mul(tOut);
+      const inside = r.lessThan(edge).toVar();
+      const x = r.div(edge).toVar();
+      const q = float(1).sub(x.mul(x)).toVar();
+      const trIn = x.mul(4).mul(q).div(edge).toVar();
+      const z = r.sub(edge).div(LN).toVar();
+      const tOut = exp(z.mul(z).negate()).toVar();
+      const trOut = z.mul(-2).div(LN).mul(tOut).toVar();
       const tt = select(inside, float(1).sub(q.mul(q)), tOut);
       const tr = select(inside, trIn, trOut);
       const te = select(inside, x.negate().mul(trIn), trOut.negate());
       const off = rJet.sub(edge);
-      const rho = r.add(off.mul(tt));
-      const rhoR = float(1).add(off.mul(tr));
-      const rhoL = slope.negate().mul(tt).add(off.mul(te).mul(slope));
-      const latRho = h.mul(float(90).sub(clamp(rho.div(aKm).mul(DEG), 0, 180)));
-      const u: N = zonal(latRho) as N;
-      out.assign(vec2(u.mul(rhoR) as N, h.mul(u).mul(rhoL).div(aKm.mul(max(sinCos(lat.div(DEG)).y, 1e-9) as N) as N) as N));
+      rho.assign(r.add(off.mul(tt)));
+      latRho.assign(h.mul(float(90).sub(clamp(rho.div(aKm).mul(DEG), 0, 180))));
+      turn.assign(vec2(float(1).add(off.mul(tr)) as N, h.mul(slope.negate().mul(tt).add(off.mul(te).mul(slope))).div(aKm.mul(cosLat as N) as N) as N));
     });
-    return out;
-  }), { name: "ssBandWind", type: "vec2", inputs: [{ name: "lat", type: "float" }, { name: "lon", type: "float" }] });
-
-  /** The bands' stream function at a place, m²/s (stirred-carry.ts `bandPsi`). */
-  const bandPsi: N = inline(Fn(([lat, lon]: [N, N]) => {
-    const r = float(90).sub(abs(lat)).div(DEG).mul(aKm);
-    const pe = polygon(lat, lon);
-    const edge = pe.x;
-    const rho = r.toVar();
-    If(pe.y.notEqual(0).or(edge.notEqual(rJet)), () => {
-      const x = r.div(edge);
-      const q = float(1).sub(x.mul(x));
-      const z = r.sub(edge).div(LN);
-      const tt = select(r.lessThan(edge), float(1).sub(q.mul(q)), exp(z.mul(z).negate()));
-      rho.assign(r.add(rJet.sub(edge).mul(tt)));
-    });
+    const u: N = zonal(latRho) as N;
     const x = clamp(rho.div(aKm).mul(DEG).div(psiStep), 0, psiCount.sub(1));
     const k = min(floor(x), psiCount.sub(2));
-    const f = x.sub(k);
-    const north = lat.greaterThanEqual(0);
-    const a0 = select(north, at(textures.psiN, k).x, at(textures.psiS, k).x);
-    const a1 = select(north, at(textures.psiN, k.add(1)).x, at(textures.psiS, k.add(1)).x);
-    const psi = a0.add(a1.sub(a0).mul(f));
-    return select(north, psi, psiSouth.sub(psi));
-  }), { name: "ssBandPsi", type: "float", inputs: [{ name: "lat", type: "float" }, { name: "lon", type: "float" }] });
+    const north = h.greaterThan(0);
+    const a0 = select(north, at(textures.psiN, k).x, at(textures.psiS, k).x).toVar();
+    const a1 = select(north, at(textures.psiN, k.add(1)).x, at(textures.psiS, k.add(1)).x).toVar();
+    const psi = a0.add(a1.sub(a0).mul(x.sub(k))).toVar();
+    return vec3(turn.mul(u) as N, select(north, psi, psiSouth.sub(psi)) as N);
+  }), { name: "ssBands", type: "vec3", inputs: [{ name: "lat", type: "float" }, { name: "lon", type: "float" }, { name: "cosLat", type: "float" }] });
 
   /** How firmly a pole's polygon holds cloud at a place (stirred-carry.ts `polygonHold`). */
   const polygonHold: N = inline(Fn(([lat, lon]: [N, N]) => {
@@ -345,43 +345,33 @@ export function carryProgram() {
   type Storm = ReturnType<typeof stormAt>;
   /** A storm's distance in its own radii, in its ellipse. */
   const stormR = (pp: N, S: Storm): N => {
-    const pe = dot(pp, S.e);
-    const pn = dot(pp, S.n);
-    const len = sqrt(pe.mul(pe).add(pn.mul(pn)));
+    const way = vec2(dot(pp, S.e), dot(pp, S.n)).toVar();
+    const len = length(way).toVar();
     const d = angle(pp, S.c).mul(aKm);
-    const x = select(len.lessThan(1e-15), float(0), d.mul(pe).div(len));
-    const y = select(len.lessThan(1e-15), float(0), d.mul(pn).div(len));
-    return sqrt(x.div(S.k).mul(x.div(S.k)).add(y.mul(S.k).mul(y.mul(S.k)))).div(S.rr);
+    // At the centre itself the way has no direction, and no length.
+    return select(len.lessThan(1e-15), float(0), d.div(max(len, 1e-30)).mul(length(way.mul(vec2(float(1).div(S.k), S.k)))).div(S.rr)).toVar();
   };
 
   /** The quintic taper of a vortex between 2.5 and 3 radii. */
-  const taperOf = (x: N): N => smooth5(clamp(float(3).sub(x).div(0.5), 0, 1));
-  const taperSlope = (x: N): N => {
-    const tt = clamp(float(3).sub(x).div(0.5), 0, 1);
-    return select(tt.greaterThan(0).and(tt.lessThan(1)), tt.mul(tt).mul(float(1).sub(tt)).mul(float(1).sub(tt)).mul(-60), float(0));
-  };
-  const shield = (r: N): N => smooth5(clamp(r.sub(1).div(0.5), 0, 1));
+  const taperOf = (x: N): N => smooth5(float(3).sub(x).div(0.5));
+  const taperSlope = (x: N): N => slope5(float(3).sub(x).div(0.5)).mul(-60);
+  const shield = (r: N): N => smooth5(r.sub(1).div(0.5));
 
   /**
    * A storm's stream function at a place, m²/s: tapered between 3 and 4 radii, and screened past the jets that hold it
    * (JB8, stirred-carry.ts `stormScreen`; `held` is its holds' latitudes, widths and holds, `slat` its centre's).
    */
-  const stormPhi = (pp: N, S: Storm, q: N, slat: N, held: [N, N, N]): N => {
-    const x = stormR(pp, S);
+  const stormPhi = (pp: N, x: N, q: N, slat: N, held: [N, N, N]): N => {
     const [hLat, hW, hH] = held;
     const away = select(hLat.greaterThan(vec4(slat)), vec4(1, 1, 1, 1), vec4(-1, -1, -1, -1));
-    const u = clamp(away.mul(latOf(pp).sub(hLat)).div(hW).add(1).div(2), 0, 1);
+    const u = away.mul(latOf(pp).sub(hLat)).div(hW).add(1).div(2);
     const f = vec4(1, 1, 1, 1).sub(hH.mul(smooth5(u)));
     const screen = f.x.mul(f.y).mul(f.z).mul(f.w);
-    return q.negate().mul(exp(float(0.5).mul(float(1).sub(x.mul(x))))).mul(smooth5(clamp(float(4).sub(x), 0, 1))).mul(screen);
+    return q.negate().mul(exp(float(0.5).mul(float(1).sub(x.mul(x))))).mul(smooth5(float(4).sub(x))).mul(screen);
   };
 
   /** The eddies' winds along the surface and their stream function at a place (vec4: wind, Ψ). */
-  const eddySum: N = inline(Fn(([pp, day]: [N, N]) => {
-    const lat = latOf(pp);
-    const lon = lonOf(pp);
-    const e = eastOf(pp);
-    const n = northOf(pp, e);
+  const eddySum: N = inline(Fn(([pp, lat, lon, e, n, day]: [N, N, N, N, N, N]) => {
     const out = vec4(0, 0, 0, 0).toVar();
     const raw = floor(day.div(GRID_D));
     If(raw.greaterThanEqual(0).and(raw.lessThanEqual(bins)), () => {
@@ -401,11 +391,14 @@ export function carryProgram() {
         const born = e1.y;
         const ends = e1.z;
         const alive = day.greaterThanEqual(born).and(day.lessThan(ends)).and(ends.greaterThan(born));
-        const sx = sinCos(float(Math.PI).mul(day.sub(born)).div(ends.sub(born))).x;
+        const e0Wave = sinCos2(vec2(float(Math.PI).mul(day.sub(born)).div(ends.sub(born)) as N, e0.x.div(DEG) as N));
+        const sx = e0Wave.s.x;
         const s = select(alive, e0.w.mul(sx).mul(sx), float(0));
         const r = e0.z.mul(500);
-        const clon = e0.y.add(e1.w.mul(day.sub(born)).mul(DAY_S).div(A.mul(max(sinCos(e0.x.div(DEG)).y, 1e-6))).mul(DEG));
-        const c = unitOf(e0.x, clon);
+        const up = vec2(e0Wave.s.y, e0Wave.c.y);
+        const clon = e0.y.add(e1.w.mul(day.sub(born)).mul(DAY_S).div(A.mul(max(up.y, 1e-6))).mul(DEG));
+        const round = sinCos(clon.div(DEG));
+        const c = vec3(up.y.mul(round.y) as N, up.y.mul(round.x) as N, up.x as N);
         const sigma = angle(pp, c);
         const d = sigma.mul(A);
         const x = d.div(r);
@@ -442,112 +435,108 @@ export function carryProgram() {
       });
     });
     return out;
-  }), { name: "ssEddies", type: "vec4", inputs: [{ name: "p", type: "vec3" }, { name: "day", type: "float" }] });
+  }), { name: "ssEddies", type: "vec4", inputs: [{ name: "p", type: "vec3" }, { name: "lat", type: "float" }, { name: "lon", type: "float" }, { name: "e", type: "vec3" }, { name: "n", type: "vec3" }, { name: "day", type: "float" }] });
 
   const storm = (i: N, k: number): N => at(textures.storms, int(i).mul(STORM_TEXELS).add(k));
   /** A live storm's centre on a day. */
   const stormLon = (s0: N, s2: N, day: N): N => wrapLon(s0.y.add(s2.y.mul(day.sub(s2.x))));
 
-  /** The wind at a place on a day, m/s along the surface (stirred-carry.ts `Carrier.wind`). */
+  /**
+   * The wind at a place on a day, m/s along the surface (stirred-carry.ts `Carrier.wind`): the storms' own winds, and
+   * the bands' and eddies' behind them, which a storm near the place turns with it as one body: Ψ' = Ψ + D (1 − G), D
+   * the near storms' drift against Ψ here, weighed by 1 − shield, and G the product of their shields.
+   *
+   * Every piece is written once, for Direct3D builds the shader line by line and held the graphics card for four seconds
+   * over 5,000 of them (Grand Zoom, 29 Dec 2026). So the place itself and the storms' centres share one loop, which reads
+   * the bands and eddies at each, and a storm's slopes and its shield's are read in one loop of the places round here.
+   */
   const wind: N = inline(Fn(([pp, day]: [N, N]) => {
-    const lat = latOf(pp);
-    const lon = lonOf(pp);
-    const e = eastOf(pp);
-    const n = northOf(pp, e);
-    const cosLat = length(pp.xy);
+    const e = eastOf(pp).toVar();
+    const n = northOf(pp, e).toVar();
+    const cosLat = length(pp.xy).toVar();
     const own = vec2(0, 0).toVar();
-    const near = int(0).toVar();
-    Loop({ start: int(0), end: int(uStorms), type: "int", condition: "<" }, ({ i }: { i: N }) => {
-      const s0 = storm(i, 0);
-      const s1 = storm(i, 1);
-      const s2 = storm(i, 2);
-      If(day.greaterThanEqual(s1.z).and(day.lessThan(s1.w)), () => {
-        const S = stormAt(s0.x, stormLon(s0, s2, day), s0.z, s0.w);
-        const r = stormR(pp, S);
+    const background = vec3(0, 0, 0).toVar();
+    const psi0 = float(0).toVar();
+    // A step for the shields, radians of a hundredth of a degree, wider than the processor's 1e-4: the drift term is
+    // Ω a² times a difference of sin(lat) and the shield a difference of storm distances, and in floats a 1e-3 step left
+    // a ten-thousandth of the wind in rounding, enough to move a first read near a storm by hundreds of kilometres
+    // (Neptune's third storm on the field draws, 12 Dec 2026). The fields change over hundreds of kilometres, so 1 km of
+    // step costs nothing in truncation.
+    const wide = 1e-2 / DEG;
+    // A step north, south, east and west: G, Σ x and Σ x δ at each; and G here.
+    const g = vec4(1, 1, 1, 1).toVar();
+    const sx = vec4(0, 0, 0, 0).toVar();
+    const sd = vec4(0, 0, 0, 0).toVar();
+    const g0 = float(1).toVar();
+    // Round 0 is the place itself, and round i + 1 storm i.
+    Loop({ start: int(0), end: int(uStorms).add(1), type: "int", condition: "<" }, ({ i: round }: { i: N }) => {
+      const here = round.equal(0).toVar();
+      const i = max(round.sub(1), 0).toVar();
+      const s0 = storm(i, 0).toVar();
+      const s1 = storm(i, 1).toVar();
+      const s2 = storm(i, 2).toVar();
+      If(here.or(day.greaterThanEqual(s1.z).and(day.lessThan(s1.w))), () => {
+        const slon = stormLon(s0, s2, day).toVar();
+        const at0 = stormAt(s0.x, slon, s0.z, s0.w);
+        const S: Storm = { c: at0.c.toVar(), e: at0.e.toVar(), n: at0.n.toVar(), k: at0.k.toVar(), rr: at0.rr.toVar() };
+        const r = select(here, float(0), stormR(pp, S)).toVar();
+        const base = float(0).toVar();
         If(r.lessThan(1.6), () => {
-          near.addAssign(1);
-        });
-        If(r.lessThanEqual(4.01).and(cosLat.greaterThan(1e-6)), () => {
-          const held: [N, N, N] = [storm(i, 3), storm(i, 4), storm(i, 5)];
-          const h = select(s0.x.greaterThanEqual(0), float(1), float(-1));
-          const q = s1.y.mul(h).mul(TURN).mul(s1.x).mul(S.rr).mul(1000);
-          // The slopes across a hundredth of the storm's radius (dd in radians here, degrees in the processor's).
-          const dd = S.rr.mul(10).div(A);
-          const cp = cosLat;
-          const dphi = stormPhi(upBy(pp, n, dd), S, q, s0.x, held).sub(stormPhi(upBy(pp, n, dd.negate()), S, q, s0.x, held)).div(dd.mul(2));
-          const dlam = stormPhi(eastBy(pp, dd.div(cp)), S, q, s0.x, held).sub(stormPhi(eastBy(pp, dd.div(cp).negate()), S, q, s0.x, held)).div(dd.mul(2).div(cp));
-          own.addAssign(vec2(dphi.negate().div(A), dlam.div(A.mul(cp))));
-        });
-      });
-    });
-    const ed = eddySum(pp, day);
-    const bw = bandWind(lat, lon);
-    const background = e.mul(bw.x).add(n.mul(bw.y)).add(ed.xyz);
-    const out = e.mul(own.x).add(n.mul(own.y)).toVar();
-    If(near.equal(0), () => {
-      out.addAssign(background);
-    }).Else(() => {
-      // A storm turns as one body: Ψ' = Ψ + D (1 − G), D the near storms' drift against Ψ here, weighted by 1 − shield.
-      const psi0 = bandPsi(lat, lon).add(ed.w);
-      // A step, degrees, wider than the processor's 1e-4: the drift term is Ω a² times a difference of sin(lat) and the
-      // shield a difference of storm distances, and in floats a 1e-3 step left a ten-thousandth of the wind in rounding,
-      // enough to move a first read near a storm by hundreds of kilometres (Neptune's third storm on the field draws,
-      // 12 Dec 2026). The fields change over hundreds of kilometres, so 1 km of step costs nothing in truncation.
-      const dd = float(1e-2);
-      // At the place and a step either way: [G, Σ x, Σ x δ] for north, south, east, west and here.
-      const gN = float(1).toVar();
-      const gS = float(1).toVar();
-      const gE = float(1).toVar();
-      const gW = float(1).toVar();
-      const g0 = float(1).toVar();
-      const wN = vec2(0, 0).toVar();
-      const wS = vec2(0, 0).toVar();
-      const wE = vec2(0, 0).toVar();
-      const wW = vec2(0, 0).toVar();
-      const cp = max(cosLat, 1e-6);
-      // The four places a step either way, taken once for all the storms.
-      const ddr = dd.div(DEG);
-      const pN = upBy(pp, n, ddr);
-      const pS = upBy(pp, n, ddr.negate());
-      const pE = eastBy(pp, ddr);
-      const pW = eastBy(pp, ddr.negate());
-      Loop({ start: int(0), end: int(uStorms), type: "int", condition: "<" }, ({ i }: { i: N }) => {
-        const s0 = storm(i, 0);
-        const s1 = storm(i, 1);
-        const s2 = storm(i, 2);
-        If(day.greaterThanEqual(s1.z).and(day.lessThan(s1.w)), () => {
-          const slon = stormLon(s0, s2, day);
-          const S = stormAt(s0.x, slon, s0.z, s0.w);
-          const r = stormR(pp, S);
-          If(r.lessThan(1.6), () => {
-            const psiC = bandPsi(s0.x, slon).add(eddySum(S.c, day).w);
-            const om = s2.y.div(DEG).div(DAY_S);
-            const base = psiC.sub(psi0);
-            // The storm's drift against Ψ at a place: sin(lat) is the place's own z.
-            const delta = (q: N) => base.sub(om.mul(A).mul(A).mul(q.z.sub(S.c.z)));
-            const add = (g: N, wv: N, q: N) => {
-              const sv: N = shield(stormR(q, S)) as N;
-              const x: N = float(1).sub(sv) as N;
-              g.mulAssign(sv);
-              wv.addAssign(vec2(x, x.mul(delta(q)) as N));
-            };
-            add(gN, wN, pN);
-            add(gS, wS, pS);
-            add(gE, wE, pE);
-            add(gW, wW, pW);
+          const c = select(here, pp, S.c).toVar();
+          const where = latLonOf(c);
+          const lat = where.x;
+          const lon = where.y;
+          const bw: N = bands(lat, lon, max(length((c as N).xy), 1e-9)).toVar();
+          const ed = eddySum(c, lat, lon, e, n, day).toVar();
+          If(here, () => {
+            background.assign(e.mul(bw.x).add(n.mul(bw.y)).add(ed.xyz));
+            psi0.assign(bw.z.add(ed.w));
+          }).Else(() => {
+            base.assign(bw.z.add(ed.w).sub(psi0));
             g0.mulAssign(shield(r));
           });
         });
+        If(here.not().and(r.lessThanEqual(4.01)), () => {
+          const held: [N, N, N] = [storm(i, 3).toVar(), storm(i, 4).toVar(), storm(i, 5).toVar()];
+          const h = select(s0.x.greaterThanEqual(0), float(1), float(-1));
+          const q = s1.y.mul(h).mul(TURN).mul(s1.x).mul(S.rr).mul(1000).toVar();
+          const drift = s2.y.div(DEG).div(DAY_S).mul(A).mul(A).toVar();
+          // The slopes of the storm's own winds across a hundredth of its radius (radians here, degrees in the processor's).
+          const fine = S.rr.mul(10).div(A).toVar();
+          const cp = max(cosLat, 1e-6);
+          // Rounds 0 to 3 the storm's own winds, 4 to 7 its shield, where it is near: north, south, east, west.
+          Loop({ start: int(0), end: select(r.lessThan(1.6), uSides.mul(2), uSides), type: "int", condition: "<" }, ({ i: j }: { i: N }) => {
+            const shields = j.greaterThanEqual(4).toVar();
+            const side = select(shields, j.sub(4), j).toVar();
+            const which = one(side).toVar();
+            const sign = which.x.add(which.z).sub(which.y).sub(which.w).toVar();
+            const d = select(shields, float(wide), fine).toVar();
+            const east = side.greaterThanEqual(2).toVar();
+            // Up the meridian, or about the axis: by as much ground for the winds, by the same angle for the shield.
+            const sc = small(select(east.and(shields.not()), d.div(cp), d).mul(sign)).toVar();
+            const p: N = select(east, vec3(pp.x.mul(sc.y).sub(pp.y.mul(sc.x)), pp.x.mul(sc.x).add(pp.y.mul(sc.y)), pp.z), pp.mul(sc.y).add(n.mul(sc.x))).toVar();
+            const x = stormR(p, S).toVar();
+            If(shields, () => {
+              const sv = shield(x).toVar();
+              g.mulAssign(mix(vec4(1, 1, 1, 1), vec4(sv), which));
+              // Never below nought: a whole shield can round to a hair over one.
+              const wgt = which.mul(max(float(1).sub(sv), 0)).toVar();
+              sx.addAssign(wgt);
+              // The storm's drift against Ψ at a place: sin(lat) is the place's own z.
+              sd.addAssign(wgt.mul(base.sub(drift.mul(p.z.sub(S.c.z)))));
+            }).Else(() => {
+              const slope = stormPhi(p, x, q, s0.x, held).mul(sign).div(d.mul(2)).div(A);
+              own.addAssign(select(east, vec2(0, slope), vec2(slope.negate(), 0)));
+            });
+          });
+        });
       });
-      const chi = (g: N, wv: N): N => select(wv.x.greaterThan(0), wv.y.div(wv.x), float(0)).mul(float(1).sub(g));
-      const step = dd.mul(2).div(DEG);
-      const dPhi = chi(gN, wN).sub(chi(gS, wS)).div(step);
-      const dLam = chi(gE, wE).sub(chi(gW, wW)).div(step);
-      const ux = dPhi.negate().div(A);
-      const vx = dLam.div(A.mul(cp));
-      out.addAssign(background.mul(g0).add(e.mul(ux)).add(n.mul(vx)));
     });
-    return out;
+    const chi = sd.div(max(sx, vec4(1e-30, 1e-30, 1e-30, 1e-30))).mul(vec4(1, 1, 1, 1).sub(g)).toVar();
+    const step = 2 * wide;
+    const ux = chi.y.sub(chi.x).div(step).div(A);
+    const vx = chi.z.sub(chi.w).div(step).div(A.mul(max(cosLat, 1e-6)));
+    return background.mul(g0).add(e.mul(own.x.add(ux))).add(n.mul(own.y.add(vx)));
   }), { name: "ssWind", type: "vec3", inputs: [{ name: "p", type: "vec3" }, { name: "day", type: "float" }] });
 
   /** One fourth-order Runge-Kutta step of h seconds (negative: backwards). */
@@ -563,9 +552,10 @@ export function carryProgram() {
 
   /** Where today's face is read for cloud that was at x `age` days ago (stirred-carry.ts `readPlace`). */
   const readPlace: N = inline(Fn(([x, day, age]: [N, N, N]) => {
-    const lat = latOf(x);
-    const lon = lonOf(x);
-    const then = day.sub(age);
+    const where = latLonOf(x);
+    const lat = where.x;
+    const lon = where.y;
+    const then = day.sub(age).toVar();
     const row = zonal(lat).mul(age).mul(DAY_S).div(A.mul(max(length(x.xy), 1e-6))).mul(DEG);
     const band = float(1).sub(polygonHold(lat, lon)).mul(row);
     const g = float(0).toVar();
@@ -589,13 +579,13 @@ export function carryProgram() {
   const ij = () => ivec2(int(screenCoordinate.x), int(screenCoordinate.y));
   /** The ages a place's cloud is read at, by its band (stirred-pack.ts `ages`, up to MOST_READS). */
   const agesAt = (lat: N): N => {
-    const j = jets;
-    const k = min(floor(min(abs(lat).div(90), 1).mul(j)), j.sub(1));
-    return at(textures.ages, select(lat.greaterThanEqual(0), k, j.add(k)));
+    const k = min(floor(min(abs(lat).div(90), 1).mul(jets)), jets.sub(1));
+    return at(textures.ages, k.add(select(lat.greaterThanEqual(0), float(0), jets))).toVar();
   };
   /** Read age `k` (a uniform or a number) of a vec4 of ages, and the one before it (0 before the first). */
-  const ageOf = (ages: N, k: N): N => select(k.equal(0), ages.x, select(k.equal(1), ages.y, select(k.equal(2), ages.z, ages.w)));
-  const ageBefore = (ages: N, k: N): N => select(k.equal(0), float(0), ageOf(ages, k.sub(1)));
+  const one = (k: N): N => vec4(select(k.equal(0), 1, 0), select(k.equal(1), 1, 0), select(k.equal(2), 1, 0), select(k.equal(3), 1, 0));
+  const ageOf = (ages: N, k: N): N => dot(ages, one(k));
+  const ageBefore = (ages: N, k: N): N => dot(vec4(0, ages.xyz), one(k));
   /** A texture read swapped between draws (`.value`), so one shader serves every draw of a kind. */
   const swappable = (tex: Texture): N => textureLoad(tex, ij());
   /**
@@ -620,12 +610,12 @@ export function carryProgram() {
     // Both results come of one function called once: the wind asked for from two outputs is written out for each.
     const taken: N = property("vec4", "ssTaken");
     const first: N = Fn(() => {
-      const here: N = textureLoad(places, ij());
+      const here: N = textureLoad(places, ij()).toVar();
       const ages: N = agesAt(here.x);
-      const was = ageBefore(ages, uLeg);
-      const days: N = ageOf(ages, uLeg).sub(was);
+      const was = ageBefore(ages, uLeg).toVar();
+      const days: N = ageOf(ages, uLeg).sub(was).toVar();
       const dt = select(abs(here.x).greaterThanEqual(polyLat), dtPoly, dtS);
-      const n = select(days.greaterThan(0), max(ceil(days.mul(DAY_S).div(dt)), 1), float(0));
+      const n = select(days.greaterThan(0), max(ceil(days.mul(DAY_S).div(dt)), 1), float(0)).toVar();
       // Backwards, so each step is of −h seconds.
       const h: N = days.mul(DAY_S).div(max(n, 1)).toVar();
       const q: N = state.xyz.toVar();
@@ -679,10 +669,10 @@ export function carryProgram() {
       if (kind === 1) {
         const v = wind(pp, uDay);
         const e = eastOf(pp);
-        return vec4(dot(v, e), dot(v, northOf(pp, e)), bandWind(here.x, here.y));
+        return vec4(dot(v, e), dot(v, northOf(pp, e)), bands(here.x, here.y, max(length(pp.xy), 1e-9)).xy);
       }
       const q = step(pp, uDay, float(-h));
-      return vec4(latOf(q), lonOf(q), latOf(pp).sub(here.x), lonOf(pp).sub(here.y));
+      return vec4(latLonOf(q), latLonOf(pp).sub(here.xy));
     })();
     return m;
   };

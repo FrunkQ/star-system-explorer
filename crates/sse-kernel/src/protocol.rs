@@ -3686,6 +3686,48 @@ pub enum Request {
         #[ts(type = "unknown")]
         export: serde_json::Value,
     },
+    /// SV8: the campaign as one player audience may hold it: only what they
+    /// have been told, made on the GM's machine and the only thing about the
+    /// campaign their screen is sent. `lens` is the data view the GM has put
+    /// on that screen; `grounds` the worlds whose ground it may draw. With
+    /// `since` (the head of the copy the screen holds) the answer is what
+    /// changed, if that copy is still remembered, else the whole of it.
+    #[op(
+        light,
+        reads,
+        needs = "gm",
+        answers = "copy_made",
+        edge = "one scene of the universe, and one of each system the campaign's own chains set facts in; linear in the events"
+    )]
+    AudienceCopy {
+        audience: String,
+        #[serde(default)]
+        #[ts(optional)]
+        lens: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        grounds: Option<Vec<String>>,
+        #[serde(default)]
+        #[ts(optional)]
+        since: Option<String>,
+    },
+    /// SV8: open the copy `audience_copy` made, or take a change to the one
+    /// held. Its head is worked out here from what arrived and must be the
+    /// one it was sent with: `copy_behind` and `copy_differs` say to ask for
+    /// the whole of it.
+    #[op(
+        light,
+        writes,
+        door = "opening",
+        needs = "seat",
+        touches = "stack system sky flights known record clock branches jobs session",
+        answers = "copy_taken",
+        edge = "linear in the parts; replaces the open universe"
+    )]
+    TakeCopy {
+        #[ts(type = "unknown")]
+        copy: serde_json::Value,
+    },
     /// The record (J1): write a note at `address`, linked to `links`. The
     /// audience is `"everyone"`, `"gm"` (the default) or a list of audience
     /// ids; with `tier` it shows only where the audience's view shows that
@@ -7978,6 +8020,24 @@ pub enum Response {
     ChronicleExported {
         #[ts(type = "unknown")]
         export: serde_json::Value,
+    },
+    /// `audience_copy`: `copy` to send as it is (whole, or with `since`
+    /// what changed), the `head` it adds up to and how many parts it has.
+    CopyMade {
+        head: String,
+        parts: u32,
+        #[ts(type = "unknown")]
+        copy: serde_json::Value,
+    },
+    /// `take_copy`: the copy now held, and the worlds on it whose faces may
+    /// be drawn (nothing a face shows is kept from this audience). `touched`
+    /// names the scopes of state that changed with it, as an op's `touches`.
+    CopyTaken {
+        root: String,
+        head: String,
+        state_hash: String,
+        faces: Vec<String>,
+        touched: Vec<String>,
     },
     /// `import_chronicle`: the reopened universe. `stack_matches` says whether
     /// the loaded pack stack is the one the export was made on.

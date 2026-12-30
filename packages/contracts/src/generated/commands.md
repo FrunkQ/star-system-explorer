@@ -1741,6 +1741,33 @@ Reopen a universe from `export_chronicle`'s output: opens it, replays every even
 |---|---|---|---|
 | `export` | any JSON | required |  |
 
+## `audience_copy`
+
+SV8: the campaign as one player audience may hold it: only what they have been told, made on the GM's machine and the only thing about the campaign their screen is sent. `lens` is the data view the GM has put on that screen; `grounds` the worlds whose ground it may draw. With `since` (the head of the copy the screen holds) the answer is what changed, if that copy is still remembered, else the whole of it.
+
+- light, reads; needs gm; settling
+- Answers: `copy_made`
+- Edge: one scene of the universe, and one of each system the campaign's own chains set facts in; linear in the events
+
+| argument | type | | what |
+|---|---|---|---|
+| `audience` | text | required |  |
+| `lens` | text | optional |  |
+| `grounds` | list of text | optional |  |
+| `since` | text | optional |  |
+
+## `take_copy`
+
+SV8: open the copy `audience_copy` made, or take a change to the one held. Its head is worked out here from what arrived and must be the one it was sent with: `copy_behind` and `copy_differs` say to ask for the whole of it.
+
+- light, writes (opening); touches stack, system, sky, flights, known, record, clock, branches, jobs, session; needs seat; settling
+- Answers: `copy_taken`
+- Edge: linear in the parts; replaces the open universe
+
+| argument | type | | what |
+|---|---|---|---|
+| `copy` | any JSON | required |  |
+
 ## `add_note`
 
 The record (J1): write a note at `address`, linked to `links`. The audience is `"everyone"`, `"gm"` (the default) or a list of audience ids; with `tier` it shows only where the audience's view shows that tier. `supersedes` corrects an earlier note (empty `text` withdraws it). Notes never change state; send the event only to the seats the response's `audience` includes.

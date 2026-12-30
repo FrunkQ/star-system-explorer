@@ -524,7 +524,7 @@ back_cargo_kg?: number, } | { "op": "survey_surface", system?: string, body?: st
  * of its star's life; the four are `read_living_cover`'s. The ground
  * is today's, a dried sea's floor bare. Left out: as now.
  */
-starlight?: number, sea_left?: number, air_left?: number, steam_pa?: number, } | { "op": "systems" } | { "op": "life_view", body?: string, fixture?: string, } | { "op": "export_chronicle" } | { "op": "import_chronicle", export: unknown, } | { "op": "add_note", address: string, links?: Array<string>, text: string, tags?: Array<string>, 
+starlight?: number, sea_left?: number, air_left?: number, steam_pa?: number, } | { "op": "systems" } | { "op": "life_view", body?: string, fixture?: string, } | { "op": "export_chronicle" } | { "op": "import_chronicle", export: unknown, } | { "op": "audience_copy", audience: string, lens?: string, grounds?: Array<string>, since?: string, } | { "op": "take_copy", copy: unknown, } | { "op": "add_note", address: string, links?: Array<string>, text: string, tags?: Array<string>, 
 /**
  * The writing seat (default `gm`).
  */
