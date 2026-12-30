@@ -12,7 +12,7 @@ import { cubeTexture, floor, normalize, sRGBTransferEOTF, uniform } from "three/
 import { DirectionalLight, PerspectiveCamera, SphereGeometry, Vector3 } from "three";
 import type { SurfaceTile } from "../../../packages/ui-contract/src/index.ts";
 
-type Out = { backend?: string; rungs?: number; results?: Record<string, { maxErr: number; maxVal: number }>; bake?: { colourErr: number; normalErr: number; tiltMax: number; lit: number; dark: number }; part?: { partErr: number; moved: number; kept: boolean; drawn: unknown }; patch?: { colourErr: number; weightErr: number; normalErr: number; tiltMax: number; texels: number }; error?: string };
+type Out = { backend?: string; rungs?: number; results?: Record<string, { maxErr: number; maxVal: number }>; bake?: { colourErr: number; normalErr: number; tiltMax: number; lit: number; dark: number }; part?: { partErr: number; moved: number; kept: boolean; drawn: unknown }; kept?: { remade: number; both: boolean; after: boolean }; patch?: { colourErr: number; weightErr: number; normalErr: number; tiltMax: number; texels: number }; error?: string };
 
 /** Made-up deep tiles (level 6, 64 samples) round a point: rolling hills a few hundred metres high. */
 function deepTiles(toward: [number, number, number]): SurfaceTile[] {
@@ -219,6 +219,21 @@ const normalize3 = (v: [number, number, number]): [number, number, number] => {
         const changed = await readBack(cubeTexture(part.colour.texture, d).level(0));
         let moved = 0;
         for (let k = 0; k < changed.length; k++) moved = Math.max(moved, Math.abs(changed[k]! - col[k]!));
+        // A large world and a small one drawn in the same frames, together over the budget: neither is thrown out while both
+        // are drawn, so each keeps its cubes from frame to frame; the large one goes once it is not drawn.
+        const budget = all.bytes;
+        let remade = 0;
+        const big = other.get("test", second, size, R);
+        const small = other.get("moon", comp, 64, R);
+        for (let frame = 0; frame < 3; frame++) {
+          if (other.get("test", second, size, R).colour !== big.colour) remade++;
+          if (other.get("moon", comp, 64, R).colour !== small.colour) remade++;
+          other.trim(budget);
+        }
+        const both = other.bytes;
+        other.get("moon", comp, 64, R);
+        other.trim(budget);
+        out.kept = { remade, both: both === big.bytes + small.bytes, after: other.bytes === small.bytes };
         out.part = { partErr, moved, kept: part.colour === kept[0] && part.normal === kept[1], drawn: facesToDraw({ faces: [1, 2, 3, 4, 5, 6], radius_m: R }, { faces: [9, 2, 3, 4, 5, 6], radius_m: R }) };
         other.dispose();
       }

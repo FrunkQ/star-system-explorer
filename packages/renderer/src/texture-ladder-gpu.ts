@@ -241,7 +241,11 @@ function surfaceRead(rgbTex: N, hTex: N, uM: N, uN: N, wet = false) {
 export interface TextureBaker {
   /** The bake for this world at this size, baking it if new or if its tiles changed or its size moved. */
   get(key: string, c: Composite, size: number, radius_m: number): Baked;
-  /** Drop bakes beyond the byte budget, least recently used first (the one just asked for is kept). */
+  /**
+   * Called once a frame, after its worlds have asked for theirs: drop bakes beyond the byte budget, least recently used
+   * first, but never one asked for since the last call. The frame is about to be drawn with those, and the renderer
+   * makes a dropped picture anew, empty, to draw with, which nothing would then let go.
+   */
   trim(budget: number): void;
   readonly bytes: number;
   dispose(): void;
@@ -271,6 +275,8 @@ export function facesToDraw(was: Baked["drawn"] | null, now: Baked["drawn"]): { 
 export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
   const cache = new Map<string, Baked>();
   const patches = new Map<string, ReturnType<typeof stackNodes>>();
+  /** The worlds that asked for a bake since the last trim. */
+  const asked = new Set<string>();
   const sphere = new SphereGeometry(10, 96, 48);
   let bytes = 0;
 
@@ -437,6 +443,7 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
       return bytes;
     },
     get(key, c, size, radius_m) {
+      asked.add(key);
       const hit = cache.get(key);
       if (hit && hit.signature === c.signature && hit.size === size) {
         cache.delete(key);
@@ -450,11 +457,11 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
       return b;
     },
     trim(budget) {
-      const keys = [...cache.keys()];
-      for (const k of keys.slice(0, -1)) {
+      for (const k of [...cache.keys()]) {
         if (bytes <= budget) break;
-        drop(k);
+        if (!asked.has(k)) drop(k);
       }
+      asked.clear();
     },
     dispose() {
       for (const k of [...cache.keys()]) drop(k);
