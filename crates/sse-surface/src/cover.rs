@@ -324,6 +324,17 @@ impl ClimateModel {
         self.world.wetness(lat)
     }
 
+    /// Share of its band's rain a place gets, 0 to 1, from its own wetness
+    /// (`Layers::wetness`).
+    pub fn rain_share(&self, lat: f64, wet: f64) -> f64 {
+        let band = self.band_wetness(lat);
+        if band > 0.0 {
+            (wet / band).clamp(0.0, 1.0)
+        } else {
+            1.0
+        }
+    }
+
     /// Whether the prevailing surface wind at a latitude blows from the east.
     pub fn easterly(&self, lat: f64) -> bool {
         self.world.easterly(lat)
@@ -1969,12 +1980,7 @@ impl Layers {
         }
         let k = &self.climate.world.climate;
         let la = lat.to_degrees();
-        let w0 = self.climate.band_wetness(lat);
-        let inland = if w0 > 0.0 {
-            (wet / w0).clamp(0.0, 1.0)
-        } else {
-            1.0
-        };
+        let inland = self.climate.rain_share(lat, wet);
         let precip: Vec<f64> = sse_climate::water::season_precip_m(r, k, la)
             .iter()
             .map(|p| p * inland)

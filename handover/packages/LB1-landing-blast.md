@@ -64,7 +64,8 @@ itself never gives: a deck takes the jet and keeps no dent). Two causes, both me
 - The ground pushing back harder with depth lacked Vesic's shape factor for a round foot, 1 + tan of the resting slope, so
   it was 1.7 times too soft on every world. The Moon still bears what Surveyor 3 measured, and Apollo 12's feet still fit.
 
-The same ship now leaves 8 to 9 cm where nine tenths of what could dry up does, and 0.72 m in a desert, which is what dry
+The rain is the place's own (RN1), so a desert on a rainy band stays loose. The same ship now leaves 10 cm on rained-on
+land, and 0.73 m in a desert, which is what dry
 sand gives: the ground there is drawn dry and stays so. Damp ground also stands up to a jet better, so its pits are smaller.
 
 ## Left out

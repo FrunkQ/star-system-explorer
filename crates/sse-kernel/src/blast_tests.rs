@@ -66,7 +66,7 @@ fn a_heavy_ship_stands_on_damp_ground_and_sinks_in_dry() {
         assert_eq!(d["verdict"], "landed");
         d["blast"]["foot_m"].as_f64().unwrap()
     };
-    // Nine tenths of what could dry up does; in the desert belt, one in fourteen. Both have metres of loose ground.
+    // The second place is on a band with rain that never reaches it. Both have metres of loose ground.
     let (rained, desert) = (sunk(-10.0, 60.0), sunk(-30.0, 120.0));
     println!("{rained} {desert}");
     assert!((0.03..0.12).contains(&rained), "{rained}");

@@ -36,7 +36,10 @@ pub(crate) fn soil(
     let cs = &sv.settings.climate;
     let sheet = sse_physics::sheet_with("substances");
     let damp = world.liquid.as_ref().and_then(|name| {
-        let w = layers.climate.world.water_at(cs, lat_deg, h);
+        let rain = layers
+            .climate
+            .rain_share(lat_deg.to_radians(), layers.wetness(d));
+        let w = layers.climate.world.water_with(cs, lat_deg, h, rain);
         let share = (w.pet_m_s > 0.0).then(|| w.evap_m_s / w.pet_m_s)?;
         let tension_n_m = crate::sea::liquid(&sheet, cs, name, w.t_k)?.sigma;
         Some(Damp { share, tension_n_m })
