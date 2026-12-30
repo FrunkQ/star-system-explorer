@@ -8,6 +8,19 @@ import { commitEdit, redoEdit, undoEdit } from "../src/edit.ts";
 import { plainWorkspace } from "./workspace.ts";
 import { nodeKernel } from "./node-kernel.ts";
 
+test("a take-back is dated no earlier than what it takes back, and sends plain data", async () => {
+  const sent: { at_yr: number; value: unknown }[] = [];
+  const session = { send: async (i: { at_yr: number; value: unknown }) => (sent.push({ ...i, value: structuredClone(i.value) }), { status: "applied", event_id: `e${sent.length}` }) } as unknown as Session;
+  const ws = plainWorkspace();
+  // As a screen's own state holds it: a proxy, which structuredClone refuses.
+  const live = (v: object) => new Proxy(v, {}) as never;
+  ws.noteApplied({ address: "a", field: "construct.design", before: { value: live({ build: { parts: [1] } }), display: "" }, after: { value: live({ build: { parts: [1, 2] } }), display: "" }, event_id: "e0", at_yr: 1e12 });
+  assert.equal((await undoEdit(session, ws))?.status, "applied");
+  assert.equal((await redoEdit(session, ws))?.status, "applied");
+  assert.deepEqual(sent.map((s) => [s.at_yr, s.value]), [[1e12, { build: { parts: [1] } }], [1e12, { build: { parts: [1, 2] } }]]);
+  assert.deepEqual([ws.undo.length, ws.redo.length], [1, 0]);
+});
+
 test("edit, undo, redo: each an event; values follow", async () => {
   const k = nodeKernel();
   try {
