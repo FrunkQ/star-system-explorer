@@ -198,6 +198,10 @@ test("the journey keeps its real pace on slow frames, and every seam still blend
   const [lo, hi] = p.seams[0]!.fade;
   // A fast device: the clock follows the page.
   assert.ok(Math.abs(journeyStep(p, 0, 1 / 60) - 1 / 60) < 1e-12);
+  // Nor does it lose any of a step on its way into a seam.
+  let [at, steps] = [lo - 0.5, 0];
+  for (; at < hi + 0.1; steps++) at = journeyStep(p, at, 1 / 30);
+  assert.ok(Math.abs(at - (lo - 0.5 + steps / 30)) < 1e-9, `${steps} steps of a thirtieth end at ${at}`);
   // A slow device (a frame of 0.75 s, as the web's True draws on a software GPU): a whole 0.75 s on, not 0.1.
   assert.ok(Math.abs(journeyStep(p, 0, 0.75) - 0.75) < 1e-12, `slow frames keep the pace (seam at ${lo})`);
   // A stall (a tab left for a minute) does not jump the journey on.

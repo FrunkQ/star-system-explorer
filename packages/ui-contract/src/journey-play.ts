@@ -83,8 +83,9 @@ export function journeyStep(plan: JourneyPlan, t: number, dt_s: number): number 
     const third = (hi - lo) / 3;
     if (!(third > 0)) continue;
     const edge = lo - SEAM_HOLD_S;
-    // Arriving at a fade: a frame at its edge first, then into it a third at a time.
-    if (t < edge && next > edge) next = edge;
+    // Arriving at a fade: a frame at its edge first, then into it a third at a time. A step shorter than that third is seen
+    // blending without the stop, which cost it the rest of the step: a hitch at every seam (a 4K film, 30 Dec 2026).
+    if (t < edge && next > edge && next - t > third) next = edge;
     else if (t >= edge && t < hi) next = Math.min(next, Math.max(t, lo) + third);
   }
   return next;

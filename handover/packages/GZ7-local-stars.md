@@ -192,6 +192,10 @@ screen the pose now goes over to the card's look and lens on the way (`endingOn`
   pixels, and still few from 24 s. A star of more than two drawn pixels is now a soft round spot of the same light
   (`roundDots`), and the long exposure behind a system's worlds fills 600 stars and not 150 (`LONG_STARS`), in the zoom's end
   and in System True alike. That second change is seen outside films too.
+- Filmed again: round spots, clear stars behind Varrow up from about 145 to 370 a picture, none twinkles or jumps from one
+  picture to the next at 25 to 26 s. It also showed the zoom short of a third of a step at 25.79 s: the clock stopped at the
+  edge of every fade and dropped the rest of that step. A step shorter than a third of the fade now goes straight in
+  (`journeyStep`); slow devices still stop there first.
 
 ## The galaxy's north (core lane)
 
