@@ -22,6 +22,14 @@ view of a landing unless it is given one of its own ("Seen from", `data-seat-vie
 is kept under the display's name (`landingViewKey`), so screens opened from the Switchboard's "On this computer" come back
 with it. On Watch the game master has the screen and their view wins. A clean output has no controls: `&landing=screen`.
 
+## Hills from above
+
+Alex, 30 Dec: "is that really how flat the map is here". It was not: within 10 km of the Samsa VI pad the ridges stand 1,360 m
+over it, but a grid seen from above says nothing of height. On the ship's screen (`SurfaceFrame.relief`) the filled ground is
+brighter the higher it stands and carries contour lines every 10, 50, 250 and 1,250 m, each set gone where it would crowd,
+and the grid is fainter. Coarse sheets must give their corners' heights (`kernel_z`): read from where a cell 100 km wide
+lies, the world's curve shows as rings of false hills.
+
 ## Rules that are easy to break
 
 - A warning is told from the moment's figures, never from how the flight is known to end.

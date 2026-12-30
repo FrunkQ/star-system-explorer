@@ -48,7 +48,7 @@
   import GoDown from "./GoDown.svelte";
   import SurfaceMap, { paintWorld } from "./SurfaceMap.svelte";
   import FilmHud from "./FilmHud.svelte";
-  import { ALERT_GROUND, displayView, landingAlarms, landingCraft, landingFigures, pathLeft, redAlert } from "../../../renderer/src/index.ts";
+  import { ALERT_GROUND, displayView, landingAlarms, landingCraft, landingFigures, pathLeft, redAlert, RELIEF_WITHIN_M, reliefRange } from "../../../renderer/src/index.ts";
   import LandingDisplay from "./LandingDisplay.svelte";
   import { ClimbDisplay, groundFrame, ShipFrame } from "../../ship-display/src/index.ts";
   import BuiltNames from "./BuiltNames.svelte";
@@ -4022,6 +4022,7 @@
       ground: screen ? SHIP_SCREEN.ground : tok("--sse-ground"),
       ink: screen ? (display?.alert ? ALERT_GROUND : SHIP_SCREEN.ink) : tok("--sse-ink"),
       contour_m: contourFor(eyeL[2] - siteZ),
+      ...(screen && siteRelief ? { relief: siteRelief } : {}),
       ...(skyHere ? { weather: { here: skyHere, time_s: flashTime, gravity_m_s2: world.gravity_m_s2 ?? plan?.gravity_m_s2 ?? 9.8, ...(inAir && shotOn.camera !== "ground" ? { eye_m_s: over ? over.turn(inAir.velocity) : inAir.velocity } : {}), ...(phase === "down" ? { ground_z: groundZ } : {}), ...(lightningHere ? { lightning: { ask: lightningHere, site_z: siteZ, lux_per_unit: luxUnit, colour: linear(thermalColour(CHANNEL_K)), calm, time_s: flashTime } } : {}) } } : {}),
       ...(lookNow === "true" ? { fire: fireNow(flashTime), dust: dustHere(now) } : {}),
       ...(flowing ? { flow_time_s: seaTime } : {}),
@@ -4055,6 +4056,8 @@
     if (words !== auroraSays) auroraSays = words;
     return a;
   }
+  /** The heights the ship's screen shades its hills between (RG1). */
+  const siteRelief = $derived(far ? reliefRange(far, Math.max(RELIEF_WITHIN_M, 6 * far.step_m)) : null);
   const contourFor = (alt: number) => (alt > 20000 ? 500 : alt > 3000 ? 100 : alt > 300 ? 20 : 10);
 
   /** No GPU: the ground ahead as lines of its profile (the line-terrain style), nearest drawn last. */
