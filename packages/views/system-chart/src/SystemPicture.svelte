@@ -553,6 +553,11 @@
       const t = trueSurfaces.get(`${sys}|${address}`);
       return !!t && typeof t !== "string" && !!(t.faces || trueAirs.get(`${sys}|${address}`)?.ground?.faces);
     };
+    const laidLevel = (address: string) => {
+      const t = trueSurfaces.get(`${sys}|${address}`);
+      const faces = trueAirs.get(`${sys}|${address}`)?.ground?.faces ?? (t && typeof t !== "string" ? t.faces : undefined);
+      return faces ? Math.max(0, ...faces.faces.map((f) => f?.level ?? 0)) : -1;
+    };
     const tick = () => {
       setGroundHost({ data_saver: !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData }, qualityNow());
       const busy: string[] = [];
@@ -560,7 +565,8 @@
       for (const w of groundWants()) {
         if (!addresses.has(w.id) || !hasFaces(w.id)) continue;
         seen.add(w.id);
-        if (readLevel(w.level, w.disc_px) > w.have) busy.push(w.id);
+        // Read is what has been laid, not what the last frame drew: a world out of sight is not drawn again for it.
+        if (readLevel(w.level, w.disc_px) > Math.max(w.have, laidLevel(w.id))) busy.push(w.id);
         wantFiner(ctx.session, sys, w.id, w.level, w.toward, w.disc_px, (fine) => laidFiner(sys, w.id, fine));
       }
       for (const address of addresses) {
