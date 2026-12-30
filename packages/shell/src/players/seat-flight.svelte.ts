@@ -77,7 +77,9 @@ export class SeatFlight {
     const t = flight === this.#trackFor && trackCovers(this.#track, w.at_s) ? null : await w.s.flightTrack?.({ ...ask, points: 160 });
     if (w.party.ship !== this.#ship) return;
     if (t) (this.#track = t.ok ? t.track : undefined), (this.#trackFor = flight);
-    this.#figures = f?.ok ? f.figures : null;
+    // One that has never flown has no log to read: it is simply where it stands, said by name where the charts here have it.
+    const at = w.scene?.subjects.find((s) => s.address === w.party.at)?.label;
+    this.#figures = f?.ok ? f.figures : { construct: w.party.ship, at_s: w.at_s, figures: [], words: at ? `At ${at}` : "Standing by", notes: [] };
     if (w.scene) await this.#ringed(w, w.scene);
   }
 

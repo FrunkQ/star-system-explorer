@@ -5,7 +5,7 @@
 // game master sends the table another view. (The way up and the landing on it: takeoff.e2e and landing-table.e2e.)
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { desk, go, view, way } from "./nav.mjs";
+import { desk, go, more, view, way } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness.mjs";
 
 const { screens } = cli();
@@ -117,6 +117,50 @@ try {
   await held.waitForTimeout(2500);
   await phase("cruise");
   assert.equal(await held.locator(".s3d").count(), 0);
+
+  // Another ship, that crosses between the stars: the same screen goes over to it. A small pack's, since no shipped one flies there.
+  const starship = {
+    format: "sse.pack/2", id: "test.starship", version: "1.0.0", kind: ["universe"], kernel_range: "^0.1", requires: [{ id: "sse.base-manifest", range: "^0.1" }], licence: "CC0-1.0",
+    provides: { other: { templates: { templates: [{ id: "star_probe", kind: "ship", label: "Star probe", facts: { "construct.nav_ship": "test.probe" }, tags: ["construct", "ship"], explain: "a ship that crosses between stars" }] },
+      nav_ships: { ships: { "test.probe": { name: "Star probe", accel_g: 1, sustained: true, exhaust_km_s: 100000, wet_t: 1000, dry_t: 100, reserve: 0.05, fuels: ["antimatter"], refuel: ["docking"] } } } } },
+  };
+  await more(gm, "Campaign…");
+  const pd = gm.getByRole("dialog", { name: "Campaign" });
+  await pd.getByLabel("File", { exact: true }).setInputFiles({ name: "starship.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(starship)) });
+  await pd.getByRole("button", { name: "Add it to this campaign" }).click({ timeout: 30000 });
+  await pd.getByText(/^Added\./).waitFor({ timeout: 30000 });
+  await pd.getByRole("button", { name: "Close" }).first().click().catch(() => {});
+  await go(gm, "constructs");
+  const yard = gm.locator("[role=region][aria-label='Ships and stations']");
+  await yard.locator("[data-add-here]").click();
+  await yard.locator("[data-under]").selectOption(EARTH);
+  await yard.locator("[data-template='star_probe']").click();
+  await yard.locator("[data-name]").fill("Farwell");
+  await yard.locator("[data-add]").click();
+  const probe = yard.locator("[data-construct]", { hasText: "Farwell" });
+  await probe.waitFor();
+  if ((await probe.getAttribute("aria-pressed")) !== "true") await probe.click();
+  await yard.locator("[data-party-ship]").click();
+  // It has never flown, so it has no log: the screen says where it stands, not that there is no ship.
+  await phase("still");
+  assert.match(await held.locator(D).innerText(), /FARWELL[\s\S]*AT EARTH/);
+  await go(gm, "voyages");
+  await gm.locator("[data-scale-pick=stars]").click();
+  const voy = gm.locator(".voy");
+  await voy.locator("[data-leg=flight]").first().waitFor({ timeout: 60000 });
+  await voy.locator("[data-next]").click();
+  await voy.locator("[data-skip]").waitFor({ timeout: 30000 });
+  await phase("stars");
+  await desk(gm, "Play");
+  await go(gm, "voyages");
+  await gm.locator("[data-clock-jump]").click();
+  await gm.locator("[data-jump-n]").fill("1");
+  await gm.locator("[data-jump-unit]").selectOption("year");
+  await gm.locator("[data-jump-go]").click();
+  await held.waitForFunction(() => /% c/.test(document.querySelector("[data-ship-screen='stars']")?.textContent ?? ""), null, { timeout: 60000 }).catch(async () => assert.fail(await held.locator(D).innerText()));
+  assert.match(await held.locator(D).innerText(), /FARWELL[\s\S]*ABOARD[\s\S]*AT HOME/);
+  await shot(held, "5-between-the-stars");
+  step("between the stars, on the same screen");
 
   // The same on a phone's shape: nothing runs off its sides.
   await held.setViewportSize({ width: 390, height: 780 });
