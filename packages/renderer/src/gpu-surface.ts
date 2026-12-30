@@ -11,7 +11,7 @@
 // A layer of the world stage (step D): the stage makes the canvas's renderer (with a logarithmic depth buffer, which
 // holds a pebble at 5 cm and the far ring 300 km off in one frame), sizes it, runs the frames, places the quality and
 // sharpens at rest; this is the ground's scene on it.
-import { corner, faceDepth, onFace } from "./corner.ts";
+import { corner, faceDepth, onFace, pulledDepth } from "./corner.ts";
 import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CubeCamera, Group, Matrix4, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, RepeatWrapping, InterleavedBuffer, InterleavedBufferAttribute, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, type Object3D, Vector2 } from "three";
 import { startFinish, type Finish } from "./finish.ts";
 import { dotAngle, dotPx, dotSprite, setDots } from "./screen-dots.ts";
@@ -267,6 +267,8 @@ export function standInTrains(wave_m: number, period_s: number, dir_rad: number,
  */
 /** How much of the baked ground's square the coarser sheets give way in, from its middle: the strip left at its rim hides the join. */
 const SHEET_GIVES_WAY = 0.9;
+/** A line whose look goes this far under the world's round is past the horizon, whatever valleys lie between, m. */
+const UNDER_ROUND_M = 12000;
 /** How far a sheet dips under the baked ground's rim, as a share of its cell. */
 const SHEET_DIP = 0.1;
 export const FOAM_FILL = 0.35;
@@ -452,6 +454,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   let viewShown = { air: "", z: 0, sun: 0 };
   let viewCall = Number.NaN;
   const uR = uniform(1); // the world's radius, m
+  const uRound = uniform(1e9); // the same where there is no air to speak of
   const uTop = uniform(0.01); // the top of the air over the radius, less 1
   const uHs = uniform(8000); // scale height, m
   const uFd = uniform(new Vector3(0, 0, 0)); // share of the aerosols' scattered light in the diffraction lobe, per colour
@@ -903,16 +906,26 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
    * its own place (not a whole one: the finer ring's faces must still hide it). Without it half of each line sank in
    * the ground.
    */
-  const lineAt = (n: Node<"vec3">, layer: number): Node<"vec4"> => {
+  const linePull = (n: Node<"vec3">, layer: number) => {
     const far = max(length(positionWorld), float(1e-3));
-    const pull = min(uPixel.mul(2 * layer + 0.9).div(max(abs(dot(positionWorld, n)).div(far), float(1e-3))), float(0.05));
-    return cameraProjectionMatrix.mul(vec4(positionView.mul(float(1).sub(pull)), 1)) as Node<"vec4">;
+    return min(uPixel.mul(2 * layer + 0.9).div(max(abs(dot(positionWorld, n)).div(far), float(1e-3))), float(0.05)) as Node<"float">;
   };
+  const lineAt = (n: Node<"vec3">, layer: number): Node<"vec4"> => cameraProjectionMatrix.mul(vec4(positionView.mul(float(1).sub(linePull(n, layer))), 1)) as Node<"vec4">;
+  const lineDepth = (n: Node<"vec3">, layer: number) => pulledDepth(linePull(n, layer));
   /**
    * A coarse sheet is not drawn in Wireframe where the baked ground is, as in True: its lines are laid otherwise, and through the
    * baked ground's, whose faces stand back from their own lines, they showed as rows of dots. Its faces run on under the rim, as in True, to
    * hide the join; its lines stop there. (`within`: how much of the baked square is given up.)
+   * Nor are lines past the horizon drawn, whose look goes well under the world's round: the widest ground runs on round it for a
+   * flight that starts high, and its far edge showed as a band of dots through the hills (RTX 4070, 29 Dec 2026).
    */
+  const underRound = (p: Node<"vec3">) => {
+    const [d, eyeUp] = [length(p), uRound.add(uEyeZ)];
+    const near = clamp(p.z.negate().div(max(d, float(1))).mul(eyeUp), float(0), d);
+    // How far under the eye's own level the look's nearest place to the world's middle lies, less its height: kept to small numbers.
+    const low = near.mul(near).negate().sub(near.mul(p.z).div(max(d, float(1))).mul(2).mul(eyeUp)).div(eyeUp.mul(2));
+    return low.sub(uEyeZ).greaterThan(UNDER_ROUND_M);
+  };
   const givesWay = (c: Node<"vec4">, within: number): ReturnType<typeof vec4> =>
     Fn(() => {
       Discard(uSheet.greaterThan(0).and(attribute("wet", "float").lessThan(0.01)).and(outOnBaked(varying(positionLocal.xy)).lessThan(uBaked.z.mul(within))));
@@ -937,15 +950,16 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         // The tide raises and lowers the sea surface (wet vertices) about mean sea level.
         const up = attribute("wet", "float").mul(uTide);
         m.positionNode = positionLocal.add(vec3(0, 0, dip ? up.sub(sheetDip) : up));
-        if (node === trueNode) m.depthNode = faceDepth();
+        m.depthNode = faceDepth();
         return m;
       };
       // Wireframe's lines (the grid's rows, wireQuadEdges) and fills, the sea's tide on them as on the ground.
       const line = (add: boolean) => {
         const m = new LineBasicNodeMaterial({ transparent: true, depthWrite: false, ...(add ? { blending: AdditiveBlending } : {}) });
-        m.colorNode = givesWay(vec4(vec3(uWireInk), wireShows(positionWorld, normalWorld, attribute("cell", "float") as Node<"float">).mul(add ? 0.85 : 1)), 1);
+        m.colorNode = givesWay(vec4(vec3(uWireInk), select(underRound(positionWorld), float(0), float(1)).mul(wireShows(positionWorld, normalWorld, attribute("cell", "float") as Node<"float">)).mul(add ? 0.85 : 1)), 1);
         m.positionNode = positionLocal.add(vec3(0, 0, attribute("wet", "float").mul(uTide).sub(sheetDip)));
         m.vertexNode = lineAt(normalWorld, layer);
+        m.depthNode = lineDepth(normalWorld, layer);
         return m;
       };
       const fill = make(givesWay(vec4(vec3(uWireGround), 1), SHEET_GIVES_WAY), false, true);
@@ -1063,6 +1077,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     ink: vec3(uWireInk),
     wireShows,
     lineAt: (n: Node<"vec3">) => lineAt(n, 0),
+    lineDepth: (n: Node<"vec3">) => lineDepth(n, 0),
     faces: { flat: () => vec4(vec3(uWireGround), 1), "flat-lit": () => vec4(vec3(uWireFill).mul(flatShade()), 1) },
   };
 
@@ -1298,6 +1313,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       }
       uGroundAlb.value.setScalar(f.groundAlbedo ?? 0.18);
       uR.value = ga.radius_m;
+      uRound.value = Math.max(1, asked.radius_m);
       lamps.set(isTrue ? (f.lights ?? []) : [], f.eye, f.lux_per_unit ?? 0, f.air ? airHere(ga.shape, ga.radius_m, f.eye[2]) : NO_AIR, f.exposure, (at) =>
         pastDrops(f.weather?.here ?? null, f.eye[2], at[2], Math.hypot(at[0] - f.eye[0], at[1] - f.eye[1], at[2] - f.eye[2])),
       );

@@ -17,7 +17,7 @@ const R = 6.4e6;
 const DAY = Math.PI; // a white surface under it is 1
 
 export async function run(): Promise<{ backend: string; edge: number[]; lamp: { over: number; under: number; clear: number }; strike: { darkest: number; brightest: number }; rain: { share: number; widest: number } }> {
-  const r = new WebGPURenderer({ canvas: document.createElement("canvas") });
+  const r = new WebGPURenderer({ canvas: document.createElement("canvas"), logarithmicDepthBuffer: true });
   await r.init();
   const out = new RenderTarget(N, N, { type: FloatType });
   const flat = new OrthographicCamera(-1, 1, 1, -1, -1, 1);

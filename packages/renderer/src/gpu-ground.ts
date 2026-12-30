@@ -73,6 +73,8 @@ export interface GroundLight {
   wireShows(p: N, n: N, cell_m: N): N;
   /** Where on the page a line's corner is drawn, its ground's normal `n`: a hair before the ground it lies on (vec4, clip space). */
   lineAt(n: N): N;
+  /** And its depth there. */
+  lineDepth(n: N): N;
   /** What fills its faces in the two filled Wireframe looks (vec4), so near ground hides what is behind and under it. */
   faces: Record<"flat" | "flat-lit", () => N>;
   /**
@@ -589,7 +591,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
     ((m.polygonOffset = true), (m.polygonOffsetFactor = -4), (m.polygonOffsetUnits = -8));
     // Filled faces lie a hair behind their own lines instead.
     if (kind === "flat" || kind === "flat-lit") ((m.polygonOffsetFactor = 4), (m.polygonOffsetUnits = 16));
-    if (kind === "true") m.depthNode = faceDepth();
+    if (kind !== "wire") m.depthNode = faceDepth();
     m.positionNode = Fn(() => {
       const k = int(uK);
       const t8 = P(k, 8);
@@ -707,7 +709,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const mid = placeAt(k, vec2(t4.x.add(t4.z).mul(0.5), t4.y.add(t4.w).mul(0.5)));
       return select(inner, vec3(mid, z), vec3(xy, z));
     })();
-    if (kind === "wire") m.vertexNode = light.lineAt(vNormal);
+    if (kind === "wire") ((m.vertexNode = light.lineAt(vNormal)), (m.depthNode = light.lineDepth(vNormal)));
     m.colorNode = Fn(() => {
       const k = int(uK);
       const t4 = P(k, 4);

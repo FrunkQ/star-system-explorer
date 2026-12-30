@@ -108,3 +108,16 @@ Fudge rows: FILM-shake, FILM-craft, FILM-window, WX1-deck.
 PR 1474's online run went red at `run-through.e2e.mjs:167`: the table never saw the GM walk. `poseAt` stepped the walker once a drawn frame, the first frame as no time and the rest as at most 0.1 s, so a picture slower than the press (1.5 s there) moved nobody, and any slow picture walked slowly. The camera controller now counts how long each walk key was down (`walked()`), a press between two frames among it, and the walk goes by that: at most a second at once, in steps of a tenth so no wall is stepped over. Shown by holding each frame back 1.7 s: the old build does not move, the new one walks 1.4 m; at ordinary speed 2.1 m in the 1.5 s press, which is 1.4 m/s. How slow the online machine really was is not measured.
 
 Also: a walker put down past the walk's edge (1,900 m) was pulled 127 m back by the first step. Noted, not mended: just after that landing (Mars, off a landmark) the standing place flips between 1,824 and 2,026 m west a few times before it settles.
+
+## Fourth look: a dotted band and bright dots under lightning (30 Dec 2026)
+
+- The band on the ship's screen was the planet's own far ground (`wide-lines`, 1,000 to 3,600 km off), bending away past the horizon and showing through the hills on the RTX 4070. Not once in software drawing, at any size, so the mend is by reasoning and is not proved until the next look on the card. The ground's depth buffer is logarithmic and each shader writes its own depth, so `polygonOffset` and the pull in `vertexNode` do nothing; the depth was also read off the face at its edges, the fault `faceDepth()` already mended for True. Now every ground look reads it on the face, lines carry their pull in it (`pulledDepth`, corner.ts), and lines whose look passes more than 12 km under the world's round are not drawn.
+- The bright dots under lightning, by the horizon: the flash's mesh had the same depth. It reads it on the face too. Same caveat.
+
+## The film's cuts (Alex, 30 Dec 2026)
+
+"enter clouds from outside camera - leave clouds from ground camera", "intercuts to inside and greenscreen", "window view with plasma outside". `LANDING_FILM` is now twelve shots at most: outside, window, outside at the hottest, window, chase, ship's screen, outside into the cloud, window in it, ground as it comes out, ship's screen near the pad, ground for the touchdown. Seen from the ground only when the cloud's base is under 3 km (`low_cloud`), else from above and behind as before: a craft coming out of high cloud is a dot from the ground.
+
+## It slows all the way down
+
+The kernel's samples can stand ten seconds apart, and the page joined them by straight lines, so a craft fell at one steady 35 m/s all through its burn and stopped dead on the pad. The last 3 km are now joined by a curve that keeps the speed each sample states (`slowedAsStated`).

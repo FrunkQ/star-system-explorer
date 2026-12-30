@@ -26,13 +26,22 @@ function film(peak: number, deck: typeof cloud | null = cloud) {
 
 test("a flight with fire and cloud is cut into every shot, end to end, on its own marks", () => {
   const { tel, from, cuts } = film(100);
-  assert.deepEqual(cuts.map((c) => c.shot.id), LANDING_FILM.map((s) => s.id));
+  assert.deepEqual(cuts.map((c) => c.shot.id), LANDING_FILM.filter((s) => s.low_cloud !== false).map((s) => s.id));
   assert.equal(cuts[0]!.from_s, tel[from]!.t_s);
   assert.equal(cuts[cuts.length - 1]!.to_s, 1000, "to the touchdown, not to the last sample");
   for (let i = 1; i < cuts.length; i++) assert.equal(cuts[i]!.from_s, cuts[i - 1]!.to_s, "no time is skipped at a cut");
   const height = (id: string) => telemetryAt(tel, cuts.find((c) => c.shot.id === id)!.to_s).altitude_m;
-  assert.ok(Math.abs(height("over") - 9000) < 1 && Math.abs(height("cloud") - 900) < 1, "into the cloud at its top, out at its base");
-  assert.equal(cuts.find((c) => c.shot.id === "fire")!.to_s, 330, "the fire ends at the peak");
+  assert.ok(Math.abs(height("into") - 6165) < 1 && Math.abs(height("cloud") - 1710) < 1, "swallowed well under the cloud's top, watched from the ground before it is out of the base");
+  assert.deepEqual(["into", "cloud", "out"].map((id) => cuts.find((c) => c.shot.id === id)!.shot.camera), ["outside", "window", "ground"], "in as seen from outside, out as seen from the ground");
+  const blaze = cuts.find((c) => c.shot.id === "blaze")!;
+  assert.ok(blaze.from_s < 330 && blaze.to_s > 330, "the hottest moment is seen from outside");
+});
+
+test("with no cloud, or cloud too high to watch it come out of, nobody on the ground watches a dot", () => {
+  for (const deck of [null, { top_m: 9000, base_m: 5000 }]) {
+    const ids = film(100, deck).cuts.map((c) => c.shot.id);
+    assert.ok(!ids.includes("into") && !ids.includes("out") && ids.includes("over") && ids.includes("under"), ids.join(" "));
+  }
 });
 
 test("no engine burns before the kernel lit it, though its samples stand ten seconds apart", () => {
@@ -46,9 +55,22 @@ test("no engine burns before the kernel lit it, though its samples stand ten sec
   for (let i = 1; i < tel.length; i++) assert.ok(tel[i]!.t_s > tel[i - 1]!.t_s);
 });
 
+test("a craft slowed by its engine slows all the way down, though its samples stand ten seconds apart", () => {
+  const d = flight(0);
+  const s = (t_s: number, altitude_m: number, v: number, thrust: number): DescentSample => ({ ...d.telemetry[0]!, t_s, altitude_m, speed_m_s: v, vertical_m_s: -v, downrange_km: 2000, thrust });
+  // Falls at 55 m/s, burns for eight seconds, is down at 1 m/s.
+  d.telemetry = [s(0, 900, 55, 0), s(10, 350, 55, 0), s(20, 11, 11, 0.9)];
+  d.outcome = { ...d.outcome, duration_s: 21.8, touchdown_m_s: 1 };
+  const tel = toTouchdown(d);
+  const down = (t: number) => (telemetryAt(tel, t - 0.1).altitude_m - telemetryAt(tel, t + 0.1).altitude_m) / 0.2;
+  for (const t of [5, 12, 15, 18, 19.5, 21]) assert.ok(Math.abs(down(t) - telemetryAt(tel, t).speed_m_s) < 1.5, `${t} s: ${down(t)} m/s against a stated ${telemetryAt(tel, t).speed_m_s}`);
+  assert.ok(down(19.5) < 16 && down(21.7) < 3, `${down(19.5)}, ${down(21.7)}`);
+  for (let i = 1; i < tel.length; i++) assert.ok(tel[i]!.altitude_m <= tel[i - 1]!.altitude_m && tel[i]!.t_s > tel[i - 1]!.t_s);
+});
+
 test("with nothing to heat it, the shots of the fire are not in the film", () => {
   const ids = film(0, null).cuts.map((c) => c.shot.id);
-  assert.ok(!ids.includes("edge") && !ids.includes("fire") && !ids.includes("fall"), ids.join(" "));
+  assert.ok(!ids.includes("edge") && !ids.includes("fire") && !ids.includes("blaze") && !ids.includes("plasma") && !ids.includes("fall"), ids.join(" "));
   assert.equal(ids[ids.length - 1], "down");
 });
 

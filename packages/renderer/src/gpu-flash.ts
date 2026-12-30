@@ -5,6 +5,7 @@ import { BufferGeometry, DoubleSide, InstancedInterleavedBuffer, InterleavedBuff
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { Fn, attribute, cross, float, length, max, mix, normalize, positionLocal, select, uniform, uv, varying, vec3, vec4 } from "three/tsl";
 import { flashesBetween, flashGlow, flashShape, withinCap, type Flash, type FlashAsk } from "../../ui-contract/src/index.ts";
+import { faceDepth } from "./corner.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -91,6 +92,8 @@ export function createFlash(): FlashGpu {
     seen.assign(mix(float(CORE_M / 2).div(wide), float(1), uFlat).mul(m.z).mul(select(uAge.greaterThanEqual(m.w), float(1), float(0))));
     return p.add(side.mul(positionLocal.x.mul(wide)));
   })();
+  // Read on the stretch itself, as the ground's is: read off it, a stretch behind far ground came through in bright dots.
+  mat.depthNode = faceDepth();
   mat.colorNode = Fn(() => {
     const x = uv().x.mul(2).sub(1);
     const core = float(1).sub(x.mul(x));
