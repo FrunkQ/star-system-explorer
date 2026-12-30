@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { viewLooks } from "../src/ground-air.ts";
 import { GroundClipmap, type ClipmapSetup } from "../src/ground-clipmap.ts";
 import { seedOf } from "../src/place-noise.ts";
-import { COVER_WATER, groundColours, seenAt, type Patch } from "../src/surface-patch.ts";
+import { COVER_WATER, groundColours, openGround, seenAt, type Patch } from "../src/surface-patch.ts";
 import type { SurfaceTile } from "../../ui-contract/src/index.ts";
 
 /** A beach falling 1 m in 20 towards +y, kernel samples 40 m apart, the sea at `sea`. */
@@ -26,6 +26,25 @@ test("the water's edge is where the ground rises through it, not where a sample 
   assert.equal(seenAt(p, 0, 9, -0.45).wet, false);
   assert.equal(seenAt(p, 0, 11, -0.55).wet, true);
   assert.equal(seenAt(p, 0, 30, -0.45).point.albedo, p.albedo[20 * 41 + 20], "sand standing out of a wet sample's cell is seen as sand");
+});
+
+test("the water's edge moves on evenly as a falling sea leaves a sample, where the drawn ground lies a little lower", () => {
+  // The drawn ground 0.3 m under the samples' own slope; the sea leaves the sample at y = 40 (z = -2) between these two.
+  const edge = (sea: number) => {
+    let y = 0;
+    while (!seenAt(beach(sea), 0, y, -y / 20 - 0.3).wet) y += 0.25;
+    return y;
+  };
+  assert.ok(Math.abs(edge(-1.98) - 33.75) < 0.5, `${edge(-1.98)}`);
+  assert.ok(Math.abs(edge(-2.02) - edge(-1.98)) < 1.5, `${edge(-1.98)} to ${edge(-2.02)}`);
+});
+
+test("ground under a sea takes the open ground's own colour, not only its brightness", () => {
+  const t = { cover: [0, 0, 1], material: [1, 1, 1], albedo: [200, 240, 60], ground_rgb: Float32Array.of(200, 150, 100, 200, 150, 100, NaN, NaN, NaN) } as unknown as SurfaceTile;
+  const o = openGround([t])(1)!;
+  assert.equal(o.albedo, 220);
+  assert.ok(o.bare![0] > o.bare![1] && o.bare![1] > o.bare![2]);
+  assert.equal(openGround([{ ...t, ground_rgb: undefined } as unknown as SurfaceTile])(1)!.bare, undefined);
 });
 
 test("the camera's looks turn from water to sand little by little as a sea goes down", () => {

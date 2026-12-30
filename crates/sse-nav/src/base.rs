@@ -231,12 +231,12 @@ pub struct Ware {
     #[serde(default)]
     pub dug: Option<Dug>,
 }
-/// What digging a ware moves, and for how long it has been dug.
+/// What digging a ware moves. A hole is as big as the base that dug it: so much
+/// rock for each of its people, and no date in it.
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct Dug {
-    /// Rock one person's work moves in a day, kg.
-    pub kg_day: f64,
-    pub days: f64,
+    /// Rock moved for each person there, kg.
+    pub kg_each: f64,
     pub kg_m3: f64,
     /// Broken rock lies this much looser than it was in the ground, and this
     /// much of it is thrown away.
@@ -679,11 +679,9 @@ pub fn base_sums(
         let dug = r.wares.iter().filter(|w| a.wares.contains(&w.id));
         // One hole feeds everything won from it: the deepest dug is it.
         for d in dug.filter_map(|w| w.dug.as_ref()) {
-            let day_s = sse_core::sheet::DAY;
-            let moved = [0.0, population, d.kg_day / day_s, 0.0, d.days * day_s, 2.0];
-            let [kg, _] = run(RESERVE, &moved);
-            if kg / d.kg_m3 > holes.0 {
-                holes = (kg / d.kg_m3, kg / d.kg_m3 * d.waste * d.swell);
+            let m3 = population * d.kg_each / d.kg_m3;
+            if m3 > holes.0 {
+                holes = (m3, m3 * d.waste * d.swell);
             }
         }
     }

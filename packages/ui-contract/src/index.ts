@@ -15,7 +15,7 @@ export { audienceOf, gmSeat, tableSeat, sharedTableSeat, within, waitingLineFits
 export type { Seat, AutoApprove, Decision, HeldGround, ShownPlace, SentPhoto } from "./seat.ts";
 export { EVERYONE, defaultPlan, isDefaultPlan, slug, grantField, addSeat, updateSeat, oneLayoutPerRole, removeSeat, checkSeats, startIntents, discoverIntent, joinLink, seatKeyOf, withEmbed, outputLink, sealedLink, fogViews } from "./seats.ts";
 export type { Audience, SeatChange, SeatPlan } from "./seats.ts";
-export { SPLITS, isSplit, displayLink, partLinks, displaysFrom, displayMap, screenKey, KEPT_SCREENS, keptScreensFrom, keepScreen, forgetScreen, placeKept } from "./displays.ts";
+export { SPLITS, isSplit, displayLink, partLinks, displaysFrom, displayMap, screenKey, landingViewKey, KEPT_SCREENS, keptScreensFrom, keepScreen, forgetScreen, placeKept } from "./displays.ts";
 export type { Split, Display, KeptScreen } from "./displays.ts";
 export type { CalendarRead, ViewSession, KernelIdentity, IntentResult, HistoryEvent, DeviceEdge, DeriveRef, InputValue, Derived, Explanation, StackInfo, TrialResult, StackCandidate, Probe, SceneOptions, AtomInfo, BlockChecked, FlowEdited, FlowStartsRead, FiguresRead, ChangesTried, BlockFormAnswer, ClassifyAsk, ClassifyPreview, ClassSample, ClassSampled, LabCellAsk, LabGiant, LabGiants, PackCalendar, StabilityCheck, SmallDesign, GroundCharacterAsk, GroundCharacterRead } from "./session.ts";
 export { flowParams, editFlow, diffFlow, providerOf, checkRequest, flowColumns, paramText, publishedText, siText } from "./physics.ts";
@@ -169,7 +169,7 @@ export type { Table, TableAxis, TableChannel, TableSampling, Spacing } from "./t
 // What a star's own air leaves of its light, as a colour.
 export { chromaticity, lightLeftOf } from "./light.ts";
 export type { LightLeft } from "./light.ts";
-export { importedSystems, sceneFromImport, reportSummary, leftOutLines, sceneFromFormation, worldWords, noWorldsWhy, companionWorlds, sceneFromResolved, listedTitle, cloudShape, cloudSubjects, v3BeltShape, R_EARTH_M, R_SUN_M } from "./make.ts";
+export { importedSystems, heldName, nameFact, sceneFromImport, reportSummary, leftOutLines, sceneFromFormation, worldWords, noWorldsWhy, companionWorlds, sceneFromResolved, listedTitle, cloudShape, cloudSubjects, v3BeltShape, R_EARTH_M, R_SUN_M } from "./make.ts";
 export type { V3Imported, ImportReport, ImportDifference, ImportLeftOut, ImportedSystem, FormationRan, FormationRequest, FormationWorld, Adopted, SystemResolved, ListedSystem, LeftoverCloud } from "./make.ts";
 export { specFromScene, sceneAt, happensTo, standsFor, snapshotAt, snapshotAge, lightDisagrees, beltsMoved, deathOf, shedAsks, shedShell, LEAVING_SEEN_TO, fateEvents, subjectNames, fmtAge, fmtAgeAmong, starWords, BLACK_HOLE, KIND_WORDS, PHASE_WORDS, Z_SUN } from "./fate.ts";
 export type { SystemSpec, LookedAhead, FateEvent, FateSnapshot } from "./fate.ts";
@@ -177,8 +177,9 @@ export { worldAtDate, faceUnder, growsKey, growsUnder, dateWords } from "./world
 export type { WorldAtDate, WorldFate, UnderStar } from "./world-then.ts";
 export { checkWorldStack, formatKm, kindPhrase, regionCounts, cutRadius } from "./world.ts";
 export type { WorldStack, WorldShell, WorldRegion, WorldFeature, LadderLine, WorldStackRead } from "./world.ts";
-export { direction as cubeDirection, faceOf, sampleAt, sampleColour, bareColour, liquidBody, liquidSurface, frostAt, dustyFrostAt, globeStats, viewToWorld, MATERIALS as SURFACE_MATERIALS, COVERS as SURFACE_COVERS, edgeNoise, naturalDirection, naturalEdge, sampleNatural, globeCellAngle, NATURAL_WARP, ROUGHNESS, softenGround, SOFT_GROUND_CELLS, unpackTile, plantsLeave, topHeight, waterDepth } from "./globe.ts";
+export { direction as cubeDirection, faceOf, sampleAt, sampleColour, bareColour, liquidBody, liquidSurface, frostAt, dustyFrostAt, globeStats, viewToWorld, MATERIALS as SURFACE_MATERIALS, COVERS as SURFACE_COVERS, edgeNoise, naturalDirection, naturalEdge, sampleNatural, globeCellAngle, NATURAL_WARP, ROUGHNESS, softenGround, softenGroundSteps, SOFT_GROUND_CELLS, unpackTile, plantsLeave, topHeight, waterDepth } from "./globe.ts";
 export type { SurfaceTile, Globe, LiquidOptics } from "./globe.ts";
+export { drain, inSlices, SLICE_MS, SLICE_SHARE } from "./steps.ts";
 export { R_EARTH_KM, R_JUPITER_KM, R_SUN_KM, checkReferences, itemFromReference, itemFromSubject, radiusKm, reachKm, starColour, tempFromBV, layoutLineup, layoutPortraits, PORTRAIT_LABEL_PX, canvasScale, sizeWords, scaleBar, formatKmLength } from "./compare.ts";
 export type { ReferenceObject, ReferenceDoc, CompareItem, Placed, Lineup, Portraits, SolDoc } from "./compare.ts";
 export { separation, distanceWords, lightWords, C_KM_S } from "./measure.ts";
@@ -340,6 +341,7 @@ export type { SweepAsk, Swept, SweepStep, SweepTip } from "./sweep.ts";
 export { STAR_FAMILY_WORDS, starClassWords } from "./star-class.ts";
 export * from "./approach.ts";
 export * from "./galaxy-names.ts";
+export { NAME_LETTERS, formerNames, readName, renameThing, typedName } from "./rename.ts";
 export * from "./journey.ts";
 export * from "./journey-play.ts";
 export * from "./travelogue.ts";

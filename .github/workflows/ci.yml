@@ -218,6 +218,8 @@ jobs:
       - run: node tests/ui/by-hand.e2e.mjs --screens ui-screens/by-hand
       # Two worlds of one name: every strip still opens, and again after a reload.
       - run: node tests/ui/same-names.e2e.mjs
+      # A figure typed on a card is the one that stands: Enter, Tab, a press elsewhere, two quickly, an earlier date.
+      - run: node tests/ui/typed-figures.e2e.mjs
       - run: node tests/ui/ground-built.e2e.mjs --screens ui-screens/ground-built
       # What the table is sent of a thing the game master keeps to themselves, read off the wire.
       - run: node tests/ui/placed-secret.e2e.mjs --screens ui-screens/placed-secret
@@ -348,10 +350,10 @@ jobs:
             tests: body-pictures bookmarks chart-feel clip cluster delivery editing embed foam galaxy galaxy-names galaxy3d groundworks hollows known-replay known takeoff
             expected: ""
           - group: 2
-            tests: bug-hunt for-all-mankind landing-table listen mag pack-systems page-turn party picker place-notes place playbook power reference replay run-through
-            expected: "object-menu|Build object selector and menus;view-controls|Build galaxy charts and histories"
+            tests: bug-hunt for-all-mankind landing-table listen mag pack-systems page-turn party picker place-notes place playbook power reference replay run-through view-controls
+            expected: "object-menu|Build object selector and menus"
           - group: 3
-            tests: route scenarios sector ships-with-faces starship-to-mars start stations steer stirred-folds story surface surface-map switchboard system-edit table voyage weather-card window
+            tests: rename route scenarios sector ships-with-faces starship-to-mars start stations steer stirred-folds story surface surface-map switchboard system-edit table voyage weather-card window
             expected: ""
     env: { SSE_TRUE: "off" }
     steps:

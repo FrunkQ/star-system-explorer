@@ -43,7 +43,7 @@ export interface SceneFact {
    * A value read back from the universe (an adopted, grown or catalogued system) is edited at its kernel field, in SI:
    * the value sent is the typed value × `per_unit`. Without it, an edit goes to `field` as typed (the fixture's own).
    */
-  kernel?: { field: string; per_unit: number };
+  kernel?: { field: string; per_unit: number; /** Nothing is held there yet: Undo takes the value away again. */ unset?: true };
 }
 
 export interface SceneSubject {

@@ -60,3 +60,15 @@ written sixty times over its key's colour (`heat-ramp.ts` `heatCounts`), every a
 the finish brings what is over full back to full with its hue kept. Over 8 frames of a mean a ship six times off went from (191, 88, 66) to (167, 86, 71)
 before, and stays (228, 80, 55) now. The alpha 0 mark and the blur's own weighting are gone. Trap: anything decided from a pixel by a threshold or a power
 before an average will change as the average builds; write it as light and decide at the end.
+
+**A picture at rest starts afresh only for what it draws (TV12c, 30 Dec).** On the RTX 4070, paused and still beside a ship, the picture left its rest
+every two to four seconds, in visible light too, so in infrared a far engine went between orange and salmon and a hull's edge between two widths. Worlds'
+ground, clouds and air are read in the background for the whole system, and each read hands System3D a new map of them all; its scene read the maps
+themselves, so it was built again for worlds behind the camera. It now reads what `views/system-3d/src/worn.ts` keeps: the same objects until the
+pictures of a world in sight, the colour of a spot in sight, or (in the other bands) the shape of a ball in sight has changed. Beside a ship at Earth with
+the background reads forced on, in a minute: 24 builds of the scene became 1 in infrared and 25 became 1 in visible light. "Focussing" now goes by the
+ground laid, not by what the last frame drew. Not done: a world in sight whose ground is still coming in does start the picture afresh, as it must.
+
+Seen on the RTX 4070 (30 Dec 2026, 197b8bd3a2), paused and still beside a ship: infrared stayed sharp for 29 to 30 s of 30, a hull edge that had jumped by
+26 to 60 of 255 did not change at all, and a world turned into view had its own ground in the first picture. In visible light 2 to 4 restarts were left in 30 s
+just after opening, as worlds were read for the first time (`figures` takes in every world, in sight or not). Left: each comes once for a world, not for every finer read.

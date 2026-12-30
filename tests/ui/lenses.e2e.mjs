@@ -123,7 +123,8 @@ try {
     assert.equal(doc.format, "sse.pack/2");
     const before = JSON.stringify(doc.provides.other.lenses);
     await dlg.getByRole("button", { name: "Close" }).click();
-    assert.deepEqual(await fields(), ["Orbit", "Surface"], "the card keeps the scene's order");
+    // On the Edit desk its name stands first whatever the lens, to be typed over (ED15); the lens rules the facts below.
+    assert.deepEqual(await fields(), ["Name", "Orbit", "Surface"], "the card keeps the scene's order");
 
     // A reload keeps it (the GM's profile in this browser).
     await gm.reload();

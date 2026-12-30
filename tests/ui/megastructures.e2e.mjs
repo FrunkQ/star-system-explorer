@@ -138,6 +138,27 @@ try {
     await settled(gm, "proper", { timeout: 90000 }).catch((e) => console.log(e.message));
     await shot(gm, "8-hull-near");
   }
+
+  // Placed, only the game master knows of it; one press on its eye and the table does too.
+  await go(gm, "system-edit");
+  await edit.locator("[data-strip-construct]").click();
+  await edit.locator("[data-construct-where]").selectOption({ index: 0 });
+  await edit.locator("[data-construct-mega]").click();
+  await edit.locator('[data-form-kind="dyson-sphere"]').click();
+  await figures.getByText("Runs at").waitFor({ timeout: 30000 });
+  await edit.locator("[data-form-name]").fill("Night Shell");
+  await edit.locator("[data-form-put]").click();
+  await edit.locator("[data-edit-note]").getByText("Night Shell").waitFor({ timeout: 30000 });
+  await go(gm, "system");
+  await view(gm, "View style", "Chart");
+  const shell = gm.locator("[data-chart-form]", { hasText: "Night Shell" });
+  await shell.waitFor({ timeout: 30000 });
+  await drive(gm, "select", { address: await shell.getAttribute("data-chart-form") });
+  const card = gm.locator("[data-form-card]");
+  await card.locator('[data-known="gm_only"]').waitFor({ timeout: 30000 });
+  await shot(gm, "9-who-knows");
+  await card.locator('[data-known="gm_only"] [data-known-eye]').click();
+  await card.locator('[data-known="known"]').waitFor({ timeout: 30000 });
   assert.deepEqual(errors, []);
   console.log("megastructures: put, worked out, held to and drawn");
 
