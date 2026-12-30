@@ -96,3 +96,9 @@ Found by the browser tests, 30 Dec: a screen was told to look before the change 
 world's new plants never showed). The word to look now waits for any copy still being made. And a ship bound for a world
 the table has not scanned was "on its way to" an address: such a world has no orbit on a player's machine, so the
 flight words took no name from it. A world with no orbit now goes by its name.
+
+Joined to the lakes and coasts (PR 1475) and the landing display (PR 1488), 30 Dec: neither needed anything let through by
+name. Earth's heights, coasts and colours on a player's machine are the GM's to the last sample (a test keeps it so);
+which rock lies there differs in places, since a table's meteors come only off the worlds it knows. No world with a lake
+came up in the ones tried, so lakes were not compared sample by sample: they are worked out from the same heights and
+climate.

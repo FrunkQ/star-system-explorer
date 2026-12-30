@@ -750,3 +750,39 @@ fn close(a: &J, b: &J) -> bool {
         _ => a == b,
     }
 }
+
+/// The ground a player's machine lays has the GM's heights, coasts, lakes and
+/// colours to the last sample. Which rock lies there may differ in places:
+/// meteors come off the system's other worlds, and a table that has not been
+/// told one of them works its meteors out without it.
+#[test]
+fn coasts_and_colours_are_the_same_on_a_players_machine() {
+    let (mut k, earth) = table();
+    knows(&mut k, CREW, &earth, "known");
+    let r = made(&mut k, json!({"audience":CREW,"grounds":[earth]}));
+    let mut p = sol_screen();
+    take(&mut p, &r["copy"]);
+    let tiles: Vec<J> = (0..6)
+        .flat_map(|f| [(0, 0, 0), (2, 1, 2), (3, 6, 4), (6, 40, 33)].map(|(l, x, y)| (f, l, x, y)))
+        .map(|(f, l, x, y)| json!({"body":earth,"face":f,"level":l,"x":x,"y":y}))
+        .collect();
+    let q =
+        json!({"op":"resolved_system","system":SOL,"tiles_only":true,"tiles":tiles,"packed":true});
+    let laid = |k: &mut Kernel| done(k, q.clone(), "system_resolved")["tiles"].clone();
+    let (gm, theirs) = (laid(&mut k), laid(&mut p));
+    let gm = gm.as_array().unwrap();
+    assert_eq!(gm.len(), 24);
+    for (a, b) in gm.iter().zip(theirs.as_array().unwrap()) {
+        assert!(a["packed"]["elevation_dm"].is_string() || a["packed"]["elevation_dm"].is_object());
+        for f in [
+            "elevation_dm",
+            "lake_dm",
+            "cover",
+            "slope_ddeg",
+            "colour",
+            "albedo",
+        ] {
+            assert!(a["packed"][f] == b["packed"][f], "{f} of {}", a["key"]);
+        }
+    }
+}
