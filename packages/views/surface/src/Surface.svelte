@@ -41,7 +41,7 @@
   import { SURFACE_CONTROLS } from "./controls.ts";
   import { BUILT_MOST, BUILT_REACH_M, builtFrom, builtRound, craftOverhead, type Overhead, whoLanded } from "./built-here.ts";
   import { BESIDE_M, besideSpot, stepNearer, putAhead, heldList, heldPins, heldPlaces, heldRound, packParts, type HeldPlace, heldAcross } from "./held-here.ts";
-  import { onTheGround, standToWatch, bellyMean, Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, lampPoint, builtWay, covers, flashAt, standThings, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing, standOnDeck } from "../../../renderer/src/index.ts";
+  import { onTheGround, standToWatch, bellyMean, Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, lampPoint, builtWay, clearedTo, clearing, covers, flashAt, standThings, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing, standOnDeck } from "../../../renderer/src/index.ts";
   import { between, Drive, driveEye, drovePiece, standOf, toldDrive, tracksFor, type DrivePose } from "./driving.ts";
   import { stackPalette, epochSecond, lookAtSecond, packDesigns, packGroups, seenSecond, weatherDay, PRESENT_S, readPartsFile, shipChoices, sincePresent, type DesignGroup, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign, roughAir, type RoughAir, type RideSample } from "../../../ui-contract/src/index.ts";
   import GoDown from "./GoDown.svelte";
@@ -1549,6 +1549,8 @@
   /** Where the first of them stands, metres east and north of the site. */
   let builtAt = $state("");
   const clearList: { x: number; y: number; r: number }[] = [];
+  /** Where no trees stand: round all of that, and round the craft that comes down here. */
+  const woodsList: { x: number; y: number; r: number; low?: number }[] = [];
   /** The yards and tracks worn round what stands here (ground-tracks.ts). */
   const wornHere = $derived(wornGround(things.filter((t) => (t.model.slab || t.model.legs) && !t.model.field && !t.wrecked).map((t) => ({ at_m: t.at_m, radius_m: t.model.slab?.radius_m ?? t.model.legs!.radius_m, doors: t.model.doors.map((d) => onTheGround(t, d)), ways: t.model.ways }))));
   /** The top of a slab under a point, metres; NaN off every slab. */
@@ -2894,21 +2896,27 @@
     }) });
     return [laid("wide", wide.n, ["true", "3d"]), laid("wide-lines", 49, ["wireframe"])];
   }
-  /** How far round a rocket's pad the ground is cleared of what grows and lies on it, metres. */
-  const padClears = $derived(takeoff.standing && shipsPack ? padCleared(takeoff.rocket(shipsPack.palette)?.flown.length_m ?? 0) : 0);
+  /** The length of the rocket stood on a pad here, metres: its pad's ground is cleared by it. */
+  const padRocket = $derived(takeoff.standing && shipsPack ? (takeoff.rocket(shipsPack.palette)?.flown.length_m ?? 0) : 0);
   let builtPad = 0;
+  /** How far round the craft that comes down here nothing grows, metres; with none, room for whoever stands here. A larger
+   * one than the ground was built for builds it again, never a smaller. */
+  const landerClears = $derived(clearedTo(landerReach, landerH || 1.8, false));
+  let builtLander = 0;
   let builtReach: typeof takeoff.reach = null;
   /** The rivers round the site: their beds stay when there is no water left to run in them. */
   const riversHere = (): River[] => (dry ? groundChar!.rivers.map((r) => ({ ...r, state: "dry" })) : groundChar!.rivers);
   function buildMeshes() {
     if (!gpu || !near || !far) return;
     const tier = tierNow ?? clipmapTier("gpu-basic");
-    if (built && tier === clipTier && builtChar === groundChar && builtPending === charPending && builtThings === things && builtPad === padClears && builtReach === takeoff.reach && builtDeep >= worksDeep) return;
+    if (built && tier === clipTier && builtChar === groundChar && builtPending === charPending && builtThings === things && builtPad === padRocket && landerClears < builtLander + 0.5 && builtReach === takeoff.reach && builtDeep >= worksDeep) return;
     builtDeep = Math.max(1, worksDeep);
     builtThings = things;
-    builtPad = padClears;
+    builtPad = padRocket;
+    builtLander = landerClears;
     builtReach = takeoff.reach;
-    clearList.splice(0, clearList.length, ...things.flatMap(covers), ...(padClears ? [{ x: 0, y: 0, r: padClears }] : []));
+    clearList.splice(0, clearList.length, ...things.flatMap(covers), ...(padRocket ? [{ x: 0, y: 0, r: 1.3 * padRocket }] : []));
+    woodsList.splice(0, woodsList.length, ...things.flatMap(clearing), ...(padRocket ? [{ x: 0, y: 0, r: padCleared(padRocket) }] : []), { x: 0, y: 0, r: landerClears, low: landerClears });
     built = true;
     builtChar = groundChar;
     builtPending = charPending;
@@ -2954,6 +2962,7 @@
           drowned,
           holes: holeList,
           clear: clearList,
+          woods: woodsList,
           worn: wornHere,
           ...(clipLiving ? { living: clipLiving } : {}),
         })

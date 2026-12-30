@@ -32,8 +32,10 @@
 - Two plates of the mount shared one top plane and flickered. `launch-pad.test.ts` now looks for that in every pad.
 - The camera on the hull rode on the side facing the ground and showed the Earth over the sky. It rides on the other side.
 - The film script stands the pad at Launch Complex 39A, 28.6084 N 80.6043 W, at 17:00 UTC on a dry day it looks for.
-- The Cape has had a forest since RN1 (29 Dec 2026), and it grew up to the mount and hid the rocket. The ground is now
-  clear for 4.1 rocket lengths (450 m for a Saturn V), and the camera 3.5 km off stands on a mast over the tree tops.
+- The Cape has had a forest since RN1 (29 Dec 2026), and it grew up to the mount and hid the rocket. One rule now keeps woods
+  off everything built and every landing place (`clearedTo`, `clearing` in `ground-built.ts`; fudge LP2-cleared), on any
+  world with plants: a thing's own ground and three of its heights, one height for a craft in the wild. It replaces a
+  fixed 9 m round a landing. Grass and stones may still lie there. The camera 3.5 km off stands on a mast over the tops.
 
 ## Not done
 

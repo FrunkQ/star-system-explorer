@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| LP2-cleared. `clearedTo`, `clearing` in `packages/renderer/src/ground-built.ts`; `padCleared` in `takeoff-film.ts` | No tree or bush stands within the ground a thing covers and three of its own heights past that where people keep the ground (a base, a pad, a deck sized by the craft it is wide enough for), or one height where a craft only stands. A Saturn V's pad comes out at 450 m, about Launch Complex 39A's own | A wood closed over a pad and hid the rocket; nobody builds under trees they would burn | How far a flame, a fire or a falling tree reaches, by the exhaust's heat and the wood's own height | stand-in |

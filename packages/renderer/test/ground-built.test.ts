@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildOfPlan, builtModel, builtPoint, covers, faceShare, footprint, lampPoint, levellest, lifted, standBuilt, Library, readLooks, type BuildRecipe, type Patch, type BuiltModel, type BuiltThing } from "../src/index.ts";
+import { buildOfPlan, builtModel, builtPoint, clearedTo, clearing, covers, faceShare, footprint, lampPoint, levellest, lifted, standBuilt, Library, readLooks, type BuildRecipe, type Patch, type BuiltModel, type BuiltThing } from "../src/index.ts";
 import { roomOutline } from "../src/room-pieces.ts";
 import { sidesFor } from "../src/ship-mesh.ts";
 import { liftOf, RAMP_MOST } from "../src/ground-levels.ts";
@@ -58,6 +58,19 @@ test("a wreck lies the same way every time, another lies another way, and a buil
     assert.ok(Math.abs(det - 1) < 1e-9, "a turn, never a mirror");
   }
   assert.ok(footprint(thing(m)) > 5);
+});
+
+test("one rule keeps the woods off a base, a pad and a craft, sized by what stands there", () => {
+  const far = (m: BuiltModel, more: Partial<BuiltThing> = {}) => clearing(thing(m, more))[0]?.r ?? 0;
+  const [base, deck] = [model("ground-base"), model("landing-pad")];
+  const high = base.bounds[1][0] - Math.max(0, base.bounds[0][0]);
+  assert.ok(Math.abs(far(base) - footprint(thing(base)) - 3 * high) < 1e-6, "three of its own heights past its ground");
+  // A flat deck has no height of its own: the craft it is wide enough for has.
+  assert.ok(far(deck) >= footprint(thing(deck)) + 6 * deck.deck!.radius_m - 1e-6, `${far(deck)} m`);
+  assert.equal(far(base, { wrecked: true }), 0, "nobody clears the ground for a wreck");
+  // The same shape at twice the size clears twice as far, whatever it is.
+  for (const kept of [true, false]) assert.equal(clearedTo(8, 30, kept), 2 * clearedTo(4, 15, kept));
+  assert.ok(clearedTo(3, 6, false) < clearedTo(3, 6), "a craft in the wild has less than one people keep a pad for");
 });
 
 test("woods come up to the sides of a long wreck, and none stands in it", () => {

@@ -7,6 +7,7 @@
 import type { AscentPlan, AscentSample } from "../../ui-contract/src/index.ts";
 import type { FilmClock, FilmView } from "./landing-film.ts";
 import type { StagedRocket } from "./rocket-stages.ts";
+import { clearedTo } from "./ground-built.ts";
 
 type V3 = [number, number, number];
 
@@ -229,10 +230,9 @@ function coasted(track: readonly (readonly [number, number, number])[], t: numbe
   return [wa * a[1] + wb * b[1] + wc * c[1], wa * a[2] + wb * b[2] + wc * c[2]];
 }
 
-/** How far round a pad nothing is let grow, in lengths of its rocket: a Saturn V's 450 m, as wide as Launch Complex 39A's
- * own ground of about a quarter of a square mile (fudge register, LP2-pad). */
-const CLEARED_LENGTHS = 4.1;
-export const padCleared = (length_m: number): number => CLEARED_LENGTHS * length_m;
+/** How far round a rocket's pad no tree is let stand: the rule for everything built (`clearedTo`), for a pad 1.1 lengths of
+ * its rocket out and the rocket on it. A Saturn V's is 450 m, about Launch Complex 39A's own quarter of a square mile. */
+export const padCleared = (length_m: number): number => clearedTo(1.1 * length_m, length_m);
 
 export interface TakeoffPlace {
   plan: AscentPlan;
