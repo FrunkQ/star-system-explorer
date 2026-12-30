@@ -26,6 +26,18 @@ export function throughGlass(u: number, v: number, strength: number): [number, n
   return [(x * k + 1) / 2, (y * k + 1) / 2];
 }
 
+/** The other way: where on the glass a point of the flat picture is seen, for what is drawn bent in the first place. */
+export function ontoGlass(u: number, v: number, strength: number): [number, number] {
+  if (!(strength > 0)) return [u, v];
+  const [x, y] = [u * 2 - 1, v * 2 - 1];
+  const a = GLASS_MOST * Math.min(1, strength);
+  const far = Math.hypot(x, y);
+  let r = far;
+  for (let i = 0; i < 5; i++) r -= (r * (1 + a * r * r) - far) / (1 + 3 * a * r * r);
+  const k = far > 0 ? r / far : 1;
+  return [(x * k + 1) / 2, (y * k + 1) / 2];
+}
+
 /** The most the glass moves anything, in pixels of a picture this size (its corners). */
 export const glassReach = (w: number, h: number, strength: number): number => GLASS_MOST * Math.min(1, Math.max(0, strength)) * Math.max(w, h);
 

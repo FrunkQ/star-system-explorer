@@ -78,6 +78,16 @@ export function displayMap(ds: readonly Display[]): { id: string; x: number; y: 
   return ds.map((d) => ({ id: d.id, x: (d.left - x0) * k, y: (d.top - y0) * k, w: d.width * k, h: d.height * k }));
 }
 
+/**
+ * Where a landing is seen from on a screen with a view of its own (RG1): one display holds the ship's own screen, another
+ * the window. Kept under the display's name, so a screen that opens again in a later session has it back.
+ */
+export function landingViewKey(search: string, screen: string): string {
+  const q = new URLSearchParams(search);
+  const part = q.get("part");
+  return `sse4.landing-view.${q.get("name") || screen}${part && /^[1-4]$/.test(part) ? `.${part}` : ""}`;
+}
+
 /** The key a screen keeps its id under on this device: one per room, and one per part of a split window. */
 export function screenKey(room: string | null, part: string | null): string {
   const p = part && /^[1-4]$/.test(part) ? `.${part}` : "";

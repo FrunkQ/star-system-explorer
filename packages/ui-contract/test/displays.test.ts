@@ -1,7 +1,7 @@
 // PB9 (playbook and switchboard design 3.2): screens on this computer and Split.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SPLITS, displayLink, displayMap, displaysFrom, forgetScreen, isSplit, keepScreen, keptScreensFrom, partLinks, placeKept, screenKey, type KeptScreen } from "../src/displays.ts";
+import { SPLITS, displayLink, displayMap, displaysFrom, forgetScreen, isSplit, keepScreen, keptScreensFrom, landingViewKey, partLinks, placeKept, screenKey, type KeptScreen } from "../src/displays.ts";
 
 const join = "https://v4.example/players.html?join=room1&seat=bridge";
 
@@ -67,4 +67,10 @@ test("each part of a split window keeps its own screen id", () => {
   assert.equal(screenKey("r", null), "sse4.screen.r");
   assert.equal(screenKey("r", "2"), "sse4.screen.r.2");
   assert.equal(screenKey(null, "9"), "sse4.screen.alone");
+});
+
+test("a landing's view is kept for the display it is on, not for the visit, and apart for each part of a split", () => {
+  assert.equal(landingViewKey("?join=abcd&name=Left%20TV&local=1", "scr-1"), landingViewKey("?join=wxyz&name=Left%20TV&local=1", "scr-2"));
+  assert.notEqual(landingViewKey("?name=Left%20TV&part=1", "scr-1"), landingViewKey("?name=Left%20TV&part=2", "scr-1"));
+  assert.notEqual(landingViewKey("?join=abcd", "scr-1"), landingViewKey("?join=abcd", "scr-2"));
 });
