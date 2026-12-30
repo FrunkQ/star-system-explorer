@@ -8,7 +8,7 @@
 // pasted on a fresh page, is drawn live from a visiting universe. On a phone the card fits. A saved picture (PC9) carries
 // its postcard inside the PNG: dropped back on the app it returns to the view, and on someone else's it opens as a visit.
 import "./chart-first.mjs";
-import { readFileSync } from "node:fs";
+import { copyFileSync, readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
@@ -152,6 +152,36 @@ try {
   assert.equal(inPng.world.how, "clip", "packed as for sending, so it reopens anywhere");
   assert.equal(inPng.stamp, undefined, "the picture is its own stamp");
   assert.deepEqual(inPng.bookmark.pose, JSON.parse(sent).bookmark.pose, "the exact camera");
+  // Our small credit (US1): on by default, only its corner differs from the picture saved with it off, and off is kept.
+  const tick = gm.locator("[data-postcard-back] .foot [data-postcard-credit]");
+  assert.ok(await tick.isChecked(), "the credit is on until turned off");
+  await tick.uncheck();
+  assert.equal(await gm.evaluate(() => localStorage.getItem("sse4.credit")), "off");
+  const [plain] = await Promise.all([gm.waitForEvent("download"), gm.locator("[data-postcard-back] .foot [data-postcard-save]").click()]);
+  const changed = await gm.evaluate(async (pair) => {
+    const read = async (/** @type {string} */ b64) => {
+      const i = new Image();
+      i.src = `data:image/png;base64,${b64}`;
+      await i.decode();
+      const c = document.createElement("canvas");
+      [c.width, c.height] = [i.width, i.height];
+      const x = /** @type {CanvasRenderingContext2D} */ (c.getContext("2d"));
+      x.drawImage(i, 0, 0);
+      return x.getImageData(0, 0, c.width, c.height);
+    };
+    const [a, b] = [await read(pair[0]), await read(pair[1])];
+    let [x0, y0, x1, y1, n] = [a.width, a.height, 0, 0, 0];
+    for (let p = 0; p < a.data.length; p += 4)
+      if (Math.abs(a.data[p] - b.data[p]) > 24) {
+        const [x, y] = [(p / 4) % a.width, Math.floor(p / 4 / a.width)];
+        [x0, y0, x1, y1, n] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y), n + 1];
+      }
+    return { w: (x1 - x0) / a.width, h: (y1 - y0) / a.height, n, size: [a.width, a.height, b.width, b.height] };
+  }, [png.toString("base64"), readFileSync(await plain.path()).toString("base64")]);
+  assert.ok(changed.n > 200, `the credit is on the picture: ${JSON.stringify(changed)}`);
+  assert.ok(changed.w < 0.3 && changed.h < 0.08, `and only in its corner: ${JSON.stringify(changed)}`);
+  if (screens) copyFileSync(await pic.path(), `${screens}/desk-5-saved-with-credit.png`);
+  await tick.check();
 
   // Go there: the globe comes back to the kept camera.
   await gm.locator('[data-postcard-back] .foot').getByRole("button", { name: "Go there" }).click();

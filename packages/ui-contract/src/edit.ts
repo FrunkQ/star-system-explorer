@@ -9,6 +9,8 @@ import type { IntentResult, ViewSession } from "./session.ts";
 import type { Intent } from "./intent.ts";
 import { secondsNotAfter } from "./intent.ts";
 import { deskTries } from "./desk.ts";
+import { YOURS } from "./making.ts";
+import { yoursBack } from "./making-desk.ts";
 import { GROUNDWORK, groundworkBack, groundworkIntent, type GroundworkDraft } from "./groundworks.ts";
 
 /** When an edit takes hold, years: the time in view. One place says so, so an edit and its undo always agree. */
@@ -90,6 +92,8 @@ async function reverseOne(session: ViewSession, ws: Workspace, from: "undo" | "r
   const r =
     e.field === GROUNDWORK
       ? await session.send(groundworkBack(e, secondsNotAfter(ws.time?.view_s ?? 0n)))
+      : e.field === YOURS
+      ? await yoursBack(session, ws, e)
       : e.field === FIELDS
       ? await session.send({ kind: "set_values", edits: Object.entries(e.before.value as Record<string, Json>).map(([k, value]) => ({ ...splitKey(k, e.address), value })), at_yr: editedAt(ws) })
       : e.field === PRESENCE

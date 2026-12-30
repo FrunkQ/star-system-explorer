@@ -5,7 +5,7 @@ use crate::estimate::Estimates;
 use crate::haloes::Haloes;
 use crate::scenario::{base_cosmology_pack, CosmologyPack};
 use crate::web::{Environment, Web, WebParams};
-use crate::web_light::cube_galaxies;
+use crate::web_light::{cube_galaxies, cube_haloes};
 use sse_core::{Address, Seed};
 
 fn world() -> (Cosmology, CosmologyPack, Web) {
@@ -69,12 +69,11 @@ fn galaxies_light_the_web_not_the_voids() {
     let upto = w.params.octaves - 1;
     let gals = cube_galaxies(
         &hs,
+        &cube_haloes(&hs, cp.web_light.floor_msun, centre, extent),
         &cp.galaxy,
         &es,
         &cp.web_light,
         1.0,
-        centre,
-        extent,
         upto,
         None,
     );
@@ -166,28 +165,10 @@ fn the_young_web_has_fewer_and_smaller_galaxies() {
     let hs = haloes(&c, &cp, &w);
     let es = Estimates::new(&hs, &cp.galaxy, cp.web_light.floor_msun, cp.haloes.max_mass);
     let upto = w.params.octaves - 1;
-    let now = cube_galaxies(
-        &hs,
-        &cp.galaxy,
-        &es,
-        &cp.web_light,
-        1.0,
-        [0.0; 3],
-        60.0,
-        upto,
-        None,
-    );
-    let then = cube_galaxies(
-        &hs,
-        &cp.galaxy,
-        &es,
-        &cp.web_light,
-        0.25,
-        [0.0; 3],
-        60.0,
-        upto,
-        None,
-    );
+    // One reading of the haloes serves both times.
+    let own = cube_haloes(&hs, cp.web_light.floor_msun, [0.0; 3], 60.0);
+    let now = cube_galaxies(&hs, &own, &cp.galaxy, &es, &cp.web_light, 1.0, upto, None);
+    let then = cube_galaxies(&hs, &own, &cp.galaxy, &es, &cp.web_light, 0.25, upto, None);
     let stars = |g: &[crate::web_light::WebGalaxy]| g.iter().map(|g| g.stars_msun).sum::<f64>();
     println!("now {} galaxies, z = 3 {}", now.len(), then.len());
     assert!(then.len() < now.len() / 2);
