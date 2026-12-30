@@ -32,6 +32,8 @@
 - Two plates of the mount shared one top plane and flickered. `launch-pad.test.ts` now looks for that in every pad.
 - The camera on the hull rode on the side facing the ground and showed the Earth over the sky. It rides on the other side.
 - The film script stands the pad at Launch Complex 39A, 28.6084 N 80.6043 W, at 17:00 UTC on a dry day it looks for.
+- The Cape has had a forest since RN1 (29 Dec 2026), and it grew up to the mount and hid the rocket. The ground is now
+  clear for 4.1 rocket lengths (450 m for a Saturn V), and the camera 3.5 km off stands on a mast over the tree tops.
 
 ## Not done
 
