@@ -647,6 +647,13 @@ impl Kernel {
                 if other.is_some() {
                     line.drain(..line.len().saturating_sub(1));
                 }
+                // A thing goes by the name they are told, at every date: what
+                // it was called before may say what it was meant to be.
+                if line.len() > 1 && (f == "name" || f.starts_with("name.")) {
+                    let last = line.pop().and_then(|x| x.2);
+                    line.truncate(1);
+                    line[0].2 = last;
+                }
                 if line.is_empty() {
                     continue;
                 }
