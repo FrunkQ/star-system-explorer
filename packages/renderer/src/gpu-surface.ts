@@ -1116,6 +1116,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   // The baked ground (GU2): lit by the same sun and sky, and seen through the same air (GU1's shared tables).
   let ground: GroundGpu | null = null;
   let groundMap: GroundClipmap | null = null;
+  /** What `ground` was made for: its size, its levels and how hard it works the card. */
+  let groundMade: unknown[] = [];
   let bakedKey = "";
   let groundLast: ReturnType<GroundGpu["place"]> | null = null;
   const groundLight = {
@@ -1302,13 +1304,18 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       farLand.set(t);
     },
     setGround(c, march = GROUND_MARCH.ultra) {
-      if (ground) (site.remove(ground.group), ground.dispose(), (ground = null));
+      // The ground's shaders are written for its size alone, and writing them out takes a page about two seconds (Chrome on
+      // the RTX 4070, 30 Dec 2026). The ground is laid again as its caves and character come in: those keep them.
+      const made = c ? [c.s.n, c.levels.length, march] : [];
+      const same = !!ground && !!c && made.every((v, i) => v === groundMade[i]);
+      if (ground && !same) (site.remove(ground.group), ground.dispose(), (ground = null));
+      groundMade = made;
       groundMap = c;
       groundLast = null;
       uBaked.value.z = -1;
       uGrain.value.w = NO_SLOPE;
       bakedKey = "";
-      if (!c) return;
+      if (!c || same) return;
       ground = createGroundGpu(c.s.n, c.levels.length, groundLight, march, backend === "webgpu" ? KIT_ANISOTROPY : 1, relief, farLand);
       site.add(ground.group);
       castShadows(ground.casters);
