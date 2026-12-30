@@ -337,6 +337,14 @@ export function cutAt(cuts: readonly FilmCut[], t_s: number): { cut: FilmCut; sh
  */
 export const shotShare = (choice: string, cut: { share: number } | null, u: number): number => (choice === "film" ? (cut?.share ?? 0) : u);
 
+/** The ground's own camera stays on her this long once she is down, seconds, while her engines wind down. */
+export const RESTS_S = 4;
+/** What is left of the flame this long after touchdown, 0 to 1. */
+export const windsDown = (rested_s: number): number => {
+  const t = Math.min(1, Math.max(0, rested_s / 0.7));
+  return 1 - t * t * (3 - 2 * t);
+};
+
 /**
  * How far the hand on the ground's camera has got at `u` of a film `length_s` long: since the camera came on (in the
  * film's own cut of it, or from the start where it is held all the way down) and since the craft was low enough to pull
