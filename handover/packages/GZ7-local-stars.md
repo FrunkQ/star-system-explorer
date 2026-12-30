@@ -180,6 +180,15 @@ screen the pose now goes over to the card's look and lens on the way (`endingOn`
 - Seen in the trial film (1920 wide, Varrow to Ixora): clusters are groups of stars, the sky's turn stops softly. Left: a few
   faint round blue spots at 13 to 19 s, and the picture 3.5% brighter within a few pictures at 15.6 s.
 
+## Stars wide enough for a film (30 Dec 2026)
+
+- A 1920 wide film of the zoom showed an almost empty sky behind Varrow and Ixora and a plain brown haze at 15 to 19 s. The
+  stars were there: spots clearly brighter than their surroundings numbered 1,468 at 17 s and 156 to 180 behind the worlds.
+  Each was one pixel, since a star is one point of the page across (`dotPx`), so it was lost once the picture was shrunk.
+- A film is therefore taken from a small page at many pixels a point (960x540 at 4 is a 3840x2160 picture). The stage drew at
+  most 2 pixels a point; while the picture's time is held it now draws up to 4 (`FILM_RATIO`), never past the same largest
+  picture. Outside a film nothing changes.
+
 ## The galaxy's north (core lane)
 
 - `sky::axes` called the disc's +z north, but our disc turns anticlockwise about its +z and the real galaxy turns clockwise

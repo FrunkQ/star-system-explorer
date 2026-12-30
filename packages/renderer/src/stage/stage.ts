@@ -349,7 +349,7 @@ export function createStage(o: StageOptions): Stage {
    * be taken for the moving one's. */
   let notTimed = 0;
   const screenRatio = () => (typeof devicePixelRatio === "number" && devicePixelRatio > 0 ? devicePixelRatio : 1);
-  const top = (w: number, h: number) => (o.pixelRatio === "rest" && (backend === "webgpu" || backend === "webgl2") ? sharpest(w, h, screenRatio(), backend) : 1);
+  const top = (w: number, h: number) => (o.pixelRatio === "rest" && (backend === "webgpu" || backend === "webgl2") ? sharpest(w, h, screenRatio(), backend, pictureTime.held()) : 1);
   const ratio = (w: number, h: number, atRest = sharp) => {
     if (o.pixelRatio === "rest") {
       if (run) return run.ratio(atRest);
