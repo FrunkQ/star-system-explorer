@@ -62,10 +62,11 @@ export const thawed = (tiles: readonly SurfaceTile[]): SurfaceTile[] => bared(ti
  */
 function bared(tiles: readonly SurfaceTile[], coverAt: (cover: number, elevation_m: number) => number): SurfaceTile[] {
   const sends = openGround(tiles);
-  return tiles.map(({ snow, ...t }) => {
+  return tiles.map(({ snow, lake_dm, ...t }) => {
     const cover = Uint8Array.from(t.cover, (c, k) => coverAt(c, t.elevation_dm[k]! / 10));
     const albedo = Array.from(t.albedo, (a, k) => (cover[k] === 0 && (t.cover[k] !== 0 || snow?.[k]! > 0) ? (sends(t.material[k]!) ?? a) : a));
-    return { ...t, cover, albedo: Uint16Array.from(albedo) };
+    // A lake whose water is gone has no depth left either.
+    return { ...t, cover, albedo: Uint16Array.from(albedo), ...(lake_dm ? { lake_dm: Uint32Array.from(lake_dm, (d, k) => (cover[k] === 0 ? 0 : d)) } : {}) };
   });
 }
 

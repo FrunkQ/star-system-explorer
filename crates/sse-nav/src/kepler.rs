@@ -1,6 +1,7 @@
 //! Two-body orbits around the star: elements to state, universal-variable
 //! propagation (any conic) and Lambert's problem. Deterministic: fixed
-//! iteration counts, pinned maths, no fused multiply-add.
+//! iteration counts (a bisection stops once no later step can change its
+//! answer: `settled`), pinned maths, no fused multiply-add.
 //!
 //! References: Curtis 2014, Orbital Mechanics for Engineering Students, 3rd
 //! ed., algorithms 3.4 (universal Kepler) and 5.2 (Lambert), Elsevier,
@@ -36,8 +37,16 @@ pub fn norm(a: V3) -> f64 {
 
 /// Newton steps for Kepler's equation and the universal anomaly.
 pub const NEWTON_STEPS: u32 = 60;
-/// Bisection steps for Lambert's z.
+/// Bisection steps for Lambert's z, at most (`settled`).
 pub const LAMBERT_STEPS: u32 = 200;
+
+/// Whether a bisection has nothing left to do: its midpoint is one of its own
+/// ends. That step moves an end onto the midpoint or changes nothing, so every
+/// later midpoint is this one to the bit. Where both first ends were tested,
+/// as every end since has been, neither end moves again either.
+pub(crate) fn settled(mid: f64, lo: f64, hi: f64) -> bool {
+    mid.to_bits() == lo.to_bits() || mid.to_bits() == hi.to_bits()
+}
 
 /// Orbital elements around the star (angles in degrees, ecliptic frame).
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -287,6 +296,9 @@ pub fn lambert(r1: V3, r2: V3, tof_s: f64, mu: f64) -> Option<(V3, V3)> {
     }
     for _ in 0..LAMBERT_STEPS {
         let mid = 0.5 * (lo + hi);
+        if settled(mid, lo, hi) {
+            break;
+        }
         if ff(mid) > 0.0 {
             hi = mid;
         } else {
