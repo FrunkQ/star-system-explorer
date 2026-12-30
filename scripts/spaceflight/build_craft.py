@@ -35,6 +35,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import forms  # noqa: E402  (its folder is not on the path under -I)
+from form_kit import ORBITER_WINGS  # noqa: E402
 import starship  # noqa: E402
 import rover  # noqa: E402
 
@@ -489,7 +490,8 @@ def family_designs():
     for id_, nm, main, yr, about in [("space-shuttle-orbiter", "Space Shuttle orbiter", True, 1981, "The orbiter: fuselage, delta wings, fin, three main engines and two manoeuvring engines."),
                                      ("buran-orbiter", "Buran", False, 1988, "The Soviet orbiter, flown once uncrewed: no main engines of its own (the Energiya's core carried them).")]:
         b = B(nm); o = b.add("orbiter" if main else "buran-fuselage", key="ov")
-        b.add("lv-orbiter-wing", o, "hull", along=0.3, clock_deg=90, sym="wings"); b.add("lv-orbiter-wing", o, "hull", along=0.3, clock_deg=270, sym="wings"); b.add("lv-orbiter-fin", o, "hull", along=0.12, clock_deg=0)
+        [b.add("lv-orbiter-wing", o, "hull", along=0.3, sym="wings", **at) for at in ORBITER_WINGS]
+        b.add("lv-orbiter-fin", o, "hull", along=0.12, clock_deg=0)
         if main:
             for i, cl in enumerate([0, 120, 240]):
                 b.add("lv-engine-ssme", o, "behind", ring_m=1.5, clock_deg=cl, radius_m=1.15, length_m=3.2, sym="ssme")
