@@ -54,6 +54,9 @@ const server = await serve();
 const files = [join(tmpdir(), `blakes-7-${server.port}.json`), join(tmpdir(), `pages-check-${server.port}.json`)];
 writeFileSync(files[0], JSON.stringify(shipped));
 writeFileSync(files[1], JSON.stringify(own));
+// A label pack, which writes no page: it is still in the list, with the labels it adds (a user met a blank, 30 Dec 2026).
+files.push("packs/world-hooks/pack.json");
+const labels = JSON.parse(readFileSync(files[2], "utf8")).provides.other;
 
 let failed = false;
 try {
@@ -111,6 +114,15 @@ try {
   assert.equal(await about.locator("[data-about-licence]").innerText(), shipped.licence);
   assert.equal(await about.locator("[data-about-faults]").count(), 0);
   await shot(page, "shipped-pack");
+
+  // The pack that wrote no page: what it is, and every label it adds with what the label says.
+  await about.locator('[data-about-pick="sse.world-hooks"]').click();
+  await page.waitForSelector('[data-about-pack="sse.world-hooks"] [data-page="intro"]');
+  text = await about.innerText();
+  assert.ok(text.includes(labels.about.text ?? labels.about.summary), "what the label pack is");
+  assert.equal(await about.locator('[data-block="table"] tbody tr').count(), labels.tags.tags.length, "every label is listed");
+  assert.ok(text.includes(labels.tags.tags[0].about), "with what it says");
+  await shot(page, "label-pack");
 
   // The pack with pages of its own.
   await about.locator('[data-about-pick="fan.pages-check"]').click();
