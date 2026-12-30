@@ -105,9 +105,27 @@ pub fn as_f64(v: &Value) -> Option<f64> {
 /// table's SI), the clock's sums run in Myr.
 pub const MYR_S: f64 = 1.0e6 * sse_core::sheet::YR_JULIAN;
 
-/// This system's own age shift, Myr.
+/// This system's own age shift, seconds.
+pub fn age_shift_s(state: &State, system: &Address) -> f64 {
+    state.get(system, AGE_SHIFT).and_then(as_f64).unwrap_or(0.0)
+}
+
+/// The same, Myr.
 pub fn age_shift_myr(state: &State, system: &Address) -> f64 {
-    state.get(system, AGE_SHIFT).and_then(as_f64).unwrap_or(0.0) / MYR_S
+    age_shift_s(state, system) / MYR_S
+}
+
+/// When a system's star was born with its own age shift counted, whole years
+/// off its record's `birth_s`.
+pub fn shifted_birth_s(state: &State, system: &Address, birth_s: i64) -> i64 {
+    let years = sse_core::math::round(age_shift_s(state, system) / JULIAN_YEAR_S) as i64;
+    birth_s.saturating_sub(years.saturating_mul(sse_core::time::YEAR_S))
+}
+
+/// A galaxy line's time at a date, seconds: `galaxy_now` is the line's own
+/// present ([`crate::cosmos::galaxy_now_s`]).
+pub fn galaxy_s(galaxy_now: f64, at_s: i64) -> f64 {
+    galaxy_now + at_s.saturating_sub(present_s()) as f64
 }
 
 /// An authored set on one address, timeless (active from the origin, as the

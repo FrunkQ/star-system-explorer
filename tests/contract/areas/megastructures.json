@@ -1,0 +1,22 @@
+[
+  {"op": "load_stack", "packs": ["$pack:base-physics"]},
+  {"op": "open_universe", "id": "mega", "seed": "mega"},
+  {"op": "set_authored_batch", "occurred_at_s": 0, "edits": [{"address": "u:mega/sys:7", "field": "system.age", "value": 1.42e+17}, {"address": "u:mega/sys:7/star:0", "field": "body.kind", "value": "star"}, {"address": "u:mega/sys:7/star:0", "field": "body.mass", "value": 1.98841e+30}, {"address": "u:mega/sys:7/star:0", "field": "body.radius", "value": 695700000.0}, {"address": "u:mega/sys:7/star:0", "field": "star.luminosity", "value": 3.828e+26}, {"address": "u:mega/sys:7/star:0", "field": "star.effective_temperature", "value": 5772.0}, {"address": "u:mega/sys:7/body:0", "field": "body.kind", "value": "planet"}, {"address": "u:mega/sys:7/body:0", "field": "body.mass", "value": 6.4169e+23}, {"address": "u:mega/sys:7/body:0", "field": "body.radius", "value": 3389500.0}, {"address": "u:mega/sys:7/body:0", "field": "body.rotation_period", "value": 88642.66}, {"address": "u:mega/sys:7/body:0", "field": "orbit.host", "value": "u:mega/sys:7/star:0"}, {"address": "u:mega/sys:7/body:0", "field": "orbit.semi_major_axis", "value": 227940000000.0}, {"address": "u:mega/sys:7/body:0", "field": "orbit.eccentricity", "value": 0.0935}]},
+  {"op": "create", "under": "u:mega/sys:7/body:0", "name": "Dawn", "at_s": 0, "design": {"id": "form", "kind": "construct", "label": "Dawn", "made": {"form": {"type": "soletta"}}}},
+  {"op": "built_forms", "system": "u:mega/sys:7"},
+  {"op": "built_forms", "system": "u:mega/sys:7", "try_at": "u:mega/sys:7/body:0", "try_form": {"type": "space-elevator"}},
+  {"op": "built_forms", "system": "u:mega/sys:7", "try_at": "u:mega/sys:7/body:0", "try_form": {"type": "sunshade"}},
+  {"op": "built_forms", "system": "u:mega/sys:7", "try_at": "u:mega/sys:7/body:0", "try_form": {"type": "planetary-torus"}},
+  {"op": "built_forms", "system": "u:mega/sys:7", "try_at": "u:mega/sys:7/body:0", "try_form": {"type": "battle-station"}},
+  {"op": "built_forms", "system": "u:mega/sys:7", "try_at": "u:mega/sys:7/star:0", "try_form": {"type": "ringworld"}},
+  {"op": "built_forms", "system": "u:mega/sys:7", "try_at": "u:mega/sys:7/star:0", "try_form": {"type": "dyson-sphere"}},
+  {"op": "built_forms", "system": "u:mega/sys:7", "try_at": "u:mega/sys:7/star:0", "try_form": {"type": "dyson-swarm"}},
+  {"op": "built_forms", "system": "u:mega/sys:7", "try_at": "u:mega/sys:7/star:0", "try_form": {"type": "energy-collector"}},
+  {"op": "built_forms", "system": "u:mega/sys:7", "try_at": "u:mega/sys:7/star:0", "try_form": {"type": "shkadov-thruster"}},
+  {"op": "built_forms", "system": "u:mega/sys:7", "try_at": "u:mega/sys:7/star:0", "try_form": {"type": "caplan-thruster"}},
+  {"op": "built_forms", "system": "u:mega/sys:7", "try_at": "u:mega/sys:7/star:0", "try_form": {"type": "birch-planet"}},
+  {"op": "built_forms", "system": "u:mega/sys:7", "try_at": "u:mega/sys:7/body:0", "try_form": {"type": "sunshade", "runs": {"off": true}}},
+  {"op": "built_forms", "system": "u:mega/sys:7", "try_at": "u:mega/sys:7/body:0", "try_form": {"type": "nothing-known"}},
+  {"op": "warm_to", "world": "u:mega/sys:7/body:0", "t_k": 230.0},
+  {"op": "warm_to", "world": "u:mega/sys:7/body:0", "t_k": 3000.0}
+]

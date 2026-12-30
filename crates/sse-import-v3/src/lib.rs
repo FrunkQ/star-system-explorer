@@ -12,6 +12,7 @@
 mod classify;
 #[cfg(feature = "reconstruct")]
 pub mod reconstruct;
+mod structures;
 pub mod tags;
 
 use classify::{body_class, starmap_class, system_class, Class};
@@ -899,6 +900,7 @@ impl Importer {
             .iter()
             .filter_map(|n| n.get("id").and_then(Json::as_str))
             .collect();
+        let mut built = vec![];
         for (j, n) in nodes.iter().enumerate() {
             let n = n
                 .as_object()
@@ -922,8 +924,14 @@ impl Importer {
                 // Shipyard from their own name and figures): until then they
                 // are left out and named on the report, never carried as a
                 // body, which every view read as a moon of what they orbited.
+                // Megastructures come across (MG1): put once every world here
+                // has its address, since each hangs from the one it is at.
                 ("construct", _) => {
                     self.report.counts.constructs += 1;
+                    if let Some(f) = structures::form(n) {
+                        built.push((n, label, f));
+                        continue;
+                    }
                     let what = if role == "ship" { "ship" } else { "station" };
                     self.left_out(
                         what,
@@ -995,7 +1003,71 @@ impl Importer {
         for (a, n) in &addrs {
             self.node(a, n, &ids, &by_id);
         }
+        for (n, label, f) in built {
+            let k = slug::unique(
+                &slug::slug(n.get("id").and_then(Json::as_str).unwrap_or("structure")),
+                used.entry("construct").or_default(),
+            );
+            let host = n
+                .get("parentId")
+                .and_then(Json::as_str)
+                .or_else(|| n.get("orbit")?.get("hostId")?.as_str())
+                .and_then(|p| ids.get(p))
+                .filter(|h| matches!(h.last().kind(), "star" | "body"));
+            let Some(host) = host else {
+                self.left_out(
+                    "structure",
+                    &label,
+                    &system_name,
+                    "it hangs from no one star or world here",
+                );
+                continue;
+            };
+            let a = host
+                .child_key("construct", &format!("@{k}"))
+                .map_err(|e| ImportError(e.to_string()))?;
+            self.structure(&a, n, &label, f);
+        }
         Ok(())
+    }
+
+    /// A megastructure, hung from what it was at (MG1). Its V3 mass, orbit
+    /// and looks are what V3 drew it by; ours follow from its settings.
+    fn structure(
+        &mut self,
+        a: &Address,
+        n: &Map<String, Json>,
+        label: &str,
+        (design, lost): (Json, Vec<String>),
+    ) {
+        let flag = |k: &str| n.get(k).and_then(Json::as_bool) == Some(true);
+        let hidden = flag("object_playerhidden");
+        if hidden {
+            self.record.hidden.push(a.to_string());
+            self.carried("hidden from players", 1);
+        }
+        self.set(a, "name", Json::from(label), Evidence::Authored);
+        self.set(a, "construct.design", design, Evidence::Authored);
+        if let Some(id) = n.get("id") {
+            self.set(a, "import.v3.id", id.clone(), Evidence::Authored);
+        }
+        for (k, tag) in [
+            ("description", "description"),
+            ("notes", "notes"),
+            ("gmNotes", "gm-notes"),
+        ] {
+            let gm = hidden || tag == "gm-notes" || flag(&format!("{k}_playerhidden"));
+            if let Some(t) = n.get(k).and_then(Json::as_str) {
+                let audience = if gm { Audience::Gm } else { Audience::Everyone };
+                self.note(a, t, audience, tag);
+            }
+        }
+        self.carried("megastructures", 1);
+        for l in lost {
+            self.report.warnings.push(format!(
+                "{label}: {l} was set in V3 and has no setting here; its weight or strength is worked out instead"
+            ));
+        }
     }
 
     fn node(

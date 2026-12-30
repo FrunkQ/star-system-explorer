@@ -291,6 +291,7 @@
     {"id": "stack.packs", "shape": "list", "on": ["u"], "stability": "internal", "describes": "packs in the stack"},
     {"id": "star.alpha_fe", "shape": "number", "unit": "1", "on": ["sys"], "stability": "settled", "describes": "[alpha/Fe], dex"},
     {"id": "star.authored_over", "shape": "list", "on": ["sys"], "stability": "internal", "describes": "drawn values the GM wrote over", "owner": "collapse engine"},
+    {"id": "star.before_engines", "shape": "map", "on": ["star", "body"], "stability": "internal", "describes": "its mass had no engine drawn on it, and what the engines left, kg, when a look-ahead was kept", "owner": "time pipeline"},
     {"id": "star.birth", "shape": "number", "unit": "s", "on": ["sys"], "stability": "settling", "describes": "universe time of the star's birth", "owner": "time pipeline"},
     {"id": "star.birth_gyr", "shape": "number", "unit": "1", "on": ["sys"], "stability": "deprecated", "describes": "birth in Gyr, as the drawn star kept it", "owner": "collapse engine", "replaced_by": "star.birth"},
     {"id": "star.c_o", "shape": "number", "unit": "1", "on": ["sys"], "stability": "settled", "describes": "carbon to oxygen number ratio"},

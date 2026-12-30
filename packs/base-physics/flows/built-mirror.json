@@ -1,0 +1,75 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.built-mirror",
+  "version": "0.1.0",
+  "hook": "built.mirror",
+  "starts": [
+    "built.worked"
+  ],
+  "inputs": [
+    {
+      "name": "count",
+      "kind": "built.count"
+    },
+    {
+      "name": "reflects",
+      "kind": "built.reflects"
+    },
+    {
+      "name": "share",
+      "kind": "built.disc_share"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "sent",
+      "atom": "sse.built.light_sent"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.count",
+      "to": "sent.count"
+    },
+    {
+      "from": "in.reflects",
+      "to": "sent.reflects"
+    },
+    {
+      "from": "in.share",
+      "to": "sent.share"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "built.light_sent",
+      "from": "sent.light_sent"
+    }
+  ],
+  "tests": [
+    {
+      "name": "one mirror as wide as its world, all of it reflecting, doubles the light",
+      "inputs": {
+        "count": {
+          "value": 1,
+          "unit": "one"
+        },
+        "reflects": {
+          "value": 1,
+          "unit": "one"
+        },
+        "share": {
+          "value": 1,
+          "unit": "one"
+        }
+      },
+      "expect": {
+        "built.light_sent": {
+          "value": 1,
+          "unit": "one",
+          "tol": 1e-12
+        }
+      }
+    }
+  ]
+}

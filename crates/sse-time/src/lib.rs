@@ -7,6 +7,7 @@ pub mod aged_pairs;
 pub mod binary;
 pub mod branch;
 pub mod earth;
+pub mod engines;
 pub mod epoch;
 pub mod flow;
 pub mod generated;
@@ -31,6 +32,8 @@ mod binary_tests;
 mod block_reach_tests;
 #[cfg(test)]
 mod body_step_tests;
+#[cfg(test)]
+mod engines_tests;
 #[cfg(test)]
 mod flow_tests;
 #[cfg(test)]
