@@ -2,7 +2,7 @@
 // `read_living_cover`, ui-contract living.ts) laid on the ground's tiles as the plants' own colour and the share of the
 // ground they hide. One function for the globe, the side globe, the maps, the way down and Land, so a wood seen from
 // orbit is the wood walked into. How much stands where is the kernel's; nothing here decides that anything grows.
-import { LIVING_TILES, type LivingCoverAsk, type LivingLook, type LivingRead, type LivingTile, type PlantKind, type SurfaceTile } from "../../ui-contract/src/index.ts";
+import { drain, inSlices, LIVING_TILES, type LivingCoverAsk, type LivingLook, type LivingRead, type LivingTile, type PlantKind, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { CHAR } from "./ground-then.ts";
 
 type RGB = readonly [number, number, number];
@@ -56,12 +56,17 @@ export function plantsOver(stand: { tall: RGB; low: RGB }, closure: number, low:
 
 /** One tile's plants as `plants_rgba` (ui-contract globe.ts), or null where nothing stands on it. `floor`: the share of their light the plants drawn over it leave on it. */
 export function plantsRgba(t: LivingTile, look: LivingLook, floor = 1): Uint8Array | null {
+  return drain(plantsSteps(t, look, floor));
+}
+
+function* plantsSteps(t: LivingTile, look: LivingLook, floor: number): Generator<void, Uint8Array | null, void> {
   const n = t.closure.length;
   const out = new Uint8Array(n * 4);
   // The stand's colour at each step of moisture, worked out once.
   const stands = Array.from({ length: 33 }, (_, i) => standRgb(look, i / 32));
   let any = false;
   for (let i = 0; i < n; i++) {
+    if (i % 256 === 0) yield;
     const closure = t.closure[i]! / 255;
     const low = t.ground[i]! / 255;
     if (closure <= 0 && low <= 0) continue;
@@ -82,15 +87,20 @@ const keyOf = (k: LivingTile["key"]) => `${k.face}/${k.level}/${k.x}/${k.y}`;
  * `keep`: the cover itself too, for the ground up close, where the plants stand (ground-plants.ts).
  */
 export function withLiving(tiles: readonly SurfaceTile[], read: Pick<LivingRead, "look" | "tiles"> | null, keep = false): SurfaceTile[] {
+  return drain(withLivingSteps(tiles, read, keep));
+}
+
+function* withLivingSteps(tiles: readonly SurfaceTile[], read: Pick<LivingRead, "look" | "tiles"> | null, keep = false): Generator<void, SurfaceTile[], void> {
   const look = read?.look;
   if (!look || !read.tiles.length) return tiles as SurfaceTile[];
   const by = new Map(read.tiles.map((t) => [keyOf(t.key), t]));
-  return tiles.map((t) => {
+  const out: SurfaceTile[] = [];
+  for (const t of tiles) {
     const l = by.get(keyOf(t.key));
-    if (!l || l.samples !== t.samples) return t;
-    const p = plantsRgba(l, look, keep ? (look.growth?.floor ?? 1) : 1);
-    return p ? { ...t, plants_rgba: p, ...(keep ? { living: l } : {}) } : t;
-  });
+    const p = l && l.samples === t.samples ? yield* plantsSteps(l, look, keep ? (look.growth?.floor ?? 1) : 1) : null;
+    out.push(p ? { ...t, plants_rgba: p, ...(keep ? { living: l! } : {}) } : t);
+  }
+  return out;
 }
 
 /** The kernel door the living cover is read through (a ViewSession has it; a reader without one draws bare ground). */
@@ -128,7 +138,7 @@ export async function grownNear(k: LivingReader, system: string, body: string, t
   return { tiles: withLiving(tiles, read, true), look: read?.look ?? null };
 }
 
-/** Tiles as read, with what grows on them read and laid on. */
+/** Tiles as read, with what grows on them read and laid on, between the page's frames. */
 export async function grown(k: LivingReader, system: string, body: string, tiles: readonly SurfaceTile[], under?: LivingCoverAsk["under"] | null): Promise<SurfaceTile[]> {
-  return withLiving(tiles, await readLiving(k, system, body, tiles, under));
+  return inSlices(withLivingSteps(tiles, await readLiving(k, system, body, tiles, under)));
 }

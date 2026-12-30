@@ -103,3 +103,9 @@ name. Earth's heights, coasts and colours on a player's machine are the GM's to 
 which rock lies there differs in places, since a table's meteors come only off the worlds it knows. No world with a lake
 came up in the ones tried, so lakes were not compared sample by sample: they are worked out from the same heights and
 climate.
+
+A world heard of but never scanned has no orbit in the copy, so a course planned to one could not be worked out on a
+player's machine and the ship was gone from their screens once clear of the world it left (found by the thread of the
+ship's display in all flight). Such a course now goes as the numbers it is flown by, as one to a secret world does, with
+the world's name kept; the last stretch, flown round that world, goes as a coast round the star. `Knows::unplaced` in
+copy.rs picks them, `told_pieces` writes them.

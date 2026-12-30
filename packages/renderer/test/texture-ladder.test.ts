@@ -188,7 +188,7 @@ test("PQ7: a change of bare ground is drawn as a crisp rough edge, and every sam
   // A finer tile in a far corner makes the face picture four texels a sample.
   const c = composeFaces([t, tile(0, 2, 3, 3, () => 0, s)]);
   const f = c.faces[0]!;
-  const at = (col: number, row: number) => [f.rgb[(row * f.n + col) * 3]!, f.rgb[(row * f.n + col) * 3 + 1]!, f.rgb[(row * f.n + col) * 3 + 2]!].join(",");
+  const at = (col: number, row: number) => [...f.rgba.slice((row * f.n + col) * 4, (row * f.n + col) * 4 + 3)].join(",");
   const left = at(0, 0);
   const right = at(f.n - 1, 0);
   assert.notEqual(left, right);
@@ -216,7 +216,7 @@ test("L7i: a lake up on high ground lies flat at its own level, not as a pit dow
   for (let k = 0; k < 256; k++) if (k % 16 < 8) ((t.elevation_dm as number[])[k] = 39_500, (t.cover as number[])[k] = 1, (lake[k] = 500));
   t.lake_dm = lake;
   const f = composeFaces(g).faces[0]!;
-  assert.ok(f.liquid.some((x) => x === 1) && f.liquid.some((x) => x === 0));
+  assert.ok(f.rgba.some((x, i) => i % 4 === 3 && x === 255) && f.rgba.some((x, i) => i % 4 === 3 && x === 0));
   const [lo, hi] = [Math.min(...f.height_m), Math.max(...f.height_m)];
   assert.ok(lo > 3999.9 && hi < 4000.1, `${lo} to ${hi} m`);
   assert.equal(waterDepth(t, 0), 50);
