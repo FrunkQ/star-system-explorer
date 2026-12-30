@@ -3,7 +3,7 @@
 // while it is made, over a stand-in world with no air. Build the shell first (scripts/build-shell.sh).
 //   node scripts/trailer/craft-in-place.mjs --out DIR --shots SHOTS.json [--world earth] [--packs spaceflight-parts,...]
 //        [--only NAME] [--size 1920x1080] [--dpr 1] [--date "20 Feb 2000 12:00"] [--gpu]
-// A craft round a moon can't be visited yet (HC12), so this is for worlds; a landed one needs no orbit.
+// A moon is named under its world: --world earth/body:moon.
 // SHOTS.json: { "name": { "design": "a pack design's id", "called": "Apollo", "height_km": 400, "views": { "first": [], "low": [[0, -300]] } } }.
 // A view is a list of drags in pixels from the app's own first look (right turns the eye round, up lowers it), each
 // picture written as name-view.png, the panels taken off and cut to the clear part of the screen, which the craft is
