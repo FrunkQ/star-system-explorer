@@ -20,7 +20,14 @@ fn block(id: &str, formula: &str, kind: &str, example: [f64; 2]) -> J {
 }
 
 /// A chain that runs `formula` on one fact and sets another (or the same).
-fn chain(name: &str, formula: &str, example: [f64; 2], reads: &str, sets: &str, when: J) -> [J; 3] {
+pub(crate) fn chain(
+    name: &str,
+    formula: &str,
+    example: [f64; 2],
+    reads: &str,
+    sets: &str,
+    when: J,
+) -> [J; 3] {
     let (law, id) = (format!("local.{name}-law"), format!("local.{name}"));
     [
         block(&law, formula, "planet.bond_albedo", example),
@@ -46,7 +53,7 @@ fn alexs(name: &str) -> [J; 3] {
     )
 }
 
-fn set(items: impl IntoIterator<Item = J>) -> J {
+pub(crate) fn set(items: impl IntoIterator<Item = J>) -> J {
     json!({"said": "Mine", "by": "gm", "items": items.into_iter().collect::<Vec<_>>()})
 }
 

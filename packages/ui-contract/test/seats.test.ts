@@ -12,6 +12,7 @@ import { GmHost, PlayerReplica, SealedHost, SealedReplica, memoryRoom, type Mani
 import { addSeat, checkSeats, defaultPlan, discoverIntent, fogViews, isDefaultPlan, joinLink, removeSeat, seatKeyOf, withEmbed, startIntents, updateSeat, type SeatPlan } from "../src/seats.ts";
 import { observeOf } from "../src/data-views.ts";
 import type { PackDoc } from "../src/physics.ts";
+import { inStep } from "./in-step.ts";
 import { nodeKernel } from "./node-kernel.ts";
 
 // Seat ids are minted with random letters (mintSeatId); these tests name theirs.
@@ -127,7 +128,7 @@ test("three empires: each seat sees only its own discoveries (state inspection, 
     const vesh = await gm.scene(SYS, { audience: "empire-vesh" });
     assert.ok(vesh.ok && vesh.scene.subjects.every((s) => s.view === "long-range"));
 
-    // A Vesh player's own kernel, replaying the GM's events, builds the same Vesh scene and nothing more.
+    // A Vesh player's own kernel, on the Vesh copy of the campaign, builds the same Vesh scene and holds nothing more.
     const open = async (m: Manifest) => {
       const k = kernel();
       return Session.open(k.client, m.seats.find((x) => x.id === m.you)!, m.universe, m.packs, k.scratch);
@@ -142,12 +143,12 @@ test("three empires: each seat sees only its own discoveries (state inspection, 
     two.join({ id: "scr-vesh-2", name: "Vesh 2", role: "empire-vesh" }, host.seatKey("empire-vesh"));
     await until(() => two.status.state === "live", "second Vesh window live");
 
-    // Taking a discovery back is another event; both Vesh windows follow it in step.
+    // Taking a discovery back is another change; both Vesh windows follow it in step.
     await gm.send(discoverIntent(aud("empire-vesh"), TARN, false, "long-range", 0));
-    await until(() => (p.status as { seq?: number }).seq === host.state().seq && (two.status as { seq?: number }).seq === host.state().seq, "both windows in step");
+    await inStep(host, "vesh-1", p, "the first window in step");
+    await inStep(host, "vesh-2", two, "the second window in step");
     assert.deepEqual(await sees(p.session!, "empire-vesh"), []);
     assert.equal(await p.session!.stateHash(), await two.session!.stateHash());
-    assert.equal(await p.session!.stateHash(), await gm.stateHash());
 
     // Disclosure is the GM's: a player seat can never grant itself a view, even through the GM.
     const grab = await p.request({ kind: "set_value", address: SYS, field: "observe.view.empire-vesh", value: "survey", at_yr: 0 });
@@ -198,8 +199,9 @@ test("auto-approve applies only inside its scope and fields; the rest waits for 
     assert.ok((await p.request({ kind: "set_value", address: VAULT, field: "name", value: "Anvil", at_yr: 0 })).ok);
     await until(() => host.requests().length === 1, "outside the scope it waits");
     assert.equal(host.state().seq, 1);
-    await until(() => (p.status as { seq?: number }).seq === 1, "player replayed");
-    assert.equal(await p.session!.stateHash(), await gm.stateHash());
+    await inStep(host, "ship", p, "on the player's copy");
+    const named = await p.session!.scene(SYS);
+    assert.match(named.ok ? JSON.stringify(named.scene) : named.message, /Haven/);
   } finally {
     await Promise.all(kernels.map((k) => k.close()));
   }

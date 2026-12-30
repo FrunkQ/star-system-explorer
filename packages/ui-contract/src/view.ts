@@ -54,6 +54,8 @@ export interface AppliedEdit {
   event_id: string;
   /** Made in one deed with the entry before it: Undo and Redo take the two together. */
   joined?: true;
+  /** When it was dated, where that is not the time in view: taking it back is dated no earlier, or it would still stand. */
+  at_yr?: number;
 }
 
 /** Shared, reactive state of one workspace: what is selected, what time it is, what mode. */

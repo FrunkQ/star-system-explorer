@@ -10,7 +10,7 @@ import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { desk, go, view, way } from "./nav.mjs";
 import { TRUE } from "./true.mjs";
-import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness.mjs";
+import { beatsOf, chromium, cli, collectErrors, serve, shooter, startAt } from "./harness.mjs";
 
 const { screens } = cli();
 const server = await serve();
@@ -26,6 +26,7 @@ try {
   await gm.setViewportSize({ width: 1440, height: 900 });
   gm.setDefaultTimeout(15000);
   collectErrors(gm, errors, "gm");
+  const inStep = await beatsOf(gm);
   await startAt(gm, server.base, "sol");
   const earth = gm.locator('.area-chart .body[aria-label^="Earth,"]').first();
   await earth.waitFor({ timeout: 30000 });
@@ -113,8 +114,7 @@ try {
   await held.locator("[data-attach-to]").selectOption({ label: "Lurker" });
   await held.locator("[data-attach]").click();
   await held.locator("[data-detach]").waitFor();
-  const hash = await gm.getAttribute("[data-state-hash]", "data-state-hash");
-  for (const p of [crew, phone]) await p.waitForFunction((h) => document.querySelector("footer[data-state-hash]")?.getAttribute("data-state-hash") === h, hash);
+  await inStep(crew, phone);
   await sees(gm, ["Ferry, held clear outside Lurker", "Lurker, in orbit around Earth"], "the game master sees it held");
   for (const p of [crew, phone]) await sees(p, ["Ferry, in orbit around Earth"], "no word of what holds it");
   assert.doesNotMatch(await crew.locator("body").innerText(), /Lurker|docked|held/i);
