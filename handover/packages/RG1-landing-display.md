@@ -15,6 +15,13 @@ highlighted in red... 2 colour greenscreen - red and green give us more fun opti
   stands it down. It goes to the players with the landing (`LandingShow.film.alert`).
 - **It is guidance, not a stick**: nothing on it can be flown.
 
+## Several displays
+
+Alex, 30 Dec: "kept onscreen the whole time. i wanna try a multiscreen setup". A players' screen follows the game master's
+view of a landing unless it is given one of its own ("Seen from", `data-seat-view`, `PlayerContext.landing_view`). The choice
+is kept under the display's name (`landingViewKey`), so screens opened from the Switchboard's "On this computer" come back
+with it. On Watch the game master has the screen and their view wins. A clean output has no controls: `&landing=screen`.
+
 ## Rules that are easy to break
 
 - A warning is told from the moment's figures, never from how the flight is known to end.

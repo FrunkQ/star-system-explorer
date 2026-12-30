@@ -3128,7 +3128,12 @@
   type FilmChoice = "film" | "screen" | FilmCamera;
   let filmPick = $state<FilmChoice>("film");
   let pacePick = $state(1);
-  const filmChoice = $derived<FilmChoice>(watching ? ((show?.film?.camera as FilmChoice | undefined) ?? "film") : filmPick);
+  /** A player's screen may hold a view of its own while the game master's moves (RG1): one display the ship's screen, another the window. */
+  const seatView = $derived.by(() => {
+    const v = watching ? (follow?.landing_view?.get() ?? null) : null;
+    return FILM_CHOICES.some((c) => c.id === v) ? (v as FilmChoice) : null;
+  });
+  const filmChoice = $derived<FilmChoice>(watching ? (seatView ?? (show?.film?.camera as FilmChoice | undefined) ?? "film") : filmPick);
   const pace = $derived(watching ? (show?.film?.pace ?? 1) : pacePick);
   let playedAt = 0;
   // The craft's swings and rattle keep to the time watched: how far through its swings it is, and the seconds so far.
@@ -4558,6 +4563,9 @@
             {#each events.slice(-1) as e (e.t_s + e.kind)}<p>T+{fmtT(e.t_s)} {e.text}</p>{/each}
           </div>
         {/if}
+        {#if watching && follow?.landing_view?.set}
+          <label class="walk film seat-view" data-chart-overlay>Seen from <select value={seatView ?? ""} onchange={(e) => follow?.landing_view?.set?.(e.currentTarget.value || null)} data-seat-view><option value="">As the game master</option>{#each FILM_CHOICES as c (c.id)}<option value={c.id}>{c.label}</option>{/each}</select></label>
+        {/if}
         {#if !watching}
           <div class="walk film" data-film-bar data-chart-overlay>
             <div class="views" role="group" aria-label="Seen from">
@@ -4711,6 +4719,15 @@
   }
   /* Clear of the scale bar in the corner, which stays pinned there (ScaleMark). */
   /* At the foot, to the right of the scale bar, so it neither lies under that nor over the ground a press is for. */
+  /* On a display that is full screen, only while the pointer is over it. */
+  @media (hover: hover) {
+    :global(:fullscreen) .seat-view:not(:focus-within) {
+      opacity: 0;
+    }
+    :global(:fullscreen) .picture:hover .seat-view {
+      opacity: 1;
+    }
+  }
   .framed .walk {
     left: auto;
     right: 10px;
