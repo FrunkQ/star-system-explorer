@@ -4,6 +4,7 @@
 // stopped moving. Drawn here as squares and ribbons sized in points of the page, they keep their size and their light.
 import { BufferGeometry, Float32BufferAttribute, InstancedBufferAttribute, Sprite, Vector3 } from "three";
 import type { PointsNodeMaterial } from "three/webgpu";
+import { dot, exp, float, mix, uniform, uv } from "three/tsl";
 
 /** How many drawn pixels across a dot one point of the page wide is, at `ratio` pixels a point and a tier's render
  * scale. Never under one: a square smaller than a pixel can fall between them and show nothing. */
@@ -11,6 +12,25 @@ export const dotPx = (ratio: number, render_scale = 1): number => Math.max(1, ra
 
 /** The angle such a dot spans, one pixel of the view being `pixel` across: a star's light is spread over its square. */
 export const dotAngle = (pixel: number, ratio: number, render_scale = 1): number => (pixel / render_scale) * dotPx(ratio, render_scale);
+
+/** A spot's square, in dots across, when it is drawn round: its light has fallen to a thousandth at the edge. */
+const ROUND_ACROSS = 3;
+/**
+ * A star of more than two drawn pixels, as only a film's is (stage/sharp.ts `FILM_RATIO`), is a soft round spot: drawn as
+ * a flat square it was seen for one. The light is the square's own: exp(-πr²), r in dots, sums to one dot. `fall` goes on
+ * the material's light, and `size` sets the drawn pixels across a dot.
+ */
+export function roundDots(material: PointsNodeMaterial) {
+  const round = uniform(0);
+  const p = uv().sub(0.5).mul(ROUND_ACROSS);
+  return {
+    fall: mix(float(1), exp(dot(p, p).mul(-Math.PI)), round),
+    size(px: number): void {
+      round.value = px > 2 ? 1 : 0;
+      material.size = px > 2 ? px * ROUND_ACROSS : px;
+    },
+  };
+}
 
 /**
  * One sprite drawn once per place: a square of the material's `size` pixels at each. `each` holds what differs from one

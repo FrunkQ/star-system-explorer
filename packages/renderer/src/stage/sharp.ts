@@ -8,6 +8,10 @@ import { SLOW_REST_MS } from "../still.ts";
 
 /** Never more pixels a point than this: past it the eye gains little and the cost goes on growing with its square. */
 export const MOST_RATIO = 2;
+/** For a film, its picture time held and stepped: nobody waits on a frame, and stars, lines and names are sized in points
+ * of the page. A small page drawn at many pixels a point is how a 4K film keeps them wide enough to be seen: at two, a
+ * star of a 4K picture was a 1,920th of its width and the sky read as empty (30 Dec 2026). */
+export const FILM_RATIO = 4;
 /** The largest picture the ratio may make, pixels: a 4K screen, less on WebGL2, where phones are and memory is short
  * (the finish keeps several half-float pictures this size). A view already larger in points is drawn as it was. */
 export const MOST_PIXELS: Readonly<Record<"webgpu" | "webgl2", number>> = { webgpu: 3840 * 2160, webgl2: 2560 * 1440 };
@@ -15,10 +19,10 @@ export const MOST_PIXELS: Readonly<Record<"webgpu" | "webgl2", number>> = { webg
 export const MOST_PX = 8192;
 
 /** The most pixels a point a view of this size is ever drawn at: the screen's own ratio, within the limits above. */
-export function sharpest(css_w: number, css_h: number, screen: number, backend: "webgpu" | "webgl2"): number {
+export function sharpest(css_w: number, css_h: number, screen: number, backend: "webgpu" | "webgl2", filmed = false): number {
   const w = Math.max(1, css_w);
   const h = Math.max(1, css_h);
-  const most = Math.min(MOST_RATIO, Number.isFinite(screen) ? screen : 1, Math.sqrt(MOST_PIXELS[backend] / (w * h)), MOST_PX / w, MOST_PX / h);
+  const most = Math.min(filmed ? FILM_RATIO : MOST_RATIO, Number.isFinite(screen) ? screen : 1, Math.sqrt(MOST_PIXELS[backend] / (w * h)), MOST_PX / w, MOST_PX / h);
   return Math.max(1, most);
 }
 

@@ -31,7 +31,28 @@ A mine is laid with half as much ground again as it needs, and its haul road cro
 - Any road that ends within the ground kept for a mine counts as the mine's own and gives way to it. The haul road is laid in two stretches, and
   the outer one first counted as passing traffic, which stopped every pit at one and a half times its size.
 
+## Seen in True, and mended
+
+Pictured on the PC with `scripts/trailer/grown-mine.mjs` (a mine for 30 on Mars, then 40 rooms more): the pit went from 58 m to 102 m deep. The new
+rooms stood off to one side, and the bare trodden ground round a base was one disc about its middle, as wide as its farthest room. So it spread
+over the pit and its tip: darker, and swept of rocks. `discsOver` (`ground-tracks.ts`) now covers the rooms with a few discs, one where they stand
+together and up to eight where they are spread, for the trodden ground and for what plants and rocks keep off.
+
+The same pictures showed the reactor's track running straight over the pit's edge. A way was looked for no more than 80 m to the side, so round a
+mine it could find none and went straight. It now looks as far as whatever is in its way reaches (`base-ways.ts`). What is added in the Base yard,
+and its new power, keep off the mine too (`offMine`): they did not know it was there.
+
+The plan on a standing base's card now marks its pit and tip ("Show what stands apart" brings them all into view). A block held over either, or put on
+it, is warned of and never refused; the maker and the Base yard say the same (`roomsOnDug`, `mineOf`).
+
 ## Checks
+
+- `mine-growth.test.ts`: which rooms are over an edge, to 0.1 m. `base-maker.e2e.mjs`: the pit marked, the warning before and after the press.
+
+- `base-maker.test.ts`: a way round a pit 280 m across. `mine-growth.test.ts`: pads and a reactor added by a mine. Each red without its mend.
+
+- `mine-growth.test.ts`: with rooms put down past the mine, neither the pit nor the tip is trodden or cleared, and every room still has bare ground
+  under it. Red with the one disc.
 
 - `mine-growth.test.ts`, `base-digs.test.ts`: red with the limit on the rim taken out, and with the roads not cut back.
 - `ship_sums_tests.rs`: twice the people, twice the rock; the two shares.
@@ -39,5 +60,4 @@ A mine is laid with half as much ground again as it needs, and its haul road cro
 
 ## Owed
 
-- A True look on the PC.
 - A base set to grow by date (its people as a history) does not dig by date: nothing in the app grows a base over time yet.

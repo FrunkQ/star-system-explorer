@@ -128,7 +128,8 @@ export class MakingDesk {
     // Typing in one field is one step back, not one a letter.
     if (!by || back.at(-1)?.by !== by) back.push({ draft: d, by });
     this.#back.set(key, back.slice(-STEPS));
-    this.#put(r.draft, key, r.part !== undefined && opens ? opens(r.part) : this.part && r.draft.parts.some((p) => p.id === this.part) ? this.part : null);
+    const draft = k.settle ? { ...r.draft, doc: k.settle(r.draft.doc, d.doc) } : r.draft;
+    this.#put(draft, key, r.part !== undefined && opens ? opens(r.part) : this.part && r.draft.parts.some((p) => p.id === this.part) ? this.part : null);
   }
   set(part: string | null, field: string, value: Json | undefined): Ran {
     return this.#change(`${part ?? ""}#${field}`, (k, d) => setField(k, d, part, field, value));
@@ -175,7 +176,7 @@ export class MakingDesk {
     const added = s.stack().added as PackDoc[];
     // An undone removal can have brought back a thing with a new draft's id.
     const id = !d.saved && keptAt(added, k.key, String(d.doc.id)) ? this.#free(k, s) : String(d.doc.id);
-    const doc = JSON.parse(JSON.stringify({ ...d.doc, id })) as Draft["doc"];
+    const doc = JSON.parse(JSON.stringify({ ...(k.kept ? k.kept(d.doc) : d.doc), id })) as Draft["doc"];
     const before = keptAt(added, k.key, id);
     const after: Kept = { at: before?.at ?? yoursIn(added, k.key).length, doc };
     // The app's own packs, and yours, need no credit (as push.ts `copiedFrom`).

@@ -170,3 +170,9 @@ test("See as on Play: three kinds only (design 3.1): Game master, The table, eac
   assert.equal(all.find((l) => l.id === "running")!.label, "Running", "the shipped lens keeps its own name");
   assert.deepEqual(DESKS.map((d) => [partShows("see-as", d, "every-lens"), partShows("see-as", d, "make")]), [[true, true], [true, true], [false, false]]);
 });
+
+test("a screen that makes what it needs is on the rail where it is made, and elsewhere only once there is one", () => {
+  const plans = { plans: { rail: [{ scale: "system" as const, group: "travel" as const, label: "Plans", order: 1, desks: ["explore" as const, "build" as const], needs: ["scenarios"], made_on: ["build" as const] }] } };
+  const on = (desk: "explore" | "build" | "run", has: boolean) => railOf(plans, "system", () => has, desk).flatMap((g) => g.lines).length;
+  assert.deepEqual([on("explore", false), on("build", false), on("run", false), on("explore", true), on("run", true)], [0, 1, 0, 1, 0]);
+});
