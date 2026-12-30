@@ -10,7 +10,8 @@
 // Why not the other ways light is added: a `glow` is one textured sprite per object, a `sheet` a textured plane, and
 // a point source a square one point of the page across (screen-dots.ts).
 import { turnedBy } from "./turned.ts";
-import { AdditiveBlending, CustomBlending, OneFactor, SrcColorFactor, ZeroFactor, Vector3, BufferGeometry, Data3DTexture, DynamicDrawUsage, Float32BufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, DataTexture, LinearFilter, LinearMipmapLinearFilter, Object3D, RedFormat, RepeatWrapping, Sprite, UnsignedByteType } from "three";
+import { CustomBlending, OneFactor, SrcColorFactor, ZeroFactor, Vector3, BufferGeometry, Data3DTexture, DynamicDrawUsage, Float32BufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, DataTexture, LinearFilter, LinearMipmapLinearFilter, Object3D, RedFormat, RepeatWrapping, Sprite, UnsignedByteType } from "three";
+import { ADDED } from "./added-light.ts";
 import { dotSprite } from "./screen-dots.ts";
 import { PointsNodeMaterial, SpriteNodeMaterial, type Node } from "three/webgpu";
 import { atan, attribute, clamp, dot, exp, float, length, log, log2, max, min, mix, modelViewMatrix, positionView, select, sin, sqrt, smoothstep, tanh, texture, texture3D, uniform, uv, varying, vec2, vec3, vec4 } from "three/tsl";
@@ -481,7 +482,7 @@ export function makeLightClouds(): LightClouds {
       rows.add("cloudSigma", c.sigma, 1);
       rows.add("cloudRgb", c.rgb, 3);
       rows.add("cloudWeight", c.weight && c.weight.length === n ? c.weight : new Float32Array(n).fill(1), 1);
-      const m = new SpriteNodeMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false });
+      const m = new SpriteNodeMaterial({ transparent: true, ...ADDED, depthWrite: false });
       const at = attribute("cloudAt", "vec3");
       const sig = attribute("cloudSigma", "float");
       const pix = pixAt(at);
@@ -553,7 +554,7 @@ export function makeLightClouds(): LightClouds {
     }
     let stars: Sprite | null = null;
     if (c.points && c.points_rgb && c.points.length) {
-      const m = new PointsNodeMaterial({ size: 1, transparent: true, blending: AdditiveBlending, depthWrite: false, sizeAttenuation: false });
+      const m = new PointsNodeMaterial({ size: 1, transparent: true, ...ADDED, depthWrite: false, sizeAttenuation: false });
       const at = attribute("dotAt", "vec3");
       m.positionNode = at;
       // Illuminance falls as the square of the distance; spread over one pixel it is that pixel's luminance.

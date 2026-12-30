@@ -28,6 +28,17 @@ export const HUD_WORDS: Record<"off" | "on", string> = { off: "Off", on: "On" };
 /** Sky (Alex, 4 Dec 2026): the background stars and the galaxy's glow behind a True view, on or off. On by default;
  * off leaves black space, for a clean subject. A presentation choice beside the HUD, kept on a postcard with it. */
 export const SKY_WORDS: Record<"off" | "on", string> = { off: "Off", on: "On" };
+/** What stands behind a world with the Sky off (US3): black, or a plain colour a video editor can take out. */
+export const BEHIND_COLOURS = [
+  { id: "black", label: "Black", hex: "#000000" },
+  { id: "green", label: "Green", hex: "#00b140" },
+  { id: "blue", label: "Blue", hex: "#0047bb" },
+] as const;
+/** A plain colour as it is kept: "#rrggbb", lower case; null for black, which is what space is anyway, or for anything else. */
+export function behindColour(v: unknown): string | null {
+  const c = typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null;
+  return c === "#000000" ? null : c;
+}
 export const WHY_NO_SKY = "The sky behind is drawn in True only, where the view draws it";
 /** How True's faint light is drawn (visual polish design 16.7): at its true brightness ("eye"), where beside a sunlit
  * world the stars fade as they really do, or lifted by one stated ratio ("long", a composite that says so). The views
@@ -177,6 +188,8 @@ export interface ViewChoice {
   hudOn?: string[];
   /** Sky on or off: the background stars and galaxy glow behind True. Left out: on. */
   sky?: boolean;
+  /** With the Sky off, the plain colour behind True ("#rrggbb", `behindColour`). Left out: black. */
+  behind?: string;
   /** The lens (LN1): how the picture is seen, an id from the one list (view-lens.ts) or the id of the carried `blend`.
    * Left out: the chart's own colours, which 3D and True show as the eye sees. */
   lens?: string;
@@ -259,7 +272,7 @@ export const WHY_NOT_SENSED = "Your sensors do not see this band";
 
 /** What a view shows: every choice settled, the band as one band (for Composite, the bottom layer that a view
  * not yet drawing layers shows), plus the layers to draw (one for a single band). */
-export type ShownView = Required<Omit<ViewChoice, "band" | "blend" | "lens" | "plain" | "lenses" | "field" | "ev" | "relief" | "hudOff" | "hudOn" | "wire" | "wireDetail" | "camera" | "hidden" | "shutter_s" | "weather">> & { ev: number; relief: number } & { band: ViewBand } & { wire: WireLook; wireDetail?: number } & { camera: CameraSetting } & { exposure: ViewExposure; skyLight: SkyLight };
+export type ShownView = Required<Omit<ViewChoice, "band" | "blend" | "lens" | "plain" | "lenses" | "field" | "ev" | "relief" | "hudOff" | "hudOn" | "behind" | "wire" | "wireDetail" | "camera" | "hidden" | "shutter_s" | "weather">> & { ev: number; relief: number } & { band: ViewBand } & { wire: WireLook; wireDetail?: number } & { camera: CameraSetting } & { exposure: ViewExposure; skyLight: SkyLight } & { /** The plain colour behind with the Sky off; null for the sky or black. */ behind: string | null };
 
 /** The lens a choice names: its own, else the one its old band meant, else the chart's own colours. */
 export function chosenLens(choice: ViewChoice | undefined): ViewLens {
@@ -379,7 +392,7 @@ export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: 
   const reliefs: ViewOption<string>[] = RELIEF_TIMES.map((x) => ({ value: String(x), label: x === 1 ? "True" : `\u00d7${x}` }));
   const extras = [camera.mode === "manual" ? `Manual ${shutterWords(camera.shutter_s)}` : camera.mode === "eye" || camera.mode === "multi" ? CAMERA_MODE_WORDS[camera.mode] : ev !== 0 ? evWords(ev) : null, relief > 1 ? `${reliefWords(relief)}, shading only` : null].filter(Boolean);
   const lineAll = [line, ...(line ? extras : [])].filter(Boolean).join(" \u00b7 ");
-  return { styles, seen, scales, huds, skies, bands, shown: { style, seen: shownSeen, scale: shownScale, hud: shownHud, sky: shownSky, band: shownBand, framed: choice.framed ?? 0, exposure: shownExposure, skyLight: skyLightOf(camera.mode), ev, relief, wire, ...(spec.wireDetail ? { wireDetail: readWireDetail(choice.wireDetail) } : {}), camera }, layers, composite, drawable, maxLayers: limits.maxLayers ?? deviceMaxLayers(), turnable: !flat || turnTo, lens, chosen, lensOk, step, line: lineAll, lensOn, fields, fieldOn, reliefs, reliefOn };
+  return { styles, seen, scales, huds, skies, bands, shown: { style, seen: shownSeen, scale: shownScale, hud: shownHud, sky: shownSky, behind: shownSky ? null : behindColour(choice.behind), band: shownBand, framed: choice.framed ?? 0, exposure: shownExposure, skyLight: skyLightOf(camera.mode), ev, relief, wire, ...(spec.wireDetail ? { wireDetail: readWireDetail(choice.wireDetail) } : {}), camera }, layers, composite, drawable, maxLayers: limits.maxLayers ?? deviceMaxLayers(), turnable: !flat || turnTo, lens, chosen, lensOk, step, line: lineAll, lensOn, fields, fieldOn, reliefs, reliefOn };
 }
 
 const NOT_TO_SCALE = "Not drawn to scale here yet";
@@ -512,6 +525,9 @@ export function readViewChoice(json: string | null, first: ViewChoice = DEFAULT_
       seen: (SEEN_FROM as readonly string[]).includes(String(v?.seen)) ? (v!.seen as SeenFrom) : DEFAULT_VIEW.seen,
       scale: (SCALES as readonly string[]).includes(String(v?.scale)) ? (v!.scale as ViewScale) : "readable",
       ...(typeof v?.hud === "boolean" ? { hud: v.hud } : {}),
+      // Kept like the rest: dropped, a postcard taken with the Sky off opened with it on from another level (US3).
+      ...(v?.sky === false ? { sky: false } : {}),
+      ...(behindColour(v?.behind) ? { behind: behindColour(v?.behind)! } : {}),
       ...(Array.isArray(v?.hudOff) && v.hudOff.every((x) => typeof x === "string") ? { hudOff: [...v.hudOff] } : {}),
       ...(Array.isArray(v?.hudOn) && v.hudOn.every((x) => typeof x === "string") ? { hudOn: [...v.hudOn] } : {}),
       ...(typeof v?.lens === "string" && (v.lens === blend?.id || viewLenses().some((l) => l.id === v.lens)) ? { lens: v.lens, ...(blend && v.lens === blend.id ? { blend } : {}) } : (BAND_PICKS as readonly string[]).includes(String(v?.band)) ? { band: v!.band as BandPick } : {}),

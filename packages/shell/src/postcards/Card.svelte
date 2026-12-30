@@ -11,7 +11,10 @@
   import { dateWords, ageClock, dateFrom, defaultCalendar, fromPackCalendar, starsOf } from "../../../chart-grammar/src/index.ts";
   import { DIAL_CHOICES, DIAL_WORDS, RIDE_STOP_WORDS, ZOOM_DIALS, flightEvents, TRAVELOGUE_WORD, arriveByOf, arriveWords, dialsOf, fromPresent, isTravelogue, routeEvents, stopCaption, travelFor, travelLine, withAlong, withDial, zoomFroms, type Approach, type ArriveBy, type RideEvent, type TravelDials } from "../../../ui-contract/src/index.ts";
   import { drawStill, stillBlocker } from "./still.ts";
+  import { PICTURE_SIZES, pictureSize, setPictureSize, sizeNow } from "./picture-size.svelte.ts";
   import Send from "./Send.svelte";
+  import { credit as ours, setCredit } from "../credit/credit.svelte.ts";
+  import { withCredit } from "../credit/stamp.ts";
   import type { Packed } from "./pack.ts";
 
   let {
@@ -221,9 +224,39 @@
   // seen under another lens saves that look.
   let warned = false;
   let saved = $state<string | null>(null);
+  let wideNow = $state<string | null>(null);
+  let wideKept: { key: string; canvas: HTMLCanvasElement } | null = null;
   async function savePicture() {
-    const c = drawn;
-    if (!c) return;
+    if (!drawn || wideNow) return;
+    const { size, label } = sizeNow();
+    let c = drawn;
+    if (size) {
+      // Drawn again at that size from the card's own camera. Kept while the card and the size stay the same, so the
+      // second press a warning asks for does not draw it twice.
+      const key = `${size.width}|${drawSig}`;
+      if (wideKept?.key !== key) {
+        wideNow = `Drawing ${label}…`;
+        saved = null;
+        try {
+          const r = await drawStill(ctx, scene, shownCard, size);
+          if (!r.ok) return void (saved = `${label} could not be drawn: ${r.why}`);
+          wideKept = { key, canvas: r.photo.canvas };
+        } catch (e) {
+          return void (saved = `${label} could not be drawn: ${e instanceof Error ? e.message : String(e)}. Square still saves.`);
+        } finally {
+          wideNow = null;
+        }
+      }
+      c = wideKept!.canvas;
+    }
+    // Our small credit goes on the file alone (US1): the postcard, its kept picture and what Send sends stay clean.
+    if (ours.on) {
+      try {
+        c = (await withCredit(c)).canvas;
+      } catch {
+        // The picture still saves; it just goes without the credit.
+      }
+    }
     const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/png"));
     if (!blob) return void (note = "The browser would not make the picture.");
     let record: Postcard = shownCard;
@@ -371,7 +404,12 @@
       {#if reachable && ongo}<button type="button" class="ctl" onclick={ongo}>Go there</button>{/if}
       {#if onkeep}<button type="button" class="ctl" data-postcard-keep onclick={onkeep}>Keep this system</button>{/if}
       <button type="button" class="ctl" onclick={() => (sending = true)}>Send</button>
-      <button type="button" class="ctl" data-postcard-save disabled={!drawn} title={drawn ? "Save the picture as a PNG: drop it back on SSE4 and it reopens this view" : (blocker ?? "Still drawing")} onclick={() => void savePicture()}>Save picture</button>
+      <button type="button" class="ctl" data-postcard-save disabled={!drawn || !!wideNow} title={drawn ? "Save the picture as a PNG: drop it back on SSE4 and it reopens this view" : (blocker ?? "Still drawing")} onclick={() => void savePicture()}>{wideNow ?? "Save picture"}</button>
+      <select aria-label="Picture size" data-postcard-size value={pictureSize.id} disabled={!!wideNow} onchange={(e) => setPictureSize(e.currentTarget.value)}>
+        {#each PICTURE_SIZES as s (s.id)}<option value={s.id}>{s.label}</option>{/each}
+      </select>
+      <label class="credit" title="A small starsystemx.com in a corner of the saved picture, and our logo for ten seconds when you fill the screen. The postcard itself stays clean."><input type="checkbox" checked={ours.on} onchange={(e) => setCredit(e.currentTarget.checked)} data-postcard-credit /> With our credit</label>
+      <a class="credit" href="./use-it.html" target="_blank" rel="noopener" data-postcard-use-it>Use it in your work</a>
     </div>
   </div>
   {#if saved}<p role="status" class="saved" data-postcard-save-warns>{saved}</p>{/if}
@@ -604,6 +642,17 @@
   .packs {
     font-size: 12px;
     padding-left: 18px;
+  }
+  a.credit {
+    color: var(--sse-accent-ink);
+    text-underline-offset: 3px;
+  }
+  .credit {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 13px;
+    cursor: pointer;
   }
   .foot {
     grid-column: 1 / -1;

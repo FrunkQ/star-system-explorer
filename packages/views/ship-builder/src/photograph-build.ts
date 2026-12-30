@@ -26,6 +26,8 @@ export interface BuildPhotoOptions {
   view: PostcardView;
   width: number;
   height: number;
+  /** Pixels drawn for each point of the page (default 1), as photograph-view.ts has it. */
+  ratio?: number;
   /** Longest to wait for the build to be drawn, ms (default 20 s). */
   budget_ms?: number;
   /** Once frames have come, this long without a new one means the picture is done, ms (default 600). */
@@ -67,7 +69,10 @@ export async function photographBuild(o: BuildPhotoOptions): Promise<BuildPhoto>
   host.dataset.stillOf = o.pose.about;
   // The builder's read-only frame is 360 px tall unless told: it takes the still's own height, or every ship is squashed.
   // Off the page but laid out and painted, so the builder sizes its stage and its frames run.
-  host.style.cssText = `position:fixed;left:-${o.width + 100}px;top:0;width:${o.width}px;height:${o.height}px;overflow:hidden;pointer-events:none;display:grid;--builder-height:${o.height}px;`;
+  const ratio = o.ratio ?? 1;
+  const [css_w, css_h] = [o.width / ratio, o.height / ratio];
+  host.dataset.stillRatio = String(ratio);
+  host.style.cssText = `position:fixed;left:-${css_w + 100}px;top:0;width:${css_w}px;height:${css_h}px;overflow:hidden;pointer-events:none;display:grid;--builder-height:${css_h}px;`;
   document.body.append(host);
   const out = document.createElement("canvas");
   out.width = o.width;
