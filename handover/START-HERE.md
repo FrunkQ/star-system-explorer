@@ -48,6 +48,10 @@ Read in this order:
     main was last green, with their threads. The coordinator tells them; if none is clearly the cause, whoever merged
     last takes it. Not mended by the next full run: take the merge back out. After merging, look at the `ci` run on
     `main` (Actions tab, or `gh api "repos/FrunkQ/star-system-explorer/actions/runs?branch=main&per_page=5"`).
+  - **Browser tests by area: trial only, nothing is skipped yet.** The nightly run records which source files each browser
+    test uses (`tests/ui/used.mjs`), and each PR's `changes` job prints what a picker would have run (`tests/ui/pick.mjs`,
+    the line starting `PICK`). It is switched on only after at least three days in which it would have missed no real
+    failure. To record one test here: build with `SSE_SOURCEMAP=1`, then the command at the top of `used.mjs`.
   - A fault that a skipped check would have caught also gets a case in `scripts/test-ci-areas.py`.
   - **This is for the alpha. After beta, back to the full set** (Alex, 30 Dec 2026: "after beta - back to full test
     suite"): set `FULL_PULL_REQUESTS` to "yes" at the top of `ci.yml`.

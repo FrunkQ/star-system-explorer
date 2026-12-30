@@ -29,6 +29,7 @@ jobs:
   #   anything else, and any path the rule does not know: every job
   changes:
     runs-on: ubuntu-latest
+    permissions: { contents: read, actions: read }
     outputs:
       rust: ${{ steps.f.outputs.rust }}
       dates: ${{ steps.f.outputs.dates }}
@@ -51,6 +52,20 @@ jobs:
           echo 'systems=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
           python3 scripts/ci-areas.py "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}" > areas.txt
           cat areas.txt; cat areas.txt >> "$GITHUB_OUTPUT"
+      # TRIAL ONLY: which browser tests the change could affect, by what each used in the last nightly recording. Printed,
+      # not acted on: every test still runs (tests/ui/pick.mjs; Alex, 30 Dec 2026).
+      - name: browser tests a picker would have run (trial, nothing is skipped)
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          id=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=used-map&per_page=20" --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main")][0].id // empty')
+          [ -n "$id" ] || { echo "nothing recorded yet"; exit 0; }
+          gh api "repos/${{ github.repository }}/actions/artifacts/$id/zip" > "$RUNNER_TEMP/used-map.zip"
+          unzip -q "$RUNNER_TEMP/used-map.zip" -d "$RUNNER_TEMP/used-map"
+          # When the Rust job is not needed, what changed in this file is a browser test's own line, which adds nothing.
+          skip='^$'; [ "${{ steps.f.outputs.rust }}" = "true" ] || skip='^\.github/workflows/ci\.yml$'
+          git diff --name-only --no-renames "${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}" | { grep -v "$skip" || true; } | node tests/ui/pick.mjs "$RUNNER_TEMP/used-map/used-map.json"
       # A golden change must raise the generator epoch (Alex 7 Dec 2026, launch review question 9).
       - name: golden moves raise the generator epoch
         if: github.event_name == 'pull_request'
@@ -415,6 +430,52 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "ui-more-screens-${{ matrix.group }}", path: ui-screens, if-no-files-found: ignore }
+
+  # The recording the picker's trial reads (tests/ui/used.mjs): every browser test once in Chromium, noting which source
+  # files it used. Nightly on main only, and a test that fails here is only left out of the list; the jobs above judge it.
+  used:
+    name: record what each browser test uses (${{ matrix.share }})
+    needs: [changes, kernel]
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { share: [1, 2, 3, 4] }
+    env: { SSE_TRUE: "off" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { name: kernel }
+      - run: SSE_SOURCEMAP=1 scripts/build-shell.sh --prebuilt
+      - run: npm install --no-save playwright@1.63.0 && (for i in 1 2 3; do npx playwright install --with-deps chromium && exit 0; echo "browser install failed (try $i), retrying"; sudo apt-get update || true; sleep 45; done; exit 1)
+      - run: SSE_USED="$RUNNER_TEMP/used" NODE_OPTIONS="--import ./tests/ui/used.mjs" node tests/ui/run-all.mjs --share ${{ matrix.share }}/4 || echo "::notice::some tests failed while recording and are left out"
+      - uses: actions/upload-artifact@v4
+        with: { name: "used-${{ matrix.share }}", path: "${{ runner.temp }}/used", retention-days: 3 }
+      # Every share builds the same site; one keeps it, for the map.
+      - if: matrix.share == 1
+        uses: actions/upload-artifact@v4
+        with: { name: used-site, path: packages/shell/dist/assets, retention-days: 1 }
+
+  used-map:
+    name: one list of what the browser tests use
+    needs: used
+    if: ${{ !cancelled() && needs.used.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { name: used-site, path: site/assets }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "used-[0-9]", path: used, merge-multiple: true }
+      - run: node tests/ui/used-map.mjs used site used-map.json
+      - uses: actions/upload-artifact@v4
+        with: { name: used-map, path: used-map.json, retention-days: 30 }
 
   # A full run on main went red: name the merges since the last green one, so the thread whose merge it was mends it, or
   # takes it back out (handover/START-HERE.md, "Localised checks").
