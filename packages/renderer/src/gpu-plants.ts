@@ -61,7 +61,7 @@ export interface PlantsGpu {
   readonly casters: Group;
   /** Changes when what casts a shadow may have (the shadow picture's key): flat cards and tufts cast none, so they never change it. */
   readonly version: number;
-  place(c: GroundClipmap, eye: [number, number, number], sun: [number, number, number], visible: boolean, sun_radius: number): PlantsDrawn;
+  place(c: GroundClipmap, eye: [number, number, number], sun: [number, number, number], visible: boolean, sun_radius: number, finest?: number): PlantsDrawn;
   dispose(): void;
 }
 
@@ -230,7 +230,10 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
   let builtAt: [number, number, number] | null = null;
   let builtVersion = -1;
   let builtLevel0 = -1;
-  let lowAt: [number, number] | null = null;
+  let lowAt: [number, number, number] | null = null;
+  /** The ground the low cover was laid on (its levels' versions), and where the eye was at the last picture. */
+  let lowUnder = "";
+  let lastEye: [number, number, number] | null = null;
   let builtSun: [number, number, number] = [0, 0, 0];
   let low: Record<"bush" | "ground" | "fungal", Plant[]> = { bush: [], ground: [], fungal: [] };
   let version = 0;
@@ -240,17 +243,17 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
   const M = new Matrix4();
 
   /** The sun's share over the drawn land's own horizon at a place, as the rocks take theirs (gpu-rocks.ts), shared by the plants of one patch. */
-  const sunShare = (c: GroundClipmap, x: number, y: number, up: number, sun: [number, number, number], sunR: number): number => {
+  const sunShare = (c: GroundClipmap, x: number, y: number, up: number, sun: [number, number, number], sunR: number, finest: number): number => {
     if (sun[2] < -0.05) return 0;
     const G = 24;
     const key = `${Math.round(x / G)}/${Math.round(y / G)}`;
     const had = sunAt.get(key);
     if (had !== undefined) return had;
     const flat = Math.hypot(sun[0], sun[1]) || 1e-6;
-    const z0 = c.heightAt(x, y);
+    const z0 = c.heightAt(x, y, finest);
     let best = -10;
     for (let s = 0, d = 20; s < 9; s++, d *= 1.9) {
-      const z = c.heightAt(x + (sun[0] / flat) * d, y + (sun[1] / flat) * d);
+      const z = c.heightAt(x + (sun[0] / flat) * d, y + (sun[1] / flat) * d, finest);
       if (Number.isFinite(z)) best = Math.max(best, (z - (d * d) / (2 * c.s.radius_m) - z0 - up) / d);
     }
     const t = Math.max(0, Math.min(1, (Math.asin(Math.max(-1, Math.min(1, sun[2]))) - Math.atan(best) + sunR) / (2 * sunR)));
@@ -281,7 +284,7 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
     cards.count = 0;
     sunAt.clear();
     low = { bush: [], ground: [], fungal: [] };
-    builtAt = lowAt = null;
+    builtAt = lowAt = lastEye = null;
     builtVersion = -1;
     drawn = NONE;
     far = reach.card_m;
@@ -293,7 +296,7 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
     get version() {
       return version;
     },
-    place(c, eye, sun, visible, sun_radius) {
+    place(c, eye, sun, visible, sun_radius, finest = c.levels.length - 1) {
       const look = c.s.living;
       group.visible = casters.visible = visible;
       if (!visible || !look || !c.plants || reach.cards <= 0) {
@@ -313,23 +316,33 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
       const kinds = look.kinds;
       const rgb = kinds.map((k) => kindRgb(look, k) ?? [0, 0, 0]);
       uSun.value.set(sun[0], sun[1], sun[2]);
-      const ground = c.heightAt(eye[0], eye[1]);
+      const ground = c.heightAt(eye[0], eye[1], finest);
       const above = Number.isFinite(ground) ? Math.max(0, eye[2] - ground) : 0;
-      const chunks = F.tall(eye[0], eye[1], far, CHUNK_MS);
+      const chunks = F.tall(eye, reach.card_m, CHUNK_MS, { finest, enough: reach.cards + reach.shapes, thin: CARPET_FROM });
+      // The eye at rest over ground that is all there: everything is laid for exactly this eye, so a place looks the same
+      // however it was come to. On the way it is laid again only every few steps.
+      const same = (a: readonly number[] | null) => !!a && a[0] === eye[0] && a[1] === eye[1] && a[2] === eye[2];
+      const whole = c.ready(finest);
+      const under = whole ? c.levels.slice(0, finest + 1).map((l) => l.version).join() : "";
+      const rest = same(lastEye) && whole && F.waiting === 0;
+      const exact = () => same(builtAt) && same(lowAt) && lowUnder === under;
+      const settle = rest && !exact();
+      lastEye = [eye[0], eye[1], eye[2]];
       const sunMoved = sun[0] * builtSun[0] + sun[1] * builtSun[1] + sun[2] * builtSun[2] < SUN_MOVED;
       const level0 = c.levels[0]!.version;
-      if (sunMoved || level0 !== builtLevel0) sunAt.clear();
+      if (settle || sunMoved || level0 !== builtLevel0) sunAt.clear();
       // The low cover: again once the eye has gone an eighth of the tufts' reach. None from high up, where it is the tint.
       const lowReach = Math.max(1, reach.tuft_m / 8);
-      let changed = !builtAt || sunMoved || level0 !== builtLevel0;
-      if (!lowAt || level0 !== builtLevel0 || Math.hypot(eye[0] - lowAt[0], eye[1] - lowAt[1]) > lowReach) {
+      let changed = settle || !builtAt || sunMoved || level0 !== builtLevel0;
+      if (settle || !lowAt || level0 !== builtLevel0 || Math.hypot(eye[0] - lowAt[0], eye[1] - lowAt[1]) > lowReach) {
         const near = above < reach.tuft_m;
         low = {
-          bush: above < reach.bush_m ? F.near("bush", eye[0], eye[1], reach.bush_m, Math.ceil(reach.shapes / 2)) : [],
-          ground: near ? F.near("ground", eye[0], eye[1], reach.tuft_m, reach.tufts) : [],
-          fungal: near ? F.near("fungal", eye[0], eye[1], reach.tuft_m, 200) : [],
+          bush: above < reach.bush_m ? F.near("bush", eye[0], eye[1], reach.bush_m, Math.ceil(reach.shapes / 2), finest) : [],
+          ground: near ? F.near("ground", eye[0], eye[1], reach.tuft_m, reach.tufts, finest) : [],
+          fungal: near ? F.near("fungal", eye[0], eye[1], reach.tuft_m, 200, finest) : [],
         };
-        lowAt = [eye[0], eye[1]];
+        lowAt = [eye[0], eye[1], eye[2]];
+        lowUnder = under;
         changed = true;
       }
       const moved = builtAt ? Math.hypot(eye[0] - builtAt[0], eye[1] - builtAt[1], eye[2] - builtAt[2]) : Infinity;
@@ -352,17 +365,17 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
           b.mesh.setMatrixAt(i, M);
           const tone = LEAF_OVER_STAND * (0.85 + 0.3 * ((p.own * 7.31) % 1));
           const a = rgb[p.kind]!;
-          b.tone.array.set([a[0]! * tone, a[1]! * tone, a[2]! * tone, sunShare(c, p.x, p.y, p.h / 2, sun, sun_radius)], i * 4);
+          b.tone.array.set([a[0]! * tone, a[1]! * tone, a[2]! * tone, sunShare(c, p.x, p.y, p.h / 2, sun, sun_radius, finest)], i * 4);
           return true;
         };
         // Tall plants: the nearest as shapes, the rest as cards.
         let shapes = 0;
         let nCards = 0;
-        let over = 0;
+        const wait: { p: Plant; dx: number; dy: number; d: number; t: number }[] = [];
         const near: { p: Plant; d: number }[] = [];
         const nearFirst = [...chunks].sort((a, b) => Math.hypot(a.x - eye[0], a.y - eye[1]) - Math.hypot(b.x - eye[0], b.y - eye[1]));
         const card = (p: Plant, dx: number, dy: number, d: number) => {
-          if (nCards >= reach.cards) return void over++;
+          if (nCards >= reach.cards) return;
           const i = nCards++;
           const k = kinds[p.kind]!;
           const flat = Math.hypot(dx, dy) || 1e-6;
@@ -380,7 +393,7 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
           cards.setMatrixAt(i, M);
           const tone = LEAF_OVER_STAND * (0.85 + 0.3 * ((p.own * 7.31) % 1));
           const a = rgb[p.kind]!;
-          cardTone.array.set([a[0]! * tone, a[1]! * tone, a[2]! * tone, sunShare(c, p.x, p.y, p.h / 2, sun, sun_radius)], i * 4);
+          cardTone.array.set([a[0]! * tone, a[1]! * tone, a[2]! * tone, sunShare(c, p.x, p.y, p.h / 2, sun, sun_radius, finest)], i * 4);
           let form = k.crown;
           const first = pictures.first[p.kind] ?? -1;
           if (first >= 0) {
@@ -401,7 +414,7 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
             const d = Math.hypot(dx, dy, eye[2] - p.z - p.h / 2) / giant;
             if (d < reach.shape_m * (0.82 + 0.18 * p.own)) near.push({ p, d });
             // The last of the cards thin out one by one as the carpet rises under them, so the wood has no edge.
-            else if (d * giant < far * (CARPET_FROM + (1 - CARPET_FROM) * p.own)) card(p, dx, dy, d * giant);
+            else if (d * giant < reach.card_m * (CARPET_FROM + (1 - CARPET_FROM) * p.own)) wait.push({ p, dx, dy, d: d * giant, t: (d * giant) / (CARPET_FROM + (1 - CARPET_FROM) * p.own) });
           }
         near.sort((a, b) => a.d - b.d);
         for (const { p, d } of near) {
@@ -409,6 +422,10 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
           if (shapes < reach.shapes && put(p, light2 ? 1 : 0, reach.shapes, true)) shapes++;
           else card(p, p.x - eye[0], p.y - eye[1], Math.hypot(p.x - eye[0], p.y - eye[1], eye[2] - p.z - p.h / 2));
         }
+        // A wood too thick for the tier's cards is drawn as trees to where they last, and as carpet from there.
+        const left = reach.cards - nCards;
+        far = wait.length > left ? Float64Array.from(wait, (w) => w.t).sort()[left]! : reach.card_m;
+        for (const w of wait) if (w.t < far) card(w.p, w.dx, w.dy, w.d);
         let nLow = 0;
         for (const p of low.bush) if (put(p, Math.hypot(p.x - eye[0], p.y - eye[1]) > reach.tuft_m ? 1 : 0, Math.ceil(reach.shapes / 2), true)) nLow++;
         for (const p of low.fungal) if (put(p, 0, 200, true)) nLow++;
@@ -426,15 +443,11 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
         cards.visible = nCards > 0;
         cards.instanceMatrix.needsUpdate = true;
         for (const b of [cardTone, cardForm, cardWay]) b.needsUpdate = true;
-        // A wood too thick for the tier's cards is drawn as trees to where they last, and as carpet from there: the reach
-        // comes in by the area it must lose, and goes out again only when there is plenty to spare, so it settles.
-        if (over > 0) far = Math.max(1.5 * reach.shape_m, far * Math.sqrt(reach.cards / (reach.cards + over)) * 0.97);
-        else if (F.waiting === 0 && nCards < 0.6 * reach.cards && far < reach.card_m) far = Math.min(reach.card_m, far * 1.1);
         drawn = { shapes, cards: nCards, low: nLow, far_m: far, busy: false };
       }
       group.position.set(-eye[0], -eye[1], -eye[2]);
       casters.position.copy(group.position);
-      return (drawn = { ...drawn, busy: F.waiting > 0 });
+      return (drawn = { ...drawn, busy: F.waiting > 0 || !whole || !exact() });
     },
     dispose() {
       clear();

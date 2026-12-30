@@ -33,3 +33,6 @@ export function cornerProperty<T extends "float" | "vec2" | "vec3" | "vec4">(typ
 /** The depth a ground view writes (its buffer is logarithmic, so each pixel's shader works it out, once for all its looks),
  * read on the face. From off it, the sea floor's edge out at the horizon came nearer than the water over it, in slivers. */
 export const faceDepth = () => viewZToLogarithmicDepth(onFace(positionView).z, cameraNear, cameraFar);
+/** The same for a line or a face drawn nearer the eye than it lies, by this share of its distance (worked out at its corners). A shader
+ * that writes its own depth is heard over the card's own pull (`polygonOffset`), and over a place moved in `vertexNode`. */
+export const pulledDepth = (share: Node<"float">) => viewZToLogarithmicDepth(onFace(positionView.z.mul(share.oneMinus())) as Node<"float">, cameraNear, cameraFar);

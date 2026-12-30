@@ -10,7 +10,7 @@ import { launchScene, launchStands, turnedTo } from "../src/launch-scene.ts";
 import { filmTime, playOn } from "../src/landing-film.ts";
 import { stagedRocket } from "../src/rocket-stages.ts";
 import type { BuildRecipe } from "../src/ship-build.ts";
-import { ascentAt, bodiesAt, cutTakeoff, padMoves, placeOver, rocketAt, takeoffClock, takeoffView, TAKEOFF_CAMERAS, TAKEOFF_FILM } from "../src/takeoff-film.ts";
+import { ascentAt, bodiesAt, cutTakeoff, padCleared, padMoves, placeOver, rocketAt, takeoffClock, takeoffView, TAKEOFF_CAMERAS, TAKEOFF_FILM } from "../src/takeoff-film.ts";
 
 const read = (p: string) => JSON.parse(readFileSync(new URL(`../../../${p}`, import.meta.url), "utf8"));
 const base = read("packs/base-parts/pack.json").provides.other.palette as PartsPalette;
@@ -116,6 +116,16 @@ test("every camera sees the rocket at every moment it is used", () => {
       assert.ok(seen, `${camera} at ${t} s looks past it`);
       assert.ok(v.eye[2] > 0 || t > 30, `${camera} at ${t} s is under the ground`);
     }
+});
+
+test("in a wood, the ground round the pad is clear past where you stand to watch, and the far camera is over the tops", () => {
+  assert.ok(Math.abs(padCleared(110.6) - 453) < 2, "a Saturn V's is Launch Complex 39A's");
+  assert.ok(padCleared(110.6) > 1.5 * 2.7 * 110.6, "the walker's stand is well inside it");
+  const p = { plan, rocket, foot_z: 40, ground_z: 10, clear_m: 125, pad_m: 122, ground: () => 10 };
+  const up = (tops_m?: number) => takeoffView("track", { ...p, ...(tops_m ? { tops_m } : {}) }, 20, 0.5).eye[2] - 10;
+  assert.ok(Math.abs(up() - 2.2) < 1e-9);
+  assert.ok(up(25) > 1.2 * 25 + 2);
+  for (const camera of ["pad", "mount", "tower"] as const) assert.ok(Math.hypot(...takeoffView(camera, p, 0, 0.5).eye.slice(0, 2)) < 0.6 * padCleared(rocket.flown.length_m), `${camera} looks out of the wood`);
 });
 
 test("no camera hangs upside down", () => {

@@ -11,10 +11,10 @@
 // A layer of the world stage (step D): the stage makes the canvas's renderer (with a logarithmic depth buffer, which
 // holds a pebble at 5 cm and the far ring 300 km off in one frame), sizes it, runs the frames, places the quality and
 // sharpens at rest; this is the ground's scene on it.
-import { corner, faceDepth, onFace } from "./corner.ts";
+import { corner, faceDepth, onFace, pulledDepth } from "./corner.ts";
 import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CubeCamera, Group, Matrix4, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, RepeatWrapping, InterleavedBuffer, InterleavedBufferAttribute, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, type Object3D, type Sprite, Vector2 } from "three";
 import { startFinish, type Finish } from "./finish.ts";
-import { dotAngle, dotPx, dotSprite, setDots } from "./screen-dots.ts";
+import { dotAngle, dotPx, dotSprite, roundDots, setDots } from "./screen-dots.ts";
 import { CubeRenderTarget, LineBasicNodeMaterial, MeshBasicNodeMaterial, PointsNodeMaterial, type Node } from "three/webgpu";
 import type { StageDevice } from "./stage/stage.ts";
 import { coarserGrid, vectorSpotColour, VECTOR_SPOT_PX, flatLitFill, FLAT_LIT_AMBIENT, wireColour, cellsOf, WIRE_COVERS, wireGround, wireQuadEdges, type WireLook } from "./wire-look.ts";
@@ -53,7 +53,7 @@ import type { LandingDust } from "./landing-dust.ts";
 import { makeLightClouds, type LightClouds } from "./gpu-light-cloud.ts";
 import { SHELL_CUBE, type ShellSky } from "./star-nebula.ts";
 import { airUnderDeck, lightAt, pastDrops, type GroundWeather } from "./ground-weather.ts";
-import { discRadiance, faceDim, groundAir, IRR_MU_LO, IRR_TOP_H, sunThrough, viewTables, VT_AZ, VT_EL, VT_SL, VT_W, type GroundAir, skyFromTables, viewTableRows, type ViewTables } from "./ground-air.ts";
+import { discRadiance, faceDim, groundAir, IRR_MU_LO, IRR_TOP_H, sunThrough, viewTables, VT_AZ, VT_EL, VT_SL, VT_W, type GroundAir, skyFromTables, skyRow, viewTableRows, type ViewTables } from "./ground-air.ts";
 
 /** Time a frame gives to the view tables of a view that moved a little, ms, and the share of the last frame's time where
  * frames are slow anyway. */
@@ -269,6 +269,8 @@ export function standInTrains(wave_m: number, period_s: number, dir_rad: number,
  */
 /** How much of the baked ground's square the coarser sheets give way in, from its middle: the strip left at its rim hides the join. */
 const SHEET_GIVES_WAY = 0.9;
+/** A line whose look goes this far under the world's round is past the horizon, whatever valleys lie between, m. */
+const UNDER_ROUND_M = 12000;
 /** How far a sheet dips under the baked ground's rim, as a share of its cell. */
 const SHEET_DIP = 0.1;
 export const FOAM_FILL = 0.35;
@@ -423,7 +425,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const uN = uniform(0);
   // The cloud overhead, falling drops and wet ground (WX1, gpu-weather.ts).
   const tables = createAirTables();
-  const weather = createWeather(uEyeZ, uSun, tables);
+  const weather = createWeather(uEyeZ, uSun, tables, (d, dist) => airTo(d, dist));
   scene.add(weather.group);
   let fire: ReturnType<typeof createFire> | null = null;
   let dust: ReturnType<typeof createLandingDust> | null = null;
@@ -457,6 +459,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   let viewShown = { air: "", z: 0, sun: 0 };
   let viewCall = Number.NaN;
   const uR = uniform(1); // the world's radius, m
+  const uRound = uniform(1e9); // the same where there is no air to speak of
   const uTop = uniform(0.01); // the top of the air over the radius, less 1
   const uHs = uniform(8000); // scale height, m
   const uFd = uniform(new Vector3(0, 0, 0)); // share of the aerosols' scattered light in the diffraction lobe, per colour
@@ -468,6 +471,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const uReach = uniform(20e3); // the view tables' slices reach this far, m
   const uRate = uniform(0); // the slices are kept over this extinction, per m (ViewTables.rate)
   const uSkyK = uniform(0); // and the sky over this
+  const uSkyLevel = uniform(SKY_LEVEL); // the lowest row of the sky table that is all sky, for an eye at this height
   const uSkyLow = uniform(-0.01); // the sine of the lowest line anything in the sky shows on
   // The land's far edge stands below the level line (the world curves away), so the sky reaches down to it: cut at the
   // level line, the stars and a dying star's cloud left a dark strip along the horizon.
@@ -526,16 +530,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const lean = max(float(1).add(uSkyLean.mul(dot(vec2(n.x, n.y), uSunFlat))), float(0));
     return weather.skyUnder(uSunRgb.mul(sky).mul(lean).add(uStarSky), h).mul(n.z.mul(0.5).add(0.5));
   };
-  /**
-   * What the eye sees of light `lit` leaving the point at camera-relative position p: dimmed by the air between and
-   * with the light that air scatters toward the eye added, read from the view tables' two slices round its distance
-   * (ground-air.ts `airFromTables`). Worked out at the mesh's corners and carried across its faces (the air changes
-   * slowly over a face, and eight table reads per pixel cost a software-drawn page a third of its frames), so p must
-   * be the mesh's own position (positionWorld, camera-relative).
-   */
-  const throughAir = (lit: Node<"vec3">, p: Node<"vec3">) => {
-    const dist = length(p);
-    const d = p.div(max(dist, 1e-3));
+  /** The air between the eye and a point `dist` along unit direction d, from the view tables' two slices round it (ground-air.ts `airFromTables`). */
+  const airTo = (d: Node<"vec3">, dist: Node<"float">): { light: Node<"vec3">; trans: Node<"vec3"> } => {
     // The grains' narrow forward lobe only as far as the eye sees the star (GpuDraw.sun_seen).
     const { ray, ph, read } = viewAt(d, uSunSeen);
     const sc = sqrt(min(dist.div(uReach), 1)).mul(VT_SL);
@@ -545,9 +541,21 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const k1 = k0.add(1);
     const k = dist.mul(uRate);
     const pick = (t: DataTexture) => mix(read(t, k0), read(t, k1), f).mul(k);
-    const light = varying(pick(vGas).mul(uPeak.x).mul(ray).add(pick(vGrain).mul(uPeak.y).mul(ph)).add(pick(vMulti).mul(uPeak.z)));
-    const trans = varying(exp(pick(vDepth).negate()));
-    return weather.through(lit.mul(trans).add(weather.airGlow(uSunRgb.mul(light), trans)), d, dist);
+    const light = uSunRgb.mul(pick(vGas).mul(uPeak.x).mul(ray).add(pick(vGrain).mul(uPeak.y).mul(ph)).add(pick(vMulti).mul(uPeak.z)));
+    return { light, trans: exp(pick(vDepth).negate()) };
+  };
+  /**
+   * What the eye sees of light `lit` leaving the point at camera-relative position p: dimmed by the air between and
+   * with the light that air scatters toward the eye added, `airTo`. Worked out at the mesh's corners and carried across its faces (the air changes
+   * slowly over a face, and eight table reads per pixel cost a software-drawn page a third of its frames), so p must
+   * be the mesh's own position (positionWorld, camera-relative).
+   */
+  const throughAir = (lit: Node<"vec3">, p: Node<"vec3">) => {
+    const dist = length(p);
+    const d = p.div(max(dist, 1e-3));
+    const air = airTo(d, dist);
+    const trans = varying(air.trans);
+    return weather.through(lit.mul(trans).add(weather.airGlow(varying(air.light), trans)), d, dist);
   };
 
   // The lamps (lights.ts, gpu-lights.ts): their light on every surface here, and their beams in the air.
@@ -658,8 +666,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   skyMat.colorNode = Fn(() => {
     const d = normalize(positionWorld);
     // An eye above the ground's edge (or a sea that has sunk) sees past level ground and still sees sky: the table's
-    // rows under level are rays that end on the ground, darker, and drew a line along the horizon.
-    const level = select(d.z.lessThan(uSkyLow), d.z, max(d.z, float(SKY_LEVEL)));
+    // rows under the horizon are rays that end on the ground, darker, and drew a line along it. (Held at the level line itself,
+    // the sky seen down past it from high up had a step across it instead.)
+    const level = select(d.z.lessThan(uSkyLow), d.z, max(d.z, uSkyLevel));
     const sky = skyAlong(vec3(d.x, d.y, level));
     // The star's disc, seen through the air along the eye's own line to it.
     // Dimmed by the air on its way to the eye, its edge soft over a pixel or two. How far out on the disc a ray lands
@@ -689,10 +698,11 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const starMat = new PointsNodeMaterial({ size: 1, transparent: true, blending: AdditiveBlending, depthWrite: false, sizeAttenuation: false });
   const starAt = attribute("dotAt", "vec3");
   starMat.positionNode = starAt;
+  const starDot = roundDots(starMat);
   starMat.colorNode = Fn(() => {
     const d = normalize(varying(modelWorldMatrix.mul(vec4(starAt, 0)).xyz));
     const T = transAt(uEyeZ, max(d.z, float(0.02)));
-    const c = attribute("light", "vec3").mul(T).mul(uStarScale).mul(uExp).mul(weather.clearAlong(d)).mul(pastStar(d)).mul(overLand(d));
+    const c = attribute("light", "vec3").mul(T).mul(uStarScale).mul(uExp).mul(weather.clearAlong(d)).mul(pastStar(d)).mul(overLand(d)).mul(starDot.fall);
     return vec4(c, 1);
   })();
   const stars = dotSprite({ dotAt: new Float32Array(3), light: new Float32Array(3) }, starMat);
@@ -951,16 +961,26 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
    * its own place (not a whole one: the finer ring's faces must still hide it). Without it half of each line sank in
    * the ground.
    */
-  const lineAt = (n: Node<"vec3">, layer: number): Node<"vec4"> => {
+  const linePull = (n: Node<"vec3">, layer: number) => {
     const far = max(length(positionWorld), float(1e-3));
-    const pull = min(uPixel.mul(2 * layer + 0.9).div(max(abs(dot(positionWorld, n)).div(far), float(1e-3))), float(0.05));
-    return cameraProjectionMatrix.mul(vec4(positionView.mul(float(1).sub(pull)), 1)) as Node<"vec4">;
+    return min(uPixel.mul(2 * layer + 0.9).div(max(abs(dot(positionWorld, n)).div(far), float(1e-3))), float(0.05)) as Node<"float">;
   };
+  const lineAt = (n: Node<"vec3">, layer: number): Node<"vec4"> => cameraProjectionMatrix.mul(vec4(positionView.mul(float(1).sub(linePull(n, layer))), 1)) as Node<"vec4">;
+  const lineDepth = (n: Node<"vec3">, layer: number) => pulledDepth(linePull(n, layer));
   /**
    * A coarse sheet is not drawn in Wireframe where the baked ground is, as in True: its lines are laid otherwise, and through the
    * baked ground's, whose faces stand back from their own lines, they showed as rows of dots. Its faces run on under the rim, as in True, to
    * hide the join; its lines stop there. (`within`: how much of the baked square is given up.)
+   * Nor are lines past the horizon drawn, whose look goes well under the world's round: the widest ground runs on round it for a
+   * flight that starts high, and its far edge showed as a band of dots through the hills (RTX 4070, 29 Dec 2026).
    */
+  const underRound = (p: Node<"vec3">) => {
+    const [d, eyeUp] = [length(p), uRound.add(uEyeZ)];
+    const near = clamp(p.z.negate().div(max(d, float(1))).mul(eyeUp), float(0), d);
+    // How far under the eye's own level the look's nearest place to the world's middle lies, less its height: kept to small numbers.
+    const low = near.mul(near).negate().sub(near.mul(p.z).div(max(d, float(1))).mul(2).mul(eyeUp)).div(eyeUp.mul(2));
+    return low.sub(uEyeZ).greaterThan(UNDER_ROUND_M);
+  };
   const givesWay = (c: Node<"vec4">, within: number): ReturnType<typeof vec4> =>
     Fn(() => {
       Discard(uSheet.greaterThan(0).and(attribute("wet", "float").lessThan(0.01)).and(outOnBaked(varying(positionLocal.xy)).lessThan(uBaked.z.mul(within))));
@@ -985,15 +1005,16 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         // The tide raises and lowers the sea surface (wet vertices) about mean sea level.
         const up = attribute("wet", "float").mul(uTide);
         m.positionNode = positionLocal.add(vec3(0, 0, dip ? up.sub(sheetDip) : up));
-        if (node === trueNode) m.depthNode = faceDepth();
+        m.depthNode = faceDepth();
         return m;
       };
       // Wireframe's lines (the grid's rows, wireQuadEdges) and fills, the sea's tide on them as on the ground.
       const line = (add: boolean) => {
         const m = new LineBasicNodeMaterial({ transparent: true, depthWrite: false, ...(add ? { blending: AdditiveBlending } : {}) });
-        m.colorNode = givesWay(vec4(vec3(uWireInk), wireShows(positionWorld, normalWorld, attribute("cell", "float") as Node<"float">).mul(add ? 0.85 : 1)), 1);
+        m.colorNode = givesWay(vec4(vec3(uWireInk), select(underRound(positionWorld), float(0), float(1)).mul(wireShows(positionWorld, normalWorld, attribute("cell", "float") as Node<"float">)).mul(add ? 0.85 : 1)), 1);
         m.positionNode = positionLocal.add(vec3(0, 0, attribute("wet", "float").mul(uTide).sub(sheetDip)));
         m.vertexNode = lineAt(normalWorld, layer);
+        m.depthNode = lineDepth(normalWorld, layer);
         return m;
       };
       const fill = make(givesWay(vec4(vec3(uWireGround), 1), SHEET_GIVES_WAY), false, true);
@@ -1111,6 +1132,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     ink: vec3(uWireInk),
     wireShows,
     lineAt: (n: Node<"vec3">) => lineAt(n, 0),
+    lineDepth: (n: Node<"vec3">) => lineDepth(n, 0),
     spotLight,
     spotNear,
     faces: { flat: () => vec4(vec3(uWireGround), 1), "flat-lit": () => vec4(litGround(false), 1) },
@@ -1386,6 +1408,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       }
       uGroundAlb.value.setScalar(f.groundAlbedo ?? 0.18);
       uR.value = ga.radius_m;
+      uRound.value = Math.max(1, asked.radius_m);
       lamps.set(isTrue ? (f.lights ?? []) : [], f.eye, f.lux_per_unit ?? 0, f.air ? airHere(ga.shape, ga.radius_m, f.eye[2]) : NO_AIR, f.exposure, (at) =>
         pastDrops(f.weather?.here ?? null, f.eye[2], at[2], Math.hypot(at[0] - f.eye[0], at[1] - f.eye[1], at[2] - f.eye[2])),
       );
@@ -1406,6 +1429,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         put(vGrain, vt.grain);
         put(vMulti, vt.multi);
         put(vDepth, vt.depth);
+        uSkyLevel.value = skyRow(ga.radius_m, z);
         uReach.value = vt.reach_m;
         uRate.value = vt.rate;
         uSkyK.value = vt.rate * ga.shape.scale_height * ga.radius_m;
@@ -1609,8 +1633,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       // The ship's own screen has its tube's lines, however fine the page.
       uPixel.value = (pxAngle / rs) * (!isTrue && f.tube && !f.tube.vector ? Math.max(1, f.height / TUBE_LINES) : 1);
       // Drawn at more pixels a point of the page, a star stays that point across and as bright.
-      starMat.size = dotPx(f.ratio ?? 1, rs);
-      spotMat.size = VECTOR_SPOT_PX * starMat.size * (f.tube?.vector ? Math.max(1, f.height / TUBE_LINES) : 1);
+      const dot_px = dotPx(f.ratio ?? 1, rs);
+      starDot.size(dot_px);
+      spotMat.size = VECTOR_SPOT_PX * dot_px * (f.tube?.vector ? Math.max(1, f.height / TUBE_LINES) : 1);
       const dotInk = new Color(vectorSpotColour(f.ink));
       uSpotInk.value.set(dotInk.r, dotInk.g, dotInk.b);
       uSpotEye.value.set(asked.eye[0], asked.eye[1], asked.eye[2]);

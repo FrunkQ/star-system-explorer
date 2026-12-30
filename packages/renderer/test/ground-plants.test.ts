@@ -3,10 +3,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import type { LivingLook, LivingTile, PlantKind, SurfaceTile } from "../../ui-contract/src/index.ts";
+import { faceOf, type LivingLook, type LivingTile, type PlantKind, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { CROWN_SHADE, plantsOver, standRgb, withLiving } from "../src/living-look.ts";
-import { groundColours } from "../src/surface-patch.ts";
-import { cellChance, crownHoldsEye, crownRadius, keepAt, PlantLife, plantOfCell, type GrowthAt } from "../src/ground-plants.ts";
+import { groundColours, siteFrame } from "../src/surface-patch.ts";
+import { cellChance, crownHoldsEye, crownRadius, keepAt, PlantField, PlantLife, plantOfCell, type GrowthAt } from "../src/ground-plants.ts";
+import { GroundClipmap } from "../src/ground-clipmap.ts";
 import { PICTURE_H, PICTURE_LAYERS, PICTURE_W, PICTURE_WAYS, plantPictures } from "../src/plant-cards.ts";
 import { LEAVES, PART, plantShape } from "../src/plant-shapes.ts";
 
@@ -248,12 +249,14 @@ test("a wood drawn at Full keeps its trees and bushes however slow the frames, a
       plants: new Uint8Array(4),
       levels: [{ filled: true, version: 1 }],
       levelAtNode: () => 0,
+      ready: () => true,
       growthAt: everywhere({ closure: 0.9 }),
       nodeOfLocal: (x: number, y: number) => [x / SPACING, y / SPACING],
       localOfNode: (i: number, j: number) => [i * SPACING, j * SPACING],
       heightAt: () => 0,
       heightAtNode: () => 0,
       cleared: () => false,
+      unwooded: () => false,
     } as unknown as Parameters<typeof gpu.place>[0];
     let got = gpu.place(map, [0, 0, 2], [0.3, 0, 0.95], true, 0.005);
     for (let i = 0; i < 100 && got.busy; i++) got = gpu.place(map, [0, 0, 2], [0.3, 0, 0.95], true, 0.005);
@@ -285,12 +288,14 @@ test("a plant drawn close up stands where it grows, wherever the eye is and whoe
     plants: new Uint8Array(4),
     levels: [{ filled: true, version: 1 }],
     levelAtNode: () => 0,
+    ready: () => true,
     growthAt: everywhere({ closure: 0.5 }),
     nodeOfLocal: (x: number, y: number) => [x / SPACING, y / SPACING],
     localOfNode: (i: number, j: number) => [i * SPACING, j * SPACING],
     heightAt: () => 3,
     heightAtNode: () => 3,
     cleared: () => false,
+    unwooded: () => false,
   } as unknown as Parameters<typeof gpu.place>[0];
   // As the ground holds it (gpu-ground.ts): the casters under a group of its own.
   const ground = new Group();
@@ -332,4 +337,35 @@ test("a plant drawn close up stands where it grows, wherever the eye is and whoe
   assert.ok(trees > 100, `${trees}`);
   assert.equal(flat.version, 0);
   flat.dispose();
+});
+
+test("trees and bushes keep off what is built and a craft's landing place, and grass comes up to a building", () => {
+  const S = 32;
+  const N = S * S;
+  const spacing_m = 70;
+  const up = siteFrame(20, 30).up;
+  const { face, u, v } = faceOf(up);
+  const at = (q: number) => Math.floor((((q + 1) / 2) * 2 ** 10 * S) / S);
+  const living = (key: object) => ({ key, samples: S, spacing_m, closure: new Uint8Array(N).fill(230), ground: new Uint8Array(N).fill(200), moist: new Uint8Array(N).fill(150), canopy_dm: new Uint16Array(N).fill(200) }) as unknown as LivingTile;
+  const tiles = [];
+  for (let y = at(v) - 1; y <= at(v) + 1; y++)
+    for (let x = at(u) - 1; x <= at(u) + 1; x++) {
+      const key = { face, level: 10, x, y };
+      tiles.push({ address: "b", key, samples: S, spacing_m, epoch_myr: 0, elevation_dm: new Array(N).fill(0), material: new Array(N).fill(0), cover: new Array(N).fill(0), albedo: new Array(N).fill(150), slope_ddeg: new Array(N).fill(0), surface_age_myr: new Array(N).fill(3000), pending: [], hash: `${x}/${y}`, living: living(key) });
+    }
+  const grown = (woods: { x: number; y: number; r: number; low?: number }[]) => {
+    const map = new GroundClipmap({ seed: 7, tiles, level: 10, samples: S, spacing_m, radius_m: (spacing_m * 2 ** 10 * S * 2) / Math.PI, site: { lat: 20, lon: 30 }, n: 31, levels: 7, beyond: () => ({ z: 0, cover: 0, material: 0, albedo: 0.15 }), detail: {}, living: look, woods } as unknown as ConstructorParameters<typeof GroundClipmap>[0]);
+    map.update(0, 0);
+    const field = new PlantField(map, look);
+    const tall = field.tall([0, 0, 0], 250, 1e9).flatMap((c) => c.plants);
+    return { tall, grass: field.near("ground", 0, 0, 40, 1e5) };
+  };
+  const least = (ps: { x: number; y: number }[], x = 0) => ps.reduce((m, p) => Math.min(m, Math.hypot(p.x - x, p.y)), Infinity);
+  const wild = grown([]);
+  assert.ok(wild.tall.length > 100 && least(wild.tall) < 12, `${wild.tall.length} trees, the nearest ${least(wild.tall)} m off`);
+  const pad = grown([{ x: 0, y: 0, r: 90 }]);
+  assert.ok(least(pad.tall) >= 90 && least(pad.tall) < 110, `${least(pad.tall)} m`);
+  assert.ok(least(pad.grass) < 3, "grass grows on kept ground");
+  assert.ok(least(grown([{ x: 0, y: 0, r: 20, low: 20 }]).grass) >= 20, "nothing at all under a craft");
+  assert.ok(least(grown([{ x: 100, y: 0, r: 60 }]).tall, 100) >= 60, "wherever on the ground it stands");
 });
