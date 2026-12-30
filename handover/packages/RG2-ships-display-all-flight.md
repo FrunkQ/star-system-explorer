@@ -32,3 +32,7 @@ the whole time. i wanna try a multiscreen setup" and "and deep space".
   setting `camera`.
 - A warning comes from the moment's figures, never from how the flight is known to end.
 - `speedWords` from the contract's index takes a share of light, not metres a second.
+
+## Goldens
+
+`areas/flying.jsonl`, two replies (`flight_figures`): each gained `burns`. Nothing else in them moved.

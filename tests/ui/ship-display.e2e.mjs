@@ -96,6 +96,7 @@ try {
   assert.match(await held.locator(D).innerText(), /ARRIVES IN|LEAVES IN/);
   // Its path is drawn with the worlds' rings, though the date is the one it was parked at; and no words lie on others.
   await held.locator(`${D} [data-diamond]`).nth(3).waitFor({ state: "attached" });
+  await held.locator(`${D} [data-ring$="body:earth"]`).waitFor({ state: "attached" });
   const over = await held.locator(`${D} svg text`).evaluateAll((all) => {
     const at = all.map((t) => ({ says: t.textContent, b: t.getBoundingClientRect() })).filter((t) => t.b.width > 0 && t.says.trim());
     return at.flatMap((a, i) => at.slice(i + 1).filter((c) => Math.min(a.b.right, c.b.right) - Math.max(a.b.left, c.b.left) > 3 && Math.min(a.b.bottom, c.b.bottom) - Math.max(a.b.top, c.b.top) > 0.45 * Math.min(a.b.height, c.b.height)).map((c) => `${a.says} | ${c.says}`));

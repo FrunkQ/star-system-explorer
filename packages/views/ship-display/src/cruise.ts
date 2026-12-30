@@ -2,7 +2,7 @@
 // `flight_track`: how fast and how far, the burns still to come, and how long until it arrives. Pure.
 import type { FlightFigure, FlightFiguresRead, FlightFigureId, StarLeg, Track, TrackPoint } from "../../../ui-contract/src/index.ts";
 import { clockWords, constant, rangeWords, say, sayNumber, spanWords } from "../../../ui-contract/src/index.ts";
-import { share, short, ticking, type Bar, type DisplayAlarm, type DisplayFrame, type TapeMark } from "./frame.ts";
+import { share, short, sig, ticking, type Bar, type DisplayAlarm, type DisplayFrame, type TapeMark } from "./frame.ts";
 import { cross, less, norm, plus, type Lens, type V3 } from "./tube.ts";
 
 const AU = constant("au");
@@ -28,7 +28,7 @@ export function cruiseAlarms(f: FlightFiguresRead): DisplayAlarm[] {
   const limit = fig(f, "g_peak")?.limit_g;
   if (needed?.short_m_s && needed.short_m_s > 0) out.push({ id: "fuel", level: "danger", says: "NOT ENOUGH FUEL", why: `The plan ahead needs ${speedWords(needed.short_m_s)} more than the tanks hold` });
   else if (needed?.of_tanks !== undefined && needed.of_tanks > 0.9) out.push({ id: "fuel", level: "watch", says: "TANKS NEARLY ALL SPOKEN FOR", why: `The plan ahead takes ${Math.round(needed.of_tanks * 100)}% of them` });
-  if (now && limit && now.value > 1.02 * limit) out.push({ id: "g", level: "danger", says: "TOO MANY G", why: `${now.value.toFixed(1)} g, and the crew's limit is ${limit.toFixed(1)} g` });
+  if (now && limit && now.value > 1.02 * limit) out.push({ id: "g", level: "danger", says: "TOO MANY G", why: `${sayNumber(now.value, 3, { decimals: 1 })} g, and the crew's limit is ${sayNumber(limit, 3, { decimals: 1 })} g` });
   // Being committed is how every arrival goes: worth a word only while its engines are not braking it.
   if (braking?.committed && !(fig(f, "next_burn")?.under_way) && (fig(f, "next_burn") === undefined)) out.push({ id: "braking", level: "watch", says: "TOO LATE TO STOP SHORT", why: braking.words });
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === "danger" ? -1 : 1));
@@ -52,7 +52,7 @@ export function cruiseFrame(f: FlightFiguresRead, craft: string): DisplayFrame {
     ...(needed?.of_tanks !== undefined && tanks ? [{ id: "plan", says: "PLAN USES", v: Math.min(1, needed.of_tanks), text: `${share(needed.of_tanks)} OF TANKS`, bad: !!needed.short_m_s && needed.short_m_s > 0 }] : []),
     ...(braking?.of_range !== undefined && braking.of_range >= 0.01 ? [{ id: "braking", says: "TO STOP", v: Math.min(1, braking.of_range), text: braking.of_range > 1 ? "PAST IT" : `${Math.round(braking.of_range * 100)}% OF WAY` }] : []),
     ...(on ? [{ id: "burn", says: "BURN", v: on.share }] : []),
-    ...(now ? [{ id: "g", says: "FELT", v: now.value / Math.max(0.01, peak?.limit_g ?? peak?.value ?? 1), text: `${now.value < 0.005 ? "0" : now.value.toFixed(2)} g` }] : []),
+    ...(now ? [{ id: "g", says: "FELT", v: now.value / Math.max(0.01, peak?.limit_g ?? peak?.value ?? 1), text: `${now.value < 0.005 ? "0" : sayNumber(now.value, 3, { decimals: 2 })} g` }] : []),
   ];
   return {
     phase: "cruise",
@@ -107,7 +107,7 @@ const lightYears = (m: number) => {
   if (ly >= 0.1) return `${sayNumber(ly, 3)} LY`;
   return m > 0.05 * AU ? `${sayNumber(m / AU, 3)} AU` : rangeWords(m).toUpperCase();
 };
-const ofLight = (b: number) => (b >= 0.9995 ? `${(b * 100).toFixed(4)}% c` : b >= 0.01 ? `${(b * 100).toFixed(b > 0.99 ? 2 : 1)}% c` : speedWords(b * C));
+const ofLight = (b: number) => (b >= 0.9995 ? `${sayNumber(b * 100, 3, { decimals: 4 })}% c` : b >= 0.01 ? `${sayNumber(b * 100, 3, { decimals: b > 0.99 ? 2 : 1 })}% c` : speedWords(b * C));
 
 export function starFrame(f: FlightFiguresRead, craft: string): DisplayFrame {
   const s: StarLeg = f.star!;
@@ -135,12 +135,12 @@ export function starFrame(f: FlightFiguresRead, craft: string): DisplayFrame {
     left: c?.times_light
       ? { title: "SPEED", value: c.times_light, says: `${sayNumber(c.times_light, 3)} × LIGHT`, decades: 1, least: 0.1, short, marks: [{ v: 1, says: "LIGHT" }], under: [] }
       : beta !== undefined
-        ? { title: "SPEED", value: Math.max(1e-4, beta * 100), says: ofLight(beta), decades: 0.9, least: 1e-3, most: 100, short, marks: [{ v: 100, says: "LIGHT", red: true }], under: [...(rate !== undefined && rate < 0.995 ? [{ says: `1 DAY HERE IS ${sayNumber(1 / rate, 2, { decimals: 2 })} AT HOME` }] : []), ...(on ? [{ says: on.push_m_s2 > 0 ? `PUSH ${(on.push_m_s2 / g0).toFixed(2)} g` : "NO PUSH", dim: true }] : [])] }
+        ? { title: "SPEED", value: Math.max(1e-4, beta * 100), says: ofLight(beta), decades: 0.9, least: 1e-3, most: 100, short, marks: [{ v: 100, says: "LIGHT", red: true }], under: [...(rate !== undefined && rate < 0.995 ? [{ says: `1 DAY HERE IS ${sayNumber(1 / rate, 2, { decimals: 2 })} AT HOME` }] : []), ...(on ? [{ says: on.push_m_s2 > 0 ? `PUSH ${sayNumber(on.push_m_s2 / g0, 3, { decimals: 2 })} g` : "NO PUSH", dim: true }] : [])] }
         : null,
     right: togo !== null ? { title: "DISTANCE", value: Math.max(1, togo), says: lightYears(togo), decades: 0.75, least: 1000, unit: togo > 0.1 * LIGHT_YEAR_M ? LIGHT_YEAR_M : togo > 0.05 * AU ? AU : 1000, short, marks: [], under: [{ says: `TO ${to}` }, ...(s.word_back_s !== undefined && from ? [{ says: `WORD HOME TAKES ${years(s.word_back_s)}`, dim: true }] : [])] } : null,
     bars: [
       ...(s.fuel && s.fuel.at_start_t > 0 ? [{ id: "fuel", says: "FUEL", v: s.fuel.left_t / s.fuel.at_start_t, bad: s.fuel.left_t / s.fuel.at_start_t < 0.02 && !!after }] : []),
-      ...(most > 0 && on ? [{ id: "g", says: "FELT", v: on.push_m_s2 / most, text: `${(on.push_m_s2 / g0).toFixed(2)} g` }] : []),
+      ...(most > 0 && on ? [{ id: "g", says: "FELT", v: on.push_m_s2 / most, text: `${sayNumber(on.push_m_s2 / g0, 3, { decimals: 2 })} g` }] : []),
     ],
     next: after ? { says: `${after.kind === "brake" ? "TURN OVER" : after.kind === "coast" ? "ENGINES OFF" : "ENGINES ON"} IN`, in_s: after.from_s - at, in: years(c?.aboard_s !== undefined ? after.aboard_s - c.aboard_s : after.from_s - at) } : null,
     alarms: [],
@@ -163,7 +163,7 @@ export function starGates(togo_m: number, whole_m: number, most = 9): { left_m: 
         e = 5;
         break;
       }
-      const v = Number((k * 10 ** e).toPrecision(2));
+      const v = sig(k * 10 ** e, 2);
       out.push({ left_m: m, says: `${v >= 1000 ? short(v) : v} ${per === AU ? "AU" : "LY"}` });
     }
   }

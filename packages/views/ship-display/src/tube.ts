@@ -1,7 +1,7 @@
 // The drawing kit of the ship's own two-colour screen (RG2): everything on it is put where the curved glass shows it, so
 // lines stay smooth at any size, and is laid out in hundredths of the picture, so a card, a phone and a wall of screens
 // hold the same display. Pure: sizes and points in, path text out.
-import { ontoGlass } from "../../../ui-contract/src/index.ts";
+import { drawn, ontoGlass } from "../../../ui-contract/src/index.ts";
 
 export type Pt = readonly [number, number];
 export type V3 = [number, number, number];
@@ -49,7 +49,7 @@ export function tube(w: number, h: number, glass = 0): Tube {
       for (let k = 1; k <= n; k++) {
         const s = k / n;
         const [x, y] = onto(q ? q[0] + (p[0] - q[0]) * s : p[0], q ? q[1] + (p[1] - q[1]) * s : p[1]);
-        d += `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
+        d += `${i ? "L" : "M"}${drawn(x)} ${drawn(y)}`;
       }
     });
     return d;
@@ -73,7 +73,7 @@ export function tube(w: number, h: number, glass = 0): Tube {
   };
   const stand = (x: number, y: number): string => {
     const [a, b, c] = [onto(x - 8, y), onto(x + 8, y), onto(x, y)];
-    return `translate(${c[0].toFixed(1)} ${c[1].toFixed(1)}) rotate(${((Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI).toFixed(2)})`;
+    return `translate(${drawn(c[0])} ${drawn(c[1])}) rotate(${drawn((Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI, 2)})`;
   };
   return {
     w,

@@ -2,6 +2,7 @@
 // leg, an orbit and (when it joins) the landing each fill in the same frame, so the figures stand in the same places from
 // the pad to the ground of another world and one screen can be left on it for a whole voyage. Every figure is the
 // kernel's; an estimate says it is one.
+import { sayNumber } from "../../../ui-contract/src/index.ts";
 
 export interface TapeMark {
   v: number;
@@ -59,9 +60,15 @@ export interface DisplayFrame {
 
 /** A whole number of the scale's own units, short: 20k, 500, 0.2. */
 export const short = (v: number): string => (v >= 1e9 ? `${round(v / 1e9)}G` : v >= 1e6 ? `${round(v / 1e6)}M` : v >= 1000 ? `${round(v / 1000)}k` : `${round(v)}`);
-const round = (v: number) => Number(v.toPrecision(3));
+/** A number to so many figures that count, still a number. */
+export function sig(v: number, n: number): number {
+  if (!v || !Number.isFinite(v)) return v;
+  const e = n - 1 - Math.floor(Math.log10(Math.abs(v)));
+  return e >= 0 ? Math.round(v * 10 ** e) / 10 ** e : Math.round(v / 10 ** -e) * 10 ** -e;
+}
+const round = (v: number) => sig(v, 3);
 /** A share in hundredths, finer where little is left. */
-export const share = (v: number): string => `${v >= 0.0005 && v < 0.0995 ? (100 * v).toFixed(1) : Math.round(100 * v)}%`;
+export const share = (v: number): string => `${v >= 0.0005 && v < 0.0995 ? sayNumber(100 * v, 3, { decimals: 1 }) : Math.round(100 * v)}%`;
 /** A clock of minutes and seconds, or of hours past an hour. */
 export function ticking(s: number): string {
   const t = Math.max(0, Math.floor(s));

@@ -72,7 +72,7 @@
             <path class="thin" d={k.draw([[x, y(m.at)], [x + way * (m.big ? 2 : 1.1) * u, y(m.at)]])} />
             {#if m.big && Math.abs(y(m.at) - k.tape.mid) > 1.6 * fs && marks.every((a) => Math.abs(y(a.at) - y(m.at)) > fs)}{@render word(x + way * 2.8 * u, y(m.at) + 0.3 * fs, t.short(m.v), "small dim", anchor)}{/if}
           {/each}
-          {#each marks as m (m.says)}
+          {#each marks as m, i (i)}
             <g class:target={m.red}>
               <path class="solid" d={k.draw([[x, y(m.at)], [x - way * 1.8 * u, y(m.at) - 1.1 * u], [x - way * 1.8 * u, y(m.at) + 1.1 * u]], true)} />
               {#if Math.abs(y(m.at) - k.tape.mid) > 1.6 * fs}<path class:thin={!m.red} d={k.draw([[x, y(m.at)], [x + way * 3 * u, y(m.at)]])} />{@render word(x + way * 3.6 * u, y(m.at) + 0.3 * fs, m.says, "small", anchor)}{/if}
@@ -143,7 +143,7 @@
     width: 100%;
     height: 100%;
     pointer-events: none;
-    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-family: var(--sse-font-mono);
     font-weight: 600;
     --now: var(--ink);
   }

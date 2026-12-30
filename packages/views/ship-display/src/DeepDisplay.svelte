@@ -39,7 +39,7 @@
   {#if togo}
     <!-- The walls of the passage. -->
     {#each [[-1, 0], [1, 0], [0, -1], [0, 1]] as [a, b], i (i)}<path class="faint" d={k.draw([[cx + a! * 5 * k.u, cy + b! * 5 * k.u], [cx + a! * 0.62 * h, cy + b! * 0.62 * h]])} />{/each}
-    {#each gates as g, i (g.says)}
+    {#each gates as g, i (g.left_m)}
       {@const r = size(g.left_m)}
       {#if r > 4.4 * k.u}
         <path class={i === 0 ? "thick" : ""} d={k.diamond(cx, cy, r)} opacity={Math.min(1, 1.15 - 0.07 * i) * Math.min(1, Math.max(0.15, (0.6 * h - r) / (0.2 * h)))} data-diamond />

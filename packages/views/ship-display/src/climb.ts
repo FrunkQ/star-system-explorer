@@ -1,7 +1,7 @@
 // The ship's display on the way up (RG2), from the kernel's own climb (`plan_ascent`): how high and how fast against the
 // orbit it is making for, what drops off next, and the path ahead as diamonds. Pure.
 import type { AscentPlan, AscentSample } from "../../../ui-contract/src/index.ts";
-import { say } from "../../../ui-contract/src/index.ts";
+import { say, sayNumber } from "../../../ui-contract/src/index.ts";
 import { ascentAt, placeOver } from "../../../renderer/src/index.ts";
 import { short, ticking, type Bar, type DisplayAlarm, type DisplayFrame, type TapeMark } from "./frame.ts";
 import { cross, less, norm, plus, type Lens, type V3 } from "./tube.ts";
@@ -84,7 +84,7 @@ export function climbFrame(c: Climb, craft: string, t_s: number, world = ""): Di
     { id: "thrust", says: "THRUST", v: s.engines > 0 ? s.thrust : 0 },
     ...(left === null || !s.engines ? [] : [{ id: "stage", says: `STAGE ${s.stage + 1}`, v: left, text: `${Math.round(left * 100)}% EST` }]),
     ...(q > 0 ? [{ id: "air", says: "AIR PUSH", v: s.q_pa / q }] : []),
-    { id: "g", says: "FELT", v: limit > 0 ? s.accel_g / limit : s.accel_g / Math.max(1, c.plan.ascent.outcome.peak_g), text: `${s.accel_g.toFixed(1)} g`, bad: limit > 0 && s.accel_g > 1.02 * limit },
+    { id: "g", says: "FELT", v: limit > 0 ? s.accel_g / limit : s.accel_g / Math.max(1, c.plan.ascent.outcome.peak_g), text: `${sayNumber(s.accel_g, 3, { decimals: 1 })} g`, bad: limit > 0 && s.accel_g > 1.02 * limit },
   ];
   const next = c.steps.find((x) => x.t_s > t_s + 0.05);
   return {

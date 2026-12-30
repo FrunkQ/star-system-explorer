@@ -49,7 +49,7 @@
     {#each worlds as b (b.id)}
       {@const mine = b.id === target?.id}
       {@const p = eye.point(b.at)}
-      <path class={mine ? "thin" : "faint"} d={k.pieces([...b.ring, b.ring[0]!].map(eye.point))} />
+      <path class={mine ? "thin" : "faint"} data-ring={b.id} d={k.pieces([...b.ring, b.ring[0]!].map(eye.point))} />
       {#if p && inside(p, k)}
         <path class="solid" d={k.ring(p[0], p[1], 0.8 * k.u, 12)} />
         {@const e = eye.point(way.end)}

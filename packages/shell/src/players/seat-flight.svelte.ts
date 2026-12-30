@@ -4,8 +4,8 @@
 import { chartedOnly, clockTold, sincePresent, systemOf, trackCovers, type PartyShip, type ShipOnDisplay, type SystemScene, type TableClock, type Track, type ViewSession } from "../../../ui-contract/src/index.ts";
 
 type V3 = [number, number, number];
-/** Points on a world's ring, and how many worlds are given one: enough for a picture, few enough to ask in one go. */
-const RING = 72;
+/** Points on a world's ring (the kernel's most in one ask), and how many worlds are given one: enough for a picture. */
+const RING = 64;
 const MOST = 12;
 
 interface Ask {
