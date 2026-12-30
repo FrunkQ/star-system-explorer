@@ -17,9 +17,9 @@
 // draws no rocks at all (26 Dec 2026). The rocks last placed stay on screen until the new ones are ready, and go to the
 // graphics card only then. The tier's cap (GROUND_MARCH.rocks) bounds the instances; none on the basic tier and phones,
 // where rocks are bumps in the ground only.
-import { BufferAttribute, BufferGeometry, Group, IcosahedronGeometry, InstancedInterleavedBuffer, InstancedMesh, Vector3 } from "three";
+import { BufferAttribute, BufferGeometry, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Vector3 } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { Fn, dot, float, fract, instancedBufferAttribute, int, max, mix, normalWorld, normalize, positionGeometry, positionWorld, select, sin, smoothstep, uniform, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, attribute, dot, float, fract, int, max, mix, normalWorld, normalize, positionGeometry, positionWorld, select, sin, smoothstep, uniform, vec2, vec3, vec4 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { bounceOf, MID_VARY, standVisOf, type GroundLight } from "./gpu-ground.ts";
 import { FACE_HURST, FACE_PIXELS, FACE_SLOPE, groundCover, wallAlong, type Relief } from "./gpu-relief.ts";
@@ -209,26 +209,22 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
   const perShape = Math.max(UNIFORM_MATRICES + 1, Math.ceil((cap * 2) / ROCK_SHAPES));
   const shapes = [...rockShapes(), ...rockShapes(PLAIN_DETAIL)];
   const meshes: InstancedMesh[] = [];
-  // Per-rock colour, and its middle with its sunlight share. Given to the shader as the buffers themselves: a BufferAttribute handed to
-  // instancedBufferAttribute is copied into a buffer of the node's own, and its needsUpdate never reaches the
-  // GPU (the first values would stay for good: midday sunlight on rocks after sunset).
-  const albs: InstancedInterleavedBuffer[] = [];
-  const suns: InstancedInterleavedBuffer[] = [];
-  const mantles: InstancedInterleavedBuffer[] = [];
+  // Per-rock colour, and its middle with its sunlight share: attributes of each mesh's own geometry, read by name, so one
+  // material serves every mesh and what is written in them reaches the GPU.
+  const albs: InstancedBufferAttribute[] = [];
+  const suns: InstancedBufferAttribute[] = [];
+  const mantles: InstancedBufferAttribute[] = [];
   const uEye = uniform(new Vector3(0, 0, 0));
+  // One material for each of the three rock structures, shared by its shapes: with one a shape the same shader's text was
+  // written 24 times over, 0.6 s of the page in one go (Chrome, RTX 4070, 30 Dec 2026).
   const mats: MeshBasicNodeMaterial[] = [];
-  for (let s = 0; s < shapes.length; s++) {
-    const g = new BufferGeometry();
-    g.setAttribute("position", new BufferAttribute(shapes[s]!.positions, 3));
-    g.setAttribute("normal", new BufferAttribute(shapes[s]!.normals, 3));
-    const mantle = new InstancedInterleavedBuffer(new Float32Array(perShape * 4), 4);
-    const alb = new InstancedInterleavedBuffer(new Float32Array(perShape * 3), 3);
-    const sun = new InstancedInterleavedBuffer(new Float32Array(perShape * 4), 4);
+  const matOf = (of: number): MeshBasicNodeMaterial => {
+    if (mats[of]) return mats[of];
     const m = new MeshBasicNodeMaterial();
     m.colorNode = Fn(() => {
-      const own: N = instancedBufferAttribute(alb, "vec3");
-      const over: N = instancedBufferAttribute(mantle, "vec4");
-      const placed: N = instancedBufferAttribute(sun, "vec4");
+      const own: N = attribute("own", "vec3");
+      const over: N = attribute("mantle", "vec4");
+      const placed: N = attribute("placed", "vec4");
       const shade = placed.w as Node<"float">;
       const face: N = normalize(normalWorld);
       // The grain on the face, measured from the rock's own middle, each rock on its own part of the picture: laid flat on
@@ -252,11 +248,23 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
       // The open sky over the face: all of it facing up, half of it facing sideways, a little facing down.
       const sky = mix(float(0.15), float(1), max(nrm.z.mul(0.5).add(0.5), float(0))).mul(grain.open).mul(mix(mix(float(FOOT_SKY), float(1), smoothstep(float(0), float(0.6), positionGeometry.z)), float(1), max(face.z, float(0))));
       const p = positionWorld;
-      const kind = int(ROCK_STRUCTURE[Math.floor((s % ROCK_SHAPES) / 4)] ?? ROCK_STRUCTURE[0]);
+      const kind = int(ROCK_STRUCTURE[of] ?? ROCK_STRUCTURE[0]);
       const lit = light.lit(sunReflect(kind, a, nrm, p), nrm, p, shade.mul(standVisOf(light, p, nrm)), float(0)).add(light.lit(a, nrm, p, float(0), sky)).add(bounceOf(light, a, p, nrm));
       return vec4(light.seen(lit, p), 1);
     })();
-    const mesh = new InstancedMesh(g, m, perShape);
+    return (mats[of] = m);
+  };
+  for (let s = 0; s < shapes.length; s++) {
+    const g = new BufferGeometry();
+    g.setAttribute("position", new BufferAttribute(shapes[s]!.positions, 3));
+    g.setAttribute("normal", new BufferAttribute(shapes[s]!.normals, 3));
+    const mantle = new InstancedBufferAttribute(new Float32Array(perShape * 4), 4);
+    const alb = new InstancedBufferAttribute(new Float32Array(perShape * 3), 3);
+    const sun = new InstancedBufferAttribute(new Float32Array(perShape * 4), 4);
+    g.setAttribute("mantle", mantle);
+    g.setAttribute("own", alb);
+    g.setAttribute("placed", sun);
+    const mesh = new InstancedMesh(g, matOf(Math.floor((s % ROCK_SHAPES) / 4)), perShape);
     mesh.count = 0;
     mesh.frustumCulled = false;
     mesh.renderOrder = 40;
@@ -264,7 +272,6 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
     albs.push(alb);
     suns.push(sun);
     mantles.push(mantle);
-    mats.push(m);
     group.add(mesh);
   }
 

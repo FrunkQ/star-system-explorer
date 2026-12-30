@@ -10,9 +10,9 @@
 // Light: the ground's (GroundLight). A leaf is lit on whichever side faces the star, less through its back; how deep in
 // the crown it sits takes the sky's light down. Colour: the lineage's own (kernel pigments, VG1), never a green.
 import { corner } from "./corner.ts";
-import { BufferAttribute, BufferGeometry, DataArrayTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, DynamicDrawUsage, Group, InstancedInterleavedBuffer, InstancedMesh, Matrix4, Vector3 } from "three";
+import { BufferAttribute, BufferGeometry, DataArrayTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedInterleavedBuffer, InstancedMesh, Matrix4, Vector3 } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { Discard, Fn, abs, clamp, dot, float, floor, fract, instancedDynamicBufferAttribute, max, min, mix, normalLocal, normalize, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, texture, uniform, uv, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
+import { Discard, Fn, abs, attribute, clamp, dot, float, floor, fract, instancedDynamicBufferAttribute, max, min, mix, normalLocal, normalize, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, texture, uniform, uv, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
 import { bounceOf, standVisOf, type GroundLight } from "./gpu-ground.ts";
 import type { GroundClipmap } from "./ground-clipmap.ts";
 import { crownHoldsEye, PlantField, type Plant, type PlantReach } from "./ground-plants.ts";
@@ -68,7 +68,7 @@ export interface PlantsGpu {
 /** One instanced shape and the numbers each plant hands it: its colour and its share of the sun. */
 interface Batch {
   mesh: InstancedMesh;
-  tone: InstancedInterleavedBuffer;
+  tone: InstancedBufferAttribute;
   n: number;
 }
 
@@ -92,41 +92,45 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
     return light.lit(part, facing, p, sun, float(0)).add(light.lit(a, n, p, float(0), sky)).add(bounceOf(light, a, p, n).mul(open));
   };
 
+  // One material for every shape there is: what differs (its form, each plant's colour) comes with the mesh. With one each,
+  // the same shader's text was written some thirty times over, up to 0.8 s of a page in one go (Chrome, RTX 4070, 30 Dec 2026).
+  const shapeMat = new MeshBasicNodeMaterial({ side: DoubleSide });
+  // Which way the leaf faces, whichever side of it is seen: the shape's own normal, not turned to the eye.
+  const vN = varyingProperty("vec3", "vPlantNormal");
+  shapeMat.positionNode = Fn(() => {
+    vN.assign(normalLocal);
+    return positionLocal;
+  })();
+  shapeMat.colorNode = Fn(() => {
+    const t: N = attribute("tone", "vec4");
+    const l: N = corner("plant", "vec3");
+    const p = positionWorld;
+    const n = normalize(vN);
+    // The leaves of a spray, in pairs swept forward along its stalk, cut out of the one face that carries them.
+    const s: N = corner("spray", "vec3");
+    const across = abs(s.y);
+    const along = fract(s.x.mul(s.z).sub(across.mul(1.1)));
+    const leaf = abs(along.sub(0.5)).lessThan(mix(float(0.48), float(0.24), across)).or(across.lessThan(0.07));
+    Discard(s.z.greaterThan(0.5).and(leaf.not()));
+    const wood = l.x.lessThan(0.5);
+    const cap = l.x.greaterThan(1.5);
+    // No two sprays alike: a little lighter or darker about the lineage's colour, evenly both ways.
+    const own = select(l.z.lessThan(0), mix(float(0.82), float(SHEET_DARK), l.z.negate()), mix(float(0.82), float(1.18), l.z));
+    // A rotter's stalk is pale and its cap spotted by its own rings.
+    const a = select(wood, vec3(...BARK).mul(mix(float(0.8), float(1.2), fract(l.y.mul(7.3)))), t.xyz.mul(select(cap, mix(float(1), float(0.8), l.z), own)));
+    const lit = lightOn(a, n, p, t.w.mul(standVisOf(light, p, n)), l.y, select(wood.or(cap), float(0), float(LEAF_THROUGH)));
+    return vec4(light.seen(lit, p), 1);
+  })();
+  mats.push(shapeMat);
   const batches = new Map<string, Batch>();
   const batchOf = (key: string, geometry: () => BufferGeometry, cap: number, casts: boolean): Batch => {
     const had = batches.get(key);
     if (had) return had;
-    const tone = new InstancedInterleavedBuffer(new Float32Array(cap * 4), 4);
+    const g = geometry();
+    const tone = new InstancedBufferAttribute(new Float32Array(cap * 4), 4);
     tone.setUsage(DynamicDrawUsage);
-    const m = new MeshBasicNodeMaterial({ side: DoubleSide });
-    // Which way the leaf faces, whichever side of it is seen: the shape's own normal, not turned to the eye.
-    const vN = varyingProperty("vec3", "vPlantNormal");
-    m.positionNode = Fn(() => {
-      vN.assign(normalLocal);
-      return positionLocal;
-    })();
-    m.colorNode = Fn(() => {
-      const t: N = instancedDynamicBufferAttribute(tone, "vec4");
-      const l: N = corner("plant", "vec3");
-      const p = positionWorld;
-      const n = normalize(vN);
-      // The leaves of a spray, in pairs swept forward along its stalk, cut out of the one face that carries them.
-      const s: N = corner("spray", "vec3");
-      const across = abs(s.y);
-      const along = fract(s.x.mul(s.z).sub(across.mul(1.1)));
-      const leaf = abs(along.sub(0.5)).lessThan(mix(float(0.48), float(0.24), across)).or(across.lessThan(0.07));
-      Discard(s.z.greaterThan(0.5).and(leaf.not()));
-      const wood = l.x.lessThan(0.5);
-      const cap = l.x.greaterThan(1.5);
-      // No two sprays alike: a little lighter or darker about the lineage's colour, evenly both ways.
-      const own = select(l.z.lessThan(0), mix(float(0.82), float(SHEET_DARK), l.z.negate()), mix(float(0.82), float(1.18), l.z));
-      // A rotter's stalk is pale and its cap spotted by its own rings.
-      const a = select(wood, vec3(...BARK).mul(mix(float(0.8), float(1.2), fract(l.y.mul(7.3)))), t.xyz.mul(select(cap, mix(float(1), float(0.8), l.z), own)));
-      const lit = lightOn(a, n, p, t.w.mul(standVisOf(light, p, n)), l.y, select(wood.or(cap), float(0), float(LEAF_THROUGH)));
-      return vec4(light.seen(lit, p), 1);
-    })();
-    mats.push(m);
-    const mesh = new InstancedMesh(geometry(), m, cap);
+    g.setAttribute("tone", tone);
+    const mesh = new InstancedMesh(g, shapeMat, cap);
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     mesh.count = 0;
     mesh.frustumCulled = false;
@@ -275,9 +279,9 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
     return g;
   };
 
-  const clear = () => {
-    for (const b of batches.values()) (b.mesh.removeFromParent(), b.mesh.geometry.dispose(), (b.mesh.material as MeshBasicNodeMaterial).dispose(), b.mesh.dispose());
-    batches.clear();
+  /** Another ground, the same plants: none stands anywhere yet, but their shapes are kept. */
+  const unplant = () => {
+    for (const b of batches.values()) ((b.mesh.count = 0), (b.mesh.visible = false));
     cards.count = 0;
     sunAt.clear();
     low = { bush: [], ground: [], fungal: [] };
@@ -285,6 +289,14 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
     builtVersion = -1;
     drawn = NONE;
     far = reach.card_m;
+  };
+  /** The plants whose shapes are held (their whole description, as each reading of the ground brings a fresh copy). */
+  let shapesOf = "";
+  const clear = () => {
+    unplant();
+    shapesOf = "";
+    for (const b of batches.values()) (b.mesh.removeFromParent(), b.mesh.geometry.dispose(), b.mesh.dispose());
+    batches.clear();
   };
 
   return {
@@ -301,13 +313,20 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
         return NONE;
       }
       if (c !== fieldMap) {
-        (clear(), (fieldMap = c), (field = new PlantField(c, look)));
-        const next = plantPictures(look.kinds);
-        if (next.layers > 0) {
-          picTex.value.dispose();
-          picTex.value = pictureTex(next.data, PICTURE_W, PICTURE_H, next.layers);
+        unplant();
+        fieldMap = c;
+        field = new PlantField(c, look);
+        const shapes = JSON.stringify(look.kinds);
+        if (shapes !== shapesOf) {
+          clear();
+          shapesOf = shapes;
+          const next = plantPictures(look.kinds);
+          if (next.layers > 0) {
+            picTex.value.dispose();
+            picTex.value = pictureTex(next.data, PICTURE_W, PICTURE_H, next.layers);
+          }
+          pictures = next;
         }
-        pictures = next;
       }
       const F = field!;
       const kinds = look.kinds;

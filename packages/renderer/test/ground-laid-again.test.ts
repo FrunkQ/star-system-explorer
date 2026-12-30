@@ -85,3 +85,14 @@ test("another baked ground of the same size is drawn by the same shaders, with n
   assert.notDeepEqual(want.textures.get(HEIGHTS), wantBare.textures.get(HEIGHTS), "the two grounds differ");
   assert.ok(want.rocks.some((r) => r[0]! > 0) && wantBare.rocks.every((r) => r[0] === 0), "one has rocks and one has none");
 });
+
+test("the rocks and the plants' shapes share their materials, so each shader's text is written once however many shapes there are", () => {
+  const g = make();
+  drawn(g, ground(1.5, 60));
+  const rocks: InstancedMesh[] = [];
+  g.group.traverse((o) => void (o instanceof InstancedMesh && o.geometry.getAttribute("placed") && rocks.push(o)));
+  assert.ok(rocks.length >= 12, `${rocks.length} rock shapes`);
+  assert.equal(new Set(rocks.map((r) => r.material)).size, 3, "one for each rock structure");
+  // Three.js shares a shader between instanced meshes only while their own numbers fit beside the matrices (8 buffers in all).
+  for (const r of rocks) assert.ok(Object.keys(r.geometry.attributes).length + 1 <= 8);
+});
