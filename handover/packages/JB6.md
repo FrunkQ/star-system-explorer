@@ -44,3 +44,10 @@ Spot; trace keeps its oval but pales its red. Every giant on the page is stirred
 
 - Check 5; the side-by-side on AC-ProArt (12.7) with the quick still's times; the clock running the folds every frame (today each date's fold is built once and kept); 12.3 steps 5 and 8 (fudge row "a giant's folds by eddies acting in turn").
 - `tests/ui/stirred-folds.e2e.mjs` is not in CI: adding a job line is a CI change, for Alex.
+
+## The shader's branches (30 Dec 2026)
+
+`tests/ui/stirred-folds.e2e.mjs` took over 14 GB in its WebGPU half on software drawing and could lose GitHub's machine. The page had done nothing wrong at
+run time: the software card builds the shader at its first draw, and needs steeply more memory for each branch inside the loop. three.js writes every `select` as an if
+and an else, and the loop held some 70. The ones whose two sides are both finite are now worked out as numbers (`pick`), exactly. The test peaks at 0.5 GB,
+takes 5 s, and its WebGPU half, which had been skipped as "not available", runs and gives WebGL2's figures (worst 0.10, 0.56 and 7.27 km by age, limit 357).

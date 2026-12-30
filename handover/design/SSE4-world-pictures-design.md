@@ -97,7 +97,7 @@ about 2.4 MB once in the page; a composed face picture is 8 bytes a texel; a GPU
 | Main view copy of one world (faces 256 across) | about 3 MB | for every world of every system visited: about 130 MB for the Solar System |
 | Finer tiles of one chosen world (120 tiles) | about 290 MB | kept after they have been composed, for every world ever chosen and left alone for half a minute |
 | Its composed faces at level 2 (1,024 across) | about 50 MB | |
-| GPU bake of one world filling the screen | about 100 MB on the high tier (faces 1,024), 25 MB on basic (512) | this one has a budget: 256 MB high, 48 MB basic, least recently used dropped (`BAKE_BUDGET`) |
+| GPU bake of one world filling the screen | about 100 MB on the high tier (faces 1,024), 25 MB on basic (512) | this one has a budget: 448 MB high (one world at its largest is 403), 48 MB basic, least recently used dropped but never one the frame draws (`BAKE_BUDGET`) |
 
 The line that matters: choose five worlds in turn and wait on each, and the page holds about 1.5 GB of tiles it will
 never read again. On a phone that ends the tab. Nothing is known to gate this by device. Worked out, not measured:

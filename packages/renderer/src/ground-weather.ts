@@ -318,8 +318,8 @@ export function deckMeter(ga: GroundAir, w: GroundWeather | null, sun: readonly 
       const reach = Math.max(0, deck.base_m - z) / up;
       const [cx, cy] = [x + sun[0]! * reach, y + sun[1]! * reach];
       const [cover, depth] = deck.patch ? patchAt(deck.patch, cx, cy) : [deck.cover, deck.optical_depth];
-      const e = 1 + DECK_EDGE - cover * (1 + 2 * DECK_EDGE);
-      const cloud = smooth(e - DECK_EDGE, e + DECK_EDGE, patternAt(cx * per + du, cy * per + dv));
+      const { from, to } = lumpEdge(cover);
+      const cloud = smooth(from, to, patternAt(cx * per + du, cy * per + dv));
       return (1 - cloud * under(z) * (1 - Math.exp(-depth / up))) / opened;
     },
     sky: (clear, z) => (clear + (day * air.ground[1] - clear) * deck.cover * under(z)) / opened,
@@ -393,6 +393,38 @@ export const DECK_N = 256;
 const DECK_REPEATS = 14;
 /** How soft a cloud's edge is, as a share of the pattern's range. */
 export const DECK_EDGE = 0.14;
+/**
+ * Between which two levels of the pattern a lump's edge runs, for a share of cloud: every level is as common as any
+ * other, so an edge centred on `1 - share` and no wider than there is room for covers just that share. (A fixed width
+ * drew 10% as 2% and 90% as 98%.) The hair over keeps no cloud and whole cover exact. gpu-weather.ts does the same sum.
+ */
+export function lumpEdge(share: number): { from: number; to: number } {
+  const half = Math.max(LUMP_HAIR, Math.min(DECK_EDGE, share, 1 - share));
+  const middle = 1 - share + 2 * LUMP_HAIR * (0.5 - share);
+  return { from: middle - half, to: middle + half };
+}
+export const LUMP_HAIR = 0.002;
+
+/** Lower than this (sine of the height above level) the sky is haze and far cloud, not what stands over a person. */
+const OVERHEAD_FROM = 0.17;
+/**
+ * The share of the sky over the site that the deck drawn covers, 0 to 1: looks spread evenly over the dome, each read
+ * where it meets the deck's base. The kernel's share is the mean of a weather cell far wider than the sky one place
+ * sees, so a place in a half-covered cell mostly stands under a bank or under a gap.
+ */
+export function cloudOverhead(w: GroundWeather | null): number {
+  const d = w?.deck;
+  if (!d) return 0;
+  if (!d.patch) return d.cover;
+  const [rings, looks] = [12, 16];
+  let sum = 0;
+  for (let i = 0; i < rings; i++) {
+    const up = OVERHEAD_FROM + ((i + 0.5) / rings) * (1 - OVERHEAD_FROM);
+    const out = (Math.max(1, d.lift_m) * Math.sqrt(1 - up * up)) / up;
+    for (let j = 0; j < looks; j++) sum += patchAt(d.patch, out * Math.cos((2 * Math.PI * (j + 0.5)) / looks), out * Math.sin((2 * Math.PI * (j + 0.5)) / looks))[0];
+  }
+  return sum / (rings * looks);
+}
 /** Pattern repeats a metre for a deck. */
 export const deckRepeats = (d: Pick<CloudDeck, "base_m" | "top_m">): number => 1 / (DECK_REPEATS * Math.max(200, d.top_m - d.base_m));
 /** How far the wind has carried a pattern of `per` repeats a metre by a time, in repeats, 0 to 1 each way. */

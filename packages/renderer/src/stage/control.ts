@@ -395,9 +395,9 @@ export interface CamInput {
    * Walk (Land, a person on the ground): while this says so, a drag turns the held head the way a walker's does, the
    * head following the hand (drag right looks right, drag down looks down), `turnPerPx` radians a pixel; and the walk
    * keys are held here for the view, which steps the walker over its own ground each frame (`held()`). `onkeys` hears
-   * each change, so the view can draw.
+   * each change, so the view can draw. `now` is the clock the presses are timed by, ms (the page's own if absent).
    */
-  walk?: { on(): boolean; turnPerPx?: number; onkeys?(held: ReadonlySet<string>): void };
+  walk?: { on(): boolean; turnPerPx?: number; onkeys?(held: ReadonlySet<string>): void; now?(): number };
 }
 
 /** The controller on an element: detach it, the stick (phones, anyone without keys) for Fly, and a key as if pressed. */
@@ -409,6 +409,11 @@ export interface CamControl {
   key(e: KeyboardEvent): boolean;
   /** Walk: the walk keys held now (keyboard and the on-screen pad). */
   held(): ReadonlySet<string>;
+  /**
+   * Walk: how long each walk key was down since this was last asked, seconds, a key pressed and let go between two
+   * frames among them. The view walks by this, so a slow picture walks as far as a quick one.
+   */
+  walked(): ReadonlyMap<string, number>;
   /** Walk: an on-screen button pressed or let go, as its key. */
   press(key: string, on: boolean): void;
 }
@@ -447,12 +452,20 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
   const flying = () => !!io.fly?.on() && !!io.get().held;
   // Walk: the keys the walker holds (the view reads them each frame).
   const walkHeld = new Set<string>();
+  // Since when each has counted, and what is counted and not yet asked for.
+  const walkSince = new Map<string, number>();
+  let walkSpent = new Map<string, number>();
+  const walkNow = () => io.walk?.now?.() ?? performance.now();
+  const countKey = (k: string, now: number) => {
+    walkSpent.set(k, (walkSpent.get(k) ?? 0) + Math.max(0, now - (walkSince.get(k) ?? now)) / 1000);
+    walkSince.set(k, now);
+  };
   const walking = () => !!io.walk?.on();
   const walkKey = (k: string, on: boolean) => {
     if (!WALK_KEYS.includes(k)) return false;
     if (on === walkHeld.has(k)) return true;
-    if (on) walkHeld.add(k);
-    else walkHeld.delete(k);
+    if (on) (walkHeld.add(k), walkSince.set(k, walkNow()));
+    else (countKey(k, walkNow()), walkHeld.delete(k), walkSince.delete(k));
     io.walk?.onkeys?.(walkHeld);
     return true;
   };
@@ -623,7 +636,10 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
   const blur = () => {
     held.clear();
     fast = false;
-    if (walkHeld.size) (walkHeld.clear(), io.walk?.onkeys?.(walkHeld));
+    if (walkHeld.size) {
+      for (const k of walkHeld) countKey(k, walkNow());
+      (walkHeld.clear(), walkSince.clear(), io.walk?.onkeys?.(walkHeld));
+    }
   };
   el.addEventListener("pointerdown", down);
   el.addEventListener("pointermove", move);
@@ -653,6 +669,13 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
     },
     key,
     held: () => walkHeld,
+    walked() {
+      const now = walkNow();
+      for (const k of walkHeld) countKey(k, now);
+      const spent = walkSpent;
+      walkSpent = new Map();
+      return spent;
+    },
     press: (k, on) => void walkKey(k, on),
   };
 }
