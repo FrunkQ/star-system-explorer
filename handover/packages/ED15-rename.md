@@ -17,7 +17,8 @@ it was not among the four facts a card leads with either.
 3. The app and the kernel read a name in one order: `name.common`, `name`, `v3.name` (`heldName`, `names::typed_common`).
    Before, a name given by the `rename` command (Orac) did not reach the chart, the systems list or a flight's words.
 4. A card reads its world again soon after it opens. The field then put the held value back over what was half typed, and
-   Enter did nothing (a name, a mass or a radius alike). It now changes only when the value itself has changed.
+   Enter did nothing (a name, a mass or a radius alike). A value read back never
+   takes the place of what is being typed (ED16).
 5. The systems list and the place line follow a system's new name, and its Undo.
 
 ## What points at a name
