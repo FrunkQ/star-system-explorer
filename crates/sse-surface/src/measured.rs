@@ -103,9 +103,13 @@ pub fn decode_level(bytes: &[u8], parent: Option<&Level>) -> Result<Level, Strin
     if bytes.get(0..4) != Some(MAGIC.as_slice()) {
         return Err("measured heights: not an SRG1 file".into());
     }
-    if bytes.get(4) != Some(&1) {
-        return Err("measured heights: unknown version".into());
-    }
+    // Version 2 stores each level by itself, not against its parent (layers that are 0 nearly everywhere).
+    let alone = match bytes.get(4) {
+        Some(1) => false,
+        Some(2) => true,
+        _ => return Err("measured heights: unknown version".into()),
+    };
+    let parent = parent.filter(|_| !alone);
     let level = *bytes.get(5).ok_or("measured heights: file ends early")?;
     let samples = u16_at(bytes, 6)? as u32;
     let quantum = u16_at(bytes, 8)? as i32;
@@ -115,6 +119,7 @@ pub fn decode_level(bytes: &[u8], parent: Option<&Level>) -> Result<Level, Strin
     }
     match (level, parent) {
         (0, None) => {}
+        _ if alone => {}
         (l, Some(p)) if p.level + 1 == l && p.samples == samples => {}
         _ => {
             return Err(format!(
@@ -232,6 +237,10 @@ pub struct Measured {
     /// Where the ice floats: the measured ice shelves' share of each sample, per mille, on the same grid
     /// (`shelf_files`); empty without one.
     shelf: Vec<Level>,
+    /// L7m: what the coast's finer heights add to the globe's, per level (`coast_files`); empty without them.
+    coast: Vec<Level>,
+    /// L7m: the level the sea's water stands or would stand at (`water_files`); empty without one.
+    water: Vec<Level>,
 }
 
 /// L7b: finer measured ground round one place. Where it lies and how fine it is are known from the table; its heights are
@@ -406,6 +415,8 @@ impl Measured {
             plains_rule: None,
             ice: vec![],
             shelf: vec![],
+            coast: vec![],
+            water: vec![],
         })
     }
 
@@ -537,9 +548,38 @@ impl Measured {
         }
     }
 
-    /// The measured bedrock at a direction, metres (the ground under any ice sheet), as [`Measured::height`].
+    /// The measured bedrock at a direction, metres (the ground under any ice sheet), as [`Measured::height`]. Near the
+    /// sea the globe's heights carry the coast's own finer ones (`coast_files`).
     pub fn bed_height(&self, d: [f64; 3], level: u8) -> f64 {
-        sample(self.level_at(d, level.min(self.top_at(d))), d)
+        let lv = self.level_at(d, level.min(self.top_at(d)));
+        let h = sample(lv, d);
+        match self.coast.get(lv.level as usize) {
+            Some(c) => h + sample(c, d),
+            None => h,
+        }
+    }
+
+    /// L7m: how high the sea's water stands, or would stand, at a direction, metres from the datum. The ground is under
+    /// the sea where it lies below this. 0 where the world has no `water_files`, and nearly everywhere where it has:
+    /// a sea cut off from the ocean has its own level (the Caspian), and dry ground below the datum has one under its
+    /// floor, since no sea reaches it.
+    pub fn water_m(&self, d: [f64; 3], level: u8) -> f64 {
+        match self.water.last() {
+            None => 0.0,
+            Some(top) => sample(&self.water[level.min(top.level) as usize], d),
+        }
+    }
+
+    /// The step the map tells the two sides of the sea apart by at a direction at a level, metres: the coast's own
+    /// where the globe's heights carry it, else the heights'.
+    pub fn shore_step_at(&self, d: [f64; 3], level: u8) -> f64 {
+        let lv = self.level_at(d, level);
+        self.coast.get(lv.level as usize).unwrap_or(lv).quantum as f64
+    }
+
+    /// The coast map's and the water map's level `l`, if it has them.
+    pub fn coast_levels(&self, l: u8) -> (Option<&Level>, Option<&Level>) {
+        (self.coast.get(l as usize), self.water.get(l as usize))
     }
 
     /// The ice map's level `l`, if it has one.
@@ -766,6 +806,22 @@ pub struct GroundEntry {
     /// The packing script's total of every decoded shelf share, per level.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub shelf_sums: Vec<i64>,
+    /// L7m: what to add to the heights by the sea, whose own steps are too tall to tell a delta from open water
+    /// (`scripts/build-real-coast.py`), level files level 0 first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub coast_files: Vec<String>,
+    /// The packing script's total of every decoded coast height, per level.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub coast_sums: Vec<i64>,
+    /// L7m: how high the sea's water stands or would stand ([`Measured::water_m`]), level files level 0 first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub water_files: Vec<String>,
+    /// The packing script's total of every decoded water level, per level.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub water_sums: Vec<i64>,
+    /// Where the coast's and the water's levels come from.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub coast_made_from: String,
     /// The world's IAU place names (`scripts/build-iau-names.py`), an on-demand path; None where the IAU names
     /// nothing (Earth's places are not the IAU's to name).
     #[serde(default)]
@@ -917,6 +973,15 @@ pub fn load(id: &str) -> Result<std::sync::Arc<Measured>, Need> {
             None => missing.push(p.clone()),
         }
     }
+    let (mut coast, mut water) = (vec![], vec![]);
+    for (paths, held) in [(&e.coast_files, &mut coast), (&e.water_files, &mut water)] {
+        for p in paths {
+            match sse_builtin::bytes(p) {
+                Some(b) => held.push(b),
+                None => missing.push(p.clone()),
+            }
+        }
+    }
     let units = match &e.lava_plains {
         None => None,
         Some(_) => match names(id) {
@@ -941,6 +1006,14 @@ pub fn load(id: &str) -> Result<std::sync::Arc<Measured>, Need> {
     for b in &shelf {
         let l = decode_level(b, mw.shelf.last()).map_err(Need::Bad)?;
         mw.shelf.push(l);
+    }
+    for b in &coast {
+        let l = decode_level(b, mw.coast.last()).map_err(Need::Bad)?;
+        mw.coast.push(l);
+    }
+    for b in &water {
+        let l = decode_level(b, mw.water.last()).map_err(Need::Bad)?;
+        mw.water.push(l);
     }
     if let (Some(rule), Some(units)) = (&e.lava_plains, units) {
         // A unit's circle on the sphere: its centre and the cosine of its angular radius (the Gazetteer's diameter

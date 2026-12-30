@@ -33,6 +33,8 @@ import { createStandingGpu, type StandingMesh } from "./gpu-standing.ts";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
 
+/** How far the cell of a level that runs on under the finer one's rim falls, as a share of that cell. */
+const RIM_FALLS = 0.15;
 /**
  * Ground steeper than this (the up part of its normal, cos 53 degrees: a picture projected from above is stretched
  * 1.7 times down it there) takes its material pictures on the wall itself (fudge register, "Walls take their pictures
@@ -705,7 +707,12 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       // corners gave a shadow's edge a tooth at every triangle.
       vShade.assign(vec2(atan(best), sky));
       const mid = placeAt(k, vec2(t4.x.add(t4.z).mul(0.5), t4.y.add(t4.w).mul(0.5)));
-      return select(inner, vec3(mid, z), vec3(xy, z));
+      // One cell of it runs on under the finer level's rim, falling away from it. The rim has a corner in the middle of each
+      // of this level's edges, and rounding there left single pixels to neither: dashed pale lines over a lawn, sky seen
+      // through the ground (RTX 4070, 30 Dec 2026).
+      const past = d.x.greaterThan(t4.x.add(0.5)).and(d.x.lessThan(t4.z.sub(0.5))).and(d.y.greaterThan(t4.y.add(0.5))).and(d.y.lessThan(t4.w.sub(0.5)));
+      const laid = kind === "true" ? z.sub(select(past, s0.mul(RIM_FALLS), float(0))) : z;
+      return select(inner, vec3(mid, laid), vec3(xy, laid));
     })();
     if (kind === "wire") m.vertexNode = light.lineAt(vNormal);
     m.colorNode = Fn(() => {
@@ -713,7 +720,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const t4 = P(k, 4);
       const d = vDelta;
       // Faces with fewer cells run on a little under the finer level's rim, whose cells need not end where theirs bend.
-      const under: N = kind === "flat" || kind === "flat-lit" ? uStep.sub(1) : float(0);
+      const under: N = kind === "flat" || kind === "flat-lit" ? uStep.sub(1) : float(kind === "true" ? 1 : 0);
       Discard(d.x.greaterThan(t4.x.add(under)).and(d.x.lessThan(t4.z.sub(under))).and(d.y.greaterThan(t4.y.add(under))).and(d.y.lessThan(t4.w.sub(under))));
       // Where a true 3D piece takes the ground away (a cave's opening or mouth), nothing of the height map is drawn.
       const site = vec2(positionWorld.x, positionWorld.y).add(uEyeXY);

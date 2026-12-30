@@ -208,4 +208,6 @@ export interface BaseDesignRules {
   radio?: { usual: string[]; aerials: BaseAerial[] };
   /** What a floating base's envelope can be filled with. */
   float?: { fills: { id: string; name: string }[] };
+  /** What its people can win, by id: what one of them wins in a day, and whether it is dug. */
+  stores?: { wares?: { id: string; name: string; kg_day: number; dug?: { kg_each: number } }[] };
 }

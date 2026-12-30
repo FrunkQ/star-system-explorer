@@ -153,7 +153,7 @@ export type { DiscScars, Frame as ScarFrame, Ring as ScarRing, Ripple } from "./
 // V3 gap item 14, stage 4: abilities (aerobraking, landing, skimming) size a shield, lift, legs, chute and scoop.
 export { stagedRocket, type RocketBody, type RocketJet, type StagedRocket } from "./rocket-stages.ts";
 export { CATCH_STANDS, launchPad, PAD_LOOKS, PAD_WORDS, type CatchArms, type CatchStand, type LaunchPad, type PadAsk, type PadLook } from "./launch-pad.ts";
-export { TAKEOFF_CAMERAS, TAKEOFF_CAMERA_WORDS, TAKEOFF_FILM, ascentAt, cutTakeoff, padMoves, rocketAt, takeoffClock, takeoffView, type TakeoffCamera, type TakeoffCut } from "./takeoff-film.ts";
+export { TAKEOFF_CAMERAS, TAKEOFF_CAMERA_WORDS, TAKEOFF_FILM, ascentAt, cutTakeoff, padCleared, padMoves, rocketAt, takeoffClock, takeoffView, type TakeoffCamera, type TakeoffCut } from "./takeoff-film.ts";
 export { BIG_FLAME_K, exhaustOf, flameAt, flameBright, type RocketFlame, type Puff } from "./launch-fire.ts";
 export { launchCloud, launchScene, launchStands, type LaunchScene } from "./launch-scene.ts";
 export type { LaunchFrame, PlacedFlame } from "./gpu-launch.ts";
@@ -218,18 +218,19 @@ export type { LanderFace, LanderPose, LanderShip } from "./surface-lander.ts";
 export { bellyMean } from "./surface-lander.ts";
 export { nearestWorn, offStrip, WAY_HALF_M, standOnTrack, standOnDeck, standToWatch, wornGround, type TrackEnd, type WornStrip } from "./ground-tracks.ts";
 export { cellsOf, coveredBy, fits, joinsOf, planOfBuild, quarter, buildOfPlan, restyled, roomChanged, shellOf, snapped, withoutRoom, withRoom, type BasePlan, type PlanRoom } from "./base-plan.ts";
-export { TOWN, isSized, linkWords, linksOf, loadsOf, makeBase, powerWords, shipsFuelled, storeWords, programme, groundReach, ROOMS_MOST, styleFor, whyWords, withPiece, withPower, type BaseOrder, type Drawn, type MadeBase, type SetDig, type SetPiece } from "./base-maker.ts";
+export { TOWN, digsOf, isSized, linkWords, linksOf, loadsOf, makeBase, powerWords, shipsFuelled, storeWords, programme, groundReach, ROOMS_MOST, styleFor, waresOf, whyWords, withPiece, withPower, type BaseOrder, type Drawn, type MadeBase, type SetDig, type SetPiece } from "./base-maker.ts";
 export { routeWays, type Blocked, type WayAsked } from "./base-ways.ts";
 export { CANS_MOST, makeOrbital, type MadeOrbital, type OrbitOrder } from "./base-orbit.ts";
 export { drawGlares, drawHung, LOOK_DOWN, standOff, type Hung, type SeenLamp } from "./afloat-picture.ts";
-export { digReach, pitOf, tipOf, type Dig } from "./base-digs.ts";
+export { deepOf, digReach, movedBy, pitOf, tipOf, type Dig } from "./base-digs.ts";
+export { grownMine, minedFor, type MineGrown, type WorkedAt } from "./mine-growth.ts";
 export { makeRock } from "./base-rock.ts";
 export { aloftWords, belowTheRoof, makeFloating } from "./base-float.ts";
 export { smallPicture, type SmallScene } from "./small-picture.ts";
 export { hullIs, standardLivery, type PaintedPlate, type Stance } from "./livery.ts";
 export { bellyShip, type BellyShip, type Livery, type PosedShip } from "./belly-lander.ts";
 export { namesSeen, topsOf, type GroundLens, type NamedTop, type NameSeen } from "./built-names.ts";
-export { builtModel, builtPoint, builtWay, covers, deckOf, faceShare, flashAt, footprint, lampPoint, lifted, onTheGround, standBuilt, standThings, type BuiltDeck, type BuiltLamp, type BuiltModel, type BuiltStand, type BuiltThing, wheelStand } from "./ground-built.ts";
+export { builtModel, builtPoint, builtWay, clearedTo, clearing, covers, deckOf, faceShare, flashAt, footprint, lampPoint, lifted, onTheGround, standBuilt, standThings, type BuiltDeck, type BuiltLamp, type BuiltModel, type BuiltStand, type BuiltThing, wheelStand } from "./ground-built.ts";
 export { settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type LanderFooting, type LanderRest, type Touchdown, type TouchdownLimits, stoneRoom, feetAt, tailFeet, tailSole } from "./lander-rest.ts";
 export { rutsShape, trackShapes, type TrackPoint } from "./drive-tracks.ts";
 export { driveFigures, driveLimits, inTheWay, keepPath, LOOSE_LEAST_M, vehicleEdge, rangeLeft, readWheelGround, startDrive, stepDrive, cellsHit, underWheels, wheelRow, type DriveFigures, type DriveGround, type DriveKeys, type DriveLimits, type DriveReader, type DriveState } from "./drive.ts";
@@ -289,7 +290,7 @@ export type { SmallFigure, SmallLobe, SmallMesh } from "./small-body.ts";
 export { ADAPT_RANGE, adaptedExposure, NIGHT_SKY_LUX, homeShare, nightSkyAlong, nightSkyOnGround, siteSkyTurn, starsOnGround, starsOverSite } from "./night-sky.ts";
 export type { SiteSkyFrame, SiteSkyStar, SiteStar } from "./night-sky.ts";
 export { readCloudPatch, type CloudPatch } from "./ground-cloud-patch.ts";
-export { pastDrops, wetness, deckExposure, deckMeter, glowOver, groundWeather, hullSeen, siteCloud, lightningAsk, topOverClear } from "./ground-weather.ts";
+export { cloudOverhead, pastDrops, wetness, deckExposure, deckMeter, glowOver, groundWeather, hullSeen, siteCloud, lightningAsk, topOverClear } from "./ground-weather.ts";
 export { CHANNEL_K } from "./gpu-flash.ts";
 export type { CloudDeck, GroundWeather } from "./ground-weather.ts";
 // Aurorae (VP-AU5): the plan from read_field and the air, and its exposure.
@@ -312,7 +313,7 @@ export { cell, curl, NOISE_REFERENCES, NUM, PERIOD, ridged, simplex, SIMPLEX_SCA
 export type { Ops, V3 } from "./ladder-noise.ts";
 // VP3: the texture ladder (face sizes by screen, tiles to read, face pictures from any tile levels, relief normals).
 // The GPU bake is texture-ladder-gpu.ts, used by gpu.ts.
-export { BAKE_BUDGET, composeFaces, COMPOSE_MAX, cubeBytes, directionFace, FACE_CAP, FACE_MIN, faceDirection, faceSize, faceWords, facesEquirect, levelFor as tileLevelFor, reliefNormal, sampleFaces, texelAngle, TILE_SAMPLES, tilesFacing, withFiner, composePatch, composePatchSteps, frameAt, patchDirection, patchFor, patchLevel, PATCH_N, PATCH_PX_PER_SAMPLE, PATCH_TILES, samplePatch, tilesNear } from "./texture-ladder.ts";
+export { BAKE_BUDGET, composeFaces, composeFacesSteps, COMPOSE_MAX, cubeBytes, directionFace, FACE_CAP, FACE_MIN, faceDirection, faceSize, faceWords, facesEquirect, levelFor as tileLevelFor, reliefNormal, sampleFaces, texelAngle, TILE_SAMPLES, tilesFacing, withFiner, withFinerSteps, composePatch, composePatchSteps, frameAt, patchDirection, patchFor, patchLevel, PATCH_N, PATCH_PX_PER_SAMPLE, PATCH_TILES, samplePatch, tilesNear } from "./texture-ladder.ts";
 export type { Composite, FacePicture, GroundAsk, PatchPicture, TileKey } from "./texture-ladder.ts";
 export { discCover, GLINT_FALLBACK, glintBrdf, MAX_CASTERS, ringPassAt, seenFrom, shadeFor, starLightAt, turnOnto, umbraLight, type Caster, type Placed, type Shade, type ShadowLightRead } from "./eclipse.ts";
 export { readSeaGlint, readUmbras, umbraKey, type GlintReader, type SeaGlint, type UmbraPair, type UmbraReader } from "./eclipse-read.ts";

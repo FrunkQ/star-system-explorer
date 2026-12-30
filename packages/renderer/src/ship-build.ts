@@ -122,6 +122,9 @@ export interface BuildRecipe {
   running_lights?: number;
   /** Ways laid on the ground round it (BM1): each through its points, metres east and north of the build's own middle. */
   ways?: BuiltWay[];
+  /** Rock its mine has given for each square metre of its rooms, m: its pit is dug on by that much when rooms are added
+   * (mine-growth.ts). Read by no sum. */
+  mined_m?: number;
 }
 
 /** A way over the ground: trodden by feet, rutted by wheels, or made (graded and rolled, or laid). */

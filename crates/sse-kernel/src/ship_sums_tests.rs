@@ -1048,12 +1048,23 @@ fn a_works_keeps_what_it_wins_and_a_mine_leaves_a_hole() {
     assert_eq!(one(&gas, "ore"), J::Null);
     let mine = won(60.0, &["ore"]);
     assert_eq!(one(&mine, "ore")["keep"], "silo");
-    // 40 t a day each for five years at 2,700 kg/m3; three parts in four
+    // 73,040 t of rock each at 2,700 kg/m3; three parts in four
     // thrown away, and lying a third looser.
     let pit = mine["pit_m3"].as_f64().unwrap();
-    assert!((pit - 60.0 * 4.0e4 * 1826.0 / 2700.0).abs() < 1.0, "{pit}");
+    assert!((pit - 60.0 * 7.304e7 / 2700.0).abs() < 1.0, "{pit}");
     let tip = mine["spoil_m3"].as_f64().unwrap();
     assert!((tip / pit - 0.975).abs() < 1e-9, "{tip}");
+    // The bigger the base, the bigger its hole: twice the people, twice the rock.
+    let of = |s: &J| s["pit_m3"].as_f64().unwrap();
+    assert!((of(&won(120.0, &["ore"])) / pit - 2.0).abs() < 1e-9);
+    // A mine beside a base that is there for something else is a tenth of one,
+    // and what is dug to be looked at waits in no silo.
+    let own = won(60.0, &["rock"]);
+    assert!((of(&own) / pit - 0.1).abs() < 1e-9, "{own}");
+    assert_eq!(one(&own, "rock")["keep"], "silo");
+    let trial = won(60.0, &["samples"]);
+    assert!((of(&trial) / pit - 0.02).abs() < 1e-9, "{trial}");
+    assert_eq!(one(&trial, "samples"), J::Null);
     // None asked for, none kept.
     assert_eq!(one(&won(60.0, &[]), "ore"), J::Null);
 }

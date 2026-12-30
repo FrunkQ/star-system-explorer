@@ -6,7 +6,7 @@
 // panels, a reactor over the way) and the roads between. The same seed gives the same base everywhere. Pure numbers.
 import { say, sayNumber, type BaseAerial, type BaseDesignRules, type BaseLink, type BasePurpose, type BaseRoomRule, type BaseSums, type PartsPalette, type RoomStyle } from "../../ui-contract/src/index.ts";
 import { cellsOf, coveredBy, joinsOf, LOOKS, quarter, buildOfPlan, shellOf, type BasePlan, type PlanRoom } from "./base-plan.ts";
-import { digReach, pitOf, tipOf, type Dig } from "./base-digs.ts";
+import { MINE_ROOM, digReach, WAY_STOPS_M, pitOf, tipOf, type Dig } from "./base-digs.ts";
 import { launchPad } from "./launch-pad.ts";
 import { routeWays, type Blocked } from "./base-ways.ts";
 import { placeBuild, type BuildRecipe, type BuiltPart, type BuiltWay } from "./ship-build.ts";
@@ -33,6 +33,8 @@ export interface BaseOrder {
   dome?: boolean;
   /** How far out that dome must stand, m: on a crater's rim. It is never smaller than what it covers. */
   dome_m?: number;
+  /** Whether it has a mine; missing: where what it is for digs. */
+  mine?: boolean;
   /** More about the people and the setting, for the look: rich, old, new, strange, garrison... */
   words?: readonly string[];
 }
@@ -345,6 +347,20 @@ export interface Drawn {
 /** How many ships a base keeps fuel for, by what it is for and how many pads it has. */
 export const shipsFuelled = (purpose: BasePurpose | undefined, pads: number): number => (purpose?.ships_fuelled ?? 0) * Math.max(1, pads);
 
+/** What a base wins from where it is, by the ids the kernel is asked with (`stores.wares`). `mine`: someone asked for one, or for
+ * none; a base that is there for something else then digs rock for its own use. Where nothing `solid` is (in orbit, afloat) there is nothing to dig a trial pit in. */
+export function waresOf(rules: Pick<BaseDesignRules, "stores">, purpose: BasePurpose | undefined, solid: boolean, mine?: boolean): string[] {
+  const own = purpose?.wares ?? [];
+  const kinds = new Map((rules.stores?.wares ?? []).map((w) => [w.id, w]));
+  const trial = (id: string) => !!kinds.get(id)?.dug && !(kinds.get(id)!.kg_day > 0);
+  if (!solid || mine === false) return own.filter((id) => !trial(id));
+  return mine && !own.some((id) => kinds.get(id)?.dug && !trial(id)) ? [...own.filter((id) => !trial(id)), OWN_ROCK] : own;
+}
+/** The ware a base digs that is there for something else. */
+const OWN_ROCK = "rock";
+/** Whether what a base is for digs. */
+export const digsOf = (rules: Pick<BaseDesignRules, "stores">, purpose: BasePurpose | undefined): boolean => !!purpose?.wares?.some((id) => rules.stores?.wares?.some((w) => w.id === id && w.dug));
+
 /** A tank's height for each metre of its radius, and the smallest worth standing on its own, m (authored for the picture,
  * fudge register BM1-stores). */
 const TANK = { tall: 1.8, least_m: 0.9 } as const;
@@ -420,7 +436,9 @@ function yardOf(plan: BasePlan, pieces: SetPiece[], palette: PartsPalette, rnd: 
   const main = gates[0] ?? doors[0];
   const hall: [number, number] = main ? [main.x, main.y] : [0, -reach];
   const links: { from: [number, number]; to: [number, number]; kind: BuiltWay["kind"] }[] = [];
-  return { doors, gates, main, hall, links, reach, blocked, clear, took, spot, stand, pieces };
+  /** Ways laid straight, not looked for: a haul road's last stretch, over ground its mine may grow into. */
+  const spurs: BuiltWay[] = [];
+  return { doors, gates, main, hall, links, spurs, reach, blocked, clear, took, spot, stand, pieces };
 }
 
 /** Its panels, its reactor or both, as the kernel sized them. `was`: where they stood before, kept while there is room. */
@@ -697,20 +715,24 @@ function putWares(yard: ReturnType<typeof yardOf>, name: string, s: BaseSums, pa
     }
   });
 }
-/** Its mine: the pit out past the works and the tip by it, as big as the kernel says, with a haul road from each. */
+/** Its mine: the pit out past the works and the tip by it, as big as the kernel says, with a haul road from each. Both are given
+ * room to grow with the base (mine-growth.ts): only the road's last stretch crosses it. */
 function putMine(yard: ReturnType<typeof yardOf>, name: string, s: BaseSums): SetDig[] {
   if (!s.pit_m3) return [];
   const out: SetDig[] = [];
   const toward = (yard.main?.a ?? 0) + WORKS_SIDE;
   const put = (id: SetDig["id"], digs: Dig[], way: number, from: [number, number]): [number, number] => {
     const r = digReach(digs);
-    const at = yard.spot(r, yard.reach + r + MINE_OFF_M, way);
-    yard.took({ id, name: "", recipe: { format: "sse.build/1", name: "", parts: [] }, ...at }, r);
+    const room = MINE_ROOM * r;
+    const at = yard.spot(room, yard.reach + room + MINE_OFF_M, way);
+    yard.took({ id, name: "", recipe: { format: "sse.build/1", name: "", parts: [] }, ...at }, room);
     out.push({ id, name: `${name} ${id === "pit" ? "mine pit" : "spoil tip"}`.trim(), ...at, digs });
     // The road stops at its edge, on the side it is come to from.
     const d = Math.hypot(at.east_m - from[0], at.north_m - from[1]) || 1;
-    const edge: [number, number] = [at.east_m + ((from[0] - at.east_m) / d) * (r + 5), at.north_m + ((from[1] - at.north_m) / d) * (r + 5)];
+    const off = (m: number): [number, number] => [at.east_m + ((from[0] - at.east_m) / d) * m, at.north_m + ((from[1] - at.north_m) / d) * m];
+    const edge = off(room + WAY_STOPS_M);
     yard.links.push({ from, to: edge, kind: "road" });
+    yard.spurs.push({ kind: "road", points: [edge, off(r + WAY_STOPS_M)] });
     return edge;
   };
   const lip = put("pit", pitOf(s.pit_m3), toward, yard.hall);
@@ -739,7 +761,7 @@ export function withPower(set: Pick<MadeBase, "plan" | "pieces" | "style">, s: B
   const ends = (w: BuiltWay, p: SetPiece) => Math.hypot(w.points.at(-1)![0] - p.east_m, w.points.at(-1)![1] - p.north_m) < 8;
   const ways = [...set.plan.ways.filter((w) => !gone.some((p) => ends(w, p))), ...routeWays(yard.links, yard.blocked)];
   const plan = { ...set.plan, ways };
-  return { plan, pieces: [{ ...base, recipe: buildOfPlan(plan, palette) }, ...rest] };
+  return { plan, pieces: [{ ...base, recipe: { ...buildOfPlan(plan, palette), ...(base.recipe.mined_m ? { mined_m: base.recipe.mined_m } : {}) } }, ...rest] };
 }
 
 /** Another thing stood by a base, clear of everything there. */
@@ -840,15 +862,15 @@ export async function makeBase(asked: BaseOrder, rules: BaseDesignRules, palette
   for (let i = 0; i < watch; i++) stand({ id: `light-${i + 1}`, design: "light-tower", name: `${o.name} light ${i + 1}`, recipe: tower("Light tower") }, 2, 0, ahead + 0.5 + (2 * Math.PI * i) / watch);
   putAerials(yard, o.name, o.people, purpose?.aerials ?? rules.radio?.aerials ?? [], palette, style);
   // Its power last, once everything that draws on it is there.
-  const s = await again({ shell_m2, loads: loadsOf(plan, pieces), ships_fuelled: shipsFuelled(purpose, pads), wares: purpose?.wares ?? [], links: linksOf(rules, purpose) });
-  const digs = putMine(yard, o.name, s);
+  const s = await again({ shell_m2, loads: loadsOf(plan, pieces), ships_fuelled: shipsFuelled(purpose, pads), wares: waresOf(rules, purpose, true, o.mine), links: linksOf(rules, purpose) });
+  const digs = o.mine === false ? [] : putMine(yard, o.name, s);
   putPower(yard, o.name, s, palette, style, latitude_deg);
   putStores(yard, o.name, s, palette, style);
   putDishes(yard, o.name, s, palette);
   // A path between every way in that a person uses and the nearest other, so the base is walked round.
   if (o.walkable) for (const d of doors) if (!d.gate && d !== main) links.push({ from: [d.x, d.y], to: hall, kind: "path" });
   for (const g of yard.gates.slice(1)) links.push({ from: [g.x, g.y], to: hall, kind: "track" });
-  plan.ways = [...(town?.streets ?? []), ...routeWays(links, yard.blocked)];
+  plan.ways = [...(town?.streets ?? []), ...routeWays(links, yard.blocked), ...yard.spurs];
 
   const counted = rules.rooms.map((r) => ({ id: r.id, name: r.name, count: laid.filter((x) => x.id === r.id).length })).filter((r) => r.count);
   const beds = (town ? Math.round(o.people) - hub : 0) + laid.filter((r) => r.id === "quarters").length * (rules.rooms.find((r) => r.id === "quarters")?.people_each ?? 0);

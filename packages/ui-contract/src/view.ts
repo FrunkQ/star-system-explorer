@@ -54,6 +54,8 @@ export interface AppliedEdit {
   event_id: string;
   /** Made in one deed with the entry before it: Undo and Redo take the two together. */
   joined?: true;
+  /** When it was dated, where that is not the time in view: taking it back is dated no earlier, or it would still stand. */
+  at_yr?: number;
 }
 
 /** Shared, reactive state of one workspace: what is selected, what time it is, what mode. */
@@ -208,6 +210,8 @@ export interface Workspace {
   applied: Record<string, { value: Json; display: string; event_id: string }>;
   /** Bumped whenever an intent is applied, so views can refresh history. */
   revision: number;
+  /** Set by the shell: a move of the revision held back for a run of writes is made now (a person's own edit, ED16). */
+  reviseNow?(): void;
   /** Edits that can be undone, newest last; undone edits that can be redone. */
   undo: AppliedEdit[];
   redo: AppliedEdit[];

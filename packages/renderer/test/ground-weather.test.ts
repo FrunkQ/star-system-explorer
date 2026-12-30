@@ -1,7 +1,7 @@
 // The weather over the ground view (WX1): the kernel's cloud and falling drops as the shaders take them.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { airUnderDeck, cloudLetsThrough, deckExposure, deckMeter, deckPattern, deckSeen, DECK_N, groundWeather, landing, pastDrops, shellsAt, SHELLS, splashLasts, underDeck, UNDER_N, wetAlbedo, wetness, type FallsHere, shellPath } from "../src/ground-weather.ts";
+import { airUnderDeck, cloudLetsThrough, cloudOverhead, lumpEdge, deckExposure, deckMeter, deckPattern, deckSeen, DECK_N, groundWeather, landing, pastDrops, shellsAt, SHELLS, splashLasts, underDeck, UNDER_N, wetAlbedo, wetness, type FallsHere, shellPath } from "../src/ground-weather.ts";
 import { adaptedExposureView, groundAir, skyOnGround, sunLux, sunThrough, type ViewSample } from "../src/ground-air.ts";
 import { patchAt, type CloudPatch } from "../src/ground-cloud-patch.ts";
 import type { PlaceWeather } from "../../ui-contract/src/index.ts";
@@ -60,6 +60,29 @@ test("a thick cloud lets through about a fifth of the light, a thin one nearly a
   assert.ok(underDeck(dim!.deck) < 0.2 && deckExposure(dim) > 2);
   // At dusk the deck's top still has the sun: the ground under it is brighter than under an open sky, and the eye closes for it.
   assert.ok(deckExposure(dim, 1000) < 0.1);
+});
+
+test("the lumps drawn cover just the share they are given, soft edges and all", () => {
+  const p = deckPattern();
+  for (const c of [0, 0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95, 1]) {
+    const { from, to } = lumpEdge(c);
+    const drawn = p.reduce((n, v) => n + ((t) => t * t * (3 - 2 * t))(Math.min(1, Math.max(0, (v / 255 - from) / (to - from)))), 0) / p.length;
+    assert.ok(Math.abs(drawn - c) < 0.01, `${c} drawn as ${drawn}`);
+    if (c === 0 || c === 1) assert.equal(drawn, c, "no speck of cloud in a clear sky, no hole in a closed one");
+  }
+});
+
+test("the share overhead is what stands over the site, not its cell's", () => {
+  // Cloud everywhere but within 60 km of the site: half a cell's sky, and open sky for whoever stands there.
+  const n = 64;
+  const reach_m = 2e6;
+  const data = new Float32Array(n * n * 2);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) data[(j * n + i) * 2] = ((((i + 0.5) / n) * 2 - 1) ** 2 + (((j + 0.5) / n) * 2 - 1) ** 2) * reach_m > 60e3 ? 1 : 0;
+  const deck = { cover: 0, around: 0.5, base_m: 500, top_m: 2000, lift_m: 500, optical_depth: 10, patch: { n, reach_m, data } };
+  assert.equal(cloudOverhead({ deck, falls: null, wind: [0, 0] }), 0);
+  assert.equal(cloudOverhead({ deck: { ...deck, patch: { n, reach_m, data: data.map((_, k) => (k % 2 ? 0 : 1)) } }, falls: null, wind: [0, 0] }), 1);
+  assert.equal(cloudOverhead({ deck: { ...deck, cover: 0.4, patch: undefined }, falls: null, wind: [0, 0] }), 0.4, "with no picture laid, the cell's own");
+  assert.equal(cloudOverhead(null), 0);
 });
 
 test("the pattern covers the share of sky asked for, and stands over the site first", () => {

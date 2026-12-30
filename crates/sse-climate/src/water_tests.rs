@@ -85,8 +85,9 @@ fn earths_wettest_and_driest_bands_rank_as_observed() {
         assert_eq!(water::area(&cs, &inland(&cs, &cl, driest.0)).0, "desert");
         assert_ne!(water::area(&cs, &inland(&cs, &cl, 0.0)).0, "rainforest");
     }
-    // Ice caps at the poles, rainforest on the equator.
-    assert_eq!(water::area(&cs, &at(85.0)).0, "ice-cap");
+    // Ice caps on high ground at the poles (bare shores melt in summer), rainforest on the equator.
+    let high = water::water_at(&cs, &cl, 6.5, 85.0, 1000.0);
+    assert_eq!(water::area(&cs, &high).0, "ice-cap");
     assert_eq!(water::area(&cs, &at(0.0)).0, "rainforest");
     // Every drop is accounted for: rain + melt = evaporation + runoff.
     for l in &lats {

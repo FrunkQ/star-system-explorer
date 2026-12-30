@@ -194,9 +194,7 @@
     },
     "land_sea": {
      "coasts_per_band": 2.0,
-     "max_coupling_w_m2_k": 50.0,
-     "column_wind_ratio": 0.5,
-     "source": "W7c part 1: each band holds a land column and a sea column with their own heat capacities (North, Mengel and Short 1983 for land and sea in a seasonal energy balance). They share the band's meridional transport and exchange heat across the band's coasts by the model's own diffusion D: with n coasts around the band, nu = n^2 D / (4 pi^2 cos^2 phi) per square metre of band (blocks of land and sea alternating, heat crossing each coast from block centre to block centre). Two coasts (one continent per band) unless the world counts them (docs/fudges.md)."
+     "source": "W7c part 1: each band holds a land column and a sea column with their own heat capacities (North, Mengel and Short 1983 for land and sea in a seasonal energy balance). They share the band's meridional transport and exchange heat through the air that crosses the band's coasts (blocks sse.climate.air_stirring, sse.surface.air_mass_reach, sse.climate.sea_air_inland, sse.climate.land_sea_coupling). Two coasts (one continent per band) unless the world counts them (docs/fudges.md)."
     },
     "moisture": {
      "exchange_m_s": 0.0115,

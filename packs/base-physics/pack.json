@@ -12395,6 +12395,356 @@
             ],
             "shown": "v = D R w (∂h/∂φ) q / (g L W),  K = D R² e (1 − w) q / (L W)",
             "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "C": 10000000.0,
+                  "D": 0.5,
+                  "K": 1800000.0,
+                  "Ra": 6000000.0
+                }
+              ],
+              "explain": {
+                "curious": "Weather mixes air sideways as well as blowing it along. Even where the wind has no usual direction, storms still bring sea air ashore.",
+                "science": "The energy balance's heat transport D is per radian of a world of radius R and per unit area of its surface. Divided by the heat its air column holds, it is the eddy diffusivity of the air itself, about two million m² a second on Earth."
+              },
+              "formula": "K = if C > 0 then D * Ra ^ 2 / C else 0",
+              "inputs": {
+                "C": {
+                  "kind": "air.column_heat_capacity",
+                  "name": "heat a column of the air holds per kelvin",
+                  "unit": "J m-2 K-1"
+                },
+                "D": {
+                  "kind": "climate.diffusion",
+                  "name": "how readily the world's air spreads heat poleward",
+                  "unit": "W m-2 K-1"
+                },
+                "Ra": {
+                  "kind": "ocean.world_radius",
+                  "name": "the world's radius",
+                  "unit": "m"
+                }
+              },
+              "name": "How readily storms stir the air sideways",
+              "outputs": {
+                "K": {
+                  "kind": "climate.air_stirring",
+                  "name": "how readily storms stir the air sideways",
+                  "unit": "m2 s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1029/JC088iC11p06576",
+                "text": "North, G. R., Mengel, J. G. and Short, D. A. 1983, Journal of Geophysical Research 88, 6576",
+                "where": "heat carried as a diffusion on the sphere"
+              }
+            },
+            "id": "sse.climate.air_stirring",
+            "inputs": [
+              {
+                "letter": "D",
+                "port": "heat_spread"
+              },
+              {
+                "letter": "Ra",
+                "port": "world_radius"
+              },
+              {
+                "letter": "C",
+                "port": "air_heat_capacity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "K",
+                "port": "air_stirring"
+              }
+            ],
+            "references": [
+              "North, G. R., Mengel, J. G. and Short, D. A. 1983, Journal of Geophysical Research 88, 6576: storms carry heat down its gradient as a diffusion, over land and sea alike. doi:10.1029/JC088iC11p06576"
+            ],
+            "shown": "K = D R² / C",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "P": 800000.0,
+                  "Q": 400000.0,
+                  "a": 4000000.0,
+                  "b": 8000000.0,
+                  "s": 0.16576078830710078
+                },
+                {
+                  "P": 800000.0,
+                  "Q": 400000.0,
+                  "a": 20000.0,
+                  "b": 60000.0,
+                  "s": 0.7497657859868905
+                }
+              ],
+              "explain": {
+                "curious": "Break a continent into islands and every place gets sea air. Join the islands up and the middle is left with hot summers and hard winters.",
+                "science": "Land and sea alternate round a latitude. The carried share's equation is solved across one land and one sea and averaged over the land. It falls to the reach over the land's width across a wide continent, and rises to the sea's share of the band where land and sea are finer than the reach, so more coasts can never bring more sea air than the band's own air holds."
+              },
+              "formula": "Pd = max(P, a / 32 ^ 4)\nQd = max(Q, a / 32 ^ 4)\nps = Pd ^ 2 * (1 - exp(-b / Pd)) * (1 - exp(-a / Pd)) / (1 - exp(-(a + b) / Pd))\nqs = Qd ^ 2 * (1 - exp(-b / Qd)) * (1 - exp(-a / Qd)) / (1 - exp(-(a + b) / Qd))\ns = (ps + qs) / ((Pd + Qd) * a)",
+              "inputs": {
+                "P": {
+                  "kind": "surface.air_mass_reach",
+                  "name": "how far east of a coast air keeps the nature of the ground it left",
+                  "unit": "m"
+                },
+                "Q": {
+                  "kind": "surface.air_mass_reach",
+                  "name": "how far west",
+                  "unit": "m"
+                },
+                "a": {
+                  "kind": "climate.land_width",
+                  "name": "width of each stretch of land round the band",
+                  "unit": "m"
+                },
+                "b": {
+                  "kind": "climate.sea_width",
+                  "name": "width of each stretch of sea between them",
+                  "unit": "m"
+                }
+              },
+              "name": "How much of the air over a band's land is still the sea's",
+              "outputs": {
+                "s": {
+                  "kind": "climate.sea_air_share",
+                  "name": "share of the air over the land that is still the sea's, 0 to 1",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1175/JCLI-D-13-00021.1",
+                "text": "McKinnon, K. A., Stine, A. R. and Huybers, P. 2013, Journal of Climate 26, 7852",
+                "where": "air remade by the ground under it, averaged over a stretch of land"
+              }
+            },
+            "id": "sse.climate.sea_air_inland",
+            "inputs": [
+              {
+                "letter": "P",
+                "port": "reach_east"
+              },
+              {
+                "letter": "Q",
+                "port": "reach_west"
+              },
+              {
+                "letter": "a",
+                "port": "land_width"
+              },
+              {
+                "letter": "b",
+                "port": "sea_width"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "s",
+                "port": "sea_air_share"
+              }
+            ],
+            "positive": [
+              {
+                "port": "land_width",
+                "says": "the width of the land"
+              },
+              {
+                "port": "sea_width",
+                "says": "the width of the sea"
+              }
+            ],
+            "references": [
+              "McKinnon, K. A., Stine, A. R. and Huybers, P. 2013, Journal of Climate 26, 7852: the annual cycle at a place follows the time its air has spent over land and over ocean. doi:10.1175/JCLI-D-13-00021.1"
+            ],
+            "shown": "s = Σ L² (1 − e^(−b/L)) (1 − e^(−a/L)) / ((1 − e^(−(a+b)/L)) a Σ L)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "B": 2.5,
+                  "c": 1000.0,
+                  "k": 3.0,
+                  "r": 1.25,
+                  "s": 0.2,
+                  "v": 0.01
+                }
+              ],
+              "explain": {
+                "curious": "Sea air can only warm the land as fast as the ground takes heat out of it.",
+                "science": "A column of land loses its warmth to the air over it at ρ c_p C|U| + B per kelvin. Only the share of that air that is still the sea's stands at the sea's temperature, so the pull toward the sea is that rate times the share, never more than the rate itself."
+              },
+              "formula": "k = (r * c * v + B) * s",
+              "inputs": {
+                "B": {
+                  "kind": "climate.radiative_restoring",
+                  "name": "outgoing heat per kelvin of surface (the climate's B)",
+                  "unit": "W m^-2 K^-1"
+                },
+                "c": {
+                  "kind": "air.specific_heat",
+                  "name": "heat a kilogram of the air holds per kelvin",
+                  "unit": "J kg-1 K-1"
+                },
+                "r": {
+                  "kind": "ocean.air_density",
+                  "name": "density of the air at the ground",
+                  "unit": "kg m-3"
+                },
+                "s": {
+                  "kind": "climate.sea_air_share",
+                  "name": "share of the air over the land that is still the sea's",
+                  "unit": "1"
+                },
+                "v": {
+                  "kind": "ocean.exchange_speed",
+                  "name": "how fast the ground and the air trade heat",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How firmly the sea holds its land's seasons",
+              "outputs": {
+                "k": {
+                  "kind": "climate.land_sea_coupling",
+                  "name": "heat the land takes from its sea per kelvin between them, per square metre of land",
+                  "unit": "W m^-2 K^-1"
+                }
+              },
+              "source": {
+                "doi": "10.1029/JC088iC11p06576",
+                "text": "North, G. R., Mengel, J. G. and Short, D. A. 1983, Journal of Geophysical Research 88, 6576",
+                "where": "land and sea columns joined by the air"
+              }
+            },
+            "id": "sse.climate.land_sea_coupling",
+            "inputs": [
+              {
+                "letter": "r",
+                "port": "air_density"
+              },
+              {
+                "letter": "c",
+                "port": "specific_heat"
+              },
+              {
+                "letter": "v",
+                "port": "exchange_speed"
+              },
+              {
+                "letter": "B",
+                "port": "radiative_restoring"
+              },
+              {
+                "letter": "s",
+                "port": "sea_air_share"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "k",
+                "port": "land_sea_coupling"
+              }
+            ],
+            "references": [
+              "North, G. R., Mengel, J. G. and Short, D. A. 1983, Journal of Geophysical Research 88, 6576: land and sea columns of one band, each with its own heat capacity, joined by the air's heat transport. doi:10.1029/JC088iC11p06576",
+              "McKinnon, K. A., Stine, A. R. and Huybers, P. 2013, Journal of Climate 26, 7852. doi:10.1175/JCLI-D-13-00021.1"
+            ],
+            "shown": "k = (ρ c_p C|U| + B) s",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "C": 200000000.0,
+                  "Cl": 15000000.0,
+                  "Cs": 200000000.0,
+                  "i": 0.0
+                },
+                {
+                  "C": 105000000.0,
+                  "Cl": 10000000.0,
+                  "Cs": 200000000.0,
+                  "i": 0.5
+                }
+              ],
+              "explain": {
+                "curious": "Open water is slow to cool because the whole top of the sea has to cool with it. Put a lid of ice on it and the lid goes cold like a snowfield, which is why frozen seas give their shores winters as hard as the middle of a continent.",
+                "science": "The surface of a frozen sea is a solid skin over water held at its freezing point, so it stores through the year about what solid ground does. The heat that leaks up through metres of ice, and the heat of freezing itself, are left out."
+              },
+              "formula": "C = (1 - i) * Cs + i * Cl",
+              "inputs": {
+                "Cl": {
+                  "kind": "climate.land_column_capacity",
+                  "name": "the same for solid ground",
+                  "unit": "J m-2 K-1"
+                },
+                "Cs": {
+                  "kind": "climate.sea_column_capacity",
+                  "name": "heat an open sea and the air over it store per kelvin",
+                  "unit": "J m-2 K-1"
+                },
+                "i": {
+                  "kind": "climate.sea_ice_share",
+                  "name": "share of the sea under ice",
+                  "unit": "1"
+                }
+              },
+              "name": "How much heat a sea stores through the year once ice covers it",
+              "outputs": {
+                "C": {
+                  "kind": "climate.sea_column_capacity",
+                  "name": "heat the sea's surface and the air over it store per kelvin",
+                  "unit": "J m-2 K-1"
+                }
+              },
+              "source": {
+                "doi": "10.1029/JC088iC11p06576",
+                "text": "North, G. R., Mengel, J. G. and Short, D. A. 1983, Journal of Geophysical Research 88, 6576",
+                "where": "heat capacity of land, open water and sea ice"
+              }
+            },
+            "id": "sse.climate.frozen_sea_capacity",
+            "inputs": [
+              {
+                "letter": "Cs",
+                "port": "sea"
+              },
+              {
+                "letter": "Cl",
+                "port": "land"
+              },
+              {
+                "letter": "i",
+                "port": "sea_ice_share"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "C",
+                "port": "sea_now"
+              }
+            ],
+            "references": [
+              "North, G. R., Mengel, J. G. and Short, D. A. 1983, Journal of Geophysical Research 88, 6576: sea ice, like land, stores little heat through the year against open water. doi:10.1029/JC088iC11p06576"
+            ],
+            "shown": "C = (1 − i) C_sea + i C_land",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.climate",
@@ -24649,6 +24999,444 @@
             ],
             "shown": "n = a + w / (H / (k a) + 1 / X)",
             "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 4.0,
+                  "H": 4000.0,
+                  "K": 1000.0,
+                  "Q": 121.34732531819728,
+                  "U": 8.0,
+                  "V": 0.051116669129979676,
+                  "W": 0.000072921,
+                  "b": 1.247e-11,
+                  "g": 9.5,
+                  "h": 1000.0,
+                  "p": -0.994838,
+                  "r": 1025.0,
+                  "t": 0.12
+                },
+                {
+                  "D": 26.0,
+                  "H": 4000.0,
+                  "K": 1000.0,
+                  "Q": -435.92832254853164,
+                  "U": -6.0,
+                  "V": -0.21398208063713292,
+                  "W": 0.000072921,
+                  "b": 2.239e-11,
+                  "g": 9.5,
+                  "h": 1000.0,
+                  "p": 0.20944,
+                  "r": 1025.0,
+                  "t": -0.05
+                },
+                {
+                  "D": 6.0,
+                  "H": 4000.0,
+                  "K": 1000.0,
+                  "Q": 3.6667411505280505,
+                  "U": 2.0,
+                  "V": 0.0016740873497787091,
+                  "W": 0.000072921,
+                  "b": 1.471e-11,
+                  "g": 9.5,
+                  "h": 1000.0,
+                  "p": 0.872665,
+                  "r": 1025.0,
+                  "t": 0.002
+                },
+                {
+                  "D": 8.0,
+                  "H": 40000.0,
+                  "K": 1000.0,
+                  "Q": 7399.380522895156,
+                  "U": 8.0,
+                  "V": 0.2560984649467446,
+                  "W": 0.000072921,
+                  "b": 1.619e-11,
+                  "g": 9.5,
+                  "h": 500.0,
+                  "p": 0.785398,
+                  "r": 1025.0,
+                  "t": 0.12
+                }
+              ],
+              "explain": {
+                "curious": "Where no land stands in the way, the wind pushes the sea right round the world, as it does round Antarctica. Great slow eddies and the ridges of the sea floor stop it running away.",
+                "science": "The wind's push τ goes down to the floor, where friction r balances it: the deep water moves at τ/(ρ r). Water pressing on ridges is most of r (Munk and Palmén 1951), and it grows as the square of their height h over the depth H, so a very deep sea hardly feels them. Eddies hand it down, which needs the flow to quicken upward by τN²/(ρf²K), K the eddies' mixing (Johnson and Bryden 1989). A stronger wind makes stronger eddies, so the quickening stops at λN/(α|f|) (Marshall and others 2017). N comes from how much warmer the surface is than the deep. Near the equator |f| is taken where a wave's width fits, √(βNH/π), and the surface never outruns the deep by more than 3.5% of the wind (Wu 1975)."
+              },
+              "formula": "M = g * a * D / H\nN = sqrt(M)\nf = max(abs(2 * W * sin(p)), sqrt(abs(b) * N * H / pi))\nS = min(l * N / (e * f), y * abs(U) / H)\nG = clamp(t * M / (r * f * f * K), -S, S)\nR = q + w * (h / H) * (h / H)\nB = t / (r * R)\nV = B + H * G\nQ = H * (B + V) / 2",
+              "inputs": {
+                "D": {
+                  "kind": "ocean.water_above_freezing",
+                  "name": "how much warmer the surface is than the deep water, which is near freezing",
+                  "unit": "K"
+                },
+                "H": {
+                  "kind": "ocean.sea_depth",
+                  "name": "depth of the sea along the circle",
+                  "unit": "m"
+                },
+                "K": {
+                  "kind": "ocean.eddy_diffusivity",
+                  "name": "the sea's eddies' horizontal diffusivity",
+                  "unit": "m2 s-1"
+                },
+                "U": {
+                  "kind": "ocean.wind_speed",
+                  "name": "the wind's mean eastward speed over the sea",
+                  "unit": "m s-1"
+                },
+                "W": {
+                  "kind": "body.spin_rate",
+                  "name": "the world's spin rate",
+                  "unit": "s-1"
+                },
+                "a": {
+                  "kind": "model.liquid_expansion",
+                  "name": "how much the liquid swells per kelvin",
+                  "unit": "K-1"
+                },
+                "b": {
+                  "kind": "ocean.beta",
+                  "name": "the northward gradient of the Coriolis parameter",
+                  "unit": "m-1 s-1"
+                },
+                "e": {
+                  "kind": "model.eddy_grip",
+                  "name": "share of the eddies' energy that hands the wind's push down",
+                  "unit": "1"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "surface gravity",
+                  "unit": "m s-2"
+                },
+                "h": {
+                  "kind": "ocean.floor_relief",
+                  "name": "how far the sea floor's depth strays from its mean along the circle",
+                  "unit": "m"
+                },
+                "l": {
+                  "kind": "model.eddy_fading",
+                  "name": "how fast the eddies lose their energy",
+                  "unit": "s-1"
+                },
+                "p": {
+                  "kind": "ocean.latitude_angle",
+                  "name": "latitude, radians",
+                  "unit": "1"
+                },
+                "q": {
+                  "kind": "model.floor_friction",
+                  "name": "a flat floor's hold on the water over it",
+                  "unit": "m s-1"
+                },
+                "r": {
+                  "kind": "ocean.water_density",
+                  "name": "density of the sea's liquid",
+                  "unit": "kg m-3"
+                },
+                "t": {
+                  "kind": "ocean.wind_stress",
+                  "name": "the wind's eastward stress on the sea",
+                  "unit": "N m-2"
+                },
+                "w": {
+                  "kind": "model.ridge_drag",
+                  "name": "what ridges add to it, times the square of their height over the depth",
+                  "unit": "m s-1"
+                },
+                "y": {
+                  "kind": "model.drift_share",
+                  "name": "the most the water moves over the floor's, as a share of the wind",
+                  "unit": "1"
+                }
+              },
+              "name": "How fast a sea runs right round its world",
+              "outputs": {
+                "Q": {
+                  "kind": "ocean.interior_transport_per_metre",
+                  "name": "water carried eastward for each metre from south to north, floor to surface",
+                  "unit": "m2 s-1"
+                },
+                "V": {
+                  "kind": "ocean.surface_current",
+                  "name": "speed of the surface water, eastward positive",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1002/2016GL071702",
+                "text": "Marshall, D. P. and others 2017, Geophysical Research Letters 44, 286",
+                "where": "section 2: the momentum budget, the eddies' form stress and their energy budget"
+              }
+            },
+            "id": "sse.ocean.round_current",
+            "inputs": [
+              {
+                "letter": "t",
+                "port": "wind_stress"
+              },
+              {
+                "letter": "U",
+                "port": "wind_speed"
+              },
+              {
+                "letter": "r",
+                "port": "water_density"
+              },
+              {
+                "letter": "W",
+                "port": "spin_rate"
+              },
+              {
+                "letter": "p",
+                "port": "latitude"
+              },
+              {
+                "letter": "b",
+                "port": "beta"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "D",
+                "port": "surface_warmth"
+              },
+              {
+                "letter": "H",
+                "port": "sea_depth"
+              },
+              {
+                "letter": "h",
+                "port": "floor_relief"
+              },
+              {
+                "letter": "K",
+                "port": "eddy_diffusivity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "V",
+                "port": "surface_speed"
+              },
+              {
+                "letter": "Q",
+                "port": "transport_per_metre"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.00017,
+                "description": "how much the liquid swells per kelvin, 1/K (sea water near 10 °C)",
+                "letter": "a",
+                "param": "expansion",
+                "range": [
+                  1e-6,
+                  0.01
+                ]
+              },
+              {
+                "default": 1e-7,
+                "description": "how fast the eddies lose their energy, 1/s (Mak and others 2018)",
+                "letter": "l",
+                "param": "eddy_fading",
+                "range": [
+                  1e-9,
+                  0.00001
+                ]
+              },
+              {
+                "default": 0.1,
+                "description": "share of the eddies' energy that hands the wind's push down (α of Marshall and others 2017)",
+                "letter": "e",
+                "param": "eddy_grip",
+                "range": [
+                  0.001,
+                  1.0
+                ]
+              },
+              {
+                "default": 0.001,
+                "description": "a flat floor's hold on the water over it, m/s (the size Marshall and others 2017 run)",
+                "letter": "q",
+                "param": "floor_friction",
+                "range": [
+                  0.00001,
+                  1.0
+                ]
+              },
+              {
+                "default": 0.18,
+                "description": "what ridges add to it, m/s times the square of their height over the depth (set from the 45.6 Sv Donohue and others 2016 measured moving with the floor's water: about 1.6 cm/s there, under a wind stress of 0.15 N/m² and ridges a fifth of the depth)",
+                "letter": "w",
+                "param": "ridge_drag",
+                "range": [
+                  0.0,
+                  10.0
+                ]
+              },
+              {
+                "default": 0.035,
+                "description": "the most the water moves over the floor's, as a share of the wind (Wu 1975)",
+                "letter": "y",
+                "param": "drift_share",
+                "range": [
+                  0.001,
+                  0.2
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "water_density",
+                "says": "water density"
+              },
+              {
+                "port": "sea_depth",
+                "says": "sea depth"
+              },
+              {
+                "port": "eddy_diffusivity",
+                "says": "eddy diffusivity"
+              }
+            ],
+            "references": [
+              "Marshall, D. P., Ambaum, M. H. P., Maddison, J. R., Munday, D. R. and Novak, L. 2017, Geophysical Research Letters 44, 286: eddy saturation and frictional control of the Antarctic Circumpolar Current; the eddies hold the shear at λN/(α|f|). doi:10.1002/2016GL071702",
+              "Johnson, G. C. and Bryden, H. L. 1989, Deep-Sea Research 36, 39: on the size of the Antarctic Circumpolar Current; eddies hand the wind's push down to the floor by carrying heat poleward. doi:10.1016/0198-0149(89)90017-4",
+              "Mak, J., Maddison, J. R., Marshall, D. P. and Munday, D. R. 2018, Journal of Physical Oceanography 48, 2363: the eddies' energy fades at 1e-7 per second in the Southern Ocean, and α is about 0.1. doi:10.1175/JPO-D-18-0017.1",
+              "Donohue, K. A., Tracey, K. L., Watts, D. R., Chidichimo, M. P. and Chereskin, T. K. 2016, Geophysical Research Letters 43, 11760: mean Antarctic Circumpolar Current transport measured in Drake Passage, 45.6 Sv of it moving with the floor's water. doi:10.1002/2016GL070319",
+              "Munk, W. H. and Palmén, E. 1951, Tellus 3, 53: note on the dynamics of the Antarctic Circumpolar Current; the wind's push is taken up at the floor, mostly by ridges across the current. doi:10.3402/tellusa.v3i1.8609",
+              "Wu, J. 1975, Journal of Fluid Mechanics 68, 49: wind-induced drift currents; the surface drifts at about 3.5% of the wind. doi:10.1017/S0022112075000687"
+            ],
+            "shown": "u = τ/(ρ r) + H·min(τN²/(ρf²K), λN/(α|f|)), r = r₀ + r₁(h/H)²",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "H": 4000.0,
+                  "Q": 160.0,
+                  "V": 0.06,
+                  "p": -0.994838,
+                  "q": -0.5517392795478638,
+                  "z": 2000.0
+                },
+                {
+                  "H": 20000.0,
+                  "Q": 1200.0,
+                  "V": 0.1,
+                  "p": 0.785398,
+                  "q": 0.7672287295927298,
+                  "z": 19000.0
+                },
+                {
+                  "H": 4000.0,
+                  "Q": 160.0,
+                  "V": 0.06,
+                  "p": -0.9,
+                  "q": -1.0289613444504138,
+                  "z": 5000.0
+                }
+              ],
+              "explain": {
+                "curious": "A ridge on the sea floor turns a current toward the equator, and a deep basin lets it swing back toward the pole. In a very deep ocean the ridges are too far down to matter.",
+                "science": "Water keeps its spin per depth, f/F, as it goes. F is the depth the flow really fills: its speed over depth, summed, against the surface's. The flow is slower at depth, so F changes less than the depth does, and the current turns less than f/H alone would have it. The speed falls evenly from V at the surface to the floor's 2Q/H − V."
+              },
+              "formula": "s = max(1 / 32 / 32, 2 - 2 * Q / (V * H))\nZ = min(z, H / s)\nF = Z - s * Z * Z / (2 * H)\nG = H - s * H / 2\nq = asin(clamp(sin(p) * F / G, -1, 1))",
+              "inputs": {
+                "H": {
+                  "kind": "ocean.sea_depth",
+                  "name": "mean depth of the sea along it",
+                  "unit": "m"
+                },
+                "Q": {
+                  "kind": "ocean.interior_transport_per_metre",
+                  "name": "water it carries for each metre from south to north",
+                  "unit": "m2 s-1"
+                },
+                "V": {
+                  "kind": "ocean.surface_current",
+                  "name": "speed of its surface water, eastward positive",
+                  "unit": "m s-1"
+                },
+                "p": {
+                  "kind": "ocean.latitude_angle",
+                  "name": "the current's own latitude, radians",
+                  "unit": "1"
+                },
+                "z": {
+                  "kind": "ocean.sea_depth",
+                  "name": "depth of the sea here",
+                  "unit": "m"
+                }
+              },
+              "name": "Where the sea floor turns a current that runs round its world",
+              "outputs": {
+                "q": {
+                  "kind": "ocean.latitude_angle",
+                  "name": "the latitude it runs at here, radians",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1357/002224002762341230",
+                "text": "Killworth, P. D. and Hughes, C. W. 2002, Journal of Marine Research 60, 19",
+                "where": "the characteristic function of f and depth along which the current runs"
+              }
+            },
+            "id": "sse.ocean.round_steering",
+            "inputs": [
+              {
+                "letter": "p",
+                "port": "latitude"
+              },
+              {
+                "letter": "V",
+                "port": "surface_speed"
+              },
+              {
+                "letter": "Q",
+                "port": "transport_per_metre"
+              },
+              {
+                "letter": "H",
+                "port": "mean_depth"
+              },
+              {
+                "letter": "z",
+                "port": "sea_depth"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "q",
+                "port": "steered_latitude"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "mean_depth",
+                "says": "mean depth"
+              }
+            ],
+            "references": [
+              "Killworth, P. D. and Hughes, C. W. 2002, Journal of Marine Research 60, 19: the Antarctic Circumpolar Current as a free equivalent-barotropic jet. doi:10.1357/002224002762341230",
+              "Krupitsky, A., Kamenkovich, V. M., Naik, N. and Cane, M. A. 1996, Journal of Physical Oceanography 26, 1803: a linear equivalent barotropic model of the Antarctic Circumpolar Current with realistic coastlines and bottom topography. doi:10.1175/1520-0485(1996)026<1803:ALEBMO>2.0.CO;2"
+            ],
+            "shown": "f / F(z) stays the same along the current, F = ∫ u dz / u_surface",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.ocean",
@@ -27269,27 +28057,38 @@
             "equation": {
               "examples": [
                 {
-                  "L": 2160000.0,
+                  "E": 648000.0,
+                  "K": 0.0,
+                  "Wt": 0.0,
                   "tau": 216000.0,
-                  "u": 10.0
+                  "u": 3.0
                 },
                 {
-                  "L": 1080000.0,
-                  "tau": 216000.0,
-                  "u": -5.0
-                },
-                {
-                  "L": 0.0,
+                  "E": 623538.2907247959,
+                  "K": 1800000.0,
+                  "Wt": 623538.2907247959,
                   "tau": 216000.0,
                   "u": 0.0
+                },
+                {
+                  "E": 284863.6250920512,
+                  "K": 1800000.0,
+                  "Wt": 1364863.6250920512,
+                  "tau": 216000.0,
+                  "u": -5.0
                 }
               ],
               "explain": {
-                "curious": "Air coming off the sea keeps the sea's mild temperature for a while after it crosses the coast, and air coming off a frozen continent keeps its cold out over the sea. That is why west coasts in the westerlies are mild and east coasts are bitter.",
-                "science": "Air carried by the band's prevailing wind relaxes to the ground beneath with one e-folding time; the share of a place's air that has come over land weights the climate's land and sea temperatures there. One time for every world."
+                "curious": "Air coming off the sea keeps the sea's mild temperature for a while after it crosses the coast, and air coming off a frozen continent keeps its cold out over the sea. The wind carries it one way, and storms stir it both ways, so no place is out of the sea's reach only because its winds are light.",
+                "science": "The share c of the air that has come over land obeys u ∂c/∂x − K ∇²c = (ground − c) / τ. Past a coast it fades exponentially, over the longer length downwind and the shorter one upwind. Their product is K τ and their difference u τ. With no stirring the first is |u| τ and the second nothing. One time τ for every world."
               },
-              "formula": "L = abs(u) * tau",
+              "formula": "r = sqrt(u ^ 2 + 4 * K / tau)\nE = tau * (r + u) / 2\nWt = tau * (r - u) / 2",
               "inputs": {
+                "K": {
+                  "kind": "climate.air_stirring",
+                  "name": "how readily storms stir the air sideways",
+                  "unit": "m2 s-1"
+                },
                 "tau": {
                   "kind": "model.air_mass_time",
                   "name": "time the ground takes to remake the air",
@@ -27297,15 +28096,20 @@
                 },
                 "u": {
                   "kind": "weather.wind_speed_10m",
-                  "name": "prevailing wind near the ground",
+                  "name": "prevailing wind near the ground, toward the east",
                   "unit": "m/s"
                 }
               },
-              "name": "How far the wind carries air before the ground below remakes it",
+              "name": "How far air is carried before the ground below remakes it",
               "outputs": {
-                "L": {
+                "E": {
                   "kind": "surface.air_mass_reach",
-                  "name": "distance downwind over which air takes on the ground's temperature",
+                  "name": "distance east of a coast over which air keeps the nature of the ground it left",
+                  "unit": "m"
+                },
+                "Wt": {
+                  "kind": "surface.air_mass_reach",
+                  "name": "the same distance west of a coast",
                   "unit": "m"
                 }
               },
@@ -27320,12 +28124,20 @@
               {
                 "letter": "u",
                 "port": "wind_speed_10m"
+              },
+              {
+                "letter": "K",
+                "port": "air_stirring"
               }
             ],
             "outputs": [
               {
-                "letter": "L",
-                "port": "air_mass_reach"
+                "letter": "E",
+                "port": "reach_east"
+              },
+              {
+                "letter": "Wt",
+                "port": "reach_west"
               }
             ],
             "params": [
@@ -27344,8 +28156,8 @@
               "McKinnon, K. A., Stine, A. and Huybers, P. 2013, Journal of Climate 26, 7852: the time air parcels have spent over land and over ocean, weighted back along their paths, explains 84% of the extratropical annual cycle's variance; an energy balance with land and ocean and an advecting atmosphere reproduces it. doi:10.1175/JCLI-D-13-00021.1",
               "Kanno, Y., Yamamoto, A. et al. 2026, Journal of Climate, Wintertime marine cold air outbreaks over the northwest Pacific: Lagrangian climatology and downstream impacts; the most pronounced air-mass transformation occurs within 2 to 3 days of the air first meeting the ocean. doi:10.1175/JCLI-D-25-0620.1"
             ],
-            "shown": "L = |u| τ",
-            "version": "1.0.0"
+            "shown": "L = τ (√(u² + 4K/τ) ± u) / 2",
+            "version": "2.0.0"
           },
           {
             "cost": "trivial",
@@ -33715,70 +34527,6 @@
               "Robinson, T. D. and Catling, D. C. 2014, Nature Geoscience 7, 12: common 0.1 bar tropopause in thick atmospheres set by pressure-dependent infrared transparency. doi:10.1038/ngeo2020"
             ],
             "shown": "p = p₀(T/T₀)^(g/RL), then e^(−z/H) above the tropopause",
-            "version": "1.0.0"
-          },
-          {
-            "cost": "trivial",
-            "equation": {
-              "examples": [
-                {
-                  "L": 500000.0,
-                  "a": 0.8187307530779818,
-                  "x": 100000.0
-                }
-              ],
-              "explain": {
-                "curious": "A sea breeze keeps a coast mild, but a thousand kilometres inland the sea is forgotten. That is why Siberia freezes and Ireland does not.",
-                "science": "The memory fades exponentially with the distance crossed."
-              },
-              "formula": "a = if L > 0 then exp(-x / L) else 0",
-              "inputs": {
-                "L": {
-                  "kind": "surface.air_reach",
-                  "name": "how far it goes before it takes on the ground beneath",
-                  "unit": "m"
-                },
-                "x": {
-                  "kind": "surface.cell_width",
-                  "name": "how far the air has gone over this ground",
-                  "unit": "m"
-                }
-              },
-              "name": "How much air remembers of where it came from",
-              "outputs": {
-                "a": {
-                  "kind": "surface.kept_share",
-                  "name": "how much of its old nature it keeps, 0 to 1",
-                  "unit": "1"
-                }
-              },
-              "source": {
-                "doi": "10.1175/JCLI-D-13-00021.1",
-                "text": "McKinnon, K. A., Stine, A. R. and Huybers, P. 2013, Journal of Climate 26, 7852: the spatial structure of the annual cycle in surface temperature",
-                "where": "air takes on the nature of the land or sea it crosses"
-              }
-            },
-            "id": "sse.surface.air_memory",
-            "inputs": [
-              {
-                "letter": "x",
-                "port": "crossed"
-              },
-              {
-                "letter": "L",
-                "port": "reach"
-              }
-            ],
-            "outputs": [
-              {
-                "letter": "a",
-                "port": "kept"
-              }
-            ],
-            "references": [
-              "McKinnon, K. A., Stine, A. R. and Huybers, P. 2013, Journal of Climate 26, 7852: the spatial structure of the annual cycle in surface temperature. doi:10.1175/JCLI-D-13-00021.1"
-            ],
-            "shown": "a = e^(−x/L)",
             "version": "1.0.0"
           },
           {
@@ -114673,6 +115421,20 @@
         "range": null
       },
       {
+        "description": "how readily storms stir the air sideways (m²/s)",
+        "dim": [
+          2,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.air_stirring",
+        "range": null
+      },
+      {
         "description": "temperature of the air (K)",
         "dim": [
           0,
@@ -115079,6 +115841,20 @@
         "range": null
       },
       {
+        "description": "width of each stretch of land round a band of latitude",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.land_width",
+        "range": null
+      },
+      {
         "description": "heat taken to boil a kilogram of the liquid (J/kg)",
         "dim": [
           2,
@@ -115331,6 +116107,20 @@
         "range": null
       },
       {
+        "description": "share of the air over a band's land that is still the sea's, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.sea_air_share",
+        "range": null
+      },
+      {
         "description": "a sea column's heat capacity (J m-2 K-1)",
         "dim": [
           0,
@@ -115356,6 +116146,20 @@
           0
         ],
         "id": "climate.sea_ice_share",
+        "range": null
+      },
+      {
+        "description": "width of each stretch of sea round a band of latitude",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.sea_width",
         "range": null
       },
       {
@@ -128301,6 +129105,20 @@
         "range": null
       },
       {
+        "description": "how far the sea floor's depth strays from its mean along a latitude circle",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ocean.floor_relief",
+        "range": null
+      },
+      {
         "description": "temperature at which the brine starts to freeze",
         "dim": [
           0,
@@ -128606,6 +129424,20 @@
           0
         ],
         "id": "ocean.sulfate_rel",
+        "range": null
+      },
+      {
+        "description": "speed of the sea's surface water, eastward positive",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ocean.surface_current",
         "range": null
       },
       {
@@ -135493,7 +136325,7 @@
         "range": null
       },
       {
-        "description": "distance the prevailing wind carries air near the ground before it takes on the temperature of the ground beneath",
+        "description": "distance air is carried past a coast before it takes on the temperature of the ground beneath",
         "dim": [
           1,
           0,
@@ -135504,20 +136336,6 @@
           0
         ],
         "id": "surface.air_mass_reach",
-        "range": null
-      },
-      {
-        "description": "how far air travels before it takes on the ground beneath",
-        "dim": [
-          1,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "id": "surface.air_reach",
         "range": null
       },
       {
@@ -135630,20 +136448,6 @@
           0
         ],
         "id": "surface.bed_thickness",
-        "range": null
-      },
-      {
-        "description": "how wide a map cell is",
-        "dim": [
-          1,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "id": "surface.cell_width",
         "range": null
       },
       {
@@ -136526,20 +137330,6 @@
           0
         ],
         "id": "surface.inertia_number",
-        "range": null
-      },
-      {
-        "description": "how much of what it carried the air still has, 0 to 1",
-        "dim": [
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "id": "surface.kept_share",
         "range": null
       },
       {

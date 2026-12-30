@@ -109,37 +109,75 @@ test("a known tower and arms come out at the size asked for, and the rails stay 
   assert.equal(launchPad({ look: "modern", rocket: stack }).moves.catch, undefined);
 });
 
-test("no two pieces of different colours have their tops in one plane, which flickers as the eye moves", () => {
-  type P = readonly (readonly [number, number])[];
-  const inside = (q: P, y: number, z: number) => {
-    let odd = false;
-    for (const [i, [y0, z0]] of q.entries()) {
-      const [y1, z1] = q[(i + 1) % q.length]!;
-      if (z0 > z !== z1 > z && y < y0 + ((z - z0) / (z1 - z0)) * (y1 - y0)) odd = !odd;
-    }
-    return odd;
-  };
-  for (const look of PAD_LOOKS) {
-    const tops = buildPieces(placeBuild(launchPad({ look, rocket: saturn }).build, palette).placed).flatMap((p) => {
-      if (!p.prism) return [];
-      const at = p.prism.head.map(([y, z]) => [p.y + y, p.z + z] as const);
-      const [ys, zs] = [at.map((a) => a[0]), at.map((a) => a[1])];
-      return [{ p, at, y: [Math.min(...ys), Math.max(...ys)] as const, z: [Math.min(...zs), Math.max(...zs)] as const }];
-    });
-    const bad = new Set<string>();
-    for (const [i, a] of tops.entries())
-      for (const b of tops.slice(i + 1)) {
-        if (Math.abs(a.p.x1 - b.p.x1) > 0.004 || a.p.tone === b.p.tone) continue;
-        const [y0, y1, z0, z1] = [Math.max(a.y[0], b.y[0]), Math.min(a.y[1], b.y[1]), Math.max(a.z[0], b.z[0]), Math.min(a.z[1], b.z[1])];
-        if (!(y1 - y0 > 0.02 && z1 - z0 > 0.02)) continue;
-        let both = 0;
-        for (let j = 0; j < 100; j++) {
-          const [y, z] = [y0 + ((j % 10) + 0.5) * 0.1 * (y1 - y0), z0 + (Math.floor(j / 10) + 0.5) * 0.1 * (z1 - z0)];
-          if (inside(a.at, y, z) && inside(b.at, y, z)) both++;
-        }
-        const m2 = (both / 100) * (y1 - y0) * (z1 - z0);
-        if (m2 > 0.5) bad.add(`${a.p.part} and ${b.p.part} at ${a.p.x1.toFixed(2)} m: ${m2.toFixed(1)} m2, ${a.p.tone} and ${b.p.tone}`);
-      }
-    assert.deepEqual([...bad], [], look);
+/** Where faces of different colours that look the same way lie in one plane over one another, m2 for each plane: a depth
+ * buffer can't tell which is in front, so they flicker as the eye moves. Every triangle of a drawn model is asked. */
+function shared(m: { positions: Float32Array; colours: Float32Array; indices: Uint32Array }): Map<string, number> {
+  type V = [number, number, number];
+  type Tri = { q: [number, number][]; d: number; tone: string; lo: [number, number]; hi: [number, number] };
+  const planes = new Map<string, Tri[]>();
+  const at = (i: number): V => [m.positions[3 * i]!, m.positions[3 * i + 1]!, m.positions[3 * i + 2]!];
+  for (let t = 0; t < m.indices.length; t += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => at(m.indices[t + k]!)) as [V, V, V];
+    const [u, v] = [b.map((x, k) => x - a[k]!), c.map((x, k) => x - a[k]!)];
+    const n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
+    const l = Math.hypot(...n);
+    if (l < 2e-3) continue;
+    // Faces square to an axis, which nearly all of a pad's are; a slanted one meets another only along a line.
+    const k = n.findIndex((x) => Math.abs(x) / l > 0.99999);
+    if (k < 0) continue;
+    const q = [a, b, c].map((p) => [p[(k + 1) % 3]!, p[(k + 2) % 3]!] as [number, number]);
+    const i = 3 * m.indices[t]!;
+    const tri = { q, d: a[k]!, tone: [0, 1, 2].map((j) => m.colours[i + j]!.toFixed(2)).join(), lo: [0, 1].map((j) => Math.min(...q.map((p) => p[j]!))) as [number, number], hi: [0, 1].map((j) => Math.max(...q.map((p) => p[j]!))) as [number, number] };
+    const key = `${n[k]! > 0 ? "+" : "-"}${"xyz"[k]}`;
+    (planes.get(key) ?? planes.set(key, []).get(key)!).push(tri);
   }
+  const area = (q: [number, number][]) => q.reduce((t, [x, y], i) => t + (x * q[(i + 1) % q.length]![1] - y * q[(i + 1) % q.length]![0]) / 2, 0);
+  const over = (a: Tri, b: Tri): number => {
+    let q = a.q;
+    const w = area(b.q) > 0 ? b.q : [...b.q].reverse();
+    for (let e = 0; e < 3 && q.length; e++) {
+      const [p, r] = [w[e]!, w[(e + 1) % 3]!];
+      const side = (z: [number, number]) => (r[0] - p[0]) * (z[1] - p[1]) - (r[1] - p[1]) * (z[0] - p[0]);
+      q = q.flatMap((z, i) => {
+        const y = q[(i + 1) % q.length]!;
+        const [s0, s1] = [side(z), side(y)];
+        const cut: [number, number][] = s0 >= 0 ? [z] : [];
+        if (s0 >= 0 !== s1 >= 0) cut.push([z[0] + ((y[0] - z[0]) * s0) / (s0 - s1), z[1] + ((y[1] - z[1]) * s0) / (s0 - s1)]);
+        return cut;
+      });
+    }
+    return q.length > 2 ? Math.abs(area(q)) : 0;
+  };
+  const found = new Map<string, number>();
+  for (const [way, list] of planes) {
+    list.sort((a, b) => a.d - b.d);
+    for (const [i, a] of list.entries())
+      for (let j = i + 1; j < list.length && list[j]!.d - a.d < 0.004; j++) {
+        const b = list[j]!;
+        if (a.tone === b.tone || a.lo[0] >= b.hi[0] || b.lo[0] >= a.hi[0] || a.lo[1] >= b.hi[1] || b.lo[1] >= a.hi[1]) continue;
+        const m2 = over(a, b);
+        if (m2 > 0) found.set(`${way} at ${a.d.toFixed(2)}`, (found.get(`${way} at ${a.d.toFixed(2)}`) ?? 0) + m2);
+      }
+  }
+  return new Map([...found].filter(([, m2]) => m2 > 0.02));
+}
+
+test("no two faces of different colours lie in one plane, which flickers as the eye moves", () => {
+  const asked = new Set<string>();
+  for (const look of PAD_LOOKS) {
+    const { build } = launchPad({ look, rocket: saturn });
+    // Each part at its size on this pad. What it stands on hides its underside, but not that of what hangs in the air.
+    for (const { key, part, length_m, radius_m, paint, ...rest } of build.parts) {
+      if (!part.startsWith("launch-")) continue;
+      asked.add(part);
+      const span_m = (rest as { span_m?: number }).span_m;
+      const m = builtModel({ ...build, parts: [{ key, part, length_m, radius_m, paint, ...(span_m ? { span_m } : {}) }] } as typeof build, palette)!;
+      const hangs = ["launch-arm", "launch-catcher", "launch-carriage", "launch-crane"].includes(part);
+      assert.deepEqual([...shared(m)].filter(([k]) => hangs || k !== "-x at 0.00"), [], `${look}: ${key}`);
+    }
+    // And one part against another. A ball's legs end inside it, so the tanks are left out.
+    const parts = build.parts.filter((p) => !p.part.startsWith("room-"));
+    assert.deepEqual([...shared(builtModel({ ...build, parts }, palette)!)].filter(([k, m2]) => !k.startsWith("-x") && m2 > 0.1), [], look);
+  }
+  for (const part of LAUNCH) assert.ok(asked.has(part) || part === "launch-ramp", `${part} was never looked at`);
 });

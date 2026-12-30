@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| OB7-cumulus-groups: `packages/renderer/src/cloud-cover.ts` `COVER_GROUPS`, `GROUP_GAIN` | Every kind of cloud gathers in the same groups, up to several weather cells wide (some 200 km a cell on an Earth) | One law of sizes fits all cloud taken together (Wood and Field 2011) | Fair-weather cumulus are small puffs spread over the whole area, as wide as the stirred air under them is deep: the pattern's sizes taken from the kind of cloud. A fifth of cumulus often shows as open sky now | known gap, 29 Dec 2026 |
