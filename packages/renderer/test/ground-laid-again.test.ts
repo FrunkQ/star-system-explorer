@@ -33,7 +33,7 @@ function ground(rise_m: number, share_pm: number): GroundClipmap {
   return new GroundClipmap({ seed: seedOf("sol/mars"), tiles, character, level: LEVEL, samples: S, spacing_m: SPACING, radius_m: R, site: SITE, n: 63, levels: 6, beyond: () => ({ z: 0, cover: 0, material: 0, albedo: 0.15 }), detail: { roughness_m: 0 } });
 }
 
-const light: GroundLight = { lit: (alb) => alb, seen: (c) => c, ink: vec3(1), wireShows: () => float(1), lineAt: () => vec4(0), faces: { flat: () => vec4(1), "flat-lit": () => vec4(1) } };
+const light: GroundLight = { lit: (alb) => alb, seen: (c) => c, ink: vec3(1), wireShows: () => float(1), lineAt: () => vec4(0), lineDepth: () => float(0), faces: { flat: () => vec4(1), "flat-lit": () => vec4(1) } };
 const make = () => createGroundGpu(63, 6, light, { ...GROUND_MARCH.high, rocks: 300 }, 1, createRelief(1, false), createFarLand());
 
 /** Draw `c` until nothing more is on its way. */

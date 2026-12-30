@@ -177,6 +177,11 @@ test's site: 78 rock and plant shaders written before, 8 after, and the picture 
 the ground is laid again with the same plants. Not to be undone by adding attributes: three.js shares a shader between
 instanced meshes only while theirs and the matrices need no more than 8 vertex buffers.
 
+Measured after on the PC (30 Dec, Chrome's WebGPU, Quality kept at Full, two runs of each build): the longest pause was
+2.9 and 2.4 s before, 1.1 and 0.8 s after. Moon rocks match in place, shape, colour and light (to the pixel in WebGL2 at
+midday), trees and grass look the same at dusk; plants in daylight were not compared. A pit far off is there all the way
+down in the last 20 s, and nothing appears or jumps after landing.
+
 **The ship picture on a ship's card was left as it is.** Each opening makes a canvas and builds 15 programs. Most of
 their cost is writing the shaders' text, and that would not be saved by keeping the canvas: a ship's painted materials
 are made for each showing. What would be saved is WebGL2's wait for the link check, about 0.15 s an opening, and nothing
