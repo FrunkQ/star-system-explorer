@@ -60,6 +60,11 @@
 - Seen through cloud the flame was a dark streak: it hid all behind it, the cloud in front too. It hides as much as is seen
   of it (`seen` in the paint). The picture fell from 4K to 1080p in stills taken with the picture's time running: the film
   script now holds it for every picture, and on a card stops at once if a picture is not the size asked for.
+- The fourth was stopped too (30 Dec 2026): the orbit view's cloud picture is laid some way into the landing and closed the
+  open sky. That picture's pattern is placed by the world's name alone (`coverOffsets(seed)`), so its banks lie over the same
+  ground every day, and one lies over the Cape on every day with cloud. Not mended here: it is every world's picture from
+  orbit. `data-cloud-from` says `laying` while the picture is read, and a film may ask for the site's own sky (`sse-film-sky`),
+  as this one does.
 
 ## Not done
 

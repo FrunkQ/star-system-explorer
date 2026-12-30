@@ -119,6 +119,10 @@ test("a dry place in a part-covered sky stands under cloud on as many days as it
   assert.deepEqual(on(12), on(12, {}, 28.61), "and the same a street away");
   const wet = on(12, { falls: rain });
   assert.equal(wet.from, undefined, "rain falls from the cloud over it");
+  // The same where the orbit view's picture gives the share round the site.
+  const patch: CloudPatch = { n: 4, reach_m: 2e6, data: Float32Array.from({ length: 32 }, (_, k) => (k % 2 ? 12 : 0.35)) };
+  const laid = Array.from({ length: 600 }, (_, day) => cloudOverhead(groundWeather({ ...place({ clouds: [cloud] }), lat_deg: 28.6, lon_deg: -80.6, day }, 0, patch)));
+  assert.ok(Math.abs(laid.reduce((a, b) => a + b, 0) / laid.length - 0.35) < 0.04 && laid.filter((c) => c < 0.1).length > 50, "under a picture too");
   // The light on the ground is read where the cloud is drawn.
   const [per, w] = [1 / (14 * 1530), on(12)];
   const [du, dv] = deckDrift(w.wind, 0, per, w.from);

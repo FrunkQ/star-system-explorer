@@ -116,7 +116,7 @@ export function groundWeather(p: PlaceWeather | null, site_z: number, patch: Clo
   if (!deck) return null;
   // The bearing is where the wind comes from, clockwise from north.
   const to = ((n.wind_from_deg + 180) * Math.PI) / 180;
-  return { deck, falls, wind: [n.wind_m_s * Math.sin(to), n.wind_m_s * Math.cos(to)], ...(patch || falls ? {} : { from: standsAt(p) }) };
+  return { deck, falls, wind: [n.wind_m_s * Math.sin(to), n.wind_m_s * Math.cos(to)], ...(falls ? {} : { from: standsAt(p) }) };
 }
 /**
  * A place in a half-covered sky stands under a bank on one day and under a gap on another, as often as the share says.
@@ -431,8 +431,13 @@ export function cloudOverhead(w: GroundWeather | null): number {
   const d = w?.deck;
   if (!d) return 0;
   if (!d.patch && !w!.from) return d.cover;
-  const [per, { from: clear, to: full }] = [deckRepeats(d), lumpEdge(d.cover)];
-  const at = (x: number, y: number) => (d.patch ? patchAt(d.patch, x, y)[0] : smooth(clear, full, deckAt(x * per + w!.from![0], y * per + w!.from![1])));
+  const per = deckRepeats(d);
+  const at = (x: number, y: number) => {
+    const share = d.patch ? patchAt(d.patch, x, y)[0] : d.cover;
+    if (!w!.from) return share;
+    const { from, to } = lumpEdge(share);
+    return smooth(from, to, deckAt(x * per + w!.from[0], y * per + w!.from[1]));
+  };
   const [rings, looks] = [12, 16];
   let sum = 0;
   for (let i = 0; i < rings; i++) {

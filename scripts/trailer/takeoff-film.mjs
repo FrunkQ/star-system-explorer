@@ -4,11 +4,12 @@
 // test gate. Films go to project files, never the repo.
 //
 //   node scripts/trailer/takeoff-film.mjs --out DIR [--takes film,pad,track] [--stills 0.02,0.1,0.3] [--fps 60] [--every 1]
-//        [--width 1920] [--height 1080] [--scale 2] [--rocket "Saturn V with"] [--pad apollo] [--hour 17] [--from-day 0] [--days 20] [--overhead 20] [--site LAT,LON]
+//        [--width 1920] [--height 1080] [--scale 2] [--rocket "Saturn V with"] [--pad apollo] [--hour 17] [--from-day 0] [--days 20] [--overhead 20] [--sky site|orbit] [--site LAT,LON]
 //        [--from-u 0] [--to-u 1] [--quality full] [--gpu --channel chrome] [--base URL] [--ffmpeg PATH] [--keep] [--no-encode]
 //
 // Goes on day by day from the first one at --hour (campaign clock) until it is dry with cloud over at most --overhead
-// percent of the sky above the pad, --days at most. `--stills` holds the film at each moment and takes one picture there, before any take; with no --takes, only those.
+// percent of the sky above the pad, --days at most. The sky is
+// the site's own weather's; --sky orbit lays the banks the world was drawn with from orbit. `--stills` holds the film at each moment and takes one picture there, before any take; with no --takes, only those.
 // `--no-encode` keeps the pictures in DIR/<take>/ and makes no video, so a graphics card is not held while one is made.
 // Writes DIR/<take>.mp4, DIR/<take>.json (each picture's `data-film-now`), DIR/still-<u>.jpg and DIR/report.json, which
 // says how many points the 3D was drawn at (`drawn`): 3840x2160 at the sizes above. One page, closed at the end.
@@ -73,6 +74,12 @@ try {
     const of = (r) => (r.exec(text)?.[1] ?? "").replace(/\s+/g, " ").slice(0, 80);
     return { date: of(/(\d+ \w+ \d{4}, \d\d:\d\d)/), falling: of(/Falling\s+([^\n]+)/), cloud: of(/Cloud\s+([^\n]+)/), over: of(/Overhead\s+([^\n]+)/) };
   };
+  /** The cloud map from orbit is laid well after the rest, and changes the sky: no sky is judged or filmed before it. */
+  const skyLaid = async () => {
+    // The day's weather is asked for first, and only then the map.
+    await page.waitForTimeout(1500);
+    await page.waitForFunction(() => document.querySelector("[data-surface]")?.getAttribute("data-cloud-from") !== "laying", null, { timeout: 180000 });
+  };
   const later = async (h) => {
     const unit = page.locator("select").filter({ hasText: "hour" }).last();
     await unit.selectOption({ label: (await unit.locator("option").allInnerTexts()).find((x) => /^hour/.test(x)) });
@@ -88,15 +95,16 @@ try {
   if (at0) await later(((((hour - Number(at0[1])) % 24) + 24) % 24 || 24) + 24 * n("--from-day", 0));
   /** Goes on day by day until it is dry, and `clear` too. */
   let day = 0;
-  const till = async (clear = () => true) => {
+  const till = async (clear) => {
     for (; ; day++) {
-      const s = await says();
+      let s = await says();
       // Drizzle too thin to see is dry: under a fiftieth of a millimetre a day.
       const mm = /([\d.]+)(?: × 10\S*)? (mm|m) a day/.exec(s.falling);
       const dry = !mm || mm[0].includes("×") || (mm[2] === "mm" && Number(mm[1]) < 0.02);
+      if (dry && clear) await skyLaid(), (s = await says());
       log("day", day, s.date, "| falling", s.falling, "| cloud", s.cloud, "| overhead", s.over);
       report.day = s;
-      if (day >= days || (dry && clear(s))) return;
+      if (day >= days || (dry && (!clear || clear(s)))) return;
       await later(24);
     }
   };
@@ -108,6 +116,8 @@ try {
   await page.waitForSelector(`${S}[data-phase='down']`, { timeout: 60000 });
   await view(page, "View style", "True", page.locator(S));
   // The cloud over the pad itself, which only True draws and says: the film looks up through it and down on it.
+  // The orbit view's picture has a bank over the Cape on every day with cloud (its pattern stays where it is on a world).
+  if (arg("--sky", "site") === "site") await page.locator(S).evaluate((e) => e.dispatchEvent(new CustomEvent("sse-film-sky", { detail: "site" })));
   await settled();
   await till((s) => !s.over || s.over.startsWith("open") || Number(/(\d+)/.exec(s.over)?.[1] ?? 100) <= n("--overhead", 20));
   // Pressed on the page itself: a forest keeps a slow machine too busy for a mouse's press to be answered in time.
@@ -159,6 +169,7 @@ try {
     await page.evaluate(() => globalThis.ssePictureTime.release());
     await settled();
     if ((await page.locator(S).getAttribute("data-rocket")) !== "leaving") await press("[data-rocket-launch]");
+    await skyLaid();
     await page.waitForSelector(`${S}[data-rocket='leaving']`, { state: "attached", timeout: 60000 });
     await press(`[data-takeoff-view="${camera}"]`);
   };
@@ -167,6 +178,7 @@ try {
   await hold();
   log("before", JSON.stringify(await picture(join(out, "still-stands.jpg"))));
   if (stills.length) {
+    let sky;
     await launch("film");
     await put("[data-takeoff-pace]", 0);
     for (const u of stills) {
@@ -176,7 +188,7 @@ try {
       await hold();
       const s = await picture(join(out, `still-${u}.jpg`));
       await page.evaluate(() => globalThis.ssePictureTime.release());
-      log("still", u, s.shot, `${s.t_s?.toFixed(1)} s`, `${Math.round(s.altitude_m ?? -1)} m`, s.canvas, s.quality);
+      log("still", u, sky ??= await page.locator(S).getAttribute("data-cloud-from"), s.shot, `${s.t_s?.toFixed(1)} s`, `${Math.round(s.altitude_m ?? -1)} m`, s.canvas, s.quality);
     }
   }
   for (const take of takes) {
