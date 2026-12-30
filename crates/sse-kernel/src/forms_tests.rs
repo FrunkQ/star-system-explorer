@@ -650,6 +650,25 @@ fn a_shell_darkens_what_is_beyond_it_and_warms_what_is_inside() {
     );
 }
 
+/// A world left with no light at all is still read, life and air and ground:
+/// a ringworld left open in True stopped the kernel there (30 Dec 2026).
+#[test]
+fn worlds_in_the_dark_are_still_read() {
+    for (form, names) in [
+        (json!({"type":"ringworld"}), ["Earth", "Mars", "Titan"]),
+        (json!({"type":"dyson-sphere"}), ["Mars", "Titan", "Triton"]),
+    ] {
+        let mut k = open_sol(&[]);
+        let sun = world(&mut k, "Sun");
+        put(&mut k, &sun, "The Dark", &form);
+        for name in names {
+            let at = world(&mut k, name);
+            let r = send(&mut k, json!({"op":"life_view","body":at}));
+            assert_eq!(r["type"], "life_viewed", "{form} {name}: {r}");
+        }
+    }
+}
+
 #[test]
 fn letting_go_of_an_elevator_does_what_the_sums_say() {
     let mut k = open_sol(&[]);
