@@ -315,7 +315,7 @@ test("an orbit reads as the host seen from it, in the host's radii, and as light
 
 test("typing back through a seen-from reading sets the length that gives it", () => {
   const radius = { field: "radius_earth", value: 0.2724, unit: "R⊕", source: "derived" };
-  const R = constant("R_earth_equatorial");
+  const R = constant("R_earth_mean");
   const back = (t: string, unit: string) => {
     const r = readFact(radius, t, unit, EARTH_FROM_MOON);
     assert.ok(r?.ok, t);
@@ -350,7 +350,7 @@ test("a scene subject's host for the seen-from readings", () => {
   };
   const hasp = hostView(scene, scene.subjects[2]!)!;
   assert.equal(hasp.name, "Tarn");
-  assert.ok(Math.abs(hasp.radius_m! - 0.95 * constant("R_earth_equatorial")) < 1);
+  assert.ok(Math.abs(hasp.radius_m! - 0.95 * constant("R_earth_mean")) < 1);
   assert.equal(hasp.e, 0.003);
   const tarn = hostView(scene, scene.subjects[1]!)!;
   assert.equal(tarn.name, "Kestrel");
@@ -359,4 +359,35 @@ test("a scene subject's host for the seen-from readings", () => {
   // A pericentre is one distance: its host is given no eccentricity.
   const peri = sayFact({ field: "peri_au", value: 0.9833, unit: "AU" }, "planet", { choices: { "length|planet.orbit": "host_sky" }, host: SUN_FROM_EARTH });
   assert.equal(peri?.text, "Sun 32.5′ wide");
+});
+
+test("a size typed in kilometres is kept as typed, in the radii a scene counts in (ED16)", () => {
+  const radius = { field: "radius_earth", value: 0.53, unit: "R⊕", source: "derived" };
+  const r = readFact(radius, "9000 km", "km");
+  assert.ok(r?.ok);
+  // The write scales by Earth's mean radius (intent.ts), so reading must divide by the same one.
+  assert.ok(Math.abs((r.ok ? r.value : NaN) * constant("R_earth_mean") - 9000e3) < 1);
+});
+
+test("a decimal comma is a decimal, a thousands comma is not (ED16)", () => {
+  const mass = { field: "mass_earth", value: 0.1, unit: "M⊕", source: "derived" };
+  const read = (t: string) => {
+    const r = readFact(mass, t);
+    return r?.ok ? r.value : NaN;
+  };
+  assert.ok(Math.abs(read("0,63") - 0.63) < 1e-9);
+  assert.ok(Math.abs(read("1,250") - 1250) < 1e-6);
+  assert.ok(Math.abs(read("1,250,000") - 1.25e6) < 1e-3);
+});
+
+test("a figure a person typed shows every digit they gave; a computed one still shows three (ED16)", () => {
+  const size = (km: number, source: string) => {
+    const value = Number(((km * 1000) / constant("R_earth_mean")).toPrecision(12));
+    return sayFact({ field: "radius_earth", value, unit: "R⊕", display: `${Number(value.toPrecision(3))} R⊕`, source }, "planet", {})!.text;
+  };
+  assert.equal(size(9000, "authored"), "9,000 km");
+  assert.equal(size(5123, "authored"), "5,123 km");
+  assert.equal(size(6051.84, "authored"), "6,051.84 km");
+  assert.equal(size(5123, "resolved"), "5,120 km");
+  assert.equal(sayFact({ field: "mass_earth", value: 0.6342, unit: "M⊕", display: "0.634 M⊕", source: "authored" }, "planet", {})!.text, "0.6342 M⊕");
 });

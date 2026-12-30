@@ -301,7 +301,14 @@ const AIR_WORDS: Readonly<Record<string, string>> = { chromophore: "coloured haz
 /** Near enough to hear and to matter, km. */
 const NEAR_KM = 10;
 
-function nowLines(p: PlaceWeather): WeatherLine[] {
+/** What a share of cloud over one place looks like from under it. */
+function overheadWords(over: number): string {
+  if (over < 0.05) return "open sky";
+  if (over > 0.95) return "covered";
+  return `about ${share(Math.max(0.1, Math.min(0.9, Math.round(over * 10) / 10)))} cloud`;
+}
+
+function nowLines(p: PlaceWeather, over: number | null): WeatherLine[] {
   const n = p.now;
   const air = n.pressure_bar > 0;
   const out: WeatherLine[] = [
@@ -315,8 +322,10 @@ function nowLines(p: PlaceWeather): WeatherLine[] {
   if (!n.clouds.length) out.push({ id: "cloud", label: "Cloud", says: "clear sky" });
   for (const [i, c] of n.clouds.entries()) {
     const deck = `${c.base_m > 1 ? length(c.base_m) : "the ground"} to ${length(c.top_m)} up`;
-    out.push({ id: `cloud-${i}`, label: i ? "" : "Cloud", says: `${CLOUD_WORDS[c.kind] ?? upper(c.kind.replace(/-/g, " "))} over ${share(c.cover)} of the sky, from ${deck}`, more: `Made of ${c.of}.` });
+    out.push({ id: `cloud-${i}`, label: i ? "" : "Cloud", says: `${CLOUD_WORDS[c.kind] ?? upper(c.kind.replace(/-/g, " "))} over ${share(c.cover)} of the area, from ${deck}`, more: `Made of ${c.of}. The share is the average over the wide area round here; one place in it may stand under a gap or under a bank.` });
   }
+  // The sky as drawn over this very place, where a picture of it is laid.
+  if (over !== null && (n.clouds.length || over >= 0.05)) out.push({ id: "overhead", label: "Overhead", says: overheadWords(over), more: "The cloud over this very place now, as the picture draws it. Thin cloud high over thicker cloud is not counted." });
   const air_of = new Map<string, number>();
   for (const a of n.in_the_air) {
     const k = AIR_WORDS[a.kind] ?? a.kind.replace(/-/g, " ");
@@ -483,8 +492,8 @@ function starStormLines(p: PlaceWeather, a: AirlessHere): { coming: WeatherWords
   return { coming, calm: `No storm from the star in the next ${wait(ahead)}${next ? `; the next arrives in ${wait(next.in_days)}` : " or the year after"}.` };
 }
 
-/** The card's words for a place. `hour`: the local hour in view, 0 to 24, where the screen has one (bare ground's heat follows it). */
-export function weatherWords(p: PlaceWeather, hour: number | null = null): WeatherWords {
+/** The card's words for a place. `hour`: the local hour in view, 0 to 24, where the screen has one (bare ground's heat follows it). `over`: the share of the sky over the place that the cloud drawn hides, where one is drawn. */
+export function weatherWords(p: PlaceWeather, hour: number | null = null, over: number | null = null): WeatherWords {
   const outside = outsideWords(p.outside, hour);
   const a = p.airless;
   if (a?.ground_k?.length) {
@@ -492,7 +501,7 @@ export function weatherWords(p: PlaceWeather, hour: number | null = null): Weath
     const year = h && h[1] - h[0] >= 1 ? [{ id: "hottest", label: "Hottest hour", says: `${warmth(h[0])} to ${warmth(h[1])}`, now: false }] : null;
     return { title: "Star weather", now: bareLines(p, a, hour), sea: [], outside, ...starStormLines(p, a), year };
   }
-  return { title: "Weather", now: nowLines(p), sea: seaLines(p), outside, coming: comingLines(p), calm: `No storm in the next ${waitWords(p.ahead_days ?? 0, p.solar_day_days)}.`, year: yearLines(p) };
+  return { title: "Weather", now: nowLines(p, over), sea: seaLines(p), outside, coming: comingLines(p), calm: `No storm in the next ${waitWords(p.ahead_days ?? 0, p.solar_day_days)}.`, year: yearLines(p) };
 }
 
 /**

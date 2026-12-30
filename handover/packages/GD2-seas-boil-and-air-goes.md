@@ -109,7 +109,10 @@ the camera's 24 looks met:
   out over the last half metre (fudge register, GD2-shoal).
 - The app gave up glare and pixels when frames were slow, in the middle of a film. Main's `TrueRun.filmed` cures that for a
   film that holds the picture's time; `ground-ages.mjs` does not hold it yet (its film was shot on a branch of its own).
-Seen only on the cloud's software GPU at 800 by 450; the film on the RTX 4070 is the check at full size.
+- On the RTX 4070 at 4K the light held (1% at both), and one hop was left at 104 to 105: the sea's sheet ended with the
+  cell its last wet sample touched, though the drawn ground, smoothed, still lay under the water there; and the bed took
+  the open ground's brightness without its colour. The sheet now runs one cell further under ground that stands above it
+  (never over dry ground below it, `wetOnly`, `seenAt`), and the bed takes the mean colour too (`openGround`).
 
 **What the next package needs.** One kernel answer to "this world at this date" (Alex, 21:26: "yes to all", question 5): the
 accounts' sea, air, gases and warmth, which today only `read_living_cover` gives, read by the card, the globe, the climate

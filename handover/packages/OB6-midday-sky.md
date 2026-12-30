@@ -21,6 +21,15 @@ had a very dark navy sky over dim ground.
 - **`viewLooks`**: a box of the meter's grid that the horizon crosses is read in its two parts. Whole rows flipped from ground to sky at once,
   which showed in a glide as steps in brightness: 15 to 27% in the test's tilt over dark land, now 1%.
 
+## Seen on the RTX 4070, 29 Dec
+
+- Kennedy and Starbase at noon: about twice as bright, detail in the shade, nothing burnt out.
+- **A dark band across the sea**, 6 to 9 km off, from 500 m over Kennedy. The baked ground at full quality reaches past the near ground's square and
+  draws the sea's bare floor over the coarser ring's water, so no water showed between the two. The gap was there before; the dark pictures hid it.
+  `nearSea` (GD2) now carries the water that far; it is asked for the baked ground's reach with the walker at the edge of the ground that can be
+  walked. The lowest tier's baked ground ends inside the near ground, so a software-drawn page never shows the band: force `clipmapTier` to "ultra"
+  to see it there.
+
 ## Left
 
 - From space the air's own shell still takes a black ground.

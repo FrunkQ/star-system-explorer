@@ -207,6 +207,34 @@ pub struct Galaxy {
     /// the matter ledger reads it, the wire does not carry it.
     #[serde(default, skip_serializing)]
     pub ejected_now: f64,
+    /// AM6: a companion's life after it fell in: what its orbit took (not sent).
+    #[serde(skip)]
+    pub caught: Option<Caught>,
+}
+
+/// A companion from the step it fell in, on what it held then, hot gas and
+/// all, and nothing more. What it loses is the bigger galaxy's.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Caught {
+    /// As it fell in.
+    pub fell: GalaxyState,
+    /// Gas lost, step by step: the date, solar masses, its metals', and how
+    /// much of it was cold.
+    pub lost: Vec<[f64; 4]>,
+    /// Where in its disc the orbit took it from.
+    pub taken: Vec<crate::landing::Taken>,
+    /// When it stopped making stars.
+    pub stopped: Option<f64>,
+    /// Metals in the hot gas it still has, solar masses.
+    pub hot_metals: f64,
+}
+
+/// How a companion is caught: the date, and what follows its orbit from there,
+/// given the galaxy it was, to say what its gas goes through and when its
+/// story ends.
+pub(crate) struct Catch<'a> {
+    pub at: f64,
+    pub follow: &'a mut dyn FnMut(&GalaxyState) -> (Vec<crate::infall::Push>, f64),
 }
 
 /// a(t) on the galaxy's grid, by stepping the cosmology's time integral in log a.
@@ -415,7 +443,9 @@ impl Line {
             let mh = halo.mass_at(z);
             let z1 = 1.0 / a1 - 1.0;
             let mh1 = halo.mass_at(z1);
-            let (r_vir, v_c) = p.virial(c, mh, a);
+            // A caught halo keeps the shape it had, whatever the sky does.
+            let shut = (halo.supply.caught_z).map_or(f64::INFINITY, |z| 1.0 / (1.0 + z));
+            let (r_vir, v_c) = p.virial(c, mh, a.min(shut));
             Step {
                 t,
                 z,
@@ -423,8 +453,8 @@ impl Line {
                 dmh: (mh1 - mh).max(0.0),
                 r_vir,
                 v_c,
-                c200: crate::infall::concentration_dm14(mh, z.max(0.0), c.h),
-                end: [z1, mh1, p.virial(c, mh1, a1).1],
+                c200: crate::infall::concentration_dm14(mh, z.max(1.0 / shut - 1.0).max(0.0), c.h),
+                end: [z1, mh1, p.virial(c, mh1, a1.min(shut)).1],
             }
         };
         let steps: Vec<Step> = (0..n).map(step).collect();
@@ -464,6 +494,7 @@ pub(crate) struct Grown {
     ring_unit: f64,
     arm_discs: Vec<(GalaxyState, Option<f64>)>,
     assembled: Option<crate::feed::Assembled>,
+    caught: Option<Caught>,
 }
 
 /// As `evolve_with`; with a feed (GH3), the tree's arrivals replace G3's
@@ -478,7 +509,28 @@ pub fn evolve_feeding(
 ) -> Galaxy {
     let laws = crate::landing::Laws::held();
     let line = Line::new(c, p, halo, &laws);
-    let g = grow(c, p, halo, (&line, &laws), edits, feed, turns);
+    let g = grow(c, p, halo, (&line, &laws), edits, feed, turns, None);
+    dressed(c, p, halo, &laws, &line, g)
+}
+
+/// A companion's galaxy: it grows on its own until it is caught, and lives on
+/// what it held from there to the end of its story.
+pub(crate) fn evolve_caught(c: &Cosmology, p: &GalaxyParams, halo: &Halo, catch: Catch) -> Galaxy {
+    let laws = crate::landing::Laws::held();
+    let line = Line::new(c, p, halo, &laws);
+    let g = grow(c, p, halo, (&line, &laws), &[], None, None, Some(catch));
+    dressed(c, p, halo, &laws, &line, g)
+}
+
+/// A grown galaxy with its look and its rotation.
+fn dressed(
+    c: &Cosmology,
+    p: &GalaxyParams,
+    halo: &Halo,
+    laws: &crate::landing::Laws,
+    line: &Line,
+    g: Grown,
+) -> Galaxy {
     let now_state = g.now;
     let disc_mass = (now_state.stars - now_state.bulge) + now_state.gas;
     // The rotation curve now (DM4), and its peak for the bar test.
@@ -518,10 +570,12 @@ pub fn evolve_feeding(
         ))),
         assembled: g.assembled,
         ejected_now: g.outside,
+        caught: g.caught,
     }
 }
 
 /// A galaxy's life, step by step, on its halo's `line`.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn grow(
     c: &Cosmology,
     p: &GalaxyParams,
@@ -530,6 +584,7 @@ pub(crate) fn grow(
     edits: &[Edit],
     feed: Option<(&crate::feed::ResponseParams, &[crate::feed::Arrival])>,
     turns: Option<&dyn Fn(f64) -> f64>,
+    mut catch: Option<Catch>,
 ) -> Grown {
     let (t0, dt, n) = (line.t0, line.dt, line.steps.len() as u32);
     let fb = c.p.omega_b / c.p.omega_m;
@@ -602,6 +657,14 @@ pub(crate) fn grow(
         )
     };
     let mut state = None;
+    // A companion once caught: its story, the pushes it goes through, the next
+    // of them, and its last step.
+    let mut caught: Option<Caught> = None;
+    let mut pushes: Vec<crate::infall::Push> = vec![];
+    let mut next_push = 0;
+    // How far out its hot gas goes, kpc.
+    let mut hot_reach: Option<f64> = None;
+    let mut last = n.saturating_sub(1);
     for (k, at) in (0..n).zip(&line.steps) {
         let &Step {
             t,
@@ -636,14 +699,8 @@ pub(crate) fn grow(
             }
         };
         let hot = 1.0 / (1.0 + m::pow(mh / p.hot_mass, p.hot_slope));
-        // Winds' gas falls back into the halo it left, unless a bigger one has
-        // caught that since: it is the other's now, and so is what would cool.
-        let own = if halo.supply.caught_z.is_some_and(|c| z < c) {
-            0.0
-        } else {
-            1.0
-        };
-        let back = ejected * (dt / along(&line.along.back)).min(1.0) * own;
+        // Winds' gas falls back into the halo it left.
+        let back = ejected * (dt / along(&line.along.back)).min(1.0);
         let back_metals = if ejected > 0.0 {
             ejected_metals * back / ejected
         } else {
@@ -653,9 +710,9 @@ pub(crate) fn grow(
         ejected_metals -= back_metals;
         // What the winds threw out mixes into all the hot gas, metals and
         // all, before any of it cools again.
-        let brought = feeding.as_mut().map_or(0.0, |f| f.brought(t + dt));
-        halo_gas += smooth_in + brought + back;
-        halo_metals += back_metals;
+        let brought = feeding.as_mut().map_or([0.0; 2], |f| f.brought(t + dt));
+        halo_gas += smooth_in + brought[0] + back;
+        halo_metals += brought[1] + back_metals;
         hot_gas.push(halo_gas);
         // It cools by its own light, less what the black hole keeps hot; none
         // falls on itself in a halo the sky's ultraviolet can empty.
@@ -664,7 +721,7 @@ pub(crate) fn grow(
                 p,
                 &crate::landing::Hot {
                     msun: halo_gas,
-                    reach: r_vir,
+                    reach: hot_reach.unwrap_or(r_vir),
                     speed: v_c,
                     metals: halo_metals / halo_gas.max(1.0),
                     shines,
@@ -672,7 +729,7 @@ pub(crate) fn grow(
                 },
             )
         });
-        let inflow = (cools * dt * own).min(0.9 * halo_gas);
+        let inflow = (cools * dt).min(0.9 * halo_gas);
         let share = inflow / halo_gas.max(1.0e-30);
         metals += halo_metals * share;
         halo_metals -= halo_metals * share;
@@ -711,11 +768,29 @@ pub(crate) fn grow(
         warm.turn += blown.turn;
         warm.msun += blown.msun;
         // The same winds push some of the hot gas out of the halo.
-        let driven = (formed * throws).min(0.99 * halo_gas);
+        let mut driven = (formed * throws).min(0.99 * halo_gas);
+        let from = next_push;
+        while next_push < pushes.len() && (k == last || pushes[next_push].at < t + dt) {
+            next_push += 1;
+        }
+        let by = &pushes[from..next_push];
+        if let Some(reach) = hot_reach.as_mut() {
+            // A caught galaxy's orbit strips its hot gas from outside in, and
+            // the rest stays as thick as it was.
+            let left = laws.hot_gas_left(*reach, halo_gas, v_c, dt, by);
+            *reach *= left;
+            driven += (halo_gas - driven) * (1.0 - left);
+        }
         let driven_share = driven / halo_gas.max(1.0e-30);
         halo_gas -= driven;
-        ejected += driven;
-        ejected_metals += halo_metals * driven_share;
+        if let Some(x) = caught.as_mut() {
+            // It never comes back: it is the bigger galaxy's hot gas now.
+            x.lost
+                .push([t + dt, driven, halo_metals * driven_share, 0.0]);
+        } else {
+            ejected += driven;
+            ejected_metals += halo_metals * driven_share;
+        }
         halo_metals *= 1.0 - driven_share;
         let part = (driven / warm.msun.max(1.0e-30)).min(0.99);
         lie.thrown_out(crate::landing::Left {
@@ -725,6 +800,19 @@ pub(crate) fn grow(
         warm.turn *= 1.0 - part;
         warm.msun *= 1.0 - part;
         winds.push([eta, driven, driven_share]);
+        if let Some(x) = caught.as_mut() {
+            let (taken, msun) = lie.pushed(v_c, k as usize, by);
+            if msun > 0.0 {
+                let with = metals * (msun / (msun + lie.total())).min(1.0);
+                metals -= with;
+                if let Some(row) = x.lost.last_mut() {
+                    row[1] += msun;
+                    row[2] += with;
+                    row[3] += msun;
+                }
+                x.taken.push(taken);
+            }
+        }
         gas = lie.total();
         stars += (1.0 - p.return_fraction) * formed;
         let lies = (moves.is_some()).then(|| lie.stars_kpc(v_c).unwrap_or(0.0) * 2.0 * v_c);
@@ -768,8 +856,6 @@ pub(crate) fn grow(
                 bulge: &mut bulge,
                 metals: &mut metals,
                 bh: &mut bh,
-                ejected: &mut ejected,
-                ejected_metals: &mut ejected_metals,
                 inflow: &mut fed_inflow,
                 agn: &mut agn,
                 moves: moves.as_mut().expect("a fed galaxy keeps its moves"),
@@ -858,9 +944,10 @@ pub(crate) fn grow(
         // mergers and bursts, so it carries the end's time, redshift and halo
         // (re-roll fault F3: it was stamped with the step's start, so an
         // event 8 Myr after a grid point showed in the state "before" it).
-        let kept = k % p.history_every == 0 || k + 1 == n;
+        let kept = k % p.history_every == 0 || k == last;
         let arms = f64::from(k + 1) * dt >= crate::arms::STEP * arm_discs.len() as f64;
-        if !kept && !arms {
+        let falls = catch.as_ref().is_some_and(|x| t + dt >= x.at || k == last);
+        if !kept && !arms && !falls {
             continue;
         }
         let disc = lie.stars_kpc(v_c1).unwrap_or(each / (2.0 * v_c1));
@@ -890,7 +977,41 @@ pub(crate) fn grow(
             let heated = feeding.as_ref().map(|f| f.out.thick_disc_msun);
             arm_discs.push((st.clone(), heated));
         }
+        if let Some(x) = caught.as_mut() {
+            x.stopped = x
+                .stopped
+                .filter(|_| quenched)
+                .or(quenched.then_some(t + dt));
+        }
+        if let Some(x) = catch.take_if(|_| falls) {
+            let ends;
+            (pushes, ends) = (x.follow)(&st);
+            last = last.min(k + m::ceil(((ends - t - dt) / dt).max(0.0)) as u32);
+            // A halo the sky's ultraviolet can empty holds on to no hot gas in
+            // another's: that joins the bigger halo's as it falls in.
+            let mut lost = vec![];
+            if line.along.shines[k as usize].is_none() && halo_gas > 0.0 {
+                lost.push([t + dt, halo_gas, halo_metals, 0.0]);
+                (halo_gas, halo_metals) = (0.0, 0.0);
+            }
+            caught = Some(Caught {
+                fell: st.clone(),
+                lost,
+                taken: vec![],
+                stopped: None,
+                hot_metals: 0.0,
+            });
+            // What it threw out, or never let in, is the host's now.
+            (ejected, ejected_metals, waits) = (0.0, 0.0, 0.0);
+            hot_reach = Some(r_vir);
+        }
         state = Some(st);
+        if let Some(x) = caught.as_mut() {
+            x.hot_metals = halo_metals;
+        }
+        if k >= last {
+            break;
+        }
     }
     Grown {
         history,
@@ -908,6 +1029,7 @@ pub(crate) fn grow(
             moves: moves.unwrap_or_default(),
             ..f.finish()
         }),
+        caught,
     }
 }
 

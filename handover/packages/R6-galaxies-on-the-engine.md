@@ -522,5 +522,77 @@ Every law is still asked of its block, so a pack that changes one still changes 
 Every recorded answer is the same to the last bit. Core contract in node, one thread: 128 s to about 73 s; every contract area: 231 s to 167 s.
 Still slower than main (57 s), for the laws do more work than the lines they replaced.
 
+## AM6: a companion's gas, handed over pass by pass (own core move, epoch raised)
+
+A companion used to grow as if nothing had caught it, and its gas came in one lump when it stopped. Now its galaxy is grown again from
+the date it is caught, on what it held then. Its hot gas and its cold gas each go when the orbit says so.
+
+| Part | Law | Block |
+|---|---|---|
+| Cold gas blown off its disc | Gunn and Gott 1972: the wind it meets against its disc's pull on its gas, ring by ring. Roediger and Brüggen 2006 and 2007 find that this gives the right edge at most tilts | `gas_held` |
+| Hot gas stripped from outside in | McCarthy et al. 2008, which takes a time as well as an edge | `hot_gas_edge` |
+| Gas pulled off by tides | what lies out of reach at each pass goes, as its stars and dark matter do | the orbit's own |
+
+- What it loses is dated and joins the host's hot gas or, when it reaches the middle, its cold gas. Metals go with it. Nothing is made or lost: a
+  test closes the sum to one part in a million.
+- The stars it goes on making from what it kept are its own.
+- A companion so small that the sky's ultraviolet can empty it gives up its hot gas when caught. Before that rule, small far-off galaxies
+  came out up to a quarter too wide.
+
+**How long companions go on making stars.** Middle values: 0.5 billion years at 1e7 to 1e8 M☉ of stars and 1.5 above 3e8 (0.6 to 7.2).
+Small ones stopping fast and big ones slowly is what is seen (Fillingham et al. 2015; Wetzel et al. 2015).
+
+**What it did not mend.** The last package expected this one to put back several loosened checks. All were tried again at their first limits:
+
+| Check | Asked | AM5 | Now |
+|---|---|---|---|
+| Arms opened by less than | 0.75 | 0.7503 | under 0.75: check put back |
+| Metals after a big companion falls in, over before | 0.81 | 0.87 | 0.87 |
+| Big galaxies' stars that came from others | 0.40 | 0.30 | 0.30 |
+| Quick estimate of stars made a year, powers of ten | 0.20 | 0.34 | 0.34 |
+| Power of mass with speed | 3.0 | 2.85 | 2.85 |
+| Small galaxies' metals, times short | 3.0 | 3.1 | 3.1 |
+| Dwarfs with patchy heaviest elements, of 16 | 14 | 11 | 11 |
+| First band for complex life, billion years ago | 5 | 4.5 to 5 | 4.5 to 5 |
+
+A galaxy grown alone still takes a companion's gas in one gulp (fudge `AM5-companion-gas`), so the chart's check on fed and unfed stars stays with
+the 1e11 M☉ galaxy. It needs the grown-alone galaxy changed, not the fed one.
+
+**The heaviest galaxies.** Four of 1e13 M☉ now hold gas worth 0.06 to 0.11 of their stars. AM5's logged 0.17; about 0.03 is seen.
+
+**Limit.** A host's hot gas is about ten times denser at 50 kpc than is measured round the Milky Way (Salem et al. 2015), so companions are stripped
+too readily. The cause is that hot gas is spread like an isothermal ball (fudge `AM5-one-hot-ball`).
+
+## AM3: a disc's axis moves (same change as AM6)
+
+- **The twist.** A companion pulls a disc round by 9 G m M R² (n·z)(n × z) / r³: the pull on a ring (Wang et al. 2026, appendix F) over an
+  exponential disc, whose mean r² is 6 R². Block `companion_twist`. The disc and its gas lean as one, as Huang and Carlberg 1997 find.
+  A star-by-star sum agrees to 0.93 to 1.03. What the disc gains the orbit loses.
+- **The axis through time** (`axis.rs`) is read off the books. Passes, wind on the disc and tails are read against it at their own dates. Today's disc is up.
+- **What it shows.** Discs swing about while young and settle: ten billion years ago the axis lay 11 to 142 degrees from today's; three billion
+  years ago it was within 5 for nine of twelve galaxies, and 10, 25 and 133 for the other three. The last pass of a heavy companion goes round with the disc in 15 of 15.
+  80% is seen for Milky Way sized galaxies and their biggest merger (Bell et al. 2026), so ours line up a little too well.
+- The Milky Way swings by 14 ± 2 degrees a billion years now (Thomas et al. 2026, a preprint). Not compared yet: a check for the Milky Way's own history.
+- **Marks** for a warp and a tilt carry degrees, and the picture bends by them.
+
+**How it is grown.** The axis hangs on the companions and their orbits hang on the axis. A first guess from what fell in grows the galaxy
+once; its books turn the frame; it is grown again. The first guess is off by about 35 degrees at the middle galaxy (fudge F47).
+
+**Limits.** A companion's own spin is still a draw. Marks take the way they point from the galaxy's address, not from the orbit. The fixed Milky Way
+keeps its axis still until its history is built.
+
+**A slip caught by the recorded answers.** Every galaxy grown alone had moved by one part in 8,000. A rule for caught companions
+also touched galaxies nobody had caught. With that put right no galaxy grown alone moves by a bit.
+
+**Checks that leaned on one sample** (kernel tests).
+- Light a few degrees below the plane should be brighter toward the galaxy's middle. In visible light one home passed this by 0.03 magnitudes, and four of the
+  nine homes failed it before this change. About 12 magnitudes of dust lie that way (fudge GB1), so one home shows only whether an arm is near. It is now asked of the mean
+  of the nine: 0.13 magnitudes (0.02 before). In infrared it is asked of one home, by over a magnitude; ours is 2.4.
+- How fast stars near the Sun go round is asked of the middle one of five, no longer of the first in the list, which is now a stray at 291 km/s.
+- Two figures about small galaxies in tails are asked of a galaxy whose tails still make some.
+
+**Recorded answers that moved.** Galaxies fed by companions, and through home's galaxy everything placed in it: which star a system is set on, its
+neighbours, voyages, the sky, supernovae and the galaxy's own chart, tails and turning. No answer about a world itself moved.
+
 ## Found on the way, owed
 - Nothing left from AM2 but the faults above.

@@ -13,7 +13,7 @@ import { tableUv, type AirTables } from "./air-tables.ts";
 import { createFlash } from "./gpu-flash.ts";
 import { fresnelNode } from "./sea-node.ts";
 import { PATCH_N, type CloudPatch } from "./ground-cloud-patch.ts";
-import { cloudLetsThrough, SOAK_PER_DEPTH, DECK_EDGE, DECK_N, UNDER_N, deckDrift, deckRepeats, deckTable, FILM_INDEX_UNKNOWN, landing, shellsAt, SHELLS, splashLasts, STREAK_S, wetness, type GroundWeather, type UnderDeck } from "./ground-weather.ts";
+import { LUMP_HAIR, cloudLetsThrough, SOAK_PER_DEPTH, DECK_EDGE, DECK_N, UNDER_N, deckDrift, deckRepeats, deckTable, FILM_INDEX_UNKNOWN, landing, shellsAt, SHELLS, splashLasts, STREAK_S, wetness, type GroundWeather, type UnderDeck } from "./ground-weather.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -182,8 +182,10 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
   const cloudAt = (xy: N, share: N, lod?: N): N => {
     const at = xy.mul(uPer).add(uDrift);
     const x: N = lod === undefined ? texture(deckTex, at).x : texture(deckTex, at).level(lod).x;
-    const e = mix(float(1 + DECK_EDGE), float(-DECK_EDGE), share);
-    return smoothstep(e.sub(DECK_EDGE), e.add(DECK_EDGE), x);
+    // `lumpEdge` (ground-weather.ts): the edge no wider than leaves the share as given.
+    const half = max(min(float(DECK_EDGE), min(share, float(1).sub(share))), float(LUMP_HAIR));
+    const e = float(1 + LUMP_HAIR).sub(share.mul(1 + 2 * LUMP_HAIR));
+    return smoothstep(e.sub(half), e.add(half), x);
   };
   /** 1 below the deck, falling to 0 at its top. */
   const under = (z: N): N => float(1).sub(smoothstep(uBase, uTop, z));

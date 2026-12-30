@@ -25,16 +25,21 @@ export interface ClimateSummary {
   zones?: import("./planet-map.ts").ZoneMap | null;
 }
 
-/** OC1: one drawn line of a gyre, points in the direction the water flows. */
+/** OC1: one drawn line of a current, points in the direction the water flows. */
 export interface CurrentLine {
   gyre: string;
-  /** `boundary` (a narrow current along its coast) or `interior` (the broad drift back). */
+  /**
+   * `boundary` (a narrow current along its coast) or `interior` (the broad drift back) of a gyre; `round` for a current
+   * that runs right round the world where no land stands in its way (OC3).
+   */
   part: string;
   /** Its surface water against the basin's mean over the year, K: positive warm, negative cold. */
   warm_k: number;
   /** The same by season, from northern spring. */
   season_k: number[];
   transport_m3_s: number;
+  /** A round current's surface speed along this line, m/s, east positive. */
+  speed_m_s?: number;
   /** [lat, lon] degrees. */
   points: [number, number][];
 }
@@ -42,6 +47,19 @@ export interface CurrentLine {
 /** A current line's look on a map: warm, cold, or too slight to tell (under 1 K). */
 export function currentTone(warmK: number): "warm" | "cold" | "mild" {
   return warmK >= 1 ? "warm" : warmK <= -1 ? "cold" : "mild";
+}
+
+/** What a map's current lines are, in words: the turning ones, the ones right round the world, or both. */
+export function currentKinds(lines: readonly CurrentLine[]): string {
+  const round = lines.filter((l) => l.part === "round");
+  const turning = lines.length > round.length;
+  const speeds = round.map((l) => Math.abs(l.speed_m_s ?? 0));
+  const cm = (v: number) => Math.max(1, Math.round(100 * v));
+  const [slow, fast] = speeds.length ? [cm(Math.min(...speeds)), cm(Math.max(...speeds))] : [0, 0];
+  const how = slow === fast ? `${fast} cm a second` : `${slow} to ${fast} cm a second`;
+  const ring = `right round the world where no land is in the way (${how} at the surface)`;
+  if (!round.length) return "gyres driven by the wind; arrows show the flow";
+  return turning ? `gyres between the coasts, and currents ${ring}, driven by the wind; arrows show the flow` : `currents running ${ring}, driven by the wind; arrows show the flow`;
 }
 
 export interface ClimateBelt {

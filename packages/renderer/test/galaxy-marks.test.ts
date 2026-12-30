@@ -13,7 +13,7 @@ const mark = (kind: string, began_gyr: number, strength: number, fades_gyr: numb
 const RD = 3;
 
 test("a mark's strength is nothing before it began, falls by e over its fading time, and the thick disc lasts", () => {
-  const m = mark("warp", 5, 0.8, 1);
+  const m = mark("warp", 5, 0.8, 1, { deg: 5 });
   assert.equal(markStrengthAt(m, 4.9), 0);
   assert.equal(markStrengthAt(m, 5), 0.8);
   assert.ok(Math.abs(markStrengthAt(m, 6) - 0.8 / Math.E) < 1e-12);
@@ -21,14 +21,22 @@ test("a mark's strength is nothing before it began, falls by e over its fading t
 });
 
 test("a warp is an integral sign: flat inside its start, up on one side and down on the other", () => {
-  const sc = scarsAt([mark("warp", 10, 1, 1)], 10, RD);
+  const sc = scarsAt([mark("warp", 10, 1, 1, { deg: 5 })], 10, RD);
   const start = SCAR_SHAPES.warp.start_rd * RD;
   assert.equal(heightAt(sc, 0.9 * start, 1), 0);
   for (const r of [1.5 * start, 3 * start]) {
     for (const phi of [0.3, 1.2, 2.5]) assert.ok(Math.abs(heightAt(sc, r, phi) + heightAt(sc, r, phi + Math.PI)) < 1e-9, "opposite sides opposite");
     const top = Math.max(...Array.from({ length: 72 }, (_, i) => heightAt(sc, r, (i * Math.PI) / 36)));
-    assert.ok(top > 0 && top <= SCAR_SHAPES.warp.max_rise * r + 1e-9, `rise ${top} at ${r}`);
+    assert.ok(top > 0 && top <= Math.tan((SCAR_SHAPES.warp.max_deg * Math.PI) / 180) * r + 1e-9, `rise ${top} at ${r}`);
   }
+});
+
+test("a warp bends by the angle its companion tipped the disc by, and no more than discs are seen to", () => {
+  const rise = (deg: number, t = 10) => (Math.atan(scarsAt([mark("warp", 10, 0.5, 1, { deg })], t, RD).warp.rise) * 180) / Math.PI;
+  assert.ok(Math.abs(rise(3) - 3) < 1e-9);
+  assert.ok(Math.abs(rise(3, 11) - 3 / Math.E) < 1e-9);
+  assert.ok(Math.abs(rise(80) - SCAR_SHAPES.warp.max_deg) < 1e-9);
+  assert.equal(scarsAt([mark("tilt", 10, 0.5, 4, { deg: 4 })], 10, RD).tilt_deg, 4);
 });
 
 test("ripples from many passes stay within a few hundred parsecs", () => {
@@ -52,7 +60,7 @@ test("a punched ring expands at its set speed round an emptied middle, and fades
 });
 
 test("scars heal as their marks fade, except the thick disc", () => {
-  const ms = [mark("warp", 2, 0.9, 1), mark("lopsided", 2, 0.5, 1), mark("ring", 2, 0.6, 0.3), mark("thick_disc", 2, 0.4, null)];
+  const ms = [mark("warp", 2, 0.9, 1, { deg: 5 }), mark("lopsided", 2, 0.5, 1), mark("ring", 2, 0.6, 0.3), mark("thick_disc", 2, 0.4, null)];
   const soon = scarsAt(ms, 2.2, RD);
   const late = scarsAt(ms, 13, RD);
   assert.ok(soon.warp.rise > 0 && soon.lopsided.amp > 0 && soon.rings.length === 1);
@@ -71,7 +79,7 @@ test("arms a pass raised come with the kernel's own arms: only a galaxy with no 
 });
 
 test("Chart paths fit their frames", () => {
-  const ms = [mark("warp", 5, 0.9, 1), mark("ripples", 5, 0.9, 1), mark("tilt", 5, 0.5, 4), mark("ring", 5, 0.7, 0.3), mark("burst_knots", 5, 0.8, 0.05), mark("lopsided", 5, 0.5, 1), mark("driven_arms", 5, 0.6, 0.5)];
+  const ms = [mark("warp", 5, 0.9, 1, { deg: 5 }), mark("ripples", 5, 0.9, 1), mark("tilt", 5, 0.5, 4, { deg: 5 }), mark("ring", 5, 0.7, 0.3), mark("burst_knots", 5, 0.8, 0.05), mark("lopsided", 5, 0.5, 1), mark("driven_arms", 5, 0.6, 0.5)];
   const sc = scarsAt(ms, 5.05, RD);
   const nums = (d: string) => [...d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])] as const);
   const e = edgeOnPaths(sc, [520, 110], 20);

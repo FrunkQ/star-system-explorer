@@ -4,8 +4,8 @@
 // faces the main view wears, finer ground and all, and a world either reads is never read again by the other. Before
 // this the card built its own picture from the level-0 tiles with a renderer of its own (Alex, 2 Dec: Callisto's card
 // globe "should be identical" to the main view).
-import { plumeFacts, readRoughAir, readRoughFace, readSeaGlint, readTrueFace, readTrueShape, withFiner, type AirFlow, type AirShape, type CloudDecks, type FaceReader, type GlintReader, type PlumeFacts, type SeaGlint, type ShapeReader, type TrueShape, type TrueTexture } from "../../../renderer/src/index.ts";
-import { PICTURE_DRAWN, reachStart, type SurfaceTile, type ViewContext } from "../../../ui-contract/src/index.ts";
+import { plumeFacts, readRoughAir, readRoughFace, readSeaGlint, readTrueFace, readTrueShape, withFinerSteps, type AirFlow, type AirShape, type CloudDecks, type FaceReader, type GlintReader, type PlumeFacts, type SeaGlint, type ShapeReader, type TrueShape, type TrueTexture } from "../../../renderer/src/index.ts";
+import { inSlices, PICTURE_DRAWN, reachStart, type SurfaceTile, type ViewContext } from "../../../ui-contract/src/index.ts";
 import { dropFiner, finerTiles } from "./finer-tiles.ts";
 import { campaignAt, seasonKey } from "./ground-season.ts";
 
@@ -68,15 +68,36 @@ export function onTrue(key: string, f: () => void): () => void {
   };
 }
 
-/** Lays finer tiles (VP3 part 2) over the ground under a world's clouds; the new entry, or null when nothing changed. */
-export function finerGround(key: string, fine: readonly SurfaceTile[]): TrueAir | null {
-  const a = trueAirs.get(key);
-  if (!a?.ground?.faces || !fine.length) return null;
-  const ground = withFiner(a.ground, fine);
-  if (ground === a.ground) return null;
-  const next = { ...a, ground };
-  trueAirs.set(key, next);
-  return next;
+/** Steps whose picture is `now`'s with finer tiles over it. */
+const finer = <T extends TrueTexture>(now: T, fine: readonly SurfaceTile[]): Promise<T> => inSlices(withFinerSteps(now, fine));
+
+/**
+ * Lays finer tiles (VP3 part 2) over a world's face and over the ground under its clouds, between the page's frames
+ * (OB8). Either is laid again if the world's look has changed meanwhile; the new ones are given back, null for one that
+ * is as it was.
+ */
+export async function layFiner(key: string, fine: readonly SurfaceTile[]): Promise<{ face: TrueTexture | null; air: TrueAir | null }> {
+  const out: { face: TrueTexture | null; air: TrueAir | null } = { face: null, air: null };
+  if (!fine.length) return out;
+  for (;;) {
+    const now = trueSurfaces.get(key);
+    if (!now || typeof now === "string") break;
+    const t = await finer(now, fine);
+    if (trueSurfaces.get(key) !== now) continue;
+    if (t !== now) trueSurfaces.set(key, (out.face = t));
+    break;
+  }
+  for (;;) {
+    const now = trueAirs.get(key)?.ground;
+    if (!now?.faces) break;
+    const ground = await finer(now, fine);
+    // Its clouds may have moved on while it was laid: only the ground is put in.
+    const a = trueAirs.get(key);
+    if (a?.ground !== now) continue;
+    if (ground !== now) trueAirs.set(key, (out.air = { ...a, ground }));
+    break;
+  }
+  return out;
 }
 
 const reading = new Map<string, { picture: string | undefined; read: Promise<void> }>();
@@ -220,7 +241,14 @@ export async function readTrueWorld(ctx: StoreContext, system: string, address: 
       trueSurfaces.set(key, l.tex);
     };
     // The ground alone goes to the asker only while this is still the world's read wanted.
-    const ground = hooks.ground ? (g: TrueTexture) => void (wanted.get(key) === picture && hooks.ground!(withFiner(g, finerTiles(key)))) : undefined;
+    // With finer tiles already read it is laid between frames, and dropped if the whole look comes first.
+    let whole = false;
+    const ground = hooks.ground
+      ? async (g: TrueTexture) => {
+          const laid = finerTiles(key).length ? await finer(g, finerTiles(key)) : g;
+          if (!whole && wanted.get(key) === picture) hooks.ground!(laid);
+        }
+      : undefined;
     // OB2: the clouds are read before the whole ground where the quick coarse face is what is shown, and go on over it.
     const rough = trueSurfaces.has(key) ? undefined : trueRough.get(key);
     const { flatten, stretch } = (rough && (await roughAirReading.get(key))) || {};
@@ -274,7 +302,7 @@ export async function readTrueWorld(ctx: StoreContext, system: string, address: 
     if (typeof shape !== "string") trueSaid.set(key, [...(trueSaid.get(key) ?? []), `${label}: ${shape.said}.`]);
     const flat = drawnShape(shape);
     // Its seas' glint, from the kernel (EC2): only a face that shows liquid ground asks.
-    const wet = typeof f !== "string" && !!(f.ground ?? f.tex).faces?.faces.some((x) => !!x && x.liquid.some((v) => v > 0));
+    const wet = typeof f !== "string" && !!(f.ground ?? f.tex).faces?.faces.some((x) => !!x?.wet);
     const sea = wet ? await readSeaGlint(ctx.session as unknown as GlintReader, system, address) : null;
     const seaOf = sea ? { sea } : {};
     // A giant's winds, read with its face: a view that turns it may carry its bands and storms by them (VP-A1).
@@ -286,12 +314,13 @@ export async function readTrueWorld(ctx: StoreContext, system: string, address: 
     // Read while the clock runs (JB7), a giant's face waits for its folds rather than showing its mixed face between
     // two stirred ones.
     const quickFace = typeof f !== "string" && quick && f.stirredSoon ? await f.stirredSoon : null;
-    stored = typeof f === "string" ? f : withFiner(quickFace ?? f.tex, finerTiles(key));
+    stored = typeof f === "string" ? f : await finer(quickFace ?? f.tex, finerTiles(key));
+    whole = true;
     // A read for a world as it was before a later edit never lands over the newer one's.
     if (wanted.get(key) !== picture) return;
     truePictures.set(key, picture);
     trueSurfaces.set(key, stored);
-    finerGround(key, finerTiles(key));
+    await layFiner(key, finerTiles(key));
     flush();
   })().finally(() => {
     if (reading.get(key)?.read === p) reading.delete(key);

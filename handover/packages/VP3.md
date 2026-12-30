@@ -123,3 +123,13 @@ Found while looking for why a long True run on the PC filled its memory. Each ba
 - Beside a ship over Earth on WebGL2 (software, 512 texels a face): the graphics process went from 653 to 826 MB and stayed there before; it held at about 360 MB after. What the app itself held was the same both times, about 110 MB, so the browser was slow to give back what was thrown away.
 - Not shown: that this is what filled the PC's memory (WebGPU, 124 GB). That needs a measured run there.
 - Left: each bake still lays and uploads the whole atlas (two pictures, 50 MB at 1024 samples a face).
+
+## 30 Dec 2026: a world drawn beside a smaller one no longer throws its pictures out every frame
+
+What filled a PC's memory. The bakes were trimmed as each world of a frame asked for its own. With Earth at its largest size (403 MB) over the budget (256 MB), the Moon in the same view had Earth's cubes dropped while Earth was still to be drawn. The renderer then made the dropped cubes anew to draw with, which nothing let go, and the next frame did it all again.
+
+- `trim` is called once a frame, after every world has asked, and never drops one the frame draws. The budget holds one world at its largest and a few small ones, so two views taking turns do not do the same.
+- Measured on the PC (RTX 4070, the old code): on the second visit to a ship over Earth the graphics process went from 2.1 to 9.2 GB in about 5 seconds, 19 bakes of Earth in 4 of them.
+- The same in the app here (WebGL2, the budget lowered to 20 MB so that Earth at 512 is over it), three visits to a ship: before, 138 bakes at 512, 2,860 MB of textures held, the graphics process at 3.0 GB and climbing; after, 3 bakes, 85 to 113 MB held, 0.4 to 0.5 GB.
+- Check: `tests/ui/ladder-gpu.e2e.mjs`, "two worlds over the budget", on WebGL2 and WebGPU. Seen to fail on the old trim.
+- Not seen yet: the mended app on the PC.
