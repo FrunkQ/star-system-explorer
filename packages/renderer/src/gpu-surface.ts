@@ -158,6 +158,8 @@ export interface SurfaceFrame {
   ground: string;
   ink: string;
   contour_m: number;
+  /** The ship's screen (RG1): the lowest and highest ground round the site, m. Its filled ground is brighter the higher it stands and carries contour lines, so hills show from above. */
+  relief?: [number, number];
   /**
    * The sea at the site, when there is one (the kernel's weather report, `sse.ocean.wind_waves`): significant wave
    * height and peak period, the way the wind blows them (radians from east), the world's gravity, the tide's height
@@ -357,6 +359,9 @@ function along([x, y]: readonly number[], m: number): [number, number] {
 /** Where the picture's depths begin, metres, and how high the eye must be for them to begin farther off. */
 const NEAR_M = 0.05;
 const HIGH_M = 2000;
+
+/** The ship's screen's contour lines: every so many metres, and how much ink. Each set goes where its lines would crowd, so from orbit only the widest are left. */
+const RELIEF_LINES: readonly [number, number][] = [[10, 0.5], [50, 0.7], [250, 1], [1250, 1]];
 
 /** The ground's scene for a layer stage asking a logarithmic depth buffer (`stage.setLayer(surfaceLayer)`). */
 export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
@@ -891,11 +896,40 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const uWireGround = uniform(new Vector3(1, 1, 1));
   const uWireFill = uniform(new Vector3(0.6, 0.6, 0.6));
   const uPixel = uniform(1e-3); // one pixel's angle, radians
+  // The ship's screen's relief: the world's middle from the eye, and the heights its tone runs between (equal: none).
+  const uMiddle = uniform(new Vector3(0, 0, -1));
+  const uAbove = uniform(0); // the eye over the datum
+  const uRelief = uniform(new Vector2(0, 0));
+  /** Height over the datum at a place from the eye, as the difference of two near-equal lengths without losing it. */
+  const datumHeight = (p: Node<"vec3">): Node<"float"> => {
+    const [m, up] = [length(uMiddle), length(p.sub(uMiddle))];
+    return dot(p, p.sub(uMiddle.mul(2))).div(up.add(m)).add(uAbove) as Node<"float">;
+  };
+  /** One height's lines (every `every` m), a pixel or so wide, gone where they would crowd and on level ground. */
+  const reliefLine = (z: Node<"float">, every: Node<"float">): Node<"float"> => {
+    const u = z.div(every);
+    const w = fwidth(u);
+    const f = fract(u);
+    return float(1).sub(smoothstep(float(0), max(w, float(1e-6)).mul(1.3), min(f, float(1).sub(f)))).mul(smoothstep(float(1e-5), float(1e-4), w)).mul(float(1).sub(smoothstep(float(0.1), float(0.25), w))) as Node<"float">;
+  };
+  /**
+   * Flat lit's ground (rgb): its shaded tone, and on the ship's screen brighter with height and ruled with contours. A coarse
+   * sheet brings its corners' heights: its cells are so wide that their flat faces cut under the world's curve, and heights read
+   * from where they lie would draw that as hills.
+   */
+  const litGround = (sheet: boolean) => Fn(() => {
+    const flat = vec3(uWireFill).mul(flatShade());
+    const z = sheet ? (attribute("kernel_z", "float") as Node<"float">) : datumHeight(positionWorld);
+    const high = clamp(z.sub(uRelief.x).div(max(uRelief.y.sub(uRelief.x), float(1))), 0, 1);
+    const lines = RELIEF_LINES.map(([every, ink]) => reliefLine(z, float(every)).mul(ink)).reduce((a, b) => max(a, b) as Node<"float">);
+    return select(uRelief.y.greaterThan(uRelief.x), mix(flat.mul(high.mul(1.1).add(0.65)), vec3(uWireInk), lines), flat);
+  })();
   const wireShows = (p: Node<"vec3">, n: Node<"vec3">, cell_m: Node<"float">) => {
     const far = max(length(p), float(1e-3));
     const across = cell_m.div(far.mul(uPixel));
     const along = across.mul(max(abs(dot(p, n)).div(far), float(1e-3)));
-    return pow(min(float(WIRE_COVERS).div(float(1).div(across).add(float(1).div(along))), float(1)), float(1.5));
+    // Where contours say the heights, the grid is only the ground they lie on.
+    return select(uRelief.y.greaterThan(uRelief.x), float(0.28), float(1)).mul(pow(min(float(WIRE_COVERS).div(float(1).div(across).add(float(1).div(along))), float(1)), float(1.5)));
   };
   /**
    * A line's place on the page. No card pulls a line as it pulls a face, so its layer's pull is done here: nearer along
@@ -949,7 +983,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         return m;
       };
       const fill = make(givesWay(vec4(vec3(uWireGround), 1), SHEET_GIVES_WAY), false, true);
-      const fillLit = make(givesWay(vec4(vec3(uWireFill).mul(flatShade()), 1), SHEET_GIVES_WAY), false, true);
+      const fillLit = make(givesWay(vec4(litGround(true), 1), SHEET_GIVES_WAY), false, true);
       // Faces a hair behind their own lines, on top of the layer's own pull toward the eye.
       for (const m of [fill, fillLit]) ((m.polygonOffset = true), (m.polygonOffsetFactor = (m.polygonOffsetFactor || 0) + 1), (m.polygonOffsetUnits = (m.polygonOffsetUnits || 0) + 2));
       e = { true: make(trueNode, false, true), chart: make(chartNode), wire: make(wireNode, true), line: line(false), lineAdd: line(true), fill, fillLit };
@@ -1063,7 +1097,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     ink: vec3(uWireInk),
     wireShows,
     lineAt: (n: Node<"vec3">) => lineAt(n, 0),
-    faces: { flat: () => vec4(vec3(uWireGround), 1), "flat-lit": () => vec4(vec3(uWireFill).mul(flatShade()), 1) },
+    faces: { flat: () => vec4(vec3(uWireGround), 1), "flat-lit": () => vec4(litGround(false), 1) },
   };
 
   const meshes = new Map<string, Mesh>();
@@ -1152,7 +1186,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const cut = coarserGrid(s.indices, s.grid!, step);
     const part = (index: Uint32Array) => {
       const to = new BufferGeometry();
-      for (const name of ["position", "normal", "wet"]) to.setAttribute(name, g.getAttribute(name));
+      for (const name of ["position", "normal", "wet", "kernel_z"]) to.setAttribute(name, g.getAttribute(name));
       to.setIndex(new BufferAttribute(index, 1));
       to.boundingSphere = g.boundingSphere;
       return to;
@@ -1390,6 +1424,10 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       }
       uSunSeen.value = Math.max(0, Math.min(1, f.sun_seen ?? 1));
       uC.value = Math.max(1, f.contour_m);
+      // Turned to its own level (`over`), the eye stands straight over the world's middle.
+      uMiddle.value.set(over ? 0 : -f.eye[0], over ? 0 : -f.eye[1], -(f.radius_m + f.eye[2]));
+      uAbove.value = over ? f.eye[2] : Math.hypot(f.eye[0], f.eye[1], f.radius_m + f.eye[2]) - f.radius_m;
+      uRelief.value.set(...(f.relief ?? [0, 0]));
       uLow.value = 0;
       const sea = f.sea;
       uEyeXY.value.set(f.eye[0], f.eye[1], 0);
@@ -1487,7 +1525,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       const roof = f.weather?.here.deck;
       const under = isTrue && roof ? airUnderDeck(ga, roof, f.eye[2]) : null;
       const dim = (c: number) => (roof && under && f.eye[2] < roof.base_m ? 1 - roof.cover + roof.cover * under.ground[c]! : 1);
-      pane.set(f.window ? { ...f.window, daylight: daylight.map((v, c) => v * dim(c)) as [number, number, number] } : null, camera, f.look, f.exposure);
+      pane.set(f.window && !f.tube ? { ...f.window, daylight: daylight.map((v, c) => v * dim(c)) as [number, number, number] } : null, camera, f.look, f.exposure);
       if (f.fire && isTrue && !fire) ((fire = createFire()), site.add(fire.mesh));
       fire?.set(isTrue ? (f.fire ?? null) : null, { eye: asked.eye, exposure: f.exposure, time_s: f.fire?.time_s ?? 0 });
       if (f.dust && isTrue && !dust) ((dust = createLandingDust()), site.add(dust.group));
