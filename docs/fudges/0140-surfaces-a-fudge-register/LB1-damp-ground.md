@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| LB1-damp-ground. Block `sse.blast.damp_grip`, `crates/sse-kernel/src/blast.rs` | How damp the ground is comes from the year's own rain and drying of the place, not the day's weather, and its fine gaps are those of a loam (6/10 of them hold their liquid under 33 kPa) on every world and for every liquid. Frozen ground, clay soaked right through and the small grip of clean damp sand are left out | The ground's cover is kept as grains and a depth, with no clay, silt or water of its own | A soil's own mix of grain sizes from its rock and weathering, with water in it that follows the weather and freezes | stand-in, editable |

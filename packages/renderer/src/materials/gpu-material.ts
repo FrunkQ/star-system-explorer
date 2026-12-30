@@ -18,6 +18,7 @@
 import { Color, DoubleSide, FrontSide, Vector3, type Side } from "three";
 import { MeshPhysicalNodeMaterial, type Node } from "three/webgpu";
 import { abs, acos, cameraPosition, cameraViewMatrix, clamp, cross, dot, faceDirection, float, floor, fwidth, length, max, min, mix, normalView, normalize, positionView, positionWorld, sqrt, step, uniform, uv, vec3, vec4, cos, sin, normalWorld, normalWorldGeometry, pow, reflect, sign, exp, log } from "three/tsl";
+import { luminance } from "../drive-light.ts";
 import type { Library } from "./library.ts";
 import type { Material, Resolved } from "./material.ts";
 import { BARE, platingAt, USUAL_WEAR, type HullState, type Plated } from "./plating.ts";
@@ -100,6 +101,11 @@ export function surround(): Surround {
   return { down: uniform(new Vector3(0, 0, -1)), cos: uniform(2), light: uniform(new Color(0, 0, 0)) };
 }
 
+/** The share of light every surface that is not metal sends back off its skin, met straight on (three's own, a refractive index of 1.5). */
+const SKIN_SHINE = 0.04;
+/** A colour darker than this gets a quarter or more of its light from its skin's shine. */
+const DARK_PAINT = 4 * SKIN_SHINE;
+
 /** The light a surface sends back of what is round it: the disc where the eye's ray bounces to, its edge as blurred as the surface is rough. */
 function mirrored(s: Surround, colour: N, metal: N, rough: N): N {
   const eye = normalize(positionWorld.sub(cameraPosition));
@@ -119,7 +125,7 @@ function mirrored(s: Surround, colour: N, metal: N, rough: N): N {
   const seen = inside.div(sqrt(inside.mul(inside).add(soft.mul(soft)))).mul(0.5).add(0.5);
   // Schlick's rise to a mirror at a glancing angle, less on a rough surface.
   const edge = pow(clamp(float(1).add(dot(eye, normalWorld)), 0, 1), 5).mul(float(1).sub(rough));
-  const f = mix(vec3(0.04), colour, metal);
+  const f = mix(vec3(SKIN_SHINE), colour, metal);
   return f.add(vec3(1).sub(f).mul(edge)).mul(s.light as N).mul(seen).mul(share);
 }
 
@@ -297,8 +303,9 @@ export function materialMaker(library: Library, o: { backend: "webgpu" | "webgl2
     let emissive: N = uAdd.mul(seams);
     if (own) emissive = emissive.add(own);
     if (o.extraLight) emissive = emissive.add(colour.mul(float(1).sub(metal)).mul(1 / Math.PI).mul(o.extraLight(normalWorld, positionWorld.sub(cameraPosition))));
-    // Paint sends back too little of it to be worth the sums; plating may be bare metal at its edges, but not on a phone.
-    if (o.surround && (r.metallic >= 0.3 || r.clearcoat > 0 || (p && !phone))) emissive = emissive.add(mirrored(o.surround, colour, metal, rough));
+    // Pale paint sends back too little of it to be worth the sums. On a dark one (heat tiles) the shine of the skin is near
+    // as much as its colour sends back. Plating may be bare metal at its edges, but not on a phone.
+    if (o.surround && (r.metallic >= 0.3 || luminance(r.colour) < DARK_PAINT || r.clearcoat > 0 || (p && !phone))) emissive = emissive.add(mirrored(o.surround, colour, metal, rough));
     mat.emissiveNode = emissive;
     return {
       material: mat,

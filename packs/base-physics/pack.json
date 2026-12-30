@@ -109778,11 +109778,151 @@
             "equation": {
               "examples": [
                 {
+                  "a": 0.59,
+                  "d": 8.7e-6,
+                  "h": 0.6,
+                  "s": 0.072,
+                  "tolerance": 1e-6,
+                  "u": 1.0,
+                  "w": 0.0,
+                  "x": 13298.76041065427
+                },
+                {
+                  "a": 0.59,
+                  "d": 8.7e-6,
+                  "h": 0.6,
+                  "s": 0.0755,
+                  "tolerance": 1e-6,
+                  "u": 0.4,
+                  "w": 0.3,
+                  "x": 3904.6638205726567
+                },
+                {
+                  "a": 0.55,
+                  "d": 8.7e-6,
+                  "h": 0.6,
+                  "s": 0.018,
+                  "tolerance": 1e-6,
+                  "u": 0.8,
+                  "w": 0.0,
+                  "x": 2435.5076058894215
+                }
+              ],
+              "explain": {
+                "curious": "Dry sand runs through your fingers, damp sand makes a castle. The liquid in the small gaps pulls the grains together, and that pull is what carries you when you walk on a field.",
+                "science": "Liquid held in a gap d wide is under a suction 4σ/d. Over the share of the gaps that is full it presses the grains together, and friction turns that into grip. Ground that has drained keeps liquid in the gaps narrower than about 9 μm (a suction of 33 kPa in water) which in a loam are about six tenths of them. As the ground dries the full share falls and the suction in what is left rises; only the first is followed here, so half dry ground comes out rather weak. Sand sorted by wind has no gaps so narrow, and its small grip when damp is left out. The gaps are a loam's, on any world and with any liquid, since the fine part of the ground is not known better. Clay soaked right through, which can be softer, and frozen ground, which is far harder, are not told apart."
+              },
+              "formula": "x = u * h * 4 * s / d * sin(a) / sqrt(1 - sin(a) * sin(a)) * (1 - w)",
+              "inputs": {
+                "a": {
+                  "kind": "blast.repose",
+                  "name": "steepest slope loose ground stands at, radians",
+                  "unit": "1"
+                },
+                "d": {
+                  "kind": "model.held_pore",
+                  "name": "width of the widest gaps between the grains that keep their liquid once the ground has drained",
+                  "unit": "m"
+                },
+                "h": {
+                  "kind": "model.held_share",
+                  "name": "share of the gaps still full once the ground has drained",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "material.surface_tension",
+                  "name": "the liquid's surface tension",
+                  "unit": "N m-1"
+                },
+                "u": {
+                  "kind": "blast.damp",
+                  "name": "how damp the ground is, 0 for dry to 1 for all it holds once drained",
+                  "unit": "1"
+                },
+                "w": {
+                  "kind": "blast.sorted_share",
+                  "name": "how far the wind has carried the fine dust away, 0 to 1",
+                  "unit": "1"
+                }
+              },
+              "name": "How much damp makes loose ground hold together",
+              "outputs": {
+                "x": {
+                  "kind": "blast.damp_grip",
+                  "name": "how much harder the liquid in damp ground holds its grains together",
+                  "unit": "Pa"
+                }
+              },
+              "source": {
+                "doi": "10.1061/(ASCE)1090-0241(2006)132:2(131)",
+                "text": "Lu and Likos 2006, suction stress; Saxton and Rawls 2006, a loam's drained water",
+                "where": "the suction stress, as the share of the gaps that is full times the suction"
+              }
+            },
+            "id": "sse.blast.damp_grip",
+            "inputs": [
+              {
+                "letter": "s",
+                "port": "surface_tension"
+              },
+              {
+                "letter": "u",
+                "port": "damp"
+              },
+              {
+                "letter": "w",
+                "port": "sorted_share"
+              },
+              {
+                "letter": "a",
+                "port": "repose"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "x",
+                "port": "damp_grip"
+              }
+            ],
+            "params": [
+              {
+                "default": 8.7e-6,
+                "description": "width of the widest gaps between the grains that keep their liquid once the ground has drained, m",
+                "letter": "d",
+                "param": "held_pore",
+                "range": [
+                  2e-6,
+                  0.00003
+                ]
+              },
+              {
+                "default": 0.6,
+                "description": "share of the gaps still full once the ground has drained",
+                "letter": "h",
+                "param": "held_share",
+                "range": [
+                  0.2,
+                  0.9
+                ]
+              }
+            ],
+            "references": [
+              "Lu, N. and Likos, W. J. 2006, Suction Stress Characteristic Curve for Unsaturated Soil, Journal of Geotechnical and Geoenvironmental Engineering 132, 131: the pull of the liquid between a damp soil's grains, as a pressure holding them together. doi:10.1061/(ASCE)1090-0241(2006)132:2(131)",
+              "Saxton, K. E. and Rawls, W. J. 2006, Soil Water Characteristic Estimates by Texture and Organic Matter for Hydrologic Solutions, Soil Science Society of America Journal 70, 1569: how much water each kind of soil still holds once it has drained, at a suction of 33 kPa. doi:10.2136/sssaj2005.0117"
+            ],
+            "shown": "C = u h (4σ/d) tan φ (1 − w)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
                   "B": 0.9,
                   "C": 300.0,
                   "G": 0.0001,
                   "K": 1.0,
-                  "Q": 68995.0260428194,
+                  "Q": 115191.03525330362,
                   "a": 0.59,
                   "c": 0.0003,
                   "f": 1e-6,
@@ -109792,14 +109932,15 @@
                   "q": 46870.65805511766,
                   "s": 1500.0,
                   "tolerance": 1e-6,
-                  "w": 0.0
+                  "w": 0.0,
+                  "x": 0.0
                 },
                 {
                   "B": 0.4,
                   "C": 180.6,
                   "G": 0.0002,
                   "K": 1.0,
-                  "Q": 148914.26454241853,
+                  "Q": 248620.6510883803,
                   "a": 0.59,
                   "c": 0.0003,
                   "f": 1e-6,
@@ -109809,14 +109950,15 @@
                   "q": 37438.279866460274,
                   "s": 1400.0,
                   "tolerance": 1e-6,
-                  "w": 0.4
+                  "w": 0.4,
+                  "x": 0.0
                 },
                 {
                   "B": 1.2,
                   "C": 1.0,
                   "G": 0.0003,
                   "K": 1.0,
-                  "Q": 413970.15625691635,
+                  "Q": 691146.2115198217,
                   "a": 0.59,
                   "c": 0.0003,
                   "f": 1e-6,
@@ -109826,14 +109968,33 @@
                   "q": 206578.90295353552,
                   "s": 1600.0,
                   "tolerance": 1e-6,
-                  "w": 1.0
+                  "w": 1.0,
+                  "x": 0.0
+                },
+                {
+                  "B": 1.0,
+                  "C": 10300.0,
+                  "G": 0.0002,
+                  "K": 1.0,
+                  "Q": 705545.0909264847,
+                  "a": 0.59,
+                  "c": 0.0003,
+                  "f": 1e-6,
+                  "g": 9.8,
+                  "j": 199507.74688396975,
+                  "k": 0.6666666666666666,
+                  "q": 898635.1824300797,
+                  "s": 1500.0,
+                  "tolerance": 1e-6,
+                  "w": 0.0,
+                  "x": 10000.0
                 }
               ],
               "explain": {
                 "curious": "Press on loose ground and at first it holds. Press harder than its grains can grip and it squeezes out sideways, like stepping on a sandcastle. Fine dust clings together and makes it stronger; clean dune sand hardly holds at all.",
-                "science": "The bearing capacity of a round footing on the surface, with Prandtl and Reissner's factors, and Vesic's shape factors. A foot presses on ground a foot's width down, which has settled and gives way all at once (general shear, as under Surveyor's feet), so all of its strength counts. A jet works on the loosest few centimetres at the top, for which Terzaghi takes two thirds. For the Moon's soil under a foot 25 cm wide this gives about 32 kPa, where Surveyor 3 found 20 to 60. The cohesion is the pull between two grains spread over the grains' own area (Rumpf), taken at the finest dust present, since that is what fills the gaps; where wind keeps the sand sorted, at the sand's own size. A jet of gas also soaks into the ground and carries the weight of the grains on its way out (diffusion-driven flow, Metzger et al. 2009), so against a jet only the grip counts. A crust cemented by salts or ice is stronger than this and is not known from orbit: the blocks that use this then dig too deep."
+                "science": "The bearing capacity of a round footing on the surface, with Prandtl and Reissner's factors, and Vesic's shape factors. A foot presses on ground a foot's width down, which has settled and gives way all at once (general shear, as under Surveyor's feet), so all of its strength counts. A jet works on the loosest few centimetres at the top, for which Terzaghi takes two thirds. For the Moon's soil under a foot 25 cm wide this gives about 32 kPa, where Surveyor 3 found 20 to 60. The cohesion is the pull between two grains spread over the grains' own area (Rumpf), taken at the finest dust present, since that is what fills the gaps; where wind keeps the sand sorted, at the sand's own size. Damp adds its own (sse.blast.damp_grip). A jet of gas also soaks into the ground and carries the weight of the grains on its way out (diffusion-driven flow, Metzger et al. 2009), so against a jet only the grip counts. A crust cemented by salts or ice is stronger than this and is not known from orbit: the blocks that use this then dig too deep."
               },
-              "formula": "C = c * (w / G + (1 - w) / f)\nt = k * sin(a) / sqrt(1 - sin(a) * sin(a))\ne = sqrt(1 + t * t)\nN = exp(pi * t) * (e + t) * (e + t)\nj = k * C * ((N - 1) / t + N)\nT = K * sin(a) / sqrt(1 - sin(a) * sin(a))\nE = sqrt(1 + T * T)\nM = exp(pi * T) * (E + T) * (E + T)\nq = K * C * ((M - 1) / T + M) + 3 / 5 * s * g * B * (M + 1) * T\nQ = s * g * M",
+              "formula": "C = c * (w / G + (1 - w) / f) + x\nt = k * sin(a) / sqrt(1 - sin(a) * sin(a))\ne = sqrt(1 + t * t)\nN = exp(pi * t) * (e + t) * (e + t)\nj = k * C * ((N - 1) / t + N)\nT = K * sin(a) / sqrt(1 - sin(a) * sin(a))\nE = sqrt(1 + T * T)\nM = exp(pi * T) * (E + T) * (E + T)\nq = K * C * ((M - 1) / T + M) + 3 / 5 * s * g * B * (M + 1) * T\nQ = s * g * M * (1 + T)",
               "inputs": {
                 "B": {
                   "kind": "blast.width",
@@ -109884,6 +110045,11 @@
                   "kind": "blast.sorted_share",
                   "name": "how far the wind has carried the fine dust away, 0 to 1",
                   "unit": "1"
+                },
+                "x": {
+                  "kind": "blast.damp_grip",
+                  "name": "how much harder the liquid in damp ground holds its grains together",
+                  "unit": "Pa"
                 }
               },
               "name": "How much pressure loose ground bears",
@@ -109948,6 +110114,10 @@
               {
                 "letter": "B",
                 "port": "width"
+              },
+              {
+                "letter": "x",
+                "port": "damp_grip"
               }
             ],
             "outputs": [
@@ -109999,7 +110169,7 @@
               "Kok, J. F., Parteli, E. J. R., Michaels, T. I. and Bou Karam, D. 2012, The physics of wind-blown sand and dust, Reports on Progress in Physics 75, 106901. doi:10.1088/0034-4885/75/10/106901",
               "Metzger, P. T., Latta, R. C., Schuler, J. M. and Immer, C. D. 2009, Craters Formed in Granular Beds by Impinging Jets of Gas, AIP Conference Proceedings 1145, 767. doi:10.1063/1.3180041"
             ],
-            "shown": "C = γ (w/D + (1−w)/D_f); q = c N_c s_c + 0.3 ρ g B N_γ; against a jet only c, with ⅔ of c and tan φ",
+            "shown": "C = γ (w/D + (1−w)/D_f) + C_damp; q = c N_c s_c + 0.3 ρ g B N_γ; and ρ g N_q s_q more for each metre deeper; against a jet only c, with ⅔ of c and tan φ",
             "version": "1.0.0"
           },
           {
@@ -114973,6 +115143,34 @@
           0
         ],
         "id": "blast.cohesion",
+        "range": null
+      },
+      {
+        "description": "how damp the ground is, 0 for dry to 1 for all it holds once drained",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "blast.damp",
+        "range": null
+      },
+      {
+        "description": "how much harder the liquid in damp ground holds its grains together",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "blast.damp_grip",
         "range": null
       },
       {

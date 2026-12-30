@@ -19,3 +19,6 @@ sse-nebula = { path = "../sse-nebula" }
 sse-atoms.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+sse-each.workspace = true

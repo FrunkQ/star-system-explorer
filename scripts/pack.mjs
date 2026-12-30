@@ -8,7 +8,7 @@
 // which also resolves the pack over the shipped base packs. Writes nothing into the repo; publishing stays Alex's own
 // press on his account, and nothing here or in CI publishes.
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
@@ -125,6 +125,8 @@ if (cmd === "check") {
   if (r.problems.length) process.exit(1);
   writeFileSync(rest[1], r.file.text);
   console.log(`${rest[1]}: ${(r.file.text.length / 1e6).toFixed(2)} MB`);
+  // A file for the store is being made: say so if the store's key table is behind (printed, never a failure).
+  spawnSync(process.execPath, [join(root, "scripts/store-table-reminder.mjs")], { stdio: "inherit" });
 } else if (cmd === "listing" && rest.length === 1) {
   const r = check(rest[0], { quiet: true });
   if (r.problems.length) {

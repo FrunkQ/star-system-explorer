@@ -580,17 +580,11 @@ fn a_picture_and_a_card_give_one_cloud_from_one_base() {
             &[],
             Some(&Continent),
         );
-        for cell in &tile.cells {
-            let (p, _) = crate::place::place(
-                &b,
-                &c,
-                date,
-                cell.lat_deg,
-                cell.lon_deg,
-                None,
-                &[],
-                Some(&Continent),
-            );
+        let cards = sse_each::each(&tile.cells, |cell| {
+            let (lat, lon) = (cell.lat_deg, cell.lon_deg);
+            crate::place::place(&b, &c, date, lat, lon, None, &[], Some(&Continent)).0
+        });
+        for (cell, p) in tile.cells.iter().zip(cards) {
             for (l, k) in cell
                 .layers
                 .iter()

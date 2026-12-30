@@ -57,6 +57,9 @@ GE3b-time-plays.
 - The dust's one shared tile does not cross: the page puts its own back, or the graphics card would keep a texture a disc.
 - The chart is held raw in `GalaxyChart.svelte`: a proxy cannot be sent to a worker.
 - `data-disc` on the picture says `behind` while the next is laid.
+- Its True check (`galaxy3d.e2e.mjs`) was red now and then on the PC. The picture was right: a quick machine stopped play
+  before a new disc was due, so the only one laid was the one it stopped at (30 Dec 2026). It now plays on until one is
+  due, and counts the moments seen while one disc is laid, not over all of them.
 
 ## Next
 Shells and torn dwarfs on far galaxies (GE7).

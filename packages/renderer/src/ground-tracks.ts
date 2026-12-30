@@ -18,6 +18,8 @@ export interface WornStrip {
 export interface TrackEnd {
   at_m: readonly [number, number];
   radius_m: number;
+  /** The ground it covers where that is not one round slab, site metres: a yard about each disc of it. */
+  ground?: readonly { x: number; y: number; r: number }[];
   /** Its ways in, site metres: a track goes to the nearest rather than to its middle. */
   doors?: readonly (readonly [number, number])[];
   /** Ways laid out with it (BM1), from its own middle, metres: these serve in place of tracks worn by themselves. */
@@ -40,7 +42,7 @@ const ON_WAY_M = 14;
 /** The worn ground about these things: a yard each, and the shortest set of tracks that joins every one within reach. */
 export function wornGround(ends: readonly TrackEnd[]): WornStrip[] {
   const places = ends.filter((e) => e.radius_m >= PLACE_MIN_M).slice(0, 12);
-  const out: WornStrip[] = places.map((e) => ({ ax: e.at_m[0], ay: e.at_m[1], bx: e.at_m[0], by: e.at_m[1], r: e.radius_m + YARD_M }));
+  const out: WornStrip[] = places.flatMap((e) => (e.ground?.length ? e.ground : [{ x: e.at_m[0], y: e.at_m[1], r: e.radius_m }]).map((g) => ({ ax: g.x, ay: g.y, bx: g.x, by: g.y, r: g.r + YARD_M })));
   // The shortest tree (Prim): the nearest thing not yet joined, joined to the one it is nearest.
   const forked = new Set<readonly [number, number]>();
   // What the laid ways already reach is joined.
@@ -74,6 +76,45 @@ export function wornGround(ends: readonly TrackEnd[]): WornStrip[] {
       for (const d of e.doors ?? []) if (d !== used && !forked.has(d)) (forked.add(d), out.push({ ax: (from[0] + to[0]) / 2, ay: (from[1] + to[1]) / 2, bx: d[0], by: d[1], r: TRACK_HALF_M }));
     joined.add(best[1]);
   }
+}
+
+/** The most discs one thing's ground is covered with, and how much of a disc's ground halving it has to save to be worth it. */
+const DISCS = { most: 8, saves: 0.35 } as const;
+/**
+ * A few discs that cover these outlines and little else: one where they stand together, more where they are spread or lie in
+ * a line, so ground well away from every one of them is left as it was.
+ */
+export function discsOver(outlines: readonly (readonly (readonly [number, number])[])[]): { at: [number, number]; r: number }[] {
+  type Group = { of: typeof outlines; at: [number, number]; r: number };
+  const box = (pts: readonly (readonly [number, number])[], k: 0 | 1): [number, number] => pts.reduce<[number, number]>((b, p) => [Math.min(b[0], p[k]), Math.max(b[1], p[k])], [Infinity, -Infinity]);
+  const round = (of: typeof outlines): Group => {
+    const pts = of.flat();
+    const at = ([0, 1] as const).map((k) => box(pts, k)).map(([a, b]) => (a + b) / 2) as [number, number];
+    return { of, at, r: pts.reduce((r, p) => Math.max(r, Math.hypot(p[0] - at[0], p[1] - at[1])), 0) };
+  };
+  /** The best cut of a group in two across either way, and the ground it saves, m². */
+  const cut = (g: Group): { two: [Group, Group]; saves: number } | null => {
+    let best: { two: [Group, Group]; saves: number } | null = null;
+    for (const k of [0, 1] as const) {
+      const mid = (o: (typeof outlines)[number]) => box(o, k).reduce((a, b) => a + b) / 2;
+      const by = [...g.of].sort((a, b) => mid(a) - mid(b));
+      for (let i = 1; i < by.length; i++) {
+        const two: [Group, Group] = [round(by.slice(0, i)), round(by.slice(i))];
+        const saves = g.r ** 2 - two[0].r ** 2 - two[1].r ** 2;
+        if (!best || saves > best.saves) best = { two, saves };
+      }
+    }
+    return best && best.saves > DISCS.saves * g.r ** 2 ? best : null;
+  };
+  const some = outlines.filter((o) => o.length);
+  if (!some.length) return [];
+  let out = [{ g: round(some), cut: cut(round(some)) }];
+  while (out.length < DISCS.most) {
+    const next = out.reduce((a, b) => ((b.cut?.saves ?? 0) > (a.cut?.saves ?? 0) ? b : a));
+    if (!next.cut) break;
+    out = [...out.filter((o) => o !== next), ...next.cut.two.map((g) => ({ g, cut: cut(g) }))];
+  }
+  return out.map(({ g }) => ({ at: g.at, r: g.r }));
 }
 
 /** One straight run of a vehicle's ruts in site metres: from a to b, the ruts `apart` to each side of it. */
