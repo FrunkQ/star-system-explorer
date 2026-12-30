@@ -80,7 +80,8 @@ at 47.5 N than at 27.5 N. It is now 0.70 m against 0.73 on that fixture: the sub
 belt was too dry before too (real 0.92). Cause: evaporation has one exchange speed for all belts (fudge
 `climate.moisture.exchange_m_s`). A trial with each belt's own wind mends it (0.93) but dries the calm belts, which need
 gusts from rising air: a package of its own. Tried and dropped: evaporation on the heat a sea lets go in winter (no
-wetter storm belts). Alex has a card for the check (cmsg_01GfHXPYo5jriztTyorb19BH9j8YKnDrPtQ2A2L46Um7kk).
+wetter storm belts). Alex chose "Yes, allow it and log it", 30 Dec 2026
+02:43 UTC (cmsg_01GfHXPYo5jriztTyorb19BH9j8YKnDrPtQ2A2L46Um7kk): the check asks for 0.9 of the subtropics' rain.
 
 ## L7m: low coasts
 
