@@ -174,3 +174,5 @@ Of the first moving cut: "the screen looks frozen as teh ship appears from the c
 - Figures that run on the ship's screen keep their decimals (38.0 between 38.1 and 37.9), so their text stays put.
 - A pad's soot was four cut star shapes laid on it; Alex saw them stand on the pad (30 Dec). `builtModel` leaves them out now (`Piece.soot_m`) and the pad's own material is darkened where the drives come down (`sootOn`, `ground-built.ts`), so it lies on plates, seams and paint alike. The Shipyard still draws the shapes.
 - The ship's screen said ENTRY down to the last burn, as the kernel's phase does. It says DESCENT once the air no longer heats her (`legOf`).
+- The page plays its film in `flight_s` (60 s unless its link says otherwise), and the shots' own seconds are shares of that; the film script reckoned with 57, so `--from-u` with `--storm-at` put the lightning 2 s out and the report's `film_s` ran early. It reckons with 60 now.
+- The Dunlin's belly tiles end in the same plane as its blunt nose, and the two flickered in the first glow shot. Tiles lap the hull's ends by 2 cm (`TILE_LIP`, `ship-build.ts`).
