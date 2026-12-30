@@ -4,13 +4,12 @@
 -->
 <script lang="ts">
   import { reducedMotion } from "../../../chart-grammar/src/index.ts";
-  import { spanWords, type FlightFiguresRead } from "../../../ui-contract/src/index.ts";
+  import { spanWords, type FlightFiguresRead, type TubeInks } from "../../../ui-contract/src/index.ts";
   import ShipFrame from "./ShipFrame.svelte";
   import { starFrame, starGates } from "./cruise.ts";
-  import type { DisplayInks } from "./inks.ts";
   import type { Pt, Tube } from "./tube.ts";
 
-  let { read, craft, w, h, glass = 0, seconds, still = reducedMotion(), called, figures = true, path = true, inks }: {
+  let { read, craft, w, h, glass = 0, seconds, still = reducedMotion(), called, figures = true, path = true, inks, vector }: {
     read: FlightFiguresRead;
     craft: string;
     w: number;
@@ -21,7 +20,9 @@
     called?: boolean;
     figures?: boolean;
     path?: boolean;
-    inks?: DisplayInks;
+    inks?: TubeInks;
+    /** Drawn by the beam, with no raster. */
+    vector?: boolean;
   } = $props();
 
   const leg = $derived(read.star!);
@@ -43,6 +44,7 @@
       {@const r = size(g.left_m)}
       {#if r > 4.4 * k.u}
         <path class={i === 0 ? "thick" : ""} d={k.diamond(cx, cy, r)} opacity={Math.min(1, 1.15 - 0.07 * i) * Math.min(1, Math.max(0.15, (0.6 * h - r) / (0.2 * h)))} data-diamond />
+        <path class="point" d={k.points([[cx, cy - r], [cx + r, cy], [cx, cy + r], [cx - r, cy]])} />
         {@const before = i ? size(gates[i - 1]!.left_m) : 2 * h}
         {#if r > 9 * k.u && r < 0.52 * h && before - r > 2.7 * k.fs}<text class="small" text-anchor="start" transform={k.stand(cx + r * 0.5 + 1.2 * k.u, cy - r * 0.5)}>{g.says}</text>{/if}
       {/if}
@@ -82,4 +84,4 @@
   {/if}
 {/snippet}
 
-<ShipFrame {frame} {w} {h} {glass} {seconds} {still} {called} {figures} {inks} {scene} {side} />
+<ShipFrame {frame} {w} {h} {glass} {seconds} {still} {called} {figures} {inks} {vector} {scene} {side} />

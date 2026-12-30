@@ -178,7 +178,7 @@
   .nowhere {
     margin: 0;
     font-size: 13px;
-    color: var(--sse-alert, var(--sse-accent));
+    color: var(--sse-alert);
   }
   .read {
     display: grid;

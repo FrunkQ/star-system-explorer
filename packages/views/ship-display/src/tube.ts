@@ -28,6 +28,8 @@ export interface Tube {
   ring: (x: number, y: number, r: number, n?: number) => string;
   diamond: (x: number, y: number, r: number) => string;
   /** Four corners round a spot. */
+  /** A vector beam's bright points, where it turns. */
+  points(ps: readonly (Pt | null)[]): string;
   brackets: (x: number, y: number, r: number) => string;
 }
 
@@ -90,6 +92,7 @@ export function tube(w: number, h: number, glass = 0): Tube {
     box: (x, y, wide, high) => draw([[x, y], [x + wide, y], [x + wide, y + high], [x, y + high]], true),
     ring: (x, y, r, n = 28) => draw(Array.from({ length: n }, (_, i) => [x + r * Math.cos((2 * Math.PI * i) / n), y + r * Math.sin((2 * Math.PI * i) / n)] as Pt), true),
     diamond: (x, y, r) => draw([[x, y - r], [x + r, y], [x, y + r], [x - r, y]], true),
+    points: (ps) => ps.flatMap((p) => (p ? [draw(Array.from({ length: 8 }, (_, i) => [p[0] + 0.42 * u * Math.cos((Math.PI * i) / 4), p[1] + 0.42 * u * Math.sin((Math.PI * i) / 4)] as Pt), true)] : [])).join(""),
     brackets: (x, y, r) => {
       const k = 0.42 * r;
       return ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([a, b]) => draw([[x + a * r, y + b * (r - k)], [x + a * r, y + b * r], [x + a * (r - k), y + b * r]])).join("");

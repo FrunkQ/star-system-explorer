@@ -162,6 +162,15 @@ try {
   await shot(held, "5-between-the-stars");
   step("between the stars, on the same screen");
 
+  // The campaign's old screens (TB1) are this one too: another pair on a vector tube, and it changes where it stands.
+  const inkOf = () => held.locator(`${D} svg.display`).evaluate((e) => [getComputedStyle(e).getPropertyValue("--ink").trim().toUpperCase(), e.classList.contains("vector")]);
+  assert.deepEqual(await inkOf(), ["#5CFF8A", false]);
+  assert.equal((await drive("old_screens", { kind: "vector", ink: "#FFB547", second: "#7FD4FF" })).status, "done");
+  await held.waitForFunction(() => document.querySelector("[data-ship-screen] svg.display.vector"), null, { timeout: 15000 });
+  assert.deepEqual(await inkOf(), ["#FFB547", true]);
+  await shot(held, "6-amber-vector");
+  step("the campaign's colours, on the same screen");
+
   // The same on a phone's shape: nothing runs off its sides.
   await held.setViewportSize({ width: 390, height: 780 });
   await held.waitForTimeout(500);

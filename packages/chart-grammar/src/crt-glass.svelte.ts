@@ -1,13 +1,14 @@
 // Draws the curved glass of a CRT look over anything on the page (ui-contract crt-glass.ts has the sum and the kept
 // choice), and sends each press on it to what the eye sees there. The picture is bent as it is put on the screen, words,
 // drawings and pictures alike; the page's own boxes stay where they were, which is why presses are moved.
-import { deviceGlass, glassReach, keepGlass, throughGlass } from "../../ui-contract/src/index.ts";
+import { deviceGlass, glassAt, glassReach, keepGlass, throughGlass } from "../../ui-contract/src/index.ts";
+import { oldScreens } from "./old-screens.svelte.ts";
 
 let kept = $state(deviceGlass());
-/** How curved the glass is on this device, 0 to 1: one choice for every CRT look. */
+/** How curved the glass is on this device, 0 to 1: one choice for every CRT look, the campaign's CRT level until it is made. */
 export const crtGlass = {
   get strength(): number {
-    return kept;
+    return kept ?? glassAt(oldScreens.now.level);
   },
   set strength(s: number) {
     kept = s;

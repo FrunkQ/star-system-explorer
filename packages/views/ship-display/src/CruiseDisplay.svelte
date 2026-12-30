@@ -4,13 +4,12 @@
 -->
 <script lang="ts">
   import { reducedMotion } from "../../../chart-grammar/src/index.ts";
-  import type { FlightFiguresRead, Track } from "../../../ui-contract/src/index.ts";
+  import type { FlightFiguresRead, Track, TubeInks } from "../../../ui-contract/src/index.ts";
   import ShipFrame from "./ShipFrame.svelte";
   import { cruiseFrame, cruiseGates, cruiseLens, orbitFrame, wayOf } from "./cruise.ts";
-  import type { DisplayInks } from "./inks.ts";
   import { eyeOf, type Pt, type Tube, type V3 } from "./tube.ts";
 
-  let { read, track, craft, worlds = [], star = "", w, h, glass = 0, seconds, still = reducedMotion(), called, figures = true, path = true, inks }: {
+  let { read, track, craft, worlds = [], star = "", w, h, glass = 0, seconds, still = reducedMotion(), called, figures = true, path = true, inks, vector }: {
     read: FlightFiguresRead;
     track?: Track;
     craft: string;
@@ -25,7 +24,9 @@
     called?: boolean;
     figures?: boolean;
     path?: boolean;
-    inks?: DisplayInks;
+    inks?: TubeInks;
+    /** Drawn by the beam, with no raster. */
+    vector?: boolean;
   } = $props();
 
   const flying = $derived(!!read.voyage && read.figures.length > 0);
@@ -62,7 +63,7 @@
     {/if}
     <path class="thin" stroke-dasharray="{0.5 * k.u} {0.9 * k.u}" d={k.pieces(flown.map(eye.point))} />
     <path class="thin" d={k.pieces(ahead.map(eye.point))} />
-    {#each gates as g, i (g.t_s)}<path class={i === 0 ? "thick" : ""} d={k.draw(g.corners.map(eye.point), true)} data-diamond />{/each}
+    {#each gates as g, i (g.t_s)}<path class={i === 0 ? "thick" : ""} d={k.draw(g.corners.map(eye.point), true)} data-diamond /><path class="point" d={k.points(g.corners.map(eye.point))} />{/each}
     {@const end = eye.point(way.end)}
     {#if end}
       <g class="target">
@@ -105,4 +106,4 @@
   {/if}
 {/snippet}
 
-<ShipFrame {frame} {w} {h} {glass} {seconds} {still} {called} {figures} {inks} {scene} {side} />
+<ShipFrame {frame} {w} {h} {glass} {seconds} {still} {called} {figures} {inks} {vector} {scene} {side} />

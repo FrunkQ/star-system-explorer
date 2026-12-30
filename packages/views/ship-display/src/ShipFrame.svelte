@@ -1,17 +1,18 @@
 <!--
   The frame of the ship's own two-colour screen (RG2): the figures, tapes, bars, warnings and alert, in the same places for
   every part of a flight. What is outside (`scene`) and the small picture at the lower right (`side`) are each part's own.
-  Red never stands alone: the target has brackets and its name, a warning a sign and words, an alert bars and a slow flash.
+  The second colour never stands alone: the target has brackets and its name, a warning a sign and words, an alert bars and a slow flash.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { flashOn, onTape, tapeMarks } from "../../../renderer/src/index.ts";
   import { tube, type Tube } from "./tube.ts";
   import { share, type DisplayFrame, type Tape } from "./frame.ts";
-  import { GREEN_AND_RED, type DisplayInks } from "./inks.ts";
+  import { oldScreens } from "../../../chart-grammar/src/index.ts";
+  import type { TubeInks } from "../../../ui-contract/src/index.ts";
 
   let {
-    frame, w, h, glass = 0, seconds, still = false, called = undefined, figures = true, inks = GREEN_AND_RED, scene, side,
+    frame, w, h, glass = 0, seconds, still = false, called = undefined, figures = true, inks = oldScreens.inks, vector = oldScreens.vector, scene, side,
   }: {
     frame: DisplayFrame;
     w: number;
@@ -24,8 +25,9 @@
     /** The game master's own red alert, on or off; missing: the figures decide. */
     called?: boolean;
     figures?: boolean;
-    /** The tube's colours: what is drawn, what the flight is after, and an alert. */
-    inks?: DisplayInks;
+    /** The campaign's old screens (ui-contract tube.ts) unless told: the colours, and whether the beam draws it with no raster. */
+    inks?: TubeInks;
+    vector?: boolean;
     scene?: Snippet<[Tube]>;
     side?: Snippet<[Tube, { x: number; y: number; w: number; h: number }]>;
   } = $props();
@@ -45,10 +47,10 @@
   const marksOf = (t: Tape) => t.marks.map((m) => ({ ...m, at: onTape(t.value, m.v, t.decades, t.least) })).filter((m) => Math.abs(m.at) <= 1);
   const shown = $derived(frame.alarms.slice(0, 3));
   const sideBox = $derived({ x: w - edge.x - 33.5 * u, y: h - edge.y - 14.5 * u, w: 30 * u, h: 13 * u });
-  const said = $derived([alert ? "Red alert" : "", ...frame.alarms.map((a) => `${a.says}. ${a.why}`)].filter(Boolean).join(". "));
+  const said = $derived([alert ? inks.alertWords : "", ...frame.alarms.map((a) => `${a.says}. ${a.why}`)].filter(Boolean).join(". "));
 </script>
 
-<svg class="display" viewBox="0 0 {k.w} {k.h}" style:--ink={inks.ink} style:--target={inks.target} style:--red={inks.alert} style:--ground={inks.ground} style:--on-alert={inks.alertWords} style:--line="{Math.max(1.2, 0.28 * u)}px" style:font-size="{fs}px" stroke-width={Math.max(1.2, 0.28 * u)} role="img" aria-label="{frame.craft}: {frame.doing}. {frame.clock}" data-ship-display={frame.phase} data-alert={alert ? "red" : undefined} data-alarms={frame.alarms.map((a) => a.id).join(" ") || undefined}>
+<svg class="display" class:vector viewBox="0 0 {k.w} {k.h}" style:--ink={inks.ink} style:--target={inks.target} style:--red={inks.alert} style:--ground={inks.ground} style:--on-alert={inks.ground} style:--line="{Math.max(1.2, 0.28 * u)}px" style:font-size="{fs}px" stroke-width={Math.max(1.2, 0.28 * u)} role="img" aria-label="{frame.craft}: {frame.doing}. {frame.clock}" data-ship-display={frame.phase} data-alert={alert ? "red" : undefined} data-alarms={frame.alarms.map((a) => a.id).join(" ") || undefined}>
   {#snippet word(x: number, yy: number, says: string, cls = "", anchor: "start" | "middle" | "end" = "start", size: number | null = null)}
     <text class={cls} transform={k.stand(x, yy)} text-anchor={anchor} style:font-size={size ? `${size}px` : undefined}>{says}</text>
   {/snippet}
@@ -125,7 +127,7 @@
     <g class="red" clip-path="url(#{clip})" data-red-alert opacity={lit ? 1 : 0.45}>
       {#each [0, h - 3.4 * u] as by, j (j)}{#each Array.from({ length: Math.ceil(w / (4 * u)) + 1 }) as _, i (i)}<path class="solid" d={k.draw([[(i - 1) * 4 * u, by + 3.4 * u], [((i - 1) * 4 + 3.4) * u, by], [((i - 1) * 4 + 5.4) * u, by], [((i - 1) * 4 + 2) * u, by + 3.4 * u]], true)} />{/each}{/each}
       <path class={lit ? "solid" : "box"} d={k.box(w / 2 - bw / 2, alertY - bh / 2, bw, bh)} />
-      {@render word(w / 2, alertY + 1.9 * au, "RED ALERT", lit ? "alert on" : "alert", "middle", 5.4 * au)}
+      {@render word(w / 2, alertY + 1.9 * au, inks.alertWords.toUpperCase(), lit ? "alert on" : "alert", "middle", 5.4 * au)}
     </g>
   {/if}
   {#each shown as a, i (a.id)}
@@ -182,6 +184,12 @@
       paint-order: stroke;
       letter-spacing: 0.04em;
     }
+    .point {
+      display: none;
+      stroke: none;
+      fill: color-mix(in srgb, var(--now) 40%, white);
+      filter: drop-shadow(0 0 3px var(--now)) drop-shadow(0 0 7px var(--now));
+    }
     .small {
       font-size: 0.82em;
     }
@@ -198,6 +206,15 @@
     }
     .alert.on {
       fill: var(--on-alert);
+    }
+  }
+  /* The beam's own glow, and where it turns it dwells and burns whiter. */
+  .display.vector :global {
+    path:not(.point) {
+      filter: drop-shadow(0 0 2px var(--now));
+    }
+    .point {
+      display: inline;
     }
   }
   .said {

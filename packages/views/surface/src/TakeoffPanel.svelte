@@ -22,7 +22,7 @@
     if (await takeoff.stand(choice, look, packs)) onstand();
     else said = "That one has no build to stand here.";
   }
-  const VIEWS: { id: TakeoffChoice; label: string; says: string }[] = [{ id: "film", label: "Film", says: "Cuts between the views by itself as the climb goes" }, ...TAKEOFF_CAMERAS.map((id) => ({ id, ...TAKEOFF_CAMERA_WORDS[id] })), { id: "screen", label: "Ship's screen", says: "The way up as the ship's own green screen draws it, all the way to orbit" }];
+  const VIEWS: { id: TakeoffChoice; label: string; says: string }[] = [{ id: "film", label: "Film", says: "Cuts between the views by itself as the climb goes" }, ...TAKEOFF_CAMERAS.map((id) => ({ id, ...TAKEOFF_CAMERA_WORDS[id] })), { id: "screen", label: "Ship's screen", says: "The way up as the ship's own old screen draws it, all the way to orbit" }];
   /** The slider: stopped at the left, then life's own pace, then on up to the film's. */
   const REAL_AT = 0.12;
   let paceAt = $state(1);

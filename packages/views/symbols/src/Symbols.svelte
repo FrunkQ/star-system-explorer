@@ -412,7 +412,7 @@
     overflow-wrap: anywhere;
   }
   .report.error strong {
-    color: var(--sse-alert, currentColor);
+    color: var(--sse-alert);
   }
   .report ul {
     margin: 4px 0 0;

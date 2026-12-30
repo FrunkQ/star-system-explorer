@@ -32,6 +32,8 @@ export interface Share {
   show(s: Shown): void;
   /** Send one seat a place, or turn its screens off (Looks 4D seat rows); null puts it back with the table. */
   showSeat(id: string, s: Shown | null): void;
+  /** How the campaign's old screens look (tube.ts), for every screen, sealed ones too. */
+  setOldScreens(s: import("../../ui-contract/src/index.ts").OldScreens): void;
   /** The campaign's now for the players' screens, and its date in the campaign's calendar. */
   setClock(yr: number, words?: string, told?: import("../../ui-contract/src/index.ts").TableClock): void;
   /** V10: add a seat with its own audience; a fog-of-war audience's starting view is chronicled at once. */
@@ -296,6 +298,10 @@ export async function createShare(session: Session, opening: { universe: { id: s
         if ("off" in place) return hold(b, `role:${id}`, place.card ? { text: place.card } : "blank");
         return boardSend(release(b, `role:${id}`), `role:${id}`, place);
       });
+    },
+    setOldScreens(s: import("../../ui-contract/src/index.ts").OldScreens) {
+      host.setState({ old_screens: s });
+      sealed.forEach((x) => void x.host.refresh(true));
     },
     setClock(yr: number, words?: string, told?: import("../../ui-contract/src/index.ts").TableClock) {
       clock = yr;

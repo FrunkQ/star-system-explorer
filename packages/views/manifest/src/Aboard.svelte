@@ -370,7 +370,7 @@
   .gauge { display: contents; }
   .bar-track { display: block; height: 10px; border: 1px solid var(--sse-rule); background: var(--sse-ground); }
   .bar-fill { display: block; height: 100%; background: var(--sse-ink); transition: width var(--sse-motion-quick, 120ms) var(--sse-ease, ease-out); }
-  .bar-track.low .bar-fill { background: var(--sse-alert, var(--sse-accent)); }
+  .bar-track.low .bar-fill { background: var(--sse-alert); }
   .gauge input { width: 6em; }
   @media (max-width: 720px) { .gauges { grid-template-columns: 1fr 1fr; } }
   @media (prefers-reduced-motion: reduce) { .bar-fill { transition: none; } }

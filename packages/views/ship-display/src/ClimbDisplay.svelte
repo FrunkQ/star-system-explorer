@@ -5,12 +5,12 @@
 <script lang="ts">
   import { reducedMotion } from "../../../chart-grammar/src/index.ts";
   import { ascentAt } from "../../../renderer/src/index.ts";
+  import type { TubeInks } from "../../../ui-contract/src/index.ts";
   import ShipFrame from "./ShipFrame.svelte";
   import { behindWorld, climbFrame, climbGates, climbLens, climbWorld, type Climb } from "./climb.ts";
-  import type { DisplayInks } from "./inks.ts";
   import { eyeOf, type Lens, type Pt, type Tube } from "./tube.ts";
 
-  let { climb, craft, world: world_name = "", t_s, w, h, glass = 0, seconds, still = reducedMotion(), called, figures = true, path = true, inks, lens = null }: {
+  let { climb, craft, world: world_name = "", t_s, w, h, glass = 0, seconds, still = reducedMotion(), called, figures = true, path = true, inks, vector, lens = null }: {
     climb: Climb;
     craft: string;
     /** What the world it leaves is called. */
@@ -24,7 +24,9 @@
     called?: boolean;
     figures?: boolean;
     path?: boolean;
-    inks?: DisplayInks;
+    inks?: TubeInks;
+    /** Drawn by the beam, with no raster. */
+    vector?: boolean;
     /** The picture's own eye where this lies over one; null: the display draws the world itself. */
     lens?: Lens | null;
   } = $props();
@@ -48,7 +50,7 @@
   {#each gates as g, i (g.t_s)}
     {@const last = i === gates.length - 1 && climb.orbit_s !== null}
     {@const ps = g.corners.map(eye.point)}
-    {#if !last}<path class={i === 0 ? "thick" : ""} d={k.draw(ps, true)} opacity={0.4 + 0.6 * g.near} data-diamond />
+    {#if !last}<path class={i === 0 ? "thick" : ""} d={k.draw(ps, true)} opacity={0.4 + 0.6 * g.near} data-diamond /><path class="point" d={k.points(ps)} opacity={0.4 + 0.6 * g.near} />
     {:else if ps[0] && ps[2]}
       {@const [x, y] = [(ps[0][0] + ps[2][0]) / 2, (ps[0][1] + ps[2][1]) / 2]}
       {@const r = Math.min(0.4 * h, Math.max(3 * k.u, Math.abs(ps[0][0] - ps[2][0]) / 2))}
@@ -80,4 +82,4 @@
   <path class="solid" d={k.diamond(p[0], p[1], 1.4 * k.u)} />
 {/snippet}
 
-<ShipFrame {frame} {w} {h} {glass} {seconds} {still} {called} {figures} {inks} {scene} {side} />
+<ShipFrame {frame} {w} {h} {glass} {seconds} {still} {called} {figures} {inks} {vector} {scene} {side} />

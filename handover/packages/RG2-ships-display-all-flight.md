@@ -21,6 +21,9 @@ the whole time. i wanna try a multiscreen setup" and "and deep space".
 - **"Ship's screen" in the takeoff's views**: that one shot runs to orbit, where the film stops soon after staging. A held
   screen goes on to orbit by itself once the film is over.
 
+- **Its colours are the campaign's** (TB1, `oldScreens`): `ShipFrame` reads them itself, so no caller hands them on. On a vector
+  tube there is no raster and the diamonds' corners glow (`Tube.points`).
+
 ## Rules that are easy to break
 
 - What a screen says of a place is what its audience knows: `chartedOnly` gives "Uncharted" for a target not on their charts.

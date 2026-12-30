@@ -307,7 +307,7 @@
   .note {
     margin: 0;
     color: var(--sse-ink-muted);
-    border-left: 2px solid var(--sse-alert, var(--sse-accent));
+    border-left: 2px solid var(--sse-alert);
     padding-left: 8px;
   }
   .bar {

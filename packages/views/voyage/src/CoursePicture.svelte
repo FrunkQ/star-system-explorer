@@ -70,7 +70,7 @@
     fill: var(--sse-ink-muted);
   }
   .to {
-    fill: var(--sse-alert, var(--sse-accent));
+    fill: var(--sse-target);
   }
   .to-ring {
     fill: none;
@@ -94,7 +94,7 @@
   }
   .air {
     fill: none;
-    stroke: var(--sse-alert, var(--sse-accent));
+    stroke: var(--sse-alert);
     stroke-width: 1.5;
   }
   .hazard {
