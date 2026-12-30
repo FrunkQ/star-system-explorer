@@ -1520,7 +1520,8 @@ fn as_made(b: &EventBody, system: Option<&SceneSubject>) -> Option<Value> {
         .iter()
         .filter(|(k, _)| {
             ["seed", "from_star", "system"].contains(&k.as_str())
-                || (aged && ["birth", "now_gyr"].contains(&k.as_str()))
+                // (`now_`: the date it was grown up to, in the unit the request names.)
+                || (aged && (*k == "birth" || k.starts_with("now_")))
         })
         .map(|(k, v)| (k.clone(), v.clone()))
         .collect();
