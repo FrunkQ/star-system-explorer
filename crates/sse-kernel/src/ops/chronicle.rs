@@ -331,6 +331,8 @@ impl Kernel {
             runs: BTreeMap::new(),
             record,
             flights: Default::default(),
+            copy: None,
+            made: Default::default(),
         };
         let r = Response::ChronicleImported {
             root: root.to_string(),

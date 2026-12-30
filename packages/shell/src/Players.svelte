@@ -290,7 +290,7 @@
   // A window the GM opened on one of their own displays (PB9) says so: the board marks it "this computer".
   const hello = { id: screenId, name: screenName, role: seatId, ...(new URLSearchParams(location.search).get("clean") === "1" ? { output: true } : {}), ...(new URLSearchParams(location.search).get("local") === "1" ? { local: true } : {}) };
   // What this screen is shown: its own line if the GM gave it one, else its seat's, else the table's.
-  const shownFor = (r: PlayerReplica) => r.shownFor(seatId, screenId);
+  const shownFor = (r: PlayerReplica) => r.shown();
   if (isSealed) {
     const id = `player-${Math.random().toString(36).slice(2, 10)}`;
     void roomHub(id).then((hub) => {

@@ -62,6 +62,9 @@ pub mod contract;
 mod conventions;
 #[cfg(test)]
 mod conventions_tests;
+mod copy;
+#[cfg(test)]
+mod copy_tests;
 mod cosmos;
 mod dams;
 mod descent;
@@ -399,6 +402,11 @@ struct Universe {
     /// pack's recorded flights), and every log solved once per system. A
     /// cache only; dropped with the universe; never hashed.
     flights: flights::Drawn,
+    /// SV8: what this universe is a copy of, on a player's screen: how each
+    /// thing they have been told of is shown. None on the GM's machine.
+    copy: Option<copy::Held>,
+    /// SV8: the copies last made of it for each audience, by their hashes.
+    made: copy::Made,
 }
 
 impl Universe {
@@ -1931,7 +1939,10 @@ impl Kernel {
         // An imported save brings events this kernel did not write: the
         // gate holds the kernel's own writes, so it skips an import.
         #[cfg(debug_assertions)]
-        let gate = !matches!(req, Request::ImportChronicle { .. });
+        let gate = !matches!(
+            req,
+            Request::ImportChronicle { .. } | Request::TakeCopy { .. }
+        );
         #[cfg(debug_assertions)]
         let before = self.event_counts();
         let asked = req.op();
@@ -3601,10 +3612,33 @@ impl Kernel {
         at_s: i64,
         observe: Option<serde_json::Value>,
     ) -> Result<Response, Response> {
+        self.scene_with(audience, scope, data_view, at_s, observe, None)
+    }
+
+    /// `scene_op` with what the campaign's own chains set already worked out:
+    /// for a scene of the whole universe that is to have every system's.
+    pub(crate) fn scene_with(
+        &mut self,
+        audience: String,
+        scope: String,
+        data_view: Option<String>,
+        at_s: i64,
+        observe: Option<serde_json::Value>,
+        sets: Option<world_chains::Sets>,
+    ) -> Result<Response, Response> {
         let scope: Address = scope
             .parse()
             .map_err(|e| err("bad_address", format!("{e}")))?;
-        let sets = self.sets_around(&scope, at_s)?;
+        if let Some(scene) = self.scene_of_copy(audience.clone(), &scope, at_s) {
+            return Ok(Response::Scene {
+                scene_hash: scene.hash().hex(),
+                scene: serde_json::to_value(&scene).expect("scenes are plain data"),
+            });
+        }
+        let sets = match sets {
+            Some(s) => s,
+            None => self.sets_around(&scope, at_s)?,
+        };
         let draft = match observe {
             None => None,
             Some(v) => Some(
@@ -3626,7 +3660,24 @@ impl Kernel {
             .universe
             .as_ref()
             .ok_or_else(|| err("no_universe", "open a universe first"))?;
-        let mut state = u.chronicle.state_at(UniverseTime::seconds(at_s));
+        // What players know is what they know now: news dated later than the
+        // campaign's own now has not reached them, whatever date is asked.
+        let now = (audience != sse_observe::scene::GM && at_s == i64::MAX)
+            .then(|| orbits::campaign_now(&u.chronicle, &u.root).0)
+            .flatten();
+        let to_come = |e: &&Event| {
+            now.is_some_and(|n| {
+                e.body.activated_at > e.body.occurred_at
+                    && e.body.activated_at > UniverseTime::seconds(n)
+            })
+        };
+        let mut state = sse_chronicle::fold(
+            u.chronicle
+                .events()
+                .iter()
+                .filter(|e| e.body.kind != sse_chronicle::kinds::OBSERVE_GRANT || !to_come(e)),
+            UniverseTime::seconds(at_s),
+        );
         // Paste support: withdrawn subjects are not in the scene.
         withdraw::drop_withdrawn(&mut state.facts);
         world_chains::lay_over(&mut state.facts, &sets);
@@ -3678,7 +3729,10 @@ impl Kernel {
             .unwrap_or_default();
         let views = setup.views_by_id();
         let disclosure = with_record(&setup.disclosure, &self.observe.record);
-        let notes = sse_record::notes_at(u.record.events(), UniverseTime::seconds(at_s));
+        let notes = sse_record::notes_at(
+            u.record.events().iter().filter(|e| !to_come(e)),
+            UniverseTime::seconds(at_s),
+        );
         // Kept values and actors live in the record; the GM machine
         // folds them in here and filters them like any fact.
         for (a, f) in u.record.state_at(UniverseTime::seconds(at_s)).facts {

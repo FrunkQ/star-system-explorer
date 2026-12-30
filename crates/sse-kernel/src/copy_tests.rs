@@ -1,0 +1,503 @@
+//! SV8: the copy of the campaign an audience holds. Its bytes hold no word
+//! of what they have not been told; what a screen reads from it is what the
+//! GM's own machine would have shown them; and a change that is lost,
+//! repeated or damaged is noticed.
+
+use crate::known_tests::{kernel, send, set, TARN};
+use crate::ships_told_tests::{knows, table, world, CREW, FERRY, LURK, SPIES};
+use crate::sol_tests::{root, SOL};
+use crate::Kernel;
+use serde_json::{json, Value as J};
+
+fn done(k: &mut Kernel, v: J, kind: &str) -> J {
+    let r = send(k, v);
+    assert_eq!(r["type"], kind, "{r}");
+    r
+}
+
+fn made(k: &mut Kernel, ask: J) -> J {
+    let mut q = json!({"op": "audience_copy"});
+    q.as_object_mut()
+        .unwrap()
+        .extend(ask.as_object().unwrap().clone());
+    done(k, q, "copy_made")
+}
+
+/// Everything in a copy a person could read, its parts opened.
+fn readable(copy: &J) -> String {
+    let mut out = copy.to_string();
+    for p in copy["put"].as_array().unwrap() {
+        let bytes = crate::adopt::unhex(p.as_str().unwrap()).unwrap();
+        out.push_str(&String::from_utf8_lossy(&bytes));
+        out.push('\n');
+    }
+    out
+}
+
+fn pack(path: &str) -> J {
+    serde_json::from_str(&std::fs::read_to_string(root().join(path)).unwrap()).unwrap()
+}
+
+/// A player's machine: the same packs, and nothing else.
+fn screen(packs: &[J]) -> Kernel {
+    let mut k = Kernel::new();
+    done(
+        &mut k,
+        json!({"op":"load_stack","packs":packs}),
+        "stack_loaded",
+    );
+    k
+}
+
+fn tarn_screen() -> Kernel {
+    screen(&[pack("tests/fixtures/packs/tarn-observe.json")])
+}
+
+fn sol_screen() -> Kernel {
+    screen(&[
+        pack("packs/base-reference/pack.json"),
+        pack("packs/base-physics/pack.json"),
+        pack("packs/base-nav/pack.json"),
+        pack("packs/../packages/shell/src/documents/kestrel.player-data.pack.json"),
+    ])
+}
+
+fn take(k: &mut Kernel, copy: &J) -> J {
+    done(k, json!({"op":"take_copy","copy":copy}), "copy_taken")
+}
+
+fn scene(k: &mut Kernel, who: &str, scope: &str) -> J {
+    done(
+        k,
+        json!({"op":"scene","audience":who,"scope":scope,"at_s":i64::MAX}),
+        "scene",
+    )["scene"]
+        .clone()
+}
+
+/// The first subject two scenes tell differently, for a failure to read by.
+fn differ(a: &J, b: &J) -> Option<String> {
+    let (x, y) = (
+        a["subjects"].as_array().unwrap(),
+        b["subjects"].as_array().unwrap(),
+    );
+    for (p, q) in x.iter().zip(y) {
+        if p != q {
+            return Some(format!("{p}\n is not \n{q}"));
+        }
+    }
+    (x.len() != y.len()).then(|| format!("{} subjects, not {}", x.len(), y.len()))
+}
+
+const SECRETS: [&str; 12] = [
+    "Sallow",
+    "sallow",
+    "Drowned Vault",
+    "31337",
+    "Quill",
+    "quill",
+    "a secret reason",
+    "Night Courier",
+    "Grey Tide",
+    "sump",
+    "writer_who",
+    "Invented",
+];
+
+/// A campaign with a secret in every kind of record there is.
+fn full_of_secrets() -> Kernel {
+    let mut k = kernel();
+    set(&mut k, json!({"address": TARN, "landmark": "known"}));
+    let wreck = done(
+        &mut k,
+        json!({"op":"create","under":TARN,"name":"Wreck of the Sallow Hand","at_s":0,"known":"gm_only",
+            "design":{"id":"wreck","kind":"wreck","label":"Wreck"}}),
+        "created",
+    )["address"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let actor = "u:kestrel/actor:quill";
+    done(
+        &mut k,
+        json!({"op":"add_actor","id":"quill","name":"Quill the fence","kind":"npc","at_s":0}),
+        "actor_added",
+    );
+    done(
+        &mut k,
+        json!({"op":"set_known","address":actor,"audience":"everyone","landmark":"gm_only","at_s":0}),
+        "known_set",
+    );
+    let note = |a: &str, text: &str, to: J, links: J| json!({"op":"add_note","address":a,"text":text,"by":"gm","audience":to,"links":links,"at_s":5});
+    for q in [
+        note(TARN, "The Drowned Vault lies below", json!("gm"), json!([])),
+        note(TARN, "Tarn has good markets", json!("everyone"), json!([])),
+        note(
+            TARN,
+            "Only the Quill lot know",
+            json!(["smugglers"]),
+            json!([]),
+        ),
+        note(
+            TARN,
+            "A wreck was heard of",
+            json!("everyone"),
+            json!([wreck]),
+        ),
+    ] {
+        done(&mut k, q, "note_added");
+    }
+    for q in [
+        json!({"op":"set_light","parent":wreck,"id":"glim","name":"Sallow lamp","kind":"lamp","flux_lm":900.0,"beam_deg":180.0,
+            "at":{"x_m":0.0,"y_m":0.0,"z_m":1.0},"audience":"everyone","writer":"writer_who","at_s":0}),
+        json!({"op":"set_light","parent":TARN,"id":"beacon","name":"Tarn beacon","kind":"beacon","flux_lm":900.0,"beam_deg":180.0,
+            "at":{"lat_deg":1.0,"lon_deg":2.0,"up_m":3.0},"audience":"everyone","writer":"writer_who","reason":"a secret reason","at_s":0}),
+        json!({"op":"set_light","parent":TARN,"id":"dark","name":"Night Courier","kind":"lamp","flux_lm":900.0,"beam_deg":180.0,
+            "at":{"lat_deg":1.0,"lon_deg":2.0,"up_m":3.0},"audience":"gm","writer":"writer_who","at_s":0}),
+    ] {
+        let r = send(&mut k, q);
+        assert_ne!(r["type"], "error", "{r}");
+    }
+    let dig = |id: &str, name: &str, more: J| {
+        let mut q = json!({"op":"set_groundwork","world":TARN,"id":id,"name":name,"writer":"writer_who","at_s":0,
+            "shape":{"line":[[10.0,20.0]],"half_width_m":40.0,"side_m":10.0,"change":{"by_m":-12.0}}});
+        q.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        q
+    };
+    for q in [
+        dig("sump", "Sallow pit", json!({"made_for":wreck})),
+        dig("quarry", "Tarn quarry", json!({"reason":"a secret reason"})),
+        dig("sump-two", "Grey Tide cut", json!({"natural":"The Hollow"})),
+    ] {
+        done(&mut k, q, "groundwork_set");
+    }
+    for (id, name, to, aud) in [
+        ("lane", "Tarn lane", "u:kestrel/sys:1", "everyone"),
+        ("run", "Night Courier", "u:kestrel/sys:2", "gm"),
+        ("hook", "Tarn hook", wreck.as_str(), "everyone"),
+    ] {
+        done(
+            &mut k,
+            json!({"op":"set_link","id":id,"a":"u:kestrel/sys:0","b":to,"name":name,"kind":"lane","audience":aud,
+                "writer":"writer_who","reason":"a secret reason","at_s":0}),
+            "link_set",
+        );
+    }
+    k
+}
+
+#[test]
+fn a_copy_holds_no_byte_of_what_its_audience_has_not_been_told() {
+    let mut k = full_of_secrets();
+    let gm = scene(&mut k, "gm", "u:kestrel").to_string();
+    assert!(gm.contains("Sallow") && gm.contains("31337"), "{gm}");
+    let r = made(&mut k, json!({"audience":"everyone","grounds":[TARN]}));
+    let all = readable(&r["copy"]);
+    for s in SECRETS {
+        assert!(!all.contains(s), "{s}: {all}");
+    }
+    for told in [
+        "Tarn beacon",
+        "Tarn quarry",
+        "Tarn lane",
+        "The Hollow",
+        "good markets",
+        "heard of",
+    ] {
+        assert!(all.contains(told), "{told}: {all}");
+    }
+    // And what a screen reads from it is what the GM's machine would show.
+    let mut p = tarn_screen();
+    take(&mut p, &r["copy"]);
+    let who = "everyone";
+    assert_eq!(
+        differ(
+            &scene(&mut p, who, "u:kestrel"),
+            &scene(&mut k, who, "u:kestrel")
+        ),
+        None
+    );
+    for q in [
+        json!({"op":"links_in","audience":who}),
+        json!({"op":"lights_in","audience":who}),
+        json!({"op":"groundworks_on","world":TARN,"audience":who}),
+        json!({"op":"disclosures","audience":who,"at_s":10}),
+    ] {
+        let (mut a, mut b) = (send(&mut p, q.clone()), send(&mut k, q));
+        for v in [&mut a, &mut b] {
+            bare(v);
+        }
+        assert_eq!(a, b);
+    }
+}
+
+/// Without what a player's screen never reads and the copy leaves out: who
+/// wrote a thing, why, and the event that did.
+fn bare(v: &mut J) {
+    match v {
+        J::Array(a) => a.iter_mut().for_each(bare),
+        J::Object(m) => {
+            for k in ["writer", "reason", "event", "stream_hash", "source"] {
+                m.remove(k);
+            }
+            m.values_mut().for_each(bare);
+        }
+        _ => {}
+    }
+}
+
+/// A fact nobody has given a tier, and a record of a kind nobody has heard
+/// of, stay with the GM: what is new is withheld until it is let through.
+#[test]
+fn a_new_kind_of_fact_or_record_is_kept_back() {
+    let mut k = kernel();
+    set(&mut k, json!({"address": TARN, "landmark": "known"}));
+    let u = k.universe.as_mut().unwrap();
+    for (ch, kind) in [
+        (&mut u.chronicle, "suite.new.fact"),
+        (&mut u.record, "record.new"),
+    ] {
+        let a: sse_core::Address = TARN.parse().unwrap();
+        let body = sse_chronicle::EventBody {
+            kind: kind.into(),
+            subject: vec![a.clone()],
+            occurred_at: sse_chronicle::UniverseTime::seconds(3),
+            activated_at: sse_chronicle::UniverseTime::seconds(3),
+            recognised_at: ch.next_stamp(),
+            causes: vec![],
+            payload: sse_chronicle::Payload {
+                set: [(
+                    a,
+                    [(
+                        "body.invented".to_string(),
+                        sse_core::cbor::Value::Text("Invented".into()),
+                    )]
+                    .into(),
+                )]
+                .into(),
+                unset: Default::default(),
+                data: Some(sse_core::cbor::Value::Text("Invented too".into())),
+            },
+            evidence: sse_chronicle::Evidence::Authored,
+            publisher: sse_chronicle::Publisher::new("gm", "Invented", "1"),
+        };
+        ch.append(sse_chronicle::Event::new(body).unwrap()).unwrap();
+    }
+    let r = made(&mut k, json!({"audience":"everyone","grounds":[TARN]}));
+    let all = readable(&r["copy"]);
+    assert!(
+        !all.contains("nvented") && !all.contains("record.new"),
+        "{all}"
+    );
+}
+
+#[test]
+fn a_change_is_only_what_changed_and_a_wrong_one_is_noticed() {
+    let mut k = full_of_secrets();
+    let mut p = tarn_screen();
+    let ask = |since: &J| json!({"audience":"everyone","since":since});
+    let first = made(&mut k, json!({"audience":"everyone"}));
+    take(&mut p, &first["copy"]);
+    // Something said to nobody changes nothing they hold, not even the head.
+    done(
+        &mut k,
+        json!({"op":"add_note","address":TARN,"text":"unsaid","by":"gm","audience":"gm","at_s":9}),
+        "note_added",
+    );
+    let same = made(&mut k, ask(&first["head"]));
+    assert_eq!(same["head"], first["head"]);
+    assert_eq!(same["copy"]["put"], json!([]));
+    assert_eq!(same["copy"]["drop"], json!([]));
+    // A thing shown, then a thing changed.
+    let wreck = scene(&mut k, "gm", "u:kestrel")["subjects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s.to_string().contains("Sallow Hand"))
+        .unwrap()["address"]
+        .clone();
+    set(&mut k, json!({"address": wreck, "landmark": "known"}));
+    let second = made(&mut k, ask(&first["head"]));
+    let whole = made(&mut k, json!({"audience":"everyone"}));
+    assert_eq!(whole["head"], second["head"]);
+    let n = |v: &J| v["copy"]["put"].as_array().unwrap().len();
+    assert!(n(&second) < n(&whole), "{} of {}", n(&second), n(&whole));
+    done(
+        &mut k,
+        json!({"op":"set_authored_batch","occurred_at_s":20,"edits":[{"address":TARN,"field":"name","value":"Tarn Anew"}]}),
+        "authored",
+    );
+    let third = made(&mut k, ask(&second["head"]));
+    // The third before the second: noticed, and nothing is lost.
+    let r = send(&mut p, json!({"op":"take_copy","copy":third["copy"]}));
+    assert_eq!(r["code"], "copy_behind", "{r}");
+    // One damaged on the way.
+    let mut bad = second["copy"].clone();
+    bad["put"].as_array_mut().unwrap().pop();
+    let r = send(&mut p, json!({"op":"take_copy","copy":bad}));
+    assert_eq!(r["code"], "copy_differs", "{r}");
+    take(&mut p, &second["copy"]);
+    let r = send(&mut p, json!({"op":"take_copy","copy":second["copy"]}));
+    assert_eq!(r["code"], "copy_behind", "sent twice: {r}");
+    assert_eq!(take(&mut p, &third["copy"])["head"], third["head"]);
+    let who = "everyone";
+    assert_eq!(
+        differ(
+            &scene(&mut p, who, "u:kestrel"),
+            &scene(&mut k, who, "u:kestrel")
+        ),
+        None
+    );
+    assert!(scene(&mut p, who, "u:kestrel")
+        .to_string()
+        .contains("Tarn Anew"));
+}
+
+/// News dated later than the campaign's own now has not reached them.
+#[test]
+fn a_reveal_still_to_come_is_not_in_the_copy() {
+    let mut k = full_of_secrets();
+    done(
+        &mut k,
+        json!({"op":"set_campaign_now","at_s":1000}),
+        "campaign_now_is",
+    );
+    set(&mut k, json!({"address": TARN, "landmark": "gm_only"}));
+    set(
+        &mut k,
+        json!({"address": TARN, "landmark": "known", "at_s": 1000, "from_s": 2000}),
+    );
+    let r = made(&mut k, json!({"audience":"everyone"}));
+    assert!(!readable(&r["copy"]).contains("Tarn beacon"));
+    done(
+        &mut k,
+        json!({"op":"set_campaign_now","at_s":2500}),
+        "campaign_now_is",
+    );
+    let r = made(&mut k, json!({"audience":"everyone"}));
+    assert!(readable(&r["copy"]).contains("Tarn beacon"));
+}
+
+/// The Solar System with a ferry docked at a station only the spies know of.
+#[test]
+fn ships_and_orbits_on_a_copy_are_those_the_gm_tells() {
+    let (mut k, earth) = table();
+    let mars = world(&mut k, "Mars");
+    knows(&mut k, CREW, &mars, "gm_only");
+    let t = crate::clock::present_s();
+    for who in [CREW, SPIES] {
+        let before = std::time::Instant::now();
+        let r = made(&mut k, json!({"audience":who,"grounds":[earth]}));
+        println!(
+            "{who}: {} parts, {} bytes, {:?}",
+            r["parts"],
+            r["copy"].to_string().len(),
+            before.elapsed()
+        );
+        let mut p = sol_screen();
+        let before = std::time::Instant::now();
+        take(&mut p, &r["copy"]);
+        println!("taken in {:?}", before.elapsed());
+        assert_eq!(
+            differ(&scene(&mut p, who, SOL), &scene(&mut k, who, SOL)),
+            None
+        );
+        for at in [t + 50, t + 500] {
+            for q in [
+                json!({"op":"orbits_at","system":SOL,"audience":who,"at_s":[at]}),
+                json!({"op":"ships_at","system":SOL,"audience":who,"at_s":at}),
+            ] {
+                let (a, b) = (send(&mut p, q.clone()), send(&mut k, q));
+                assert!(close(&a, &b), "{who} {at}\n{a}\n is not \n{b}");
+            }
+        }
+        if who == CREW {
+            let all = readable(&r["copy"]);
+            for s in ["Lurking", "lurk", "Mars", &mars, LURK, "mounted", "berth"] {
+                assert!(!all.contains(s), "{s}");
+            }
+            assert!(all.contains(FERRY));
+        }
+    }
+}
+
+/// The Solar System as the start sheet enters it, with every world's ground
+/// open: what one copy costs. Printed, never held to a figure.
+#[test]
+#[ignore = "a timing, run by hand in release"]
+fn the_copy_timed() {
+    let (mut k, _) = table();
+    let worlds: Vec<String> = scene(&mut k, "gm", SOL)["subjects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["address"].as_str().unwrap().to_string())
+        .collect();
+    knows(&mut k, CREW, SOL, "known");
+    // And a sector of its own round it: 1,500 systems of four worlds.
+    if std::env::var("SSE_COPY_SECTOR").is_ok() {
+        for i in 0..1500 {
+            let mut edits = vec![];
+            for w in 0..4 {
+                let a = format!("u:home/sys:s{i}/body:{w}");
+                for (f, v) in [
+                    ("name", json!(format!("World {i} {w}"))),
+                    ("body.kind", json!("planet")),
+                    ("body.mass", json!(5.0e24)),
+                    ("body.radius", json!(6.0e6)),
+                    ("planet.surface_temperature", json!(280.0)),
+                    ("atmosphere.surface_pressure", json!(1.0e5)),
+                    ("interior.core_mass_fraction", json!(0.3)),
+                    ("settlements.population", json!(1000 + i)),
+                ] {
+                    edits.push(json!({"address":a,"field":f,"value":v}));
+                }
+            }
+            done(
+                &mut k,
+                json!({"op":"set_authored_batch","occurred_at_s":0,"edits":edits}),
+                "authored",
+            );
+        }
+    }
+    for grounds in [&worlds[..0], &worlds[..]] {
+        for _ in 0..3 {
+            let before = std::time::Instant::now();
+            let r = made(&mut k, json!({"audience":CREW,"grounds":grounds}));
+            let made_in = before.elapsed();
+            let since = std::time::Instant::now();
+            made(
+                &mut k,
+                json!({"audience":CREW,"grounds":grounds,"since":r["head"]}),
+            );
+            let again = since.elapsed();
+            let mut p = sol_screen();
+            let before = std::time::Instant::now();
+            take(&mut p, &r["copy"]);
+            println!(
+                "{} things, {} grounds: {} parts, {} bytes, made {made_in:?}, change {again:?}, taken {:?}",
+                worlds.len(), grounds.len(), r["parts"], r["copy"].to_string().len(), before.elapsed()
+            );
+        }
+    }
+}
+
+/// The same answer, its numbers to one part in a hundred thousand: a place
+/// worked out again from an orbit is not the same to the last digit.
+fn close(a: &J, b: &J) -> bool {
+    match (a, b) {
+        (J::Number(x), J::Number(y)) => {
+            let (x, y) = (x.as_f64().unwrap(), y.as_f64().unwrap());
+            (x - y).abs() <= 1e-5 * x.abs().max(y.abs()).max(1e-3)
+        }
+        (J::Array(x), J::Array(y)) => {
+            x.len() == y.len() && x.iter().zip(y).all(|(p, q)| close(p, q))
+        }
+        (J::Object(x), J::Object(y)) => {
+            x.len() == y.len() && x.iter().all(|(k, v)| y.get(k).is_some_and(|w| close(v, w)))
+        }
+        _ => a == b,
+    }
+}

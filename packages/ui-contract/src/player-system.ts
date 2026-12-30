@@ -60,21 +60,3 @@ function starOf(scene: PlayerScene, top: PlayerSubject): SceneSubject {
   const s = sceneFromResolved(systemKnown(alone)).subjects[0];
   return s ? { ...s, address: top.address, label: subjectName(top) } : { address: top.address, kind: "star", label: subjectName(top), facts: [], stamps: [], tags: [] };
 }
-
-/** The facts a world's drawn face shows. */
-const PAINTS = /^(surface|atmosphere|ocean|planet|life|settlements)\./;
-
-/**
- * The worlds whose whole face an audience may see drawn: it has been given something of what the face shows, and
- * nothing the face shows is being kept from it (`all` is the game master's scene). A face is one picture, so it is
- * drawn whole or not at all.
- */
-export function facesOpen(own: PlayerScene, all: PlayerScene): string[] {
-  const gm = new Map(all.subjects.map((s) => [s.address, s]));
-  return own.subjects.flatMap((s) => {
-    const given = new Set(s.facts.filter((f) => PAINTS.test(f.field) && f.value !== undefined && f.value !== null).map((f) => f.field));
-    if (!given.size) return [];
-    const whole = gm.get(s.address)?.facts.every((f) => !PAINTS.test(f.field) || given.has(f.field));
-    return whole ? [s.address] : [];
-  });
-}

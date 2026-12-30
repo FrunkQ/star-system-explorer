@@ -1687,6 +1687,96 @@ impl Told<'_> {
     }
 }
 
+/// SV8: a piece of `c`'s log that names something not in `shown`, told in
+/// terms of what is: where it was, as an orbit round the nearest thing they
+/// know of. One piece for each its carriers flew while it was held. Empty
+/// where that can not be worked out.
+pub(crate) fn told_pieces(
+    u: &crate::Universe,
+    nav: &sse_nav::NavSystem,
+    shown: &[String],
+    c: &Address,
+    body: &str,
+) -> Vec<Piece> {
+    let Ok(p) = sse_core::json::from_text::<Piece>(body) else {
+        return vec![];
+    };
+    let eph = Lenient { inner: nav };
+    let told = Told {
+        addresses: shown,
+        nav,
+        eph: &eph,
+    };
+    let ever = UniverseTime::seconds(i64::MAX);
+    let (log, _) = assemble(&u.record, c, ever);
+    // Where its carriers went on to other pieces of their own.
+    let mut starts = std::collections::BTreeSet::from([p.from_s]);
+    let mut up = carrier_of(&u.root, c, &p.state);
+    for _ in 0..DEPTH {
+        let Some(a) = up else { break };
+        let (l, _) = assemble(&u.record, &a, ever);
+        starts.extend(
+            l.pieces
+                .iter()
+                .map(|q| q.from_s)
+                .filter(|t| *t > p.from_s && p.to_s.is_none_or(|e| *t < e)),
+        );
+        up = l
+            .piece_at(p.from_s)
+            .and_then(|(_, q)| carrier_of(&u.root, &a, &q.state));
+    }
+    let starts: Vec<i64> = starts.into_iter().collect();
+    let state_at = |t: i64| -> Option<State> {
+        let q = match &p.state {
+            State::Docked { .. } | State::Mounted { .. } => root_piece(&u.record, &u.root, c, t)?.2,
+            _ => p.clone(),
+        };
+        if !told.piece_names_hidden(&q) {
+            return Some(q.state);
+        }
+        let with = match &q.state {
+            State::Orbit { around: w, .. }
+            | State::Landed { body: w, .. }
+            | State::Aloft { body: w, .. }
+            | State::Hop { body: w, .. } => w.clone(),
+            _ => "star".into(),
+        };
+        let around = if told.hidden(&with) {
+            told.host(&with)
+        } else {
+            with
+        };
+        let at = where_followed(&u.record, &u.root, &log, t, &eph);
+        let (r, v) = (at.r_m?, at.v_m_s?);
+        let (r, v, mu) = match around.as_str() {
+            "star" => (r, v, eph.star_mu()),
+            w => {
+                let (there, going, mu) = eph.place(w, Instant::seconds(t))?;
+                (sub(r, there), sub(v, going), mu)
+            }
+        };
+        Some(State::Orbit {
+            around,
+            elements: elements_from_state(r, v, mu, t)?,
+        })
+    };
+    starts
+        .iter()
+        .enumerate()
+        .filter_map(|(i, t)| {
+            Some(Piece {
+                from_s: *t,
+                to_s: starts.get(i + 1).copied().or(p.to_s),
+                state: state_at(*t)?,
+                mark: p.mark,
+                src: None,
+                why: None,
+                writer: None,
+            })
+        })
+        .collect()
+}
+
 /// How long a burn the log keeps as an instant may take, each side of it, for its engines to be looked at.
 const KICK_LOOK_S: i64 = 3 * 3600;
 
