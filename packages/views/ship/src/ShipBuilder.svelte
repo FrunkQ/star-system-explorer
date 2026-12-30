@@ -220,11 +220,17 @@
   let partSources = $state<Record<string, string>>({});
 
   // Open the ship as parts once the palette is here (convert on open); a saved build wins.
+  let byItself: string | null = null; // the catalogue ship this effect opened last
   $effect(() => {
     const s = ship;
     if (!s || !pack || !palette || saved) return;
     const key = `${s.name}|${s.wet_t}|${s.dry_t}`;
     if (untrack(() => opened) === key) return;
+    // The catalogue ship opens by itself only into an empty bench, or over the catalogue ship it opened before (a
+    // screen that hands this one a new ship). It is a kernel answer and can arrive after a craft, an example or a
+    // rocket was pressed (a slow machine, 30 Dec 2026): then what was pressed stays.
+    const now = untrack(() => opened);
+    if (now !== null && now !== byItself) return;
     const styles = pack.styles;
     const pal = palette;
     // The old generator's layout needs the ship's needs, which are the kernel's (ship_sums).
@@ -236,7 +242,7 @@
       const style = Object.keys(styles)[0]!;
       const old = designShip(s, needsFrom(r.sums.needs), style, styles[style]!, 1);
       const got = fromLayout(old, s, pal);
-      untrack(() => ((recipe = got.recipe), (notes = got.notes), (opened = key), (selected = null), reframe++));
+      untrack(() => ((recipe = got.recipe), (notes = got.notes), (opened = key), (byItself = key), (selected = null), reframe++));
     });
   });
 
