@@ -21,4 +21,5 @@ sse-physics.workspace = true
 sse-air.workspace = true
 
 [dev-dependencies]
+sse-each.workspace = true
 sse-reference.workspace = true

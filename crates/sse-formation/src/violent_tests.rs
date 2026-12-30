@@ -3,6 +3,7 @@ use crate::growth_tests::one;
 use crate::scenario::system;
 use crate::violent::*;
 use sse_core::Seed;
+use sse_each::each;
 
 fn run(n: u64, mass: f64, feh: f64) -> Upheaval {
     let (disc, g) = one(n, mass, feh);
@@ -63,7 +64,7 @@ fn check_books(u: &Upheaval, n: u64) {
 
 #[test]
 fn upheaval_is_deterministic_and_books_close() {
-    for n in 0..300 {
+    each(0..300, |n| {
         let a = run(n, 1.0, if n % 2 == 0 { 0.0 } else { 0.3 });
         if n < 30 {
             let b = run(n, 1.0, if n % 2 == 0 { 0.0 } else { 0.3 });
@@ -73,7 +74,7 @@ fn upheaval_is_deterministic_and_books_close() {
             );
         }
         check_books(&a, n);
-    }
+    });
 }
 
 /// F10: every unit of solid growth left anywhere (bodies, pebble rings, and
@@ -82,8 +83,7 @@ fn upheaval_is_deterministic_and_books_close() {
 /// vanished between the stages.
 #[test]
 fn the_bands_leftover_solids_carry_into_the_violent_phase() {
-    let mut carried = 0u64;
-    for n in 0..200 {
+    let carried = each(0..200, |n| {
         let (disc, g) = one(n, 1.0, if n % 2 == 0 { 0.0 } else { 0.3 });
         let u = upheave(&Seed::from_text("f3-population"), &system(n), &disc, &g);
         let b = &g.budget;
@@ -96,9 +96,10 @@ fn the_bands_leftover_solids_carry_into_the_violent_phase() {
         }
         let left: u64 = g.leftover.iter().map(|l| l.solid.iter().sum::<u64>()).sum();
         assert_eq!(left, b.solid_in_bands.iter().sum::<u64>(), "system {n}");
-        carried += left;
         check_books(&u, n);
-    }
+        left
+    });
+    let carried: u64 = carried.into_iter().sum();
     assert!(carried > 0, "no band kept any solids");
 }
 
@@ -106,15 +107,18 @@ fn the_bands_leftover_solids_carry_into_the_violent_phase() {
 fn rogue_planets_are_addressable() {
     let mut seen = std::collections::BTreeSet::new();
     let mut count = 0;
-    for n in 0..400 {
+    let twice = each(0..400, |n| {
         let u = run(n, 1.0, 0.3);
-        for r in &u.rogues {
+        let again: Vec<_> = u.rogues.iter().map(|_| run(n, 1.0, 0.3)).collect();
+        (n, u, again)
+    });
+    for (n, u, again) in twice {
+        for (r, again) in u.rogues.iter().zip(again) {
             assert!(r.address.to_string().starts_with(&system(n).to_string()));
             assert!(
                 seen.insert(r.address.to_string()),
                 "duplicate rogue address"
             );
-            let again = run(n, 1.0, 0.3);
             assert_eq!(again.rogue(&r.address), Some(r));
             count += 1;
         }
@@ -160,9 +164,12 @@ fn survey(range: std::ops::Range<u64>, mass: f64, feh: f64) -> Pop {
         broke: 0,
         outcomes: Default::default(),
     };
-    for n in range {
+    let grown = each(range, |n| {
         let (disc, g) = one(n, mass, feh);
         let u = upheave(&Seed::from_text("f3-population"), &system(n), &disc, &g);
+        (g, u)
+    });
+    for (g, u) in grown {
         p.systems += 1;
         for e in &u.events {
             if let UpheavalEvent::Impact { outcome, .. } = e {

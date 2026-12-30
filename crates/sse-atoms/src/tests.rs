@@ -20,8 +20,8 @@ fn run(id: &str, inputs: &[f64]) -> Vec<f64> {
 
 /// Evaluate an atom with its default params, overriding by name.
 fn run_p(id: &str, inputs: &[f64], over: &[(&str, f64)]) -> Vec<f64> {
-    let reg = registry();
-    let a = reg.get(id).unwrap_or_else(|| panic!("no atom {id}"));
+    static REG: std::sync::LazyLock<AtomRegistry> = std::sync::LazyLock::new(registry);
+    let a = REG.get(id).unwrap_or_else(|| panic!("no atom {id}"));
     let d = a.decl();
     assert_eq!(inputs.len(), d.inputs.len(), "{id}: input count");
     let mut p: Vec<f64> = d.params.iter().map(|p| p.default).collect();
