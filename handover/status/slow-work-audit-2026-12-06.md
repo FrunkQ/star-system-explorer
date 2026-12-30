@@ -229,6 +229,13 @@ These are faults, not speed. Each should go to its owner.
 12. Contract golden cases 250 to 255 pin a `bad_address` error, so the programs step they mean to test steps nothing.
 13. `top_rgb` is missing from the packed channels, so Europa's tiles are 16.8 MB.
 
+## Noted later
+
+- 29 Dec: the glare blur's shader build on the RTX 4070, WebGPU, middle of five: 235 ms plus 52 ms, once a session (before
+  PR 1441, 120 plus 65). A draft with one loop builds in 20 plus 27 ms and draws the same picture to 0.1%; WebGL2 171 plus
+  55 ms against 35 plus 26. Its cost a frame is unmeasured. Parked by the coordinator: 0.1 to 0.2 s once is not worth a
+  change alone. Tool and draft: `node tests/ui/glare-build/run.mjs` (`short.ts`).
+
 ## Which thread gets what
 
 - **Build the one kept-results store:** items 1, 2, 4 (web, sky), 5 (tiles, ice ages, envelope key), 13.

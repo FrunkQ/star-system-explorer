@@ -43,7 +43,7 @@ pub mod wind;
 
 pub use circulation::Circulation;
 pub use climate::{glance, orbit, orbit_kept, Climate, Glance, Level, Sunlight};
-pub use conditions::{Conditions, Extra};
+pub use conditions::{BuiltFlux, Conditions, Extra};
 pub use settings::ClimateSettings;
 
 pub const CLIMATE_VERSION: &str = "climate-v1";

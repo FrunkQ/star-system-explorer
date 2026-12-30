@@ -468,6 +468,25 @@ export function caveSolids(survey: unknown, groundZ: (x: number, y: number) => n
 }
 
 /**
+ * The survey with only the passages that come within `reach_m` east, north, south or west of the site: what the baked
+ * ground can ever show or the walk reach. The kernel looks for caves 25 km round, and under one landing on Earth lay
+ * 131 of them, the nearest 2.8 km off: shaping them all held the page for seconds, for rock nobody could see (the
+ * ground is opened only where it is baked).
+ */
+export function cavesWithin(survey: unknown, reach_m: number): { passages: PassageRec[] } {
+  const ps = (survey as { passages?: PassageRec[] } | null)?.passages;
+  const near = (p: PassageRec) =>
+    (p.segments ?? []).some((s, i) => {
+      const [a, b] = [p.nodes?.[s.from ?? i], p.nodes?.[s.to ?? i + 1]];
+      // Its own width again each side: the slumped rim, and the bend of a turning.
+      const r = reach_m + Number(s.width_m ?? 1) + Number(s.height_m ?? 0);
+      const clear = (u: number, v: number) => Math.min(u, v) > r || Math.max(u, v) < -r;
+      return !clear(Number(a?.x_m ?? 0), Number(b?.x_m ?? 0)) && !clear(Number(a?.y_m ?? 0), Number(b?.y_m ?? 0));
+    });
+  return { passages: Array.isArray(ps) ? ps.filter(near) : [] };
+}
+
+/**
  * The ground's loose top layer at a point: how deep (m) and the tangent of the angle it rests at. Where none is given
  * an opening's walls go straight up to the ground and its rubble heaps at `RUBBLE_TAN`.
  */

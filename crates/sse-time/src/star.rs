@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 use sse_formation::hurley::Fits;
 use sse_formation::lifeline::{teff, LifeLine, Phase, StarState};
+use std::sync::Arc;
 
 /// Giant-branch core mass-luminosity constant, L_sun per Msun^6.
 pub const CORE_LUM_K: f64 = 2.3e5;
@@ -43,6 +44,50 @@ pub struct AgeingStar {
     pub settings: StarSettings,
     /// Mass against age across the giant phase (fixed steps).
     pub masses: Vec<MassRow>,
+    /// What something took from the star while it lived, and when. The line
+    /// above is then the star's as it is left; every age asked of it is still
+    /// counted from birth.
+    pub drawn: Option<Arc<Drawn>>,
+}
+
+/// One step of a star that something draws gas from.
+#[derive(Clone, PartialEq, Debug)]
+pub struct DrawnRow {
+    /// Age from birth, Myr.
+    pub t: f64,
+    pub mass: f64,
+    pub core_mass: f64,
+    /// Its age on its own line then, less the age from birth, Myr.
+    pub shift: f64,
+    pub star: StarState,
+}
+
+/// A star's mass drawn down between two dates.
+#[derive(Clone, Debug)]
+pub struct Drawn {
+    /// The star before the first row.
+    before: AgeingStar,
+    /// At least two, in age order.
+    rows: Vec<DrawnRow>,
+    /// The age on its last line less the age from birth, Myr: a lighter star
+    /// has more of its life left.
+    shift: f64,
+}
+
+impl Drawn {
+    fn first(&self) -> f64 {
+        self.rows[0].t
+    }
+    fn last(&self) -> f64 {
+        self.rows[self.rows.len() - 1].t
+    }
+    /// The step `t` falls in and how far through it.
+    fn between(&self, t: f64) -> (&DrawnRow, &DrawnRow, f64) {
+        let r = &self.rows;
+        let i = r.partition_point(|x| x.t <= t).clamp(1, r.len() - 1);
+        let (a, b) = (&r[i - 1], &r[i]);
+        (a, b, (t - a.t) / (b.t - a.t))
+    }
 }
 
 /// The state ageing reads at one age.
@@ -64,9 +109,115 @@ impl AgeingStar {
             line,
             settings,
             masses: Vec::new(),
+            drawn: None,
         };
         s.masses = s.integrate_wind();
         Ok(s)
+    }
+
+    /// A star at the age `te` of its main sequence, rebuilt at a new mass: it
+    /// keeps its share of the main sequence, times `fresh` (below 1 where new
+    /// fuel has mixed in). The star, and its age on its new line.
+    pub fn rebuilt(&self, te: f64, mass: f64, fresh: f64) -> Result<(Self, f64), String> {
+        let share = (te / self.line.t_tms).clamp(0.0, 1.0);
+        let star = AgeingStar::new(mass, self.line.z, self.settings.clone())?;
+        let te_new = (share * fresh).min(0.999) * star.line.t_tms;
+        Ok((star, te_new))
+    }
+
+    /// This star with gas drawn from it: `rows` between the dates, `left` the
+    /// star that remains, at the age `te` of its own line at the last row.
+    pub(crate) fn with_drawn(self, rows: Vec<DrawnRow>, left: AgeingStar, te: f64) -> Self {
+        let Some(last) = rows.last().filter(|_| rows.len() > 1) else {
+            return self;
+        };
+        let shift = te - last.t;
+        AgeingStar {
+            drawn: Some(Arc::new(Drawn {
+                before: AgeingStar {
+                    drawn: None,
+                    ..self
+                },
+                rows,
+                shift,
+            })),
+            ..left
+        }
+    }
+
+    /// The star as nothing had drawn from it.
+    pub fn undrawn(&self) -> &AgeingStar {
+        self.drawn.as_ref().map_or(self, |d| &d.before)
+    }
+
+    /// The life line with its dates counted from birth: what is asked of a
+    /// drawn star's stages. Its other figures are the line's own.
+    pub fn clock(&self) -> LifeLine {
+        let mut l = self.line.clone();
+        if let Some(d) = &self.drawn {
+            l.t_zams = d.before.line.t_zams;
+            for t in [&mut l.t_tms, &mut l.t_bgb, &mut l.t_strip, &mut l.t_end] {
+                *t -= d.shift;
+            }
+        }
+        l
+    }
+
+    /// This star as a life line any other reader takes, read at `now` (age,
+    /// Myr): the line it was born on, with the draw laid over it.
+    pub fn as_drawn_line(&self, now: f64) -> Option<LifeLine> {
+        let d = self.drawn.as_ref()?;
+        // Rows close enough that a straight line between them holds.
+        let mut rows: Vec<(f64, StarState)> = vec![];
+        for (i, r) in d.rows.iter().enumerate() {
+            let far = rows
+                .last()
+                .is_none_or(|x| (r.mass / x.1.mass - 1.0).abs() > 0.01);
+            if far || i + 1 == d.rows.len() {
+                let mut s = r.star.clone();
+                s.mass = r.mass;
+                rows.push((r.t, s));
+            }
+        }
+        let c = self.clock();
+        Some(LifeLine {
+            t_tms: c.t_tms,
+            t_bgb: c.t_bgb,
+            t_strip: c.t_strip,
+            t_end: c.t_end,
+            remnant: c.remnant,
+            remnant_mass: c.remnant_mass,
+            drawn: Some(Box::new(sse_formation::lifeline::DrawnLine {
+                rows,
+                left: Box::new(self.line.clone()),
+                shift: d.shift,
+                mass: self.mass_at(now),
+            })),
+            ..d.before.line.clone()
+        })
+    }
+
+    /// When something began to draw gas from it, its age in Myr.
+    pub fn drawn_from(&self) -> Option<f64> {
+        self.drawn.as_ref().map(|d| d.first())
+    }
+
+    /// The draw as (age, mass, age on its own line less that age), for a
+    /// reader with star laws of its own.
+    pub fn drawn_rows(&self) -> Vec<(f64, f64, f64)> {
+        let Some(d) = &self.drawn else {
+            return vec![];
+        };
+        d.rows.iter().map(|r| (r.t, r.mass, r.shift)).collect()
+    }
+
+    /// The stage of life at an age from birth.
+    pub fn phase_at(&self, t: f64) -> Phase {
+        match &self.drawn {
+            None => self.line.phase_at(t),
+            Some(d) if t <= d.first() => d.before.line.phase_at(t),
+            Some(d) => self.line.phase_at(t.max(d.last()) + d.shift),
+        }
     }
 
     /// Does the core clock drive this star's giant phase? Low-mass stars
@@ -107,6 +258,11 @@ impl AgeingStar {
     /// Age at which the giant's luminosity has climbed a fraction `u` of the
     /// way from base to tip in log L (used to place steps evenly in brightness).
     pub fn age_at_giant_fraction(&self, u: f64) -> f64 {
+        self.own_giant_age(u) - self.drawn.as_ref().map_or(0.0, |d| d.shift)
+    }
+
+    /// The same on its line's own ages.
+    fn own_giant_age(&self, u: f64) -> f64 {
         let l = &self.line;
         let lum = l.l_bgb * m::pow(l.l_tip / l.l_bgb, u);
         let s = if self.clocked() {
@@ -157,7 +313,7 @@ impl AgeingStar {
         }
         let mut ts = vec![l.t_tms, l.t_bgb];
         for k in 1..n {
-            ts.push(self.age_at_giant_fraction(f64::from(k) / f64::from(n)));
+            ts.push(self.own_giant_age(f64::from(k) / f64::from(n)));
         }
         ts.push(l.t_end);
         let mut mass = l.initial_mass;
@@ -169,7 +325,7 @@ impl AgeingStar {
             let mid = 0.5 * (a + b);
             let st = self.star_with(mid, mass);
             let rate = 4.0e-13 * self.settings.reimers_eta * st.luminosity * st.radius / mass;
-            let floor = self.core_at(b).max(l.remnant_mass);
+            let floor = self.own_core(b).max(l.remnant_mass);
             mass = (mass - rate * (b - a) * 1.0e6).max(floor);
             out.push(MassRow { t: b, mass });
         }
@@ -180,6 +336,18 @@ impl AgeingStar {
     /// a fraction of the remnant at the base of the giant branch growing
     /// linearly to the remnant (sketch). The remnant at the end.
     pub fn core_at(&self, t: f64) -> f64 {
+        match &self.drawn {
+            None => self.own_core(t),
+            Some(d) if t <= d.first() => d.before.own_core(t),
+            Some(d) if t < d.last() => {
+                let (a, b, u) = d.between(t);
+                a.core_mass + (b.core_mass - a.core_mass) * u
+            }
+            Some(d) => self.own_core(t + d.shift),
+        }
+    }
+
+    fn own_core(&self, t: f64) -> f64 {
         let l = &self.line;
         if t >= l.t_end {
             return l.remnant_mass;
@@ -196,8 +364,20 @@ impl AgeingStar {
         }
     }
 
-    /// Mass after winds at age `t` Myr.
+    /// Mass at age `t` Myr, after its winds and after anything drawn from it.
     pub fn mass_at(&self, t: f64) -> f64 {
+        match &self.drawn {
+            None => self.own_mass(t),
+            Some(d) if t <= d.first() => d.before.own_mass(t),
+            Some(d) if t < d.last() => {
+                let (a, b, u) = d.between(t);
+                a.mass + (b.mass - a.mass) * u
+            }
+            Some(d) => self.own_mass(t + d.shift),
+        }
+    }
+
+    fn own_mass(&self, t: f64) -> f64 {
         let l = &self.line;
         if t >= l.t_end {
             return l.remnant_mass;
@@ -221,11 +401,37 @@ impl AgeingStar {
     }
 
     pub fn state_at(&self, t: f64) -> AgedState {
-        let mass = self.mass_at(t);
+        match &self.drawn {
+            None => self.own_state(t),
+            Some(d) if t <= d.first() => d.before.own_state(t),
+            Some(d) if t < d.last() => {
+                let (a, b, u) = d.between(t);
+                let mid = |x: f64, y: f64| x + (y - x) * u;
+                let mass = mid(a.mass, b.mass);
+                let luminosity = mid(a.star.luminosity, b.star.luminosity);
+                let radius = mid(a.star.radius, b.star.radius);
+                AgedState {
+                    star: StarState {
+                        luminosity,
+                        radius,
+                        teff: teff(luminosity, radius),
+                        mass,
+                        ..a.star.clone()
+                    },
+                    mass,
+                    core_mass: mid(a.core_mass, b.core_mass),
+                }
+            }
+            Some(d) => self.own_state(t + d.shift),
+        }
+    }
+
+    fn own_state(&self, t: f64) -> AgedState {
+        let mass = self.own_mass(t);
         AgedState {
             star: self.star_with(t, mass),
             mass,
-            core_mass: self.core_at(t),
+            core_mass: self.own_core(t),
         }
     }
 }

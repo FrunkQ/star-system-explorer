@@ -371,7 +371,7 @@ export function sceneAt(scene: SystemScene, r: LookedAhead, snap: FateSnapshot, 
 /** The dated events of a world's sea and air, by the field that keeps their date. */
 const WORLD_DATES = { oceans_lost: "seas_lost_myr", seas_dry: "seas_dry_myr", steam_lost: "steam_lost_myr", air_lost: "air_lost_myr" } as const;
 /** The kinds of event that happen to a world and not to the star: said with its name. */
-export const happensTo = (kind: string): boolean => kind === "engulfed" || kind in WORLD_DATES;
+export const happensTo = (kind: string): boolean => kind === "engulfed" || kind in WORLD_DATES || kind === "engine_outruns_worlds" || kind === "engine_stirs_orbits";
 
 /** What has become of each world by a snapshot's date: its light and warmth, its sea, its steam and its air, or itself. */
 function worldsThen(r: LookedAhead, snap: FateSnapshot): Record<string, WorldFate> {
@@ -426,6 +426,10 @@ export const KIND_WORDS: Record<string, string> = {
   supernova: "Core collapses, a supernova",
   unbound: "Set loose",
   pollution: "Debris falls on the white dwarf",
+  engine_starts: "An engine starts pushing the star",
+  engine_stops: "The engine stops",
+  engine_outruns_worlds: "The push is too strong to follow for",
+  engine_stirs_orbits: "The steady push starts to stretch the orbits of",
 };
 
 export function fmtAge(myr: number, digits?: number): string {

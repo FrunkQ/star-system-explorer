@@ -18,6 +18,7 @@
   import { pairPage, scenePair } from "./pair-page.ts";
   import { ChartGround, HatchDefs, Hatch, Ink, Legend, Mark, Pencilled, PEN_WORDS, penOf, penStyle, Stamp, markExtent, distanceAt, scaleRings, easing, fitScale, motionMs, polar, radius } from "../../../chart-grammar/src/index.ts";
   import SystemPicture from "./SystemPicture.svelte";
+  import { formReach, type FormHere } from "../../system-3d/src/forms.ts";
 
   let {
     ctx,
@@ -552,6 +553,26 @@
   // Pencil (track SV): a body the table does not know is drawn in pencil on the GM's chart, on the Edit and Play desks
   // whatever the lens, and wherever a lens carries the "What the table knows" layer; never through a player lens.
   const pencilOn = $derived(!!known && !through && hudShows(shownView.hud, "known") && (hasLayer(L, "known") || ctx.workspace.desk === "build" || ctx.workspace.desk === "run"));
+  // MG1: the system's megastructures as the kernel works them out, read again when anything is changed and when the
+  // date shown passes one that starts or stops one of them.
+  let forms = $state.raw<readonly FormHere[]>([]);
+  const turnsOn = $derived.by(() => {
+    const t = ctx.workspace.time?.view_s;
+    return t === undefined ? "" : forms.flatMap((f) => [f.kept.runs?.from_s, f.kept.runs?.to_s]).map((s) => (s !== undefined && t >= BigInt(s) ? 1 : 0)).join("");
+  });
+  $effect(() => {
+    void ctx.workspace.revision;
+    void turnsOn;
+    const system = scene.system;
+    let on = true;
+    if (ctx.session.seat.authority === "gm") void ctx.session.builtForms(system, null, untrack(() => ctx.workspace.time?.view_s)).then((r) => on && r.ok && (forms = r.forms));
+    return () => (on = false);
+  });
+  /** Those right round what the chart is centred on, as circles on the 2D chart: each at how far out it stands, au. */
+  const formRings = $derived(forms.filter((f) => f.host === centre?.address).flatMap((f) => {
+    const far = formReach(f);
+    return far === null ? [] : [{ f, au: far / 1000 / KM_PER_AU }];
+  }));
   // What the 3D picture has read so far, on this box for the page's checks (SystemPicture).
   let marks = $state<Record<string, string | number | undefined>>({});
   const dims = $derived(shownView.style === "3d" || shownView.style === "true" || shownView.style === "wireframe" ? "3d" : "2d");
@@ -581,7 +602,7 @@
 
 <div class="chart" bind:this={chartEl} bind:clientWidth={w} bind:clientHeight={h} {...marks}>
   {#if flightFigs}<FlightHud figures={flightFigs} name={flightShip?.name ?? ""} doing={flightShip?.words} why={hudTick("why")} />{/if}
-  <SystemPicture {ctx} {scene} {shipsHere} pencilled={pencilOn ? pencilled : undefined} zones={on("zones")} {onport} {course} pressFrames={framesOnPress} {cover} tracks={tracksOn} names={namesOn} orbits={orbitsOn} cameraTools={!asPlayers(L)} bind:marks />
+  <SystemPicture {ctx} {scene} {shipsHere} {forms} pencilled={pencilOn ? pencilled : undefined} zones={on("zones")} {onport} {course} pressFrames={framesOnPress} {cover} tracks={tracksOn} names={namesOn} orbits={orbitsOn} cameraTools={!asPlayers(L)} bind:marks />
   {#if dims !== "3d"}
   <ChartGround>
     {#if pairPg}
@@ -723,6 +744,16 @@
         {#if hudLayerOn(SYSTEM_CHART_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW, shownView.hud, "range") && rangeSets.length}
           {#each rangeSets as r}<RangeRings rings={r.rings} centre_m={r.centre_m} project={rangeProject} label={r.label} />{/each}
         {/if}
+        <!-- Megastructures round what is in the middle (MG1), over the orbits and under the ships. -->
+        {#each formRings as { f, au } (f.address)}
+          {@const at = r(au)}
+          <g class="built" class:sel={f.address === ctx.workspace.selection} role="button" tabindex="0" aria-label="{f.label}, {f.name}" data-chart-form={f.address} onclick={() => ctx.workspace.select(f.address)} onkeydown={(e) => e.key === "Enter" && ctx.workspace.select(f.address)}>
+            <circle class="reach" {cx} {cy} r={at} />
+            <circle class="wall" {cx} {cy} r={at - 1.5} />
+            <circle class="wall" {cx} {cy} r={at + 1.5} />
+            <text x={cx - at * Math.SQRT1_2 - 6} y={cy + at * Math.SQRT1_2 + 12} text-anchor="end">{f.label}</text>
+          </g>
+        {/each}
         <!-- Ships and their tracks (TV5): in the star's frame only; a planet's frame is too small a place to show them. -->
         {#if coursePath}<path class="course" data-course d={coursePath} />{/if}
         {#if shipsHere}
@@ -1041,6 +1072,32 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
+  }
+  .built {
+    cursor: pointer;
+    outline: none;
+  }
+  .built .wall {
+    fill: none;
+    stroke: var(--sse-ink);
+    stroke-width: 1;
+  }
+  .built .reach {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 12;
+    pointer-events: stroke;
+  }
+  .built text {
+    font: 11px var(--sse-font-body);
+    fill: var(--sse-ink);
+    paint-order: stroke;
+    stroke: var(--sse-ground);
+    stroke-width: 3px;
+  }
+  .built.sel .wall,
+  .built:focus-visible .wall {
+    stroke: var(--sse-accent);
   }
   .shell-in {
     fill: var(--sse-ink-muted);
