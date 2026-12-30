@@ -4611,6 +4611,37 @@ pub enum Request {
         #[ts(optional)]
         instead_of: Option<String>,
     },
+    /// MG16: the ground people live on, on a structure that has any: a
+    /// ringworld's floor, the strip round a spun Dyson sphere, the top of a
+    /// Birch planet. For one that stands (`address`) or one tried (`try_at`
+    /// with `try_form`), it gives how it lies, each belt's climate, what
+    /// grows where, how many people its farms feed, and a map of one stretch
+    /// of it, which is repeated all the way round.
+    #[op(
+        light,
+        reads,
+        needs = "gm",
+        answers = "built_ground_is",
+        edge = "a map of 131,072 cells laid out"
+    )]
+    BuiltGround {
+        system: String,
+        #[serde(default)]
+        #[ts(optional)]
+        at_s: Option<i64>,
+        /// The structure whose ground is wanted.
+        #[serde(default)]
+        #[ts(optional)]
+        address: Option<String>,
+        /// The star to try one at.
+        #[serde(default)]
+        #[ts(optional)]
+        try_at: Option<String>,
+        /// The one to try: its kind and the figures set.
+        #[serde(default)]
+        #[ts(optional, type = "{ type: string, settings?: Record<string, number> }")]
+        try_form: Option<sse_nav::forms::Form>,
+    },
     /// MG1: the mirror or the sunshade that makes a world a chosen warmth,
     /// sized by asking the world's own climate. Where none can, it says why.
     /// Nothing is built: `create` with the form it gives builds it.
@@ -8624,6 +8655,19 @@ pub enum Response {
         #[serde(skip_serializing_if = "Option::is_none")]
         #[ts(optional, type = "unknown")]
         tried: Option<serde_json::Value>,
+    },
+    /// `built_ground`: the plan, or nothing where the structure has no ground.
+    /// `ground` has `zones` by number, `belt * 7 + use` (sea, city, industry,
+    /// farm, wet, mid, dry), each with its share, warmth and what grows;
+    /// `map` is base64, a zone number a cell, `cells.long` a row from one
+    /// edge to the other.
+    BuiltGroundIs {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "unknown")]
+        ground: Option<serde_json::Value>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        map: Option<String>,
     },
     /// `warm_to`: how warm the world is without it, what was asked, the form
     /// that does it and how warm that makes it, or why none can.

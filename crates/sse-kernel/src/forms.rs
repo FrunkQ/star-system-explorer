@@ -14,9 +14,9 @@ use sse_nav::station::StationLimits;
 use sse_physics::starts::ById;
 use sse_surface::built::BuiltLight;
 
-type Row = BTreeMap<String, Value>;
+pub(crate) type Row = BTreeMap<String, Value>;
 
-fn num(r: &Row, k: &str) -> f64 {
+pub(crate) fn num(r: &Row, k: &str) -> f64 {
     r.get(k)
         .and_then(as_f64)
         .filter(|x| x.is_finite())
@@ -234,7 +234,7 @@ pub(crate) fn lights_on(
 }
 
 /// What stands at `a`, read as a host for any kind of form.
-fn host_at(w: &Worlds, a: &Address, seed: &Seed) -> Option<Host> {
+pub(crate) fn host_at(w: &Worlds, a: &Address, seed: &Seed) -> Option<Host> {
     let r = w.facts.get(a)?;
     let au = sse_core::sheet::AU;
     if sse_core::body::is_star(r) {
@@ -301,7 +301,7 @@ fn warmth_with(
     sse_surface::t_surface_at(s, &b, b.now())
 }
 
-fn no_forms() -> Response {
+pub(crate) fn no_forms() -> Response {
     err(
         "no_form_rules",
         "the packs in force give no built_forms (base-ships) or strength figures (base-tech)",
@@ -403,7 +403,11 @@ pub(crate) fn docks_in(
 
 impl Kernel {
     /// A system's worlds at a date, for the forms in it.
-    fn worlds_for_forms(&mut self, system: &str, at_s: Option<i64>) -> Result<Worlds, Response> {
+    pub(crate) fn worlds_for_forms(
+        &mut self,
+        system: &str,
+        at_s: Option<i64>,
+    ) -> Result<Worlds, Response> {
         let s = sse_surface::settings();
         let u = self.universe()?;
         let a = in_universe(&u.root, system)?;

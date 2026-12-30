@@ -77,6 +77,18 @@ try {
   await edit.locator("[data-construct-where]").selectOption({ index: 0 });
   await edit.locator("[data-construct-mega]").click();
   await edit.locator('[data-form-kind="ringworld"]').click();
+  // Its ground: a map, what is on it and who it feeds; laid out for farms, it feeds more.
+  const people = () => edit.locator("[data-form-ground-figures]").innerText();
+  await edit.locator("[data-form-ground-map]").waitFor({ timeout: 30000 });
+  assert.match(await edit.locator("[data-form-ground-kinds]").innerText(), /Sea 35%.*farmland/);
+  const mixed = await people();
+  assert.match(mixed, /Feeds\s+[\d.]+ billion billion people/);
+  await edit.locator('[data-form-setting="varied"]').fill("0%");
+  await edit.locator('[data-form-setting="varied"]').press("Enter");
+  await gm.waitForFunction((was) => document.querySelector("[data-form-ground-figures]")?.innerText !== was, mixed, { timeout: 30000 });
+  assert.match(await people(), /Feeds\s+[\d.]+ billion billion people/);
+  await edit.locator('[data-form-setting="varied"]').fill("50%");
+  await edit.locator('[data-form-setting="varied"]').press("Enter");
   await figures.getByText("Turns once in").waitFor({ timeout: 30000 });
   await edit.locator("[data-form-name]").fill("The Long Shore");
   await edit.locator("[data-form-put]").click();

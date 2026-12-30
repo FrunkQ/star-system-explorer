@@ -458,7 +458,7 @@
   // FC5: Follow (design 4.4): the camera keeps a body framed as the clock runs; null when it follows nothing.
   let following = $state<string | null>(null);
   const closeUp = $derived(isTrue && centreR > 0 && pan[0] === 0 && pan[1] === 0 && !lookingAround && !visitAt);
-  const MIN = $derived(visitedForm ? visitR * HULL_NEAR : visitAt ? visitR * VISIT_NEAR : closeUp ? closeMin(centreR, centreBody?.radius_m, centreStar) : realScale ? 0.3 : 4);
+  const MIN = $derived(visitedForm ? visitR * (visitedForm.from ? 0.05 : HULL_NEAR) : visitAt ? visitR * VISIT_NEAR : closeUp ? closeMin(centreR, centreBody?.radius_m, centreStar) : realScale ? 0.3 : 4);
   const MAX = $derived(visitAt ? visitR * VISIT_FAR : 60);
   let w = $state(0);
   let h = $state(0);
@@ -753,7 +753,8 @@
     const away = Math.hypot(...at) || 1;
     // A little to the side of the star, so its relief shows. A ring round a star is lit on its inside alone: from there,
     // over its rim.
-    ({ yaw, pitch } = centreStar ? { yaw: Math.atan2(-at[1], -at[0]) + 0.6, pitch: 0.7 } : firstLook([at[0] / away, at[1] / away, at[2] / away], 1 / 3, FOV, lightOf(centreBody)));
+    const from = visitedForm.from;
+    ({ yaw, pitch } = from ? { yaw: Math.atan2(from[1], from[0]), pitch: Math.max(-1.2, Math.min(1.2, Math.asin(from[2]))) } : centreStar ? { yaw: Math.atan2(-at[1], -at[0]) + 0.6, pitch: 0.7 } : firstLook([at[0] / away, at[1] / away, at[2] / away], 1 / 3, FOV, lightOf(centreBody)));
     dist = (visitR / Math.sin((Math.min(1, clearW / clearH) * FOV) / 2)) * 1.15;
     handMoved = false;
   }

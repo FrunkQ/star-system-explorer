@@ -100,6 +100,35 @@ export type FormHere = BuiltForm & {
   kept: FormAsk;
 };
 
+/** MG16: the ground people live on, on a structure that has any (kernel `built_ground`). */
+export interface BuiltGround {
+  /** All round a ring, a strip round the middle of a sphere, or all over a ball. */
+  lie: "ring" | "strip" | "ball";
+  /** From one edge to the other, and all the way round, metres. */
+  wide_m: number;
+  round_m: number;
+  area_m2: number;
+  /** How many times the map is laid end to end. */
+  stretches: number;
+  gravity_m_s2: number;
+  /** From its middle outward, each a share of the way to the edge. */
+  belts: { from: number; to: number; share: number; light_w_m2: number; height_m: number; t_k: number; air: number }[];
+  /** By number, `belt * 7 + use`: what each cell of the map names. */
+  zones: { use: "sea" | "city" | "industry" | "farm" | "wet" | "mid" | "dry"; share: number; t_k: number; label: string; frozen?: boolean; boiled?: boolean; trees?: number; green?: number; grows_kg_m2_s?: number }[];
+  /** Shares of its ground by what is there, most first. */
+  kinds: { label: string; share: number }[];
+  /** How many its farms feed. */
+  people: number;
+  plants: { rgb: [number, number, number]; word: string } | null;
+  /** Heavy industry on its far face, as a share of its ground. */
+  outside: number;
+  air_kg: number;
+  sea_kg: number;
+  /** What is wrong with living there, if anything. */
+  says: string[];
+  cells: { long: number; wide: number; stretch: number; belts: number };
+}
+
 /** What makes a world a chosen warmth, or why nothing can. */
 export interface WarmedTo {
   world: string;

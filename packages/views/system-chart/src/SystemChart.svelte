@@ -8,7 +8,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, hudShows, hudLayerOn, hudOn, placeLabels, textWidth, DEFAULT_VIEW, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
-  import { coverOf, sameCover } from "../../../renderer/src/index.ts";
+  import { canHaveGround, coverOf, groundPicture, sameCover, type GroundPicture } from "../../../renderer/src/index.ts";
   import { SYSTEM_CHART_CONTROLS } from "./controls.ts";
   import RangeRings from "./RangeRings.svelte";
   import FlightHud from "./FlightHud.svelte";
@@ -568,6 +568,24 @@
     if (ctx.session.seat.authority === "gm") void ctx.session.builtForms(system, null, untrack(() => ctx.workspace.time?.view_s)).then((r) => on && r.ok && (forms = r.forms));
     return () => (on = false);
   });
+  // MG16: the plan of the ground on each that has any, for True alone, read once for each way it is set.
+  let grounds = $state.raw<Readonly<Record<string, GroundPicture>>>({});
+  const groundKey = (f: FormHere) => `${f.address} ${JSON.stringify(f.settings)}`;
+  $effect(() => {
+    if (shownView.style !== "true") return;
+    const system = scene.system;
+    const had = untrack(() => grounds);
+    let on = true;
+    for (const f of forms) {
+      const key = groundKey(f);
+      if (!canHaveGround(f.settings) || had[f.address]?.key === key) continue;
+      void ctx.session.builtGround(system, { address: f.address }, untrack(() => ctx.workspace.time?.view_s)).then((r) => {
+        if (on && r.ok && r.of) grounds = { ...grounds, [f.address]: groundPicture(r.of.ground, r.of.map, key) };
+      });
+    }
+    return () => (on = false);
+  });
+  const formsLaid = $derived(forms.map((f) => (grounds[f.address]?.key === groundKey(f) ? { ...f, ground: grounds[f.address]! } : f)));
   /** Those right round what the chart is centred on, as circles on the 2D chart: each at how far out it stands, au. */
   const formRings = $derived(forms.filter((f) => f.host === centre?.address).flatMap((f) => {
     const far = formReach(f);
@@ -602,7 +620,7 @@
 
 <div class="chart" bind:this={chartEl} bind:clientWidth={w} bind:clientHeight={h} {...marks}>
   {#if flightFigs}<FlightHud figures={flightFigs} name={flightShip?.name ?? ""} doing={flightShip?.words} why={hudTick("why")} />{/if}
-  <SystemPicture {ctx} {scene} {shipsHere} {forms} pencilled={pencilOn ? pencilled : undefined} zones={on("zones")} {onport} {course} pressFrames={framesOnPress} {cover} tracks={tracksOn} names={namesOn} orbits={orbitsOn} cameraTools={!asPlayers(L)} bind:marks />
+  <SystemPicture {ctx} {scene} {shipsHere} forms={formsLaid} pencilled={pencilOn ? pencilled : undefined} zones={on("zones")} {onport} {course} pressFrames={framesOnPress} {cover} tracks={tracksOn} names={namesOn} orbits={orbitsOn} cameraTools={!asPlayers(L)} bind:marks />
   {#if dims !== "3d"}
   <ChartGround>
     {#if pairPg}

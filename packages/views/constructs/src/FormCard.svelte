@@ -47,7 +47,7 @@
   {#if changing}
     <FormMaker {session} {workspace} at={form.host} label={host} {on} standing={form} onadded={() => (changing = false)} />
   {:else}
-    <FormSays {form} {workspace} thing={form.address} />
+    <FormSays {session} {form} {workspace} thing={form.address} />
   {/if}
   {#if gm}
     <div class="row">
