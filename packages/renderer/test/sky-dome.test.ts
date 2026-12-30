@@ -267,6 +267,37 @@ test("the glow and the nebulae are read in eighths, and put together whole: pixe
   assert.deepEqual(k.nebulae!.address, ["z", "a", "b"]);
 });
 
+test("the glow's strands are added up off the kernel where they can be, and left to it where they cannot", async () => {
+  const strands = { steps_kpc: new Float32Array(1), dirs: new Float32Array(3), light: new Float32Array(1) };
+  const read = async (add: () => Promise<Float32Array>) => {
+    const asked: boolean[] = [];
+    const reader: SkyReader = {
+      universe: { id: "u", seed: "s" },
+      async skyFromHere(ask) {
+        return { ok: true, sky: { observer: { xyz_pc: [1, 2, 3] }, galaxies: [], nebulae: [], points: { n: 0, address: [], dir: [], distance_pc: [], light_time_yr: [], teff_k: [], luminosity_lsun: [], double: [], pinned: [], mag: { V: [] } }, sun_mag: { V: V_SUN }, limit_mag: Number(ask.limit_mag) } };
+      },
+      async skyGlow(ask) {
+        asked.push(!!ask.strands_apart);
+        return { ok: true, glow: { ...glowRun(ask), ...(ask.strands_apart ? { strands } : {}) } };
+      },
+    };
+    let done = 0;
+    const store = new SkyStore();
+    store.strandLight = async () => ({ add, done: () => void done++ });
+    const k = await store.untilDome(reader, "sys", (x) => !!x.glow);
+    assert.equal(done, 1, "the device is let go");
+    return { mu: [...k.glow!.mag_arcsec2.V!], asked };
+  };
+  // Strands as bright as the rest of a pixel: twice the light, 0.753 magnitudes.
+  const added = await read(async () => new Float32Array(2).fill(1));
+  added.mu.forEach((m, i) => assert.ok(Math.abs(m - (20 + i - 2.5 * Math.log10(2))) < 1e-5));
+  assert.deepEqual(added.asked, Array(SKY_PARTS).fill(true));
+  // A device that drops the draw: the kernel's own whole glow, asked for afresh.
+  const dropped = await read(async () => Promise.reject(new Error("the device dropped the draw")));
+  assert.deepEqual(dropped.mu, Array.from({ length: 12 }, (_, i) => 20 + i));
+  assert.deepEqual(dropped.asked, [true, ...Array(SKY_PARTS).fill(false)]);
+});
+
 test("the store reads the dome once, after the stars: the glow at the same place and limit, then the galaxies", async () => {
   const asks: string[] = [];
   const parts: number[] = [];

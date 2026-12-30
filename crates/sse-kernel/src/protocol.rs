@@ -6672,6 +6672,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         part: Option<u8>,
+        /// For a picture that adds the strands of torn galaxies up itself:
+        /// the map without them, and `strands` with what they would add
+        /// (default false: the whole glow).
+        #[serde(default)]
+        #[ts(optional)]
+        strands_apart: Option<bool>,
     },
     /// Voyages between stars (V8 part 3): the cheapest chain of legs for one
     /// ship from a star system `from` to `to`, or with no `to` the nearest
@@ -9320,7 +9326,12 @@ pub enum Response {
     },
     /// `sky_glow`: `{nside, order, frame, limit_mag, limit_band,
     /// observer_pc, t_myr, radii_pc, bands: [{band, intensity, mag_arcsec2,
-    /// whole_sky_ab, whole_sky_mag}], a_v, units}`.
+    /// whole_sky_ab, whole_sky_mag}], a_v, units}`; with `strands_apart` also
+    /// `strands: {steps_kpc, dirs, light, boxes?, beads?}`, `f32` byte fields:
+    /// along a pixel, the sum over steps of the beads' density (M☉ per kpc³)
+    /// times `light` (by pixel, step, band) is the share of its `intensity`
+    /// they add. `boxes` (8 numbers) and `beads` (8 a box, 12 numbers each)
+    /// come with the whole map or part 0, in kpc from the observer.
     SkyGlowed {
         #[ts(type = "unknown")]
         glow: serde_json::Value,
