@@ -361,15 +361,10 @@ impl Reader<'_> {
         let layers = self.sv.atlas.layers().expect("checked in read");
         let temps = self.climate.season_temps(lat, height_m, land);
         // How much drier the place is than its band: its shape's doing, read off the climate the grid was made with.
-        let w0 = layers.climate.band_wetness(lat);
         self.world.at(&Place {
             lat_deg: lat.to_degrees(),
             temps_k: &temps,
-            rain_share: if w0 > 0.0 {
-                (wet / w0).clamp(0.0, 1.0)
-            } else {
-                1.0
-            },
+            rain_share: layers.climate.rain_share(lat, wet),
         })
     }
 
