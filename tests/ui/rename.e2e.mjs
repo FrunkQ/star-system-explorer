@@ -26,7 +26,11 @@ try {
   const card = gm.locator("section.card [data-name-of$='/body:mars'] input");
   await card.waitFor({ timeout: 20000 });
   assert.equal(await card.inputValue(), "Mars");
-  await type(card, "Barsoom");
+  // The card re-reads its world soon after it opens: what is half typed must outlast that.
+  await card.fill("Barsoom");
+  await gm.waitForTimeout(800);
+  assert.equal(await card.inputValue(), "Barsoom", "a re-read does not wipe what is being typed");
+  await card.press("Enter");
   await body("Barsoom").waitFor({ timeout: 30000 });
   assert.equal(await body("Mars").count(), 0, "the old name is gone from the chart");
   await gm.locator("section.card h2", { hasText: "Barsoom" }).waitFor({ timeout: 10000 });

@@ -56,8 +56,12 @@
   let busy = $state(false);
   const id = $props.id();
 
+  // Only a value that really changed is put in the field: the card re-reads its world often, and the same value coming
+  // round again must not wipe what is half typed.
+  let last: string | undefined;
   $effect(() => {
-    draft = display;
+    if (display === last) return;
+    draft = last = display;
   });
 
   async function commit() {
