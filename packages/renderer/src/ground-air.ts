@@ -427,6 +427,8 @@ export interface ViewTables {
 /** The zenith cosine at x (−1 to 1) up the view tables' rows, and back: rows crowd to the horizon, x = 0. */
 export const rowCosine = (x: number, horizon: number): number => horizon + x * Math.abs(x) * (x > 0 ? 1 - horizon : 1 + horizon);
 export const rowOf = (mu: number, horizon: number): number => Math.sign(mu - horizon) * Math.sqrt(Math.min(1, Math.abs(mu - horizon) / (mu > horizon ? 1 - horizon : 1 + horizon)));
+/** The zenith cosine of the lowest of the view tables' rows whose rays pass over the ground, from an eye at height z0 (m). */
+export const skyRow = (radius_m: number, z0: number): number => rowCosine(1 / (VT_EL - 1), horizonCosine(radius_m, z0));
 
 /** The view tables for an eye at height z0 with the sun at zenith cosine sun_z, all at once (tens of milliseconds). */
 export function viewTables(ga: GroundAir, z0: number, sun_z: number): ViewTables {

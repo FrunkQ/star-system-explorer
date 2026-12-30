@@ -13,9 +13,10 @@ import { createWireShapes, wireAskKey, type WireAsk, type WirePaint } from "./gp
 import type { SurfaceLook } from "./materials/gpu-material.ts";
 import { flashAt, hueOf, chartMaterials, outline } from "./ground-built.ts";
 import type { ShipLamp } from "./running-lights.ts";
-import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Group, LatheGeometry, type LineSegments, Matrix4, Mesh, Quaternion, SphereGeometry, Vector2, Vector3, DoubleSide, type Material } from "three";
+import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Group, LatheGeometry, type LineSegments, Matrix4, Mesh, Quaternion, SphereGeometry, Vector2, Vector3, DoubleSide, type Material } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
-import { Fn, abs, attribute, cameraPosition, clamp, dot, exp, float, mix, normalWorld, normalize, positionLocal, positionWorld, sin, smoothstep, step, fract, uniform, uv, vec3, vec4 } from "three/tsl";
+import { attribute, clamp, dot, exp, float, mix, positionLocal, step, fract, uniform, uv, vec3, vec4 } from "three/tsl";
+import { streaming } from "./streaming.ts";
 import { disposeWireEdges } from "./wire-look.ts";
 import { LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO } from "../../ui-contract/src/index.ts";
 import type { ShipMesh, Surface } from "./ship-mesh.ts";
@@ -113,6 +114,8 @@ export interface LanderFlight {
   face_k?: number;
   sheath: readonly [number, number, number];
   flame: readonly [number, number, number];
+  /** How much longer the flame is than its usual length. Absent: 1. */
+  flame_long?: number;
   /** The flight's second, for the flicker. */
   t_s: number;
 }
@@ -307,25 +310,8 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     faceMat.needsUpdate = true;
   };
   faceWears(null);
-  /** Light from a thin glowing shell: brighter where the eye looks along it, fading as it streams away, torn by the flow. */
-  const streaming = (radiance: Node<"vec3">, fade: number, torn: number) => {
-    const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending });
-    m.colorNode = Fn(() => {
-      const facing = abs(dot(normalize(normalWorld), normalize(cameraPosition.sub(positionWorld))));
-      const down = uv().y;
-      const round = uv().x.mul(2 * Math.PI);
-      const gust = sin(round.mul(7).add(down.mul(9)).sub(uFlicker.mul(23)))
-        .mul(sin(round.mul(3).sub(down.mul(31)).add(uFlicker.mul(41))))
-        // Told apart by their way round, they pinched to a star at the tip, where all ways round meet.
-        .mul(smoothstep(0, 0.2, down).mul(torn))
-        .add(1 - torn / 2);
-      const shell = mix(float(1), float(0.25), facing);
-      return vec4(paint.glow(radiance.mul(shell).mul(gust).mul(exp(down.mul(-fade)).mul(float(1).sub(down)))).xyz, 1);
-    })();
-    return m;
-  };
-  const sheathMat = streaming(uSheath, 3.2, 0.5);
-  const flameMat = streaming(uFlame, 2.2, 0.25);
+  const sheathMat = streaming(uSheath, 3.2, 0.5, uFlicker, paint.glow);
+  const flameMat = streaming(uFlame, 2.2, 0.25, uFlicker, paint.glow);
   const lathe = (n: number, at: (t: number) => [number, number]) => new LatheGeometry(Array.from({ length: n + 1 }, (_, i) => new Vector2(...at(i / n))), 96);
   const face = new Mesh(new SphereGeometry(1, 24, 10).scale(1, 1, 0.22), faceMat);
   // The bow wave stands a seventh of a nose radius off and wraps back past the hull (ship-abilities.ts `passGlow`).
@@ -336,7 +322,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   flames.add(flame);
   /** One more flame for each more nozzle, all of one shape. */
   const jetFlames = [flame];
-  const flameTo = (jets: readonly { at: readonly [number, number, number]; r: number }[]) => {
+  const flameTo = (jets: readonly { at: readonly [number, number, number]; r: number }[], long = 1) => {
     while (jetFlames.length < jets.length) {
       const m = new Mesh(flame.geometry, flame.material);
       (m.renderOrder = flame.renderOrder), (m.userData["glows"] = true), (m.frustumCulled = false);
@@ -347,7 +333,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     jetFlames.forEach((m, i) => {
       const j = jets[i];
       m.visible = !!j;
-      if (j) m.position.set(...j.at), m.scale.setScalar(j.r);
+      if (j) m.position.set(...j.at), m.scale.set(j.r, j.r, j.r * long);
     });
   };
   // The parachute: a dome of gores, its lines down to the craft's top.
@@ -749,7 +735,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       // A belly lander's own tiles glow; the air stands off them as it does off any face.
       face.visible = !ownStates && !across;
       uBelly.value = across ? 1 : 0;
-      flameTo((fl?.on_high && base.high) || base.jets || [{ at: [0, 0, base.z], r: base.r }]);
+      flameTo((fl?.on_high && base.high) || base.jets || [{ at: [0, 0, base.z], r: base.r }], fl?.flame_long);
       if (across) flight.position.set(0, -base.r, 0.5);
       else flight.position.set(0, 0, base.z);
       uBase_m.value = base.r * s;

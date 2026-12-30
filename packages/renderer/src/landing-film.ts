@@ -5,6 +5,7 @@
 // a shot only sets how fast the flight's clock runs while it is on. Pure: positions in the site's frame in metres,
 // seconds of the flight; nothing here draws.
 import type { DescentPlan, DescentSample, RideSample } from "../../ui-contract/src/index.ts";
+import { handHeld, PULLS_AT, type Hand } from "./ground-hand.ts";
 import { hotGlow, type Daylight } from "./hot-glow.ts";
 import { passGlow } from "./ship-abilities.ts";
 import { curveDrop, playbackKeys } from "./surface-patch.ts";
@@ -34,7 +35,8 @@ export type FilmMark =
   | { at: "heat-rises"; share: number }
   | { at: "heat-peaks" }
   | { at: "heat-falls"; share: number }
-  | { at: "cloud"; edge: "top" | "base"; else_m: number }
+  /** `share`: how much of the way from that edge to the other. */
+  | { at: "cloud"; edge: "top" | "base"; share?: number; else_m: number }
   | { at: "height"; m: number }
   | { at: "touchdown" };
 
@@ -46,19 +48,35 @@ export interface FilmShot {
   /** Its share of the film's time, as seconds of a film where every shot is in. */
   seconds: number;
   until: FilmMark;
+  /** Only in a film that comes out of cloud low enough to be watched from the ground (true), or only in one that does not. */
+  low_cloud?: boolean;
 }
+/** Cloud whose base is no higher than this over the site hides a craft until it is near enough to make out from beside the landing place, m. */
+export const LOW_CLOUD_M = 3000;
 
-/** The film a landing opens with: orbit's edge, the fire, the fall, the cloud, the ground coming up. */
+/**
+ * The film a landing opens with: orbit's edge, the fire, the fall, the cloud, the ground coming up. Under low cloud it is
+ * swallowed as seen from outside, flies blind by the ship's own screen, and is then watched from the ground from the mist to the touchdown,
+ * with no cut (Alex, 30 Dec 2026: the sound stays aboard until then). "mist" and "down" are one picture to the eye: the first only gives her fall
+ * out of the grey less of the film than her burn. The long parts are cut with the view from aboard and the ship's screen.
+ */
 export const LANDING_FILM: readonly FilmShot[] = [
-  { id: "edge", camera: "outside", seconds: 6, until: { at: "heat-rises", share: 0.45 } },
-  { id: "fire", camera: "window", seconds: 8, until: { at: "heat-peaks" } },
-  { id: "fall", camera: "chase", seconds: 6, until: { at: "heat-falls", share: 0.4 } },
-  { id: "screen", camera: "window", screen: true, seconds: 7, until: { at: "height", m: 14000 } },
-  { id: "over", camera: "above", seconds: 5, until: { at: "cloud", edge: "top", else_m: 7000 } },
-  { id: "cloud", camera: "window", seconds: 9, until: { at: "cloud", edge: "base", else_m: 2500 } },
-  { id: "under", camera: "chase", seconds: 6, until: { at: "height", m: 500 } },
-  { id: "final", camera: "window", screen: true, seconds: 4, until: { at: "height", m: 160 } },
-  { id: "down", camera: "ground", seconds: 9, until: { at: "touchdown" } },
+  { id: "edge", camera: "outside", seconds: 5, until: { at: "heat-rises", share: 0.72 } },
+  { id: "fire", camera: "window", seconds: 5, until: { at: "heat-rises", share: 0.95 } },
+  { id: "blaze", camera: "outside", seconds: 4, until: { at: "heat-falls", share: 0.9 } },
+  { id: "plasma", camera: "window", seconds: 4, until: { at: "heat-falls", share: 0.65 } },
+  { id: "fall", camera: "chase", seconds: 4, until: { at: "heat-falls", share: 0.4 } },
+  { id: "screen", camera: "window", screen: true, seconds: 6, until: { at: "height", m: 14000 } },
+  { id: "over", camera: "above", seconds: 4, until: { at: "cloud", edge: "top", else_m: 7000 }, low_cloud: false },
+  { id: "into", camera: "outside", seconds: 6, until: { at: "cloud", edge: "top", share: 0.35, else_m: 7000 }, low_cloud: true },
+  { id: "cloud", camera: "window", seconds: 4, until: { at: "cloud", edge: "base", share: 0.35, else_m: 2500 }, low_cloud: true },
+  { id: "final", camera: "window", screen: true, seconds: 5, until: { at: "cloud", edge: "base", share: 0.1, else_m: 2500 }, low_cloud: true },
+  { id: "mist", camera: "ground", seconds: 3.5, until: { at: "height", m: 450 }, low_cloud: true },
+  { id: "down", camera: "ground", seconds: 10.5, until: { at: "touchdown" }, low_cloud: true },
+  { id: "cloud", camera: "window", seconds: 6, until: { at: "cloud", edge: "base", else_m: 2500 }, low_cloud: false },
+  { id: "under", camera: "chase", seconds: 6, until: { at: "height", m: 500 }, low_cloud: false },
+  { id: "final", camera: "window", screen: true, seconds: 6, until: { at: "height", m: 100 }, low_cloud: false },
+  { id: "down", camera: "ground", seconds: 7, until: { at: "touchdown" }, low_cloud: false },
 ];
 
 /** One shot as cut into this flight: from when to when, seconds of the flight. */
@@ -87,18 +105,92 @@ const LIGHTS_S = 0.05;
  */
 function litOnTime(tel: DescentSample[], lit_s: number | undefined): DescentSample[] {
   const i = tel.findIndex((s) => s.thrust > 0);
-  if (lit_s === undefined || i < 1 || !(tel[i - 1]!.t_s < lit_s && lit_s + LIGHTS_S < tel[i]!.t_s)) return tel;
+  if (lit_s === undefined || i < 1 || !(tel[i - 1]!.t_s <= lit_s && lit_s + LIGHTS_S < tel[i]!.t_s)) return tel;
   const at = (t_s: number) => telemetryAt(tel, t_s);
-  return [...tel.slice(0, i), { ...at(lit_s), phase: tel[i - 1]!.phase, thrust: 0 }, { ...at(lit_s + LIGHTS_S), thrust: tel[i]!.thrust }, ...tel.slice(i)];
+  const dark = tel[i - 1]!.t_s < lit_s ? [{ ...at(lit_s), phase: tel[i - 1]!.phase, thrust: 0 }] : [];
+  return [...tel.slice(0, i), ...dark, { ...at(lit_s + LIGHTS_S), thrust: tel[i]!.thrust }, ...tel.slice(i)];
+}
+
+/** Below this over the site the flight is seen from near by, and its samples are joined by the speeds they state, m. */
+const NEAR_M = 3000;
+/** The cubic through two heights `rise` apart, `dt` seconds apart, with a speed at each end: its height over the first and its speed at a share `f` of the way. Held so it never turns back. */
+function eased(rise: number, dt: number, v0: number, v1: number, f: number): [number, number] {
+  const mean = rise / dt;
+  const held = (v: number) => (v * mean > 0 ? Math.sign(mean) * Math.min(Math.abs(v), 3 * Math.abs(mean)) : 0);
+  const [a, b] = [held(v0), held(v1)];
+  const g = 1 - f;
+  return [rise * f * f * (3 - 2 * f) + dt * f * g * (a * g - b * f), 6 * f * g * mean + a * g * (1 - 3 * f) + b * f * (3 * f - 2)];
+}
+/** With the moment its engine lights among the samples: until then it falls on as it was falling, and only from there is it slowed. */
+function withLighting(tel: DescentSample[], lit_s: number | undefined): DescentSample[] {
+  const i = tel.findIndex((s) => s.thrust > 0);
+  const [before, a, b] = [tel[i - 2], tel[i - 1], tel[i]];
+  if (lit_s === undefined || !a || !b || !(lit_s > a.t_s + 0.05 && lit_s < b.t_s - 0.05) || a.altitude_m > NEAR_M) return tel;
+  const dt = lit_s - a.t_s;
+  const on = (of: (s: DescentSample) => number) => (before && a.t_s > before.t_s ? of(a) + ((of(a) - of(before)) / (a.t_s - before.t_s)) * dt : of(a));
+  const vertical_m_s = on((s) => s.vertical_m_s);
+  const flat = Math.max(0, on(alongGround));
+  const altitude_m = a.altitude_m + ((a.vertical_m_s + vertical_m_s) / 2) * dt;
+  const downrange_km = a.downrange_km + ((alongGround(a) + flat) / 2) * (dt / 1000);
+  // Not where the samples leave no room for it.
+  if (!(altitude_m > b.altitude_m && downrange_km <= b.downrange_km + 1e-3)) return tel;
+  return [...tel.slice(0, i), { ...a, t_s: lit_s, altitude_m, vertical_m_s, downrange_km: Math.min(downrange_km, b.downrange_km), speed_m_s: Math.hypot(vertical_m_s, flat) }, ...tel.slice(i)];
+}
+const alongGround = (s: DescentSample) => Math.sqrt(Math.max(0, s.speed_m_s ** 2 - s.vertical_m_s ** 2));
+
+/**
+ * The last of the flight, its samples (up to ten seconds apart) joined by a curve that keeps the speed each one states. By straight lines
+ * between them a craft came down at one steady speed all through its burn and stopped dead on the pad (30 Dec 2026).
+ */
+function slowedAsStated(tel: DescentSample[], lit_s: number | undefined): DescentSample[] {
+  return withLighting(tel, lit_s).flatMap((b, i, all) => {
+    const a = all[i - 1];
+    const dt = a ? b.t_s - a.t_s : 0;
+    if (!a || !(dt > 0.5) || a.altitude_m > NEAR_M) return [b];
+    const n = Math.ceil(dt / 0.25);
+    return [
+      ...Array.from({ length: n - 1 }, (_, k) => {
+        const f = (k + 1) / n;
+        const [down, vertical_m_s] = eased(b.altitude_m - a.altitude_m, dt, a.vertical_m_s, b.vertical_m_s, f);
+        const [along, over] = eased((b.downrange_km - a.downrange_km) * 1000, dt, alongGround(a), alongGround(b), f);
+        const mid = telemetryAt([a, b], a.t_s + dt * f);
+        if (lit_s !== undefined && a.thrust === 0 && b.thrust > 0) mid.thrust = mid.t_s > lit_s ? b.thrust : 0;
+        return { ...mid, altitude_m: a.altitude_m + down, vertical_m_s, downrange_km: a.downrange_km + along / 1000, speed_m_s: Math.hypot(vertical_m_s, over) };
+      }),
+      b,
+    ];
+  });
+}
+
+/** What a landing's engine has to work against, and what it can give at full, m/s² of the craft's own mass. */
+export interface LandingEngine {
+  gravity_m_s2: number;
+  full_m_s2: number;
 }
 
 /** The flight's telemetry, its engine lit on time, ended where the flight ended: the kernel's samples stop short of the touchdown by up to a step. */
-export function toTouchdown(d: DescentPlan["descent"]): DescentSample[] {
-  const tel = litOnTime(d.telemetry, d.events.find((e) => e.kind === "burn")?.t_s);
+export function toTouchdown(d: DescentPlan["descent"], engine: LandingEngine | null = null): DescentSample[] {
+  const tel = d.telemetry;
+  const lit_s = d.events.find((e) => e.kind === "burn")?.t_s;
   const last = tel[tel.length - 1];
+  const whole = (all: DescentSample[]) => litOnTime(slowedAsStated(all, lit_s), lit_s);
+  // What the engine gives where the kernel says nothing of it: weight, and the slowing left to do from here, less what the air still holds.
+  const push = (from: DescentSample, steady_m_s: number) => (s: DescentSample): number => {
+    if (!engine) return last!.thrust || 1;
+    const slows = (from.vertical_m_s ** 2 - d.outcome.touchdown_m_s ** 2) / (2 * Math.max(1, from.altitude_m));
+    const air = engine.gravity_m_s2 * Math.min(1, (s.vertical_m_s / steady_m_s) ** 2);
+    return Math.min(1, Math.max(0.05, (engine.gravity_m_s2 + Math.max(0, slows) - air) / engine.full_m_s2));
+  };
   const end = d.outcome.duration_s;
-  if (!last || !(end > last.t_s + 0.05) || !(last.altitude_m > 0)) return tel;
-  return [...tel, { ...last, t_s: end, altitude_m: 0, speed_m_s: d.outcome.touchdown_m_s, vertical_m_s: -d.outcome.touchdown_m_s, downrange_km: d.outcome.downrange_km, heat_w_cm2: 0 }];
+  if (!last || !(end > last.t_s + 0.05) || !(last.altitude_m > 0)) return whole(tel);
+  const down: DescentSample = { ...last, t_s: end, altitude_m: 0, speed_m_s: d.outcome.touchdown_m_s, vertical_m_s: -d.outcome.touchdown_m_s, downrange_km: d.outcome.downrange_km, heat_w_cm2: 0 };
+  if (lit_s === undefined || !(lit_s < end)) return whole([...tel, down]);
+  // Burning already at the last sample: on from what that says. Lit after it: the whole burn is worked out (30 Dec 2026: it had no flame).
+  if (last.thrust > 0) return whole([...tel, engine ? { ...down, thrust: push(last, Infinity)(down) } : down]);
+  const all = whole([...tel, { ...down, phase: "powered", thrust: 1 }]);
+  const lit = telemetryAt(all, lit_s);
+  const share = push(lit, Math.max(1, Math.abs(lit.vertical_m_s)));
+  return all.map((s) => (s.t_s > lit_s ? { ...s, phase: "powered", thrust: share(s) } : s));
 }
 
 /** The first sample of the film: in reach of the ground laid for it, and once the air has begun to heat the craft. */
@@ -127,7 +219,10 @@ export function markAt(m: FilmMark, tel: readonly DescentSample[], from: number,
   const end = tel[tel.length - 1]!.t_s;
   if (m.at === "touchdown") return end;
   if (m.at === "height") return crosses(tel, from, (s) => s.altitude_m, m.m, true);
-  if (m.at === "cloud") return crosses(tel, from, (s) => s.altitude_m, cloud ? (m.edge === "top" ? cloud.top_m : cloud.base_m) : m.else_m, true);
+  if (m.at === "cloud") {
+    const [edge, other] = m.edge === "top" ? [cloud?.top_m, cloud?.base_m] : [cloud?.base_m, cloud?.top_m];
+    return crosses(tel, from, (s) => s.altitude_m, edge === undefined ? m.else_m : edge + (m.share ?? 0) * (other! - edge), true);
+  }
   let hot = from;
   for (let i = from; i < tel.length; i++) if (tel[i]!.heat_w_cm2 > tel[hot]!.heat_w_cm2) hot = i;
   const peak = tel[hot]!.heat_w_cm2;
@@ -144,7 +239,9 @@ export function cutFilm(shots: readonly FilmShot[], tel: readonly DescentSample[
   if (tel.length < 2) return [];
   const out: FilmCut[] = [];
   let at = tel[from]!.t_s;
+  const low = !!cloud && cloud.base_m <= LOW_CLOUD_M;
   for (const shot of shots) {
+    if (shot.low_cloud !== undefined && shot.low_cloud !== low) continue;
     const t = markAt(shot.until, tel, from, cloud);
     if (t === null || t - at < SHORTEST_S) continue;
     out.push({ shot, from_s: at, to_s: t });
@@ -170,7 +267,7 @@ export interface FilmClock {
 export function filmClock(track: readonly FlownPoint[], ground_z: number, radius_m: number, cuts: readonly FilmCut[]): FilmClock {
   if (track.length < 2) return { t_s: track.map((p) => p.t_s), u: track.map(() => 0) };
   // Heights are over the curved ground under it, not over the site's level plane, which a far craft is well below.
-  const level = (ps: readonly FlownPoint[]) => ps.map((p) => ({ x: p.x, y: p.y, z: Math.hypot(p.x, p.y, p.z + radius_m) - radius_m }));
+  const level = (ps: readonly FlownPoint[]) => ps.map((p) => ({ t_s: p.t_s, x: p.x, y: p.y, z: Math.hypot(p.x, p.y, p.z + radius_m) - radius_m }));
   if (!cuts.length) return { t_s: track.map((p) => p.t_s), u: playbackKeys(level(track), ground_z) };
   const total = cuts.reduce((a, c) => a + c.shot.seconds, 0);
   const clock: FilmClock = { t_s: [cuts[0]!.from_s], u: [0] };
@@ -238,6 +335,24 @@ export function cutAt(cuts: readonly FilmCut[], t_s: number): { cut: FilmCut; sh
  * have made: 27 Dec 2026.)
  */
 export const shotShare = (choice: string, cut: { share: number } | null, u: number): number => (choice === "film" ? (cut?.share ?? 0) : u);
+
+/**
+ * How far the hand on the ground's camera has got at `u` of a film `length_s` long: since the camera came on (in the
+ * film's own cut of it, or from the start where it is held all the way down) and since the craft was low enough to pull
+ * back for. `size_m`: the craft's own size.
+ */
+export function handAt(c: FilmClock, cuts: readonly FilmCut[], tel: readonly DescentSample[], u: number, length_s: number, size_m: number, held: boolean): { on_t_s: number; since_s: number; pull_s: number } {
+  let on = c.t_s[0]!;
+  if (!held) {
+    const t = filmTime(c, u);
+    let k = cuts.findIndex((x) => t < x.to_s);
+    if (k < 0) k = cuts.length - 1;
+    while (k > 0 && cuts[k - 1]!.shot.camera === cuts[k]?.shot.camera) k--;
+    on = cuts[k]?.from_s ?? on;
+  }
+  const low = crosses(tel, 0, (s) => s.altitude_m, PULLS_AT * size_m, true);
+  return { on_t_s: on, since_s: (u - filmPlace(c, on)) * length_s, pull_s: (u - (low === null ? 1 : filmPlace(c, low))) * length_s };
+}
 
 /** Where the craft is at a second of the flight (between samples in a straight line). */
 export function flownAt(track: readonly FlownPoint[], t_s: number): FlownPoint {
@@ -356,6 +471,8 @@ export interface FilmPlace {
   radius_m: number;
   /** Where the walk starts beside the landing place, at eye height. */
   stand: V3;
+  /** Who holds the ground's own camera, and how far they are through the shot (ground-hand.ts). */
+  hand?: Hand;
   /** The drawn ground's height at a point (NaN where none is drawn). */
   ground: (x: number, y: number) => number;
 }
@@ -386,13 +503,7 @@ export function filmView(camera: FilmCamera, p: FilmPlace, share: number): FilmV
     const down = Math.acos(p.radius_m / (p.radius_m + alt)) + (WINDOW_DOWN_DEG * Math.PI) / 180;
     return { eye, forward: norm([0, 1, 2].map((k) => ahead[k]! * Math.cos(down) - up[k]! * Math.sin(down)) as V3), up, fov_deg: 60 };
   }
-  if (camera === "ground") {
-    const to: V3 = [mid[0] - p.stand[0], mid[1] - p.stand[1], mid[2] - p.stand[2]];
-    const d = Math.hypot(...to);
-    // A long lens far off, opening out as it nears: the craft stays about a seventh of the picture high.
-    const fov_deg = Math.min(60, Math.max(6, (2 * Math.atan((3.5 * H) / d) * 180) / Math.PI));
-    return { eye: p.stand, forward: norm(to), up: Math.abs(to[2] / d) > 0.995 ? ahead : [0, 0, 1], fov_deg };
-  }
+  if (camera === "ground") return handHeld(p.stand, mid, H, p.hand);
   const r = RIGS[camera];
   const turn = camera === "outside" ? DRIFT * (share - 0.5) : 0;
   const [c, s] = [Math.cos(turn), Math.sin(turn)];
