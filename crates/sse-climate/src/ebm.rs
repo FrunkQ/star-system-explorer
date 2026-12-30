@@ -533,8 +533,8 @@ pub fn column_capacities(cs: &ClimateSettings, c: &Conditions) -> (f64, f64) {
 }
 
 /// A block's first output, nothing where it has no answer.
-fn one(id: &str, x: &[f64]) -> f64 {
-    sse_physics::run(id, x).map_or(0.0, |v| v[0])
+fn first(got: Result<Vec<f64>, String>) -> f64 {
+    got.map_or(0.0, |v| v[0])
 }
 
 /// How readily storms stir a world's air sideways, m²/s: the balance's own heat transport over the heat a column of
@@ -542,7 +542,10 @@ fn one(id: &str, x: &[f64]) -> f64 {
 pub fn air_stirring(cs: &ClimateSettings, c: &Conditions) -> f64 {
     let (d, _) = coefficients(cs, c);
     let air = crate::air_heat::air_cp(cs, c, c.t_surface_k) * c.column_kg_m2().max(0.0);
-    one("sse.climate.air_stirring", &[d, c.radius_m, air])
+    first(sse_physics::run(
+        "sse.climate.air_stirring",
+        &[d, c.radius_m, air],
+    ))
 }
 
 /// How far air is carried past a coast before the ground remakes it, m, east and west, in a wind of `east_m_s`
@@ -575,15 +578,15 @@ pub fn land_sea_coupling(cs: &ClimateSettings, c: &Conditions) -> Vec<f64> {
             let round = 2.0 * m::PI * c.radius_m * m::cos(rad(lat[j])).max(1e-6);
             let pair = 2.0 * round / coasts[j].max(1e-6);
             let (east, west) = air_reach(stir, circ.prevailing_wind(lat[j]));
-            let share = one(
+            let share = first(sse_physics::run(
                 "sse.climate.sea_air_inland",
                 &[east, west, f[j] * pair, (1.0 - f[j]) * pair],
-            );
+            ));
             let exchange = cs.moisture.exchange_m_s;
-            one(
+            first(sse_physics::run(
                 "sse.climate.land_sea_coupling",
                 &[rho, cp, exchange, b, share],
-            )
+            ))
         })
         .collect()
 }
