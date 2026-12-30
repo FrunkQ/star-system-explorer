@@ -45,8 +45,16 @@ after (with the arrival's 3 km limit lifted in both builds for the picture). Pic
 
 On the RTX 4070 (30 Dec, 1f3186f3b against 53a970c84): the repeat (36 to 39 pixels apart) is gone, at 1920 x 1200 and at
 4K, and so is the paler square (a step of 11 to 15 levels before, under 1 after). The clouds cost 0.6 to 0.9 ms more a
-frame at 1920 x 1200; 4K is still being timed.
+frame at 1920 x 1200, but 8 ms more at 4K (10.9 to 19.0 from above), too much.
 
-It also showed small square-edged holes from straight above. The pattern's lowest level was taken for the bell curve's
-far tail, 1.5 of its spreads below the next level where the others stand 0.2 apart, so the few texels at the bottom fell
-off a cliff with a texel's edges. The end levels now stand for half a level more (`BELL_END`); the cover holds.
+## Cheaper, and no square-edged holes
+
+The same look also showed small square-edged holes from straight above. The pattern was read off 256 levels and then sent
+down the bell curve, whose far tail lies 1.5 of its spreads below the next level, so the few texels at the very bottom
+stood as one flat pit with a texel's edges. Taking the end level for half a level more left faint smudges in the same
+places. Now the picture carries the heights themselves (its green), each from its texel's own place in the order.
+
+That also saves six powers a read. The rest of the cost: the reads were by slopes, which a card does several times slower
+than at a level; each corner's slide was worked out afresh and is now one texel of the same picture (blue and alpha); and
+the tops, three of a look's four laid patterns, are worked out only for an eye over the deck's foot that can make them
+out. In software drawing the picture is the same to a third of a level in 255.
