@@ -216,7 +216,7 @@ try {
   await at(0);
   const first = await now();
   const heights = [];
-  for (let u = 0; u < 1; u += 0.02) (await at(u), heights.push(await now()));
+  for (let i = 0; i < 50; i++) (await at(i / 50), heights.push(await now()));
   const hottest = heights.reduce((a, b) => (b.heat_w_cm2 > a.heat_w_cm2 ? b : a));
   log("hottest", hottest.heat_w_cm2.toFixed(1), "W/cm2 at", (hottest.altitude_m / 1000).toFixed(1), "km, u", hottest.u);
   // A flash counts where the camera is near or under the cloud: from the shot that goes into it, to the ground.
@@ -246,7 +246,12 @@ try {
     await at(0);
     await pick(take);
     // Everything this camera meets is built before the first picture counts: a shader still building would leave a picture old.
-    for (let u = fromU, old = null; u < toU; u += 0.1) (await at(u), (old = await settled(`${take} at ${u.toFixed(1)}`, old)));
+    // In whole steps: tenths added up fall just short of 1, and one step more put her on the ground, where there is no film to wind.
+    for (let i = 0, old = null; i < Math.round((toU - fromU) * 1000) / 100; i++) {
+      const u = fromU + i / 10;
+      await at(u);
+      old = await settled(`${take} at ${u.toFixed(1)}`, old);
+    }
     await page.evaluate((ms) => globalThis.ssePictureTime.hold(ms), start + fromU * flightS * 1000);
     // The jump in time is let go by before the flight is set to its start, or it would be played.
     for (let i = 0; i < 2; i++) await wind(0);
