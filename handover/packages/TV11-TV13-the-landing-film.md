@@ -131,3 +131,7 @@ Three runs down to one spot drew 2,807, 2,932 and 2,807 trees, so two takes of o
 Now a chunk is read from the finest level that holds all of it, the reach is worked out from the trees themselves, and once the eye rests everything is laid for exactly that eye. `plants-same-place.test.ts` comes to one spot four ways, with cards to spare and with too few; it fails on the old code. The film script waits for the ground to be laid before each picture (`data-ground-laying`).
 
 Not covered: a tree's sun and its near or far shape while the eye is moving still follow the last few steps, as before.
+
+## A late line moved the ground tools (30 Dec 2026)
+
+PR 1484 went red at `groundworks.e2e.mjs:211`: the dam tool was picked, the ground pressed, and the page said another tool's words. The tools stand over what the landing did to the ground, at the foot of the picture, six pixels under the press. One line more there lifts them, and the press takes the tool then under it. That fits what the page said; the extra line itself was not caught here in four runs. What the landing did now waits until the tools are put away, which also leaves more of the ground in sight.
