@@ -31,8 +31,6 @@ export type PlantReach = { readonly [K in keyof (typeof PLANT_REACH)["ultra"]]: 
 /** Ground steeper than this (rise over run) holds no tall plant or bush, and steeper than the second no tuft (fudge register, VG2-living-cover: what holds on a slope). */
 const STEEP_TALL = 1;
 const STEEP_LOW = 1.7;
-/** Kept clear round the site a lander stands on, m. */
-const CLEAR_M = 9;
 /** The share of the low cover's ground that bushes take where a world is not set thicker, and how often a fungus stands on a tuft-sized patch of good ground (fudge register, VG5-storeys). */
 const BUSH_SHARE = 0.16;
 const FUNGAL_SHARE = 0.03;
@@ -266,7 +264,7 @@ export class PlantField {
     if (!p) return null;
     const m = this.map;
     const [x, y] = m.localOfNode(p.px, p.py);
-    if (Math.hypot(x, y) < CLEAR_M + p.w / 2) return null;
+    if (m.unwooded(x, y, p.w / 2, storey !== "tall" && storey !== "bush")) return null;
     const z = m.heightAtNode(p.px, p.py, finest, x, y);
     if (!Number.isFinite(z)) return null;
     // The slope over a stride (a tall plant's over its own foot): nothing big stands on a face.
