@@ -107,7 +107,7 @@
   }
   .verdict[data-level="dangerous"],
   .danger[data-level="danger"] {
-    color: var(--sse-alert, var(--sse-accent));
+    color: var(--sse-alert);
   }
   .game {
     margin-left: 6px;
@@ -124,7 +124,7 @@
     color: var(--sse-ink-muted);
   }
   .warn {
-    color: var(--sse-alert, var(--sse-accent));
+    color: var(--sse-alert);
   }
   details {
     margin-top: 4px;

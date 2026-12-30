@@ -322,7 +322,7 @@
     border-style: dashed;
   }
   .make .why {
-    color: var(--sse-warn, var(--sse-ink));
+    color: var(--sse-alert);
     font-size: 13px;
   }
   .cells input {

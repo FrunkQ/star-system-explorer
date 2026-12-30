@@ -383,7 +383,7 @@
   }
   .problem {
     margin: 0;
-    color: var(--sse-warn);
+    color: var(--sse-alert);
   }
   .mine .answer {
     display: grid;
