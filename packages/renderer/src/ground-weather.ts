@@ -30,6 +30,8 @@ export interface GroundWeather {
   falls: FallsHere | null;
   /** Where the wind carries things, m/s east and north. */
   wind: [number, number];
+  /** Where in the deck's pattern this place stands on this day, in repeats (`standsAt`); absent, under its thickest lump. */
+  from?: [number, number];
 }
 
 /** Forward-scattering asymmetry of cloud drops in visible light (Lacis and Hansen 1974, doi:10.1175/1520-0469(1974)031<0118:APFTAO>2.0.CO;2 (unverified)). */
@@ -114,7 +116,17 @@ export function groundWeather(p: PlaceWeather | null, site_z: number, patch: Clo
   if (!deck) return null;
   // The bearing is where the wind comes from, clockwise from north.
   const to = ((n.wind_from_deg + 180) * Math.PI) / 180;
-  return { deck, falls, wind: [n.wind_m_s * Math.sin(to), n.wind_m_s * Math.cos(to)] };
+  return { deck, falls, wind: [n.wind_m_s * Math.sin(to), n.wind_m_s * Math.cos(to)], ...(patch || falls ? {} : { from: standsAt(p) }) };
+}
+/**
+ * A place in a half-covered sky stands under a bank on one day and under a gap on another, as often as the share says.
+ * The pattern starts at a lump, so every site stood under cloud on every day with any at all, and a rocket leaving on
+ * a dry day climbed into white (30 Dec 2026). So the day and the place, to a tenth of a degree, say where in it the
+ * place stands. Where rain falls it stays under the lump the rain comes from.
+ */
+function standsAt(p: PlaceWeather): [number, number] {
+  const [a, b, d] = [Math.round(p.lat_deg * 10), Math.round(p.lon_deg * 10), Math.floor(p.day)];
+  return [lattice(a, b, d) * DECK_CELLS, lattice(b, d, a) * DECK_CELLS];
 }
 
 /**
@@ -314,7 +326,7 @@ export function deckMeter(ga: GroundAir, w: GroundWeather | null, sun: readonly 
   const opened = Math.max(share, 1e-12) ** (1 - risen);
   const under = (z: number) => 1 - smooth(deck.base_m, deck.top_m, z);
   const per = deckRepeats(deck);
-  const [du, dv] = deckDrift(w!.wind, time_s, per);
+  const [du, dv] = deckDrift(w!.wind, time_s, per, w!.from);
   const up = Math.max(sun_z, 0.05);
   const ground: DeckMeter["ground"] = {
     sun(x, y, z) {
@@ -418,13 +430,15 @@ const OVERHEAD_FROM = 0.17;
 export function cloudOverhead(w: GroundWeather | null): number {
   const d = w?.deck;
   if (!d) return 0;
-  if (!d.patch) return d.cover;
+  if (!d.patch && !w!.from) return d.cover;
+  const [per, { from: clear, to: full }] = [deckRepeats(d), lumpEdge(d.cover)];
+  const at = (x: number, y: number) => (d.patch ? patchAt(d.patch, x, y)[0] : smooth(clear, full, deckAt(x * per + w!.from![0], y * per + w!.from![1])));
   const [rings, looks] = [12, 16];
   let sum = 0;
   for (let i = 0; i < rings; i++) {
     const up = OVERHEAD_FROM + ((i + 0.5) / rings) * (1 - OVERHEAD_FROM);
     const out = (Math.max(1, d.lift_m) * Math.sqrt(1 - up * up)) / up;
-    for (let j = 0; j < looks; j++) sum += patchAt(d.patch, out * Math.cos((2 * Math.PI * (j + 0.5)) / looks), out * Math.sin((2 * Math.PI * (j + 0.5)) / looks))[0];
+    for (let j = 0; j < looks; j++) sum += at(out * Math.cos((2 * Math.PI * (j + 0.5)) / looks), out * Math.sin((2 * Math.PI * (j + 0.5)) / looks));
   }
   return sum / (rings * looks);
 }
@@ -452,8 +466,8 @@ export function laidAt(i: number, j: number): [number, number, number] {
 export const toBell = (u: number): number => 4.91 * (Math.max(u, 1e-6) ** 0.14 - Math.max(1 - u, 1e-6) ** 0.14);
 export const fromBell = (g: number): number => 1 / (1 + Math.exp(-g * (0.07056 * g * g + 1.5976)));
 /** How far the wind has carried a pattern of `per` repeats a metre by a time, in repeats, 0 to DECK_CELLS each way. */
-export const deckDrift = (wind: readonly [number, number], time_s: number, per: number): [number, number] =>
-  [wrap01((-wind[0] * time_s * per) / DECK_CELLS) * DECK_CELLS, wrap01((-wind[1] * time_s * per) / DECK_CELLS) * DECK_CELLS];
+export const deckDrift = (wind: readonly [number, number], time_s: number, per: number, from: readonly [number, number] = [0, 0]): [number, number] =>
+  [wrap01((from[0] - wind[0] * time_s * per) / DECK_CELLS) * DECK_CELLS, wrap01((from[1] - wind[1] * time_s * per) / DECK_CELLS) * DECK_CELLS];
 
 /**
  * The share of a lamp's own light that reaches an eye straight, past the drops under the deck: what they scatter is

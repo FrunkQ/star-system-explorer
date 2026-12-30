@@ -109,6 +109,22 @@ test("laid each corner its own way, the pattern keeps the share of sky and never
   assert.ok(deckAt(wind[0] * t * per + du, wind[1] * t * per + dv) > 0.98);
 });
 
+test("a dry place in a part-covered sky stands under cloud on as many days as its share says, and under rain always", () => {
+  const cloud = { kind: "stratocumulus", of: "water", cover: 0.35, base_m: 470, top_m: 2000, optical_depth: 12 };
+  const on = (day: number, over: Partial<PlaceWeather["now"]> = {}, lat_deg = 28.6084) => groundWeather({ ...place({ clouds: [cloud], ...over }), lat_deg, lon_deg: -80.6043, day }, 0)!;
+  const days = Array.from({ length: 600 }, (_, d) => cloudOverhead(on(d)));
+  assert.ok(Math.abs(days.reduce((a, b) => a + b, 0) / days.length - 0.35) < 0.04, "the share of the sky, day by day");
+  assert.ok(days.filter((c) => c < 0.1).length > 50 && days.filter((c) => c > 0.8).length > 20, "some days clear over it, some covered");
+  assert.deepEqual(on(12.2), on(12.9), "one sky all day");
+  assert.deepEqual(on(12), on(12, {}, 28.61), "and the same a street away");
+  const wet = on(12, { falls: rain });
+  assert.equal(wet.from, undefined, "rain falls from the cloud over it");
+  // The light on the ground is read where the cloud is drawn.
+  const [per, w] = [1 / (14 * 1530), on(12)];
+  const [du, dv] = deckDrift(w.wind, 0, per, w.from);
+  assert.ok(Math.abs(du - w.from![0]) < 1e-9 && Math.abs(dv - w.from![1]) < 1e-9);
+});
+
 test("the drops fall and drift at their own speed, wrapping in their box", () => {
   const wind: [number, number] = [3, 0];
   const step = 0.01;

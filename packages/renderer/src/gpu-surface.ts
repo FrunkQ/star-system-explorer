@@ -1091,6 +1091,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         return vec4(weather.through(lit, normalize(p), length(p)).mul(uExp), 1);
       })(),
     glow: (radiance) => vec4(shines(radiance), 1),
+    seen: () => weather.straight(normalize(positionWorld), length(positionWorld)),
     // A lamp's own face hides what is behind it, so what the weather between sends back shows over it.
     lamp: (radiance) => vec4(weather.through(vec3(0, 0, 0), normalize(positionWorld), length(positionWorld)).mul(uExp).add(shines(radiance)), 1),
     ink: vec4(vec3(uInk), 1),
