@@ -12,7 +12,7 @@ import { CONTENTS, heldFiles } from "./pack-bundle.ts";
 import { PACK_FORMAT } from "./pack-check.ts";
 import type { PackDoc } from "./physics.ts";
 import { constant } from "./sheet.ts";
-import { STORE, TANKER, type FleetPlan, type PlannedOrbit, type Scenario, type ScenarioStep, type StepPlan } from "./scenario.ts";
+import { cameFrom, PLAN_CALENDAR, STORE, TANKER, type FleetPlan, type PlannedOrbit, type Scenario, type ScenarioStep, type StepPlan } from "./scenario.ts";
 
 const DAY = constant("day");
 const [MINUTE, HOUR] = [60, 3600];
@@ -27,7 +27,12 @@ export interface Flies {
   figures: Record<string, number>;
   /** That pack's own flights this plan stands in for, by construct. */
   leaves_out: string[];
+  /** The plan as it was flown, where it is one of your own and may have changed since. */
+  plan?: string;
 }
+
+/** A plan as one line of text, to tell whether it has changed since it was flown (its sliders are made from it). */
+export const planText = (sc: Scenario): string => JSON.stringify({ ...sc, figures: undefined });
 
 type Obj = Record<string, unknown>;
 const isObj = (x: unknown): x is Obj => !!x && typeof x === "object" && !Array.isArray(x);
@@ -265,7 +270,7 @@ class Writing {
         const leave = p.starts_s + ((fleet.ship.leaves_day ?? 0) + i * (fleet.ship.every_days ?? 1)) * DAY;
         const lands = p.starts_s + (fleet.lands_day + i * fleet.lands_every_days) * DAY;
         const need = a.ships[k]!;
-        const came = f.came ? this.ships.get(`${f.came.step}/${f.came.fleet}/${i}`) : undefined;
+        const came = f.came ? this.ships.get(`${f.came.step}/${cameFrom(this.sc, f.came)}/${i}`) : undefined;
         const c = came ?? this.craft(`${step.id}-ship-${k + 1}-${i + 1}`, fleet.name, step.about, fleet.craft).stands(leave - 30 * DAY, to, f.pads[0]!);
         c.stop(leave - 20 * DAY, "refuel", step.id, { text: `${n(need.need_t)} t made there`, fuel_kg: Math.round(need.need_t * 1000), ...(base ? { from_construct_id: base.id } : {}) });
         c.stop(leave, "depart", step.id, { text: `for home, ${n((lands - leave) / DAY)} days away` });
@@ -312,14 +317,16 @@ export function flownBy(pack: unknown, sc: Scenario): string[] {
 }
 
 /** A worked-out plan as a pack of its flights. `sc` is the plan as changed, `answers` the kernel's for each step and way
- * home (asked with `days`), `figures` what was changed. The reason in words when there is nothing to fly. */
-export function flyScenario(source: PackDoc, sc: Scenario, answers: readonly FleetPlan[], figures: Record<string, number>): PackDoc | { why: string } {
+ * home (asked with `days`), `figures` what was changed, `plan` the plan before that where it is one of your own. The reason in words when there is nothing to fly. */
+export function flyScenario(source: PackDoc, sc: Scenario, answers: readonly FleetPlan[], figures: Record<string, number>, plan?: Scenario): PackDoc | { why: string } {
   if (!canFly(sc)) return { why: "This plan does not say where its ships go, so it cannot be flown on the map." };
   const steps = [...sc.steps, ...(sc.home ?? [])];
   const stuck = steps.findIndex((_, i) => answers[i]?.why);
   if (stuck >= 0) return { why: `${steps[stuck]!.name}: ${answers[stuck]!.why}` };
   const other = otherOf(source);
-  const calendar = other?.calendar as Calendar | undefined;
+  // A pack with no flights of its own (yours): this one stands by itself, so it carries what its readers ask of a pack.
+  const alone = !heldFiles(source);
+  const calendar = (other?.calendar as Calendar | undefined) ?? (alone ? PLAN_CALENDAR : undefined);
   if (!calendar) return { why: "The plan's pack gives no calendar, so its launch days cannot be written." };
   const baseLog = sc.base ? heldFiles(source)?.(`logs/${sc.base}.json`) : null;
   const base = sc.base ? { id: sc.base, name: isObj(baseLog) ? String(baseLog.name) : "the base" } : null;
@@ -344,13 +351,13 @@ export function flyScenario(source: PackDoc, sc: Scenario, answers: readonly Fle
     },
   };
   for (const c of w.crafts) files[`logs/${c.id}.json`] = c.log();
-  const flies: Flies = { pack: source.id, scenario: sc.id, name: sc.name, figures: { ...figures }, leaves_out: flownBy(source, sc) };
+  const flies: Flies = { pack: source.id, scenario: sc.id, name: sc.name, figures: { ...figures }, leaves_out: flownBy(source, sc), ...(plan ? { plan: planText(plan) } : {}) };
   return {
-    format: PACK_FORMAT, id: flownId(source.id, sc.id), version: "0.1.0", kind: ["universe"], requires: [{ id: source.id, range: `^${source.version}` }], licence: source.licence,
+    format: PACK_FORMAT, id: flownId(source.id, sc.id), version: "0.1.0", kind: ["universe"], ...(alone ? {} : { requires: [{ id: source.id, range: `^${source.version}` }] }), licence: source.licence,
     provides: {
       other: {
-        about: { label: `${sc.name}: your plan`, title: `${sc.name}: your plan`, text: `${n(w.launches.length)} launches, worked out from your figures on Mission scenarios and flown on the map in place of the pack's own. Take it off there, or remove this pack.` },
-        flies, files: { craft_designs: "craft-designs.json" }, [CONTENTS]: files,
+        about: { label: `${sc.name}: your plan`, title: `${sc.name}: your plan`, text: `${n(w.launches.length)} launches, worked out from your figures on Mission scenarios and flown on the map${alone ? "" : " in place of the pack's own"}. Take it off there, or remove this pack.` },
+        flies, ...(alone ? { calendar, dates: { count_from: "present" }, crews: "crews.json" } : {}), files: { craft_designs: "craft-designs.json", ...(alone ? { catalogue: "catalogue.json", logs: "logs/", crews: "crews.json" } : {}) }, [CONTENTS]: files,
       },
     },
   } as unknown as PackDoc;
@@ -387,10 +394,17 @@ function merge(source: Obj, plan: Obj): unknown {
 
 /** The stack as its flights should be read: a pack whose plan is flown has those flights in place of its own. */
 export function withFlown(packs: readonly unknown[]): readonly unknown[] {
-  const plans = packs.filter((p) => fliesOf(p));
+  const plans = packs.filter((p) => fliesOf(p)) as Obj[];
   if (!plans.length) return packs;
   let out = packs.filter((p) => !fliesOf(p));
-  for (const plan of plans) out = out.map((p) => (isObj(p) && p.id === fliesOf(plan)!.pack && heldFiles(p) && heldFiles(plan) ? merge(p, plan as Obj) : p));
+  for (const plan of plans) {
+    const own = typeof otherOf(plan)!.crews === "string";
+    // A plan of your own stands in for nobody's flights. Readers take one pack's flights, so they join the top pack that
+    // has some, and are a pack like any other where none has.
+    const host = own ? [...out].reverse().find((p) => heldFiles(p) && typeof otherOf(p)?.crews === "string" && (otherOf(p)!.dates as Obj | undefined)?.count_from === "present") : out.find((p) => isObj(p) && p.id === fliesOf(plan)!.pack && heldFiles(p));
+    if (host) out = out.map((p) => (p === host ? merge(p as Obj, plan) : p));
+    else if (own) out = [...out, plan];
+  }
   return out;
 }
 

@@ -26,7 +26,8 @@
       "desks": ["explore", "build"],
       "order": 0.5,
       "hint": "How many launches, ships and tonnes of fuel a plan takes, counted from its flights",
-      "needs": ["scenarios"]
+      "needs": ["scenarios"],
+      "made_on": ["build"]
     }
   ]
 }

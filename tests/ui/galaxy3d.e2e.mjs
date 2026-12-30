@@ -97,20 +97,29 @@ try {
     const moment = () => g3d.first().getAttribute("data-moment").then(Number);
     // The next disc is laid behind the picture, never in front of it: time is seen to go on while the old one stays up.
     await gm.evaluate(() => {
-      window.__onWhileBehind = new Set();
+      // The moments seen while one disc is laid, the most of any.
+      window.__onWhileBehind = 0;
+      let seen = new Set();
       const g = document.querySelector("[data-galaxy-3d]");
-      new MutationObserver(() => g.getAttribute("data-disc") === "behind" && window.__onWhileBehind.add(g.getAttribute("data-moment"))).observe(g, { attributes: true });
+      new MutationObserver(() => {
+        if (g.getAttribute("data-disc") !== "behind") return void (seen = new Set());
+        seen.add(g.getAttribute("data-moment"));
+        window.__onWhileBehind = Math.max(window.__onWhileBehind, seen.size);
+      }).observe(g, { attributes: true });
     });
     await gm.locator("[data-run]").click();
     await gm.locator("[data-galaxy-3d][data-moment]").waitFor({ timeout: 20000 });
     const from = await moment();
     await gm.waitForFunction((t) => Number(document.querySelector("[data-galaxy-3d]")?.getAttribute("data-moment")) > t + 6e15, from, { timeout: 60000 });
     await shot(gm, "ge3b-galaxy-played");
+    // Played on until a disc has been due: at the faster pace below, a quick machine has stopped before one is, and the
+    // only disc laid is the one it stops at (30 Dec 2026).
+    await gm.waitForFunction(() => window.__onWhileBehind > 2, null, { timeout: 60000 }).catch(() => {});
+    assert.ok((await gm.evaluate(() => window.__onWhileBehind)) > 2, "time goes on while the next disc is laid");
     await pace.selectOption("2");
     await gm.waitForFunction((t) => Number(document.querySelector("[data-galaxy-3d]")?.getAttribute("data-moment")) > t + 2.5e16, from, { timeout: 60000 });
     await gm.locator("[data-run]").click();
     await gm.waitForFunction(() => !document.querySelector("[data-galaxy-3d]")?.hasAttribute("data-moment"), null, { timeout: 60000 });
-    assert.ok((await gm.evaluate(() => window.__onWhileBehind.size)) > 2, "time goes on while the next disc is laid");
     assert.equal(await g3d.first().getAttribute("data-disc"), "up", "at rest the disc is the date's own");
     await pace.selectOption("0.1");
   }
