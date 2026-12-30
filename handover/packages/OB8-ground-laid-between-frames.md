@@ -17,3 +17,17 @@ on colouring the tiles as they came. A profile of the page here showed it (0.4 t
   quarter of a frame where frames are slow. The same sums run at once elsewhere (`drain`).
 - A face's picture is kept as the graphics card takes it, and each face lies in the atlas at its own fineness. The shader reads it at that, so there is no
   spreading up, and a face growing finer leaves the others' bakes as they are (`tests/ui/ladder-gpu.e2e.mjs`, both kinds of drawing).
+
+## On the PC (RTX 4070, 30 Dec 2026, 10 to 90 s after arriving)
+
+| | Over 200 ms | All over 100 ms | Longest |
+|---|---|---|---|
+| WebGL2 before, two runs | 31, 31 | 19.1 s, 19.0 s | 841, 845 ms |
+| WebGL2 after, two runs | 1, 1 | 1.4 s, 1.2 s | 490, 416 ms |
+| WebGPU before | 21 | 11.7 s | 803 ms |
+| WebGPU after | 0 | 0.9 s | 165 ms |
+
+The finest ground is all in at 48 to 54 s, from about 45 s. The pictures at 90 s are the same.
+
+Left: a face's ground colour laid at once where `readTrueFace` asks for it (about 105 ms, two to four times), WebGL2 handing a picture to the card (about
+200 ms, twice), and WebGL2's one longest pause, which the profile did not catch.
