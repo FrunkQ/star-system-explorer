@@ -3636,7 +3636,10 @@
     const open = a && b ? standToWatch(wornHere, [at[0], at[1]], [b.x - a.x, b.y - a.y], landerSize, deck > landerSize + 2 ? deck : undefined) : null;
     const [x, y] = open ?? standBack(Math.max(45, landerShip?.belly ? 5 * landerSize : 12 * landerH));
     const slab = slabTop(x, y);
-    return [x, y, Math.max(groundAt(x, y).z, Number.isFinite(slab) ? slab : -Infinity) + eyeM];
+    // From the ground beside a raised pad its edge would hide the craft: the camera is held over it.
+    const pad = deck ? slabTop(at[0], at[1]) : Number.NaN;
+    const [on, over] = [slab, pad].map((z) => (Number.isFinite(z) ? z : -Infinity)) as [number, number];
+    return [x, y, Math.max(groundAt(x, y).z, on, over) + eyeM];
   }
   /** A way of looking turned a little to its right and up, radians. */
   function turned(f: [number, number, number], up: readonly [number, number, number], right: number, raise: number): [number, number, number] {
