@@ -34,6 +34,18 @@ export function routeWays(asked: readonly WayAsked[], blocked: readonly Blocked[
     // What the two ends stand in is left out of what is gone round.
     const round = blocked.filter((q) => ![w.from, w.to].some(([x, y]) => Math.hypot(q.x - x, q.y - y) < q.r + 1));
     const [lo, hi] = [0, 1].map((f) => [0, 1].map((d) => (f ? Math.max(a[d]!, b[d]!) + 16 : Math.min(a[d]!, b[d]!) - 16))) as [[number, number], [number, number]];
+    // Room to go right round whatever reaches into that ground, however wide it is (a mine's pit).
+    const wide = new Set(round);
+    for (let more = true; more; ) {
+      more = false;
+      for (const q of wide) {
+        const [w0, w1, w2, w3] = [Math.floor((q.x - q.r) / STEP_M) - 2, Math.ceil((q.x + q.r) / STEP_M) + 2, Math.floor((q.y - q.r) / STEP_M) - 2, Math.ceil((q.y + q.r) / STEP_M) + 2];
+        if (w0 > hi[0] || w1 < lo[0] || w2 > hi[1] || w3 < lo[1]) continue;
+        wide.delete(q);
+        more = true;
+        [lo[0], hi[0], lo[1], hi[1]] = [Math.min(lo[0], w0), Math.max(hi[0], w1), Math.min(lo[1], w2), Math.max(hi[1], w3)];
+      }
+    }
     const shut = (i: number, k: number) => i < lo[0] || i > hi[0] || k < lo[1] || k > hi[1] || round.some((q) => Math.hypot(q.x - i * STEP_M, q.y - k * STEP_M) < q.r + 3);
     // The cheapest way over the grid (A*, its open list a plain heap).
     const best = new Map<string, number>([[key(...a), 0]]);

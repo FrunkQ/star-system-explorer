@@ -298,9 +298,9 @@ try {
     let after = 0;
     for (let i = 0, k = 0; i < (flightS * fps * 1.3) / every; i++) {
       if (i) await wind((1000 / fps) * every);
-      // Down: a few seconds more on the ground, which have no figures of the flight.
+      // Down: a few seconds more, the first of them on the same camera, the rest from the ground with no figures of the flight.
       const s = await now();
-      if (s ? s.u >= toU : ++after > (tailS * fps) / every) break;
+      if (!s || s.u >= 1 ? ++after > (tailS * fps) / every : s.u >= toU) break;
       if (s) await alertAt(s.u);
       // Drawn again with no time gone: the picture on the canvas can be one step behind.
       await wind(0);

@@ -106,8 +106,18 @@
   const edge = $derived({ x: Math.max(12, 0.055 * w), y: Math.max(12, 0.065 * h) });
 
   const lit = $derived(flashOn(seconds, still));
-  const metres = (m: number) => say(m, "length", undefined, { sig: m < 100 ? 2 : 3 }).text;
-  const speed = (v: number) => say(v, "speed", undefined, { sig: Math.abs(v) < 100 ? 2 : 3 }).text;
+  /** A figure that runs keeps its places: 38.0 between 38.1 and 37.9, or its text jumps sideways at every whole number. */
+  const kept = (text: string, sig: number) =>
+    text.replace(/^(-?)(\d+)(?:\.(\d+))?/, (_, sign: string, whole: string, part = "") => {
+      const places = Math.max(part.length, sig - whole.length);
+      return sign + whole + (places > 0 ? `.${part.padEnd(places, "0")}` : "");
+    });
+  const figure = (v: number, kind: "length" | "speed") => {
+    const sig = Math.abs(v) < 100 ? 2 : 3;
+    return kept(say(v, kind, undefined, { sig }).text, sig);
+  };
+  const metres = (m: number) => figure(m, "length");
+  const speed = (v: number) => figure(v, "speed");
   const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
   const diamonds = $derived.by(() => {

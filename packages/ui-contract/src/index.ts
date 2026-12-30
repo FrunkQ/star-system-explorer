@@ -393,4 +393,6 @@ export type { Doc as MadeDoc, Draft, Fault as MakeFault, FieldRow, MadeFault, Ma
 export { MakingDesk } from "./making-desk.ts";
 export { pageDraftFaults, pageKind, typedWords, wordsTyped } from "./page-kind.ts";
 export type { PageKindHolds } from "./page-kind.ts";
+export { keptPlan, planDraftFaults, planDrawn, planKind, planTells, settlePlan } from "./plan-kind.ts";
+export type { DraftStep, PlanHere, PlanWorld } from "./plan-kind.ts";
 export { fieldText, readField, readYmd } from "./field-text.ts";

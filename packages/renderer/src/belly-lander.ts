@@ -99,7 +99,9 @@ export function bellyShip(recipe: BuildRecipe, states: readonly ShipState[], pal
       const from = pos.length / 3;
       const q = p.part ? by.get(p.part) : undefined;
       const m = q ? moved.get(q.key) : undefined;
-      const c = p.tone ? TONES[p.tone] : (paintOf(q?.built.paint) ?? HULL);
+      // A raised box on a painted hold is a door or a locker of the hull's own, painted and plated with it, not a bare frame.
+      const door = p.tone === "trim" && q?.part.kind === "bay" && !!q.built.paint;
+      const c = p.tone && !door ? TONES[p.tone] : (paintOf(q?.built.paint) ?? HULL);
       const shield = q?.part.kind === "shield";
       const body = q && ["tank", "bay", "habitat", "shell", "shield"].includes(q.part.kind) && !m;
       for (const b of Object.values(shipMesh({ pieces: [p] }, { segments, panel_m: 1 }).surfaces)) {
@@ -128,7 +130,7 @@ export function bellyShip(recipe: BuildRecipe, states: readonly ShipState[], pal
           col.push(...c);
           hot.push(shield ? 1 : 0);
         }
-        const cover: Cover = shield ? "tiles" : p.tone === "dark" ? "glass" : p.tone || !q?.built.paint ? "frames" : "plate";
+        const cover: Cover = shield ? "tiles" : p.tone === "dark" ? "glass" : (p.tone && !door) || !q?.built.paint ? "frames" : "plate";
         for (const i of b.indices) faces[cover].push(base + i);
       }
       if (q) moves.push({ key: q.key, from, to: pos.length / 3 });

@@ -13,8 +13,8 @@ import { constant } from "./sheet.ts";
 import type { Json } from "./json.ts";
 import { keyOf, kindOf } from "./address.ts";
 import { heldFiles } from "./pack-bundle.ts";
-import { dateOf, parseDate, type Calendar } from "./calendar.ts";
-import { sayNumber } from "./figures.ts";
+import { dateOf, GREGORIAN, parseDate, type Calendar } from "./calendar.ts";
+import { roundTo, sayNumber } from "./figures.ts";
 import { sourceFromCrews, type RollStay } from "./rollcall.ts";
 import type { OrbitPlaced } from "./orbits.ts";
 import type { ViewSession } from "./session.ts";
@@ -36,6 +36,8 @@ export interface ScenarioStep {
 
 /** Ships alike in a step: words, when they land, and what the kernel reads (`sse_nav::fleet::Fleet`). */
 export interface PlannedFleet {
+  /** Its own name inside its step, which a trip home finds it by however the list is put in order. */
+  id?: string;
   name: string;
   /** People aboard each. */
   people: number;
@@ -100,8 +102,8 @@ export interface StepFlying {
   stays_days?: number;
   /** It ends in the `circles` orbit and never lands. */
   ends_up?: boolean;
-  /** A trip home: the step and fleet its ships went out in. */
-  came?: { step: string; fleet: number };
+  /** A trip home: the step and fleet its ships went out in, the fleet by its id or its place in the list. */
+  came?: { step: string; fleet: number | string };
 }
 
 /** A figure a person may change: words, limits, and which numbers of the steps it moves. */
@@ -122,7 +124,7 @@ export interface ScenarioFigure {
 }
 
 /** Where a number comes from, in words: a log's marks, and what the app works out itself. */
-export const MARK_WORDS: Readonly<Record<string, string>> = { recorded: "flown", planned: "announced", estimated: "our guess", worked: "worked out" };
+export const MARK_WORDS: Readonly<Record<string, string>> = { recorded: "flown", planned: "announced", estimated: "our guess", worked: "worked out", yours: "yours" };
 
 export interface Scenario {
   schema: typeof SCENARIO_SCHEMA;
@@ -151,12 +153,15 @@ export function checkScenario(x: unknown): string[] {
   if (!isObj(x)) return ["a scenario is an object"];
   const out: string[] = [];
   if (x.schema !== SCENARIO_SCHEMA) out.push(`schema is ${SCENARIO_SCHEMA}`);
-  for (const k of ["id", "name", "answer", "about", "from", "to"]) if (!words(x[k])) out.push(`${k} is missing`);
+  for (const k of ["id", "name", "answer", "from", "to"]) if (!words(x[k])) out.push(`${k} is missing`);
+  if (typeof x.about !== "string") out.push("about is missing");
   if (words(x.answer) && !x.answer.includes("{launches}")) out.push("answer says {launches}, which the count fills in");
   const steps = (k: string, list: unknown) => {
     if (!Array.isArray(list)) return void out.push(`${k} is a list`);
     list.forEach((s, i) => {
-      for (const f of ["id", "name", "about"]) if (!isObj(s) || !words(s[f])) out.push(`${k} ${i + 1}: ${f} is missing`);
+      for (const f of ["id", "name"]) if (!isObj(s) || !words(s[f])) out.push(`${k} ${i + 1}: ${f} is missing`);
+      // A sentence about it may be empty: a plan made by hand need not say more than its name.
+      if (isObj(s) && typeof s.about !== "string") out.push(`${k} ${i + 1}: about is missing`);
     });
   };
   steps("steps", x.steps);
@@ -184,6 +189,52 @@ function numberAt(sc: Scenario, path: string): { get(): unknown; set(v: number):
   if (!last || !at || typeof at !== "object" || !Object.hasOwn(at, last)) return undefined;
   const o = at as Record<string, unknown>;
   return { get: () => o[last], set: (v) => void (o[last] = v) };
+}
+
+/** The fleet a trip home's ships went out in: its place in its step's list, or -1. */
+export function cameFrom(sc: Pick<Scenario, "steps">, came: NonNullable<StepFlying["came"]>): number {
+  if (typeof came.fleet === "number") return came.fleet;
+  return sc.steps.find((s) => s.id === came.step)?.plan?.fleets.findIndex((f) => f.id === came.fleet) ?? -1;
+}
+
+const everyStep = (sc: Scenario): ScenarioStep[] => [...sc.steps, ...(sc.home ?? [])];
+
+/** The sliders of a plan that brings none (one made by hand): its own numbers, each once. A number every step shares,
+ * such as what a tanker carries, is one slider. Made as the plan is read, so they are never behind it. */
+export function planFigures(sc: Scenario): ScenarioFigure[] {
+  const at = new Map<string, { name: string; unit: string; by?: number; v: number; moves: string[] }>();
+  const put = (id: string, name: string, unit: string, v: number | undefined, move: string, by?: number) => {
+    if (!(v! > 0)) return;
+    const f = at.get(id) ?? { name, unit, v: v!, moves: [], ...(by ? { by } : {}) };
+    f.moves.push(move);
+    at.set(id, f);
+  };
+  const crafts = new Set(everyStep(sc).flatMap((s) => (s.plan?.fleets ?? []).filter((f) => !f.stays_up).map((f) => f.craft ?? f.name)));
+  for (const s of everyStep(sc)) {
+    const p = s.plan;
+    if (!p) continue;
+    if (p.stores) {
+      put("tanker", "Fuel one tanker brings", "t", p.stores.tanker_load_t, `${s.id}.stores.tanker_load_t`);
+      put("boil", "Boiled away in a day", "%", p.stores.boils_pct_day, `${s.id}.stores.boils_pct_day`, 0.01);
+      put(`${s.id}-stores`, "Fuel stores, at least", "", p.stores.count, `${s.id}.stores.count`, 1);
+    }
+    p.fleets.forEach((f, k) => {
+      if (f.stays_up) return;
+      const [on, own] = [`${s.id}.fleets.${k}`, `${s.id}-${f.id ?? k + 1}`];
+      const kind = f.craft ?? f.name;
+      const which = crafts.size > 1 ? `, ${f.name}` : "";
+      put(`empty-${kind}`, `A ship's empty weight${which}`, "t", f.ship.dry_t, `${on}.ship.dry_t`);
+      put(`exhaust-${kind}`, `Speed of the engines' exhaust${which}`, "km/s", f.ship.exhaust_km_s, `${on}.ship.exhaust_km_s`, 0.01);
+      put(`${own}-count`, `${f.name}: how many`, "", f.ship.count, `${on}.ship.count`, 1);
+      put(`${own}-people`, `${f.name}: people on each`, "", f.people, `${on}.people`, 1);
+      put(`${own}-cargo`, `${f.name}: cargo on each`, "t", f.ship.load_t, `${on}.ship.load_t`);
+      put(`${own}-push`, `${f.name}: push to leave`, "km/s", f.ship.push_km_s, `${on}.ship.push_km_s`, 0.01);
+    });
+  }
+  return [...at].map(([id, f]) => {
+    const by = f.by ?? roundTo(f.v / 50, 1);
+    return { id, name: f.name, unit: f.unit, least: by, most: roundTo(by * Math.ceil(Math.max(3 * f.v, 10 * by) / by), 6), by, mark: "yours", why: "", moves: f.moves };
+  });
 }
 
 /** What a figure is in the pack's own plan. */
@@ -499,6 +550,11 @@ export interface PackScenarios {
   scenarios: Scenario[];
 }
 
+/** The days of a plan that brings no calendar of its own (one made by hand): the everyday one, from J2000. */
+export const PLAN_CALENDAR: Calendar = { ...GREGORIAN, epoch_s: -PLAN_DAY_S / 2 };
+/** The books of a pack that holds plans and no flights. */
+export const NO_FLIGHTS: FlightBooks = { launches: [], logs: [], stays: [], calendar: PLAN_CALENDAR };
+
 /** The scenarios in the stack's packs, top first, with each pack's flights read once. Malformed ones are left out. */
 export function packScenarios(packs: readonly unknown[]): { found: PackScenarios[]; problems: string[] } {
   const found: PackScenarios[] = [];
@@ -509,12 +565,13 @@ export function packScenarios(packs: readonly unknown[]): { found: PackScenarios
     if (!Array.isArray(list) || !list.length) continue;
     const id = String(doc!.id ?? "");
     const label = words(doc!.provides!.other!.about?.label) ? (doc!.provides!.other!.about!.label as string) : id;
-    const good = list.filter((s) => {
+    const good = (list.filter((s) => {
       const wrong = checkScenario(s);
       if (wrong.length) problems.push(`${label}: ${wrong.join("; ")}`);
       return !wrong.length;
-    }) as Scenario[];
-    const books = flightBooks(p);
+    }) as Scenario[]).map((s) => (s.figures?.length || ![...s.steps, ...(s.home ?? [])].every((x) => x.plan) ? s : { ...s, figures: planFigures(s) }));
+    // A pack that holds no flights at all is no fault where its plans can be worked out from their own figures.
+    const books = !heldFiles(p) && good.some(canChange) ? NO_FLIGHTS : flightBooks(p);
     if ("why" in books) problems.push(`${label}: ${books.why}`);
     else {
       // One with neither flights nor figures has nothing to count.
