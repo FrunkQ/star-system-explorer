@@ -186,3 +186,17 @@ down in the last 20 s, and nothing appears or jumps after landing.
 their cost is writing the shaders' text, and that would not be saved by keeping the canvas: a ship's painted materials
 are made for each showing. What would be saved is WebGL2's wait for the link check, about 0.15 s an opening, and nothing
 in Chrome.
+
+## The empty ground in True, 30 Dec 2026
+
+- In WebGL2 on the RTX 4070 the ground was an empty page for about 19 s after True was asked for, while its shaders were
+  built. `gpu.ts` already put plain balls on a canvas with nothing on it; the ground had no such thing. Now the tiles' own
+  ground stands there in its own colour, under a sky of one colour (none where there is no air), and follows the eye until
+  the first True picture is whole (`drawPlain`, `gpu-surface.ts`). A canvas that has a picture keeps it, as before; one
+  whose size changed has lost it, and gets the plain ground.
+- `aurora.e2e` read only the words and passed over the empty page. It now looks at the ground within 5 s of True and at each
+  heading. Seen red with the plain ground taken out and the shaders held back.
+- Trees near a landing: the ground was cleared for a size guessed from the lander's weight when that came before the ship's
+  own shape, and is never laid again for a smaller one, so 8 trees came and went from run to run. The guess is no longer
+  used while the shape is being read (`craftDue`, `Surface.svelte`). Read in the code; the unlucky order was not caught in a run.
+- Checked here on a software device, which builds its shaders in line, with the wait put in by hand. Owed: seen on the PC.
