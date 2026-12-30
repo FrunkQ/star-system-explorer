@@ -279,8 +279,8 @@ export function resultsOf(surfaces: unknown, address: string): Record<string, Js
  */
 export function heldDaySays(lock_s: unknown, cls: string, opts: SayOptions = {}): string | null {
   if (typeof lock_s !== "number" || !Number.isFinite(lock_s)) return null;
-  const t = say(lock_s, "time", { class: cls }, { ...opts, sig: 2 }).text;
-  return `kept as it was set; tides would lock it to its ${cls === "moon" ? "planet" : "star"} in about ${t}`;
+  const t = say(lock_s, "time", { class: cls }, { depth: "curious", ...opts, sig: 2 }).text;
+  return `kept as it was set; tides would lock it to its ${cls === "moon" ? "planet" : "star"} in ${t}`;
 }
 
 export interface Followed {

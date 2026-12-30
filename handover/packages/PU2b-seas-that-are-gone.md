@@ -52,3 +52,8 @@ known turn that is not once an orbit or held in a resonance, because the day on 
 - No control in the app picks a sea's liquid.
 - Seen once with made worlds, cause not proven: several planets on exactly the same orbit stopped a system's read
   (`sse.secular.tilt_of_amplitude` given not-a-number).
+- The boiled-dry world (376 K) still wears a small patch of ice on high ground, 5.9 to 7.9 km up near a pole: 47 of
+  393,216 cells. Not from this change, which only touches basins below the sea's level. Cause not looked for.
+
+Seen in headless Chromium (Chart style) with both of the user's worlds: the Day and Sea rows, dry and icy basins, and
+the Spin box's Tides row.

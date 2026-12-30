@@ -128,7 +128,8 @@ test("pairs (ED0): Pluto and Charon are a pair, Earth and the Moon are not, Jupi
 });
 
 test("a day set by hand says how soon tides would lock it; any other world says nothing", () => {
-  assert.equal(heldDaySays(0.0067322 * 1e9 * 365.25 * DAY, "rock"), "kept as it was set; tides would lock it to its star in about 6.7 Myr");
+  assert.equal(heldDaySays(0.0067322 * 1e9 * 365.25 * DAY, "rock"), "kept as it was set; tides would lock it to its star in about 6.7 million years");
   assert.match(heldDaySays(2.5e9 * 365.25 * DAY, "moon")!, /to its planet in about 2\.5/);
+  assert.equal(heldDaySays(0.0067322 * 1e9 * 365.25 * DAY, "rock", { depth: "science" }), "kept as it was set; tides would lock it to its star in 6.7 Myr");
   assert.equal(heldDaySays(undefined, "rock"), null);
 });
