@@ -3,7 +3,7 @@
 // `photographView` (PC2 part 2); other views join as they gain stills, and until then the card says so plainly and
 // shows the stamp if it has one.
 import type { Globe, Postcard, ShipsAt, SystemScene, ViewContext } from "../../../ui-contract/src/index.ts";
-import { besideable, atAge, epochSecond, fromPresent, placedAt, sincePresent, COMPOSITE, COMPOSITE_WORD, GLOBE_INSTRUMENT, SHIP_BUILDER_INSTRUMENT, SYSTEM_INSTRUMENT, choiceBand, frontView, globeOfPose, sceneFromResolved, skyLightOf, skyStore, type SkyLight, VIEW_BAND_WORDS, type PostcardView } from "../../../ui-contract/src/index.ts";
+import { behindColour, besideable, atAge, epochSecond, fromPresent, placedAt, sincePresent, COMPOSITE, COMPOSITE_WORD, GLOBE_INSTRUMENT, SHIP_BUILDER_INSTRUMENT, SYSTEM_INSTRUMENT, choiceBand, frontView, globeOfPose, sceneFromResolved, skyLightOf, skyStore, type SkyLight, VIEW_BAND_WORDS, type PostcardView } from "../../../ui-contract/src/index.ts";
 import { LIBRARY, paintSpaceBehind, photograph, TRUE_RELIEF, type Photo } from "../../../renderer/src/index.ts";
 import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
 import { loadSurface } from "../../../views/body/src/surface.ts";
@@ -12,6 +12,13 @@ import { yearOf } from "../../../views/body/src/ground-season.ts";
 import { layVisit } from "./visiting.ts";
 import { photographView } from "../../../views/system-chart/src/index.ts";
 import { DESIGN_ABOUT, photographBuild } from "../../../views/ship-builder/src/index.ts";
+
+/** A still's size: pixels across and down, and how many are drawn for each point of the page (so a 4K picture is the wide one drawn finer, not one with smaller stars and names). */
+export interface StillSize {
+  width: number;
+  height: number;
+  ratio?: number;
+}
 
 export type Still = { ok: true; photo: Photo; lon: number; lat: number; /** What the picture lacks here, said on its front: ships whose design is not to be had. */ lacks?: string } | { ok: false; why: string };
 
@@ -49,18 +56,20 @@ export function stillBlocker(p: Postcard, scene: SystemScene, lens?: string): st
   return null;
 }
 
-/** Draw the front: the globe from the postcard's camera, through the still tier, at `size` pixels across. A postcard
+/** Draw the front: the globe from the postcard's camera, through the still tier, at `size`: pixels across a square, or a wide picture (US3), which keeps the
+ * square's height of view and sees more to each side. A postcard
  * from elsewhere is first laid into the visiting universe and drawn from there. `lens` draws it under another lens than
  * its own without changing the card (LN4: reference postcards compared under every lens). */
-export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcard, size: number, opts: { frames?: number; lens?: string; onProgress?: (done: number, of: number) => void } = {}): Promise<Still> {
+export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcard, size: number | StillSize, opts: { frames?: number; lens?: string; onProgress?: (done: number, of: number) => void } = {}): Promise<Still> {
   const why = stillBlocker(p, scene, opts.lens);
   if (why) return { ok: false, why };
+  const at_size = typeof size === "number" ? { width: size, height: size } : size;
   const pose = p.bookmark.pose!;
   const view = frontView(p.bookmark.view, { ...(opts.lens ? { lens: opts.lens } : {}), ev: pose.exposure.ev });
   if (p.bookmark.instrument === SHIP_BUILDER_INSTRUMENT) {
     // The same square front as the globe's, the build drawn by the ship builder off screen.
     try {
-      const shot = await photographBuild({ ctx, pose, view, width: size, height: size });
+      const shot = await photographBuild({ ctx, pose, view, ...at_size });
       opts.onProgress?.(1, 1);
       return { ok: true, photo: { canvas: shot.canvas, tier: "still", backend: shot.backend, recipe: "ship-build", frames: 0, ms: shot.ms, note: shot.note }, lon: 0, lat: 0 };
     } catch (e) {
@@ -99,7 +108,7 @@ export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcar
     const at = at_s !== undefined ? fromPresent(at_s) : where.birth_s !== undefined && typeof yr === "number" ? atAge(where.birth_s, yr) : null;
     const placed = at === null ? where.scene : await placedAt(where.ctx.session, where.scene, at, epochSecond(ctx.workspace));
     // The same square front as the globe's.
-    const shot = await photographView({ ctx: where.ctx, scene: placed, ...(at === null ? {} : { at_s: sincePresent(at) }), pose: { ...pose, about: where.about }, view, width: size, height: size, ...(where.ships ? { ships: where.ships } : {}), ...(where.birth_s !== undefined ? { birth_s: where.birth_s } : {}), ...(opts.onProgress ? { onProgress: () => opts.onProgress!(0, 1) } : {}) });
+    const shot = await photographView({ ctx: where.ctx, scene: placed, ...(at === null ? {} : { at_s: sincePresent(at) }), pose: { ...pose, about: where.about }, view, ...at_size, ...(where.ships ? { ships: where.ships } : {}), ...(where.birth_s !== undefined ? { birth_s: where.birth_s } : {}), ...(opts.onProgress ? { onProgress: () => opts.onProgress!(0, 1) } : {}) });
     opts.onProgress?.(1, 1);
     const photo: Photo = { canvas: shot.canvas, tier: "still", backend: shot.backend, recipe: "system-true", frames: 0, ms: shot.ms, note: shot.note };
     const { lon, lat } = globeOfPose(pose);
@@ -114,9 +123,10 @@ export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcar
   const recipe = view.style === "true" ? "true-colour" : "survey-relief";
   // The weather it was taken with, read again for its date; a world that no longer gives it is drawn bare, and says so.
   const wx = view.weather ? await dayWeather(where.ctx.session, where.system, where.about, view.weather) : null;
-  const photo = await photograph({ registry: SHIPPED_RECIPES, library: LIBRARY, recipe, knobs: { relief: TRUE_RELIEF, detail: 0.5 }, globe, air: wx && typeof wx !== "string" ? airOver(wx, surf.air) : surf.air, label: where.label, lon, lat, size, frames: opts.frames ?? 16, ...(wx && typeof wx !== "string" ? { prepared: wearing(wx) } : {}), ...(opts.onProgress ? { onProgress: opts.onProgress } : {}) });
+  const photo = await photograph({ registry: SHIPPED_RECIPES, library: LIBRARY, recipe, knobs: { relief: TRUE_RELIEF, detail: 0.5 }, globe, air: wx && typeof wx !== "string" ? airOver(wx, surf.air) : surf.air, label: where.label, lon, lat, size: Math.min(at_size.width, at_size.height), frames: opts.frames ?? 16, ...(wx && typeof wx !== "string" ? { prepared: wearing(wx) } : {}), ...(opts.onProgress ? { onProgress: opts.onProgress } : {}) });
   if (typeof wx === "string") photo.note += ` Its weather could not be read again: ${wx}`;
-  if (view.style === "true") await inSpace(photo, where.ctx, where.system, lon, lat, skyLightOf(view.camera), where.scene.subjects.find((b) => b.address === where.about)?.orbit?.axes ?? null, view.sky !== false);
+  if (view.style === "true") await inSpace(photo, where.ctx, where.system, lon, lat, skyLightOf(view.camera), where.scene.subjects.find((b) => b.address === where.about)?.orbit?.axes ?? null, { size: at_size, withSky: view.sky !== false, behind: view.sky === false ? behindColour(view.behind) : null });
+  else if (at_size.width !== at_size.height) onto(photo, at_size);
   return { ok: true, photo, lon, lat };
 }
 
@@ -124,20 +134,31 @@ export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcar
  * A true-colour globe's front in black space with the sky's stars behind it, as the Body screen draws it (Alex, 2 Dec;
  * renderer space-behind.ts), tilted by the world's own axes.
  */
-async function inSpace(photo: Photo, ctx: ViewContext, system: string, lon: number, lat: number, light: SkyLight, axes: readonly [readonly [number, number, number], readonly [number, number, number]] | null, withSky = true): Promise<void> {
-  const fg = photo.canvas;
+async function inSpace(photo: Photo, ctx: ViewContext, system: string, lon: number, lat: number, light: SkyLight, axes: readonly [readonly [number, number, number], readonly [number, number, number]] | null, { size, withSky, behind }: { size: StillSize; withSky: boolean; behind: string | null }): Promise<void> {
   // The stars and the band behind them (the same dome as True's), waited for whole, nebulae too, since a card is kept; a
   // sky that cannot be read whole gives what was read of it, or black space, and so
   // does a card whose Sky is off (Alex, 4 Dec 2026).
   const sky = withSky ? await skyStore.untilDome(ctx.session, system).catch(() => skyStore.peek(ctx.session, system) ?? null) : null;
+  onto(photo, size, (g) => {
+    if (behind) {
+      g.fillStyle = behind;
+      g.fillRect(0, 0, size.width, size.height);
+      return;
+    }
+    const img = g.createImageData(size.width, size.height);
+    paintSpaceBehind(img, sky, lon, lat, { light, axes });
+    g.putImageData(img, 0, 0);
+  });
+}
+
+/** Lay the globe's square picture in the middle of one of `size`, over what `under` paints first. */
+function onto(photo: Photo, size: StillSize, under?: (g: CanvasRenderingContext2D) => void): void {
   const back = document.createElement("canvas");
-  back.width = fg.width;
-  back.height = fg.height;
+  back.width = size.width;
+  back.height = size.height;
   const g = back.getContext("2d");
   if (!g) return;
-  const img = g.createImageData(back.width, back.height);
-  paintSpaceBehind(img, sky, lon, lat, { light, axes });
-  g.putImageData(img, 0, 0);
-  g.drawImage(fg, 0, 0);
+  under?.(g);
+  g.drawImage(photo.canvas, Math.round((size.width - photo.canvas.width) / 2), Math.round((size.height - photo.canvas.height) / 2));
   photo.canvas = back;
 }

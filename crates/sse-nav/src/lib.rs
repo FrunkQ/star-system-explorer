@@ -1050,6 +1050,8 @@ mod power_tests;
 #[cfg(test)]
 mod ride_tests;
 #[cfg(test)]
+mod settled_tests;
+#[cfg(test)]
 mod spiral_tests;
 #[cfg(test)]
 mod star_burns_tests;
