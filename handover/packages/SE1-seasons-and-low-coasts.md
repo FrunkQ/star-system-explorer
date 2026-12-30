@@ -124,3 +124,11 @@ they check are the same. `cover_tests::air_off_a_continent_carries_its_land_down
 New, each seen to fail without the fix: `seasons_swing_as_measured_inland_and_on_coasts`,
 `winters_get_colder_northward_across_a_continent`, `real_low_land_stays_dry`, `land_below_the_sea_is_low_and_dry`.
 Also new: three in `air_mass.rs` and three in `land_sea_tests.rs`.
+
+## Stored answers
+
+Recorded once, with the ring currents (OC3) and on top of the lakes and coasts (PR 1475) and the companions' gas (AM6).
+Moved: `contract.jsonl`, areas ground, groundworks, landforms, light, living, place-weather and sound, surface-cover,
+surface-wear, weather, weather-swap and weather-storms (every world with air, land and sea: new seasons, and with them
+rain, ice, plants and wear; Earth: its low coasts too). Six new blocks in the reach report, one gone
+(`sse.surface.air_memory`).
