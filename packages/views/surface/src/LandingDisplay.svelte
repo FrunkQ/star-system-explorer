@@ -96,6 +96,9 @@
   const u = $derived(Math.min(h, w * 0.62) / 100);
   const fs = $derived(Math.max(11, 2.9 * u));
   const narrow = $derived(w < 60 * fs * 0.75 || w < h * 1.05);
+  /** The alert's own hundredth, larger on a narrow screen, and its middle: under the word for what is falling, whose letters keep a least size. */
+  const au = $derived(narrow ? 1.6 * u : u);
+  const alertY = $derived(Math.max(0.17 * h, 0.095 * h + Math.max(16, 0.028 * h) + 8 + 4 * au));
   /** Clear of the curved glass's rim. */
   const edge = $derived({ x: Math.max(12, 0.055 * w), y: Math.max(12, 0.065 * h) });
 
@@ -307,16 +310,16 @@
   {/if}
 
   {#if alert}
-    {@const [bw, bh] = [40 * u, 8 * u]}
+    {@const [bw, bh] = [40 * au, 8 * au]}
     <g class="red" clip-path="url(#{tube})" data-red-alert opacity={lit ? 1 : 0.45}>
       {#each [0, h - 3.4 * u] as by, k (k)}{#each Array.from({ length: Math.ceil(w / (4 * u)) + 1 }) as _, i (i)}<path class="solid" d={draw([[(i - 1) * 4 * u, by + 3.4 * u], [((i - 1) * 4 + 3.4) * u, by], [((i - 1) * 4 + 5.4) * u, by], [((i - 1) * 4 + 2) * u, by + 3.4 * u]], true)} />{/each}{/each}
-      <path class={lit ? "solid" : "box"} d={box(w / 2 - bw / 2, 0.17 * h - bh / 2, bw, bh)} />
-      {@render word(w / 2, 0.17 * h + 1.9 * u, "RED ALERT", lit ? "alert on" : "alert", "middle", 5.4 * u)}
+      <path class={lit ? "solid" : "box"} d={box(w / 2 - bw / 2, alertY - bh / 2, bw, bh)} />
+      {@render word(w / 2, alertY + 1.9 * au, "RED ALERT", lit ? "alert on" : "alert", "middle", 5.4 * au)}
     </g>
   {/if}
   {#each shown as a, i (a.id)}
     <g class="red" data-alarm={a.id} opacity={a.level === "danger" && !lit ? 0.5 : 1}>
-      {@render word(w / 2, (alert ? 0.17 * h + 4 * u : 0.13 * h) + (i + 1) * 1.6 * fs, `▲ ${a.says}`, "", "middle")}
+      {@render word(w / 2, (alert ? alertY + 4 * au : 0.13 * h) + (i + 1) * 1.6 * fs, `▲ ${a.says}`, "", "middle")}
     </g>
   {/each}
 </svg>

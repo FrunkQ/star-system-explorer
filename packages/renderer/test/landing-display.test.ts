@@ -95,6 +95,37 @@ test("a red alert comes from the figures of the moment, and only then", () => {
 });
 const craftRide = (load: number) => flight().descent.telemetry.map(() => ({ gust_m_s: 0, rock_deg: 0, swing_s: 0, jolt_g: 0, load, load_jolt: 0 }));
 
+test("a burn that slows all the way to the ground is no danger, even at full push, and the diamonds say its own speeds", () => {
+  // Lit 120 m up at 54 m/s and slowed evenly to 2 m/s, on all its engines can give.
+  const slow = 2e6 / 1e5 - 8;
+  const [v0, took] = [54, 52 / slow];
+  const telemetry: DescentSample[] = [];
+  for (let k = 0; k <= 60; k++) {
+    const t = (took * k) / 60;
+    const v = v0 - slow * t;
+    telemetry.push({ t_s: t, altitude_m: (v * v - 4) / (2 * slow), speed_m_s: v, vertical_m_s: -v, downrange_km: 0, decel_g: 2, heat_w_cm2: 0, phase: "powered", thrust: 1 });
+  }
+  const base = flight();
+  const plan = { ...base, descent: { ...base.descent, telemetry, events: [{ t_s: 0, kind: "burn", text: "" }], outcome: { ...base.descent.outcome, duration_s: took, touchdown_m_s: 2, propellant_used_kg: 900 } } } as DescentPlan;
+  const craft = landingCraft(plan, telemetry);
+  let fuel = 1;
+  for (let t = 0; t <= took; t += 0.01) {
+    const f = landingFigures(craft, undefined, t);
+    assert.deepEqual(landingAlarms(craft, f), [], `${t} s`);
+    assert.ok(f.fuel! <= fuel + 1e-9, "fuel only falls");
+    fuel = f.fuel!;
+  }
+  assert.ok(Math.abs(fuel - 0.97) < 1e-3);
+  const track = descentTrack(telemetry, 0, R);
+  const place = (t: number): V3 => (({ x, y, z }) => [x, y, z] as V3)(flownAt(track, t));
+  const all = diamondsAhead(track, pathLeft(track), 0.5, place, place(0.5), R, 4);
+  assert.ok(all.length >= 3);
+  for (const d of all) {
+    const v = landingFigures(craft, undefined, d.t_s).speed_m_s;
+    assert.ok(v < 48 && Math.abs((v * v - 4) / (2 * slow) - d.at[2]) < 0.5, `${v} m/s at ${d.at[2]} m`);
+  }
+});
+
 test("fuel runs down as the engines burn it, to what the kernel says was used", () => {
   const { craft } = flown();
   assert.equal(landingFigures(craft, undefined, 150).fuel, 1);

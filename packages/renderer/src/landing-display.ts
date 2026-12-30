@@ -151,7 +151,7 @@ export interface LandingFigures {
   /** How high it must still be to stop at full push, metres; null where that means nothing yet, Infinity where it cannot stop. */
   stop_m: number | null;
 }
-export type AlarmId = "heat" | "g" | "hull" | "stop" | "fuel" | "impact" | "site";
+export type AlarmId = "heat" | "g" | "hull" | "stop" | "fuel" | "site";
 export interface Alarm {
   id: AlarmId;
   /** `watch`: near a limit. `danger`: past it. */
@@ -215,6 +215,8 @@ export function landingFigures(c: LandingCraft, ride: readonly RideSample[] | un
 }
 /** Before its engines light, whether it can still stop is asked only when the ground is this many seconds of falling away. */
 const STOP_LOOK_S = 8;
+/** A burn at full push all the way down needs just the height it has: only clearly more than that is a danger. */
+const STOP_SLACK = 1.02;
 /** Near a limit: the kernel's own share for a caution (sse-nav descent.rs `level`). */
 export const NEAR_LIMIT = 0.75;
 /** Fuel under this share is worth a word. */
@@ -230,7 +232,7 @@ export function landingAlarms(c: LandingCraft, f: LandingFigures): Alarm[] {
     if (v > 1) out.push({ id, level: "danger", says: past, why: `${what} at ${Math.round(v * 100)}% of its limit` });
     else if (v > NEAR_LIMIT) out.push({ id, level: "watch", says: near, why: `${what} at ${Math.round(v * 100)}% of its limit` });
   };
-  if (f.stop_m !== null && f.stop_m > f.height_m) out.push({ id: "stop", level: "danger", says: "TOO FAST TO STOP", why: Number.isFinite(f.stop_m) ? `Needs ${Math.round(f.stop_m)} m to stop, has ${Math.round(f.height_m)} m` : "Nothing left to slow it with" });
+  if (f.stop_m !== null && f.stop_m > f.height_m * STOP_SLACK + 1) out.push({ id: "stop", level: "danger", says: "TOO FAST TO STOP", why: Number.isFinite(f.stop_m) ? `Needs ${Math.round(f.stop_m)} m to stop, has ${Math.round(f.height_m)} m` : "Nothing left to slow it with" });
   if (f.fuel !== null && f.height_m > 1) {
     if (f.fuel <= 0.001) out.push({ id: "fuel", level: "danger", says: "FUEL GONE", why: "Its engines have stopped" });
     else if (f.fuel < FUEL_LOW) out.push({ id: "fuel", level: "watch", says: "FUEL LOW", why: `${Math.round(f.fuel * 100)}% left` });
