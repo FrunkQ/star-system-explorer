@@ -331,7 +331,9 @@ fn slow_change() -> Vec<Stage> {
             "The Laplace coefficient b_s^(j)(alpha), the average round the circle of cos(j psi) / (1 - 2 alpha cos psi + alpha^2)^s times two (Murray and Dermott 1999, section 6.4), summed at 1,024 even points, which is exact to double precision for orbits that are not almost touching.",
             |v, _| {
                 let x = |i, w| read_number(v, i, w);
-                Ok(vec![Val::Number(secular::laplace(x(0, "power")?, x(1, "turn")?, x(2, "ratio")?))])
+                let turn = x(1, "turn")?;
+                let [b, _] = secular::laplace(x(0, "power")?, [turn, turn], x(2, "ratio")?);
+                Ok(vec![Val::Number(b)])
             },
         ),
         stage(
