@@ -352,7 +352,7 @@ export function createStage(o: StageOptions): Stage {
   // stars, lines and names keep the size they have on the page; the shared rule and its limits are for live views.
   const stillAt = Number(o.host.closest?.("[data-still-ratio]")?.getAttribute("data-still-ratio")) || 0;
   const screenRatio = () => (typeof devicePixelRatio === "number" && devicePixelRatio > 0 ? devicePixelRatio : 1);
-  const top = (w: number, h: number) => (!stillAt && o.pixelRatio === "rest" && (backend === "webgpu" || backend === "webgl2") ? sharpest(w, h, screenRatio(), backend) : 1);
+  const top = (w: number, h: number) => (!stillAt && o.pixelRatio === "rest" && (backend === "webgpu" || backend === "webgl2") ? sharpest(w, h, screenRatio(), backend, pictureTime.held()) : 1);
   const ratio = (w: number, h: number, atRest = sharp) => {
     if (stillAt) return Math.min(stillAt, MOST_PX / Math.max(1, w), MOST_PX / Math.max(1, h));
     if (o.pixelRatio === "rest") {
