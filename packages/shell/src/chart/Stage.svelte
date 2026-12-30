@@ -166,7 +166,7 @@
       </FrameRail>
     </div>
     {#if cardMount}
-      <!-- The card of a level whose card is a view of its own (System, UF6): over the picture's right edge, put away to a
+      <!-- The card of a level whose card is a view of its own (System, UF7): over the picture's right edge, put away to a
            tab, as the info panel is; on a phone a sheet that a press on a world brings up. -->
       <div class="card-at" class:stowed={!cardOpen} class:tall={cardTall}>
         {#if !cardOpen}<button type="button" class="card-tab" data-panel-tab data-chart-overlay title="Open its card" onclick={() => (cardOpen = true)}>Card ‹</button>{:else}<button type="button" class="card-close" data-chart-overlay aria-label="Close the card" title="Close the card (it stays a tab)" onclick={() => (cardOpen = false)}>✕</button><button type="button" class="card-close grow" data-chart-overlay aria-label={cardTall ? "Lower the card" : "Raise the card"} title={cardTall ? "Lower the card" : "Raise the card"} onclick={() => (cardTall = !cardTall)}>{cardTall ? "⌄" : "⌃"}</button>{/if}

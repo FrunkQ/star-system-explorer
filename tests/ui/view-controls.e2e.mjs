@@ -27,7 +27,7 @@ try {
   await gm.goto(root + "#chart");
   await ready(gm);
   const hash0 = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
-  // The system sits in the one frame (UF6): the controls are chips under the picture, each opening its options.
+  // The system sits in the one frame (UF7): the controls are chips under the picture, each opening its options.
   const chips = gm.locator("[data-frame-chips]");
   const tray = async (part) => {
     await chips.locator(`[data-frame-chip="${part}"]`).click();

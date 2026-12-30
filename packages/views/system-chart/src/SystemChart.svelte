@@ -577,7 +577,7 @@
   let marks = $state<Record<string, string | number | undefined>>({});
   const dims = $derived(shownView.style === "3d" || shownView.style === "true" || shownView.style === "wireframe" ? "3d" : "2d");
   // Measure (V14): pick two bodies; the chart draws the line and says how far apart they are now.
-  // The one frame's places (UF6): the words line says what this picture is; the scale bar measures at the world the camera
+  // The one frame's places (UF7): the words line says what this picture is; the scale bar measures at the world the camera
   // is about, at Real scale only (Readable draws worlds large and close, and the flat chart's scale is a log one).
   const pictured = $derived.by(() => {
     const what = `${scene.title}${frame && framed ? `, round ${framed.label}` : ""}`;

@@ -1,4 +1,4 @@
-# UF6: System in the one frame
+# UF7: System in the one frame
 
 Alex, 30 Dec 2026 17:20 UTC: "I though the plan was that every level use the same viewport like teh grandzoom does - is this the only outlier..." Local stars went in with GZ18; System was the last. UF5 had it waiting for UR6 (one drawn scene), but the frame's places need only the view's own words and card, so it goes in now. The continuous picture between levels stays with UR4 to UR7.
 
@@ -15,3 +15,10 @@ Alex, 30 Dec 2026 17:20 UTC: "I though the plan was that every level use the sam
 
 - A place picker mounts the same chart on the same workspace. Only the chart inside the frame's own picture may write `workspace.frame`; two writers loop.
 - Tests read the look from `[data-frame-chips]`; `nav.mjs` `view()` presses a chip and its option.
+
+## Checked, and not
+
+- `scripts/check.sh` passes, with every screen test and about 75 browser tests of the screens that use the system, on software drawing.
+- `scenarios` and `groundworks` did not finish on the shared cloud machine in seven minutes; CI runs them.
+- The True parts of the browser tests that press System's controls were moved to the chips without being run there (`composite`, `black-hole`, `in-space`, `ship-builder` and the True halves of others). The PC runs them.
+- Not looked at on a real phone or on the PC's graphics card. Pictures: project files `sse4/handover-screens/UF6-screens/`, `GZ18-screens/`.
