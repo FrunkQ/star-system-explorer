@@ -136,7 +136,7 @@ export function makeRock(o: OrbitOrder, rules: BaseDesignRules, palette: PartsPa
   // Ships come to a hatch on the middle belt's first can, clear of the plant and of the reactor's rays.
   const why = [
     `It is wrapped round a rock ${say(2 * w, "length", undefined, { sig: 2 }).text} across. So small a rock pulls on almost nothing, so ${belts === 1 ? "a belt goes" : `${sayNumber(belts)} belts go`} right round it and everything is strapped to ${belts === 1 ? "that" : "those"}.`,
-    `One end is cut flat, and ${dug ? "five years of digging leave" : "what was mined there first leaves"} a pit ${say(2 * pit.rim_m, "length", undefined, { sig: 2 }).text} across and ${say(pit.deep_m, "length", undefined, { sig: 2 }).text} deep, with lifts down it${works.length ? " and the plant round its edge" : ""}. Its power and its radiators are on a mast at the other end.`,
+    `One end is cut flat, and ${dug ? "what its people have dug leaves" : "what was mined there first leaves"} a pit ${say(2 * pit.rim_m, "length", undefined, { sig: 2 }).text} across and ${say(pit.deep_m, "length", undefined, { sig: 2 }).text} deep, with lifts down it${works.length ? " and the plant round its edge" : ""}. Its power and its radiators are on a mast at the other end.`,
     ...storeWords(s),
     ...linkWords(s),
   ];

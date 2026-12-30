@@ -6,5 +6,5 @@ export { default as WarmTo } from "./WarmTo.svelte";
 export { default as FloorPlan } from "./FloorPlan.svelte";
 export { default as BasePicture } from "./BasePicture.svelte";
 export { fuelled, POWER_CHOICES } from "./power-choice.ts";
-export { movedApart, plainJson, putBase, standsApart } from "./put-base.ts";
+export { movedApart, plainJson, putBase, standsApart, withPlan } from "./put-base.ts";
 export { default as FormCard } from "./FormCard.svelte";

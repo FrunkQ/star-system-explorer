@@ -1,16 +1,16 @@
 // MG1: a megastructure put, changed and spoken of. It is a construct whose design is `{form: {type, settings}}`, made
 // under what it stands by; it has no flight log, because where it hangs is worked out from what it is.
-import { constant, editedAt, ofFilm, readFigure, say, sayNumber, yearsToSeconds, PRESENCE, type BuiltForm, type FigureKind, type FormAsk, type FormDock, type FormHere, type FormKind, type Json, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
+import { constant, editedAt, ofFilm, readFigure, say, sayNumber, yearsToSeconds, PLACED_IS_KNOWN, PRESENCE, type BuiltForm, type FigureKind, type FormAsk, type FormDock, type FormHere, type FormKind, type Json, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
 import { plainJson } from "./put-base.ts";
 
 type Put = { ok: true; address: string } | { ok: false; message: string };
 type Ws = Pick<Workspace, "noteApplied" | "branch"> & Parameters<typeof editedAt>[0];
 
-/** Put one there; one Undo takes it back. */
+/** Put one there, the game master's alone until shown, like anything placed; one Undo takes it back. */
 export async function putForm(session: ViewSession, ws: Ws, at: string, name: string, form: FormAsk): Promise<Put> {
   if (ws.branch) return { ok: false, message: "a what-if takes value edits only: keep it or throw it away first" };
   if (!session.createFrom) return { ok: false, message: "megastructures are made on the game master's machine" };
-  const c = await session.createFrom({ design: { id: "form", kind: "construct", label: name, made: plainJson({ form }) as Json }, under: at, name, at_s: yearsToSeconds(editedAt(ws)) });
+  const c = await session.createFrom({ design: { id: "form", kind: "construct", label: name, made: plainJson({ form }) as Json }, under: at, name, ...(PLACED_IS_KNOWN ? {} : { known: "gm_only" }), at_s: yearsToSeconds(editedAt(ws)) });
   if (!c.ok) return c;
   ws.noteApplied({ address: c.result.address, field: PRESENCE, before: { value: null, display: "not here" }, after: { value: [c.result.address] as unknown as Json, display: name }, event_id: c.result.event_id } as Parameters<Ws["noteApplied"]>[0]);
   return { ok: true, address: c.result.address };

@@ -71,9 +71,11 @@ pub fn hard_share(
 
 /// How cold the thin air above a world is, K, where hydrogen climbs through
 /// it: a grey sky's top (`sse.weather.skin_temperature`), from the light the
-/// world takes in, averaged over it.
+/// world takes in, averaged over it. A world in the dark (behind a ringworld,
+/// inside no star's reach) has the sky's own warmth and no less.
 pub fn upper_air_k(absorbed_w_m2: f64) -> Result<f64, String> {
-    Ok(sse_physics::run("sse.weather.skin_temperature", &[absorbed_w_m2.max(0.0)])?[0])
+    let sky = sse_physics::constant_or_shipped("T_cmb").ok_or("no sheet row T_cmb")?;
+    Ok(sse_physics::run("sse.weather.skin_temperature", &[absorbed_w_m2.max(0.0)])?[0].max(sky))
 }
 
 #[cfg(test)]
