@@ -202,6 +202,7 @@ try {
   await afar.locator("[data-afar-begin]").click();
   await afar.locator("[data-afar-light]").fill("0.02");
   await afar.locator("[data-afar-heat]").fill("3000 K");
+  assert.match(await afar.locator("[data-afar-note]").innerText(), /could tell its look was changed/);
   await shot(gm, "9-appear-as");
   await afar.locator("[data-afar-tell]").click();
   await afar.locator("[data-afar-stop]").waitFor({ timeout: 30000 }).catch(async () => assert.fail(await afar.innerText()));

@@ -91,6 +91,7 @@
         <form onsubmit={(e) => (e.preventDefault(), void tell())} data-afar-form>
           <label>Light, where the Sun is 1 <input type="text" inputmode="decimal" bind:value={light} data-afar-light /></label>
           <label>How hot it looks <input type="text" bind:value={heat} data-afar-heat /></label>
+          <p class="note" data-afar-note>A player who digs in their browser's data, or already knows what type of star this is, could tell its look was changed.</p>
           <div class="row">
             <button type="submit" disabled={busy} data-afar-tell>Tell players this</button>
             <button type="button" onclick={() => look && fill(look)} data-afar-real>As it really looks</button>
@@ -143,6 +144,11 @@
   }
   input {
     width: 9em;
+  }
+  .note {
+    margin: 0;
+    font-size: 12px;
+    opacity: 0.8;
   }
   .row {
     display: flex;
