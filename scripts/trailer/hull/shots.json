@@ -1,0 +1,340 @@
+{
+ "whole": {
+  "shape": {
+   "type": "ball",
+   "radius_m": 60000
+  },
+  "dress": {
+   "seed": 4417
+  },
+  "dist": -3.3,
+  "pitch": -14,
+  "yaw": -60,
+  "sun": [
+   0.9,
+   -0.3,
+   0.35
+  ]
+ },
+ "dish": {
+  "shape": {
+   "type": "ball",
+   "radius_m": 60000
+  },
+  "dress": {
+   "seed": 4417
+  },
+  "of": "dish",
+  "dist": 38000,
+  "pitch": 35,
+  "yaw": 70,
+  "sun": [
+   0.75,
+   -0.55,
+   0.35
+  ]
+ },
+ "near30": {
+  "shape": {
+   "type": "ball",
+   "radius_m": 60000
+  },
+  "dress": {
+   "seed": 4417
+  },
+  "of": "trench-1",
+  "dist": 30000,
+  "pitch": 40,
+  "yaw": 20,
+  "sun": [
+   0.3,
+   0.5,
+   0.8
+  ]
+ },
+ "near3": {
+  "shape": {
+   "type": "ball",
+   "radius_m": 60000
+  },
+  "dress": {
+   "seed": 4417
+  },
+  "of": [
+   0.93,
+   0.6
+  ],
+  "dist": 4500,
+  "pitch": 38,
+  "yaw": 20,
+  "sun": [
+   0.75,
+   -0.55,
+   0.35
+  ]
+ },
+ "near220": {
+  "shape": {
+   "type": "ball",
+   "radius_m": 60000
+  },
+  "dress": {
+   "seed": 4417
+  },
+  "of": [
+   0.93,
+   0.6
+  ],
+  "dist": 330,
+  "pitch": 28,
+  "yaw": 150,
+  "lift": 6,
+  "sun": [
+   0.6,
+   -0.7,
+   0.3
+  ],
+  "port": 2
+ },
+ "night": {
+  "shape": {
+   "type": "ball",
+   "radius_m": 60000
+  },
+  "dress": {
+   "seed": 4417
+  },
+  "dist": -3.3,
+  "pitch": -14,
+  "yaw": -60,
+  "sun": [
+   -0.8,
+   -0.45,
+   0.3
+  ]
+ },
+ "trench": {
+  "shape": {
+   "type": "ball",
+   "radius_m": 60000
+  },
+  "dress": {
+   "seed": 4417
+  },
+  "of": "trench-1",
+  "dist": 7000,
+  "pitch": 32,
+  "yaw": 12,
+  "sun": [
+   0.3,
+   0.5,
+   0.8
+  ],
+  "lift": 8
+ },
+ "nightnear": {
+  "shape": {
+   "type": "ball",
+   "radius_m": 60000
+  },
+  "dress": {
+   "seed": 4417
+  },
+  "of": [
+   0.93,
+   0.6
+  ],
+  "dist": 2500,
+  "pitch": 30,
+  "yaw": 160,
+  "lift": 8,
+  "sun": [
+   -0.8,
+   -0.45,
+   0.3
+  ]
+ },
+ "mouth": {
+  "shape": {
+   "type": "ball",
+   "radius_m": 60000
+  },
+  "dress": {
+   "seed": 4417
+  },
+  "of": "mouth",
+  "dist": 30000,
+  "pitch": 30,
+  "yaw": 90,
+  "sun": [
+   0.3,
+   0.8,
+   0.5
+  ],
+  "lift": 0
+ },
+ "long": {
+  "shape": {
+   "type": "cylinder",
+   "radius_m": 16000,
+   "length_m": 140000
+  },
+  "dress": {
+   "seed": 9,
+   "style": "harbour"
+  },
+  "dist": -2.6,
+  "pitch": 25,
+  "yaw": 30,
+  "sun": [
+   0.8,
+   0.3,
+   0.4
+  ]
+ },
+ "crown": {
+  "shape": {
+   "type": "torus",
+   "ring_m": 200000,
+   "tube_m": 25000
+  },
+  "dress": {
+   "seed": 12
+  },
+  "dist": -2.6,
+  "pitch": 28,
+  "yaw": 30,
+  "sun": [
+   0.8,
+   0.3,
+   0.4
+  ]
+ },
+ "port": {
+  "shape": {
+   "type": "ball",
+   "radius_m": 60000
+  },
+  "dress": {
+   "seed": 4417
+  },
+  "of": [
+   0.93,
+   0.6
+  ],
+  "dist": 260,
+  "pitch": 62,
+  "yaw": 250,
+  "sun": [
+   0.75,
+   -0.55,
+   0.35
+  ],
+  "port": 3
+ },
+ "portnight": {
+  "shape": {
+   "type": "ball",
+   "radius_m": 60000
+  },
+  "dress": {
+   "seed": 4417
+  },
+  "of": [
+   0.93,
+   0.6
+  ],
+  "dist": 260,
+  "pitch": 62,
+  "yaw": 250,
+  "sun": [
+   -0.8,
+   -0.45,
+   0.3
+  ],
+  "port": 5
+ },
+ "shell": {
+  "shape": {
+   "type": "shell",
+   "radius_m": 149600000000.0,
+   "thick_m": 1000000.0,
+   "round_deg": 200
+  },
+  "dress": {
+   "seed": 5
+  },
+  "round_star": true,
+  "dist": -2.6,
+  "pitch": 25,
+  "yaw": 200,
+  "sun": [
+   0,
+   0,
+   1
+  ]
+ },
+ "ringworld": {
+  "shape": {
+   "type": "band",
+   "radius_m": 149600000000.0,
+   "width_m": 1600000000.0,
+   "wall_m": 1600000.0,
+   "thick_m": 1000000.0
+  },
+  "dress": {
+   "seed": 5
+  },
+  "round_star": true,
+  "dist": -2.6,
+  "pitch": 25,
+  "yaw": 30,
+  "sun": [
+   0,
+   0,
+   1
+  ]
+ },
+ "mirror": {
+  "shape": {
+   "type": "disc",
+   "radius_m": 500000.0,
+   "thick_m": 20,
+   "bare": true
+  },
+  "dress": {
+   "seed": 5
+  },
+  "dist": -2.6,
+  "pitch": 50,
+  "yaw": 30,
+  "sun": [
+   0.3,
+   0.5,
+   0.8
+  ]
+ },
+ "near900": {
+  "shape": {
+   "type": "ball",
+   "radius_m": 60000
+  },
+  "dress": {
+   "seed": 4417
+  },
+  "of": [
+   0.93,
+   0.6
+  ],
+  "dist": 900,
+  "pitch": 30,
+  "yaw": 140,
+  "lift": 6,
+  "sun": [
+   0.6,
+   -0.7,
+   0.3
+  ],
+  "port": 2
+ }
+}

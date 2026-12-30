@@ -309,9 +309,9 @@ export function takeoffView(camera: TakeoffCamera, p: TakeoffPlace, t_s: number,
     return { eye, forward, up: norm(add(r.nose, r.up, 0.6)), fov_deg: 58 };
   }
   if (camera === "aboard") {
-    // A camera on the hull of the highest stage that burns, looking aft past its own side.
+    // On the hull of the highest stage that burns, on the side the sky is, looking aft: the ground is under the rocket.
     const w = p.rocket.widths_m.filter(([x]) => x <= lo + 0.72 * len).at(-1)?.[1] ?? D;
-    const out = norm(cross(r.nose, s));
+    const out = norm(cross(s, r.nose));
     const eye = add(add(r.at, r.nose, lo + 0.72 * len), out, 0.5 * w + 0.9);
     const forward = norm(add([-r.nose[0], -r.nose[1], -r.nose[2]], out, 0.13));
     return { eye, forward, up: out, fov_deg: 74 };

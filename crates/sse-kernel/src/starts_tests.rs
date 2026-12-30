@@ -18,6 +18,8 @@ fn packs() -> Vec<J> {
         include_str!("../../../packs/base-climate/pack.json"),
         include_str!("../../../packs/base-formation/pack.json"),
         include_str!("../../../packs/base-light/pack.json"),
+        // The star an engine moves is aged by the time pack.
+        include_str!("../../../packs/base-time/pack.json"),
     ]
     .iter()
     .map(|p| serde_json::from_str(p).unwrap())
@@ -85,9 +87,39 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
         json!({"op": "ship_sums", "build": crate::ship_sums_tests::example("kestrel")}),
     );
     assert_eq!(r["type"], "ship_sums_are", "{r}");
+    // MG1: one of each structure, tried where it could stand.
+    let r = ask(&mut k, json!({"op": "resolved_system", "system": sys}));
+    let facts = r["facts"].as_object().unwrap();
+    let find = |kind: &str| {
+        let mut all = facts.iter().filter(|(_, f)| f["body.kind"] == kind);
+        all.next().unwrap_or_else(|| panic!("no {kind}")).0.clone()
+    };
+    let (star, planet) = (find("star"), find("planet"));
+    for (at, kind) in [
+        (&planet, "soletta"),
+        (&planet, "sunshade"),
+        (&planet, "space-elevator"),
+        (&planet, "battle-station"),
+        (&star, "ringworld"),
+        (&star, "dyson-swarm"),
+    ] {
+        let r = ask(
+            &mut k,
+            json!({"op": "built_forms", "system": sys, "try_at": at, "try_form": {"type": kind}}),
+        );
+        assert_eq!(r["type"], "built_forms_are", "{r}");
+    }
     // AM1: a galaxy's books of turning.
     let r = ask(&mut k, json!({"op": "galaxy_spin", "address": "home"}));
     assert_eq!(r["type"], "galaxy_spin_read", "{r}");
+    // A mirror and a jet on the formed system's star.
+    for form in ["shkadov-thruster", "caplan-thruster"] {
+        let r = ask(
+            &mut k,
+            json!({"op": "star_engines", "system": sys, "points": 2, "try_form": {"form": form}}),
+        );
+        assert_eq!(r["type"], "star_engines_read", "{r}");
+    }
     let p = k.physics.clone();
     sse_physics::with(&p, p.constants(), || {
         let model = sse_place::scenario::model();
@@ -124,11 +156,21 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
 fn every_kernel_start_point_runs_the_flows_that_declare_it() {
     let packs = packs();
     let want = declared(&packs);
-    // Absolute: the eleven flows the kernel runs itself, by name.
+    // Absolute: the twenty-one flows the kernel runs itself, by name.
     let pair = |a: &str, b: &str| (a.to_string(), format!("sse.{b}"));
     assert_eq!(
         want,
         BTreeSet::from([
+            pair("built.worked", "base.built-cable"),
+            pair("built.worked", "base.built-collector"),
+            pair("built.worked", "base.built-globe"),
+            pair("built.worked", "base.built-level"),
+            pair("built.worked", "base.built-mirror"),
+            pair("built.worked", "base.built-ring"),
+            pair("built.worked", "base.built-shade"),
+            pair("built.worked", "base.jet-engine"),
+            pair("built.worked", "base.mirror-engine"),
+            pair("built.worked", "base.star-push"),
             pair("galaxy.drawn", "base.galaxy-turning"),
             pair("light.asked", "base-light.body-emission"),
             pair("light.asked", "base-light.surface-colour"),

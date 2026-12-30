@@ -103,6 +103,49 @@ pub struct LifeLine {
     pub r_tms: f64,
     pub l_bgb: f64,
     pub l_tip: f64,
+    /// What something took from the star while it lived (an engine that
+    /// throws its gas away). Every reader of this line follows it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drawn: Option<Box<DrawnLine>>,
+}
+
+/// A star something drew gas from, on its line's own ages.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct DrawnLine {
+    /// The star at each age of the draw: at least two, in age order.
+    pub rows: Vec<(f64, StarState)>,
+    /// The line of the star that is left, and how much older it is there
+    /// than by the calendar, Myr.
+    pub left: Box<LifeLine>,
+    pub shift: f64,
+    /// Its mass at the date it is read, solar masses.
+    pub mass: f64,
+}
+
+impl DrawnLine {
+    /// The star at `t`; none before the draw began.
+    // plumbing: a straight line between two kept rows.
+    fn state_at(&self, fits: &Fits, t: f64) -> Option<StarState> {
+        let r = &self.rows;
+        let (first, last) = (r.first()?.0, r.last()?.0);
+        if t <= first {
+            return None;
+        }
+        if t >= last {
+            return Some(self.left.state_at(fits, t + self.shift));
+        }
+        let i = r.partition_point(|x| x.0 <= t).clamp(1, r.len() - 1);
+        let (a, b) = (&r[i - 1], &r[i]);
+        let u = (t - a.0) / (b.0 - a.0);
+        let mix = |x: f64, y: f64| x + (y - x) * u;
+        Some(StarState {
+            luminosity: mix(a.1.luminosity, b.1.luminosity),
+            radius: mix(a.1.radius, b.1.radius),
+            teff: mix(a.1.teff, b.1.teff),
+            mass: mix(a.1.mass, b.1.mass),
+            ..a.1.clone()
+        })
+    }
 }
 
 /// The brightest a cool supergiant can be, Suns (block
@@ -196,6 +239,7 @@ impl LifeLine {
             r_tms: fits.r_tms(mass),
             l_bgb,
             l_tip,
+            drawn: None,
         })
     }
 
@@ -217,6 +261,7 @@ impl LifeLine {
             r_tms: 0.1,
             l_bgb: 0.0,
             l_tip: 0.0,
+            drawn: None,
         }
     }
 
@@ -247,9 +292,18 @@ impl LifeLine {
         }
     }
 
+    /// Its mass where the line is read, solar masses: what it was born with,
+    /// less what was drawn from it by then.
+    pub fn mass_now(&self) -> f64 {
+        self.drawn.as_ref().map_or(self.initial_mass, |d| d.mass)
+    }
+
     /// State at age `t` Myr from birth. Pure: the same call gives the same
     /// answer on every device, at any time, in any order.
     pub fn state_at(&self, fits: &Fits, t: f64) -> StarState {
+        if let Some(s) = self.drawn.as_ref().and_then(|d| d.state_at(fits, t)) {
+            return s;
+        }
         let mass = self.initial_mass;
         let phase = self.phase_at(t);
         let laws = StarLaws::held();

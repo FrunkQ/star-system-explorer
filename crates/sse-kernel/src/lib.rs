@@ -110,6 +110,9 @@ mod form_tests;
 mod formation_record;
 #[cfg(test)]
 mod formation_record_tests;
+mod forms;
+#[cfg(test)]
+mod forms_tests;
 mod frame;
 mod frames;
 mod from_here;
@@ -275,6 +278,9 @@ mod stand_tests;
 mod star_elements;
 #[cfg(test)]
 mod star_elements_tests;
+mod star_engines;
+#[cfg(test)]
+mod star_engines_tests;
 mod star_light;
 #[cfg(test)]
 mod star_light_tests;

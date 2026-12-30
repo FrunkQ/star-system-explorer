@@ -99,6 +99,7 @@ export * from "./picker.ts";
 export * from "./system-summary.ts";
 export * from "./your-systems.ts";
 export * from "./local-map.ts";
+export * from "./star-engines.ts";
 export * from "./chart-labels.ts";
 export * from "./overlay.ts";
 export * from "./placed-lights.ts";
@@ -128,6 +129,9 @@ export { GUIDE_PHONE_W, GUIDE_SCHEMA, WALKED_PREF, checkGuide, guideShown, guide
 export type { GuideDoc, GuideDone, GuideGesture, GuideSeen, GuideStep, GuideTarget } from "./guide.ts";
 export { POSTCARDS_OPENS, checkIntroduction, packIntros } from "./pack-intro.ts";
 export type { PackIntro, PackIntroduction } from "./pack-intro.ts";
+// A pack's pages (track PP): lists of blocks from a fixed set the app owns; the page `intro` is the introduction.
+export { BLOCK_KEYS, FIGURE_MARKS, INTRO_PAGE, PAGE_LIMITS, PAGE_SCHEMA, blockFaults, checkPages, httpsHost, countWords, introAsPage, packFoot, pageHolds, packPages, pagePlain } from "./pack-pages.ts";
+export type { PageFigureMark, PackFoot, PackHolds, PackPage, PageBlock, PageFault, PageFigure, PageOpens, PageStep, PageWords } from "./pack-pages.ts";
 export { KEEP_ALL, POSE_FOV_MAX, POSE_FOV_MIN, POSE_FRAMES, checkPose, fovToFit, globeOfPose, lookDir, poseFrom, poseOfGlobe } from "./pose.ts";
 export type { Pose, PoseExposure, PoseFrame, PoseLook, Vec3 } from "./pose.ts";
 export * from "./free-camera.ts";
@@ -363,6 +367,9 @@ export { massFromWords, gapWords, shieldWords, sensorLimits, sensorWords } from 
 export type { AloftAir, BaseDesignRules, BaseLift, BaseAerial, BaseLink, BasePurpose, BaseRoomRule, BaseSums, BaseSumsAsk, PowerKind } from "./base-sums.ts";
 export { designOfSet, keptSet, type KeptSet, type SetThing } from "./base-set.ts";
 export { baseOrders, findSite, readBaseSpot, sitesFor, type BaseOrderRow, type BaseSite, type BaseSpot } from "./base-site.ts";
+export { editedAt } from "./edit.ts";
+export type { BuiltForm, FormAsk, FormHere, FormKind, FormPart, WarmedTo, FormDock, FormReach, FormRuns } from "./built-forms.ts";
+export { ofFilm } from "./built-forms.ts";
 export type { StationFrame, StationStrengthMark, StationSums, StationSumsAsk } from "./station-sums.ts";
 // FR1: the fact table (each stored name's SI unit, shape and stability), for words and units on screen.
 export { factRow, FACTS, FACT_FAMILIES } from "../../contracts/src/generated/facts.ts";

@@ -1,0 +1,49 @@
+// The weather's own shaders in numbers: what thin cloud does to the sky at its far edge, how much of a lamp comes
+// through a thick deck, that a strike only ever adds light, and how strongly near rain shows. Builds
+// packages/renderer/test/weather-light-page.ts into a scratch folder and runs it on WebGL2 (as enlarge.e2e.mjs).
+import "./chart-first.mjs";
+import { build } from "vite";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
+import { join } from "node:path";
+import { createServer } from "node:http";
+import assert from "node:assert/strict";
+import { chromium } from "./harness.mjs";
+
+const root = fileURLToPath(new URL("../../", import.meta.url));
+const dir = mkdtempSync(join(tmpdir(), "sse-weather-light-"));
+await build({ logLevel: "warn", configFile: false, build: { outDir: dir, emptyOutDir: true, target: "es2022", chunkSizeWarningLimit: 4000, lib: { entry: join(root, "packages/renderer/test/weather-light-page.ts"), formats: ["es"], fileName: () => "page.js" } } });
+const server = createServer((req, res) => {
+  if (req.url === "/") return void res.writeHead(200, { "content-type": "text/html" }).end("<!doctype html><title>weather light</title>");
+  try {
+    res.writeHead(200, { "content-type": "text/javascript" }).end(readFileSync(join(dir, "page.js")));
+  } catch {
+    res.writeHead(404).end();
+  }
+}).listen(0);
+const b = await chromium.launch();
+try {
+  const p = await b.newPage();
+  p.on("pageerror", (e) => console.log("  page:", e.message));
+  await p.goto(`http://127.0.0.1:${server.address().port}/`);
+  const r = await p.evaluate(async () => (await import("/page.js")).run());
+  const edge = { darkest: Math.min(...r.edge), brightest: Math.max(...r.edge) };
+  console.log(`  ${r.backend}`, JSON.stringify({ edge, lamp: r.lamp, strike: r.strike, rain: r.rain }));
+  const wrong = [];
+  const ok = (yes, why) => yes || wrong.push(why);
+  ok(edge.darkest > 0.85, "thin cloud at its far edge, before a sky as bright as the day, is about as bright, never a dark line");
+  ok(edge.brightest < 1.35, "nor brighter than what lights it");
+  ok(r.lamp.clear > 0.99 && r.lamp.under > 0.99, "a lamp in clear air is all there");
+  ok(r.lamp.over < 1e-3, "a lamp under a thick deck is lost from above");
+  ok(r.strike.darkest > 0.995, "a strike not lit yet hides none of the sky");
+  ok(r.strike.brightest > 1.0001, "and what is lit shows");
+  ok(r.rain.share > 1e-4, "rain shows");
+  ok(r.rain.share < 0.01 && r.rain.widest <= 6, "near drops are thin and faint, not broad bright spindles");
+  assert.deepEqual(wrong, []);
+  console.log("weather light e2e: ok");
+} finally {
+  await b.close();
+  server.close();
+  rmSync(dir, { recursive: true, force: true });
+}

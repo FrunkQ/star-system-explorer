@@ -596,7 +596,7 @@ export function sceneFromResolved(r: SystemResolved, title?: string, at_s?: bigi
   const num = (a: string, k: string) => (typeof val(a, k) === "number" ? (val(a, k) as number) : undefined);
   const str = (a: string, k: string) => (typeof val(a, k) === "string" ? (val(a, k) as string) : undefined);
   const system = r.system;
-  const role = (a: string) => str(a, "v3.roleHint") ?? (str(a, "body.kind") ? str(a, "body.kind")! : /\/star:/.test(a) ? "star" : a.includes("/craft:") ? "construct" : a.includes("/cloud:") ? "belt" : "planet");
+  const role = (a: string) => str(a, "v3.roleHint") ?? (str(a, "body.kind") ? str(a, "body.kind")! : /\/star:[^/]*$/.test(a) ? "star" : a.includes("/craft:") ? "construct" : a.includes("/cloud:") ? "belt" : "planet");
   const inside = starsFirst(Object.keys(facts).filter((a) => a.startsWith(system + "/")), role);
   // Swallowed by its star, or set loose by its collapse (BV4): gone from the system.
   const gone = (a: string) => val(a, "body.engulfed") === true || val(a, "body.unbound") === true;

@@ -4,7 +4,7 @@ Owner thread: "Design megastructures and built things" (Fable, design only, open
 
 Only the owner thread edits this file. Index and standing rules: `handover/START-HERE.md`.
 
-**ACCEPTED by Alex, 29 Nov 2026 19:24 UTC** ("Yes to all"; rulings in the design's section 16A and `handover/decisions/`). The section 10 rules are standing rules in `design/SSE4-build-plan.md` section 1. Nothing is built.
+**ACCEPTED by Alex, 29 Nov 2026 19:24 UTC** ("Yes to all"; rulings in the design's section 16A and `handover/decisions/`). The section 10 rules are standing rules in `design/SSE4-build-plan.md` section 1. MG1 is built (below); the rest is not.
 
 The one idea: anything built that changes the physics round it (a swarm, a city, a greenhouse-gas factory, a sunshade, a ship) is a construct carrying optional physics components; each component is a flow on a `built.*` hook writing into one shared door. "Megastructure" is a label read off the effects.
 
@@ -14,7 +14,9 @@ Constraints on other tracks, even before anything is built (design section 10): 
 |---|---|
 | LD1 the light door | accepted; being built by the thread "Build one shared light door" |
 | WF1, WF2 Wireframe looks (Lines, Vector, Flat, Flat lit) as one universal choice | accepted; WF1 can start now, needs a renderer owner |
-| MG1 to MG13 | accepted; late stage 5 as the build plan places megastructures |
+| MG1 SSE3's eleven and a sunshade, their physics chains, docks, saves | built, thread "Bring SSE3's megastructures into SSE4"; log `packages/MG1.md` |
+| Stellar engines that move their star; hulls and ports up close | being built by their own threads on MG1 |
+| MG2 to MG13 | accepted; what MG1 did not cover, late stage 5 as the build plan places megastructures |
 | MG7b star lifting, MG14 inside-out ground, MG15 ruins | accepted for 4.1 |
 
 ## Asks of other tracks (rulings 4 and 6; each owner adds the row to its own status file)

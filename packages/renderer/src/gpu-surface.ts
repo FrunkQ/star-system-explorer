@@ -837,7 +837,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const fr = sqrt(fu.mul(fu).add(fv.mul(fv)));
     const blob = float(1).sub(smoothstep(float(0.35), float(0.95), fr));
     const carries = select(hash.lessThan(cover.div(FOAM_FILL)), float(1), float(0));
-    const foamy = carries.mul(blob).mul(float(1).sub(smoothstep(float(0.5), float(2), fwidth(across))));
+    // Too far off to make a streak out, across it or along it, the water is as white all over as they make it on average.
+    const lost = smoothstep(float(0.25), float(0.75), max(fwidth(across), fwidth(along)));
+    const foamy = mix(carries.mul(blob), min(cover, float(FOAM_FILL)), lost);
     const foamLit = vec3(max(uFoamAlb, moving.mul(RIVER_FOAM_ALBEDO))).mul(uSunRgb.mul(sunT(at)).mul(max(uSun.z, float(0))).add(skyLight)).div(Math.PI);
     const water = mix(clear, foamLit, foamy);
     const lit = mix(land, water, select(wet.greaterThan(0.5), float(1), float(0)));
@@ -908,11 +910,12 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   };
   /**
    * A coarse sheet is not drawn in Wireframe where the baked ground is, as in True: its lines are laid otherwise, and through the
-   * baked ground's, whose faces stand back from their own lines, they showed as rows of dots.
+   * baked ground's, whose faces stand back from their own lines, they showed as rows of dots. Its faces run on under the rim, as in True, to
+   * hide the join; its lines stop there. (`within`: how much of the baked square is given up.)
    */
-  const givesWay = (c: Node<"vec4">): ReturnType<typeof vec4> =>
+  const givesWay = (c: Node<"vec4">, within: number): ReturnType<typeof vec4> =>
     Fn(() => {
-      Discard(uSheet.greaterThan(0).and(attribute("wet", "float").lessThan(0.01)).and(outOnBaked(varying(positionLocal.xy)).lessThan(uBaked.z.mul(SHEET_GIVES_WAY))));
+      Discard(uSheet.greaterThan(0).and(attribute("wet", "float").lessThan(0.01)).and(outOnBaked(varying(positionLocal.xy)).lessThan(uBaked.z.mul(within))));
       return c;
     })() as unknown as ReturnType<typeof vec4>;
   // The ground's faces look up; a thing standing on it has walls and undersides, so its faces look at the eye.
@@ -940,13 +943,13 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       // Wireframe's lines (the grid's rows, wireQuadEdges) and fills, the sea's tide on them as on the ground.
       const line = (add: boolean) => {
         const m = new LineBasicNodeMaterial({ transparent: true, depthWrite: false, ...(add ? { blending: AdditiveBlending } : {}) });
-        m.colorNode = givesWay(vec4(vec3(uWireInk), wireShows(positionWorld, normalWorld, attribute("cell", "float") as Node<"float">).mul(add ? 0.85 : 1)));
-        m.positionNode = positionLocal.add(vec3(0, 0, attribute("wet", "float").mul(uTide)));
+        m.colorNode = givesWay(vec4(vec3(uWireInk), wireShows(positionWorld, normalWorld, attribute("cell", "float") as Node<"float">).mul(add ? 0.85 : 1)), 1);
+        m.positionNode = positionLocal.add(vec3(0, 0, attribute("wet", "float").mul(uTide).sub(sheetDip)));
         m.vertexNode = lineAt(normalWorld, layer);
         return m;
       };
-      const fill = make(givesWay(vec4(vec3(uWireGround), 1)));
-      const fillLit = make(givesWay(vec4(vec3(uWireFill).mul(flatShade()), 1)));
+      const fill = make(givesWay(vec4(vec3(uWireGround), 1), SHEET_GIVES_WAY), false, true);
+      const fillLit = make(givesWay(vec4(vec3(uWireFill).mul(flatShade()), 1), SHEET_GIVES_WAY), false, true);
       // Faces a hair behind their own lines, on top of the layer's own pull toward the eye.
       for (const m of [fill, fillLit]) ((m.polygonOffset = true), (m.polygonOffsetFactor = (m.polygonOffsetFactor || 0) + 1), (m.polygonOffsetUnits = (m.polygonOffsetUnits || 0) + 2));
       e = { true: make(trueNode, false, true), chart: make(chartNode), wire: make(wireNode, true), line: line(false), lineAdd: line(true), fill, fillLit };
@@ -992,6 +995,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const back = mix(land, sky, smoothstep(soft.negate(), soft, way.z)).mul(f0.add(vec3(1).sub(f0).mul(pow(float(1).sub(nv), 5)).mul(float(1).sub(rough))));
     return scattered.add(glint).add(back).add(weather.sheen(n, p)) as Node<"vec3">;
   };
+  /** A thing's own light as it reaches the eye, straight through the weather between. */
+  const shines = (radiance: Node<"vec3">) => radiance.mul(weather.straight(normalize(positionWorld), length(positionWorld))).mul(uExp);
   const hullPaint: LanderPaint = {
     lit: (alb, look) =>
       Fn(() => {
@@ -1001,7 +1006,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         const lit = weather.wetted(alb).mul(sunLightOn(n).mul(shadow.sunVis(p, n)).mul(landVis).add(skyLightOn(n)).add(bounce(p, n)).add(lamps.lightOn(n, p))).div(Math.PI).add(weather.sheen(n, p));
         return vec4(weather.through(lit, normalize(p), length(p)).mul(uExp), 1);
       })(),
-    glow: (radiance) => vec4(radiance.mul(uExp), 1),
+    glow: (radiance) => vec4(shines(radiance), 1),
+    // A lamp's own face hides what is behind it, so what the weather between sends back shows over it.
+    lamp: (radiance) => vec4(weather.through(vec3(0, 0, 0), normalize(positionWorld), length(positionWorld)).mul(uExp).add(shines(radiance)), 1),
     ink: vec4(vec3(uInk), 1),
     // A drawing's own shade: the less a face looks up, the more ink in it.
     paper: vec4(mix(vec3(uPaper), vec3(uInk), float(1).sub(clamp(normalize(normalWorld).z, 0, 1)).mul(0.22)), 1),

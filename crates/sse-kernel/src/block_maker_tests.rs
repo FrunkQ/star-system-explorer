@@ -766,8 +766,9 @@ fn a_fill_reaches_every_flow_that_runs_the_block_and_its_checks_are_listed() {
         s["reach"][0],
         "sse.planet.surface_gravity: Follows: the kernel runs this block wherever it works it out"
     );
-    // The base flow of bulk was not edited, but it runs the block, so its
-    // checks of gravity move and the set waits for them to be confirmed.
+    // The base flows of bulk, of a hanging cable and of a hollow world were
+    // not edited, but they run the block, so their checks of gravity move and
+    // the set waits for them to be confirmed.
     assert_eq!(s["applies"], false);
     let moved: Vec<&str> = s["checks"]
         .as_array()
@@ -775,7 +776,9 @@ fn a_fill_reaches_every_flow_that_runs_the_block_and_its_checks_are_listed() {
         .iter()
         .map(|c| c["flow"].as_str().unwrap())
         .collect();
-    assert_eq!(moved, ["sse.base.planet-bulk"; 3], "{s}");
+    let mut hits = vec!["sse.base.built-cable", "sse.base.built-globe"];
+    hits.extend(["sse.base.planet-bulk"; 3]);
+    assert_eq!(moved, hits, "{s}");
     // The values preview the draft: gravity moves by the factor, and the
     // world's own fact follows, since the kernel runs the block.
     let g = r["values"][0]["values"]
