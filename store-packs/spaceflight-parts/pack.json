@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "sse.spaceflight-parts",
- "version": "0.1.5",
+ "version": "0.1.6",
  "kind": [
   "universe"
  ],
@@ -3072,8 +3072,10 @@
          "on": "ov",
          "place": "hull",
          "along": 0.3,
-         "clock_deg": 90,
-         "sym": "wings"
+         "sym": "wings",
+         "clock_deg": 126.587,
+         "out_m": 0.493,
+         "turn_deg": -36.587
         },
         {
          "key": "p3",
@@ -3081,8 +3083,10 @@
          "on": "ov",
          "place": "hull",
          "along": 0.3,
-         "clock_deg": 270,
-         "sym": "wings"
+         "sym": "wings",
+         "clock_deg": 233.413,
+         "out_m": 0.493,
+         "turn_deg": 36.587
         },
         {
          "key": "p4",
@@ -3178,8 +3182,10 @@
          "on": "ov",
          "place": "hull",
          "along": 0.3,
-         "clock_deg": 90,
-         "sym": "wings"
+         "sym": "wings",
+         "clock_deg": 126.587,
+         "out_m": 0.493,
+         "turn_deg": -36.587
         },
         {
          "key": "p3",
@@ -3187,8 +3193,10 @@
          "on": "ov",
          "place": "hull",
          "along": 0.3,
-         "clock_deg": 270,
-         "sym": "wings"
+         "sym": "wings",
+         "clock_deg": 233.413,
+         "out_m": 0.493,
+         "turn_deg": 36.587
         },
         {
          "key": "p4",
