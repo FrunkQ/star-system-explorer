@@ -53,7 +53,7 @@ import type { LandingDust } from "./landing-dust.ts";
 import { makeLightClouds, type LightClouds } from "./gpu-light-cloud.ts";
 import { SHELL_CUBE, type ShellSky } from "./star-nebula.ts";
 import { airUnderDeck, lightAt, pastDrops, type GroundWeather } from "./ground-weather.ts";
-import { discRadiance, faceDim, groundAir, IRR_MU_LO, IRR_TOP_H, sunThrough, viewTables, VT_AZ, VT_EL, VT_SL, VT_W, type GroundAir, skyFromTables, viewTableRows, type ViewTables } from "./ground-air.ts";
+import { discRadiance, faceDim, groundAir, IRR_MU_LO, IRR_TOP_H, sunThrough, viewTables, VT_AZ, VT_EL, VT_SL, VT_W, type GroundAir, skyFromTables, skyRow, viewTableRows, type ViewTables } from "./ground-air.ts";
 
 /** Time a frame gives to the view tables of a view that moved a little, ms, and the share of the last frame's time where
  * frames are slow anyway. */
@@ -420,7 +420,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const uN = uniform(0);
   // The cloud overhead, falling drops and wet ground (WX1, gpu-weather.ts).
   const tables = createAirTables();
-  const weather = createWeather(uEyeZ, uSun, tables);
+  const weather = createWeather(uEyeZ, uSun, tables, (d, dist) => airTo(d, dist));
   scene.add(weather.group);
   let fire: ReturnType<typeof createFire> | null = null;
   let dust: ReturnType<typeof createLandingDust> | null = null;
@@ -466,6 +466,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const uReach = uniform(20e3); // the view tables' slices reach this far, m
   const uRate = uniform(0); // the slices are kept over this extinction, per m (ViewTables.rate)
   const uSkyK = uniform(0); // and the sky over this
+  const uSkyLevel = uniform(SKY_LEVEL); // the lowest row of the sky table that is all sky, for an eye at this height
   const uSkyLow = uniform(-0.01); // the sine of the lowest line anything in the sky shows on
   // The land's far edge stands below the level line (the world curves away), so the sky reaches down to it: cut at the
   // level line, the stars and a dying star's cloud left a dark strip along the horizon.
@@ -524,16 +525,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const lean = max(float(1).add(uSkyLean.mul(dot(vec2(n.x, n.y), uSunFlat))), float(0));
     return weather.skyUnder(uSunRgb.mul(sky).mul(lean).add(uStarSky), h).mul(n.z.mul(0.5).add(0.5));
   };
-  /**
-   * What the eye sees of light `lit` leaving the point at camera-relative position p: dimmed by the air between and
-   * with the light that air scatters toward the eye added, read from the view tables' two slices round its distance
-   * (ground-air.ts `airFromTables`). Worked out at the mesh's corners and carried across its faces (the air changes
-   * slowly over a face, and eight table reads per pixel cost a software-drawn page a third of its frames), so p must
-   * be the mesh's own position (positionWorld, camera-relative).
-   */
-  const throughAir = (lit: Node<"vec3">, p: Node<"vec3">) => {
-    const dist = length(p);
-    const d = p.div(max(dist, 1e-3));
+  /** The air between the eye and a point `dist` along unit direction d, from the view tables' two slices round it (ground-air.ts `airFromTables`). */
+  const airTo = (d: Node<"vec3">, dist: Node<"float">): { light: Node<"vec3">; trans: Node<"vec3"> } => {
     // The grains' narrow forward lobe only as far as the eye sees the star (GpuDraw.sun_seen).
     const { ray, ph, read } = viewAt(d, uSunSeen);
     const sc = sqrt(min(dist.div(uReach), 1)).mul(VT_SL);
@@ -543,9 +536,21 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const k1 = k0.add(1);
     const k = dist.mul(uRate);
     const pick = (t: DataTexture) => mix(read(t, k0), read(t, k1), f).mul(k);
-    const light = varying(pick(vGas).mul(uPeak.x).mul(ray).add(pick(vGrain).mul(uPeak.y).mul(ph)).add(pick(vMulti).mul(uPeak.z)));
-    const trans = varying(exp(pick(vDepth).negate()));
-    return weather.through(lit.mul(trans).add(weather.airGlow(uSunRgb.mul(light), trans)), d, dist);
+    const light = uSunRgb.mul(pick(vGas).mul(uPeak.x).mul(ray).add(pick(vGrain).mul(uPeak.y).mul(ph)).add(pick(vMulti).mul(uPeak.z)));
+    return { light, trans: exp(pick(vDepth).negate()) };
+  };
+  /**
+   * What the eye sees of light `lit` leaving the point at camera-relative position p: dimmed by the air between and
+   * with the light that air scatters toward the eye added, `airTo`. Worked out at the mesh's corners and carried across its faces (the air changes
+   * slowly over a face, and eight table reads per pixel cost a software-drawn page a third of its frames), so p must
+   * be the mesh's own position (positionWorld, camera-relative).
+   */
+  const throughAir = (lit: Node<"vec3">, p: Node<"vec3">) => {
+    const dist = length(p);
+    const d = p.div(max(dist, 1e-3));
+    const air = airTo(d, dist);
+    const trans = varying(air.trans);
+    return weather.through(lit.mul(trans).add(weather.airGlow(varying(air.light), trans)), d, dist);
   };
 
   // The lamps (lights.ts, gpu-lights.ts): their light on every surface here, and their beams in the air.
@@ -656,8 +661,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   skyMat.colorNode = Fn(() => {
     const d = normalize(positionWorld);
     // An eye above the ground's edge (or a sea that has sunk) sees past level ground and still sees sky: the table's
-    // rows under level are rays that end on the ground, darker, and drew a line along the horizon.
-    const level = select(d.z.lessThan(uSkyLow), d.z, max(d.z, float(SKY_LEVEL)));
+    // rows under the horizon are rays that end on the ground, darker, and drew a line along it. (Held at the level line itself,
+    // the sky seen down past it from high up had a step across it instead.)
+    const level = select(d.z.lessThan(uSkyLow), d.z, max(d.z, uSkyLevel));
     const sky = skyAlong(vec3(d.x, d.y, level));
     // The star's disc, seen through the air along the eye's own line to it.
     // Dimmed by the air on its way to the eye, its edge soft over a pixel or two. How far out on the disc a ray lands
@@ -1340,6 +1346,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         put(vGrain, vt.grain);
         put(vMulti, vt.multi);
         put(vDepth, vt.depth);
+        uSkyLevel.value = skyRow(ga.radius_m, z);
         uReach.value = vt.reach_m;
         uRate.value = vt.rate;
         uSkyK.value = vt.rate * ga.shape.scale_height * ga.radius_m;

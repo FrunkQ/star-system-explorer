@@ -2,7 +2,7 @@
 // gpu-flash.ts), each read back as numbers, light 1 standing for a surface as bright as the day lights it.
 import { FloatType, Mesh, OrthographicCamera, PerspectiveCamera, PlaneGeometry, RenderTarget, Scene, Vector3, type Object3D } from "three";
 import { MeshBasicNodeMaterial, WebGPURenderer, type Node } from "three/webgpu";
-import { cos, float, sin, uniform, uv, vec3, vec4 } from "three/tsl";
+import { cos, exp, float, sin, uniform, uv, vec3, vec4 } from "three/tsl";
 import { flashesBetween, type FlashAsk } from "../../ui-contract/src/index.ts";
 import { createAirTables } from "../src/air-tables.ts";
 import { createFlash } from "../src/gpu-flash.ts";
@@ -15,8 +15,10 @@ const BIG = 1024;
 const PIXEL = 5e-4;
 const R = 6.4e6;
 const DAY = Math.PI; // a white surface under it is 1
+/** How bright air is that nothing shows through. */
+const HAZE = 0.4;
 
-export async function run(): Promise<{ backend: string; edge: number[]; lamp: { over: number; under: number; clear: number }; strike: { darkest: number; brightest: number }; rain: { share: number; widest: number } }> {
+export async function run(): Promise<{ backend: string; edge: number[]; lamp: { over: number; under: number; clear: number }; far: { below: number; horizon: number }; strike: { darkest: number; brightest: number }; rain: { share: number; widest: number } }> {
   const r = new WebGPURenderer({ canvas: document.createElement("canvas"), logarithmicDepthBuffer: true });
   await r.init();
   const out = new RenderTarget(N, N, { type: FloatType });
@@ -38,7 +40,9 @@ export async function run(): Promise<{ backend: string; edge: number[]; lamp: { 
     return new Mesh(new PlaneGeometry(2, 2), m);
   };
   const uEyeZ = uniform(0);
-  const weather = createWeather(uEyeZ, uniform(new Vector3(0, 0, 1)), createAirTables());
+  const uHaze = uniform(0); // the air's extinction, per m
+
+  const weather = createWeather(uEyeZ, uniform(new Vector3(0, 0, 1)), createAirTables(), (_d, dist) => ({ light: vec3(float(1).sub(exp(dist.mul(uHaze).negate()))).mul(HAZE), trans: vec3(exp(dist.mul(uHaze).negate())) }));
   const set = (eye_z: number, deck: CloudDeck | null, falls: FallsHere | null, eye_m_s: [number, number, number] = [0, 0, 0], pixel = 1 / N) => {
     uEyeZ.value = eye_z;
     weather.set({ look: "true", weather: deck || falls ? { deck, falls, wind: [0, 0] } : null, eye: [0, 0, eye_z], eye_m_s, gravity_m_s2: 9.8, radius_m: R, time_s: 3, pixel, exposure: 1, daylight: [DAY, DAY, DAY], ground_albedo: 0.2 } as unknown as WeatherFrame, uniform(new Vector3(0, 0, 0)).value as never);
@@ -57,6 +61,16 @@ export async function run(): Promise<{ backend: string; edge: number[]; lamp: { 
   };
   const thick = { ...thin, optical_depth: 25 };
   const lamp = { over: await lampAt(9000, thick), under: await lampAt(1000, thick), clear: await lampAt(9000, null) };
+
+  // The same thick deck through air, against that air's own light beyond: straight down, and just under its horizon 370 km off.
+  const deckThrough = async (down: number) => {
+    set(16000, thick, null);
+    uHaze.value = 1 / 5e4;
+    const seen = (await read([page(vec4(weather.through(vec3(HAZE, HAZE, HAZE), vec3(Math.cos(down), 0, -Math.sin(down)), float(1e7)), 1) as Node<"vec4">)], flat))[0]!;
+    uHaze.value = 0;
+    return seen;
+  };
+  const far = { below: await deckThrough(Math.PI / 2), horizon: await deckThrough(0.0577) };
 
   // A strike before a sky brighter than what it has lit so far: a moment after it begins, most of it is still dark.
   const ask: FlashAsk = { key: "weather-light", rate_m2_s: 1e-9, reach_m: 8000, cloud_m: 2000, widest_m: 6000 };
@@ -86,5 +100,5 @@ export async function run(): Promise<{ backend: string; edge: number[]; lamp: { 
   const backend = (r.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "webgpu" : "webgl2";
   r.dispose();
   const strip = Array.from({ length: N }, (_, y) => edge[y * N]!);
-  return { backend, edge: strip, lamp, strike: { darkest: sky.reduce((a, b) => Math.min(a, b), 9), brightest: sky.reduce((a, b) => Math.max(a, b), 0) }, rain: { share: lit / BIG ** 2, widest } };
+  return { backend, edge: strip, lamp, far, strike: { darkest: sky.reduce((a, b) => Math.min(a, b), 9), brightest: sky.reduce((a, b) => Math.max(a, b), 0) }, rain: { share: lit / BIG ** 2, widest } };
 }

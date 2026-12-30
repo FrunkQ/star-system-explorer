@@ -4,7 +4,7 @@
 // run on. No drop is simulated: how fast, how thick, how slanted and how high it splashes is the kernel's, where each
 // streak is drawn is the shader's.
 import type { FlashAsk, PlaceWeather } from "../../ui-contract/src/index.ts";
-import { meanG, skyOnGround, sunThrough, type GroundAir } from "./ground-air.ts";
+import { meanG, scatterAlong, skyOnGround, sunThrough, type GroundAir } from "./ground-air.ts";
 import type { CloudDecks } from "./cloud-cover.ts";
 import { patchAt, patchMean, type CloudPatch, type Shower, type SiteCloud } from "./ground-cloud-patch.ts";
 
@@ -299,8 +299,11 @@ export function deckMeter(ga: GroundAir, w: GroundWeather | null, sun: readonly 
     const dz = d[2]!;
     // From above it, only as high as the deck's own horizon: over that is clear sky.
     if (dz < 0) {
-      const { len } = shellPath(eye_z, dz, deck.base_m, deck.top_m, ga.radius_m);
-      return { hides: eye_z <= deck.top_m || len > 0 ? hides(risen, dz) : 0, L: top(len / Math.max(1, deck.top_m - deck.base_m)) / WHITE_GIVEN };
+      const { from, len } = shellPath(eye_z, dz, deck.base_m, deck.top_m, ga.radius_m);
+      const [haze, lets] = [[0, 0, 0], [1, 1, 1]];
+      // And the air between: at the horizon it is most of what is seen.
+      if (eye_z > deck.top_m) scatterAlong(ga, eye_z, d, sun, from, haze, 8, lets);
+      return { hides: eye_z <= deck.top_m || len > 0 ? hides(risen, dz) : 0, L: (top(len / Math.max(1, deck.top_m - deck.base_m)) / WHITE_GIVEN) * lets[1]! + haze[1]! };
     }
     // Three times as bright overhead as at the horizon (Moon and Spencer 1942).
     const i = Math.round(Math.sqrt(Math.min(1, dz)) * (UNDER_N - 1)) * 3 + 1;

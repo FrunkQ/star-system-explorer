@@ -7,7 +7,7 @@
 // One TSL source for WebGPU and WebGL2. Everything is camera-relative, as in gpu-surface.ts.
 import { ClampToEdgeWrapping, DataTexture, DataUtils, DoubleSide, Group, HalfFloatType, InstancedBufferGeometry, BufferAttribute, LinearFilter, LinearMipmapLinearFilter, Mesh, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, Vector3, type BufferGeometry } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
-import { Fn, abs, clamp, cross, dot, exp, float, floor, fract, hash, instanceIndex, length, max, min, mix, normalize, pow, select, smoothstep, sqrt, step, texture, uniform, uv, varying, vec2, vec3, vec4, positionLocal } from "three/tsl";
+import { Fn, If, abs, clamp, cross, dot, exp, float, floor, fract, hash, instanceIndex, length, max, min, mix, normalize, pow, select, smoothstep, sqrt, step, texture, uniform, uv, varying, vec2, vec3, vec4, positionLocal } from "three/tsl";
 import type { FlashAsk } from "../../ui-contract/src/index.ts";
 import { tableUv, type AirTables } from "./air-tables.ts";
 import { createFlash } from "./gpu-flash.ts";
@@ -119,7 +119,10 @@ function quads(count: number): InstancedBufferGeometry {
   return g;
 }
 
-export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: AirTables): WeatherGpu {
+/** The air between the eye and a point `dist` along `d`: the light it sends to the eye, and what it lets through. */
+export type AirTo = (d: Node<"vec3">, dist: Node<"float">) => { light: Node<"vec3">; trans: Node<"vec3"> };
+
+export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: AirTables, airTo: AirTo): WeatherGpu {
   // The deck.
   const pattern = deckTable();
   const bytes = new Uint8Array(pattern.length * 4);
@@ -275,6 +278,16 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     const on = select(lands.or(uEyeZ.lessThan(uTop)), float(0), max(float(1).div(slant.add(1)).sub(exp(thin)), float(0)).mul(met));
     const above = uDay.mul(slant.div(slant.add(1))).div(Math.PI).mul(tops);
     const lit = flashOn(d.mul(min(from, float(4e5)))).div(Math.PI);
+    // Seen from over it through the air above it, hundreds of kilometres of it by the horizon. What lies beyond carries the
+    // air's light already, so the part of that which goes on through the cloud (`on`) is not counted again.
+    const topped: N = Fn(() => {
+      const seen: N = above.add(lit).toVar();
+      If(uEyeZ.greaterThan(uTop).and(len.greaterThan(0)), () => {
+        const air = airTo(d as Node<"vec3">, from as Node<"float">);
+        seen.assign(seen.mul(air.trans).add(air.light.mul(float(1).sub(clamp(on.div(max(hides, float(1e-4))), 0, 1)))));
+      });
+      return seen;
+    })();
     // Seen through the air under it, which glows with the same light.
     const u = sqrt(clamp(d.z, 0, 1)).mul(underUv.scale[0]).add(underUv.offset[0]);
     const air: N = texture(tables.texture, vec2(u, underUv.offset[1])).level(float(0)).xyz;
@@ -284,7 +297,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     // Inside the cloud its light comes from all round, more of it the higher one is and from above than from below: no
     // horizon shows in it.
     const inside = uDay.div(Math.PI).mul(mix(uBelow.mul(9 / 7), vec3(1, 1, 1).mul(float(1).sub(uSoaks)), risen)).mul(d.z.mul(0.25).add(0.8)).add(lit);
-    return { hides, light: mix(below.add(uHot.mul(float(1).sub(uSoaks)).mul(mix(float(0.75), float(0.35), smoothstep(float(0.02), float(0.2), abs(d.z)).mul(thick)))).add(lit).mul(air).add(uDay.mul(glow)), above.add(lit), risen).mul(among.oneMinus()).add(inside.mul(among)), clear, on };
+    return { hides, light: mix(below.add(uHot.mul(float(1).sub(uSoaks)).mul(mix(float(0.75), float(0.35), smoothstep(float(0.02), float(0.2), abs(d.z)).mul(thick)))).add(lit).mul(air).add(uDay.mul(glow)), topped, risen).mul(among.oneMinus()).add(inside.mul(among)), clear, on };
   };
   const through = (c: N, d: N, dist: N): N => {
     const deck = deckOn(d, dist);

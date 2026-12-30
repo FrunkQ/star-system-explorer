@@ -135,3 +135,11 @@ Not covered: a tree's sun and its near or far shape while the eye is moving stil
 ## A late line moved the ground tools (30 Dec 2026)
 
 PR 1484 went red at `groundworks.e2e.mjs:211`: the dam tool was picked, the ground pressed, and the page said another tool's words. The tools stand over what the landing did to the ground, at the foot of the picture, six pixels under the press. One line more there lifts them, and the press takes the tool then under it. That fits what the page said; the extra line itself was not caught here in four runs. What the landing did now waits until the tools are put away, which also leaves more of the ground in sight.
+
+## Far cloud by day, from above (30 Dec 2026)
+
+A look by day on the PC showed a hard white line along the horizon. Since "thin cloud seen level sends back what its slant does" far cloud is as bright as its long way through makes it, which is right, but it was drawn as if no air stood between it and the eye. `gpu-weather.ts` `deckOn` now puts the air before the deck when the eye is over it (`airTo`, the view tables the ground already uses), and the meter's twin (`ground-weather.ts` `deckMeter`) does the same. `weather-light.e2e.mjs` measures it: far cloud 0.995 before, 0.402 after, where the air's own light is 0.4.
+
+The same pictures showed a step across the sky, high over the horizon, from an eye far up: the dome held the sky at its level row down to 0.6 degrees under level and then jumped to the true one. It is held only at the last row that passes over the ground for the eye's height (`ground-air.ts` `skyRow`).
+
+Seen in software drawing on Samsa VI by day at 62 and 30 km. Not yet seen on the PC's card, nor over thin cloud from low down, where the PC saw the widest band.

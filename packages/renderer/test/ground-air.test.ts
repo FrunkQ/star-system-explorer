@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DataUtils } from "three";
 import { airShapeOf } from "../src/air-luts.ts";
-import { adaptedExposureIn, adaptedExposureView, airFromTables, sunLux, viewLooks, type ViewSample, airyG, cellNear, discRadiance, grainPhase, groundAir, hazeAt, heightAlong, holdDisc, faceDim, meanG, rayLength, scatterAlong, skyFromTables, skyOnGround, skyRadiance, sunThrough, viewTables } from "../src/ground-air.ts";
+import { adaptedExposureIn, adaptedExposureView, airFromTables, horizonCosine, skyRow, VT_EL, sunLux, viewLooks, type ViewSample, airyG, cellNear, discRadiance, grainPhase, groundAir, hazeAt, heightAlong, holdDisc, faceDim, meanG, rayLength, scatterAlong, skyFromTables, skyOnGround, skyRadiance, sunThrough, viewTables } from "../src/ground-air.ts";
 import { STRUCTURES } from "../src/ground-materials.ts";
 import { albedoOfColour, readAirTiles, readTrueAir } from "../src/true-air.ts";
 import type { WeatherCell } from "../src/weather.ts";
@@ -211,6 +211,16 @@ test("GU1 view tables: the sky and the air before far ground, looked up, match t
       assert.ok(top > 0.01 && top < 10, `largest entry ${top}`);
     }
   }
+});
+
+test("the sky is read down to the ground's own horizon from any height, and never from a row that ends on the ground", () => {
+  const R = 6.4e6;
+  for (const z0 of [0, 0.5, 2, 300, 3e3, 3e4, 1e5]) {
+    const [mu, row] = [horizonCosine(R, z0), skyRow(R, z0)];
+    const x = (m: number) => Math.sign(m) * Math.sqrt(Math.abs(m));
+    assert.ok(row > mu && x(row) - x(mu) <= 2 / (VT_EL - 1) + 1e-9, `${z0} m: ${row} over ${mu}`);
+  }
+  assert.ok(skyRow(R, 3e4) < -0.05, "from 30 km the sky goes on five degrees past the level line");
 });
 
 test("the sky below a level horizon, where the ground drops away, is the horizon's air and never a black band", () => {
