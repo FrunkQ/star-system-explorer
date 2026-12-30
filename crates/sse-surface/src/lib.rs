@@ -13,6 +13,7 @@
 //! history run. The full atlas (S1) and plate history (S2) replace it on
 //! surveyed worlds.
 
+pub mod air_mass;
 pub mod atlas;
 pub mod caves;
 pub mod climate;

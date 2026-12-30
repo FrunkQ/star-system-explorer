@@ -150,6 +150,10 @@ fn a_lone_world_has_no_cycles() {
     }
 }
 
+/// Height of the ground whose ice the tests below follow, m: Earth's ice at the shore melts even at 80 N (the coasts of
+/// Svalbard and Ellesmere Island are bare in summer), and its glaciers begin some hundreds of metres up.
+const HIGH_M: f64 = 1000.0;
+
 /// The review's test: an obliquity-cycle fixture writes the expected number
 /// of glacial advances. Earth on a circular orbit whose plane wobbles in one
 /// mode (Earth's s3, −18.85″ a year, 2°): the tilt alone cycles, at
@@ -188,9 +192,9 @@ fn the_tilt_cycle_writes_one_glacial_advance_per_cycle() {
     let spin = spin_history(&track, 23.44, 283.0, (k, beta), 50.0, 1000.0);
     let model = ice_age_model(&cs, &cl, 4500.0, spin, "T1 secular");
     let (lo, hi) = model.obliquity_range();
-    // Find the latitude in the north where the ice balance at sea level is
+    // Find the latitude in the north where the ice balance on high ground is
     // zero today: the edge of the ice.
-    let bal = |l: f64| water::water_at(&cs, &cl, 6.5, l, 0.0).ice_balance_m_yr;
+    let bal = |l: f64| water::water_at(&cs, &cl, 6.5, l, HIGH_M).ice_balance_m_yr;
     let (mut a, mut b) = (45.0, 89.0);
     assert!(bal(a) < 0.0 && bal(b) > 0.0);
     for _ in 0..50 {
@@ -201,10 +205,10 @@ fn the_tilt_cycle_writes_one_glacial_advance_per_cycle() {
             a = mid
         }
     }
-    let edge = model.at(&cs, &cl, 6.5, b, 0.0);
+    let edge = model.at(&cs, &cl, 6.5, b, HIGH_M);
     // Lower tilt, cooler summers: more ice.
     assert!(
-        water::water_at(&cs, &model.probe, 6.5, b, 0.0).ice_balance_m_yr > bal(b),
+        water::water_at(&cs, &model.probe, 6.5, b, HIGH_M).ice_balance_m_yr > bal(b),
         "edge at {b:.1}°"
     );
     let cycles = 4.0e5 / period;
@@ -221,7 +225,7 @@ fn the_tilt_cycle_writes_one_glacial_advance_per_cycle() {
     );
     // The dated onsets are the advances counted, in time order, about one
     // tilt period apart.
-    let on = model.onsets_yr(&cs, &cl, 6.5, b, 0.0);
+    let on = model.onsets_yr(&cs, &cl, 6.5, b, HIGH_M);
     assert_eq!(on.len() as u32, edge.advances);
     for w in on.windows(2) {
         assert!(w[1] > w[0] && (w[1] - w[0]) > 0.5 * period, "{on:?}");
@@ -240,7 +244,7 @@ fn earths_ice_edge_follows_tilt_and_precession() {
     let c = world("Earth");
     let cl = orbit(&cs, &c, 4500.0);
     let model = ice_age_model(&cs, &cl, 4500.0, earth_spin(4.0e5), "T1 secular");
-    let bal = |l: f64| water::water_at(&cs, &cl, 6.5, l, 0.0).ice_balance_m_yr;
+    let bal = |l: f64| water::water_at(&cs, &cl, 6.5, l, HIGH_M).ice_balance_m_yr;
     let (mut a, mut b) = (45.0, 89.0);
     for _ in 0..50 {
         let mid = 0.5 * (a + b);
@@ -250,7 +254,7 @@ fn earths_ice_edge_follows_tilt_and_precession() {
             a = mid
         }
     }
-    let edge = model.at(&cs, &cl, 6.5, b, 0.0);
+    let edge = model.at(&cs, &cl, 6.5, b, HIGH_M);
     // Between one per tilt cycle (about 10) and one per precession cycle
     // and its harmonics (about 19 to 40).
     assert!((8..=40).contains(&edge.advances), "{}", edge.advances);

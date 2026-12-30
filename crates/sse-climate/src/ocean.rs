@@ -168,6 +168,9 @@ pub struct Gyres {
     pub lambda_w_m2_k: Vec<f64>,
 }
 
+/// Shorter steps the currents are walked in within one step of the climate, at most.
+const MOST_WALKS: f64 = 1000.0;
+
 /// Interface latitude k (between band k and k + 1), degrees.
 fn edge_deg(k: usize, n: usize) -> f64 {
     -90.0 + 180.0 * (k as f64 + 1.0) / n as f64
@@ -734,6 +737,43 @@ impl Gyres {
                 gyre + cell + eddy + over
             })
             .collect()
+    }
+
+    /// The mean northward heat over a step of `dt` seconds, W, for a sea that stores `cap` J m⁻² K⁻¹. Where the step
+    /// is longer than the currents need to even out a band (a long year, or a small sea), it is walked in shorter ones,
+    /// the currents alone moving the water; otherwise it is [`Gyres::heat_w`] at the step's start.
+    pub fn heat_over(&self, t_sea: &[f64], cap: f64, dt: f64) -> Vec<f64> {
+        let ne = self.gyre_m3_s.len();
+        // Heat a kelvin's difference carries across each interface, at most.
+        let carry = |k: usize| {
+            let over = self.overturn_m3_s.get(k).map_or(0.0, |o| o.abs());
+            let flow = self.share * self.gyre_m3_s[k].abs() + self.ekman_m3_s[k].abs() + over;
+            self.heat_j_m3_k * flow + self.eddy_w_k[k]
+        };
+        let rate = (0..self.band_sea_m2.len())
+            .filter(|j| self.band_sea_m2[*j] > 0.0 && cap > 0.0)
+            .map(|j| {
+                let below = if j > 0 { carry(j - 1) } else { 0.0 };
+                let above = if j < ne { carry(j) } else { 0.0 };
+                (below + above) / (self.band_sea_m2[j] * cap)
+            })
+            .fold(0.0, f64::max);
+        let walk = m::ceil(rate * dt).clamp(1.0, MOST_WALKS);
+        let mut t = t_sea.to_vec();
+        let mut mean = self.heat_w(&t);
+        for _ in 1..walk as usize {
+            let gains = self.sources(&self.heat_w(&t));
+            for (x, s) in t.iter_mut().zip(gains) {
+                *x += s * dt / (walk * cap);
+            }
+            for (a, h) in mean.iter_mut().zip(self.heat_w(&t)) {
+                *a += h;
+            }
+        }
+        if walk > 1.0 {
+            mean.iter_mut().for_each(|h| *h /= walk);
+        }
+        mean
     }
 
     /// The heat each band's sea gains from the currents, W per m² of sea.

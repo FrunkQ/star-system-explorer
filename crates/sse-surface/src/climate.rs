@@ -601,7 +601,11 @@ pub fn land_extra(
         // L7: a real world's land and sea by latitude are its measured map's (its datum is sea level).
         Some(mw) => {
             let grid = crate::plates::grid_for(&h);
-            let elev = grid.dirs.iter().map(|&d| mw.height(d, 1)).collect();
+            let elev = grid
+                .dirs
+                .iter()
+                .map(|&d| mw.height(d, 1) - mw.water_m(d, 1))
+                .collect();
             (grid, elev)
         }
         None => broad_heights(s, env, seed, oceans, &h),

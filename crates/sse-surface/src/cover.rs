@@ -762,45 +762,6 @@ fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     ]
 }
 
-/// PQ15: the share of the air over each cell of one band that has come over
-/// land (`liquid`: the cells under sea, west to east). Air carried by the
-/// band's prevailing wind (from the east when `easterly`) takes on the
-/// ground beneath it over `reach_m` (block `sse.surface.air_mass_reach`):
-/// crossing a cell `cell_m` wide moves the share a fraction 1 − e^(−x/L) of
-/// the way to that ground (1 land, 0 sea), the Lagrangian weighting of
-/// McKinnon et al. 2013. Round the band the march closes on itself: from
-/// zero a lap ends at S, and from its periodic start c0 it ends at
-/// c0 aᴺ + S = c0.
-// plumbing: marches the air round one band and closes the loop; how much
-// it remembers across a cell is the block's.
-pub fn air_land_row(liquid: &[bool], cell_m: f64, reach_m: f64, easterly: bool) -> Vec<f64> {
-    let n = liquid.len();
-    let mut out = vec![0.0; n];
-    if n == 0 {
-        return out;
-    }
-    let a = laws::run("sse.surface.air_memory", &[cell_m, reach_m]);
-    // Downwind order: from the east the air moves west, cell n-1 first.
-    let at = |q: usize| if easterly { n - 1 - q } else { q };
-    let land = |q: usize| if liquid[at(q)] { 0.0 } else { 1.0 };
-    let mut x = 0.0;
-    for q in 0..n {
-        x = land(q) + (x - land(q)) * a;
-    }
-    let an = m::pow(a, n as f64);
-    let mut c = if an < 1.0 {
-        x / (1.0 - an)
-    } else {
-        (0..n).map(land).sum::<f64>() / n as f64
-    };
-    c = c.clamp(0.0, 1.0);
-    for q in 0..n {
-        c = land(q) + (c - land(q)) * a;
-        out[at(q)] = c;
-    }
-    out
-}
-
 /// PQ19c: a cell's regional slope on the layers' grid, from central
 /// differences of its neighbours' heights (a sea's surface counts as flat
 /// at its cell's own height): the slope's sine and the unit vector
@@ -1132,37 +1093,24 @@ pub fn layers(
             }
         }
     }
-    // PQ15: how much of each cell's air has come over land. Air carried by
-    // the band's prevailing 10 m wind takes on the ground beneath it over
-    // L = |u| τ (block `sse.surface.air_mass_reach`): crossing a cell of
-    // ground x wide moves the share a fraction 1 − e^(−x/L) of the way to that
-    // ground (1 land, 0 sea), the Lagrangian weighting of McKinnon et al.
-    // 2013. Round the band the march closes on itself, so it starts from its
-    // own periodic value.
+    // PQ15, SE1: how much of each cell's air has come over land. The band's prevailing 10 m wind carries it and
+    // storms stir it every way, until the ground beneath remakes it (`air_mass`; McKinnon et al. 2013).
     let kc = &inp.climate.climate;
     let mut air_land = vec![];
     if any_liquid && solid && kc.land.len() == kc.lat_deg.len() && !kc.land.is_empty() {
-        air_land = vec![0u8; nlat * nlon];
-        for i in 0..nlat {
-            let la = -90.0 + (i as f64 + 0.5) * step;
-            let u = match kc.wind10_at(la) {
-                (0.0, _) => kc.wind_at(la),
-                (u, _) => u,
-            };
-            let reach = sse_physics::run("sse.surface.air_mass_reach", &[u])
-                .map(|o| o[0])
-                .unwrap_or(0.0);
-            let cell_m = (step.to_radians() * rk * 1000.0 * m::cos(la.to_radians())).max(1.0);
-            let row = air_land_row(
-                &liq[i * nlon..(i + 1) * nlon],
-                cell_m,
-                reach,
-                cl.easterly(la.to_radians()),
-            );
-            for (j, c) in row.iter().enumerate() {
-                air_land[i * nlon + j] = m::round(c.clamp(0.0, 1.0) * 255.0) as u8;
-            }
-        }
+        let ground: Vec<f64> = liq.iter().map(|x| if *x { 0.0 } else { 1.0 }).collect();
+        let stir = sse_climate::ebm::air_stirring(&s.climate, &kc.conditions);
+        let reach: Vec<(f64, f64)> = (0..nlat)
+            .map(|i| {
+                let (east, _) = kc.wind10_at(-90.0 + (i as f64 + 0.5) * step);
+                sse_physics::run("sse.surface.air_mass_reach", &[east, stir])
+                    .map_or((0.0, 0.0), |v| (v[0], v[1]))
+            })
+            .collect();
+        air_land = crate::air_mass::land_air(step.to_radians() * rk * 1000.0, &reach, &ground)
+            .iter()
+            .map(|c| m::round(c.clamp(0.0, 1.0) * 255.0) as u8)
+            .collect();
         // EW1: each row's mean over its land, the band land column's own
         // share, against which a place's departure is scaled.
         cl.air_land_mean = (0..nlat)

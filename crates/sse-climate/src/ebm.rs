@@ -532,50 +532,89 @@ pub fn column_capacities(cs: &ClimateSettings, c: &Conditions) -> (f64, f64) {
     (land, sea)
 }
 
-/// W7c: the coupling between a band's land and sea columns, W m⁻² K⁻¹ per
-/// square metre of band, by the model's own diffusion D across the band's
-/// coasts. Blocks of land and sea alternate, n coasts round the band; heat
-/// crosses each coast down a gradient that reaches into each side by the
-/// lesser of half the block's width and the depth a seasonal anomaly
-/// diffuses before it is damped, ℓ = R √(D / |B + iωC|). Per square metre
-/// of band, ν = n D R² / (L r) with L = 2πR cos φ and r = ℓ_land + ℓ_sea.
-pub fn land_sea_coupling(cs: &ClimateSettings, c: &Conditions, wind: &[f64]) -> Vec<f64> {
+/// A block's first output, nothing where it has no answer.
+fn one(id: &str, x: &[f64]) -> f64 {
+    sse_physics::run(id, x).map_or(0.0, |v| v[0])
+}
+
+/// How readily storms stir a world's air sideways, m²/s: the balance's own heat transport over the heat a column of
+/// air holds (block `sse.climate.air_stirring`).
+pub fn air_stirring(cs: &ClimateSettings, c: &Conditions) -> f64 {
+    let (d, _) = coefficients(cs, c);
+    let air = crate::air_heat::air_cp(cs, c, c.t_surface_k) * c.column_kg_m2().max(0.0);
+    one("sse.climate.air_stirring", &[d, c.radius_m, air])
+}
+
+/// How far air is carried past a coast before the ground remakes it, m, east and west, in a wind of `east_m_s`
+/// (block `sse.surface.air_mass_reach`).
+pub fn air_reach(stir_m2_s: f64, east_m_s: f64) -> (f64, f64) {
+    sse_physics::run("sse.surface.air_mass_reach", &[east_m_s, stir_m2_s])
+        .map_or((0.0, 0.0), |v| (v[0], v[1]))
+}
+
+/// SE1: heat each band's land takes from its sea, W m⁻² K⁻¹ per square metre of land. Land and sea alternate round a
+/// band, `coasts_by_lat` coasts in all. The band's prevailing wind and its storms carry the sea's air over the land
+/// until the ground remakes it (blocks `sse.climate.sea_air_inland`, `sse.climate.land_sea_coupling`).
+pub fn land_sea_coupling(cs: &ClimateSettings, c: &Conditions) -> Vec<f64> {
     let lat = lats(cs);
     let n = lat.len();
-    let (d, b) = coefficients(cs, c);
     let f = band_land(cs, c);
     let coasts = resample(&c.coasts_by_lat, n, f64::INFINITY)
         .unwrap_or_else(|| vec![cs.land_sea.coasts_per_band; n]);
-    let (cap_l, cap_s) = column_capacities(cs, c);
-    let omega = 2.0 * m::PI / year_s(c);
-    let reach = |cap: f64| {
-        let damp = m::sqrt(b * b + omega * cap * omega * cap);
-        c.radius_m * m::sqrt(d / damp.max(1e-12))
-    };
-    let (rl, rs) = (reach(cap_l), reach(cap_s));
-    let cp_air = crate::air_heat::air_cp(cs, c, c.t_surface_k);
-    let air = cp_air * c.column_kg_m2().max(0.0);
-    let rho = c.pressure_bar * 1.0e5 * c.mean_molar_kg / (R_GAS * c.t_surface_k.max(1.0));
-    let lam = rho * cp_air * cs.moisture.exchange_m_s + b;
+    let stir = air_stirring(cs, c);
+    let circ = crate::circulation::circulation(cs, c);
+    let cp = crate::air_heat::air_cp(cs, c, c.t_surface_k);
+    let rho = crate::saltation::air_density_of(c, c.t_surface_k);
+    let (_, b) = coefficients(cs, c);
     (0..n)
         .map(|j| {
-            let k = coasts[j].max(1e-6);
-            let len = 2.0 * m::PI * c.radius_m * m::cos(rad(lat[j])).max(1e-6);
-            let r = rl.min(f[j] * len / k) + rs.min((1.0 - f[j]) * len / k);
-            let nu = k * d * c.radius_m * c.radius_m / (len * r.max(1.0));
-            // The mean zonal wind carries each block's air over the next: a
-            // column of heat capacity C_air at speed u crosses a windward coast
-            // and relaxes to the new ground over u τ, τ = C_air / λ with λ the
-            // ground-air exchange ρ c_p C|U| plus B.
-            let u = wind[j].abs() * cs.land_sea.column_wind_ratio / cs.surface_wind_share.max(1e-6);
-            let tau = air / lam.max(1e-12);
-            let reach_air = (u * tau).max(1.0);
-            let windward = 0.5 * k;
-            let short = (f[j] * len / k).min((1.0 - f[j]) * len / k);
-            let adv = windward * air * u * (1.0 - m::exp(-short / reach_air)) / len;
-            (nu + adv).min(cs.land_sea.max_coupling_w_m2_k)
+            if f[j] <= 0.0 || f[j] >= 1.0 {
+                return 0.0;
+            }
+            // A pair of coasts bounds one stretch of land and one of sea.
+            let round = 2.0 * m::PI * c.radius_m * m::cos(rad(lat[j])).max(1e-6);
+            let pair = 2.0 * round / coasts[j].max(1e-6);
+            let (east, west) = air_reach(stir, circ.prevailing_wind(lat[j]));
+            let share = one(
+                "sse.climate.sea_air_inland",
+                &[east, west, f[j] * pair, (1.0 - f[j]) * pair],
+            );
+            let exchange = cs.moisture.exchange_m_s;
+            one(
+                "sse.climate.land_sea_coupling",
+                &[rho, cp, exchange, b, share],
+            )
         })
         .collect()
+}
+
+/// SE1: how a sea's yearly heat store falls as ice covers it.
+struct Frozen {
+    law: Option<sse_physics::Law>,
+    open: f64,
+    solid: f64,
+    freeze_k: Option<f64>,
+}
+
+impl Frozen {
+    fn new(cs: &ClimateSettings, c: &Conditions) -> Frozen {
+        let (solid, open) = column_capacities(cs, c);
+        Frozen {
+            law: sse_physics::law("sse.climate.frozen_sea_capacity").ok(),
+            open,
+            solid,
+            freeze_k: sea_freezing(cs, c).map(|f| f.t_k),
+        }
+    }
+
+    /// The heat a sea whose surface is at `t` stores, J m⁻² K⁻¹ (block `sse.climate.frozen_sea_capacity`).
+    fn capacity(&self, cs: &ClimateSettings, t: f64) -> f64 {
+        let ice = sea_ice_share(cs, self.freeze_k, t);
+        self.law
+            .as_ref()
+            .and_then(|l| l.run1(&[self.open, self.solid, ice]).ok())
+            .unwrap_or(self.open)
+    }
 }
 
 /// The seasonal cycle with land and sea in each band (W7c part 1): as
@@ -597,8 +636,9 @@ fn cycle_two(cs: &ClimateSettings, c: &Conditions) -> Vec<Season> {
     let q_year: Vec<f64> = (0..n)
         .map(|j| qs.iter().map(|q| q[j]).sum::<f64>() / steps as f64)
         .collect();
-    let (t0, a0) = steady(cs, c, &q_year);
-    let nu = land_sea_coupling(cs, c, &diagnose(cs, c, &q_year, &t0, &a0).wind_m_s);
+    let (t0, _) = steady(cs, c, &q_year);
+    let hold = land_sea_coupling(cs, c);
+    let frozen = Frozen::new(cs, c);
     let (mut tl, mut ts) = (t0.clone(), t0.clone());
     // OC1: the sea's own currents, stepped explicitly from the last step's
     // sea (their time scale is months against a step of days).
@@ -608,9 +648,9 @@ fn cycle_two(cs: &ClimateSettings, c: &Conditions) -> Vec<Season> {
     let t_bar = c.t_surface_k;
     let (cap_l, cap_s) = column_capacities(cs, c);
     let dt = year_s(c) / steps as f64;
-    let (kl, ks) = (cap_l / dt, cap_s / dt);
+    let kl = cap_l / dt;
     let b = g.b;
-    // The block rows, fixed over the year: [land; sea] × [T_land, T_sea].
+    // The block rows but for the sea's own store, which its ice changes: [land; sea] × [T_land, T_sea].
     let mut di = vec![[[0.0; 2]; 2]; n];
     let mut lo = vec![[[0.0; 2]; 2]; n];
     let mut up = vec![[[0.0; 2]; 2]; n];
@@ -621,15 +661,15 @@ fn cycle_two(cs: &ClimateSettings, c: &Conditions) -> Vec<Season> {
         if fj <= 0.0 {
             di[j][0] = [1.0, -1.0];
             rows[0] = false;
-            di[j][1] = [0.0, ks + b + s];
+            di[j][1] = [0.0, b + s];
         } else if fj >= 1.0 {
             di[j][1] = [-1.0, 1.0];
             rows[1] = false;
             di[j][0] = [kl + b + s, 0.0];
         } else {
-            let (nl, nsea) = (nu[j] / fj, nu[j] / (1.0 - fj));
+            let (nl, nsea) = (hold[j], hold[j] * fj / (1.0 - fj));
             di[j][0] = [kl + b + s * fj + nl, s * (1.0 - fj) - nl];
-            di[j][1] = [s * fj - nsea, ks + b + s * (1.0 - fj) + nsea];
+            di[j][1] = [s * fj - nsea, b + s * (1.0 - fj) + nsea];
         }
         for (r, on) in rows.iter().enumerate() {
             if !on {
@@ -697,7 +737,7 @@ fn cycle_two(cs: &ClimateSettings, c: &Conditions) -> Vec<Season> {
                 year_skin[j] = year_skin[j].min(ts[j]);
                 year_mean[j] += ts[j] / steps as f64;
             }
-            let heat = gyres.as_ref().map(|g| g.heat_w(&tw));
+            let heat = gyres.as_ref().map(|g| g.heat_over(&tw, cap_s, dt));
             let src = match (&gyres, &heat) {
                 (Some(g), Some(h)) => g.sources(h),
                 _ => vec![0.0; n],
@@ -707,10 +747,11 @@ fn cycle_two(cs: &ClimateSettings, c: &Conditions) -> Vec<Season> {
             let abs: Vec<f64> = q.iter().zip(&asea).map(|(a, x)| a * (1.0 - x)).collect();
             let ab = band(&abl, &abs);
             year_abs += weighted_mean(&g.w, &ab);
+            let ks: Vec<f64> = ts.iter().map(|t| frozen.capacity(cs, *t) / dt).collect();
             let r: Vec<[f64; 2]> = (0..n)
                 .map(|j| {
                     let rl = kl * tl[j] + abl[j] + c.internal_flux_w_m2 - a_olr;
-                    let rs = ks * ts[j] + abs[j] + c.internal_flux_w_m2 - a_olr + src[j];
+                    let rs = ks[j] * ts[j] + abs[j] + c.internal_flux_w_m2 - a_olr + src[j];
                     if f[j] <= 0.0 {
                         [0.0, rs]
                     } else if f[j] >= 1.0 {
@@ -720,6 +761,10 @@ fn cycle_two(cs: &ClimateSettings, c: &Conditions) -> Vec<Season> {
                     }
                 })
                 .collect();
+            let mut di = di.clone();
+            for j in 0..n {
+                di[j][1][1] += if f[j] < 1.0 { ks[j] } else { 0.0 };
+            }
             let x = block_thomas(&lo, &di, &up, &r);
             for j in 0..n {
                 tl[j] = x[j][0];
@@ -763,7 +808,7 @@ fn cycle_two(cs: &ClimateSettings, c: &Conditions) -> Vec<Season> {
             s.t_sea_k = sea;
             s.ocean_w = heat;
             s.current_k = cont;
-            s.land_coupling_w_m2_k = nu.clone();
+            s.land_coupling_w_m2_k = hold.iter().zip(&f).map(|(k, f)| k * f).collect();
             s.land_swing_w_m2_k = 2.0 * m::PI / year_s(c) * cap_l;
             s
         })
@@ -914,7 +959,9 @@ pub fn cycle(cs: &ClimateSettings, c: &Conditions) -> Vec<Season> {
     let t_bar = c.t_surface_k;
     let cap = heat_capacity(cs, c);
     let dt = year_s(c) / steps as f64;
-    let k = cap / dt;
+    // SE1: a world that is sea from pole to pole stores less where that sea is under ice.
+    let all_sea = c.solid_surface && liquid(cs, c).is_some() && c.ocean_fraction >= 1.0;
+    let frozen = all_sea.then(|| Frozen::new(cs, c));
     // The level from the steady start, then from each year's own mean
     // absorbed light and temperature pattern.
     let mut em = Emission::new(cs, c, &g);
@@ -945,6 +992,7 @@ pub fn cycle(cs: &ClimateSettings, c: &Conditions) -> Vec<Season> {
             year_abs += weighted_mean(&g.w, &absorbed);
             for j in 0..n {
                 let (b, a) = em.line(t[j]);
+                let k = frozen.as_ref().map_or(cap, |f| f.capacity(cs, t[j])) / dt;
                 di[j] = k + b + g.lo[j] + g.up[j];
                 r[j] = k * t[j] + absorbed[j] + c.internal_flux_w_m2 - a;
             }
