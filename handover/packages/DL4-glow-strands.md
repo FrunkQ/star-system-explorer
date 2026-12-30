@@ -59,3 +59,16 @@ On main 5f9c01f13, macOS, with DL1 and DL3 to DL8 together (DL2 was dropped: mai
 - Every shipped walk passes but jungle-drop, which stops at its step "land" on plain main too.
 - By itself on that main, this change compiles; its own full run is CI's.
 - In the app itself, on main a24166939 and the M1's graphics card (WebGPU), a moon seen in True: all eight parts of the glow came the new way. From the first ask to the last took 2.8 s, against 12.9 s on main. Against main's picture, 2% of the view's pixels differ, each by one level in 255. The browser test in-space passes with True on.
+
+## Joined to main, 30 Dec 2026
+One conflict, two `use` lines in `crates/sse-sky/src/glow.rs`: both are kept.
+
+Timed on Alex's PC (Chrome 159, optimised WASM kernel, universe `g3`, nside 16, eight parts), on both of its graphics chips. This answers "Not checked" for these two:
+
+| One map | Kernel, whole | Kernel, strands apart | Shader, RTX 4070 laptop | Shader, built-in Radeon 890M |
+|---|---|---|---|---|
+| the Sun's place | 16.2 s | 2.6 s | 0.16 to 0.34 s | 0.19 to 0.36 s |
+| above the disc | 39.4 s | 2.0 s | 0.16 to 0.29 s | 0.19 to 0.29 s |
+| the rim | 34.9 s | 2.0 s | 0.14 to 0.29 s | 0.19 to 0.29 s |
+
+No draw was dropped, on WebGPU or WebGL2. The worst pixel is 0.0015 magnitude off the kernel's own map (the rim, a little over the 0.001 said above); the mean is under 0.0004. The page's frames held at about 20 ms, apart from one gap of 58 to 135 ms the first time each way of drawing was used, probably while the shader was built. Phones are not measured.
