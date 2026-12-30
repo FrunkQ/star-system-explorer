@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { DescentPlan, DescentSample } from "../../ui-contract/src/index.ts";
-import { descentTrack, diamondsAhead, displayView, flashOn, flownAt, landingAlarms, landingCraft, landingFigures, pastHorizon, pathLeft, redAlert, reliefRange, SCREEN_RED, SHIP_SCREEN, tapeMarks } from "../src/index.ts";
+import { descentTrack, diamondsAhead, displayView, flashOn, flownAt, landingAlarms, landingCraft, landingFigures, legOf, pastHorizon, pathLeft, redAlert, reliefRange, SCREEN_RED, SHIP_SCREEN, tapeMarks } from "../src/index.ts";
 
 type V3 = [number, number, number];
 const R = 3e6;
@@ -24,6 +24,13 @@ function flown(over: Partial<DescentPlan["lander"]> = {}) {
   const place = (t: number): V3 => (({ x, y, z }) => [x, y, z] as V3)(flownAt(track, t));
   return { plan, tel, track, left: pathLeft(track), place, craft: landingCraft(plan, tel) };
 }
+
+test("a glide is an entry while the air heats her, then her descent, until an engine takes over", () => {
+  const tel = flight().descent.telemetry;
+  const at = (t: number) => legOf(tel, tel.find((s) => s.t_s >= t)!);
+  assert.deepEqual([at(20), at(80), at(180), at(240)], ["entry", "entry", "descent", "powered"]);
+  assert.equal(legOf([], { ...tel[0]!, heat_w_cm2: 0 }), "entry");
+});
 
 test("the diamonds stand on the path ahead, nearest first, narrowing onto the site", () => {
   const { track, left, place } = flown();

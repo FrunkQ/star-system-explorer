@@ -525,7 +525,7 @@ function padMarking(x: number, R: number, y: number, z: number, system: SystemKi
     // From the middle round and back, so that its face is a fan whatever its edge does.
     const outline: [number, number][] = [[0, 0], ...edge, edge[0]!];
     const top = x + (over ? PAINT_UP : 0) + SKIN * (over ? j - 1 : j + 1);
-    out.push({ ...own, shape: "body", x0: x, x1: top, r0: reach * R, r1: reach * R, y, z, sides: n, prism: { foot: outline, head: outline }, tone: "dark", hue });
+    out.push({ ...own, shape: "body", x0: x, x1: top, r0: reach * R, r1: reach * R, y, z, sides: n, prism: { foot: outline, head: outline }, tone: "dark", hue, soot_m: R });
   });
   return out;
 }

@@ -394,6 +394,16 @@ export function telemetryAt(tel: readonly DescentSample[], t_s: number): Descent
   };
 }
 
+/** The part of the way down a flight is in, in a word. The kernel calls all of it "entry" until an engine or a parachute
+ * takes over; once the air no longer heats her, a craft still gliding is on her descent. */
+export function legOf(tel: readonly DescentSample[], now: DescentSample): string {
+  if (now.phase !== "entry") return now.phase;
+  const hottest = tel.reduce((a, b) => (b.heat_w_cm2 > a.heat_w_cm2 ? b : a), tel[0] ?? now);
+  return now.t_s > hottest.t_s && now.heat_w_cm2 < COOL * hottest.heat_w_cm2 ? "descent" : now.phase;
+}
+/** Heating under this share of the flight's most is no entry any more: a word on a screen, authored. */
+const COOL = 0.01;
+
 const norm = (v: V3): V3 => {
   const l = Math.hypot(v[0], v[1], v[2]) || 1;
   return [v[0] / l, v[1] / l, v[2] / l];
