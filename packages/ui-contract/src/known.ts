@@ -35,8 +35,8 @@ export interface KnownAudience {
   exceptions: KnownException[];
   /** The fields this audience's view does not show at the thing's rung, exceptions included (drawn in pencil). */
   withheld?: string[];
-  /** Cover stories (SV5): a fact told in place of the true one. Empty until then. */
-  cover: { field: string; told: string }[];
+  /** Cover stories (SV5): a fact told in place of the true one, in force now. */
+  cover: { field: string; told: string; value?: unknown; set_for?: string; until?: string }[];
   /** The news reaches this audience only from this campaign time (seconds), when set. */
   from_s?: number;
 }
@@ -56,6 +56,8 @@ export interface KnownChange {
   audience: string;
   landmark: Landmark | null;
   field?: string;
+  /** "Told instead" (SV5): what this fact is told as from now on, until it is next set or, with `until`, until they know of that thing. */
+  told?: { value: unknown; until?: string };
   scope: KnownScope;
 }
 

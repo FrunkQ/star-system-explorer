@@ -580,7 +580,7 @@ crates/sse-cosmos/src/rings.rs plumbing 1 grew 2026-12-28: an implicit step of d
 crates/sse-cosmos/src/scenario.rs plumbing 1 grew 2026-12-28: reads a table once
 crates/sse-cosmos/src/sky.rs plumbing 1 grew 2026-12-27: turns a place back by a speed over a radius times a time; the laws are blocks
 crates/sse-cosmos/src/star_tree.rs plumbing 3 grew 2026-12-28: a sum over the ages
-crates/sse-cosmos/src/stars.rs plumbing 9 grew 2026-12-28: how far and how long since the frame in force began, and the kept rows of a star an engine draws down; a column by each layer's share; the laws are blocks
+crates/sse-cosmos/src/stars.rs plumbing 10 grew 2026-12-30: what a structure's own flow says it keeps and lets out, laid over its star's light, its warmth carried to a brighter or fainter date by the fourth root (fudge MG1-far-warmth-carried); how far and how long since the frame in force began, and the kept rows of a star an engine draws down; a column by each layer's share; the laws are blocks
 crates/sse-cosmos/src/strands.rs plumbing 8
 crates/sse-cosmos/src/supply.rs plumbing 14 grew 2026-12-28: marches the feeding laws along the grid, cuts the way in even steps, and reads the grid both ways; the laws are blocks
 crates/sse-cosmos/src/tail_dwarfs.rs plumbing 8
@@ -611,6 +611,7 @@ crates/sse-kernel/src/living.rs plumbing 1
 crates/sse-kernel/src/nav.rs plumbing 1 grew 2026-12-28: MG1, a world's turn timed by counting turns of its own drawn axes between two dates
 crates/sse-kernel/src/orbits.rs plumbing 1 grew 2026-12-27: the direction of a place on an ellipse, read off its two axes (geometry)
 crates/sse-kernel/src/sightings.rs plumbing 2 grew 2026-12-27: VS3, a star's direction and motion turned from the catalogue's axes to the sky's, and from those to the galaxy's
+crates/sse-kernel/src/slot.rs plumbing 1 grew 2026-12-30: SV8, a slot star pinned again from what an audience is told: the date its age was counted back from
 crates/sse-kernel/src/star_engines.rs plumbing 2 grew 2026-12-28: what a kept course left of a star over what it had, and the course and path said in a screen's units; the laws are blocks
 crates/sse-kernel/src/survey.rs plumbing 1
 crates/sse-life/src/cover.rs plumbing 1 grew 2026-12-30: MG16, grams of carbon a year told in kilograms a second for the flow built.farm

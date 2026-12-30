@@ -54,7 +54,7 @@ type Row<'a> = (&'a Address, &'a BTreeMap<String, Value>);
 
 /// A system's own stars: the primary first (the star with no host, the
 /// heaviest if several), then its companions.
-fn stars_of<'a>(state: &'a State, system: &Address) -> Vec<Row<'a>> {
+pub(crate) fn stars_of<'a>(state: &'a State, system: &Address) -> Vec<Row<'a>> {
     let mut stars: Vec<Row> = state
         .facts
         .iter()
@@ -242,6 +242,43 @@ pub(crate) fn pin_facts(
     let mut t = crate::levels::star_thing(&star.address, sse_resolve::How::Pinned, f);
     t.kept_by = vec![sse_resolve::Keep::Pin];
     t.to_facts()
+}
+
+/// The facts of a system's own that its slot's star is laid over from.
+pub(crate) const READS: [&str; 7] = [
+    "body.mass",
+    "orbit.eccentricity",
+    "orbit.host",
+    "orbit.semi_major_axis",
+    "star.effective_temperature",
+    "star.metallicity_z",
+    "system.age",
+];
+
+/// SV8: the pin of a slot's star as an audience may have it, laid over again
+/// from only what `seen` holds of its system: the drawn star, in the place
+/// the campaign gives it. None where the pin doesn't say what was drawn.
+// plumbing: the date the ages were counted back from, out of one that is known
+pub(crate) fn pin_as_told(
+    main: &State,
+    star: &Address,
+    system: &Address,
+    seen: &State,
+) -> Option<BTreeMap<String, Value>> {
+    let text = |f: &str| match main.get(star, f) {
+        Some(Value::Text(t)) => sse_core::json::from_text::<StarSystem>(t).ok(),
+        _ => None,
+    };
+    let (kept, drawn) = (text(STAR_DESCRIPTION)?, text(DRAWN)?);
+    let a = authored(seen, system);
+    let now = kept.birth_gyr + authored(main, system).wanted.age_gyr.unwrap_or(0.0);
+    let (mut s, _) = lay_over(&drawn, &a, now);
+    s.orbit = kept.orbit;
+    let mut f = crate::levels::star_facts(&s);
+    f.insert(SLOT_OF.to_string(), Value::Text(system.to_string()));
+    let mut t = crate::levels::star_thing(star, sse_resolve::How::Pinned, f);
+    t.kept_by = vec![sse_resolve::Keep::Pin];
+    Some(t.to_facts())
 }
 
 /// The facts that release a slot star back to the fill.

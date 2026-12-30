@@ -218,12 +218,13 @@ pub fn builtins() -> Vec<Kind> {
         ),
         builtin(
             "set_known",
-            "set what an audience knows of a thing (gm_only, heard_of, known), or of one field on it; scope this, children or a list; one undo",
+            "set what an audience knows of a thing (gm_only, heard_of, known), or of one field on it, or what they are told in its place; scope this, children or a list; one undo",
             vec![
                 field("address", Address, true),
                 field("audience", Text, true),
                 field("landmark", Any, true),
                 field("field", Text, false),
+                field("told", Any, false),
                 field("scope", Any, false),
                 field("from_yr", Number, false),
                 field("at_yr", Number, true),
@@ -592,6 +593,10 @@ impl IntentRegistry {
                 let l = &o["landmark"];
                 if !(l.is_null() || matches!(l.as_str(), Some("gm_only" | "heard_of" | "known"))) {
                     return Err("landmark must be gm_only, heard_of, known or null".into());
+                }
+                let told = &o["told"];
+                if !told.is_null() && (told["value"].is_null() || !o["field"].is_string()) {
+                    return Err("what they are told instead needs a field and a value".into());
                 }
                 let sc = o.get("scope").unwrap_or(&J::Null);
                 let ok = sc.is_null()
@@ -1082,7 +1087,7 @@ pub fn to_request(intent: &J, by: &str, at_s: i64) -> Option<J> {
                 "op": "set_known", "address": o["address"], "audience": o["audience"],
                 "landmark": o["landmark"], "at_s": exact()
             });
-            for k in ["field", "scope"] {
+            for k in ["field", "told", "scope"] {
                 if let Some(v) = o.get(k).filter(|v| !v.is_null()) {
                     r[k] = v.clone();
                 }

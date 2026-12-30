@@ -18,11 +18,11 @@ pub mod scenario;
 pub mod scene;
 pub mod view;
 
-pub use known::{set_known, undo_known, KnownChange, Landmark, Landmarks, GM_ONLY_VIEW};
+pub use known::{set_known, undo_known, Cover, KnownChange, Landmark, Landmarks, GM_ONLY_VIEW};
 pub use pack::ObserveSetup;
 pub use scene::{
-    build_scene, build_scene_through, diff, Scene, SceneDelta, SceneFact, SceneInput, SceneNote,
-    SceneSubject,
+    build_scene, build_scene_through, diff, told_instead, Scene, SceneDelta, SceneFact, SceneInput,
+    SceneNote, SceneSubject,
 };
 pub use view::{
     effective_view, effective_view_tagged, grant, no_tags, players_field, scan_toggle, withheld,

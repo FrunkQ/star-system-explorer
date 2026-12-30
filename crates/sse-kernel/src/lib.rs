@@ -10,6 +10,9 @@ mod adopt;
 mod adopt_bary_tests;
 #[cfg(test)]
 mod adopt_v3_record_tests;
+mod afar;
+#[cfg(test)]
+mod afar_tests;
 #[cfg(test)]
 mod aged_pairs_tests;
 mod ascent;

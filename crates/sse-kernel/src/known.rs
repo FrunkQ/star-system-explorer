@@ -8,7 +8,7 @@ use crate::protocol::Response;
 use crate::{err, latest_hash, Kernel};
 use sse_chronicle::{Publisher, UniverseTime};
 use sse_core::{Address, ContentHash};
-use sse_observe::known::{exceptions, KnownChange, Landmark};
+use sse_observe::known::{covers, exceptions, KnownChange, Landmark};
 use sse_observe::scene::{Scene, GM};
 use sse_observe::EVERYONE;
 use std::collections::{BTreeMap, BTreeSet};
@@ -244,6 +244,7 @@ impl Kernel {
                 (Some(_), None) => Landmark::HeardOf,
             };
             let ex = exceptions(&state, &a, &aud);
+            let covers = covers(&state, &a, &aud);
             let landmark = match field {
                 None => thing,
                 Some(f) => match (ex.get(f), sub) {
@@ -270,6 +271,29 @@ impl Kernel {
                 })
                 .map(|e| e.body.activated_at.s)
                 .min();
+            // A cover that waits on a thing they have since heard of is over.
+            let mut cover = Vec::new();
+            for (f, (set_for, c)) in covers {
+                if let Some(t) = &c.until {
+                    if self.in_scene(&aud, t, at_s)? {
+                        continue;
+                    }
+                }
+                let told = match &c.told {
+                    sse_core::cbor::Value::Text(t) => t.clone(),
+                    v => serde_json::to_string(v).expect("facts are plain data"),
+                };
+                let mut row = serde_json::json!({
+                    "field": f,
+                    "told": told,
+                    "value": c.told,
+                    "set_for": set_for,
+                });
+                if let Some(t) = &c.until {
+                    row["until"] = t.to_string().into();
+                }
+                cover.push(row);
+            }
             let mut row = serde_json::json!({
                 "audience": aud,
                 "label": label,
@@ -278,7 +302,7 @@ impl Kernel {
                 "landmark": landmark.id(),
                 "top": rung == marks.known,
                 "exceptions": ex.iter().map(|(f, l)| serde_json::json!({"field": f, "landmark": l.id()})).collect::<Vec<_>>(),
-                "cover": [],
+                "cover": cover,
                 "withheld": withheld,
             });
             if let Some(p) = pending {
@@ -303,6 +327,7 @@ impl Kernel {
             landmark,
             field,
             scope,
+            told,
             from_s,
             at_s,
         }: args::SetKnown,
@@ -336,6 +361,26 @@ impl Kernel {
                 ));
             }
         }
+        let told = match told {
+            None => None,
+            Some(_) if field.is_none() => {
+                return Err(bad(
+                    "bad_field",
+                    "what they are told instead needs the field it is told for",
+                ))
+            }
+            Some(t) => {
+                let value = crate::json_to_value(&t.value).map_err(|e| bad("bad_told", e))?;
+                if value == sse_core::cbor::Value::Null {
+                    return Err(bad("bad_told", "say what they are told"));
+                }
+                let until = match &t.until {
+                    Some(u) => Some(self.known_address(u)?),
+                    None => None,
+                };
+                Some(sse_observe::Cover { told: value, until })
+            }
+        };
         let a = self.known_address(address)?;
         let mut targets = vec![a.clone()];
         match scope {
@@ -396,6 +441,7 @@ impl Kernel {
                 address,
                 field: field.map(str::to_string),
                 to,
+                told: told.clone(),
             })
             .collect();
         let marks = setup.landmarks();

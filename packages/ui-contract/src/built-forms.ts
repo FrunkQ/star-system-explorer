@@ -1,6 +1,8 @@
 // MG1: megastructures as the kernel works them out (`built_forms`, crates/sse-nav/src/forms.rs), and how one is asked
 // for, tried and put. What is kept is a construct whose design is `{form: {type, settings}}`; every figure here is the
 // kernel's.
+import { say, sayNumber } from "./figures.ts";
+import { constant } from "./sheet.ts";
 
 /** One part in metres, where it stands about its host. */
 export type FormPart =
@@ -91,6 +93,25 @@ export interface BuiltForm {
   chains?: string[];
   /** Why it is not doing what it is for, when it is not. */
   stopped?: string;
+}
+
+/** How a star is seen from other systems, beside the star itself, when what stands round it (or what is said of it) makes them differ. */
+export interface StarAfar {
+  star: string;
+  luminosity_w: number;
+  temperature_k: number;
+  own_luminosity_w: number;
+  own_temperature_k: number;
+}
+
+/** The fact that says a star's look from afar outright, and what a cover for it is written on (kernel `afar.rs`). */
+export const SEEN_FROM_AFAR = "star.seen_from_afar";
+/** A look in words: how much light, against the Sun, and how hot. */
+export function sayLook(l: { luminosity_w: number; temperature_k: number }): string {
+  const suns = l.luminosity_w / constant("L_sun");
+  const much = Math.abs(suns - 1) < 0.005 ? "as much light as the Sun" : `${sayNumber(suns, 3)} times the Sun's light`;
+  // Under about 800 K nothing glows for the eye (the Draper point, 798 K).
+  return `${much}, ${l.temperature_k < 798 ? "all of it heat the eye can't see," : "glowing"} at ${say(l.temperature_k, "temperature").text}`;
 }
 
 /** One that stands. */

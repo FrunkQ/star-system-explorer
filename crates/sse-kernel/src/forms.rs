@@ -45,7 +45,7 @@ pub(crate) fn form_of(r: &Row) -> Option<Form> {
 
 /// The facts of what a form stands by, and of what that goes round: what its
 /// conditions may read.
-fn known(h: Host, a: &Address, facts: &Facts) -> Host {
+pub(crate) fn known(h: Host, a: &Address, facts: &Facts) -> Host {
     let me = facts.get(a);
     let parent = sse_core::body::host_of(a, me).and_then(|p| facts.get(&p));
     // What is worked out of it already stands over what was written.
@@ -74,7 +74,7 @@ fn sheet_host(name: String, r_m: f64, r: &Row, round_kg: f64, star: (f64, f64)) 
 }
 
 /// A star read as a host.
-fn star_host(a: &Address, r: &Row) -> Host {
+pub(crate) fn star_host(a: &Address, r: &Row) -> Host {
     let radius_m = num(r, "body.radius");
     let l_w = num(r, "star.luminosity");
     let l_w = if l_w > 0.0 {
@@ -549,7 +549,16 @@ impl Kernel {
             }
             _ => None,
         };
-        Ok(Response::BuiltFormsAre { forms: out, tried })
+        let u = self.universe()?;
+        let a = in_universe(&u.root, &system)?;
+        let state = u
+            .chronicle
+            .state_at(UniverseTime::seconds(at_s.unwrap_or(i64::MAX)));
+        Ok(Response::BuiltFormsAre {
+            forms: out,
+            tried,
+            afar: crate::afar::said_of(&state, &w.facts, &a),
+        })
     }
 
     pub(crate) fn warm_to(

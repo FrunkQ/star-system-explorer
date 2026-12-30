@@ -1,7 +1,7 @@
 //! Scene building: plain, serialisable data made from state after the data
 //! view's filter (H8.1). Views see only this; they never read kernel state.
 
-use crate::known::{except_field, gm_only_view, Landmark, GM_ONLY_VIEW};
+use crate::known::{covers, except_field, gm_only_view, Cover, Landmark, GM_ONLY_VIEW};
 use crate::view::{
     effective_view_tagged, Campaign, DataView, Disclosure, Precision, TagMode, Target, UnknownStyle,
 };
@@ -178,8 +178,16 @@ fn subject(inp: &SceneInput, a: &Address, v: &DataView, audience: &str) -> Optio
     };
     let mut facts = Vec::new();
     let mut real = 0;
+    let told = told_instead(inp, a, audience);
+    let say = |f: &String, c: &Cover| SceneFact {
+        field: f.clone(),
+        value: Some(c.told.clone()),
+        band: None,
+        placeholder: None,
+        marks: Vec::new(),
+    };
     for (f, val) in inp.state.facts.get(a).into_iter().flatten() {
-        if d.is_internal(f) {
+        if d.is_internal(f) || told.contains_key(f) {
             continue;
         }
         let tier = d.field_tier(f);
@@ -249,6 +257,12 @@ fn subject(inp: &SceneInput, a: &Address, v: &DataView, audience: &str) -> Optio
                 marks: Vec::new(),
             });
         }
+    }
+    // SV5: what they are told stands where the fact would, with no mark.
+    if !told.is_empty() {
+        real += told.len();
+        facts.extend(told.iter().map(|(f, c)| say(f, c)));
+        facts.sort_by(|x, y| x.field.cmp(&y.field));
     }
     // Tags: the one redaction point (TG5). A tag sits at a tier exactly as a
     // fact does: its declared tier, or this object's own override.
@@ -334,6 +348,23 @@ fn subject(inp: &SceneInput, a: &Address, v: &DataView, audience: &str) -> Optio
         notes,
         undisclosed,
     })
+}
+
+/// SV5: what `audience` is told in place of facts of `a` now, by field. The
+/// one answer to "is a cover in force": a player's scene and anything else
+/// sent to them puts these in the true values' place. None for the GM.
+pub fn told_instead(inp: &SceneInput, a: &Address, audience: &str) -> BTreeMap<String, Cover> {
+    if audience == GM {
+        return BTreeMap::new();
+    }
+    covers(inp.state, a, audience)
+        .into_iter()
+        .filter(|(f, (_, c))| {
+            let waits = c.until.as_ref().is_none_or(|u| kept_back(inp, u, audience));
+            waits && !inp.disclosure.is_internal(f)
+        })
+        .map(|(f, (_, c))| (f, c))
+        .collect()
 }
 
 /// Is `a` kept GM only from `audience`: a note about two things never names
