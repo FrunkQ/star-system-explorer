@@ -261,7 +261,9 @@ fn the_hail_mary_turns_for_one_g() {
         json!({"op": "ship_sums", "design": "fan.hail-mary.hail-mary"}),
     );
     let states = r["sums"]["states"].as_array().expect("states").clone();
-    assert_eq!(states.len(), 4);
+    assert_eq!(states.len(), 5);
+    // The last lets her sampler down on its chain: ten kilometres, as the book has it (HL1).
+    assert_eq!(states[4]["mounts"]["sampler"]["let_out_m"], 10_000.0);
     assert_eq!(states[3]["poses"]["joint"], "across");
     let g = states[3]["spin"]["decks"][0]["felt_g"].as_f64().unwrap();
     assert!((g - 1.0).abs() < 0.03, "{g}");
