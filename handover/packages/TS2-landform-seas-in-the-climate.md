@@ -1,6 +1,7 @@
 # TS2: the climate and weather count seas that are landforms
 
-31 Dec 2026. No stored answer about a world moves. `areas/physics-creator` gains the new start point in its list.
+31 Dec 2026. No stored answer about a world moves. `areas/physics-creator` gains the new start point in its list, and the
+generator epoch rises by one, for Titan and worlds like it.
 
 **Seen.** After TS1, Titan's methane seas stood level on its ground, and its climate and weather still read a world with
 no sea: no liquid, no rain, no waves, and no weather that knew it stood over a lake.
