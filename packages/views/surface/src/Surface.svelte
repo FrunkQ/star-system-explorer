@@ -35,7 +35,7 @@
   import { carriedStar, discRadiance, holdDisc, sunThrough, findShore, hotGlow, keepStar, keptStar, liveFace, readLiveStar, readPlaceAndStar, STAR_SETTLE_MS, starGiven, starKey, type LiveStar, type StarReader } from "../../../renderer/src/index.ts";
   import { cavesWithin, spotClear } from "../../../renderer/src/index.ts";
   // This world at another date of its star's life (GD2).
-  import { spanWords } from "../../../ui-contract/src/index.ts";
+  import { NO_SPEED, spanWords, speedShown } from "../../../ui-contract/src/index.ts";
   import { glowOver, granulesShow, slingRoom, shellOver, FIRE_SMOKE, hazeUnder, PLANT_FIRE_K, flamesOver, readAirThen, seaStandsAt, steamSky, withSeaAt, type AirFacts, type Flame, type ThenAir, lookOf } from "../../../renderer/src/index.ts";
   import { dateWords, growsKey, growsUnder, worldAtDate, type SceneSubject, type WorldAtDate } from "../../../ui-contract/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
@@ -54,7 +54,7 @@
   import { ClimbDisplay, groundFrame, ShipFrame } from "../../ship-display/src/index.ts";
   import BuiltNames from "./BuiltNames.svelte";
   import { filterLayers } from "../../../skins/player/src/filters.ts";
-  import { crtGlass, curvedGlass, DAY_S, FilterChain, GlassSlider, InfoPanel, oldScreens, onPhone, opensFrom, reducedMotion, WeatherCard } from "../../../chart-grammar/src/index.ts";
+  import { crtGlass, curvedGlass, DAY_S, FilterChain, GlassSlider, InfoPanel, oldScreens, SpeedMark, onPhone, opensFrom, reducedMotion, WeatherCard } from "../../../chart-grammar/src/index.ts";
   import { hearHere } from "../../../sound/src/here.ts";
   import ListenPanel from "../../../sound/src/ListenPanel.svelte";
   import { landerHull } from "../../../sound/src/lander-hull.ts";
@@ -3543,6 +3543,9 @@
   const nearTime = $derived(TIMES.find((t) => Math.min(Math.abs(localHour - t.local), 24 - Math.abs(localHour - t.local)) < 0.5)?.id ?? null);
   let flyU = $state(0);
   let playRateNow = $state(1);
+  let flySpeed = $state.raw(NO_SPEED);
+  /** How fast the film on this picture runs, as its speed mark shows it: 1 at true speed, or with no film running. */
+  const filmSpeed = $derived(phase === "flying" ? flySpeed.rate : takeoff.flying ? takeoff.speed.rate : 1);
 
   // ── The table's view of this landing (the landing run-through) ──────────────────────────────
   // The GM's screen keeps the shell's copy up to date, a few times a second at most; nothing reaches the table until
@@ -3849,6 +3852,7 @@
       flyT = t;
       const rate = playRate(clockOfFilm, flyU, flightS, pace);
       if (Math.abs(rate - playRateNow) > 0.05 * playRateNow || (rate === 0) !== (playRateNow === 0)) playRateNow = rate;
+      flySpeed = speedShown(flySpeed, rate, now / 1000, id);
       // Seen from the ground she is watched a little longer: cut at the touch, the landing had no end.
       const rests = flyU < 1 ? 0 : rested_s + watched_s;
       if (rests !== rested_s) rested_s = rests;
@@ -4747,6 +4751,7 @@
       {/if}
       </div>
       </div>
+      <div style:--speed-mark-right={(phase === "flying" ? !display : !!takeoff.now && !climbOn) && el("landing") ? "calc(min(260px, 40%) + 32px)" : undefined}><SpeedMark rate={filmSpeed} height={h} drawn={look !== "true" && shown.wire !== "vector" && !(phase === "flying" && shotOn.screen) && !climbOn} /></div>
       {#if then?.gone && subject}
         <!-- GD1: a look ahead took the world itself. -->
         <p class="gone" role="status" data-then-gone={then.gone}>{then.gone === "swallowed" ? `${starName} has swallowed ${subject.label}. There is no ground left to stand on.` : `${subject.label} has left ${starName} for the dark between the stars.`}</p>

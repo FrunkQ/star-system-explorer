@@ -186,6 +186,13 @@ export function rideAt(plan: RidePlan, t: number): RideFrame {
   return { t: tt, at_s, along: (at_s - plan.from_s) / (plan.to_s - plan.from_s), stop, moving: !stop && !done, hud, words: stop && stop.events.length ? a.words : "none", done };
 }
 
+/** How many times faster than life the date runs at ride time t: each run's own steady figure, not the easing's. 1 at a
+ * rest, and under reduced motion, where the date jumps. */
+export function rideSpeed(plan: RidePlan, t: number): number {
+  const run = plan.reduced || !rideAt(plan, t).moving ? undefined : plan.runs.find((r) => t >= r.t0 && t < r.t1);
+  return run ? (run.s1 - run.s0) / (run.t1 - run.t0) : 1;
+}
+
 /** The log's event kinds as names (the kernel's `flight_track` marks: TV2 and the logs' own events). */
 export const KIND_WORDS: Readonly<Record<string, string>> = { launch: "Launch", burn: "Burn", capture: "Capture", flyby: "Fly-by", split: "Separation", join: "Docking", entry: "Entry", landing: "Landing", stop: "Stop", turnover: "Turnover" };
 const capital = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);

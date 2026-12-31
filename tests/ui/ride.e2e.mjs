@@ -93,10 +93,13 @@ try {
   const date0 = await page.locator("[data-ruler-date]").first().innerText();
   await shot(page, "2-ride-waits");
   await page.keyboard.press("Space");
+  const rides = await page.locator("[data-ride] [data-speed-mark]").getAttribute("data-speed-mark", { timeout: 20000 });
   await page.waitForFunction(() => document.querySelector("[data-ride]")?.getAttribute("data-ride-stop") === "1", null, { timeout: 60000 });
   const at1 = Number(await ride.getAttribute("data-ride-at"));
   assert.ok(at1 > at0, `the date moved on (${at0} to ${at1})`);
   await page.waitForFunction((d) => document.querySelector("[data-ruler-date]")?.textContent !== d, date0, { timeout: 10000 });
+  assert.match(rides, /^\d.* a second$/, `it says how fast the date goes by: ${rides}`);
+  assert.equal(await page.locator("[data-ride] [data-speed-mark]").count(), 0, "and nothing at a stop");
   const caption = await page.locator("[data-ride-caption]").innerText();
   assert.match(caption, /\((recorded|estimated|authored|stated)\)/, `the event's own words and source mark: ${caption}`);
   // What it says covers none of the view's own buttons.
