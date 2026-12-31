@@ -95,10 +95,12 @@
   const groups = $derived(byKind(split.offered));
   // A vehicle only goes on a world's ground, so round a star none is offered.
   const isVehicle = (d: { kind: string }) => d.kind === "vehicle";
-  const built = $derived([
-    { words: "Ground vehicles", list: world ? designs.filter(isVehicle) : [] },
-    { words: "Built to a design", list: designs.filter((d) => !isVehicle(d)) },
-  ].filter((g) => g.list.length));
+  // Asked for on the ground they come first; from orbit, after the ships.
+  const built = $derived.by(() => {
+    const drives = { words: "Ground vehicles", list: world ? designs.filter(isVehicle) : [] };
+    const others = { words: "Built to a design", list: designs.filter((d) => !isVehicle(d)) };
+    return (start.around === "world" && start.ground ? [drives, others] : [others, drives]).filter((g) => g.list.length);
+  });
   let choice = $state<string | null>(null);
   // Several designs in one press, all of them known here (a landing pad, the base it serves and its plant).
   const sets = $derived(world ? groupsKept.filter(({ group: g }) => g.things.every((t) => designs.some((d) => d.id === t.design))) : []);

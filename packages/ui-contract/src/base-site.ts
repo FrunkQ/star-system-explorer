@@ -17,6 +17,8 @@ export interface BaseSpot {
   walkable: boolean;
   wet: boolean;
   temperature_k?: number;
+  /** The weight things have there, m/s². */
+  gravity_m_s2?: number;
   /** The habitability class there, in the pack's words. */
   outside?: string;
 }
@@ -50,7 +52,9 @@ const DAY_S = constant("day");
 export async function readBaseSpot(session: ViewSession, world: string, lat_deg: number, lon_deg: number, at_s?: bigint): Promise<BaseSpot> {
   const system = systemOfPlace(world);
   const day = Number((at_s ?? PRESENT_S) - PRESENT_S) / DAY_S;
-  const weather = system ? await readPlaceWeather(session, { system, body: world, lat: lat_deg, lon: lon_deg, day, ground: null }).catch(() => null) : null;
+  const [weather, g] = system
+    ? await Promise.all([readPlaceWeather(session, { system, body: world, lat: lat_deg, lon: lon_deg, day, ground: null }).catch(() => null), session.bodyResult?.(system, world, "gravity_m_s2").catch(() => null)])
+    : [null, null];
   const w = weather?.ok ? weather.weather : null;
   const bare_k = bareGroundK(w);
   return {
@@ -63,6 +67,7 @@ export async function readBaseSpot(session: ViewSession, world: string, lat_deg:
     walkable: !!w?.outside && w.outside.steps_from_easiest <= 1,
     wet: (w?.year ?? []).some((m) => m.falling_mm_day > 1) || (w?.now.falling_mm_day ?? 0) > 1,
     ...(w ? { temperature_k: bare_k ?? w.now.temperature_k } : {}),
+    ...(typeof g === "number" ? { gravity_m_s2: g } : {}),
     ...(w?.outside?.name ? { outside: w.outside.name } : {}),
   };
 }

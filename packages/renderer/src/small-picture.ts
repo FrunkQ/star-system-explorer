@@ -1,13 +1,13 @@
 // A small still picture of built models, drawn without the graphics card (BM1): the base maker shows each roll as it is
 // laid out, beside whatever the card is busy with. One sun, one fill, a depth buffer; the ground a plain colour with its
 // roads. The models are ground-built.ts's, so what is shown is what will stand there.
-import type { BuiltModel } from "./ground-built.ts";
+import { wheelStand, type BuiltModel, type BuiltStand } from "./ground-built.ts";
 import type { BuiltWay } from "./ship-build.ts";
 import { WAY_HALF_M } from "./ground-tracks.ts";
 
 export interface SmallScene {
   /** Each model, its middle's place east and north, m. `space`: it floats, its long axis level. */
-  models: { model: Pick<BuiltModel, "positions" | "normals" | "colours" | "indices" | "bounds">; east_m: number; north_m: number }[];
+  models: { model: Pick<BuiltModel, "positions" | "normals" | "colours" | "indices" | "bounds" | "wheels" | "formed">; east_m: number; north_m: number; /** One on wheels stands on them, its nose this way, degrees clockwise from north. */ faces_deg?: number }[];
   ways?: readonly BuiltWay[];
   space?: boolean;
   /** Linear colours, 0 to 1. */
@@ -30,14 +30,18 @@ export function smallPicture(s: SmallScene, wide: number, high: number, turn_deg
   const B = [Math.sin(a) * Math.cos(t), -Math.cos(a) * Math.cos(t), Math.sin(t)];
   const U = [B[1]! * R[2]! - B[2]! * R[1]!, B[2]! * R[0]! - B[0]! * R[2]!, B[0]! * R[1]! - B[1]! * R[0]!];
   // The build's x is up on the ground, its y east and z north; afloat it lies along the east.
-  const put = (m: SmallScene["models"][number], x: number, y: number, z: number): [number, number, number] => (s.space ? [x + m.east_m, y + m.north_m, z] : [y + m.east_m, z + m.north_m, x - m.model.bounds[0][0]]);
+  const stands = new Map(s.models.flatMap((m): [SmallScene["models"][number], BuiltStand][] => (m.model.wheels && m.faces_deg !== undefined ? [[m, wheelStand(m.model.wheels, [m.east_m, m.north_m, 0], (m.faces_deg * Math.PI) / 180, [0, 0])]] : [])));
+  const turned = (b: BuiltStand, x: number, y: number, z: number, from: readonly number[]) => [0, 1, 2].map((k) => from[k]! + b.axes[0][k]! * x + b.axes[1][k]! * y + b.axes[2][k]! * z) as [number, number, number];
+  const put = (m: SmallScene["models"][number], x: number, y: number, z: number): [number, number, number] => (stands.has(m) ? turned(stands.get(m)!, x, y, z, stands.get(m)!.origin) : s.space ? [x + m.east_m, y + m.north_m, z] : [y + m.east_m, z + m.north_m, x - m.model.bounds[0][0]]);
   const on = (p: readonly number[]) => [p[0]! * R[0]! + p[1]! * R[1]! + p[2]! * R[2]!, p[0]! * U[0]! + p[1]! * U[1]! + p[2]! * U[2]!, p[0]! * B[0]! + p[1]! * B[1]! + p[2]! * B[2]!] as const;
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
-  const flat = s.models.map((m) => {
-    const n = m.model.positions.length / 3;
+  // Its mesh, and its parts drawn to a form of their own.
+  const meshes = s.models.flatMap((m) => [m.model, ...(m.model.formed ?? [])].map((g) => ({ m, g, indices: "indices" in g ? g.indices : null })));
+  const flat = meshes.map(({ m, g }) => {
+    const n = g.positions.length / 3;
     const at = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
-      const q = on(put(m, m.model.positions[3 * i]!, m.model.positions[3 * i + 1]!, m.model.positions[3 * i + 2]!));
+      const q = on(put(m, g.positions[3 * i]!, g.positions[3 * i + 1]!, g.positions[3 * i + 2]!));
       at.set(q, 3 * i);
       x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]);
       y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]);
@@ -86,19 +90,19 @@ export function smallPicture(s: SmallScene, wide: number, high: number, turn_deg
       fill(quad, 0, 6, 9, c, c, c);
     });
   }
-  s.models.forEach((m, n) => {
-    const { indices: idx, normals: nor, colours: col } = m.model;
+  meshes.forEach(({ m, g: { normals: nor, colours: col }, indices: idx }, n) => {
     // Lit at each corner and shaded between, so what is round looks round; what has edges keeps a normal for each side.
+    const b = stands.get(m);
     const litAt = (v: number): number[] => {
-      const nm = s.space ? [nor[v]!, nor[v + 1]!, nor[v + 2]!] : [nor[v + 1]!, nor[v + 2]!, nor[v]!];
+      const nm = b ? turned(b, nor[v]!, nor[v + 1]!, nor[v + 2]!, [0, 0, 0]) : s.space ? [nor[v]!, nor[v + 1]!, nor[v + 2]!] : [nor[v + 1]!, nor[v + 2]!, nor[v]!];
       let sun = nm[0]! * SUN[0] + nm[1]! * SUN[1] + nm[2]! * SUN[2];
       // A flat panel is lit on whichever face is seen.
       if (nm[0]! * B[0]! + nm[1]! * B[1]! + nm[2]! * B[2]! < 0) sun = -sun;
       const lit = 0.3 + 0.12 * Math.max(0, nm[2]!) + 1.25 * Math.max(0, sun);
       return [col[v]! * lit, col[v + 1]! * lit, col[v + 2]! * lit];
     };
-    for (let i = 0; i < idx.length; i += 3) {
-      const [a0, b0, c0] = [idx[i]! * 3, idx[i + 1]! * 3, idx[i + 2]! * 3];
+    for (let i = 0; i < (idx?.length ?? nor.length / 3); i += 3) {
+      const [a0, b0, c0] = idx ? [idx[i]! * 3, idx[i + 1]! * 3, idx[i + 2]! * 3] : [i * 3, i * 3 + 3, i * 3 + 6];
       fill(flat[n]!, a0, b0, c0, litAt(a0), litAt(b0), litAt(c0), 0.05);
     }
   });

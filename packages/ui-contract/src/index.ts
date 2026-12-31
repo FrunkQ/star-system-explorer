@@ -46,7 +46,7 @@ export type { SystemScene, SceneSubject, SceneFact, SceneEvent, FactSource, Star
 export { KM_PER_AU, primaryOf, childrenOf, systemOrder, frameFor, isShell } from "./scene.ts";
 export { describeFact, wordsFor, fact, isName, subjectName, parentOf, sentence, checkPlayerScene } from "./player-scene.ts";
 export type { PlayerScene, PlayerSubject, PlayerFact, Vocab, FieldWords, FactText } from "./player-scene.ts";
-export { packSummary, previewStack, stackPacks, checkPackDoc, sourceLink, percentWords, reportWords, unitWords } from "./packs-edit.ts";
+export { packSummary, previewStack, stackPacks, checkPackDoc, heldVersion, sourceLink, percentWords, reportWords, unitWords } from "./packs-edit.ts";
 export type { PackSummary, ValueChange, StackPreview, PackReport } from "./packs-edit.ts";
 export { layeringOf, keyRule, refusedClash, unreadKeys } from "./pack-layering.ts";
 export type { Layering, Clash, OneAtATime } from "./pack-layering.ts";
@@ -368,6 +368,8 @@ export * from "./frame.ts";
 export * from "./seat-frame.ts";
 export * from "./trail.ts";
 export { massFromWords, gapWords, shieldWords, sensorLimits, sensorWords } from "./ship-sums.ts";
+export { baseVehicles } from "./base-sums.ts";
+export type { BaseFleetRules, BaseVehicle, FleetJob, FleetPlace } from "./base-sums.ts";
 export type { AloftAir, BaseDesignRules, BaseLift, BaseAerial, BaseLink, BasePurpose, BaseRoomRule, BaseSums, BaseSumsAsk, PowerKind } from "./base-sums.ts";
 export { designOfSet, keptSet, type KeptSet, type SetThing } from "./base-set.ts";
 export { baseOrders, findSite, readBaseSpot, sitesFor, type BaseOrderRow, type BaseSite, type BaseSpot } from "./base-site.ts";

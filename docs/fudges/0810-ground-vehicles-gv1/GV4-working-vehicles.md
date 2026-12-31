@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| GV4-working-vehicles | The six working vehicles (GV4), `scripts/spaceflight/working_vehicles.py` | Every weight, motor, gear, store of energy and room of the Badger, Marmot, Walrus, Tortoise, Mole and Capybara is ours. What they are for (baking oxygen out of soil, making fuel from ice, floating) is not worked out: they drive, and that is all | None of them exists. The figures are about what a machine of each size has today | Weigh each part from its plate and thickness; processors that run on the process blocks; a hull that floats by its own volume | Ours, and said so on each figure |

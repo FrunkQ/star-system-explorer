@@ -183,6 +183,7 @@ try {
     await settled();
     if ((await page.locator(S).getAttribute(craft ? "data-phase" : "data-rocket")) !== going) {
       if (craft) await press("[data-take-off]"), await page.waitForSelector(`${S}[data-phase='choose']`, { state: "attached", timeout: 60000 });
+      if (craft) await page.locator("[data-land]").waitFor({ state: "attached", timeout: 120000 });
       await press(craft ? "[data-land]" : "[data-rocket-launch]");
     }
     await skyLaid();

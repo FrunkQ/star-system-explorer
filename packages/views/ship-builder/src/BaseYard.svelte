@@ -102,7 +102,7 @@
     if (!first.ok) return void (note = first.message);
     let last = first.sums;
     const designs = new Map(things.map((t) => [t.id, t.build] as const));
-    const got = await makeBase({ name: "", people: crowd(), purpose, seed, walkable: at.walkable, wet: at.wet, ...(look ? { style: look } : {}), ...(at.temperature_k !== undefined ? { temperature_k: at.temperature_k } : {}) }, r, pal, first.sums, async (drawn) => {
+    const got = await makeBase({ name: "", people: crowd(), purpose, seed, walkable: at.walkable, wet: at.wet, ...(look ? { style: look } : {}), ...(at.temperature_k !== undefined ? { temperature_k: at.temperature_k } : {}), ...(at.gravity_m_s2 !== undefined ? { gravity_m_s2: at.gravity_m_s2 } : {}) }, r, pal, first.sums, async (drawn) => {
       const a = await session.baseSums({ ...ask, ...drawn });
       return (last = a.ok ? a.sums : last);
     }, designs);
