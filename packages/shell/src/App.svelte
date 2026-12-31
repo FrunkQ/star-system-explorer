@@ -46,7 +46,7 @@
   import LookAhead from "./LookAhead.svelte";
   import Journey from "./journey/Journey.svelte";
   import Ride from "./journey/Ride.svelte";
-  import { galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, type Pose, tableLandmarks, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, overToWorld, journeyPose, endingOn, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
+  import { canLand, fliesLanding, travelFor, galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, type Pose, tableLandmarks, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, overToWorld, journeyPose, endingOn, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
   import { enterSol, packSystemAddress, packSystems, packSystemsOffered, readSol, unverifiedRows, SOL_TITLE, type SheetEntered, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, formerNames, heldName, isCampaignSystem, listedTitle, typedName, namesInLayer, relabel, runFlowNow, sceneAt, sceneFromResolved, reachStart, thingsOf, draftChain, draftStarts, PAGE_BUILT, WORLD_RESOLVED, SYSTEM_FORMED, type LookedAhead, type OwnFrom, type SystemSpec } from "../../ui-contract/src/index.ts";
   import { viewOptions, describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, levelLens, levelLensKey, withLevelHud, levelHudKey, deviceHud, hudChosen, LENS_PICKED, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
@@ -495,6 +495,8 @@
   /** This view as a postcard: its date fixed, and the weather drawn on it now (never one left on the view by a card opened before). */
   function postcardHere(): Card & { at_yr: number } {
     const b = fixDate(markHere(), ageYears(seenSecond(ws), ws.birth_s ?? PRESENT_S));
+    // Taken on the way down (TL8), it comes back by that landing: the moment itself is nowhere else to be found.
+    if (canLand(b) && (lastLanding as { phase?: string } | null)?.phase === "flying") b.travel = travelFor({ by: "landing" }, undefined)!;
     const { weather: _was, ...look } = b.view ?? DEFAULT_VIEW;
     const view = ws.weatherOn ? { ...look, weather: ws.weatherOn } : look;
     return b.view || ws.weatherOn ? { ...b, view } : b;
@@ -506,7 +508,7 @@
    * instrument, the landing site, the date, the view style and the camera. Refused in words, before anything moves, when it
    * cannot be reached from here.
    */
-  function go(to: ViewRecord): string | void {
+  function go(to: ViewRecord, fly = false): string | void {
     // The system as the place line names it: "" is the campaign's own first system.
     const sys = to.scope === base.system ? "" : to.scope;
     if (!cardReachable(to, scene.system)) return "That place is in another universe, not this campaign's";
@@ -542,7 +544,7 @@
       if (railScale === "world" && key === "system" && !(exact && to.pose)) void inSpace();
     }
     // A landing site (Voyages' "Land here"): the Land screen picks it up once it has read the world.
-    if (to.site && world) ((ws.landing_site = { body: world, ...to.site }), (lastLanding = toldLanding = null));
+    if (to.site && world) ((ws.landing_site = { body: world, ...to.site, ...(fly ? { fly: true as const } : {}) }), (lastLanding = toldLanding = null));
     if (typeof to.at_s === "number" && ws.time) ws.setClock!(lookAt(ws.time, fromPresent(to.at_s)));
     else if (typeof to.at_yr === "number") ws.setTime(to.at_yr);
     if (to.view) setView({ ...to.view, framed: (ws.view?.framed ?? 0) + 1 });
@@ -609,7 +611,7 @@
       if (!o) return void (clipNote = `“${card.name}” is of a system that is not in this campaign. ${card.world.how === "clip" ? "Open the card and press Keep this system to put it in." : ""}`);
       await drive(o.command, "id" in o ? { id: o.id } : {});
     }
-    const a = await arrival(s, card, to, pack, dateOfCard(to));
+    const a = await arrival(s, card, to, pack, dateOfCard(to), ws.birth_s ?? PRESENT_S);
     if (turn !== going) return;
     if (!a.lacks) return void setOff(a.to);
     lackWhy = null;
@@ -644,7 +646,7 @@
     if (put) {
       putting = true;
       lackWhy = null;
-      const r = await putThere(session, ws, l.card, l.from, l.lacks, dateOfCard(to), l.pack);
+      const r = await putThere(session, ws, l.card, l.from, l.lacks, dateOfCard(l.from), l.pack, ws.birth_s ?? PRESENT_S);
       putting = false;
       if (!r.ok) return void (lackWhy = `It could not be put there: ${r.message}.`);
       if (r.note) clipNote = r.note;
@@ -824,8 +826,10 @@
     const t = travelFrom(card.travel);
     // A card that rides its route (TL3) opens as kept, then rides; after a zoom, the ride follows the zoom's end.
     const rides = ridesRoute({ travel: t ?? undefined, ...(card.route ? { route: card.route } : {}) });
+    // One of a landing (TL8) flies it: at once, or when the zoom to its site has ended.
+    const flies = fliesLanding(card);
     const cut = () => {
-      const why = go(to);
+      const why = go(to, flies);
       if (!why && rides) openRide(card, false);
       return why;
     };
@@ -846,6 +850,7 @@
     if (rungRank(from) >= rungRank(end)) return cut();
     journeyGoes = { to: end, system: card.scope, world: rungRank(end) >= rungRank("world") ? (card.world ?? card.pose?.about ?? card.selected ?? null) : null, handover: false, card, approach: { ...t, from }, room: cardRoom(card), ...(framesItself(card) ? { end: framesItself(card)! } : {}) };
     rideAfter = rides ? card : null;
+    flyAfter = flies ? card : null;
     journeyOpen = true;
   }
 
@@ -853,6 +858,7 @@
   // or when its zoom has ended; the zoom's last Go on starts it.
   let riding = $state.raw<{ card: Card; start: boolean; from_s: number } | null>(null);
   let rideAfter: Card | null = null;
+  let flyAfter: Card | null = null;
   // Any picture along the ride may be the card's (Alex 31 Dec 2026): the view in front becomes its front and where a
   // press on it opens. A pack's own card is left alone, and the campaign keeps one of its own.
   let rideSays = "";
@@ -881,8 +887,10 @@
     journeyOpen = false;
     journeyGoes = null;
     const then = rideAfter;
-    rideAfter = null;
+    const down = flyAfter;
+    rideAfter = flyAfter = null;
     if (finished && then) openRide(then, true);
+    if (finished && down) go(down, true);
   }
 
   /** The port of the view in front now: the last mounted view with a camera. */
@@ -2230,7 +2238,7 @@
     // then hashchange, and the address bar written between them from the last landing sent Land back to it.
     const asked = ws.landing_site;
     if (asked && asked.body === ws.selection) {
-      const { body: _b, arrive: _a, next: _n, ...site } = asked;
+      const { body: _b, arrive: _a, next: _n, fly: _f, ...site } = asked;
       return JSON.stringify(site);
     }
     if (!lastLanding) return "";
