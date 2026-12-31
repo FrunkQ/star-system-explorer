@@ -21,7 +21,7 @@
   import YourData from "./YourData.svelte";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, latestProblem, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { SAMPLE_UNIVERSE, mintUniverse, reroot, listAssets, keepAsset, assetId, type Asset, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
-  import { clockFromSave, clockSaved, type SessionClock, ageYears, fromYears, lookAt, reopenAt, atAge, PRESENT_S, sincePresent } from "../../ui-contract/src/index.ts";
+  import { STARTER_IDS, clockFromSave, clockSaved, type SessionClock, ageYears, fromYears, lookAt, reopenAt, atAge, PRESENT_S, sincePresent } from "../../ui-contract/src/index.ts";
   import { CONVERTER_URL, NEEDS_CHOICE_KEY, askNeeds, choicePlan, unmetNeeds, fileText, checkPackDoc, fetchPlanned, needRowWords, readNeedsChoice, stackWith, type NeedRow, type NeedsChoice, type NeedsSheet, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
   import LensPanel from "./LensPanel.svelte";
@@ -101,10 +101,11 @@
   import bodyDoc from "./documents/body.gm.json";
   import compareDoc from "./documents/compare.gm.json";
   import { POSTCARD_SCREENS } from "./postcards/screens.postcards.svelte.ts";
-  import { visit, openOwn, GO_BOOKMARK_EVENT, PASTE_CLIP_EVENT } from "./postcards/visits.svelte.ts";
+  import { visit, openOwn, GO_POSTCARD_EVENT, PASTE_CLIP_EVENT, ROUTE_FRONT_EVENT, type GoPostcard } from "./postcards/visits.svelte.ts";
   import { loadSets, postcardSets, setsHere } from "./postcards/sets.svelte.ts";
-  import { checkPostcard, isPng, type Postcard, looksLikePostcard, readPostcard, postcardBlocker, isPostcard, fixDate, addCard, envelope, campaignHolds, campaignSketch } from "../../ui-contract/src/index.ts";
+  import { checkPostcard, isPng, type Postcard, looksLikePostcard, readPostcard, postcardBlocker, isPostcard, fixDate, addCard, withPicture, withRouteFront, dropStamp, envelope, campaignHolds, campaignSketch } from "../../ui-contract/src/index.ts";
   import { drawStill } from "./postcards/still.ts";
+  import { arrival, cardHere, howToOpen, lacksWords, putThere, type Lacks, yardDesign } from "./postcards/arrive.ts";
   import lifeDoc from "./documents/life.gm.json";
   import stylesScreenDoc from "./documents/styles.gm.json";
   import windowDoc from "./documents/window.gm.json";
@@ -553,25 +554,103 @@
   };
   // Postcards (PC3, PC4): the wall's Go there and Keep this system, and a postcard opened from outside as a visit.
   $effect(() => {
-    const go = (e: Event) => {
-      const r = checkPostcard({ schema: "sse.postcard/1", id: "go", name: "go", bookmark: (e as CustomEvent<unknown>).detail, world: { how: "here" } });
-      if (r.ok) void drive("travel", { to: r.postcard.bookmark });
-    };
+    const go = (e: Event) => void goPostcardTo((e as CustomEvent<GoPostcard>).detail);
     const paste = (e: Event) => {
       const t = (e as CustomEvent<unknown>).detail;
       if (typeof t === "string") void drive("keep_clip", { text: t });
     };
     // FC4: Take a postcard from the camera's menu: this view, its camera, zoom, lens and date, kept on a card.
     const take = () => void drive("take_postcard");
-    window.addEventListener(GO_BOOKMARK_EVENT, go);
+    window.addEventListener(GO_POSTCARD_EVENT, go);
     window.addEventListener(PASTE_CLIP_EVENT, paste);
+    const whole = (e: Event) => void drive("postcard_picture", { front: "route", id: (e as CustomEvent<string>).detail });
+    window.addEventListener(ROUTE_FRONT_EVENT, whole);
     window.addEventListener("sse:take-postcard", take);
     return () => {
-      window.removeEventListener(GO_BOOKMARK_EVENT, go);
+      window.removeEventListener(GO_POSTCARD_EVENT, go);
       window.removeEventListener(PASTE_CLIP_EVENT, paste);
+      window.removeEventListener(ROUTE_FRONT_EVENT, whole);
       window.removeEventListener("sse:take-postcard", take);
     };
   });
+  // A postcard pressed anywhere (the wall, a pack's own page): its system is opened first where it never has been, and
+  // what it shows that the campaign does not hold is offered, never added unasked (postcards/arrive.ts).
+  let lacking = $state.raw<{ card: Postcard; from: Card; to: Card; pack: string | null; lacks: Lacks } | null>(null);
+  let putting = $state(false);
+  let lackWhy = $state<string | null>(null);
+  let lackDialog: HTMLDialogElement | undefined = $state();
+  let going = 0;
+  /** The second a card is of; the date in view where it keeps none. */
+  const dateOfCard = (to: Card): bigint => (typeof to.at_s === "number" ? fromPresent(to.at_s) : typeof to.at_yr === "number" ? atAge(ws.birth_s ?? PRESENT_S, to.at_yr) : seenSecond(ws));
+  async function goPostcardTo(g: GoPostcard) {
+    const s = session;
+    if (!s) return;
+    const turn = ++going;
+    const pack = g.set?.pack ?? null;
+    let card = g.card;
+    // A set kept for its pack's own world (the History of spaceflight) is placed once the Solar System is open.
+    if (g.set?.here && card.bookmark.scope === g.set.here) {
+      await drive("sol");
+      const placed = () => postcardSets.list.find((x) => x.id === g.set!.id)?.cards.find((c) => c.id === card.id);
+      for (let i = 0; i < 100 && placed()?.bookmark.scope !== SOL; i++) await new Promise((r) => setTimeout(r, 100));
+      card = placed() ?? card;
+    }
+    const stack = s.stack().base as readonly PackDoc[];
+    const r = checkPostcard({ schema: "sse.postcard/1", id: "go", name: "go", bookmark: cardHere(card.bookmark, base.universe.id, stack, STARTER_IDS), world: { how: "here" } });
+    if (!r.ok) return void (clipNote = r.why);
+    // A picture picked along a route is where a press goes; the journey plays when it is asked for.
+    const { travel: way, ...still } = r.postcard.bookmark;
+    const to: Card = way && !(still.picked && !g.play) ? { ...still, travel: way } : still;
+    if (to.scope !== base.system && !adoptedSystems.some((x) => x.system === to.scope)) {
+      const o = howToOpen(to.scope, stack, STARTER_IDS);
+      if (!o) return void (clipNote = `“${card.name}” is of a system that is not in this campaign. ${card.world.how === "clip" ? "Open the card and press Keep this system to put it in." : ""}`);
+      await drive(o.command, "id" in o ? { id: o.id } : {});
+    }
+    const a = await arrival(s, card, to, pack, dateOfCard(to));
+    if (turn !== going) return;
+    if (!a.lacks) return void setOff(a.to);
+    lackWhy = null;
+    lacking = { card, from: to, to: a.to, pack, lacks: a.lacks };
+    lackDialog?.showModal();
+  }
+  async function setOff(to: Card) {
+    const r = await drive("travel", { to });
+    if (r.status === "refused") return void (clipNote = r.why);
+    // A camera beside a ship cannot be aimed before the view has the ship (one just put there, or in a system just
+    // opened), so it is asked again until it is there, or somebody takes the view in hand.
+    const beside = to.pose?.about;
+    // A card of a ship on the Shipyard's stage opens that ship.
+    const built = beside && yardDesign(beside);
+    if (built) return void (ws.yardAsk = { design: built, n: (ws.yardAsk?.n ?? 0) + 1 });
+    if (!beside || !/\/ship:[^/]+$/.test(beside)) return;
+    const turn = going;
+    const hands = new AbortController();
+    for (const e of ["pointerdown", "wheel", "keydown"]) window.addEventListener(e, () => hands.abort(), { capture: true, once: true, signal: hands.signal });
+    for (let i = 0; i < 60 && turn === going && !hands.signal.aborted; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      if (ws.camera?.about === beside && ws.aim === null) break;
+      if (shipsFeed.now?.ships.some((x) => x.construct === beside)) ws.aim = { ...to.pose! };
+    }
+    hands.abort();
+  }
+  /** The answer: put it there first, or go and see the place as it is. */
+  async function answerLack(put: boolean) {
+    const l = lacking;
+    if (!l || !session || putting) return;
+    let to = l.to;
+    if (put) {
+      putting = true;
+      lackWhy = null;
+      const r = await putThere(session, ws, l.card, l.from, l.lacks, dateOfCard(to), l.pack);
+      putting = false;
+      if (!r.ok) return void (lackWhy = `It could not be put there: ${r.message}.`);
+      if (r.note) clipNote = r.note;
+      ws.revision++;
+      to = r.to;
+    }
+    lackDialog?.close();
+    void setOff(to);
+  }
   // What the last shutter press says beside "Postcard kept": why its front cannot be drawn here, or nothing.
   let takenNote: string | null = null;
   function shutter(): string | null {
@@ -771,6 +850,26 @@
   // or when its zoom has ended; the zoom's last Go on starts it.
   let riding = $state.raw<{ card: Card; start: boolean; from_s: number } | null>(null);
   let rideAfter: Card | null = null;
+  // Any picture along the ride may be the card's (Alex 31 Dec 2026): the view in front becomes its front and where a
+  // press on it opens. A pack's own card is left alone, and the campaign keeps one of its own.
+  let rideSays = "";
+  function pictureFromRide(): string | void {
+    if (!riding) return "No postcard's route is being ridden";
+    const here = postcardHere();
+    const why = postcardBlocker(here);
+    if (why) return (rideSays = why);
+    const { list, id } = withPicture(ws.bookmarks ?? [], riding.card, here);
+    rideSays = id === riding.card.id ? "Its picture now. A press on the postcard opens here." : "Kept as a postcard of your own with this picture. A press on it opens here.";
+    ws.bookmarks = list;
+    dropStamp(here.scope, id);
+    riding = { ...riding, card: list.find((b) => b.id === id)! };
+  }
+  function wholeRouteFront(id: string | undefined): string | void {
+    const c = (ws.bookmarks ?? []).find((b) => b.id === (id ?? riding?.card.id));
+    if (!c?.route) return "There is no such postcard of a route";
+    ws.bookmarks = withRouteFront(ws.bookmarks ?? [], c.id);
+    dropStamp(c.scope, c.id);
+  }
   function openRide(card: Card, start: boolean) {
     if (!card.route) return;
     riding = { card, start, from_s: sincePresent(ws.time!.view_s) };
@@ -3254,6 +3353,8 @@
     typeAdd: () => (ws.adding?.what === "construct" ? showConstruct(constructPlaceAt(null, freeOrbit(addOrbitsRoundStar))) : showAdd()),
     go,
     openBookmarks: () => document.querySelector<HTMLElement>("[data-bookmarks] > button")?.click(),
+    postcardPicture: (front, id) => (front === "here" ? pictureFromRide() : wholeRouteFront(id)),
+    postcardLacks: (answer) => (answer === "stay" ? lackDialog?.close() : answerLack(answer === "put")),
     takePostcard: (then = "wall") => {
       const b = postcardHere();
       ws.bookmarks = addCard(ws.bookmarks ?? [], b);
@@ -3435,7 +3536,7 @@
 <svelte:window {onkeydown} {oncopy} {oncut} {onpaste} ondragover={(e) => e.dataTransfer?.types.includes("Files") && e.preventDefault()} ondrop={dropFile} onpopstate={fromHash} onhashchange={fromHash} onpointerdown={(e) => moreOpen && !(e.target as HTMLElement).closest(".more") && (moreOpen = false)} />
 
 {#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={journeyEndOf(j)} goes={journeyDest} named={() => namedBeside(j.system)} changes={ws.revision} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={journeyClosed} />{/if}
-{#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} nameOf={(id) => shipsFeed.heldName(id)} onclose={() => (riding = null)} />{/if}
+{#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} nameOf={(id) => shipsFeed.heldName(id)} onpick={() => { rideSays = ""; void drive("postcard_picture", { front: "here" }); return rideSays; }} onclose={() => (riding = null)} />{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
 {#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} {intros} onabout={(pack) => void drive("about_pack", { pack })} onopen={fromStart} onsystem={(id) => ((startOpen = false), void drive("pack_system", { id }))} onfresh={() => void drive("fresh")} />{/if}
 <div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-framed={framed ? "" : undefined} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-revision={ws.revision} data-scene-revision={sceneRevision} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
@@ -3740,6 +3841,15 @@
 
 <dialog bind:this={publishDialog} class="help seats-dialog" aria-label="Publish to Explorers" data-publish-dialog onclose={() => publishSheet.open && void drive("publish_close")}>
   {#if publishSheet.open}<Publish sheet={publishSheet} {drive} />{/if}
+</dialog>
+<dialog bind:this={lackDialog} class="help seats-dialog" aria-labelledby="lack-title" data-postcard-lacks onclose={() => (lacking = null)}>
+  {#if lacking}
+    {@const w = lacksWords(lacking.card, lacking.lacks)}
+    <h2 id="lack-title">{w.title}</h2>
+    <p>{w.words}</p>
+    {#if lackWhy}<p role="alert">{lackWhy}</p>{/if}
+    <p class="row"><button type="button" data-lacks-put disabled={putting} onclick={() => void drive("postcard_lacks", { answer: "put" })}>{putting ? "Putting it there…" : w.put}</button> <button type="button" data-lacks-go disabled={putting} onclick={() => void drive("postcard_lacks", { answer: "without" })}>Go without it</button> <button type="button" disabled={putting} onclick={() => void drive("postcard_lacks", { answer: "stay" })}>Stay here</button></p>
+  {/if}
 </dialog>
 <dialog bind:this={campaignDialog} class="help seats-dialog" aria-label="Campaign">
   <h2>Campaign</h2>

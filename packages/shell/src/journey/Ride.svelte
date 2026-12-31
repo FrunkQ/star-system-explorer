@@ -22,6 +22,7 @@
     setDate,
     dateWords,
     nameOf = (id) => id,
+    onpick,
     onclose,
   }: {
     session: ViewSession;
@@ -40,8 +41,12 @@
     dateWords: (at_s: number) => string;
     /** What another craft on the route is called (a stage let go), from its id in the log. */
     nameOf?: (construct: string) => string;
+    /** Make the view in front the postcard's picture, and where it opens; what to say of it. */
+    onpick?: () => string;
     onclose: () => void;
   } = $props();
+
+  let picked = $state<{ words: string; at_s: number } | null>(null);
 
   const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   let plan = $state.raw<RidePlan | null>(null);
@@ -118,6 +123,12 @@
     t = b.t;
     released = b.released;
   }
+  // The ride waits where the picture was picked, so what was picked is what is still in front; Go on carries on.
+  function pick() {
+    if (!frame || !onpick) return;
+    playing = false;
+    picked = { words: onpick(), at_s: frame.at_s };
+  }
   function key(e: KeyboardEvent) {
     if (e.key === "Escape") return void (e.preventDefault(), onclose());
     if (e.key === " " || e.key === "Enter") {
@@ -139,6 +150,7 @@
     <span class="what">{name}</span>
     <div class="way">
       {#if failed}<p class="said" role="status" data-ride-failed>{failed}</p>{:else if caption}<p class="said" role="status" data-ride-caption>{caption}</p>{/if}
+      {#if picked && picked.at_s === frame?.at_s}<p class="said" role="status" data-ride-picked>{picked.words}</p>{/if}
       {#if undrawn}<p class="said" role="status" data-ride-undrawn>Not drawn here: the log tells this stretch in words.</p>{/if}
       <span class="track" role="progressbar" aria-label="Along the route" aria-valuemin="0" aria-valuemax="100" aria-valuenow={frame ? Math.round(frame.along * 100) : 0}>
         {#if plan}
@@ -150,6 +162,7 @@
     <span class="date" data-ride-date>{frame ? dateWords(frame.at_s) : failed ? "" : "Reading the route…"}</span>
     <button type="button" class="quiet" onclick={backUp} disabled={!plan} data-ride-back>Back up</button>
     <button type="button" class="go" onclick={goOn} disabled={!plan} data-ride-go>{!plan ? "Reading…" : done ? "Again" : atStop ? (t === 0 ? "Ride" : "Go on") : playing ? "Riding…" : "Go on"}</button>
+    {#if onpick}<button type="button" class="quiet" onclick={pick} disabled={!plan} title="The postcard shows this view, and a press on it opens here" data-ride-pick>Use as its picture</button>{/if}
     <button type="button" class="quiet" onclick={onclose} aria-label="Leave the ride" data-ride-leave>Leave</button>
   </nav>
 </section>

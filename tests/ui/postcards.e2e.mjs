@@ -100,7 +100,7 @@ try {
   await wall.waitFor();
   const tiles = wall.locator('[data-postcard-row="campaign"] [data-postcard-tile]');
   assert.equal(await tiles.count(), 1, "one postcard on the wall");
-  assert.equal(await tiles.locator("img").count(), 1, "its stamp shows at once");
+  assert.equal(await wall.locator('[data-postcard-row="campaign"] [data-postcard-press] img').count(), 1, "its stamp shows at once");
   await shot(gm, "desk-1-wall");
   await tiles.first().click();
   await gm.locator("[data-postcard-drawn]").waitFor({ timeout: 60000 });
@@ -274,7 +274,7 @@ try {
   await guest.getByRole("button", { name: "All postcards" }).click();
   const baseSet = guest.locator('[data-postcard-row="set:sse.base"] [data-postcard-tile]');
   assert.ok((await baseSet.count()) >= 3, "the base set is on the wall");
-  assert.equal(await baseSet.locator("img").count(), await baseSet.count(), "every postcard of the set has its stamp");
+  assert.equal(await guest.locator('[data-postcard-row="set:sse.base"] [data-postcard-press] img').count(), await baseSet.count(), "every postcard of the set has its stamp");
   await baseSet.first().click();
   await guest.waitForSelector("[data-postcard-drawn], [data-postcard-why]", { state: "attached", timeout: 90000 });
   const setWhy = await guest.locator("[data-postcard-why]").allInnerTexts();

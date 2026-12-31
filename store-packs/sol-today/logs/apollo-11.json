@@ -2,6 +2,7 @@
  "construct": "apollo-11",
  "name": "Apollo 11 (Columbia)",
  "about": "The CSM Columbia, which keeps the mission's name from the pad to the Pacific. The Saturn V's stages, Eagle and the service module become their own constructs at each split, with their own logs. Event times from NASA SP-4029; orbit sizes from the Apollo 11 Mission Report (sections 1 to 4, read 24 Nov 2026); burn delta-v from memory and marked estimated, as the report's trajectory tables are not read yet. Needs a Moon body (u:sol/sys:sun/body:earth/body:moon), which the NAV Sol fixture does not hold yet.",
+ "gcat": "D00273",
  "pieces": [
   {
    "from_s": -966464841,
