@@ -6,6 +6,7 @@
 // two halves turn about and the felt gravity are the kernel's (`ship_sums` states).
 import { Box3, Matrix4, Vector3 } from "three";
 import { turns as doesTurn, type ShipSection, type ShipSpin, type ShipState, type ShipStateSums } from "../../ui-contract/src/index.ts";
+import { leafOf } from "./doors.ts";
 import { buildPieces, frameOf, partToBuild, type PlacedPart } from "./ship-build.ts";
 import { shipMesh } from "./ship-mesh.ts";
 
@@ -159,7 +160,8 @@ const outOf = (s: ShipState | null, key: string): number => {
 };
 const freeIn = (s: ShipState | null, key: string): number => (s?.mounts?.[key] === "released" ? 1 : 0);
 const poseIn = (s: ShipState | null, q: PlacedPart): number => {
-  const id = s?.poses?.[q.key];
+  // A door's leaves go by what the state says of the part it is in.
+  const id = s?.poses?.[leafOf(q.key) ?? q.key];
   return id === undefined ? 0 : (q.part.motion?.poses[id] ?? 0);
 };
 
