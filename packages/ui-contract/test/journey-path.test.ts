@@ -4,9 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ZOOM_IN_FROM, approachFrom, checkApproach, fullApproach, oneSmoothZoom, splitApproach, withApproach } from "../src/approach.ts";
 import { journeyAt, journeyPlan, type JourneyAsk, type JourneyPlan } from "../src/journey.ts";
-import { MARK_PX, journeyPose, markGoalAt, markShows, nearbyAim, webEye } from "../src/journey-play.ts";
+import { MARK_PX, journeyPose, markGoalAt, markShows, webEye } from "../src/journey-play.ts";
 import { dialsOf, travelFor, travelLine, withDial } from "../src/travelogue.ts";
-import { projectNearby } from "../src/galaxies-nearby.ts";
 import { checkPose, type Vec3 } from "../src/pose.ts";
 
 const plan = (ask: Partial<JourneyAsk> = {}): JourneyPlan => {
@@ -123,10 +122,6 @@ test("every view's camera puts the destination where the journey says it is", ()
     const w = webEye(c, [10, 5, 1], (fov * Math.PI) / 180);
     const wl: Vec3 = [-c.eye_dir[0], -c.eye_dir[1], -c.eye_dir[2]];
     if (c.width_m > 1e22) near(lands([10, 5, 1], w.eye, wl, [0, 0, 1], w.dist_mpc, c.width_m / 3.0856775814913673e22), "the web");
-    const n = nearbyAim(c, 560);
-    assert.deepEqual(n.pan, c.pan);
-    const m = projectNearby([0, 0, 0], "free", 560, n.reach_mpc, 24, n.turn);
-    assert.ok(Math.abs(m.x - 280) < 1e-9 && Math.abs(m.y - 280) < 1e-9);
   }
 });
 

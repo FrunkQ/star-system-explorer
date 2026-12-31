@@ -81,7 +81,7 @@
     },
     {
       "id": "journey.nearby-unlit",
-      "where": "packages/views/cluster-map/src/Nearby.svelte coarse; packages/shell/src/journey/Journey.svelte",
+      "where": "packages/shell/src/journey/JourneyNearby.svelte picture; packages/shell/src/journey/Journey.svelte",
       "kinds": ["coarse"],
       "moves_with": ["place"],
       "numbers": ["sky_from_here galaxy_light false: each galaxy's place, drift, type, masses and shape"],

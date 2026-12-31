@@ -66,17 +66,23 @@ try {
   // The kernel's answers to `ship_sums` can be held back (the Shipyard check below), as a slow machine would.
   await page.addInitScript(() => {
     const held = [];
-    window.__letShipSums = () => ((window.__holdShipSums = false), held.splice(0).forEach((f) => f()));
+    const ships = [];
+    window.__letShipSums = () => ((window.__holdShipSums = false), ships.splice(0).forEach((f) => f()), held.splice(0).forEach((f) => f()));
+    // The catalogue ship itself is a kernel answer too (`ship_at_world`), and can be late in the same way.
+    window.__letShip = () => ships.splice(0).forEach((f) => f());
+    window.__shipsHeld = () => ships.length;
     const W = window.Worker;
     window.Worker = class extends W {
       #asked = new Set();
+      #ship = new Set();
       postMessage(m, ...rest) {
         if (JSON.stringify(m ?? null).includes('"ship_sums"') && m?.id !== undefined) this.#asked.add(m.id);
+        if (JSON.stringify(m ?? null).includes("ship_at_world") && m?.id !== undefined) this.#ship.add(m.id);
         return super.postMessage(m, ...rest);
       }
       addEventListener(type, f, ...rest) {
         if (type !== "message") return super.addEventListener(type, f, ...rest);
-        return super.addEventListener(type, (e) => (window.__holdShipSums && this.#asked.has(e.data?.id) ? held.push(() => f(e)) : f(e)), ...rest);
+        return super.addEventListener(type, (e) => (window.__holdShipSums && this.#asked.has(e.data?.id) ? held.push(() => f(e)) : window.__holdShip && this.#ship.has(e.data?.id) ? ships.push(() => f(e)) : f(e)), ...rest);
       }
     };
   });
@@ -228,6 +234,21 @@ try {
   await page.evaluate(() => window.__letShipSums());
   await page.waitForTimeout(2500);
   assert.equal(await yard.locator("[data-name]").inputValue(), "Liberator", "the craft pressed early is still the one open after the catalogue ship's answer came");
+  // The same on a machine slow enough that the catalogue ship itself has not arrived when the craft is pressed
+  // (seen on a cloud machine, 30 Dec 2026): the ship comes, then its sums, and the craft is still the one open.
+  await page.evaluate(() => ((window.__holdShipSums = true), (window.__holdShip = true)));
+  await go(page, "about-pack");
+  await go(page, "ship-builder");
+  await yard.locator("[data-example-ships]").waitFor({ timeout: 30000 });
+  await yard.locator("[data-example-ships]").click();
+  await page.locator("[data-craft]").filter({ hasText: "Liberator" }).first().click();
+  await page.waitForFunction(() => document.querySelector("[data-builder] [data-name]")?.value === "Liberator", null, { timeout: 30000 });
+  assert.ok((await page.evaluate(() => window.__shipsHeld())) > 0, "the catalogue ship's answer was held back until after the press");
+  await page.evaluate(() => ((window.__holdShip = false), window.__letShip()));
+  await page.waitForTimeout(1000);
+  await page.evaluate(() => window.__letShipSums());
+  await page.waitForTimeout(2500);
+  assert.equal(await yard.locator("[data-name]").inputValue(), "Liberator", "the craft pressed before the catalogue ship arrived is still the one open");
 
   // Pages of your own (PP2), on the Edit desk. Off it there is only the way there.
   await go(page, "about-pack");

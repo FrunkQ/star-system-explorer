@@ -54,6 +54,25 @@ export function plantsOver(stand: { tall: RGB; low: RGB }, closure: number, low:
   return { rgb: [at(0), at(1), at(2)], share };
 }
 
+/** Plants' colour and share as a tile holds them (`plants_rgba`), written at `o`. */
+function put(out: Uint8Array | number[], o: number, p: ReturnType<typeof plantsOver>, floor: number) {
+  for (let j = 0; j < 3; j++) out[o + j] = toByte(p.rgb[j]! * floor);
+  out[o + 3] = Math.round(255 * Math.min(1, p.share));
+}
+
+/**
+ * What grows where people keep woods off: as the trees go (`open`, 0..1), the light they took feeds low plants, over as
+ * much of the ground as was green before. The ground keeps no colour of a wood that is not there.
+ */
+export function keptOpen(look: LivingLook, closure: number, low: number, moist: number, open: number): { closure: number; low: number; rgba: [number, number, number, number] } {
+  const left = closure * (1 - open);
+  const grass = low + open * closure * (1 - low);
+  const rgba: [number, number, number, number] = [0, 0, 0, 0];
+  const stand = standRgb(look, moist);
+  put(rgba, 0, plantsOver(stand, left, stand.low.some((c) => c > 0) ? grass : 0), look.growth?.floor ?? 1);
+  return { closure: left, low: grass, rgba };
+}
+
 /** One tile's plants as `plants_rgba` (ui-contract globe.ts), or null where nothing stands on it. `floor`: the share of their light the plants drawn over it leave on it. */
 export function plantsRgba(t: LivingTile, look: LivingLook, floor = 1): Uint8Array | null {
   return drain(plantsSteps(t, look, floor));
@@ -71,10 +90,7 @@ function* plantsSteps(t: LivingTile, look: LivingLook, floor: number): Generator
     const low = t.ground[i]! / 255;
     if (closure <= 0 && low <= 0) continue;
     const p = plantsOver(stands[Math.round((t.moist[i]! / 255) * 32)]!, closure, low);
-    out[i * 4] = toByte(p.rgb[0] * floor);
-    out[i * 4 + 1] = toByte(p.rgb[1] * floor);
-    out[i * 4 + 2] = toByte(p.rgb[2] * floor);
-    out[i * 4 + 3] = Math.round(255 * Math.min(1, p.share));
+    put(out, i * 4, p, floor);
     any ||= out[i * 4 + 3]! > 0;
   }
   return any ? out : null;

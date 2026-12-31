@@ -70,6 +70,11 @@
   tower. It now turns about a pin at its own root's side (`moves.arms` in `launch-pad.ts`), through a right angle, until it
   lies along the face. All go east: the camera at the tower's top stands to the west, and an arm swung that way hid the
   rocket. The test follows every arm of every pad's tower all the way round. `--stills 0.155@pad` looks from another camera.
+- From above, the ground kept clear round a pad was a smooth dark disc (Starbase from 2 km on the RTX 4070, 31 Dec 2026): it
+  kept the colour of the trees taken off it, and ended at an exact circle. Ground people keep is now a meadow, lighter than a
+  wood, and the wood thins toward it by the plants' own cover, so its trees, its far carpet and its colour go together
+  (`keptAt` in `ground-clipmap.ts`, `keptOpen` in `living-look.ts`). A craft's own small landing place is as it was. Seen in
+  software drawing at the Cape; Starbase on the card is still to look at.
 
 ## Not done
 

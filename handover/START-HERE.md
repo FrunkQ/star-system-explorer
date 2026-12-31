@@ -63,9 +63,10 @@ Read in this order:
 - **No V4 backward compatibility** (Alex, 2 Dec 00:13 UTC: "v3 is our only backward compatibility issue and that will
   just be an importer... there is no v4 backward compat"): no migration code or shims to keep older V4 universes,
   campaigns or pack versions loading. The V3 importer is the only compatibility work.
-- **The kernel stays under 25 MiB** (2 Dec): Cloudflare serves no single file over 25 MiB, and a bigger kernel builds
-  green but never deploys (27 Nov to 2 Dec). `scripts/check-kernel-size.sh` runs in every kernel build: it warns from
-  21.5 MiB (Alex, 17 Dec) and fails above 25 MiB (21.78 MiB on 24 Dec). Large data belongs in fetched pack files, not compiled into the kernel. Shipped code
+- **The kernel may pass 25 MiB, but keep it small** (Alex, 31 Dec): Cloudflare takes no site file over 25 MiB, so past that
+  the build leaves the kernel out of the site and serves it from the bucket (`handover/packages/SZ6-kernel-from-the-bucket.md`).
+  Every first visit downloads it, so size still counts: `scripts/check-kernel-size.sh` warns from 21.5 MiB (Alex, 17 Dec), and
+  still fails any other file over 25 MiB. Large data belongs in fetched pack files, not compiled into the kernel. Shipped code
   reads a built-in pack or fixture only through `sse_builtin::text("packs/...")`, never its own `include_str!`, so each
   file is stored once (BP1, 3 Dec; a test in `sse-builtin` enforces it; `handover/packages/BP1-built-in-packs-outside-the-kernel.md`).
   The browser kernel compiles none in: list a new built-in file in `crates/sse-builtin/files.txt` and the build hands it
@@ -264,6 +265,7 @@ package log. Track letters (AT, XO, GZ and the rest) are for code and logs only,
 | `status/making-by-hand.md` | MK: one way to make and edit things by hand: drafts, parts, fields, save |
 | `status/space-centres.md` | LS: the real launch sites as a pack, launch pads for bases, finer ground patches |
 | `status/landing-blast.md` | LB: the ground a landing blasts, and the dust it raises |
+| `status/floating.md` | FL: how craft float, splash down and launch in any liquid |
 | `status/hoppers.md` | HP: a landed craft hops to another place on its world |
 | `status/east-west-climate.md` | East-west climate |
 | `status/climate-zones.md` | Climate zones and extremes |

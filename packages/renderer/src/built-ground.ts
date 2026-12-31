@@ -16,6 +16,8 @@ export interface GroundPicture {
   stretches: number;
   /** From one edge to the other, metres. */
   wide_m: number;
+  /** The share of it with cloud over it: none where water boils away. */
+  clouds: number;
   rgba: Uint8Array;
 }
 
@@ -67,7 +69,11 @@ export function groundPicture(g: BuiltGround, map: string, key: string): GroundP
     for (let j = 0; j < 3; j++) rgba[i * 4 + j] = srgb(c[j]! * shade);
     rgba[i * 4 + 3] = z.use === "city" ? 150 + 105 * draw(i + 7) : z.use === "industry" ? 90 * draw(i + 7) : 0;
   }
-  return { key, lie: g.lie, long, wide, stretches: g.stretches, wide_m: g.wide_m, rgba };
+  const all = g.zones.reduce((n, z) => n + z.share, 0);
+  const clouds = all > 0 ? g.zones.reduce((n, z) => n + (z.boiled ? 0 : z.share), 0) / all : 0;
+  // Its cities stand on ground as hot as the rest: with a sea boiled off there is no cloud over them either.
+  const dry = g.zones.some((z) => z.use === "sea" && z.boiled) && g.zones.every((z) => z.use !== "sea" || z.boiled);
+  return { key, clouds: dry ? 0 : clouds, lie: g.lie, long, wide, stretches: g.stretches, wide_m: g.wide_m, rgba };
 }
 
 /** Does a structure have ground anyone could plan? */

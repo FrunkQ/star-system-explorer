@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| FL2-ballast. `nav.float.ballast_hangs`, `Rocket::hull` and `Rocket.bell_m` in `crates/sse-nav/src/ascent.rs` | A rocket too tippy to stand in a liquid is given ballast that hangs half its own length below its foot, as heavy as it needs, let go as its engines light. Its stages are taken as even all along, and a bell as long as it is wide | Sea Dragon's study hung a ballast tank on its bell; its own weight and place were not read (its report could not be fetched) | The ballast, the tanks and the bells in the rocket's own record | stand-in |
