@@ -331,6 +331,7 @@ fn chain(
         &e,
         seed,
         water.oceans,
+        epoch_gyr,
         &opts.extra(opts.rotation_hours),
         &orbit_run,
         measured.as_deref(),

@@ -167,13 +167,23 @@ fn conditions_with(
                 b.pressure_bar
             ));
             Some(l)
+        })
+        .or_else(|| {
+            // TS2: seas that are landforms are the liquid the air's own gases can be.
+            if b.oceans > 0.0 || b.deep_envelope || x.ocean_fraction.unwrap_or(0.0) <= 0.0 {
+                return None;
+            }
+            liquid_by_phase(&s.climate, &gases, t, b.pressure_bar * 1e5)
         });
     // Earth's 1 ocean covers 71 % of its surface; a fuller ocean drowns more.
-    let ocean_fraction = x.ocean_fraction.unwrap_or(if liquid.is_some() {
-        laws::run("sse.surface.sea_cover", &[b.oceans])
-    } else {
-        0.0
-    });
+    let ocean_fraction = x
+        .ocean_fraction
+        .filter(|_| b.oceans > 0.0 || liquid.is_some())
+        .unwrap_or(if liquid.is_some() {
+            laws::run("sse.surface.sea_cover", &[b.oceans])
+        } else {
+            0.0
+        });
     let air = Air::of(s, env, b, x.gases.as_ref());
     // CS1: the world's own Bond albedo (measured or typed) before any
     // estimate; formation's worlds carry one in their climate.
@@ -637,19 +647,26 @@ pub fn with_land(
 /// level for `oceans` Earth oceans. Every detail level, the survey and the
 /// weather op read the same strips, so they keep one climate. `run` hands
 /// over the Orbit-level plate run (the store's, or one already in hand); it
-/// carries its own date, and is asked for only when needed. A dry world, or
-/// one without a surface, gets `x` back unchanged.
+/// carries its own date, and is asked for only when needed. A world with no
+/// sea on record has the seas its regime lays as landforms at `epoch_gyr`
+/// ([`LandformSeas`]); a dry world, or one without a surface, gets `x` back
+/// unchanged.
 pub fn land_extra(
     s: &SurfaceSettings,
     env: &SurfaceEnvelope,
     seed: &sse_core::draw::Seed,
     oceans: f64,
+    epoch_gyr: f64,
     x: &Extra,
     run: &dyn Fn() -> std::sync::Arc<crate::plates::PlateHistory>,
     measured: Option<&crate::measured::Measured>,
 ) -> Extra {
-    if oceans <= 0.0 || env.kind == "cloud-deck" {
+    if env.kind == "cloud-deck" {
         return x.clone();
+    }
+    if oceans <= 0.0 {
+        let seas = LandformSeas::of(s, env, seed, oceans, epoch_gyr);
+        return with_landform_seas(&seas, s.climate.bands as usize, x);
     }
     let h = run();
     let (grid, elev) = match measured {
@@ -666,6 +683,80 @@ pub fn land_extra(
         None => broad_heights(s, env, seed, oceans, &h),
     };
     with_land(x, &grid, &elev, s.climate.bands as usize, deep_sea_m(s))
+}
+
+/// TS2: `x` with a world's landform seas ([`LandformSeas`]) as its share of sea, by latitude. Unchanged where its
+/// regime lays none.
+fn with_landform_seas(seas: &LandformSeas, strips: usize, x: &Extra) -> Extra {
+    let sea = seas.by_latitude(strips);
+    let all: f64 = sea.iter().map(|(area, _)| area).sum::<f64>() / (4.0 * m::PI);
+    if all <= 0.0 {
+        return x.clone();
+    }
+    let land = |(area, strip): &(f64, f64)| (1.0 - area / strip).clamp(0.0, 1.0);
+    let mut y = x.clone();
+    y.land_by_lat = Some(sea.iter().map(land).collect());
+    y.ocean_fraction = Some(all.min(1.0));
+    y
+}
+
+/// TS2: the seas and lakes a world's regime lays as landforms (Titan's methane), as its climate and weather read them:
+/// the discs their liquid fills. They stand at their own levels on ground the plates never heard of, so a height map
+/// can't show them. What they are filled with is [`conditions`]'s to say, from the world's own air.
+#[derive(Clone, Default, PartialEq, Debug)]
+pub struct LandformSeas {
+    /// Each one's middle and how far its shore is from it, an angle.
+    discs: Vec<([f64; 3], f64)>,
+}
+
+impl LandformSeas {
+    /// Those of a world whose sea on record is `oceans` Earth oceans: none where it has one, for that is the climate's
+    /// sea.
+    pub fn of(
+        s: &SurfaceSettings,
+        env: &SurfaceEnvelope,
+        seed: &sse_core::draw::Seed,
+        oceans: f64,
+        epoch_gyr: f64,
+    ) -> Self {
+        if oceans > 0.0 || env.kind == "cloud-deck" {
+            return Self::default();
+        }
+        let rs = crate::regimes::regime_surface(s, env, seed, &Default::default(), epoch_gyr);
+        let pools = rs.landforms.iter();
+        let discs = pools
+            .filter(|l| crate::atlas::pools::liquid_of(l).is_some())
+            .map(|l| (l.dir, 500.0 * l.width_km / env.reference_radius_m))
+            .collect();
+        LandformSeas { discs }
+    }
+
+    /// Whether a place lies in one.
+    pub fn holds(&self, d: [f64; 3]) -> bool {
+        self.discs.iter().any(|(c, r)| sphere::angle(*c, d) < *r)
+    }
+
+    /// Their area in each of `strips` equal strips of latitude, south to north, and the strip's own, on a sphere of
+    /// radius 1.
+    // plumbing: adds up discs by latitude strip; no law of its own.
+    fn by_latitude(&self, strips: usize) -> Vec<(f64, f64)> {
+        const CUTS: usize = 16;
+        let k = strips.max(1);
+        let edge = |j: usize| m::sin((j as f64 / k as f64 - 0.5) * m::PI);
+        let mut out: Vec<(f64, f64)> = (0..k)
+            .map(|i| (0.0, m::TAU * (edge(i + 1) - edge(i))))
+            .collect();
+        for (c, r) in &self.discs {
+            // The disc in thin slices across its latitudes, each as wide as the disc is there.
+            for i in 0..CUTS {
+                let y = (i as f64 + 0.5) / CUTS as f64 * 2.0 - 1.0;
+                let at = (sphere::latitude(*c) + r * y) / m::PI + 0.5;
+                let strip = ((at.clamp(0.0, 1.0) * k as f64) as usize).min(k - 1);
+                out[strip].0 += 2.0 * r * m::sqrt(1.0 - y * y) * 2.0 * r / CUTS as f64;
+            }
+        }
+        out
+    }
 }
 
 /// A grown world's heights before wear on the grid of its Orbit-level plate run `h`, above the sea that `oceans`
@@ -834,3 +925,7 @@ pub fn liquid_by_phase(
     }
     best.map(|(_, n)| n.to_string())
 }
+
+#[cfg(test)]
+#[path = "landform_seas_tests.rs"]
+mod landform_seas_tests;
