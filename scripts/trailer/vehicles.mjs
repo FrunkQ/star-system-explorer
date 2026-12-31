@@ -50,7 +50,7 @@ const packFile = (p) => {
 async function shoot(browser, s) {
   const t0 = Date.now();
   const say = (w) => console.log(`${s.id} ${Math.round((Date.now() - t0) / 1000)} s: ${w}`);
-  const gm = await (await browser.newContext({ viewport: { width: 1440, height: 810 } })).newPage();
+  const gm = await (await browser.newContext({ viewport: { width: Number(arg("wide", "1440")), height: Math.round((Number(arg("wide", "1440")) * 9) / 16) } })).newPage();
   gm.on("pageerror", (e) => say(`page error: ${e.message}`));
   const snap = async (n) => {
     await gm.waitForSelector(`${S}[data-ground-still]`, { timeout: 90000 }).catch(() => say("the ground is still being drawn"));
