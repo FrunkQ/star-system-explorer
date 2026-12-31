@@ -1395,7 +1395,7 @@ LANDER_DESIGNS = [
 def _sounder():
     k = next(d for d in LANDER_DESIGNS if d["id"] == "kittiwake")
     up = {f"foot-{a}-{s}": "up" for a in ("aft", "fore") for s in ("right", "left")}
-    return {"id": "skimmer", "name": "Skimmer air sounder", "about": "The drop ship with an air probe under its hold. It hangs over a world on its engines and drags the probe through the air below on five kilometres of line",
+    return {"id": "shearwater", "name": "Shearwater air sounder", "about": "The drop ship with an air probe under its hold. It hangs over a world on its engines and drags the probe through the air below on five kilometres of line",
             "look": {**k["look"], "number": {**k["look"]["number"], "digits": "12"}}, "crew": k["crew"], "fuels": k["fuels"],
             "parts": [*k["parts"], {"key": "probe", "part": "hull-section", "on": "hold", "place": "hull", "clock_deg": 180, "along": 0.5, "length_m": 1.6, "radius_m": 0.45, "ends": [0.4, 0.4], "paint": "#C9A02C"}],
             "states": [{"id": "whole", "name": "Probe stowed", "poses": up, "to": [{"state": "sounding", "s": 1800}]},

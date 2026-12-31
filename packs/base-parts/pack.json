@@ -72193,14 +72193,14 @@
     },
     {
      "format": "sse.design/1",
-     "id": "skimmer",
-     "name": "Skimmer air sounder",
+     "id": "shearwater",
+     "name": "Shearwater air sounder",
      "class": "ship",
      "about": "The drop ship with an air probe under its hold. It hangs over a world on its engines and drags the probe through the air below on five kilometres of line",
      "made": {
       "build": {
        "format": "sse.build/1",
-       "name": "Skimmer air sounder",
+       "name": "Shearwater air sounder",
        "crew": 4,
        "fuels": [
         "hydrogen"

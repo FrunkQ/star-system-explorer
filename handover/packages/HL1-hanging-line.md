@@ -60,7 +60,7 @@ in examples".
   in the campaign changes. Its picture is both craft and the line from the side, to one scale.
 - A 100 t tug at 1 MN, 1,000 t behind, 1 km of line with 100 m slack: the snatch is 22 MN at 12 to 192 pieces.
 - Left to itself the line is made thick enough (`towThickEnough`): the snatch is held to half of what parts it.
-- `skimmer` (base-parts): the drop ship with an air probe on five kilometres of line. The same `hang_line` holds it at Titan
+- `shearwater` (base-parts): the drop ship with an air probe on five kilometres of line. The same `hang_line` holds it at Titan
   (5 m/s, 0.13 g, calm) and Jupiter (93 m/s, 2.7 g, gusts of 1.3 m/s, just past her engines at a lean of 15 degrees with a
   10 mm line). Any part of any craft can be let down so, by a state in the Shipyard.
 - The air is stirred by the world's own heat too, where it cools going up as fast as rising air does. What
