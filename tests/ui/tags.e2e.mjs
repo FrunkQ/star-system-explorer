@@ -174,6 +174,21 @@ try {
   assert.equal(await glow(w1), "none", "the removed tag marks nothing");
   await page.locator("[data-lit-off]").click();
   assert.equal(await glow(w2), "none");
+
+  // A level up: the campaign's home system is lit for a world in it, on the map of systems.
+  const systems = () => page.evaluate(() => (location.hash = "#chart/galaxy~systems"));
+  await systems();
+  await page.locator("svg [data-system]").first().click({ timeout: 30000 });
+  await page.waitForSelector('svg .body[aria-label^="Tarn"]', { timeout: 30000 });
+  await page.locator('svg .body[aria-label^="Tarn"] .hit').first().click();
+  await page.waitForSelector("[data-tags] [data-tag-add], [data-tag-new]", { timeout: 30000 });
+  if (!(await page.locator("[data-tag-new]").count())) await page.locator("[data-tag-add]").click();
+  await page.locator("[data-tag-offer]", { hasText: "Blue Fleet" }).click();
+  await tags.locator('[data-by="gm"]', { hasText: "Blue Fleet" }).waitFor({ timeout: 30000 });
+  await drive(page, "light_tags", { group: "owner" });
+  await systems();
+  await page.waitForFunction(() => getComputedStyle(document.querySelector("svg [data-system] > :not(text, .stalk)") ?? document.body).filter.includes("drop-shadow"), null, { timeout: 30000 });
+  await shot(page, "8-systems-lit");
   assert.deepEqual(errors, []);
   console.log("tags e2e: a tag typed, told and taken off; a pack's label with why, held off and put back; found by #; a group lit in each tag's colour; renamed, coloured and removed in Your tags; an automatic tag made and undone; saved as a pack");
 } catch (e) {

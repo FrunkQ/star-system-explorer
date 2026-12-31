@@ -7,7 +7,7 @@
 <script lang="ts">
   import { litMarks, litSystems, type LitTags, type TagsRead } from "../../../ui-contract/src/index.ts";
 
-  let { tags, lit, systems, onoff }: { tags: TagsRead; lit: LitTags; systems: readonly { id: string; address: string }[]; onoff: () => void } = $props();
+  let { tags, lit, systems, onoff }: { tags: TagsRead; lit: LitTags; systems: readonly string[]; onoff: () => void } = $props();
 
   const m = $derived(litMarks(tags, lit));
   const css = $derived.by(() => {
@@ -21,8 +21,8 @@
       out.push(`svg [data-address=${k}], svg [data-ship=${k}], svg [data-chart-form=${k}] { ${glow(c)} }`);
       out.push(`.pin[data-address=${k}] .dot, .ship-pin[data-ship=${k}], .form-pin[data-form=${k}] { ${ring(c)} }`);
     }
-    const lits = litSystems(m, systems.map((s) => s.address));
-    for (const s of systems) if (lits.has(s.address)) out.push(`svg [data-system=${q(s.id)}] { ${glow(lits.get(s.address)!)} }`);
+    const lits = litSystems(m, systems);
+    for (const [s, c] of lits) out.push(`svg [data-system=${q(s)}] > :not(text, .stalk) { ${glow(c)} }`);
     return out.join("\n");
   });
   // Set as text, never as markup: some of it comes from packs.
@@ -47,8 +47,9 @@
   .key {
     position: absolute;
     z-index: 5;
-    left: 24px;
-    bottom: calc(var(--sse-ruler-h, 0px) + 84px);
+    /* Clear of the tool rail and of "About this picture" below it. */
+    left: 72px;
+    bottom: calc(var(--sse-ruler-h, 0px) + 132px);
     max-width: 220px;
     max-height: 40%;
     overflow: auto;

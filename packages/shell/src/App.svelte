@@ -3628,7 +3628,7 @@
     <main class="problem" aria-busy="true"><p>Opening the chart…</p></main>
   {:else}
     <div class="middle">
-      {#if ws.tags && ws.litTags && ws.screen !== "tags"}<LitKey tags={ws.tags} lit={ws.litTags} systems={[{ id: "", address: base.system }, ...adoptedSystems.map((a) => ({ id: a.system, address: a.system }))]} onoff={() => void drive("light_tags")} />{/if}
+      {#if ws.tags && ws.litTags && ws.screen !== "tags"}<LitKey tags={ws.tags} lit={ws.litTags} systems={[base.system, ...adoptedSystems.map((a) => a.system)]} onoff={() => void drive("light_tags")} />{/if}
       {#key ws.screen}
       <Stage
         {ws}
