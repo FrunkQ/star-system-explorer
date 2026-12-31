@@ -209,6 +209,12 @@ the game master's own voyage sums, and took 13 s; the reads themselves take a te
 (`session.urgently`): the longest was 2.2 s in nine runs, one sum already under way, and all nine passed. What each
 audience is told is unchanged; only when it is asked.
 
+That was not the whole cause: the same line went red on PR 1522 with it in, on a main that had each audience's own copy of the
+campaign (SV8). What a screen is told waits for its copy, and the copy (`audience_copy`) was still asked for in the ordinary
+queue, behind the same sums. It now goes before what is queued there, and after anything the game master is waiting on
+(`#ahead`, `session.ts`; checked in `urgent-lane.test.ts`). From the last press to the header, three copies at once: on four
+cores 3.2, 8.5 and 8.1 s before, 2.3, 2.6 and 2.7 s after; on two cores 14.4, 18.8 and 3.1 s before, 6.0, 4.1 and 5.2 s after.
+
 ## Every ground shader in True was written out twice, 30 Dec 2026
 
 The 32 s of the empty ground were one program's link, the land's. Its text held the whole colouring twice, some 3,150 lines
