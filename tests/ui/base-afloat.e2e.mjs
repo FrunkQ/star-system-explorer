@@ -71,7 +71,8 @@ try {
   await drive("select", { address: venus });
   assert.equal((await drive("add_construct", { at: venus })).status, "done");
   await gm.locator("[data-construct-make]").click();
-  await maker.locator("[data-base-afloat]").click({ timeout: 60000 });
+  // Red once online (31 Dec 2026) with the maker or its Afloat missing, cause unknown: it says what stood there instead.
+  await maker.locator("[data-base-afloat]").click({ timeout: 60000 }).catch(async (e) => assert.fail(`no Afloat at Venus: ${await gm.evaluate(() => JSON.stringify({ open: /** @type {HTMLDialogElement | null} */ (document.querySelector("[data-construct-dialog]"))?.open, says: /** @type {HTMLElement | null} */ (document.querySelector("[data-add-construct]"))?.innerText.slice(0, 600), where: /** @type {any} */ (globalThis).sse.where?.() }))} (${e.message.split("\n")[0]})`));
   await level.waitFor({ timeout: 60000 });
   await maker.locator("[data-base-name]").fill("High Garden");
   await maker.locator("[data-base-put]").click();
