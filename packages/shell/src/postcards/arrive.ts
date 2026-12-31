@@ -2,7 +2,7 @@
 // on to go to that point in time"). A pack's cards name the universe and the system they were taken in; here each is
 // read as this campaign's own, its system said how to open where that has never been done, and what the card shows that
 // the campaign does not hold yet is found, so the page can offer to put it there first. Nothing is written unasked.
-import { ageYears, fliesLanding, weatherDay, addressSlug, layShips, missingWords, packDesigns, packGroups, packSystems, poisFromPlaces, PRESENCE, readPartsFile, reroot, sincePresent, spotBeside, universeOf, type Card, kindOfDesign, type DesignGroup, type Json, type PackDoc, type Postcard, type PointOfInterest, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
+import { ageYears, fliesLanding, GREGORIAN, weatherDay, addressSlug, layShips, missingWords, packDesigns, packGroups, packSystems, poisFromPlaces, PRESENCE, readPartsFile, reroot, sincePresent, spotBeside, universeOf, type Card, kindOfDesign, type DesignGroup, type Json, type PackDoc, type Postcard, type PointOfInterest, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
 import { stormOverhead, buildShape, everyPart, putSet, type BuildRecipe } from "../../../renderer/src/index.ts";
 
 export const DESIGN = "construct.design";
@@ -142,7 +142,7 @@ async function downTo(session: ViewSession, b: Card, places: readonly PointOfInt
   if (at_s === null || !group.setting?.includes("storm")) return { ...b, site };
   const days = await stormOverhead(session, { system: b.scope, body: (b.world ?? b.selected)!, day: weatherDay(at_s), radius_m: R }, site);
   if (days === null) return { ...b, site };
-  const then = at_s + BigInt(Math.round(days * 86400));
+  const then = at_s + BigInt(Math.round(days * GREGORIAN.day_s));
   return { ...b, site, at_s: sincePresent(then), ...(birth_s !== null ? { at_yr: ageYears(then, birth_s) } : {}) };
 }
 
