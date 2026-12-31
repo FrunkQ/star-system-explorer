@@ -3265,6 +3265,85 @@
     },
     {
      "format": "sse.design/1",
+     "id": "cassini",
+     "name": "Cassini",
+     "class": "probe",
+     "about": "The tall stack of tanks and electronics behind its 4 m dish, the Huygens probe on its side, three nuclear generators at the foot, and the magnetometer's boom out (drawn at its full 11 m).",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Cassini",
+       "parts": [
+        {
+         "key": "body",
+         "part": "cassini-body"
+        },
+        {
+         "key": "dish",
+         "part": "cassini-dish",
+         "on": "body",
+         "place": "front"
+        },
+        {
+         "key": "engine-1",
+         "part": "sf-engine",
+         "on": "body",
+         "place": "behind",
+         "ring_m": 0.4,
+         "clock_deg": 45.0,
+         "sym": "engines",
+         "length_m": 0.5,
+         "radius_m": 0.16
+        },
+        {
+         "key": "engine-2",
+         "part": "sf-engine",
+         "on": "body",
+         "place": "behind",
+         "ring_m": 0.4,
+         "clock_deg": 225.0,
+         "sym": "engines",
+         "length_m": 0.5,
+         "radius_m": 0.16
+        }
+       ],
+       "structure_t": 2.125,
+       "crew": 0
+      }
+     },
+     "year": 1997
+    },
+    {
+     "format": "sse.design/1",
+     "id": "curiosity",
+     "name": "Curiosity",
+     "class": "probe",
+     "about": "The car-sized rover as it drives: six wheels, the camera mast up, the arm folded in front and the nuclear generator behind. The same model serves Perseverance. It has no engine of its own: a sky crane set it down.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Curiosity",
+       "parts": [
+        {
+         "key": "body",
+         "part": "rover-msl-body"
+        },
+        {
+         "key": "wheels",
+         "part": "rover-msl-wheels",
+         "on": "body",
+         "place": "front",
+         "sink_m": 2.2
+        }
+       ],
+       "structure_t": 0.899,
+       "crew": 0
+      }
+     },
+     "year": 2011
+    },
+    {
+     "format": "sse.design/1",
      "id": "hubble",
      "name": "Hubble Space Telescope",
      "class": "probe",
@@ -6624,8 +6703,7 @@
          "radius_m": 1.95
         }
        ],
-       "structure_t": 5.38,
-       "crew": 0
+       "structure_t": 5.38
       }
      },
      "year": 1969
@@ -9432,54 +9510,6 @@
     },
     {
      "format": "sse.design/1",
-     "id": "craft-d00738",
-     "name": "Cassini",
-     "class": "probe",
-     "about": "Built from the catalogue's shape, \"Cyl + Dish + 2 Ant\", at its length, width and span.",
-     "made": {
-      "build": {
-       "format": "sse.build/1",
-       "name": "Cassini",
-       "parts": [
-        {
-         "key": "body",
-         "part": "sf-cyl",
-         "length_m": 6.7,
-         "radius_m": 2.0
-        },
-        {
-         "key": "p2",
-         "part": "sf-dish",
-         "on": "body",
-         "place": "front",
-         "radius_m": 2.4,
-         "length_m": 0.5
-        },
-        {
-         "key": "p3",
-         "part": "sf-antenna",
-         "on": "body",
-         "place": "port",
-         "point": "top",
-         "length_m": 5.5
-        },
-        {
-         "key": "p4",
-         "part": "sf-antenna",
-         "on": "body",
-         "place": "port",
-         "point": "left",
-         "length_m": 5.5
-        }
-       ],
-       "structure_t": 2.125,
-       "crew": 0
-      }
-     },
-     "year": 1997
-    },
-    {
-     "format": "sse.design/1",
      "id": "craft-d00743",
      "name": "Huygens",
      "class": "probe",
@@ -11714,98 +11744,6 @@
         }
        ],
        "structure_t": 0.201,
-       "crew": 0
-      }
-     },
-     "year": 2011
-    },
-    {
-     "format": "sse.design/1",
-     "id": "craft-d00911",
-     "name": "Curiosity",
-     "class": "probe",
-     "about": "Built from the catalogue's shape, \"Box + 2 Wheel + Ant\", at its length, width and span. The same model serves Perseverance.",
-     "made": {
-      "build": {
-       "format": "sse.build/1",
-       "name": "Curiosity",
-       "parts": [
-        {
-         "key": "body",
-         "part": "sf-box",
-         "length_m": 2.1,
-         "radius_m": 0.45
-        },
-        {
-         "key": "p2",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w1",
-         "length_m": 0.135,
-         "radius_m": 0.357,
-         "sym": "wheels"
-        },
-        {
-         "key": "p3",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w2",
-         "length_m": 0.135,
-         "radius_m": 0.357,
-         "sym": "wheels"
-        },
-        {
-         "key": "p4",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w3",
-         "length_m": 0.135,
-         "radius_m": 0.357,
-         "sym": "wheels"
-        },
-        {
-         "key": "p5",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w4",
-         "length_m": 0.135,
-         "radius_m": 0.357,
-         "sym": "wheels"
-        },
-        {
-         "key": "p6",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w5",
-         "length_m": 0.135,
-         "radius_m": 0.357,
-         "sym": "wheels"
-        },
-        {
-         "key": "p7",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w6",
-         "length_m": 0.135,
-         "radius_m": 0.357,
-         "sym": "wheels"
-        },
-        {
-         "key": "p8",
-         "part": "sf-antenna",
-         "on": "body",
-         "place": "port",
-         "point": "top",
-         "length_m": 0.75
-        }
-       ],
-       "structure_t": 0.899,
        "crew": 0
       }
      },

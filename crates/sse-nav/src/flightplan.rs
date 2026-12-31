@@ -1728,7 +1728,10 @@ impl FlightLog {
                 for k in 0..per {
                     let t = a + (((b - a) as f64) * k as f64 / (per - 1) as f64) as i64;
                     let t = if k + 1 == per { b } else { t };
-                    if let Some(r) = place(t) {
+                    // The end is where the next piece begins, and that one may have words only (an entry after a cruise):
+                    // the leg still ran up to the second before.
+                    let last = || (k + 1 == per).then(|| place(b - 1)).flatten();
+                    if let Some(r) = place(t).or_else(last) {
                         pts.push(TrackPoint { t_s: t, r_m: r });
                     }
                 }
