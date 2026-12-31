@@ -23,6 +23,8 @@ Thread "Let users add and manage tags". Alex, 30 Dec 2026: Mr. Wagyu "has a good
 
 - A pack's colour goes into a style sheet (LitKey), so `tagColour` takes a hex colour or nothing: a pack is somebody else's file.
 
+- The map of systems names every system by its full address, the campaign's first one too. The key lights the mark there and not the name, or the glow smothers it.
+
 ## Checks
 - `tests/ui/tags.e2e.mjs` (the whole of it on the real Solar System), `packages/ui-contract/test/tags.test.ts`, `tags_tests.rs`, and the contract area `tags`.
 
