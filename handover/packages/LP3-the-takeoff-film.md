@@ -65,6 +65,11 @@
   ground every day, and one lies over the Cape on every day with cloud. Not mended here: it is every world's picture from
   orbit. `data-cloud-from` says `laying` while the picture is read, and a film may ask for the site's own sky (`sse-film-sky`),
   as this one does.
+- Alex, 30 Dec 2026: "the gantry looks all wrong... attached to the spaceship rather than the gantry as they swing away". Each
+  arm is fixed at the middle of the tower's face but turned about the tower's corner, 6 m to one side, so its root left the
+  tower. It now turns about a pin at its own root's side (`moves.arms` in `launch-pad.ts`), through a right angle, until it
+  lies along the face. All go east: the camera at the tower's top stands to the west, and an arm swung that way hid the
+  rocket. The test follows every arm of every pad's tower all the way round. `--stills 0.155@pad` looks from another camera.
 
 ## Not done
 

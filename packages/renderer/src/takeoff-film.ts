@@ -353,10 +353,12 @@ export function takeoffView(camera: TakeoffCamera, p: TakeoffPlace, t_s: number,
   return { eye, forward, up: r.up, fov_deg: 50 };
 }
 
+/** Swung back, an arm lies along the tower's face. */
+const ARM_BACK_DEG = 90;
 /** The arms and clamps at a second: each arm's swing back in degrees, and how far each clamp has fallen open (0 to 1).
  * The last two arms leave as the engines light and the rest as it goes, as Apollo's did; clamps let go at the release. */
 export function padMoves(n: number, p: AscentPlan, t_s: number): { arms: number[]; clamps: number } {
   if (p.verdict === "stays-on-the-pad") return { arms: Array<number>(n).fill(0), clamps: 0 };
   const lit = p.ascent.events.find((e) => e.kind === "ignition")?.t_s ?? -6;
-  return { arms: Array.from({ length: n }, (_, i) => 100 * smooth(0, 4.5, t_s - (i === n - 1 ? lit - 60 : i === 0 ? lit - 1 : -0.2))), clamps: smooth(0, 0.9, t_s) };
+  return { arms: Array.from({ length: n }, (_, i) => ARM_BACK_DEG * smooth(0, 4.5, t_s - (i === n - 1 ? lit - 60 : i === 0 ? lit - 1 : -0.2))), clamps: smooth(0, 0.9, t_s) };
 }

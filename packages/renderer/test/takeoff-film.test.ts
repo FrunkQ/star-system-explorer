@@ -9,7 +9,7 @@ import { PAD_LOOKS } from "../src/launch-pad.ts";
 import { launchScene, launchStands, turnedTo } from "../src/launch-scene.ts";
 import { filmTime, playOn } from "../src/landing-film.ts";
 import { stagedRocket } from "../src/rocket-stages.ts";
-import type { BuildRecipe } from "../src/ship-build.ts";
+import { placeBuild, type BuildRecipe } from "../src/ship-build.ts";
 import { ascentAt, bodiesAt, cutTakeoff, padCleared, padMoves, placeOver, rocketAt, takeoffClock, takeoffView, TAKEOFF_CAMERAS, TAKEOFF_FILM } from "../src/takeoff-film.ts";
 
 const read = (p: string) => JSON.parse(readFileSync(new URL(`../../../${p}`, import.meta.url), "utf8"));
@@ -209,6 +209,32 @@ test("the pad and the rocket's pieces are things of their own, and turn as one f
     return least;
   };
   assert.ok(reach(6) > reach(-10) + 3, `${reach(-10)} m, then ${reach(6)} m from the middle`);
+});
+
+test("a tower's arms stay on the tower as they swing, and end up along its face", () => {
+  for (const look of PAD_LOOKS) {
+    const s = launchScene(rocket, saturn, look, palette, {}, { hi: 10, lo: 9 })!;
+    const tower = placeBuild(s.pad.build, palette).placed.find((q) => q.key === "tower")!;
+    const [half, face] = [tower.part.shape.radius_m, tower.z - tower.part.shape.radius_m];
+    for (const { key } of s.pad.moves.arms) {
+      const i = s.things.findIndex((t) => t.id === `pad/${key}`);
+      const p = s.things[i]!.model.positions;
+      const at = (t: number) => {
+        const st = launchStands(s, plan, t)[i]!;
+        return Array.from({ length: p.length / 3 }, (_, k) => [0, 1].map((c) => st.origin[c]! + st.axes[0][c]! * p[3 * k]! + st.axes[1][c]! * p[3 * k + 1]! + st.axes[2][c]! * p[3 * k + 2]!) as [number, number]);
+      };
+      const still = at(-1000);
+      const [root, tip] = [still.map((q, k) => [q, k] as const).filter(([q]) => q[1] > face - 0.4).map(([, k]) => k), still.map((q, k) => [q, k] as const).filter(([q]) => q[1] < Math.min(...still.map((v) => v[1])) + 0.3).map(([, k]) => k)];
+      for (let t = -100; t < 8; t += 0.5) {
+        const now = at(t);
+        const near = Math.min(...root.map((k) => Math.hypot(Math.max(0, Math.abs(now[k]![0]) - half), now[k]![1] - face)));
+        assert.ok(near < 0.6, `${look} ${key} at ${t} s: ${near} m off the tower`);
+        assert.ok(Math.max(...now.map((q) => q[1])) < face + 0.3, `${look} ${key} at ${t} s is in the tower`);
+      }
+      const back = at(8);
+      assert.ok(tip.every((k) => back[k]![1] > face - 5), `${look} ${key} lies along the face`);
+    }
+  }
 });
 
 test("fire and cloud are functions of the second, and there is no cloud where there is no air", () => {

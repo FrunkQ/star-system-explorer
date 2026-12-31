@@ -9,7 +9,7 @@
 //
 // Goes on day by day from the first one at --hour (campaign clock) until it is dry with cloud over at most --overhead
 // percent of the sky above the pad, --days at most. The sky is
-// the site's own weather's; --sky orbit lays the banks the world was drawn with from orbit. `--stills` holds the film at each moment and takes one picture there, before any take; with no --takes, only those.
+// the site's own weather's; --sky orbit lays the banks the world was drawn with from orbit. `--stills` holds the film at each moment and takes one picture there, before any take (0.2@pad: from that camera, held from then on); with no --takes, only those.
 // `--no-encode` keeps the pictures in DIR/<take>/ and makes no video, so a graphics card is not held while one is made.
 // Writes DIR/<take>.mp4, DIR/<take>.json (each picture's `data-film-now`), DIR/still-<u>.jpg and DIR/report.json, which
 // says how many points the 3D was drawn at (`drawn`): 3840x2160 at the sizes above. One page, closed at the end.
@@ -180,12 +180,14 @@ try {
   if (stills.length) {
     await launch("film");
     await put("[data-takeoff-pace]", 0);
-    for (const u of stills) {
+    for (const still of stills) {
+      const [u, camera] = still.split("@");
+      if (camera) await press(`[data-takeoff-view="${camera}"]`);
       await put("[data-takeoff-at]", u);
       await page.waitForTimeout(500);
       await settled();
       await hold();
-      const s = await picture(join(out, `still-${u}.jpg`));
+      const s = await picture(join(out, `still-${still}.jpg`));
       await page.evaluate(() => globalThis.ssePictureTime.release());
       log("still", u, await page.locator(S).getAttribute("data-cloud-from"), s.shot, `${s.t_s?.toFixed(1)} s`, `${Math.round(s.altitude_m ?? -1)} m`, s.canvas, s.quality);
     }
