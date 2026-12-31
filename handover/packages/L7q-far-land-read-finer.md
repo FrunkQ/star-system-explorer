@@ -18,7 +18,8 @@ Both come from drawing each pixel with several looks, and both were there before
 - **A net of sand over lakes and the shallow sea.** The depth of every ground face was read on the face, at the middle of what
   the pixel sees of it (`faceDepth`, `corner.ts`). Along each face's edge the bed and the water a metre over it were so read at
   two spots, 6 m apart on the PC, and the bed won. It is read at the pixel's middle again, one spot for both, and on the face
-  only where that middle lies well off it, as at the horizon (`OFF_FACE`).
+  only where that middle lies well off it, as at the horizon (`OFF_FACE`). Trap: WebGPU carries at most 16 numbers from the
+  corners, and the land uses them all, so both depths come from the place it already carries (`placeOnFace`).
 - **Bright green blobs in a line, with black dots.** The glow round single pixels of land with 10,000 times too much
   sunlight. The reflectance's numbers, carried across a face thin as a thread, came out near nothing, and the sum divides by
   them. They are held to the range of the table they are mixed from (`reflectanceSpan`).

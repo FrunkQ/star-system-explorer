@@ -13,7 +13,7 @@
 // - marches toward the sun over this and coarser levels for the ground's own horizon (soft shadow with the edge
 //   softness of this star's disc), and round four ways for how much sky a point sees.
 // Light and air are the surface view's own (gpu-surface.ts passes them in), so the ground is lit like everything else.
-import { cornerProperty, faceDepth, onFace } from "./corner.ts";
+import { cornerProperty, faceDepth, placeOnFace } from "./corner.ts";
 import { AdditiveBlending, NormalBlending, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DataUtils, FloatType, Group, HalfFloatType, InstancedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, LineSegments, Mesh, NearestFilter, RedFormat, RepeatWrapping, RGBAFormat, type Sprite, UnsignedByteType, Vector2, Vector3, Vector4 } from "three";
 import type { WireLook } from "./wire-look.ts";
 import { dotSprite } from "./screen-dots.ts";
@@ -730,7 +730,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const lk: N = (texture(look, vUv) as N).depth(int(0));
       const nMesh = normalize(vNormal);
       // The mesh sits at the origin with the eye there, so the world position is the camera-relative point.
-      const p = onFace(positionWorld);
+      const p = placeOnFace;
       // GU4 materials. Where on the site: metres east and north of the site (`site`, worked out for the holes above).
       // The recipe of the nearest kernel sample, its edge with the next softened by noise (the dust picture read large).
       const jitter = vec2(kit(site.div(23.7), int(0)).x, kit(site.div(31.3).add(0.37), int(0)).x).sub(0.5).mul(1.2);

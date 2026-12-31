@@ -3,7 +3,7 @@
 // read, may lie off it. Edge-on, far out near the horizon, that carries a number far past every corner's: the sea's depth
 // came out negative there, the light through it grew instead of fading, and red and green lamps shone along the horizon
 // (AMD 890M, 29 Dec 2026). Read this way it is taken at a look that is on the face; with one look a pixel nothing changes.
-import { abs, attribute, cameraFar, cameraNear, positionView, select, varying, varyingProperty, viewZToLogarithmicDepth } from "three/tsl";
+import { abs, attribute, cameraFar, cameraNear, cameraViewMatrix, positionView, positionWorld, select, varying, varyingProperty, vec4, viewZToLogarithmicDepth } from "three/tsl";
 import type { Node } from "three/webgpu";
 
 /** Any number worked out at the corners, carried the same way (a place in the world, say, where no rate of change is taken of it). */
@@ -30,6 +30,9 @@ export function cornerProperty<T extends "float" | "vec2" | "vec3" | "vec4">(typ
   return node;
 }
 
+/** A pixel's place in the world on its face: one for every use, as WebGPU carries at most 16 numbers from the corners (the land has them all). */
+export const placeOnFace = onFace(positionWorld);
+
 /** Seen so low that half a pixel off the face is this share of the way to it or more, its depth is read on the face. */
 const OFF_FACE = 0.1;
 /** The depth a ground view writes (its buffer is logarithmic, so each pixel's shader works it out, once for all its looks): at the
@@ -38,7 +41,8 @@ const OFF_FACE = 0.1;
  * the water a metre over it were read at two spots along each face's edge, 6 m apart from 2 km up, and the bed came through in
  * a net of sand (Starbase, RTX 4070, 31 Dec 2026). */
 export const faceDepth = () => {
-  const [mid, face] = [positionView.z, onFace(positionView).z];
+  const deep = (p: Node<"vec3">) => cameraViewMatrix.mul(vec4(p, 1)).z;
+  const [mid, face] = [deep(positionWorld), deep(placeOnFace)];
   return viewZToLogarithmicDepth(select(abs(mid.sub(face)).greaterThan(abs(face).mul(OFF_FACE)), face, mid), cameraNear, cameraFar);
 };
 /** The same for a line or a face drawn nearer the eye than it lies, by this share of its distance (worked out at its corners). A shader

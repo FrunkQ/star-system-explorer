@@ -11,7 +11,7 @@
 // A layer of the world stage (step D): the stage makes the canvas's renderer (with a logarithmic depth buffer, which
 // holds a pebble at 5 cm and the far ring 300 km off in one frame), sizes it, runs the frames, places the quality and
 // sharpens at rest; this is the ground's scene on it.
-import { corner, faceDepth, onFace, pulledDepth } from "./corner.ts";
+import { corner, faceDepth, placeOnFace, pulledDepth } from "./corner.ts";
 import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CubeCamera, Group, Matrix4, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, RepeatWrapping, InterleavedBuffer, InterleavedBufferAttribute, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, type Object3D, type Sprite, Vector2 } from "three";
 import { startFinish, type Finish } from "./finish.ts";
 import { dotAngle, dotPx, dotSprite, roundDots, setDots } from "./screen-dots.ts";
@@ -783,7 +783,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const trueNode = Fn(() => {
     // Where this look is: on the face, or the far edge of the sea stood beyond the horizon in specks. `positionWorld` itself
     // only where its rate of change is taken.
-    const at = onFace(positionWorld);
+    const at = placeOnFace;
     const wet = corner("wet", "float");
     const onSheet = uSheet.greaterThan(0).and(wet.lessThan(0.01));
     const here = varying(positionLocal.xy);
