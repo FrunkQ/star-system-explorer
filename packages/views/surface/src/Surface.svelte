@@ -1251,6 +1251,8 @@
   // and sends them with the landing; every screen builds it from the parts pack (a ship with no kept build opens as
   // parts, as the ship builder opens it) and stands it on its tail where it came down. A design is built the same way.
   let ownModel = $state<{ ship: Json; needs: Json; style: string; seed?: number; overrides?: Json; build?: Json; states?: Json; look?: Json; parts?: Json } | null>(null);
+  /** The party's ship's own model is still being read. */
+  let modelDue = $state(false);
   let mgen = 0;
   $effect(() => {
     const ph = landerPick === "party" ? partyHere : null;
@@ -1259,6 +1261,7 @@
     const g = ++mgen;
     ownModel = null;
     partyDesign = null;
+    modelDue = !!ph && !!ctx && !design;
     // A pack's own parts go with the ship, as with what is built on the ground: a seat has only the app's parts pack.
     const own = async (m: typeof ownModel, packs: readonly unknown[]) => {
       const parts = m?.build ? ((await packParts(packs))?.(m.build as unknown as BuildRecipe) ?? []) : [];
@@ -1276,7 +1279,8 @@
         if (g === mgen) partyDesign = s ? designRefOf(factOf(s, DESIGN_FIELD)) : null;
         return builtFrom(session, s, ph.nav);
       })
-      .then((m) => (g === mgen && m?.ship ? own(m as typeof ownModel, session.stack().base) : undefined));
+      .then((m) => (g === mgen && m?.ship ? own(m as typeof ownModel, session.stack().base) : undefined))
+      .finally(() => g === mgen && (modelDue = false));
   });
   // What else stands on the ground round the site (GC1): the campaign's landed constructs, read again when the campaign
   // changes; a seat draws the ones the GM's screen sent.
@@ -1391,6 +1395,8 @@
   });
   /** The picked design's own shape is still being read: nothing stands in for it meanwhile, unless its materials cannot be had. */
   const shapeDue = $derived(!!flownPick && !shipsPackLost && (!ownModel || !shipsPack));
+  /** What comes down here has a shape of its own that is not here yet. */
+  const craftDue = $derived(shapeDue || modelDue || (modelText !== "null" && !shipsPack && !shipsPackLost));
   /** It comes down belly first and stands on its feet (the lander's own word for it). */
   const bellyDown = $derived(plan?.lander["belly_down"] === true);
   /** It falls belly first and turns onto its tail as its engines light (the lander's `flip`). */
@@ -2937,8 +2943,9 @@
   const padRocket = $derived(takeoff.standing && shipsPack ? (takeoff.rocket(shipsPack.palette)?.flown.length_m ?? 0) : 0);
   let builtPad = 0;
   /** How far round the craft that comes down here nothing grows, metres; with none, room for whoever stands here. A larger
-   * one than the ground was built for builds it again, never a smaller. */
-  const landerClears = $derived(clearedTo(landerReach, landerH || 1.8, false));
+   * one than the ground was built for builds it again, never a smaller: so not for a guess from its weight while its own
+   * shape is still being read, or which trees stand near it depends on what was read first. */
+  const landerClears = $derived(craftDue ? clearedTo(1, 1.8, false) : clearedTo(landerReach, landerH || 1.8, false));
   let builtLander = 0;
   /** The tier the ground was last laid for; null: with no tiles to bake from, when no tier changes it. */
   let builtTier: ClipmapTier | null = null;
