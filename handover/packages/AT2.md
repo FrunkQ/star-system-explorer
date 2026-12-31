@@ -35,3 +35,9 @@ Track AT (atlas design sections 4.1 and 4.2). Built 24 Nov 2026.
   page folds them again, and nothing runs off the side.
 - `npm run ui:check` clean; `npm run ui:test` 600 pass.
 - Screenshots: project files `sse4/handover-screens/AT2-screens/` (desk GM, desk Everyone, Night chart, phone).
+
+## Names on the plate (31 Dec 2026, report 1566)
+
+The plate wrote every world's name at one height on a line 206 units long, so more than about four worlds overprinted.
+`ui-contract/src/atlas/plate.ts` now lays it out: across while every name clears the next and the edges, else down the
+page with a row a name (rows close up past 24). Held by `atlas-plate.test.ts`, and by `atlas.e2e.mjs` on the drawn page.

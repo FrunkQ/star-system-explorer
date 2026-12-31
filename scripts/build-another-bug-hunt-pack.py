@@ -524,8 +524,8 @@ def build():
                 "headline": "Another Bug Hunt: Mothership, made compatible with physics",
                 "what": "A storm-soaked jungle world, a colony that has stopped answering, and the ship that brought you.",
                 "how": [
-                    "Make a system, From your packs: press Samsa. Samsa VI is the sixth world out.",
-                    "Right-click Samsa VI and press Land, then Find a place for Samsa VI colony: jungle beside a river whose valley holds a 60 m dam, hills and a storm on its way. Then Go to just before the storm.",
+                    "The quick way: on Postcards, press The landing drop. It offers to put Samsa VI colony down, waits for the storm, and flies the drop ship in. To keep a landing of your own, press Take a postcard on the way down: pressing it flies that landing again.",
+                    "By hand: go to Samsa, right-click Samsa VI, the sixth world out, and press Land, then Find a place for Samsa VI colony: jungle beside a river whose valley holds a 60 m dam, hills and a storm on its way. Then Go to just before the storm.",
                     "Press Put something here, then Samsa VI colony: the dam and its lake, the station at one end and the radio tower at the other, the pad and the base down the valley where the storm's water goes, and two ships in orbit, all in one press.",
                     "Pick a drop ship and a time of day, and press Land. For jungle and rivers there is the Capybara river truck: once down, press Put something here, pick it under Ground vehicles, then press Drive. The arrow keys drive.",
                     "Everything you put down starts known to you alone, the ship in the hills included. When the players should know of a place, open Ships and stations on the Edit or Play desk and press the eye beside its name; press it again to hide it. "

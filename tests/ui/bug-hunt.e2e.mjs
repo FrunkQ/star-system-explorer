@@ -87,6 +87,23 @@ try {
   await page.locator(`${surface} [data-site-map]`).waitFor({ timeout: 60000 });
   await page.locator(`${surface} [data-site-map]`).click();
   await flies("design:sse.starship-parts.dunlin");
+  // A postcard of a landing (TL8) flies it by itself, in the craft it was kept with, not the one now picked.
+  const was = await page.evaluate(() => window.sse.where().record);
+  const flew = await page.evaluate((b) => window.sse.drive("travel", { to: { ...b, site: { ...b.site, time: "dawn", lander: "turnstone" }, travel: { schema: "sse.approach/1", ends: "landing" } } }), was);
+  assert.equal(flew.status, "done", JSON.stringify(flew));
+  await page.waitForSelector(`${surface}[data-phase='flying']`, { timeout: 60000 }).catch(async () => assert.fail(`the postcard's landing does not fly: ${(await page.locator(surface).innerText()).slice(0, 400)}`));
+  // A postcard taken on the way down is kept as that landing: pressed on the wall, it flies again.
+  assert.equal((await page.evaluate(() => window.sse.drive("take_postcard", { then: "stay" }))).status, "done");
+  await page.locator("[data-skip]").click();
+  await page.waitForSelector(`${surface}[data-phase='down']`, { timeout: 60000 });
+  await page.locator("[data-take-off]").click();
+  assert.equal(await lander.inputValue(), "design:turnstone");
+  await go(page, "postcards");
+  await page.locator('[data-postcard-row="campaign"] [data-postcard-press]').first().click();
+  await page.waitForSelector(`${surface}[data-phase='flying']`, { timeout: 60000 }).catch(() => assert.fail("a postcard taken on the way down does not fly its landing"));
+  assert.equal(await page.evaluate(() => window.sse.where().record.site?.lander), "turnstone");
+  await page.locator("[data-skip]").click();
+  await page.waitForSelector(`${surface}[data-phase='down']`, { timeout: 60000 });
   // As the pack says: all of it is known to the game master alone, and the eye beside a name shows that one to the players.
   await go(page, "constructs");
   await desk(page, "Edit");

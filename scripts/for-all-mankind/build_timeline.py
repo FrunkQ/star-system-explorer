@@ -591,6 +591,7 @@ def build():
             "introduction": {
                 "what": f"Four decades of the show's space race on this campaign's Solar System: {len(launches)} launches, {len(ALL) - sum(c.id.startswith('fam-rocket-') or '-drives-' in c.id for c in ALL)} ships, stations and bases, what the bases drive, and who was aboard.",
                 "how": ["Roll call says who was in space on any day, and aboard what. Press a craft to go to it.",
+                        "Postcards has its Journeys: press Sojourner lands on Mars, or any other, to ride that flight along its route.",
                         "Set the clock: Jamestown lands on 12 October 1973, Happy Valley starts on 18 February 1995, and both grow as the years pass.",
                         "Three days before a launch, its rocket is on the pad at Kennedy or Baikonur, or afloat in the South Pacific.",
                         "Every step in a flight log says whether its day is the show's or ours. The show often gives only a month or a year.",
@@ -600,6 +601,7 @@ def build():
             "credits": ["For All Mankind (Apple TV+, Sony Pictures Television; Ronald D. Moore, Matt Wolpert and Ben Nedivi): the names, the people and the story's dates.", credit,
                         "Rockets and real craft: the Spaceflight history parts pack, from GCAT, Jonathan C. McDowell, https://planet4589.org/space/gcat/ , CC BY 4.0."],
             "dates": {"count_from": "present", "about": "Every date in this pack is whole seconds from J2000.0 (2000 January 1, 12:00), negative before it; the universe's present is J2000.0."},
+            "postcard_sets": [json.loads((OUT / "postcards.json").read_text(encoding="utf-8"))],
             "crews": "crews.json", "calendar": calendar,
             "files": {"catalogue": "catalogue.json", "logs": "logs/", "crews": "crews.json", "craft_designs": "craft-designs.json"},
         }},
@@ -614,7 +616,7 @@ NOTICE = ("Unofficial and free, made by a fan for other fans. Not affiliated wit
 
 def main():
     files = build()
-    held = {p.relative_to(OUT).as_posix() for p in OUT.rglob("*.json")} if OUT.exists() else set()
+    held = {p.relative_to(OUT).as_posix() for p in OUT.rglob("*.json")} - {"postcards.json"} if OUT.exists() else set()
     if "--check" in sys.argv:
         if held != set(files) or any((OUT / f).read_text(encoding="utf-8") != t for f, t in files.items()):
             raise SystemExit("stale: run python3 -I scripts/for-all-mankind/build_timeline.py")

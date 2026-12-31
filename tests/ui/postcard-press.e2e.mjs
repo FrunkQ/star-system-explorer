@@ -1,7 +1,7 @@
 // A pack's postcard pressed on the wall or on the pack's own page goes to its place, date and view, from a campaign
 // that has never opened the pack's system (postcards/arrive.ts), against the built shell. What the card shows that the
 // campaign does not hold is offered first, put there by one press, and taken away by one Undo.
-// Usage: node tests/ui/postcard-press.e2e.mjs [--screens DIR] [--pack another-bug-hunt|hail-mary] [--all]
+// Usage: node tests/ui/postcard-press.e2e.mjs [--screens DIR] [--pack another-bug-hunt|hail-mary|sol-today|for-all-mankind|starship-to-mars] [--all]
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
@@ -20,16 +20,19 @@ const server = await serve();
 const log = (...a) => console.log(((performance.now() / 1000) | 0) + "s", ...a);
 
 const PACKS = {
-  "another-bug-hunt": { needs: ["starship-parts", "mothership-ships"], set: "fan.another-bug-hunt.postcards", cards: ["heron-station", "greta-base", "samsa-vi"], rest: ["radio-tower-and-dam", "landing-zone", "greta-base-close", "metamorphosis", "drop-ship", "ship-in-the-hills"] },
+  "another-bug-hunt": { needs: ["starship-parts", "mothership-ships"], set: "fan.another-bug-hunt.postcards", cards: ["heron-station", "greta-base", "samsa-vi"], rest: ["radio-tower-and-dam", "landing-zone", "landing-drop", "greta-base-close", "metamorphosis", "drop-ship", "ship-in-the-hills"] },
   "hail-mary": { needs: ["starship-parts"], set: "fan.hail-mary.postcards", cards: ["tau-ceti", "blip-a", "docked"], rest: ["adrian", "leaving", "beetle", "under-way", "coming-over", "spinning", "turning-apart", "turning-together", "parting", "beetles-away", "turned", "forty-eridani", "erid"] },
   // The History of spaceflight: a set kept for the pack's own Solar System, placed here once that is open.
   "sol-today": { needs: ["spaceflight-parts"], set: "sse.sol-today.missions", bundled: true, cards: ["voyager-2", "apollo-11"], rest: null },
+  // Two packs with a chosen few of their flights to ride (TL8), one of them a craft that flew twice.
+  "for-all-mankind": { needs: ["spaceflight-parts", "starship-parts", "for-all-mankind-parts"], set: "fan.for-all-mankind.journeys", bundled: true, cards: ["fam-sojourner-1", "fam-sojourner-1-titan"], rest: null },
+  "starship-to-mars": { needs: ["spaceflight-parts", "starship-to-mars-craft"], set: "fan.starship-to-mars.journeys", bundled: true, cards: ["stm-2028-ship-1"], rest: null },
 };
 
 /** A pack as one file: as it is kept, or its many files bundled as the store has it. */
 const dir = mkdtempSync(join(tmpdir(), "press-"));
 const fileOf = (id, bundled) => {
-  if (!bundled) return `store-packs/${id}/pack.json`;
+  if (!bundled || !JSON.parse(readFileSync(`store-packs/${id}/pack.json`, "utf8")).provides?.other?.files) return `store-packs/${id}/pack.json`;
   const out = join(dir, `${id}.json`);
   execFileSync(process.execPath, ["scripts/bundle-pack.mjs", `store-packs/${id}`, out]);
   return out;
@@ -103,6 +106,34 @@ try {
         assert.ok(off(yr) <= 180, `${name}: its date is ${off(yr)} s from the card's (${yr})`);
       }
       if (ships.length) await page.waitForFunction((s) => window.sse.where().record.pose?.about === s, w.selected, { timeout: 40000 }).catch(() => assert.fail(`${name}: its camera is not beside its ship`));
+      // One of a flight between the stars rides it whole (TL9), and its end says how long it took by both clocks.
+      if (b.travel?.along && card.world.ships && /under-way|turned/.test(name)) {
+        await page.locator("[data-ride-go]:not([disabled])").waitFor();
+        assert.match(await page.locator("[data-ride-caption]").innerText(), /light years to go/, `${name}: it says how far`);
+        for (let i = 0; i < 400; i++) {
+          const says = (await page.locator("[data-ride-go]").innerText()).trim();
+          if (says === "Again") break;
+          if (says !== "Riding…") await page.locator("[data-ride-go]").click();
+          await page.waitForTimeout(300);
+        }
+        assert.match(await page.locator("[data-ride-caption]").innerText(), /At rest at its star: .* at home and .* aboard/, `${name}: it arrives`);
+        log(name, await page.locator("[data-ride-caption]").innerText());
+      }
+      // One that flies its landing (TL8) goes down by itself, in its own craft, onto the pad put down here, under the
+      // storm its set asks for.
+      if (b.travel?.ends === "landing") {
+        const ground = page.locator("[data-surface]");
+        await page.waitForSelector("[data-surface][data-phase='flying']", { timeout: 240000 }).catch(async () => assert.fail(`${name}: it does not fly (${await ground.getAttribute("data-phase")}): ${(await ground.innerText()).slice(0, 600)}`));
+        log(name, "is flying down");
+        assert.match(await page.locator("[data-surface]").innerText(), /km/, `${name}: its height is read out`);
+        const d = await page.evaluate(() => JSON.parse(document.querySelector("[data-surface]").getAttribute("data-film-now") ?? "{}"));
+        log(name, JSON.stringify(d));
+        if (screens) await shot(page, `${pack}-${name}-flying`);
+        await page.locator("[data-skip]").click();
+        await page.waitForSelector("[data-surface][data-phase='down']", { timeout: 240000 });
+        await page.waitForSelector("[data-surface][data-lander-ship]", { timeout: 240000 });
+        assert.notEqual((await ground.getAttribute("data-deck")) ?? "", "", `${name}: it is not down on the pad`);
+      }
       if (screens) (await page.waitForTimeout(b.site ? 25000 : 6000), await shot(page, `${pack}-${name}`));
     }
     // One Undo takes away what the last press put there, so the card asks again.

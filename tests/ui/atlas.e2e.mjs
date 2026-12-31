@@ -40,6 +40,12 @@ try {
   // Each block is a direct child of the page marked for the look transitions (AT15a seam).
   assert.ok((await gm.locator("[data-atlas-page] > [data-deliver-item]").count()) >= 2);
   await shot(gm, "atlas-system-desk");
+  // The plate names every world, and no name is drawn over another (report 1566).
+  const over = await gm.locator("[data-atlas-page] [data-plate]").first().evaluate((svg) => {
+    const b = [...svg.querySelectorAll("text")].map((t) => ({ name: t.textContent, r: t.getBoundingClientRect() }));
+    return { names: b.length, over: b.flatMap((a, i) => b.slice(i + 1).filter((c) => a.r.right > c.r.left && c.r.right > a.r.left && a.r.bottom > c.r.top && c.r.bottom > a.r.top).map((c) => `${a.name} over ${c.name}`)) };
+  });
+  assert.ok(over.names > 0 && !over.over.length, `the plate's names stand clear of each other: ${JSON.stringify(over)}`);
 
   // A link on the page goes to that page; the arrow keys step the book.
   await atlas.locator("[data-atlas-page] table .link", { hasText: "Tarn" }).first().click();

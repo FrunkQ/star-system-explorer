@@ -642,3 +642,73 @@ fn a_ship_leaving_is_never_said_to_fall_past_its_own_world() {
         }
     }
 }
+
+/// A leg out and a leg that stops before it turns (the Hail Mary pack's own two) say what happens on the way, in order.
+#[test]
+fn a_flight_between_the_stars_marks_its_track() {
+    let marks = |from_s: i64,
+                 to_s: i64,
+                 leg: serde_json::Value,
+                 then: Option<serde_json::Value>| {
+        let mut pieces = vec![
+            json!({ "from_s": from_s, "to_s": to_s, "mark": "planned", "state": { "kind": "between_stars", "leg": leg } }),
+        ];
+        pieces.extend(then);
+        let log: crate::flightlog::FlightLog = serde_json::from_value(
+            json!({ "construct": "u:a/sys:b/ship:c", "name": "C", "pieces": pieces }),
+        )
+        .unwrap();
+        let sys = sol();
+        log.track(&sys, from_s, to_s, from_s, 8)
+            .marks
+            .into_iter()
+            .map(|m| {
+                (
+                    m.kind,
+                    (m.at_s - from_s) as f64 / (to_s - from_s) as f64,
+                    m.words,
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let out = json!({ "coast": true, "distance_pc": 3.651712758559487, "from_pc": [-326.53104581504846, 7062.485858176082, 0.0],
+        "home_days": 4798.910289366063, "means": "flight", "peak_beta": 0.9951851913792854, "ship_days": 1422.5720158740799,
+        "to_pc": [-326.7044702554313, 7063.511844140195, 3.5003261042290825] });
+    let m = marks(0, 414625920, out.clone(), None);
+    let kinds: Vec<&str> = m.iter().map(|x| x.0.as_str()).collect();
+    assert_eq!(kinds, ["depart", "turnover", "arrive"], "{m:?}");
+    assert_eq!(m[0].2, "11.9 light years to go");
+    assert!((m[1].1 - 0.5).abs() < 0.001, "half way: {}", m[1].1);
+    assert_eq!(
+        m[1].2,
+        "turns and brakes at 99.5% of light's speed: 6.6 years at home and 711 days aboard"
+    );
+    assert_eq!(
+        m[2].2,
+        "at rest at its star: 13.1 years at home and 3.9 years aboard"
+    );
+    // Called off on the way, it never turns.
+    let off = json!({ "from_s": 47840000, "mark": "planned", "state": { "kind": "adrift", "at_pc": [0.0, 0.0, 0.0], "epoch_s": 47840000, "v_km_s": [1.0, 0.0, 0.0] } });
+    let m = marks(0, 414625920, out, Some(off));
+    assert_eq!(
+        m.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(),
+        ["depart"]
+    );
+    let on = json!({ "coast": true, "distance_pc": 3.5134855052555207, "from_pc": [-326.6929577278481, 7063.425143112137, 3.205671718540511],
+        "home_days": 4843.97272524682, "means": "flight", "peak_beta": 0.9766354004714912, "ship_days": 1882.9728037917062,
+        "leaves": { "accel_m_s2": 14.708451964565691, "v_km_s": [13129.271138810907, -77473.51410174412, -264372.9219807855],
+            "stops": { "at_pc": [-326.67833422061346, 7063.338852374291, 2.911210640209979], "distance_pc": 0.3071925537078958, "home_days": 553.7007394193882, "ship_days": 374.83331295367776 } },
+        "to_pc": [-325.30700434606126, 7066.2316074127575, 3.0893598858688107] });
+    let m = marks(1328628935, 1747148295, on, None);
+    eprintln!("{m:?}");
+    assert_eq!(m[0].0, "depart");
+    assert_eq!(m[1].0, "stop");
+    assert_eq!(
+        m[1].2,
+        "at rest, and turns for its star: 554 days at home and 375 days aboard"
+    );
+    assert_eq!(
+        m.last().unwrap().2,
+        "at rest at its star: 13.3 years at home and 5.2 years aboard"
+    );
+}

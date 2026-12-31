@@ -345,12 +345,15 @@
       // A craft this campaign does not have gives way to the suggestion once the designs are read.
       if (asked.lander === "party" ? partyHere : asked.lander) (landerPick = asked.lander === "party" ? "party" : `design:${asked.lander}`), (landerChosen = true);
       askedTime = asked.time ?? null;
+      flyTo = asked.fly ? { lat: asked.lat_deg, lon: asked.lon_deg } : null;
       ctx!.workspace.landing_site = null;
       if (asked.arrive) void land(asked.arrive);
     });
   });
   // The hour a link asked for is set once the world's clock at the site is known.
   let askedTime = $state<string | null>(null);
+  /** The site a postcard flies its landing to (TL8): it starts by itself when the way down is planned. */
+  let flyTo = $state.raw<{ lat: number; lon: number } | null>(null);
   $effect(() => {
     const t = TIMES.find((x) => x.id === askedTime);
     if (!t || !clock) return;
@@ -465,6 +468,19 @@
       planning = false;
       if (r.ok) plan = r.plan;
       else planFailed = r.message;
+    });
+  });
+  // A postcard that flies its landing (TL8) goes down by itself, once its hour is set, what stands there is read (its pad
+  // with it) and the way down is planned for its craft. One with no way down stays on this page, which says why. Another
+  // site picked meanwhile takes over.
+  $effect(() => {
+    const to = flyTo;
+    if (!to || watching || phase !== "choose" || !site || !world || !tiles) return;
+    if (site.lat !== to.lat || site.lon !== to.lon) return void (flyTo = null);
+    if (askedTime || !flownRead || foundFor !== site || (foundHere.length && !shipsPack && !shipsPackLost) || planning || (!plan && !planFailed)) return;
+    untrack(() => {
+      flyTo = null;
+      if (plan) void land();
     });
   });
   /**
@@ -1388,6 +1404,8 @@
   // changes; a seat draws the ones the GM's screen sent.
   let foundHere = $state.raw<LandingBuilt[]>([]);
   let bgen = 0;
+  /** The site what stands there was last read for. */
+  let foundFor = $state.raw<unknown>(null);
   const readRound = newestOnly();
   $effect(() => {
     const s = site;
@@ -1407,7 +1425,7 @@
       // A place made with one of them is on the map at once.
       const placed = session.resolvedSystem(a.system).then((r) => g === bgen && r.ok && (places = poisFromRecord(r.result.facts as Record<string, Record<string, Json>>, b.address)));
       const found = await builtRound(session, a);
-      if (g === bgen) foundHere = found;
+      if (g === bgen) ((foundHere = found), (foundFor = s));
       await placed;
     });
   });

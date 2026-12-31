@@ -86,6 +86,8 @@ export interface RideFrame {
   /** Whether the HUD is up; null leaves it as the viewer has it. */
   hud: boolean | null;
   words: ApproachWords;
+  /** What the log says of where it rests or ends. */
+  events: readonly RideEvent[];
   done: boolean;
 }
 
@@ -183,16 +185,18 @@ export function rideAt(plan: RidePlan, t: number): RideFrame {
   const done = tt >= plan.total_s;
   const a = plan.approach;
   const hud: boolean | null = a.hud === "viewer" ? null : a.hud === "always" ? true : a.hud === "never" ? false : !!stop || done;
-  return { t: tt, at_s, along: (at_s - plan.from_s) / (plan.to_s - plan.from_s), stop, moving: !stop && !done, hud, words: stop && stop.events.length ? a.words : "none", done };
+  // The end is no rest, but what the log says of it is said there.
+  const said = stop ? stop.events : done ? plan.events.filter((e) => e.at_s === plan.to_s) : [];
+  return { t: tt, at_s, along: (at_s - plan.from_s) / (plan.to_s - plan.from_s), stop, moving: !stop && !done, hud, words: said.length ? a.words : "none", events: said, done };
 }
 
 /** The log's event kinds as names (the kernel's `flight_track` marks: TV2 and the logs' own events). */
-export const KIND_WORDS: Readonly<Record<string, string>> = { launch: "Launch", burn: "Burn", capture: "Capture", flyby: "Fly-by", split: "Separation", join: "Docking", entry: "Entry", landing: "Landing", stop: "Stop", turnover: "Turnover" };
+export const KIND_WORDS: Readonly<Record<string, string>> = { launch: "Launch", burn: "Burn", capture: "Capture", flyby: "Fly-by", split: "Separation", join: "Docking", entry: "Entry", landing: "Landing", stop: "Stop", turnover: "Turnover", depart: "Setting out", arrive: "Arrival" };
 const capital = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
 
 /** One line for a stop's caption, as the words dial says: the event's own words with its source mark ("Flew by
  * Jupiter (recorded)"), its kind's name alone, or nothing. */
-export function stopCaption(stop: Pick<RideStop, "events">, words: ApproachWords): string {
+export function stopCaption(stop: { readonly events: readonly RideEvent[] }, words: ApproachWords): string {
   if (words === "none" || !stop.events.length) return "";
   if (words === "names") return [...new Set(stop.events.map((e) => KIND_WORDS[e.kind] ?? capital(e.kind)))].join(", ");
   return stop.events.map((e) => `${capital(e.words || (KIND_WORDS[e.kind] ?? e.kind))}${e.mark ? ` (${e.mark})` : ""}`).join(" · ");
