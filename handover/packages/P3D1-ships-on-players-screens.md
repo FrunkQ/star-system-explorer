@@ -95,8 +95,8 @@ Traveller pack's own hash, as its data views say more now (0.1.1).
 
 - **Next: sealed seats.** They have no kernel, so they keep the plain picture. They are the seats where secrets matter most: the GM's machine
   would have to send each what it may draw.
-- Ordinary player screens replay the campaign's record, so what is hidden there is hidden, not secret (as before). Nothing drawn or asked for
-  reads past the audience.
+- Ordinary player screens replayed the campaign's record, so what was hidden there was hidden, not secret. Since SV8
+  (`SV8-players-copy.md`) they hold only what their audience has been told.
 - Only the table as a whole can be shown or not shown a ship from the screens today: the Known to list has no row for a role made on the
   Switchboard, and the role's Discoveries list worlds of the opening system only. The kernel answers each role; the tests set it there.
 - A thing's address counts what was put at a world before it (`ship:2`). It is in a player's data, not on the screen.
@@ -158,3 +158,31 @@ The PC's runs of the evening passed, but still showed the page's own script hold
   text again. Left as it is: sharing one device between the views is a change to the world stage, for its owner. The other
   9 were in the same canvas, the world's own 53 KB shader among them, thrown away and built again two seconds after each
   opening. `stage/builds.ts` now keeps the last 24 nothing draws with: none is built twice.
+
+**On the PC (30 Dec, RTX 4070, `aurora`, one profiled run each):** the longest pause went from 7.2 s to 1.1 s in WebGL2.
+In Chrome's WebGPU it went from 5.7 s to 2.8 s only, four times over: each time the ground was laid again (as its caves
+and its character come in) its graphics half was made anew, and three.js wrote all its shaders out again, 1.7 to 2.0 s.
+The ground's shaders depend on its size and the device's tier alone, never on what was baked, so `setGround` now keeps
+them and hands them the new ground (`place` sends everything again when the ground is another one). Here it is made once
+a landing in place of three times. `ground-laid-again.test.ts` holds that nothing of the ground before stays.
+
+**What was still left in Chrome** (the PC again, two runs of each build): 0.8 s in one run and 2.3 s in the other. The
+first had stayed on Light, which draws no rocks or plants as shapes. The second went up to Full part way, when the card's
+speed was measured again, and all of the new tier's shaders were written in one go; plants were written again at the next
+laying too, and once more most likely when the smoothed edges were given up (a change in the number of samples writes
+every shader in sight again). Nearly all of that text was the same two shaders over and over: every rock shape had a
+material of its own (24), and so had every plant shape (some 30 to 50). Rocks now share three, one for each rock
+structure, and all plant shapes one; what differs is in the mesh's own attributes. Counted here at Full at the aurora
+test's site: 78 rock and plant shaders written before, 8 after, and the picture is the same. Plant shapes are kept when
+the ground is laid again with the same plants. Not to be undone by adding attributes: three.js shares a shader between
+instanced meshes only while theirs and the matrices need no more than 8 vertex buffers.
+
+Measured after on the PC (30 Dec, Chrome's WebGPU, Quality kept at Full, two runs of each build): the longest pause was
+2.9 and 2.4 s before, 1.1 and 0.8 s after. Moon rocks match in place, shape, colour and light (to the pixel in WebGL2 at
+midday), trees and grass look the same at dusk; plants in daylight were not compared. A pit far off is there all the way
+down in the last 20 s, and nothing appears or jumps after landing.
+
+**The ship picture on a ship's card was left as it is.** Each opening makes a canvas and builds 15 programs. Most of
+their cost is writing the shaders' text, and that would not be saved by keeping the canvas: a ship's painted materials
+are made for each showing. What would be saved is WebGL2's wait for the link check, about 0.15 s an opening, and nothing
+in Chrome.

@@ -1,5 +1,5 @@
 {
- "about": "Rockets designed but never flown, built from the same kind of parts as the flown ones (Alex 15 Dec 2026: Sea Dragon in the pack as not flown). Authored by scripts/spaceflight/build_craft.py.",
+ "about": "Rockets designed but never flown, built from the same kind of parts as the flown ones. Authored by scripts/spaceflight/build_craft.py.",
  "sources": {
   "sea-dragon": "Truax, R. C. (1963), Sea Dragon concept, Aerojet-General study for NASA MSFC, NTRS 19630034440, https://ntrs.nasa.gov/citations/19630034440 (figures via its summary; unverified until the paper search)"
  },

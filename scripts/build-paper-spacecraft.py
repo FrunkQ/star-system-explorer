@@ -337,7 +337,7 @@ WAITING = {
         "src": ["parkin2018"], "mark": "not yet built",
         "advances": ["light-sail"],
         "figures": {"laser_w": 2.0e11, "optics_m": 2700.0, "wavelength_um": 1.06, "sail_m": 4.1, "sailcraft_g": 3.6, "payload_g": 1.0, "speed_c": 0.2, "push_s": 550.0, "peak_g": 14900.0, "stored_wh": 6.3e10, "kinetic_wh": 1.9e9},
-        "waits_on": "RK5: a beamed leg that depends on its sender (the travel thread)",
+        "waits_on": "a beamed leg that depends on its sender",
         "about": "A 3.6 g sail thrown to a fifth of light speed by 200 GW of laser in nine minutes.",
     },
 }
@@ -445,7 +445,7 @@ def build():
     pack = {
         "format": "sse.pack/2",
         "id": "sse.paper-spacecraft",
-        "version": "0.1.2",
+        "version": "0.1.3",
         "kind": ["universe"],
         "kernel_range": "^0.1",
         "licence": "Apache-2.0",
@@ -455,7 +455,7 @@ def build():
                 "label": "Paper spacecraft",
                 "text": "Engines and ships that were designed in detail and never built, each from its own study: Discovery II, NASA's DRA 5.0 nuclear thermal Mars ship, NASA's HOPE ships to Callisto, Project Longshot, the Orion nuclear pulse ship, the fission fragment rocket, gaseous core engines and the Starshot sail. They fly on SSE4's own physics, marked not yet built.",
                 "fictional": False,
-                "note": "Track RK, package RK6 (handover/design/SSE4-atomic-rockets-plan.md section 6). Published on Explorers, not built into SSE4. Built by scripts/build-paper-spacecraft.py; do not edit by hand.",
+                "note": "Published on Explorers, not built into SSE4. Built by scripts/build-paper-spacecraft.py; do not edit by hand.",
             },
             "credits": [
                 "Figures from NASA, NASA contractor and US Naval Academy reports (US Government works) and from Parkin 2018 (arXiv:1805.01306); each figure names its study. Our selection, arrangement and words are Apache-2.0.",

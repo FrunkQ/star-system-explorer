@@ -281,7 +281,7 @@ pub fn layout(cs: &ClimateSettings, c: &Conditions) -> Option<Gyres> {
     // The sea's heat exchange with the air per kelvin of sea (Haney 1971):
     // sensible ρ c_p C_H U (c_p of the air's own gases, `air_heat::air_cp`), latent ρ L C_H U dq_sat/dT at the sea's own
     // temperature (from the liquid's vapour curve on the data sheet), and
-    // the longwave slope B; C_H U is the climate's own exchange speed.
+    // the longwave slope B; C_H U is the band's own wind's (`sea_air`).
     let p_pa = (c.pressure_bar * 1.0e5).max(1e-9);
     // RB2: the laws are blocks, held for the bands.
     let held = |id: &str| sse_physics::law(id).ok();
@@ -295,11 +295,13 @@ pub fn layout(cs: &ClimateSettings, c: &Conditions) -> Option<Gyres> {
     ) else {
         return None;
     };
-    let lambda_at = |t: f64| {
+    // EV1: C_H U of the wind over each interface's sea, the mean of its two bands'.
+    let exchange = crate::sea_air::steady_exchange(cs, c, &circ);
+    let lambda_at = |k: usize, t: f64| {
         let rho_a = crate::saltation::air_density_of(c, t);
         let q = |x: f64| liquid.molar_kg / c.mean_molar_kg.max(1e-6) * ebm::p_sat(liquid, x) / p_pa;
         let dq = (q(t + 0.5) - q(t - 0.5)).clamp(0.0, 1.0);
-        let ex = cs.moisture.exchange_m_s;
+        let ex = 0.5 * (exchange[k] + exchange[(k + 1).min(n - 1)]);
         let cp = crate::air_heat::air_cp(cs, c, t);
         haney
             .run1(&[rho_a, ex, cp, liquid.latent_j_kg, dq, b])
@@ -361,7 +363,7 @@ pub fn layout(cs: &ClimateSettings, c: &Conditions) -> Option<Gyres> {
         if sea <= 0.0 {
             continue;
         }
-        let lambda = lambda_at(0.5 * (t0[k] + t0[k + 1]));
+        let lambda = lambda_at(k, 0.5 * (t0[k] + t0[k + 1]));
         g.lambda_w_m2_k[k] = lambda;
         g.eddy_w_k[k] = eddies
             .run1(&[cv, oc.eddy_diffusivity_m2_s, oc.eddy_depth_m, sea, r * dphi])

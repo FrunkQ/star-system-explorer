@@ -22,13 +22,14 @@ try {
   const workers = [];
   gm.on("worker", (w) => workers.push(w));
   const errors = collectErrors(gm);
-  // Every message this window sends a room, but for the record itself: an ordinary screen replays that (hidden, not secret).
+  // Every message this window sends a room, whole: a copy's packed parts are opened, their texts being UTF-8 as they are.
   await gm.addInitScript(() => {
     const w = /** @type {any} */ (window);
     w.__sent = [];
     const post = BroadcastChannel.prototype.postMessage;
     BroadcastChannel.prototype.postMessage = function (m) {
-      if (m?.t && m.t !== "event") w.__sent.push(JSON.stringify(m.manifest ? { ...m, manifest: { ...m.manifest, log: [], opening_export: null } } : m));
+      const plainly = (/** @type {string} */ _, /** @type {unknown} */ v) => (typeof v === "string" && v.length > 16 && v.length % 2 === 0 && /^[0-9a-f]+$/.test(v) ? new TextDecoder().decode(Uint8Array.from(v.match(/../g) ?? [], (x) => parseInt(x, 16))) : v);
+      if (m?.t) w.__sent.push(JSON.stringify(m, plainly));
       return post.call(this, m);
     };
   });
@@ -81,7 +82,8 @@ try {
   const sent = () => gm.evaluate(() => /** @type {any} */ (window).__sent.join("\n"));
   const seen = () => player.evaluate(() => document.documentElement.outerHTML);
   assert.ok((await sent()).length > 0, "the wire was read");
-  for (const word of [SECRET, String(it)]) {
+  assert.ok(/"copy":/.test(await sent()), "the campaign went to the player's screen too");
+  for (const word of [SECRET, String(it), SHIP, ship]) {
     assert.ok(!(await sent()).includes(word), `the GM's window sent ${word}`);
     assert.ok(!(await seen()).includes(word), `the player's page holds ${word}`);
   }
@@ -161,7 +163,7 @@ try {
   assert.equal(await gm.locator("[data-ground-for]").inputValue(), "", "beside a thing players know, a hole is for all to see unless it is said whose it is");
   await gm.locator("[data-ground-for]").selectOption(String(it));
   await gm.locator("[data-ground-keep]").click();
-  await gm.waitForFunction(() => /** @type {any} */ (window).__sent.at(-1)?.includes('"kind":"chamber"'), null, { timeout: 30000 }).catch(async () => assert.fail(`the room dug for a known thing is not sent: ${(await landed()).match(/"works.*/)?.[0].slice(0, 2000)}`));
+  await gm.waitForFunction(() => /** @type {any} */ (window).__sent.filter((/** @type {string} */ m) => m.includes('"landing"')).at(-1)?.includes('"kind":"chamber"'), null, { timeout: 30000 }).catch(async () => assert.fail(`the room dug for a known thing is not sent: ${(await landed()).match(/"works.*/)?.[0].slice(0, 2000)}`));
   await gm.locator("[data-ground-tools-close]").click();
 
   // Hidden again, its pit, its room and its name on the landing go with it; the quarry stays.

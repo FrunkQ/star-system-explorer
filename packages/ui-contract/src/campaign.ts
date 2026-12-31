@@ -66,6 +66,8 @@ export interface CampaignSave {
     playbook?: import("./playbook.ts").Playbook;
     /** Layouts the GM made, `sse.screen/1` with `mine.` ids (older saves have none). */
     layouts?: import("./screen.ts").ScreenDoc[];
+    /** How the campaign's old screens look (tube.ts; older saves have none: green and red). */
+    old_screens?: import("./tube.ts").OldScreens;
     /** What a reopening could not read (a newer kind of bookmark, layout or playbook), carried forward untouched. */
     unread?: { bookmarks?: Json[]; layouts?: Json[]; playbook?: Json; drafts?: Json[] };
     /** Whose work is in the campaign (credits.ts): pasted or imported content, and systems' authors. */

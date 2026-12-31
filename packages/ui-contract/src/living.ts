@@ -15,6 +15,8 @@ export interface DateUnder {
 
 /** What a `read_living_cover` asks for: the living cover on tiles by key, at most `LIVING_TILES` a read. */
 export interface LivingCoverAsk {
+  /** A what-if to read the world on (ED17); left out, the campaign. */
+  branch?: string;
   system: string;
   body: string;
   tiles: readonly Key[];

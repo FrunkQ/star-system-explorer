@@ -448,8 +448,12 @@ export function laidAt(i: number, j: number): [number, number, number] {
   const [x, y] = [m(s * s * 7 + b * b * b * 3 + a * 13) / P, m(r * r * 11 + a * a * a * 5 + b * 31) / P];
   return [x, y, 2 * Math.PI * (x * 7 + y * 3)];
 }
-/** An even spread from 0 to 1 as heights off a bell curve, near enough, and back again (gpu-weather.ts has both). */
-export const toBell = (u: number): number => 4.91 * (Math.max(u, 1e-6) ** 0.14 - Math.max(1 - u, 1e-6) ** 0.14);
+/** The far ends of the spread stand for half a texel of the pattern, as far down the bell curve as its lowest one lies. */
+const BELL_END = 0.5 / (DECK_N * DECK_N);
+/** An even spread from 0 to 1 as heights off a bell curve, near enough, and back again (gpu-weather.ts has the way back). */
+export const toBell = (u: number): number => 4.91 * (Math.max(u, BELL_END) ** 0.14 - Math.max(1 - u, BELL_END) ** 0.14);
+/** The highest the curve goes, either way. */
+export const BELL_TOP = toBell(1);
 export const fromBell = (g: number): number => 1 / (1 + Math.exp(-g * (0.07056 * g * g + 1.5976)));
 /** How far the wind has carried a pattern of `per` repeats a metre by a time, in repeats, 0 to DECK_CELLS each way. */
 export const deckDrift = (wind: readonly [number, number], time_s: number, per: number): [number, number] =>
@@ -467,9 +471,19 @@ export function pastDrops(w: Pick<GroundWeather, "deck" | "falls"> | null, eye_z
   return Math.exp(-(w?.falls?.extinction_m ?? 0) * under * dist_m);
 }
 
-let laid: Uint8Array | null = null;
-/** The pattern, worked out once. */
-export const deckTable = (): Uint8Array => (laid ??= deckPattern());
+let laid: { levels: Uint8Array; bell: Float32Array } | null = null;
+/**
+ * The pattern, worked out once: its levels, and the same as heights off the bell curve. Those come from each texel's own
+ * place in the order and not from its level: read off 256 levels, the lowest few texels stood as one square-edged pit
+ * (30 Dec 2026, holes in the cloud from straight above).
+ */
+export const deckTable = (): { levels: Uint8Array; bell: Float32Array } => {
+  if (!laid) {
+    const even = evenPattern(DECK_N);
+    laid = { levels: Uint8Array.from(even, (v) => Math.round(v * 255)), bell: Float32Array.from(even, toBell) };
+  }
+  return laid;
+};
 /** The shadow reads the pattern at its third size (gpu-weather.ts `sunShare`): four texels a side made one. */
 const SHADE_N = DECK_N / 4;
 let shade: Float32Array | null = null;
@@ -484,16 +498,16 @@ export function deckAt(x: number, y: number): number {
     const w = near ** DECK_MIX;
     const [u, v, turn] = laidAt(i + a, j + b);
     const [c, s] = [Math.cos(turn), Math.sin(turn)];
-    sum += w * toBell(patternAt((fx - a) * c - (fy - b) * s + u, (fx - a) * s + (fy - b) * c + v));
+    sum += w * bellAt((fx - a) * c - (fy - b) * s + u, (fx - a) * s + (fy - b) * c + v);
     squares += w * w;
   }
   return fromBell(sum / Math.sqrt(squares));
 }
-function patternAt(u: number, v: number): number {
+function bellAt(u: number, v: number): number {
   if (!shade) {
-    const t = deckTable();
+    const t = deckTable().bell;
     shade = new Float32Array(SHADE_N * SHADE_N);
-    for (let y = 0; y < DECK_N; y++) for (let x = 0; x < DECK_N; x++) shade[(y >> 2) * SHADE_N + (x >> 2)]! += t[y * DECK_N + x]! / (16 * 255);
+    for (let y = 0; y < DECK_N; y++) for (let x = 0; x < DECK_N; x++) shade[(y >> 2) * SHADE_N + (x >> 2)]! += t[y * DECK_N + x]! / 16;
   }
   const [fx, fy] = [wrap01(u) * SHADE_N - 0.5, wrap01(v) * SHADE_N - 0.5];
   const [x0, y0] = [Math.floor(fx), Math.floor(fy)];
@@ -515,7 +529,8 @@ function lattice(x: number, y: number, k: number): number {
  * then `c`, so the picture covers just the share of sky the kernel says. The first texel is its highest, so the site
  * itself is under cloud whenever there is any.
  */
-export function deckPattern(n = DECK_N): Uint8Array {
+export const deckPattern = (n = DECK_N): Uint8Array => Uint8Array.from(evenPattern(n), (v) => Math.round(v * 255));
+function evenPattern(n: number): Float32Array {
   const v = new Float32Array(n * n);
   for (let o = 0, cells = 4, amp = 1; o < 5; o++, cells *= 2, amp *= 0.55) {
     for (let y = 0; y < n; y++) {
@@ -537,11 +552,11 @@ export function deckPattern(n = DECK_N): Uint8Array {
   const order = Uint32Array.from(v, (_, i) => i).sort((a, b) => v[a]! - v[b]!);
   const top = order[order.length - 1]!;
   const [tx, ty] = [top % n, Math.floor(top / n)];
-  const out = new Uint8Array(n * n);
+  const out = new Float32Array(n * n);
   order.forEach((i, rank) => {
     const x = ((i % n) - tx + n) % n;
     const y = (Math.floor(i / n) - ty + n) % n;
-    out[y * n + x] = Math.round((rank / (order.length - 1)) * 255);
+    out[y * n + x] = rank / (order.length - 1);
   });
   return out;
 }

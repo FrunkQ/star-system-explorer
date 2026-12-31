@@ -65,3 +65,66 @@ fn a_v3_methane_sea_is_liquid_between_its_own_lines() {
     assert!((90.7..111.0).contains(&t), "{c}");
     assert_eq!(c["liquid"], "methane", "{c}");
 }
+
+/// What Earth's page says of its sea, and how much of one face of it is under
+/// open water.
+fn sea_said(save: &str) -> (Option<String>, usize) {
+    let mut k = crate::Kernel::new();
+    let open = json!({"op": "open_universe", "id": "sea", "seed": "sea"});
+    send(&mut k, open);
+    let r = send(&mut k, json!({"op": "adopt", "import_v3": save}));
+    let sys = r["systems"][0].as_str().unwrap().to_string();
+    let earth = format!("{sys}/body:@earth");
+    let tile = json!([{"body": earth, "face": 0, "level": 0, "x": 0, "y": 0}]);
+    let r = send(
+        &mut k,
+        json!({"op": "resolved_system", "system": sys, "tiles": tile}),
+    );
+    let all = r["surfaces"].as_array().unwrap();
+    let one = all.iter().find(|s| s["address"] == json!(earth)).unwrap();
+    assert_eq!(one["sea"].is_null(), !one["sea_gone"].is_null(), "{one}");
+    let cover = r["tiles"][0]["cover"].as_array().unwrap();
+    let open = cover.iter().filter(|c| **c == json!(1)).count();
+    (one["sea_gone"].as_str().map(str::to_string), open)
+}
+
+/// A world whose sea its own climate boils away, freezes or can't press down
+/// says so, whatever the liquid; one with its sea says nothing. (A user's V3
+/// ocean world at twice Earth's light and an acid sea far out came in with no
+/// sea and no word why, 30 Dec 2026.)
+#[test]
+fn a_world_that_lost_its_sea_says_why() {
+    let (said, open) = sea_said(&far_earth(1.0, "water"));
+    assert_eq!(said, None);
+    assert!(open > 0, "Earth has open water");
+    // Its ground is dry (or ice) wherever the page says the sea is gone.
+    let sea_said = |save: &str| {
+        let (said, open) = sea_said(save);
+        assert_eq!(open, 0, "{said:?}");
+        said
+    };
+    let hot = sea_said(&far_earth(0.7, "water")).unwrap();
+    assert!(hot.contains("Its water has boiled away"), "{hot}");
+    assert!(hot.contains("2.04 times the light Earth does"), "{hot}");
+    assert!(hot.contains("past about 1.11 times"), "{hot}");
+    let acid = sea_said(&far_earth(2.0, "sulfuric-acid")).unwrap();
+    assert!(acid.contains("Its sulphuric acid is frozen"), "{acid}");
+    assert!(acid.contains("freezes at 10 °C"), "{acid}");
+    let ice = sea_said(&far_earth(3.0, "water")).unwrap();
+    assert!(ice.contains("Its water is frozen"), "{ice}");
+    let mut bare: Value = serde_json::from_str(&far_earth(0.8, "water")).unwrap();
+    bare["systems"][0]["system"]["nodes"][1]["atmosphere"] =
+        json!({"pressure_bar": 0, "composition": {}});
+    let bare = sea_said(&bare.to_string()).unwrap();
+    assert!(bare.contains("no air over it"), "{bare}");
+}
+
+/// The sheet gives ethane by its saturated-liquid table alone, and the climate
+/// passed it over: no ethane sea was ever liquid, at any warmth.
+#[test]
+fn a_v3_ethane_sea_is_liquid_between_its_own_lines() {
+    let c = climate(&far_earth(7.0, "ethane"));
+    let t = c["t_surface_k"].as_f64().unwrap();
+    assert!((90.4..184.0).contains(&t), "{c}");
+    assert_eq!(c["liquid"], "ethane", "{c}");
+}

@@ -582,7 +582,7 @@ pub fn land_sea_coupling(cs: &ClimateSettings, c: &Conditions) -> Vec<f64> {
                 "sse.climate.sea_air_inland",
                 &[east, west, f[j] * pair, (1.0 - f[j]) * pair],
             ));
-            let exchange = cs.moisture.exchange_m_s;
+            let exchange = cs.land_sea.land_exchange_m_s;
             first(sse_physics::run(
                 "sse.climate.land_sea_coupling",
                 &[rho, cp, exchange, b, share],
@@ -1283,11 +1283,6 @@ fn moisture(
     }
     let p0 = c.pressure_bar * 1.0e5;
     if let Some(sub) = liquid(cs, c) {
-        let rh = cs.moisture.humidity;
-        let qsat: Vec<f64> = t
-            .iter()
-            .map(|x| (sub.molar_kg / c.mean_molar_kg * p_sat(sub, *x) / p0).min(1.0))
-            .collect();
         let land = band_land(cs, c);
         let wet_at = |j: usize| {
             let sea = if c.land_by_lat.is_empty() {
@@ -1298,25 +1293,6 @@ fn moisture(
             m::sqrt((sea / cs.supply.wet_saturation).min(1.0))
         };
         let ssf = surface_sun_fraction(cs, c);
-        let evap: Vec<f64> = (0..n)
-            .map(|j| {
-                // The sea evaporates at the sea column's temperature (W7c),
-                // into the air over it, at the model's relative humidity.
-                let bulk = match t_sea.and_then(|v| v.get(j)).copied() {
-                    Some(ts) => {
-                        let q_sea = (sub.molar_kg / c.mean_molar_kg * p_sat(sub, ts) / p0).min(1.0);
-                        let rho = p0 * c.mean_molar_kg / (R_GAS * ts);
-                        rho * cs.moisture.exchange_m_s * q_sea * (1.0 - rh)
-                    }
-                    None => {
-                        let rho = p0 * c.mean_molar_kg / (R_GAS * t[j]);
-                        rho * cs.moisture.exchange_m_s * qsat[j] * (1.0 - rh)
-                    }
-                };
-                let energy = cs.supply.latent_share * ssf * absorbed[j].max(0.0) / sub.latent_j_kg;
-                wet_at(j) * bulk.min(energy)
-            })
-            .collect();
         // Moisture transport (Siler, Roe and Armour 2018): eddies carry it
         // down its gradient; the Hadley cell's lower branch carries it toward
         // the rising air ([`Overturning`]).
@@ -1343,14 +1319,41 @@ fn moisture(
                 -(up - dn) / (w[j] * dphi)
             })
             .collect();
-        let mut precip: Vec<f64> = (0..n)
-            .map(|j| (evap[j] + conv[j] / sub.latent_j_kg).max(0.0))
-            .collect();
-        // Clipping dry bands must not create or lose water.
-        let (pe, pp) = (weighted_mean(w, &evap), weighted_mean(w, &precip));
-        if pp > 0.0 {
-            for x in precip.iter_mut() {
-                *x *= pe / pp;
+        // EV1: the sea evaporates at the sea column's temperature (W7c) by its own band's wind (`crate::sea_air`), held
+        // to the energy that reaches it. Rain clouds stir gusts of their own over it, so evaporation and rain are
+        // worked through together a few times, from no rain.
+        let seas = crate::sea_air::Seas {
+            cs,
+            c,
+            liquid: sub,
+            spread: d,
+            lat,
+            t: t_sea.unwrap_or(t),
+            belt: &belt,
+        };
+        let (mut evap, mut precip) = (zero.clone(), zero.clone());
+        if let Some(laws) = crate::sea_air::Laws::take() {
+            let bands = seas.bands(&laws);
+            for _ in 0..crate::sea_air::PASSES {
+                evap = (0..n)
+                    .map(|j| {
+                        let wet = wet_at(j).max(1e-9);
+                        let (bulk, _) = seas.gives(&laws, &bands[j], precip[j], evap[j] / wet);
+                        let energy =
+                            cs.supply.latent_share * ssf * absorbed[j].max(0.0) / sub.latent_j_kg;
+                        wet_at(j) * bulk.min(energy)
+                    })
+                    .collect();
+                precip = (0..n)
+                    .map(|j| (evap[j] + conv[j] / sub.latent_j_kg).max(0.0))
+                    .collect();
+                // Clipping dry bands must not create or lose water.
+                let (pe, pp) = (weighted_mean(w, &evap), weighted_mean(w, &precip));
+                if pp > 0.0 {
+                    for x in precip.iter_mut() {
+                        *x *= pe / pp;
+                    }
+                }
             }
         }
         let cl = &cs.cloud;

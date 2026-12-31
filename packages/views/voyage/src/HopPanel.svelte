@@ -287,6 +287,6 @@
   }
   .warn,
   .danger[data-level="danger"] {
-    color: var(--sse-alert, var(--sse-accent));
+    color: var(--sse-alert);
   }
 </style>

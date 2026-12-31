@@ -383,6 +383,8 @@ impl Kernel {
             runs: BTreeMap::new(),
             record: Chronicle::new(),
             flights: Default::default(),
+            copy: None,
+            made: Default::default(),
         };
         let manifest_id = u.manifest().id().hex();
         self.universe = Some(u);

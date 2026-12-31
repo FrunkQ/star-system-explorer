@@ -60,6 +60,25 @@ export function levelsOf(face: TrueTexture): Level[][] {
   return out;
 }
 
+/** The face's levels (`levelsOf`) on one sheet twice its size, for the GPU: each level below and right of the one twice its size, in whole numbers. */
+export interface LevelSheet {
+  data: Uint8Array;
+  /** The coarsest level east-west and north-south. */
+  top: [number, number];
+}
+export function levelSheet(face: TrueTexture): LevelSheet {
+  const { width, height } = face;
+  if ([width, height].some((n) => n < 4 || (n & (n - 1)) !== 0)) throw new Error(`a ${width} × ${height} face does not halve evenly`);
+  const data = new Uint8Array(width * height * 16);
+  const levels = levelsOf(face);
+  for (const row of levels)
+    for (const l of row) {
+      const o = (2 * (height - l.height) * 2 * width + 2 * (width - l.width)) * 4;
+      for (let j = 0; j < l.height; j++) for (let i = 0; i < l.width * 4; i++) data[o + j * width * 8 + i] = Math.round(l.data[j * l.width * 4 + i]!);
+    }
+  return { data, top: [levels[0]!.length - 1, levels.length - 1] };
+}
+
 /** A level's colour at a place, bilinear, wrapped east-west and held at the poles. */
 function sample(l: Level, lat: number, lon: number, out: Float32Array, k: number, wgt: number) {
   const fx = ((wrap(lon) + 180) / 360) * l.width - 0.5;
@@ -122,6 +141,7 @@ export function footprintAt(read: Float32Array, width: number, height: number, i
  * picture (the mixed face), at the last read place. The read places may be on a coarser grid than the face (`path`,
  * the face's size halved, as the design's 512-wide path grid): each picture pixel then takes its place's offset
  * between the grid's four nearest, and its footprint from the grid's slopes.
+ * The views' stills are laid by the GPU (giant-picture-gpu.ts `stillPicture`), which is held to this.
  */
 export function composeStill(face: TrueTexture, t: CarryTable, read: Float32Array, opts: { mixed?: TrueTexture; path?: { width: number; height: number } } = {}): TrueTexture {
   const { width, height } = face;

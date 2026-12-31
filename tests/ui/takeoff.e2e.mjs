@@ -97,6 +97,19 @@ try {
   await pl.waitForFunction(() => { const f = JSON.parse(document.querySelector("[data-surface]").getAttribute("data-film-now") ?? "{}"); return f.camera === "beside" && Math.abs(f.u - 0.42) < 0.01; }, null, { timeout: 20000 }).catch(async () => assert.fail(`the player is at ${JSON.stringify(await now(pl))} (${await pl.locator(S).evaluate((e) => ['data-rocket', 'data-phase', 'data-rocket-drawn'].map((k) => e.getAttribute(k)).join(' '))}), the game master at ${JSON.stringify(await now(gm))}`));
   assert.equal(Math.round((await now(pl)).altitude_m / 50), Math.round((await now(gm)).altitude_m / 50), "worked out alike on both kernels");
   await shot(pl, "takeoff-3-player");
+
+  // The ship's own screen (RG2): the green ground with the way up drawn over it, for as long as it takes to reach orbit.
+  await gm.locator('[data-takeoff-view="screen"]').click();
+  for (const p of [gm, pl]) await p.waitForSelector(`${S} .ship-tube svg`, { timeout: 20000 });
+  const reads = (p) => p.locator(`${S} .ship-tube`).evaluate((e) => e.textContent.replace(/\s+/g, " "));
+  assert.match(await reads(pl), /ORBIT IN \d+:\d\d/);
+  assert.match(await reads(gm), /STILL NEEDS/);
+  assert.equal(await pl.locator(`${S} [data-surface-hud], ${S} [data-falling]`).count(), 0, "the ground's own readouts are off the ship's screen");
+  await shot(pl, "takeoff-4-screen-low");
+  await slide("data-takeoff-at", 0.7);
+  await gm.waitForFunction(() => Math.abs((JSON.parse(document.querySelector("[data-surface]").getAttribute("data-film-now") ?? "{}").u ?? -1) - 0.7) < 0.002, null, { timeout: 15000 });
+  assert.ok((await now(gm)).altitude_m > 80000, `it goes on past the film's end: ${JSON.stringify(await now(gm))}`);
+  await shot(gm, "takeoff-5-screen-high");
   await gm.locator("[data-takeoff-skip]").click();
   await gm.waitForSelector(`${S}[data-rocket='gone']`, { timeout: 15000 });
   await gm.locator("[data-rocket-away]").click();

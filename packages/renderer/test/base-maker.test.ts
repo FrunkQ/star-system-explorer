@@ -507,3 +507,13 @@ test("a launch pad stands clear of the base, its tower falling short of the room
     }
   assert.ok(!(await make({ people: 12 }, MOON)).pieces.some((p) => p.id === "launch"));
 });
+
+test("a way goes round something far wider than itself, a mine's pit, and never straight over it", () => {
+  const pit = { x: 0, y: 0, r: 140 };
+  const [w] = routeWays([{ from: [-160, 5], to: [160, -5], kind: "track" }], [pit]);
+  for (let i = 1; i < w!.points.length; i++)
+    for (let k = 0; k <= 50; k++) {
+      const [a, b] = [w!.points[i - 1]!, w!.points[i]!];
+      assert.ok(Math.hypot(a[0] + ((b[0] - a[0]) * k) / 50, a[1] + ((b[1] - a[1]) * k) / 50) > pit.r, "over the pit");
+    }
+});

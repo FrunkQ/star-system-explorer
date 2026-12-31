@@ -26,8 +26,9 @@
     canUndo?: boolean;
     /** The drive door: why not, in words. */
     run: (command: string, args?: Record<string, Json>) => Promise<string | undefined>;
-    /** Drawn after an open part's own fields, for what a sheet cannot say (a table's cells). */
-    own?: Snippet<[{ id: string; value: Json }]>;
+    /** Drawn after an open part's own fields, and after each of its items' (`within` is then the part), for what a sheet
+     * cannot say (a table's cells). */
+    own?: Snippet<[{ id: string; value: Json; within?: Json }]>;
   } = $props();
 
   let why = $state<string | null>(null);
@@ -89,7 +90,7 @@
             <PartsList flat parts={itemRows(kind, draft, p.id, faults)} label={items.word} kinds={[{ kind: "", word: items.word }]} most={items.most} onadd={() => go("draft_add", { inside: p.id })} onmove={(id, by) => go("draft_move", { part: id, by })} onremove={(id) => go("draft_remove", { part: id })}>
               {#snippet fields(x)}
                 {@const at = lookUp(kind, draft, x.id)}
-                {#if at}<FieldSheet sheet={at.sheet} value={at.value} doc={draft.doc} {holds} faults={faults.filter((f) => f.part === x.id)} onset={(f, v) => set(x.id, f, v)} />{/if}
+                {#if at}<FieldSheet sheet={at.sheet} value={at.value} within={at.within} doc={draft.doc} {holds} faults={faults.filter((f) => f.part === x.id)} onset={(f, v) => set(x.id, f, v)} />{@render own?.({ id: x.id, value: at.value, within: at.within })}{/if}
               {/snippet}
             </PartsList>
           </div>

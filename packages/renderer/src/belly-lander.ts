@@ -3,9 +3,11 @@
 // Shipyard's own states put them (ship-states.ts). Its frame is the build's: x to the nose, y across, z up, metres.
 import { lightsSetting, partLamps, runningLights, type ShipLamp } from "./running-lights.ts";
 import { Matrix4, Vector3 } from "three";
-import type { PartsPalette, ShipState } from "../../ui-contract/src/index.ts";
+import { nozzleOf, type PartsPalette, type ShipState } from "../../ui-contract/src/index.ts";
+import { bellHeat, bellOf } from "./drive-light.ts";
+import { BELL_K } from "./landing-film.ts";
 import { paintOf, TONES } from "./ground-built.ts";
-import { buildPieces, partToBuild, placeBuild, type BuildRecipe } from "./ship-build.ts";
+import { buildPieces, partToBuild, placeBuild, type BuildRecipe, type PlacedPart } from "./ship-build.ts";
 import { shipMesh, SURFACE_OF } from "./ship-mesh.ts";
 import { shipPose } from "./ship-states.ts";
 
@@ -17,6 +19,8 @@ export interface PosedShip {
   /** Linear albedo, and 1 where it is heat shield (its face glows in the air), for each vertex. */
   colours: Float32Array;
   hot: Float32Array;
+  /** On an engine's bell, how hot its wall runs there as a share of the bell's mean; 0 everywhere else. */
+  bells: Float32Array;
   /** Where each vertex is on its own flat face, metres: along the ship and across it (a texture keeps to the part as it moves). */
   coords: Float32Array;
   /** Where each vertex was on the ship before anything moved, metres: what its livery is painted by. */
@@ -75,6 +79,25 @@ export interface BellyShip {
 
 const HULL: V3 = [0.4, 0.4, 0.4];
 
+/** How hot an engine's bell runs at each of a piece's points, as a share of its mean (`bellHeat`); null for a piece that is not the bell. */
+function bellShares(q: PlacedPart, at: ArrayLike<number>): number[] | null {
+  const { length_m: L, radius_m: R, solids, profile } = q.part.shape;
+  const rings = nozzleOf(solids)?.stations.map((s) => [s.at, Math.max(...s.corners.map((c) => Math.hypot(...c))) * R] as const);
+  const own = bellOf(profile);
+  const [long, throat, exit] = rings ? [rings[rings.length - 1]![0], rings[rings.length - 1]![1], rings[0]![1]] : [own.long, own.throat * R, R];
+  const lip = new Vector3(...partToBuild(q, [0, 0, 0]));
+  const way = new Vector3(...partToBuild(q, [L, 0, 0])).sub(lip).divideScalar(L);
+  const v = new Vector3();
+  const out: number[] = [];
+  for (let i = 0; i < at.length; i += 3) {
+    v.fromArray(at as number[], i).sub(lip);
+    const along = v.dot(way);
+    if (along > long * L + 0.01) return null;
+    out.push(bellHeat(BELL_K, v.addScaledVector(way, -along).length(), throat, exit) / BELL_K);
+  }
+  return out;
+}
+
 /** The build in both states; null when it has no part on the palette, no feet or no engine to stand it up. */
 export function bellyShip(recipe: BuildRecipe, states: readonly ShipState[], palette: PartsPalette, segments = 12): BellyShip | null {
   const { placed } = placeBuild(recipe, palette);
@@ -89,6 +112,7 @@ export function bellyShip(recipe: BuildRecipe, states: readonly ShipState[], pal
     const nor: number[] = [];
     const col: number[] = [];
     const hot: number[] = [];
+    const bells: number[] = [];
     const faces: Record<Cover, number[]> = { plate: [], tiles: [], frames: [], glass: [] };
     const crd: number[] = [];
     const plc: number[] = [];
@@ -99,11 +123,14 @@ export function bellyShip(recipe: BuildRecipe, states: readonly ShipState[], pal
       const from = pos.length / 3;
       const q = p.part ? by.get(p.part) : undefined;
       const m = q ? moved.get(q.key) : undefined;
-      const c = p.tone ? TONES[p.tone] : (paintOf(q?.built.paint) ?? HULL);
+      // A raised box on a painted hold is a door or a locker of the hull's own, painted and plated with it, not a bare frame.
+      const door = p.tone === "trim" && q?.part.kind === "bay" && !!q.built.paint;
+      const c = p.tone && !door ? TONES[p.tone] : (paintOf(q?.built.paint) ?? HULL);
       const shield = q?.part.kind === "shield";
       const body = q && ["tank", "bay", "habitat", "shell", "shield"].includes(q.part.kind) && !m;
       for (const b of Object.values(shipMesh({ pieces: [p] }, { segments, panel_m: 1 }).surfaces)) {
         const base = pos.length / 3;
+        const bell = q?.part.kind === "engine" ? bellShares(q, b.positions) : null;
         const flat = !!p.prism || !!p.sides || p.shape !== "body";
         for (let i = 0; i < b.positions.length; i += 3) {
           v.fromArray(b.positions, i);
@@ -127,13 +154,14 @@ export function bellyShip(recipe: BuildRecipe, states: readonly ShipState[], pal
           nor.push(v.x, v.y, v.z);
           col.push(...c);
           hot.push(shield ? 1 : 0);
+          bells.push(bell?.[i / 3] ?? 0);
         }
-        const cover: Cover = shield ? "tiles" : p.tone === "dark" ? "glass" : p.tone || !q?.built.paint ? "frames" : "plate";
+        const cover: Cover = shield ? "tiles" : p.tone === "dark" ? "glass" : (p.tone && !door) || !q?.built.paint ? "frames" : "plate";
         for (const i of b.indices) faces[cover].push(base + i);
       }
       if (q) moves.push({ key: q.key, from, to: pos.length / 3 });
     }
-    return { ship: { positions: new Float32Array(pos), normals: new Float32Array(nor), colours: new Float32Array(col), hot: new Float32Array(hot), coords: new Float32Array(crd), places: new Float32Array(plc), faces: { plate: new Uint32Array(faces.plate), tiles: new Uint32Array(faces.tiles), frames: new Uint32Array(faces.frames), glass: new Uint32Array(faces.glass) }, bounds, moves }, moved };
+    return { ship: { positions: new Float32Array(pos), normals: new Float32Array(nor), colours: new Float32Array(col), hot: new Float32Array(hot), bells: new Float32Array(bells), coords: new Float32Array(crd), places: new Float32Array(plc), faces: { plate: new Uint32Array(faces.plate), tiles: new Uint32Array(faces.tiles), frames: new Uint32Array(faces.frames), glass: new Uint32Array(faces.glass) }, bounds, moves }, moved };
   };
   const down = drawn(states[0] ?? null);
   const up = drawn(states[1] ?? states[0] ?? null);

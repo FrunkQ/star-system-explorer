@@ -1,6 +1,7 @@
 // VG3 and VG5: what grows on the ground, as it is coloured and as it stands. How much grows is the kernel's (sse-life
 // and sse-kernel living tests); these hold that the drawing keeps the share it is given, and finds the same plant twice.
 import { test } from "node:test";
+import type { InstancedMesh } from "three";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { faceOf, type LivingLook, type LivingTile, type PlantKind, type SurfaceTile } from "../../ui-contract/src/index.ts";
@@ -260,6 +261,15 @@ test("a wood drawn at Full keeps its trees and bushes however slow the frames, a
     } as unknown as Parameters<typeof gpu.place>[0];
     let got = gpu.place(map, [0, 0, 2], [0.3, 0, 0.95], true, 0.005);
     for (let i = 0; i < 100 && got.busy; i++) got = gpu.place(map, [0, 0, 2], [0.3, 0, 0.95], true, 0.005);
+    // The same plants on ground laid again: the same meshes, and one material for every shape, so no shader is written again.
+    const shapes = () => [...gpu.casters.children, ...gpu.group.children].filter((m) => (m as InstancedMesh).geometry.getAttribute("tone")) as InstancedMesh[];
+    const were = shapes();
+    assert.ok(new Set(were.map((m) => m.material)).size <= 1);
+    const again = { ...map, s: { ...map.s, living: structuredClone(look) } } as unknown as typeof map;
+    let next = gpu.place(again, [0, 0, 2], [0.3, 0, 0.95], true, 0.005);
+    for (let i = 0; i < 100 && next.busy; i++) next = gpu.place(again, [0, 0, 2], [0.3, 0, 0.95], true, 0.005);
+    assert.deepEqual([next.shapes, next.low], [got.shapes, got.low]);
+    assert.deepEqual(new Set(shapes()), new Set(were));
     gpu.dispose();
     return got;
   };

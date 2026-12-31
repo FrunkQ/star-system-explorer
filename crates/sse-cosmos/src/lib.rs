@@ -10,6 +10,7 @@ pub mod arms;
 pub mod assembly;
 pub mod axis;
 pub mod birth;
+pub mod came;
 pub mod cosmology;
 pub mod death;
 pub mod envelope;

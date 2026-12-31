@@ -684,7 +684,10 @@ impl Ephemeris for NavSystem {
                 .and_then(|k| k.0.name(&m))
                 .map_or(m, |n| said(&n));
         }
-        NavSystem::body(self, name).map_or_else(|| name.to_string(), |b| b.name.clone())
+        NavSystem::body(self, name)
+            .map(|b| &b.name)
+            .or_else(|| self.system_names.get(name))
+            .map_or_else(|| name.to_string(), String::clone)
     }
     fn system_name(&self, address: &str) -> String {
         self.system_names
@@ -1004,7 +1007,7 @@ impl FlightLog {
     }
 
     /// Where piece `i` puts the craft at `t_s` (used as the start of a solved course).
-    fn at_piece(&self, i: usize, t_s: i64, eph: &dyn Ephemeris) -> Option<V3> {
+    pub(crate) fn at_piece(&self, i: usize, t_s: i64, eph: &dyn Ephemeris) -> Option<V3> {
         let mut one = self.clone();
         one.pieces.truncate(i + 1);
         one.pieces[i].to_s = None;

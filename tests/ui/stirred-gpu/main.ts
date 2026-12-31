@@ -3,9 +3,12 @@
 import { WebGPURenderer } from "three/webgpu";
 import { Carrier, frame, generations, latLon, sourcePlaces, unit, patchPlace, type CarryTable } from "../../../packages/renderer/src/stirred-carry.ts";
 import { carryOnGpu, packCarry } from "../../../packages/renderer/src/stirred-gpu.ts";
+import { stillPicture } from "../../../packages/renderer/src/giant-picture-gpu.ts";
+import { readsOf } from "../../../packages/renderer/src/stirred-carry.ts";
+import { composeStill, levelSheet, placesFor } from "../../../packages/renderer/src/stirred-still.ts";
 import fixture from "../../fixtures/weather/carry.json";
 
-type Out = { backend?: string; cells?: { k: number; gpu: number[]; cpu: number[]; km: number[]; stretch: number[] }[]; ms?: number; error?: string };
+type Out = { picture?: { most: number; off: number; ms: number; cpuMs: number }; backend?: string; longest?: number; cells?: { k: number; gpu: number[]; cpu: number[]; km: number[]; stretch: number[] }[]; ms?: number; wind?: number; error?: string };
 const w = window as unknown as { __done?: Out };
 const km = (a: number, la1: number, lo1: number, la2: number, lo2: number) => {
   const p = unit(la1, lo1);
@@ -27,6 +30,13 @@ function withHorizon(t: CarryTable): CarryTable {
 
 (async () => {
   const out: Out = {};
+  // The longest shader given to WebGL: Direct3D takes seconds over a long one, and holds every page still meanwhile.
+  let longest = 0;
+  const given = WebGL2RenderingContext.prototype.shaderSource;
+  WebGL2RenderingContext.prototype.shaderSource = function (shader, source) {
+    longest = Math.max(longest, source.length);
+    given.call(this, shader, source);
+  };
   try {
     const r = new WebGPURenderer({ canvas: document.getElementById("c") as HTMLCanvasElement, forceWebGL: location.search.includes("gl") });
     await r.init();
@@ -63,6 +73,32 @@ function withHorizon(t: CarryTable): CarryTable {
       w.__done = { backend: out.backend, cells: [], ms: 0 };
       return;
     }
+    if (location.search.includes("wind")) {
+      // The wind itself round every storm alive, out past where its shield ends, against the processor's: the worst miss, m/s.
+      const c = new Carrier(t0Table);
+      const side = 48;
+      out.wind = 0;
+      out.cells = [];
+      for (const s of t0Table.storms) {
+        if (t0Table.day < s.born || t0Table.day >= s.ends) continue;
+        const lon = s.lon_deg + s.drift_deg_d * (t0Table.day - s.day_ref);
+        const at = new Float32Array(side * side * 2);
+        for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) at.set(patchPlace(t0Table.radius_m, s.lat_deg, lon, 4.4 * s.size_km, side, i, j), (j * side + i) * 2);
+        const got = await carryOnGpu(r, packed, at, side, side, { probe: { kind: 1, h: 0 } });
+        for (let k = 0; k < side * side; k++) {
+          const [la, lo] = [at[k * 2]!, at[k * 2 + 1]!];
+          const v = c.wind(unit(la, lo), t0Table.day);
+          const [e, nn] = frame(la, lo);
+          const miss = Math.hypot(got[k * 4]! - (v[0] * e[0] + v[1] * e[1] + v[2] * e[2]), got[k * 4 + 1]! - (v[0] * nn[0] + v[1] * nn[1] + v[2] * nn[2]));
+          // Not a number is a miss too.
+          out.wind = miss <= out.wind ? out.wind : Number.isFinite(miss) ? miss : 1e9;
+          out.cells.push({ k, gpu: [], cpu: [], km: [], stretch: [] });
+        }
+      }
+      out.longest = longest;
+      w.__done = out;
+      return;
+    }
     if (location.search.includes("horizon")) {
       // First another giant's table on the same renderer: the shader is kept between stills and refilled, so anything
       // left over from Saturn would put Neptune's cells in the wrong places below.
@@ -77,6 +113,30 @@ function withHorizon(t: CarryTable): CarryTable {
     });
     out.ms = performance.now() - t0;
     const c = new Carrier(t);
+    // The still laid from read places, against the processor's (composeStill): places dragged along the bands and
+    // across them, so every level of the face is read.
+    {
+      const [width, height] = location.search.includes("big") ? [1024, 512] : [128, 64];
+      const paint = (f: (i: number) => number[]) => ({ width, height, data: Uint8Array.from({ length: width * height * 4 }, (_, i) => f(i >> 2)[i % 4]!), mean: [90, 100, 110] as [number, number, number] });
+      const face = paint((i) => [(i * 37) % 256, 128 + 100 * Math.sin(i / 90), (Math.floor(i / width) * 255) / height, 255]);
+      const mixed = paint((i) => [60, (Math.floor(i / width) * 200) / height, 140, 255]);
+      const from = placesFor(width, height);
+      const reads = readsOf(t, 0).ages.length;
+      const read = new Float32Array(width * height * reads * 2);
+      for (let i = 0; i < width * height; i++)
+        for (let g = 0; g < reads; g++) {
+          const [la, lo] = [from[i * 2]!, from[i * 2 + 1]!];
+          const x = lo + (g + 1) * (la + 30 * Math.sin(la / 7) + 5 * Math.sin(lo / 20));
+          read.set([Math.max(-90, Math.min(90, la + g * 9 * Math.sin(lo / 11))), x - 360 * Math.round(x / 360)], (i * reads + g) * 2);
+        }
+      await stillPicture(r, face, t, read, levelSheet(face), mixed);
+      const t1 = performance.now();
+      const got = await stillPicture(r, face, t, read, levelSheet(face), mixed);
+      const t2 = performance.now();
+      const want = composeStill(face, t, read, { mixed });
+      const diffs = got.data.map((v, i) => Math.abs(v - want.data[i]!));
+      out.picture = { most: diffs.reduce((a, b) => Math.max(a, b), 0), off: diffs.filter((d) => d > 0).length / diffs.length, ms: t2 - t1, cpuMs: performance.now() - t2 };
+    }
     out.cells = [];
     const m = packed.reads * 2;
     for (let k = 0; k < n * n; k++) {
@@ -94,5 +154,6 @@ function withHorizon(t: CarryTable): CarryTable {
   } catch (e) {
     out.error = String((e as Error).stack ?? e);
   }
+  out.longest = longest;
   w.__done = out;
 })();

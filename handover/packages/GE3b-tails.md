@@ -150,6 +150,8 @@ tube with beads, its torn sheet had a bright outline, and small companions were 
   pulled). Sheets in `sse4/handover-screens/GE3b-screens/`. Galaxies' pasts moved with PR 1389 and will again, so look a pair
   up afresh before filming: the older addresses above no longer collide as told. They moved again by 29 Dec (main 711b61f0c):
   g3 0.1.-1/1 now merges at 11.86 and a1 -1.1.-1/0 at 12.99.
+- Surveyed again on 30 Dec with gas lost pass by pass (main 8257e037d), for pairs of near equal weight with both discs torn:
+  `u:sse4/cell:-1.2.2/halo:1` merges at 11.70, `u:beta/cell:-1.2.0/halo:0` at 5.34, `u:g3/cell:-1.1.-1/halo:0` at 5.83.
 - A torn outer disc of old stars is smooth and grey: it had few arms and little dust to take with it.
 - What reads as a blue and red fade at a merger is the companion's gas, which the kernel hands over all at once when it
   merges. The galaxy growth work owns that.
@@ -166,3 +168,10 @@ tube with beads, its torn sheet had a bright outline, and small companions were 
 - Seen in the cloud at `u:h2/cell:-1.1.-1/halo:1`, whose loop holds from a million light years down. Not yet seen on a real GPU.
 - Film scripts for the trailer: `scripts/trailer/out-and-in.mjs` (the web to one galaxy) and `star-ages.mjs` (Look ahead's
   steps, one picture each). `collision.mjs` sets its date before True opens and can step the camera back.
+
+## A date typed with time stopped (30 Dec 2026)
+- Where a collision's tails still show today, every date typed at rest drew the companions and tails of today beside the
+  main galaxy of that date (seen on Alex's PC at `u:sse4/cell:-1.2.2/halo:1`). The moment at rest was the present, whatever
+  the chart's date.
+- `restMoment` (`galaxy-motion.ts`) now gives the chart's own date, from before a meeting until its tails are gone, so a
+  typed date is the picture that playing to it gives. Otherwise the chart's own light is drawn, as before.

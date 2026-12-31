@@ -1458,6 +1458,10 @@ pub enum Request {
         #[ts(optional, type = "unknown")]
         #[arg(code = "bad_world_stack")]
         stack: Option<sse_world::WorldStack>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// Weather from the rule-based weather block (weather track): `want` is
     /// `climate`, `systems`, `field` (a cube-sphere `tile` [face, level, x,
@@ -1547,6 +1551,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         sea: Option<bool>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// Light from bodies (O2): each body's spectrum (own glow, reflected
     /// light, auroral radio, discs, coronae, radiators, transmitters, lamps)
@@ -2152,6 +2160,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         at_s: Option<i64>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// A body's elements (MP6): every element's kilograms, worked out on a
     /// click from the body's materials and the sheet (each element rides in
@@ -2243,6 +2255,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         window: Option<[f64; 2]>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// SB2: a small body a GM adds by hand (the Add list), made of the
     /// system's own nearest cloud: `kind` asteroid, comet-nucleus,
@@ -3148,6 +3164,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         frames_max: Option<u32>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// S14a's cave survey (Site level): survey a world as `survey_surface`
     /// does (a `fixture`, or a `body` of an adopted `system` at `at_s`) and
@@ -3184,6 +3204,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         radius_km: Option<f64>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// VG2's living cover: what grows on a world's ground, from the life its
     /// own history left it and the climate at each place. For a `body` of an
@@ -3250,6 +3274,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         steam_pa: Option<f64>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// GU3's ground character (Site level): survey a world as
     /// `survey_surface` does (a `fixture`, or a `body` of an adopted `system`
@@ -3298,6 +3326,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         site: Option<GroundSite>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// DM1: walls across river valleys and the lakes they hold, on the ground
     /// as it stands (what was dug out or filled in by `at_s` included, other
@@ -3430,6 +3462,10 @@ pub enum Request {
             type = "{ exit_width_m: number; engines?: number; engine_ring_m?: number; nozzle_height_m: number; feet?: { count: number; width_m: number; give_m: number } }"
         )]
         blast: Option<sse_nav::blast::Blaster>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// LP1's climb, the landing's mirror: survey a world as `plan_descent`
     /// does, stand `rocket` on a pad at `lat_deg`, `lon_deg` and fly it to
@@ -3481,6 +3517,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         pad_height_m: Option<f64>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// Fly a landed craft from one place on a world to another: up, over and
     /// down on its own engines, through the world's own air and over the ground
@@ -3568,6 +3608,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         back_cargo_kg: Option<f64>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// S2 to S7 in order for one world: a surface `fixture` (`Earth`,
     /// `Moon`, ...; no universe needed) or a `body` of an adopted `system`
@@ -3632,6 +3676,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         steam_pa: Option<f64>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// The open universe's systems: every `<root>/sys:*` with facts, where it
     /// came from (`v3`, `formation` or `facts`), its name and adopt event.
@@ -3660,6 +3708,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         fixture: Option<String>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// The open universe as a saveable log: root, seed text, manifest and
     /// stack ids, and every event body in order with its id.
@@ -3685,6 +3737,48 @@ pub enum Request {
     ImportChronicle {
         #[ts(type = "unknown")]
         export: serde_json::Value,
+    },
+    /// SV8: the campaign as one player audience may hold it: only what they
+    /// have been told, made on the GM's machine and the only thing about the
+    /// campaign their screen is sent. `lens` is the data view the GM has put
+    /// on that screen; `grounds` the worlds whose ground it may draw. With
+    /// `since` (the head of the copy the screen holds) the answer is what
+    /// changed, if that copy is still remembered, else the whole of it.
+    #[op(
+        light,
+        reads,
+        needs = "gm",
+        answers = "copy_made",
+        edge = "one scene of the universe, and one of each system the campaign's own chains set facts in; linear in the events"
+    )]
+    AudienceCopy {
+        audience: String,
+        #[serde(default)]
+        #[ts(optional)]
+        lens: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        grounds: Option<Vec<String>>,
+        #[serde(default)]
+        #[ts(optional)]
+        since: Option<String>,
+    },
+    /// SV8: open the copy `audience_copy` made, or take a change to the one
+    /// held. Its head is worked out here from what arrived and must be the
+    /// one it was sent with: `copy_behind` and `copy_differs` say to ask for
+    /// the whole of it.
+    #[op(
+        light,
+        writes,
+        door = "opening",
+        needs = "seat",
+        touches = "stack system sky flights known record clock branches jobs session",
+        answers = "copy_taken",
+        edge = "linear in the parts; replaces the open universe"
+    )]
+    TakeCopy {
+        #[ts(type = "unknown")]
+        copy: serde_json::Value,
     },
     /// The record (J1): write a note at `address`, linked to `links`. The
     /// audience is `"everyone"`, `"gm"` (the default) or a list of audience
@@ -6578,6 +6672,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         part: Option<u8>,
+        /// For a picture that adds the strands of torn galaxies up itself:
+        /// the map without them, and `strands` with what they would add
+        /// (default false: the whole glow).
+        #[serde(default)]
+        #[ts(optional)]
+        strands_apart: Option<bool>,
     },
     /// Voyages between stars (V8 part 3): the cheapest chain of legs for one
     /// ship from a star system `from` to `to`, or with no `to` the nearest
@@ -7973,6 +8073,24 @@ pub enum Response {
         #[ts(type = "unknown")]
         export: serde_json::Value,
     },
+    /// `audience_copy`: `copy` to send as it is (whole, or with `since`
+    /// what changed), the `head` it adds up to and how many parts it has.
+    CopyMade {
+        head: String,
+        parts: u32,
+        #[ts(type = "unknown")]
+        copy: serde_json::Value,
+    },
+    /// `take_copy`: the copy now held, and the worlds on it whose faces may
+    /// be drawn (nothing a face shows is kept from this audience). `touched`
+    /// names the scopes of state that changed with it, as an op's `touches`.
+    CopyTaken {
+        root: String,
+        head: String,
+        state_hash: String,
+        faces: Vec<String>,
+        touched: Vec<String>,
+    },
     /// `import_chronicle`: the reopened universe. `stack_matches` says whether
     /// the loaded pack stack is the one the export was made on.
     ChronicleImported {
@@ -9208,7 +9326,12 @@ pub enum Response {
     },
     /// `sky_glow`: `{nside, order, frame, limit_mag, limit_band,
     /// observer_pc, t_myr, radii_pc, bands: [{band, intensity, mag_arcsec2,
-    /// whole_sky_ab, whole_sky_mag}], a_v, units}`.
+    /// whole_sky_ab, whole_sky_mag}], a_v, units}`; with `strands_apart` also
+    /// `strands: {steps_kpc, dirs, light, boxes?, beads?}`, `f32` byte fields:
+    /// along a pixel, the sum over steps of the beads' density (M☉ per kpc³)
+    /// times `light` (by pixel, step, band) is the share of its `intensity`
+    /// they add. `boxes` (8 numbers) and `beads` (8 a box, 12 numbers each)
+    /// come with the whole map or part 0, in kpc from the observer.
     SkyGlowed {
         #[ts(type = "unknown")]
         glow: serde_json::Value,

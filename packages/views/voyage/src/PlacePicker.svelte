@@ -151,7 +151,7 @@
     color: var(--sse-accent);
   }
   .verdict[data-can="no"] {
-    color: var(--sse-alert, var(--sse-accent));
+    color: var(--sse-alert);
   }
   .small {
     font-size: 12px;
@@ -160,7 +160,7 @@
     color: var(--sse-ink-muted);
   }
   .warn {
-    color: var(--sse-alert, var(--sse-accent));
+    color: var(--sse-alert);
   }
   .quiet-btn.strong {
     border-color: var(--sse-ink);

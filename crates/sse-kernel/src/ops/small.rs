@@ -101,7 +101,11 @@ impl Kernel {
         )
     }
 
-    pub(crate) fn ring_structure(
+    pub(crate) fn ring_structure(&mut self, a: args::RingStructure) -> Result<Response, Response> {
+        self.on_line(a.branch.clone(), |k| k.ring_structure_here(a))
+    }
+
+    fn ring_structure_here(
         &mut self,
         args::RingStructure {
             system,
@@ -110,6 +114,7 @@ impl Kernel {
             variant,
             samples,
             window,
+            ..
         }: args::RingStructure,
     ) -> Result<Response, Response> {
         let u = self.universe()?;

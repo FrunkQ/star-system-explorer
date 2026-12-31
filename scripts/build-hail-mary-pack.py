@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "store-packs" / "hail-mary" / "pack.json"
 CARDS = OUT.parent / "postcards.json"  # made by scripts/build-hail-mary-postcards.mjs
 NS = "fan.hail-mary"
-VERSION = "0.2.5"
+VERSION = "0.2.6"
 
 G = 6.6743e-11
 G0 = 9.80665
@@ -327,7 +327,7 @@ BLOOMS = {
         "name": "Astrophage", "gas": "astrophage", "optical_depth": DEPTH["astrophage"], "at_share": SHARE["astrophage"],
         "at_bar": 0.0203, "width_ln_p": 0.3, "cover": 0.38, "colour": [0.20, 0.012, 0.008], "particle_radius_um": 5.0,
         "source": "Fictional (Project Hail Mary): breeds in carbon dioxide at 0.02 atmospheres and soaks up nearly all "
-                  "light. The dark red is Alex's, from Star System Explorer 3; depth and cover are ours.",
+                  "light. The dark red comes from Star System Explorer 3; depth and cover are ours.",
     },
 }
 

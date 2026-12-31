@@ -8,10 +8,19 @@ type World = ConstructPlace & { around: "world" };
 export const plainJson = (v: unknown): Json => JSON.parse(JSON.stringify(v)) as Json;
 
 type Apart = { pieces: SetPiece[]; digs?: SetDig[] };
+/** Something apart from a base's rooms, as its floor plan shows it. `dug`: ground its people have worked, in a word or two. */
+export interface StandsApart {
+  id: string;
+  name: string;
+  east_m: number;
+  north_m: number;
+  r_m: number;
+  dug?: string;
+}
 /** What stands apart from a base's own rooms, for its floor plan: its other pieces, and the ground its people have worked. */
-export function standsApart(made: Apart, palette: PartsPalette): { id: string; name: string; east_m: number; north_m: number; r_m: number }[] {
+export function standsApart(made: Apart, palette: PartsPalette): StandsApart[] {
   const apart = (x: SetPiece | SetDig, r_m: number) => ({ id: x.id, name: x.name.trim().replace(/^./, (c) => c.toUpperCase()), east_m: x.east_m, north_m: x.north_m, r_m });
-  return [...made.pieces.slice(1).map((p) => apart(p, groundReach(p.recipe, palette))), ...(made.digs ?? []).map((d) => apart(d, digReach(d.digs)))];
+  return [...made.pieces.slice(1).map((p) => apart(p, groundReach(p.recipe, palette))), ...(made.digs ?? []).map((d) => ({ ...apart(d, digReach(d.digs)), dug: d.id === "pit" ? PIT : TIP }))];
 }
 /** The same with one of them moved. */
 export function movedApart(made: Apart, id: string, east_m: number, north_m: number): Apart {
@@ -79,6 +88,29 @@ const minedOf = (base: BuildRecipe, digs: readonly SetDig[] | undefined, palette
 
 const [PIT, TIP] = ["mine pit", "spoil tip"] as const;
 
+/** Metres east and north of a spot on a world this size. */
+const flatFrom = (at: GroundSpot, radius_m: number) => (lat: number, lon: number) => {
+  const m = (radius_m * Math.PI) / 180;
+  return { east_m: ((((lon - at.lon_deg + 540) % 360) + 360) % 360 - 180) * m * Math.cos((at.lat_deg * Math.PI) / 180), north_m: (lat - at.lat_deg) * m };
+};
+/** A base's own pit, or its own tip, among a world's worked ground: the records round one middle. */
+function ownWorks(works: readonly Groundwork[], address: string, kind: string): Groundwork[] {
+  const all = works.filter((g) => g.made_for === address && g.kind === kind && g.shape.line.length === 1 && "by_m" in g.shape.change);
+  return all.filter((g) => String(g.shape.line) === String(all[0]!.shape.line));
+}
+
+/** The pit and the tip of a base that stands already, for its floor plan. */
+export async function mineOf(session: ViewSession, workspace: Workspace, o: { address: string; world: string; radius_m: number; at: GroundSpot }): Promise<StandsApart[]> {
+  const standing = await session.groundworksOn?.({ world: o.world, at_s: secondsNotAfter(await clockNow(session, workspace)) });
+  if (!standing?.ok) return [];
+  return [PIT, TIP].flatMap((kind) => {
+    const own = ownWorks(standing.works, o.address, kind);
+    if (!own.length) return [];
+    const r_m = Math.max(...own.map((g) => g.shape.half_width_m + g.shape.side_m));
+    return [{ id: kind, name: kind.replace(/^./, (c) => c.toUpperCase()), ...flatFrom(o.at, o.radius_m)(...own[0]!.shape.line[0]!), r_m, dug: kind }];
+  });
+}
+
 /**
  * A base that stands already, kept with its rooms changed: its build, and its pit dug on where it has grown, as one deed with
  * one Undo. `was` is what its design field says now, `old` the build that is, `round` what stands about it. Says how deep the
@@ -89,14 +121,8 @@ export async function keepGrown(session: ViewSession, workspace: Workspace, o: {
   const at_s = secondsNotAfter(await clockNow(session, workspace));
   const standing = here && session.groundworksOn ? await session.groundworksOn({ world: o.world, at_s }) : null;
   const works = standing?.ok ? standing.works : [];
-  const own = (kind: string) => {
-    const all = works.filter((g) => g.made_for === o.address && g.kind === kind && g.shape.line.length === 1 && "by_m" in g.shape.change);
-    return all.filter((g) => String(g.shape.line) === String(all[0]!.shape.line));
-  };
-  const flat = (lat: number, lon: number) => {
-    const m = (o.radius_m * Math.PI) / 180;
-    return { east_m: ((((lon - here!.lon_deg + 540) % 360) + 360) % 360 - 180) * m * Math.cos((here!.lat_deg * Math.PI) / 180), north_m: (lat - here!.lat_deg) * m };
-  };
+  const own = (kind: string) => ownWorks(works, o.address, kind);
+  const flat = (lat: number, lon: number) => flatFrom(here!, o.radius_m)(lat, lon);
   const worked = (gs: readonly Groundwork[]) => (gs.length ? { ...flat(...gs[0]!.shape.line[0]!), digs: gs.map((g) => ({ half_width_m: g.shape.half_width_m, side_m: g.shape.side_m, by_m: (g.shape.change as { by_m: number }).by_m })) } : null);
   const [pits, tips] = [own(PIT), own(TIP)];
   const [pit, tip] = [worked(pits), worked(tips)];

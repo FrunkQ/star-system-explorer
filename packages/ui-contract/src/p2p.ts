@@ -1,29 +1,38 @@
-// Peer-to-peer play (V4, H9.2). The GM is the single writer. Over a hub (one
-// room: same-browser BroadcastChannel, or WebRTC data channels joined through
-// the v4 Worker) the GM sends the run manifest (universe, opening packs,
-// kernel and app versions), every authored event as it happens (the intent it
-// applied, its event id and the state hash after it), the session clock, the
-// data views the players' screens may use, and a heartbeat with the state
-// hash. Players run the same kernel (Class A, bit-exact) and replay each
-// intent locally, so their state hash matches the GM's at every step. A
-// player whose versions differ is told to reload; one whose hash differs asks
-// for a snapshot and rebuilds; when the GM goes quiet, the player's views go
-// read-only on the last state with a banner.
+// Peer-to-peer play (V4, H9.2; copies, SV8). The GM is the single writer. Over a hub (one room: same-browser
+// BroadcastChannel, or the v4 Worker's relay) the GM's machine sends each player's screen its own audience's copy of
+// the campaign: only what that audience has been told, made by the GM's kernel (`audience_copy`), then what changed in
+// it each time something they know of changes. The changes the GM makes are never sent to a player's screen, nor is
+// the campaign's own state hash or how many changes there have been: a screen can not tell that there is something it
+// has not been told of. A screen with full control (the GM's own second screen) does get every authored event as it
+// happens, and replays it.
+//
+// Every message about the campaign names the one screen it is for (`to`). The run manifest carries the universe, the
+// packs players may hold (players-packs.ts), and the kernel and app versions; state carries the session clock, the data
+// views granted, the screen's own seat and what that screen is shown; a heartbeat carries the hash of the copy it was
+// last sent. A player whose versions differ is told to reload; one whose copy differs asks for it whole; when the GM
+// goes quiet, the player's views go read-only on the last state with a banner.
 //
 // Nothing here measures wall-clock time itself: the host passes `now()`.
-import { APPLIED, GRANT_VIEWS, REOPENED, REPLAY, type Session } from "./session.ts";
+import { APPLIED, GRANT_VIEWS, MAKE_COPY, REOPENED, REPLAY, TAKE_COPY, type Session, type Whose } from "./session.ts";
 import { checkIntent, type Intent } from "./intent.ts";
 import { audienceOf, type Seat, type Shown } from "./seat.ts";
 import type { PlayerScene } from "./player-scene.ts";
 import type { Json } from "./json.ts";
+import { readOldScreens, type OldScreens } from "./tube.ts";
 import { publicExport } from "./campaign.ts";
-import { EVERYONE, audienceList, sees } from "./access.ts";
+import { EVERYONE } from "./access.ts";
+import { groundGrant } from "./landing.ts";
+import { stackForPlayers, type PlayersStack } from "./players-packs.ts";
 import { gunzipText, gzipText } from "./zip.ts";
 import { fromBase64, toBase64 } from "./chronicle-pack.ts";
 
 export const P2P_PROTOCOL = "sse.p2p/1";
 /** The shortest gap between two manifests to one screen (GmHost), so asking again cannot keep the GM busy. */
 export const MANIFEST_GAP_MS = 1000;
+/** Changes made within this long of each other reach players' screens as one: a press never waits for a copy. */
+export const COPY_WAIT_MS = 100;
+/** The longest a change waits for others to share its copy, however slow copies are to make. */
+const COPY_WAIT_MOST_MS = 2000;
 /** Requests one screen may have waiting for the GM at once; more are declined, said, until some are answered. */
 export const MAX_WAITING_PER_SCREEN = 20;
 
@@ -32,21 +41,19 @@ export const MAX_WAITING_PER_SCREEN = 20;
  * from it; the relay stamps `from` from the socket (worker/index.js), and every hub here stamps it too.
  */
 export const GM_PEER = "gm";
+/** The audience that is told everything: a screen with full control. */
+const GM_AUDIENCE = "gm";
 
 /** One authored event as it travels: the intent the GM applied and what the kernel said. */
 export interface LogEntry {
   seq: number;
-  /** Absent when `withheld`. */
-  intent?: Intent;
+  intent: Intent;
   event_id: string;
   state_hash: string;
-  /**
-   * A change this screen's seat may not see (a GM note, or a note, holding or link for another audience: the one
-   * permission check, access.ts `sees`). It sits in the campaign record, outside the universe's state hash, so the
-   * screen skips it and the hash still agrees.
-   */
-  withheld?: true;
 }
+
+/** The packs over those the session opened with, as a player's screen loads them. */
+export type StackOver = Pick<PlayersStack, "added" | "campaign">;
 
 export type { Shown } from "./seat.ts";
 
@@ -64,13 +71,20 @@ export interface Manifest {
   packs: unknown[];
   /**
    * A kept campaign the GM reopened before recording began (kernel
-   * `export_chronicle`): a player's screen imports it first, then replays the
-   * log. Ordinary seats only; a sealed seat never gets the manifest. The GM
+   * `export_chronicle`): a screen with full control imports it first, then
+   * replays the log. A player's screen never gets either: it has `copy`. The GM
    * campaign record is stripped (publicExport): it never goes on the manifest.
    */
   opening_export?: Json;
+  /** Every change since, for a screen with full control; empty on a player's. */
   log: LogEntry[];
-  /** State hash after the last entry (or after opening, with no entries). */
+  /** A player's screen: its audience's whole copy of the campaign (kernel `take_copy`). */
+  copy?: Json;
+  /** With `copy`: how many copies and changes this screen has been sent. */
+  seq?: number;
+  /** With `copy`: the packs over `packs` now, when there are any. */
+  stack?: StackOver;
+  /** State hash after the last entry (or after opening, with no entries); with `copy`, the hash of that copy. */
   state_hash: string;
   clock_yr: number;
   /** The campaign's date in its own calendar, worded on the GM's machine (UF5): players read it, and never move it. */
@@ -82,14 +96,14 @@ export interface Manifest {
   seats: Seat[];
   /** The seat the GM's machine joined this screen as (its link's seat when the link's key held, else the table). */
   you?: string;
-  /** What the table is shown; absent on a session from before it (the screen's own scope then). */
+  /** What this screen is shown: its own line, else its seat's, else the table's; absent: the screen's own scope. */
   shown?: Shown;
   /** The party's ship and where it is (travel's `PartyShip`): the table always knows it. */
   party?: Json;
-  /** What each screen alone is shown (Switchboard), by the screen's own id; absent: its seat's, else the table's. */
-  screens?: Record<string, Shown>;
-  /** The layouts the GM made (PB13): screen documents a seat or a send may name by id; absent: only the shipped ones. */
+  /** The layouts the GM made (PB13): screen documents a seat or a send may name by id, this screen's only; absent: only the shipped ones. */
   layouts?: Json[];
+  /** How the campaign's old screens look (tube.ts); absent: the usual green and red. */
+  old_screens?: OldScreens;
 }
 
 export type Wire =
@@ -97,19 +111,22 @@ export type Wire =
   /** A screen's hello goes to the GM's machine only (`to`): it carries the seat's key, which no other screen may read. */
   | { t: "hello"; from: string; to?: string; protocol: string; seat?: string; screen?: ScreenHello; key?: string }
   | { t: "manifest"; to: string; manifest: Manifest }
+  /** A change the GM made, to a screen with full control. */
   | { t: "event"; run: string; to?: string; entry: LogEntry }
-  /** Session state for screens: the clock, the data views granted, and (V10) the seats when the GM changes them. */
-  | { t: "state"; run: string; to?: string; clock_yr: number; clock_words?: string; clock?: import("./clock.ts").TableClock; data_views: string[]; seats?: Seat[]; shown?: Shown; party?: Json | null; screens?: Record<string, Shown>; layouts?: Json[] }
-  | { t: "beat"; run: string; seq: number; state_hash: string }
+  /** What changed in a player's screen's copy of the campaign; `stack` when the packs over the opening ones did. */
+  | { t: "copy"; run: string; to: string; seq: number; copy: Json; stack?: StackOver }
+  /** Session state for one screen: the clock, the data views granted, what it is shown, and its own seat when that changes. */
+  | { t: "state"; run: string; to?: string; clock_yr: number; clock_words?: string; clock?: import("./clock.ts").TableClock; data_views: string[]; seats?: Seat[]; shown?: Shown; party?: Json | null; layouts?: Json[]; old_screens?: OldScreens }
+  | { t: "beat"; run: string; to?: string; seq: number; state_hash: string }
   | { t: "snapshot"; from: string; to?: string }
   | { t: "bye"; run: string }
   /** V5: a player's request, by seat; it becomes an event only if the GM approves it. */
   | { t: "request"; run: string; from: string; to?: string; seat: string; id: string; intent: Intent }
-  | { t: "answer"; run: string; to: string; id: string; status: "approved" | "declined"; reason?: string; event_id?: string }
+  | { t: "answer"; run: string; to: string; id: string; status: "approved" | "declined"; reason?: string }
   /** V10 sealed seat: what joining gives, with no seed, packs or log. */
   | { t: "sealed"; to: string; sealed: SealedManifest }
   /** V10 sealed seat: a finished, filtered scene built on the GM's machine. */
-  | { t: "scene"; run: string; seq: number; scene: PlayerScene; scene_hash: string; clock_yr: number; held?: string }
+  | { t: "scene"; run: string; seq: number; scene: PlayerScene; scene_hash: string; clock_yr: number; held?: string; old_screens?: OldScreens }
   /** A screen's word on a travelogue it was sent (TL5): getting its levels ready, ready, or could not; `key` names the send (`travelKey`). To the GM's machine only. */
   | { t: "ready"; from: string; to?: string; screen: string; key: string; state: "getting" | "ready" | "failed" }
   /** The room would not pass a message this screen sent (worker/index.js says why): never dropped in silence. */
@@ -225,6 +242,8 @@ export interface SealedManifest {
   clock_yr: number;
   /** Held (Switchboard): the card's words ("" for blank); the scene is then empty, so nothing of a place is on the device. */
   held?: string;
+  /** How the campaign's old screens look (tube.ts). */
+  old_screens?: OldScreens;
 }
 
 /** A player's request as the GM sees it. */
@@ -424,19 +443,23 @@ export function multiHub(id: string, hubs: Hub[]): Hub {
   };
 }
 
-/** Ops whose write carries an audience: a note, a holding, a link. Only these are ever withheld from a screen. */
-const AUDIENCE_WRITES = ["add_note", "hold", "set_link"];
-
-/**
- * May a screen that sees as `audience` be sent this log entry? Everything is, except a note, holding or link whose
- * audience it is not in (access.ts `sees`; the kernel writes one with no audience as the GM's). Those live in the
- * campaign record, outside the universe's state hash, so a screen that skips them stays in step.
- */
-export function entryShown(e: LogEntry, audience: string): boolean {
-  const i = e.intent as { kind?: string; op?: string; ask?: { audience?: unknown } } | undefined;
-  if (!i || i.kind !== "write" || !AUDIENCE_WRITES.includes(String(i.op))) return true;
-  return sees(audience, audienceList(i.ask?.audience ?? "gm"));
+/** What the GM's machine holds of one screen in the room: who it is, and what it was last sent. */
+interface Peer {
+  /** The seat the GM's machine joined it as (never what a later message names). */
+  seat: string;
+  /** Its own id as it said hello (Switchboard). */
+  screen?: string;
+  /** The last copy it was sent; null before its first, and on a screen with full control. */
+  copy: { whose: Whose; head: string; stack: string } | null;
+  /** Copies and changes sent to it. */
+  seq: number;
+  /** The seat, party and layouts it was last told, as text: told again only when they change. */
+  told: { seats: string; party: string; layouts: string; old_screens: string };
+  /** What it is shown waits for the copy that goes with it. */
+  waits: boolean;
 }
+
+const same = (a: Whose, b: Whose) => JSON.stringify(a) === JSON.stringify(b);
 
 export interface HostState {
   run: string;
@@ -458,11 +481,12 @@ export class GmHost {
   /** Requests being judged in the kernel just now (from, id), so a repeat is not judged twice. */
   readonly #judging = new Set<string>();
   #hub: Hub | null = null;
-  #base: Omit<Manifest, "log" | "state_hash" | "clock_yr" | "clock_words" | "clock" | "data_views" | "seats" | "shown" | "party" | "screens" | "layouts">;
+  #base: Omit<Manifest, "log" | "copy" | "seq" | "stack" | "state_hash" | "clock_yr" | "clock_words" | "clock" | "data_views" | "seats" | "shown" | "party" | "layouts" | "old_screens">;
   /** How many times the GM reopened a kept campaign since this host began (each starts a new run). */
   #reopenings = 0;
   #screens: Record<string, Shown> = {};
   #layouts: Json[] = [];
+  #oldScreens: OldScreens | undefined;
   #shown: Shown | undefined;
   #party: Json | undefined;
   readonly #log: LogEntry[] = [];
@@ -471,8 +495,8 @@ export class GmHost {
   #clockWords = "";
   #clockTold: import("./clock.ts").TableClock | undefined;
   #views: string[];
-  /** Each screen in the room and the seat the GM's machine joined it as (never what a later message names). */
-  readonly #players = new Map<string, string>();
+  /** Each screen in the room, by its peer id. */
+  readonly #players = new Map<string, Peer>();
   /** Each seat's join key: a seat's link carries it, and a hello without it joins as the table. */
   readonly #keys = new Map<string, string>();
   readonly #off: (() => void)[] = [];
@@ -481,6 +505,10 @@ export class GmHost {
   /** How to answer each request: through the room it came from (a sealed seat has its own). */
   readonly #replies = new Map<string, (w: Wire) => void>();
   #problem: string | undefined;
+  /** The stack as players may hold it, kept until the stack changes (packs are large). */
+  #stack: { packs: PlayersStack; over: string } | null = null;
+  /** The party's ship as one audience is told of it; undefined while that is being asked (it keeps what it had). */
+  partyAs: (party: Json, audience: string) => Json | null | undefined = () => null;
   onChange: (s: HostState) => void = () => {};
   /** A screen said hello with its id, name and wanted role (Switchboard). */
   onScreen: (s: ScreenHello) => void = () => {};
@@ -500,7 +528,9 @@ export class GmHost {
       session[APPLIED]((intent, r) => {
         const entry: LogEntry = { seq: this.#log.length + 1, intent: structuredClone(intent), event_id: r.event_id, state_hash: r.state_hash };
         this.#log.push(entry);
-        this.#sendEntry(entry);
+        if (intent.kind === "stack_packs" || intent.kind === "adopt_physics") this.#stack = null;
+        for (const [peer, p] of this.#players) if (this.#full(p)) this.#hub?.send({ t: "event", run: this.#base.run, to: peer, entry });
+        this.#copySoon();
         this.#changed();
       }),
       // The GM put a kept campaign in place of the universe: a new run from it. Every player is sent the new manifest
@@ -515,8 +545,9 @@ export class GmHost {
     const packs = [...st.base, ...(st.campaign ? [st.campaign] : [])] as unknown[];
     this.#base = { ...this.#base, run: `${this.#base.run.replace(/~\d+$/, "")}~${++this.#reopenings}`, packs, opening_export: publicExport(doc) };
     this.#log.length = 0;
+    this.#stack = null;
     this.#opening_hash = await this.#session.stateHash();
-    for (const p of this.#players.keys()) this.#hub?.send({ t: "manifest", to: p, manifest: this.manifest(p) });
+    for (const p of this.#players.keys()) this.#give(p);
     this.#changed();
   }
 
@@ -530,7 +561,10 @@ export class GmHost {
           if (m.t === "hello" && m.seat && this.#seats.find((x) => x.id === m.seat)?.sealed) return;
           if (typeof m.from !== "string" || m.from === GM_PEER) return;
           // The seat this screen is, decided here once: its link's seat when the link's key holds, else the table.
-          if (m.t === "hello" || !this.#players.has(m.from)) this.#players.set(m.from, m.t === "hello" ? this.#joinAs(m.seat, m.key) : "table");
+          const had = this.#players.get(m.from);
+          const seat = m.t === "hello" ? this.#joinAs(m.seat, m.key) : (had?.seat ?? "table");
+          const screen = m.t === "hello" && m.screen && typeof m.screen.id === "string" ? m.screen.id : had?.screen;
+          this.#players.set(m.from, { seat, ...(screen !== undefined ? { screen } : {}), copy: had?.copy ?? null, seq: had?.seq ?? 0, told: had?.told ?? { seats: "", party: "", layouts: "", old_screens: "" }, waits: had?.waits ?? false });
           if (m.t === "hello" && m.screen && typeof m.screen.id === "string") this.onScreen({ id: m.screen.id, name: String(m.screen.name ?? ""), role: String(m.screen.role ?? m.seat ?? "table"), ...(m.screen.output === true ? { output: true } : {}), ...(m.screen.local === true ? { local: true } : {}) });
           this.#sendManifest(hub, m.from);
           this.#changed();
@@ -556,7 +590,7 @@ export class GmHost {
     const wait = (this.#manifestAt.get(to) ?? -Infinity) + MANIFEST_GAP_MS - Date.now();
     if (wait <= 0) {
       this.#manifestAt.set(to, Date.now());
-      return hub.send({ t: "manifest", to, manifest: this.manifest(to) });
+      return this.#give(to);
     }
     if (this.#manifestDue.has(to)) return;
     this.#manifestDue.add(to);
@@ -566,7 +600,7 @@ export class GmHost {
     }, wait);
   }
 
-  #answer(r: PlayerRequest, status: "approved" | "declined", extra: { reason?: string; event_id?: string } = {}) {
+  #answer(r: PlayerRequest, status: "approved" | "declined", extra: { reason?: string } = {}) {
     const key = `${r.from}\u0000${r.id}`;
     const reply = this.#replies.get(key);
     this.#replies.delete(key);
@@ -591,7 +625,7 @@ export class GmHost {
    * names), then queued for the GM (never applied here). A sealed room hands over requests it has checked itself.
    */
   async #request(m: Extract<Wire, { t: "request" }>, sealed = false) {
-    const joined = sealed ? m.seat : this.#players.get(m.from);
+    const joined = sealed ? m.seat : this.#players.get(m.from)?.seat;
     if (!joined || joined !== m.seat) return this.#answer({ id: m.id, from: m.from, seat: m.seat, intent: m.intent }, "declined", { reason: joined ? `this screen joined as ${joined}, not ${m.seat}` : "this screen has not joined the session" });
     const r: PlayerRequest = { id: m.id, from: m.from, seat: joined, intent: m.intent };
     if (this.#requests.some((x) => x.from === r.from && x.id === r.id) || this.#judging.has(`${r.from}\n${r.id}`)) return;
@@ -619,8 +653,9 @@ export class GmHost {
     if (i < 0) return;
     const [r] = this.#requests.splice(i, 1);
     const res = await this.#session.send(r!.intent);
-    if (res.status === "applied") this.#answer(r!, "approved", { event_id: res.event_id });
-    else this.#answer(r!, "declined", { reason: res.status === "refused" ? res.reason : res.status === "error" ? res.message : "the GM's session could not apply it" });
+    // Why the campaign would not take it can speak of what this screen has not been told: the words are ours.
+    if (res.status === "applied") this.#answer(r!, "approved");
+    else this.#answer(r!, "declined", { reason: "the game master's campaign could not take it" });
     this.#changed();
   }
 
@@ -640,20 +675,25 @@ export class GmHost {
     return this.#log.length ? this.#log[this.#log.length - 1]!.state_hash : this.#opening_hash;
   }
 
-  /**
-   * What joining gives one screen (`peer`; absent: the GM's own full copy): the log with what its seat may not see
-   * withheld, and only its own seat. Every other seat's set-up (audiences, auto-approve, tabletops) stays here.
-   */
-  manifest(peer?: string): Manifest {
-    const you = peer === undefined ? undefined : (this.#players.get(peer) ?? "table");
-    const log = you === undefined ? structuredClone(this.#log) : this.#log.map((e) => this.#entryFor(e, you));
-    return { ...structuredClone(this.#base), log, state_hash: this.#hash(), clock_yr: this.#clock, ...(this.#clockWords ? { clock_words: this.#clockWords } : {}), ...(this.#clockTold ? { clock: { ...this.#clockTold } } : {}), data_views: [...this.#views], seats: this.#seatsFor(you), ...(you !== undefined ? { you } : {}), ...(this.#shown ? { shown: structuredClone(this.#shown) } : {}), ...(this.#party !== undefined ? { party: structuredClone(this.#party) } : {}), ...(Object.keys(this.#screens).length ? { screens: structuredClone(this.#screens) } : {}), ...(this.#layouts.length ? { layouts: structuredClone(this.#layouts) } : {}) };
+  /** How the campaign's old screens look, as last set. Every player's screen is told it: it holds colours and nothing else. */
+  get oldScreens(): OldScreens {
+    return readOldScreens(this.#oldScreens);
+  }
+
+  /** The GM's own full copy of the session, as a screen with full control starts from it. */
+  manifest(): Manifest {
+    return { ...structuredClone(this.#base), log: structuredClone(this.#log), state_hash: this.#hash(), ...this.#clocks(), data_views: [...this.#views], seats: structuredClone(this.#seats), ...(this.#shown ? { shown: structuredClone(this.#shown) } : {}), ...(this.#party !== undefined ? { party: structuredClone(this.#party) } : {}), ...(this.#layouts.length ? { layouts: structuredClone(this.#layouts) } : {}), old_screens: this.oldScreens };
+  }
+
+  #clocks() {
+    return { clock_yr: this.#clock, ...(this.#clockWords ? { clock_words: this.#clockWords } : {}), ...(this.#clockTold ? { clock: { ...this.#clockTold } } : {}) };
   }
 
   /** The session clock, the data views players' screens may use, (V10) the seats and what the table is shown. */
-  setState(s: { clock_yr?: number; clock_words?: string; clock?: import("./clock.ts").TableClock; data_views?: string[]; seats?: Seat[]; shown?: Shown; party?: Json | null; screens?: Record<string, Shown>; layouts?: Json[] }) {
+  setState(s: { clock_yr?: number; clock_words?: string; clock?: import("./clock.ts").TableClock; data_views?: string[]; seats?: Seat[]; shown?: Shown; party?: Json | null; screens?: Record<string, Shown>; layouts?: Json[]; old_screens?: OldScreens }) {
     if (s.screens) this.#screens = structuredClone(s.screens);
     if (s.layouts) this.#layouts = structuredClone(s.layouts);
+    if (s.old_screens) this.#oldScreens = { ...s.old_screens };
     if (s.clock_yr !== undefined) this.#clock = s.clock_yr;
     if (s.clock_words !== undefined) this.#clockWords = s.clock_words;
     if (s.clock) this.#clockTold = { ...s.clock };
@@ -661,16 +701,174 @@ export class GmHost {
     if (s.seats) this.#seats.splice(0, this.#seats.length, ...structuredClone(s.seats));
     if (s.shown) this.#shown = structuredClone(s.shown);
     if (s.party !== undefined) this.#party = s.party === null ? undefined : structuredClone(s.party);
-    const state = (seats?: Seat[], to?: string): Wire => ({ t: "state", run: this.#base.run, ...(to ? { to } : {}), clock_yr: this.#clock, ...(this.#clockWords ? { clock_words: this.#clockWords } : {}), ...(this.#clockTold ? { clock: { ...this.#clockTold } } : {}), data_views: [...this.#views], ...(seats ? { seats } : {}), ...(this.#shown ? { shown: structuredClone(this.#shown) } : {}), ...(s.party !== undefined ? { party: s.party === null ? null : structuredClone(s.party) } : {}), ...(s.screens ? { screens: structuredClone(this.#screens) } : {}), ...(s.layouts ? { layouts: structuredClone(this.#layouts) } : {}) });
-    // New seats go to each screen as its own seat only; anything else goes to the room at once.
-    if (!s.seats) return this.#hub?.send(state());
-    for (const [peer, seat] of this.#players) this.#hub?.send(state(this.#seatsFor(seat), peer));
+    for (const [peer, p] of this.#players) {
+      // The word to look never goes before what it speaks of: a change still being copied, or the ground of a world
+      // a screen is shown a landing on.
+      if (p.copy && (this.#due !== undefined || this.#making || !same(p.copy.whose, this.#whose(p)))) p.waits = true;
+      if (p.waits) this.#copySoon();
+      else this.#tell(peer, p);
+    }
   }
 
-  /** The seats one screen may know of (`you`; absent: the GM, every seat). */
-  #seatsFor(you: string | undefined): Seat[] {
-    if (you === undefined) return structuredClone(this.#seats);
-    return structuredClone(this.#seats.filter((x) => x.id === you));
+  /** The seat a screen joined as, as it stands now. */
+  #seatOf(p: Peer): Seat | undefined {
+    return this.#seats.find((x) => x.id === p.seat);
+  }
+  #audience(p: Peer): string {
+    return audienceOf(this.#seatOf(p) ?? { authority: "player", audience: EVERYONE });
+  }
+  /** Full control: the GM's own second screen, which holds the campaign itself. */
+  #full(p: Peer): boolean {
+    return this.#audience(p) === GM_AUDIENCE;
+  }
+  /** What one screen is shown: its own line if the GM gave it one, else its seat's, else the table's. */
+  #shownTo(p: Peer): Shown | undefined {
+    return (p.screen !== undefined ? this.#screens[p.screen] : undefined) ?? this.#seatOf(p)?.shown ?? this.#shown;
+  }
+  /** Whose copy a screen has: its audience, through its lens, with the ground of the world it is shown a landing on. */
+  #whose(p: Peer): Whose {
+    const shown = this.#shownTo(p);
+    const ground = shown && "scope" in shown ? groundGrant(shown, () => true) : null;
+    const lens = this.#seatOf(p)?.lens;
+    return { audience: this.#audience(p), ...(lens ? { lens } : {}), ...(ground ? { grounds: [ground.body] } : {}) };
+  }
+
+  /** What a screen is told besides its copy: its own seat, the party's ship and the layouts it may be asked to wear. */
+  #tellings(p: Peer): { seats: Seat[]; party: Json | null | undefined; layouts: Json[] } {
+    const seat = this.#seatOf(p);
+    const shown = this.#shownTo(p);
+    const { shown: _own, ...bare } = seat ?? {};
+    const wears = new Set([...(seat?.screens ?? []), ...(shown && "scope" in shown && shown.screen ? [shown.screen] : [])]);
+    return {
+      seats: seat ? [structuredClone(bare) as Seat] : [],
+      party: this.#party === undefined ? null : this.#full(p) ? this.#party : this.partyAs(this.#party, this.#audience(p)),
+      layouts: this.#full(p) ? this.#layouts : this.#layouts.filter((d) => wears.has(String((d as { id?: unknown } | null)?.id))),
+    };
+  }
+
+  /** Tell one screen the session's state: the clock and what it is shown each time, the rest when it has changed. */
+  #tell(peer: string, p: Peer) {
+    const { seats, party, layouts } = this.#tellings(p);
+    const now = { seats: JSON.stringify(seats), party: party === undefined ? p.told.party : JSON.stringify(party), layouts: JSON.stringify(layouts), old_screens: JSON.stringify(this.oldScreens) };
+    const was = p.told;
+    p.told = now;
+    const shown = this.#shownTo(p);
+    this.#hub?.send({ t: "state", run: this.#base.run, to: peer, ...this.#clocks(), data_views: [...this.#views], ...(shown ? { shown: structuredClone(shown) } : {}), ...(now.seats !== was.seats ? { seats } : {}), ...(party !== undefined && now.party !== was.party ? { party: structuredClone(party) } : {}), ...(now.layouts !== was.layouts ? { layouts: structuredClone(layouts) } : {}), ...(now.old_screens !== was.old_screens ? { old_screens: this.oldScreens } : {}) });
+  }
+
+  // Copies are made one at a time, behind whatever the GM is doing, and changes close together are made one copy.
+  #copying: Promise<void> = Promise.resolve();
+  #due: ReturnType<typeof setTimeout> | undefined;
+  #making = false;
+  #copySoon() {
+    if (!this.#hub || !this.#players.size) return;
+    this.#due ??= setTimeout(() => {
+      this.#due = undefined;
+      this.#inTurn(async () => {
+        const began = Date.now();
+        this.#making = true;
+        await this.#copies().finally(() => (this.#making = false));
+        this.#took = Date.now() - began;
+      });
+    }, this.#wait());
+  }
+  // While a copy is made the GM's kernel does nothing else. In a vast campaign, where one takes up to a second, more
+  // changes are gathered into each, so most of the GM's presses never meet one.
+  #took = 0;
+  #wait = () => Math.min(Math.max(COPY_WAIT_MS, 2 * this.#took), COPY_WAIT_MOST_MS);
+  #inTurn(f: () => Promise<void>) {
+    this.#copying = this.#copying.then(f).catch((e: unknown) => {
+      this.#problem = `A player's screen could not be brought up to date: ${(e as Error).message ?? String(e)}`;
+      this.#changed();
+    });
+  }
+  #playersStack(): { packs: PlayersStack; over: string } {
+    if (!this.#stack) {
+      const packs = stackForPlayers(this.#session.stack());
+      this.#stack = { packs, over: packs.added.length || packs.campaign ? JSON.stringify([packs.added, packs.campaign]) : "" };
+    }
+    return this.#stack;
+  }
+
+  /** Resolves once every change made so far has gone to the screens it is for. */
+  async upToDate(): Promise<void> {
+    while (this.#due !== undefined || this.#copying !== this.#copied) {
+      const now = this.#copying;
+      await now;
+      this.#copied = now;
+      if (this.#due !== undefined) await new Promise((r) => setTimeout(r, this.#wait()));
+    }
+  }
+  #copied: Promise<void> = this.#copying;
+  /** What one screen was last sent of the campaign, or null when it has had nothing yet. */
+  sent(peer: string): { seq: number; state_hash: string } | null {
+    const p = this.#players.get(peer);
+    if (!p) return null;
+    if (this.#full(p)) return { seq: this.#log.length, state_hash: this.#hash() };
+    return p.copy && { seq: p.seq, state_hash: p.copy.head };
+  }
+
+  /** Bring every player's screen's copy up to date: one copy is made for all the screens that hold the same. */
+  async #copies() {
+    const run = this.#base.run;
+    const groups = new Map<string, { whose: Whose; since: string; peers: [string, Peer][] }>();
+    for (const [peer, p] of this.#players) {
+      if (this.#full(p) || !p.copy) continue;
+      const whose = this.#whose(p);
+      const key = JSON.stringify([whose, p.copy.head]);
+      const g = groups.get(key) ?? { whose, since: p.copy.head, peers: [] };
+      g.peers.push([peer, p]);
+      groups.set(key, g);
+    }
+    for (const g of groups.values()) {
+      const made = await this.#session[MAKE_COPY](g.whose, g.since);
+      if (run !== this.#base.run) return;
+      const stack = this.#playersStack();
+      for (const [peer, p] of g.peers) {
+        // Joined afresh meanwhile: what it was sent then is newer than this.
+        if (this.#players.get(peer) !== p || p.copy?.head !== g.since) continue;
+        const restack = p.copy.stack !== stack.over;
+        if (made.head !== p.copy.head || restack) this.#hub?.send({ t: "copy", run, to: peer, seq: ++p.seq, copy: made.copy, ...(restack ? { stack: { added: stack.packs.added, campaign: stack.packs.campaign } } : {}) });
+        p.copy = { whose: g.whose, head: made.head, stack: stack.over };
+        // What it is shown may have moved on again while this was made: then it waits for the next.
+        const again = p.waits && !same(g.whose, this.#whose(p));
+        if (again) this.#copySoon();
+        else if (p.waits) {
+          p.waits = false;
+          this.#tell(peer, p);
+        }
+      }
+    }
+  }
+
+  /** Give one screen all it starts from. */
+  #give(peer: string) {
+    this.#inTurn(async () => {
+      const run = this.#base.run;
+      const p = this.#players.get(peer);
+      if (!p || !this.#hub) return;
+      const shown = this.#shownTo(p);
+      const { seats, party, layouts } = this.#tellings(p);
+      const common = { ...this.#clocks(), data_views: [...this.#views], seats, you: p.seat, ...(shown ? { shown: structuredClone(shown) } : {}), ...(party ? { party: structuredClone(party) } : {}), ...(layouts.length ? { layouts: structuredClone(layouts) } : {}), old_screens: this.oldScreens };
+      p.told = { old_screens: JSON.stringify(common.old_screens), seats: JSON.stringify(seats), party: party === undefined ? "" : JSON.stringify(party), layouts: JSON.stringify(layouts) };
+      p.waits = false;
+      if (this.#full(p)) {
+        p.copy = null;
+        return this.#hub.send({ t: "manifest", to: peer, manifest: { ...structuredClone(this.#base), log: structuredClone(this.#log), state_hash: this.#hash(), ...common } });
+      }
+      const whose = this.#whose(p);
+      const made = await this.#session[MAKE_COPY](whose);
+      // Reopened, or joined as someone else, while it was made: that gave it its own.
+      if (run !== this.#base.run || this.#players.get(peer) !== p) return;
+      const { opening_export: _campaign, ...base } = this.#base;
+      const { packs, over } = this.#playersStack();
+      p.copy = { whose, head: made.head, stack: over };
+      this.#hub?.send({ t: "manifest", to: peer, manifest: { ...base, packs: packs.opening, log: [], copy: made.copy, seq: ++p.seq, ...(over ? { stack: { added: packs.added, campaign: packs.campaign } } : {}), state_hash: made.head, ...common } });
+      if (!same(whose, this.#whose(p))) {
+        p.waits = true;
+        this.#copySoon();
+      }
+    });
   }
 
   /**
@@ -696,20 +894,6 @@ export class GmHost {
     return k;
   }
 
-  /** One log entry as a screen joined as `seat` gets it: whole, or withheld when its seat may not see it. */
-  #entryFor(e: LogEntry, seat: string): LogEntry {
-    const audience = audienceOf(this.#seats.find((x) => x.id === seat) ?? { authority: "player", audience: EVERYONE });
-    return entryShown(e, audience) ? structuredClone(e) : { seq: e.seq, event_id: "", state_hash: e.state_hash, withheld: true };
-  }
-
-  /** A new entry to every screen: once to the room when all may see it, else to each screen as its seat gets it. */
-  #sendEntry(e: LogEntry) {
-    const run = this.#base.run;
-    const all = [...this.#players.values()].every((seat) => !this.#entryFor(e, seat).withheld);
-    if (all && entryShown(e, EVERYONE)) return this.#hub?.send({ t: "event", run, entry: e });
-    for (const [peer, seat] of this.#players) this.#hub?.send({ t: "event", run, to: peer, entry: this.#entryFor(e, seat) });
-  }
-
   /** What the table is shown now. */
   shown(): Shown | undefined {
     return this.#shown ? structuredClone(this.#shown) : undefined;
@@ -720,7 +904,10 @@ export class GmHost {
   }
 
   beat() {
-    this.#hub?.send({ t: "beat", run: this.#base.run, seq: this.#log.length, state_hash: this.#hash() });
+    for (const to of this.#players.keys()) {
+      const sent = this.sent(to);
+      if (sent) this.#hub?.send({ t: "beat", run: this.#base.run, to, ...sent });
+    }
   }
 
   close() {
@@ -729,12 +916,8 @@ export class GmHost {
   }
 }
 
-/**
- * One log entry on a player's kernel: replayed, giving the state hash after it; or, withheld (a change this seat may
- * not see, in the campaign record and outside the hash), skipped, the hash unchanged from `before`.
- */
-async function replayEntry(s: Session, e: LogEntry, before: string): Promise<string> {
-  if (e.withheld || !e.intent) return before;
+/** One log entry on a full-control screen's kernel: replayed, giving the state hash after it. */
+async function replayEntry(s: Session, e: LogEntry): Promise<string> {
   const r = await s[REPLAY](e.intent);
   return r.status === "applied" ? r.state_hash : "";
 }
@@ -753,8 +936,9 @@ export type ReplicaStatus =
 
 /**
  * The player side. `open(manifest)` starts a fresh kernel session with the
- * manifest's universe and packs (a player seat); the replica replays the log
- * through it and keeps it in step.
+ * manifest's universe and packs (a player seat); the replica gives it its
+ * audience's copy of the campaign and keeps that up to date. A screen with full
+ * control replays the GM's log instead.
  */
 export class PlayerReplica {
   readonly #hub: Hub;
@@ -779,8 +963,10 @@ export class PlayerReplica {
   dataViews: readonly string[] = [];
   #shown: Shown | undefined;
   #party: Json | undefined;
-  #screens: Record<string, Shown> = {};
   #layouts: Json[] = [];
+  #oldScreens: OldScreens | undefined;
+  /** Who this screen was opened as, and what a copy of the campaign was put on (it is opened again when these change). */
+  #as = "";
   #nextId = 1;
   onStatus: (s: ReplicaStatus) => void = () => {};
   /** The player's own requests changed (sent, approved, declined). */
@@ -864,20 +1050,19 @@ export class PlayerReplica {
     return this.#party === undefined ? undefined : structuredClone(this.#party);
   }
 
-  /**
-   * What one screen shows (Switchboard, PB1): its own line if the GM gave it one, else its seat's, else the table's.
-   * On a held line this is `{off: true, card}` and nothing of the place.
-   */
-  /** The layouts the GM made (PB13), as screen documents; a seat or a send names one by id. */
+  /** How the campaign's old screens look. */
+  get oldScreens(): OldScreens {
+    return readOldScreens(this.#oldScreens);
+  }
+  /** The layouts the GM made (PB13) that this screen may be asked to wear, as screen documents named by id. */
   get layouts(): readonly Json[] {
     return this.#layouts;
   }
-  shownFor(seat: string, screen?: string): Shown | undefined {
-    const own = (screen ? this.#screens[screen] : undefined) ?? this.#seats.find((x) => x.id === seat)?.shown ?? this.#shown;
-    return own ? structuredClone(own) : undefined;
-  }
 
-  /** What the GM last sent the table: a place, or screens off. */
+  /**
+   * What this screen is shown (Switchboard, PB1), as the GM's machine last said: its own line if the GM gave it one,
+   * else its seat's, else the table's. On a held line this is `{off: true, card}` and nothing of the place.
+   */
   shown(): Shown | undefined {
     return this.#shown ? structuredClone(this.#shown) : undefined;
   }
@@ -928,7 +1113,11 @@ export class PlayerReplica {
       // A joining screen asks again until it is live, so a slow one is sent several manifests while it loads the first.
       // One it is already in step with is not loaded again: each load opens the whole universe, and what the GM did
       // next (a hold, 22 Dec 2026) waited over a minute behind them. A resync still loads what it asked for.
-      if (this.#session && m.manifest.run === this.#run && m.manifest.log.length <= this.#seq && this.#status.state !== "resync") return this.#heard();
+      if (this.#session && m.manifest.run === this.#run && (m.manifest.copy ? m.manifest.state_hash === this.#hash : m.manifest.log.length <= this.#seq) && this.#status.state !== "resync") {
+        this.#told(m.manifest);
+        this.#live();
+        return this.onUpdate();
+      }
       return this.#load(m.manifest);
     }
     if (!("run" in m) || m.run !== this.#run || !this.#session) return;
@@ -950,10 +1139,19 @@ export class PlayerReplica {
       const e = m.entry;
       if (e.seq <= this.#seq) return;
       if (e.seq !== this.#seq + 1) return this.#resync(`missed events ${this.#seq + 1} to ${e.seq - 1}`);
-      const got = await replayEntry(this.#session, e, this.#hash);
+      const got = await replayEntry(this.#session, e);
       if (got !== e.state_hash) return this.#resync(`state hash after event ${e.seq} differs from the GM's`);
       this.#seq = e.seq;
       this.#hash = got;
+      this.#live();
+      this.onUpdate();
+    } else if (m.t === "copy") {
+      if (m.seq <= this.#seq) return;
+      if (m.seq !== this.#seq + 1) return this.#resync(`missed changes ${this.#seq + 1} to ${m.seq - 1}`);
+      const got = await this.#session[TAKE_COPY](m.copy, m.stack);
+      if (!got.ok) return this.#resync(got.message);
+      this.#seq = m.seq;
+      this.#hash = got.head;
       this.#live();
       this.onUpdate();
     } else if (m.t === "state") {
@@ -965,15 +1163,31 @@ export class PlayerReplica {
       if (m.seats) this.#seats = structuredClone(m.seats);
       if (m.shown) this.#shown = structuredClone(m.shown);
       if (m.party !== undefined) this.#party = m.party === null ? undefined : structuredClone(m.party);
-      if (m.screens) this.#screens = structuredClone(m.screens);
       if (m.layouts) this.#layouts = structuredClone(m.layouts);
+      if (m.old_screens) this.#oldScreens = { ...m.old_screens };
       this.#live();
       this.onUpdate();
     } else if (m.t === "beat") {
-      if (m.seq > this.#seq) return this.#resync(`behind the GM (${this.#seq} of ${m.seq} events)`);
+      if (m.seq > this.#seq) return this.#resync(`behind the GM (${this.#seq} of ${m.seq} changes)`);
       if (m.seq === this.#seq && m.state_hash !== this.#hash) return this.#resync("state hash differs from the GM's");
       if (this.#status.state !== "live") this.#live();
     }
+  }
+
+  /** Take what a manifest says besides the campaign itself. */
+  #told(man: Manifest) {
+    this.#seq = man.copy ? (man.seq ?? 0) : Math.max(this.#run === man.run ? this.#seq : 0, man.log.length);
+    this.#clock = man.clock_yr;
+    this.#clockWords = man.clock_words ?? "";
+    this.#clockTold = man.clock ? { ...man.clock } : undefined;
+    this.#seats = structuredClone(man.seats);
+    this.#shown = man.shown ? structuredClone(man.shown) : undefined;
+    this.#party = man.party === undefined ? undefined : structuredClone(man.party);
+    this.#layouts = man.layouts ? structuredClone(man.layouts) : [];
+    this.#oldScreens = man.old_screens;
+    this.#session?.[GRANT_VIEWS](man.data_views);
+    this.dataViews = [...man.data_views];
+    this.#lastHeard = this.#now();
   }
 
   async #load(man: Manifest) {
@@ -983,7 +1197,10 @@ export class PlayerReplica {
       this.#set({ state: "reload", reason: `The game master runs ${man.app} (kernel ${short(man.kernel)}); this screen has ${this.#versions.app} (kernel ${short(kernel)}). Reload to match.` });
     // An empty kernel version means "not known until a kernel starts": checked right after opening.
     if (man.protocol !== P2P_PROTOCOL || man.app !== this.#versions.app || (this.#versions.kernel && man.kernel !== this.#versions.kernel)) return mismatch(this.#versions.kernel || "unknown");
-    const s = await this.#open(man);
+    const who = JSON.stringify([man.run, man.you, man.seats.map((x) => [x.id, audienceOf(x), x.authority])]);
+    // A copy sent again whole goes onto the kernel already open, for the same screen of the same session.
+    const s = man.copy && this.#session && this.#as === who ? this.#session : await this.#open(man);
+    const opened = s !== this.#session;
     if (!this.#versions.kernel) {
       const k = await s.kernelVersion();
       if (k !== man.kernel) return mismatch(k);
@@ -992,31 +1209,25 @@ export class PlayerReplica {
       const im = await s.importChronicle(man.opening_export);
       if (!im.ok) return this.#set({ state: "reload", reason: `This screen could not open the game master's saved campaign (${im.message}). Reload to try again.` });
     }
-    let at = man.log.length ? await s.stateHash() : "";
-    for (const e of man.log) {
-      at = await replayEntry(s, e, at);
-      if (at !== e.state_hash) {
-        return this.#set({ state: "reload", reason: `Replaying the game master's event ${e.seq} gave a different state. Reload to try again.` });
+    let hash = "";
+    if (man.copy) {
+      const got = await s[TAKE_COPY](man.copy, man.stack ?? { added: [], campaign: null });
+      if (!got.ok) return this.#set({ state: "reload", reason: `This screen could not open what the game master sent (${got.message}). Reload to try again.` });
+      hash = got.head;
+    } else {
+      for (const e of man.log) {
+        hash = await replayEntry(s, e);
+        if (hash !== e.state_hash) return this.#set({ state: "reload", reason: `Replaying the game master's event ${e.seq} gave a different state. Reload to try again.` });
       }
+      if (!man.log.length) hash = await s.stateHash();
     }
-    s[GRANT_VIEWS](man.data_views);
-    this.dataViews = [...man.data_views];
-    const hash = man.log.length ? man.log[man.log.length - 1]!.state_hash : await s.stateHash();
     if (hash !== man.state_hash) return this.#set({ state: "reload", reason: "This screen's kernel opened the universe differently from the game master's. Reload to match." });
     this.#session = s;
     this.#run = man.run;
-    this.#seq = man.log.length;
+    this.#as = who;
     this.#hash = hash;
-    this.#clock = man.clock_yr;
-    this.#clockWords = man.clock_words ?? "";
-    this.#clockTold = man.clock ? { ...man.clock } : undefined;
-    this.#seats = structuredClone(man.seats);
-    this.#shown = man.shown ? structuredClone(man.shown) : undefined;
-    this.#party = man.party === undefined ? undefined : structuredClone(man.party);
-    this.#screens = man.screens ? structuredClone(man.screens) : {};
-    this.#layouts = man.layouts ? structuredClone(man.layouts) : [];
-    this.#lastHeard = this.#now();
-    this.onSession(s);
+    this.#told(man);
+    if (opened) this.onSession(s);
     this.#live();
     this.onUpdate();
   }
@@ -1080,17 +1291,18 @@ export class SealedHost {
   async #welcome(to: string) {
     this.#last ??= await this.#build();
     const sealed: SealedManifest = { protocol: P2P_PROTOCOL, run: this.#host.run, app: this.#app, seat: structuredClone(this.#seat), data_views: [...this.#views], seq: this.#seq, scene: this.#last.scene, scene_hash: this.#last.hash, clock_yr: this.#clock, ...(this.#held !== null ? { held: this.#held } : {}) };
+    sealed.old_screens = this.#host.oldScreens;
     this.#hub.send({ t: "sealed", to, sealed });
   }
 
-  /** Rebuild the seat's scene and send it if it changed (called after every applied intent, and by the host when the clock moves). */
-  refresh(): Promise<void> {
+  /** Rebuild the seat's scene and send it if it changed, or if the campaign's old screens did (`restyled`) (called after every applied intent, and by the host when the clock moves). */
+  refresh(restyled = false): Promise<void> {
     this.#serial(async () => {
       const next = await this.#build();
-      if (this.#last && next.hash === this.#last.hash) return;
+      if (this.#last && next.hash === this.#last.hash && !restyled) return;
       this.#last = next;
       this.#seq += 1;
-      this.#hub.send({ t: "scene", run: this.#host.run, seq: this.#seq, scene: next.scene, scene_hash: next.hash, clock_yr: this.#clock, ...(this.#held !== null ? { held: this.#held } : {}) });
+      this.#hub.send({ t: "scene", run: this.#host.run, seq: this.#seq, scene: next.scene, scene_hash: next.hash, clock_yr: this.#clock, ...(this.#held !== null ? { held: this.#held } : {}), old_screens: this.#host.oldScreens });
     });
     return this.#queue;
   }
@@ -1148,6 +1360,7 @@ export class SealedReplica {
   #seat: Seat | null = null;
   #scene: PlayerScene | null = null;
   #held: string | null = null;
+  #oldScreens: OldScreens | undefined;
   #views: string[] = [];
   #status: ReplicaStatus = { state: "joining" };
   readonly #own: OwnRequest[] = [];
@@ -1178,6 +1391,10 @@ export class SealedReplica {
   /** Held by the GM (Switchboard): the card's words ("" for blank), or null. */
   get held(): string | null {
     return this.#held;
+  }
+  /** How the campaign's old screens look. */
+  get oldScreens(): OldScreens {
+    return readOldScreens(this.#oldScreens);
   }
   get dataViews(): readonly string[] {
     return this.#views;
@@ -1242,12 +1459,14 @@ export class SealedReplica {
       this.#seat = structuredClone(man.seat);
       this.#views = [...man.data_views];
       this.#held = man.held ?? null;
+      this.#oldScreens = man.old_screens;
       return this.#show(man.scene, man.scene_hash, man.seq, man.clock_yr);
     }
     if (!("run" in m) || m.run !== this.#run) return;
     if (m.t === "scene") {
       if (m.seq <= this.#seq) return;
       this.#held = m.held ?? null;
+      if (m.old_screens) this.#oldScreens = m.old_screens;
       return this.#show(m.scene, m.scene_hash, m.seq, m.clock_yr);
     }
     if (m.t === "answer") {

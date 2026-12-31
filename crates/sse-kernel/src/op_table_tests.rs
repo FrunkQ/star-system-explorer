@@ -125,11 +125,12 @@ fn response_types() -> BTreeSet<String> {
 /// write that a player may send is a decision, made here, never a default.
 #[test]
 fn every_op_says_who_may_ask_it() {
-    const PLAYER_WRITES: [&str; 14] = [
+    const PLAYER_WRITES: [&str; 15] = [
         "set_caller",
         "load_stack",
         "open_universe",
         "import_chronicle",
+        "take_copy",
         "branch",
         "branch_set",
         "discard",

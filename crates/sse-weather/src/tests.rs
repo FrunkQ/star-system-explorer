@@ -79,10 +79,9 @@ fn earth_has_three_cells_and_belts_in_the_right_places() {
         at(2.5),
         at(27.5)
     );
-    // SE1: 0.96 of it here, 1.3 on the real Earth: evaporation has one wind for every sea (fudge
-    // `climate.moisture.exchange_m_s`), so the storm belts stay too dry.
+    // 1.3 of it on the real Earth. EV1: each belt's own wind takes water off its sea.
     assert!(
-        at(47.5) > 0.9 * at(27.5),
+        at(47.5) > at(27.5),
         "storm track {} subtropics {}",
         at(47.5),
         at(27.5)

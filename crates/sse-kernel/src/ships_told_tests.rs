@@ -6,13 +6,13 @@ use crate::sol_tests::{open_sol_with, root, send, SOL};
 use crate::Kernel;
 use serde_json::{json, Value as J};
 
-const FERRY: &str = "u:home/sys:sol/construct:ferry";
-const LURK: &str = "u:home/sys:sol/construct:lurk";
-const CREW: &str = "crew";
-const SPIES: &str = "spies";
+pub(crate) const FERRY: &str = "u:home/sys:sol/construct:ferry";
+pub(crate) const LURK: &str = "u:home/sys:sol/construct:lurk";
+pub(crate) const CREW: &str = "crew";
+pub(crate) const SPIES: &str = "spies";
 
 /// The worlds' addresses by name, as this sheet enters them.
-fn world(k: &mut Kernel, name: &str) -> String {
+pub(crate) fn world(k: &mut Kernel, name: &str) -> String {
     let r = send(k, json!({"op":"resolved_system","system":SOL}));
     r["facts"]
         .as_object()
@@ -34,7 +34,7 @@ fn now() -> i64 {
 }
 
 /// Earth with a ferry known to both roles, docked at a station (`LURK`) that only the spies know of.
-fn table() -> (Kernel, String) {
+pub(crate) fn table() -> (Kernel, String) {
     let views: J = serde_json::from_str(
         &std::fs::read_to_string(
             root().join("packages/shell/src/documents/kestrel.player-data.pack.json"),
@@ -78,7 +78,7 @@ fn table() -> (Kernel, String) {
     (k, earth)
 }
 
-fn orbit(k: &mut Kernel, c: &str, around: &str, t: i64) {
+pub(crate) fn orbit(k: &mut Kernel, c: &str, around: &str, t: i64) {
     done(
         k,
         json!({"op":"log_flight","construct":c,"at_s":t,"piece":{"from_s":t,"mark":"authored",
@@ -87,7 +87,7 @@ fn orbit(k: &mut Kernel, c: &str, around: &str, t: i64) {
     );
 }
 
-fn knows(k: &mut Kernel, who: &str, what: &str, landmark: &str) {
+pub(crate) fn knows(k: &mut Kernel, who: &str, what: &str, landmark: &str) {
     done(
         k,
         json!({"op":"set_known","audience":who,"address":what,"landmark":landmark,"at_s":now()}),

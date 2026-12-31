@@ -272,7 +272,7 @@
     padding-left: 0;
   }
   .said.bad {
-    color: var(--sse-warn, #b3261e);
+    color: var(--sse-alert);
   }
   .quiet {
     color: var(--sse-ink-muted);

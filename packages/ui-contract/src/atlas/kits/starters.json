@@ -7,10 +7,11 @@
    "tokens": {
     "ground": "#040B05",
     "ground-raised": "#08140A",
-    "ink": "#7CFF8F",
-    "ink-muted": "#4FC463",
-    "accent": "#7CFF8F",
-    "accent-ink": "#B6FFC0"
+    "ink": "#5CFF8A",
+    "ink-muted": "#2FBF5C",
+    "accent": "#5CFF8A",
+    "accent-ink": "#B4FFC8",
+    "alert": "#FF5B45"
    }
   },
   {
@@ -22,7 +23,8 @@
     "ink": "#FFB547",
     "ink-muted": "#D18F2E",
     "accent": "#FFB547",
-    "accent-ink": "#FFD08A"
+    "accent-ink": "#FFD08A",
+    "alert": "#7FD4FF"
    }
   },
   {
@@ -34,7 +36,8 @@
     "ink": "#E8ECF2",
     "ink-muted": "#AEB6C2",
     "accent": "#E8ECF2",
-    "accent-ink": "#FFFFFF"
+    "accent-ink": "#FFFFFF",
+    "alert": "#FF5B45"
    }
   },
   {

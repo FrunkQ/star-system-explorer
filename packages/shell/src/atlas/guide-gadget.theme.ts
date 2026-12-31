@@ -29,6 +29,8 @@ export const GUIDE_GADGET: ThemeDoc = {
     line: "#2C3B58",
     accent: "#FFD45C",
     "accent-ink": "#FFE08A",
+    alert: "#FFE08A",
+    target: "#FFD45C",
     "on-ink": "#0F1726",
     zone: "rgba(95, 208, 192, 0.16)",
     "zone-ink": "#5FD0C0",

@@ -14,9 +14,12 @@
 // and the galaxies: each region's dusty shell first dims what lies behind it, then its glow (a lit ball) and its blue
 // haze (light scattered off the shell, brightest at the rim) are added. Their light is kept whole; the wisps across
 // them come from each region's own seed and are decoration only.
-import { SKY_BLUE, SKY_EYE, tempFromBV, type KeptSky, type SkyLight } from "../../ui-contract/src/index.ts";
+import { SKY_BLUE, SKY_EYE, skyStore, tempFromBV, type KeptSky, type SkyLight } from "../../ui-contract/src/index.ts";
 import { glowSample, toSystem, toGalactic, type SystemFrame } from "./sky.ts";
 import { starTint } from "./stars-behind.ts";
+
+// DL4: the light of torn galaxies' strands in the glow is added up on the graphics card (three.js loaded only then).
+skyStore.strandLight = async () => (await import("./strand-light.ts")).openStrandLight();
 
 type V3 = [number, number, number];
 type Frame = Pick<SystemFrame, "to_galactic">;
