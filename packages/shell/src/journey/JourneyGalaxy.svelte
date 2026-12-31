@@ -30,7 +30,7 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import Galaxy3D from "../../../views/galaxy-3d/src/Galaxy3D.svelte";
-  import { type WayFrame, type WayNamed, type WayPointer } from "../../../renderer/src/index.ts";
+  import { type SharedSeat, type WayFrame, type WayNamed, type WayPointer } from "../../../renderer/src/index.ts";
   import { constant, journeyPose, say, type JourneyCamera, type ViewPort, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
@@ -47,6 +47,8 @@
     names = false,
     named = null,
     changes = 0,
+    shared,
+    exposure = 1,
   }: {
     session: ViewSession;
     system: string;
@@ -70,6 +72,10 @@
     named?: (() => Promise<{ system: string; name: string }[]>) | null;
     /** The campaign's count of changes: `named` is asked again at each, so one the GM hides on the way loses its name. */
     changes?: number;
+    /** The journey's one picture. */
+    shared: SharedSeat;
+    /** How many times longer it is exposed than for a galaxy that fills the picture. */
+    exposure?: number;
   } = $props();
 
   /** A kiloparsec in metres (IAU 2015 B2). */
@@ -160,7 +166,7 @@
 {#if chart && read}
   <!-- Where the zoom closes in: the system's address and place in kpc, or why it has none; and how many stars it passes among. -->
   <div class="g" bind:clientWidth={wide} bind:clientHeight={high} data-journey-galaxy={place ? `${place.address} ${place.kpc.map((x) => Math.round(x * 100) / 100).join(" ")}` : `none: ${note}`} data-journey-from={way?.from} data-journey-stars={stars?.n}>
-  <Galaxy3D {chart} {place} motion={pulled?.motion ?? null} tails={pulled?.tails ?? null} moment={pulled ? Number(PRESENT_S) : null} look="true" seen="free" hud={false} near_kpc={0.005} journey {stars} {fov_deg} {centre} named={stood} onway={way1} onport={(p) => (port = p)} />
+  <Galaxy3D {shared} {exposure} {chart} {place} motion={pulled?.motion ?? null} tails={pulled?.tails ?? null} moment={pulled ? Number(PRESENT_S) : null} look="true" seen="free" hud={false} near_kpc={0.005} journey {stars} {fov_deg} {centre} named={stood} onway={way1} onport={(p) => (port = p)} />
   {#if names && stars}
     {#each pointers as p (p.address)}
       <!-- A named system passed: a short line to its star. -->
