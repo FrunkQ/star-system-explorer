@@ -93,9 +93,12 @@ try {
     await gm.keyboard.press("Escape");
     await band.waitFor({ state: "detached" });
     assert.equal(await bar.locator("[data-sensor-open]").evaluate((e) => e === document.activeElement), true, "Escape gives the keyboard back to the sensor");
-    await bar.locator("[data-bar-hud]").click();
-    assert.equal(await gm.locator("[data-hud-fields]").getByRole("group", { name: "HUD", exact: true }).count(), 1);
-    assert.deepEqual((await gm.locator("[data-hud-fields] [data-hud-element]").evaluateAll((x) => x.map((e) => e.dataset.hudElement))).slice(0, 3), ["names", "scale", "orbits"]);
+    // In the one frame (UF7) the HUD is a chip under the picture, as at every level above; its list opens in the tray.
+    assert.equal(await bar.locator("[data-bar-hud]").count(), 0, "one HUD control, not two");
+    await tray("HUD");
+    const hud = gm.locator("[data-chip-tray]");
+    assert.equal(await hud.getByRole("group", { name: "HUD", exact: true }).count(), 1);
+    assert.deepEqual((await hud.locator("[data-hud-element]").evaluateAll((x) => x.map((e) => e.dataset.hudElement))).slice(0, 3), ["names", "scale", "orbits"]);
     await shot(gm, "cb1-hud-box");
     await gm.keyboard.press("Escape");
     // The shutter keeps a postcard and the view stays in front (it no longer jumps to the wall).
