@@ -181,13 +181,13 @@ function drum(key: string, what: FormMesh["what"], axes: FormDraw["axes"], r: nu
 /** A round sheet at `at` facing `n`. */
 function disc(key: string, what: FormMesh["what"], at: Vec3, n: Vec3, r: number): FormMesh {
   const [u, v] = squareTo(n);
-  const SEG = 72;
+  const SEG = 288;
   const RINGS = 6;
   const pt = (k: number, i: number): Vec3 => {
     const a = (2 * Math.PI * i) / SEG;
     return add(add(at, u, r * k * Math.cos(a)), v, r * k * Math.sin(a));
   };
-  const lines: Vec3[][] = [1, 0.5].map((k) => Array.from({ length: SEG + 1 }, (_, i) => pt(k, i)));
+  const lines: Vec3[][] = [1, 0.5].map((k) => Array.from({ length: SEG / 4 + 1 }, (_, i) => pt(k, i * 4)));
   for (let i = 0; i < 6; i++) lines.push([at, pt(1, (i * SEG) / 6)]);
   return mesh(key, what, RINGS, SEG, (i, j) => ({ p: pt(i / RINGS, j), n, uv: [i / RINGS, j / SEG] }), lines);
 }
@@ -233,10 +233,9 @@ export const SWARM = 1800;
 
 /** The plates of a shell that stand still, a radius of one. */
 function fixedPlates(p: Extract<FormPart, { shape: "shell" }>): { at: Vec3[]; mid: Vec3 }[] {
-  const gap = p.made === "ground" ? 0 : 0.045;
   return plates().filter((_, i) => p.cover >= 1 || lot(i) < p.cover).map((t) => {
     const mid = unit(add(add(t[0]!, t[1]!), t[2]!));
-    return { at: t.map((q) => add(q, add(mid, q, -1), gap)), mid };
+    return { at: t.map((q) => add(q, add(mid, q, -1), 0.045)), mid };
   });
 }
 
@@ -276,7 +275,9 @@ function shell(key: string, p: Extract<FormPart, { shape: "shell" }>, f: FormDra
   const r = p.radius_m * f.per_m;
   const zero = turned(p.turn_s, f.t_s);
   if (p.made !== "swarm") {
-    return pieces(key, p.made === "ground" ? "ground" : "plate", fixedPlates(p).map(({ at, mid }) => ({ at: at.map((q) => mul(q, r)), n: mul(mid, -1) })));
+    // Ground goes right round without a break; what only stands there is made of plates.
+    if (p.made === "ground") return turnedOn(key, "ground", [0, 0, 0], f.axes[2], Array.from({ length: 129 }, (_, i) => [-r * Math.cos((Math.PI * i) / 128), r * Math.sin((Math.PI * i) / 128)] as const), 256);
+    return pieces(key, "plate", fixedPlates(p).map(({ at, mid }) => ({ at: at.map((q) => mul(q, r)), n: mul(mid, -1) })));
   }
   // Each its own way round, tipped its own way, the number of them standing for the share they fill.
   const half = Math.sqrt((4 * Math.PI * Math.max(p.cover, 1e-4)) / SWARM) / 2;

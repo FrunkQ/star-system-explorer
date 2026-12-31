@@ -102,6 +102,8 @@ export interface ScreenSeat {
   /** Look ahead of the campaign's now by whole seconds, 0 to come back to it; the campaign does not move. */
   planAhead(seconds: number): void;
   openFind(query?: string): void;
+  /** Go straight to anything in the campaign, wherever it is; why not, in words. */
+  goToThing(id: string): Promise<Ran>;
   /** Light a tag, or every tag of a group, on the map; null turns it off. Why not, in words. */
   lightTags(lit: import("./tags.ts").LitTags | null): Ran;
   openJourney(): void;
@@ -285,6 +287,7 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   { id: "switch_system", words: "Switch the chart to another system and look at the whole of it.", args: [address("system", "The system's address; empty for the base system.")], run: (s, a) => (s.showSystem(str(a, "system")), s.system()) },
   { id: "pick", words: "Pick a body from the place line or Find: at a system, select and frame it; elsewhere, go to it.", args: [address("address", "The body, or @system for the whole system.")], run: (s, a) => s.pick(str(a, "address")) },
   { id: "go_to", words: "Go to a body's world, or @system for the whole system.", args: [address("address", "The body, or @system.")], run: (s, a) => s.goTo(str(a, "address")) },
+  { id: "go_to_thing", words: "Go straight to anything in the campaign, in any system: a world, a ship, a base, a marked place, or a world of a pack's system not opened yet (which opens it).", args: [text("id", "Its address; of a thing in a pack's system not opened yet, the system's id, a bar, and its row's id.")], run: (s, a) => s.goToThing(str(a, "id")) },
   { id: "select", words: "Select a body, or nothing.", args: [address("address", "The body; null selects nothing.", { nullable: true })], run: (s, a) => s.select(a.address as string | null) },
   {
     id: "cycle",

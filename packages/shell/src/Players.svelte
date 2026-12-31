@@ -17,7 +17,7 @@
   import FillScreen from "./FillScreen.svelte";
   import SeatFrame from "./players/SeatFrame.svelte";
   import Journey from "./journey/Journey.svelte";
-  import { lastOf, DEFAULT_VIEW, seatLevel, type SeatFill, type ViewChoice } from "../../ui-contract/src/index.ts";
+  import { findIndex, lastOf, DEFAULT_VIEW, seatLevel, systemFromPlayer, type SeatFill, type ViewChoice } from "../../ui-contract/src/index.ts";
   import { screenJourney, travelKey } from "../../ui-contract/src/index.ts";
   import { controlSetOf, kitScreen, resolveKit, reroot, SAMPLE_UNIVERSE, screenFor, SHIP_DISPLAY, situationOf, sentPart, withSentPart, DEFAULT_FREEDOM, FREEDOM_WORDS } from "../../ui-contract/src/index.ts";
   import { sayNumber, checkPlayerScene, checkScreen, screenKey, landingViewKey, enterFacts, gmSeat, markerFor, observeOf, playerSubjectOf, subjectName, type AuthoredFacts, type CheckedScreen, type PlayerScene, type ScreenDoc, type Vocab, type ViewSession } from "../../ui-contract/src/index.ts";
@@ -540,6 +540,17 @@
     focusSent = key;
     if (f) selection = f;
   });
+  // Find on a player's screen (FA1): this seat's own scene and nothing else, read as the picture beside it reads it.
+  const found = $derived.by(() => {
+    const drawn = scene ? systemFromPlayer(scene) : null;
+    if (!scene || !drawn) return [];
+    const system = scene.scope;
+    const have = new Set(scene.subjects.map((x) => x.address));
+    const ships = seatSystem?.craft;
+    return findIndex({ scene, systems: [{ system, title: drawn.title }], drawn: { [system]: drawn.subjects }, ...(ships ? { ships, ships_of: system } : {}) })
+      .flatMap((s) => s.items)
+      .filter((i) => have.has(i.id));
+  });
   // The Scanned control acts on the body in focus; the kernel says which view each tap left in force.
   const target = $derived(scene ? focusOf(scene, selection) : undefined);
   let scanned = $state<Record<string, boolean>>({});
@@ -693,7 +704,7 @@
   {#if bare}
     {@render stage()}
   {:else}
-    <SeatFrame at={level} names={levelNames} {standBy} {fill} words={screenDoc?.label ?? ""} kicker="{screenDoc?.label ?? "…"}{screenDoc?.data_view ? ` · seen through ${screenDoc.data_view}` : ""} · audience {scene?.audience ?? "…"}" {freedom} {choice} onchoice={(c) => (seatView = c)} date={clockWords} notes={steeredNotes}>
+    <SeatFrame at={level} names={levelNames} {standBy} {fill} words={screenDoc?.label ?? ""} kicker="{screenDoc?.label ?? "…"}{screenDoc?.data_view ? ` · seen through ${screenDoc.data_view}` : ""} · audience {scene?.audience ?? "…"}" {freedom} {choice} onchoice={(c) => (seatView = c)} date={clockWords} notes={steeredNotes} {found} selected={selection} onfound={(a) => (selection = a)}>
       {#snippet lead()}{#if brand}<span class="brand" data-brand>{#if brand.logo}<img src={brand.logo} alt="" />{/if}{brand.name}</span>{/if}{/snippet}
       {#snippet ship()}
         {#if party}<button type="button" class="ship" aria-expanded={partyOpen} onclick={() => (partyOpen = !partyOpen)} data-party-ship={party.ship} data-party-at={party.at} title={party.voyage ? `Last voyage: ${placeName(party.voyage.from)} to ${placeName(party.voyage.to)}, ${dayWords(party.voyage.days)}` : undefined}>Aboard <strong>{party.name}</strong>{!party.at && party.flight ? `, on its way to ${placeName(party.flight.stops[party.flight.stops.length - 1] ?? "")}` : !party.at ? "" : party.at === scopeNow() ? ", in this system" : `, at ${placeName(party.at)}`}</button>{/if}

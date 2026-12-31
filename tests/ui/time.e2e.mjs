@@ -45,6 +45,22 @@ try {
       assert.ok(Math.abs(opened - 7 * DAY) < 1e-6, `opens on a week, not ${opened} years`);
       const start = await viewing();
       await shot("1-open");
+      if (vpName === "desk") {
+        // At every width the bar settles on one height: its small form gives the track more room, and once flipped back
+        // and forth on every frame near one width, so the buttons over it could not be pressed (31 Dec 2026).
+        for (let w = 900; w <= 1440; w += 12) {
+          await page.setViewportSize({ width: w, height: 620 });
+          const heights = await page.evaluate(async () => {
+            const frame = () => new Promise((ok) => requestAnimationFrame(ok));
+            for (let i = 0; i < 4; i++) await frame();
+            const seen = new Set();
+            for (let i = 0; i < 6; i++) (await frame(), seen.add(Math.round(document.querySelector(".area-ruler").getBoundingClientRect().height)));
+            return [...seen];
+          });
+          assert.equal(heights.length, 1, `${w} px wide: the time bar keeps one height, not ${heights.join(" and ")}`);
+        }
+        await page.setViewportSize(viewport);
+      }
       await ruler.locator("[data-whole-life]").click();
       // Two clocks (28 Dec 2026): the date leads on any scale, and the star's age, named as one, says what it counts from.
       await page.waitForFunction(() => Number(document.querySelector(".area-ruler .ruler")?.getAttribute("data-span")) > 1e9);

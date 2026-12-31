@@ -5,7 +5,7 @@ import type { InstancedMesh } from "three";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { faceOf, type LivingLook, type LivingTile, type PlantKind, type SurfaceTile } from "../../ui-contract/src/index.ts";
-import { CROWN_SHADE, plantsOver, standRgb, withLiving } from "../src/living-look.ts";
+import { CROWN_SHADE, plantsOver, plantsRgba, standRgb, withLiving } from "../src/living-look.ts";
 import { groundColours, siteFrame } from "../src/surface-patch.ts";
 import { cellChance, crownHoldsEye, crownRadius, keepAt, PlantField, PlantLife, plantOfCell, type GrowthAt } from "../src/ground-plants.ts";
 import { GroundClipmap } from "../src/ground-clipmap.ts";
@@ -361,14 +361,20 @@ test("trees and bushes keep off what is built and a craft's landing place, and g
   for (let y = at(v) - 1; y <= at(v) + 1; y++)
     for (let x = at(u) - 1; x <= at(u) + 1; x++) {
       const key = { face, level: 10, x, y };
-      tiles.push({ address: "b", key, samples: S, spacing_m, epoch_myr: 0, elevation_dm: new Array(N).fill(0), material: new Array(N).fill(0), cover: new Array(N).fill(0), albedo: new Array(N).fill(150), slope_ddeg: new Array(N).fill(0), surface_age_myr: new Array(N).fill(3000), pending: [], hash: `${x}/${y}`, living: living(key) });
+      tiles.push({ address: "b", key, samples: S, spacing_m, epoch_myr: 0, elevation_dm: new Array(N).fill(0), material: new Array(N).fill(0), cover: new Array(N).fill(0), albedo: new Array(N).fill(150), slope_ddeg: new Array(N).fill(0), surface_age_myr: new Array(N).fill(3000), pending: [], hash: `${x}/${y}`, living: living(key), plants_rgba: plantsRgba(living(key), look)! });
     }
-  const grown = (woods: { x: number; y: number; r: number; low?: number }[]) => {
+  const grown = (woods: { x: number; y: number; r: number; low?: number; kept?: boolean }[]) => {
     const map = new GroundClipmap({ seed: 7, tiles, level: 10, samples: S, spacing_m, radius_m: (spacing_m * 2 ** 10 * S * 2) / Math.PI, site: { lat: 20, lon: 30 }, n: 31, levels: 7, beyond: () => ({ z: 0, cover: 0, material: 0, albedo: 0.15 }), detail: {}, living: look, woods } as unknown as ConstructorParameters<typeof GroundClipmap>[0]);
     map.update(0, 0);
     const field = new PlantField(map, look);
     const tall = field.tall([0, 0, 0], 250, 1e9).flatMap((c) => c.plants);
-    return { tall, grass: field.near("ground", 0, 0, 40, 1e5) };
+    /** The ground's own colour and how high its carpet of crowns stands, at the node nearest a place. */
+    const seen = (x: number, y = 0) => {
+      const [i, j] = map.nodeOfLocal(x, y).map(Math.round) as [number, number];
+      const q = ((((j % 31) + 31) % 31) * 31 + (((i % 31) + 31) % 31)) * 4;
+      return { green: map.look[q + 1]!, carpet_m: -map.look[q + 3]! };
+    };
+    return { tall, seen, grass: field.near("ground", 0, 0, 40, 1e5) };
   };
   const least = (ps: { x: number; y: number }[], x = 0) => ps.reduce((m, p) => Math.min(m, Math.hypot(p.x - x, p.y)), Infinity);
   const wild = grown([]);
@@ -378,4 +384,16 @@ test("trees and bushes keep off what is built and a craft's landing place, and g
   assert.ok(least(pad.grass) < 3, "grass grows on kept ground");
   assert.ok(least(grown([{ x: 0, y: 0, r: 20, low: 20 }]).grass) >= 20, "nothing at all under a craft");
   assert.ok(least(grown([{ x: 100, y: 0, r: 60 }]).tall, 100) >= 60, "wherever on the ground it stands");
+  // Ground people keep is a meadow, no shade of a wood that is gone, and the wood thins toward it: no ring from above.
+  const kept = grown([{ x: 0, y: 0, r: 300, kept: true }]);
+  assert.ok(least(kept.tall) >= 300, `${least(kept.tall)} m`);
+  assert.ok(kept.seen(0).green > 1.1 * wild.seen(0).green, `${kept.seen(0).green} against ${wild.seen(0).green} under the wood`);
+  assert.equal(kept.seen(0).carpet_m, 0);
+  assert.ok(Math.abs(kept.seen(840).carpet_m - wild.seen(840).carpet_m) < 1e-6 && kept.seen(840).green === wild.seen(840).green, "the wood beyond is as it was");
+  const ring = (r: number) => {
+    const of = Array.from({ length: 72 }, (_, k) => [r * Math.cos((k * Math.PI) / 36), r * Math.sin((k * Math.PI) / 36)] as const).map(([x, y]) => kept.seen(x, y).carpet_m / wild.seen(x, y).carpet_m);
+    return { mean: of.reduce((p, c) => p + c, 0) / of.length, thin: of.filter((c) => c > 0.05 && c < 0.95).length };
+  };
+  const [near, mid, far] = [ring(330), ring(370), ring(560)];
+  assert.ok(near!.mean < mid!.mean && mid!.mean < far!.mean && mid!.thin > 20, JSON.stringify([near, mid, far]));
 });
