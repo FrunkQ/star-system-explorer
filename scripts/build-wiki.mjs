@@ -96,6 +96,25 @@ const liquids = () => {
 };
 made.liquids = liquids;
 
+const classes = other("packs/base-atlas/pack.json").classes;
+/** The kinds the app sorts worlds and stars into, with real examples of each. A kind inside another is set in under it. */
+const kinds = (/** @type {(c: any) => boolean} */ want, /** @type {string[]} */ head) => table(head, classes.filter(want).map((/** @type {any} */ c) => {
+  const name = c.names.plain === "sub neptune" ? "Sub-Neptune" : c.names.plain[0].toUpperCase() + c.names.plain.slice(1);
+  // A star's stage is shown with the real stars of every letter inside it.
+  const from = c.parent || c.scheme !== "star" ? [c] : classes.filter((/** @type {any} */ x) => x.id === c.id || x.parent === c.id);
+  const real = from.flatMap((/** @type {any} */ x) => x.examples ?? []).filter((/** @type {any} */ e) => e.expect === "in").map((/** @type {any} */ e) => e.name.replace(/^illustrative: /, "imagined: ")).filter((/** @type {string} */ n) => !/^(imagined: )?a [\d.A-Z]/.test(n));
+  return [c.parent && !/\/[OBAFGKMLTY]$/.test(c.id) ? `&nbsp;&nbsp;${name}` : `**${name}**`, c.learn.summary.replace(/ The life line does not make one today[^.]*\./, "").replace("the kernel", "SSE4").replace(/^A L /, "An L "), [...new Set(real)].slice(0, 5).join(", ")];
+}));
+const WORLDS = ["Kind", "What it is", "Examples"];
+made["worlds:body"] = () => kinds((c) => c.scheme === "physical" && c.kind === "base", WORLDS);
+made["worlds:also"] = () => kinds((c) => c.scheme === "physical" && c.kind === "modifier", WORLDS);
+made["worlds:surface"] = () => kinds((c) => c.scheme === "surface", WORLDS);
+made["worlds:air"] = () => kinds((c) => c.scheme === "air" && c.kind === "base", WORLDS);
+made["worlds:air-amount"] = () => kinds((c) => c.scheme === "air" && c.kind === "modifier", WORLDS);
+made["worlds:people"] = () => kinds((c) => c.scheme === "habitability", WORLDS);
+made["stars:stage"] = () => kinds((c) => c.scheme === "star" && (!c.parent || /^star\/(white-dwarf|black-hole)\//.test(c.id)), WORLDS);
+made["stars:colour"] = () => kinds((c) => /^star\/(main-sequence|brown-dwarf)\/[OBAFGKMLTY]$/.test(c.id) && c.id !== "star/brown-dwarf/M", WORLDS);
+
 let filled = 0;
 for (const file of readdirSync(dir).filter((f) => f.endsWith(".md"))) {
   const was = readFileSync(join(dir, file), "utf8");
