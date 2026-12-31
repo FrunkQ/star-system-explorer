@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nearSea, swellAt, swellSea, swellShare, trainsToDraw } from "../src/index.ts";
+import { RUNS_ON } from "../src/surface-patch.ts";
 import type { Patch } from "../src/surface-patch.ts";
 
 /** A patch of open water, its floor `deep` metres down, but for land west of `shore_m`. */
@@ -107,4 +108,17 @@ test("what floats rides the waves that are drawn", () => {
   assert.equal(swellShare(s, 10, 0, 100), 1);
   assert.equal(swellShare(s, 10, 0, 5), 0);
   assert.equal(swellShare(s, 1190, 0, 400), 0);
+});
+
+test("water that runs on past its last wet sample says so, and still counts as wet", () => {
+  const sea = nearSea(patch(6000, 100, 10), patch(30000, 300, 40, 0), 9686, 6.371e6);
+  let [own, on] = [0, 0];
+  for (const k of new Set(sea.indices)) {
+    const [x, wet] = [sea.positions[k * 3]!, sea.wet[k]!];
+    assert.ok(wet > 0.5, "wet");
+    // True leaves it out past the baked ground, where it lay over the land in a grey band (gpu-surface.ts).
+    if (x < -6001) (on++, assert.ok(wet > (1 + RUNS_ON) / 2, `runs on at ${x}: ${wet}`));
+    else if (Math.abs(x) < 5900 && Math.abs(sea.positions[k * 3 + 1]!) < 5900) (own++, assert.equal(wet, 1, `the water's own at ${x}`));
+  }
+  assert.ok(own > 1000 && on > 50, `${own} its own, ${on} run on`);
 });

@@ -71,7 +71,7 @@ pub fn pattern(
     let mo = &cs.moisture;
     let width = mo.hadley_width_x * m::sin(rad(circ.hadley_edge_deg.clamp(1.0, 90.0)))
         / m::sin(rad(mo.hadley_reference_deg));
-    let mean: Vec<f64> = lat_deg.iter().map(|l| circ.pattern_wind(*l)).collect();
+    let mean: Vec<f64> = lat_deg.iter().map(|l| circ.ground_pattern(*l)).collect();
     let gust: Vec<f64> = lat_deg
         .iter()
         .enumerate()

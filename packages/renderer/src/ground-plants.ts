@@ -39,7 +39,7 @@ const LEAF_TO_M = { ground: 1.3, bush: 3 } as const;
 /** And those whose crowns would hold the eye part round it, this much clear, m: a jungle is walked through, not worn. */
 const PART_M = 0.8;
 /** How wide the groves of the world's second lineage are, m, and how strongly they gather (fudge register, VG5-storeys). */
-const GROVE_M = 90;
+export const GROVE_M = 90;
 const GROVE_PULL = 7;
 
 /** One plant. Its foot in the site's metres, its height and the width of its crown, m. */

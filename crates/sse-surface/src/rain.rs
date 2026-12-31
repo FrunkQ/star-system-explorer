@@ -285,10 +285,7 @@ fn smooth(on: &Ground) -> Vec<f64> {
 // plumbing: moves the climate's own wind along its circulation cell.
 fn wind_under(climate: &Climate, rises: f64, lat: f64) -> f64 {
     let under = climate.circulation.under(rises, lat);
-    let u = match climate.wind10_at(under) {
-        (0.0, _) => climate.wind_at(under),
-        (u, _) => u,
-    };
+    let u = climate.circulation.pattern_wind(under);
     if rises.min(0.0) < lat && lat < rises.max(0.0) {
         -u
     } else {

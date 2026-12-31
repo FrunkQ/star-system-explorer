@@ -32,18 +32,48 @@ fn year(cs: &ClimateSettings, c: &Conditions) -> Vec<(f64, f64, f64)> {
 }
 
 /// The calm belt is not still: rain clouds stir it. Measured winds at 10 m over the sea (ERA5, 2001 to 2010, 5.6 degree
-/// bands) are 5.2 to 5.5 m/s at the equator, 6.8 to 7.0 in the trades and 8.8 to 10.3 at 48 degrees. The storm belts
-/// blow too hard here (the prevailing westerlies: fudge EV1-strong-westerlies), so they are only held to be the windiest.
+/// bands) are 5.2 to 5.5 m/s at the equator, 6.8 to 7.0 in the trades and 8.8 to 10.3 at 48 degrees.
 #[test]
 fn seas_are_as_windy_as_measured_near_the_equator() {
     let cs = base_settings();
     let y = year(&cs, &world("Earth"));
     let at = |lat: f64| y.iter().find(|b| (b.0 - lat).abs() < 0.1).unwrap().1;
+    eprintln!(
+        "sea wind: equator {:.1}, trades {:.1}, storm belts {:.1} {:.1}",
+        at(2.5),
+        at(17.5),
+        at(47.5),
+        at(-47.5)
+    );
     for lat in [-2.5, 2.5] {
         assert!((4.5..6.5).contains(&at(lat)), "{lat}: {}", at(lat));
     }
     assert!(at(17.5) > at(2.5) && at(47.5) > at(17.5));
+    // The storm belts blew at 13.4 until storms and drag set their steady wind (EV2).
+    assert!((8.0..12.0).contains(&at(47.5)), "{}", at(47.5));
     assert!((6.0..9.0).contains(&at(17.5)), "{}", at(17.5));
+}
+
+/// EV2: how hard the wind belts blow along the ground follows from what storms bring them and what the ground's drag
+/// takes. No wind is typed in: Earth's westerlies come out near 6 m/s and its trades near 4 (10.4 and 6.2 before), and
+/// thin air or a smooth dry ground still holds each belt under its wind aloft.
+#[test]
+fn storms_and_drag_set_the_belts_wind() {
+    let cs = base_settings();
+    let circ = |name: &str| orbit(&cs, &world(name), 4500.0).circulation;
+    let earth = circ("Earth");
+    let (west, trade) = (earth.prevailing_wind(47.5), earth.prevailing_wind(17.5));
+    eprintln!("westerly {west:.1}, trade {trade:.1}");
+    assert!((5.0..8.0).contains(&west), "{west}");
+    assert!((-6.0..-3.0).contains(&trade), "{trade}");
+    for name in ["Earth", "Mars", "Titan"] {
+        let c = circ(name);
+        assert!(
+            c.ground_hold.iter().all(|h| *h > 0.0 && *h <= 1.0),
+            "{name} {:?}",
+            c.ground_hold
+        );
+    }
 }
 
 /// Vapour leaves an Earth sea at about 1.1 to 1.2 thousandths of the wind's speed from a breeze to a gale (Large and

@@ -90,7 +90,7 @@ test("the sea runs level to the ground that rises through it, not up over it", (
   const used = new Set(sea.indices);
   const xs = [...used].map((k) => sea.positions[k * 3]!);
   assert.equal(Math.max(...xs), 100, "two samples past the last wet one");
-  for (const k of used) assert.ok(Math.abs(sea.positions[k * 3 + 2]!) < 1e-6 && sea.wet[k] === 1, `level at ${sea.positions[k * 3]}`);
+  for (const k of used) assert.ok(Math.abs(sea.positions[k * 3 + 2]!) < 1e-6 && sea.wet[k]! >= 1, `level at ${sea.positions[k * 3]}`);
   assert.ok(whole.positions.some((v, i) => i % 3 === 2 && v > 1), "the ground's own mesh is left as it was");
   // Behind a bank the ground falls below the sea and the kernel says it is dry: no water there.
   const low = groundMesh("g", 7, 300, 0, 1e12, (x) => ({ z: x < 0 ? 0 : x < 100 ? 2 : -3, cover: x < 0 ? 1 : 0, material: 0, albedo: 0.2, depth: x < 0 ? 5 : 0 }));

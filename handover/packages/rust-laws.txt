@@ -548,9 +548,10 @@ crates/sse-air/src/bands.rs plumbing 2 grew 2026-12-28: reads the sheet's pair r
 crates/sse-air/src/gases.rs plumbing 4 grew 2026-12-28: a gas's pressure curve, and how it dissolves in water, laid out by the kelvin from the data sheet; the curve read forwards and backwards
 crates/sse-air/src/rock.rs plumbing 1 grew 2026-12-27: halves the span where the blocks for what rock takes and gives back agree
 crates/sse-atoms/src/hurley/mod.rs plumbing 1
+crates/sse-climate/src/air_heat.rs plumbing 1 grew 2026-12-31: the mean molar mass of an air's gases by their shares (EV2)
 crates/sse-climate/src/airless.rs plumbing 2 grew 2026-12-27: the star's height over a place (spherical trigonometry), and the stepping of heat down through bare ground until a day repeats; its glow, inertia, yearly store and still balance are blocks
 crates/sse-climate/src/circulation.rs plumbing 1 grew 2026-12-30: moves a latitude along its circulation cell, out of sse-surface rain.rs so that evaporation reads the same (EV1)
-crates/sse-climate/src/ocean.rs plumbing 1
+crates/sse-climate/src/ocean.rs plumbing 2 grew 2026-12-30: the slope of the liquid's vapour curve over a kelvin, taken out of the exchange loop so the sea by place reads the same one (EV2)
 crates/sse-climate/src/sea_air.rs plumbing 1 grew 2026-12-30: land's share of the world, the mean over the bands by their area (EV1)
 crates/sse-cosmos/src/accounts.rs plumbing 2 grew 2026-12-27: writes mass lines and trees as transfers; the laws are blocks
 crates/sse-cosmos/src/aftermath.rs plumbing 2
@@ -656,6 +657,7 @@ crates/sse-surface/src/rays.rs plumbing 1 grew 2026-12-27: lays a crater's rays 
 crates/sse-surface/src/regimes.rs plumbing 5 grew 2026-12-27: edges as cosines, where a place lies from a line or a band, places counted; the shapes are code blocks
 crates/sse-surface/src/rivers.rs plumbing 2 grew 2026-12-27: a point along a great circle, and the walk down the drainage lines near a site; the laws are blocks
 crates/sse-surface/src/rocks.rs plumbing 1
+crates/sse-surface/src/sea_by_place.rs plumbing 2 grew 2026-12-30: solves the balances of sea and air over the grid, and one row of it all the way round; the laws are blocks (EV2)
 crates/sse-surface/src/site.rs plumbing 2 grew 2026-12-27: a plane fitted to 25 heights and the steepest step, statistics of a landing site
 crates/sse-surface/src/sketch.rs plumbing 11 grew 2026-12-27: the quick sketch's random bumps, grids, statistics and drawing grammar
 crates/sse-surface/src/stamps.rs plumbing 6 grew 2026-12-27: the grid of cells that holds large landforms, and the ones near a tile gathered; the laws are blocks

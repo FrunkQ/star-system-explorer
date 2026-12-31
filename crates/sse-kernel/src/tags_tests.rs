@@ -601,6 +601,95 @@ fn hidden_tags_give_one_marker_and_a_gm_only_tag_reaches_no_player() {
     assert_eq!(near["notes"][0]["tags"], serde_json::json!(["beacon"]));
 }
 
+/// TG10b: a tag on a thing is told to one role, or kept from one, whatever
+/// the rest know; taken back, that role is as the rest again.
+#[test]
+fn a_tag_is_told_to_one_role_and_kept_from_another() {
+    let mut k = crate::known_tests::kernel();
+    let a = crate::known_tests::TARN;
+    let ok = |k: &mut crate::Kernel, q: serde_json::Value, kind: &str| {
+        let r = send(k, q);
+        assert_eq!(r["type"], kind, "{r}");
+        r
+    };
+    let set = |k: &mut crate::Kernel, f: &str, v: serde_json::Value| {
+        ok(
+            k,
+            serde_json::json!({"op": "set_authored", "edit": {
+                "address": a, "field": f, "value": v, "occurred_at_s": 0}}),
+            "authored",
+        );
+    };
+    set(&mut k, "tag.owner.red", serde_json::json!(true));
+    let told = |k: &mut crate::Kernel, who: &str, to: serde_json::Value| {
+        ok(
+            k,
+            serde_json::json!({"op": "set_known", "address": a, "audience": who,
+                "field": "tag.owner.red", "landmark": to, "at_s": 0}),
+            "known_set",
+        );
+    };
+    for who in ["navigator", "gunner"] {
+        ok(
+            &mut k,
+            serde_json::json!({"op": "set_known", "address": a, "audience": who,
+                "landmark": "known", "at_s": 0}),
+            "known_set",
+        );
+    }
+    let sees = |k: &mut crate::Kernel| -> Vec<bool> {
+        let rows = ok(
+            k,
+            serde_json::json!({"op": "known_to", "address": a, "field": "tag.owner.red", "at_s": 0,
+                "roles": [{"audience": "navigator", "label": "Navigator"},
+                    {"audience": "gunner", "label": "Gunner"}]}),
+            "known_to",
+        );
+        ["navigator", "gunner"]
+            .iter()
+            .map(|who| {
+                let r = ok(
+                    k,
+                    serde_json::json!({"op": "scene", "audience": who, "scope": "u:kestrel", "at_s": 0}),
+                    "scene",
+                );
+                let on = r.to_string().contains("owner.red");
+                let row = rows["value"]["audiences"].as_array().unwrap();
+                let row = row.iter().find(|x| x["audience"] == *who).unwrap();
+                assert_eq!(row["landmark"] == "known", on, "{who}: {row}");
+                on
+            })
+            .collect()
+    };
+    let read = |k: &mut crate::Kernel| {
+        let r = ok(
+            k,
+            serde_json::json!({"op": "tags_in", "scope": a}),
+            "tags_read",
+        );
+        r["tags"]["things"][a]["on"][0]["told"].clone()
+    };
+    assert_eq!(sees(&mut k), [false, false], "a new tag is the GM's alone");
+    assert!(read(&mut k).is_null());
+    told(&mut k, "navigator", "known".into());
+    assert_eq!(sees(&mut k), [true, false]);
+    assert_eq!(read(&mut k), serde_json::json!({"navigator": true}));
+    // Told to everyone, and kept from one.
+    set(
+        &mut k,
+        "observe.tag_tier.owner.red",
+        serde_json::json!("obvious"),
+    );
+    told(&mut k, "gunner", "gm_only".into());
+    assert_eq!(sees(&mut k), [true, false]);
+    assert_eq!(
+        read(&mut k),
+        serde_json::json!({"gunner": false, "navigator": true})
+    );
+    told(&mut k, "gunner", serde_json::Value::Null);
+    assert_eq!(sees(&mut k), [true, true]);
+}
+
 /// TG10: one read gives the screens everything about tags: what put each one
 /// there with the facts it read, what the GM holds off, who knows it, and the
 /// labels, groups and colours in force. The campaign's own tags are edited in
