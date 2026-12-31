@@ -25,11 +25,17 @@ export function cardRung(r: Pick<ViewRecord, "scale" | "site" | "instrument" | "
 
 /** Is this card a travelogue (it arrives by something other than a cut)? */
 export function isTravelogue(b: Pick<Card, "travel">): boolean {
-  return !!b.travel && (b.travel.from !== undefined || !!b.travel.along);
+  return !!b.travel && (b.travel.from !== undefined || !!b.travel.along || b.travel.ends === "landing");
 }
 
-/** One choice of the "Arrive by" row (design section 5): Cut, Zoom in from a level, From another card, Along the route. */
-export type ArriveBy = { by: "cut" } | { by: "zoom"; from: LadderRung } | { by: "card"; card: string } | { by: "route" };
+/** One choice of the "Arrive by" row (design section 5): Cut, Zoom in from a level, From another card, Along the route,
+ * or down in the lander to a site (TL8). */
+export type ArriveBy = { by: "cut" } | { by: "zoom"; from: LadderRung } | { by: "card"; card: string } | { by: "route" } | { by: "landing" };
+
+/** Whether a card can end with the landing flown: it is of a site chosen on the Land screen, not of an eye put over the ground. */
+export const canLand = (b: Pick<Card, "site" | "instrument">): boolean => !!b.site && !b.site.arrive && SITE_INSTRUMENTS.includes(b.instrument);
+/** Whether a card flies its landing when it arrives (TL8): its site, hour and craft are the card's own, the way down is the kernel's. */
+export const fliesLanding = (b: Pick<Card, "travel" | "site" | "instrument">): boolean => b.travel?.ends === "landing" && canLand(b);
 
 /** What a card arrives by now. */
 export function arriveByOf(b: Pick<Card, "travel">): ArriveBy {
@@ -38,6 +44,7 @@ export function arriveByOf(b: Pick<Card, "travel">): ArriveBy {
   if (isCardFrom(t.from)) return { by: "card", card: t.from.card };
   if (t.from && t.from !== "here" && isRung(t.from)) return { by: "zoom", from: t.from };
   if (t.along) return { by: "route" };
+  if (t.ends === "landing") return { by: "landing" };
   return { by: "cut" };
 }
 
@@ -52,7 +59,7 @@ export function arriveWords(a: ArriveBy, nameOfCard?: (id: string) => string | u
   if (a.by === "cut") return "Cut: it simply opens";
   if (a.by === "zoom") return `Zoom in from ${a.from === "web" ? "the cosmic web" : a.from === "cluster" ? "the galaxies nearby" : a.from === "galaxy" ? "our galaxy" : a.from === "system" ? "the system" : a.from === "world" ? "the world" : RUNG_WORDS[a.from].toLowerCase()}`;
   if (a.by === "card") return `From the postcard ${nameOfCard?.(a.card) ?? a.card}`;
-  return "Along the route";
+  return a.by === "landing" ? "Fly the landing" : "Along the route";
 }
 
 /** The dials of a travel part (design section 5, from the Grand Zoom's 5.1): Stops, HUD, Words, Pace, and how the
@@ -119,9 +126,10 @@ export function travelFor(a: ArriveBy, was: Approach | undefined): Approach | nu
   const d = dialsOf(was);
   const dials: Approach = { stops: d.stops, hud: d.hud, words: d.words, pace: d.pace, style: "true", ...(was?.path ? { path: was.path } : {}), ...(was?.mark !== undefined ? { mark: was.mark } : {}) };
   // A zoom then a ride is one journey (design section 3 rule 4): a new start keeps "then ride the route" as it was.
-  const then = was?.along ? { along: true } : {};
+  const then: Approach = { ...(was?.along ? { along: true } : {}), ...(was?.ends === "landing" ? { ends: "landing" } : {}) };
   if (a.by === "zoom") return { ...dials, from: a.from, ...then };
   if (a.by === "card") return { ...dials, from: { card: a.card }, ...then };
+  if (a.by === "landing") return { ...dials, ends: "landing" };
   return { ...dials, along: true };
 }
 
@@ -132,6 +140,14 @@ export function withAlong(t: Approach, on: boolean): Approach {
   if (by !== "zoom" && by !== "card") return t;
   const { along: _a, ...rest } = t;
   return on ? { ...rest, along: true } : rest;
+}
+
+/** "Then fly the landing" on a card of a site that zooms in or starts at another card (TL8). */
+export function withLanding(t: Approach, on: boolean): Approach {
+  const by = arriveByOf({ travel: t }).by;
+  if (by !== "zoom" && by !== "card") return t;
+  const { ends: _e, ...rest } = t;
+  return on ? { ...rest, ends: "landing" } : rest;
 }
 
 /** Whether a card rides its route when it arrives: it shows one and its travel part says "along". */
@@ -159,7 +175,7 @@ export function cardEnd(pose: Pose | undefined): { width_m: number; eye_dir: Pos
  * levels, stopping at each, stately"). */
 export function travelLine(b: Pick<Card, "travel" | "scale" | "site" | "instrument" | "world" | "selected" | "pose">, nameOfCard?: (id: string) => string | undefined): string {
   const a = arriveByOf(b);
-  const ride = a.by !== "route" && b.travel?.along ? ", then along the route" : "";
+  const ride = (a.by !== "route" && b.travel?.along ? ", then along the route" : "") + (a.by !== "landing" && b.travel?.ends === "landing" ? ", then down in the lander" : "");
   if (a.by !== "zoom") return arriveWords(a, nameOfCard) + ride;
   const d = dialsOf(b.travel);
   const end = rungRank(cardRung(b));

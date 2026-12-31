@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { STARTER_IDS, type Card, type PackDoc, type Postcard } from "../../packages/ui-contract/src/index.ts";
+import { fliesLanding, PRESENT_S, STARTER_IDS, weatherDay, type Card, type PackDoc, type Postcard } from "../../packages/ui-contract/src/index.ts";
 import { arrival, aboutShip, cardHere, howToOpen, namedFor } from "../../packages/shell/src/postcards/arrive.ts";
 import { frameRoute, orbitPath, type V3 } from "../../packages/shell/src/postcards/route-frame.ts";
 
@@ -32,7 +32,7 @@ test("every card of a pack that brings systems opens in a campaign of any univer
 
 test("each ground card of the bug hunt is named for a thing of the pack's set", () => {
   const group = bug.provides.other.groups[0]!;
-  const named = cards(bug).filter((c) => c.bookmark.site).map((c) => namedFor(c, group)?.name);
+  const named = cards(bug).filter((c) => c.bookmark.site && !fliesLanding(c.bookmark as Card)).map((c) => namedFor(c, group)?.name);
   assert.deepEqual(named, ["radio tower", "Heron Station", "Greta Base", "landing zone", "the ship in the hills"]);
 });
 
@@ -47,6 +47,7 @@ test("what a card shows that is not here is said, and not once it is", async () 
   assert.equal(there.lacks, null);
   assert.equal(there.to.selected, Object.keys(put)[0]);
   assert.equal(there.to.pose?.about, Object.keys(put)[0]);
+  assert.equal(there.to.route?.ship, Object.keys(put)[0], "a ride follows the one put down here");
   // A world's own card lacks nothing, and its camera is left alone.
   const w = cards(hail).find((x) => x.id.endsWith("card-erid"))!;
   assert.deepEqual(await arrival(session({}, hail), w, w.bookmark as Card, hail.id), { to: w.bookmark, lacks: null });
@@ -65,6 +66,30 @@ test("a ground card looks at the thing it is named for, where that stands on thi
   assert.ok(to.site!.lat_deg < 10 && to.site!.lat_deg > 9.99, String(to.site!.lat_deg));
   assert.equal(to.site!.arrive!.heading_deg! % 360, 0);
   assert.ok(to.site!.arrive!.pitch_deg! < 0 && to.site!.arrive!.height_m > 20);
+});
+
+test("a landing card comes down on this campaign's own pad, as the storm it asks for is overhead", async () => {
+  const world = "u:kestrel/sys:samsa/body:5";
+  const pad = [9.9, 20];
+  const facts = { [world]: { "body.radius": 6.2e6 }, [`${world}/feature:@b`]: { "thing.level": "place", "feature.kind": "site", "name.common": "Samsa VI colony landing zone", "place.lat": (pad[0]! * Math.PI) / 180, "place.lon": (pad[1]! * Math.PI) / 180 } };
+  const c = cards(bug).find((x) => x.id.endsWith("card-landing-drop"))!;
+  const b = c.bookmark as Card;
+  assert.ok(fliesLanding(b) && b.site!.lander === "sse.starship-parts.dunlin");
+  // A storm born 6 days on that crosses the pad 6 days after.
+  const at_s = PRESENT_S;
+  const day0 = weatherDay(at_s);
+  const track = [[day0 + 6, pad[0], pad[1]! + 30], [day0 + 12, pad[0], pad[1]], [day0 + 15, pad[0], pad[1]! - 15]];
+  const storm = { id: "s1", kind: "tropical-cyclone", lat_deg: pad[0], lon_deg: pad[1]! + 30, size_km: 600, strength: 50, born: day0 + 6, ends: day0 + 15, why: "", track };
+  const k = (storms: object[]) => ({ ...(session(facts, bug) as object), weather: async () => ({ ok: true, data: storms }) }) as never;
+  const { to, lacks } = await arrival(k([storm]), c, b, bug.id, at_s, at_s - 86400n * 365n);
+  assert.equal(lacks, null);
+  assert.ok(Math.abs(to.site!.lat_deg - pad[0]!) < 1e-6 && Math.abs(to.site!.lon_deg - pad[1]!) < 1e-6);
+  assert.equal(to.site!.arrive, undefined, "it lands, it is not an eye put over the ground");
+  assert.ok(Math.abs(to.at_s! / 86400 - 12) < 0.2, String(to.at_s));
+  // With no storm in reach it lands on the card's own date.
+  assert.equal((await arrival(k([]), c, b, bug.id, at_s, null)).to.at_yr, b.at_yr);
+  // Without the pad it is offered first.
+  assert.equal((await arrival(session({ [world]: facts[world]! }, bug), c, b, bug.id, at_s, null)).lacks?.what, "set");
 });
 
 test("a route fills the picture and leaves a corner for the craft", () => {
