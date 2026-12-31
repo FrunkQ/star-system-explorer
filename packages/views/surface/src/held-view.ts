@@ -1,7 +1,7 @@
 // The picture of a craft held over a world with a line let down (HL1), painted over the standing view from inside its
 // air: from beside her, from on her hull looking down the line, or from beside what hangs on its end. The air is
 // painted once, a little wider than the picture, and moved under her as she rocks; she and the line are drawn afresh.
-import { drawInside, drawHung, drawLine, facing, heldAxes, rideDown, smoothLine, toEast, type HeldParts, type FromHere, type HeldMotion, type HeldNow, type InsideView, type SkyTable } from "../../../renderer/src/index.ts";
+import { drawInside, drawWisps, levelAt, drawHung, drawLine, facing, heldAxes, rideDown, smoothLine, toEast, type HeldParts, type FromHere, type HeldMotion, type HeldNow, type InsideView, type SkyTable } from "../../../renderer/src/index.ts";
 import type { LetDown } from "../../../ui-contract/src/index.ts";
 
 type V3 = [number, number, number];
@@ -10,6 +10,7 @@ export type HeldSeat = "beside" | "aboard" | "end";
 export interface HeldThing extends HeldParts {
   heading_deg: number;
   line: LetDown;
+  speed_m_s: number;
   motion: HeldMotion;
 }
 
@@ -74,7 +75,7 @@ export interface HeldAir {
   data: ImageData;
 }
 
-export function paintHeld(g: CanvasRenderingContext2D, a: { fh: FromHere; table: SkyTable; mu0: number; view: InsideView; station: number; x: HeldThing; seat: HeldSeat; now: HeldNow; air: HeldAir | null; layer: HTMLCanvasElement; /** On a ride down the line: where the eye is from its steady top, east, north and up. */ riding?: V3 }, w: number, h: number): { air: HeldAir; pixels: number } {
+export function paintHeld(g: CanvasRenderingContext2D, a: { fh: FromHere; table: SkyTable; mu0: number; view: InsideView; station: number; x: HeldThing; seat: HeldSeat; now: HeldNow; air: HeldAir | null; layer: HTMLCanvasElement; /** On a ride down the line: where the eye is from its steady top, east, north and up. */ riding?: V3; /** Seconds the air has gone by for. */ t_s?: number }, w: number, h: number): { air: HeldAir; pixels: number } {
   const { fh, table, mu0, view, station, x, seat, now } = a;
   // The air.
   const { riding } = a;
@@ -118,10 +119,14 @@ export function paintHeld(g: CanvasRenderingContext2D, a: { fh: FromHere; table:
   g.rotate(-turn);
   g.drawImage(air.canvas, (-W * coarse) / 2 + dx, (-H * coarse) / 2 + dy, W * coarse, H * coarse);
   g.restore();
+  // What is thicker in the layers goes by as fast as she flies through them.
+  const by = toEast([x.speed_m_s * (a.t_s ?? 0), 0, 0], x.heading_deg);
+  const where = riding ?? (seat === "end" ? toEast(steady.line[steady.line.length - 1]!, x.heading_deg) : ([0, 0, 0] as V3));
+  const wisps = drawWisps(g, fh, station, mu0, seen, [by[0] + where[0], by[1] + where[1], levelAt(fh, station).z_m], w, h);
   // The part of the air behind the picture, for what lies between her and the eye.
-  const behind = riding ? g.getImageData(0, 0, w, h).data : new Uint8ClampedArray(w * h * 4);
+  const behind = riding || wisps ? g.getImageData(0, 0, w, h).data : new Uint8ClampedArray(w * h * 4);
   const [ox, oy] = [(W - w) >> 1, (H - h) >> 1];
-  if (!riding) for (let y = 0; y < h; y++) behind.set(air.data.data.subarray(((y + oy) * W + ox) * 4, ((y + oy) * W + ox + w) * 4), y * w * 4);
+  if (!riding && !wisps) for (let y = 0; y < h; y++) behind.set(air.data.data.subarray(((y + oy) * W + ox) * 4, ((y + oy) * W + ox + w) * 4), y * w * 4);
 
   const n = now.line.length - 1;
   const last = now.line[n]!;
@@ -136,11 +141,17 @@ export function paintHeld(g: CanvasRenderingContext2D, a: { fh: FromHere; table:
     // Its other end is made fast to the rim of what hangs there, which swings on it.
     return i === all.length - 1 && (byEnd || riding) ? place(add(add(last, origin, -1), now.end_way, 0.5)) : place(byEnd ? add(p, origin, -1) : add(p, now.at, k));
   });
+  // Close by the eye it is drawn in short lengths, or its width goes in steps.
+  const fine = points.flatMap((p, i) => {
+    const q = points[i + 1];
+    const parts = q && Math.min(Math.hypot(...p), Math.hypot(...q)) < 40 ? 12 : 1;
+    return Array.from({ length: parts }, (_, j) => (j ? add(p, add(q!, p, -1), j / parts) : p));
+  });
   g.save();
   g.translate(w / 2, h / 2);
   g.rotate(-turn);
   g.translate(-w / 2, -h / 2);
-  const wire = { points, radius_m: x.line.radius_m, colour: LINE_RGB };
+  const wire = { points: fine, radius_m: x.line.radius_m, colour: LINE_RGB };
   if (seat !== "aboard" || riding) drawLine(g, fh, station, mu0, seen, wire, w, h, behind);
   const things = [];
   const near = (p: V3) => !riding || Math.hypot(...add(p, riding, -1)) < RIDE_SEES_M;

@@ -18,7 +18,7 @@ export async function readHeld(session: ViewSession, body: string, x: Afloat, su
   const r = await session.hangLine({ world: body, lat: x.lat_deg, sun_height_deg: sun_deg, end_bar: h.end_bar, design: h.design, ...(h.state ? { state: h.state } : {}), ...(h.propellant_t !== undefined ? { aboard: { propellant_t: h.propellant_t } } : {}), hull: h.hull, line: h.line, lean_deg: h.lean_deg, run_s: RUN_S });
   if (!r.ok) return r.message;
   const parts = palette && x.model?.build ? partsLetDown(x.model.build as unknown as BuildRecipe, palette, h.stands) : null;
-  return { hangs: r.hang, thing: parts ? { ...parts, heading_deg: h.heading_deg ?? 0, line: h.line, motion: new HeldMotion(r.hang) } : null };
+  return { hangs: r.hang, thing: parts ? { ...parts, heading_deg: h.heading_deg ?? 0, line: h.line, speed_m_s: r.hang.ship.speed_m_s, motion: new HeldMotion(r.hang) } : null };
 }
 
 /** How high the star stands, to the degree: what stirs the air goes with it. */
@@ -64,6 +64,6 @@ export async function photographHeld(o: { session: ViewSession; system: string; 
   const canvas = document.createElement("canvas");
   [canvas.width, canvas.height] = [Math.round(o.width * (o.ratio ?? 1)), Math.round(o.height * (o.ratio ?? 1))];
   const view = { ...poseLook(pose), fov: (pose.fov_deg * Math.PI) / 180, sun, sun_radius: 0.001, exposure: pose.exposure.mode === "long" ? ("long" as const) : ("as-lit" as const) };
-  paintHeld(canvas.getContext("2d")!, { fh, table: skyTable(fh, station, mu0), mu0, view, station, x: held.thing, seat: seat.seat, now: held.thing.motion.at(seat.t_s), air: null, layer: document.createElement("canvas") }, canvas.width, canvas.height);
+  paintHeld(canvas.getContext("2d")!, { fh, table: skyTable(fh, station, mu0), mu0, view, station, x: held.thing, seat: seat.seat, now: held.thing.motion.at(seat.t_s), air: null, t_s: seat.t_s, layer: document.createElement("canvas") }, canvas.width, canvas.height);
   return { canvas, ms: performance.now() - t0, note: `${x.name}, held on her engines at ${sayNumber(x.p_bar, 2)} bar.` };
 }

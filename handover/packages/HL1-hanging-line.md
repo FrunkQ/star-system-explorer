@@ -43,12 +43,14 @@ through cloud layers".
   times a second with the speed kept through each. While the line is slack it tumbles freely; that is the sum's.
 - A length of line feels the mean of the gusts along it, so swirls shorter than a length cancel.
 - "Ride down the line" (`rideDown`, `rideEye`): from beside her to beside the end in 16 s along the line as it lies at each
-  moment, its air painted a quarter as fine. Under reduced motion it goes straight to the end.
+  moment, its air painted a quarter as fine. Wisps in the layers (`wisps.ts`, `HL1-wisps`) go by at her speed. Under reduced motion it goes straight to the end.
 - A chart of the whole line from the side to one scale, with the layers it hangs through, live.
 - Left out: her own small throws are not passed down the line, and the wind is the same at every height.
 
 ## Traps
 
+- Filming the page with a browser clock that is installed but not paused adds real time to every picture: the first clip Alex
+  saw ran at least three times too fast. Use `clock.pauseAt` before `clock.runFor`.
 - Follow the line as too few lengths and its free end grows a swing of its own in still air: at 40 and 80 it does, at 160 and
   320 it does not (`pieces`). A test holds it still.
 - With gusts the last few hundred metres really do whip: waves run down the line and grow as the pull in it falls away. Runs

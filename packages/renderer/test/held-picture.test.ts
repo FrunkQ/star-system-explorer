@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stackPalette, type LineHangs, type ShipState } from "../../ui-contract/src/index.ts";
 import { heldAxes, HeldMotion, rideDown, smoothLine, thrown, toEast, type V3 } from "../src/held-picture.ts";
+import { wispsAbout } from "../src/wisps.ts";
 import { partsLetDown, letsDown } from "../src/let-down.ts";
 import type { BuildRecipe } from "../src/ship-build.ts";
 
@@ -86,4 +87,16 @@ test("a ride down the line starts beside her, keeps by the line, and ends beside
     assert.ok(off < 60, `${u}: ${off} m from the line`);
   }
   assert.ok(at(0.5).look[2] < -0.3 && at(0.5).look[0] < -0.7, "half way it looks on down the line");
+});
+
+test("wisps stand in their layer, fixed in the air, and only haze has them", () => {
+  const deck = { haze: true, top_z_m: 3000, base_z_m: 1000 };
+  const fh = { decks: [deck, { ...deck, haze: false }] } as never;
+  const a = wispsAbout(fh, [5000, -300, 1200]);
+  assert.ok(a.length > 50 && a.every((w) => w.deck === 0 && w.at[2] + 1200 >= 1000 && w.at[2] + 1200 <= 3000));
+  assert.ok(a.every((w, i) => !i || Math.hypot(...w.at) <= Math.hypot(...a[i - 1]!.at)), "farthest first");
+  const moved = wispsAbout(fh, [5040, -300, 1200]);
+  const near = a.find((w) => Math.hypot(...w.at) < 400)!;
+  assert.ok(moved.some((w) => Math.abs(w.at[0] + 40 - near.at[0]) < 1e-6 && w.at[1] === near.at[1] && w.half_m === near.half_m), "40 m on it is 40 m nearer");
+  assert.equal(wispsAbout(fh, [0, 0, 9000]).length, 0, "none in clear air far over it");
 });

@@ -293,7 +293,7 @@
     if (things && held && !flying) {
       const t = shaking ? clockS() : null;
       const now = things.motion.at(t);
-      if (performance.now() - toldAt > 90 || t === null) [toldAt, lies] = [performance.now(), now.line];
+      if (Math.abs(performance.now() - toldAt) > 90 || t === null) [toldAt, lies] = [performance.now(), now.line];
       let riding: [number, number, number] | undefined;
       let look = { yaw, pitch };
       if (rode !== null) {
@@ -307,7 +307,7 @@
         station = Math.min(fh.ends_bar, pressureAt(fh, z) * (1 - k) + held.held!.end_bar * k);
         table = skyTable(fh, station, mu0);
       }
-      const drawn = paintHeld(g, { fh, table, mu0, view: { yaw: look.yaw, pitch: look.pitch, fov: FOV, sun, sun_radius: sunRadius, exposure, ...(riding ? { at: [riding[0], riding[1]] as const } : {}) }, station, x: things, seat, now, riding, air: heldAir, layer: (heldLayer ??= document.createElement("canvas")) }, f.width, f.height);
+      const drawn = paintHeld(g, { fh, table, mu0, view: { yaw: look.yaw, pitch: look.pitch, fov: FOV, sun, sun_radius: sunRadius, exposure, ...(riding ? { at: [riding[0], riding[1]] as const } : {}) }, station, x: things, seat, now, riding, t_s: t ?? 0, air: heldAir, layer: (heldLayer ??= document.createElement("canvas")) }, f.width, f.height);
       heldAir = drawn.air;
       canvas!.dataset.afloatPixels = String(drawn.pixels);
       canvas!.dataset.heldRock = String(Math.round((now.lean * 180e3) / Math.PI) / 1e3);

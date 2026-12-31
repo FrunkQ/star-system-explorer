@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| HL1-wisps | `packages/renderer/src/wisps.ts`: `BOX_M` 170, `HOLDS` 0.45, `THICKER` 5, half widths of 35 to 110 m | Where wisps stand in a layer of haze, how big they are and how much thicker than the layer; their colour and how much they hide are the layer's own, and they go by at the speed she flies | The kernel tells a layer as even, and drawn so it shows neither speed nor depth. Nothing is read from them | Finer cells of the layers, stirred by the same gusts that shake the line | drawn detail |

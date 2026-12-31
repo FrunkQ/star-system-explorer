@@ -176,9 +176,9 @@ export function smoothLine(line: readonly Readonly<V3>[], per: number): V3[] {
   return out;
 }
 
-/** How far down the line the eye looks ahead on a ride down it, and over how much of it its own way is evened out, m. */
-const AHEAD_M = 350;
-const EVENED_M = 300;
+/** How far down the line the eye looks ahead on a ride down it, m; and over how much of it its own way is evened out: more the faster it goes, m each way, still and at its fastest. */
+const AHEAD_M = 260;
+const EVENED_M = [40, 160] as const;
 const ease = (x: number) => {
   const k = Math.max(0, Math.min(1, x));
   return k * k * k * (k * (6 * k - 15) + 10);
@@ -198,17 +198,18 @@ export function rideDown(line: readonly Readonly<V3>[], u: number, from: V3, loo
     const i = Math.min(n - 1, Math.floor(q));
     return lerp3(line[i]!, line[i + 1]!, q - i);
   };
-  const even = (x: number): V3 => {
-    const w = EVENED_M / piece;
+  const fast = Math.min(1, 16 * (u * (1 - u)) ** 2);
+  const even = (x: number, wide = lerp(EVENED_M[0], EVENED_M[1], fast)): V3 => {
+    const w = wide / piece;
     const sum: V3 = [0, 0, 0];
     for (let j = -4; j <= 4; j++) at(x + (j / 4) * w).forEach((v, k) => (sum[k] = sum[k]! + v / 9));
     return sum;
   };
   const [off, on] = [ease(u / 0.3), ease((u - 0.75) / 0.25)];
   // Over the line and a little to one side, so it runs away under the eye.
-  const over = even(s).map((v, k) => v + [0, -3, 9][k]!) as V3;
+  const over = even(s).map((v, k) => v + [0, -1.2, 3.2][k]!) as V3;
   const eye = lerp3(lerp3(from, over, off), to, on);
-  const ahead = even(s + AHEAD_M / piece);
+  const ahead = even(s + AHEAD_M / piece, EVENED_M[1]);
   const down = unit(ahead.map((v, k) => v - over[k]!) as V3);
   return { eye, look: turned(turned(unit(looks), down, off), unit(ends), on), along: s / n };
 }

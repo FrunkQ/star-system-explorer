@@ -357,3 +357,4 @@ export { hullOf, usualFeatures, type Hull, type HullShape } from "./hull-sheets.
 export { HullTiles, type HullPort } from "./hull-tiles.ts";
 export { linear255 } from "./srgb.ts";
 export { nameInk, nameLines, type NameInk } from "./name-paint.ts";
+export { drawWisps, wispsAbout, type Wisp } from "./wisps.ts";
