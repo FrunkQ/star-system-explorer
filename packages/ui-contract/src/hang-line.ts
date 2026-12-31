@@ -74,6 +74,6 @@ export interface LineHangs {
   ship: { mass_t: number; speed_m_s: number; mach: number; lean_deg: number; thrust_n: number; thrust_share: number; felt_g: number; above_end_m: number; ahead_m: number; p_bar: number; t_k: number; z_m: number; density_kg_m3: number; can: boolean; hull_load: number; hull_jolt: number };
   line: { pull_n: number; parts_at_n: number; share: number; from_down_deg: number; end_from_down_deg: number; clear_deg: number; swing_s: number; shape_m: V3[] };
   end: { p_bar: number; t_k: number; z_m: number; density_kg_m3: number; molar_kg: number; wind_m_s: number };
-  air: { living: { name: string; at_bar: number; from_bar: number; to_bar: number; keeps_w_m2: number }[]; keeps_w_m2: number; sun_height_deg: number; rising_m_s: number; gust_m_s: number; sound_m_s: number };
+  air: { living: { name: string; at_bar: number; from_bar: number; to_bar: number; keeps_w_m2: number }[]; keeps_w_m2: number; sun_height_deg: number; within_w_m2: number; rising_m_s: number; gust_m_s: number; sound_m_s: number };
   run: HangRun | null;
 }

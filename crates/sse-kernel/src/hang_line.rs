@@ -10,6 +10,8 @@ use serde_json::{json, Value as J};
 use sse_core::math as m;
 use sse_nav::hang::{self, Hull, Rough};
 
+/// Air that cools going up at this share of the dry lapse or more is taken to be overturning.
+const OVERTURNS: f64 = 0.9;
 /// Spacing and reach of the column of air read above the line's end, m.
 const COLUMN_STEP_M: f64 = 50.0;
 const COLUMN_STEPS: usize = 1200;
@@ -335,7 +337,17 @@ impl Kernel {
         let rho = weighs(end_bar, t_k);
         let cp = sse_climate::air_heat::air_cp(&rules.settings.climate, &c, t_k);
         let depth_m = thins(t_k);
-        let rising = if kept > 0.0 {
+        // And heat from inside the world, where the air cools going up as fast as rising air does: it is rising air that
+        // carries it there.
+        let cools = (t_k - sky.t_at(end_bar * m::exp(-COLUMN_STEP_M / depth_m))) / COLUMN_STEP_M;
+        let steep = sse_climate::air_heat::dry_lapse(&rules.settings.climate, &c, t_k);
+        let within_w = if cools > OVERTURNS * steep {
+            c.internal_flux_w_m2.max(0.0)
+        } else {
+            0.0
+        };
+        let stirs = kept + within_w;
+        let rising = if stirs > 0.0 {
             block(
                 "sse.climate.rising_air_wind",
                 &[
@@ -344,7 +356,7 @@ impl Kernel {
                     rho,
                     cp,
                     0.0,
-                    kept,
+                    stirs,
                     rho * depth_m,
                     depth_m,
                     0.0,
@@ -415,7 +427,7 @@ impl Kernel {
                     "molar_kg": c.mean_molar_kg, "wind_m_s": level.wind_m_s,
                 },
                 "air": {
-                    "living": living, "keeps_w_m2": kept, "sun_height_deg": sun,
+                    "living": living, "keeps_w_m2": kept, "within_w_m2": within_w, "sun_height_deg": sun,
                     "rising_m_s": rising, "gust_m_s": gust, "sound_m_s": sound,
                 },
                 "run": run,

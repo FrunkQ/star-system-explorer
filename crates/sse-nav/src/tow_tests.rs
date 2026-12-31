@@ -88,7 +88,7 @@ fn when_she_stops_what_she_tows_comes_on_and_runs_into_her() {
     };
     let r = go(0.0);
     let (loose, met) = (r.loose_s.unwrap(), r.met_s.unwrap());
-    assert!(loose >= 60.0 && loose < 61.0, "{loose}");
+    assert!((60.0..61.0).contains(&loose), "{loose}");
     let closing = r.met_m_s.unwrap();
     // What the stretch gives back: the steady pull over the root of stiffness times the mass they share.
     let stiff = r.parts_at_n / settings().stretch_at_break / l.length_m;
@@ -98,6 +98,17 @@ fn when_she_stops_what_she_tows_comes_on_and_runs_into_her() {
         "{closing} {most}"
     );
     assert!((met - loose) * closing > 0.8 * (l.length_m - 80.0));
+    // With no size told for either they still meet, a little later: they do not pass through each other.
+    let f = Tow {
+        meet_m: 0.0,
+        ..tow(60.0, 0.0)
+    };
+    let bare = towed(&settings(), TUG, &l, &f, 1500.0, 1.0);
+    let later = bare.met_s.unwrap() - met;
+    assert!(
+        (later * closing / 80.0 - 1.0).abs() < 0.05,
+        "{later} s later"
+    );
     // Holding itself back, it never reaches her.
     assert!(go(20_000.0).met_s.is_none());
 }

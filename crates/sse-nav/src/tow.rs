@@ -58,7 +58,7 @@ pub struct Towed {
     pub parts_at_n: f64,
     /// The hardest it was pulled, and when; the steady pull while she burns.
     pub pull_most_n: f64,
-    pub most_at_s: f64,
+    pub most_after_s: f64,
     pub steady_n: f64,
     /// When the line parted, if it did.
     pub parted_s: Option<f64>,
@@ -107,7 +107,7 @@ pub fn towed(s: &HangSettings, ship_kg: f64, l: &Line, f: &Tow, for_s: f64, ever
         shapes: vec![],
         parts_at_n,
         pull_most_n: 0.0,
-        most_at_s: 0.0,
+        most_after_s: 0.0,
         steady_n: f.thrust_n * l.end_mass_kg / (ship_kg + l.end_mass_kg),
         parted_s: None,
         loose_s: None,
@@ -152,9 +152,16 @@ pub fn towed(s: &HangSettings, ship_kg: f64, l: &Line, f: &Tow, for_s: f64, ever
             out.loose_s = Some(t);
         }
         let closing = -dot(sub(v[n], v[0]), to) / far;
-        let met = far <= f.meet_m && closing > 0.0;
+        // Looked for all the way along this last step, so that two with no size of their own do not pass through each other.
+        let go = sub(v[n], v[0]);
+        let before = sub(to, scale(go, dt));
+        let nears = -dot(before, go);
+        let met = nears > 0.0 && {
+            let nearest = scale(go, (nears / dot(go, go)).min(dt));
+            norm(add(before, nearest)) <= f.meet_m + 1e-6
+        };
         if met {
-            (out.met_s, out.met_m_s) = (Some(t), Some(closing));
+            (out.met_s, out.met_m_s) = (Some(t), Some(nears / norm(before).max(1e-9)));
         }
         if i % told == 0 || met {
             let over_s = if i == 0 {
@@ -214,7 +221,7 @@ pub fn towed(s: &HangSettings, ship_kg: f64, l: &Line, f: &Tow, for_s: f64, ever
                 over_s,
             ));
             if hard > out.pull_most_n {
-                (out.pull_most_n, out.most_at_s) = (hard, t);
+                (out.pull_most_n, out.most_after_s) = (hard, t);
             }
             (was, gave) = ([v[0], v[n]], [0.0; 2]);
         }

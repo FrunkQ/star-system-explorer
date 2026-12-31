@@ -108,6 +108,28 @@ try {
   await form.waitFor({ state: "hidden", timeout: 60000 });
   await drive("select", { address: `${adrian}/ship:1` });
   assert.equal(await gm.locator("[data-hold]").count(), 0, "with nothing let down there is nothing to hold");
+  // In orbit she can tow: the slack snatches, and once she stops what is behind comes on into her.
+  const tow = gm.locator("[data-tow]");
+  await tow.locator("summary").first().click({ timeout: 60000 });
+  await tow.locator("[data-tow-mass]").fill("20000");
+  await tow.locator("[data-tow-go]").click();
+  await tow.locator("[data-tow-picture]").waitFor({ timeout: 60000 }).catch(async () => assert.fail(await tow.innerText()));
+  assert.match(await tow.innerText(), /The line, [\d.]+ mm thick, takes up with[^]*As that dies down it pulls[^]*comes on and runs into her/);
+  const towed = await tow.locator("[data-tow-now]").innerText();
+  await gm.waitForFunction((w) => document.querySelector("[data-tow-now]")?.textContent !== w, towed, { timeout: 30000 });
+  await shot(gm, "4b-tow");
+  // And a whole ship, far heavier: the one lying beside her.
+  assert.equal((await drive("add_construct", { at: adrian })).status, "done");
+  await form.locator('[data-construct-design="fan.hail-mary.blip-a"]').click({ timeout: 60000 });
+  await form.locator("[data-construct-add]").click();
+  await form.waitFor({ state: "hidden", timeout: 60000 });
+  await drive("select", { address: `${adrian}/ship:1` });
+  await tow.locator("summary").first().click({ timeout: 60000 });
+  await tow.locator("[data-tow-to]").selectOption({ label: "Blip-A" }, { timeout: 60000 });
+  await tow.locator("[data-tow-go]").click();
+  await tow.locator("[data-tow-said]", { hasText: "for Blip-A" }).waitFor({ timeout: 60000 }).catch(async () => assert.fail(await tow.innerText()));
+  assert.match(await tow.innerText(), /Blip-A comes on and runs into her/);
+  await shot(gm, "4c-tow-a-ship");
   await gm.locator('[data-craft-state] [data-to-state="sampling"]').click({ timeout: 60000 });
   const hold = gm.locator("[data-hold]");
   await hold.locator("summary").click({ timeout: 60000 });
