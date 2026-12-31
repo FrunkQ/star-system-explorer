@@ -299,7 +299,7 @@ impl Weigh for Ground {
     fn fingerprint(&self) -> Key {
         by_serde(self).1
     }
-    fn let_go(&self) {
+    fn drop_working(&self) {
         self.1.lock().unwrap().clear();
     }
 }

@@ -99,7 +99,7 @@ pub trait Weigh {
     /// of a system held some 15 MB of it, twice the store's whole budget).
     const WORKING: bool = false;
     /// Let that working go. No answer changes; the next read does it again.
-    fn let_go(&self) {}
+    fn drop_working(&self) {}
 }
 
 /// How many results keep their own working between calls ([`Weigh::WORKING`]):
@@ -135,9 +135,9 @@ macro_rules! weigh_by_serde {
 
 impl<T: Weigh, E: Serialize> Weigh for Result<T, E> {
     const WORKING: bool = T::WORKING;
-    fn let_go(&self) {
+    fn drop_working(&self) {
         if let Ok(t) = self {
-            t.let_go();
+            t.drop_working();
         }
     }
     fn bytes(&self) -> usize {
@@ -164,9 +164,9 @@ impl<T: Weigh, E: Serialize> Weigh for Result<T, E> {
 
 impl<T: Weigh> Weigh for Option<T> {
     const WORKING: bool = T::WORKING;
-    fn let_go(&self) {
+    fn drop_working(&self) {
         if let Some(t) = self {
-            t.let_go();
+            t.drop_working();
         }
     }
     fn bytes(&self) -> usize {
@@ -183,8 +183,8 @@ impl<T: Weigh> Weigh for Option<T> {
 
 impl<T: Weigh> Weigh for Arc<T> {
     const WORKING: bool = T::WORKING;
-    fn let_go(&self) {
-        (**self).let_go();
+    fn drop_working(&self) {
+        (**self).drop_working();
     }
     fn bytes(&self) -> usize {
         (**self).bytes()
@@ -638,9 +638,9 @@ pub fn get_keyed<S: Stage>(ask: &S::Ask<'_>) -> Keyed<S::Out> {
     fetch::<S>(ask)
 }
 
-fn let_go_of<T: Weigh + 'static>(v: &(dyn Any + Send + Sync)) {
+fn drop_working_of<T: Weigh + 'static>(v: &(dyn Any + Send + Sync)) {
     if let Some(t) = v.downcast_ref::<T>() {
-        t.let_go();
+        t.drop_working();
     }
 }
 
@@ -669,7 +669,7 @@ fn fetch<S: Stage>(ask: &S::Ask<'_>) -> Keyed<S::Out> {
         if found.is_some() {
             i.touch(&k);
             if S::Out::WORKING {
-                i.warmed(&k, let_go_of::<S::Out>);
+                i.warmed(&k, drop_working_of::<S::Out>);
             }
             i.counts.entry(S::ID).or_default().hits += 1;
         }
@@ -715,7 +715,7 @@ fn fetch<S: Stage>(ask: &S::Ask<'_>) -> Keyed<S::Out> {
     let kept = out.clone() as Arc<dyn Any + Send + Sync>;
     i.insert(k, kept, bytes, S::ID, S::HANDED_OVER);
     if S::Out::WORKING {
-        i.warmed(&k, let_go_of::<S::Out>);
+        i.warmed(&k, drop_working_of::<S::Out>);
     }
     Keyed {
         key: Some(k),

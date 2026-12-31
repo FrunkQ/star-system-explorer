@@ -1710,7 +1710,7 @@ impl Atlas {
     /// Let go of what tile builds have left here for the next ones: the
     /// tiles' grounds, craters and stamps. Each is a pure function of the
     /// atlas, so a later tile works its own out again to the same bits.
-    pub fn let_working_go(&self) {
+    pub fn drop_own_working(&self) {
         fn empty<T: Default>(m: &std::sync::Mutex<T>) {
             *m.lock().unwrap_or_else(|e| e.into_inner()) = T::default();
         }

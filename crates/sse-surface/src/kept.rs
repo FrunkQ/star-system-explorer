@@ -31,8 +31,8 @@ fn measured_of(
 
 impl Weigh for Atlas {
     const WORKING: bool = true;
-    fn let_go(&self) {
-        self.let_working_go();
+    fn drop_working(&self) {
+        self.drop_own_working();
     }
     fn bytes(&self) -> usize {
         self.weigh().0
@@ -68,8 +68,8 @@ impl Survey {
 
 impl Weigh for Survey {
     const WORKING: bool = true;
-    fn let_go(&self) {
-        self.atlas.let_working_go();
+    fn drop_working(&self) {
+        self.atlas.drop_own_working();
     }
     fn bytes(&self) -> usize {
         self.weigh_all().0

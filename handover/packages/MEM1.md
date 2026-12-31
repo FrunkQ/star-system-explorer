@@ -27,7 +27,7 @@ The picture kernel (the page's own 410 requests replayed on a native build that 
 - `true-store.ts`: finer tiles are laid once on faces that are shared.
 - `picture-memory.ts`: one budget, now set by device (448 MB with 8 GB or more, else 256 MB). The kernel's ground is counted once
   however many stores hold it (`groundHeldBy`), and the oldest world's goes first. What is drawn (`true`) is counted, never dropped.
-- `sse-kept`: only the last three results read keep working of their own between calls (`Weigh::let_go`). Answers the asker keeps
+- `sse-kept`: only the last three results read keep working of their own between calls (`Weigh::drop_working`). Answers the asker keeps
   (`Stage::HANDED_OVER`, the tiles) may fill half the store, and go before atlases past that. A desktop kernel's budget is 256 MB.
 
 No answer changes: no golden moved.
