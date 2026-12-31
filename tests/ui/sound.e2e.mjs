@@ -93,7 +93,7 @@ try {
     await gm.waitForTimeout(800);
     assert.equal(await control.getAttribute("data-sound"), "on");
     assert.equal(await gm.evaluate(() => window.__audio), 0, "a saved on does not start audio by itself");
-    await gm.locator(".area-chart").click({ position: { x: 30, y: 300 } });
+    await gm.locator(".area-chart").click({ position: { x: 240, y: 300 } });
     await gm.waitForFunction(() => window.__audio === 1);
     assert.equal(await control.getAttribute("data-started"), "true");
 

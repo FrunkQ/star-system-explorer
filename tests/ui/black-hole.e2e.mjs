@@ -10,7 +10,7 @@
 // Drives the Solar System chart before leaving it (waits for Jupiter on the flat chart), so it keeps Chart (AF2).
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { cameraBox, go } from "./nav.mjs";
+import { cameraBox, go, view } from "./nav.mjs";
 import { chromium, cli, startAt, serve, shooter } from "./harness.mjs";
 import { trueOnly } from "./true.mjs";
 
@@ -95,7 +95,7 @@ try {
     assert.match(words, /7\.1 times as bright/, "the kernel's side ratio");
 
     // The frame against the table: shadow dark to its edge, then the gap, then the arch.
-    const vc = gm.locator(".viewbar [data-view-controls]");
+    const vc = gm.locator("[data-frame-chips]");
     const band = gm.locator("[data-sensor-box]").getByRole("group", { name: "Lens", exact: true });
     const pickBand = async (name) => {
       if (!(await band.isVisible())) await cameraBox(gm, "sensor");
@@ -158,7 +158,7 @@ try {
 
     // Seen from above: the disc is a plain ring round a dark middle; the shadow's edge stays where the table puts it.
     await gm.locator('[data-hole-pick="fixture/stellar-hole"]').click();
-    await vc.getByRole("group", { name: "Seen from" }).getByRole("button", { name: "Above" }).click();
+    await view(gm, "Seen from", "Above");
     await gm.waitForSelector('[data-hole-canvas][data-drawn^="fixture/stellar-hole|349|"]', { timeout: 150000 });
     assert.match(await gm.locator("[data-hole-words]").innerText(), /Seen 88° above the disc's plane/);
     await shot(gm, `black-hole-6-stellar-above-${vp}`);

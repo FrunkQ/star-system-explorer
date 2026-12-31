@@ -4,7 +4,7 @@
 // The GM serves both at once: BroadcastChannel for other windows and screens
 // of this computer, and the site's relay (worker/index.js) for other devices.
 import { BoardHistory, CardDeck, GROUND_TURN_MS, campaignGrounds, groundCandidates, groundTurns, holdGround, pickGround, stampFor, forAudience, partyFor, knowsAllPlaced, playersGet, type PartyShip, type PlayerScene, type Groundwork, type Card, type GroundSet, type HoldCard, boardWire, holdingCardsOn, driveTo, emptyBoard, hold, rejoin, release, screenHello, send as boardSend, withReach, type Board, type PlayersReach } from "../../ui-contract/src/index.ts";
-import { GmHost, SealedHost, sealedLink, observeOf, addSeat, checkSeats, updateSeat, oneLayoutPerRole, type SeatChange, broadcastHub, gmRoomKey, defaultPlan, discoverIntent, joinLink, multiHub, relayHub, removeSeat, startIntents, type Audience, type HostState, type Hub, type Json, type PlayerRequest, type SeatPlan, type Session, type Shown, type PackDoc, type HoldingCard } from "../../ui-contract/src/index.ts";
+import { GmHost, SealedHost, sealedLink, observeOf, addSeat, checkSeats, updateSeat, oneLayoutPerRole, type SeatChange, broadcastHub, gmRoomKey, defaultPlan, discoverIntent, joinLink, multiHub, relayHub, removeSeat, startIntents, type Audience, type HostState, type Hub, type Json, type PlayerRequest, type SeatPlan, type Session, type ViewSession, type Shown, type PackDoc, type HoldingCard } from "../../ui-contract/src/index.ts";
 import { playTravel, readyLights, travelKey, waitingTravel, type ReadyLight, type ScreenReady } from "../../ui-contract/src/index.ts";
 
 declare const __SSE_APP__: string;
@@ -32,6 +32,8 @@ export interface Share {
   show(s: Shown): void;
   /** Send one seat a place, or turn its screens off (Looks 4D seat rows); null puts it back with the table. */
   showSeat(id: string, s: Shown | null): void;
+  /** How the campaign's old screens look (tube.ts), for every screen, sealed ones too. */
+  setOldScreens(s: import("../../ui-contract/src/index.ts").OldScreens): void;
   /** The campaign's now for the players' screens, and its date in the campaign's calendar. */
   setClock(yr: number, words?: string, told?: import("../../ui-contract/src/index.ts").TableClock): void;
   /** V10: add a seat with its own audience; a fog-of-war audience's starting view is chronicled at once. */
@@ -107,6 +109,9 @@ export async function createShare(session: Session, opening: { universe: { id: s
   // What each role knows, read from the kernel as its own screens would be told it, kept until the record changes.
   const looks = new Map<string, PlayerScene | "asking">();
   const audienceFor = (role: string) => (role === "" ? "everyone" : (st.plan.seats.find((x) => x.id === role)?.audience ?? "everyone"));
+  // These reads take a tenth of a second and the table waits on them, so they go ahead of the game master's own sums: in
+  // their turn behind a voyage's, the players' header said the ship had arrived 13 s late (30 Dec 2026).
+  const first = <T>(f: (s: ViewSession) => Promise<T>): Promise<T> => session.urgently(f);
   function look(audience: string, scope: string): PlayerScene | null {
     const k = `${audience}|${scope}`;
     const had = looks.get(k);
@@ -115,8 +120,7 @@ export async function createShare(session: Session, opening: { universe: { id: s
     // Answers for a record that has since changed are dropped: it was asked again. A read that fails knows
     // nothing, and the game master's own failing keeps the thing back.
     const at = logged;
-    void session
-      .scene(scope, { audience })
+    void first((s) => s.scene(scope, { audience }))
       .then((r) => (r.ok ? r.scene : null))
       .catch(() => null)
       .then((scene) => {
@@ -136,7 +140,7 @@ export async function createShare(session: Session, opening: { universe: { id: s
     if (had) return had === "asking" ? null : had;
     grounds.set(k, "asking");
     const at = logged;
-    void Promise.resolve(session.groundworksOn?.({ world, audience, ...(at_s !== undefined ? { at_s } : {}) }))
+    void first(async (s) => s.groundworksOn?.({ world, audience, ...(at_s !== undefined ? { at_s } : {}) }))
       .then((r) => (r?.ok ? r.works : []))
       .catch(() => [])
       .then((list) => {
@@ -298,6 +302,10 @@ export async function createShare(session: Session, opening: { universe: { id: s
         if ("off" in place) return hold(b, `role:${id}`, place.card ? { text: place.card } : "blank");
         return boardSend(release(b, `role:${id}`), `role:${id}`, place);
       });
+    },
+    setOldScreens(s: import("../../ui-contract/src/index.ts").OldScreens) {
+      host.setState({ old_screens: s });
+      sealed.forEach((x) => void x.host.refresh(true));
     },
     setClock(yr: number, words?: string, told?: import("../../ui-contract/src/index.ts").TableClock) {
       clock = yr;

@@ -158,3 +158,72 @@ The PC's runs of the evening passed, but still showed the page's own script hold
   text again. Left as it is: sharing one device between the views is a change to the world stage, for its owner. The other
   9 were in the same canvas, the world's own 53 KB shader among them, thrown away and built again two seconds after each
   opening. `stage/builds.ts` now keeps the last 24 nothing draws with: none is built twice.
+
+**On the PC (30 Dec, RTX 4070, `aurora`, one profiled run each):** the longest pause went from 7.2 s to 1.1 s in WebGL2.
+In Chrome's WebGPU it went from 5.7 s to 2.8 s only, four times over: each time the ground was laid again (as its caves
+and its character come in) its graphics half was made anew, and three.js wrote all its shaders out again, 1.7 to 2.0 s.
+The ground's shaders depend on its size and the device's tier alone, never on what was baked, so `setGround` now keeps
+them and hands them the new ground (`place` sends everything again when the ground is another one). Here it is made once
+a landing in place of three times. `ground-laid-again.test.ts` holds that nothing of the ground before stays.
+
+**What was still left in Chrome** (the PC again, two runs of each build): 0.8 s in one run and 2.3 s in the other. The
+first had stayed on Light, which draws no rocks or plants as shapes. The second went up to Full part way, when the card's
+speed was measured again, and all of the new tier's shaders were written in one go; plants were written again at the next
+laying too, and once more most likely when the smoothed edges were given up (a change in the number of samples writes
+every shader in sight again). Nearly all of that text was the same two shaders over and over: every rock shape had a
+material of its own (24), and so had every plant shape (some 30 to 50). Rocks now share three, one for each rock
+structure, and all plant shapes one; what differs is in the mesh's own attributes. Counted here at Full at the aurora
+test's site: 78 rock and plant shaders written before, 8 after, and the picture is the same. Plant shapes are kept when
+the ground is laid again with the same plants. Not to be undone by adding attributes: three.js shares a shader between
+instanced meshes only while theirs and the matrices need no more than 8 vertex buffers.
+
+Measured after on the PC (30 Dec, Chrome's WebGPU, Quality kept at Full, two runs of each build): the longest pause was
+2.9 and 2.4 s before, 1.1 and 0.8 s after. Moon rocks match in place, shape, colour and light (to the pixel in WebGL2 at
+midday), trees and grass look the same at dusk; plants in daylight were not compared. A pit far off is there all the way
+down in the last 20 s, and nothing appears or jumps after landing.
+
+**The ship picture on a ship's card was left as it is.** Each opening makes a canvas and builds 15 programs. Most of
+their cost is writing the shaders' text, and that would not be saved by keeping the canvas: a ship's painted materials
+are made for each showing. What would be saved is WebGL2's wait for the link check, about 0.15 s an opening, and nothing
+in Chrome.
+
+## The empty ground in True, 30 Dec 2026
+
+- In WebGL2 on the RTX 4070 the ground was an empty page for about 19 s after True was asked for, while its shaders were
+  built. `gpu.ts` already put plain balls on a canvas with nothing on it; the ground had no such thing. Now the tiles' own
+  ground stands there in its own colour, under a sky of one colour (none where there is no air), and follows the eye until
+  the first True picture is whole (`drawPlain`, `gpu-surface.ts`). A canvas that has a picture keeps it, as before; one
+  whose size changed has lost it, and gets the plain ground.
+- `aurora.e2e` read only the words and passed over the empty page. It now looks at the ground within 5 s of True and at each
+  heading. Seen red with the plain ground taken out and the shaders held back.
+- Trees near a landing: the ground was cleared for a size guessed from the lander's weight when that came before the ship's
+  own shape, and is never laid again for a smaller one, so 8 trees came and went from run to run. The guess is no longer
+  used while the shape is being read (`craftDue`, `Surface.svelte`). Read in the code; the unlucky order was not caught in a run.
+- Checked here on a software device, which builds its shaders in line, with the wait put in by hand. Owed: seen on the PC.
+
+## Players told late where the party's ship is, 30 Dec 2026
+
+`party.e2e` went red online on the players' header (15 s after the ship reached Mars). Measured with three copies on two
+cores: what the table knows of a place (`look`, `share.svelte.ts`) was read in the kernel's ordinary queue, behind 20 of
+the game master's own voyage sums, and took 13 s; the reads themselves take a tenth of a second. They now go first
+(`session.urgently`): the longest was 2.2 s in nine runs, one sum already under way, and all nine passed. What each
+audience is told is unchanged; only when it is asked.
+
+That was not the whole cause: the same line went red on PR 1522 with it in, on a main that had each audience's own copy of the
+campaign (SV8). What a screen is told waits for its copy, and the copy (`audience_copy`) was still asked for in the ordinary
+queue, behind the same sums. It now goes before what is queued there, and after anything the game master is waiting on
+(`#ahead`, `session.ts`; checked in `urgent-lane.test.ts`). From the last press to the header, three copies at once: on four
+cores 3.2, 8.5 and 8.1 s before, 2.3, 2.6 and 2.7 s after; on two cores 14.4, 18.8 and 3.1 s before, 6.0, 4.1 and 5.2 s after.
+
+## Every ground shader in True was written out twice, 30 Dec 2026
+
+The 32 s of the empty ground were one program's link, the land's. Its text held the whole colouring twice, some 3,150 lines
+in each branch of one `if`: `through` in `gpu-weather.ts` ended in a `select` (under the cloud deck, or over it), and three.js
+writes whatever a `select` is the first to ask for into both of its branches. What it was handed is a surface's finished colour,
+so the lander, rocks, plants, standing rock and sheets had the same. The colour, the deck and the murk are now kept in variables before the choice.
+Letters in each fragment text at the aurora test's site: the land 361,000 to 209,000, the lander 335,000 to 184,000, standing
+rock 262,000 to 156,000, the far sheet 207,000 to 118,000, plants 160,000 to 106,000. The light is the same to the last bit
+in 1.18 million values under, in and over thin, thick and no cloud, with and without rain. `weather-light.e2e` now counts it
+(red before). Owed: how long the link takes now, on the PC.
+
+**The rule:** before a `select` (or `If`), keep in a variable (`toVar`) anything long that both sides use.

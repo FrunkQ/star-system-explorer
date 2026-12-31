@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { handHeld, PULLS_AT, type Hand } from "../src/ground-hand.ts";
 import { lateBlast } from "../src/late-blast.ts";
+import { windsDown } from "../src/landing-film.ts";
 import { playbackKeys } from "../src/surface-patch.ts";
 import type { DescentSample } from "../../ui-contract/src/index.ts";
 
@@ -87,7 +88,7 @@ test("the last burn comes late and hard, then it sinks slowly, and it lands when
   const kernel = (t: number) => { const i = tel.findIndex((s) => s.t_s >= t); const f = (t - tel[i - 1]!.t_s) / (tel[i]!.t_s - tel[i - 1]!.t_s); return { h: tel[i - 1]!.altitude_m + f * (tel[i]!.altitude_m - tel[i - 1]!.altitude_m), v: -tel[i]!.vertical_m_s }; };
   assert.ok(Math.abs(b.height(b.from_s) - kernel(b.from_s + 1e-6).h) < 0.5 && Math.abs(speed(b.from_s + 0.03) - kernel(b.from_s).v) < 2, "it parts from the kernel's way without a step");
   assert.equal(b.height(109), 0);
-  assert.ok(Math.abs(speed(108.9) - 2.7) < 0.5, `lands at ${speed(108.9)} m/s`);
+  assert.ok(speed(108.9) > 0.3 && speed(108.9) < 2.7, `no faster than the kernel lands it: lands at ${speed(108.9)} m/s`);
   assert.ok(speed(b.fires_s - 0.05) > 1.25 * kernel(b.fires_s).v, "faster than the kernel for longer");
   assert.ok(speed(b.fires_s - 0.05) - speed(b.fires_s + 1) > 2.5 * (speed(b.fires_s - 1.05) - speed(b.fires_s - 0.05)), "then slowed hard");
   for (let t = b.from_s; t < 109; t += 0.05) assert.ok(b.height(t) >= b.height(t + 0.05) && b.height(t) >= 0, "never up again, never under the ground");
@@ -101,4 +102,14 @@ test("the slow end is not played faster than the burn before it", () => {
   const rate = (i: number) => (track[i]!.t_s - track[i - 1]!.t_s) / (keys[i]! - keys[i - 1]!);
   const from = track.findIndex((p) => p.z < 30);
   assert.ok(rate(track.length - 1) < 1.2 * rate(from), `${rate(from)}, then ${rate(track.length - 1)}`);
+});
+
+test("she eases onto the ground and her engines wind down", () => {
+  const tel = burnt();
+  const b = lateBlast(tel, 17)!;
+  const end = tel[tel.length - 1]!.t_s;
+  const speed = (t: number) => (b.height(t - 0.05) - b.height(t + 0.05)) / 0.1;
+  assert.ok(speed(end - 0.1) < 0.5 * speed(end - 1), `${speed(end - 1)} then ${speed(end - 0.1)} m/s`);
+  assert.equal(windsDown(0), 1);
+  assert.equal(windsDown(1), 0);
 });

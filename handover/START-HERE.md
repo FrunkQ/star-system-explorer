@@ -25,7 +25,7 @@ Read in this order:
   - **A pull request merges on its cloud checks alone; it does not wait for "PC GPU"** (Alex, 22 Dec 2026, "Yes, merge and
     test True later"). If "PC GPU" is already red on the head, fix it first: never merge red. A change to how True draws
     should still wait for it when the PC is awake.
-  - **A red "PC GPU" on `main` is fixed at once by whoever merged last**, as a red macOS run is; any thread that sees it
+  - **A red "PC GPU" on `main` is fixed at once by whoever merged last**; any thread that sees it
     says so to the coordinator. A release needs it green on the released commit (`release.yml`).
   - The PC asleep or busy: nothing to do. The queue is the commits with no result, and it waits. There is no cloud run of
     True to fall back on.
@@ -36,11 +36,25 @@ Read in this order:
   - On the PC: `C:\Development\star-system-explorer` follows `main` by itself (fast-forward only; local work is left
     alone). Test work that is not pushed with `node C:\Development\sse4-local\check.mjs --here [--only a,b]`. Never edit
     `sse4-local\pr-checkout`: the checks switch it about. The repo is public, so no self-hosted GitHub runner on the PC.
-- **The macOS Rust check runs after merge, not on pull requests** (Alex, 1 Dec 19:56 UTC, "Run the Mac check after
-  merge"): a PR merges on Linux and Windows green; `rust (macos-latest)` runs on `main` after each merge and nightly.
-  **A red macOS run on `main` is fixed at once by whoever merged last**: after merging, check the `ci` run on `main`
-  (Actions tab, or `gh api "repos/FrunkQ/star-system-explorer/actions/runs?branch=main&per_page=5"`), and any thread that
-  sees `main` red on macOS says so to the coordinator.
+- **Localised checks: a pull request runs only the checks its files can affect; main runs everything** (Alex, 30 Dec 2026:
+  "We should do FULL ones peiodically to catch something we misseedd - BUT for most a localised check"; "Yes, both steps").
+  - **Windows and macOS Rust run on `main`, not on pull requests.** A PR merges on Linux green. The Linux Rust job runs
+    only when a file its tests read has changed (crates, packs, store packs, goldens, fixtures, and what they name
+    elsewhere); an interface change skips it. `scripts/ci-areas.py` decides, and a path it does not know runs
+    everything. Try it: `python3 scripts/ci-areas.py origin/main HEAD`. Every browser test still runs.
+  - **`main` is the full run**: every system and every browser test, one run at a time, never cancelled once started, the
+    newest merge next. The nightly run has a place of its own.
+  - **A red `main` is mended first, by the thread whose merge it was.** The run's `red-main` job lists the merges since
+    main was last green, with their threads. The coordinator tells them; if none is clearly the cause, whoever merged
+    last takes it. Not mended by the next full run: take the merge back out. After merging, look at the `ci` run on
+    `main` (Actions tab, or `gh api "repos/FrunkQ/star-system-explorer/actions/runs?branch=main&per_page=5"`).
+  - **Browser tests by area: trial only, nothing is skipped yet.** The nightly run records which source files each browser
+    test uses (`tests/ui/used.mjs`), and each PR's `changes` job prints what a picker would have run (`tests/ui/pick.mjs`,
+    the line starting `PICK`). It is switched on only after at least three days in which it would have missed no real
+    failure. To record one test here: build with `SSE_SOURCEMAP=1`, then the command at the top of `used.mjs`.
+  - A fault that a skipped check would have caught also gets a case in `scripts/test-ci-areas.py`.
+  - **This is for the alpha. After beta, back to the full set** (Alex, 30 Dec 2026: "after beta - back to full test
+    suite"): set `FULL_PULL_REQUESTS` to "yes" at the top of `ci.yml`.
 - **Fewer, larger PRs** (Alex, 1 Dec 21:16 UTC: "less PRs and they are slow"): each CI run takes one to two hours, so
   batch related work into one PR rather than many small ones.
 - **Documents are never their own PR** (Alex, 2 Dec 00:24 UTC: "documents being PRs - nah - just bundle them with the
@@ -388,8 +402,7 @@ or without a green main run, else moves `release` to it; tagging an older releas
 says what it is in `dist/build.json` and on the start sheet (scripts/build-stamp.mjs: channel, commit, tag). Links a
 build makes (postcards) point at the site the page is on, never a hard-coded host. `ci.yml` only tests. Main checks only its latest head: a run on `main`
 is never cancelled once started, but GitHub keeps one waiting run per concurrency group and drops the older waiting one
-when a newer push arrives (13 of 17 `main` runs on 26 Nov were dropped this way; the comment in `ci.yml` saying runs on
-`main` are never cancelled is wrong on this point). Left as it is on purpose (coordinator, 26 Nov): checking every merged head would add about a dozen full runs a day.
+when a newer push arrives (13 of 17 `main` runs on 26 Nov were dropped this way). Left as it is on purpose (coordinator, 26 Nov): checking every merged head would add about a dozen full runs a day.
 Cloudflare builds every merge to `main` (4 to 10 minutes each). When merges come faster than that, a waiting build can
 show as Skipped, but the next build on `main` contains it. No GitHub deploy workflow is wanted.
 The site is the GM shell (chart room) at `/`, the players page at `/players.html` and the cross-device check page at `/harness/`.

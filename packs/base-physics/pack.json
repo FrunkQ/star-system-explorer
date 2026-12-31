@@ -934,6 +934,105 @@
       },
       {
         "format": "sse.flow/1",
+        "hook": "built.farm",
+        "id": "sse.base.built-farm",
+        "inputs": [
+          {
+            "kind": "built.crop_growth",
+            "name": "growth"
+          },
+          {
+            "kind": "built.farm_area",
+            "name": "area"
+          },
+          {
+            "kind": "built.crop_eaten",
+            "name": "eaten"
+          },
+          {
+            "kind": "built.food_energy",
+            "name": "food_energy"
+          },
+          {
+            "kind": "built.person_power",
+            "name": "need"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.built.people_fed",
+            "id": "fed"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "fed.people",
+            "kind": "built.people_fed"
+          }
+        ],
+        "starts": [
+          "built.worked"
+        ],
+        "tests": [
+          {
+            "expect": {
+              "built.people_fed": {
+                "tol": 0.001,
+                "unit": "one",
+                "value": 20.8929
+              }
+            },
+            "inputs": {
+              "area": {
+                "unit": "m2",
+                "value": 10000.0
+              },
+              "eaten": {
+                "unit": "one",
+                "value": 0.3
+              },
+              "food_energy": {
+                "unit": "j_kg",
+                "value": 39000000.0
+              },
+              "growth": {
+                "unit": "kg_m2_sec",
+                "value": 2.5e-8
+              },
+              "need": {
+                "unit": "w",
+                "value": 140
+              }
+            },
+            "name": "a hectare of good wheat land"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.growth",
+            "to": "fed.growth"
+          },
+          {
+            "from": "in.area",
+            "to": "fed.area"
+          },
+          {
+            "from": "in.eaten",
+            "to": "fed.eaten"
+          },
+          {
+            "from": "in.food_energy",
+            "to": "fed.food_energy"
+          },
+          {
+            "from": "in.need",
+            "to": "fed.need"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
         "hook": "built.globe",
         "id": "sse.base.built-globe",
         "inputs": [
@@ -1013,6 +1112,207 @@
           {
             "from": "in.radius",
             "to": "esc.radius"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
+        "hook": "built.ground",
+        "id": "sse.base.built-ground",
+        "inputs": [
+          {
+            "kind": "built.mean_light",
+            "name": "light"
+          },
+          {
+            "kind": "planet.bond_albedo",
+            "name": "sends_back"
+          },
+          {
+            "kind": "built.heat_below",
+            "name": "from_below"
+          },
+          {
+            "kind": "built.heat_sky",
+            "name": "from_sky"
+          },
+          {
+            "kind": "built.air_holds",
+            "name": "air_holds"
+          },
+          {
+            "kind": "station.gravity",
+            "name": "gravity"
+          },
+          {
+            "kind": "atmosphere.mean_molecular_mass",
+            "name": "mean_mass"
+          },
+          {
+            "kind": "built.air_height",
+            "name": "height"
+          },
+          {
+            "kind": "built.lapse_share",
+            "name": "wet_share"
+          },
+          {
+            "kind": "climate.air_heat_capacity",
+            "name": "air_heat"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.built.floor_warmth",
+            "id": "warm"
+          },
+          {
+            "atom": "sse.air.scale_height",
+            "id": "thins"
+          },
+          {
+            "atom": "sse.built.air_at_height",
+            "id": "up"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "up.there",
+            "kind": "built.temperature_up"
+          },
+          {
+            "from": "up.air_left",
+            "kind": "built.air_left"
+          },
+          {
+            "from": "thins.h",
+            "kind": "atmosphere.scale_height"
+          }
+        ],
+        "starts": [
+          "built.worked"
+        ],
+        "tests": [
+          {
+            "expect": {
+              "atmosphere.scale_height": {
+                "tol": 0.1,
+                "unit": "m",
+                "value": 8656.25
+              },
+              "built.air_left": {
+                "tol": 1e-9,
+                "unit": "one",
+                "value": 1
+              },
+              "built.temperature_up": {
+                "tol": 0.001,
+                "unit": "k",
+                "value": 295.7414
+              }
+            },
+            "inputs": {
+              "air_heat": {
+                "unit": "j_kg_k",
+                "value": 1005
+              },
+              "air_holds": {
+                "unit": "one",
+                "value": 0.78
+              },
+              "from_below": {
+                "unit": "w_m2",
+                "value": 0
+              },
+              "from_sky": {
+                "unit": "w_m2",
+                "value": 0
+              },
+              "gravity": {
+                "unit": "m_s2",
+                "value": 9.80665
+              },
+              "height": {
+                "unit": "m",
+                "value": 0
+              },
+              "light": {
+                "unit": "w_m2",
+                "value": 378
+              },
+              "mean_mass": {
+                "unit": "kg",
+                "value": 4.81e-26
+              },
+              "sends_back": {
+                "unit": "one",
+                "value": 0.3
+              },
+              "wet_share": {
+                "unit": "one",
+                "value": 0.66
+              }
+            },
+            "name": "a ring's floor under air like the Earth's"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.light",
+            "to": "warm.mean_light"
+          },
+          {
+            "from": "in.sends_back",
+            "to": "warm.sends_back"
+          },
+          {
+            "from": "in.from_below",
+            "to": "warm.from_below"
+          },
+          {
+            "from": "in.from_sky",
+            "to": "warm.from_sky"
+          },
+          {
+            "from": "in.air_holds",
+            "to": "warm.air_holds"
+          },
+          {
+            "from": "warm.temperature",
+            "to": "thins.temperature"
+          },
+          {
+            "from": "in.mean_mass",
+            "to": "thins.mean_mass"
+          },
+          {
+            "from": "in.gravity",
+            "to": "thins.gravity"
+          },
+          {
+            "from": "warm.temperature",
+            "to": "up.temperature"
+          },
+          {
+            "from": "in.wet_share",
+            "to": "up.wet_share"
+          },
+          {
+            "from": "in.gravity",
+            "to": "up.gravity"
+          },
+          {
+            "from": "in.height",
+            "to": "up.height"
+          },
+          {
+            "from": "in.air_heat",
+            "to": "up.air_heat"
+          },
+          {
+            "from": "thins.h",
+            "to": "up.scale_height"
           }
         ]
       },
@@ -1487,6 +1787,109 @@
           {
             "from": "in.share",
             "to": "kept.share"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
+        "hook": "built.strip",
+        "id": "sse.base.built-strip",
+        "inputs": [
+          {
+            "kind": "built.distance",
+            "name": "distance"
+          },
+          {
+            "kind": "body.mass",
+            "name": "mass"
+          },
+          {
+            "kind": "station.gravity",
+            "name": "gravity"
+          },
+          {
+            "kind": "built.air_height",
+            "name": "height"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.built.ring_pull",
+            "id": "pull"
+          },
+          {
+            "atom": "sse.built.side_reach",
+            "id": "side"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "side.half_width",
+            "kind": "built.half_width"
+          }
+        ],
+        "starts": [
+          "built.worked"
+        ],
+        "tests": [
+          {
+            "expect": {
+              "built.half_width": {
+                "tol": 2000,
+                "unit": "m",
+                "value": 50117118
+              }
+            },
+            "inputs": {
+              "distance": {
+                "unit": "m",
+                "value": 149597870700.0
+              },
+              "gravity": {
+                "unit": "m_s2",
+                "value": 9.80665
+              },
+              "height": {
+                "unit": "m",
+                "value": 8400
+              },
+              "mass": {
+                "unit": "kg",
+                "value": 1.98841e+30
+              }
+            },
+            "name": "a sphere as big as the Earth's orbit, turning for one g"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.gravity",
+            "to": "pull.gravity"
+          },
+          {
+            "from": "in.mass",
+            "to": "pull.mass"
+          },
+          {
+            "from": "in.distance",
+            "to": "pull.distance"
+          },
+          {
+            "from": "in.distance",
+            "to": "side.distance"
+          },
+          {
+            "from": "pull.outward",
+            "to": "side.outward"
+          },
+          {
+            "from": "in.gravity",
+            "to": "side.gravity"
+          },
+          {
+            "from": "in.height",
+            "to": "side.height"
           }
         ]
       },
@@ -12744,6 +13147,854 @@
               "North, G. R., Mengel, J. G. and Short, D. A. 1983, Journal of Geophysical Research 88, 6576: sea ice, like land, stores little heat through the year against open water. doi:10.1029/JC088iC11p06576"
             ],
             "shown": "C = (1 − i) C_sea + i C_land",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "Dl": 0.0034,
+                  "Ds": 0.0012,
+                  "U": 6.0,
+                  "f": 0.3,
+                  "l": 4.058783150336422,
+                  "s": 6.831950078427248
+                }
+              ],
+              "explain": {
+                "curious": "The same push that gives a breeze over fields gives a wind over open water, because water is smoother.",
+                "science": "Land and sea in one belt lie under the same push from the pressure pattern, and near the ground drag balances it: ρ C_D U² is the same on both. So the winds stand as the inverse roots of their drags. The belt's wind is given for ground like the whole world's, a share f of it land; a belt with more sea than that is windier, as the southern oceans are."
+              },
+              "formula": "r = sqrt(Dl / Ds)\nl = U / (f + (1 - f) * r)\ns = r * l",
+              "inputs": {
+                "Dl": {
+                  "kind": "ocean.drag_coefficient",
+                  "name": "the land's drag coefficient",
+                  "unit": "1"
+                },
+                "Ds": {
+                  "kind": "ocean.drag_coefficient",
+                  "name": "the sea's drag coefficient",
+                  "unit": "1"
+                },
+                "U": {
+                  "kind": "climate.band_wind",
+                  "name": "mean wind speed the belt would have over ground like the whole world's",
+                  "unit": "m s-1"
+                },
+                "f": {
+                  "kind": "climate.world_land_share",
+                  "name": "land's share of the whole world",
+                  "unit": "1"
+                }
+              },
+              "name": "How much faster the wind blows over the sea than over land",
+              "outputs": {
+                "l": {
+                  "kind": "surface.mean_wind_speed",
+                  "name": "mean wind speed over the belt's land",
+                  "unit": "m s-1"
+                },
+                "s": {
+                  "kind": "ocean.wind_speed",
+                  "name": "mean wind speed over its sea",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1029/2004JD005462",
+                "text": "Archer, C. L. and Jacobson, M. Z. 2005, Journal of Geophysical Research 110, D12110",
+                "where": "measured winds at 10 m over sea and land, which the balance is held against"
+              }
+            },
+            "id": "sse.climate.wind_by_ground",
+            "inputs": [
+              {
+                "letter": "U",
+                "port": "wind_speed"
+              },
+              {
+                "letter": "f",
+                "port": "land_share"
+              },
+              {
+                "letter": "Dl",
+                "port": "land_drag"
+              },
+              {
+                "letter": "Ds",
+                "port": "sea_drag"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "l",
+                "port": "land_wind"
+              },
+              {
+                "letter": "s",
+                "port": "sea_wind"
+              }
+            ],
+            "positive": [
+              {
+                "port": "land_drag",
+                "says": "the land's drag"
+              },
+              {
+                "port": "sea_drag",
+                "says": "the sea's drag"
+              }
+            ],
+            "references": [
+              "Archer, C. L. and Jacobson, M. Z. 2005, Journal of Geophysical Research 110, D12110: mean wind at 10 m, 6.6 m/s over the sea and 3.3 m/s over land. doi:10.1029/2004JD005462",
+              "Garratt, J. R. 1992, The Atmospheric Boundary Layer, Cambridge University Press: the drag of the ground on the wind. ISBN 978-0-521-38052-2, https://www.cambridge.org/9780521380522"
+            ],
+            "shown": "C_l U_l² = C_s U_s²,  f U_l + (1 − f) U_s = U",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 0.5,
+                  "G": 12.0,
+                  "Ra": 6000000.0,
+                  "c": 1000.0,
+                  "i": 0.15,
+                  "m": 10000.0,
+                  "s": -25.0,
+                  "v": -2.9166666666666665,
+                  "w": 0.7
+                }
+              ],
+              "explain": {
+                "curious": "Warm air rises near the equator, and the trade winds lean toward it to fill the gap.",
+                "science": "The overturning carries its share of the poleward heat, and each kilogram of air it brings in along the ground takes G of heat away aloft. That gives the mass on the move; spread through the lowest part of the air it is a wind. The layer's share of the mass is Earth's, about the lowest 1.5 km."
+              },
+              "formula": "v = D * Ra * w * s / (G * c * i * m)",
+              "inputs": {
+                "D": {
+                  "kind": "climate.diffusion",
+                  "name": "how readily the world's air spreads heat and water poleward",
+                  "unit": "W m-2 K-1"
+                },
+                "G": {
+                  "kind": "climate.overturning_stability",
+                  "name": "heat the overturning winds carry off for each kilogram of air they bring in, as a warming of that air",
+                  "unit": "K"
+                },
+                "Ra": {
+                  "kind": "ocean.world_radius",
+                  "name": "the world's radius",
+                  "unit": "m"
+                },
+                "c": {
+                  "kind": "climate.air_heat_capacity",
+                  "name": "heat a kilogram of the air holds per kelvin",
+                  "unit": "J kg-1 K-1"
+                },
+                "i": {
+                  "kind": "model.inflow_share",
+                  "name": "share of the air's mass in the layer that flows toward the rising air",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "atmosphere.column_mass",
+                  "name": "air over each square metre",
+                  "unit": "kg m-2"
+                },
+                "s": {
+                  "kind": "climate.moist_heat_slope",
+                  "name": "rise of the air's heat, warmth and water together, per radian northward",
+                  "unit": "K"
+                },
+                "w": {
+                  "kind": "climate.overturning_share",
+                  "name": "share of the heat the overturning winds carry here",
+                  "unit": "1"
+                }
+              },
+              "name": "The wind that feeds the rising air",
+              "outputs": {
+                "v": {
+                  "kind": "climate.overturning_wind",
+                  "name": "wind toward the rising air near the ground, northward positive",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1175/1520-0493(1987)115<0003:MTCBOT>2.0.CO;2",
+                "text": "Neelin, J. D. and Held, I. M. 1987, Monthly Weather Review 115, 3",
+                "where": "the mass the overturning brings in, from the heat it must carry off"
+              }
+            },
+            "id": "sse.climate.overturning_wind",
+            "inputs": [
+              {
+                "letter": "D",
+                "port": "heat_spread"
+              },
+              {
+                "letter": "Ra",
+                "port": "world_radius"
+              },
+              {
+                "letter": "w",
+                "port": "overturning_share"
+              },
+              {
+                "letter": "s",
+                "port": "heat_slope"
+              },
+              {
+                "letter": "G",
+                "port": "overturning_stability"
+              },
+              {
+                "letter": "c",
+                "port": "air_heat_capacity"
+              },
+              {
+                "letter": "m",
+                "port": "air_column"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "v",
+                "port": "overturning_wind"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.15,
+                "description": "share of the air's mass in the layer that flows toward the rising air",
+                "letter": "i",
+                "param": "inflow_share",
+                "range": [
+                  0.02,
+                  0.5
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "overturning_stability",
+                "says": "heat the overturning winds carry off"
+              },
+              {
+                "port": "air_heat_capacity",
+                "says": "the air's heat capacity"
+              },
+              {
+                "port": "air_column",
+                "says": "the air's mass"
+              }
+            ],
+            "references": [
+              "Siler, N., Roe, G. H. and Armour, K. C. 2018, Insights into the zonal-mean response of the hydrologic cycle to global warming from a diffusive energy balance model, J. Climate 31, 7481. doi:10.1175/JCLI-D-18-0081.1",
+              "Neelin, J. D. and Held, I. M. 1987, Modeling tropical convergence based on the moist static energy budget, Monthly Weather Review 115, 3: the heat the overturning winds export for each kilogram of air they bring in. doi:10.1175/1520-0493(1987)115<0003:MTCBOT>2.0.CO;2"
+            ],
+            "shown": "v = D R w (∂h/∂φ) / (G c_p i m)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "R": "sheet/R_gas"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 2450000.0,
+                  "M": 0.018,
+                  "Ma": 0.029,
+                  "T": 300.0,
+                  "b": 471.6911989535481,
+                  "c": 1000.0,
+                  "g": 10.0,
+                  "h": 0.8
+                }
+              ],
+              "explain": {
+                "curious": "The flat bottoms of fair weather clouds mark the height where the sea's vapour first turns to drops. Below them the air is well stirred.",
+                "science": "Rising air cools by g/c_p a metre, and its dew point falls by g (Mₐ/M) T/L as the pressure drops. Cloud starts where the two meet. The layer below is the air that lies on the sea and trades heat and vapour with it."
+              },
+              "formula": "d = -ln(min(h, 1)) * R * T * T / (M * L)\nf = g / c * max(1 - Ma * T * c / (M * L), 1 / 32 ^ 2)\nb = d / f",
+              "inputs": {
+                "L": {
+                  "kind": "climate.latent_heat",
+                  "name": "heat taken to boil a kilogram of the liquid",
+                  "unit": "J kg-1"
+                },
+                "M": {
+                  "kind": "material.molar_mass",
+                  "name": "molar mass of the liquid",
+                  "unit": "kg mol-1"
+                },
+                "Ma": {
+                  "kind": "material.molar_mass",
+                  "name": "mean molar mass of the air",
+                  "unit": "kg mol-1"
+                },
+                "R": {
+                  "kind": "constant.R_gas",
+                  "name": "gas constant",
+                  "unit": "J mol-1 K-1"
+                },
+                "T": {
+                  "kind": "climate.air_temperature",
+                  "name": "temperature of the air",
+                  "unit": "K"
+                },
+                "c": {
+                  "kind": "climate.air_heat_capacity",
+                  "name": "heat a kilogram of the air holds per kelvin",
+                  "unit": "J kg-1 K-1"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "the world's surface gravity",
+                  "unit": "m s-2"
+                },
+                "h": {
+                  "kind": "surface.air_humidity",
+                  "name": "how full of vapour the air over the sea is, 0 to 1",
+                  "unit": "1"
+                }
+              },
+              "name": "How high air must rise off a sea before it makes cloud",
+              "outputs": {
+                "b": {
+                  "kind": "climate.mixed_air_height",
+                  "name": "height at which air lifted off the sea first makes cloud",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9780511780783",
+                "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate",
+                "where": "the dry adiabat against the falling dew point (Clausius and Clapeyron)"
+              }
+            },
+            "id": "sse.climate.cloud_foot",
+            "inputs": [
+              {
+                "letter": "h",
+                "port": "air_humidity"
+              },
+              {
+                "letter": "T",
+                "port": "air_temperature"
+              },
+              {
+                "letter": "L",
+                "port": "latent_heat"
+              },
+              {
+                "letter": "M",
+                "port": "molar_mass"
+              },
+              {
+                "letter": "Ma",
+                "port": "air_molar_mass"
+              },
+              {
+                "letter": "c",
+                "port": "air_heat_capacity"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "b",
+                "port": "cloud_foot"
+              }
+            ],
+            "positive": [
+              {
+                "port": "air_humidity",
+                "says": "humidity"
+              },
+              {
+                "port": "latent_heat",
+                "says": "the heat to boil the liquid"
+              },
+              {
+                "port": "molar_mass",
+                "says": "the liquid's molar mass"
+              },
+              {
+                "port": "air_molar_mass",
+                "says": "the air's molar mass"
+              },
+              {
+                "port": "air_heat_capacity",
+                "says": "the air's heat capacity"
+              },
+              {
+                "port": "gravity",
+                "says": "gravity"
+              },
+              {
+                "port": "air_temperature",
+                "says": "temperature"
+              }
+            ],
+            "references": [
+              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. doi:10.1017/CBO9780511780783"
+            ],
+            "shown": "b = −ln(h) (R/M) T²/L / (g/c_p − g (Mₐ/M) T/L)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "E": 0.008,
+                  "F": 200.0,
+                  "b": 500.0,
+                  "c": 1000.0,
+                  "d": 1.25,
+                  "m": 10000.0
+                }
+              ],
+              "explain": {
+                "curious": "The sea keeps the air above it warm, so the air is always a little colder than the water. In a calm the gap grows.",
+                "science": "The stirred layer over the sea loses heat to space as its share ρb/m of all the air's mass, and the sea makes it good at ρ c_p E per kelvin; the density cancels. On Earth it is about 1 K, as measured. The colder air holds less vapour, so it takes more from the sea."
+              },
+              "formula": "d = F * b / (m * c * E)",
+              "inputs": {
+                "E": {
+                  "kind": "ocean.exchange_speed",
+                  "name": "how fast the sea and the air trade heat and vapour",
+                  "unit": "m s-1"
+                },
+                "F": {
+                  "kind": "climate.heat_to_space",
+                  "name": "heat the world sends to space",
+                  "unit": "W m-2"
+                },
+                "b": {
+                  "kind": "climate.mixed_air_height",
+                  "name": "depth of the stirred air lying on the sea",
+                  "unit": "m"
+                },
+                "c": {
+                  "kind": "climate.air_heat_capacity",
+                  "name": "heat a kilogram of the air holds per kelvin",
+                  "unit": "J kg-1 K-1"
+                },
+                "m": {
+                  "kind": "atmosphere.column_mass",
+                  "name": "air over each square metre",
+                  "unit": "kg m-2"
+                }
+              },
+              "name": "How much colder the air is than the sea it lies on",
+              "outputs": {
+                "d": {
+                  "kind": "climate.sea_air_gap",
+                  "name": "how much colder the air is than the sea under it",
+                  "unit": "K"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9780511780783",
+                "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate",
+                "where": "the balance of an air layer that cools to space and is warmed from below"
+              }
+            },
+            "id": "sse.climate.sea_air_gap",
+            "inputs": [
+              {
+                "letter": "F",
+                "port": "heat_to_space"
+              },
+              {
+                "letter": "b",
+                "port": "cloud_foot"
+              },
+              {
+                "letter": "m",
+                "port": "air_column"
+              },
+              {
+                "letter": "c",
+                "port": "air_heat_capacity"
+              },
+              {
+                "letter": "E",
+                "port": "exchange_speed"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "d",
+                "port": "air_colder"
+              }
+            ],
+            "positive": [
+              {
+                "port": "air_column",
+                "says": "the air's mass"
+              },
+              {
+                "port": "air_heat_capacity",
+                "says": "the air's heat capacity"
+              },
+              {
+                "port": "exchange_speed",
+                "says": "the exchange speed"
+              }
+            ],
+            "references": [
+              "Fairall, C. W. et al. 1996, Journal of Geophysical Research 101, 3747: bulk parameterization of air-sea fluxes. doi:10.1029/95JC03205",
+              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. doi:10.1017/CBO9780511780783"
+            ],
+            "shown": "d = F b / (m c_p E)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "B": 1.0,
+                  "F": 200.0,
+                  "L": 2450000.0,
+                  "M": 0.018,
+                  "Ma": 0.029,
+                  "T": 300.0,
+                  "b": 500.0,
+                  "c": 1000.0,
+                  "e": 0.00004,
+                  "g": 10.0,
+                  "h": 12000.0,
+                  "m": 10000.0,
+                  "p": 0.00005,
+                  "r": 1.2,
+                  "u": 3.503451297685677,
+                  "y": 1.0
+                },
+                {
+                  "B": 1.0,
+                  "F": 200.0,
+                  "L": 2450000.0,
+                  "M": 0.018,
+                  "Ma": 0.0023,
+                  "T": 300.0,
+                  "b": 500.0,
+                  "c": 14000.0,
+                  "e": 0.00004,
+                  "g": 10.0,
+                  "h": 12000.0,
+                  "m": 10000.0,
+                  "p": 0.0,
+                  "r": 0.1,
+                  "u": 0.0,
+                  "y": 1.0
+                }
+              ],
+              "explain": {
+                "curious": "Even with no wind about, a warm sea stirs its own. Air lifts off it, and under rain clouds cold air comes down and spreads out in gusts.",
+                "science": "Deardorff's convective speed (g/T · buoyancy · depth)^⅓ twice over: the shallow stirring under the cloud's foot, by the sea's warmth and by its vapour where that is lighter than the air, and the deep stirring of rain clouds by the heat of the rain. A belt's mean wind holds no tropical weather of its own, so the whole of that speed counts: the equator's sea wind comes to about 5.6 m/s, close to the measured (ERA5, 2001 to 2010: 5.2 to 5.5). The gusts inside one 100 km square alone are about 0.4 of it (Redelsperger et al. 2000)."
+              },
+              "formula": "q = F * b / (m * c) + T * (Ma / M - 1) * e / r\nw = cbrt(g / T * max(q, 0) * b)\nW = cbrt(g / T * L * max(p, 0) / (r * c) * h)\nu = sqrt((B * w) * (B * w) + (y * W) * (y * W))",
+              "inputs": {
+                "B": {
+                  "kind": "surface.free_convection_beta",
+                  "name": "Beljaars's factor on the stirring of rising air",
+                  "unit": "1"
+                },
+                "F": {
+                  "kind": "climate.heat_to_space",
+                  "name": "heat the world sends to space",
+                  "unit": "W m-2"
+                },
+                "L": {
+                  "kind": "climate.latent_heat",
+                  "name": "heat taken to boil a kilogram of the liquid",
+                  "unit": "J kg-1"
+                },
+                "M": {
+                  "kind": "material.molar_mass",
+                  "name": "molar mass of the liquid",
+                  "unit": "kg mol-1"
+                },
+                "Ma": {
+                  "kind": "material.molar_mass",
+                  "name": "mean molar mass of the air",
+                  "unit": "kg mol-1"
+                },
+                "T": {
+                  "kind": "climate.air_temperature",
+                  "name": "temperature of the air",
+                  "unit": "K"
+                },
+                "b": {
+                  "kind": "climate.mixed_air_height",
+                  "name": "depth of the stirred air lying on the sea",
+                  "unit": "m"
+                },
+                "c": {
+                  "kind": "climate.air_heat_capacity",
+                  "name": "heat a kilogram of the air holds per kelvin",
+                  "unit": "J kg-1 K-1"
+                },
+                "e": {
+                  "kind": "climate.evaporation",
+                  "name": "vapour leaving the sea",
+                  "unit": "kg m-2 s-1"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "the world's surface gravity",
+                  "unit": "m s-2"
+                },
+                "h": {
+                  "kind": "air.thermal_depth",
+                  "name": "how high rain clouds reach",
+                  "unit": "m"
+                },
+                "m": {
+                  "kind": "atmosphere.column_mass",
+                  "name": "air over each square metre",
+                  "unit": "kg m-2"
+                },
+                "p": {
+                  "kind": "climate.rain",
+                  "name": "rain falling here",
+                  "unit": "kg m-2 s-1"
+                },
+                "r": {
+                  "kind": "ocean.air_density",
+                  "name": "density of the air over the sea",
+                  "unit": "kg m-3"
+                },
+                "y": {
+                  "kind": "model.rain_stir",
+                  "name": "wind near the sea that rain clouds raise, gusts and the weather they gather into, over the speed their heat gives the air",
+                  "unit": "1"
+                }
+              },
+              "name": "The gusts rising air makes in a calm",
+              "outputs": {
+                "u": {
+                  "kind": "climate.rising_air_wind",
+                  "name": "wind near the sea that rising air makes by itself",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1002/qj.49712152203",
+                "text": "Beljaars, A. C. M. 1995, Quarterly Journal of the Royal Meteorological Society 121, 255",
+                "where": "the convective velocity added to the wind; the same scale with the rain's heat and the clouds' depth gives the wind rain clouds raise"
+              }
+            },
+            "id": "sse.climate.rising_air_wind",
+            "inputs": [
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "T",
+                "port": "air_temperature"
+              },
+              {
+                "letter": "r",
+                "port": "air_density"
+              },
+              {
+                "letter": "c",
+                "port": "air_heat_capacity"
+              },
+              {
+                "letter": "L",
+                "port": "latent_heat"
+              },
+              {
+                "letter": "F",
+                "port": "heat_to_space"
+              },
+              {
+                "letter": "m",
+                "port": "air_column"
+              },
+              {
+                "letter": "b",
+                "port": "cloud_foot"
+              },
+              {
+                "letter": "e",
+                "port": "evaporation"
+              },
+              {
+                "letter": "M",
+                "port": "molar_mass"
+              },
+              {
+                "letter": "Ma",
+                "port": "air_molar_mass"
+              },
+              {
+                "letter": "p",
+                "port": "rain"
+              },
+              {
+                "letter": "h",
+                "port": "thermal_depth"
+              },
+              {
+                "letter": "B",
+                "port": "free_convection"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "u",
+                "port": "rising_air_wind"
+              }
+            ],
+            "params": [
+              {
+                "default": 1.0,
+                "description": "wind near the sea that rain clouds raise, gusts and the weather they gather into, over the speed their heat gives the air",
+                "letter": "y",
+                "param": "rain_stir",
+                "range": [
+                  0.0,
+                  2.0
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "air_temperature",
+                "says": "temperature"
+              },
+              {
+                "port": "air_density",
+                "says": "the air's density"
+              },
+              {
+                "port": "air_heat_capacity",
+                "says": "the air's heat capacity"
+              },
+              {
+                "port": "air_column",
+                "says": "the air's mass"
+              }
+            ],
+            "references": [
+              "Beljaars, A. C. M. 1995, Quarterly Journal of the Royal Meteorological Society 121, 255: the parametrization of surface fluxes in large-scale models under free convection. doi:10.1002/qj.49712152203",
+              "Deardorff, J. W. 1970, Journal of the Atmospheric Sciences 27, 1211: convective velocity and temperature scales. doi:10.1175/1520-0469(1970)027<1211:CVATSF>2.0.CO;2",
+              "Redelsperger, J.-L., Guichard, F. and Mondon, S. 2000, Journal of Climate 13, 402: a parameterization of mesoscale enhancement of surface fluxes for large-scale models; gusts under rain clouds against the rain. doi:10.1175/1520-0442(2000)013<0402:APOMEO>2.0.CO;2",
+              "Hersbach, H. et al. 2020, Quarterly Journal of the Royal Meteorological Society 146, 1999: the ERA5 global reanalysis; measured winds over the sea. doi:10.1002/qj.3803"
+            ],
+            "shown": "u² = (β ∛(g/T (F b/(m c_p) + T (Mₐ/M − 1) e/ρ) b))² + (∛(g/T L p/(ρ c_p) h))²",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "E": 0.008,
+                  "e": 0.000036479999999999976,
+                  "h": 0.8,
+                  "qa": 0.014,
+                  "qs": 0.015,
+                  "r": 1.2
+                }
+              ],
+              "explain": {
+                "curious": "A sea gives up its water fastest when it is warm and the wind is strong and dry.",
+                "science": "The bulk law: density, exchange speed, and the gap between the air right at the water, which is full, and the air above it. Any liquid under any air. Rain over the whole world must equal it."
+              },
+              "formula": "e = r * E * max(qs - h * qa, 0)",
+              "inputs": {
+                "E": {
+                  "kind": "ocean.exchange_speed",
+                  "name": "how fast the sea and the air trade heat and vapour",
+                  "unit": "m s-1"
+                },
+                "h": {
+                  "kind": "surface.air_humidity",
+                  "name": "how full it is, 0 to 1",
+                  "unit": "1"
+                },
+                "qa": {
+                  "kind": "climate.vapour_share",
+                  "name": "vapour it would hold if full, at the air's warmth",
+                  "unit": "1"
+                },
+                "qs": {
+                  "kind": "climate.vapour_share",
+                  "name": "vapour the air would hold if full, at the sea's own warmth",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "ocean.air_density",
+                  "name": "density of the air over the sea",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "How fast a sea evaporates",
+              "outputs": {
+                "e": {
+                  "kind": "climate.evaporation",
+                  "name": "vapour leaving the sea",
+                  "unit": "kg m-2 s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1029/95JC03205",
+                "text": "Fairall, C. W. et al. 1996, Journal of Geophysical Research 101, 3747",
+                "where": "the bulk formula for vapour leaving the sea"
+              }
+            },
+            "id": "sse.climate.evaporation",
+            "inputs": [
+              {
+                "letter": "r",
+                "port": "air_density"
+              },
+              {
+                "letter": "E",
+                "port": "exchange_speed"
+              },
+              {
+                "letter": "qs",
+                "port": "full_at_sea"
+              },
+              {
+                "letter": "qa",
+                "port": "full_in_air"
+              },
+              {
+                "letter": "h",
+                "port": "air_humidity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "e",
+                "port": "evaporation"
+              }
+            ],
+            "references": [
+              "Fairall, C. W. et al. 1996, Journal of Geophysical Research 101, 3747: bulk parameterization of air-sea fluxes. doi:10.1029/95JC03205"
+            ],
+            "shown": "e = ρ E (q_s − h q_a)",
             "version": "1.0.0"
           }
         ],
@@ -25436,6 +26687,197 @@
               "Krupitsky, A., Kamenkovich, V. M., Naik, N. and Cane, M. A. 1996, Journal of Physical Oceanography 26, 1803: a linear equivalent barotropic model of the Antarctic Circumpolar Current with realistic coastlines and bottom topography. doi:10.1175/1520-0485(1996)026<1803:ALEBMO>2.0.CO;2"
             ],
             "shown": "f / F(z) stays the same along the current, F = ∫ u dz / u_surface",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "C": 0.0012,
+                  "D": 0.001409820612198937,
+                  "E": 0.009754894966842433,
+                  "U": 8.0,
+                  "a": 0.011,
+                  "g": 3.7,
+                  "k": 0.4,
+                  "m": 0.11,
+                  "n": 0.00002,
+                  "q": 0.62,
+                  "z": 10.0
+                },
+                {
+                  "C": 0.0012,
+                  "D": 0.000890252368788331,
+                  "E": 0.0005037021084041155,
+                  "U": 0.5,
+                  "a": 0.011,
+                  "g": 1.4,
+                  "k": 0.4,
+                  "m": 0.11,
+                  "n": 2e-6,
+                  "q": 0.62,
+                  "z": 10.0
+                }
+              ],
+              "explain": {
+                "curious": "Twice the wind dries the washing about twice as fast. A sea is no different, and its waves add only a little.",
+                "science": "One step to the fixed point of a log wind profile over a sea. The wind feels waves (Charnock) and, in light winds, the smooth skin of the water; vapour must cross that skin by the air's own viscosity whatever the waves do, so C_E stays near 1.1e-3 on Earth while C_D grows with the wind. The viscosity, density and gravity are the world's own."
+              },
+              "formula": "s = sqrt(C) * U\nz0 = m * n / s + a * s * s / g\nzq = q * n / s\nl = max(ln(z / z0), 1)\nv = max(ln(z / zq), 1)\nD = (k / l) * (k / l)\nE = k * k * U / (l * v)",
+              "inputs": {
+                "C": {
+                  "kind": "ocean.drag_coefficient",
+                  "name": "the sea's drag coefficient so far",
+                  "unit": "1"
+                },
+                "U": {
+                  "kind": "ocean.wind_speed",
+                  "name": "mean wind speed over the sea, gusts counted",
+                  "unit": "m s-1"
+                },
+                "a": {
+                  "kind": "ocean.charnock",
+                  "name": "Charnock's constant, alpha",
+                  "unit": "1"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "the world's surface gravity",
+                  "unit": "m s-2"
+                },
+                "k": {
+                  "kind": "ocean.karman",
+                  "name": "von Kármán's constant",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "model.smooth_water_roughness",
+                  "name": "roughness of smooth water, in lengths of the air's stickiness over its friction speed",
+                  "unit": "1"
+                },
+                "n": {
+                  "kind": "ocean.air_stickiness",
+                  "name": "viscosity of the air over its density",
+                  "unit": "m2 s-1"
+                },
+                "q": {
+                  "kind": "model.vapour_roughness",
+                  "name": "the same for the vapour leaving it",
+                  "unit": "1"
+                },
+                "z": {
+                  "kind": "ocean.wind_height",
+                  "name": "height the wind is given at",
+                  "unit": "m"
+                }
+              },
+              "name": "How fast the wind takes heat and vapour off a sea",
+              "outputs": {
+                "D": {
+                  "kind": "ocean.drag_coefficient",
+                  "name": "the sea's drag coefficient at that height",
+                  "unit": "1"
+                },
+                "E": {
+                  "kind": "ocean.exchange_speed",
+                  "name": "how fast the sea and the air trade heat and vapour",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1002/qj.49712152203",
+                "text": "Beljaars, A. C. M. 1995, Quarterly Journal of the Royal Meteorological Society 121, 255",
+                "where": "roughness lengths over the sea for the wind and for vapour, as the ECMWF weather model writes them (IFS documentation, part IV, chapter 3)"
+              }
+            },
+            "id": "sse.ocean.sea_grip",
+            "inputs": [
+              {
+                "letter": "U",
+                "port": "wind_speed"
+              },
+              {
+                "letter": "C",
+                "port": "drag_coefficient"
+              },
+              {
+                "letter": "n",
+                "port": "air_viscosity"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "a",
+                "port": "charnock"
+              },
+              {
+                "letter": "k",
+                "port": "karman"
+              },
+              {
+                "letter": "z",
+                "port": "height"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "D",
+                "port": "drag_coefficient"
+              },
+              {
+                "letter": "E",
+                "port": "exchange_speed"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.11,
+                "description": "roughness of smooth water, in lengths of the air's stickiness over its friction speed",
+                "letter": "m",
+                "param": "smooth_water",
+                "range": [
+                  0.01,
+                  1.0
+                ]
+              },
+              {
+                "default": 0.62,
+                "description": "the same for the vapour leaving it",
+                "letter": "q",
+                "param": "vapour_skin",
+                "range": [
+                  0.01,
+                  5.0
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "wind_speed",
+                "says": "wind speed"
+              },
+              {
+                "port": "drag_coefficient",
+                "says": "drag coefficient"
+              },
+              {
+                "port": "air_viscosity",
+                "says": "the air's stickiness"
+              },
+              {
+                "port": "gravity",
+                "says": "gravity"
+              }
+            ],
+            "references": [
+              "Beljaars, A. C. M. 1995, Quarterly Journal of the Royal Meteorological Society 121, 255: the parametrization of surface fluxes in large-scale models under free convection. doi:10.1002/qj.49712152203",
+              "Charnock, H. 1955, Quarterly Journal of the Royal Meteorological Society 81, 639: wind stress on a water surface. doi:10.1002/qj.49708135027",
+              "Fairall, C. W. et al. 1996, Journal of Geophysical Research 101, 3747: bulk parameterization of air-sea fluxes. doi:10.1029/95JC03205"
+            ],
+            "shown": "u* = √C_D U, z₀ = 0.11 ν/u* + α u*²/g, z_q = 0.62 ν/u*, C_D = (κ / ln(z/z₀))², E = κ² U / (ln(z/z₀) ln(z/z_q))",
             "version": "1.0.0"
           }
         ],
@@ -108726,6 +110168,485 @@
             ],
             "shown": "u = 2π r / T,  f = G M / r² − (2π/T)² r,  x³ = 2 G M (T / 2π)²",
             "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "s": "constants/sigma_SB"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 0.3,
+                  "F": 0.0,
+                  "S": 378.0,
+                  "T": 295.74136092543,
+                  "U": 0.0,
+                  "e": 0.78,
+                  "tolerance": 1e-9
+                },
+                {
+                  "A": 0.3,
+                  "F": 339.0,
+                  "S": 340.0,
+                  "T": 336.74670951548507,
+                  "U": 0.0,
+                  "e": 0.78,
+                  "tolerance": 1e-9
+                },
+                {
+                  "A": 0.3,
+                  "F": 0.0,
+                  "S": 250.0,
+                  "T": 242.16184605360868,
+                  "U": 20.0,
+                  "e": 0.0,
+                  "tolerance": 1e-9
+                },
+                {
+                  "A": 0.3,
+                  "F": 0.0,
+                  "S": 0.0,
+                  "T": 0.0,
+                  "U": 0.0,
+                  "e": 0.5,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "A ring's floor faces its star squarely and lets its heat go the same way, so it needs less light than a planet does. Inside a closed shell the ground is also warmed by the glow of all the rest of the shell, so the shell has to be much bigger before anyone could live there.",
+                "science": "One layer of air, clear to the light and taking up a share e of the heat, both from the ground and from above. The ground gains S(1 - A) + U + (1 - e)F + e s Ta^4 and loses s T^4; the layer gains e(F + s T^4) and loses 2 e s Ta^4. Removing Ta gives the line above. Heat moved sideways, and heat lost by evaporation, are left out."
+              },
+              "formula": "a = min(max(A, 0), 1)\nb = min(max(e, 0), 1)\nT = (((max(S, 0) * (1 - a) + max(U, 0)) / (1 - b / 2) + max(F, 0)) / s)^(1/4)",
+              "inputs": {
+                "A": {
+                  "kind": "planet.bond_albedo",
+                  "name": "share of the light sent back",
+                  "unit": "1"
+                },
+                "F": {
+                  "kind": "built.heat_sky",
+                  "name": "heat the rest of the structure shines down on it",
+                  "unit": "W m-2"
+                },
+                "S": {
+                  "kind": "built.mean_light",
+                  "name": "light on the ground, night and day together",
+                  "unit": "W m-2"
+                },
+                "U": {
+                  "kind": "built.heat_below",
+                  "name": "heat that comes up through the ground",
+                  "unit": "W m-2"
+                },
+                "e": {
+                  "kind": "built.air_holds",
+                  "name": "share of the ground's own heat its air takes up",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "constant.sigma_SB",
+                  "name": "Stefan-Boltzmann constant",
+                  "unit": "W m-2 K-4"
+                }
+              },
+              "name": "How warm designed ground is under its own air",
+              "outputs": {
+                "T": {
+                  "kind": "built.temperature",
+                  "name": "temperature of the ground",
+                  "unit": "K"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9780511780783",
+                "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+                "where": "chapter 3: a surface under one layer of air that lets the light in and takes up a share of the heat going out"
+              }
+            },
+            "id": "sse.built.floor_warmth",
+            "inputs": [
+              {
+                "letter": "S",
+                "port": "mean_light"
+              },
+              {
+                "letter": "A",
+                "port": "sends_back"
+              },
+              {
+                "letter": "U",
+                "port": "from_below"
+              },
+              {
+                "letter": "F",
+                "port": "from_sky"
+              },
+              {
+                "letter": "e",
+                "port": "air_holds"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "T",
+                "port": "temperature"
+              }
+            ],
+            "references": [
+              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. chapter 3: one-layer greenhouse, energy balance of a surface under a partly opaque layer. https://doi.org/10.1017/CBO9780511780783"
+            ],
+            "shown": "σ T⁴ = (S (1 − A) + U) / (1 − e/2) + F",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "R": 150000000000.0,
+                  "a": 9.51,
+                  "g": 9.5,
+                  "h": 8400.0,
+                  "tolerance": 1e-9,
+                  "y": 50173202.52496308
+                },
+                {
+                  "R": 299000000000.0,
+                  "a": 12.01,
+                  "g": 12.0,
+                  "h": 5800.0,
+                  "tolerance": 1e-9,
+                  "y": 58868600.44243404
+                },
+                {
+                  "R": 1000000.0,
+                  "a": 9.8,
+                  "g": 9.8,
+                  "h": 1000000000.0,
+                  "tolerance": 1e-9,
+                  "y": 1570796.3267948965
+                },
+                {
+                  "R": 150000000000.0,
+                  "a": 0.0,
+                  "g": 0.0,
+                  "h": 8000.0,
+                  "tolerance": 1e-9,
+                  "y": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "Spin a sphere and everything runs down to its equator: air, water and people. The sides are so nearly level at first that the air spreads tens of thousands of kilometres up each one, which is still a thread on a sphere that size.",
+                "science": "In the turning frame the potential on the sphere falls by a R sin^2(x) / 2 from the equator to latitude x, a being the outward push at the equator. The star's pull is the same all over the sphere and does no work along it. Set equal to g h, the work of climbing a height h over the equator."
+              },
+              "formula": "q = if R <= 0 or a <= 0 then 0 else min(sqrt(2 * max(h, 0) * max(g, 0) / (a * R)), 1)\ny = max(R, 0) * asin(q)",
+              "inputs": {
+                "R": {
+                  "kind": "built.distance",
+                  "name": "the sphere's radius",
+                  "unit": "m"
+                },
+                "a": {
+                  "kind": "built.outward",
+                  "name": "outward push of its spin at its equator",
+                  "unit": "m s-2"
+                },
+                "g": {
+                  "kind": "station.gravity",
+                  "name": "weight on its floor there",
+                  "unit": "m s-2"
+                },
+                "h": {
+                  "kind": "built.air_height",
+                  "name": "height of air to climb through",
+                  "unit": "m"
+                }
+              },
+              "name": "How far up its sides a spun sphere's air reaches",
+              "outputs": {
+                "y": {
+                  "kind": "built.half_width",
+                  "name": "distance along its side, from the equator, to that height",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapters 4 and 8",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+                "where": "chapters 4 and 8: potential energy in a turning frame"
+              }
+            },
+            "id": "sse.built.side_reach",
+            "inputs": [
+              {
+                "letter": "R",
+                "port": "distance"
+              },
+              {
+                "letter": "a",
+                "port": "outward"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "h",
+                "port": "height"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "y",
+                "port": "half_width"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapters 4 and 8: uniform circular motion and potential energy. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+            ],
+            "shown": "y = R asin √(2 g h / (a R))",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "H": 8500.0,
+                  "T": 290.0,
+                  "Th": 261.5,
+                  "c": 1100.0,
+                  "g": 9.5,
+                  "h": 5000.0,
+                  "k": 0.66,
+                  "q": 0.5553063730019505,
+                  "tolerance": 1e-9
+                },
+                {
+                  "H": 8500.0,
+                  "T": 290.0,
+                  "Th": 290.0,
+                  "c": 1100.0,
+                  "g": 9.5,
+                  "h": 0.0,
+                  "k": 0.66,
+                  "q": 1.0,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "Climb and it gets colder and harder to breathe. Up the side of a spun sphere the walk takes half a year, but the air thins just as it does up a mountain.",
+                "science": "The dry lapse is g / c_p, 9.8 K a kilometre on the Earth; damp air cools at about two thirds of it. Pressure falls as in air at one temperature."
+              },
+              "formula": "L = if c <= 0 then 0 else min(max(k, 0), 1) * max(g, 0) / c\nTh = max(T - L * max(h, 0), 0)\nq = if H <= 0 then 0 else exp(-max(h, 0) / H)",
+              "inputs": {
+                "H": {
+                  "kind": "atmosphere.scale_height",
+                  "name": "height over which the pressure falls to a third",
+                  "unit": "m"
+                },
+                "T": {
+                  "kind": "built.temperature",
+                  "name": "temperature at the bottom",
+                  "unit": "K"
+                },
+                "c": {
+                  "kind": "climate.air_heat_capacity",
+                  "name": "heat to warm a kilogram of the air by a kelvin",
+                  "unit": "J kg-1 K-1"
+                },
+                "g": {
+                  "kind": "station.gravity",
+                  "name": "weight there",
+                  "unit": "m s-2"
+                },
+                "h": {
+                  "kind": "built.air_height",
+                  "name": "how far up",
+                  "unit": "m"
+                },
+                "k": {
+                  "kind": "built.lapse_share",
+                  "name": "how fast it cools with height, over dry air's own rate",
+                  "unit": "1"
+                }
+              },
+              "name": "How cold and thin the air is up a height",
+              "outputs": {
+                "Th": {
+                  "kind": "built.temperature_up",
+                  "name": "temperature up there",
+                  "unit": "K"
+                },
+                "q": {
+                  "kind": "built.air_left",
+                  "name": "pressure there over the pressure at the bottom",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9780511780783",
+                "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+                "where": "chapter 2: hydrostatic balance and the adiabatic lapse rate"
+              }
+            },
+            "id": "sse.built.air_at_height",
+            "inputs": [
+              {
+                "letter": "T",
+                "port": "temperature"
+              },
+              {
+                "letter": "k",
+                "port": "wet_share"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "h",
+                "port": "height"
+              },
+              {
+                "letter": "c",
+                "port": "air_heat"
+              },
+              {
+                "letter": "H",
+                "port": "scale_height"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "Th",
+                "port": "there"
+              },
+              {
+                "letter": "q",
+                "port": "air_left"
+              }
+            ],
+            "references": [
+              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. chapter 2: the dry and moist adiabats, hydrostatic balance. https://doi.org/10.1017/CBO9780511780783"
+            ],
+            "shown": "T_h = T − k g h / c,  s = e^(−h/H)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 10000.0,
+                  "N": 2.5e-8,
+                  "P": 20.89285714285714,
+                  "e": 39000000.0,
+                  "h": 0.3,
+                  "tolerance": 1e-9,
+                  "w": 140.0
+                },
+                {
+                  "A": 4e+20,
+                  "N": 3e-8,
+                  "P": 1.0028571428571428e+18,
+                  "e": 39000000.0,
+                  "h": 0.3,
+                  "tolerance": 1e-9,
+                  "w": 140.0
+                },
+                {
+                  "A": 10000.0,
+                  "N": 0.0,
+                  "P": 0.0,
+                  "e": 39000000.0,
+                  "h": 0.3,
+                  "tolerance": 1e-9,
+                  "w": 140.0
+                }
+              ],
+              "explain": {
+                "curious": "A hectare of good wheat land feeds about twenty people on bread alone. A ringworld has so much of it that the number stops meaning anything.",
+                "science": "Growth is net primary production as carbon. The share eaten takes in roots, straw, losses and feed. Food energy is per kilogram of carbon, about 39 MJ for starch."
+              },
+              "formula": "P = if w <= 0 then 0 else max(N, 0) * max(A, 0) * min(max(h, 0), 1) * max(e, 0) / w",
+              "inputs": {
+                "A": {
+                  "kind": "built.farm_area",
+                  "name": "land farmed",
+                  "unit": "m2"
+                },
+                "N": {
+                  "kind": "built.crop_growth",
+                  "name": "carbon the crop takes up",
+                  "unit": "kg m-2 s-1"
+                },
+                "e": {
+                  "kind": "built.food_energy",
+                  "name": "energy in food for each kilogram of carbon",
+                  "unit": "J kg-1"
+                },
+                "h": {
+                  "kind": "built.crop_eaten",
+                  "name": "share of what grows that is eaten",
+                  "unit": "1"
+                },
+                "w": {
+                  "kind": "built.person_power",
+                  "name": "what one person eats, as steady power",
+                  "unit": "W"
+                }
+              },
+              "name": "How many people farmland feeds",
+              "outputs": {
+                "P": {
+                  "kind": "built.people_fed",
+                  "name": "people fed",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1073/pnas.0704243104",
+                "text": "Haberl, H. et al. 2007, Quantifying and mapping the human appropriation of net primary production in earth's terrestrial ecosystems, PNAS 104, 12942",
+                "where": "growth taken as food; FAO/WHO/UNU 2004 for what a person needs"
+              }
+            },
+            "id": "sse.built.people_fed",
+            "inputs": [
+              {
+                "letter": "N",
+                "port": "growth"
+              },
+              {
+                "letter": "A",
+                "port": "area"
+              },
+              {
+                "letter": "h",
+                "port": "eaten"
+              },
+              {
+                "letter": "e",
+                "port": "food_energy"
+              },
+              {
+                "letter": "w",
+                "port": "need"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "P",
+                "port": "people"
+              }
+            ],
+            "references": [
+              "Haberl, H. et al. 2007, Quantifying and mapping the human appropriation of net primary production in earth's terrestrial ecosystems, PNAS 104, 12942. doi:10.1073/pnas.0704243104",
+              "FAO/WHO/UNU 2004, Human energy requirements, FAO Food and Nutrition Technical Report 1. https://www.fao.org/4/y5686e/y5686e00.htm"
+            ],
+            "shown": "P = N A h e / w",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.built",
@@ -115003,6 +116924,48 @@
         "range": null
       },
       {
+        "description": "height of air climbed through over built ground",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.air_height",
+        "range": null
+      },
+      {
+        "description": "share of the ground's own heat the air over it takes up",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.air_holds",
+        "range": null
+      },
+      {
+        "description": "pressure up a height over the pressure at the bottom",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.air_left",
+        "range": null
+      },
+      {
         "description": "strength over density a hanging cable needs",
         "dim": [
           2,
@@ -115042,6 +117005,34 @@
           0
         ],
         "id": "built.cover",
+        "range": null
+      },
+      {
+        "description": "share of what grows that is eaten",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.crop_eaten",
+        "range": null
+      },
+      {
+        "description": "carbon a crop takes up",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.crop_growth",
         "range": null
       },
       {
@@ -115101,6 +117092,20 @@
         "range": null
       },
       {
+        "description": "land farmed",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.farm_area",
+        "range": null
+      },
+      {
         "description": "pull felt at a level of a structure",
         "dim": [
           1,
@@ -115112,6 +117117,20 @@
           0
         ],
         "id": "built.felt",
+        "range": null
+      },
+      {
+        "description": "energy in food for each kilogram of carbon",
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.food_energy",
         "range": null
       },
       {
@@ -115140,6 +117159,62 @@
           0
         ],
         "id": "built.ground_gravity",
+        "range": null
+      },
+      {
+        "description": "distance along a spun sphere's side from its equator",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.half_width",
+        "range": null
+      },
+      {
+        "description": "heat that comes up through built ground",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.heat_below",
+        "range": null
+      },
+      {
+        "description": "heat the rest of a structure shines down on its ground",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.heat_sky",
+        "range": null
+      },
+      {
+        "description": "how fast air cools with height, over dry air's own rate",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.lapse_share",
         "range": null
       },
       {
@@ -115241,6 +117316,34 @@
         "range": null
       },
       {
+        "description": "people farmland feeds",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.people_fed",
+        "range": null
+      },
+      {
+        "description": "what one person eats, as steady power",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.person_power",
+        "range": null
+      },
+      {
         "description": "power gathered from a star",
         "dim": [
           2,
@@ -115308,6 +117411,20 @@
           0
         ],
         "id": "built.temperature",
+        "range": null
+      },
+      {
+        "description": "temperature up a height over built ground",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "built.temperature_up",
         "range": null
       },
       {
@@ -115647,6 +117764,20 @@
         "range": null
       },
       {
+        "description": "mean wind speed a belt would have near the ground if its ground were like the whole world's (m/s)",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.band_wind",
+        "range": null
+      },
+      {
         "description": "the storms' strength, 0 to 1",
         "dim": [
           0,
@@ -115913,6 +118044,20 @@
         "range": null
       },
       {
+        "description": "liquid leaving a sea as vapour (kg/m²/s)",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.evaporation",
+        "range": null
+      },
+      {
         "description": "how fast it falls with the column",
         "dim": [
           0,
@@ -115952,6 +118097,20 @@
           0
         ],
         "id": "climate.heat_capacity",
+        "range": null
+      },
+      {
+        "description": "heat a world sends to space (W/m²)",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.heat_to_space",
         "range": null
       },
       {
@@ -116123,6 +118282,20 @@
         "range": null
       },
       {
+        "description": "depth of the stirred air lying on a sea, up to the foot of its clouds (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.mixed_air_height",
+        "range": null
+      },
+      {
         "description": "rise of the air's heat, warmth and water together, per radian northward (K)",
         "dim": [
           0,
@@ -116221,6 +118394,20 @@
         "range": null
       },
       {
+        "description": "wind near the ground toward the rising air, northward positive (m/s)",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.overturning_wind",
+        "range": null
+      },
+      {
         "description": "the distance of the jet from the pole (m)",
         "dim": [
           1,
@@ -116263,6 +118450,20 @@
         "range": null
       },
       {
+        "description": "rain and snow falling (kg/m²/s)",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.rain",
+        "range": null
+      },
+      {
         "description": "the diffusion under the reference column and spin (W m-2 K-1)",
         "dim": [
           0,
@@ -116302,6 +118503,34 @@
           0
         ],
         "id": "climate.rhines_ratio",
+        "range": null
+      },
+      {
+        "description": "wind near a sea that rising air makes by itself (m/s)",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.rising_air_wind",
+        "range": null
+      },
+      {
+        "description": "how much colder the air is than the sea under it (K)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "climate.sea_air_gap",
         "range": null
       },
       {
@@ -116694,6 +118923,20 @@
           0
         ],
         "id": "climate.wind_speed",
+        "range": null
+      },
+      {
+        "description": "land's share of a whole world, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.world_land_share",
         "range": null
       },
       {
@@ -128950,6 +131193,20 @@
           0
         ],
         "id": "ocean.air_density",
+        "range": null
+      },
+      {
+        "description": "viscosity of the air over its density (m²/s)",
+        "dim": [
+          2,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ocean.air_stickiness",
         "range": null
       },
       {
@@ -141263,6 +143520,36 @@
         "offset": 0.0,
         "scale": 1.0,
         "symbol": "Hz"
+      },
+      {
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "j_kg_k",
+        "offset": 0.0,
+        "scale": 1.0,
+        "symbol": "J/kg/K"
+      },
+      {
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "kg_m2_sec",
+        "offset": 0.0,
+        "scale": 1.0,
+        "symbol": "kg/m²/s"
       }
     ]
   },

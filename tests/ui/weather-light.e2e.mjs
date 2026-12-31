@@ -1,12 +1,13 @@
 // The weather's own shaders in numbers: what thin cloud does to the sky at its far edge, how much of a lamp comes
 // through a thick deck, that a strike only ever adds light, and how strongly near rain shows. Builds
 // packages/renderer/test/weather-light-page.ts into a scratch folder and runs it on WebGL2 (as enlarge.e2e.mjs).
+// The page may come in more than one file (a part loaded only when wanted), so each is served by its own name.
 import "./chart-first.mjs";
 import { build } from "vite";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { createServer } from "node:http";
 import assert from "node:assert/strict";
 import { chromium } from "./harness.mjs";
@@ -17,7 +18,7 @@ await build({ logLevel: "warn", configFile: false, build: { outDir: dir, emptyOu
 const server = createServer((req, res) => {
   if (req.url === "/") return void res.writeHead(200, { "content-type": "text/html" }).end("<!doctype html><title>weather light</title>");
   try {
-    res.writeHead(200, { "content-type": "text/javascript" }).end(readFileSync(join(dir, "page.js")));
+    res.writeHead(200, { "content-type": "text/javascript" }).end(readFileSync(join(dir, basename(req.url))));
   } catch {
     res.writeHead(404).end();
   }
@@ -29,7 +30,7 @@ try {
   await p.goto(`http://127.0.0.1:${server.address().port}/`);
   const r = await p.evaluate(async () => (await import("/page.js")).run());
   const edge = { darkest: Math.min(...r.edge), brightest: Math.max(...r.edge) };
-  console.log(`  ${r.backend}`, JSON.stringify({ edge, lamp: r.lamp, far: r.far, air: r.air, strike: r.strike, rain: r.rain }));
+  console.log(`  ${r.backend}`, JSON.stringify({ edge, lamp: r.lamp, far: r.far, written: r.written, air: r.air, strike: r.strike, rain: r.rain }));
   const wrong = [];
   const ok = (yes, why) => yes || wrong.push(why);
   ok(edge.darkest > 0.85, "thin cloud at its far edge, before a sky as bright as the day, is about as bright, never a dark line");
@@ -38,8 +39,11 @@ try {
   ok(r.lamp.over < 1e-3, "a lamp under a thick deck is lost from above");
   ok(r.far.below > 0.7, "cloud straight below is white");
   ok(Math.abs(r.far.horizon - 0.4) < 0.1, "by the horizon it goes into the haze of the air before it, no hard white line");
+  ok(r.written === 1, "a surface's colour is written once in its shader, not in each branch of the choice under it (WebGL2 took 32 s to build the land's)");
   ok(r.strike.darkest > 0.995, "a strike not lit yet hides none of the sky");
   ok(r.strike.brightest > 1.0001, "and what is lit shows");
+  ok(r.strike.inCloud < 1e-3, "a strike's shape is lost in thick cloud");
+  ok(r.strike.inRain > 1e-3 && r.strike.inRain < 0.1, "and dimmed, not lost, through 5 km of rain");
   ok(r.air > 0.3 && r.air < 4, "the glowing air round a craft has no spark along its edge");
   ok(r.rain.share > 1e-4, "rain shows");
   ok(r.rain.share < 0.01 && r.rain.widest <= 6, "near drops are thin and faint, not broad bright spindles");

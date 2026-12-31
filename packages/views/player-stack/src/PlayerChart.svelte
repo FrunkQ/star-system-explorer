@@ -7,6 +7,7 @@
 <script lang="ts">
   import { pictureFrame, constant, controlOn, fact, subjectName, wordsFor, type PlayerContext, type PlayerScene } from "../../../ui-contract/src/index.ts";
   import { fitScale, radius, polar } from "../../../chart-grammar/src/scale.ts";
+  import { FormsFeed } from "../../system-chart/src/forms-feed.svelte.ts";
   import { topLevel } from "./pick.ts";
   import HatchDefs from "../../../chart-grammar/src/HatchDefs.svelte";
   import Mark from "../../../chart-grammar/src/Mark.svelte";
@@ -24,6 +25,11 @@
       return { s, a, name: subjectName(s) };
     }),
   );
+  // MG1: the megastructures right round the star that this audience has been shown.
+  const picture = $derived(ctx.picture?.() ?? null);
+  const built = new FormsFeed(() => picture && { ctx: picture.ctx, system: picture.scene.system, ground: false });
+  const suns = $derived(picture?.scene.subjects.filter((s) => s.kind === "star" && !s.orbit) ?? []);
+  const rings = $derived(suns.flatMap((s) => built.round(s.address)).map(({ f, far_m }) => ({ f, au: far_m / AU })));
   const placed = $derived(bodies.filter((b) => b.a !== null));
   const unplaced = $derived(bodies.filter((b) => b.a === null));
   // In the one frame (UF5) the chart is the whole picture: the star stands in its middle, clear of the tool rail.
@@ -32,7 +38,7 @@
     ctx.frame?.({ words: `${star ? subjectName(star) : "The system"}: the worlds you know, by distance. Where each is on its ring is not known here, so they are spread round.` });
   });
   const cy = $derived(h / 2);
-  const scale = $derived(fitScale(placed.map((b) => b.a!), 26, Math.max(60, Math.min(w, h) / 2 - 18)));
+  const scale = $derived(fitScale([...placed.map((b) => b.a!), ...rings.map((x) => x.au)], 26, Math.max(60, Math.min(w, h) / 2 - 18)));
   // Phase angles are not player data; bodies are spread evenly by order so labels never collide.
   // With `animate` on, bodies drift round their orbits (presentation only; still under reduced motion).
   let drift = $state(0);
@@ -68,6 +74,16 @@
 <div class="pchart" bind:clientWidth={w} bind:clientHeight={h} style="--label-px: {fontPx}px" data-animate={ctx.params.animate === true}>
   <svg width={w} height={h} role="group" aria-label="Chart of {star ? subjectName(star) : 'the system'}">
     {#if ctx.mark}<HatchDefs prefix="pc" />{/if}
+    {#each rings as { f, au } (f.address)}
+      {@const r = radius(au, scale)}
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex (as below) -->
+      <g class="body built" class:sel={sel === f.address} data-chart-form={f.address} role={pick ? "button" : "img"} tabindex={pick ? 0 : undefined} aria-pressed={pick ? sel === f.address : undefined} aria-label="{f.label}, {f.name}" onclick={() => pick && ctx.select(f.address)} onkeydown={(e) => pick && key(e, f.address)}>
+        <circle class="reach" {cx} {cy} {r} />
+        <circle class="wall" {cx} {cy} r={r - 1.5} />
+        <circle class="wall" {cx} {cy} r={r + 1.5} />
+        {#if showNames}<text x={cx - r * Math.SQRT1_2 - 6} y={cy + r * Math.SQRT1_2 + 12} text-anchor="end">{f.label}</text>{/if}
+      </g>
+    {/each}
     {#each placed as b, i (b.s.address)}
       {@const r = radius(b.a!, scale)}
       {@const [x, y] = polar(cx, cy, r, angle(i))}
@@ -84,6 +100,7 @@
         onkeydown={(e) => pick && key(e, b.s.address)}
       >
         <circle cx={x} cy={y} r="14" class="hit" />
+        {#if sel === b.s.address}<circle cx={x} cy={y} r={11 * markScale} class="ring" />{/if}
         {#if ctx.mark}
           {@const m = ctx.mark(b.s)}
           <Mark mark={{ ...m, size: Math.max(4, Math.min(8, m.size)) * markScale }} cx={x} cy={y} prefix="pc" />
@@ -99,10 +116,11 @@
       <g class="body star" class:sel={sel === star.address} role={pick ? "button" : "img"} tabindex={pick ? 0 : undefined} aria-pressed={pick ? sel === star.address : undefined} aria-label={subjectName(star)} onclick={() => pick && ctx.select(star.address)} onkeydown={(e) => pick && key(e, star.address)}>
         <circle {cx} {cy} r="16" class="hit" />
         <circle {cx} {cy} r="9" class="sun" />
+        {#if sel === star.address}<circle {cx} {cy} r="14" class="ring" />{/if}
         {#if showNames}<text x={cx + 13} y={cy + 22}>{subjectName(star)}</text>{/if}
       </g>
     {/if}
-    {#if placed.length && ctx.params.show_scale !== false}
+    {#if (placed.length || rings.length) && ctx.params.show_scale !== false}
       <text class="scale" x="10" y={h - 10}>log scale · {scale.inner_au.toPrecision(2)} to {scale.outer_au.toPrecision(2)} AU</text>
     {/if}
   </svg>
@@ -141,6 +159,21 @@
   .hit {
     fill: transparent;
   }
+  .wall {
+    fill: none;
+    stroke: var(--sse-ink);
+    stroke-width: 1;
+  }
+  .reach {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 12;
+    pointer-events: stroke;
+  }
+  .built.sel .wall,
+  .built:focus-visible .wall {
+    stroke: var(--sse-accent);
+  }
   .dot {
     fill: var(--sse-ink);
   }
@@ -161,7 +194,14 @@
     font-size: var(--label-px, 15px);
   }
   .body.sel .dot {
-    fill: var(--sse-accent);
+    fill: var(--sse-target);
+  }
+  /* The one chosen wears a ring as well, so its colour never stands alone. */
+  .ring {
+    fill: none;
+    stroke: var(--sse-target);
+    stroke-width: 1.5;
+    pointer-events: none;
   }
   .body.sel text {
     font-weight: 600;
@@ -206,8 +246,8 @@
     cursor: pointer;
   }
   .unplaced button[aria-pressed="true"] {
-    border-color: var(--sse-accent);
-    color: var(--sse-accent-ink);
+    border: calc(2 * var(--sse-line)) solid var(--sse-target);
+    color: var(--sse-target);
   }
   /* On a phone in the frame the card's tab has the corner. */
   @media (max-width: 760px) {

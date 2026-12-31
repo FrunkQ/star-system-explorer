@@ -24,7 +24,7 @@ const paperCss = (look: string, saveInkLook?: string): string => {
 };
 
 /** Black and white (atlas design 14A note 7): toner on white, one ink, no tints. The paper look's fonts, every colour black. */
-const TONER = { ink: "#000", "ink-muted": "#000", ground: "#fff", "ground-raised": "#fff", rule: "#000", line: "#000", accent: "#000", "on-ink": "#fff", focus: "#000" };
+const TONER = { ink: "#000", "ink-muted": "#000", ground: "#fff", "ground-raised": "#fff", rule: "#000", line: "#000", accent: "#000", alert: "#000", target: "#000", "on-ink": "#fff", focus: "#000" };
 const tonerCss = (): string => lookCss(PAPER.id) + Object.entries(TONER).map(([k, v]) => ` --sse-${k}: ${v};`).join("");
 
 export const ATLAS_VIEWS: readonly ViewModule[] = [atlasView({ vocabs: { plain: plain as unknown as Vocab, guide: guide as unknown as Vocab }, lookCss, paperCss, tonerCss, lookDelivery: (look: string) => ATLAS_LOOKS.find((t) => t.id === look)?.delivery })];

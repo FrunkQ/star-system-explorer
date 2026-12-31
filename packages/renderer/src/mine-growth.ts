@@ -37,6 +37,17 @@ export function minedFor(plan: BasePlan, pit: readonly Dig[], palette: PartsPale
   return floor > 0 ? movedBy(pit) / floor : 0;
 }
 
+/** How many of a plan's rooms stand on each piece of worked ground, or reach over its edge; what none touches is left out. */
+export function roomsOnDug(plan: Pick<BasePlan, "rooms" | "cell_m">, palette: PartsPalette, dug: readonly { name: string; east_m: number; north_m: number; r_m: number }[]): { name: string; rooms: number }[] {
+  const parts = new Map(palette.parts.map((p) => [p.id, p]));
+  const root = plan.rooms[0];
+  if (!root) return [];
+  const near = (v: number, c: number) => Math.max(v, Math.min(v + plan.cell_m, c));
+  const on = (r: BasePlan["rooms"][number], d: (typeof dug)[number]) =>
+    parts.has(r.part) && coveredBy(r, parts.get(r.part)!).some(([x, y]) => Math.hypot(near((x - root.e) * plan.cell_m, d.east_m) - d.east_m, near((y - root.n) * plan.cell_m, d.north_m) - d.north_m) < d.r_m);
+  return dug.map((d) => ({ name: d.name, rooms: plan.rooms.filter((r) => on(r, d)).length })).filter((d) => d.rooms);
+}
+
 type Spot = readonly [number, number];
 const apart = (a: Spot, b: Spot) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 /** How near a straight stretch comes to a spot. */

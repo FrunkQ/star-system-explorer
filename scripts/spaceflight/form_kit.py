@@ -1,5 +1,21 @@
 """What forms.py and forms_flown.py write a part's form with: short names for its bodies and details."""
+import math
+
 WHITE, BLACK, RED = "#e6e5de", "#17181a", "#a8261d"
+
+
+def low_wing(R, side, down):
+    """Where a level pair of wings sits on a hull of radius `R` when it comes out low, its underside in line with the
+    belly: the root `side` out from the hull's middle line and `down` below it, as the Shipyard's clock, distance off the
+    hull and turn. A craft that comes home belly first has one flat underside, hull and wings together. Right, then left."""
+    clock = round(math.degrees(math.atan2(side, -down)), 3)
+    off = {"out_m": round(math.hypot(side, down) - R, 4)}
+    return [{"clock_deg": clock, **off, "turn_deg": round(90 - clock, 3)}, {"clock_deg": round(360 - clock, 3), **off, "turn_deg": round(clock - 90, 3)}]
+
+
+# The Shuttle orbiter's wings (and Buran's): the root is 0.75 m deep either side of its middle and the
+# belly is 2.72 m down, so the wing ends four centimetres inside it.
+ORBITER_WINGS = low_wing(2.745, 2.6, 1.93)
 
 
 def hull(stations, **kw):

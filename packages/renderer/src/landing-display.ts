@@ -4,8 +4,9 @@
 // word or a flash. Everything here is worked out from the kernel's descent (telemetry, the craft, the outcome). Pure:
 // positions in the site's frame in metres, seconds of the flight; nothing here draws.
 import type { DescentPlan, DescentSample, RideSample } from "../../ui-contract/src/index.ts";
-import { landingReadings } from "../../ui-contract/src/index.ts";
-import { rideAt, telemetryAt, upAt, type FilmView, type FlownPoint } from "./landing-film.ts";
+import { GREEN_TUBE, landingReadings } from "../../ui-contract/src/index.ts";
+import { bellyShare } from "./surface-lander.ts";
+import { craftLight, rideAt, telemetryAt, upAt, type FilmView, type FlownPoint } from "./landing-film.ts";
 import type { Patch } from "./surface-patch.ts";
 
 type V3 = [number, number, number];
@@ -20,9 +21,7 @@ const norm = (a: V3): V3 => {
 };
 
 /** The red of a two-colour tube: bright enough to read on near black, and lighter than a pure red for eyes that see little red. */
-export const SCREEN_RED = "#FF5B45";
-/** The ground's lines in a red alert: the same red held back, so that what is written over it stands out. */
-export const ALERT_GROUND = "#C22F20";
+export const SCREEN_RED: string = GREEN_TUBE.second;
 
 // ── Where the screen looks ──────────────────────────────────────────────────────────────────────────────────────────
 
@@ -146,6 +145,8 @@ export interface LandingFigures {
   fuel: number | null;
   /** Shares of the craft's own limits, 1 at the limit. */
   heat: number;
+  /** How hot its skin is where the air heats it, K: at the nose, half way back and at the stern (one figure for a craft that falls on its base). */
+  skin_k: number[];
   g: number;
   felt_g: number;
   hull: number;
@@ -208,12 +209,17 @@ export function landingFigures(c: LandingCraft, ride: readonly RideSample[] | un
     thrust: c.engine ? s.thrust : null,
     fuel: c.engine ? fuel : null,
     heat: s.heat_w_cm2 / c.heat_limit,
+    skin_k: (c.plan.lander["belly_down"] === true ? [0, 0.5, 1] : [0]).map((back) => skinAt(s.heat_w_cm2) * bellyShare(back)),
     g: s.decel_g / c.g_limit,
     felt_g: s.decel_g,
     hull: felt.load,
     stop_m: stop,
   };
 }
+/** What a skin settles at under a heating, W/cm², glowing it all away. */
+export const skinAt = (heat_w_cm2: number): number => craftLight(heat_w_cm2, 0, null).face_k;
+/** Its skin is worth a place on the screen from here, K: hotter than any day's sun could make it. */
+export const SKIN_HOT_K = 600;
 /** Before its engines light, whether it can still stop is asked only when the ground is this many seconds of falling away. */
 const STOP_LOOK_S = 8;
 /** A burn at full push all the way down needs just the height it has: only clearly more than that is a danger. */

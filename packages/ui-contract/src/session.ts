@@ -30,6 +30,8 @@ export interface SkyAsk {
 
 /** One ask of the kernel `weather` op (presentation reads; nothing is recorded). */
 export interface WeatherAsk {
+  /** A what-if to read the world on (ED17); left out, the campaign. */
+  branch?: string;
   /** `from_here`: what light is like at every level of a giant's air, for going down into it. `place`: the weather card for a spot (place-weather.ts). */
   want: "climate" | "systems" | "field" | "report" | "glint" | "column" | "sound" | "from_here" | "place";
   world?: string;
@@ -220,6 +222,8 @@ export interface SmallDesign {
 
 /** What a `read_ground_character` asks for: tiles by key (at most 16) and, optionally, the landforms round a site. */
 export interface GroundCharacterAsk {
+  /** A what-if to read the world on (ED17); left out, the campaign. */
+  branch?: string;
   system: string;
   body: string;
   tiles: readonly { face: number; level: number; x: number; y: number }[];
@@ -312,16 +316,16 @@ export interface ViewSession {
   /** Write an imported save or a formation run into the open universe as history (GM only). */
   adopt(source: { import_v3: string } | { formation: FormationRequest }, occurred_at_s?: number): Promise<{ ok: true; result: Adopted } | { ok: false; code: string; message: string }>;
   /** A body's world stack (P4) with the kernel's ladder and physics notes, by body address or fixture name. */
-  readWorldStack(by: { body?: string; stack?: unknown }): Promise<{ ok: true; result: WorldStackRead } | { ok: false; code: string; message: string }>;
+  readWorldStack(by: { body?: string; stack?: unknown; branch?: string }): Promise<{ ok: true; result: WorldStackRead } | { ok: false; code: string; message: string }>;
   /** A world's six level-0 surface tiles (S1, at the GM's disclosure), through resolved_system. Heavy: about 8 MB and a second or more. With `branch`, the world as that what-if holds it (a class sample's). */
   surfaceTiles(system: string, body: string, branch?: string, season?: string): Promise<{ ok: true; tiles: SurfaceTile[]; refused: Json[]; regime?: string; record?: Json; kind?: string } | { ok: false; code: string; message: string }>;
   /** A world's level-0 ground, coarse: a quick first picture while the full read runs (Session.coarseGround). */
-  coarseGround?(system: string, body: string, samples?: number): Promise<{ ok: true; tiles: SurfaceTile[]; refused: Json[]; regime?: string; record?: Json; kind?: string } | { ok: false; code: string; message: string }>;
+  coarseGround?(system: string, body: string, samples?: number, branch?: string): Promise<{ ok: true; tiles: SurfaceTile[]; refused: Json[]; regime?: string; record?: Json; kind?: string } | { ok: false; code: string; message: string }>;
   /**
    * KR2c: the key of what a world's picture is drawn from (the kernel's `kept.picture` on the system read): the same key,
    * the same picture, whatever else in the universe changed. Undefined where the kernel gives none.
    */
-  pictureKey?(system: string, body: string): Promise<string | undefined>;
+  pictureKey?(system: string, body: string, branch?: string): Promise<string | undefined>;
   /**
    * Run `f`, a few asks a person is waiting on (a held value's answer while dragging), ahead of every ask already
    * queued: the kernel finishes the one it is on, then takes these before anything else, and holds back other asks
@@ -342,9 +346,9 @@ export interface ViewSession {
   /** A catalogued Solar System body's six level-0 tiles by its base-sol id (`mars`, `moon`, ...), with no campaign: for the size comparison and other reference views. Any seat may read it: these are public facts. */
   referenceTiles(body: string): Promise<{ ok: true; tiles: SurfaceTile[]; refused: Json[]; regime?: string } | { ok: false; code: string; message: string }>;
   /** Tiles of a world at any level (S1, through resolved_system; at most 24 a call), with the kernel's refusals; GM only. The ground round a landing site (SL1). */
-  surfaceTilesAt(system: string, body: string, keys: readonly { face: number; level: number; x: number; y: number }[]): Promise<{ ok: true; tiles: SurfaceTile[]; refused: { face: number; level: number; x: number; y: number; why: string }[] } | { ok: false; code: string; message: string }>;
+  surfaceTilesAt(system: string, body: string, keys: readonly { face: number; level: number; x: number; y: number }[], branch?: string): Promise<{ ok: true; tiles: SurfaceTile[]; refused: { face: number; level: number; x: number; y: number; why: string }[] } | { ok: false; code: string; message: string }>;
   /** A world's landmarks (SL1): its named landscape from a quick survey (`survey_surface`'s register, the same world the globe shows); GM only. */
-  surfaceLandmarks(system: string, body: string, limit?: number): Promise<{ ok: true; landmarks: import("./landing.ts").Landmark[]; total: number } | { ok: false; code: string; message: string }>;
+  surfaceLandmarks(system: string, body: string, limit?: number, branch?: string): Promise<{ ok: true; landmarks: import("./landing.ts").Landmark[]; total: number } | { ok: false; code: string; message: string }>;
   /**
    * Read which worlds of a system this seat's audience knows the face of, and let the seat draw them (their tiles from
    * orbit, not their ground from a landing). Asked again when what it knows changes. The game master's needs no asking.
@@ -360,11 +364,11 @@ export interface ViewSession {
   /** A descent planned to any site (SL1, kernel `plan_descent` on the quick survey): the site judged, a lander flown down; GM only. */
   /** A rocket flown up from a site, from its own numbers (LP1). */
   planAscent(ask: import("./launching.ts").AscentAsk): Promise<{ ok: true; plan: import("./launching.ts").AscentPlan } | { ok: false; code: string; message: string }>;
-  planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown>; deck?: import("./landing.ts").LandingDeck; rough?: import("./landing.ts").RoughAir[]; blast?: import("./landing.ts").LandingBlast }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }>;
+  planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown>; deck?: import("./landing.ts").LandingDeck; rough?: import("./landing.ts").RoughAir[]; blast?: import("./landing.ts").LandingBlast; branch?: string }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }>;
   /** A hop from one place on a world to another, or how far the craft could go when no place is given (HP1, kernel `plan_hop`); GM only. */
   planHop?(ask: import("./hop.ts").HopAsk): Promise<{ ok: true; plan: import("./hop.ts").HopPlan } | { ok: false; code: string; message: string }>;
   /** The lava tube passages within `radius_km` of a site (S14a, kernel `survey_caves` on the quick survey): their fallen-roof openings are cut into the ground (renderer cave-mouths.ts). */
-  surveyCaves(ask: { system: string; body: string; lat_deg: number; lon_deg: number; radius_km?: number }): Promise<{ ok: true; caves: Json } | { ok: false; code: string; message: string }>;
+  surveyCaves(ask: { system: string; body: string; lat_deg: number; lon_deg: number; radius_km?: number; branch?: string }): Promise<{ ok: true; caves: Json } | { ok: false; code: string; message: string }>;
   /** GU3's ground character below the fact floor: packed per-sample tiles (at most 16) and the landforms placed round a site. */
   groundCharacter(ask: GroundCharacterAsk): Promise<{ ok: true; ground: GroundCharacterRead } | { ok: false; code: string; message: string }>;
   /** VG2's living cover: what grows on a world's own ground, tile by tile, and what its plants look like. */
@@ -375,16 +379,16 @@ export interface ViewSession {
    * remarkable first, the climate's extremes among them, at most `places` of them), and with `under`, the climate as
    * it is at that date of its star's life (`faceUnder`), on the same ground.
    */
-  surveyClimate(system: string, body: string, opts?: { places?: number; under?: import("./living.ts").DateUnder }): Promise<{ ok: true; climate: import("./climate.ts").ClimateSummary; places?: import("./landing.ts").Landmark[] } | { ok: false; code: string; message: string }>;
+  surveyClimate(system: string, body: string, opts?: { places?: number; under?: import("./living.ts").DateUnder; branch?: string }): Promise<{ ok: true; climate: import("./climate.ts").ClimateSummary; places?: import("./landing.ts").Landmark[] } | { ok: false; code: string; message: string }>;
   /** A world's heat books over its life (track HF's screen): the quick survey's envelope with its core history, the same numbers that drive the world, and the climate's sunlight books (HV2b); GM only. */
-  surveyHeat(system: string, body: string): Promise<{ ok: true; envelope: import("./heat-flow.ts").HeatEnvelope; sunlight: import("./heat-flow.ts").Sunlight | null } | { ok: false; code: string; message: string }>;
+  surveyHeat(system: string, body: string, branch?: string): Promise<{ ok: true; envelope: import("./heat-flow.ts").HeatEnvelope; sunlight: import("./heat-flow.ts").Sunlight | null } | { ok: false; code: string; message: string }>;
   /** The open universe as a document to keep (U10, kernel `export_chronicle`); GM only. */
   exportChronicle(): Promise<{ ok: true; export: Json } | { ok: false; code: string; message: string }>;
   /** Replace the open universe with a kept one (U10, kernel `import_chronicle`). */
   importChronicle(doc: Json): Promise<{ ok: true; state_hash: string; events: number; stack_matches: boolean; made_build?: string; made_epoch?: number } | { ok: false; code: string; message: string }>;
   /** One world's life (U7, kernel `life_view`): a body of any system on the chart (L3, with `held`: what was held at today's value), or one of the example fixtures. GM only. */
   /** A world's life; with `dials`, a read-only what-if under other dial values (the kernel changes nothing). */
-  lifeView(by: { body?: string; fixture?: string; dials?: Record<string, number> }): Promise<{ ok: true; source: string; view: LifeView; held?: string[] } | { ok: false; code: string; message: string }>;
+  lifeView(by: { body?: string; fixture?: string; dials?: Record<string, number>; branch?: string }): Promise<{ ok: true; source: string; view: LifeView; held?: string[] } | { ok: false; code: string; message: string }>;
   /** Bodies on their orbits at given times (kernel `orbits_at`, U11 part 2): relative to each host, up to 64 times. `bodies` places a scene the kernel does not hold. */
   orbitsAt(system: string, at_s: readonly bigint[], bodies?: { address: string; facts: Record<string, number | string | bigint> }[]): Promise<{ ok: true; bodies: OrbitPlaced[] } | { ok: false; code: string; message: string }>;
   /**
@@ -566,7 +570,10 @@ export interface ViewSession {
    * from, then with the shape's `frame` for spin, strength, escape speed and berths. */
   /** MG1: the system's megastructures worked out, and one tried out where it is not built (kernel `built_forms`), at a
    * date (left out: the system's own present). One tried `instead_of` another is worked out as if that were gone. */
-  builtForms(system: string, tried?: { at: string; form: import("./built-forms.ts").FormAsk; instead_of?: string } | null, at_s?: bigint): Promise<{ ok: true; forms: import("./built-forms.ts").FormHere[]; tried?: import("./built-forms.ts").BuiltForm } | { ok: false; code: string; message: string }>;
+  builtForms(system: string, tried?: { at: string; form: import("./built-forms.ts").FormAsk; instead_of?: string } | null, at_s?: bigint): Promise<{ ok: true; forms: import("./built-forms.ts").FormHere[]; tried?: import("./built-forms.ts").BuiltForm; afar?: import("./built-forms.ts").StarAfar[] } | { ok: false; code: string; message: string }>;
+  /** MG16: the ground people live on, on one that stands or one tried, and a map of a stretch of it, base64, a zone's
+   * number a cell (kernel `built_ground`); nothing `of` one that has none. */
+  builtGround(system: string, of: { address: string } | { at: string; form: import("./built-forms.ts").FormAsk }, at_s?: bigint): Promise<{ ok: true; of?: { ground: import("./built-forms.ts").BuiltGround; map: string } } | { ok: false; code: string; message: string }>;
   /** MG1: the mirror or shade that makes a world this warm, K, or why none can (kernel `warm_to`). */
   warmTo(ask: { world: string; t_k: number; instead_of?: string; form?: import("./built-forms.ts").FormAsk }): Promise<{ ok: true; warmed: import("./built-forms.ts").WarmedTo } | { ok: false; code: string; message: string }>;
   stationSums(ask: import("./station-sums.ts").StationSumsAsk): Promise<{ ok: true; sums: import("./station-sums.ts").StationSums } | { ok: false; code: string; message: string }>;
@@ -638,7 +645,7 @@ export interface ViewSession {
   readShadowLight(items: Json[]): Promise<{ ok: true; items: Json[] } | { ok: false; code: string; message: string }>;
   /** Stellar activity (kernel `read_activity`, light track O10): regime, spin, X-rays, spots, cycle, and flares in a window. Read only; any seat. */
   /** Time-lapse keyframes of a world's surface (surface_frames): a fixture, or a body of an adopted system. Read only. */
-  surfaceFrames(ask: { fixture?: string; system?: string; body?: string; at_s?: number; detail?: "orbit" | "survey"; frames_max?: number }): Promise<{ ok: true; frames: Json; label: string; source: string } | { ok: false; code: string; message: string }>;
+  surfaceFrames(ask: { fixture?: string; system?: string; body?: string; at_s?: number; detail?: "orbit" | "survey"; frames_max?: number; branch?: string }): Promise<{ ok: true; frames: Json; label: string; source: string } | { ok: false; code: string; message: string }>;
   /** The kernel `weather` op: a fixture `world`, or a `body` of an adopted `system` at `at_s`; `want` picks climate, systems, field (a cube-sphere `tile`), report, column or sound, at `day` (days since the campaign epoch). */
   /** Y2: the stars seen from a place at a time down to a limiting magnitude (kernel `sky_from_here`); read only. */
   /**
@@ -650,7 +657,7 @@ export interface ViewSession {
    * the node store: the Grand Zoom's stars on the way in to a system. */
   skyAt?(ask: { position_pc: readonly [number, number, number]; limit_mag: number; part: number }): Promise<{ ok: true; sky: Json } | { ok: false; code: string; message: string }>;
   /** Y3: the light of every star the sky draw leaves out, as a HEALPix map per band (kernel `sky_glow`); read only. */
-  skyGlow(ask: Omit<SkyAsk, "observer"> & { nside?: number; behind?: boolean }): Promise<{ ok: true; glow: Json } | { ok: false; code: string; message: string }>;
+  skyGlow(ask: Omit<SkyAsk, "observer"> & { nside?: number; behind?: boolean; strands_apart?: boolean }): Promise<{ ok: true; glow: Json } | { ok: false; code: string; message: string }>;
   weather(ask: WeatherAsk): Promise<{ ok: true; want: string; world: string; provenance: Json; data: Json } | { ok: false; code: string; message: string }>;
   readActivity(ask: { stars: Json[]; seed?: string; at_s?: number; window?: { from_s: number; to_s: number; min_energy_j?: number }; prominences?: { from_s: number; to_s: number } }, o?: { background?: boolean }): Promise<{ ok: true; stars: Json[] } | { ok: false; code: string; message: string }>;
   /** XO19: a star's light now and its light curve (kernel `read_light_curve`): whether a heat valve works in it, its
@@ -658,7 +665,7 @@ export interface ViewSession {
    * and with `from_s`, `to_s` and `samples` that many samples. Read only. */
   readLightCurve(ask: { stars: Json[]; seed?: string; at_s?: number; from_s?: number; to_s?: number; samples?: number }): Promise<{ ok: true; stars: Json[] } | { ok: false; code: string; message: string }>;
   /** What stops the wind at each body, and its field (read only): `fixture: "solar-system"` or handed `bodies`. */
-  readField(ask: { fixture?: string; bodies?: Json[]; system?: string }): Promise<{ ok: true; bodies: Json[] } | { ok: false; code: string; message: string }>;
+  readField(ask: { fixture?: string; bodies?: Json[]; system?: string; branch?: string }): Promise<{ ok: true; bodies: Json[] } | { ok: false; code: string; message: string }>;
   /** SB2: one member of a belt, ring or cloud resolved into a definite body (kernel `small_body`): by `member` address,
    * or `cloud` and `rank` (1 the largest); with neither, the notable bodies formation made. `r_au` sets where an icy
    * body's activity is worked out (where its orbit puts it, the answer's `place`, when left out). Nothing is stored; the same body comes back every time. */
@@ -670,7 +677,7 @@ export interface ViewSession {
   smallShape(ask: { system: string; address: string; diameter_km?: number; mass_kg?: number; ice?: number; spin_hours?: number; a_au?: number }): Promise<{ ok: true; body: Json } | { ok: false; code: string; message: string }>;
   /** VP-R3: one ring, whole (kernel `ring_structure`): its zones, the marks its moons leave, optical depth across it
    * and its grains' colour. Give `ask` (sse-small RingAsk), or `system` and `cloud` for a ring formation made. Read only. */
-  ringStructure(ask: { ask?: Json; system?: string; cloud?: string; variant?: number; samples?: number; window?: [number, number] }): Promise<{ ok: true; ring: Json } | { ok: false; code: string; message: string }>;
+  ringStructure(ask: { ask?: Json; system?: string; cloud?: string; variant?: number; samples?: number; window?: [number, number]; branch?: string }): Promise<{ ok: true; ring: Json } | { ok: false; code: string; message: string }>;
   /** XO18: the Hazard map's reading (kernel `hazard_map`): a measured Solar System body by `fixture` and `body`, or
    * handed `asks`; along `line` ("equator" or "poles"); with `ship`, or the stated stock ship. Read only. */
   hazardMap(ask: { fixture?: string; body?: string; asks?: Json[]; ship?: Json; line?: "equator" | "poles" }): Promise<{ ok: true; maps: Json[] } | { ok: false; code: string; message: string }>;
@@ -1160,6 +1167,11 @@ export class Session implements ViewSession {
     return this.#enqueue(this.#urgentCall > 0 ? 0 : 1, f);
   }
 
+  /** Run `f` before every request queued in the ordinary lane; what a person is waiting on (`urgently`) still goes first. */
+  #ahead<T>(f: () => Promise<T>): Promise<T> {
+    return this.#enqueue(1, f, true);
+  }
+
   /**
    * Run a picture read (a world's ground tiles) behind every other request: it waits until nothing else is queued,
    * then takes its turn; a request made while it runs waits for that one read only. Picture reads keep their own order.
@@ -1175,9 +1187,9 @@ export class Session implements ViewSession {
     return this.#enqueue(this.#urgentCall > 0 ? 0 : 3, f);
   }
 
-  #enqueue<T>(lane: 0 | 1 | 2 | 3, f: () => Promise<T>): Promise<T> {
+  #enqueue<T>(lane: 0 | 1 | 2 | 3, f: () => Promise<T>, front = false): Promise<T> {
     return new Promise<T>((resolve, reject) => {
-      this.#lanes[lane].push(() => {
+      this.#lanes[lane][front ? "unshift" : "push"](() => {
         Promise.resolve()
           .then(f)
           .then(resolve, reject)
@@ -1314,8 +1326,8 @@ export class Session implements ViewSession {
   }
 
   /** A sky read: behind every click, edit and world picture when it only feeds the backdrop (`#backdrop`), else in its turn. */
-  #read(request: Json, behind: boolean): Promise<Raw> {
-    return behind ? this.#track(() => this.#backdrop(() => call(this.#client, request)), true) : this.#call(request);
+  #read(request: Json, behind: boolean, lane = false): Promise<Raw> {
+    return behind ? this.#track(() => this.#backdrop(() => call(this.#client, request, lane)), true) : this.#call(request, false, { lane });
   }
 
   flows(): readonly string[] {
@@ -1483,8 +1495,10 @@ export class Session implements ViewSession {
   }
 
   async [MAKE_COPY](whose: Whose, since?: string): Promise<{ head: string; copy: Json }> {
-    // Counted with the background's reads: no view of the GM's waits on it, and a press goes ahead of it.
-    const r = await this.#track(() => this.#serial(() => call(this.#client, { op: "audience_copy", ...whose, ...(since ? { since } : {}) } as Json)), true);
+    // Counted with the background's reads: no view of the GM's waits on it, and a press goes ahead of it. It goes ahead
+    // of the GM's own queued sums: what a screen is told waits for its copy, and in its turn behind a voyage's sums the
+    // players' header said the ship had arrived over 15 s late (31 Dec 2026).
+    const r = await this.#track(() => this.#ahead(() => call(this.#client, { op: "audience_copy", ...whose, ...(since ? { since } : {}) } as Json)), true);
     if (r.type !== "copy_made") throw new Error(String(r.message ?? JSON.stringify(r)));
     return { head: String(r.head), copy: r.copy as Json };
   }
@@ -1776,8 +1790,8 @@ export class Session implements ViewSession {
     return { ok: false, code: res.status === "error" ? res.code : res.status, message: res.status === "error" ? res.message : res.status === "refused" ? res.reason : "not applied" };
   }
 
-  async readWorldStack(by: { body?: string; stack?: unknown }): Promise<{ ok: true; result: WorldStackRead } | { ok: false; code: string; message: string }> {
-    const r = await this.#call({ op: "read_world_stack", ...(by.body ? { body: by.body } : {}), ...(by.stack ? { stack: by.stack as Json } : {}) });
+  async readWorldStack(by: { body?: string; stack?: unknown; branch?: string }): Promise<{ ok: true; result: WorldStackRead } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "read_world_stack", ...(by.body ? { body: by.body } : {}), ...(by.stack ? { stack: by.stack as Json } : {}), ...(by.branch ? { branch: by.branch } : {}) });
     return r.type === "world_stack_read" ? { ok: true, result: r as unknown as WorldStackRead } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
@@ -1808,9 +1822,9 @@ export class Session implements ViewSession {
     return this.seat.authority === "gm" || (this.#landing !== null && this.#landing.system === system && this.#landing.body === body);
   }
 
-  async pictureKey(system: string, body: string): Promise<string | undefined> {
+  async pictureKey(system: string, body: string, branch?: string): Promise<string | undefined> {
     if (this.seat.authority !== "gm") return undefined;
-    const rs = await this.resolvedSystem(system);
+    const rs = await this.resolvedSystem(system, undefined, branch);
     if (!rs.ok) return undefined;
     const k = (rs.result.surfaces as { address?: string; kept?: { picture?: unknown } }[]).find((x) => x.address === body)?.kept?.picture;
     const again = this.#redone.get(body);
@@ -1820,12 +1834,12 @@ export class Session implements ViewSession {
   /**
    * A world's level-0 ground, kept under what its picture is drawn from (KR2c): the kernel's picture key for the world
    * and the season it is drawn for (`season`, the caller's season key, ground-season.ts; without one, the campaign's now),
-   * so an edit elsewhere in the universe keeps it. A branch's world, or a seat that cannot read the system, is kept
-   * under the state hash as before.
+   * so an edit elsewhere in the universe keeps it. A what-if's world goes by its own key on that line (ED17); a seat
+   * that cannot read the system keeps its world under the state hash as before.
    */
   async surfaceTiles(system: string, body: string, branch?: string, season?: string): Promise<SurfaceAnswer> {
     if (branch !== undefined ? this.seat.authority !== "gm" : !this.#maySeeFace(system, body)) return { ok: false, code: "not_gm", message: "only the game master reads surface tiles" };
-    const picture = branch === undefined ? await this.pictureKey(system, body) : undefined;
+    const picture = await this.pictureKey(system, body, branch);
     const when = picture === undefined ? "" : (season ?? (await this.campaignNow().then((n) => (n.ok ? String(n.at_s ?? "present") : ""))));
     const state = picture !== undefined ? `picture|${picture}|${when}` : `${this.#stackHash}|${branch !== undefined ? await this.branchStateHash(branch) : await this.stateHash()}`;
     const key = `${branch ?? ""}|${system}|${body}`;
@@ -1853,15 +1867,15 @@ export class Session implements ViewSession {
    * instead of 12). One ask, tiles alone, in the world picture lane; the world's surface record from the system read
    * the session already holds. Not kept: the full read follows it.
    */
-  async coarseGround(system: string, body: string, samples = 32): Promise<SurfaceAnswer> {
+  async coarseGround(system: string, body: string, samples = 32, branch?: string): Promise<SurfaceAnswer> {
     if (!this.#maySeeFace(system, body)) return { ok: false, code: "not_gm", message: "only the game master reads surface tiles" };
     const face = (f: number) => ({ body, face: f, level: 0, x: 0, y: 0, samples });
-    const r = await this.#track(() => this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: [0, 1, 2, 3, 4, 5].map(face), packed: true }, true)), true);
+    const r = await this.#track(() => this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: [0, 1, 2, 3, 4, 5].map(face), packed: true, ...(branch ? { branch } : {}) }, true)), true);
     if (r.type !== "system_resolved") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const x = r as unknown as { tiles?: SurfaceTile[]; refused?: Json[] };
     // No ground to show (a giant's decks are read whole; a world with no atlas): no record read either.
     if (!x.tiles?.length) return { ok: true, tiles: [], refused: x.refused ?? [] };
-    const rs = this.seat.authority === "gm" ? await this.resolvedSystem(system) : null;
+    const rs = this.seat.authority === "gm" ? await this.resolvedSystem(system, undefined, branch) : null;
     const record = rs?.ok ? (rs.result.surfaces as { address?: string; regime_label?: string; kind?: string }[]).find((s2) => s2.address === body) : undefined;
     const tiles = (x.tiles ?? []).map((t) => unpackTile(t as unknown as Record<string, unknown>));
     return { ok: true, tiles, refused: x.refused ?? [], regime: record?.regime_label, ...(record ? { record: record as unknown as Json } : {}), ...(record?.kind ? { kind: record.kind } : {}) };
@@ -1926,39 +1940,39 @@ export class Session implements ViewSession {
     return { ok: true, tiles: x.tiles ?? [], refused: x.refused ?? [], regime: x.regime_label };
   }
 
-  async surfaceTilesAt(system: string, body: string, keys: readonly { face: number; level: number; x: number; y: number }[]): Promise<{ ok: true; tiles: SurfaceTile[]; refused: { face: number; level: number; x: number; y: number; why: string }[] } | { ok: false; code: string; message: string }> {
+  async surfaceTilesAt(system: string, body: string, keys: readonly { face: number; level: number; x: number; y: number }[], branch?: string): Promise<{ ok: true; tiles: SurfaceTile[]; refused: { face: number; level: number; x: number; y: number; why: string }[] } | { ok: false; code: string; message: string }> {
     if (!this.#maySeeFace(system, body)) return { ok: false, code: "not_gm", message: "only the game master reads surface tiles" };
     // Tiles alone (PQ0): the full answer rebuilt every world's surface record and sent about 7 MB with each batch.
-    const r = await this.#track(() => this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: keys.map((k) => ({ body, face: k.face, level: k.level, x: k.x, y: k.y })), packed: true }, true)), true);
+    const r = await this.#track(() => this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: keys.map((k) => ({ body, face: k.face, level: k.level, x: k.x, y: k.y })), packed: true, ...(branch ? { branch } : {}) }, true)), true);
     if (r.type !== "system_resolved") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const x = r as unknown as { tiles?: SurfaceTile[]; refused?: { face: number; level: number; x: number; y: number; why: string }[] };
     return { ok: true, tiles: (x.tiles ?? []).map((t) => unpackTile(t as unknown as Record<string, unknown>)), refused: x.refused ?? [] };
   }
 
-  async surfaceLandmarks(system: string, body: string, limit = 60): Promise<{ ok: true; landmarks: import("./landing.ts").Landmark[]; total: number } | { ok: false; code: string; message: string }> {
+  async surfaceLandmarks(system: string, body: string, limit = 60, branch?: string): Promise<{ ok: true; landmarks: import("./landing.ts").Landmark[]; total: number } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master surveys a world" };
-    const r = await this.#call({ op: "survey_surface", system, body, quick: true, limit });
+    const r = await this.#call({ op: "survey_surface", system, body, quick: true, limit, ...(branch ? { branch } : {}) });
     if (r.type !== "surface_surveyed") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const reg = (r as unknown as { survey?: { register?: { features?: import("./landing.ts").Landmark[]; features_total?: number } } }).survey?.register;
     return { ok: true, landmarks: reg?.features ?? [], total: reg?.features_total ?? 0 };
   }
 
-  async surveyCaves(ask: { system: string; body: string; lat_deg: number; lon_deg: number; radius_km?: number }): Promise<{ ok: true; caves: Json } | { ok: false; code: string; message: string }> {
+  async surveyCaves(ask: { system: string; body: string; lat_deg: number; lon_deg: number; radius_km?: number; branch?: string }): Promise<{ ok: true; caves: Json } | { ok: false; code: string; message: string }> {
     if (!this.#mayLand(ask.system, ask.body)) return { ok: false, code: "not_gm", message: "only the game master surveys a world's caves" };
-    const r = await this.#call({ op: "survey_caves", system: ask.system, body: ask.body, quick: true, lat_deg: ask.lat_deg, lon_deg: ask.lon_deg, ...(ask.radius_km ? { radius_km: ask.radius_km } : {}) });
+    const r = await this.#call({ op: "survey_caves", system: ask.system, body: ask.body, quick: true, lat_deg: ask.lat_deg, lon_deg: ask.lon_deg, ...(ask.radius_km ? { radius_km: ask.radius_km } : {}), ...(ask.branch ? { branch: ask.branch } : {}) });
     return r.type === "caves_surveyed" ? { ok: true, caves: ((r as unknown as { caves: { caves?: Json } }).caves.caves ?? null) as Json } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async groundCharacter(ask: GroundCharacterAsk): Promise<{ ok: true; ground: GroundCharacterRead } | { ok: false; code: string; message: string }> {
     if (!this.#mayLand(ask.system, ask.body)) return { ok: false, code: "not_gm", message: "only the game master reads a world's ground" };
-    const r = await this.#call({ op: "read_ground_character", system: ask.system, body: ask.body, quick: true, packed: true, tiles: ask.tiles as unknown as Json, ...(ask.site ? { site: ask.site as unknown as Json } : {}) }, false, { lane: true });
+    const r = await this.#call({ op: "read_ground_character", system: ask.system, body: ask.body, quick: true, packed: true, tiles: ask.tiles as unknown as Json, ...(ask.site ? { site: ask.site as unknown as Json } : {}), ...(ask.branch ? { branch: ask.branch } : {}) }, false, { lane: true });
     return r.type === "ground_read" ? { ok: true, ground: (r as unknown as { ground: GroundCharacterRead }).ground } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async livingCover(ask: import("./living.ts").LivingCoverAsk): Promise<{ ok: true; living: import("./living.ts").LivingRead } | { ok: false; code: string; message: string }> {
     if (!this.#mayLand(ask.system, ask.body)) return { ok: false, code: "not_gm", message: "only the game master reads what grows on a world" };
     // A picture's read, as the ground tiles it is laid on are.
-    const r = await this.#track(() => this.#picture(() => call(this.#client, { op: "read_living_cover", system: ask.system, body: ask.body, packed: true, tiles: ask.tiles as unknown as Json, ...ask.under }, true)), true);
+    const r = await this.#track(() => this.#picture(() => call(this.#client, { op: "read_living_cover", system: ask.system, body: ask.body, packed: true, tiles: ask.tiles as unknown as Json, ...ask.under, ...(ask.branch ? { branch: ask.branch } : {}) }, true)), true);
     return r.type === "living_read" ? { ok: true, living: unpackLiving((r as unknown as { living: Record<string, unknown> }).living) } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
@@ -1968,9 +1982,9 @@ export class Session implements ViewSession {
     return r.type === "ascent_planned" ? { ok: true, plan: (r as unknown as { ascent: import("./launching.ts").AscentPlan }).ascent } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown>; deck?: import("./landing.ts").LandingDeck; rough?: import("./landing.ts").RoughAir[]; blast?: import("./landing.ts").LandingBlast }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }> {
+  async planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown>; deck?: import("./landing.ts").LandingDeck; rough?: import("./landing.ts").RoughAir[]; blast?: import("./landing.ts").LandingBlast; branch?: string }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }> {
     if (!this.#mayLand(ask.system, ask.body)) return { ok: false, code: "not_gm", message: "only the game master plans a descent against a world's full record" };
-    const r = await this.#call({ op: "plan_descent", system: ask.system, body: ask.body, quick: true, lander: ask.lander as Json, lat_deg: ask.lat_deg, lon_deg: ask.lon_deg, ...(ask.deck ? { deck: ask.deck as unknown as Json } : {}), ...(ask.rough ? { rough: ask.rough as unknown as Json } : {}), ...(ask.blast ? { blast: ask.blast as unknown as Json } : {}) });
+    const r = await this.#call({ op: "plan_descent", system: ask.system, body: ask.body, quick: true, lander: ask.lander as Json, lat_deg: ask.lat_deg, lon_deg: ask.lon_deg, ...(ask.deck ? { deck: ask.deck as unknown as Json } : {}), ...(ask.rough ? { rough: ask.rough as unknown as Json } : {}), ...(ask.blast ? { blast: ask.blast as unknown as Json } : {}), ...(ask.branch ? { branch: ask.branch } : {}) });
     return r.type === "descent_planned" ? { ok: true, plan: (r as unknown as { descent: import("./landing.ts").DescentPlan }).descent } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
@@ -1982,12 +1996,12 @@ export class Session implements ViewSession {
     return r.type === "hop_planned" ? { ok: true, plan: (r as unknown as { hop: import("./hop.ts").HopPlan }).hop } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async surveyClimate(system: string, body: string, opts?: { places?: number; under?: import("./living.ts").DateUnder }): Promise<{ ok: true; climate: import("./climate.ts").ClimateSummary; places?: import("./landing.ts").Landmark[] } | { ok: false; code: string; message: string }> {
+  async surveyClimate(system: string, body: string, opts?: { places?: number; under?: import("./living.ts").DateUnder; branch?: string }): Promise<{ ok: true; climate: import("./climate.ts").ClimateSummary; places?: import("./landing.ts").Landmark[] } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master surveys a world" };
     // quick: the Orbit level, the same world the globe shows. The register (a kept reading of the same atlas) only when
     // the planet map wants its places: the climate and heat panels read none.
     const places = Math.max(0, Math.round(opts?.places ?? 0));
-    const r = await this.#call({ op: "survey_surface", system, body, quick: true, limit: Math.max(1, places), register: places > 0, ...opts?.under });
+    const r = await this.#call({ op: "survey_surface", system, body, quick: true, limit: Math.max(1, places), register: places > 0, ...opts?.under, ...(opts?.branch ? { branch: opts.branch } : {}) });
     if (r.type !== "surface_surveyed") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const sv = (r as unknown as { survey?: { climate?: import("./climate.ts").ClimateSummary; register?: { features?: import("./landing.ts").Landmark[]; renames?: { feature: string; name: string; restore?: boolean }[] } } }).survey;
     const c = sv?.climate;
@@ -2003,10 +2017,10 @@ export class Session implements ViewSession {
     return { ok: true, climate: c, places: list };
   }
 
-  async surveyHeat(system: string, body: string): Promise<{ ok: true; envelope: import("./heat-flow.ts").HeatEnvelope; sunlight: import("./heat-flow.ts").Sunlight | null } | { ok: false; code: string; message: string }> {
+  async surveyHeat(system: string, body: string, branch?: string): Promise<{ ok: true; envelope: import("./heat-flow.ts").HeatEnvelope; sunlight: import("./heat-flow.ts").Sunlight | null } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master surveys a world" };
     // The same quick survey the climate reads (cached by the kernel): its envelope carries the core history.
-    const r = await this.#call({ op: "survey_surface", system, body, quick: true, limit: 1, register: false });
+    const r = await this.#call({ op: "survey_surface", system, body, quick: true, limit: 1, register: false, ...(branch ? { branch } : {}) });
     if (r.type !== "surface_surveyed") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const sv = (r as unknown as { survey?: { envelope?: import("./heat-flow.ts").HeatEnvelope; climate?: { sunlight?: import("./heat-flow.ts").Sunlight } } }).survey;
     const e = sv?.envelope;
@@ -2248,7 +2262,7 @@ export class Session implements ViewSession {
     return r.type === "gas_passed" ? { ok: true, passages: (r as unknown as { passages: Json[] }).passages } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async surfaceFrames(ask: { fixture?: string; system?: string; body?: string; at_s?: number; detail?: "orbit" | "survey"; frames_max?: number }): Promise<{ ok: true; frames: Json; label: string; source: string } | { ok: false; code: string; message: string }> {
+  async surfaceFrames(ask: { fixture?: string; system?: string; body?: string; at_s?: number; detail?: "orbit" | "survey"; frames_max?: number; branch?: string }): Promise<{ ok: true; frames: Json; label: string; source: string } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "surface_frames", ...ask } as Json);
     if (r.type !== "frames_made") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const f = (r as unknown as { frames: { label: string; source: string; frames: Json } }).frames;
@@ -2287,9 +2301,10 @@ export class Session implements ViewSession {
     return this.#node("sky_from_here", lit, on, take);
   }
 
-  async skyGlow(ask: Omit<SkyAsk, "observer"> & { nside?: number; behind?: boolean }): Promise<{ ok: true; glow: Json } | { ok: false; code: string; message: string }> {
+  async skyGlow(ask: Omit<SkyAsk, "observer"> & { nside?: number; behind?: boolean; strands_apart?: boolean }): Promise<{ ok: true; glow: Json } | { ok: false; code: string; message: string }> {
     const { behind, ...rest } = ask;
-    const r = await this.#read({ op: "sky_glow", ...rest } as Json, !!behind);
+    // The strands' tables come as raw numbers on the binary lane (OT2).
+    const r = await this.#read({ op: "sky_glow", ...rest } as Json, !!behind, !!ask.strands_apart);
     return r.type === "sky_glowed" ? { ok: true, glow: (r as unknown as { glow: Json }).glow } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
@@ -2328,12 +2343,12 @@ export class Session implements ViewSession {
     return r.type === "small_body_is" && o.body ? { ok: true, body: o.body } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async ringStructure(ask: { ask?: Json; system?: string; cloud?: string; variant?: number; samples?: number; window?: [number, number] }): Promise<{ ok: true; ring: Json } | { ok: false; code: string; message: string }> {
+  async ringStructure(ask: { ask?: Json; system?: string; cloud?: string; variant?: number; samples?: number; window?: [number, number]; branch?: string }): Promise<{ ok: true; ring: Json } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "ring_structure", ...ask } as Json);
     return r.type === "ring_structure_is" ? { ok: true, ring: (r as unknown as { ring: Json }).ring } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async readField(ask: { fixture?: string; bodies?: Json[]; system?: string }): Promise<{ ok: true; bodies: Json[] } | { ok: false; code: string; message: string }> {
+  async readField(ask: { fixture?: string; bodies?: Json[]; system?: string; branch?: string }): Promise<{ ok: true; bodies: Json[] } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "read_field", ...ask } as Json);
     return r.type === "field_read" ? { ok: true, bodies: (r as unknown as { bodies: Json[] }).bodies } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
@@ -2537,11 +2552,32 @@ export class Session implements ViewSession {
     return r.type === "ship_sums_are" ? { ok: true, sums: (r as unknown as { sums: import("./ship-sums.ts").ShipSums }).sums } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
+  /** How each system's stars were last seen from afar, as built_forms said it. */
+  readonly #afar = new Map<string, string>();
+
+  /** The audience a read is for, where this screen is not the game master's. */
+  #asTold(): { audience?: string } {
+    return this.seat.authority === "gm" ? {} : { audience: audienceOf(this.seat) };
+  }
+
   async builtForms(system: string, tried?: { at: string; form: import("./built-forms.ts").FormAsk; instead_of?: string } | null, at_s?: bigint): ReturnType<ViewSession["builtForms"]> {
-    const r = await this.#call({ op: "built_forms", system, ...(tried ? { try_at: tried.at, try_form: tried.form, ...(tried.instead_of ? { instead_of: tried.instead_of } : {}) } : {}), ...(at_s !== undefined ? { at_s } : {}) } as unknown as Json);
+    const r = await this.#call({ op: "built_forms", system, ...this.#asTold(), ...(tried ? { try_at: tried.at, try_form: tried.form, ...(tried.instead_of ? { instead_of: tried.instead_of } : {}) } : {}), ...(at_s !== undefined ? { at_s } : {}) } as unknown as Json);
     if (r.type !== "built_forms_are") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
-    const a = r as unknown as { forms: import("./built-forms.ts").FormHere[]; tried?: import("./built-forms.ts").BuiltForm };
-    return { ok: true, forms: a.forms, ...(a.tried ? { tried: a.tried } : {}) };
+    const a = r as unknown as { forms: import("./built-forms.ts").FormHere[]; tried?: import("./built-forms.ts").BuiltForm; afar?: import("./built-forms.ts").StarAfar[] };
+    // A star seen another way from other systems is in every kept sky as it was.
+    const looks = JSON.stringify(a.afar ?? null);
+    if (!tried && looks !== (this.#afar.get(system) ?? "null")) {
+      this.#afar.set(system, looks);
+      skyStore.clear();
+    }
+    return { ok: true, forms: a.forms, ...(a.tried ? { tried: a.tried } : {}), ...(a.afar ? { afar: a.afar } : {}) };
+  }
+
+  async builtGround(system: string, of: { address: string } | { at: string; form: import("./built-forms.ts").FormAsk }, at_s?: bigint): ReturnType<ViewSession["builtGround"]> {
+    const r = await this.#call({ op: "built_ground", system, ...this.#asTold(), ...("form" in of ? { try_at: of.at, try_form: of.form } : of), ...(at_s !== undefined ? { at_s } : {}) } as unknown as Json);
+    if (r.type !== "built_ground_is") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+    const a = r as unknown as { ground?: import("./built-forms.ts").BuiltGround; map?: string };
+    return { ok: true, ...(a.ground && a.map ? { of: { ground: a.ground, map: a.map } } : {}) };
   }
 
   async warmTo(ask: { world: string; t_k: number; instead_of?: string; form?: import("./built-forms.ts").FormAsk }): ReturnType<ViewSession["warmTo"]> {
@@ -2749,9 +2785,9 @@ export class Session implements ViewSession {
     return this.#node("web_slice", { cube: true, strands: true, ...ask }, [], (r) => (r.type === "web_sliced" ? { ok: true, web: (r as unknown as { web: import("./galaxy.ts").WebStrands }).web } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) }), false, true);
   }
 
-  async lifeView(by: { body?: string; fixture?: string; dials?: Record<string, number> }): Promise<{ ok: true; source: string; view: LifeView; held?: string[] } | { ok: false; code: string; message: string }> {
+  async lifeView(by: { body?: string; fixture?: string; dials?: Record<string, number>; branch?: string }): Promise<{ ok: true; source: string; view: LifeView; held?: string[] } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master reads a world's whole biosphere; players see it through data views" };
-    const r = await this.#call({ op: "life_view", ...(by.body !== undefined ? { body: by.body } : {}), ...(by.fixture !== undefined ? { fixture: by.fixture } : {}), ...(by.dials !== undefined ? { dials: by.dials } : {}) });
+    const r = await this.#call({ op: "life_view", ...(by.body !== undefined ? { body: by.body } : {}), ...(by.fixture !== undefined ? { fixture: by.fixture } : {}), ...(by.dials !== undefined ? { dials: by.dials } : {}), ...(by.branch ? { branch: by.branch } : {}) });
     return r.type === "life_viewed" ? { ok: true, source: String(r.source), view: (r as unknown as { view: LifeView }).view, ...((r as unknown as { held?: string[] }).held ? { held: (r as unknown as { held: string[] }).held } : {}) } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 

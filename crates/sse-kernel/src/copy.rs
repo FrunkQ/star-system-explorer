@@ -25,7 +25,7 @@
 
 use crate::protocol::args;
 use crate::protocol::Response;
-use crate::{err, flights, orbits, tags, world_chains, Kernel, Universe};
+use crate::{err, flights, orbits, slot, tags, world_chains, Kernel, Universe};
 use serde::{Deserialize, Serialize};
 use sse_chronicle::{
     kinds, Chronicle, Event, EventBody, Evidence, Payload, Publisher, SessionStamp, State,
@@ -186,6 +186,19 @@ const MOTION: [&str; 14] = [
     "body.moment_of_inertia_factor",
     "interior.tidal_k2_over_q",
     "system.",
+];
+
+/// What a megastructure they are shown is measured against: the size, pull
+/// and turning of what it is built round, and its system's stars' light. Sent
+/// on the same terms: with none of it a ring they know of has no width.
+const BUILT_ROUND: [&str; 7] = [
+    "body.kind",
+    "body.mass",
+    "body.radius",
+    "body.rotation_period",
+    "spin.",
+    "star.effective_temperature",
+    "star.luminosity",
 ];
 
 /// How a craft they know of is held, points and came apart: what `ships_at`
@@ -438,8 +451,37 @@ impl Kernel {
             }
             into.insert(a.last().key().to_ascii_lowercase());
         };
+        // Facts told as something else (`sse_observe::known::Cover`): a value
+        // shown that was ever given as a cover there.
+        let whose_covers = [sse_observe::view::EVERYONE, whose.audience.as_str()]
+            .map(|w| sse_observe::known::told_field(w, ""));
+        let mut covered: BTreeSet<(&Address, &str)> = BTreeSet::new();
+        for (a, facts) in u
+            .chronicle
+            .events()
+            .iter()
+            .flat_map(|e| &e.body.payload.set)
+        {
+            let Some(s) = told.get(a) else { continue };
+            for (key, v) in facts {
+                let Some(f) = whose_covers.iter().find_map(|p| key.strip_prefix(p)) else {
+                    continue;
+                };
+                let shown = s.facts.iter().find(|x| x.field == f);
+                let cover = sse_observe::Cover::read(v).map(|c| c.told);
+                if cover.is_some() && shown.is_some_and(|x| x.value == cover) {
+                    covered.insert((a, f));
+                }
+            }
+        }
         let mut open_words = BTreeSet::from(["star".to_string(), String::new()]);
         for a in seen {
+            // What it is really called is as secret as a hidden thing's name.
+            if covered.contains(&(a, "name")) {
+                called(a, &mut hidden.words);
+                open_words.insert(a.last().key().to_ascii_lowercase());
+                continue;
+            }
             let set = if known.contains(a) {
                 &mut open_words
             } else {
@@ -463,6 +505,19 @@ impl Kernel {
                 with_hosts(a, &main, &mut moving);
             }
         }
+        let mut built_round = BTreeSet::new();
+        for (a, s) in &told {
+            let form = |f: &SceneFact| {
+                f.field == "construct.design"
+                    && matches!(&f.value, Some(Value::Map(m)) if m.contains_key("form"))
+            };
+            if s.facts.iter().any(form) {
+                if let Some(h) = sse_core::body::host_of(a, main.facts.get(a)) {
+                    with_hosts(&h, &main, &mut built_round);
+                }
+            }
+        }
+        built_round.retain(|a| known.contains(a));
         moving.retain(|a| known.contains(a));
         pictured.retain(|a| known.contains(a));
 
@@ -501,6 +556,31 @@ impl Kernel {
                 }
             }
             rows.insert(a.clone(), row);
+        }
+        for (a, facts) in seats_among_the_stars(u, &told, &main, &whose.audience) {
+            // For their sky: on the system's own card only where they are shown it.
+            if let Some(s) = told.get(&a) {
+                let on_card = |f: &String| s.facts.iter().any(|x| x.field == *f);
+                let unsaid = facts.keys().filter(|f| !on_card(f)).cloned();
+                quietly.entry(a.clone()).or_default().extend(unsaid);
+            }
+            // Nobody's doing: where a system is, and the star the sky has there.
+            let mut payload = Payload::default();
+            payload.set.insert(a.clone(), facts);
+            mains.put(
+                0,
+                EventBody {
+                    kind: kinds::AUTHORED_SET.into(),
+                    subject: vec![a],
+                    occurred_at: UniverseTime::seconds(0),
+                    activated_at: UniverseTime::seconds(0),
+                    recognised_at: SessionStamp(0),
+                    causes: vec![],
+                    payload,
+                    evidence: Evidence::Resolved,
+                    publisher: plain("sse.kernel"),
+                },
+            );
         }
         for (a, facts) in only_told {
             // As old as the thing itself.
@@ -598,8 +678,11 @@ impl Kernel {
                 let picture = !of_record
                     && shown.is_none()
                     && ((pictured.contains(a) && PICTURE.iter().any(|p| f.starts_with(p)))
-                        || (moving.contains(a) && MOTION.iter().any(|p| f.starts_with(p))))
+                        || (moving.contains(a) && MOTION.iter().any(|p| f.starts_with(p)))
+                        || (built_round.contains(a)
+                            && BUILT_ROUND.iter().any(|p| f.starts_with(p))))
                     && names.knows(f)
+                    && !sse_observe::THE_GMS_DOING.contains(&f)
                     && main
                         .get(a, &sse_observe::known::except_field(&whose.audience, f))
                         .is_none()
@@ -644,7 +727,13 @@ impl Kernel {
                 }
                 // Shown rounded, or worked out by a chain: what they are told is the fact.
                 let other = shown.filter(|v| state.get(a, f) != Some(v));
-                if other.is_some() {
+                if covered.contains(&(a, f)) {
+                    // Told so all along: when the truth last changed is a clue.
+                    line.truncate(1);
+                    if let (Some(l), Some(v)) = (line.first_mut(), shown) {
+                        l.2 = Some(v);
+                    }
+                } else if other.is_some() {
                     line.drain(..line.len().saturating_sub(1));
                 }
                 // A thing goes by the name they are told, at every date: what
@@ -688,6 +777,16 @@ impl Kernel {
                         .unwrap_or_default();
                     payload.data = Some(Value::Map([("kind".into(), Value::Text(kind))].into()));
                 }
+                // Who set a day goes with it, or their machine would let the
+                // tides lock a world the GM's does not.
+                if let (Some(told), Some(was)) = (payload.set.get_mut(a), e.payload.set.get(a)) {
+                    if told.contains_key(crate::adopt::DAY) {
+                        let marks = crate::adopt::DAY_MARKS.iter();
+                        told.extend(
+                            marks.filter_map(|k| Some((k.to_string(), was.get(*k)?.clone()))),
+                        );
+                    }
+                }
                 let keep = KINDS.contains(&e.kind.as_str())
                     || (of_record
                         && [sse_record::kinds::SET, sse_record::kinds::ACTOR]
@@ -706,7 +805,12 @@ impl Kernel {
                         recognised_at: SessionStamp(0),
                         causes: vec![],
                         payload,
-                        evidence: e.evidence,
+                        // That the GM called it impossible is told by the
+                        // marks on what they are shown, or not at all.
+                        evidence: match e.evidence {
+                            Evidence::AuthoredImpossible => Evidence::Authored,
+                            other => other,
+                        },
                         publisher: plain(&e.publisher.pack),
                     },
                 );
@@ -1515,6 +1619,73 @@ fn key_of(bytes: &[u8]) -> ContentHash {
 
 fn same_note(x: &SceneNote, n: &sse_record::Note) -> bool {
     x.at_s == n.at_s && x.text == n.text && x.by == n.by
+}
+
+/// Where each system they know of stands among the galaxy's stars, and the
+/// star their sky has there: the one the galaxy drew in that place, with the
+/// system's own laid over it as far as they have been told of it or the
+/// universe made it. What the GM set and has not told is no part of it.
+fn seats_among_the_stars(
+    u: &crate::Universe,
+    told: &BTreeMap<Address, SceneSubject>,
+    main: &State,
+    audience: &str,
+) -> BTreeMap<Address, BTreeMap<String, Value>> {
+    let mut seats = BTreeMap::new();
+    let of: Vec<(&Address, Address)> = told
+        .keys()
+        .filter(|a| main.get(a, slot::STAR_SLOT).is_some())
+        .filter_map(|a| Some((a, slot::slot_of(main, a)?.0)))
+        .collect();
+    if of.is_empty() {
+        return seats;
+    }
+    // What the universe last made each fact of theirs that a star is read by.
+    let mut made: BTreeMap<(&Address, &str), &Value> = BTreeMap::new();
+    let mut grew: BTreeSet<&Address> = BTreeSet::new();
+    let mut order: Vec<&Event> = u.chronicle.events().iter().collect();
+    order.sort_by_key(|e| e.order_key());
+    for e in order.into_iter().filter(|e| grown(e)) {
+        for (a, facts) in &e.body.payload.set {
+            grew.insert(a);
+            for (f, v) in facts {
+                if slot::READS.contains(&f.as_str()) {
+                    made.insert((a, f), v);
+                }
+            }
+        }
+    }
+    for (system, star) in of {
+        let mut seen = State::default();
+        for (a, s) in told
+            .range(system.clone()..)
+            .take_while(|(a, _)| system.contains(a))
+        {
+            for f in slot::READS {
+                let shown = s.facts.iter().find(|x| x.field == f);
+                let hand = sse_observe::known::except_field(audience, f);
+                let v = match shown {
+                    Some(x) => x.value.as_ref(),
+                    None if main.get(a, &hand).is_some() => None,
+                    // A star the GM made has only the facts they gave it.
+                    None if !grew.contains(a) => main.get(a, f),
+                    None => made.get(&(a, f)).copied(),
+                };
+                if let Some(v) = v {
+                    let row = seen.facts.entry(a.clone()).or_default();
+                    row.insert(f.to_string(), v.clone());
+                }
+            }
+        }
+        seats.insert(
+            system.clone(),
+            BTreeMap::from([(slot::STAR_SLOT.to_string(), Value::Text(star.to_string()))]),
+        );
+        if let Some(facts) = slot::pin_as_told(main, &star, system, &seen) {
+            seats.insert(star, facts);
+        }
+    }
+    seats
 }
 
 /// The system a place is in: the outermost, as `sets_around` reads it.

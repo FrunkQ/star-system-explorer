@@ -202,6 +202,8 @@ export interface Workspace {
   held?: boolean;
   /** Layouts the GM made (PB13): players' screen documents with `mine.` ids, kept with the campaign. */
   layouts?: import("./screen.ts").ScreenDoc[];
+  /** How the campaign's old screens look (tube.ts), kept with the campaign and sent to players' screens. */
+  old_screens?: import("./tube.ts").OldScreens;
   /** The table, for the Switchboard (PB2): the board, roles and screens, and the ways to change what they show. */
   table?: import("./board.ts").TablePort;
   /** A site a link asked to land at (`~surface?site=lat,lon`): the Land screen takes it once its world is read, then clears it. */
@@ -360,6 +362,8 @@ export interface PlayerContext {
   landing?(): import("./landing.ts").LandingShow | null;
   /** Where this screen sees a landing from, when that is its own and not the game master's; null to go with the game master. */
   landing_view?: { get(): string | null; set?(v: string | null): void };
+  /** The party's ship as its own display reads it (RG2): this seat's own kernel at the campaign's date. Null while it is read, or with no ship. */
+  flight?(): import("./flight-hud.ts").ShipOnDisplay | null;
   /**
    * The system this screen is at, set out for the picture the game master's chart draws (system-chart SystemPicture):
    * what this seat's own kernel answers for its own audience, at the campaign's date. Null while it is being read.

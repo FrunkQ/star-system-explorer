@@ -229,6 +229,18 @@ fn a_known_turn_speaks_where_it_is_the_orbits_or_held_by_it() {
     b.orbit = Some(orbit(0.387098, 0.205630));
     b.spin_hours = Some(5.0);
     assert!(locked(&b));
+    // Set by hand, it is the day, and the tides' own time is said beside it.
+    b.spin_held = true;
+    let held = envelope(&s, &b);
+    assert!(!held.locked);
+    let tides = lock_time_gyr(&s.envelope_settings(), &b, b.orbit.as_ref().unwrap());
+    assert!((held.held_from_lock_s.unwrap() / GYR_S / tides - 1.0).abs() < 1e-12);
+    let (days, _) = starlight::period_days(0.387098, 1.0, b.mass_earth);
+    b.spin_hours = Some(days * 24.0);
+    assert!(locked(&b), "set to once an orbit");
+    b.spin_held = false;
+    b.spin_hours = Some(5.0);
+    assert_eq!(envelope(&s, &b).held_from_lock_s, None);
     b.spin_hours = None;
     assert!(locked(&b));
     // Turning once an orbit is locked, however slow the tides are.
@@ -283,6 +295,7 @@ fn companion_light_warms_a_world() {
         // An identical twin at the same orbit-averaged distance doubles the
         // flux: T rises by 2^(1/4).
         others.push(OtherLight {
+            star: String::new(),
             life: Box::new(sun),
             d_au: 1.0,
             brightness: 1.0,

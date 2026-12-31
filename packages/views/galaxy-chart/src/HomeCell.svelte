@@ -146,6 +146,8 @@
   }
   .hint,
   .said {
+    /* Room for its longest words, so the stars never move from under the hand that rests on them. */
+    min-height: 3lh;
     color: var(--sse-ink-muted);
     font-size: 12px;
   }

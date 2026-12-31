@@ -42,11 +42,13 @@ export function ontoGlass(u: number, v: number, strength: number): [number, numb
 export const glassReach = (w: number, h: number, strength: number): number => GLASS_MOST * Math.min(1, Math.max(0, strength)) * Math.max(w, h);
 
 const KEY = "sse4.crt-glass";
-export function deviceGlass(): number {
+/** The device's own choice; null until somebody moves the slider there. */
+export function deviceGlass(): number | null {
   try {
-    return readGlass(globalThis.localStorage?.getItem(KEY));
+    const kept = globalThis.localStorage?.getItem(KEY) ?? null;
+    return kept === null ? null : readGlass(kept);
   } catch {
-    return DEFAULT_GLASS;
+    return null;
   }
 }
 export function keepGlass(s: number): void {

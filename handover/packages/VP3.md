@@ -133,3 +133,14 @@ What filled a PC's memory. The bakes were trimmed as each world of a frame asked
 - The same in the app here (WebGL2, the budget lowered to 20 MB so that Earth at 512 is over it), three visits to a ship: before, 138 bakes at 512, 2,860 MB of textures held, the graphics process at 3.0 GB and climbing; after, 3 bakes, 85 to 113 MB held, 0.4 to 0.5 GB.
 - Check: `tests/ui/ladder-gpu.e2e.mjs`, "two worlds over the budget", on WebGL2 and WebGPU. Seen to fail on the old trim.
 - Not seen yet: the mended app on the PC.
+
+## 30 Dec 2026: a view held still no longer leaves graphics buffers behind on every frame
+
+With the bakes mended, the PC (RTX 4070, WebGPU, main 1e9f746d9) showed no runaway: Earth's large cubes were made once a visit, 5 GB at most. But the graphics process still grew by about 0.4 GB a minute beside a ship held still, while the page's textures stayed level at 787 MB.
+
+- `gpu.ts` made a new Mesh for every world, its clouds and its air, and new shapes for each line and dot, on every frame. three.js gives each object it draws its own small uniform buffers and frees them only when the object says "dispose", which none did.
+- `kept-shapes.ts` keeps the shapes from one frame to the next, by material. Those a frame does not use are let go, but for one a material. Two at the same place are still drawn in the order they were put in the scene (a world's clouds, then its air): three.js goes by an object's id for that, so the view sorts by `turnOf`. The wireframe's shapes are its own; the last frame's are let go once the next is drawn.
+- Check: `tests/ui/texture-room/check.mjs` holds each world scene still for 12 frames in four looks and counts the buffers. Before, 156 to 264 more; after, none.
+- In the app here on WebGPU, two minutes beside a ship over Earth: 5,762 buffers held before, 927 after.
+- The same pictures: 11 looks of each of three scenes drawn by the old code and the new on WebGL2, no pixel different.
+- Not shown: that this is the PC's 0.4 GB a minute. It fits if each buffer takes 64 KB there, Direct3D's smallest place for one (an inference, not measured). The cloud's software WebGPU cannot tell: it ran more than two minutes behind the page, so its process also held every picture still waiting to be uploaded.

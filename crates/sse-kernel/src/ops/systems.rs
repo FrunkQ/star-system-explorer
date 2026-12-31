@@ -478,7 +478,14 @@ impl Kernel {
 
     pub(crate) fn read_world_stack(
         &mut self,
-        args::ReadWorldStack { body, stack }: args::ReadWorldStack,
+        a: args::ReadWorldStack,
+    ) -> Result<Response, Response> {
+        self.on_line(a.branch.clone(), |k| k.read_world_stack_here(a))
+    }
+
+    fn read_world_stack_here(
+        &mut self,
+        args::ReadWorldStack { body, stack, .. }: args::ReadWorldStack,
     ) -> Result<Response, Response> {
         systems::read_world_stack(self, body.as_deref(), stack)
     }

@@ -52,6 +52,7 @@ record stays with the GM (test: `a_new_kind_of_fact_or_record_is_kept_back`).
 - Copies are made one at a time behind the GM's work, changes within a tenth of a second share one, and screens with the
   same audience, lens and ground share one. Where copies are slow the wait grows to twice what one took, two seconds at
   most.
+- Every screen is told the campaign's old-screen look (`old_screens`, TB1): colours, a level and a kind, nothing else.
 - A screen is told only its own seat, only the layouts it may be asked to wear, and the party's ship as its audience may
   have it (`partyFor`: a place they do not know is told as the nearest one round it that they do).
 - Packs stacked on a campaign go without the parts that say what is coming (groups, scenarios, designs, postcards, pages),
@@ -115,3 +116,26 @@ are not: they come of the pull of the other planets, which a table may not have 
 there (only the GM's climate page reads it). Renaming opened a leak: a secret thing renamed at a later date than it was
 placed, then revealed, still had its old name in its history in the copy. A thing now goes by the name its audience is
 told at every date. So a player who looks back sees the present name, where the GM sees the one it had.
+
+After the merge (PR 1491), 30 Dec. A known system's place among the galaxy's stars was not in the copy, so a player's
+machine had no stars round a system away from home (found by the megastructures' thread, who wrote the mend): the slot
+goes now, with the star drawn there laid over only by what they are told. And a player could read how the slot was
+picked ("gm") and that it did not suit the star. Such facts say only what the GM did, so no audience is shown them,
+whatever a data view says (`THE_GMS_DOING` in sse-observe's scene.rs). That the GM called a value impossible goes only as
+the mark on a value they are shown.
+
+A player's screen beside the GM's in True on Alex's PC (main 967e77825), 30 Dec. A base only the GM knew of was on neither
+the player's picture nor their page, seen from orbit or stood beside, until it was revealed; then it stood there and was
+named. Two things looked different and were not faults of the copy: the players' In orbit screen (LR4) turns by itself
+and has never drawn clouds, and a player follows the GM's place on the ground a few seconds late.
+
+Found on the way: beside a building, a landed craft and the GM's view could hop between two spots for ever. Choosing the
+craft's spot moves the eye, the eye sharpens the ground, sharper ground sets the building again, and setting it again
+wiped the choice. A kept spot now stays kept unless something that came since stands on it (`spotClear`, lander-rest.ts).
+
+"And what is inside it" (30 Dec, reported by a user, Mr. Wagyu). Hiding a star with what is inside it left its planets on
+players' screens, and hiding a planet left its moons: the kernel looked only under the thing's address, and a planet's
+address is beside its star's. `set_known` with scope `children` now reaches what goes round the thing at any depth, by the
+one rule for hosts (`goes_round`, known.rs), as one change with one Undo; showing works the same way. A world added to the
+star later is as known as its system, not as its star. In the popup, picking how far it reaches after what it is set to
+now sends it; before, that second press did nothing.

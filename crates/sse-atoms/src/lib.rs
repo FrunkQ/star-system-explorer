@@ -843,6 +843,16 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("climate.land_width", "width of each stretch of land round a band of latitude"),
     ("climate.sea_width", "width of each stretch of sea round a band of latitude"),
     ("climate.sea_air_share", "share of the air over a band's land that is still the sea's, 0 to 1"),
+    ("ocean.air_stickiness", "viscosity of the air over its density (m²/s)"),
+    ("climate.band_wind", "mean wind speed a belt would have near the ground if its ground were like the whole world's (m/s)"),
+    ("climate.world_land_share", "land's share of a whole world, 0 to 1"),
+    ("climate.overturning_wind", "wind near the ground toward the rising air, northward positive (m/s)"),
+    ("climate.mixed_air_height", "depth of the stirred air lying on a sea, up to the foot of its clouds (m)"),
+    ("climate.heat_to_space", "heat a world sends to space (W/m²)"),
+    ("climate.sea_air_gap", "how much colder the air is than the sea under it (K)"),
+    ("climate.evaporation", "liquid leaving a sea as vapour (kg/m²/s)"),
+    ("climate.rain", "rain and snow falling (kg/m²/s)"),
+    ("climate.rising_air_wind", "wind near a sea that rising air makes by itself (m/s)"),
     ("climate.water_stirring", "how readily storms stir the water in the air sideways (m²/s)"),
     ("surface.column_fullness", "water in the air at a place over what its band's own air would hold above that ground"),
     ("surface.residence_ratio", "how long water stays in a band's air before it rains, over how long it stays in the world's"),
@@ -1429,6 +1439,20 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("built.felt", "pull felt at a level of a structure"),
     ("built.escape_distance", "distance past which a thing let go never comes back"),
     ("built.cable_strength", "strength over density a hanging cable needs"),
+    ("built.heat_below", "heat that comes up through built ground"),
+    ("built.heat_sky", "heat the rest of a structure shines down on its ground"),
+    ("built.air_holds", "share of the ground's own heat the air over it takes up"),
+    ("built.air_height", "height of air climbed through over built ground"),
+    ("built.half_width", "distance along a spun sphere's side from its equator"),
+    ("built.lapse_share", "how fast air cools with height, over dry air's own rate"),
+    ("built.temperature_up", "temperature up a height over built ground"),
+    ("built.air_left", "pressure up a height over the pressure at the bottom"),
+    ("built.crop_growth", "carbon a crop takes up"),
+    ("built.farm_area", "land farmed"),
+    ("built.crop_eaten", "share of what grows that is eaten"),
+    ("built.food_energy", "energy in food for each kilogram of carbon"),
+    ("built.person_power", "what one person eats, as steady power"),
+    ("built.people_fed", "people farmland feeds"),
     ("shadow.offset_ratio", "how far a band passes from a star's middle, over the star's radius"),
     ("shadow.half_width_ratio", "half a band's width where it crosses a star, over the star's radius"),
     // What a base on the ground needs (BM1).
@@ -2393,7 +2417,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
 /// Units the base-physics flows take that the built-in table lacks (sse_core::Units::standard): a ship's room in
 /// cubic metres for the tank wall flow (CM14c part 3), angular momentum for a galaxy's turning (AM1),
 /// the gas and thrust of an engine on a star (SX1), and strength over density and turns a second for a
-/// megastructure (MG1).
+/// megastructure (MG1), and the heat its air holds and the growth on its ground (MG16).
 pub fn units() -> Vec<sse_core::quantity::Unit> {
     let unit = |id: &str, symbol: &str, dim| sse_core::quantity::Unit {
         id: id.into(),
@@ -2411,6 +2435,8 @@ pub fn units() -> Vec<sse_core::quantity::Unit> {
         unit("n", "N", [1, 1, -2, 0, 0, 0, 0]),
         unit("j_kg", "J/kg", [2, 0, -2, 0, 0, 0, 0]),
         unit("hz", "Hz", [0, 0, -1, 0, 0, 0, 0]),
+        unit("j_kg_k", "J/kg/K", [2, 0, -2, 0, -1, 0, 0]),
+        unit("kg_m2_sec", "kg/m²/s", [-2, 1, -1, 0, 0, 0, 0]),
     ]
 }
 

@@ -466,7 +466,7 @@ SV1: what each audience knows of `address` at `at_s` (absent: now): per audience
 
 ## `set_known`
 
-SV1: set what `audience` knows: a thing's landmark (`landmark` null takes its own grant back) or, with `field`, one field's exception (null drops it). `scope` is `this` (the default), `children` (the thing and everything under it that has its own setting) or `{list: [addresses]}`. `from_s` is when the news reaches them (later waits on the campaign clock; earlier: known since). ONE `observe.grant` event, so one undo. GM only.
+SV1: set what `audience` knows: a thing's landmark (`landmark` null takes its own grant back) or, with `field`, one field's exception (null drops it). `scope` is `this` (the default), `children` (the thing and everything under it that has its own setting) or `{list: [addresses]}`. `from_s` is when the news reaches them (later waits on the campaign clock; earlier: known since). `told` with a `field` is a cover story (SV5): they are told its `value` in place of the true one, unmarked, until the field is next set or, with `until`, they hear of the thing at that address. What the table (`everyone`) is told, every seat with no setting of its own is told. ONE `observe.grant` event, so one undo. GM only.
 
 - trivial, writes (shared); touches known, record; needs gm; settling
 - Answers: `known_set`
@@ -479,6 +479,7 @@ SV1: set what `audience` knows: a thing's landmark (`landmark` null takes its ow
 | `landmark` | text | optional |  |
 | `field` | text | optional |  |
 | `scope` | any JSON | optional |  |
+| `told` | ToldInstead | optional |  |
 | `from_s` | date (universe seconds) | optional |  |
 | `at_s` | date (universe seconds) | required |  |
 
@@ -601,6 +602,7 @@ A body's world stack (`sse.world-stack/1`: shells, regions, features) with its d
 |---|---|---|---|
 | `body` | text | optional |  |
 | `stack` | WorldStack | optional |  |
+| `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
 ## `weather`
 
@@ -632,6 +634,7 @@ Weather from the rule-based weather block (weather track): `want` is `climate`, 
 | `light_t_k` | number (kelvin) | optional | The light's black-body temperature for `colour`, K; default the Sun's. |
 | `height_m` | number (metres) | optional | `want: "place"`: the height pressed on above the datum, m, and whether it is under the sea. Neither given: the band's own mix. |
 | `sea` | true or false | optional |  |
+| `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
 ## `read_light`
 
@@ -998,6 +1001,7 @@ What stops the wind at each body (MF6 part 1): for each of `bodies` (radius, dip
 | `fixture` | text | optional |  |
 | `system` | address | optional | An adopted system: every planet read from its facts, each with a `glance` (what holds off the wind, bubble size, shielded or not, the ground's dose as a share of open space, belt extent, and whether the field is measured, computed, none or unresolved). |
 | `at_s` | date (universe seconds) | optional |  |
+| `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
 ## `read_composition`
 
@@ -1046,6 +1050,7 @@ VP-R3: one ring, whole (sse-small ring.rs): its zones, the marks its moons leave
 | `variant` | integer | optional |  |
 | `samples` | integer | optional |  |
 | `window` | list of number | optional |  |
+| `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
 ## `make_small_body`
 
@@ -1508,6 +1513,7 @@ Time-lapse frames: a world's surface (a `fixture`, or a `body` of an adopted `sy
 | `options` | SurveyOptions | optional |  |
 | `detail` | text | optional |  |
 | `frames_max` | integer | optional | At most this many frames, evenly spaced, always ending on the epoch. |
+| `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
 ## `survey_caves`
 
@@ -1528,6 +1534,7 @@ S14a's cave survey (Site level): survey a world as `survey_surface` does (a `fix
 | `lat_deg` | number (degrees) | required |  |
 | `lon_deg` | number (degrees) | required |  |
 | `radius_km` | number (kilometres) | optional |  |
+| `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
 ## `read_living_cover`
 
@@ -1551,6 +1558,7 @@ VG2's living cover: what grows on a world's ground, from the life its own histor
 | `sea_left` | number | optional | The share of the world's sea still there at that date, 0 to 1. With none left no rain falls and nothing grows. Left out: all. |
 | `air_left` | number | optional | The share of its air still there at that date, 0 to 1, steam not counted. Left out: all. |
 | `steam_pa` | number | optional | The weight of the steam overhead at that date, Pa. Left out: none. |
+| `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
 ## `read_ground_character`
 
@@ -1572,6 +1580,7 @@ GU3's ground character (Site level): survey a world as `survey_surface` does (a 
 | `packed` | true or false | optional |  |
 | `points` | list of list of number | optional |  |
 | `site` | GroundSite | optional |  |
+| `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
 ## `read_dams`
 
@@ -1621,6 +1630,7 @@ S5's descent scene: survey a world as `survey_surface` does (a `fixture`, or a `
 | `deck` | Deck | optional | GC2: a built deck at the site, judged in place of the bare ground. |
 | `rough` | list of RoughAir | optional | The rough air on the way down (the weather column's bands, metres above the site): the answer then has `ride`, how far the craft rocks and how hard it is jolted at each telemetry line. |
 | `blast` | Blaster | optional | LB1: the ship's nozzles (each one's mouth and their number, how far from the middle they stand, their height above the feet) and its feet: the answer then has `blast`, what the landing does to open ground (a swept dish, a pit, the widest stone rolled away, how far the feet sink), or null where it leaves no mark (a deck, a liquid, no engine, not landed). |
+| `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
 ## `plan_ascent`
 
@@ -1644,6 +1654,7 @@ LP1's climb, the landing's mirror: survey a world as `plan_descent` does, stand 
 | `heading_deg` | number (degrees) | optional | The way it heads, degrees east of north (default 90, east). |
 | `orbit_m` | number (metres) | optional | The orbit's height above the world's mean radius, m (default the lowest clear of the air). |
 | `pad_height_m` | number (metres) | optional | Height of the pad's table above the ground, m. |
+| `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
 ## `plan_hop`
 
@@ -1675,6 +1686,7 @@ Fly a landed craft from one place on a world to another: up, over and down on it
 | `start` | Start | optional | Already flying, over the place it leaves from: a dropped booster on its way home (`altitude_m`, `level_m_s` toward the target, `vertical_m_s`, `pitch_deg`, `wait_s` before its engines light, and `takes_s` where it is to be there by a set time). |
 | `reserve` | number | optional | Share of what is put in that is meant to be left at the end (default the pack's, a tenth). |
 | `back_cargo_kg` | number (kilograms) | optional | It comes back too, with this much cargo in it, kg (zero: empty). The trip back is flown on what the trip out leaves, and the reserve is meant to be left at the end of both. |
+| `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
 ## `survey_surface`
 
@@ -1699,6 +1711,7 @@ S2 to S7 in order for one world: a surface `fixture` (`Earth`, `Moon`, ...; no u
 | `sea_left` | number | optional |  |
 | `air_left` | number | optional |  |
 | `steam_pa` | number | optional |  |
+| `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
 ## `systems`
 
@@ -1720,6 +1733,7 @@ L1d's `LifeView` (biosphere view and life timeline) for a fixture world (`earth`
 |---|---|---|---|
 | `body` | text | optional |  |
 | `fixture` | text | optional |  |
+| `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
 ## `export_chronicle`
 
@@ -2297,19 +2311,37 @@ SS2: the one set of station sums. Ask once with the record's figures for what a 
 
 ## `built_forms`
 
-MG1: the megastructures of a system, worked out: each one's parts in metres where they stand, its figures, what it needs to hold together, what stands in its way and what it does to its world's warmth. With `try_at` and `try_form` one that is not built yet is worked out too, and nothing is kept.
+MG1: the megastructures of a system, worked out: each one's parts in metres where they stand, its figures, what it needs to hold together, what stands in its way and what it does to its world's warmth. With `try_at` and `try_form` one that is not built yet is worked out too, and nothing is kept. An `audience` (absent: the GM) is given what it has been told of, and tries nothing.
 
-- light, reads; needs gm; settling
+- light, reads; needs seat; settling
 - Answers: `built_forms_are`
 - Edge: a few blocks per structure
 
 | argument | type | | what |
 |---|---|---|---|
 | `system` | address | required |  |
+| `audience` | text | optional |  |
 | `at_s` | date (universe seconds) | optional |  |
 | `try_at` | text | optional | The star or world to try one at. |
 | `try_form` | Form | optional | The one to try: its kind and the figures set. |
 | `instead_of` | text | optional | The structure standing there that the one tried takes the place of. |
+
+## `built_ground`
+
+MG16: the ground people live on, on a structure that has any: a ringworld's floor, the strip round a spun Dyson sphere, the top of a Birch planet. For one that stands (`address`) or one tried (`try_at` with `try_form`), it gives how it lies, each belt's climate, what grows where, how many people its farms feed, and a map of one stretch of it, which is repeated all the way round. An `audience` (absent: the GM) is given what it has been told of, and tries nothing.
+
+- light, reads; needs seat; settling
+- Answers: `built_ground_is`
+- Edge: a map of 131,072 cells laid out
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | required |  |
+| `audience` | text | optional |  |
+| `at_s` | date (universe seconds) | optional |  |
+| `address` | address | optional | The structure whose ground is wanted. |
+| `try_at` | text | optional | The star to try one at. |
+| `try_form` | Form | optional | The one to try: its kind and the figures set. |
 
 ## `warm_to`
 
@@ -3366,6 +3398,7 @@ Y3: the glow of every star the sky draw does not show, as a HEALPix map (RING or
 | `bands` | list of text | optional |  |
 | `nside` | integer | optional |  |
 | `part` | integer | optional | One eighth of the map (0 to 7, default all): `mag_arcsec2`, `intensity` and `a_v` hold that run of the pixels in RING order, so a long picture read is asked as eight short ones and laid end to end. The whole-sky figures are the part's. |
+| `strands_apart` | true or false | optional | For a picture that adds the strands of torn galaxies up itself: the map without them, and `strands` with what they would add (default false: the whole glow). |
 
 ## `plan_voyage`
 

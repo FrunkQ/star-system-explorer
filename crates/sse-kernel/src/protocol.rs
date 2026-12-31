@@ -20,6 +20,19 @@ pub struct RoleAudience {
     pub label: String,
 }
 
+/// What an audience is told in place of a fact (`set_known`), and the thing
+/// whose showing ends it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct ToldInstead {
+    #[ts(type = "unknown")]
+    pub value: serde_json::Value,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub until: Option<String>,
+}
+
 /// A text field where null (`Some(None)`) says something different from the
 /// field left out (`None`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -1221,7 +1234,11 @@ pub enum Request {
     /// (null drops it). `scope` is `this` (the default), `children` (the
     /// thing and everything under it that has its own setting) or
     /// `{list: [addresses]}`. `from_s` is when the news reaches them (later
-    /// waits on the campaign clock; earlier: known since). ONE
+    /// waits on the campaign clock; earlier: known since). `told` with a
+    /// `field` is a cover story (SV5): they are told its `value` in place of
+    /// the true one, unmarked, until the field is next set or, with `until`,
+    /// they hear of the thing at that address. What the table (`everyone`) is
+    /// told, every seat with no setting of its own is told. ONE
     /// `observe.grant` event, so one undo. GM only.
     #[op(
         trivial,
@@ -1242,6 +1259,9 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional, type = "unknown")]
         scope: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        told: Option<ToldInstead>,
         #[serde(default)]
         #[ts(optional)]
         from_s: Option<i64>,
@@ -1458,6 +1478,10 @@ pub enum Request {
         #[ts(optional, type = "unknown")]
         #[arg(code = "bad_world_stack")]
         stack: Option<sse_world::WorldStack>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// Weather from the rule-based weather block (weather track): `want` is
     /// `climate`, `systems`, `field` (a cube-sphere `tile` [face, level, x,
@@ -1547,6 +1571,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         sea: Option<bool>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// Light from bodies (O2): each body's spectrum (own glow, reflected
     /// light, auroral radio, discs, coronae, radiators, transmitters, lamps)
@@ -2152,6 +2180,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         at_s: Option<i64>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// A body's elements (MP6): every element's kilograms, worked out on a
     /// click from the body's materials and the sheet (each element rides in
@@ -2243,6 +2275,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         window: Option<[f64; 2]>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// SB2: a small body a GM adds by hand (the Add list), made of the
     /// system's own nearest cloud: `kind` asteroid, comet-nucleus,
@@ -3148,6 +3184,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         frames_max: Option<u32>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// S14a's cave survey (Site level): survey a world as `survey_surface`
     /// does (a `fixture`, or a `body` of an adopted `system` at `at_s`) and
@@ -3184,6 +3224,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         radius_km: Option<f64>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// VG2's living cover: what grows on a world's ground, from the life its
     /// own history left it and the climate at each place. For a `body` of an
@@ -3250,6 +3294,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         steam_pa: Option<f64>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// GU3's ground character (Site level): survey a world as
     /// `survey_surface` does (a `fixture`, or a `body` of an adopted `system`
@@ -3298,6 +3346,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         site: Option<GroundSite>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// DM1: walls across river valleys and the lakes they hold, on the ground
     /// as it stands (what was dug out or filled in by `at_s` included, other
@@ -3430,6 +3482,10 @@ pub enum Request {
             type = "{ exit_width_m: number; engines?: number; engine_ring_m?: number; nozzle_height_m: number; feet?: { count: number; width_m: number; give_m: number } }"
         )]
         blast: Option<sse_nav::blast::Blaster>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// LP1's climb, the landing's mirror: survey a world as `plan_descent`
     /// does, stand `rocket` on a pad at `lat_deg`, `lon_deg` and fly it to
@@ -3481,6 +3537,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         pad_height_m: Option<f64>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// Fly a landed craft from one place on a world to another: up, over and
     /// down on its own engines, through the world's own air and over the ground
@@ -3568,6 +3628,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         back_cargo_kg: Option<f64>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// S2 to S7 in order for one world: a surface `fixture` (`Earth`,
     /// `Moon`, ...; no universe needed) or a `body` of an adopted `system`
@@ -3632,6 +3696,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         steam_pa: Option<f64>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// The open universe's systems: every `<root>/sys:*` with facts, where it
     /// came from (`v3`, `formation` or `facts`), its name and adopt event.
@@ -3660,6 +3728,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         fixture: Option<String>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// The open universe as a saveable log: root, seed text, manifest and
     /// stack ids, and every event body in order with its id.
@@ -4628,15 +4700,19 @@ pub enum Request {
     /// what stands in its way and what it does to its world's warmth. With
     /// `try_at` and `try_form` one that is not built yet is worked out too,
     /// and nothing is kept.
+    /// An `audience` (absent: the GM) is given what it has been told of,
+    /// and tries nothing.
     #[op(
         light,
         reads,
-        needs = "gm",
         answers = "built_forms_are",
         edge = "a few blocks per structure"
     )]
     BuiltForms {
         system: String,
+        #[serde(default)]
+        #[ts(optional)]
+        audience: Option<String>,
         #[serde(default)]
         #[ts(optional)]
         at_s: Option<i64>,
@@ -4652,6 +4728,41 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         instead_of: Option<String>,
+    },
+    /// MG16: the ground people live on, on a structure that has any: a
+    /// ringworld's floor, the strip round a spun Dyson sphere, the top of a
+    /// Birch planet. For one that stands (`address`) or one tried (`try_at`
+    /// with `try_form`), it gives how it lies, each belt's climate, what
+    /// grows where, how many people its farms feed, and a map of one stretch
+    /// of it, which is repeated all the way round.
+    /// An `audience` (absent: the GM) is given what it has been told of,
+    /// and tries nothing.
+    #[op(
+        light,
+        reads,
+        answers = "built_ground_is",
+        edge = "a map of 131,072 cells laid out"
+    )]
+    BuiltGround {
+        system: String,
+        #[serde(default)]
+        #[ts(optional)]
+        audience: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        at_s: Option<i64>,
+        /// The structure whose ground is wanted.
+        #[serde(default)]
+        #[ts(optional)]
+        address: Option<String>,
+        /// The star to try one at.
+        #[serde(default)]
+        #[ts(optional)]
+        try_at: Option<String>,
+        /// The one to try: its kind and the figures set.
+        #[serde(default)]
+        #[ts(optional, type = "{ type: string, settings?: Record<string, number> }")]
+        try_form: Option<sse_nav::forms::Form>,
     },
     /// MG1: the mirror or the sunshade that makes a world a chosen warmth,
     /// sized by asking the world's own climate. Where none can, it says why.
@@ -6620,6 +6731,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         part: Option<u8>,
+        /// For a picture that adds the strands of torn galaxies up itself:
+        /// the map without them, and `strands` with what they would add
+        /// (default false: the whole glow).
+        #[serde(default)]
+        #[ts(optional)]
+        strands_apart: Option<bool>,
     },
     /// Voyages between stars (V8 part 3): the cheapest chain of legs for one
     /// ship from a star system `from` to `to`, or with no `to` the nearest
@@ -8677,13 +8794,32 @@ pub enum Response {
     /// docks?: [{id, name, at_m, along_m_s, felt_m_s2, low_m, high_m?, then}],
     /// chains, stopped?, worlds: [{address, label, takes, adds, glows,
     /// without_k, with_k}]}`, those that stand with what was set on them
-    /// (`kept`), and the one tried.
+    /// (`kept`), and the one tried. `afar` is how each star with one all round
+    /// it, or with a look said outright, is seen from other systems, beside
+    /// the star's own: `[{star, luminosity_w, temperature_k,
+    /// own_luminosity_w, own_temperature_k}]`.
     BuiltFormsAre {
         #[ts(type = "unknown[]")]
         forms: Vec<serde_json::Value>,
         #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "unknown[]")]
+        afar: Option<Vec<serde_json::Value>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         #[ts(optional, type = "unknown")]
         tried: Option<serde_json::Value>,
+    },
+    /// `built_ground`: the plan, or nothing where the structure has no ground.
+    /// `ground` has `zones` by number, `belt * 7 + use` (sea, city, industry,
+    /// farm, wet, mid, dry), each with its share, warmth and what grows;
+    /// `map` is base64, a zone number a cell, `cells.long` a row from one
+    /// edge to the other.
+    BuiltGroundIs {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "unknown")]
+        ground: Option<serde_json::Value>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        map: Option<String>,
     },
     /// `warm_to`: how warm the world is without it, what was asked, the form
     /// that does it and how warm that makes it, or why none can.
@@ -9268,7 +9404,12 @@ pub enum Response {
     },
     /// `sky_glow`: `{nside, order, frame, limit_mag, limit_band,
     /// observer_pc, t_myr, radii_pc, bands: [{band, intensity, mag_arcsec2,
-    /// whole_sky_ab, whole_sky_mag}], a_v, units}`.
+    /// whole_sky_ab, whole_sky_mag}], a_v, units}`; with `strands_apart` also
+    /// `strands: {steps_kpc, dirs, light, boxes?, beads?}`, `f32` byte fields:
+    /// along a pixel, the sum over steps of the beads' density (M☉ per kpc³)
+    /// times `light` (by pixel, step, band) is the share of its `intensity`
+    /// they add. `boxes` (8 numbers) and `beads` (8 a box, 12 numbers each)
+    /// come with the whole map or part 0, in kpc from the observer.
     SkyGlowed {
         #[ts(type = "unknown")]
         glow: serde_json::Value,

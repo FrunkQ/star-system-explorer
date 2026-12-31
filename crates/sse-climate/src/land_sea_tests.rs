@@ -151,7 +151,7 @@ fn coasts_without_number_never_carry_more_than_the_air_can() {
     let all = at(&e);
     let ground = crate::saltation::air_density_of(&e, e.t_surface_k)
         * crate::air_heat::air_cp(&cs, &e, e.t_surface_k)
-        * cs.moisture.exchange_m_s
+        * cs.land_sea.land_exchange_m_s
         + crate::ebm::coefficients(&cs, &e).1;
     assert!(one < many && many < all, "{one} {many} {all}");
     // Land and sea finer than the air's reach share one air, the sea's part of it the sea's share of the band.
