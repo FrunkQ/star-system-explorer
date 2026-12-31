@@ -485,9 +485,6 @@ export interface ViewSession {
   /** `background`: a read nobody is waiting on (a neighbour's face, read ahead), asked in the picture lane behind every
    * click, view and edit, so it never holds up a screen being opened. */
   galaxyChart(ask: import("./galaxy.ts").GalaxyAsk, o?: { light?: boolean; background?: boolean }): Promise<{ ok: true; chart: import("./galaxy.ts").GalaxyChart } | { ok: false; code: string; message: string }>;
-  /** GE7: what a far galaxy's last collisions left on it (kernel `galaxy_aftermath`), for its type picture. Asked in the
-   * picture lane, behind everything a person waits on. Null when the kernel cannot say. */
-  galaxyAftermath?(address: string): Promise<import("./galaxy.ts").GalaxyAftermath | null>;
   /** GE3b: how a charted galaxy's satellites and torn stars move (kernel `galaxy_motion`), read once to play time.
    * Null when the kernel cannot say. */
   galaxyMotion?(chart: import("./galaxy.ts").GalaxyChart, over_msun: number, edits?: import("./galaxy.ts").GalaxyAsk["edits"]): Promise<import("./galaxy.ts").GalaxyMotion | null>;
@@ -2571,12 +2568,6 @@ export class Session implements ViewSession {
     // UR2: its light for True, unless the caller draws only the chart for now (it asks `galaxyLight` when True shows).
     // The kept chart is shared, so the light goes on a copy.
     return { ok: true, chart: { ...r.chart, light: o.light === false ? null : await this.#lightOf(r.chart, ask.edits, !!o.background) } };
-  }
-
-  async galaxyAftermath(address: string): Promise<import("./galaxy.ts").GalaxyAftermath | null> {
-    if (!this.#mayChart()) return null;
-    const r = await this.#node("galaxy_aftermath", { address }, ["sky", "system"], (r) => ({ ok: r.type === "galaxy_aftermath_read", aftermath: (r as unknown as { aftermath?: import("./galaxy.ts").GalaxyAftermath }).aftermath ?? null }), true);
-    return r.aftermath;
   }
 
   async galaxyMotion(chart: import("./galaxy.ts").GalaxyChart, over_msun: number, edits?: import("./galaxy.ts").GalaxyAsk["edits"]): Promise<import("./galaxy.ts").GalaxyMotion | null> {

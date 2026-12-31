@@ -71,6 +71,7 @@ export type { GlobeRun, GlobeRunOptions, GlobeStatus } from "./runtime.ts";
 // stills (stage/stage.ts). three.js loads only when a stage starts its GPU.
 export { createStage, type RestStep, type Stage, type StageBackend, type StageCameraSpec, type StageDevice, type StageFrame, type Insets, type StageOptions, type StageScene, type StageStatus } from "./stage/stage.ts";
 export { createSharedPicture, sharedFinish, togetherAs, type Share, type SharedPicture, type SharedSeat } from "./stage/shared.ts";
+export { closingIn, createLevelPicture, CROSS_MS, LEVEL_WIDTHS, levelOfWidth, type EyeAt, type LevelPicture, type SitAt } from "./stage/level-picture.ts";
 import type { StageDevice } from "./stage/stage.ts";
 export { cameraAxes, clearCentre, coverOf, sameCover, discPx, pickItem, pixelScale, projectPoint, type StageCamera } from "./stage/project.ts";
 export { drawStill, withStills, STILL_IDLE_MS, type Still, type StillOptions, type StillScene } from "./stage/stills.ts";
@@ -140,6 +141,8 @@ export type { BayFacts, CompoundLayout, CompoundMember, CompoundRules, MountFact
 export { budgets, PAINT_SWATCHES, buildLayout, buildPieces, buildShape, buildSize, buildTotals, freePoints, fromLayout, frameOf, partAsBuilt, placeBuild, portFacts } from "./ship-build.ts";
 export { PARTS_YEAR, betterDriveYear, brokerDoors, brokerDrives, brokerRecipe, drawUp, driveFor, enginesThatFit, jobLegs, readFuelRecipes, waysOut } from "./ship-broker.ts";
 export type { BrokerCourse, BrokerDoors, BrokerDrive, BrokerJob, BrokerLeg, BrokerResult, BrokerSize, BrokerWayOut, FuelRecipes } from "./ship-broker.ts";
+export { doorPlaces, IN_WAYS, insideOf, insidePort, type DoorPlace, type Inside, type InWay, type Within } from "./inside.ts";
+export { DOOR_POSES, doorAsBuilt, doorLimits, doorStates, withoutDoors, leafOf, takesDoor, usualDoor, type BuiltDoor, type DoorOpens, type DoorPose, type DoorSide } from "./doors.ts";
 export { hangingOff, wayOut, MAX_DRAWN_RPM, ShipStand, shipPose, type ShipFrame, type ShipPose, carriedBy, sectionAxis, sectionId, steadyTurns, turnsSummed, withFloors, type SpinAbout, type StateTurns } from "./ship-states.ts";
 export { legsFor, stance, standOnLegs } from "./landing-legs.ts";
 export { addCrewWheel, crewWheelOf, setCrewWheel, spinCrewWheel, wheelLimits, wheelSection, WHEEL_ACROSS_M, WHEEL_FLOOR_MAX_M, WHEEL_PODS, type CrewWheel, type WheelAt, type WheelSettings } from "./crew-wheel.ts";

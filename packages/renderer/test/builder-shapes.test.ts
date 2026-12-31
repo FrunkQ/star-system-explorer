@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Box3, Mesh, Vector3 } from "three";
 import { placeBuild, type BuildRecipe } from "../src/ship-build.ts";
+import { leafOf } from "../src/doors.ts";
 import { nameCarrier, partShapes } from "../src/builder-shapes.ts";
 import type { PartsPalette } from "../../ui-contract/src/index.ts";
 
@@ -73,7 +74,9 @@ test("the example ships open as parts: every part placed, the name on a crew or 
   const { buildLayout } = await import("../src/ship-build.ts");
   assert.ok(pack.examples.length >= 4);
   for (const e of pack.examples as { id: string; build: BuildRecipe }[]) {
-    const { placed, notes } = placeBuild(e.build, PALETTE);
+    const { placed: all, notes } = placeBuild(e.build, PALETTE);
+    // A door's leaves are drawn as parts of their own, and are nobody's: the part they are in weighs them.
+    const placed = all.filter((q) => !leafOf(q.key));
     assert.equal(placed.length, e.build.parts.length, `${e.id}: ${notes.join(" ")}`);
     assert.ok(nameCarrier(placed), `${e.id} has a part to letter its name on`);
     assert.equal(e.build.structure_t, undefined, `${e.id} types no structure mass`);

@@ -71,11 +71,9 @@ test("scars heal as their marks fade, except the thick disc", () => {
   assert.deepEqual(late.live.map((l) => l.mark.kind), ["thick_disc"]);
 });
 
-test("arms a pass raised come with the kernel's own arms: only a galaxy with no chart shows the mark for them", () => {
+test("arms a pass raised come with the kernel's own arms: the mark for them adds none", () => {
   const sc = scarsAt([mark("driven_arms", 5, 0.6, 0.5)], 5, RD);
-  const round = (far: boolean) => Array.from({ length: 12 }, (_, i) => brightnessAt(sc, 5, (Math.PI * i) / 6, far));
-  assert.ok(round(false).every((v) => v === 1));
-  assert.ok(Math.max(...round(true)) - Math.min(...round(true)) > 0.5);
+  assert.ok(Array.from({ length: 12 }, (_, i) => brightnessAt(sc, 5, (Math.PI * i) / 6)).every((v) => v === 1));
 });
 
 test("Chart paths fit their frames", () => {
