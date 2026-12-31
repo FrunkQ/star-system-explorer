@@ -84,6 +84,12 @@ try {
   // A pack's label says why, is held off, and comes back.
   await drive(page, "select", { address: at("Venus") });
   await page.waitForSelector(`[data-tags="${at("Venus")}"] [data-by="rule"]`, { timeout: 30000 });
+  // One stop for Tab, however many tags; the arrows go along them.
+  assert.equal(await tags.locator('[role="toolbar"] button[tabindex="0"]').count(), 1);
+  await tags.locator('[role="toolbar"] button').first().focus();
+  await page.keyboard.press("End");
+  assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute("data-tag-add")), true);
+  await page.keyboard.press("Home");
   const label = await tags.locator('[data-by="rule"]').first().getAttribute("data-tag");
   await tags.locator(`[data-tag="${label}"]`).click();
   assert.match(await page.locator("[data-tag-why]").innerText(), /World hooks.*Here, /s);
