@@ -5,7 +5,7 @@ import { campaignAt, seasonal, seasonKey } from "./ground-season.ts";
 import { onTrue, readTrueWorld, trueAirs, trueSurfaces } from "./true-store.ts";
 import { airFactsOf, airFromOptics, airRequest, grown, groundRowsOf, liquidOf, readGroundOptics, withLiquid, readStains, stainTiles, withGasAbsorb, withGround, type AirFacts, type AirFlow, type TrueTexture } from "../../../renderer/src/index.ts";
 
-export type Surface = { tiles: SurfaceTile[]; regime?: string; refused: number; air: AirFacts | null; /** The world's outermost layer as the kernel names it ("solid", "cloud-deck"...), when it says. */ kind?: string };
+export type Surface = { tiles: SurfaceTile[]; regime?: string; refused: number; air: AirFacts | null; /** The world's outermost layer as the kernel names it ("solid", "cloud-deck"...), when it says. */ kind?: string; /** Why the sea on its record is not a liquid one, in words, when it is not. */ sea_gone?: string; /** How long tides would take to lock it, seconds, where a day set by hand is kept instead. */ held_from_lock_s?: number };
 
 // One picture per world, with the season it was read for (PQ15b, ground-season.ts) and the kernel's key of what it is
 // drawn from (KR2c, `pictureKey`): a new key is a new picture (an edit to this world), an edit elsewhere keeps it.
@@ -90,10 +90,11 @@ export async function loadGround(ctx: ViewContext, system: string, address: stri
     // Bare ground in its measured colour where the kernel weathers it (renderer ground-optics.ts, VP3 part 5), then
     // stained by what the kernel says coats it (TRUE4, stain-look.ts), as System True draws it.
     const record = (r as { record?: unknown }).record;
+    const { sea_gone: gone, held_from_lock_s: held } = (record ?? {}) as { sea_gone?: unknown; held_from_lock_s?: unknown };
     // What grows on it laid over that (VG3, living-look.ts).
     // A sea coloured by its own liquid's optics from the kernel (renderer liquid-optics.ts); clear where the sheet has none.
     const tiles = await grown(ctx.session, system, address, withLiquid(stainTiles(withGround(r.tiles, await readGroundOptics(ctx.session, groundRowsOf(record, address))), await readStains(ctx.session, record)), liquidOf(record, address)));
-    const v: Surface = { tiles, regime: r.regime, refused: r.refused.length, air: null, ...(typeof kind === "string" ? { kind } : {}) };
+    const v: Surface = { tiles, regime: r.regime, refused: r.refused.length, air: null, ...(typeof kind === "string" ? { kind } : {}), ...(typeof gone === "string" ? { sea_gone: gone } : {}), ...(typeof held === "number" ? { held_from_lock_s: held } : {}) };
     touch(groundKept, at, { season, picture, surface: v });
     return v;
   })().finally(() => groundPending.delete(key));
