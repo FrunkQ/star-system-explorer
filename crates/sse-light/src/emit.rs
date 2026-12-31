@@ -12,6 +12,7 @@
 
 use crate::*;
 use serde::{Deserialize, Serialize};
+use sse_core::order::Order as _;
 use sse_physics::starts::{self, Started};
 use std::collections::BTreeMap;
 
@@ -407,7 +408,7 @@ pub fn describe(
             l.power_w
         ));
     }
-    d.stand_ins.sort();
+    d.stand_ins.order();
     d.stand_ins.dedup();
     Ok((d, facts))
 }

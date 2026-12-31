@@ -14,6 +14,7 @@
 use serde::{Deserialize, Serialize};
 use sse_atoms::light::MU0;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::quantity::consts::{DAY, JULIAN_YEAR};
 use sse_flow::Reference;
 
@@ -743,7 +744,7 @@ fn shine(
     };
     let g = glow::glow(power, ev, air, glow_base(b))?;
     let mut lines: Vec<&Emission> = g.emissions.iter().collect();
-    lines.sort_by(|x, y| y.power_w.total_cmp(&x.power_w));
+    lines.order_by(|x, y| y.power_w.total_cmp(&x.power_w));
     let said: Vec<String> = lines
         .iter()
         .filter(|e| e.colour != [0.0; 3])

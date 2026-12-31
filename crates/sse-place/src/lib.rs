@@ -28,6 +28,7 @@ pub mod model;
 pub mod scenario;
 
 pub use model::{Causes, Model, Neighbour, Settings, System};
+use sse_core::order::Order as _;
 
 use serde::{Deserialize, Serialize};
 use sse_chronicle::{Chronicle, Event, EventBody, Evidence, Payload, Publisher, UniverseTime};
@@ -740,7 +741,7 @@ impl Placer<'_> {
             }
         }
         let rank = |x: &Cand, y: &Cand| y.0.cmp(&x.0).then(y.1.total_cmp(&x.1)).then(x.2.cmp(&y.2));
-        pool.sort_by(rank);
+        pool.order_by(rank);
         pool.truncate(s.keep as usize);
         for step in 0..s.refine_steps {
             let scale = 0.3 * m::pow(0.85, f64::from(step));
@@ -759,7 +760,7 @@ impl Placer<'_> {
                 }
             }
         }
-        pool.sort_by(rank);
+        pool.order_by(rank);
         let Some((rec, fit, _, causes, mut facts)) = pool.into_iter().next() else {
             return Err("no candidate could be run through the flows".into());
         };

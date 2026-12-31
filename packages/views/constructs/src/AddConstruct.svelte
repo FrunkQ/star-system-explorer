@@ -95,13 +95,15 @@
   const groups = $derived(byKind(split.offered));
   // A vehicle only goes on a world's ground, so round a star none is offered.
   const isVehicle = (d: { kind: string }) => d.kind === "vehicle";
-  const built = $derived([
-    { words: "Ground vehicles", list: world ? designs.filter(isVehicle) : [] },
-    { words: "Built to a design", list: designs.filter((d) => !isVehicle(d)) },
-  ].filter((g) => g.list.length));
+  // Asked for on the ground they come first; from orbit, after the ships.
+  const built = $derived.by(() => {
+    const drives = { words: "Ground vehicles", list: world ? designs.filter(isVehicle) : [] };
+    const others = { words: "Built to a design", list: designs.filter((d) => !isVehicle(d)) };
+    return (start.around === "world" && start.ground ? [drives, others] : [others, drives]).filter((g) => g.list.length);
+  });
   let choice = $state<string | null>(null);
   // Several designs in one press, all of them known here (a landing pad, the base it serves and its plant).
-  const sets = $derived(world ? groupsKept.filter(({ group: g }) => g.things.every((t) => designs.some((d) => d.id === t.design))) : []);
+  const sets = $derived(groupsKept.filter(({ group: g }) => (world || g.things.every((t) => t.height_km !== undefined)) && g.things.every((t) => designs.some((d) => d.id === t.design))));
   const chosen = $derived.by((): { label: string; pack: string; ground: boolean; from: MadeFrom; set?: DesignGroup; stands?: KeptSet; vehicle?: true } | null => {
     const s = sets.find((x) => `g:${x.group.id}` === choice);
     if (s) return { label: s.group.name, pack: s.pack, ground: s.group.things.some((t) => t.height_km === undefined), from: madeOf(s.group.things[0]!.design), set: s.group };
@@ -145,7 +147,7 @@
     const system = world ? systemOfPlace(world.world) : null;
     const settled = chosen.set && on && system ? await settleSet(session, system, on.world, on.radius_m, on.ground, chosen.set) : null;
     const moved = !!settled?.spots[0] && (settled.spots[0].lat_deg !== on!.ground.lat_deg || settled.spots[0].lon_deg !== on!.ground.lon_deg);
-    const high = chosen.set && place.around === "world" ? orbitSet(chosen.set.things, place) : null;
+    const high = chosen.set ? orbitSet(chosen.set.things, place) : null;
     const set = high
       ? chosen.set!.things.map((t, i) => ({ from: madeOf(t.design), name: name.trim() ? `${label} ${t.name}` : t.name, at: high[i]! }))
       : settled && on

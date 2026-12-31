@@ -44,6 +44,7 @@ use crate::infall::GYR;
 use crate::layers::{span_of, ByAge, AGES_S};
 use crate::stars::{birth_from, imf_quantile, StarSystem, Stars};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::{Address, Draws, Stream};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -692,7 +693,7 @@ impl<'s, 'a> TreeWalk<'s, 'a> {
                 }
             }
         }
-        out.sort();
+        out.order();
         Ok(out)
     }
 
@@ -844,7 +845,7 @@ impl<'s, 'a> TreeWalk<'s, 'a> {
                 out.push(st.complete(&d, &i, &addr, cell, frame, slot, mass, birth)?);
             }
         }
-        out.sort_by_key(|s| s.slot);
+        out.order_by_key(|s| s.slot);
         Ok(out)
     }
 }
@@ -947,7 +948,7 @@ impl TreeWalk<'_, '_> {
                 out.push(st.complete_remains(&d, &i, &addr, cell, frame, slot, comp, mass, birth)?);
             }
         }
-        out.sort_by_key(|s| s.slot);
+        out.order_by_key(|s| s.slot);
         Ok(out)
     }
 }

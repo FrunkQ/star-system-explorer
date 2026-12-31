@@ -21,6 +21,7 @@
 
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_flow::Reference;
 use sse_light::table::LightTable;
 use sse_light::{power_between, LightDescription, C, H, K_B};
@@ -644,7 +645,7 @@ pub struct RangeBand {
 /// The band a distance falls in, or None beyond the last.
 pub fn band_of(distance_m: f64, bands: &[RangeBand]) -> Option<&RangeBand> {
     let mut sorted: Vec<&RangeBand> = bands.iter().collect();
-    sorted.sort_by(|a, b| a.range_m.total_cmp(&b.range_m));
+    sorted.order_by(|a, b| a.range_m.total_cmp(&b.range_m));
     sorted.into_iter().find(|b| distance_m <= b.range_m)
 }
 

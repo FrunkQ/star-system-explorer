@@ -34,6 +34,5 @@ and no bucket bound, and with the kernel only in a local bucket. The rules are h
 
 - The bucket is `sse4-kernels`, made by Alex on 27 Dec: private, no public address. `wrangler.jsonc` binds it twice, at the
   top level and under `env.production`. Create a bucket before binding it: a deploy that names a missing one fails.
-- Nothing is deleted from the bucket. A kernel is about 22 MB and only a change to it adds one.
-- Only the kernel is kept. A page that starts exactly as a deploy lands can still miss an old built-in bundle, and a
-  reload mends it.
+- Nothing is deleted from the bucket yet; `SZ4-bucket-clear-out.md` has the rule and its report. A kernel is about 22 MB and only a change to it adds one.
+- The page's code is kept too since SZ3, and what the kernel reads (`builtin/`) since SZ4.

@@ -32,6 +32,7 @@ use crate::sums::{run, Stores};
 use crate::G0;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::PI;
 
@@ -759,7 +760,7 @@ impl Ship {
             .iter()
             .filter_map(|(k, (f, _))| self.joint(k, &of, *f, by, 1.0))
             .collect();
-        joints.sort_by(|a, b| b.share.total_cmp(&a.share).then(a.key.cmp(&b.key)));
+        joints.order_by(|a, b| b.share.total_cmp(&a.share).then(a.key.cmp(&b.key)));
         let first = |f: f64| {
             joints
                 .iter()
@@ -957,7 +958,7 @@ impl Ship {
                 Some((side.min(hull - side), ring(b, on), b.key.clone()))
             })
             .collect();
-        cuts.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.2.cmp(&b.2)));
+        cuts.order_by(|a, b| b.0.total_cmp(&a.0).then(a.2.cmp(&b.2)));
         let large = cuts
             .iter()
             .filter(|c| c.0 >= rules.piece_min_share * hull)

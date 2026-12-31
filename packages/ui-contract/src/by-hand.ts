@@ -172,7 +172,9 @@ export function parkPiece(place: ConstructPlace, at_s: number, wrecked?: string)
   if (place.around === "world" && place.aloft) return { from_s: at_s, mark: "authored", why, state: { kind: "aloft", body: place.world, epoch_s: at_s, ...place.aloft } };
   const around = place.around === "world" ? place.world : place.system;
   const a_m = place.around === "world" ? place.radius_m + place.height_km * 1000 : place.a_au * constant("au");
-  return { from_s: at_s, mark: "authored", why, state: { kind: "orbit", around, elements: { a_m, e: 0, mean_longitude_deg: Math.round(place.angle_deg * 1e6) / 1e6, epoch_s: at_s } } };
+  // A millionth of a degree is a hand's width round a small moon and kilometres round a star, where two ships may stand metres apart.
+  const fine = place.around === "world" ? 1e6 : 1e12;
+  return { from_s: at_s, mark: "authored", why, state: { kind: "orbit", around, elements: { a_m, e: 0, mean_longitude_deg: Math.round(place.angle_deg * fine) / fine, epoch_s: at_s } } };
 }
 
 /** Where it went, in words: "round the star at 1.2 AU", "400 km above Mars", "on the ground of Europa". */
@@ -194,10 +196,12 @@ export function spotBeside(at: GroundSpot, radius_m: number, east_m: number, nor
 }
 
 /** Where each of a set goes when all of it is in orbit: its own height, and so far ahead of `at` along the orbit. Null when any of it stands on the ground. */
-export function orbitSet(things: readonly { height_km?: number; east_m: number }[], at: Extract<ConstructPlace, { around: "world" }>): Extract<ConstructPlace, { around: "world" }>[] | null {
+export function orbitSet<P extends ConstructPlace>(things: readonly { height_km?: number; east_m: number }[], at: P): P[] | null {
   if (!things.length || things.some((t) => t.height_km === undefined)) return null;
+  // Round a star the set's heights over a world say nothing: all of it keeps the distance asked for.
+  if (at.around === "star") return things.map((t) => ({ ...at, angle_deg: at.angle_deg + (t.east_m / (at.a_au * constant("au"))) * (180 / Math.PI) }));
   const { ground: _ground, aloft: _aloft, ...world } = at;
-  return things.map((t) => ({ ...world, height_km: t.height_km!, angle_deg: at.angle_deg + (t.east_m / (at.radius_m + t.height_km! * 1000)) * (180 / Math.PI) }));
+  return things.map((t) => ({ ...(world as P), height_km: t.height_km!, angle_deg: at.angle_deg + (t.east_m / (at.radius_m + t.height_km! * 1000)) * (180 / Math.PI) }));
 }
 
 /** A number from 0 up to 1 kept by its key: the same key gives the same draw on every device (FNV-1a, mixed once more). */
@@ -284,7 +288,7 @@ export const PLACED_IS_KNOWN: boolean = false;
 export async function putConstructs(
   session: ViewSession,
   ws: Pick<Workspace, "noteApplied" | "branch"> & Parameters<typeof editedAt>[0],
-  ask: ({ from: MadeFrom; name: string; at: ConstructPlace[] } | { name: string; set: { from: MadeFrom | AdoptedFrom; name: string; at: ConstructPlace; wrecked?: string; gm_only?: boolean }[] }) & { since_present_s: number; wrecked?: string; taken?: ReadonlySet<string>; /** The set stands at one place: the first thing's marks it, the rest join it. */ one_place?: boolean; /** Left out: `PLACED_IS_KNOWN`. */ players_know?: boolean; /** Ground dug, filled or walled for it, in the order given: taken back by the same Undo. */ works?: Omit<GroundworkDraft, "id" | "at_s">[] },
+  ask: ({ from: MadeFrom; name: string; at: ConstructPlace[] } | { name: string; set: { from: MadeFrom | AdoptedFrom; name: string; at: ConstructPlace; wrecked?: string; gm_only?: boolean }[] }) & { since_present_s: number; wrecked?: string; taken?: ReadonlySet<string>; /** The set stands at one place: the first thing's marks it, the rest join it. */ one_place?: boolean; /** Left out: `PLACED_IS_KNOWN`. */ players_know?: boolean; /** Ground dug, filled or walled for it, in the order given: taken back by the same Undo. */ works?: Omit<GroundworkDraft, "id" | "at_s">[]; /** Known to whoever knows of this thing, whatever `players_know` says. */ known_with?: string; /** Part of the change just made, taken back with it. */ joined?: boolean },
 ): Promise<{ ok: true; made: string[]; places: string[] } | { ok: false; message: string; made: string[] }> {
   if (ws.branch) return { ok: false, message: "a what-if takes value edits only: keep it or throw it away first", made: [] };
   if (!session.createFrom) return { ok: false, message: "ships and stations are made on the game master's machine", made: [] };
@@ -297,7 +301,7 @@ export async function putConstructs(
   const made_at_s = yearsToSeconds(editedAt(ws));
   const note = () => {
     const roots = [...made, ...places];
-    if (roots.length || worked.length) ws.noteApplied({ address: roots[0] ?? worked[0]!.world, field: PRESENCE, before: { value: null, display: "not here" }, after: { value: [...roots, ...worked] as unknown as Json, display: made.length > 1 ? `${made.length} of ${ask.name}` : ask.name }, event_id });
+    if (roots.length || worked.length) ws.noteApplied({ address: roots[0] ?? worked[0]!.world, field: PRESENCE, before: { value: null, display: "not here" }, after: { value: [...roots, ...worked] as unknown as Json, display: made.length > 1 ? `${made.length} of ${ask.name}` : ask.name }, event_id, ...(ask.joined ? { joined: true as const } : {}) });
   };
   // What was put before a step failed stays, and one Undo still takes it back.
   const stop = (message: string) => (note(), { ok: false as const, message, made });
@@ -336,7 +340,7 @@ export async function putConstructs(
       }
     }
     // One marked as the game master's own is told by its own press; the rest of a set at one place, by the first's.
-    const known = gm_only ? "gm_only" : !secret ? undefined : ask.one_place && made[0] ? made[0] : "gm_only";
+    const known = gm_only ? "gm_only" : ask.known_with ? ask.known_with : !secret ? undefined : ask.one_place && made[0] ? made[0] : "gm_only";
     const c = "adopt" in from ? ((await session.adoptDressing?.(from.adopt, name, made_at_s, known)) ?? { ok: false as const, message: "ports and bases are made on the game master's machine" }) : await session.createFrom({ ...from, under: constructUnder(here), name, ...(known ? { known } : {}), at_s: made_at_s });
     if (!c.ok) return stop(c.message);
     if ("adopt" in from) {

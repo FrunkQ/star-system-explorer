@@ -2225,6 +2225,297 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.flight.line_in_air",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "air_density_here",
+     "letter": "r"
+    },
+    {
+     "port": "closing_speed",
+     "letter": "v"
+    },
+    {
+     "port": "line_slant",
+     "letter": "s"
+    },
+    {
+     "port": "line_width",
+     "letter": "d"
+    },
+    {
+     "port": "line_drag",
+     "letter": "C"
+    },
+    {
+     "port": "line_rub",
+     "letter": "K"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "push_across",
+     "letter": "f"
+    },
+    {
+     "port": "rub_along",
+     "letter": "k"
+    }
+   ],
+   "checks": [
+    {
+     "port": "air_density_here",
+     "min": 0,
+     "finite": true,
+     "says": "density of the air here must be zero or more, got {}"
+    },
+    {
+     "port": "closing_speed",
+     "min": 0,
+     "finite": true,
+     "says": "speed through the air must be zero or more, got {}"
+    },
+    {
+     "port": "line_slant",
+     "min": 0,
+     "finite": true,
+     "says": "how squarely the air meets the line, 1 for square on (the sine of the angle between them) must be zero or more, got {}"
+    },
+    {
+     "port": "line_drag",
+     "min": 0,
+     "finite": true,
+     "says": "push of air square on, over the air's own push on that width must be zero or more, got {}"
+    },
+    {
+     "port": "line_rub",
+     "min": 0,
+     "finite": true,
+     "says": "rub of air running along it, over the air's own push on its skin must be zero or more, got {}"
+    }
+   ],
+   "positive": [
+    {
+     "port": "line_width",
+     "says": "how thick the line is"
+    }
+   ],
+   "references": [
+    "Hoerner, S. F. 1965, Fluid-Dynamic Drag (published by the author), chapter 3: the crossflow principle, by which a slanted cylinder feels only the part of the stream that crosses it.",
+    "Bourguet, R., Karniadakis, G. E. and Triantafyllou, M. S. 2015, Journal of Fluids and Structures 53, 58: how well that principle holds for a line 60 degrees from square on. doi:10.1016/j.jfluidstructs.2014.09.005"
+   ],
+   "shown": "f = ½ ρ v² C d sin²φ, k = ½ ρ v² K π d cos²φ",
+   "equation": {
+    "name": "How moving air pushes on a slanted line",
+    "formula": "q = r * v * v / 2\nf = q * C * d * s * s\nk = q * K * pi * d * (1 - s * s)",
+    "inputs": {
+     "r": {
+      "kind": "air.density",
+      "unit": "kg m-3",
+      "name": "density of the air here"
+     },
+     "v": {
+      "kind": "flight.closing_speed",
+      "unit": "m s-1",
+      "name": "speed through the air"
+     },
+     "s": {
+      "kind": "flight.line_slant",
+      "unit": "1",
+      "name": "how squarely the air meets the line, 1 for square on (the sine of the angle between them)"
+     },
+     "d": {
+      "kind": "flight.line_width",
+      "unit": "m",
+      "name": "how thick the line is"
+     },
+     "C": {
+      "kind": "flight.line_drag",
+      "unit": "1",
+      "name": "push of air square on, over the air's own push on that width"
+     },
+     "K": {
+      "kind": "flight.line_rub",
+      "unit": "1",
+      "name": "rub of air running along it, over the air's own push on its skin"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "flight.line_push",
+      "unit": "N m-1",
+      "name": "push across the line, for each metre of it"
+     },
+     "k": {
+      "kind": "flight.line_push",
+      "unit": "N m-1",
+      "name": "rub along the line, for each metre of it"
+     }
+    },
+    "source": {
+     "text": "Bourguet, Karniadakis and Triantafyllou 2015, Journal of Fluids and Structures 53, 58; the law as in Hoerner 1965, Fluid-Dynamic Drag, chapter 3",
+     "doi": "10.1016/j.jfluidstructs.2014.09.005",
+     "where": "the independence principle: only the part of the stream that crosses a slanted cylinder counts, and how well that holds at 60 degrees"
+    },
+    "explain": {
+     "curious": "Hang a line in a wind and the wind leans on it. Square on it gets the full push. Lay the line back along the wind and most of the air just slides past, so a long line trailing behind something fast finds the slant where its weight and the push match.",
+     "science": "The stream is split into a part across the line and a part along it. Only the part across builds a wake, so the push goes with the square of the sine of the slant. The rub along the skin is small. The drag figure is near 1.2 for a smooth round line over a wide range of speeds, and rises past the speed of sound; it is given, not worked out here."
+    },
+    "examples": [
+     {
+      "r": 0.05,
+      "v": 100.0,
+      "s": 1.0,
+      "d": 0.02,
+      "C": 1.2,
+      "K": 0.01,
+      "f": 6.0,
+      "k": 0.0,
+      "tolerance": 1e-12
+     },
+     {
+      "r": 0.05,
+      "v": 300.0,
+      "s": 0.3,
+      "d": 0.02,
+      "C": 1.2,
+      "K": 0.01,
+      "f": 4.859999999999999,
+      "k": 1.2864821916450204,
+      "tolerance": 1e-12
+     },
+     {
+      "r": 0.0,
+      "v": 300.0,
+      "s": 0.3,
+      "d": 0.02,
+      "C": 1.2,
+      "K": 0.01,
+      "f": 0.0,
+      "k": 0.0,
+      "tolerance": 1e-12
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.flight.line_swing",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "gravity_here",
+     "letter": "g"
+    },
+    {
+     "port": "line_length",
+     "letter": "L"
+    },
+    {
+     "port": "line_mass",
+     "letter": "m"
+    },
+    {
+     "port": "end_mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "swing_time",
+     "letter": "T"
+    }
+   ],
+   "checks": [
+    {
+     "port": "end_mass",
+     "min": 0,
+     "finite": true,
+     "says": "mass of what hangs on its end must be zero or more, got {}"
+    }
+   ],
+   "positive": [
+    {
+     "port": "gravity_here",
+     "says": "pull of gravity where it hangs"
+    },
+    {
+     "port": "line_length",
+     "says": "how long the line is"
+    },
+    {
+     "port": "line_mass",
+     "says": "mass of the line"
+    }
+   ],
+   "references": [
+    "Halliday, D., Resnick, R. and Walker, J., Fundamentals of Physics, 10th edition, Wiley, chapter 15: the physical pendulum, here a bar with a weight on its end. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+   ],
+   "shown": "T = 2π √((L/g) (m/3 + M) / (m/2 + M))",
+   "equation": {
+    "name": "How long a heavy line takes to swing",
+    "formula": "T = 2 * pi * sqrt(L / g * (m / 3 + M) / (m / 2 + M))",
+    "inputs": {
+     "g": {
+      "kind": "flight.gravity_here",
+      "unit": "m s-2",
+      "name": "pull of gravity where it hangs"
+     },
+     "L": {
+      "kind": "ship.cable_length",
+      "unit": "m",
+      "name": "how long the line is"
+     },
+     "m": {
+      "kind": "ship.body_mass",
+      "unit": "kg",
+      "name": "mass of the line"
+     },
+     "M": {
+      "kind": "ship.body_mass",
+      "unit": "kg",
+      "name": "mass of what hangs on its end"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "flight.swing_time",
+      "unit": "s",
+      "name": "time of one swing there and back"
+     }
+    },
+    "source": {
+     "text": "Halliday, Resnick and Walker, Fundamentals of Physics, 10th edition",
+     "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+     "where": "chapter 15, the physical pendulum"
+    },
+    "explain": {
+     "curious": "A long line swings slowly, whatever it weighs. Ten kilometres of it takes a couple of minutes to go there and back.",
+     "science": "Moment of inertia over the turning pull of gravity, for a uniform bar with a point mass on its end. A chain is not stiff: with nothing on its end it swings in 5.23 √(L/g) against the bar's 5.13, two per cent slower, and the two agree as the end grows heavy."
+    },
+    "examples": [
+     {
+      "g": 9.8,
+      "L": 10.0,
+      "m": 1.0,
+      "M": 1000.0,
+      "T": 6.346446953612261,
+      "tolerance": 1e-12
+     },
+     {
+      "g": 13.7,
+      "L": 10000.0,
+      "m": 6300.0,
+      "M": 300.0,
+      "T": 141.58448260556253,
+      "tolerance": 1e-12
+     }
+    ]
+   }
   }
  ]
 }

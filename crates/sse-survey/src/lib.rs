@@ -19,6 +19,7 @@ mod tests;
 
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_flow::Reference;
 
 pub const G: f64 = sse_core::quantity::consts::G;
@@ -607,7 +608,7 @@ pub fn run(sv: &Survey) -> SurveyResult {
         .filter(|f| f.verdict == Verdict::Found)
         .map(|f| f.planet.clone())
         .collect();
-    found.sort();
+    found.order();
     found.dedup();
     SurveyResult {
         findings,

@@ -31,7 +31,7 @@ export { equirect, infraredSoft, starCss, thermalGrey, THERMAL_DECADES, THERMAL_
 export type { TrueTexture } from "./true-look.ts";
 // R1 to R3, R6: air in True (clouds, hazes, giants from their cloud decks), true-air.ts.
 export { flowAtWidth, flowFace, gasAbove, gasInFront, gasTint, readAirTiles, readCloudDecks, readCloudRows, readTrueAir, readTrueFace, readRoughAir, readRoughFace, readGasAbsorb, withGasAbsorb, sheetColours, CLOUD_ROW_NAMES, trueGiant, withAir, AIR_REFS, type AirFlow, type AirLook, type FaceReader, type FlowStorm } from "./true-air.ts";
-export type { CloudDecks } from "./cloud-cover.ts";
+export { decksAreFor, type CloudDecks } from "./cloud-cover.ts";
 // VP-A3: the air's look-up tables (Hillaire 2020) for its rim and terminator in True.
 export { airLuts, airShapeOf, AIR_LUT_REFS, type AirLuts, type AirShape } from "./air-luts.ts";
 // GU1: the sky and light at the ground on the shared tables, with the dust in the air at the site.
@@ -135,10 +135,10 @@ export { DEFAULT_SETTINGS as TEXTURIZER_DEFAULTS, FAMILIES as TEXTURE_FAMILIES, 
 export type { Family as TextureFamily, TexturizerSettings } from "./materials/texturizer.ts";
 export { baysFromFacts, designCompound, mountFromFacts, placeCompound, portsFromFacts, reachOf, ringPoints, sizeBays } from "./compound-layout.ts";
 export type { BayFacts, CompoundLayout, CompoundMember, CompoundRules, MountFacts, MountPlace, PlacedMember, PortFacts, PortMark } from "./compound-layout.ts";
-export { budgets, PAINT_SWATCHES, buildLayout, buildPieces, buildShape, buildSize, buildTotals, freePoints, fromLayout, partAsBuilt, placeBuild, portFacts } from "./ship-build.ts";
+export { budgets, PAINT_SWATCHES, buildLayout, buildPieces, buildShape, buildSize, buildTotals, freePoints, fromLayout, frameOf, partAsBuilt, placeBuild, portFacts } from "./ship-build.ts";
 export { PARTS_YEAR, betterDriveYear, brokerDoors, brokerDrives, brokerRecipe, drawUp, driveFor, enginesThatFit, jobLegs, readFuelRecipes, waysOut } from "./ship-broker.ts";
 export type { BrokerCourse, BrokerDoors, BrokerDrive, BrokerJob, BrokerLeg, BrokerResult, BrokerSize, BrokerWayOut, FuelRecipes } from "./ship-broker.ts";
-export { hangingOff, MAX_DRAWN_RPM, ShipStand, shipPose, type ShipFrame, type ShipPose, carriedBy, sectionAxis, sectionId, steadyTurns, turnsSummed, withFloors, type SpinAbout, type StateTurns } from "./ship-states.ts";
+export { hangingOff, wayOut, MAX_DRAWN_RPM, ShipStand, shipPose, type ShipFrame, type ShipPose, carriedBy, sectionAxis, sectionId, steadyTurns, turnsSummed, withFloors, type SpinAbout, type StateTurns } from "./ship-states.ts";
 export { legsFor, stance, standOnLegs } from "./landing-legs.ts";
 export { addCrewWheel, crewWheelOf, setCrewWheel, spinCrewWheel, wheelLimits, wheelSection, WHEEL_ACROSS_M, WHEEL_FLOOR_MAX_M, WHEEL_PODS, type CrewWheel, type WheelAt, type WheelSettings } from "./crew-wheel.ts";
 export { movingHits, type MovingHit } from "./moving-hits.ts";
@@ -205,7 +205,7 @@ export { nozzlesAft } from "./drive-light.ts";
 export { damModel, damStand, floodMesh, lakeAt, lakeMesh, type FloodHere, type LakeHere } from "./ground-dam.ts";
 export { workedCells, workedMesh } from "./ground-worked.ts";
 export type { DrawnWork } from "./ground-works.ts";
-export { craterNear, craterOn, levellest, levelNear, type Bowl, settleSet, type SetReader } from "./settle-set.ts";
+export { craterNear, craterOn, levellest, levelNear, patchRound, type Bowl, settleSet, type SetReader } from "./settle-set.ts";
 export { type DamWork } from "./settle-dam.ts";
 export { fresnel, MAX_TRAINS, readSeaOptics, SEA_STEPS, seaBody, seaWords } from "./sea.ts";
 export type { SeaOptics, WaveTrain } from "./sea.ts";
@@ -213,7 +213,7 @@ export { airMass, rayleighPhase, skyIrradiance, skyRadiance, sunAt, sunFromAxes,
 export { prepare, type Prepared } from "./surface.ts";
 export type { SurfaceFrame, SurfaceGpu, SurfaceMesh } from "./gpu-surface.ts";
 // Going down into a world with no ground ("From here" FH8, FH9 first cut).
-export { beamAt, billow, deckAround, drawInside, levelAt, lightHere, lightWords, longExposure, pressureAt, readFromHere, skyTable } from "./from-here.ts";
+export { beamAt, billow, deckAround, drawInside, facing, levelAt, lightHere, lightWords, longExposure, pressureAt, readFromHere, skyTable } from "./from-here.ts";
 export type { FromHere, FromHereDeck, FromHereLevel, FromHereNamed, InsideView, SkyTable } from "./from-here.ts";
 export { between, blinked, CALM, eyeNumbers, eyePaint, FACE_REACH, FACE_STYLES, FACE_STYLE_WORDS, facePicture, poseOf, type FacePose, type FaceStyle, type PoseData } from "./faces/face-look.ts";
 export { FACE_IRIS, FACE_LID, facePlaces, faceSheet, faceWorn, type FacePlace, type FaceWear } from "./faces/face-patch.ts";
@@ -222,16 +222,21 @@ export type { LanderFace, LanderPose, LanderShip } from "./surface-lander.ts";
 export { bellyMean } from "./surface-lander.ts";
 export { nearestWorn, offStrip, WAY_HALF_M, standOnTrack, standOnDeck, standToWatch, wornGround, type TrackEnd, type WornStrip } from "./ground-tracks.ts";
 export { cellsOf, coveredBy, fits, joinsOf, planOfBuild, quarter, buildOfPlan, restyled, roomChanged, shellOf, snapped, withoutRoom, withRoom, type BasePlan, type PlanRoom } from "./base-plan.ts";
-export { TOWN, digsOf, isSized, linkWords, linksOf, loadsOf, makeBase, powerWords, shipsFuelled, storeWords, programme, groundReach, ROOMS_MOST, styleFor, waresOf, whyWords, withPiece, withPower, type BaseOrder, type Drawn, type MadeBase, type SetDig, type SetPiece } from "./base-maker.ts";
+export { TOWN, digsOf, isSized, linkWords, linksOf, loadsOf, makeBase, powerWords, shipsFuelled, storeWords, programme, groundReach, ROOMS_MOST, styleFor, grownBy, waresOf, whyWords, withPiece, withPower, type BaseOrder, type Drawn, type MadeBase, type SetDig, type SetPiece } from "./base-maker.ts";
 export { routeWays, type Blocked, type WayAsked } from "./base-ways.ts";
 export { CANS_MOST, makeOrbital, type MadeOrbital, type OrbitOrder } from "./base-orbit.ts";
-export { drawGlares, drawHung, LOOK_DOWN, standOff, type Hung, type SeenLamp } from "./afloat-picture.ts";
+export { airHull, partsLetDown, letsDown, type HeldParts } from "./let-down.ts";
+export { HeldMotion, heldAxes, smoothLine, thrown, toEast, type HeldNow } from "./held-picture.ts";
+export { drawGlares, drawHung, drawLine, LOOK_DOWN, standOff, type Hung, type SeenLamp } from "./afloat-picture.ts";
 export { deepOf, digReach, movedBy, pitOf, tipOf, type Dig } from "./base-digs.ts";
+export { chooseFleet, fleetFor, parkFleet, peopleOf, type FleetOne, type Parked } from "./base-vehicles.ts";
+export { DIRT, dirtOf, drivenIn, type Dirt } from "./vehicle-dirt.ts";
 export { grownMine, minedFor, roomsOnDug, type MineGrown, type WorkedAt } from "./mine-growth.ts";
 export { makeRock } from "./base-rock.ts";
 export { aloftWords, belowTheRoof, makeFloating } from "./base-float.ts";
 export { smallPicture, type SmallScene } from "./small-picture.ts";
 export { hullIs, standardLivery, type PaintedPlate, type Stance } from "./livery.ts";
+export { fitsUnder, gone, hangs_m, leavingAt, letDown, LET_DOWN_S, LEAVES_S, slingRoom, slungStand, type SlingRoom } from "./lander-cargo.ts";
 export { bellyShip, type BellyShip, type Livery, type PosedShip } from "./belly-lander.ts";
 export { namesSeen, topsOf, type GroundLens, type NamedTop, type NameSeen } from "./built-names.ts";
 export { builtModel, builtPoint, builtWay, clearedTo, clearing, covers, deckOf, faceShare, flashAt, footprint, lampPoint, lifted, onTheGround, standBuilt, standThings, type BuiltDeck, type BuiltLamp, type BuiltModel, type BuiltStand, type BuiltThing, wheelStand } from "./ground-built.ts";

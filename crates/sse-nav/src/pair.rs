@@ -26,6 +26,7 @@ use crate::states::lever;
 use crate::sums::run;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use std::f64::consts::PI;
 
 pub const PAIR_INERTIA: &str = "sse.ship.pair_inertia";
@@ -441,7 +442,7 @@ impl Pair {
                     .filter(|x| *x > a && *x < b),
             );
         }
-        stops.sort_by(f64::total_cmp);
+        stops.order_by(f64::total_cmp);
         let mut sum = 0.0;
         for w in stops.windows(2) {
             let (p, q) = (w[0], w[1]);

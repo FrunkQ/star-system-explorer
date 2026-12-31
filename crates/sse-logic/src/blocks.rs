@@ -14,6 +14,7 @@ use serde::Deserialize;
 use serde_json::Value as J;
 use sse_core::cbor::Value as C;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::quantity::parse_unit;
 use sse_core::{Address, Dimension};
 use sse_flow::{
@@ -814,7 +815,7 @@ impl Atom for Block {
                 let key = c.key.as_deref().expect("required");
                 let mut l: Vec<(usize, &Val)> = items(op, &v[0])?.iter().enumerate().collect();
                 let desc = c.descending.unwrap_or(false);
-                l.sort_by(|(i, a), (j, b)| {
+                l.order_by(|(i, a), (j, b)| {
                     let (ka, kb) = (sort_key(a, key), sort_key(b, key));
                     let mut o = ka.0.cmp(&kb.0);
                     if o.is_eq() {
@@ -879,7 +880,7 @@ impl Atom for Block {
                     .and_then(|s| s.parse().ok())
                     .ok_or_else(|| err(op, "expected an address"))?;
                 let mut kids = world()?.children(&a);
-                kids.sort();
+                kids.order();
                 one(Val::List(
                     kids.into_iter().map(|k| Val::Ref(k.to_string())).collect(),
                 ))

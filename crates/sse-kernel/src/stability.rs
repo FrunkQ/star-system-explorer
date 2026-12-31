@@ -28,6 +28,7 @@
 //! A body missing what a check needs is listed under `unchecked` with the
 //! missing facts named, never guessed.
 
+use sse_core::order::Order as _;
 use sse_core::Address;
 use std::collections::BTreeMap;
 
@@ -218,7 +219,7 @@ pub fn checks(facts: &Facts, system: &Address) -> (Vec<Check>, Vec<Unchecked>) {
         }
     }
     for v in kids.values_mut() {
-        v.sort_by(|x, y| {
+        v.order_by(|x, y| {
             x.a.unwrap_or(0.0)
                 .total_cmp(&y.a.unwrap_or(0.0))
                 .then(x.address.cmp(&y.address))

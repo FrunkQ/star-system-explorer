@@ -17,6 +17,7 @@
 use sse_chronicle::{Chronicle, EventBody};
 use sse_core::cbor::Value;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::Address;
 use sse_time::earth::EarthOrientation;
 use sse_time::series::Series;
@@ -117,7 +118,7 @@ fn with_model(ch: &Chronicle, a: &Address) -> Option<(Row, Row)> {
             p.set.contains_key(a) || p.unset.contains_key(a)
         })
         .collect();
-    events.sort_by_key(|e| e.order_key());
+    events.order_by_key(|e| e.order_key());
     let mut row = Row::new();
     let mut came_with = None;
     for e in events {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { biggestNeighbours, galaxyColour, haloR200, lightTravelWords, markedNeighbours, nearbyAt, nearbyRadius, nearbyScaleBar, passingLight, projectNearby, readNearby, readableFactor, withinReach } from "../src/galaxies-nearby.ts";
+import { biggestNeighbours, colourOutside, galaxyColour, haloR200, lightTravelWords, markedNeighbours, nearbyAt, nearbyRadius, nearbyScaleBar, passingLight, projectNearby, readNearby, readableFactor, withinReach } from "../src/galaxies-nearby.ts";
 import type { Json } from "../src/json.ts";
 
 // The shape of the kernel's `sky_from_here` with galaxies and no stars (fields cut to what the view reads).
@@ -27,6 +27,14 @@ test("the kernel's sky reads into galaxies around home, with what is counted but
   assert.equal(sat!.satellite, true);
   assert.deepEqual(sat!.orbit_words, ["being torn apart", "stream"]);
   assert.equal(readNearby({} as Json), null);
+});
+
+test("a galaxy is coloured by its own light, not as our dust reddens it from home", () => {
+  const of = (g: object) => readNearby({ galaxies: [{ address: "a", distance_mpc: 5, dir: [1, 0, 0], colours: [{ name: "B-V", value: 1.6 }], ...g }] } as unknown as Json)!.galaxies[0]!;
+  const told = of({ absolute: [{ band: "B", m_vega: -18.1 }, { band: "V", m_vega: -18.6 }] });
+  assert.ok(Math.abs(colourOutside(told)! - 0.5) < 1e-9);
+  assert.equal(told.b_v, 1.6);
+  assert.equal(colourOutside(of({})), 1.6);
 });
 
 test("a galaxy's place is its direction from home times its distance, so the view and the sky agree", () => {

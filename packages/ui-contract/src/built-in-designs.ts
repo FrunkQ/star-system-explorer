@@ -1,6 +1,7 @@
 // The designs that come with the app (base-parts `designs`: a landing pad, a ground base, an air plant), read once
 // from the parts pack the page serves beside itself, as the Shipyard reads its palette. A campaign's or a pack's own
 // design of the same id is used before these.
+import type { BaseVehicle } from "./base-sums.ts";
 import type { PartsPalette } from "./parts.ts";
 import type { ShipDesign } from "./ship-design.ts";
 
@@ -41,6 +42,8 @@ export interface PartsFile {
   designs: ShipDesign[];
   /** Designs put down together, each some way from the spot chosen or in orbit above it. */
   groups: DesignGroup[];
+  /** Those of its designs a base keeps to work with (GV5). */
+  vehicles: BaseVehicle[];
   /** Builds the Shipyard opens as examples, and what each figure's source is. */
   examples: unknown[];
   sources: Record<string, string>;
@@ -65,6 +68,6 @@ export function readPartsFile(): Promise<PartsFile | null> {
   if (typeof document === "undefined") return Promise.resolve(null);
   return (reading ??= fetch(new URL(PARTS_PACK, document.baseURI))
     .then((r) => r.json())
-    .then((q: { provides: { other: { palette: PartsPalette; designs?: ShipDesign[]; groups?: DesignGroup[]; examples?: unknown[]; sources?: Record<string, string> } } }) => ({ palette: q.provides.other.palette, designs: q.provides.other.designs ?? [], groups: q.provides.other.groups ?? [], examples: q.provides.other.examples ?? [], sources: q.provides.other.sources ?? {} }))
+    .then((q: { provides: { other: { palette: PartsPalette; designs?: ShipDesign[]; groups?: DesignGroup[]; base_vehicles?: BaseVehicle[]; examples?: unknown[]; sources?: Record<string, string> } } }) => ({ palette: q.provides.other.palette, designs: q.provides.other.designs ?? [], groups: q.provides.other.groups ?? [], vehicles: q.provides.other.base_vehicles ?? [], examples: q.provides.other.examples ?? [], sources: q.provides.other.sources ?? {} }))
     .catch(() => ((reading = null), null)));
 }

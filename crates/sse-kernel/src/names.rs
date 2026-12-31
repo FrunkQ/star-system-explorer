@@ -23,6 +23,7 @@
 use crate::protocol::args;
 use sse_chronicle::State;
 use sse_core::cbor::Value;
+use sse_core::order::Order as _;
 use sse_core::{Address, Seed};
 use sse_names::{Library, Named, Request};
 use std::cell::RefCell;
@@ -130,7 +131,7 @@ impl<'a> Names<'a> {
         // after body:9, not between body:1 and body:2 (a string order gave the
         // eleventh planet the third roman numeral; 16 Dec 2026).
         for v in children.values_mut() {
-            v.sort_by_key(natural_key);
+            v.order_by_key(natural_key);
         }
         Names {
             state,

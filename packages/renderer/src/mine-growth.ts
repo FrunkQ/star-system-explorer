@@ -29,7 +29,7 @@ const CLEAR_M = 6;
 const ROAD_HALF_M = 4;
 
 /** The ground its rooms cover, m². */
-const floorOf = (plan: BasePlan, parts: ReadonlyMap<string, PartsPalette["parts"][number]>) => plan.rooms.reduce((t, r) => t + (parts.has(r.part) ? coveredBy(r, parts.get(r.part)!).length : 0), 0) * plan.cell_m ** 2;
+export const floorOf = (plan: BasePlan, parts: ReadonlyMap<string, PartsPalette["parts"][number]>) => plan.rooms.reduce((t, r) => t + (parts.has(r.part) ? coveredBy(r, parts.get(r.part)!).length : 0), 0) * plan.cell_m ** 2;
 
 /** The rock a pit has given for each square metre of the rooms of the base that dug it, m. */
 export function minedFor(plan: BasePlan, pit: readonly Dig[], palette: PartsPalette): number {

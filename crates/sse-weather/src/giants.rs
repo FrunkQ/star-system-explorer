@@ -29,6 +29,7 @@ use crate::settings::Reference;
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::sphere;
 use sse_surface::atlas::TileKey;
 use std::collections::BTreeMap;
@@ -262,7 +263,7 @@ impl CondensationHaze {
     /// The haze's depth at 550 nm for a giant with this heat from inside.
     pub fn tau_550(&self, heat_w_m2: f64) -> Option<f64> {
         let mut a: Vec<&HazeAnchor> = self.anchors.iter().collect();
-        a.sort_by(|x, y| x.heat_w_m2.total_cmp(&y.heat_w_m2));
+        a.order_by(|x, y| x.heat_w_m2.total_cmp(&y.heat_w_m2));
         let (lo, hi) = (*a.first()?, *a.last()?);
         if heat_w_m2 <= lo.heat_w_m2 || a.len() == 1 {
             return Some(lo.tau_550);
@@ -1051,7 +1052,7 @@ pub fn mix_decks(gs: &GiantSettings, c: &Conditions) -> Vec<Deck> {
             }
         }
     }
-    out.sort_by(|a, b| b.base_bar.total_cmp(&a.base_bar));
+    out.order_by(|a, b| b.base_bar.total_cmp(&a.base_bar));
     out
 }
 

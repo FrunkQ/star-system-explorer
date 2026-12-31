@@ -18,6 +18,7 @@ use crate::plates::Grid;
 use crate::SurfaceEnvelope;
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
+use sse_core::order::Order as _;
 use sse_core::{math as m, sphere};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -401,7 +402,7 @@ impl Globe {
             comp.sort_unstable();
             out.push(comp);
         }
-        out.sort_by(|a, b| b.len().cmp(&a.len()).then(a[0].cmp(&b[0])));
+        out.order_by(|a, b| b.len().cmp(&a.len()).then(a[0].cmp(&b[0])));
         out
     }
 

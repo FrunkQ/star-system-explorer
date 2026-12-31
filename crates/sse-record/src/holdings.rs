@@ -22,6 +22,7 @@ use crate::{field, kinds, Audience, RecordError, GM_WRITER};
 use serde::{Deserialize, Serialize};
 use sse_chronicle::{Chronicle, Event, EventBody, Evidence, Payload, Publisher, UniverseTime};
 use sse_core::cbor::Value;
+use sse_core::order::Order as _;
 use sse_core::{Address, ContentHash};
 use std::collections::BTreeMap;
 
@@ -345,7 +346,7 @@ pub fn history<'a>(
         .into_iter()
         .filter(|e| e.body.kind == kinds::HOLD && e.body.activated_at <= at)
         .collect();
-    sel.sort_by_key(|e| e.order_key());
+    sel.order_by_key(|e| e.order_key());
     let mut out: Vec<Holding> = vec![];
     let mut live: BTreeMap<(Address, String, Status, String), usize> = BTreeMap::new();
     for e in sel {
@@ -634,7 +635,7 @@ pub fn who_holds(
         .iter()
         .filter(|h| place.contains(&h.place) && h.place != *place)
         .collect();
-    parts.sort_by(|a, b| a.place.cmp(&b.place));
+    parts.order_by(|a, b| a.place.cmp(&b.place));
     let mut out = if parts.is_empty() {
         here
     } else {
@@ -713,7 +714,7 @@ fn roll_up(
             share: if total > 0.0 { w / total } else { 0.0 },
         })
         .collect();
-    list.sort_by(|a, b| b.share.total_cmp(&a.share).then(a.key.cmp(&b.key)));
+    list.order_by(|a, b| b.share.total_cmp(&a.share).then(a.key.cmp(&b.key)));
     let top = list[0].clone();
     let by_what = match &rules.weigh_by {
         Some(k) => format!("by {k}"),
@@ -782,7 +783,7 @@ pub fn holdings_in(
         .filter(|p| bounds.contains(p))
         .collect();
     places.push(bounds.clone());
-    places.sort();
+    places.order();
     places.dedup();
     places
         .iter()

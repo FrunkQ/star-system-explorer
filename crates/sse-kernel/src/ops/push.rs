@@ -6,6 +6,7 @@
 
 use crate::protocol::args;
 use crate::*;
+use sse_core::order::Order as _;
 use sse_pack::push::{self as push, Place, PushMeta, Source};
 
 /// The pseudo-pack the campaign's own designs are read from.
@@ -62,7 +63,7 @@ fn reachable_keys(pick: &[String]) -> Vec<String> {
             );
         }
     }
-    out.sort();
+    out.order();
     out.dedup();
     out
 }
@@ -101,7 +102,7 @@ impl Kernel {
                 if !keys.iter().any(|k| text.contains(&format!("\"{k}\""))) {
                     continue;
                 }
-                if let Ok(doc) = serde_json::from_str::<serde_json::Value>(text) {
+                if let Ok(doc) = sse_core::json::value(text) {
                     if let Ok(s) = source_of(&doc, Place::App) {
                         sources.push(s);
                     }
@@ -125,7 +126,7 @@ impl Kernel {
             {
                 continue;
             }
-            if let Ok(doc) = serde_json::from_str::<serde_json::Value>(sse_builtin::text(&path)) {
+            if let Ok(doc) = sse_core::json::value(sse_builtin::text(&path)) {
                 if let Ok(s) = source_of(&doc, Place::App) {
                     sources.insert(0, s);
                 }

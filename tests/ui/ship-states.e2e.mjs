@@ -45,7 +45,7 @@ try {
   await page.waitForFunction(() => Number(document.querySelector("[data-builder-screen] canvas[data-ship-model]")?.dataset.parts) === 45, null, { timeout: 30000 });
   await stands("whole");
   if ((await b.locator("[data-view=wire]").getAttribute("aria-pressed")) !== "true") await b.locator("[data-view=wire]").click();
-  assert.deepEqual(await b.locator(".states [data-state]").allInnerTexts(), ["Together, under way", "Slid out on its cables", "Swung across them", "Turning for weight"]);
+  assert.deepEqual(await b.locator(".states [data-state]").allInnerTexts(), ["Together, under way", "Slid out on its cables", "Swung across them", "Turning for weight", "Sampler let down on its chain"]);
   /** What the canvas shows, as a rough hash of its pixels, read in the same task as a draw; "quiet" when none comes in `ms`. */
   const look = (ms) => page.evaluate((ms) => new Promise((ok) => {
     const c = document.querySelector("[data-builder-screen] canvas[data-ship-model]");
@@ -90,7 +90,7 @@ try {
   await b.locator("[data-state-add]").click();
   await b.locator("[data-state-name]").fill("Coasting");
   await b.locator("[data-state-spin] [data-rpm]").fill("0");
-  await page.waitForFunction(() => document.querySelectorAll(".states [data-state]").length === 5);
+  await page.waitForFunction(() => document.querySelectorAll(".states [data-state]").length === 6);
   await b.locator('.states button', { hasText: "Coasting" }).waitFor();
   await shot("yard-states-tab");
   // One of its parts turning by itself, set by the weight wanted and then by its turns a minute.
@@ -112,7 +112,7 @@ try {
   step("a section turns by itself");
   await b.locator("[data-keep-build]").click();
   await page.getByText(/is kept as a design/).waitFor({ timeout: 20000 });
-  await page.waitForFunction(() => document.querySelectorAll(".states [data-state]").length === 5, null, { timeout: 20000 });
+  await page.waitForFunction(() => document.querySelectorAll(".states [data-state]").length === 6, null, { timeout: 20000 });
   step("a state is added and kept");
 
   // --- a ready-made crew wheel (CW1) ---

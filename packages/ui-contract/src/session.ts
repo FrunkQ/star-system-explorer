@@ -579,6 +579,8 @@ export interface ViewSession {
   /** MG1: the mirror or shade that makes a world this warm, K, or why none can (kernel `warm_to`). */
   warmTo(ask: { world: string; t_k: number; instead_of?: string; form?: import("./built-forms.ts").FormAsk }): Promise<{ ok: true; warmed: import("./built-forms.ts").WarmedTo } | { ok: false; code: string; message: string }>;
   stationSums(ask: import("./station-sums.ts").StationSumsAsk): Promise<{ ok: true; sums: import("./station-sums.ts").StationSums } | { ok: false; code: string; message: string }>;
+  /** HL1: a craft held over a world on her engines with a line let down into its air (`hang_line`). */
+  hangLine(ask: import("./hang-line.ts").HangLineAsk): Promise<{ ok: true; hang: import("./hang-line.ts").LineHangs } | { ok: false; code: string; message: string }>;
   /** SD5: settings blocks by key as the packs in force have them, the topmost pack's first (`settings_in_force`); a key no
    * pack carries is missing. A screen reads its rules here, never from a built-in pack file. */
   settings(keys: readonly string[]): Promise<Record<string, unknown>>;
@@ -2622,6 +2624,12 @@ export class Session implements ViewSession {
   async stationSums(ask: import("./station-sums.ts").StationSumsAsk): Promise<{ ok: true; sums: import("./station-sums.ts").StationSums } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "station_sums", ...ask } as unknown as Json);
     return r.type === "station_sums_are" ? { ok: true, sums: (r as unknown as { sums: import("./station-sums.ts").StationSums }).sums } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  /** A craft held over a world with a line let down into its air (HL1 `hang_line`). */
+  async hangLine(ask: import("./hang-line.ts").HangLineAsk): Promise<{ ok: true; hang: import("./hang-line.ts").LineHangs } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "hang_line", ...ask } as unknown as Json);
+    return r.type === "line_hangs" ? { ok: true, hang: (r as unknown as { hang: import("./hang-line.ts").LineHangs }).hang } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async settingsOfEach(keys: readonly string[]): Promise<Record<string, unknown[]>> {

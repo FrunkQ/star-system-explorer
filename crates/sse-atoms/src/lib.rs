@@ -1550,6 +1550,12 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("flight.speed_change", "change of speed a course asks for, along one direction"),
     ("flight.flight_time", "time a flight takes"),
     ("flight.push", "steady push of a drive along one direction"),
+    // A line let down into a world's air (HL1).
+    ("flight.line_slant", "how squarely the air meets a line, 1 for square on"),
+    ("flight.line_width", "how thick a line is"),
+    ("flight.line_drag", "push of air square on a line, over the air's own push on its width"),
+    ("flight.line_rub", "rub of air along a line, over the air's own push on its skin"),
+    ("flight.line_push", "push of the air on each metre of a line"),
     ("starpath.guide_radius", "radius of the circle a star's path sways about"),
     ("starpath.parallax", "how far a star shifts for a move of one astronomical unit, rad"),
     ("starpath.proper_motion", "how fast a star creeps across the sky, rad/s"),

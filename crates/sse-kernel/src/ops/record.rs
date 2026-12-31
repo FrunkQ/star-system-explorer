@@ -2,6 +2,7 @@
 
 use crate::protocol::args;
 use crate::*;
+use sse_core::order::Order as _;
 use sse_record::groundworks::{groundworks_at, MadeFor};
 
 impl Kernel {
@@ -334,7 +335,7 @@ impl Kernel {
                         .filter_map(|l| l.as_str().map(str::to_string))
                         .collect();
                     at.push(a.to_string());
-                    at.sort();
+                    at.order();
                     let key = serde_json::json!([at, x["at_s"], x["by"], x["text"], x["tags"]])
                         .to_string();
                     let next = format!("n{}", ids.len() + 1);
@@ -763,7 +764,7 @@ impl Kernel {
                 .map(|r| {
                     let mut v = serde_json::to_value(&r).expect("plain");
                     v["design"] =
-                        serde_json::from_str(&r.design).unwrap_or(serde_json::Value::Null);
+                        sse_core::json::value(&r.design).unwrap_or(serde_json::Value::Null);
                     v
                 })
                 .collect(),

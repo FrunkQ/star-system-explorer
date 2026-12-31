@@ -31,11 +31,15 @@
     // and under assets/ every build's page code, for pages left open across a deploy.
     { "binding": "KERNELS", "bucket_name": "sse4-kernels" }
   ],
+  // Each hour the Worker notes which build it serves and, once a day, reports what the kernel bucket could do without
+  // (worker/clear-out.js). It deletes nothing.
+  "triggers": { "crons": ["17 * * * *"] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SignalRoom"] }],
   "env": {
     // Bindings are not inherited by an environment, so the room and tile bindings are repeated; name, assets and
     // migrations are, and the name becomes star-system-explorer-production.
     "production": {
+      "triggers": { "crons": ["17 * * * *"] },
       "durable_objects": {
         "bindings": [{ "name": "ROOMS", "class_name": "SignalRoom" }]
       },

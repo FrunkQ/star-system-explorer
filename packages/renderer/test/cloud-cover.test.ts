@@ -2,7 +2,7 @@
 // ground under cloud, measured at points the threshold was not read from, and the processor's pattern is the GPU's.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cloudBody, coverAbove, coverDetail, coverSpread, coverFrequency, coverOffsets, coverPattern, coverShare, coverThreshold, COVER_LAYERS, TOP_MIN_PX } from "../src/cloud-cover.ts";
+import { BANK_CELLS_DAY, cloudBody, decksAreFor, type CloudDecks, coverAbove, coverDetail, coverSpread, coverFrequency, coverOffsets, coverPattern, coverShare, coverThreshold, COVER_LAYERS, TOP_MIN_PX } from "../src/cloud-cover.ts";
 import { deckHeights } from "../src/true-air.ts";
 import { NUM } from "../src/ladder-noise.ts";
 
@@ -41,11 +41,64 @@ test("the pattern stays within 0..1, has detail below a cell, and differs by lay
   let diff = 0;
   for (let i = 0; i < 200; i++) diff += Math.abs(coverPattern(NUM, [80 + i * 0.9, 90, 100]) - coverPattern(NUM, [80.05 + i * 0.9, 90, 100]));
   assert.ok(diff / 200 > 0.005, `sub-cell detail ${diff / 200}`);
-  const a = coverOffsets("s|earth|100");
+  const DAY = 86400;
+  const a = coverOffsets("s|earth", 100 * DAY);
   assert.equal(a.length, COVER_LAYERS);
   assert.notDeepEqual(a[0], a[1], "each layer its own part of the pattern");
-  assert.notDeepEqual(a, coverOffsets("s|earth|101"), "a new day, a new pattern");
-  assert.deepEqual(a, coverOffsets("s|earth|100"), "the same day, the same pattern");
+  assert.notDeepEqual(a, coverOffsets("s|mars", 100 * DAY), "another world, another pattern");
+  assert.notDeepEqual(a, coverOffsets("s|earth", 101 * DAY), "a new day, a new pattern");
+  assert.deepEqual(a, coverOffsets("s|earth", 100 * DAY), "the same day, the same pattern");
+});
+
+// FE3i: the banks stood over the same ground every day (their place came from the world's name alone), so a place in a
+// bank was overcast on every dry day whatever share its weather gave.
+test("over the days a place has the share of cloud its weather gives it, and one day says little of the next", () => {
+  const DAY = 86400;
+  // A date as the kernel counts it, seconds since the Big Bang.
+  const now = 4.35e17;
+  const f = coverFrequency(Math.sqrt((4 * Math.PI) / (6 * 24 * 24)));
+  const cover = 0.35;
+  const t = coverThreshold(cover);
+  const days = 300;
+  for (const [lat, lon] of [[28.5, -80.6], [-6.97, 65.7], [70, 20]] as const) {
+    const rad = Math.PI / 180;
+    const d = [Math.cos(lat * rad) * Math.cos(lon * rad), Math.cos(lat * rad) * Math.sin(lon * rad), Math.sin(lat * rad)];
+    const shares: number[] = [];
+    for (let k = 0; k < days; k++) {
+      const [off] = coverOffsets("sol|earth", now + k * DAY);
+      let s = 0;
+      // The sky within half a weather cell.
+      for (let i = 0; i < 27; i++) s += coverPattern(NUM, [d[0]! * f + off![0] + 0.35 * ((i % 3) - 1), d[1]! * f + off![1] + 0.35 * ((Math.floor(i / 3) % 3) - 1), d[2]! * f + off![2] + 0.35 * (Math.floor(i / 9) - 1)]) > t ? 1 / 27 : 0;
+      shares.push(s);
+    }
+    const mean = shares.reduce((a, b) => a + b, 0) / days;
+    assert.ok(Math.abs(mean - cover) < 0.06, `at ${lat}, ${lon}: ${mean.toFixed(3)} of the sky over ${days} days`);
+    const varOf = shares.reduce((a, b) => a + (b - mean) ** 2, 0) / days;
+    assert.ok(varOf > 0.02, `at ${lat}, ${lon} the days differ: variance ${varOf.toFixed(3)}`);
+    const next = shares.slice(1).reduce((a, b, i) => a + (b - mean) * (shares[i]! - mean), 0) / (days - 1) / varOf;
+    assert.ok(Math.abs(next) < 0.3, `at ${lat}, ${lon} one day against the next: ${next.toFixed(2)}`);
+  }
+});
+
+test("the banks move on smoothly with the clock and stay in the pattern's own reach", () => {
+  const DAY = 86400;
+  const now = 4.35e17;
+  let square = 0;
+  let steps = 0;
+  for (let h = 0; h < 24 * 900; h += 7) {
+    const [a, b] = [coverOffsets("sol|earth", now, h * 3600), coverOffsets("sol|earth", now, h * 3600 + 60)];
+    a.forEach((o, k) => {
+      const moved = Math.hypot(...o.map((x, i) => x - b[k]![i]!));
+      assert.ok(moved < 0.002, `a minute moves the banks ${moved} cells`);
+      square += (moved * (DAY / 60)) ** 2;
+      steps++;
+      for (const x of o) assert.ok(x >= 40 && x <= 220, `offset ${x}`);
+    });
+  }
+  assert.ok(Math.abs(Math.sqrt(square / steps) - BANK_CELLS_DAY) < 0.1, `${Math.sqrt(square / steps)} cells a day`);
+  // Read afresh at a later date, or moved on to it by the clock: the same banks (a date this large holds no seconds).
+  const [fresh, moved] = [coverOffsets("sol|earth", now + 5 * DAY), coverOffsets("sol|earth", now, 5 * DAY)];
+  fresh.forEach((o, k) => o.forEach((x, i) => assert.ok(Math.abs(x - moved[k]![i]!) < 0.005, `${x} against ${moved[k]![i]}`)));
 });
 
 // Render-mining item 2: the pattern drawn no finer than a pixel keeps the kernel's cover at every size on screen, from
@@ -166,4 +219,11 @@ test("a cloud's tops slope only for heaps wide enough to have two sides", () => 
   const at = [51.3, 62.1, 73.7] as [number, number, number];
   assert.ok(rms(4) < 0.75 * rms(8), `${rms(4)} against ${rms(8)}`);
   assert.ok(coverDetail(NUM, at, 4).spread < coverDetail(NUM, at, 1).spread, "the cover keeps it");
+});
+
+test("decks stand for their own date and not for the day after", () => {
+  const d = { banks: { seed: "sol|earth", at_s: 4.35e17 } } as unknown as CloudDecks;
+  assert.ok(decksAreFor(d, 4.35e17 + 1800), "half an hour on, the same picture");
+  assert.ok(!decksAreFor(d, 4.35e17 + 86400), "a day on, another day's weather");
+  assert.ok(!decksAreFor(d, 4.35e17 - 86400), "and a day back");
 });

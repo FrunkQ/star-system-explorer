@@ -14,6 +14,7 @@ use crate::settings::Reference;
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::sphere;
 
 const KM: f64 = 1000.0;
@@ -330,7 +331,7 @@ pub fn turners(systems: &[WeatherSystem], spin_sign: f64) -> Vec<crate::folds::S
         .iter()
         .filter_map(|s| turner(s, spin_sign))
         .collect();
-    v.sort_by(|a, b| {
+    v.order_by(|a, b| {
         b.sys
             .born
             .total_cmp(&a.sys.born)
@@ -1073,7 +1074,7 @@ pub fn report(
         })
         .filter(|(_, d)| *d < 3000.0)
         .collect();
-    nearby.sort_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
+    nearby.order_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
     let compass = [
         "north",
         "north-east",

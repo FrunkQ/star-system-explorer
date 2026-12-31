@@ -22,6 +22,7 @@
 use crate::magnetism::{Dynamo, Field};
 use crate::{Body, Climate};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_reference::Reference;
 use std::sync::OnceLock;
 
@@ -128,7 +129,7 @@ fn profile() -> Option<(Vec<(f64, f64)>, f64)> {
         .filter_map(|r| Some((r.get(ip)?.as_f64()?, r.get(is)?.as_f64()?)))
         .filter(|(p, s)| *p > 0.0 && *s > 0.0)
         .collect();
-    rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+    rows.order_by(|a, b| a.0.total_cmp(&b.0));
     let metal = num(row.get("metallic_from").and_then(|x| x.get("sigma_elec")))?;
     (rows.len() >= 2).then_some((rows, metal))
 }

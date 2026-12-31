@@ -12,6 +12,7 @@ use crate::disc::{Disc, Group, GROUPS, MASS_UNIT};
 use crate::laws::GrowthLaws;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::{Address, Draws, Seed, Stream};
 
 pub const REF_LJ14: &str = "Lambrechts, M. and Johansen, A. 2014, A&A 572, A107: pebble flux and accretion, 2D Hill rate 2 (St/0.1)^(2/3) Omega R_H^2 Sigma_p";
@@ -503,7 +504,7 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
                 need = need.saturating_sub(s);
             }
         }
-        embryos.sort_by(|x, y| y.body.a_au.partial_cmp(&x.body.a_au).expect("finite"));
+        embryos.order_by(|x, y| y.body.a_au.partial_cmp(&x.body.a_au).expect("finite"));
         for e in embryos.iter_mut().filter(|e| e.formed) {
             let rr = e.body.a_au;
             let temp = now.temperature(rr);
@@ -669,7 +670,7 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
                 });
             }
         }
-        embryos.sort_by(|x, y| x.body.a_au.partial_cmp(&y.body.a_au).expect("finite"));
+        embryos.order_by(|x, y| x.body.a_au.partial_cmp(&y.body.a_au).expect("finite"));
         let mut i = 1;
         while i < embryos.len() {
             if !embryos[i].formed || !embryos[i - 1].formed {
@@ -743,7 +744,7 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
         .filter(|e| e.formed)
         .map(|e| e.body)
         .collect();
-    bodies.sort_by(|x, y| x.a_au.partial_cmp(&y.a_au).expect("finite"));
+    bodies.order_by(|x, y| x.a_au.partial_cmp(&y.a_au).expect("finite"));
     // Resonance links point at the inner neighbour by index after sorting; refresh them.
     for i in 0..bodies.len() {
         if let Some((_, p, q)) = bodies[i].resonance {

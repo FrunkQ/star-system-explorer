@@ -44,6 +44,7 @@ use serde::{Deserialize, Serialize};
 use sse_atoms::remnant as rb;
 use sse_core::draw::{Draws, Seed, Stream};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::quantity::consts::{G, GM_EARTH, GM_SUN, JULIAN_YEAR};
 use sse_core::Address;
 use sse_formation::hurley::Fits;
@@ -387,7 +388,7 @@ pub(crate) fn retention(
         let column: Vec<Row> = rows.iter().map(|r| (r.0, r.2[k])).collect();
         times.push((weight, lerp(&column, t)));
     }
-    times.sort_by(|a, b| a.0.total_cmp(&b.0));
+    times.order_by(|a, b| a.0.total_cmp(&b.0));
     let mixed: Vec<Row> = rows.iter().map(|r| (r.0, r.1)).collect();
     Ok(Retention {
         log_mixed: lerp(&mixed, t),

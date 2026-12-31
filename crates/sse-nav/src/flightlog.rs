@@ -21,6 +21,7 @@ use crate::kepler::{
 use crate::NavSystem;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::time::Instant;
 
 /// Who stands behind a piece or event.
@@ -317,6 +318,10 @@ pub enum State {
         /// Why it could not really float there: kept, and said.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         implausible: Option<String>,
+        /// It does not float there: it is held up on its engines, with a line
+        /// let down into the air (HL1).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        held: Option<Box<crate::hang::Held>>,
     },
     /// Hopping from one place on a world to another (HP1): up, over and down
     /// on its own engines, landed again when the piece ends.
@@ -737,7 +742,7 @@ impl FlightLog {
             .iter()
             .filter(|e| e.at_s >= from_s && e.at_s <= to_s)
             .collect();
-        out.sort_by_key(|e| e.at_s);
+        out.order_by_key(|e| e.at_s);
         out
     }
 
@@ -898,7 +903,9 @@ impl FlightLog {
                     times_light: None,
                 }
             }
-            State::Aloft { body, p_bar, .. } => {
+            State::Aloft {
+                body, p_bar, held, ..
+            } => {
                 let r = eph.place(body, t);
                 At {
                     kind: "aloft".into(),
@@ -907,7 +914,12 @@ impl FlightLog {
                     with: Some(body.clone()),
                     mark: Some(p.mark),
                     words: format!(
-                        "afloat in the air of {} at {} bar",
+                        "{} in the air of {} at {} bar",
+                        if held.is_some() {
+                            "held on its engines"
+                        } else {
+                            "afloat"
+                        },
                         eph.name_of(body),
                         sse_core::math::round(p_bar * 100.0) / 100.0
                     ),

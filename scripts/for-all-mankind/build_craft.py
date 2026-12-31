@@ -20,14 +20,18 @@ sys.path.insert(0, str(HERE))
 from forms_fam import LOOKS, OWN as OWN_FORMS, form_for, tidy  # noqa: E402
 from form_kit import low_wing  # noqa: E402  (forms_fam puts its folder on the path)
 
+sys.path.insert(0, str(HERE.parent / "spaceflight"))
+import styled_vehicles  # noqa: E402
+import working_vehicles  # noqa: E402
+
 ROOT = HERE.parent.parent
 OUT = ROOT / "store-packs" / "for-all-mankind-parts"
 NS = "fan.for-all-mankind-parts"
-VERSION = "0.1.6"
+VERSION = "0.1.7"
 # How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
 # intro and a how to use). Checked by tests/ui/store-packs.test.ts.
 INTRODUCTION = {
-    "what": "The ships, stations and bases of the show as Shipyard models, from the lunar access module to Sojourner, built mostly from real rockets. An unofficial fan pack.",
+    "what": "The ships, stations and bases of the show as Shipyard models, from the lunar access module to Sojourner, built mostly from real rockets, and three Soviet working vehicles of ours that bunker-like bases park. An unofficial fan pack.",
     "how": [
         "In the Shipyard, Example ships has all 55. Open one to look inside and change it.",
         "Jamestown, Zvezda and Happy Valley each come as they stood in several years, so you can see them grow.",
@@ -94,6 +98,10 @@ def dress(b):
 
 def fig(v, unit, why, mark="authored", src="pack choice", **k):
     return {"v": round(v, 9), "unit": unit, "src": src, "mark": mark, "why": why, **k}
+
+
+# Three vehicles for the Soviet side of the Moon: a bus, a dump truck and a crane (scripts/spaceflight/styled_vehicles.py).
+DEPOT_PARTS, DEPOT = working_vehicles.of(styled_vehicles.FOR_ALL_MANKIND, fig, f"{NS}.")
 
 
 def room(length, radius, profile):
@@ -972,8 +980,9 @@ def build():
                         "Real craft and rocket stages: the Spaceflight history parts pack, from GCAT, Jonathan C. McDowell, CC BY 4.0."],
             "files": {"builds": "builds/"},
             "builds": {"assemblies": sorted(files)},
-            "palette": {"parts": [{**p, **({"form": tidy(OWN_FORMS[p["id"][len(NS) + 1:]]())} if p["id"][len(NS) + 1:] in OWN_FORMS else {})} for p in parts()] + list(DRESSED.values())},
-            "designs": designs,
+            "palette": {"parts": [*DEPOT_PARTS, *({**p, **({"form": tidy(OWN_FORMS[p["id"][len(NS) + 1:]]())} if p["id"][len(NS) + 1:] in OWN_FORMS else {})} for p in parts()), *DRESSED.values()]},
+            "designs": [*designs, *DEPOT],
+            "base_vehicles": working_vehicles.parked(styled_vehicles.FOR_ALL_MANKIND, f"{NS}."),
             "groups": groups(),
         }},
     }
