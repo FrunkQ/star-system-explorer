@@ -25,6 +25,8 @@ mothership ground vehicle to its pack"; "i did add it. not sure it drives does i
 - **A newer version of a pack takes the older one's place** (store packs design 8.1). Before, the app refused with "already in the stack", so a
   campaign that held an early Mothership pack could never get the Sawtooth. The Campaign box and the Packs page both offer "Replace 0.1.0
   with 0.1.1", after the same check of what would change. An older version can be put back the same way.
+- **A rover geared to crawl gets under way.** The push from rest was that at 0.3 m/s, less than the drag on a rover whose best speed is 4 cm/s, so the
+  real rovers never moved (`drive.ts`, a case in `drive.test.ts`).
 
 ## Traps
 
@@ -40,4 +42,4 @@ mothership ground vehicle to its pack"; "i did add it. not sure it drives does i
 
 ## Not here
 
-What the processors make, and floating: they only drive. More vehicles, once Alex has seen these.
+What the processors make, and floating: they only drive. More kinds and styles, dirt, and colonies that park them: GV5 (Alex, 31 Dec 02:15).
