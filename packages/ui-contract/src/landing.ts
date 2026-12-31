@@ -1,4 +1,4 @@
-import type { FloatRest, FloatSettling, Hull } from "./floating.ts";
+import type { FloatAsk, FloatRest, FloatSettling, Hull } from "./floating.ts";
 import { siteLaunchOf, type LandingTime, type Place } from "./place.ts";
 import type { Json } from "./json.ts";
 import { constant } from "./sheet.ts";
@@ -310,6 +310,8 @@ export interface LandingDeck {
   height_m: number;
   /** It takes hold of what comes down (a tower's arms): the craft needs nothing of its own to stand on. */
   catches?: boolean;
+  /** It floats: what holds it up, and the waves going by. `height_m` is then above that hull's own line. */
+  afloat?: { hull: Hull; waves?: NonNullable<FloatAsk["waves"]> };
 }
 
 /** A rocket on its pad at the site, or leaving it (LP3): what a seat needs to draw and fly the same one. */

@@ -121,7 +121,16 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
     let cover = sse_surface::settings().cover.clone();
     let g = sv.envelope.gravity_m_s2;
     // Over a sea the craft meets its surface, or its ice: never the air worked out down at its floor.
-    let ground_m = rep.surface_m + a.deck.map_or(0.0, |k| k.height_m);
+    let under = crate::afloat::liquid_here(&sv, &rep);
+    // A floating deck is as high over the liquid as its hull holds it.
+    let line_m = match (a.deck.and_then(|k| k.afloat.as_ref()), &under) {
+        (Some(f), Some(q)) => crate::afloat::deck_line(&f.hull, q).map(|(_, m)| m),
+        (Some(_), None) => Err("no open liquid here to float on".into()),
+        (None, _) => Ok(0.0),
+    };
+    let ground_m = rep.surface_m
+        + a.deck.map_or(0.0, |k| k.height_m)
+        + line_m.as_ref().copied().unwrap_or(0.0);
     let radius = sv.atlas.radius_m;
     let air = &layers.air;
     let molar = air.molar_kg.max(1e-4);
@@ -177,7 +186,7 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
     };
     // Nothing built there to stand on, and open liquid: a craft comes down on that, on its own hull.
     let liquid = match a.deck {
-        None => crate::afloat::liquid_here(&sv, &rep),
+        None => under.clone(),
         Some(_) => None,
     };
     // A tower's arms, or a liquid to a craft whose hull is given: it needs nothing to stand on.
@@ -268,6 +277,29 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         let left = down_kg - c.figures.dry_kg;
         crate::afloat::Splash::of(&c.figures, &lander, left)
     });
+    if let Some((k, f)) = a.deck.and_then(|k| Some((k, k.afloat.as_ref()?))) {
+        match (&line_m, &under) {
+            (Ok(_), Some(q)) => {
+                let middle_m = a.lander.parts.as_ref().map_or(0.0, |(c, _)| {
+                    let of = &c.figures.middle_dry_m;
+                    of[if lander.belly_down { 2 } else { 0 }].max(0.0)
+                });
+                hz.extend(
+                    crate::afloat::on_deck(
+                        k,
+                        f,
+                        q,
+                        (down_kg, middle_m),
+                        (out.outcome.touchdown_m_s, lander.touchdown_m_s),
+                        d.slope_limit_deg,
+                    )
+                    .map_err(bad)?,
+                );
+            }
+            (Err(why), _) => hz.push(site_h("floating", "danger", format!("{}: {why}", k.name))),
+            _ => {}
+        }
+    }
     let mut splash = None;
     if let Some(l) = &rep.under_liquid {
         match (a.deck, &hull, &liquid) {

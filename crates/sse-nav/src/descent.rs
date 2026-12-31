@@ -263,6 +263,19 @@ pub struct Deck {
     /// It takes hold of what comes down (a tower's arms): the craft needs nothing of its own to stand on.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub catches: bool,
+    /// It floats (a barge): what holds it up. Its `height_m` is then above that hull's own line, and what the liquid
+    /// here and the waves do to it is worked out (FL5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub afloat: Option<DeckAfloat>,
+}
+
+/// What a floating deck lies on, and the waves going by.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeckAfloat {
+    pub hull: crate::float::Hull,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waves: Vec<crate::float::Passing>,
 }
 
 impl Deck {

@@ -129,6 +129,15 @@ pub struct Ride {
     pub roll_lag: f64,
 }
 
+/// One wave train going by, and how far its way is from the hull's own heading.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Passing {
+    #[serde(flatten)]
+    pub wave: Wave,
+    #[serde(default)]
+    pub along_deg: f64,
+}
+
 /// A way it can lie at rest.
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct Rest {
@@ -423,7 +432,7 @@ impl Hull {
 
     /// It and something hung on it, as one.
     // plumbing: two masses taken together: their middle, and how far they spread about it.
-    pub fn with(&self, extra_kg: f64, at_m: f64) -> Hull {
+    pub fn with(&self, extra_kg: f64, at_m: f64, up_m: f64) -> Hull {
         let all = self.mass_kg + extra_kg;
         let at = (self.mass_kg * self.mass_at_m + extra_kg * at_m) / all;
         let k = self.spread();
@@ -431,7 +440,7 @@ impl Hull {
         Hull {
             mass_kg: all,
             mass_at_m: at,
-            mass_up_m: self.mass_up_m * self.mass_kg / all,
+            mass_up_m: (self.mass_up_m * self.mass_kg + up_m * extra_kg) / all,
             spread_m: Some(m::sqrt(
                 (self.mass_kg * (k * k + d * d) + extra_kg * e * e) / all,
             )),
@@ -1043,7 +1052,7 @@ pub fn ballast(p: &FloatPack, h: &Hull, q: &Liquid) -> Result<Option<Ballast>, S
     let at_m = h.foot() - p.ballast_hangs * foot;
     let want = p.firm * h.widest_m();
     let firm = |kg: f64| {
-        let b = h.with(kg, at_m);
+        let b = h.with(kg, at_m, 0.0);
         let s = b.cut(p.slices, 0);
         let c = Cut {
             l: &l,

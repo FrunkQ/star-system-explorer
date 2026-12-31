@@ -1,7 +1,7 @@
 // A rocket launched from the sea (FL4), in a real browser against the built shell (scripts/build-shell.sh first).
 // Usage: node tests/ui/afloat.e2e.mjs [--screens <dir>]
 // The game master stands Sea Dragon in the open sea with no pad: it floats on its own hull with its engine far under,
-// rides the waves, and leaves. Then Apollo's command module comes down on the Pacific. How it floats and climbs is the kernel's (afloat_tests.rs), the riding float-ride.test.ts's.
+// rides the waves, and leaves. Then Apollo's command module comes down on the Pacific, and a lander on a barge. How it floats and climbs is the kernel's (afloat_tests.rs), the riding float-ride.test.ts's.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -75,6 +75,24 @@ try {
   await gm.waitForSelector(`${S}[data-phase='down']`, { timeout: 60000 });
   await gm.waitForTimeout(4000);
   await shot(gm, "afloat-3-splashed-down");
+
+  // A barge put down on the open sea is a deck to land on, though nothing says so but its parts (FL5). It says what the
+  // waves and the craft's weight do to it, and both ride the sea together once it is down.
+  await drive(gm, "place", { place: { scale: "world", system, world, screen: "surface", site: { lat_deg: 28, lon_deg: -72, time: "morning", lander: "mars-lander" } } }, { timeout: 60000 });
+  await gm.waitForSelector(`${S}[data-phase='choose']`, { timeout: 90000 });
+  await gm.locator("[data-put-at-site]").click({ timeout: 60000 });
+  const form = gm.locator("[data-add-construct]");
+  await form.locator('[data-construct-design$="landing-barge"]').click({ timeout: 60000 });
+  await form.locator("[data-construct-add]").click();
+  await form.waitFor({ state: "hidden", timeout: 60000 }).catch(async () => assert.fail(`the barge did not go down: ${await form.innerText()}`));
+  await gm.waitForSelector(`${S}[data-deck]:not([data-deck=''])`, { timeout: 60000 });
+  await gm.waitForFunction(() => /deeper with the craft on it/.test(document.querySelector("[data-surface]").innerText), undefined, { timeout: 60000 }).catch(async () => assert.fail(await gm.locator(S).innerText()));
+  await gm.locator("[data-land]").click();
+  await gm.waitForSelector(`${S}[data-phase='flying'], ${S}[data-phase='down']`, { timeout: 60000 });
+  if ((await gm.locator(S).getAttribute("data-phase")) === "flying") await gm.locator("[data-skip]").click();
+  await gm.waitForSelector(`${S}[data-phase='down']`, { timeout: 60000 });
+  await gm.waitForTimeout(4000);
+  await shot(gm, "afloat-4-on-the-barge");
   assert.deepEqual(errors, []);
   await browser.close();
   console.log("afloat: ok");

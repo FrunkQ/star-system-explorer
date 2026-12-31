@@ -39,11 +39,13 @@
       },
       {
        "block": "steps",
-       "title": "Three to try",
+       "title": "Five to try",
        "steps": [
         "Sea Dragon, from the open sea: land anywhere on deep water, open Launch a rocket, find Sea Dragon and choose Afloat in place of a pad. Most of it stands under water, its engine about 90 m down. It lights there and is out in four seconds.",
         "The Apollo command module, down on the Pacific: pick it on the Land screen and choose a place at sea. It hangs at a slant under three parachutes so that an edge cuts in, and then it bobs.",
-        "Starship V3, on any deep sea: with no legs it cannot stand on the ground, but it can set down gently on the water. It then falls over and lies there."
+        "Starship V3, on any deep sea: with no legs it cannot stand on the ground, but it can set down gently on the water. It then falls over and lies there.",
+        "The landing barge, on any sea: choose a spot, press Put something here and pick Landing barge, then land there with any craft that has engines and legs. It says how far the barge sinks under that weight and what the waves do to its deck, and once down the craft rides with it.",
+        "A boat on another world's sea: go to one of Titan's lakes, press Put something here and pick a boat, such as the Beaver workboat. Liquid methane weighs less than half what water does, so the same boat sits more than twice as deep."
        ]
       },
       {
@@ -4999,6 +5001,29 @@
      "year": 2020,
      "vehicle": {
       "moves": "flies_on_air"
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "landing-barge",
+     "name": "Landing barge",
+     "class": "vehicle",
+     "year": 2015,
+     "vehicle": {
+      "moves": "floats"
+     },
+     "about": "A flat cargo barge that holds itself in place at sea for a rocket to land on, with nobody aboard. Put it on any sea and land on it: how it floats and rides the waves is worked out there.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Landing barge",
+       "parts": [
+        {
+         "key": "hull",
+         "part": "landing-barge"
+        }
+       ]
+      }
      }
     },
     {

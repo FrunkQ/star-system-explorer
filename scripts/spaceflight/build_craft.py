@@ -38,6 +38,7 @@ import forms  # noqa: E402  (its folder is not on the path under -I)
 from form_kit import ORBITER_WINGS  # noqa: E402
 import starship  # noqa: E402
 import rover  # noqa: E402
+import barge
 import rovers_mars  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -1007,6 +1008,7 @@ def main():
     fit_engines(families)
     families += starship.designs()
     families += rover.designs(B, design) + rovers_mars.designs(B, design)
+    families += barge.designs()
     fam_ids = {d["id"] for d in families}
     unknown_words = {}
     probes = {}  # recipe hash -> design
@@ -1074,8 +1076,8 @@ def main():
     asc["points"].append(pt("roof", "port", [0, 0, 0], [1, 0, 0]))
     w(os.path.join(PARTS_PACK, "builds/craft-parts.json"), {
         "about": "The simple parts every historic craft is built from (bodies by shape, arrays, dishes, antennas, legs, wheels, booms, open trusswork) and the custom shapes the families need. Drawing sizes, marked estimated. Written by scripts/spaceflight/build_craft.py; do not edit by hand.",
-        "sources": {**ENGINE_SOURCES, **forms.SOURCES, **starship.SOURCES, **rover.SOURCES, **rovers_mars.SOURCES},
-        "parts": forms.dress(GENERIC + FAM_PARTS + SC_ENGINES) + forms.rounded(starship.parts()) + forms.rounded(rover.parts(part, pt)) + forms.rounded(rovers_mars.parts(part))})
+        "sources": {**ENGINE_SOURCES, **forms.SOURCES, **starship.SOURCES, **rover.SOURCES, **rovers_mars.SOURCES, **barge.SOURCES},
+        "parts": forms.dress(GENERIC + FAM_PARTS + SC_ENGINES) + forms.rounded(starship.parts()) + forms.rounded(rover.parts(part, pt)) + forms.rounded(rovers_mars.parts(part)) + forms.rounded(barge.parts())})
     w(os.path.join(PARTS_PACK, "builds/mir.json"), mir_assembly())
     w(os.path.join(PARTS_PACK, "builds/tiangong.json"), tiangong_assembly())
     w(os.path.join(PARTS_PACK, "builds/studies.json"), studies())

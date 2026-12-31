@@ -134,7 +134,7 @@ fn sea_dragon_falls_over_without_ballast_and_stands_with_it() {
     let b = ballast(p, &h, &sea())
         .unwrap()
         .expect("some ballast does it");
-    let stood = afloat(p, &h.with(b.wet_kg, b.at_m), &sea()).unwrap();
+    let stood = afloat(p, &h.with(b.wet_kg, b.at_m, 0.0), &sea()).unwrap();
     let r = stood.from(0.0).unwrap();
     assert_eq!(r.way, "upright");
     // The study's picture: the second stage clear of the water, the first mostly in it.
@@ -292,10 +292,10 @@ mod launch {
         let v = sea_dragon(3.558e8);
         let hull = v.hull();
         let b = ballast(&s.float, &hull, &sea()).unwrap().unwrap();
-        let a = afloat(&s.float, &hull.with(b.wet_kg, b.at_m), &sea()).unwrap();
+        let a = afloat(&s.float, &hull.with(b.wet_kg, b.at_m, 0.0), &sea()).unwrap();
         let r = a.from(0.0).unwrap();
         // Its mouths are the zero of its hull's frame, under its foot.
-        let mouth_m = hull.with(b.wet_kg, b.at_m).mass_at_m - r.mass_over_m;
+        let mouth_m = hull.with(b.wet_kg, b.at_m, 0.0).mass_at_m - r.mass_over_m;
         let wet = Wet {
             liquid: &sea(),
             hull: &hull,

@@ -41,5 +41,5 @@ the tower". No core stored answer moved.
 - The climb starts from still liquid (fudge FL4-leaves-waves).
 - For All Mankind's own Sea Dragon has no engine on its second stage, so it burns only the first. Putting that right
   changes a published world: ask Alex.
-- The barge landing and boats on other worlds' liquids wait for the colonies' boats (PR 1560): FL5.
+- The barge landing and boats on other worlds' liquids are FL5 (`FL5-boats-docks-and-barges.md`).
 - Sea Dragon's figures come from summaries of the study. NTRS could not be reached from here.

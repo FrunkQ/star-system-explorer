@@ -3553,7 +3553,7 @@ pub enum Request {
             optional,
             type = "{ wavelength_m: number; amplitude_m: number; period_s: number; along_deg?: number }[]"
         )]
-        waves: Option<Vec<crate::afloat::Passing>>,
+        waves: Option<Vec<sse_nav::float::Passing>>,
         /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
         #[serde(default)]
         #[ts(optional)]
