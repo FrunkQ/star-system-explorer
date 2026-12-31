@@ -1,7 +1,7 @@
 // The weather over the ground view (WX1): the kernel's cloud and falling drops as the shaders take them.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { airUnderDeck, cloudLetsThrough, cloudOverhead, lumpEdge, deckExposure, deckMeter, deckPattern, deckSeen, DECK_N, groundWeather, landing, pastDrops, shellsAt, SHELLS, splashLasts, underDeck, UNDER_N, wetAlbedo, wetness, type FallsHere, shellPath } from "../src/ground-weather.ts";
+import { airUnderDeck, deckAt, deckTable, deckDrift, DECK_CELLS, cloudLetsThrough, cloudOverhead, lumpEdge, deckExposure, deckMeter, deckPattern, deckSeen, DECK_N, groundWeather, landing, pastDrops, shellsAt, SHELLS, splashLasts, underDeck, UNDER_N, wetAlbedo, wetness, type FallsHere, shellPath } from "../src/ground-weather.ts";
 import { adaptedExposureView, groundAir, skyOnGround, sunLux, sunThrough, type ViewSample } from "../src/ground-air.ts";
 import { patchAt, type CloudPatch } from "../src/ground-cloud-patch.ts";
 import type { PlaceWeather } from "../../ui-contract/src/index.ts";
@@ -89,6 +89,32 @@ test("the pattern covers the share of sky asked for, and stands over the site fi
   const p = deckPattern();
   assert.equal(p[0], 255);
   for (const c of [0.2, 0.5, 0.8]) assert.ok(Math.abs(p.reduce((n, v) => n + (v / 255 > 1 - c ? 1 : 0), 0) / DECK_N ** 2 - c) < 0.01, `cover ${c}`);
+});
+
+test("laid each corner its own way, the pattern keeps the share of sky and never repeats", () => {
+  assert.ok(deckAt(0, 0) > 0.98, "the site itself is under cloud");
+  const at = Array.from({ length: 40000 }, (_, i) => [(i * 0.7548776662) % 59, (i * 0.569840291) % 53] as const);
+  const v = at.map(([x, y]) => deckAt(x, y));
+  for (const c of [0.1, 0.35, 0.7, 0.9]) assert.ok(Math.abs(v.filter((x) => x > 1 - c).length / v.length - c) < 0.015, `cover ${c}`);
+  // One repeat of the picture on, whichever way, is another sky: no more like it than any two places are. (Laid edge to edge: 1.)
+  const alike = (dx: number, dy: number) => at.slice(0, 8000).reduce((sum, [x, y], i) => sum + (v[i]! - 0.5) * (deckAt(x + dx, y + dy) - 0.5), 0) / 8000 / (1 / 12);
+  assert.ok(alike(0, 0) > 0.9);
+  for (const [x, y] of [[1, 0], [0, 1], [1, 1], [2, 0], [0, 3], [5, -2]] as const) assert.ok(Math.abs(alike(x, y)) < 0.1, `${x}, ${y} repeats on: ${alike(x, y)}`);
+  // No flat-floored pit with a cliff round it at either end: the lowest few texels go down one by one, no two beside each
+  // other further apart than elsewhere.
+  const { bell } = deckTable();
+  const next = (k: number) => Math.max(Math.abs(bell[k]! - bell[k - (k % DECK_N) + ((k + 1) % DECK_N)]!), Math.abs(bell[k]! - bell[(k + DECK_N) % bell.length]!));
+  const steps = Array.from(bell, (v, k) => [Math.abs(v), next(k)] as const);
+  const most = (list: readonly (readonly [number, number])[]) => list.reduce((m, [, s]) => Math.max(m, s), 0);
+  assert.ok(most(steps.filter(([v]) => v > 2.6)) < 1.5 * most(steps.filter(([v]) => v < 2.6)), `${most(steps.filter(([v]) => v > 2.6))} at the ends`);
+  assert.ok(new Set(steps.filter(([v]) => v > 2.6).map(([v]) => v)).size > 200);
+  // It goes on smoothly over the grid's lines, and round again where the drift does.
+  for (let i = 0; i < 2000; i++) for (const e of [-1e-7, 1e-7]) assert.ok(Math.abs(deckAt(Math.round(at[i]![0]), at[i]![1]) - deckAt(Math.round(at[i]![0]) + e, at[i]![1])) < 1e-3);
+  assert.ok(Math.abs(deckAt(3.3, 60.9) - deckAt(3.3 + DECK_CELLS, 60.9 - DECK_CELLS)) < 1e-6);
+  // The wind carries it whole: what stood over the site stands downwind of it later.
+  const [wind, t, per] = [[7, -3] as const, 5e6, 1 / 20000];
+  const [du, dv] = deckDrift(wind, t, per);
+  assert.ok(deckAt(wind[0] * t * per + du, wind[1] * t * per + dv) > 0.98);
 });
 
 test("the drops fall and drift at their own speed, wrapping in their box", () => {

@@ -118,6 +118,63 @@ try {
   assert.equal(await about.locator("[data-about-faults]").count(), 0);
   await shot(page, "shipped-pack");
 
+  // The way out (30 Dec 2026: Alex was stuck here, the browser's Back did nothing): the button, Escape and the browser's
+  // Back each lead to the front page it was opened from; Forward opens it again. On a phone the button is in sight.
+  const readMore = async () => {
+    await card.locator("[data-pack-about]").click();
+    await about.waitFor({ timeout: 30000 });
+    assert.equal(await sheet.count(), 0, "the front page is put away");
+  };
+  const outAtFront = async (how) => {
+    await sheet.waitFor({ timeout: 10000 });
+    await about.waitFor({ state: "detached", timeout: 10000 });
+    assert.ok(await card.isVisible(), `${how}: the front page, with the pack's card`);
+  };
+  const wayOut = page.locator("[data-about-back]");
+  assert.equal(await wayOut.innerText(), "‹ Back to the start sheet");
+  await wayOut.click();
+  await outAtFront("the button");
+  await readMore();
+  await page.keyboard.press("Escape");
+  await outAtFront("Escape");
+  await readMore();
+  await page.goBack();
+  await outAtFront("the browser's Back");
+  await page.goForward();
+  await about.waitFor({ timeout: 10000 });
+  await wayOut.click();
+  await outAtFront("the button, after Forward");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await readMore();
+  await page.waitForTimeout(300);
+  assert.ok(await wayOut.evaluate((b) => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), "the way back is in sight on a phone");
+  await shot(page, "phone");
+  await wayOut.click();
+  await outAtFront("the button on a phone");
+  // Read to the end on a short window, it is still in sight.
+  await page.setViewportSize({ width: 1440, height: 600 });
+  await readMore();
+  await about.locator("[data-about-licence]").scrollIntoViewIfNeeded();
+  assert.ok(await wayOut.evaluate((b) => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), "the way back is in sight at the foot of the page");
+  await wayOut.click();
+  await outAtFront("the button at the foot of the page");
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  // Opened from the chart, it leads back to the chart; left by a level instead, the browser's Back comes to it again.
+  await page.keyboard.press("Escape");
+  await go(page, "about-pack");
+  await about.waitFor({ timeout: 30000 });
+  await page.keyboard.press("Escape");
+  await about.waitFor({ state: "detached", timeout: 10000 });
+  assert.equal(await sheet.count(), 0, "back at the chart, not the front page");
+  await page.locator('nav.place .lv[data-level="system"][data-current]').waitFor({ timeout: 10000 });
+  await go(page, "about-pack");
+  await about.waitFor({ timeout: 30000 });
+  await page.locator('nav.place [data-level-go="system"]').click();
+  await about.waitFor({ state: "detached", timeout: 10000 });
+  await page.goBack();
+  await about.waitFor({ timeout: 10000 });
+
   // The pack with pages of its own.
   await about.locator('[data-about-pick="fan.pages-check"]').click();
   await page.waitForSelector('[data-about-pack="fan.pages-check"] [data-page="intro"]');

@@ -1,0 +1,51 @@
+# MG16: planned ground on ringworlds, spun Dyson spheres and Birch planets
+
+Thread "Bring SSE3's megastructures into SSE4", 30 Dec 2026. Alex, 29 Dec: "surely this would just be optimally designed for best
+land/water/living/industry (some exetrenal?) area to support maximal diversity and/or efficiencies - parts may look natural for aesthetic
+reasons ... ring worlds make sense - dysonshere would just have a livable strip inside and indutrsy up teh sides"; and "agree" to doing the
+ground first, with standing on it and weather in 4.1.
+
+## Built
+
+- **Where the ground is.** A ringworld's floor; on a Dyson sphere that is spun (`gravity_g`, new), a strip round its middle, up each side to
+  where the air is half as thick; all over a Birch planet, under lamps (`lamps_w_m2`, new). A sphere left still has none.
+- **How warm.** Six belts from the middle to the edge, each as warm as its light, what comes up from below and its height make it: blocks
+  `sse.built.floor_warmth`, `air_at_height`, `side_reach`, in the flows `built-ground` and `built-strip`. Editable like any other.
+- **What is on it.** Shares for sea, city, industry, farms and wild country (`crates/sse-nav/src/ground.rs`), between a plan that feeds the most
+  and one that is mostly wild. What grows is the life laws' answer (`sse_life::cover`), its colour the plants' under that star.
+- **Who it feeds** from its farms' growth: `sse.built.people_fed`, flow `built-farm`.
+- **A map** of one stretch, 1,024 by 128 cells, the shares exact, laid end to end all the way round. Command `built_ground` gives it for one
+  that stands or one only tried.
+- **On screen.** The map and its figures on a structure's card and beside its sliders (`GroundPlan.svelte`); the same picture on the structure
+  in True, cities lit on a ringworld's night side.
+- **Frame in True** goes to a ringworld where it is noon (it could arrive in the dark), to a swarm, to a mirror or shade on its lit face, to the strip inside a spun sphere, and
+  to an elevator at its foot.
+
+## Checks
+
+`built_ground_tests.rs` (floor warmth by hand, the strip's width as √(2Rh), shares, more food from the farming plan, no life where water boils),
+`ground.rs` tests, `built-ground.test.ts`, the ringworld part of `megastructures.e2e.mjs`. True on a real graphics card: not checked.
+
+## Not done, and known
+
+- Fudge rows `MG16-*`: the shares are a choice, air does not carry heat from belt to belt, the map is a drawing, crops are green where they can be.
+- No hills, rivers, weather or standing on it: 4.1 (MG14's ground of any shape). Heavy industry on the far face is a figure, not yet drawn.
+- Heat alone does not stop growth below boiling: the life laws' cover has no upper limit of its own.
+
+## After the first online run
+
+The ledger of typed constants (`scripts/audit-matter.py`) refused figures typed by hand. The air pressure and the heat to warm air in the ground rules now read the master sheet (`constants/atm`, `mixtures/dry-air`: 1,004 J/kg/K, was 1,005), and `built_forms` is read against the sheet in force, so an edited sheet reaches it. The worked examples of two blocks use other worlds' gravity. Run that audit with the other five before a push.
+
+The block table (`handover/packages/block-contracts.txt`, `cargo test -p sse-physics` with `SSE_BLESS=1`) and the start-point and reach sweeps in sse-kernel each need every new block, flow and op named: run them with a new one.
+
+## Looked at in True (31 Dec 2026)
+
+Every kind framed in True on software drawing (`sse4/handover-screens/MG16-screens/true-*.png` in project files). Mended:
+
+- **Frame on a mirror or a shade showed only black.** The camera worked out where the sheet stands with no star given, so it went to a place off
+  the wrong side. It now goes by the star the picture is lit by (`formPlace` in System3D.svelte).
+- **A spun Dyson sphere was framed from outside**, all dark. Frame goes inside, to its strip. The sphere is drawn in flat plates, which stand
+  millions of km inside the ball they make, so the place is on a plate (`onItsPlates`).
+- **A Birch planet let the camera into its clouds.** It stops where the map still bears looking at (`near`).
+
+A Birch planet round the Sun at its first size is bare rock at 2,567 °C; its card says so and names the distance where it would be mild.

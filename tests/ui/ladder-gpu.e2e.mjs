@@ -37,6 +37,10 @@ try {
       console.log(`${ok ? "ok" : "FAIL"} ${label} ${kind}: largest difference ${maxErr.toExponential(2)} of ${maxVal.toFixed(3)}`);
       if (!ok) failed = true;
     }
+    // The processor's answer is rounded to a whole level.
+    const ringOk = out.ring.levels <= 0.6 && out.ring.brightest > 100;
+    console.log(`${ringOk ? "ok" : "FAIL"} ${label} ring light: within ${out.ring.levels.toFixed(2)} levels of 255 (brightest ${out.ring.brightest})`);
+    if (!ringOk) failed = true;
     // VP3: the baked cubes against the processor twin. Colour is linear 0..1; the normal's error is a length.
     const { colourErr, normalErr, tiltMax, lit, dark } = out.bake;
     const bakeOk = colourErr <= 0.03 && normalErr <= 0.02 && tiltMax > 0.003 && lit > 0 && dark === 0;
@@ -56,6 +60,9 @@ try {
     const patchOk = p.texels > 2000 && p.colourErr <= 0.004 && p.weightErr <= 0.004 && p.normalErr <= 0.004 && p.tiltMax > 0.01;
     console.log(`${patchOk ? "ok" : "FAIL"} ${label} stack level: ${p.texels} texels, colour within ${p.colourErr.toFixed(4)}, weight within ${p.weightErr.toFixed(4)}, normal within ${p.normalErr.toFixed(4)} (largest true tilt ${(p.tiltMax * 180 / Math.PI).toFixed(2)}°)`);
     if (!patchOk) failed = true;
+    const rimOk = p.rim.between > 100 && p.rim.colourErr <= 0.01;
+    console.log(`${rimOk ? "ok" : "FAIL"} ${label} where the ground read ends: ${p.rim.between} pixels part way, colour within ${p.rim.colourErr.toFixed(4)} of the ground's`);
+    if (!rimOk) failed = true;
   }
 } finally {
   server.kill();

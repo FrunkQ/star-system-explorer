@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { groundPicture, zoneColour } from "../src/built-ground.ts";
+import { formMiddle } from "../src/form-hull.ts";
+
+const zone = (use: string, more = {}) => ({ use, share: 0.1, t_k: 288, label: use, ...more }) as Parameters<typeof zoneColour>[0];
+
+test("a plan of ground is drawn in the colour of what is there, and its cities are lit after dark", () => {
+  const zones = [zone("sea"), zone("city"), zone("wet", { green: 1, trees: 0.9 })];
+  const ground = { lie: "ring", wide_m: 1.6e9, stretches: 73, zones, plants: null, cells: { long: 3, wide: 1, stretch: 8, belts: 6 } } as never;
+  const p = groundPicture(ground, btoa(String.fromCharCode(0, 1, 2)), "k");
+  const at = (i: number) => [...p.rgba.slice(i * 4, i * 4 + 4)] as [number, number, number, number];
+  assert.ok(at(0)[2] > at(0)[0], "sea is blue");
+  assert.ok(at(2)[1] > at(2)[0] && at(2)[1] > at(2)[2], "woods are green");
+  assert.deepEqual([at(0)[3], at(2)[3]], [0, 0]);
+  assert.ok(at(1)[3] > 100);
+});
+
+test("plants take the colour the light gives them, and frozen sea is pale", () => {
+  const red = zoneColour(zone("farm", { green: 1 }), [0.2, 0.03, 0.03]);
+  assert.ok(red[0] > 2 * red[1]);
+  assert.ok(zoneColour(zone("sea", { frozen: true }), null)[0] > 10 * zoneColour(zone("sea"), null)[0]);
+});
+
+test("a ring with nights is gone to where it is noon", () => {
+  const band = { shape: "band", id: "floor", radius_m: 100, width_m: 1, wall_m: 0, thick_m: 0, turn_s: 0 };
+  const f = { parts: [band], per_m: 1, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], rel: [0, 0, 0], t_s: 0 };
+  const day = formMiddle({ ...f, nights: { count: 20, share: 0.4, edge: 0.01, zero: 0 } } as never)!.at;
+  assert.ok(Math.abs(Math.atan2(day[1], day[0]) - Math.PI / 20) < 1e-9);
+  assert.deepEqual(formMiddle({ ...f, nights: null } as never)!.at.map(Math.round), [100, 0, 0]);
+});
+
+test("a sheet is gone to on its lit face, a cable at its foot on the day side", () => {
+  const f = { per_m: 1, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], rel: [0, 0, 0], star: [1, 0, 0], t_s: 0 };
+  const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+  const shade = formMiddle({ ...f, parts: [{ shape: "sheet", id: "s", radius_m: 2, along_m: 50, side_m: 0, round_deg: 0, mirror: false }] } as never)!;
+  assert.deepEqual([shade.at.map(Math.round), shade.r], [[50, 0, 0], 2]);
+  assert.ok(dot(shade.from!, [1, 0, 0]) > 0.7);
+  assert.ok(Math.abs(shade.gap([57, 1, 0]) - 7) < 1e-9);
+  const cable = formMiddle({ ...f, parts: [{ shape: "cable", id: "c", lon_deg: 45, from_m: 10, to_m: 100, balance_m: 60, width_m: 1, taper: 1 }] } as never)!;
+  assert.ok(dot(cable.from!, [1, 0, 0]) > 0 && Math.abs(dot(cable.from!, cable.at)) < 1e-9);
+});
+
+test("a spun sphere is gone to inside, on its strip, and a Birch planet no nearer than its map can bear", () => {
+  const f = { per_m: 1, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], rel: [0, 0, 0], star: [1, 0, 0], t_s: 0 };
+  const shell = (made: string) => ({ shape: "shell", id: "s", radius_m: 1e6, cover: 1, turn_s: 0, made });
+  const strip = formMiddle({ ...f, parts: [shell("plate")], floor: { lie: "strip", wide_m: 300 } } as never)!;
+  // On the equator, and on the flat plate itself: a plate stands farther in than the strip is wide.
+  assert.equal(strip.at[2], 0);
+  const far = Math.hypot(...strip.at);
+  assert.ok(far < 1e6 - 300 && far > 0.98e6, String(far));
+  assert.deepEqual([strip.r, strip.solid], [150, false]);
+  const up = strip.at.map((x) => x * (1 - 200 / far)) as [number, number, number];
+  assert.ok(Math.abs(strip.gap(up) - 200) < 1e-6);
+  // With no strip it is a ball seen from outside.
+  assert.equal(formMiddle({ ...f, parts: [shell("plate")] } as never)!.solid, true);
+  const top = formMiddle({ ...f, parts: [shell("ground")], floor: { lie: "top", wide_m: 3e6 } } as never)!;
+  assert.ok(top.solid && top.near! > 1.1);
+});

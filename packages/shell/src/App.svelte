@@ -47,8 +47,8 @@
   import Journey from "./journey/Journey.svelte";
   import Ride from "./journey/Ride.svelte";
   import { galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, type Pose, tableLandmarks, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, overToWorld, journeyPose, endingOn, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
-  import { enterSol, packSystems, readSol, unverifiedRows, SOL_TITLE, type SheetEntered, type SolSheet } from "../../ui-contract/src/index.ts";
-  import { fmtAge, formerNames, heldName, listedTitle, typedName, namesInLayer, relabel, runFlowNow, sceneAt, sceneFromResolved, reachStart, thingsOf, draftChain, draftStarts, PAGE_BUILT, WORLD_RESOLVED, SYSTEM_FORMED, type LookedAhead, type OwnFrom, type SystemSpec } from "../../ui-contract/src/index.ts";
+  import { enterSol, packSystemAddress, packSystems, packSystemsOffered, readSol, unverifiedRows, SOL_TITLE, type SheetEntered, type SolSheet } from "../../ui-contract/src/index.ts";
+  import { fmtAge, formerNames, heldName, isCampaignSystem, listedTitle, typedName, namesInLayer, relabel, runFlowNow, sceneAt, sceneFromResolved, reachStart, thingsOf, draftChain, draftStarts, PAGE_BUILT, WORLD_RESOLVED, SYSTEM_FORMED, type LookedAhead, type OwnFrom, type SystemSpec } from "../../ui-contract/src/index.ts";
   import { viewOptions, describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, levelLens, levelLensKey, withLevelHud, levelHudKey, deviceHud, hudChosen, LENS_PICKED, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
   import AgentsPanel from "../../agents/src/AgentsPanel.svelte";
   import type { OracHost } from "../../agents/src/OracTab.svelte";
@@ -425,6 +425,34 @@
     if (ws.screen !== "switchboard") return;
     const here = scalesOf(SCREENS[lastInstrument] ?? {}).includes(railScale as PlaceScale);
     ws.screen = here ? lastInstrument : (firstScreen(railScale) ?? "system");
+  }
+  // About this pack leads back to where it was opened from: the front page, or the view that was in front. Opening it is
+  // a step in the browser's history, though the Workshop has no place of its own, so the browser's Back leaves it too.
+  let beforeAbout: { screen: string; scale: RailScale } = { screen: "system", scale: "system" };
+  const inAbout = $derived(ws.screen === ABOUT_SCREEN);
+  const aboutEntry = () => typeof history !== "undefined" && !!(history.state as { sseAbout?: boolean } | null)?.sseAbout;
+  $effect(() => {
+    // Only a screen that is on the scale in view: on the way between two, one has changed before the other.
+    if (!inAbout && scalesOf(SCREENS[ws.screen] ?? {}).includes(railScale as PlaceScale)) beforeAbout = { screen: ws.screen, scale: railScale };
+  });
+  $effect(() => {
+    if (!inAbout) return;
+    untrack(() => {
+      if (aboutEntry()) return;
+      navTop = ++navAt;
+      history.pushState({ ...(history.state ?? {}), sseNav: navAt, sseAbout: true }, "", location.href);
+    });
+    return () => (about.start = false);
+  });
+  function putAboutAway() {
+    if (about.start) startOpen = true;
+    railScale = beforeAbout.scale;
+    ws.screen = beforeAbout.screen;
+  }
+  function leaveAbout() {
+    // Through the browser's own Back, so the step is not left behind in its history.
+    if (aboutEntry()) history.back();
+    else putAboutAway();
   }
   // The camera goes on the bookmark only while the view that keeps it is in front (PC1).
   const cameraNow = () => (ws.camera && ws.screen !== "switchboard" ? ws.camera : instrumentNow() === lastCameraScreen ? lastCamera : null);
@@ -963,7 +991,7 @@
       scene = await deriveScene(s, { ...base, now_yr: ws.now_yr }, derivations);
       // Systems already adopted into this universe (kept by the kernel across reloads) go on the "On the chart" list.
       const listed = await s.listSystems();
-      if (listed.ok) adoptedSystems = listed.systems.filter((x) => x.system !== base.system && (x.source !== "facts" || x.system === `u:${base.universe.id}/sys:sol`)).map((x) => ({ system: x.system, title: listedTitle(x) }));
+      if (listed.ok) adoptedSystems = listed.systems.filter((x) => x.system !== base.system && isCampaignSystem(x, base.universe.id)).map((x) => ({ system: x.system, title: listedTitle(x) }));
       session = s;
       // Each change's own state hash, the moment it lands. Asked for afresh, it waited its turn behind queued reads, and an
       // Undo back to an earlier state (the same hash as before the change) looked like no change until the ask came back.
@@ -2165,18 +2193,21 @@
       // The address bar follows: a new place is a step in the browser's history; another instrument at the same place is not.
       if ((p.scale === "world" && !p.world) || !linked) return;
       const h = placeHash(p);
-      if (typeof location === "undefined" || location.hash === h || startOpen) return;
+      if (typeof location === "undefined" || startOpen) return;
+      // Out of About this pack another way (a level, a page's own button): the place is a step after it.
+      const leftAbout = aboutEntry() && !inAbout;
+      if (location.hash === h && !leftAbout) return;
       const was = parsePlaceHash(location.hash);
       // The view naming its place (an id arriving for the same scale) refines this step rather than making a new one.
       const refined = was && was.scale === p.scale && was.system === p.system && !was.id && !!p.id;
       // A new level (Galaxy and Local stars, World and Ground share a place) is a step too (UF1b).
       // So is opening the Switchboard, so the browser's Back puts it away.
       const opened = p.screen === "switchboard" && was?.screen !== "switchboard";
-      if (was && !opened && ((samePlace(was, p) && levelOfPlace(was) === levelOfPlace(p)) || refined)) history.replaceState(history.state, "", h);
+      if (was && !opened && !leftAbout && ((samePlace(was, p) && levelOfPlace(was) === levelOfPlace(p)) || refined)) history.replaceState(history.state, "", h);
       else {
         navAt++;
         navTop = navAt;
-        history.pushState({ ...(history.state ?? {}), sseNav: navAt }, "", h);
+        history.pushState({ ...(history.state ?? {}), sseNav: navAt, sseAbout: undefined }, "", h);
       }
     });
   });
@@ -2253,6 +2284,15 @@
     if (again) return;
     const at = (history.state as { sseNav?: unknown } | null)?.sseNav;
     if (typeof at === "number") navAt = at;
+    // Back out of About this pack, or forward into it again.
+    if (inAbout && !aboutEntry()) return putAboutAway();
+    if (aboutEntry()) {
+      if (startOpen) about.start = true;
+      startOpen = false;
+      railScale = "workshop";
+      ws.screen = ABOUT_SCREEN;
+      return;
+    }
     const p = parsePlaceHash(location.hash);
     if (session && p?.screen !== "switchboard") leaveSwitchboard();
     // A link with a landing site always goes (a bookmarked landing fired while the Land screen is already open).
@@ -2421,13 +2461,26 @@
   // The star systems the campaign's own packs carry (`systems`, by id): entered once as the pack's word, then opened
   // like any other. A pack's facts are what somebody wrote, so they enter as authored, each with its source.
   const ownSystems = $derived(makeOpen && session ? packSystems(stackParts().added) : []);
+  // The ones not opened yet stand beside the campaign's own in every list of systems (Alex, 31 Dec 2026: "it's not offered
+  // to me. When I click on System, it offers me Kestrel and Sol"). Read again whenever the stack changes.
+  const packOffers = $derived.by(() => {
+    void status.stack;
+    return session ? packSystemsOffered(stackParts().added, base.universe.id, adoptedSystems.map((x) => x.system)) : [];
+  });
+  // What a pack just added brings, to go to from where it was added.
+  const givenSystems = $derived.by(() => {
+    void status.stack;
+    if (!packNote || !session || given?.sniffed.kind !== "pack") return [];
+    const ids = [...(needSheet?.docs ?? []), given.sniffed.doc as PackDoc].map((p) => p.id);
+    return packSystems(stackParts().added).filter((x) => ids.includes(x.pack));
+  });
   async function openPackSystem(id: string) {
     const p = session ? packSystems(stackParts().added).find((x) => x.id === id) : undefined;
     if (!p) return void (whatNote = `No pack in this campaign carries a system called ${id}.`);
     makeDialog?.close();
     await openSheet(p.pack, p.id, p.title, "authored", async () => p.sheet, `${p.title}, from ${p.pack}.`);
   }
-  const starterAddress = (id: string) => `u:${base.universe.id}/sys:${id.replace(/_/g, "-")}`;
+  const starterAddress = (id: string) => packSystemAddress(base.universe.id, id);
   async function openSheet(pack: string, id: string, title: string, evidence: "catalogued" | "authored", read: () => Promise<SolSheet>, said: string) {
     const s = session;
     if (!s) return;
@@ -3078,6 +3131,7 @@
       scale: railScale as SeatState["scale"],
       filled,
       switchboard: ws.screen === "switchboard",
+      aboutPack: inAbout,
       canFill,
       clipArmed,
       publishing: publishSheet.open,
@@ -3148,6 +3202,7 @@
     },
     desk: (d) => (chooseDesk(d), leaveSwitchboard()),
     leaveSwitchboard,
+    leaveAbout,
     depth: (d) => chooseDepth(d ?? DEPTHS[(DEPTHS.findIndex((x) => x.value === depth) + 1) % DEPTHS.length]!.value),
     lens: (id) => {
       if (id !== undefined) return chooseLens(id);
@@ -3224,6 +3279,7 @@
     aboutPack: (pack, page) => {
       about.pack = pack ?? null;
       about.page = page ?? null;
+      about.start = startOpen || (inAbout && about.start);
       fromStart({ screen: ABOUT_SCREEN });
     },
     publish: (pick) => {
@@ -3296,7 +3352,7 @@
 
   /** The context every view is mounted with (and a postcard's still is drawn with). */
   function viewContext(params: Record<string, Json> = {}): ViewContext {
-    return { get session() { return onWhatIf(session!, ws.branch?.id); }, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), goBeside: (c) => void seeCraft(c), putOnGround: (g) => void drive("add_construct", { at: g.world, lat: g.lat_deg, lon: g.lon_deg }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), making: { desk: making, run: async (c, a) => { const r = await drive(c, a); return r.status === "done" ? undefined : r.why; } }, openScenario: (scenario) => void drive("scenario_open", { scenario }), setScenario: (figure, value) => void drive("scenario_set", { figure, value }), resetScenario: (figure) => void drive("scenario_reset", figure ? { figure } : {}), flyScenario: async (on) => { const r = await drive(on ? "scenario_fly" : "scenario_unfly"); return r.status === "done" ? undefined : r.why; }, toEdit: () => void drive("desk", { desk: "build" }), pages: { screens: PAGE_SCREENS, open: (a) => fromStart(a) }, startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(oracHost ? { askOrac: (r: string) => void drive("agents", { orac: r }) } : {}), openHelp: (page) => void drive("help", { page }), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
+    return { get session() { return onWhatIf(session!, ws.branch?.id); }, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), goBeside: (c) => void seeCraft(c), putOnGround: (g) => void drive("add_construct", { at: g.world, lat: g.lat_deg, lon: g.lon_deg }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), making: { desk: making, run: async (c, a) => { const r = await drive(c, a); return r.status === "done" ? undefined : r.why; } }, openScenario: (scenario) => void drive("scenario_open", { scenario }), setScenario: (figure, value) => void drive("scenario_set", { figure, value }), resetScenario: (figure) => void drive("scenario_reset", figure ? { figure } : {}), flyScenario: async (on) => { const r = await drive(on ? "scenario_fly" : "scenario_unfly"); return r.status === "done" ? undefined : r.why; }, toEdit: () => void drive("desk", { desk: "build" }), pages: { screens: PAGE_SCREENS, open: (a) => fromStart(a), get back() { return { to: about.start ? "the start sheet" : beforeAbout.scale === "workshop" ? (SCREENS[beforeAbout.screen]?.label ?? scene.title) : scene.title, go: () => void drive("back") }; } }, startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(oracHost ? { askOrac: (r: string) => void drive("agents", { orac: r }) } : {}), openHelp: (page) => void drive("help", { page }), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
   }
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
     const h = m.module.mount(node, viewContext(m.params), shown);
@@ -3381,7 +3437,7 @@
 {#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={journeyEndOf(j)} goes={journeyDest} named={() => namedBeside(j.system)} changes={ws.revision} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={journeyClosed} />{/if}
 {#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} nameOf={(id) => shipsFeed.heldName(id)} onclose={() => (riding = null)} />{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
-{#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} {intros} onabout={(pack) => void drive("about_pack", { pack })} onopen={fromStart} onfresh={() => void drive("fresh")} />{/if}
+{#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} {intros} onabout={(pack) => void drive("about_pack", { pack })} onopen={fromStart} onsystem={(id) => ((startOpen = false), void drive("pack_system", { id }))} onfresh={() => void drive("fresh")} />{/if}
 <div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-framed={framed ? "" : undefined} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-revision={ws.revision} data-scene-revision={sceneRevision} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
   {#if filled}
     <!-- The top edge: the pointer there brings the bar back over the picture. -->
@@ -3404,6 +3460,8 @@
       subjects={scene.subjects}
       selection={ws.selection}
       {adoptedSystems}
+      offered={packOffers}
+      onoffered={(id) => void drive("pack_system", { id })}
       {viewing}
       {notes}
       {recentElsewhere}
@@ -3745,7 +3803,7 @@
         {:else if packCheck.ok}
           <p data-pack-check>The kernel accepts it. It would change {packCheck.changes.length} {packCheck.changes.length === 1 ? "value" : "values"} on this chart{packCheck.changes.length ? `, such as ${packCheck.changes.slice(0, 3).map((c) => c.label).join(", ")}` : ""}.</p>
           {#if packCheck.report}<p data-pack-report={packCheck.report.pack}>It brings {reportWords(packCheck.report)}{packCheck.report.sources.length ? `, citing ${packCheck.report.sources.map((x) => x.text).slice(0, 2).join(" and ")}${packCheck.report.sources.length > 2 ? " and more" : ""}` : ""}.</p>{/if}
-          {#if packNote}<p role="status">{packNote}</p>{:else}<p class="row"><button type="button" onclick={openOpened}>{needSheet?.docs?.length ? `Add it and the ${needSheet.docs.length} it needs` : "Add it to this campaign"}</button></p>{/if}
+          {#if packNote}<p role="status">{packNote}</p>{#if givenSystems.length}<p class="row" style="display: flex; flex-wrap: wrap; gap: 10px" data-added-systems>{#each givenSystems as x (x.id)}<button type="button" onclick={() => (campaignDialog?.close(), void drive("pack_system", { id: x.id }))} data-go-system={x.id}>Go to {x.title}</button>{/each}</p>{/if}{:else}<p class="row"><button type="button" onclick={openOpened}>{needSheet?.docs?.length ? `Add it and the ${needSheet.docs.length} it needs` : "Add it to this campaign"}</button></p>{/if}
         {:else}<p role="alert" data-pack-problem>It cannot be added: {packCheck.problems.join("; ")}.<ReportThis error={`Adding a pack: ${packCheck.problems.join("; ")}`} /></p>{/if}
       {:else if given.sniffed.kind === "other-app"}
         <p class="row"><a class="linkbtn" href={CONVERTER_URL} target="_blank" rel="noopener">Open the converter</a></p>
@@ -4128,7 +4186,8 @@
     .kicker {
       display: none;
     }
-    .lens select {
+    /* Named through the bar, so the plain rule further down doesn't undo it. */
+    .bar .lens select {
       max-width: 128px;
     }
   }

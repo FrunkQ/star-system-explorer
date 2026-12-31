@@ -31,7 +31,7 @@
   import { rangeRingLines } from "./range-rings.ts";
   import { shipNames } from "../../system-chart/src/ship-names.ts";
   import { besideOf, CraftFaces, craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, visitFrom, type CraftHere, carried } from "./crafts.ts";
-  import { docksDrawn, formAnchor, formDrawn, formLines, formMiddle, formShapes, hasHull, HULL_NEAR, lightAfter, NO_FORMS, type FormHere, type FormMiddle, type FormPlace } from "./forms.ts";
+  import { docksDrawn, formAnchor, formDrawn, formLines, formMiddle, formReach, formShapes, hasHull, HULL_NEAR, lightAfter, NO_FORMS, type FormHere, type FormMiddle, type FormPlace } from "./forms.ts";
   import { bandLines, CENTRE_DRAWN, hasChildren, layout, layoutReal, placedBodies, restOfSystem, shellDots, type Band3D, type Body3D, openSpace } from "./bodies.ts";
   import { keepFigures, keepWorn, mayBeSeen, type Figure, type Worn } from "./worn.ts";
 
@@ -323,7 +323,14 @@
   // Each body where its orbit has carried it since the kernel's last answer (its own period, mean motion).
   const moving = $derived(clock ? bodies.map((b) => (b.period_s && b.phase_at_s !== undefined ? { ...b, phase_deg: phaseAt(b.phase_deg, b.phase_at_s, b.period_s, pictureT) } : b)) : bodies);
   // The star's frame keeps the scale it is given in a look ahead; every other frame fits its own orbits.
-  const layFor = (list: readonly Body3D[], id: string) => (realScale ? layoutReal : layout)(list, id, list.some((b) => b.id === id && b.parent === null) ? heldOrbits : null);
+  // Round a star whose worlds' distances nobody here knows, what is built round it says how far out the picture goes.
+  const builtOut = (list: readonly Body3D[], id: string): readonly [number, number] | null => {
+    if (list.some((b) => b.parent === id && b.a_m) || !list.some((b) => b.id === id && (b.parent === null || b.star))) return null;
+    const out = forms.flatMap((f) => (f.host === id ? (formReach(f) ?? []) : []));
+    return out.length ? [Math.min(...out), Math.max(...out)] : null;
+  };
+  const layFor = (list: readonly Body3D[], id: string) =>
+    (realScale ? layoutReal : layout)(list, id, (list.some((b) => b.id === id && b.parent === null) ? heldOrbits : null) ?? builtOut(list, id));
   const lay = $derived(layFor(moving, centreId));
   const t = $derived(lay ? tree(lay.nodes) : tree([]));
   const byId = (id: string | null) => moving.find((b) => b.id === id);
@@ -462,7 +469,7 @@
   // FC5: Follow (design 4.4): the camera keeps a body framed as the clock runs; null when it follows nothing.
   let following = $state<string | null>(null);
   const closeUp = $derived(isTrue && centreR > 0 && pan[0] === 0 && pan[1] === 0 && !lookingAround && !visitAt);
-  const MIN = $derived(visitedForm ? visitR * HULL_NEAR : visitAt ? visitR * VISIT_NEAR : closeUp ? closeMin(centreR, centreBody?.radius_m, centreStar) : realScale ? 0.3 : 4);
+  const MIN = $derived(visitedForm ? visitR * (visitedForm.near ?? (visitedForm.from ? 0.05 : HULL_NEAR)) : visitAt ? visitR * VISIT_NEAR : closeUp ? closeMin(centreR, centreBody?.radius_m, centreStar) : realScale ? 0.3 : 4);
   const MAX = $derived(visitAt ? visitR * VISIT_FAR : 60);
   let w = $state(0);
   let h = $state(0);
@@ -757,7 +764,8 @@
     const away = Math.hypot(...at) || 1;
     // A little to the side of the star, so its relief shows. A ring round a star is lit on its inside alone: from there,
     // over its rim.
-    ({ yaw, pitch } = centreStar ? { yaw: Math.atan2(-at[1], -at[0]) + 0.6, pitch: 0.7 } : firstLook([at[0] / away, at[1] / away, at[2] / away], 1 / 3, FOV, lightOf(centreBody)));
+    const from = visitedForm.from;
+    ({ yaw, pitch } = from ? { yaw: Math.atan2(from[1], from[0]), pitch: Math.max(-1.2, Math.min(1.2, Math.asin(from[2]))) } : centreStar ? { yaw: Math.atan2(-at[1], -at[0]) + 0.6, pitch: 0.7 } : firstLook([at[0] / away, at[1] / away, at[2] / away], 1 / 3, FOV, lightOf(centreBody)));
     dist = (visitR / Math.sin((Math.min(1, clearW / clearH) * FOV) / 2)) * 1.15;
     handMoved = false;
   }
@@ -1847,12 +1855,14 @@
   const pixelOf = $derived((2 * Math.tan(cam.fovY / 2)) / Math.max(1, h));
   /** One as this frame draws it; `eye` null says only where it stands, which the camera itself goes by. */
   function formPlace(f: FormHere, b: Body3D, eye: { rel: Vec3; light: Vec3; pixel: number } | null): FormPlace | null {
-    if (!lay || !b.radius_m) return null;
-    const l = eye?.light ?? [0, 0, 1];
+    const radius_m = b.radius_m || f.host_radius_m;
+    if (!lay || !radius_m) return null;
+    // A sheet stands by where its star is, so the camera has to go by the same star as the picture.
+    const l = eye?.light ?? (lay.centre.parent === null ? undefined : lightFor().from) ?? [0, 0, 1];
     const d = Math.hypot(...l) || 1;
     const host = {
       rel: eye?.rel ?? ([0, 0, 0] as Vec3),
-      radius_m: b.radius_m,
+      radius_m,
       radius: b.id === centreId ? centreR : sizeOf(b, false),
       axes: ownAxes(b) as [Vec3, Vec3, Vec3],
       star: [l[0] / d, l[1] / d, l[2] / d] as Vec3,

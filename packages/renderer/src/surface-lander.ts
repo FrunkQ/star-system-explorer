@@ -126,6 +126,8 @@ export interface LanderPaint {
   lit(albedo: Node<"vec3">, look?: SurfaceLook): Node<"vec4">;
   /** Light it gives out itself, to add to what it sends back. */
   glow(radiance: Node<"vec3">): Node<"vec4">;
+  /** The share of a thing seen straight, past the weather between: a flame hides no more of the cloud in front than that. */
+  seen?(): Node<"float">;
   /** The whole of a lamp's own face. */
   lamp(radiance: Node<"vec3">): Node<"vec4">;
   ink: Node<"vec4">;

@@ -78,7 +78,7 @@ years crates/sse-kernel/src/ops/systems.rs 10
 years crates/sse-kernel/src/place_chain.rs 8
 years crates/sse-kernel/src/protocol.rs 33
 years crates/sse-kernel/src/reference.rs 1
-years crates/sse-kernel/src/sky.rs 16
+years crates/sse-kernel/src/sky.rs 15
 years crates/sse-kernel/src/sky_deaths.rs 44
 years crates/sse-kernel/src/sky_nebulae.rs 11
 years crates/sse-kernel/src/slot.rs 9
