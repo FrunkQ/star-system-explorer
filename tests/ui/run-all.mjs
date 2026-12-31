@@ -1,6 +1,7 @@
 // Every browser test (npm run ui:e2e): the list is the folder, so it cannot fall behind CI's as
 // the old hand-kept list in package.json did (85 of 107 on 7 Dec 2026). Arguments go to each test (engine names,
-// --screens <dir>); `--only a,b` runs just those, `--lanes n` that many at once. Exits 1 naming every file that failed.
+// --screens <dir>); `--only a,b` runs just those, `--lanes n` that many at once, `--share 2/5`
+// every fifth from the second. Exits 1 naming every file that failed.
 import { closeSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -11,6 +12,7 @@ const args = process.argv.slice(2);
 const take = (flag) => (args.includes(flag) ? args.splice(args.indexOf(flag), 2)[1] : undefined);
 const list = take("--only");
 const only = list === undefined ? null : new Set(list.split(","));
+const [share, shares] = (take("--share") ?? "1/1").split("/").map(Number);
 const lanes = Math.max(1, Math.floor(Number(take("--lanes")) || availableParallelism() / 4)); // never none: that would pass
 // With SSE_TRUE=off (as the cloud runs) the tests about True are left out.
 const skip = new Set(process.env.SSE_TRUE === "off" ? JSON.parse(readFileSync(new URL("./pc-true.json", import.meta.url), "utf8")).whole : []);
@@ -18,7 +20,8 @@ const tests = readdirSync(new URL(".", import.meta.url))
   .filter((f) => f.endsWith(".e2e.mjs"))
   .map((f) => f.slice(0, -".e2e.mjs".length))
   .filter((t) => !skip.has(t) && (!only || only.has(t)))
-  .sort();
+  .sort()
+  .filter((_, i) => i % shares === share - 1);
 // Side by side, one lane for every four cores (each test runs a kernel, a page and its drawing; with three lanes on
 // ten cores two tests missed their 20 s to start), so a small machine still takes them one at a time.
 // What a test says goes to a file and is shown whole when it ends: a pipe would wait for a server a failed test left.
