@@ -83,7 +83,7 @@ CelestialBody, authored or catalogued (A, or C when its tags show a real-sky imp
 
 - identity and role: `kind`, `roleHint`, `classes` (a pinned class is A), `stellarType`, `autoClassify`, `figureSources`
 - primary physical inputs: `massKg`, `radiusKm` (`radiusInnerKm`, `radiusOuterKm` for belts and rings),
-  `rotation_period_hours`, `axial_tilt_deg` and `obliquity_deg`, `makeup`, `atmosphere` (`name`, `main`,
+  `rotation_period_hours`, `tidalLockManual` (its day is one the GM set), `axial_tilt_deg` and `obliquity_deg`, `makeup`, `atmosphere` (`name`, `main`,
   `pressure_bar`, `composition`), `hydrosphere` (`coverage`, `depth_m`, `composition`, `layers`), `biosphere`,
   `magnetism` when hand-set, `volatiles`
 - GM intent: `overrides` and `anomalies` (become `authored-impossible`), `densityHold`, `evolveAtmosphere`,

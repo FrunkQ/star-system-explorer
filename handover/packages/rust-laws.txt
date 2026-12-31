@@ -52,8 +52,8 @@ crates/sse-climate/src/forcing.rs::precession_parts
 crates/sse-climate/src/forcing.rs::spin_history
 crates/sse-climate/src/forcing.rs::unit
 crates/sse-climate/src/ice.rs::day_swing
+crates/sse-climate/src/settings.rs::curve_latent
 crates/sse-climate/src/settings.rs::curve_pa
-crates/sse-climate/src/settings.rs::volatile_species
 crates/sse-climate/src/shade.rs::body_share_at
 crates/sse-climate/src/shade.rs::elevation_sine
 crates/sse-climate/src/shade.rs::ring_kept
@@ -557,11 +557,11 @@ crates/sse-cosmos/src/aftermath.rs plumbing 2
 crates/sse-cosmos/src/arms.rs plumbing 8 grew 2026-12-27: reads the arms' table between its dates, turns and adds the sets a pass raised; the laws are blocks
 crates/sse-cosmos/src/assembly.rs plumbing 4 grew 2026-12-27: solves for a date, tabulates bins, keyed draws and their running budget; the laws are blocks
 crates/sse-cosmos/src/axis.rs plumbing 9 grew 2026-12-30: a line between two arrows, a turn as a matrix and on its side, two turns as one, an arrow turned, Newton's method, a draw's place in a spread, an angle from sine and cosine
+crates/sse-cosmos/src/came.rs plumbing 11 grew 2026-12-30: lengths and directions of arrows, a circle found by halving, a search for the path that ends where a companion is seen; what moves it is `infall`'s
 crates/sse-cosmos/src/cosmology.rs plumbing 3 grew 2026-12-28: a centred step; the growth table read backwards; steps to a date's root; the laws are blocks
 crates/sse-cosmos/src/envelope.rs plumbing 7 grew 2026-12-27: reads the disc at a date and between rings, two layers by their shares, a proportion; the laws are blocks
 crates/sse-cosmos/src/estimate.rs plumbing 20 grew 2026-12-28: averages worked galaxies onto a grid of mass, half-mass date, spin and hole draw, fills each mass when first asked, reads it between its lines; the laws are blocks
 crates/sse-cosmos/src/event_tree.rs plumbing 2 grew 2026-12-27: the share of a circle inside a box; a sum over rings; the laws are blocks
-crates/sse-cosmos/src/came.rs plumbing 11 grew 2026-12-30: lengths and directions of arrows, a circle found by halving, a search for the path that ends where a companion is seen; what moves it is `infall`'s
 crates/sse-cosmos/src/feed.rs plumbing 13 grew 2026-12-30: finds rows by key, turns and adds up arrows, adds up a spin law's answer as the disc grew, hands draws to the orbit; the laws are blocks
 crates/sse-cosmos/src/galaxy.rs plumbing 4 grew 2026-12-29: whole steps from a galaxy's first date to the present; a ratio of two sizes; a draw turned into its distribution; reads a halo's line on the galaxy's own steps, once for all that share it
 crates/sse-cosmos/src/haloes.rs plumbing 4 grew 2026-12-28: a sum; fills the record; a keyed draw; readies a cache; the laws are blocks

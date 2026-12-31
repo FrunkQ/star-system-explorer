@@ -155,6 +155,8 @@ export interface Piece {
   hue?: string;
   /** A panel's half thickness, metres, where it is paint on what lies under it. Missing is the build's own plate. */
   thick_m?: number;
+  /** It is soot on a landing pad of this radius, metres: a picture that can shade it draws a soft mark in its place (ground-built.ts). */
+  soot_m?: number;
   /** The part id, for a bay. */
   part?: string;
   /** In a compound, which construct the piece belongs to (its address). */

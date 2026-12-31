@@ -1,0 +1,12 @@
+{
+  "schema": "sse.screen/1",
+  "id": "sse.screen.players.ship",
+  "label": "Ship's display",
+  "description": "The ship's own two-colour screen, on for a whole voyage: the climb, an orbit, the way between worlds or stars, and the landing.",
+  "audience": "players",
+  "layout": "stack",
+  "theme": "chart-room",
+  "symbology": "sse.symbology.diagrammatic",
+  "vocab": "plain",
+  "items": [{ "view": "sse.view.ship-display", "area": "1" }]
+}

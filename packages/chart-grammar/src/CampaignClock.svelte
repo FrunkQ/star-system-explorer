@@ -19,7 +19,7 @@
   import { motionMs } from "./motion.ts";
   import { DAY_S, YEAR_S, dateWords, defaultCalendar, spanWords, steps, type Calendar } from "./calendar.ts";
   import { dateFrom } from "./clocks.ts";
-  import { AHEAD_RATES, NO_HAPPENINGS, clockYears, lookAhead, shuttleNotch, passedWords, type DueTick, type Happenings } from "../../ui-contract/src/index.ts";
+  import { AHEAD_RATES, NO_HAPPENINGS, clockYears, lookAhead, shuttleNotch, passedWords, pictureNow, type DueTick, type Happenings } from "../../ui-contract/src/index.ts";
 
   let {
     campaignNow,
@@ -89,11 +89,12 @@
   $effect(() => {
     if (!running || !moving) return;
     const every = motionMs(clockEl ?? null) > 0 ? 250 : 1000;
-    const first = performance.now();
+    // By the picture's time (CLK4), as the picture between ticks goes: held for a film, the date waits with it.
+    const first = pictureNow();
     const from = untrack(() => campaignNow);
     const per_ms = (rate.hours * hourYr * YEAR_S) / 1000;
     // The date is the start plus the whole seconds run, worked out afresh at each tick, so nothing is lost to rounding.
-    const id = setInterval(() => onstep?.(from + BigInt(Math.floor((performance.now() - first) * per_ms))), every);
+    const id = setInterval(() => onstep?.(from + BigInt(Math.floor((pictureNow() - first) * per_ms))), every);
     return () => clearInterval(id);
   });
   $effect(() => {
@@ -113,9 +114,9 @@
     if (n === 0 || !onlook) return;
     running = false;
     const from = untrack(() => ({ now_s: campaignNow, view_s: viewing ?? campaignNow }));
-    const t0 = performance.now();
+    const t0 = pictureNow();
     untrack(() => onrate?.(Number(AHEAD_RATES[n - 1])));
-    const id = setInterval(() => onlook?.(lookAhead(from, n, performance.now() - t0)), WIND_MS);
+    const id = setInterval(() => onlook?.(lookAhead(from, n, pictureNow() - t0)), WIND_MS);
     return () => {
       clearInterval(id);
       untrack(() => onrate?.(0));

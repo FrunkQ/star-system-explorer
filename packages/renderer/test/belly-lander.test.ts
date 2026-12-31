@@ -8,7 +8,8 @@ import { Box3, Vector3, type BufferAttribute, type Mesh } from "three";
 import { vec4 } from "three/tsl";
 import { createLander, type LanderShip } from "../src/surface-lander.ts";
 import { stencil } from "../src/livery.ts";
-import { Library, readLooks, bellyShip, facePlaces, placeBuild, type FaceWear, craftLight, craftUp, flipUp, flipTurn, filmView, onCraft, shipFooting, spotClear, touchdown, touchdownWords, type BellyShip, type PosedShip } from "../src/index.ts";
+import { Library, readLooks, bellyShip, facePlaces, placeBuild, type FaceWear, bellNow, craftLight, craftUp, flipUp, flipTurn, filmView, onCraft, shipFooting, touchdown, touchdownWords, type BellyShip, type PosedShip } from "../src/index.ts";
+import { spotClear } from "../src/index.ts";
 
 const pack = JSON.parse(readFileSync(new URL("../../../packs/base-parts/pack.json", import.meta.url), "utf8"));
 const design = pack.provides.other.designs.find((d: { id: string }) => d.id === "kittiwake");
@@ -114,6 +115,27 @@ test("a craft with a flip falls on its belly and turns onto its tail as its engi
   assert.equal(flipTurn(100, null, 6), 0);
   assert.equal(flipTurn(94, 100, 6), 0);
   assert.equal(flipTurn(100, 100, 6), 1);
+});
+
+test("only its bells are marked to glow, hotter toward the throat, and once the flame is out they only cool", () => {
+  for (const s of [ship.landed, ship.entry]) {
+    const lit = [...s.bells].filter((b) => b > 0);
+    assert.ok(lit.length > 0 && lit.length < 0.4 * s.bells.length, `${lit.length} of ${s.bells.length}`);
+    assert.ok(Math.min(...lit) > 0.8 && Math.max(...lit) > 1.2 * Math.min(...lit));
+  }
+  // They stand under the nacelles, at the nozzles: every marked point is near a jet's mouth.
+  for (let i = 0; i < ship.landed.bells.length; i++) {
+    if (!ship.landed.bells[i]) continue;
+    const p = [0, 1, 2].map((k) => ship.landed.positions[3 * i + k]!);
+    assert.ok(ship.jets.some((j) => Math.hypot(...p.map((x, k) => x - j.at[k]!)) < 2.6), `${p}`);
+  }
+  const hot = bellNow(0.87, 9, 0);
+  assert.ok(hot > 1200 && hot < 1300, `${hot} K as the flame goes out`);
+  const later = [4, 10, 16, 60].map((t) => bellNow(0.87, 9, t));
+  assert.ok(later.every((k, i) => k < (later[i - 1] ?? hot)));
+  assert.ok(later[2]! > 900 && later[2]! < 1050 && later[3]! < 800, `${later}: red for a while, dark within the minute`);
+  assert.equal(bellNow(0, 9, 0), 0);
+  assert.equal(bellNow(0.9, -1, 0), 0, "cold until it is lit");
 });
 
 test("the craft suggested on each kind of world is one of the app's own and can be flown down", () => {

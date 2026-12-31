@@ -89,6 +89,11 @@ try {
       console.log(`${short ? "ok" : "FAIL"} ${label}: the longest shader is ${out.longest} characters (limit ${LONGEST})`);
       if (!short) failed = true;
     }
+    const pic = out.picture;
+    // Places in float32 and levels in whole numbers, against float64 throughout.
+    const same = pic.most <= 2;
+    console.log(`${same ? "ok" : "FAIL"} ${label}: the still within ${pic.most} levels of the processor's, ${(100 * pic.off).toFixed(2)}% of its numbers off (${pic.ms.toFixed(0)} ms, the processor ${pic.cpuMs.toFixed(0)} ms)`);
+    if (!same) failed = true;
   }
 } finally {
   server.kill();
