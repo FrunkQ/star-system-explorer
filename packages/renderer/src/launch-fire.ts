@@ -56,7 +56,7 @@ export interface RocketFlame {
   thrust: number;
 }
 /** At most this many jets are followed one by one; more are gathered into rings of as many. */
-export const MOST_JETS = 9;
+export const MOST_JETS = 19;
 
 /** The flame at a moment, or null when nothing burns. A stage on its way home (`climbs` false) is long let go. */
 export function flameAt(p: AscentPlan, jets: readonly RocketJet[], s: AscentSample, climbs = true): RocketFlame | null {

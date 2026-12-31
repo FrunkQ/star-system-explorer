@@ -227,9 +227,9 @@ export function createLaunch(paint: LanderPaint): LaunchOnGround {
       const M = one.mesh.matrix.elements;
       const put = (c: number, v: V3, k: number) => ((M[c] = v[0] * k), (M[c + 1] = v[1] * k), (M[c + 2] = v[2] * k));
       // Standing, the nozzles' mouths are level with the deck, and the box's top fought it for every pixel round the hole
-      // (31 Dec 2026). The box only says where to look and the sums above still begin at the mouths, so it starts a little
-      // below them: further from far off, where depths a hand apart read the same.
-      const under = Math.min(0.2 * cut, Math.max(0.15, 0.002 * Math.hypot(...at)));
+      // (31 Dec 2026). A hand's width under it settles that. No more: what is above the box is not drawn, and a box let
+      // down further for a far eye left metres of sky between the engines and their fire.
+      const under = Math.min(0.2 * cut, 0.15);
       const top: V3 = [at[0] + p.along[0] * under, at[1] + p.along[1] * under, at[2] + p.along[2] * under];
       put(0, p.east, half), put(4, p.north, half), put(8, p.along, cut - under), put(12, top, 1);
       one.mesh.matrixWorldNeedsUpdate = true;
