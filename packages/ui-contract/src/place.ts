@@ -33,6 +33,23 @@ export function isLocalGalaxy(p: Place | null | undefined): boolean {
   return !!p && p.scale === "galaxy" && p.screen === LOCAL_GALAXY_SCREEN;
 }
 
+/** The rocket stood at a site to leave from it (LP6): which one of those the packs hold, its pad, and the way it goes. */
+export interface SiteLaunch {
+  /** As the launch panel lists it: `design:<id>` or `rocket:<id>`. */
+  rocket: string;
+  /** Which pad it stands on (renderer launch-pad.ts); missing: the one the panel would choose. */
+  pad?: string;
+  /** Degrees from north; missing: east, with the world's own spin. */
+  heading_deg?: number;
+}
+/** One read from a link, a card or a pack; null when it names no rocket. */
+export function siteLaunchOf(raw: unknown): SiteLaunch | null {
+  const o = (raw ?? {}) as Record<string, unknown>;
+  if (typeof o.rocket !== "string" || !/^(design|rocket):[\w.:-]{1,96}$/.test(o.rocket)) return null;
+  const h = o.heading_deg;
+  return { rocket: o.rocket, ...(typeof o.pad === "string" && /^[a-z]{1,24}$/.test(o.pad) ? { pad: o.pad } : {}), ...(typeof h === "number" && h >= 0 && h < 360 ? { heading_deg: h } : {}) };
+}
+
 /** Where the GM is: the scale in view, the system on the chart, the world (when at world scale) and the screen. */
 export interface Place {
   scale: PlaceScale;
@@ -50,7 +67,7 @@ export interface Place {
    * when they were chosen, so a bookmark or a Playbook preset brings back the whole landing (LR5). With `arrive`
    * (`&over=<m>` in the link) there is no descent: the eye is put over the site at once (DN5, `groundPlace`).
    */
-  site?: { lat_deg: number; lon_deg: number; time?: LandingTime; lander?: string; arrive?: Arrive };
+  site?: { lat_deg: number; lon_deg: number; time?: LandingTime; lander?: string; launch?: SiteLaunch; arrive?: Arrive };
   /** Its name, or a world's name, when the place was visited, for the Recent list (not part of the link). */
   label?: string;
 }
@@ -147,7 +164,7 @@ export function placeHash(p: Place): string {
     if (third) parts.push(encodeURIComponent(third));
   }
   const s = p.site;
-  const site = p.screen && s ? `?site=${+s.lat_deg.toFixed(4)},${+s.lon_deg.toFixed(4)}${s.time ? `&time=${s.time}` : ""}${s.lander ? `&lander=${encodeURIComponent(s.lander)}` : ""}${s.arrive ? `&over=${Math.round(Math.max(0, s.arrive.height_m))}` : ""}` : "";
+  const site = p.screen && s ? `?site=${+s.lat_deg.toFixed(4)},${+s.lon_deg.toFixed(4)}${s.time ? `&time=${s.time}` : ""}${s.lander ? `&lander=${encodeURIComponent(s.lander)}` : ""}${s.launch ? `&rocket=${encodeURIComponent(s.launch.rocket)}${s.launch.pad ? `&pad=${s.launch.pad}` : ""}${s.launch.heading_deg !== undefined ? `&heading=${+s.launch.heading_deg.toFixed(1)}` : ""}` : ""}${s.arrive ? `&over=${Math.round(Math.max(0, s.arrive.height_m))}` : ""}` : "";
   return `#${parts.join("/")}${p.screen ? `~${encodeURIComponent(p.screen)}${site}` : ""}`;
 }
 
@@ -187,6 +204,8 @@ export function parsePlaceHash(hash: string): Place | null {
       if (time && (LANDING_TIMES as readonly string[]).includes(time)) p.site.time = time as LandingTime;
       const lander = dec(/(?:^|&)lander=([^&]+)/.exec(query ?? "")?.[1]);
       if (/^[\w.-]{1,64}$/.test(lander)) p.site.lander = lander;
+      const launch = siteLaunchOf({ rocket: dec(/(?:^|&)rocket=([^&]+)/.exec(query ?? "")?.[1]), pad: /(?:^|&)pad=([a-z]+)(?:&|$)/.exec(query ?? "")?.[1], heading_deg: Number(/(?:^|&)heading=(\d+(?:\.\d+)?)(?:&|$)/.exec(query ?? "")?.[1] ?? Number.NaN) });
+      if (launch) p.site.launch = launch;
       const over = /(?:^|&)over=(\d+(?:\.\d+)?)(?:&|$)/.exec(query ?? "")?.[1];
       if (over !== undefined && Number.isFinite(Number(over))) p.site.arrive = { height_m: Number(over) };
     }

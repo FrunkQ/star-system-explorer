@@ -207,7 +207,7 @@ export interface Workspace {
   /** The table, for the Switchboard (PB2): the board, roles and screens, and the ways to change what they show. */
   table?: import("./board.ts").TablePort;
   /** A site a link asked to land at (`~surface?site=lat,lon`): the Land screen takes it once its world is read, then clears it. */
-  landing_site?: { body: string; lat_deg: number; lon_deg: number; time?: "dawn" | "midday" | "dusk" | "night"; lander?: string; arrive?: import("./place.ts").Arrive; /** Only where to land next, by this name (a set was put down there): nobody on the ground is moved for it. */ next?: string; /** The landing starts by itself once its way down is planned (a postcard that flies its landing, TL8). */ fly?: true } | null;
+  landing_site?: { body: string; lat_deg: number; lon_deg: number; time?: "dawn" | "midday" | "dusk" | "night"; lander?: string; launch?: import("./place.ts").SiteLaunch; arrive?: import("./place.ts").Arrive; /** Only where to land next, by this name (a set was put down there): nobody on the ground is moved for it. */ next?: string; /** The landing starts by itself once its way down is planned (a postcard that flies its landing, TL8), or the launch once its rocket stands (LP6). */ fly?: "landing" | "launch" } | null;
   /** TG10: every tag in the campaign, as last read (the shell keeps it current); null for a player, or until it is read. */
   tags?: import("./tags.ts").TagsRead | null;
   /** The tag or group lit on the map now (the `light_tags` command); null: none. */
