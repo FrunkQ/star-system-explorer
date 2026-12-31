@@ -45,13 +45,16 @@ try {
     const there = (await kernelAsk(own, { op: "ships_at", system, at_s: Number((await kernelAsk(own, { op: "campaign_now" })).at_s) + 128 })).ships.filter((s) => s.name.startsWith(name));
     const of = (re) => there.filter((x) => re.test(x.name)).map((x) => x.landed ?? x.ground ?? x.at);
     const [dock, boats, drives] = [of(/ dock$/), of(/ (Coot|Tern|Utka|Beaver|Bobr|Hippo|Cygnet)( \d+)?$/), of(/ (Hare|Ox|Otter|Giraffe|Rhino|Camel|Badger|Marmot|Swallow|Zayats|Byk|Vydra)( \d+)?$/)];
+    if (process.env.NAMES) console.log(there.map((x) => x.name).join(", "));
     console.log(`  ${name} at ${JSON.stringify(there[0].landed ?? there[0].ground ?? there[0].at)}: ${dock.length} dock, ${boats.length} boats, ${drives.length} vehicles`);
-    assert.ok(drives.length > 3, there.map((x) => x.name).join());
+    // Big things to bring: ninety people have three.
+    assert.ok(drives.length > 0 && drives.length <= 3, there.map((x) => x.name).join());
     const site = await kernelAsk(own, { op: "plan_descent", system, body: address, ...{ lat_deg: (there[0].landed ?? there[0].ground ?? there[0].at).lat_deg, lon_deg: (there[0].landed ?? there[0].ground ?? there[0].at).lon_deg }, lander: "capsule", quick: true });
     assert.equal((site.descent ?? site.plan).site.under_liquid ?? null, null, `${name} stands in the ${liquid}`);
     if (liquid !== "water") continue;
     assert.equal(dock.length, 1);
-    assert.ok(boats.length > 1, "boats lie by it");
+    assert.ok(boats.length > 0 && boats.length <= 2, "a boat or two lie by it");
+    assert.equal(of(/ dock stores$/).length, 1, "with its stores on the bank");
     // Every boat is out on the water, which is deeper than it sits.
     const far = (p, q) => Math.hypot((p.lat_deg - q.lat_deg) * 111_195, (p.lon_deg - q.lon_deg) * 111_195 * Math.cos((q.lat_deg * Math.PI) / 180));
     for (const b of boats) assert.ok(far(b, dock[0]) < 150, `${far(b, dock[0])} m from the dock`);
@@ -74,17 +77,18 @@ try {
     const camp = async () => (await kernelAsk(own, { op: "ships_at", system, at_s: Number((await kernelAsk(own, { op: "campaign_now" })).at_s) + 128 })).ships.filter((x) => x.name.startsWith("Old Camp ")).map((x) => `${x.name} ${JSON.stringify(x.landed ?? x.ground ?? x.at)}`).sort();
     const stood = await camp();
     console.log(`  Old Camp: ${stood.length} vehicles`);
-    assert.ok(stood.length > 3, stood.join());
+    assert.ok(stood.length > 0 && stood.length <= 3, stood.join());
     await go(gm, "constructs");
     await gm.locator("[data-construct]", { has: gm.locator("b", { hasText: /^Old Camp$/ }) }).click();
     await desk(gm, "Edit");
     await gm.locator("[data-blocks-toggle]").click({ timeout: 30000 });
     const blocks = gm.locator("[data-base-blocks]");
-    for (const block of ["room-hall-3x4", "room-hall-3x4", "room-hall-3x4"]) {
-      await blocks.locator(`[data-block="${block}"]`).click();
+    // Rooms for so many that it needs another.
+    for (const [x, y] of [[0.12, 0.12], [0.5, 0.12], [0.88, 0.12], [0.12, 0.88], [0.5, 0.88], [0.88, 0.88], [0.12, 0.5], [0.88, 0.5], [0.12, 0.12], [0.88, 0.12]]) {
+      await blocks.locator(`[data-block="room-hall-3x4"]`).click();
       const plan = blocks.locator("[data-floor-svg]");
       const b = await plan.boundingBox();
-      await plan.click({ position: { x: b.width * 0.12, y: b.height * 0.12 } });
+      await plan.click({ position: { x: b.width * x, y: b.height * y } });
     }
     await gm.locator("[data-blocks-keep]").click();
     await gm.waitForFunction(() => /more to drive/.test(document.querySelector("[data-blocks-said]")?.textContent ?? ""), undefined, { timeout: 60000 }).catch(async () => assert.fail(await blocks.innerText()));

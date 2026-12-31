@@ -64,7 +64,7 @@ export function vehiclesOf(p) {
       const { fleet } = fleetOfBuild({ ...last, crew: Math.min(people, 1e6), drives: { ...(b.purpose ? { purpose: b.purpose } : people >= 60 ? { purpose: "settlement" } : { purpose: "outpost" }), ...(b.look ? { look: b.look } : {}) } }, plan, rules, palette, b.spot);
       const offered = baseVehicles(packs);
       const old = b.before && from < b.before.until ? b.before : null;
-      const more = chooseFleet(fleet, people, offered).filter((v) => !had.has(v.id)).map((v) => (old?.jobs.includes(v.job.id) ? { ...v, vehicle: old.vehicle } : v));
+      const more = chooseFleet(fleet, people, offered, { pieces: [] }).filter((v) => !had.has(v.id)).map((v) => (old?.jobs.includes(v.job.id) ? { ...v, vehicle: old.vehicle } : v));
       const round = layRound({ plan, pieces: [{ id: "base", name: "", recipe: last, east_m: 0, north_m: 0 }] }, more, { designs, palette }, fleet.seed, { standing: [...standing, ...put.map((v) => ({ east_m: v.east_m, north_m: v.north_m, reach_m: Math.hypot(...v.vehicle.size_m) / 2 }))] });
       for (const v of round.parked) {
         had.add(v.id);

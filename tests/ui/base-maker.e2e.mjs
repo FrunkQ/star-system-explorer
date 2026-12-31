@@ -107,7 +107,7 @@ try {
   const pieces = Number(await picture.getAttribute("data-pieces"));
   // It has vehicles for its people (GV5), and says which; on the ground some may have nowhere level to stand.
   const drives = Number(await picture.getAttribute("data-vehicles"));
-  assert.ok(drives > 3, `${drives} vehicles for twenty people with a mine`);
+  assert.ok(drives === 1 || drives === 2, `${drives} vehicles for twenty people with a mine`);
   assert.match(await maker.locator("[data-base-drives]").innerText(), /buggy.*dump truck/is);
   await maker.locator("[data-base-put]").click();
   await maker.waitFor({ state: "hidden", timeout: 60000 }).catch(async () => assert.fail(await maker.innerText()));

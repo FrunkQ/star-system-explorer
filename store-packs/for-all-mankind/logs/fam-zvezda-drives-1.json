@@ -9,9 +9,9 @@
    "state": {
     "kind": "landed",
     "body": "u:sol/sys:sun/body:earth/body:moon",
-    "lat_deg": -89.6807948,
-    "lon_deg": -62.0371996,
-    "faces_deg": 184.3
+    "lat_deg": -89.6797725,
+    "lon_deg": -61.8724585,
+    "faces_deg": 90
    },
    "mark": "estimated",
    "src": "estimate",

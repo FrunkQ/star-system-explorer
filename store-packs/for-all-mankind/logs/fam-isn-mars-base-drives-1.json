@@ -9,9 +9,9 @@
    "state": {
     "kind": "landed",
     "body": "u:sol/sys:sun/body:mars",
-    "lat_deg": -8.7004369,
-    "lon_deg": -70.2000768,
-    "faces_deg": 184.4
+    "lat_deg": -8.6999713,
+    "lon_deg": -70.2002765,
+    "faces_deg": 270
    },
    "mark": "estimated",
    "src": "estimate",

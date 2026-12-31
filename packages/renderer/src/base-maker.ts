@@ -8,6 +8,7 @@ import { say, sayNumber, type BaseAerial, type BaseDesignRules, type BaseLink, t
 import { cellsOf, coveredBy, joinsOf, LOOKS, quarter, buildOfPlan, shellOf, type BasePlan, type PlanRoom } from "./base-plan.ts";
 import { MINE_ROOM, digReach, WAY_STOPS_M, pitOf, tipOf, type Dig } from "./base-digs.ts";
 import { fleetFor } from "./base-vehicles.ts";
+import { garageOpens, gateHalf } from "./room-pieces.ts";
 import { launchPad } from "./launch-pad.ts";
 import { routeWays, type Blocked } from "./base-ways.ts";
 import { placeBuild, type BuildRecipe, type BuiltPart, type BuiltWay } from "./ship-build.ts";
@@ -427,13 +428,14 @@ export function yardOf(plan: BasePlan, pieces: SetPiece[], palette: PartsPalette
     pieces.push(p);
     return p;
   };
+  const looks = new Map((palette.room_styles ?? []).map((s) => [s.id, s]));
   const doors = laid.flatMap((r) => {
     const op = r.opening ?? parts.get(r.part)!.shape.opening;
     if (op !== "door" && op !== "gate") return [];
     const [de, dn] = LOOKS[quarter(r.turn)]!;
     const [w, h] = cellsOf(parts.get(r.part)!, r.turn);
     const k = (quarter(r.turn) % 2 ? w : h) / 2;
-    return [{ gate: op === "gate", x: (r.e - root.e + de * k) * cell + de * 3, y: (r.n - root.n + dn * k) * cell + dn * 3, a: Math.atan2(de, dn) }];
+    return [{ gate: op === "gate", half_m: gateHalf(parts.get(r.part)!.shape, looks.get(r.style!)), open: garageOpens({ shape: { ...parts.get(r.part)!.shape, opening: op }, upper: false, ...(r.shut ? { shut: true } : {}), ...(r.cover_m ? { cover_m: r.cover_m } : {}), ...(looks.has(r.style!) ? { style: looks.get(r.style!)! } : {}) }), x: (r.e - root.e + de * k) * cell + de * 3, y: (r.n - root.n + dn * k) * cell + dn * 3, a: Math.atan2(de, dn) }];
   });
   const gates = doors.filter((d) => d.gate);
   const main = gates[0] ?? doors[0];

@@ -1,15 +1,15 @@
 {
  "construct": "fam-happy-valley-drives-12",
  "name": "Happy Valley Ox 4",
- "about": "Ox truck of Happy Valley, there from 2002 Jun  1. That it has one, and where it is parked, is ours.",
+ "about": "Ox truck of Happy Valley, there from 2008 Jan  1. That it has one, and where it is parked, is ours.",
  "gcat": "FAM-happy-valley-drives-12",
  "pieces": [
   {
-   "from_s": 76204800,
+   "from_s": 252460800,
    "state": {
     "kind": "landed",
     "body": "u:sol/sys:sun/body:mars",
-    "lat_deg": -10.074369,
+    "lat_deg": -10.0745496,
     "lon_deg": -72.2991347,
     "faces_deg": 86.6
    },

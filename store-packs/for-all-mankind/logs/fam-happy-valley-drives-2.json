@@ -1,17 +1,17 @@
 {
  "construct": "fam-happy-valley-drives-2",
- "name": "Happy Valley Hare 2",
- "about": "Hare open buggy of Happy Valley, there from 1995 Feb 18. That it has one, and where it is parked, is ours.",
+ "name": "Happy Valley Ox",
+ "about": "Ox truck of Happy Valley, there from 1997 Jun  1. That it has one, and where it is parked, is ours.",
  "gcat": "FAM-happy-valley-drives-2",
  "pieces": [
   {
-   "from_s": -153619200,
+   "from_s": -81561600,
    "state": {
     "kind": "landed",
     "body": "u:sol/sys:sun/body:mars",
-    "lat_deg": -10.0754369,
-    "lon_deg": -72.3001576,
-    "faces_deg": 179.6
+    "lat_deg": -10.074369,
+    "lon_deg": -72.2993403,
+    "faces_deg": 92.3
    },
    "mark": "estimated",
    "src": "estimate",

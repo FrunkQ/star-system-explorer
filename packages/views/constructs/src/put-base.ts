@@ -88,7 +88,7 @@ export async function putBase(session: ViewSession, workspace: Workspace, o: { l
     const f = rules && fleetOfBuild(base, plan, rules, o.palette, spot);
     if (f) {
       const [flat, wet] = await Promise.all([flatRound(session, o.world.world, o.world.radius_m, middle, reach + 120), wetRound(session, o.world, middle, groundReach(base, o.palette))]);
-      const round = layRound({ plan, pieces: o.pieces, ...(o.digs ? { digs: o.digs } : {}) }, chooseFleet(f.fleet, f.people, motors.offered), motors, f.fleet.seed, { wet, ...(flat ? { flat } : {}) });
+      const round = layRound({ plan, pieces: o.pieces, ...(o.digs ? { digs: o.digs } : {}) }, chooseFleet(f.fleet, f.people, motors.offered, o), motors, f.fleet.seed, { wet, ...(flat ? { flat } : {}) });
       came = roundToPut(motors, o.label, o.world, middle, round);
       ways = round.ways;
       afloat = afloatWords(round, wet);
@@ -195,11 +195,18 @@ export async function keepGrown(session: ViewSession, workspace: Workspace, o: {
 /** The vehicles a base has come to need by growing, parked clear of what stands there, as part of the change that grew it. What it had stays where it is. Says what came. */
 async function moreVehicles(session: ViewSession, workspace: Workspace, o: Parameters<typeof keepGrown>[2], here: LandingBuilt, fleet: Fleet, before: BasePlan, plan: BasePlan, digs: readonly SetDig[]): Promise<string> {
   const motors = await readMotors(session);
-  const list = (p: BasePlan) => chooseFleet(fleet, peopleOf(fleet, p, o.palette), motors.offered);
+  const list = (p: BasePlan) => chooseFleet(fleet, peopleOf(fleet, p, o.palette), motors.offered, { pieces: known, digs });
   const flat = flatFrom(here, o.radius_m);
   const recipeOf = (b: LandingBuilt) => b.model.build as unknown as BuildRecipe | undefined;
   const label = here.name || o.name;
   const hadDesigns = o.round.flatMap((b) => (b.name.startsWith(`${label} `) ? [...motors.designs.values()].filter((d) => d.class === "vehicle" && b.name.slice(label.length + 1).replace(/ \d+$/, "") === shortName(d)).map((d) => d.id) : []));
+  // Its own pads, fuel and works are known by the names they were put down with.
+  const known = o.round.flatMap((b): SetPiece[] => {
+    const own = b.id !== o.address && b.name.startsWith(`${label} `) ? b.name.slice(label.length + 1) : "";
+    const n = Number(/\d+$/.exec(own)?.[0] ?? 1);
+    const id = /^(landing pad|pad \d+)$/.test(own) ? `pad-${n}` : /^launch pad$/.test(own) ? "launch" : /^fuel \d+$/.test(own) ? `fuel-${n}` : /^dome$/.test(own) ? "dome" : recipeOf(b)?.parts.some((p) => p.part.startsWith("works-")) && own ? `works-${b.id}` : "";
+    return id && recipeOf(b) ? [{ id, name: own, recipe: recipeOf(b)!, ...flat(b.lat_deg, b.lon_deg) }] : [];
+  });
   // What it had is what its rules say it had; where it had no rules, what stands there by its name.
   const had = new Set(o.old.fleet ? list(before).map((v) => v.id) : []);
   const there = o.old.fleet ? [] : [...hadDesigns];
@@ -209,13 +216,6 @@ async function moreVehicles(session: ViewSession, workspace: Workspace, o: Param
     return i < 0 && !had.has(v.id);
   });
   if (!need.length) return "";
-  // Its own pads, fuel and works are known by the names they were put down with.
-  const known = o.round.flatMap((b): SetPiece[] => {
-    const own = b.id !== o.address && b.name.startsWith(`${label} `) ? b.name.slice(label.length + 1) : "";
-    const n = Number(/\d+$/.exec(own)?.[0] ?? 1);
-    const id = /^(landing pad|pad \d+)$/.test(own) ? `pad-${n}` : /^launch pad$/.test(own) ? "launch" : /^fuel \d+$/.test(own) ? `fuel-${n}` : /^dome$/.test(own) ? "dome" : recipeOf(b)?.parts.some((p) => p.part.startsWith("works-")) && own ? `works-${b.id}` : "";
-    return id && recipeOf(b) ? [{ id, name: own, recipe: recipeOf(b)!, ...flat(b.lat_deg, b.lon_deg) }] : [];
-  });
   const mine = new Set(known.map((p) => `${p.east_m},${p.north_m}`));
   const standing = o.round.filter((b) => b.id !== o.address).map((b) => ({ ...flat(b.lat_deg, b.lon_deg), reach_m: recipeOf(b) ? groundReach(recipeOf(b)!, motors.palette) : LANDED_REACH_M })).filter((b) => !mine.has(`${b.east_m},${b.north_m}`));
   const reach = Math.max(120, ...known.map((p) => Math.hypot(p.east_m, p.north_m)), ...digs.map((d) => Math.hypot(d.east_m, d.north_m)));

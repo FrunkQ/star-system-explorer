@@ -25,8 +25,25 @@ vehicles thread's.
 - **The dated packs**: `scripts/base-round.mjs` parks each base's vehicles by the same rules, clear of the base as it will be at its largest and
   of every ship that lands there, and the two timelines write each its own log. Before 1990 Jamestown drives the real lunar rover.
 
+## Fewer, each where its work is (Alex, 31 Dec, 16:57 to 17:03)
+
+His words: "too many vehicles on Samsa - just have one or two for a small base"; "suited to the terrain. Use the mothership one there"; "whst is it
+used for, where should it be ... they wont bring more than they need"; "have one half in a garage"; "vehicles can move... buildings not so much".
+
+- **How many**: one, and one more for every 40 people, on land; the same for every 80 afloat (`base_design.fleet.after_first`). So 1 or 2 up to
+  59 people, 6 for 200. First comes something to get about in, then one for what is there to be worked (a pit, a fuel store), then each
+  job as more people call for it (`chooseFleet`). A build kept before this keeps the rule it was made by.
+- **Where**: a job has a list of places (`at`), likeliest first, and no two vehicles take one place while another is free. The first is backed half into a
+  garage; long trips start from out on the ground; loads by the works, the pad or the fuel.
+- **Which**: on a wet world with the Mothership ships in the campaign, the Comoco Sawtooth comes first (mothership-ships 0.1.4).
+- **A garage stands open** (`room-pieces.ts` `gateOf`), on the ground and not on legs, with room in it; `shut` on the room closes it, and the floor plan has
+  the button. `shut` is meant for any part with a door: the thread "Add doors craft can dock inside" builds the general tool on it.
+- **A dock has its stores at its foot**: a store and a tank, or the one there is room for, with hard ground from there to the dock.
+- The dated packs' bases were laid out again by the same rules: Happy Valley 13 vehicles for its hundreds, most others one or two.
+
 ## Not done
 
+- Greta Base's picture up close in the garage is the small software picture, not the ground view.
 - Boats are not driven. Nobody walks on a dock. Waves and tides do not move them.
 - The dam's lake at Heron Station is made with the station, so no dock is put on it in the same press.
 
