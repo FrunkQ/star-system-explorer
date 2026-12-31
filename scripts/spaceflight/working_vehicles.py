@@ -9,7 +9,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from vehicle_kit import around, box, ends, form, hubs, hull, loft, paint, pt, railed, rods, solids, tilted, tube, wheel  # noqa: E402
+from vehicle_kit import around, box, ends, form, held, hubs, hull, loft, paint, pt, railed, rods, solids, tilted, tube, wheel  # noqa: E402
 
 SIZE = {"law": "fixed", "stretch": False, "widen": False, "src": "comes in one size (ours)"}
 OURS = "ours: a working vehicle of this size"
@@ -118,7 +118,8 @@ def marmot_chassis():
     return form(7.2, 1.9, [
         box(0.2, 7.0, 0.5, 0.72, -0.18, 0.08, mirror="y", **GREY),
         box(0.35, 6.7, -1.05, 1.05, 0.06, 0.16, **GREY),
-        rods(arms(MA_X, 0.65, MA_Y, -0.05, MA_Z, 0.055), 0.05, mirror="y", **ALLOY),
+        # Each wheel's arm, and a stay out to its guard.
+        rods(arms(MA_X, 0.65, MA_Y, -0.05, MA_Z, 0.055) + [[[x, 0.7, 0.04], [x, 1.5, 0.31], 0.03] for x in (1.15, 3.6, 6.05)], 0.05, mirror="y", **ALLOY),
         box(1.6, 5.4, -0.45, 0.45, -0.36, 0.06, **GOLD),
         hull([(0, [0.38, 0.02]), (0.35, [0.38, 0.02], {"off": [0, 0.2]}), (0.95, [0.38, 0.02], {"off": [0, 0.2]}), (1.3, [0.38, 0.02])], outline=[[-1, 1], [1, 1], [1, -1], [-1, -1]], at=[0.5, 1.5, 0.12], aim=[1, 0, 0], mirror="y", array=[step(3, 2.45)], **DARK),
         # A step under the side door, and a winch in the nose.
@@ -150,7 +151,7 @@ def marmot_gear():
         # Two suits hung on the outside, entered through their backs, so that no dust comes in.
         hull([(0, [0.27, 0.36]), (0.28, [0.27, 0.36]), (0.36, [0.2, 0.3])], outline=[[-1, 1], [1, 1], [1, -1], [-1, -1]], at=[0.76, 0.5, 1.25], aim=[-1, 0, 0], mirror="y", **FELT),
         ball([0.3, 0.5, 1.72], 0.19, mirror="y", **GOLD),
-        rods([[[0.3, 0.2, 1.4], [0.22, 0.12, 0.95], 0.08], [[0.3, 0.8, 1.4], [0.22, 0.88, 0.95], 0.08], [[0.34, 0.38, 0.95], [0.32, 0.36, 0.3], 0.1], [[0.34, 0.62, 0.95], [0.32, 0.64, 0.3], 0.1]], 0.08, mirror="y", **FELT),
+        rods([[[0.42, 0.24, 1.42], [0.22, 0.12, 0.95], 0.08], [[0.42, 0.76, 1.42], [0.22, 0.88, 0.95], 0.08], [[0.34, 0.38, 0.95], [0.32, 0.36, 0.3], 0.1], [[0.34, 0.62, 0.95], [0.32, 0.64, 0.3], 0.1]], 0.08, mirror="y", **FELT),
         # The roof: radiators, a rack of boxes, a dish and an aerial.
         box(1.4, 3.6, 0.12, 1.0, 2.3, 2.34, mirror="y", **WHITE),
         box(3.9, 4.6, -0.75, -0.1, 2.24, 2.55, **ORANGE),
@@ -396,7 +397,7 @@ def carrier_fittings():
 
 
 mesh = lambda W, R, n=6: wheel(W, R, tyre=paint("#8f9194", "truss-metal"), hub=paint("#b9bab8", "truss-metal"), cleats=26, cleat=0.02, cleat_wide=0.07, slant=0.35, rim=0.86, spokes=n, disc=0.6, cap="#c8642a", cleat_colour="#6d7074", why=OURS)
-spiked = lambda W, R: wheel(W, R, tyre=paint("#3a3d42"), hub=paint("#d3a02c"), cleats=22, cleat=0.05, cleat_wide=0.05, bulge=0.06, rim=0.7, disc=0.6, cleat_colour="#b9bbbd", why=OURS)
+spiked = lambda W, R: wheel(W, R, seat=0.02, tyre=paint("#3a3d42"), hub=paint("#d3a02c"), cleats=22, cleat=0.05, cleat_wide=0.05, bulge=0.06, rim=0.7, disc=0.6, cleat_colour="#b9bbbd", why=OURS)
 heavy = lambda W, R: wheel(W, R, tyre=RUBBER, hub=paint("#6b6e72"), cleats=24, cleat=0.012, cleat_wide=0.03, rim=0.6, disc=0.7, why=OURS)
 drill = lambda W, R: wheel(W, R, tyre=paint("#a3a5a6", "paint-aluminium"), hub=paint("#6b6e72"), cleats=26, cleat=0.02, cleat_wide=0.05, slant=0.3, bulge=0.05, rim=0.84, spokes=8, disc=0.6, cap="#c8642a", cleat_colour="#7c7f82", why=OURS)
 mud = lambda W, R: wheel(W, R, tyre=RUBBER, hub=paint("#d9d2b4"), cleats=16, cleat=0.035, cleat_wide=0.09, slant=0.5, bulge=0.12, rim=0.6, disc=0.7, cap="#50633f", cleat_colour="#2d2e31", why=OURS)
@@ -412,21 +413,21 @@ CRAFT = {
     },
     "marmot": {
         "rail": 0.11,
-        "name": "Marmot long-range rover", "size": (7.2, 1.9), "crew": 4, "year": 2045, "loads": 1.0, "turn": 6.0, "store": 4.0e9, "room": 16.0,
+        "name": "Marmot long-range rover", "size": (7.2, 1.9), "crew": 4, "year": 2045, "loads": 1.0, "turn": 6.0, "store": 4.0e9, "room": True,
         "about": "For long trips where there is no air, or air nobody can breathe. Four people live in it for three weeks. Their suits hang outside on its tail and are climbed into through the back, so the dust stays outside too.",
         "body": [("chassis", "its frame", marmot_chassis, 2.0), ("cabin", "its cabin", marmot_cabin, 2.6), ("gear", "its suits and roof", marmot_gear, 0.6)],
         "wheels": (MA_X, MA_Y, MA_Z, 0.45, 0.65, mesh, 0.06, 1.0e4, 5.6), "lamps": [(6.98, 0.72, 0.42), (6.98, -0.72, 0.42), (5.75, 0.6, 2.3), (5.75, -0.6, 2.3)],
     },
     "walrus": {
         "rail": 0.0,
-        "name": "Walrus ice crawler", "size": (12.0, 2.4), "crew": 6, "year": 2070, "loads": 3.0, "turn": 9.0, "store": 2.0e10, "room": 34.0,
+        "name": "Walrus ice crawler", "size": (12.0, 2.4), "crew": 6, "year": 2070, "loads": 3.0, "turn": 9.0, "store": 2.0e10, "room": True,
         "about": "For the ice of far cold moons, at 100 kelvin and below. Two lagged bodies bend in the middle over ridges, wheels bite with steel bars, and a blade of teeth rasps a road. It stands high, and its warm heart sits on its tail, so that it never melts itself in.",
         "body": [("chassis", "its two frames", walrus_chassis, 7.0), ("shell", "its cabins", walrus_shell, 8.0), ("gear", "its heat source and roof", walrus_gear, 2.5)],
         "wheels": (WA_X, WA_Y, WA_Z, 0.9, 0.9, spiked, 0.28, 2.5e4, 6.9), "lamps": [(11.75, 0.8, 0.62), (11.75, -0.8, 0.62), (10.3, 0.9, 2.72), (10.3, 0.3, 2.72), (10.3, -0.3, 2.72), (10.3, -0.9, 2.72)],
     },
     "tortoise": {
         "rail": 0.0,
-        "name": "Tortoise heavy hauler", "size": (13.0, 2.6), "crew": 2, "year": 2065, "loads": 40.0, "turn": 14.0, "store": 3.0e10, "room": 7.0,
+        "name": "Tortoise heavy hauler", "size": (13.0, 2.6), "crew": 2, "year": 2065, "loads": 40.0, "turn": 14.0, "store": 3.0e10, "room": True,
         "about": "For worlds that pull two or three times as hard as Earth. Sixteen wheels under two deep beams share out the weight, the load rides low, and the two drivers lie on their backs in a wedge of a cab. Nothing on it is high enough to fall far.",
         "body": [("chassis", "its beams and deck", tortoise_chassis, 14.0), ("cab", "its cab", tortoise_cab, 4.0), ("load", "its load", tortoise_load, 6.0)],
         "wheels": (TO_X, TO_Y, TO_Z, 0.7, 0.62, heavy, 0.3, 5.0e4, 8.3), "lamps": [(12.95, 1.0, 0.45), (12.95, -1.0, 0.45)],
@@ -438,7 +439,7 @@ CRAFT = {
         "wheels": (MO_X, MO_Y, MO_Z, 0.55, 0.78, drill, 0.12, 8.0e3, 2.8), "lamps": [(9.1, 0.95, 0.38), (9.1, -0.95, 0.38)],
     },
     "capybara": {
-        "name": "Capybara river truck", "size": (8.6, 1.9), "crew": 10, "year": 2100, "loads": 2.0, "turn": 8.0, "store": 6.0e9, "room": 19.0,
+        "name": "Capybara river truck", "size": (8.6, 1.9), "crew": 10, "year": 2100, "loads": 2.0, "turn": 8.0, "store": 6.0e9, "room": True,
         "about": "Half boat, half truck, for jungle and rivers under thick wet air. Eight mud wheels, a hull that floats, bars that turn the branches over the roof, and a snorkel for the days the river comes to it.",
         "body": [("hull", "its hull and cabin", capybara_hull, 6.0), ("gear", "its bars and roof", capybara_gear, 0.9)],
         "wheels": (CA_X, CA_Y, CA_Z, 0.5, 0.68, mud, 0.16, 3.0e4, 22.0), "lamps": [(8.05, 0.62, 0.95), (8.05, -0.62, 0.95), (5.55, 0.6, 2.36), (5.55, -0.6, 2.36)],
@@ -455,7 +456,7 @@ def of(names, fig, prefix=""):
     out, made = [], []
 
     def part(pid, name, kind, L, R, shape_form, points, figures, year, **shape):
-        body = solids(shape_form) if shape.get("hint") != "lathe" else None
+        body = solids(shape_form, kind == "habitat") if shape.get("hint") != "lathe" else None
         out.append({"id": f"{prefix}{pid}", "name": name, "kind": kind, "alone": False, "figures": figures, "points": points,
                     "shape": {"hint": "box", "length_m": L, "radius_m": R, **({"span_m": 2 * R, "solids": body} if body else {}), "shape_src": "ours", **shape},
                     "scale": SIZE, "form": shape_form, "year": year, "year_src": "ours: when such a thing might first be built"})
@@ -477,12 +478,15 @@ def of(names, fig, prefix=""):
                 points += hubs([(x, y, z) for x in xs])
                 figures.update(load_t=fig(c["loads"], "t", "ours: what it carries"), turn_radius_m=fig(c["turn"], "m", "ours: about its own length round"), store_j=fig(c["store"], "J", "ours: hydrogen and oxygen through fuel cells, or its own heat source"))
                 points += [pt(k, "port", at, facing) for k, _, _, _, _, _, at, facing in c.get("more", [])]
-            roomy = "room" in c and i == (0 if len(rest) == 2 else 1)
+            roomy = "room" in c and i == c.get("roomy", 0 if len(rest) == 2 else 1)
             if roomy:
-                figures["volume_m3"] = fig(c["room"], "m3", "ours: the room inside, less a fifth for walls and works")
+                figures["volume_m3"] = fig(round(sum(held(b, L, R) for b in solids(shape, True)), 6), "m3", "worked out from its outlines")
             p = part(pid, f"{short}, {what}", "habitat" if roomy else "truss", L, R, shape, points, figures, c["year"])
             p["alone"] = i == 0
-        part(f"{slug}-wheel", f"{short}, a wheel with its own motor", "legs", W, Rw, look(W, Rw), [pt("hub", "behind", [0, 0, 0], [-1, 0, 0])],
+        wheel_id, wheel_name = c.get("shares", (f"{slug}-wheel", f"{short}, a wheel with its own motor"))
+        # Vehicles of one style on one size of wheel share it.
+        if not any(p["id"] == prefix + wheel_id for p in out):
+            part(wheel_id, wheel_name, "legs", W, Rw, look(W, Rw), [pt("hub", "behind", [0, 0, 0], [-1, 0, 0])],
              {"mass_t": fig(wheel_t, "t", "ours: a rim, its tread, a motor and an arm"), "drive_w": fig(watts, "W", "ours: enough for a steep slope at a crawl"), "geared_m_s": fig(speed, "m s-1", f"ours: {speed * 3.6:.0f} km/h at most, by its gears"), "efficiency": fig(0.8, "1", "ours: an electric motor and its gears")},
              c["year"], hint="lathe", look="wheel", profile=[[0.0, 0.7], [0.03, 0.95], [0.15, 1.0], [0.85, 1.0], [0.97, 0.95], [1.0, 0.7], [1.0, 0.0]])
         for k, what, f, t, l, r, _, _ in c.get("more", []):
@@ -490,9 +494,26 @@ def of(names, fig, prefix=""):
         first = f"{slug}-{c['body'][0][0]}"
         build = [{"key": "chassis", "part": prefix + first}]
         build += [{"key": k, "part": f"{prefix}{slug}-{k}", "on": "chassis", "place": "front", "sink_m": L} for k, *_ in c["body"][1:]]
-        build += [{"key": f"wheel-{i + 1}", "part": f"{prefix}{slug}-wheel", "on": "chassis", "place": "port", "point": f"w{i + 1}", "sym": "wheels"} for i in range(2 * len(xs))]
+        build += [{"key": f"wheel-{i + 1}", "part": f"{prefix}{wheel_id}", "on": "chassis", "place": "port", "point": f"w{i + 1}", "sym": "wheels"} for i in range(2 * len(xs))]
         build += [{"key": k, "part": f"{prefix}{slug}-{k}", "on": "chassis", "place": "port", "point": k} for k, *_ in c.get("more", [])]
         build += [{"key": f"lamp-{i + 1}", "part": f"{prefix}vehicle-lamp", "on": "chassis", "place": "front", "sink_m": round(L - x, 4), "ring_m": round(math.hypot(ly, lz), 4), "clock_deg": round(math.degrees(math.atan2(-ly, lz)) % 360, 3)} for i, (x, ly, lz) in enumerate(c["lamps"])]
         made.append({"format": "sse.design/1", "id": f"{prefix}{slug}", "name": c["name"], "class": "vehicle", "about": c["about"], "vehicle": {"moves": "rolls"},
                      "made": {"build": {"format": "sse.build/1", "name": c["name"], **({"crew": c["crew"]} if c["crew"] else {}), "parts": build}}})
     return out, made
+
+
+# What the base maker parks each of them for (`base_vehicles`; the jobs are base-ships `base_design.fleet`): its jobs, its
+# look, words of a spot it `suits` and words it `needs` before it is used at all.
+WORK = {
+    "badger": {"jobs": ["soil"], "look": "any", "needs": ["airless"]},
+    "marmot": {"jobs": ["survey"], "look": "any", "needs": ["airless"]},
+    "walrus": {"jobs": ["survey"], "look": "any", "needs": ["ice"], "suits": ["ice", "ice"]},
+    "tortoise": {"jobs": ["haul"], "look": "any", "needs": ["heavy"], "suits": ["heavy", "heavy", "heavy"]},
+    "mole": {"jobs": ["soil"], "look": "any", "needs": ["cold", "dry", "thin"], "suits": ["thin"]},
+    "capybara": {"jobs": ["survey"], "look": "any", "needs": ["wet"], "suits": ["wet"]},
+}
+
+
+def parked(names, prefix=""):
+    """How a pack tells the base maker which of its vehicles do what, and the ground each takes, length by width, m."""
+    return [{"id": f"{prefix}{n}", **WORK[n], "size_m": [CRAFT[n]["size"][0], round(2 * (CRAFT[n]["wheels"][1] + CRAFT[n]["wheels"][3]), 2)]} for n in names]

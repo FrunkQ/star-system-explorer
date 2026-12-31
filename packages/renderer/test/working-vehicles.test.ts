@@ -9,7 +9,7 @@ import { checkForm, formPieces } from "../src/part-form.ts";
 
 const read = (p: string) => JSON.parse(readFileSync(new URL(`../../../${p}`, import.meta.url), "utf8"));
 const base = read("packs/base-parts/pack.json").provides.other;
-const packs = ["spaceflight-parts", "starship-parts", "mothership-ships", "another-bug-hunt", "starship-to-mars-craft"].map((p) => read(`store-packs/${p}/pack.json`).provides.other);
+const packs = ["store-packs/spaceflight-parts", "store-packs/starship-parts", "store-packs/mothership-ships", "store-packs/another-bug-hunt", "store-packs/starship-to-mars-craft", "store-packs/for-all-mankind-parts", "packs/space-opera"].map((p) => read(`${p}/pack.json`).provides.other);
 const palette = { ...base.palette, parts: [...base.palette.parts, ...packs.flatMap((p) => p.palette?.parts ?? []), ...read("store-packs/spaceflight-parts/builds/craft-parts.json").parts] };
 const vehicles = [base, ...packs].flatMap((p) => p.designs.filter((d: { vehicle?: { moves: string } }) => d.vehicle));
 
@@ -17,6 +17,10 @@ const vehicles = [base, ...packs].flatMap((p) => p.designs.filter((d: { vehicle?
 const KNOWN: Record<string, [number, number, number]> = {
   badger: [6, 9, 11], marmot: [6, 7, 8], walrus: [8, 12, 13.5], tortoise: [16, 13, 14], "fan.starship-to-mars-craft.mole": [6, 9, 10], "fan.another-bug-hunt.capybara": [8, 8.5, 9.5],
   "fan.mothership-ships.comoco-sawtooth": [8, 8, 9], sojourner: [6, 0.6, 0.75], "mars-exploration-rover": [6, 1.3, 1.8], perseverance: [6, 2.7, 3.4], zhurong: [6, 1.7, 2.2],
+  // The styled ones a base keeps (styled_vehicles.py, GV5): plain, retrofuturistic, Soviet.
+  hare: [4, 3, 6], camel: [6, 7, 13], ox: [6, 7, 12], otter: [6, 7, 12], rhino: [4, 7, 12], giraffe: [6, 7, 15],
+  swallow: [4, 3, 6], swan: [6, 7, 14], "so.pelican": [6, 7, 13], "so.stork": [6, 7, 15],
+  zayats: [4, 3, 6], byk: [6, 7, 12], vydra: [6, 7, 12], "fan.for-all-mankind-parts.verblyud": [6, 7, 13], "fan.for-all-mankind-parts.nosorog": [4, 7, 12], "fan.for-all-mankind-parts.zhuravl": [6, 7, 15],
 };
 
 test("every vehicle stands on its wheels and can be driven", () => {

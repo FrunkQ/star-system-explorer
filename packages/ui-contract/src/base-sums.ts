@@ -210,4 +210,48 @@ export interface BaseDesignRules {
   float?: { fills: { id: string; name: string }[] };
   /** What its people can win, by id: what one of them wins in a day, and whether it is dug. */
   stores?: { wares?: { id: string; name: string; kg_day: number; dug?: { kg_each: number } }[] };
+  /** The vehicles it keeps (GV5). */
+  fleet?: BaseFleetRules;
+}
+
+/** Where a base parks a vehicle: by a door, a garage or a landing pad, by its fuel, its pit or its works, or out on the ground. */
+export type FleetPlace = "door" | "gate" | "pad" | "fuel" | "pit" | "works" | "out";
+/** A job a base has vehicles for (base-ships `base_design.fleet`): one for every so many people once there are `from`, up to `most`. */
+export interface FleetJob {
+  id: string;
+  name: string;
+  people_each: number;
+  from: number;
+  most: number;
+  by: FleetPlace;
+  /** None at all where the base has nothing of that kind to park by. */
+  only_there?: boolean;
+  /** Only for these purposes. */
+  for?: string[];
+  /** So many times as many of them, by purpose. */
+  more?: Record<string, number>;
+}
+export interface BaseFleetRules {
+  /** The looks vehicles come in, and how readily a base in each style of rooms has them. */
+  looks: { id: string; styles: Record<string, number> }[];
+  jobs: FleetJob[];
+}
+/** A vehicle a pack offers to bases (`provides.other.base_vehicles`), by its design. */
+export interface BaseVehicle {
+  id: string;
+  /** The jobs it can do, by id. */
+  jobs: string[];
+  /** The look it is built in, or "any" for one made for a kind of ground and not a style. */
+  look: string;
+  /** Words of a spot that call for it, and those without which it is no use there. */
+  suits?: string[];
+  needs?: string[];
+  /** The ground it takes, length by width, m. */
+  size_m: [number, number];
+}
+/** Every vehicle the packs offer to bases, a later pack's winning. */
+export function baseVehicles(packs: readonly unknown[]): BaseVehicle[] {
+  const out = new Map<string, BaseVehicle>();
+  for (const p of packs) for (const v of (p as { provides?: { other?: { base_vehicles?: BaseVehicle[] } } }).provides?.other?.base_vehicles ?? []) if (typeof v?.id === "string" && Array.isArray(v.jobs) && Array.isArray(v.size_m)) out.set(v.id, v);
+  return [...out.values()];
 }

@@ -2,7 +2,9 @@
 // little and photograph it from two sides. Says how far each got, so a vehicle that will not drive is seen at once. For
 // people to look at, never a gate.
 //
-//   node scripts/trailer/vehicles.mjs --screens <dir> [--only badger,mole] [--style Wireframe] [--time dawn] [--at-once 2] [--channel chrome] [--headed]
+//   node scripts/trailer/vehicles.mjs --screens <dir> [--only badger,mole] [--style Wireframe] [--time dawn] [--at-once 2] [--driven 60] [--channel chrome] [--headed]
+//
+// --driven: so many km already in its log, so it has the dirt of them (renderer vehicle-dirt.ts).
 //
 // Needs the built shell (scripts/build-shell.sh). On AC-ProArt: --channel chrome --headed (the RTX 4070 through WebGPU).
 import { execFileSync, spawn } from "node:child_process";
@@ -10,7 +12,7 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { go, more, view } from "../../tests/ui/nav.mjs";
+import { go, kernelAsk, more, view } from "../../tests/ui/nav.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const arg = (name, or) => (process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1] : or);
@@ -29,6 +31,11 @@ const SHOOTS = [
   { id: "mole", design: "fan.starship-to-mars-craft.mole", world: "Mars", lat: 40, lon: -170, packs: ["spaceflight-parts", "starship-to-mars-craft"] },
   { id: "capybara", design: "fan.another-bug-hunt.capybara", world: "Earth", lat: -4, lon: -62, packs: ["starship-parts", "mothership-ships", "another-bug-hunt"] },
   { id: "sawtooth", design: "fan.mothership-ships.comoco-sawtooth", world: "Mars", lat: 0, lon: -20, packs: ["starship-parts", "mothership-ships"] },
+  { id: "hare", design: "hare", world: "Mars", lat: 0, lon: -20 },
+  { id: "ox", design: "ox", world: "Moon", lat: 8, lon: 31 },
+  { id: "swallow", design: "swallow", world: "Mars", lat: 0, lon: -20 },
+  { id: "vydra", design: "vydra", world: "Mars", lat: 0, lon: -20 },
+  { id: "byk", design: "byk", world: "Earth", lat: -4, lon: -62 },
   ...["sojourner", "mars-exploration-rover", "perseverance", "zhurong"].map((d) => ({ id: d, design: d, world: "Mars", lat: 18, lon: 77, packs: ["spaceflight-parts"], small: true })),
 ];
 
@@ -50,6 +57,8 @@ async function shoot(browser, s) {
   const t0 = Date.now();
   const say = (w) => console.log(`${s.id} ${Math.round((Date.now() - t0) / 1000)} s: ${w}`);
   const gm = await (await browser.newContext({ viewport: { width: Number(arg("wide", "1440")), height: Math.round((Number(arg("wide", "1440")) * 9) / 16) } })).newPage();
+  const workers = [];
+  gm.on("worker", (w) => workers.push(w));
   gm.on("pageerror", (e) => say(`page error: ${e.message}`));
   const snap = async (n) => {
     await gm.waitForSelector(`${S}[data-ground-still]`, { timeout: 90000 }).catch(() => say("the ground is still being drawn"));
@@ -98,6 +107,18 @@ async function shoot(browser, s) {
     await row.click();
     await form.locator("[data-construct-add]").click();
     await form.waitFor({ state: "hidden", timeout: 60000 });
+    if (Number(arg("driven", "0"))) {
+      const own = [workers.find((w) => /kernel/.test(w.url()))];
+      const world = decodeURIComponent(gm.url()).match(/u:[^/]+\/sys:[^/]+(?:\/body:[\w@-]+)+/)[0];
+      const at_s = Number((await kernelAsk(own, { op: "campaign_now" })).at_s);
+      const { ships } = await kernelAsk(own, { op: "ships_at", system: world.split("/").slice(0, 2).join("/"), at_s: at_s + 128 });
+      const v = ships.find((x) => x.ground && x.with === world);
+      const g = v.ground;
+      // Out and back, so it stands where it was put.
+      const off = (Number(arg("driven", "0")) / 2 / { Mars: 3390, Moon: 1737, Europa: 1561, Earth: 6371 }[s.world]) * (180 / Math.PI);
+      const r = await kernelAsk(own, { op: "log_flight", construct: v.construct, at_s: at_s + 64, piece: { from_s: at_s + 64, mark: "authored", why: "driven there and back", state: { kind: "landed", body: world, lat_deg: g.lat_deg, lon_deg: g.lon_deg, faces_deg: g.faces_deg ?? 0, drove: [[0, g.lat_deg, g.lon_deg], [9e3, g.lat_deg + off, g.lon_deg], [18e3, g.lat_deg, g.lon_deg]], drove_mj: 100 } } });
+      say(`${arg("driven")} km in its log: ${r.type}${r.message ? ` ${r.message}` : ""}`);
+    }
     await gm.locator("[data-drive]").click({ timeout: 90000 });
     await gm.locator("[data-driving]").waitFor({ timeout: 60000 });
     say(`at the wheel: ${await gm.locator("[data-driving]").innerText()}`);

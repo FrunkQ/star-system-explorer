@@ -43,7 +43,7 @@
   import { SURFACE_CONTROLS } from "./controls.ts";
   import { BUILT_MOST, BUILT_REACH_M, builtFrom, builtRound, craftOverhead, type Overhead, whoLanded } from "./built-here.ts";
   import { BESIDE_M, besideSpot, stepNearer, putAhead, heldList, heldPins, heldPlaces, heldRound, packParts, type HeldPlace, heldAcross } from "./held-here.ts";
-  import { onTheGround, standToWatch, bellyMean, Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, lampPoint, builtWay, clearedTo, clearing, covers, flashAt, standThings, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing, standOnDeck } from "../../../renderer/src/index.ts";
+  import { dirtOf, onTheGround, standToWatch, bellyMean, Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, lampPoint, builtWay, clearedTo, clearing, covers, flashAt, standThings, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing, standOnDeck } from "../../../renderer/src/index.ts";
   import { between, Drive, driveEye, drovePiece, standOf, toldDrive, tracksFor, type DrivePose } from "./driving.ts";
   import { stackPalette, epochSecond, lookAtSecond, packDesigns, packGroups, seenSecond, weatherDay, PRESENT_S, readPartsFile, shipChoices, sincePresent, type DesignGroup, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign, roughAir, type RoughAir, type RideSample } from "../../../ui-contract/src/index.ts";
   import GoDown from "./GoDown.svelte";
@@ -1512,7 +1512,7 @@
     }
   });
   /** Where a vehicle was left by the drive just done, until the record it is written in is read again (a pack's own keeps it while this site is up). */
-  let leftAt = $state.raw<Record<string, { at_m: [number, number]; faces_deg: number }> | null>(null);
+  let leftAt = $state.raw<Record<string, { at_m: [number, number]; faces_deg: number; driven_m: number }> | null>(null);
   $effect(() => {
     void site;
     leftAt = null;
@@ -1520,7 +1520,7 @@
     liveRuts = [];
   });
   /** The things built here, each a model at its spot in the site's frame. Copies of one design share their model. */
-  const things = $derived.by<BuiltThing[]>(() => {
+  const things = $derived.by<(BuiltThing & { driven_m: number })[]>(() => {
     const list = JSON.parse(builtText) as LandingBuilt[];
     const pk = shipsPack;
     if (!pk || !site || !world) return [];
@@ -1548,8 +1548,8 @@
       const [la, lo] = [(b.lat_deg * Math.PI) / 180, (b.lon_deg * Math.PI) / 180];
       // One driven since it was read stands where it was left.
       const left = leftAt?.[b.id];
-      if (model && left) return [{ id: b.id, name: b.name, at_m: left.at_m, model, wrecked: false, faces_deg: left.faces_deg }];
-      return model ? [{ id: b.id, name: b.name, at_m: siteLocal([Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)]), model, wrecked: b.wrecked !== undefined, ...(b.faces_deg !== undefined ? { faces_deg: b.faces_deg } : {}), ...(b.buried !== undefined ? { buried: b.buried } : {}) }] : [];
+      if (model && left) return [{ id: b.id, name: b.name, at_m: left.at_m, model, wrecked: false, faces_deg: left.faces_deg, driven_m: left.driven_m }];
+      return model ? [{ id: b.id, name: b.name, at_m: siteLocal([Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)]), model, wrecked: b.wrecked !== undefined, ...(b.faces_deg !== undefined ? { faces_deg: b.faces_deg } : {}), ...(b.buried !== undefined ? { buried: b.buried } : {}), driven_m: b.driven_m ?? 0 }] : [];
     });
   });
   /** The deck to come down on (GC2): a pad whose tile holds the site, or whose edge is within a craft's own reach of it. */
@@ -1570,6 +1570,8 @@
   /** How many stand in the picture, and how many of their lamps are lit. */
   let builtShown = $state(0);
   let builtLitShown = $state(0);
+  /** How dirty the dirtiest vehicle here is, hundredths. */
+  let dirtShown = $state(0);
   /** Where the first of them stands, metres east and north of the site. */
   let builtAt = $state("");
   const clearList: { x: number; y: number; r: number }[] = [];
@@ -1589,6 +1591,14 @@
   function groundSoil(x = 0, y = 0): [number, number, number] | null {
     const under = near ? patchPoint(near, x, y) : null;
     return under && !wetCover(under.cover, under.depth) ? (groundColours({ ...under, plants: undefined }).albedo as [number, number, number]) : null;
+  }
+  const raining = $derived((weatherHere?.now.falling_mm_day ?? 0) > 1);
+  /** A vehicle with what the ground has left on it: mud where it rains, damp soil where things grow, else dust. */
+  function withDirt(t: (typeof things)[number]): BuiltThing {
+    const soil = t.model.wheels && !t.wrecked ? groundSoil(...t.at_m) : null;
+    if (!soil) return t;
+    const grows = !!near && !!patchPoint(near, ...t.at_m).plants;
+    return { ...t, dirt: dirtOf({ id: t.id, driven_m: t.driven_m, soil, wet: raining ? 1 : grows ? 0.5 : 0 }) };
   }
   /** How the lamps on built things look themselves. */
   function lampFaces(lit: boolean): Parameters<SurfaceGpu["setBuilt"]>[1] {
@@ -1611,11 +1621,11 @@
       const r = t.model.slab?.radius_m ?? t.model.legs?.radius_m ?? 0;
       return (r ? [[0, 0], [r, 0], [0, r], [-r, 0], [0, -r]] : [[0, 0]]).map(([dx, dy]) => Math.round(20 * bareGroundAt(t.at_m[0] + dx!, t.at_m[1] + dy!).z)).join("/");
     };
-    const key = `${damsHere.map((d) => `${d.id}:${d.dam.crest_m}:${d.dam.water === "break"}:${clip ? clip.levelAt(...d.line[d.line.length >> 1]!) : -1}`)}|${builtText.length}|${things.length}|${lit}|${things.map((t) => `${t.id}:${clip ? clip.levelAt(...t.at_m) : -1}:${under(t)}`)}|${lightParts["floodlight"] ? 1 : 0}|${soil?.map((v) => Math.round(1e3 * v)) ?? ""}`;
+    const key = `${damsHere.map((d) => `${d.id}:${d.dam.crest_m}:${d.dam.water === "break"}:${clip ? clip.levelAt(...d.line[d.line.length >> 1]!) : -1}`)}|${builtText.length}|${things.length}|${lit}|${things.map((t) => `${t.id}:${clip ? clip.levelAt(...t.at_m) : -1}:${under(t)}`)}|${lightParts["floodlight"] ? 1 : 0}|${soil?.map((v) => Math.round(1e3 * v)) ?? ""}|${things.map((t) => (t.model.wheels ? Math.round(t.driven_m / 100) : ""))}|${raining ? 1 : 0}`;
     if (key === standsKey) return;
     standsKey = key;
     const half = near.half_m * 0.98;
-    stands = standThings(things.filter((t) => Math.abs(t.at_m[0]) < half && Math.abs(t.at_m[1]) < half), (x, y) => bareGroundAt(x, y).z).map((s) => (driven?.id === s.thing.id && s.thing.model.wheels ? { ...s, stand: standOf(s.thing, driven) } : s));
+    stands = standThings(things.map(withDirt).filter((t) => Math.abs(t.at_m[0]) < half && Math.abs(t.at_m[1]) < half), (x, y) => bareGroundAt(x, y).z).map((s) => (driven?.id === s.thing.id && s.thing.model.wheels ? { ...s, stand: standOf(s.thing, driven) } : s));
     const walls = damsHere.map((d): (typeof stands)[number] => ({
       thing: { id: d.id, name: "dam", at_m: d.line[0]!, model: damModel(d.id, d.line, d.dam.crest_m, d.half_m, d.side, (x, y) => bareGroundAt(x, y).z, wallGone(d)), wrecked: false },
       stand: damStand(d.line, d.dam.crest_m, world!.radius_m),
@@ -1624,6 +1634,7 @@
     gpu.setBuilt([...stands, ...walls], face, soil, shipsPack?.library);
     touchedKey = "";
     builtShown = stands.length;
+    dirtShown = Math.round(100 * Math.max(0, ...stands.map((s) => s.thing.dirt?.share ?? 0)));
     builtTops = topsOf(stands);
     builtAt = stands[0]?.thing.at_m.map((v) => Math.round(v)).join() ?? "";
     builtLitShown = face.lit ? stands.reduce((n, x) => n + (x.thing.wrecked ? 0 : x.thing.model.lamps.length), 0) : 0;
@@ -1740,7 +1751,8 @@
     const made_for = ruts.length ? tracksFor(d.id, d.track, things.map((t) => ({ id: t.id, at_m: t.at_m, hidden: !!standHere.find((b) => b.id === t.id)?.gm_only }))) : "";
     leftRuts = [...leftRuts, ...ruts.map((shape) => ({ shape }))];
     liveRuts = [];
-    leftAt = { ...leftAt, [d.id]: { at_m: [x, y], faces_deg } };
+    const went = way.reduce((m, p, i) => (i ? m + Math.hypot(p[1] - way[i - 1]![1], p[2] - way[i - 1]![2]) : 0), 0);
+    leftAt = { ...leftAt, [d.id]: { at_m: [x, y], faces_deg, driven_m: (leftAt?.[d.id]?.driven_m ?? standHere.find((b) => b.id === d.id)?.driven_m ?? 0) + went } };
     wheel = null;
     driven = null;
     braking = false;
@@ -4535,7 +4547,7 @@
   </p>
 {/snippet}
 
-<section class="surface" class:framed bind:this={host} data-surface data-ground-laid={groundLaid} data-ground-laying={(groundLevels > 0 && !groundStill) || undefined} data-true-sky={siteStars ? (skyWhole ? "whole" : "filling") : undefined} data-face={faceShown || undefined} data-shot={phase === "flying" ? shotOn.id : takeoff.flying ? takeoff.shot.id : undefined} data-film-now={filmNow ?? ascentNow} data-rocket={takeoff.standing ? (takeoff.flying ? "leaving" : takeoff.gone ? "gone" : takeoff.plan ? "ready" : "standing") : undefined} data-rocket-drawn={takeoff.drawn ? "yes" : undefined} data-then={then ? dateKey : undefined} data-star-rate={starLive ? starRate : undefined} data-then-read={then ? kFor : undefined} data-then-sea={then ? then.sea_left : undefined} data-then-k={then_k ? Math.round(then_k) : undefined} data-place={site ? `${site.lat},${site.lon},${Math.round(headingNow)}` : undefined} data-dam-water={Object.values(damsKept).map((d) => d.water ?? "held").join() || undefined} data-ruts={drawnWorks.filter((w) => w.ruts_m !== undefined).length || undefined} data-dams={Object.keys(damsKept).length || undefined} data-land-whole={pictureWhole ? "whole" : "part"} data-watching={watching || undefined} data-phase={phase} data-look={look} data-cloud-from={cloudPatch ? "orbit" : skyHere?.deck ? "site" : undefined} data-growth={growthRead || undefined} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-still={(phase === "down" && groundStill) || undefined} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-ground-rocks={groundRocks || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-nebulae={siteDome && keptSky?.nebulae ? keptSky.nebulae.n : undefined} data-exposure={Math.round(seenExposure)} data-lamps-drawn={lampsDrawn || undefined} data-lander-drawn={landerShown || undefined} data-lander-rest={restMark || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined} data-cave-near={caveNear ? `${caveNear.o.kind}|${Math.round((caveNear.o.ax + caveNear.o.bx) / 2)},${Math.round((caveNear.o.ay + caveNear.o.by) / 2)}|${Math.round(caveNear.o.width_m)}` : undefined} data-cave-openings={openings.length || undefined}  data-cave-solids={solids.length || undefined}  data-below={below || undefined} data-built={builtShown || undefined} data-built-at={builtAt || undefined} data-built-lit={builtLitShown || undefined} data-deck={deckHere?.deck.name}>
+<section class="surface" class:framed bind:this={host} data-surface data-dirt={dirtShown || undefined} data-ground-laid={groundLaid} data-ground-laying={(groundLevels > 0 && !groundStill) || undefined} data-true-sky={siteStars ? (skyWhole ? "whole" : "filling") : undefined} data-face={faceShown || undefined} data-shot={phase === "flying" ? shotOn.id : takeoff.flying ? takeoff.shot.id : undefined} data-film-now={filmNow ?? ascentNow} data-rocket={takeoff.standing ? (takeoff.flying ? "leaving" : takeoff.gone ? "gone" : takeoff.plan ? "ready" : "standing") : undefined} data-rocket-drawn={takeoff.drawn ? "yes" : undefined} data-then={then ? dateKey : undefined} data-star-rate={starLive ? starRate : undefined} data-then-read={then ? kFor : undefined} data-then-sea={then ? then.sea_left : undefined} data-then-k={then_k ? Math.round(then_k) : undefined} data-place={site ? `${site.lat},${site.lon},${Math.round(headingNow)}` : undefined} data-dam-water={Object.values(damsKept).map((d) => d.water ?? "held").join() || undefined} data-ruts={drawnWorks.filter((w) => w.ruts_m !== undefined).length || undefined} data-dams={Object.keys(damsKept).length || undefined} data-land-whole={pictureWhole ? "whole" : "part"} data-watching={watching || undefined} data-phase={phase} data-look={look} data-cloud-from={cloudPatch ? "orbit" : skyHere?.deck ? "site" : undefined} data-growth={growthRead || undefined} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-still={(phase === "down" && groundStill) || undefined} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-ground-rocks={groundRocks || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-nebulae={siteDome && keptSky?.nebulae ? keptSky.nebulae.n : undefined} data-exposure={Math.round(seenExposure)} data-lamps-drawn={lampsDrawn || undefined} data-lander-drawn={landerShown || undefined} data-lander-rest={restMark || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined} data-cave-near={caveNear ? `${caveNear.o.kind}|${Math.round((caveNear.o.ax + caveNear.o.bx) / 2)},${Math.round((caveNear.o.ay + caveNear.o.by) / 2)}|${Math.round(caveNear.o.width_m)}` : undefined} data-cave-openings={openings.length || undefined}  data-cave-solids={solids.length || undefined}  data-below={below || undefined} data-built={builtShown || undefined} data-built-at={builtAt || undefined} data-built-lit={builtLitShown || undefined} data-deck={deckHere?.deck.name}>
   <div class="picture" bind:clientWidth={picW} bind:clientHeight={picH}>
   {#if watching && !show}
     <p class="quiet" data-surface-waiting>Waiting for the game master to send a landing.</p>

@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "store-packs" / "mothership-ships" / "pack.json"
 NS = "fan.mothership-ships"
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 # How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
 # intro and a how to use). Checked by tests/ui/store-packs.test.ts.
 INTRODUCTION = {
@@ -511,6 +511,8 @@ def pack():
                 "Weights, pushes, tankfuls and weapon figures are ours, worked out from the parts: the book gives none.",
             ],
             "designs": [*build(), sawtooth()],
+            # A garrison's base parks it by the gate.
+            "base_vehicles": [{"id": sawtooth()["id"], "jobs": ["guard"], "look": "any", "size_m": [8.0, 3.6]}],
         }},
     }
 

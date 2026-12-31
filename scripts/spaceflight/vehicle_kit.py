@@ -48,8 +48,8 @@ def plate(outline, z, thick=0.02, **kw):
     return {"family": "panel", "outline": outline, "thick_m": thick, "at": [0, 0, z], **kw}
 
 
-def wheel(W, R, *, tyre, hub, cleats=24, cleat=0.012, cleat_wide=None, slant=0.0, bulge=0.0, rim=0.8, spokes=0, disc=0.55, cap="#8f9296", cleat_colour=None, why=""):
-    """A wheel: its tread with bars across it (slanted, both ways, for loose ground), its rim, and a disc or spokes to the hub."""
+def wheel(W, R, *, tyre, hub, cleats=24, cleat=0.012, cleat_wide=None, slant=0.0, bulge=0.0, rim=0.8, spokes=0, disc=0.55, cap="#8f9296", cleat_colour=None, seat=0.12, why=""):
+    """A wheel: its tread with bars across it (slanted, both ways, for loose ground), its rim, and a disc or spokes to the hub. `seat` is how far in from the edge the disc meets the rim."""
     edge = R * (1 - bulge)
     b = [hull([(0, edge * 0.94), (0.06 * W, edge), (0.5 * W, R), (0.94 * W, edge), (W, edge * 0.94)], curved=bool(bulge), ends=["open", "open"], **tyre),
          hull([(0, rim * edge), (0.03 * W, edge * 0.94, {"hard": True}), (0.97 * W, edge * 0.94, {"hard": True}), (W, rim * edge)], ends=["open", "open"], **hub)]
@@ -57,7 +57,7 @@ def wheel(W, R, *, tyre, hub, cleats=24, cleat=0.012, cleat_wide=None, slant=0.0
         b.append(rods([[[disc * W, 0, 0.14 * R], [disc * W, 0.12 * R, 0.55 * R]], [[disc * W, 0.12 * R, 0.55 * R], [disc * W, 0, rim * edge]]], 0.03 * R, array=[around(spokes)], **hub))
         b.append(hull([(0, rim * edge * 1.02), (W, rim * edge * 1.02)], ends=["open", "open"], **hub))
     else:
-        b.append(hull([(0.12 * W, rim * edge), (disc * W, 0.86 * rim * edge), (min(0.98, disc + 0.22) * W, 0.4 * R), (min(1.0, disc + 0.3) * W, 0.22 * R)], **hub))
+        b.append(hull([(seat * W, rim * edge), (disc * W, 0.86 * rim * edge), (min(0.98, disc + 0.22) * W, 0.4 * R), (min(1.0, disc + 0.3) * W, 0.22 * R)], **hub))
         b.append(tube([disc * W, 0, 0.62 * rim * edge], [1, 0, 0], 0.12 * W, 0.045 * R, sides=6, array=[around(8)], **paint(cap)))
     b.append(hull([(-0.12 * W, 0.2 * R), (min(1.04, disc + 0.36) * W, 0.17 * R)], **paint(cap)))
     wide = cleat_wide or 0.05 * R
@@ -98,20 +98,34 @@ def railed(f, z):
     return f
 
 
-def solids(f):
-    """The plain boxes of a form, for the views that draw a part without its form."""
+def solids(f, room=False):
+    """The plain boxes of a form, for the views that draw a part without its form. Of a part people live in (`room`), only the
+    hulls they are inside, round ones too with eight sides, so that what it holds is what its shape holds."""
     L, R, out = f["size"]["length_m"], f["size"]["radius_m"], []
+    eight = [[math.cos(math.radians(22.5 - 45 * i)), math.sin(math.radians(22.5 - 45 * i))] for i in range(8)]
     for b in f["bodies"]:
-        if b["family"] != "hull" or "aim" in b or "at" in b or "array" in b or b.get("outline") is None:
+        if b["family"] != "hull" or "aim" in b or "array" in b or (not room and ("at" in b or b.get("outline") is None)):
             continue
+        outline, (ax, ay, az) = b.get("outline") or eight, b.get("at", [0, 0, 0])
         for s in (1, -1) if b.get("mirror") == "y" else (1,):
             st = []
             for q in b["stations"]:
-                (w, h), (oy, oz) = q["r"], q.get("off", [0, 0])
-                st.append({"at": round(q["x"] / L, 5), "corners": [[round((s * oy + s * a * w) / R, 5), round((oz + c * h) / R, 5)] for a, c in (b["outline"] if s < 0 else reversed(b["outline"]))]})
+                (w, h), (oy, oz) = q["r"] if isinstance(q["r"], list) else [q["r"]] * 2, [a + b for a, b in zip((ay, az), q.get("off", [0, 0]))]
+                st.append({"at": round((q["x"] + ax) / L, 5), "corners": [[round((s * oy + s * a * w) / R, 5), round((oz + c * h) / R, 5)] for a, c in (outline if s < 0 else reversed(outline))]})
             out.append({"stations": st})
+    if room:
+        # Doors, glass and trim are small beside the hulls.
+        most = max(held(b, L, R) for b in out)
+        return [b for b in out if held(b, L, R) > 0.35 * most]
     # A part of rods and drums alone still has a middle: a bar down its length, never the block a part with no solids is drawn as.
     return out[:24] or [{"stations": [{"at": a, "corners": [[-0.2, 0.0], [0.2, 0.0], [0.2, 0.05], [-0.2, 0.05]]} for a in (0.1, 0.9)]}]
+
+
+def held(b, L, R):
+    """What a plain box holds, m3, as the kernel works it (crates/sse-nav/src/build.rs)."""
+    pts = [(q["at"] * L, [(y * R, z * R) for y, z in q["corners"]]) for q in b["stations"]]
+    area = lambda c: 0.5 * sum(c[i][0] * c[(i + 1) % len(c)][1] - c[(i + 1) % len(c)][0] * c[i][1] for i in range(len(c)))
+    return sum((x1 - x0) / 6 * (area(f) + 4 * area([((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) for p, q in zip(f, g)]) + area(g)) for (x0, f), (x1, g) in zip(pts, pts[1:]))
 
 
 def lights(part_id, name, *, L, r, src, flux=4000, beam=30):

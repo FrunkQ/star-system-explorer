@@ -368,6 +368,8 @@ export * from "./frame.ts";
 export * from "./seat-frame.ts";
 export * from "./trail.ts";
 export { massFromWords, gapWords, shieldWords, sensorLimits, sensorWords } from "./ship-sums.ts";
+export { baseVehicles } from "./base-sums.ts";
+export type { BaseFleetRules, BaseVehicle, FleetJob, FleetPlace } from "./base-sums.ts";
 export type { AloftAir, BaseDesignRules, BaseLift, BaseAerial, BaseLink, BasePurpose, BaseRoomRule, BaseSums, BaseSumsAsk, PowerKind } from "./base-sums.ts";
 export { designOfSet, keptSet, type KeptSet, type SetThing } from "./base-set.ts";
 export { baseOrders, findSite, readBaseSpot, sitesFor, type BaseOrderRow, type BaseSite, type BaseSpot } from "./base-site.ts";

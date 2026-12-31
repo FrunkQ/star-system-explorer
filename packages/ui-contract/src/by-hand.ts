@@ -284,7 +284,7 @@ export const PLACED_IS_KNOWN: boolean = false;
 export async function putConstructs(
   session: ViewSession,
   ws: Pick<Workspace, "noteApplied" | "branch"> & Parameters<typeof editedAt>[0],
-  ask: ({ from: MadeFrom; name: string; at: ConstructPlace[] } | { name: string; set: { from: MadeFrom | AdoptedFrom; name: string; at: ConstructPlace; wrecked?: string; gm_only?: boolean }[] }) & { since_present_s: number; wrecked?: string; taken?: ReadonlySet<string>; /** The set stands at one place: the first thing's marks it, the rest join it. */ one_place?: boolean; /** Left out: `PLACED_IS_KNOWN`. */ players_know?: boolean; /** Ground dug, filled or walled for it, in the order given: taken back by the same Undo. */ works?: Omit<GroundworkDraft, "id" | "at_s">[] },
+  ask: ({ from: MadeFrom; name: string; at: ConstructPlace[] } | { name: string; set: { from: MadeFrom | AdoptedFrom; name: string; at: ConstructPlace; wrecked?: string; gm_only?: boolean }[] }) & { since_present_s: number; wrecked?: string; taken?: ReadonlySet<string>; /** The set stands at one place: the first thing's marks it, the rest join it. */ one_place?: boolean; /** Left out: `PLACED_IS_KNOWN`. */ players_know?: boolean; /** Ground dug, filled or walled for it, in the order given: taken back by the same Undo. */ works?: Omit<GroundworkDraft, "id" | "at_s">[]; /** Known to whoever knows of this thing, whatever `players_know` says. */ known_with?: string; /** Part of the change just made, taken back with it. */ joined?: boolean },
 ): Promise<{ ok: true; made: string[]; places: string[] } | { ok: false; message: string; made: string[] }> {
   if (ws.branch) return { ok: false, message: "a what-if takes value edits only: keep it or throw it away first", made: [] };
   if (!session.createFrom) return { ok: false, message: "ships and stations are made on the game master's machine", made: [] };
@@ -297,7 +297,7 @@ export async function putConstructs(
   const made_at_s = yearsToSeconds(editedAt(ws));
   const note = () => {
     const roots = [...made, ...places];
-    if (roots.length || worked.length) ws.noteApplied({ address: roots[0] ?? worked[0]!.world, field: PRESENCE, before: { value: null, display: "not here" }, after: { value: [...roots, ...worked] as unknown as Json, display: made.length > 1 ? `${made.length} of ${ask.name}` : ask.name }, event_id });
+    if (roots.length || worked.length) ws.noteApplied({ address: roots[0] ?? worked[0]!.world, field: PRESENCE, before: { value: null, display: "not here" }, after: { value: [...roots, ...worked] as unknown as Json, display: made.length > 1 ? `${made.length} of ${ask.name}` : ask.name }, event_id, ...(ask.joined ? { joined: true as const } : {}) });
   };
   // What was put before a step failed stays, and one Undo still takes it back.
   const stop = (message: string) => (note(), { ok: false as const, message, made });
@@ -336,7 +336,7 @@ export async function putConstructs(
       }
     }
     // One marked as the game master's own is told by its own press; the rest of a set at one place, by the first's.
-    const known = gm_only ? "gm_only" : !secret ? undefined : ask.one_place && made[0] ? made[0] : "gm_only";
+    const known = gm_only ? "gm_only" : ask.known_with ? ask.known_with : !secret ? undefined : ask.one_place && made[0] ? made[0] : "gm_only";
     const c = "adopt" in from ? ((await session.adoptDressing?.(from.adopt, name, made_at_s, known)) ?? { ok: false as const, message: "ports and bases are made on the game master's machine" }) : await session.createFrom({ ...from, under: constructUnder(here), name, ...(known ? { known } : {}), at_s: made_at_s });
     if (!c.ok) return stop(c.message);
     if ("adopt" in from) {

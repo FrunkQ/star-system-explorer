@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.mothership-ships",
- "version": "0.1.2",
+ "version": "0.1.3",
  "kind": [
   "universe"
  ],
@@ -7407,6 +7407,19 @@
      "vehicle": {
       "moves": "rolls"
      }
+    }
+   ],
+   "base_vehicles": [
+    {
+     "id": "fan.mothership-ships.comoco-sawtooth",
+     "jobs": [
+      "guard"
+     ],
+     "look": "any",
+     "size_m": [
+      8.0,
+      3.6
+     ]
     }
    ]
   }

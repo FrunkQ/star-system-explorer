@@ -287,6 +287,8 @@ export interface LandingBuilt {
   /** Which way it is turned, degrees clockwise from north, and how much of a wreck is in the ground (0 to 1). */
   faces_deg?: number;
   buried?: number;
+  /** A vehicle: how far it has been driven, m. */
+  driven_m?: number;
   /** Only the game master knows of it: never sent to a seat. */
   gm_only?: boolean;
   model: BuiltFrom;

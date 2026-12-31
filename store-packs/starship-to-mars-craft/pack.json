@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.starship-to-mars-craft",
- "version": "0.1.1",
+ "version": "0.1.2",
  "kind": [
   "universe"
  ],
@@ -10671,6 +10671,27 @@
        ]
       }
      }
+    }
+   ],
+   "base_vehicles": [
+    {
+     "id": "fan.starship-to-mars-craft.mole",
+     "jobs": [
+      "soil"
+     ],
+     "look": "any",
+     "needs": [
+      "cold",
+      "dry",
+      "thin"
+     ],
+     "suits": [
+      "thin"
+     ],
+     "size_m": [
+      9.2,
+      3.8
+     ]
     }
    ]
   }

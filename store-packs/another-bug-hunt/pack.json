@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.another-bug-hunt",
- "version": "0.2.3",
+ "version": "0.2.4",
  "kind": [
   "universe"
  ],
@@ -29663,11 +29663,11 @@
         "why": "ours: hydrogen and oxygen through fuel cells, or its own heat source"
        },
        "volume_m3": {
-        "v": 19.0,
+        "v": 37.629384,
         "unit": "m3",
         "src": "pack-choice",
         "mark": "authored",
-        "why": "ours: the room inside, less a fifth for walls and works"
+        "why": "worked out from its outlines"
        }
       },
       "points": [
@@ -29902,50 +29902,6 @@
             [0.53684, 0.52211],
             [0.45095, 0.52632],
             [-0.45095, 0.52632]
-           ]
-          }
-         ]
-        },
-        {
-         "stations": [
-          {
-           "at": 0.5,
-           "corners": [
-            [0.57895, 0.71053],
-            [0.61842, 0.71053],
-            [0.61842, 0.97368],
-            [0.57895, 0.97368]
-           ]
-          },
-          {
-           "at": 0.59302,
-           "corners": [
-            [0.57895, 0.71053],
-            [0.61842, 0.71053],
-            [0.61842, 0.97368],
-            [0.57895, 0.97368]
-           ]
-          }
-         ]
-        },
-        {
-         "stations": [
-          {
-           "at": 0.5,
-           "corners": [
-            [-0.57895, 0.97368],
-            [-0.61842, 0.97368],
-            [-0.61842, 0.71053],
-            [-0.57895, 0.71053]
-           ]
-          },
-          {
-           "at": 0.59302,
-           "corners": [
-            [-0.57895, 0.97368],
-            [-0.61842, 0.97368],
-            [-0.61842, 0.71053],
-            [-0.57895, 0.71053]
            ]
           }
          ]
@@ -31558,6 +31514,22 @@
        ]
       }
      }
+    }
+   ],
+   "base_vehicles": [
+    {
+     "id": "fan.another-bug-hunt.capybara",
+     "jobs": [
+      "survey"
+     ],
+     "look": "any",
+     "needs": [
+      "wet"
+     ],
+     "suits": [
+      "wet"
+     ],
+     "size_m": [8.6, 3.3]
     }
    ],
    "groups": [

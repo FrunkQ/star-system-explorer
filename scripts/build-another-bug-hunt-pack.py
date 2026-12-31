@@ -25,7 +25,7 @@ OUT = ROOT / "store-packs" / "another-bug-hunt" / "pack.json"
 # Taken in the app (BH1 log): each card is a view with its picture, so they are kept as they were taken.
 CARDS = OUT.parent / "postcards.json"
 NS = "fan.another-bug-hunt"
-VERSION = "0.2.3"
+VERSION = "0.2.4"
 
 G = 6.6743e-11
 EARTH_KG, EARTH_M = 5.9722e24, 6.371e6
@@ -535,6 +535,7 @@ def build():
             "systems": {"samsa": samsa()},
             "palette": {"parts": [*heron_parts(), *hulk_parts(), grown_drive(), *truck_parts]},
             "designs": [heron(), turbine_halls(), radio_tower(), hulk(), *truck_designs],
+            "base_vehicles": working_vehicles.parked(["capybara"], f"{NS}."),
             "groups": sites(),
             "postcard_sets": [json.loads(CARDS.read_text(encoding="utf-8"))],
         }},

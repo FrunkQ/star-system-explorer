@@ -26,7 +26,7 @@ import working_vehicles  # noqa: E402
 ROOT = HERE.parent.parent
 OUT = ROOT / "store-packs" / "starship-to-mars-craft"
 NS = "fan.starship-to-mars-craft"
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 # How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
 # intro and a how to use). Checked by tests/ui/store-packs.test.ts.
 INTRODUCTION = {
@@ -441,7 +441,7 @@ def build():
                               "The third Starship and its booster as they flew are in the Spaceflight history parts pack, which this one needs. Load it by itself to look inside and fly them, or with the Starship to Mars timeline to see them do it.",
                       "fictional": False, "note": "Written by scripts/starship-to-mars/build_craft.py. A figure marked cited is published; authored is our own guess."},
             "notice": {"text": NOTICE}, "credits": CREDITS, "files": {"builds": "builds/"}, "builds": {"assemblies": sorted(files)},
-            "palette": {"parts": [*parts(), *drill_parts]}, "designs": [*designs, *drill_designs],
+            "palette": {"parts": [*parts(), *drill_parts]}, "designs": [*designs, *drill_designs], "base_vehicles": working_vehicles.parked(["mole"], f"{NS}."),
         }},
     }
     return {"pack.json": made.dump(pack), **files}
