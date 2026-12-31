@@ -135,7 +135,7 @@
     if (!flown) return 0;
     const { parted_s, met_s, moments } = flown.tow.run;
     const over = parted_s ?? met_s;
-    return Math.min(moments.at(-1)!.t_s, over === null ? Infinity : 1.2 * over + 2);
+    return Math.min(moments.at(-1)!.after_s, over === null ? Infinity : 1.2 * over + 2);
   });
   /** Fast enough to be over in half a minute, by a round figure. */
   const fast = $derived([1, 2, 5, 10, 20, 50, 100].find((n) => ends_s / n <= 30) ?? 200);
@@ -162,12 +162,12 @@
   const frame = $derived.by(() => {
     if (!flown || !now) return null;
     const { ship: a, load: b, tow } = flown;
-    const w = 1.06 * (Math.max(...tow.run.moments.filter((m) => tow.run.parted_s === null || m.t_s <= tow.run.parted_s).map((m) => m.apart_m)) + (a.nose_m - a.back_m) + (b.nose_m - b.back_m));
+    const w = 1.06 * (Math.max(...tow.run.moments.filter((m) => tow.run.parted_s === null || m.after_s <= tow.run.parted_s).map((m) => m.apart_m)) + (a.nose_m - a.back_m) + (b.nose_m - b.back_m));
     const h = Math.max(w / 7, 2.6 * Math.max(a.half_m, b.half_m));
     const [p, q] = [now.line[0]![0] + a.nose_m - a.back_m, now.line.at(-1)![0] - (b.nose_m - b.back_m)];
     return { w, h, left: (p + q) / 2 - w / 2 };
   });
-  const pulls = $derived(flown ? flown.tow.run.moments.filter((m) => m.t_s <= ends_s).map((m) => `${(100 * m.t_s) / ends_s},${30 - (28 * Math.min(m.pull_n, flown!.tow.run.pull_most_n)) / flown!.tow.run.pull_most_n}`).join(" ") : "");
+  const pulls = $derived(flown ? flown.tow.run.moments.filter((m) => m.after_s <= ends_s).map((m) => `${(100 * m.after_s) / ends_s},${30 - (28 * Math.min(m.pull_n, flown!.tow.run.pull_most_n)) / flown!.tow.run.pull_most_n}`).join(" ") : "");
   const time = (s: number) => (s < 90 ? `${sayNumber(s, 2)} s` : s >= 5400 ? `${sayNumber(s / 3600, 2)} h` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`);
   const force = (n: number) => (n < 1 ? "no pull" : n >= 1e6 ? `${sayNumber(n / 1e6, 3)} MN` : `${sayNumber(n / 1000, 3)} kN`);
   const words = $derived.by(() => {
@@ -182,7 +182,7 @@
     if (r.met_s !== null) out.push(`The engines stop at ${time(flown.burn_s)} and the line goes slack. ${flown.name} keeps coming, and hits ${she} at ${sayNumber(r.met_m_s!, 2)} m/s, ${time(r.met_s)} from the start.`);
     else {
       const end = r.moments.at(-1)!;
-      const comes = end.closing_m_s > 0.005 ? `${flown.name} keeps coming at ${sayNumber(end.closing_m_s, 2)} m/s, and would reach ${she} ${time(end.t_s + end.apart_m / end.closing_m_s)} from the start` : "They stay apart for as long as this was followed";
+      const comes = end.closing_m_s > 0.005 ? `${flown.name} keeps coming at ${sayNumber(end.closing_m_s, 2)} m/s, and would reach ${she} ${time(end.after_s + end.apart_m / end.closing_m_s)} from the start` : "They stay apart for as long as this was followed";
       out.push(`The engines stop at ${time(flown.burn_s)}${r.loose_s === null ? "" : " and the line goes slack"}. ${comes}.`);
     }
     return out;

@@ -18,7 +18,7 @@ export interface TowLineAsk {
   run_s: number;
 }
 export interface TowMoment {
-  t_s: number;
+  after_s: number;
   ship_m_s: number;
   load_m_s: number;
   /** Between the line's two ends. */
@@ -63,8 +63,8 @@ export async function towThickEnough<R extends { ok: boolean; tow?: LineTows }>(
 export function towAt(t: LineTows, t_s: number): { i: number; k: number } {
   const m = t.run.moments;
   let i = Math.min(m.length - 1, Math.max(0, Math.floor(t_s / t.every_s)));
-  while (i > 0 && m[i]!.t_s > t_s) i--;
-  while (i + 1 < m.length && m[i + 1]!.t_s <= t_s) i++;
+  while (i > 0 && m[i]!.after_s > t_s) i--;
+  while (i + 1 < m.length && m[i + 1]!.after_s <= t_s) i++;
   const next = m[i + 1];
-  return { i, k: next ? Math.max(0, Math.min(1, (t_s - m[i]!.t_s) / (next.t_s - m[i]!.t_s))) : 0 };
+  return { i, k: next ? Math.max(0, Math.min(1, (t_s - m[i]!.after_s) / (next.after_s - m[i]!.after_s))) : 0 };
 }

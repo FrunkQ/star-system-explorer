@@ -37,7 +37,7 @@ fn nothing_is_lost_between_them_and_the_steady_pull_is_the_loads_share() {
     let q = r.moments.last().unwrap();
     let p = TUG * q.ship_m_s + HULK * q.load_m_s;
     // What the line itself carries is a quarter of a per cent of this.
-    assert!((p / (PUSH * q.t_s) - 1.0).abs() < 0.005, "{p}");
+    assert!((p / (PUSH * q.after_s) - 1.0).abs() < 0.005, "{p}");
     // Its bounce has died down to a wobble about the steady pull.
     let late: Vec<f64> = r
         .moments

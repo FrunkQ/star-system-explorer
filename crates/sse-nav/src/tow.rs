@@ -35,7 +35,7 @@ pub struct Tow {
 /// One moment.
 #[derive(Clone, Copy, PartialEq, Debug, Serialize)]
 pub struct TowMoment {
-    pub t_s: f64,
+    pub after_s: f64,
     /// How fast each goes along x, and how far apart they are, end to end of the line.
     pub ship_m_s: f64,
     pub load_m_s: f64,
@@ -175,7 +175,7 @@ pub fn towed(s: &HangSettings, ship_kg: f64, l: &Line, f: &Tow, for_s: f64, ever
             let (felt_g, load_felt_g) = (feels(0, 0), feels(n, 1));
             (had, given) = ([v[0], v[n]], [0.0; 2]);
             out.moments.push(TowMoment {
-                t_s: t,
+                after_s: t,
                 ship_m_s: v[0][0],
                 load_m_s: v[n][0],
                 apart_m: far,

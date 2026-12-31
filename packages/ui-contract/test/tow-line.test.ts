@@ -7,7 +7,7 @@ const CABLE = { density_kg_m3: 1500, strength_j_kg: 2e6 };
 const tow = (radius_m: number, thrust_n: number): LineTows => {
   const parts_at_n = CABLE.density_kg_m3 * CABLE.strength_j_kg * Math.PI * radius_m ** 2;
   const pull = thrust_n + 4e8 * radius_m;
-  const at = (t_s: number) => ({ t_s, ship_m_s: 0, load_m_s: 0, apart_m: 0, closing_m_s: 0, pull_n: 0, load_pull_n: 0, felt_g: 0, load_felt_g: 0 });
+  const at = (t_s: number) => ({ after_s: t_s, ship_m_s: 0, load_m_s: 0, apart_m: 0, closing_m_s: 0, pull_n: 0, load_pull_n: 0, felt_g: 0, load_felt_g: 0 });
   const craft = { mass_t: 1, felt_most_g: 0, g_limit: null };
   return { ship: craft, load: craft, thrust_n, every_s: 0.5, run: { moments: [0, 0.5, 1].map(at), shapes: [], parts_at_n, pull_most_n: Math.min(pull, parts_at_n), most_after_s: 0, steady_n: 0, parted_s: pull > parts_at_n ? 1 : null, loose_s: null, met_s: null, met_m_s: null } };
 };
