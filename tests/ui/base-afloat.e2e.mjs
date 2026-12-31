@@ -129,6 +129,7 @@ try {
   await tow.locator("[data-tow-go]").click();
   await tow.locator("[data-tow-said]", { hasText: "for Blip-A" }).waitFor({ timeout: 60000 }).catch(async () => assert.fail(await tow.innerText()));
   assert.match(await tow.innerText(), /Blip-A comes on and runs into her/);
+  await tow.locator("[data-tow-said]").last().scrollIntoViewIfNeeded();
   await shot(gm, "4c-tow-a-ship");
   await gm.locator('[data-craft-state] [data-to-state="sampling"]').click({ timeout: 60000 });
   const hold = gm.locator("[data-hold]");
