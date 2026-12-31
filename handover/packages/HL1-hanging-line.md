@@ -1,0 +1,46 @@
+# HL1: a line let down into a world's air
+
+Thread "Build Hail Mary's Taumoeba sampling chain", 31 Dec 2026. Follows BM4 (craft afloat) and the ship states of YD19.
+
+Alex, 31 Dec: "Still planning on doing the Project Hail Mary Talmiba gathering chain."; "A bit of a battering like the movie.";
+"By this point, Rocky is living with Ryan and nowhere near rockys ship left in stellar orbit after their meeting."
+
+The battering is read as: she shakes from real causes, never by a camera trick. The gusts, the wake and the line's tug are
+worked out, and the picture, the readings and the hull's sounds all follow from the same run.
+
+## Built
+
+- Two blocks: `sse.flight.line_in_air` (the push of moving air on a length of line, across it and along it) and
+  `sse.flight.line_swing`.
+- `crates/sse-nav/src/hang.rs`: how a line hangs behind a ship held up on her engines at a lean (`steady`), then how gusts,
+  her wake and the line shake her and it, moment by moment (`shaken`).
+- The op `hang_line`: any craft, any world with air, any line. The flight log's `aloft` keeps what she is `held` by.
+- A form on the card of any craft whose state lets a kilometre or more down (`HoldRow.svelte`), and a view from three
+  places: beside her, on her hull, at the line's end (`held-view.ts`, `HeldPanel.svelte`). A postcard keeps the place, the
+  hour and the second (`aloft` on the card).
+- A coloured layer that states its level hangs at it when seen from inside the air.
+- Craft, and sets of craft, can be put in orbit round a star as they can round a world, gone to there, and sent on a card.
+- Hail Mary pack 0.2.7: the state "Sampler let down on its chain", its card, and the seven cards of the two ships moved from
+  Adrian to orbit round Tau Ceti.
+
+## Figures, as the form starts
+
+Held at 0.0078 bar with the sampler at 0.03 bar, 4.7 km below her; 399 m/s at a lean of 30 degrees; 200 kN on the chain, 0.16%
+of what parts it; 1.37 g felt, jolts up to 0.17 g; the hull at 46% of its limit, give or take 2.3%; gusts of 11 m/s.
+
+## Traps
+
+- Follow the line as too few lengths and its free end grows a swing of its own in still air: at 40 and 80 it does, at 160 and
+  320 it does not (`pieces`). A test holds it still.
+- With gusts the last few hundred metres really do whip: waves run down the line and grow as the pull in it falls away. Runs
+  at 40, 80, 160 and 320 lengths agree on the last half kilometre and up. A heavier thing on the end calms it.
+- A stretch is damped by the line's stuff, not by a share for each joint, or the answer depends on how many joints there are.
+- An angle on an orbit round a star is kept to a millionth of a millionth of a degree; a millionth is kilometres there.
+- A craft clear of every world is told as with "star", or with the system when it was put there by hand.
+- The colour of Adrian's air is patchy and drawn afresh in each universe, so the sampling card opened in another campaign may
+  stand over ochre air where its stamp shows red.
+
+## Owed
+
+- A look in True on the PC, and the hull's sounds heard in a browser: the count was checked, not the ear.
+- What her engines do to the air (`HL1-drive-on-the-air`), and the living part (ND9).
