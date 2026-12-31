@@ -52,8 +52,8 @@
       max-width: 120px;
     }
   }
-  /* A phone's bar has no room: the Switchboard is on the rail. */
-  @media (max-width: 760px) {
+  /* A phone's bar, or a narrow window's, has no room: the Switchboard is on the rail. */
+  @media (max-width: 920px) {
     .chip.bar {
       display: none;
     }

@@ -4207,6 +4207,12 @@
     font-family: var(--sse-font-body);
     font-size: 13px;
   }
+  /* A narrower desk: the lens gives its room to the place line. */
+  @media (max-width: 1279px) {
+    .lens select {
+      max-width: 104px;
+    }
+  }
   .fill {
     position: absolute;
     inset: 0;
