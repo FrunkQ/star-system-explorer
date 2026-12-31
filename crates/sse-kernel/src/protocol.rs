@@ -6955,6 +6955,57 @@ pub enum Request {
         edge = "reads the campaign's own tag declarations from the record"
     )]
     CampaignTags,
+    /// TG10: every tag on every thing at or under `scope` (all of the
+    /// universe without one), as the last word on it: what put it there (a
+    /// pack's rule with the facts it read, or the GM), what the GM holds off,
+    /// who knows it, and every tag the stack or the campaign declares, with
+    /// its label, group and colour. GM only.
+    #[op(
+        light,
+        reads,
+        needs = "gm",
+        answers = "tags_read",
+        edge = "linear in things x tag rules within the scope"
+    )]
+    TagsIn {
+        #[serde(default)]
+        #[ts(optional)]
+        scope: Option<String>,
+    },
+    /// TG10: name, describe, colour or group one of the campaign's own tags;
+    /// what is left out stays as it is. `group` is a group's id, and with
+    /// `group_label` a new one is made (an empty id takes the tag out of its
+    /// group). `gone` takes the tag off the list of tags on offer: a thing
+    /// still carrying it keeps it. A pack's own tag is the pack's to change.
+    #[op(
+        trivial,
+        writes,
+        door = "shared",
+        touches = "record",
+        answers = "tag_edited",
+        edge = "one or two record events"
+    )]
+    EditTag {
+        id: String,
+        #[serde(default)]
+        #[ts(optional)]
+        label: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        about: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        colour: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        group: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        group_label: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        gone: Option<bool>,
+    },
     /// The master data sheet (MP1, `provides.reference`): with `table` and
     /// `id`, one row with its sources, the packs that set it and its
     /// worked-out values; with `id` alone, the first table holding it; with
@@ -9438,6 +9489,20 @@ pub enum Response {
     CampaignTagsListed {
         #[ts(type = "unknown")]
         pack: serde_json::Value,
+    },
+    /// `tags_in`: `{things: {address: {on: [{tag, by: "gm" | "rule", rule?,
+    /// why?: [{field, value}], tier, set_tier?: true}], held?: [tag],
+    /// name?}}, tags: [{id, label, about?, why?, group?, colour?, pack, gone?}],
+    /// groups: [{id, label, about?, colour?, pack}], tiers: [lowest..GM only]}`.
+    TagsRead {
+        #[ts(type = "unknown")]
+        tags: serde_json::Value,
+    },
+    /// `edit_tag`: the tag as it now stands.
+    TagEdited {
+        #[ts(type = "unknown")]
+        tag: serde_json::Value,
+        state_hash: String,
     },
     /// `dressing`: candidates `[{id, world, rule, pack, template, label,
     /// where, explain, why: [{field, value}], tags?, faction?}]` and orphans

@@ -1,0 +1,30 @@
+{
+  "schema": "sse.screen/1",
+  "id": "sse.workspace.gm.tags",
+  "label": "Your tags",
+  "audience": "gm",
+  "layout": "chart-room",
+  "theme": "chart-room",
+  "symbology": "sse.symbology.diagrammatic",
+  "vocab": "physics",
+  "players": {"seat": "gm", "why": "The list of tags is the GM's own; players see a tag on a world's card once it is known to them.", "instead": "sse.workspace.gm"},
+  "items": [
+    {
+      "view": "sse.view.your-tags",
+      "area": "chart"
+    },
+    {
+      "view": "sse.view.time-ruler",
+      "area": "ruler"
+    }
+  ],
+  "rail": [
+    {
+      "scale": "workshop",
+      "group": "workshop",
+      "label": "Your tags",
+      "order": 4,
+      "hint": "Name, colour, group and share the tags you put on things"
+    }
+  ]
+}

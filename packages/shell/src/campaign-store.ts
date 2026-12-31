@@ -143,8 +143,8 @@ export async function download(save: CampaignSave, name: string, notes = false):
   offerBytes(await gzipText(JSON.stringify(file)), name);
 }
 
-export function offerBytes(bytes: Uint8Array, name: string): void {
-  const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/gzip" }));
+export function offerBytes(bytes: Uint8Array, name: string, type = "application/gzip"): void {
+  const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type }));
   const a = document.createElement("a");
   a.href = url;
   a.download = name;

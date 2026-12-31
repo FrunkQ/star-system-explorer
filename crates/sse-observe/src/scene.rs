@@ -302,6 +302,13 @@ fn subject(inp: &SceneInput, a: &Address, v: &DataView, audience: &str) -> Optio
             TagMode::Listed => v.tags.list.contains(t),
         };
         let tier = tag_tier(t);
+        // TG10: who knows this tag on this thing, said by the GM, is the
+        // answer: the view's own list of tags does not take it back.
+        let said = inp
+            .state
+            .get(a, &format!("{TAG_TIER_PREFIX}{t}"))
+            .is_some_and(|x| matches!(x, Value::Text(x) if d.ladder.rank(x).is_some()));
+        let listed = listed || said;
         if v.show_tiers.iter().any(|x| x == tier) {
             return (listed, false);
         }

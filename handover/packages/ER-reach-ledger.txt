@@ -58,6 +58,8 @@ untested branch_set
 untested branch_state_hash
 untested campaign_now
 untested campaign_tags
+quiet edit_tag # names, colours or groups one of the campaign's own tags; reads no physics
+quiet tags_in # reads the labels on things and the facts their rules look at, as set; reads no physics
 untested cancel_job
 untested classify_preview
 untested codes
@@ -131,7 +133,7 @@ untested run_formation
 untested scan_toggle
 untested sector_map
 untested send_intent
-untested set_authored
+quiet set_authored # writes one fact as the GM gives it; reads no physics
 untested set_campaign_now
 untested set_kept
 untested set_known

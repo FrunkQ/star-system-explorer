@@ -27,6 +27,8 @@ pub const RESERVED_KEPT_PREFIX: &str = "economy.";
 
 /// The record field prefix that holds the campaign's own declarations.
 pub const CAMPAIGN_FIELD: &str = "campaign.tag_decl.";
+/// The record field prefix that holds the campaign's own tag groups.
+pub const CAMPAIGN_GROUP: &str = "campaign.tag_group.";
 /// Record event kind of a campaign declaration.
 pub const CAMPAIGN_KIND: &str = "tag.declared";
 
@@ -77,6 +79,10 @@ pub struct TagDecl {
     pub label: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub about: Option<String>,
+    /// What its rule asks for, in words ("a solid world that turns once in
+    /// 30 days or more"): shown beside the facts the rule read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
     /// Its group; when absent, the part before the first dot if that is a
     /// declared group.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -89,6 +95,10 @@ pub struct TagDecl {
     pub tier: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub colour: Option<String>,
+    /// The campaign's own tag the GM took off the list (TG10): no longer on
+    /// offer, though a thing still carrying it keeps its label.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub gone: bool,
 }
 
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
