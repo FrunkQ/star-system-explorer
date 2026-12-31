@@ -33,3 +33,10 @@ and the shader it leaves gives the next one right), `stirred-folds.e2e` unchange
 ## Owed
 
 A look on a real card: the PC's Radeon 890M, then the RTX 4070, pressing planets while the clouds are built.
+
+## Online checks
+
+- `placed-secret.e2e` and `party.e2e` were red once each on faults already on main; their mends came in with PR 1522 and the
+  commit "The level in view keeps its name in a small window" (taken from PR 1529).
+- `base-afloat.e2e` was red once: no Afloat to press at Venus. Not reproduced in 7 runs (four at once on two cores), cause
+  unknown. The test now prints what stood there.
