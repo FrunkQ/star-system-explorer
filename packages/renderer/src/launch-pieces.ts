@@ -38,6 +38,10 @@ export const mastWidth = (w: number, share: number): number => w * Math.max(0.14
 /** How much of a mast's height is its lightning rod. */
 const ROD = 0.16;
 
+/** Half an arm's width over its rails, from half its length and its depth. */
+export const armHalf = (h: number, T: number): number => Math.min(1.5, 0.16 * h) + armRail(T);
+const armRail = (T: number): number => Math.max(0.07, 0.05 * T);
+
 export function launchPieces(roof: string, w: number, h: number, T: number, { can, box, pipe, taper }: Tools): void {
   /** A handrail round an oblong floor at height x: two rails and posts, left open where nothing needs one. */
   const rail = (y0: number, y1: number, z0: number, z1: number, x: number, post = 3) => {
@@ -175,8 +179,8 @@ export function launchPieces(roof: string, w: number, h: number, T: number, { ca
 
   if (roof === "launch-arm") {
     // A walkway in a frame from the tower's face (north) to the rocket's skin, with a cuff at its tip and its hoses hung under.
-    const half = Math.min(1.5, 0.16 * h);
-    const c = Math.max(0.07, 0.05 * T);
+    const c = armRail(T);
+    const half = armHalf(h, T) - c;
     box(-half, half, -0.94 * h, h - 0.02, 0.02, 0.12, "trim");
     for (const y of [-half, half]) {
       for (const x of [0.06, T - c]) box(y - c, y + c, -0.94 * h, h, x, x + 2 * c);
@@ -187,6 +191,9 @@ export function launchPieces(roof: string, w: number, h: number, T: number, { ca
         if (k < n) box(y - 0.5 * c, y + 0.5 * c, z - 0.5 * c, z + 0.5 * c, 0.1, T - 0.1, undefined, [0, -(1.94 * h) / n]);
       }
     }
+    // The pin it swings on, held to the tower's face top and bottom.
+    can(half + c, h - 0.15, -0.25, T + 0.25, 0.16, 0.16, "dark", 8);
+    for (const x of [-0.3, T + 0.1]) can(half + c, h - 0.15, x, x + 0.2, 0.3, 0.3, undefined, 8);
     box(-1.25 * half, 1.25 * half, -h, -0.9 * h, -0.12 * T, 1.12 * T, "light");
     for (const y of [-0.55, 0, 0.55]) pipe("z", -0.9 * h, h, y * half, -0.16, 0.13, y ? "dark" : "light");
     return;
