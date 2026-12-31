@@ -471,7 +471,7 @@
   /** An instrument as a record keeps it (its screen document's own id), and the screen for one: a record never keeps the shell's key. */
   const instrumentOf = (screenKey: string): string => SCREENS[screenKey]?.id ?? screenKey;
   const screenOf = (instrument: string): string | undefined => Object.keys(SCREENS).find((k) => SCREENS[k]!.id === instrument);
-  const whereabouts = (): Whereabouts => ({ scope: scene.system, now_yr: ws.now_yr, ...(ws.time ? { now_s: sincePresent(ws.time.view_s) } : {}), instrument: instrumentOf(instrumentNow()), scale: railScale, ...(place?.id ? { above: place.id } : {}), ...(place?.site && !place.site.arrive ? { site: place.site } : {}), ...(ws.view ? { view: ws.view } : {}), selected: ws.selection, pose: cameraNow(), route: routeNow() });
+  const whereabouts = (): Whereabouts => ({ scope: scene.system, now_yr: ws.now_yr, ...(ws.time ? { now_s: sincePresent(ws.time.view_s) } : {}), instrument: instrumentOf(instrumentNow()), scale: railScale, ...(place?.id ? { above: place.id } : {}), ...(place?.site && !place.site.arrive && !(instrumentNow() === "surface" && ws.airSeat) ? { site: place.site } : {}), ...(ws.view ? { view: ws.view } : {}), selected: ws.selection, pose: cameraNow(), route: routeNow(), ...(instrumentNow() === "surface" && ws.airSeat ? { aloft: ws.airSeat() } : {}) });
   /**
    * The route the view in front shows (travelogues TL2): the ship selected, over its track as the chart draws it; on
    * Voyages, the party's ship while it flies a committed flight. The shutter keeps it on the card by itself.
@@ -545,11 +545,13 @@
     }
     // A landing site (Voyages' "Land here"): the Land screen picks it up once it has read the world.
     if (to.site && world) ((ws.landing_site = { body: world, ...to.site, ...(fly ? { fly: true as const } : {}) }), (lastLanding = toldLanding = null));
+    // Watched from inside a world's air (HL1): the ground view goes down to the craft the camera is about.
+    if (to.aloft && to.pose && world) ws.airAsk = { id: to.pose.about, body: world, from: { seat: to.aloft, pose: to.pose } };
     if (typeof to.at_s === "number" && ws.time) ws.setClock!(lookAt(ws.time, fromPresent(to.at_s)));
     else if (typeof to.at_yr === "number") ws.setTime(to.at_yr);
     if (to.view) setView({ ...to.view, framed: (ws.view?.framed ?? 0) + 1 });
     // The camera, through the view's camera port (the view takes the aim when it can).
-    if (exact) ws.aim = to.pose ?? null;
+    if (exact) ws.aim = to.aloft ? null : (to.pose ?? null);
   }
   /** A place, as the record it writes: its screen (the shell's key, as a link writes it) becomes the instrument. */
   const placeRecord = (p: Place): ViewRecord => {

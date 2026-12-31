@@ -35,6 +35,7 @@ pub mod flightplan;
 pub mod forms;
 pub mod ftl;
 pub mod ground;
+pub mod hang;
 pub mod hazards;
 pub mod hop;
 pub mod insystem;
@@ -1039,6 +1040,8 @@ mod fleet_tests;
 mod flightlog_tests;
 #[cfg(test)]
 mod ftl_tests;
+#[cfg(test)]
+mod hang_tests;
 #[cfg(test)]
 mod hop_tests;
 #[cfg(test)]

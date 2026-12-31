@@ -5,5 +5,6 @@ export { default as ShipAtWorldView } from "./ShipAtWorldView.svelte";
 export { default as ShipBuilder } from "./ShipBuilder.svelte";
 export { default as StateRow } from "./StateRow.svelte";
 export { default as AttachRow } from "./AttachRow.svelte";
+export { default as HoldRow } from "./HoldRow.svelte";
 export { default as PartyButton } from "./PartyButton.svelte";
 export { default as DestroyRow } from "./DestroyRow.svelte";
