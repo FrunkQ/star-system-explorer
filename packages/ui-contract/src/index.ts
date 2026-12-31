@@ -171,7 +171,7 @@ export type { Table, TableAxis, TableChannel, TableSampling, Spacing } from "./t
 // What a star's own air leaves of its light, as a colour.
 export { chromaticity, lightLeftOf } from "./light.ts";
 export type { LightLeft } from "./light.ts";
-export { importedSystems, heldName, nameFact, sceneFromImport, reportSummary, leftOutLines, sceneFromFormation, worldWords, noWorldsWhy, companionWorlds, sceneFromResolved, listedTitle, cloudShape, cloudSubjects, v3BeltShape, R_EARTH_M, R_SUN_M } from "./make.ts";
+export { importedSystems, heldName, nameFact, sceneFromImport, reportSummary, leftOutLines, sceneFromFormation, worldWords, noWorldsWhy, companionWorlds, sceneFromResolved, isCampaignSystem, listedTitle, cloudShape, cloudSubjects, v3BeltShape, R_EARTH_M, R_SUN_M } from "./make.ts";
 export type { V3Imported, ImportReport, ImportDifference, ImportLeftOut, ImportedSystem, FormationRan, FormationRequest, FormationWorld, Adopted, SystemResolved, ListedSystem, LeftoverCloud } from "./make.ts";
 export { specFromScene, sceneAt, happensTo, standsFor, snapshotAt, snapshotAge, lightDisagrees, beltsMoved, deathOf, shedAsks, shedShell, LEAVING_SEEN_TO, fateEvents, subjectNames, fmtAge, fmtAgeAmong, starWords, BLACK_HOLE, KIND_WORDS, PHASE_WORDS, Z_SUN } from "./fate.ts";
 export type { SystemSpec, LookedAhead, FateEvent, FateSnapshot } from "./fate.ts";
@@ -250,7 +250,7 @@ export { copyClip, readClip, placeClip, clipWords, missingPacks, subtree, CLIP_V
 export type { Clip, ClipNode, ClipEvent, ClipSource, ClipRead, Copied, PlacedBody } from "./clip.ts";
 export { pickLine, shownLines, opensKey, checkStartLines, startSteps } from "./start.ts";
 export type { StartLine, StartLinesDoc, StartOpens, StartStep } from "./start.ts";
-export { enterSol, packSystems, readSol, unverifiedRows, SOL_TITLE, type SheetEntered, type SolSheet } from "./sol.ts";
+export { enterSol, packSystemAddress, packSystems, packSystemsOffered, readSol, unverifiedRows, SOL_TITLE, type OfferedSystem, type SheetEntered, type SolSheet } from "./sol.ts";
 // The performance readout and its reports (PF1).
 export * from "./perf.ts";
 // The master data sheet's constants (MP22): one door to a constant's value for every package.
@@ -280,7 +280,7 @@ export { BRAND_LOGO_MAX, BRAND_MOTTO_MAX, BRAND_NAME_MAX, DEFAULT_JOIN, LIVE_OVE
 export type { JoinWords, SeatBrand } from "./brand.ts";
 export { FUEL_FIELDS, KG_PER_T, MANIFEST_WORDS, fuelGauges, fuelNow, tonnesWords, shipRecordOf, aboardLog, type FuelTank, type FuelGauge, type FuelShip, ABOARD, PERSON, CARGO, STATES, STATE_WORDS, STORES, entryFrom, aboard, crewAboard, living, ageNow, lifeSupportFrom, storeOf, massKg, lifeSupport, entryId, startingValues, seenAboard } from "./manifest.ts";
 export type { AboardEntry, AboardState, HeadingDays, LifeSupport, LifeSupportPack, LifeSupportRate, Store, StoreDays, SeenEntry } from "./manifest.ts";
-export { LANDMARKS, LANDMARK_WORDS, LANDMARK_MEANS, HOLD_MS, knownAt, tableLandmarks, tableOf, fieldLandmark, hasException, lineChange, pressedLandmark, knownOverall, knownChangedWords, eyesShow, secrecyRelevant, holdReveal } from "./known.ts";
+export { drawnInside, LANDMARKS, LANDMARK_WORDS, LANDMARK_MEANS, HOLD_MS, knownAt, tableLandmarks, tableOf, fieldLandmark, hasException, lineChange, pressedLandmark, knownOverall, knownChangedWords, eyesShow, secrecyRelevant, holdReveal } from "./known.ts";
 export type { Landmark as KnownLandmark, KnownTo, KnownAudience, KnownException, KnownScope, KnownChange, Held } from "./known.ts";
 export { difficultyLadderOf, chanceToMeet, stepTarget, gameDifficulty } from "./difficulty.ts";
 export type { DifficultyLadder, DifficultyStep, GameDifficulty } from "./difficulty.ts";
@@ -372,8 +372,8 @@ export type { AloftAir, BaseDesignRules, BaseLift, BaseAerial, BaseLink, BasePur
 export { designOfSet, keptSet, type KeptSet, type SetThing } from "./base-set.ts";
 export { baseOrders, findSite, readBaseSpot, sitesFor, type BaseOrderRow, type BaseSite, type BaseSpot } from "./base-site.ts";
 export { editedAt } from "./edit.ts";
-export type { BuiltForm, FormAsk, FormHere, FormKind, FormPart, WarmedTo, FormDock, FormReach, FormRuns } from "./built-forms.ts";
-export { ofFilm } from "./built-forms.ts";
+export type { BuiltForm, BuiltGround, StarAfar, FormAsk, FormHere, FormKind, FormPart, WarmedTo, FormDock, FormReach, FormRuns } from "./built-forms.ts";
+export { ofFilm, sayLook, SEEN_FROM_AFAR } from "./built-forms.ts";
 export type { StationFrame, StationStrengthMark, StationSums, StationSumsAsk } from "./station-sums.ts";
 // FR1: the fact table (each stored name's SI unit, shape and stability), for words and units on screen.
 export { factRow, FACTS, FACT_FAMILIES } from "../../contracts/src/generated/facts.ts";

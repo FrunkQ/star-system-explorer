@@ -301,11 +301,16 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     const inside = uDay.div(Math.PI).mul(mix(uBelow.mul(9 / 7), vec3(1, 1, 1).mul(float(1).sub(uSoaks)), risen)).mul(d.z.mul(0.25).add(0.8)).add(lit);
     return { hides, light: mix(below.add(uHot.mul(float(1).sub(uSoaks)).mul(mix(float(0.75), float(0.35), smoothstep(float(0.02), float(0.2), abs(d.z)).mul(thick)))).add(lit).mul(air).add(uDay.mul(glow)), topped, risen).mul(among.oneMinus()).add(inside.mul(among)), clear, on };
   };
-  const through = (c: N, d: N, dist: N): N => {
-    const deck = deckOn(d, dist);
-    const murk = float(1).sub(exp(uRain.negate().mul(between(d.z, dist, bottom(), uBase).len)));
+  const through = (light: N, d: N, dist: N): N => {
+    // Kept before the choice under it: three.js writes whatever a `select` is first to ask for into both of its branches,
+    // and `light` is a surface's whole colour. Every True shader on the ground had its colour written out twice, and
+    // WebGL2 took 32 s to build the land's (RTX 4070, 30 Dec 2026).
+    const c: N = light.toVar();
+    const { light: own, hides, on } = deckOn(d, dist);
+    const deck = { light: own.toVar(), hides: hides.toVar(), on: on.toVar() };
+    const murk: N = float(1).sub(exp(uRain.negate().mul(between(d.z, dist, bottom(), uBase).len))).toVar();
     // The drops are below the deck: nearer than it to an eye on the ground, beyond it to one above.
-    const glow = uMurk.add(flashOn(d.mul(min(dist, float(2e3)))).div(2 * Math.PI));
+    const glow: N = uMurk.add(flashOn(d.mul(min(dist, float(2e3)))).div(2 * Math.PI)).toVar();
     const low = mix(mix(c, deck.light, deck.hides), glow, murk);
     const high = mix(mix(c, glow, murk), deck.light, deck.hides).add(c.mul(deck.on));
     return select(uEyeZ.lessThan(uBase), low, high);

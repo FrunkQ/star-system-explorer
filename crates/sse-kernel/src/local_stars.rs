@@ -183,6 +183,7 @@ pub(crate) fn local_stars(
         if d > ask.radius_pc && !is_centre {
             continue;
         }
+        let seen = st.from_afar(s, &at.state);
         let v = local(&ax, sub(s.orbit.velocity(t), obs_v)).map(|x| x * k);
         rows.push((
             d,
@@ -202,8 +203,8 @@ pub(crate) fn local_stars(
                 "birth_gyr": s.birth_gyr,
                 "feh": s.feh,
                 "phase": at.state.phase,
-                "teff_k": at.state.teff_k,
-                "luminosity_lsun": at.state.luminosity_lsun,
+                "teff_k": seen.teff_k,
+                "luminosity_lsun": seen.luminosity_lsun,
             }),
         ));
     }

@@ -708,6 +708,485 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.built.floor_warmth",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mean_light",
+     "letter": "S"
+    },
+    {
+     "port": "sends_back",
+     "letter": "A"
+    },
+    {
+     "port": "from_below",
+     "letter": "U"
+    },
+    {
+     "port": "from_sky",
+     "letter": "F"
+    },
+    {
+     "port": "air_holds",
+     "letter": "e"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    }
+   ],
+   "constants": {
+    "s": "constants/sigma_SB"
+   },
+   "references": [
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. chapter 3: one-layer greenhouse, energy balance of a surface under a partly opaque layer. https://doi.org/10.1017/CBO9780511780783"
+   ],
+   "shown": "σ T⁴ = (S (1 − A) + U) / (1 − e/2) + F",
+   "equation": {
+    "name": "How warm designed ground is under its own air",
+    "formula": "a = min(max(A, 0), 1)\nb = min(max(e, 0), 1)\nT = (((max(S, 0) * (1 - a) + max(U, 0)) / (1 - b / 2) + max(F, 0)) / s)^(1/4)",
+    "inputs": {
+     "S": {
+      "kind": "built.mean_light",
+      "unit": "W m-2",
+      "name": "light on the ground, night and day together"
+     },
+     "A": {
+      "kind": "planet.bond_albedo",
+      "unit": "1",
+      "name": "share of the light sent back"
+     },
+     "U": {
+      "kind": "built.heat_below",
+      "unit": "W m-2",
+      "name": "heat that comes up through the ground"
+     },
+     "F": {
+      "kind": "built.heat_sky",
+      "unit": "W m-2",
+      "name": "heat the rest of the structure shines down on it"
+     },
+     "e": {
+      "kind": "built.air_holds",
+      "unit": "1",
+      "name": "share of the ground's own heat its air takes up"
+     },
+     "s": {
+      "kind": "constant.sigma_SB",
+      "unit": "W m-2 K-4",
+      "name": "Stefan-Boltzmann constant"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "built.temperature",
+      "unit": "K",
+      "name": "temperature of the ground"
+     }
+    },
+    "source": {
+     "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+     "doi": "10.1017/CBO9780511780783",
+     "where": "chapter 3: a surface under one layer of air that lets the light in and takes up a share of the heat going out"
+    },
+    "explain": {
+     "curious": "A ring's floor faces its star squarely and lets its heat go the same way, so it needs less light than a planet does. Inside a closed shell the ground is also warmed by the glow of all the rest of the shell, so the shell has to be much bigger before anyone could live there.",
+     "science": "One layer of air, clear to the light and taking up a share e of the heat, both from the ground and from above. The ground gains S(1 - A) + U + (1 - e)F + e s Ta^4 and loses s T^4; the layer gains e(F + s T^4) and loses 2 e s Ta^4. Removing Ta gives the line above. Heat moved sideways, and heat lost by evaporation, are left out."
+    },
+    "examples": [
+     {
+      "S": 378.0,
+      "A": 0.3,
+      "U": 0.0,
+      "F": 0.0,
+      "e": 0.78,
+      "T": 295.74136092543,
+      "tolerance": 1e-09
+     },
+     {
+      "S": 340.0,
+      "A": 0.3,
+      "U": 0.0,
+      "F": 339.0,
+      "e": 0.78,
+      "T": 336.74670951548507,
+      "tolerance": 1e-09
+     },
+     {
+      "S": 250.0,
+      "A": 0.3,
+      "U": 20.0,
+      "F": 0.0,
+      "e": 0.0,
+      "T": 242.16184605360868,
+      "tolerance": 1e-09
+     },
+     {
+      "S": 0.0,
+      "A": 0.3,
+      "U": 0.0,
+      "F": 0.0,
+      "e": 0.5,
+      "T": 0.0,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.built.side_reach",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "distance",
+     "letter": "R"
+    },
+    {
+     "port": "outward",
+     "letter": "a"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "height",
+     "letter": "h"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "half_width",
+     "letter": "y"
+    }
+   ],
+   "references": [
+    "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapters 4 and 8: uniform circular motion and potential energy. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+   ],
+   "shown": "y = R asin √(2 g h / (a R))",
+   "equation": {
+    "name": "How far up its sides a spun sphere's air reaches",
+    "formula": "q = if R <= 0 or a <= 0 then 0 else min(sqrt(2 * max(h, 0) * max(g, 0) / (a * R)), 1)\ny = max(R, 0) * asin(q)",
+    "inputs": {
+     "R": {
+      "kind": "built.distance",
+      "unit": "m",
+      "name": "the sphere's radius"
+     },
+     "a": {
+      "kind": "built.outward",
+      "unit": "m s-2",
+      "name": "outward push of its spin at its equator"
+     },
+     "g": {
+      "kind": "station.gravity",
+      "unit": "m s-2",
+      "name": "weight on its floor there"
+     },
+     "h": {
+      "kind": "built.air_height",
+      "unit": "m",
+      "name": "height of air to climb through"
+     }
+    },
+    "outputs": {
+     "y": {
+      "kind": "built.half_width",
+      "unit": "m",
+      "name": "distance along its side, from the equator, to that height"
+     }
+    },
+    "source": {
+     "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapters 4 and 8",
+     "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+     "where": "chapters 4 and 8: potential energy in a turning frame"
+    },
+    "explain": {
+     "curious": "Spin a sphere and everything runs down to its equator: air, water and people. The sides are so nearly level at first that the air spreads tens of thousands of kilometres up each one, which is still a thread on a sphere that size.",
+     "science": "In the turning frame the potential on the sphere falls by a R sin^2(x) / 2 from the equator to latitude x, a being the outward push at the equator. The star's pull is the same all over the sphere and does no work along it. Set equal to g h, the work of climbing a height h over the equator."
+    },
+    "examples": [
+     {
+      "R": 150000000000.0,
+      "a": 9.51,
+      "g": 9.5,
+      "h": 8400.0,
+      "y": 50173202.52496308,
+      "tolerance": 1e-09
+     },
+     {
+      "R": 299000000000.0,
+      "a": 12.01,
+      "g": 12.0,
+      "h": 5800.0,
+      "y": 58868600.44243404,
+      "tolerance": 1e-09
+     },
+     {
+      "R": 1000000.0,
+      "a": 9.8,
+      "g": 9.8,
+      "h": 1000000000.0,
+      "y": 1570796.3267948965,
+      "tolerance": 1e-09
+     },
+     {
+      "R": 150000000000.0,
+      "a": 0.0,
+      "g": 0.0,
+      "h": 8000.0,
+      "y": 0.0,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.built.air_at_height",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "wet_share",
+     "letter": "k"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "height",
+     "letter": "h"
+    },
+    {
+     "port": "air_heat",
+     "letter": "c"
+    },
+    {
+     "port": "scale_height",
+     "letter": "H"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "there",
+     "letter": "Th"
+    },
+    {
+     "port": "air_left",
+     "letter": "q"
+    }
+   ],
+   "references": [
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. chapter 2: the dry and moist adiabats, hydrostatic balance. https://doi.org/10.1017/CBO9780511780783"
+   ],
+   "shown": "T_h = T − k g h / c,  s = e^(−h/H)",
+   "equation": {
+    "name": "How cold and thin the air is up a height",
+    "formula": "L = if c <= 0 then 0 else min(max(k, 0), 1) * max(g, 0) / c\nTh = max(T - L * max(h, 0), 0)\nq = if H <= 0 then 0 else exp(-max(h, 0) / H)",
+    "inputs": {
+     "T": {
+      "kind": "built.temperature",
+      "unit": "K",
+      "name": "temperature at the bottom"
+     },
+     "k": {
+      "kind": "built.lapse_share",
+      "unit": "1",
+      "name": "how fast it cools with height, over dry air's own rate"
+     },
+     "g": {
+      "kind": "station.gravity",
+      "unit": "m s-2",
+      "name": "weight there"
+     },
+     "h": {
+      "kind": "built.air_height",
+      "unit": "m",
+      "name": "how far up"
+     },
+     "c": {
+      "kind": "climate.air_heat_capacity",
+      "unit": "J kg-1 K-1",
+      "name": "heat to warm a kilogram of the air by a kelvin"
+     },
+     "H": {
+      "kind": "atmosphere.scale_height",
+      "unit": "m",
+      "name": "height over which the pressure falls to a third"
+     }
+    },
+    "outputs": {
+     "Th": {
+      "kind": "built.temperature_up",
+      "unit": "K",
+      "name": "temperature up there"
+     },
+     "q": {
+      "kind": "built.air_left",
+      "unit": "1",
+      "name": "pressure there over the pressure at the bottom"
+     }
+    },
+    "source": {
+     "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+     "doi": "10.1017/CBO9780511780783",
+     "where": "chapter 2: hydrostatic balance and the adiabatic lapse rate"
+    },
+    "explain": {
+     "curious": "Climb and it gets colder and harder to breathe. Up the side of a spun sphere the walk takes half a year, but the air thins just as it does up a mountain.",
+     "science": "The dry lapse is g / c_p, 9.8 K a kilometre on the Earth; damp air cools at about two thirds of it. Pressure falls as in air at one temperature."
+    },
+    "examples": [
+     {
+      "T": 290.0,
+      "k": 0.66,
+      "g": 9.5,
+      "h": 5000.0,
+      "c": 1100.0,
+      "H": 8500.0,
+      "Th": 261.5,
+      "q": 0.5553063730019505,
+      "tolerance": 1e-09
+     },
+     {
+      "T": 290.0,
+      "k": 0.66,
+      "g": 9.5,
+      "h": 0.0,
+      "c": 1100.0,
+      "H": 8500.0,
+      "Th": 290.0,
+      "q": 1.0,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.built.people_fed",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "growth",
+     "letter": "N"
+    },
+    {
+     "port": "area",
+     "letter": "A"
+    },
+    {
+     "port": "eaten",
+     "letter": "h"
+    },
+    {
+     "port": "food_energy",
+     "letter": "e"
+    },
+    {
+     "port": "need",
+     "letter": "w"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "people",
+     "letter": "P"
+    }
+   ],
+   "references": [
+    "Haberl, H. et al. 2007, Quantifying and mapping the human appropriation of net primary production in earth's terrestrial ecosystems, PNAS 104, 12942. doi:10.1073/pnas.0704243104",
+    "FAO/WHO/UNU 2004, Human energy requirements, FAO Food and Nutrition Technical Report 1. https://www.fao.org/4/y5686e/y5686e00.htm"
+   ],
+   "shown": "P = N A h e / w",
+   "equation": {
+    "name": "How many people farmland feeds",
+    "formula": "P = if w <= 0 then 0 else max(N, 0) * max(A, 0) * min(max(h, 0), 1) * max(e, 0) / w",
+    "inputs": {
+     "N": {
+      "kind": "built.crop_growth",
+      "unit": "kg m-2 s-1",
+      "name": "carbon the crop takes up"
+     },
+     "A": {
+      "kind": "built.farm_area",
+      "unit": "m2",
+      "name": "land farmed"
+     },
+     "h": {
+      "kind": "built.crop_eaten",
+      "unit": "1",
+      "name": "share of what grows that is eaten"
+     },
+     "e": {
+      "kind": "built.food_energy",
+      "unit": "J kg-1",
+      "name": "energy in food for each kilogram of carbon"
+     },
+     "w": {
+      "kind": "built.person_power",
+      "unit": "W",
+      "name": "what one person eats, as steady power"
+     }
+    },
+    "outputs": {
+     "P": {
+      "kind": "built.people_fed",
+      "unit": "1",
+      "name": "people fed"
+     }
+    },
+    "source": {
+     "text": "Haberl, H. et al. 2007, Quantifying and mapping the human appropriation of net primary production in earth's terrestrial ecosystems, PNAS 104, 12942",
+     "doi": "10.1073/pnas.0704243104",
+     "where": "growth taken as food; FAO/WHO/UNU 2004 for what a person needs"
+    },
+    "explain": {
+     "curious": "A hectare of good wheat land feeds about twenty people on bread alone. A ringworld has so much of it that the number stops meaning anything.",
+     "science": "Growth is net primary production as carbon. The share eaten takes in roots, straw, losses and feed. Food energy is per kilogram of carbon, about 39 MJ for starch."
+    },
+    "examples": [
+     {
+      "N": 2.5e-08,
+      "A": 10000.0,
+      "h": 0.3,
+      "e": 39000000.0,
+      "w": 140.0,
+      "P": 20.89285714285714,
+      "tolerance": 1e-09
+     },
+     {
+      "N": 3e-08,
+      "A": 4e+20,
+      "h": 0.3,
+      "e": 39000000.0,
+      "w": 140.0,
+      "P": 1.0028571428571428e+18,
+      "tolerance": 1e-09
+     },
+     {
+      "N": 0.0,
+      "A": 10000.0,
+      "h": 0.3,
+      "e": 39000000.0,
+      "w": 140.0,
+      "P": 0.0,
+      "tolerance": 1e-09
+     }
+    ]
+   }
   }
  ]
 }

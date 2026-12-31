@@ -18,7 +18,7 @@
   import { pairPage, scenePair } from "./pair-page.ts";
   import { ChartGround, HatchDefs, Hatch, Ink, Legend, Mark, Pencilled, PEN_WORDS, penOf, penStyle, Stamp, markExtent, distanceAt, scaleRings, easing, fitScale, motionMs, polar, radius } from "../../../chart-grammar/src/index.ts";
   import SystemPicture from "./SystemPicture.svelte";
-  import { formReach, type FormHere } from "../../system-3d/src/forms.ts";
+  import { FormsFeed } from "./forms-feed.svelte.ts";
 
   let {
     ctx,
@@ -474,7 +474,7 @@
     if (pressing) return void (measureHeld = true);
     const el = chartEl;
     const stage = el?.closest(".stage");
-    const card = stage?.querySelector(".area-card [data-chart-overlay]");
+    const card = stage?.querySelector(".area-card:not([hidden])[data-chart-overlay]");
     const pic = el?.getBoundingClientRect();
     let next = pic && card ? coverOf(pic, card.getBoundingClientRect()) : null;
     // The camera bar floats over the picture's foot (CB1): the worlds are framed above it, as beside the card.
@@ -553,30 +553,42 @@
   // Pencil (track SV): a body the table does not know is drawn in pencil on the GM's chart, on the Edit and Play desks
   // whatever the lens, and wherever a lens carries the "What the table knows" layer; never through a player lens.
   const pencilOn = $derived(!!known && !through && hudShows(shownView.hud, "known") && (hasLayer(L, "known") || ctx.workspace.desk === "build" || ctx.workspace.desk === "run"));
-  // MG1: the system's megastructures as the kernel works them out, read again when anything is changed and when the
-  // date shown passes one that starts or stops one of them.
-  let forms = $state.raw<readonly FormHere[]>([]);
-  const turnsOn = $derived.by(() => {
-    const t = ctx.workspace.time?.view_s;
-    return t === undefined ? "" : forms.flatMap((f) => [f.kept.runs?.from_s, f.kept.runs?.to_s]).map((s) => (s !== undefined && t >= BigInt(s) ? 1 : 0)).join("");
-  });
-  $effect(() => {
-    void ctx.workspace.revision;
-    void turnsOn;
-    const system = scene.system;
-    let on = true;
-    if (ctx.session.seat.authority === "gm") void ctx.session.builtForms(system, null, untrack(() => ctx.workspace.time?.view_s)).then((r) => on && r.ok && (forms = r.forms));
-    return () => (on = false);
-  });
-  /** Those right round what the chart is centred on, as circles on the 2D chart: each at how far out it stands, au. */
-  const formRings = $derived(forms.filter((f) => f.host === centre?.address).flatMap((f) => {
-    const far = formReach(f);
-    return far === null ? [] : [{ f, au: far / 1000 / KM_PER_AU }];
-  }));
+  // MG1: the system's megastructures, and those right round what the chart is centred on as circles on the 2D chart, au.
+  const built = new FormsFeed(() => ({ ctx, system: scene.system, ground: shownView.style === "true" }));
+  const formRings = $derived(built.round(centre?.address).map(({ f, far_m }) => ({ f, au: far_m / 1000 / KM_PER_AU })));
   // What the 3D picture has read so far, on this box for the page's checks (SystemPicture).
   let marks = $state<Record<string, string | number | undefined>>({});
   const dims = $derived(shownView.style === "3d" || shownView.style === "true" || shownView.style === "wireframe" ? "3d" : "2d");
   // Measure (V14): pick two bodies; the chart draws the line and says how far apart they are now.
+  // The one frame's places (UF7): the words line says what this picture is; the scale bar measures at the world the camera
+  // is about, at Real scale only (Readable draws worlds large and close, and the flat chart's scale is a log one).
+  const pictured = $derived.by(() => {
+    const what = `${scene.title}${frame && framed ? `, round ${framed.label}` : ""}`;
+    if (dims !== "3d") return `${what}: a chart seen from above, distances on a log scale.`;
+    return shownView.scale === "real" ? `${what}: sizes and distances as they are.` : `${what}: worlds drawn larger and closer together than they are, so you can see them all.`;
+  });
+  // Only the chart that fills the stage speaks for the frame: a place picker's little one is a guest on the same workspace.
+  let onStage = $state(false);
+  $effect(() => {
+    onStage = !!chartEl?.closest("[data-framed] .area-chart");
+  });
+  $effect(() => {
+    if (!onStage) return;
+    const c = ctx.workspace.camera;
+    const m_per_px = dims === "3d" && shownView.scale === "real" && c && h > 0 ? (2 * c.eye_m * Math.tan((c.fov_deg * Math.PI) / 360)) / h : null;
+    const fill = {
+      words: pictured,
+      m_per_px,
+      time: null,
+      campaignClock: true,
+      home: () => (zoom = Number(params.zoom)),
+      ...(dims !== "3d" ? { measure: { on: measuring, press: toggleMeasure } } : {}),
+    };
+    untrack(() => (ctx.workspace.frame = fill));
+  });
+  $effect(() => {
+    if (onStage) return () => void (ctx.workspace.frame = null);
+  });
   let measuring = $state(false);
   let picks = $state<string[]>([]);
   function measurePick(s: SceneSubject) {
@@ -602,7 +614,7 @@
 
 <div class="chart" bind:this={chartEl} bind:clientWidth={w} bind:clientHeight={h} {...marks}>
   {#if flightFigs}<FlightHud figures={flightFigs} name={flightShip?.name ?? ""} doing={flightShip?.words} why={hudTick("why")} />{/if}
-  <SystemPicture {ctx} {scene} {shipsHere} {forms} pencilled={pencilOn ? pencilled : undefined} zones={on("zones")} {onport} {course} pressFrames={framesOnPress} {cover} tracks={tracksOn} names={namesOn} orbits={orbitsOn} cameraTools={!asPlayers(L)} bind:marks />
+  <SystemPicture {ctx} {scene} {shipsHere} forms={built.laid} pencilled={pencilOn ? pencilled : undefined} zones={on("zones")} {onport} {course} pressFrames={framesOnPress} {cover} tracks={tracksOn} names={namesOn} orbits={orbitsOn} cameraTools={!asPlayers(L)} bind:marks />
   {#if dims !== "3d"}
   <ChartGround>
     {#if pairPg}
@@ -841,7 +853,7 @@
         <button type="button" aria-label="Zoom in" onclick={() => zoomBy(1.25)}>+</button>
         <button type="button" aria-label="Zoom out" onclick={() => zoomBy(0.8)}>−</button>
         <button type="button" aria-label={frame ? "Fit the moons" : "Fit the system"} onclick={() => (zoom = Number(params.zoom))}>Fit</button>
-        <button type="button" aria-pressed={measuring} onclick={toggleMeasure} title="Measure the distance between two bodies">Measure</button>
+        {#if !onStage}<button type="button" aria-pressed={measuring} onclick={toggleMeasure} title="Measure the distance between two bodies">Measure</button>{/if}
       </div>
     {/if}
   </ChartGround>
@@ -919,8 +931,7 @@
     position: absolute;
     left: 92px;
     right: 16px;
-    /* Below the shell's view controls (interface style rule 12), which sit at the top of the stage. */
-    top: calc(var(--viewbar-h, 68px) + 16px);
+    top: 16px;
     flex-wrap: wrap;
     display: flex;
     align-items: center;
@@ -1215,7 +1226,8 @@
   }
   @media (max-width: 760px) {
     .frame {
-      left: 16px;
+      /* Beside the tools' tab. */
+      left: 70px;
       top: 12px;
     }
     .frame span {

@@ -20,6 +20,19 @@ pub struct RoleAudience {
     pub label: String,
 }
 
+/// What an audience is told in place of a fact (`set_known`), and the thing
+/// whose showing ends it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct ToldInstead {
+    #[ts(type = "unknown")]
+    pub value: serde_json::Value,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub until: Option<String>,
+}
+
 /// A text field where null (`Some(None)`) says something different from the
 /// field left out (`None`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -1221,7 +1234,11 @@ pub enum Request {
     /// (null drops it). `scope` is `this` (the default), `children` (the
     /// thing and everything under it that has its own setting) or
     /// `{list: [addresses]}`. `from_s` is when the news reaches them (later
-    /// waits on the campaign clock; earlier: known since). ONE
+    /// waits on the campaign clock; earlier: known since). `told` with a
+    /// `field` is a cover story (SV5): they are told its `value` in place of
+    /// the true one, unmarked, until the field is next set or, with `until`,
+    /// they hear of the thing at that address. What the table (`everyone`) is
+    /// told, every seat with no setting of its own is told. ONE
     /// `observe.grant` event, so one undo. GM only.
     #[op(
         trivial,
@@ -1242,6 +1259,9 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional, type = "unknown")]
         scope: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        told: Option<ToldInstead>,
         #[serde(default)]
         #[ts(optional)]
         from_s: Option<i64>,
@@ -4680,15 +4700,19 @@ pub enum Request {
     /// what stands in its way and what it does to its world's warmth. With
     /// `try_at` and `try_form` one that is not built yet is worked out too,
     /// and nothing is kept.
+    /// An `audience` (absent: the GM) is given what it has been told of,
+    /// and tries nothing.
     #[op(
         light,
         reads,
-        needs = "gm",
         answers = "built_forms_are",
         edge = "a few blocks per structure"
     )]
     BuiltForms {
         system: String,
+        #[serde(default)]
+        #[ts(optional)]
+        audience: Option<String>,
         #[serde(default)]
         #[ts(optional)]
         at_s: Option<i64>,
@@ -4704,6 +4728,41 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         instead_of: Option<String>,
+    },
+    /// MG16: the ground people live on, on a structure that has any: a
+    /// ringworld's floor, the strip round a spun Dyson sphere, the top of a
+    /// Birch planet. For one that stands (`address`) or one tried (`try_at`
+    /// with `try_form`), it gives how it lies, each belt's climate, what
+    /// grows where, how many people its farms feed, and a map of one stretch
+    /// of it, which is repeated all the way round.
+    /// An `audience` (absent: the GM) is given what it has been told of,
+    /// and tries nothing.
+    #[op(
+        light,
+        reads,
+        answers = "built_ground_is",
+        edge = "a map of 131,072 cells laid out"
+    )]
+    BuiltGround {
+        system: String,
+        #[serde(default)]
+        #[ts(optional)]
+        audience: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        at_s: Option<i64>,
+        /// The structure whose ground is wanted.
+        #[serde(default)]
+        #[ts(optional)]
+        address: Option<String>,
+        /// The star to try one at.
+        #[serde(default)]
+        #[ts(optional)]
+        try_at: Option<String>,
+        /// The one to try: its kind and the figures set.
+        #[serde(default)]
+        #[ts(optional, type = "{ type: string, settings?: Record<string, number> }")]
+        try_form: Option<sse_nav::forms::Form>,
     },
     /// MG1: the mirror or the sunshade that makes a world a chosen warmth,
     /// sized by asking the world's own climate. Where none can, it says why.
@@ -8735,13 +8794,32 @@ pub enum Response {
     /// docks?: [{id, name, at_m, along_m_s, felt_m_s2, low_m, high_m?, then}],
     /// chains, stopped?, worlds: [{address, label, takes, adds, glows,
     /// without_k, with_k}]}`, those that stand with what was set on them
-    /// (`kept`), and the one tried.
+    /// (`kept`), and the one tried. `afar` is how each star with one all round
+    /// it, or with a look said outright, is seen from other systems, beside
+    /// the star's own: `[{star, luminosity_w, temperature_k,
+    /// own_luminosity_w, own_temperature_k}]`.
     BuiltFormsAre {
         #[ts(type = "unknown[]")]
         forms: Vec<serde_json::Value>,
         #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "unknown[]")]
+        afar: Option<Vec<serde_json::Value>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         #[ts(optional, type = "unknown")]
         tried: Option<serde_json::Value>,
+    },
+    /// `built_ground`: the plan, or nothing where the structure has no ground.
+    /// `ground` has `zones` by number, `belt * 7 + use` (sea, city, industry,
+    /// farm, wet, mid, dry), each with its share, warmth and what grows;
+    /// `map` is base64, a zone number a cell, `cells.long` a row from one
+    /// edge to the other.
+    BuiltGroundIs {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "unknown")]
+        ground: Option<serde_json::Value>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        map: Option<String>,
     },
     /// `warm_to`: how warm the world is without it, what was asked, the form
     /// that does it and how warm that makes it, or why none can.

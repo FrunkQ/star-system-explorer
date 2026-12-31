@@ -56,9 +56,25 @@ try {
   await od.locator("[data-pack-check]").waitFor({ timeout: 120000 });
   await od.getByRole("button", { name: "Add it to this campaign" }).click();
   await od.getByText(/^Added\./).waitFor({ timeout: 120000 });
+  // Where it was added, a press goes to each system it brings.
+  assert.deepEqual((await od.locator("[data-go-system]").allInnerTexts()).sort(), ["Go to 40 Eridani", "Go to Tau Ceti"]);
+  await shot(page, "added");
   await od.getByRole("button", { name: "Close", exact: true }).click();
 
   await go(page, "system");
+  // Every list of systems offers them beside the campaign's own (Alex, 31 Dec 2026: only Kestrel and Sol were there).
+  const switcher = page.locator(".sys-switch select");
+  assert.deepEqual((await switcher.locator('optgroup[label="From your packs"] option').allInnerTexts()).sort(), ["40 Eridani", "Tau Ceti"]);
+  await page.locator('[data-level-go="local"]').click();
+  await page.locator('[data-level-open="local"]').click();
+  const local = page.locator('[data-level-list="local"]');
+  assert.deepEqual((await local.locator('[data-level-thing^="pack:"]').evaluateAll((l) => l.map((e) => e.getAttribute("data-level-thing")))).sort(), ["pack:40_eridani", "pack:tau_ceti"]);
+  await shot(page, "local-list");
+  await page.keyboard.press("Escape");
+  await go(page, "system");
+  await switcher.selectOption({ label: "40 Eridani" });
+  await page.waitForFunction(() => document.querySelector(".sys-switch select")?.value.endsWith("/sys:40-eridani"), null, { timeout: 60000 });
+  assert.deepEqual(await switcher.locator('optgroup[label="From your packs"] option').allInnerTexts(), ["Tau Ceti"], "an opened one is the campaign's own");
   await more(page, "Make a system");
   const dlg = page.getByRole("dialog", { name: "Make a system" });
   const offered = await dlg.locator("[data-pack-system]").evaluateAll((l) => l.map((e) => e.getAttribute("data-pack-system")));
@@ -191,6 +207,20 @@ try {
     return n;
   });
   assert.equal(points, 4, `${points} engines are lit`);
+
+  // Opened again another day, the campaign still lists the systems its packs gave it.
+  await page.waitForFunction(() => /^Kept/i.test(document.querySelector("[data-kept]")?.textContent ?? ""), null, { timeout: 60000 });
+  await page.reload();
+  await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 90000 });
+  await page.locator('[data-level="system"] button').first().waitFor({ timeout: 60000 });
+  if (await page.locator('[data-start] [data-door="chart"]').count()) await page.locator('[data-start] [data-door="chart"]').click();
+  await go(page, "system");
+  const kept = await switcher.locator(":scope > option").allInnerTexts();
+  assert.ok(["The Solar System", "40 Eridani", "Tau Ceti"].every((n) => kept.includes(n)), `after a reload: ${kept}`);
+  // The front page goes there too.
+  await more(page, "Start sheet").catch(async () => page.locator("[data-more-start]").click());
+  await page.locator('[data-pack-intro="fan.hail-mary"] [data-pack-go-system="tau_ceti"]').click({ timeout: 30000 });
+  await page.waitForFunction(() => document.querySelector(".sys-switch select")?.value.endsWith("/sys:tau-ceti"), null, { timeout: 60000 });
   assert.deepEqual(errors, [], "no page errors");
   await browser.close();
   console.log("pack systems: ok");

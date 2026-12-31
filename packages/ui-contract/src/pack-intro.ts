@@ -8,6 +8,7 @@
 // without an introduction, and "Open it" goes to the postcards unless its introduction says otherwise. Packs stay optional: an introduction shows only once a pack has been added by hand.
 // Writing one is Orac's (his handbook's passage "pack-introductions"); an editor for it can follow.
 import { checkGuide, guideShown, type GuideDoc } from "./guide.ts";
+import { packSystems } from "./sol.ts";
 import type { StartOpens } from "./start.ts";
 
 export interface PackIntroduction {
@@ -40,6 +41,8 @@ export interface PackIntro {
   walk: GuideDoc | null;
   /** How many postcards the pack carries, over all its sets (0: none). */
   postcards: number;
+  /** The star systems it brings, each a press away. */
+  systems: { id: string; title: string }[];
 }
 
 /** The postcards screen: where a pack with postcards starts. */
@@ -86,7 +89,7 @@ export function packIntros(packs: readonly unknown[], built: ReadonlySet<string>
     const label = typeof about?.label === "string" ? about.label : typeof about?.title === "string" ? about.title : doc.id;
     const walk = i.walk && !taken.has(i.walk.id) && guideShown(i.walk, built) ? i.walk : null;
     const opens = i.opens ?? (postcards ? POSTCARDS_OPENS : null);
-    out.push({ pack: doc.id, version: typeof doc.version === "string" ? doc.version : "", label, headline: i.headline ?? label, what: i.what, how: i.how ?? [], opens, walk, postcards });
+    out.push({ pack: doc.id, version: typeof doc.version === "string" ? doc.version : "", label, headline: i.headline ?? label, what: i.what, how: i.how ?? [], opens, walk, postcards, systems: packSystems([doc as { id: string }]).map(({ id, title }) => ({ id, title })) });
   }
   return out;
 }
