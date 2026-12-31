@@ -21,6 +21,7 @@ use sse_core::math as m;
 use sse_core::quantity::consts::{C, L_SUN};
 use sse_cosmos::glow_mix::LightPoint;
 use sse_cosmos::layers::ByAge;
+use sse_cosmos::remains::Strands;
 use sse_cosmos::sky::SkyParams;
 use sse_cosmos::stars::Stars;
 use sse_light::photometry::{ab_magnitude, photometry_of, Sight, AB_ZERO};
@@ -50,6 +51,10 @@ pub struct GlowSettings {
     /// be left out for, as a share (0: every one is read). A sight line
     /// passes thousands of them, nearly all far too faint to see.
     pub leave_out: f64,
+    /// Leave every strand of the torn galaxies out and answer with what each
+    /// would add instead (`Apart`), for a picture to add up itself.
+    #[serde(skip_serializing_if = "core::ops::Not::not")]
+    pub strands_apart: bool,
 }
 
 impl Default for GlowSettings {
@@ -62,6 +67,7 @@ impl Default for GlowSettings {
             mix_bin_kpc: 0.25,
             part: None,
             leave_out: 1.0e-2,
+            strands_apart: false,
         }
     }
 }
@@ -78,6 +84,24 @@ pub struct GlowMap {
     pub intensity: Vec<Vec<f64>>,
     /// Per pixel: dust in front, V magnitudes, out to the far end.
     pub a_v_total: Vec<f64>,
+    /// With `strands_apart`: what the strands left out would add.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub apart: Option<Apart>,
+}
+
+/// What the strands of torn galaxies add to a map made without them: along
+/// pixel p, the sum over steps k of their density at `steps_kpc[k]` times
+/// `light`, as a share of the pixel's own `intensity`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Apart {
+    /// How far along the sight line each step reads, kpc.
+    pub steps_kpc: Vec<f32>,
+    /// Per pixel: its direction in the galaxy's frame.
+    pub dirs: Vec<[f32; 3]>,
+    /// Per pixel, per step, per band: the share 1 M☉ per kpc³ adds there.
+    pub light: Vec<f32>,
+    /// The strands themselves, places from the observer in the galaxy's frame.
+    pub strands: Strands,
 }
 
 /// The observer's sky axes, as the draw uses them: x toward the galaxy's
@@ -337,6 +361,16 @@ pub fn glow(
     let held = (pixels.end - pixels.start) as usize;
     let mut intensity = vec![Vec::with_capacity(held); bands.len()];
     let mut a_v_total = Vec::with_capacity(held);
+    let mut apart = set.strands_apart.then(Apart::default);
+    let mut mixed = None;
+    if let Some(a) = &mut apart {
+        a.steps_kpc = (0..n)
+            .map(|k| (m::sqrt(edge(k) * edge(k + 1)) / 1000.0) as f32)
+            .collect();
+        let from = observer_pc.map(|x| x / 1000.0);
+        let torn = st.env.strands_apart(from, age_s);
+        (a.strands, mixed) = torn.map_or_else(Default::default, |(s, rest)| (s, Some(rest)));
+    }
     for p in pixels {
         let v = g.centre_vec(p);
         let mut d = [0.0; 3];
@@ -345,6 +379,7 @@ pub fn glow(
         }
         let mut a_v = 0.0;
         let mut sum = vec![0.0; bands.len()];
+        let mut adds = vec![];
         for k in 0..n {
             let (s0, s1) = (edge(k), edge(k + 1));
             let s = m::sqrt(s0 * s1);
@@ -395,15 +430,21 @@ pub fn glow(
             // GH4: the remains of torn-apart galaxies glow too (with the
             // disc's light mix at that radius: fudge F49), short by at most
             // this step's part of `leave_out` of the light so far.
-            let spare = sum
-                .iter()
-                .zip(&each)
-                .map(|(acc, e)| if *e > 0.0 { acc / e } else { 0.0 })
-                .fold(f64::INFINITY, f64::min)
-                * set.leave_out
-                / n as f64;
             let star = st.env.params.mean_star_msun;
-            let remains = st.env.remains_pc3_within(place, spare * star) / star;
+            let remains = if apart.is_some() {
+                adds.extend(each.iter().map(|e| e / star * 1.0e-9));
+                let r = m::hypot(place.r_kpc, place.z_pc / 1000.0);
+                mixed.as_ref().map_or(0.0, |rest| rest(r))
+            } else {
+                let spare = sum
+                    .iter()
+                    .zip(&each)
+                    .map(|(acc, e)| if *e > 0.0 { acc / e } else { 0.0 })
+                    .fold(f64::INFINITY, f64::min)
+                    * set.leave_out
+                    / n as f64;
+                st.env.remains_pc3_within(place, spare * star)
+            } / star;
             for (acc, e) in sum.iter_mut().zip(&each) {
                 *acc += remains * e;
             }
@@ -412,6 +453,12 @@ pub fn glow(
             intensity[b].push(acc / (4.0 * m::PI * pc_m * pc_m));
         }
         a_v_total.push(a_v);
+        if let Some(a) = &mut apart {
+            a.dirs.push(d.map(|x| x as f32));
+            let own = sum.iter().cycle();
+            let share = |(x, s): (&f64, &f64)| if *s > 0.0 { (x / s) as f32 } else { 0.0 };
+            a.light.extend(adds.iter().zip(own).map(share));
+        }
     }
     Ok(GlowMap {
         nside: set.nside,
@@ -419,6 +466,7 @@ pub fn glow(
         radii_pc: radii,
         intensity,
         a_v_total,
+        apart,
     })
 }
 

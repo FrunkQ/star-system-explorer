@@ -1,0 +1,3 @@
+| Date | Ruling | Where it applies |
+|---|---|---|
+| 30 Dec 2026 | Localised checks (Alex, 19:28 UTC: "for most a localised check may speed up PR handing", with full runs periodically; 19:53 decision card: "Yes, both steps"). A pull request runs only what its files can affect (`scripts/ci-areas.py`; unsure runs everything), Windows Rust runs on `main` only, and `main` is the full run. Second step: browser tests picked by area, switched on only after a three-day trial that misses no real failure. For the alpha only (Alex, 19:54: "after beta - back to full test suite"): `FULL_PULL_REQUESTS` in `ci.yml`. | `.github/workflows/ci.yml`; START-HERE standing rules |

@@ -23,7 +23,7 @@
 </script>
 
 <script lang="ts">
-  import { exposureScale, hudOn, meteredAt, SKY_LIFT_SAYS, weatherDay } from "../../../ui-contract/src/index.ts";
+  import { exposureScale, heldDaySays, hudOn, meteredAt, SKY_LIFT_SAYS, weatherDay } from "../../../ui-contract/src/index.ts";
   import { groundThen, starFluxAt, luxOfStar } from "../../../renderer/src/index.ts";
   import { addCard, isStamp, fixDate, globeOfPose, statePort, keepStamp, poseOfGlobe, readShape, R_EARTH_M, R_SUN_M, STAMP_SIDE, stampOf } from "../../../ui-contract/src/index.ts";
   import { globeStats, regimeWords, tableLandmarks, viewOptions, DEFAULT_VIEW, type Globe, type ShownWeather, type Json, type SystemScene, type ViewContext, onMade, readMade, writeMade } from "../../../ui-contract/src/index.ts";
@@ -1017,6 +1017,8 @@
   $effect(() => () => {
     ctx.workspace.frame = null;
   });
+  // A day set by hand is kept, and the tides' own time said beside it.
+  const heldDay = $derived(heldDaySays(got?.held_from_lock_s, subject?.kind === "moon" ? "moon" : "rock"));
   const kindWord = $derived(!subject ? "World" : subject.kind === "star" ? "Star" : subject.kind === "moon" ? "Moon" : "World");
 </script>
 
@@ -1199,6 +1201,14 @@
               {#if got?.regime}
                 <dt>Regime</dt>
                 <dd data-regime>{got.regime}</dd>
+              {/if}
+              {#if heldDay && !then}
+                <dt>Day</dt>
+                <dd data-day-held>{heldDay}</dd>
+              {/if}
+              {#if got?.sea_gone && !then}
+                <dt>Sea</dt>
+                <dd data-sea-gone>{got.sea_gone}</dd>
               {/if}
               <dt>Climate</dt>
               <dd data-climate>

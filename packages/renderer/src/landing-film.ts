@@ -4,7 +4,9 @@
 // on any world: a shot whose mark never comes (heating with no air) is simply not in that film. A cut never skips time;
 // a shot only sets how fast the flight's clock runs while it is on. Pure: positions in the site's frame in metres,
 // seconds of the flight; nothing here draws.
+import { constant } from "../../ui-contract/src/index.ts";
 import type { DescentPlan, DescentSample, RideSample } from "../../ui-contract/src/index.ts";
+import { GREEN_TUBE } from "../../ui-contract/src/index.ts";
 import { handHeld, PULLS_AT, type Hand } from "./ground-hand.ts";
 import { hotGlow, type Daylight } from "./hot-glow.ts";
 import { passGlow } from "./ship-abilities.ts";
@@ -28,7 +30,7 @@ export const FILM_CAMERA_WORDS: Record<FilmCamera, { label: string; says: string
 };
 
 /** The ship's own screen: a green picture, bright on near black. */
-export const SHIP_SCREEN = { ink: "#5CFF8A", ground: "#02140A", /** Past the edge of its curved glass. */ rim: "#010302" };
+export const SHIP_SCREEN = { ink: GREEN_TUBE.ink, ground: "#02140A", /** Past the edge of its curved glass. */ rim: "#010302" };
 
 /** What ends a shot. Heights are metres above the site; heat is a share of the flight's peak. */
 export type FilmMark =
@@ -61,11 +63,13 @@ export const LOW_CLOUD_M = 3000;
  * out of the grey less of the film than her burn. The long parts are cut with the view from aboard and the ship's screen.
  */
 export const LANDING_FILM: readonly FilmShot[] = [
-  { id: "edge", camera: "outside", seconds: 5, until: { at: "heat-rises", share: 0.72 } },
-  { id: "fire", camera: "window", seconds: 5, until: { at: "heat-rises", share: 0.95 } },
+  { id: "edge", camera: "outside", seconds: 4.5, until: { at: "heat-rises", share: 0.72 } },
+  { id: "fire", camera: "window", seconds: 3.5, until: { at: "heat-rises", share: 0.88 } },
+  // Her own instruments as the hull heats (Alex, 30 Dec 2026), and back outside for the hottest moment.
+  { id: "gauges", camera: "window", screen: true, seconds: 4, until: { at: "heat-rises", share: 0.97 } },
   { id: "blaze", camera: "outside", seconds: 4, until: { at: "heat-falls", share: 0.9 } },
-  { id: "plasma", camera: "window", seconds: 4, until: { at: "heat-falls", share: 0.65 } },
-  { id: "fall", camera: "chase", seconds: 4, until: { at: "heat-falls", share: 0.4 } },
+  { id: "plasma", camera: "window", seconds: 3.5, until: { at: "heat-falls", share: 0.65 } },
+  { id: "fall", camera: "chase", seconds: 2.5, until: { at: "heat-falls", share: 0.4 } },
   { id: "screen", camera: "window", screen: true, seconds: 6, until: { at: "height", m: 14000 } },
   { id: "over", camera: "above", seconds: 4, until: { at: "cloud", edge: "top", else_m: 7000 }, low_cloud: false },
   { id: "into", camera: "outside", seconds: 6, until: { at: "cloud", edge: "top", share: 0.35, else_m: 7000 }, low_cloud: true },
@@ -336,6 +340,15 @@ export function cutAt(cuts: readonly FilmCut[], t_s: number): { cut: FilmCut; sh
  */
 export const shotShare = (choice: string, cut: { share: number } | null, u: number): number => (choice === "film" ? (cut?.share ?? 0) : u);
 
+/** The ground's own camera stays on her this long once she is down, seconds, while her engines wind down. */
+export const RESTS_S = 4;
+export const WINDS_DOWN_S = 0.7;
+/** What is left of the flame this long after touchdown, 0 to 1. */
+export const windsDown = (rested_s: number): number => {
+  const t = Math.min(1, Math.max(0, rested_s / WINDS_DOWN_S));
+  return 1 - t * t * (3 - 2 * t);
+};
+
 /**
  * How far the hand on the ground's camera has got at `u` of a film `length_s` long: since the camera came on (in the
  * film's own cut of it, or from the start where it is held all the way down) and since the craft was low enough to pull
@@ -384,6 +397,16 @@ export function telemetryAt(tel: readonly DescentSample[], t_s: number): Descent
     thrust: mix(a.thrust, b.thrust),
   };
 }
+
+/** The part of the way down a flight is in, in a word. The kernel calls all of it "entry" until an engine or a parachute
+ * takes over; once the air no longer heats her, a craft still gliding is on her descent. */
+export function legOf(tel: readonly DescentSample[], now: DescentSample): string {
+  if (now.phase !== "entry") return now.phase;
+  const hottest = tel.reduce((a, b) => (b.heat_w_cm2 > a.heat_w_cm2 ? b : a), tel[0] ?? now);
+  return now.t_s > hottest.t_s && now.heat_w_cm2 < COOL * hottest.heat_w_cm2 ? "descent" : now.phase;
+}
+/** Heating under this share of the flight's most is no entry any more: a word on a screen, authored. */
+const COOL = 0.01;
 
 const norm = (v: V3): V3 => {
   const l = Math.hypot(v[0], v[1], v[2]) || 1;
@@ -595,18 +618,36 @@ export interface CraftLight {
  */
 export function craftLight(heat_w_cm2: number, thrust: number, star: Daylight | null, exhaust: Exhaust = "sooty"): CraftLight {
   const face_k = passGlow(heat_w_cm2 * 1e4, FACE_EMISSIVITY).shield_k;
-  const seen = (t_k: number, share: number): V3 => {
-    const g = hotGlow(t_k, star);
-    if (!g) return [0, 0, 0];
-    const y = 0.2126 * g.rgb[0] + 0.7152 * g.rgb[1] + 0.0722 * g.rgb[2];
-    const k = (share * (Number.isFinite(g.ratio) ? g.ratio / y : 1)) / Math.PI;
-    return [g.rgb[0] * k, g.rgb[1] * k, g.rgb[2] * k];
-  };
+  const seen = (t_k: number, share: number) => heatSeen(t_k, star).map((v) => v * share) as V3;
   const f = FLAMES[exhaust];
   const lit = thrust > 0 ? seen(f.k, f.share * thrust) : ([0, 0, 0] as V3);
   const y = 0.2126 * lit[0] + 0.7152 * lit[1] + 0.0722 * lit[2];
   return { face: seen(face_k, 1), sheath: seen(face_k, SHEATH_SHARE), flame: f.tint ? [y * f.tint[0], y * f.tint[1], y * f.tint[2]] : lit, face_k };
 }
+/** An engine's bell at full push, its mean over the wall, K; and how fast it cools once the flame is out: by its glow
+ * alone, a thin metal wall that holds this much, J/m²/K, and sheds from a little over one side. Fudge register, F-TV13-bells. */
+export const BELL_K = 1300;
+const BELL_HOLDS = 5000;
+const BELL_SHEDS = 1.04;
+/** Per second, at that heat. */
+export const BELL_COOLS = (3 * BELL_SHEDS * constant("sigma_SB") * BELL_K ** 3) / BELL_HOLDS;
+/** Seconds a bell takes to come up to its heat. */
+const BELL_WARMS_S = 1.5;
+/** How hot the bells are, K: at `thrust` since they were lit, then `out_s` after the flame went out. */
+export function bellNow(thrust: number, lit_s: number, out_s: number): number {
+  if (!(thrust > 0) || !(lit_s > 0)) return 0;
+  const k = BELL_K * Math.min(1, thrust * (1 - Math.exp(-lit_s / BELL_WARMS_S))) ** 0.25;
+  // Losing heat as its fourth power, its temperature goes as the inverse cube root of the time.
+  return k / Math.cbrt(1 + BELL_COOLS * (k / BELL_K) ** 3 * Math.max(0, out_s));
+}
+/** What a face at `t_k` glows with, in the surface's units, against the star's daylight here. */
+export const heatSeen = (t_k: number, star: Daylight | null): V3 => {
+  const g = hotGlow(t_k, star);
+  if (!g) return [0, 0, 0];
+  const y = 0.2126 * g.rgb[0] + 0.7152 * g.rgb[1] + 0.0722 * g.rgb[2];
+  const k = (Number.isFinite(g.ratio) ? g.ratio / y : 1) / Math.PI;
+  return [g.rgb[0] * k, g.rgb[1] * k, g.rgb[2] * k];
+};
 /** An entry face's emissivity (charred ablators and coated tiles sit near 0.85 to 0.9). */
 export const FACE_EMISSIVITY = 0.85;
 export const SHEATH_SHARE = 0.03;

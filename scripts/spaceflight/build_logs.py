@@ -576,6 +576,9 @@ def from_j2000(o):
 
 
 voy = from_j2000(voy)
+# The fixture's own note names people and test files; the published log says only what a reader needs.
+voy["about"] = voy["about"].replace('RS3 test log. Big burns and flybys only (Alex, 23 Nov 2026); trims left out (fudge: big-burns-only). Times are whole universe seconds as in tests/fixtures/nav/sol.json (J2000 = 63115200000), on TT/TDB: UTC dates', 'Big burns and flybys only; trims left out. Times are on TT/TDB: UTC dates')
+assert voy["about"].startswith("Big burns")
 t_v = [e for e in voy["events"] if e["kind"] == "split"][0]["at_s"]
 vc = Log("voyager-2-centaur", "Voyager 2's Centaur upper stage", "Left about the Sun after the departure burn.", "nssdca-voyager-2")
 vc.piece(t_v, planned("heliocentric orbit"), "estimated", "follows Voyager's departure; its own elements are not read yet")

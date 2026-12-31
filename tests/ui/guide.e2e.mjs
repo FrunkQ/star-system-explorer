@@ -83,6 +83,8 @@ try {
     await stepIs(gm, "out-web");
     await gm.locator('nav.place [data-level-go="filament"]').click();
     await stepIs(gm, "back-system");
+    // The walk waits for the web to be drawn before it speaks of the way back (V9w8).
+    assert.equal(await gm.locator(".foam[data-web-drawn]").count(), 1, "the strands are on the screen");
     await shot(gm, `walk-4-${vp}`);
     await gm.locator('nav.place [data-level-go="system"]').click();
     await stepIs(gm, "end");

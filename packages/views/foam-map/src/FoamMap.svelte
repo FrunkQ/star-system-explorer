@@ -10,6 +10,7 @@
   import { untrack } from "svelte";
   import { InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
   import { announcePlace, constant, cubeShares, exposureScale, frameDate, hudOn, partShows, type CameraMetered, type FrameMark, foamCells, parseWebId, sayNumber, sci, viewOptions, webId, DARK_MATTER_LENS, DEFAULT_VIEW, FOAM_CONTROLS, WEB_SLICES_MPC, WHOLE_WEB_MPC, type Json, type SystemScene, type ViewContext, type ViewPort, type WebCube, type WebGalaxies, type WebSlice, type WebStrands, type HomeGalaxy } from "../../../ui-contract/src/index.ts";
+  import { SPACE_CSS, SPACE_MARK_CSS } from "../../../renderer/src/index.ts";
   import Web3D from "./Web3D.svelte";
 
   let { ctx, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
@@ -44,7 +45,7 @@
   const turned = $derived(shownView.style === "true" || shownView.style === "wireframe" || shownView.seen !== "above");
   // Drawn flat, the map has no camera: its port says so, so the drive door's settled does not wait for one (DR3c).
   $effect(() => {
-    if (!turned) untrack(() => onport?.(null));
+    if (!turned) untrack(() => ((cubeDrawn = false), onport?.(null)));
   });
   const CUBE_N = 48;
   // The camera's meter on the web's light in True (Web3D): auto's shutter and the eye's over it.
@@ -98,6 +99,11 @@
   // A little more of the web than the place's own side is read, so its strands run off the picture's edges.
   const STRANDS_OVER = 1.4;
   const STRANDS_N = onPhone() ? 72 : 128;
+  /** The first strands of a place, in within a second or so: drawn until the fine ones are read (V9w8). */
+  const FIRST_N = onPhone() ? 48 : 64;
+  let strandsBusy = $state(false);
+  /** The turned cube's first picture is on the screen. */
+  let cubeDrawn = $state(false);
   let strands = $state.raw<WebStrands | null>(null);
   let strandHaloes = $state.raw<WebGalaxies | null>(null);
   let sgen = 0;
@@ -119,8 +125,18 @@
     // Slid along to another place at the same time and size: the old strands stay until the new ones have their haloes.
     const was = untrack(() => strands);
     const sliding = !!was && was.extent === ask.extent_mpc && was.centre.some((c, i) => c !== strandsAt[i]);
-    void ctx.session.webStrands(ask).then(async (r) => {
-      if (g !== sgen) return;
+    const read = ctx.session.webStrands.bind(ctx.session);
+    strandsBusy = true;
+    void (async () => {
+      if (!was || was.extent !== ask.extent_mpc) {
+        const quick = await read({ ...ask, n: FIRST_N });
+        if (g !== sgen) return;
+        if (quick.ok) strands = quick.web;
+      }
+      return read(ask);
+    })().then(async (r) => {
+      if (g !== sgen || !r) return;
+      strandsBusy = false;
       if (!r.ok) return void ((failed = r.message), (strands = null));
       if (!sliding) strands = r.web;
       if (!running && ctx.session.webGalaxies) {
@@ -326,7 +342,7 @@
     const ws = ctx.workspace;
     ws.frame = {
       words: frameWords,
-      refining: busy || (turned && cubeBusy),
+      refining: busy || (turned && (cubeBusy || !cubeDrawn || (matterOn && strandsBusy))),
       m_per_px: mPerPx,
       time: {
         at: step === STEPS.length - 1 ? nowGyr : STEPS[step]!,
@@ -353,17 +369,16 @@
   });
 </script>
 
-<div class="foam" data-web={web ? `${web.slice.extent}:${web.t_gyr.toFixed(2)}` : ""} data-web-level={whole ? "web" : "filament"} bind:this={root}>
+<div class="foam" data-web={web ? `${web.slice.extent}:${web.t_gyr.toFixed(2)}` : ""} data-web-level={whole ? "web" : "filament"} data-web-drawn={(turned ? cubeDrawn && !(matterOn && !strands && strandsBusy) : !!web) ? "" : undefined} bind:this={root}>
   <!-- The picture (the one frame): the slice or the cube fills the stage; everything said about it is in the card. -->
   <div class="picture" bind:clientWidth={picW} bind:clientHeight={picH}>
     {#if turned}
       {#if cube}
         <div class="frame3d">
-          <Web3D {cube} {chosen} home={home?.halo ?? null} route={matterOn && !busy && step === STEPS.length - 1 ? (home?.route ?? null) : null} onpick={pick} onplace={placeStrands} galaxies={matterOn ? matterHaloes : galaxies && galaxies.extent === cube.volume.extent && Math.abs(galaxies.t_gyr - cube.t_gyr) < 1e-6 ? galaxies : null} look={shownView.style === "true" ? "true" : "3d"} wire={shownView.style === "wireframe" ? shownView.wire : null} seen={shownView.seen} hud={hudTick("structure")} edges={gridOn} reframe={shownView.framed} shrink={real ? cube.volume.scale_factor : 1} onturned={() => ctx.workspace.turned?.()} {onport} exposure={shownView.style === "true" ? exposureScale(shownView.camera, metered?.auto_s, metered?.eye_scale) : 1} onmetered={(m) => ((metered = m), (ctx.workspace.metered = m))} lens={webLens} marks={hudTick("structure")} strands={matterOn && strands && Math.abs(strands.extent / STRANDS_OVER - cube.volume.extent) < 1e-6 ? strands : null} strandHaloes={matterHaloes} />
+          <Web3D {cube} {chosen} home={home?.halo ?? null} route={matterOn && !busy && step === STEPS.length - 1 ? (home?.route ?? null) : null} onpick={pick} ondrawn={() => (cubeDrawn = true)} onplace={placeStrands} galaxies={matterOn ? matterHaloes : galaxies && galaxies.extent === cube.volume.extent && Math.abs(galaxies.t_gyr - cube.t_gyr) < 1e-6 ? galaxies : null} look={shownView.style === "true" ? "true" : "3d"} wire={shownView.style === "wireframe" ? shownView.wire : null} seen={shownView.seen} hud={hudTick("structure")} edges={gridOn} reframe={shownView.framed} shrink={real ? cube.volume.scale_factor : 1} onturned={() => ctx.workspace.turned?.()} {onport} exposure={shownView.style === "true" ? exposureScale(shownView.camera, metered?.auto_s, metered?.eye_scale) : 1} onmetered={(m) => ((metered = m), (ctx.workspace.metered = m))} lens={webLens} marks={hudTick("structure")} strands={matterOn && strands && Math.abs(strands.extent / STRANDS_OVER - cube.volume.extent) < 1e-6 ? strands : null} strandHaloes={matterHaloes} />
         </div>
-      {:else}
-        <p class="note">Growing the cube…</p>
       {/if}
+      {#if !cubeDrawn}<p class="note" style:background={shownView.style === "true" ? SPACE_CSS : undefined} style:color={shownView.style === "true" ? SPACE_MARK_CSS : undefined} role="status" data-web-drawing>{failed ? `The web could not be grown: ${failed}` : "Drawing the strands of the cosmic web here…"}</p>{/if}
     {/if}
     <div class="flat" class:off={turned} style:width="{side}px" style:height="{side}px">
       <canvas bind:this={canvas} width="640" height="640" data-foam aria-label="Slice of the cosmic web"></canvas>
@@ -486,7 +501,13 @@
     background: var(--sse-ground);
   }
   .picture > .note {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    display: grid;
+    place-items: center;
     padding: 24px 24px 24px 80px;
+    pointer-events: none;
   }
   .frame3d {
     position: absolute;

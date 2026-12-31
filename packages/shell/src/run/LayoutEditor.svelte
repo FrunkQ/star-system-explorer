@@ -304,7 +304,7 @@
     gap: 6px;
   }
   .bad {
-    color: var(--sse-warn, var(--sse-accent));
+    color: var(--sse-alert);
     font-size: 12px;
     margin: 0;
     padding-left: 16px;

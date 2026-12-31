@@ -6,14 +6,21 @@
   redirect. Look and sensors come with looks (PB10) and bands on players' screens; the card says so.
 -->
 <script lang="ts">
-  import { SHIPPED_LAYOUTS, SHIPPED_PALETTES, STARTER_KITS, resolveKit, type Palette, EVERYONE, LIVE_OVERRIDES, checkBrand, embedOrigins, redirect, withEmbed, type Board, type SeatBrand, type SeatPort, type TablePort } from "../../../ui-contract/src/index.ts";
+  import { oldScreens } from "../../../chart-grammar/src/index.ts";
+  import { isOldScreen } from "../atlas/kitlook.ts";
+  import { ATLAS_LOOKS } from "../atlas/looks.ts";
+  import { SHIPPED_LAYOUTS, SHIPPED_PALETTES, STARTER_KITS, tubePalette, resolveKit, type Palette, EVERYONE, LIVE_OVERRIDES, checkBrand, embedOrigins, redirect, withEmbed, type Board, type SeatBrand, type SeatPort, type TablePort } from "../../../ui-contract/src/index.ts";
 
   let { table, seats, role, onclose }: { table: TablePort; seats: SeatPort; role: string | null; onclose: (made?: string) => void } = $props();
   // The interface a role wears (AT14): a kit, and one of its palettes as swatches; the first is the kit's default.
   function palettesOf(kit: string | undefined): Palette[] {
     if (!kit) return [];
     try {
-      return (resolveKit(kit).palettes ?? []).flatMap((p) => (typeof p === "string" ? SHIPPED_PALETTES.filter((x) => x.id === p) : [p]));
+      const doc = resolveKit(kit);
+      const own = (doc.palettes ?? []).flatMap((p) => (typeof p === "string" ? SHIPPED_PALETTES.filter((x) => x.id === p) : [p]));
+      // An old screen wears the campaign's setting unless the role takes a palette of its own.
+      const look = ATLAS_LOOKS.find((t) => t.id === doc.look);
+      return look && isOldScreen(look) ? [tubePalette(oldScreens.now), ...own] : own;
     } catch {
       return [];
     }
@@ -186,7 +193,7 @@
         <div class="row swatches" role="radiogroup" aria-label="Palette" data-role-palettes>
           {#each pals as p, i (p.id)}
             {@const on = (seat.palette ?? pals[0]!.id) === p.id}
-            <button type="button" class="swatch" role="radio" aria-checked={on} title={p.name} data-role-palette={p.id} onclick={() => seats.update(seat.id, { palette: i === 0 ? null : p.id })} style:background={p.tokens.ground} style:color={p.tokens.ink} style:border-color={on ? p.tokens.accent : p.tokens["ink-muted"]}><span style:background={p.tokens.accent}></span>{p.name}</button>
+            <button type="button" class="swatch" role="radio" aria-checked={on} title={p.name} data-role-palette={p.id} onclick={() => seats.update(seat.id, { palette: i === 0 ? null : p.id })} style:background={p.tokens.ground} style:color={p.tokens.ink} style:border-color={on ? p.tokens.accent : p.tokens["ink-muted"]}><span style:background={p.tokens.accent}></span>{#if p.tokens.alert && p.tokens.alert !== p.tokens.accent}<span style:background={p.tokens.alert}></span>{/if}{p.name}</button>
           {/each}
         </div>
       {/if}

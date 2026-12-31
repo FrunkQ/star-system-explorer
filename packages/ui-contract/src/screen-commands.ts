@@ -17,6 +17,7 @@ import type { ViewRecord } from "./bookmark.ts";
 import type { Depth } from "./depth.ts";
 import { DESKS, type Desk } from "./desk.ts";
 import { CHAIN_THINGS, chainId } from "./own-chains.ts";
+import { TUBE_KINDS, TUBE_PAIRS, type OldScreens, type TubeKind } from "./tube.ts";
 import { PLACE_SCALES, type Place, type PlaceScale } from "./place.ts";
 
 /** The camera moves the object menu offers (free camera design 4.5). */
@@ -136,6 +137,8 @@ export interface ScreenSeat {
   shareOpen(): void;
   // Changes.
   undo(back: boolean): Promise<void>;
+  /** Change how the campaign's old screens look (tube.ts). */
+  oldScreens(change: Partial<OldScreens>): void;
   whatIf(does: (typeof WHAT_IF_DOES)[number]): Promise<void>;
   copy(): Promise<void>;
   cut(): Promise<void>;
@@ -530,6 +533,23 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
     run: (s) => s.undo(true),
   },
   { id: "redo", words: "Redo what was undone.", args: [], keys: [{ key: "Control+Shift+Z" }, { key: "Control+Y" }], run: (s) => s.undo(false) },
+  {
+    id: "old_screens",
+    words: "Set how every old screen in the campaign looks (players' Phosphor and Hauler screens, the ship's own display): tube or vector, its colours, and how much of a CRT it is. Whatever is left out stays as it is.",
+    args: [
+      pick("kind", TUBE_KINDS, "Tube, vector, or a vector screen of every colour.", { optional: true }),
+      pick("pair", TUBE_PAIRS.map((p) => p.id), "One of the two-colour pairs.", { optional: true }),
+      text("ink", "The main colour, any #rrggbb.", { optional: true }),
+      text("second", "The second colour, for targets and warnings, any #rrggbb; none: one colour alone.", { optional: true }),
+      { name: "level", kind: "number", words: "How much of a CRT it is, 0 (clean) to 1.", optional: true },
+    ],
+    run: (s, a) => {
+      const p = TUBE_PAIRS.find((x) => x.id === a.pair);
+      const hex = (k: string) => (/^#[0-9a-f]{6}$/i.test(opt(a, k) ?? "") ? opt(a, k)!.toUpperCase() : undefined);
+      const [ink, second] = [hex("ink"), opt(a, "second") === "none" ? null : hex("second")];
+      s.oldScreens({ ...(a.kind ? { kind: a.kind as TubeKind } : {}), ...(p ? { ink: p.ink, second: p.second } : {}), ...(ink ? { ink } : {}), ...(second !== undefined ? { second } : {}), ...(typeof a.level === "number" ? { level: Math.min(1, Math.max(0, a.level)) } : {}) });
+    },
+  },
   { id: "what_if", words: "Open a what-if branch, keep it, or throw it away.", args: [pick("does", WHAT_IF_DOES, "Open, keep or drop.")], run: (s, a) => s.whatIf(a.does as (typeof WHAT_IF_DOES)[number]) },
   { id: "copy", words: "Copy the selected body with everything that orbits it.", args: [], keys: [{ key: "Control+C", clipboard: true }], run: (s) => s.copy() },
   { id: "cut", words: "Cut the selected body (only one added to this campaign).", args: [], keys: [{ key: "Control+X", clipboard: true }], run: (s) => s.cut() },

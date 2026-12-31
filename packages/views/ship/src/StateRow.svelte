@@ -139,7 +139,7 @@
   .lbl { color: var(--sse-ink-muted); margin-right: 4px; }
   .muted { color: var(--sse-ink-muted); font-size: 12px; }
   .is .muted, .to .muted, .to .warn { margin-left: 5px; }
-  .warn { color: var(--sse-alert, var(--sse-accent-ink)); font-size: 12px; }
+  .warn { color: var(--sse-alert); font-size: 12px; }
   .to { display: flex; flex-wrap: wrap; gap: 6px; }
   .to button { font: inherit; font-size: 13px; color: inherit; background: none; border: 1px solid var(--sse-rule); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
   .to button:hover:not(:disabled) { border-color: var(--sse-accent); }
