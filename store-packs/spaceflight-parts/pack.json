@@ -4889,7 +4889,7 @@
      "id": "ingenuity",
      "name": "Ingenuity",
      "class": "vehicle",
-     "about": "The helicopter Perseverance carried to Mars: 1.8 kg, two rotors turning opposite ways in air a hundredth as thick as ours, and a solar panel on top. It was built for five flights and made 72.",
+     "about": "The helicopter Perseverance carried to Mars: 1.8 kg, two rotors turning opposite ways in air a hundredth as thick as ours, and a solar panel on top. It has no main engine: electric motors turn the rotors. It was built for five flights and made 72.",
      "made": {
       "build": {
        "format": "sse.build/1",

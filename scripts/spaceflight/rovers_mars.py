@@ -301,7 +301,7 @@ def designs(B, design):
     c = b.add("ingenuity-body", key="body")
     b.add("ingenuity-rotor", c, "front", key="rotor-low", sink_m=round(I_L - 0.295, 4))
     b.add("ingenuity-rotor", c, "front", key="rotor-high", sink_m=round(I_L - 0.394, 4), turn_deg=62)
-    fly = design("ingenuity", "Ingenuity", b, year=2020, cls="vehicle", about="The helicopter Perseverance carried to Mars: 1.8 kg, two rotors turning opposite ways in air a hundredth as thick as ours, and a solar panel on top. It was built for five flights and made 72.")
+    fly = design("ingenuity", "Ingenuity", b, year=2020, cls="vehicle", about="The helicopter Perseverance carried to Mars: 1.8 kg, two rotors turning opposite ways in air a hundredth as thick as ours, and a solar panel on top. It has no main engine: electric motors turn the rotors. It was built for five flights and made 72.")
     fly["made"]["build"].update(structure_t=0.0018, crew=0)
     fly["vehicle"] = {"moves": "flies_on_air"}
     return [
