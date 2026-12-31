@@ -14,7 +14,7 @@
   import { APP_VERSION, createShare, type Share } from "./share.svelte.ts";
   import SiteUpdate from "./SiteUpdate.svelte";
   import { partMissing } from "./site-update.ts";
-  import { cameFromExplorers, campaignUniverse, chooseNextUniverse, clearStored, download, downloadRescue, fileSave, fullSave, keepForReload, keepSave, offerBytes, packCameFrom, pruneKeptPacks, readStored, setAside } from "./campaign-store.ts";
+  import { cameFromExplorers, campaignUniverse, chooseNextUniverse, clearStored, download, downloadRescue, fileSave, fullSave, isLeaving, keepForReload, keepSave, offerBytes, packCameFrom, pruneKeptPacks, readStored, setAside } from "./campaign-store.ts";
   import Publish from "./publish/Publish.svelte";
   import { PublishSheet } from "./publish/publish.svelte.ts";
   import OldScreens from "./OldScreens.svelte";
@@ -1232,8 +1232,12 @@
   }
   /** The workspace as the campaign file keeps it: the one list, so the autosave watches exactly what is saved. */
   function workspaceNow(): CampaignSave["workspace"] {
+    return { ...madeNow(), now_yr: ws.now_yr, clock: clockSaved(ws.time!) } as CampaignSave["workspace"];
+  }
+  /** All of it but where the clock stands: what someone made or chose. */
+  function madeNow() {
     void madeChanges;
-    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], ...(ws.drafts?.length ? { drafts: ws.drafts } : {}), party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(ws.old_screens ? { old_screens: ws.old_screens } : {}), ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(ws.homes?.length ? { homes: ws.homes } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade() })) as CampaignSave["workspace"];
+    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], ...(ws.drafts?.length ? { drafts: ws.drafts } : {}), party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(ws.old_screens ? { old_screens: ws.old_screens } : {}), ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(ws.homes?.length ? { homes: ws.homes } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade() }));
   }
   async function currentSave(): Promise<CampaignSave | null> {
     const s = session;
@@ -1266,32 +1270,63 @@
     });
   }
   // Autosave: after each change of state, of the stack, or of anything the workspace keeps (read through the same
-  // workspaceNow the save uses, so a field added to the save is watched too: party, unit choices, overlay anchors and
+  // madeNow the save uses, so a field added to the save is watched too: party, unit choices, overlay anchors and
   // "could quiet" were saved but not watched before 6 Dec 2026), once things settle.
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  /** A change is not kept in this browser yet (its save is due or being made). */
+  let keeping = $state(false);
+  let changes = 0;
+  // A running clock moves many times a second, so its own place is kept once it rests; a change someone made has a count
+  // of its own that the ticks cannot put off (31 Dec 2026: with the clock running nothing was kept until it stopped).
+  let clockTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastMade = "";
+  async function autosave(mine: number) {
+    const save = await currentSave();
+    if (!save) return;
+    const bad = await keepSave(save);
+    if (mine === changes) keeping = false;
+    saveProblem = bad ? `Not kept in this browser: ${bad}. Use Save campaign to download it.` : null;
+    if (!bad) (savedAt = save.saved_at), void pruneKeptPacks();
+  }
   $effect(() => {
-    void status.hash;
-    void status.stack;
+    const hash = status.hash;
+    const stack = status.stack;
     void ws.campaign_now_yr;
-    if (ws.time) void workspaceNow();
-    void seatsNow();
-    if (!session || !status.hash) return;
+    if (ws.time) void clockSaved(ws.time);
+    const made = JSON.stringify([hash, stack, madeNow(), seatsNow()]);
+    if (!session || !hash) return;
+    if (made === lastMade) {
+      clearTimeout(clockTimer);
+      clockTimer = setTimeout(() => void autosave(changes), 600);
+      return;
+    }
+    lastMade = made;
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(async () => {
-      const save = await currentSave();
-      if (!save) return;
-      const bad = await keepSave(save);
-      saveProblem = bad ? `Not kept in this browser: ${bad}. Use Save campaign to download it.` : null;
-      if (!bad) (savedAt = save.saved_at), void pruneKeptPacks();
-    }, 600);
+    const mine = ++changes;
+    keeping = true;
+    saveTimer = setTimeout(() => void autosave(mine), 600);
   });
   /** Keep the campaign now, not when things settle (SiteUpdate, before its reload). Null when kept, or when none is open. */
   async function keepNow(): Promise<string | null> {
     if (!session) return null;
     clearTimeout(saveTimer);
+    const mine = ++changes;
     const save = await currentSave();
-    return save ? keepSave(save) : "it could not be read from the engine";
+    const bad = save ? await keepSave(save) : "it could not be read from the engine";
+    // Kept, or the GM is told it is not and chooses: either way there is nothing more to warn of.
+    if (mine === changes) keeping = false;
+    return bad;
   }
+  // Closing or reloading the page before the last change is kept would lose it, so the browser asks first (31 Dec 2026).
+  // Only in that gap, only where a campaign is kept, and never when the app itself reloads into another one.
+  $effect(() => {
+    if (!keeping || session?.seat.authority !== "gm") return;
+    const ask = (e: BeforeUnloadEvent) => {
+      if (!isLeaving()) e.preventDefault();
+    };
+    addEventListener("beforeunload", ask);
+    return () => removeEventListener("beforeunload", ask);
+  });
   // "Include GM notes" (Alex 8 Dec 2026): chosen per download, off unless ticked; backups never mark it.
   let notesTravel = $state(false);
   async function saveFile(notes = false) {
@@ -1543,7 +1578,9 @@
     history.replaceState(null, "", location.pathname);
     location.reload();
   }
-  function freshSettings() {
+  async function freshSettings() {
+    // The campaign stays, its last change with it.
+    await keepNow();
     resetSettings();
     reloadClean();
   }
@@ -3768,7 +3805,7 @@
     <div class="status" aria-label="Session">
       {#if partShows("status-line", desk, "seat")}<span>Seat: {session.seat.label}</span>{/if}
       <span class="kept">
-        <span data-kept={savedAt ?? ""} title={saveProblem ?? "The campaign is kept in this browser after every change"}>{saveProblem ? "Not kept" : savedWords}</span>
+        <span data-kept={savedAt ?? ""} data-keeping={keeping ? "" : undefined} title={saveProblem ?? "The campaign is kept in this browser after every change"}>{saveProblem ? "Not kept" : savedWords}</span>
       </span>
       {#if share}
         <TableStatus
