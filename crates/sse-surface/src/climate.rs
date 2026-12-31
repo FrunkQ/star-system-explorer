@@ -394,6 +394,60 @@ pub fn sea_of(s: &SurfaceSettings, b: &Body) -> Option<Sea> {
     })
 }
 
+/// Why a world with a sea on its record has no liquid one in this climate `c`, in a sentence or two and with what would
+/// bring it back; none where its sea is liquid, or it has none, or no ground to hold it. One rule for every liquid: its
+/// own phase lines, as the climate judged them.
+pub fn sea_gone(s: &SurfaceSettings, b: &Body, c: &Conditions) -> Option<String> {
+    if b.oceans <= 0.0 || b.deep_envelope || c.liquid.is_some() {
+        return None;
+    }
+    let sub = sea_make_up(s, b).0?;
+    let sea = sea_of(s, b)?;
+    let (name, t, pa) = (&sub.name, c.t_surface_k, b.pressure_bar * 1e5);
+    let zero_c = sse_physics::constant_or_shipped("T0C")?;
+    let said = |k: f64| {
+        let deg = m::round(k - zero_c);
+        // No minus zero.
+        format!("{:.0} °C", if deg == 0.0 { 0.0 } else { deg })
+    };
+    if t <= sea.freeze_k {
+        return Some(format!(
+            "Its {name} is frozen: the ground averages {}, and this sea freezes at {}. Closer to its star, or under air that holds more warmth, it would melt.",
+            said(t),
+            said(sea.freeze_k)
+        ));
+    }
+    if pa < sub.triple_pa {
+        return Some(format!(
+            "Its {name} can't lie as a liquid: {}. Under more air it could.",
+            if pa > 0.0 {
+                "the air over it is too thin"
+            } else {
+                "there is no air over it"
+            }
+        ));
+    }
+    let mut why = format!(
+        "Its {name} has boiled away: the ground is at {}, and {name} boils at {} under its {:.2} bar of air.",
+        said(t),
+        said(sea.boil_k.min(sub.critical_k.unwrap_or(f64::INFINITY))),
+        b.pressure_bar
+    );
+    // Water's own limit: more light than a wet sky can shed.
+    let earth = sse_physics::constant_or_shipped("S_sun").filter(|e| *e > 0.0);
+    let mass_kg = b.mass_earth * M_EARTH_KG;
+    if let (Some(earth), Some(light)) = (earth, sse_air::boils_in(c.flux_w_m2, mass_kg)) {
+        if let (true, Ok(most)) = (sub.gas == "h2o", sse_air::runaway_flux(mass_kg)) {
+            why += &format!(
+                " It gets {:.2} times the light Earth does, and past about {most:.2} times a world of its mass can lose its sea to steam.",
+                light / earth
+            );
+        }
+    }
+    why += " Further from its star, or in less light, the sea would come back.";
+    Some(why)
+}
+
 impl WorldClimate {
     /// Mean temperature at latitude (radians) and height above the datum (m).
     pub fn t_at(&self, lat: f64, h_m: f64) -> f64 {

@@ -11,6 +11,7 @@
     deskTries,
     boxAt,
     epochMeanFor,
+    heldDaySays,
     mirrorAngle,
     orbitShape,
     partHandle,
@@ -222,7 +223,7 @@
         const d = solarDay(rot, year);
         if (d !== null) out.push({ key: k, label: cls === "moon" ? "Days a month" : "Days a year", text: sayNumber(year / d, 3) });
       } else if (k === "locked" && typeof kernelSays.locked === "boolean" && lockRow)
-        out.push({ key: k, label: "Tides", text: kernelSays.locked ? `would have locked it by now (${lockRow.yes})` : lockedNow ? "would not have locked it by now: something else holds this day" : `would not have locked it by now (${lockRow.no})` });
+        out.push({ key: k, label: "Tides", text: heldDaySays(kernelSays.held_from_lock_s, cls, { depth }) ?? (kernelSays.locked ? `would have locked it by now (${lockRow.yes})` : lockedNow ? "would not have locked it by now: something else holds this day" : `would not have locked it by now (${lockRow.no})`) });
     }
     return out;
   });

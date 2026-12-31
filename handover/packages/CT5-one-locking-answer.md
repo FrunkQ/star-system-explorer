@@ -11,7 +11,8 @@ sea, life, dynamo, pictures and the `spin.host_locked` fact all read that. In or
 1. A known turn that is once an orbit (within 2%): locked.
 2. A known turn held in a higher resonance (3:2, 2:1, 5:2, 3:1) on an orbit that is not round: not locked, however long
    the tides have had.
-3. Else the time the tides take against the world's age, as before.
+3. A day somebody set by hand that is neither: not locked, and the tides' time is said beside it (PU2b, 30 Dec 2026).
+4. Else the time the tides take against the world's age, as before.
 
 ## Why a known turn does not simply win
 
@@ -28,7 +29,7 @@ counts as free, because the record holds no turn for it and its own cold tides a
 
 - The card still shows a formed, locked world the day it was born with. Its climate and winds already use the orbit's.
 - `orbits.rs` asks the tides itself for a world with no day of its own, to know which face to draw. Those cases reach
-  rule 3 in both places. It takes the break-up spin as the first turn where the climate takes the pack's, so a world very
+  rule 4 in both places. It takes the break-up spin as the first turn where the climate takes the pack's, so a world very
   near the edge could still get two answers.
 
 ## Checks
