@@ -9,6 +9,7 @@ Only the owner thread edits this file. Index and standing rules: `handover/START
 |---|---|---|
 | PU1 the substance door and seas of mixed liquids (water-ammonia, salt water; every V3 liquid imported) | this PR | packages/PU1-sea-mixtures.md |
 | PU2 ice shells and interiors read the door; high-pressure ice floor from the table | next | |
+| PU2b seas that are gone say why; lost and frozen seas are not open water; ethane and propane seas; a day set by hand is kept | this PR | packages/PU2b-seas-that-are-gone.md |
 | PU3 weather and life read the door (snow line, supercooled cloud, degree-days, growth base, rivers) | | |
 | PU4 the Substances and Mixtures reference pages (shareable screen) | | |
 | PU5 data waves: full phase tables for ammonia, methane, nitrogen, CO2; HCN, sulphur, sodium, potassium | | |

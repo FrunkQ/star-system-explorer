@@ -149,6 +149,61 @@ fn a_chemical_ship_burns_for_as_long_as_its_thrust_takes_and_no_longer() {
     assert!(at(&mut bare, go)["burn"].is_null());
 }
 
+/// A lander leaves its low orbit with one burn against its motion, and falls
+/// to the air on the arc that leaves it (the jungle landing's opening).
+#[test]
+fn a_burn_out_of_low_orbit_is_timed_and_points_back_along_the_way_it_flies() {
+    let mu = 3.986_004e14;
+    let (r, dv) = (6_678_000.0f64, 140.0);
+    let v = (mu / r).sqrt() - dv;
+    let a = 1.0 / (2.0 / r - v * v / mu);
+    let e = r / a - 1.0;
+    let mut k = flown(
+        Some("chemical-transfer"),
+        "hohmann",
+        T0 + 100 * D,
+        T0 + 359 * D,
+        0.3,
+    );
+    let t = T0 + 3600;
+    let el = |a: f64, e: f64, m0: f64| json!({"a_m": a, "e": e, "peri_deg": 180.0, "m0_deg": m0, "epoch_s": t});
+    for (from, to, state) in [
+        (
+            T0,
+            t,
+            json!({"kind": "orbit", "around": "Earth", "elements": el(r, 0.0, 180.0)}),
+        ),
+        (
+            t,
+            t + 1080,
+            json!({"kind": "course", "course": {"kind": "coast", "around": "Earth", "elements": el(a, e, 180.0)}}),
+        ),
+    ] {
+        done(
+            &mut k,
+            json!({"op": "log_flight", "construct": SHIP, "at_s": from,
+                "piece": {"from_s": from, "to_s": to, "mark": "authored", "state": state}}),
+            "flight_logged",
+        );
+    }
+    let lit: Vec<i64> = (-60..60)
+        .filter(|s| !at(&mut k, t + s)["burn"].is_null())
+        .collect();
+    let s = at(&mut k, t);
+    assert!(!lit.is_empty(), "{s}");
+    assert!(
+        dot(v3(&s["near"]["v_m_s"]), v3(&s["burn"]["along"])) < 0.0,
+        "{s}"
+    );
+    let later = at(&mut k, t + 1000);
+    assert!(
+        later
+            .to_string()
+            .contains("falling from orbit towards Earth"),
+        "{later}"
+    );
+}
+
 /// A historic craft's parts are in files its pack holds, not in the parts
 /// palette: its engines are found there too.
 #[test]

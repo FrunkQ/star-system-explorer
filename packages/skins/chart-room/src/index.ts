@@ -1,4 +1,4 @@
-export { TOKENS } from "./schema.ts";
+export { SECOND_INK, TOKENS } from "./schema.ts";
 export type { TokenSpec } from "./schema.ts";
 export { CHART_ROOM, DARK_BENCH, NIGHT_CHART, THEMES } from "./themes.ts";
 export type { ThemeDoc, Filter } from "./themes.ts";

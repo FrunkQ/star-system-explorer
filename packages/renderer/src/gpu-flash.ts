@@ -60,7 +60,8 @@ export interface FlashGpu {
   dispose(): void;
 }
 
-export function createFlash(): FlashGpu {
+/** `straight`: how much of a light's own light, from `dist` along `d`, comes straight through the cloud and drops between. */
+export function createFlash(straight: (d: Node<"vec3">, dist: Node<"float">) => Node<"float"> = () => float(1)): FlashGpu {
   const uEye = uniform(new Vector3(0, 0, 0));
   const uAge = uniform(0);
   const uPixel = uniform(0.001);
@@ -78,6 +79,7 @@ export function createFlash(): FlashGpu {
   g.instanceCount = 0;
   const mat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
   const seen = varying(float(0), "vFlashSeen") as N;
+  const place = varying(vec3(0, 0, 0), "vFlashPlace") as N; // from the eye
   mat.positionNode = Fn(() => {
     const e: N = attribute("ends", "vec4");
     const m: N = attribute("more", "vec4");
@@ -90,7 +92,9 @@ export function createFlash(): FlashGpu {
     const wide = max(float(CORE_M / 2), thin);
     // No thinner than a pixel, so fainter by as much; a stretch lights when the channel has crept that far.
     seen.assign(mix(float(CORE_M / 2).div(wide), float(1), uFlat).mul(m.z).mul(select(uAge.greaterThanEqual(m.w), float(1), float(0))));
-    return p.add(side.mul(positionLocal.x.mul(wide)));
+    const q = p.add(side.mul(positionLocal.x.mul(wide)));
+    place.assign(q);
+    return q;
   })();
   // Read on the stretch itself, as the ground's is: read off it, a stretch behind far ground came through in bright dots.
   mat.depthNode = faceDepth();
@@ -100,7 +104,8 @@ export function createFlash(): FlashGpu {
     // True: light, not paint. It only adds to what is behind it, so a stretch not lit yet, or fainter than the sky,
     // hides nothing. The diagrams draw it in ink, which covers.
     const on: N = core.mul(seen);
-    return vec4(uGlow.mul(on), on.mul(uFlat));
+    // Through thick cloud only its glow comes, not its shape: a strike 17 km off stood sharp in the murk (RTX 4070, 30 Dec 2026).
+    return vec4(uGlow.mul(on).mul(mix(straight(normalize(place) as N, length(place)), float(1), uFlat)), on.mul(uFlat));
   })();
   const mesh = new Mesh(g as BufferGeometry, mat);
   mesh.frustumCulled = false;

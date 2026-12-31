@@ -153,14 +153,14 @@ export type { DiscScars, Frame as ScarFrame, Ring as ScarRing, Ripple } from "./
 // V3 gap item 14, stage 4: abilities (aerobraking, landing, skimming) size a shield, lift, legs, chute and scoop.
 export { stagedRocket, type RocketBody, type RocketJet, type StagedRocket } from "./rocket-stages.ts";
 export { CATCH_STANDS, launchPad, PAD_LOOKS, PAD_WORDS, type CatchArms, type CatchStand, type LaunchPad, type PadAsk, type PadLook } from "./launch-pad.ts";
-export { TAKEOFF_CAMERAS, TAKEOFF_CAMERA_WORDS, TAKEOFF_FILM, ascentAt, cutTakeoff, padCleared, padMoves, rocketAt, takeoffClock, takeoffView, type TakeoffCamera, type TakeoffCut } from "./takeoff-film.ts";
+export { TAKEOFF_CAMERAS, TAKEOFF_CAMERA_WORDS, TAKEOFF_FILM, ascentAt, placeOver, cutTakeoff, padCleared, padMoves, rocketAt, takeoffClock, takeoffSpan, takeoffView, type TakeoffCamera, type TakeoffCut, type TakeoffShot } from "./takeoff-film.ts";
 export { BIG_FLAME_K, exhaustOf, flameAt, flameBright, type RocketFlame, type Puff } from "./launch-fire.ts";
 export { launchCloud, launchScene, launchStands, type LaunchScene } from "./launch-scene.ts";
 export type { LaunchFrame, PlacedFlame } from "./gpu-launch.ts";
-export { FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, SHEATH_SEEN, FLAMES, FLAME_K, FLAME_SIZE, chuteRadius, craftLight, flameLumens, craftUp, cutAt, shotShare, cutFilm, filmClock, filmPlace, filmShake, rideAt, rockNow, rocked, loadNow, SHAKE_A_G, filmStart, filmTime, filmView, handAt, flownAt, gatesAhead, onCraft, playOn, playRate, telemetryAt, toTouchdown, upAt, type Exhaust, type FilmCamera, type FilmCut, type FilmShot, flipUp, flipTurn } from "./landing-film.ts";
+export { FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, SHEATH_SEEN, FLAMES, FLAME_K, FLAME_SIZE, chuteRadius, bellNow, heatSeen, craftLight, flameLumens, craftUp, cutAt, shotShare, cutFilm, filmClock, filmPlace, filmShake, rideAt, rockNow, rocked, loadNow, SHAKE_A_G, filmStart, filmTime, filmView, handAt, RESTS_S, WINDS_DOWN_S, windsDown, flownAt, gatesAhead, onCraft, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type Exhaust, type FilmCamera, type FilmCut, type FilmShot, flipUp, flipTurn } from "./landing-film.ts";
 export { type Hand } from "./ground-hand.ts";
 export { lateBlast, type LateBlast } from "./late-blast.ts";
-export { ALERT_GROUND, RELIEF_WITHIN_M, reliefRange, SCREEN_RED, diamondsAhead, displayView, flashOn, landingAlarms, landingCraft, landingFigures, onTape, pastHorizon, pathLeft, redAlert, siteRing, tapeMarks, type Alarm, type LandingCraft, type LandingFigures } from "./landing-display.ts";
+export { RELIEF_WITHIN_M, reliefRange, SCREEN_RED, diamondsAhead, displayView, flashOn, landingAlarms, landingCraft, landingFigures, SKIN_HOT_K, skinAt, onTape, pastHorizon, pathLeft, redAlert, siteRing, tapeMarks, type Alarm, type LandingCraft, type LandingFigures } from "./landing-display.ts";
 export { fitAbilities, fittedChecks, outlineOf, passGlow } from "./ship-abilities.ts";
 export type { Abilities, AbilityRules, AskShipAtWorld, FitResult, Fitted, ShieldKind } from "./ship-abilities.ts";
 export type { ShipView3D } from "./gpu-ship.ts";

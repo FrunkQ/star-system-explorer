@@ -15,6 +15,9 @@ export interface TokenSpec {
   line_on?: string[];
 }
 
+/** The tokens a one-colour screen draws in its second ink (ui-contract tube.ts): what is wrong, and where one is going. */
+export const SECOND_INK: readonly string[] = ["alert", "target", "bench-warn", "bench-bad"];
+
 export const TOKENS: readonly TokenSpec[] = [
   { name: "ground", type: "colour", meaning: "Paper of the chart: the page background.", promoted: true },
   { name: "ground-raised", type: "colour", meaning: "Paper of cards, bars and the time ruler, a shade off the ground." },
@@ -25,6 +28,8 @@ export const TOKENS: readonly TokenSpec[] = [
   { name: "rule", type: "colour", meaning: "Hairline dividers inside cards." },
   { name: "accent", type: "colour", meaning: "The one accent: selection and anything authored.", promoted: true, line_on: ["ground", "ground-raised"] },
   { name: "accent-ink", type: "colour", meaning: "Accent when it carries text (stamps, 'set' labels).", text_on: ["ground", "ground-raised"] },
+  { name: "alert", type: "colour", meaning: "What is wrong: a warning, a danger, a figure past its limit. Carries text. Never alone: a word or a shape goes with it. On a one-colour screen it is the tube's second ink.", text_on: ["ground", "ground-raised", "panel-ground"] },
+  { name: "target", type: "colour", meaning: "What the viewer is going to or has picked out: a landing site, a destination, the chosen world. Never alone: a ring, a bracket or a name goes with it. On a one-colour screen it is the tube's second ink; elsewhere the accent.", line_on: ["ground", "ground-raised"] },
   { name: "on-ink", type: "colour", meaning: "Text on an ink-filled control (a pressed button).", text_on: ["ink"] },
   { name: "zone", type: "colour", meaning: "Wash for a zone band (for example a temperate zone)." },
   { name: "zone-ink", type: "colour", meaning: "Text naming a zone.", text_on: ["ground"] },
@@ -89,6 +94,7 @@ export const TOKENS: readonly TokenSpec[] = [
   { name: "tag-ink", type: "colour", meaning: "Text of a tag chip.", text_on: ["tag-ground"] },
   { name: "tag-radius", type: "length", meaning: "Rounding of tag chips." },
   { name: "text-glow", type: "shadow", meaning: "Glow around text (phosphor screens); none for print." },
+  { name: "point-glow", type: "shadow", meaning: "Glow round a mark on a chart: a vector screen's bright points; none elsewhere." },
   { name: "chart-ground", type: "colour", meaning: "Ground behind an orbital chart drawing." },
   // The workbench (ship builder, CM14b; the mock-up Alex accepted): its panels follow the theme (light in a light
   // theme, Alex 29 Nov 01:34), and its stage is a blueprint: white lines and drawing clutter on blue in a light theme,

@@ -50,6 +50,10 @@ try {
     const ok = process.env.SSE_TABLE ? true : worst <= LIMIT_KM;
     console.log(`${ok ? "ok" : "FAIL"} ${label}: ${out.checked} places at ${out.size.join("x")}, over a pixel ${out.over.map((x) => (100 * x).toFixed(2) + "%").join(", ")}, median ${out.median.map((x) => x.toFixed(2)).join(", ")} km, worst ${out.worst.map((x) => x.toFixed(2)).join(", ")} km by age (limit ${LIMIT_KM.toFixed(0)}), all ages folded in ${out.ms.map((x) => x.toFixed(0)).join(", ")} ms`);
     if (!ok) failed = true;
+    const pic = out.picture;
+    const same = pic.most <= 1;
+    console.log(`${same ? "ok" : "FAIL"} ${label}: the picture within ${pic.most} level of the processor's, ${(100 * pic.off).toFixed(2)}% of its numbers off (${pic.ms.toFixed(0)} ms, the processor ${pic.cpuMs.toFixed(0)} ms)`);
+    if (!same) failed = true;
   }
 } finally {
   server.kill();

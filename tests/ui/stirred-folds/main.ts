@@ -5,9 +5,10 @@ import { WebGPURenderer } from "three/webgpu";
 import { unit, type CarryTable } from "../../../packages/renderer/src/stirred-carry.ts";
 import { Folds, type FoldTable } from "../../../packages/renderer/src/stirred-folds.ts";
 import { facePlaces, foldOnGpu } from "../../../packages/renderer/src/stirred-folds-gpu.ts";
+import { foldsPicture } from "../../../packages/renderer/src/giant-picture-gpu.ts";
 import fixture from "../../fixtures/weather/carry.json";
 
-type Out = { backend?: string; over?: number[]; median?: number[]; worst?: number[]; checked?: number; ms?: number[]; size?: number[]; error?: string };
+type Out = { picture?: { most: number; off: number; ms: number; cpuMs: number }; backend?: string; over?: number[]; median?: number[]; worst?: number[]; checked?: number; ms?: number[]; size?: number[]; error?: string };
 const w = window as unknown as { __done?: Out };
 const km = (a: number, la1: number, lo1: number, la2: number, lo2: number) => {
   const p = unit(la1, lo1);
@@ -50,6 +51,19 @@ const km = (a: number, la1: number, lo1: number, la2: number, lo2: number) => {
     const t0 = performance.now();
     const gpu = await foldOnGpu(r, folds, places, width, height, { bandPx: band });
     out.ms.push(performance.now() - t0);
+    // The picture laid from those places, against the processor's from the same ones (Folds.drawFrom).
+    {
+      const paint = (f: (i: number) => number[]) => ({ width, height, data: Uint8Array.from({ length: width * height * 4 }, (_, i) => f(i >> 2)[i % 4]!), mean: [0, 0, 0] as [number, number, number] });
+      const face = paint((i) => [(i * 37) % 256, 128 + 100 * Math.sin(i / 90), (Math.floor(i / width) * 255) / height, 255]);
+      const mixed = paint((i) => [60, (Math.floor(i / width) * 200) / height, 140, 255]);
+      await foldsPicture(r, folds, face, mixed, gpu);
+      const t1 = performance.now();
+      const got = await foldsPicture(r, folds, face, mixed, gpu);
+      const t2 = performance.now();
+      const want = folds.drawFrom((k, i) => [gpu[k]![i * 4]!, gpu[k]![i * 4 + 1]!], face, mixed, width, height);
+      const diffs = got.data.map((v, i) => Math.abs(v - want.data[i]!));
+      out.picture = { most: Math.max(diffs.reduce((a, b) => Math.max(a, b), 0), ...got.mean.map((v, c) => Math.abs(v - want.mean[c]!))), off: diffs.filter((d) => d > 0).length / diffs.length, ms: t2 - t1, cpuMs: performance.now() - t2 };
+    }
     // Against the processor at up to 2,048 places.
     out.worst = folds.ages.map(() => 0);
     const step = Math.max(1, Math.floor((width * height) / 2048));

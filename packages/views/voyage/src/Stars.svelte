@@ -339,6 +339,7 @@
         <g class="star" class:home={s.address === home} class:here={s.address === from} class:dest={v && s.address === v.to} class:seen={visited.includes(s.address)} class:picked={s.address === picked}>
           {#if s.fuel.length}<circle class="fuel" cx={p.x} cy={p.y} r="6" />{/if}
           <circle class="dot" cx={p.x} cy={p.y} r={s.address === from || (v && s.address === v.to) ? 4 : 2.4} />
+          {#if v && s.address === v.to}<circle class="goal" cx={p.x} cy={p.y} r="9" />{/if}
           <circle class="hit" role="button" tabindex="-1" aria-label={name(s.address)} data-star={s.address} cx={p.x} cy={p.y} r="8" onclick={() => pick(s.address)} onkeydown={(e) => e.key === "Enter" && pick(s.address)} />
           {#if own.some((o) => o.system === s.address)}<text class="own" data-own={s.address} x={p.x + 7} y={p.y + 4}>{name(s.address)}</text>{/if}
         </g>
@@ -433,7 +434,7 @@
     margin: 4px 0;
   }
   .power.nowhere {
-    color: var(--sse-alert, var(--sse-accent));
+    color: var(--sse-alert);
   }
   .voy {
     color: var(--sse-ink);
@@ -582,9 +583,16 @@
   .star.seen .dot {
     fill: var(--sse-ink);
   }
-  .star.here .dot,
-  .star.dest .dot {
+  .star.here .dot {
     fill: var(--sse-accent);
+  }
+  .star.dest .dot {
+    fill: var(--sse-target);
+  }
+  .star .goal {
+    fill: none;
+    stroke: var(--sse-target);
+    stroke-width: 1.5;
   }
   .star.picked .dot {
     stroke: var(--sse-accent);

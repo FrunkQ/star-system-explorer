@@ -19,6 +19,8 @@
 // the galaxies passed that have one, and in the system each world's name and orbit line.
 // --name HALO=NAME (as often as wanted) names a galaxy first, the home galaxy too.
 //
+// --matter goes down through the web's dark matter and gas, as the app does; left out, by its light.
+//
 // --rest N films N seconds at each stop. Writes DIR/frames/*.png (the journey's pictures alone, on black),
 // DIR/frames.json (each frame's journey time, level and width) and DIR/report.json.
 import { spawn } from "node:child_process";
@@ -172,6 +174,13 @@ try {
   await page.evaluate(() => globalThis.ssePictureTime.hold());
   const press = (sel) => page.evaluate((q) => document.querySelector(q).click(), sel);
   const wind = (ms) => page.evaluate((by) => globalThis.ssePictureTime.step(by), ms);
+  // The journey opens on its strands (V9w8). These films go by the web's light unless --matter asks for the strands.
+  const byLight = async () => {
+    if (!(await page.locator("[data-journey-web-lens]").count())) return;
+    await press("[data-journey-web-lens] label:first-of-type, [data-journey-web-lens] button:first-of-type");
+    await page.waitForSelector("[data-journey-web-lens='light']", { timeout: 60000, state: "attached" });
+  };
+  if (!flag("--matter")) await byLight();
   if (web > 0) {
     // On its way a moment and back up: that undoes the turn the start has taken, so it turns again from none.
     // On a fast graphics card the page can miss the first try, so it is asked for the turn and tried again.

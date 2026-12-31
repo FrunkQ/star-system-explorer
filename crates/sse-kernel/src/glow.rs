@@ -2,7 +2,7 @@
 //! star the sky draw does not show, on a HEALPix map in galactic (l, b) as
 //! seen from a place. The physics is `sse_sky::glow`; this is the op.
 
-use crate::{err, Response};
+use crate::{err, lane, Response};
 use sse_core::math as m;
 use sse_cosmos::sky::SkyParams;
 use sse_cosmos::stars::Stars;
@@ -19,6 +19,7 @@ pub(crate) struct Ask<'a> {
     pub bands: Vec<String>,
     pub nside: u64,
     pub part: Option<u8>,
+    pub strands_apart: bool,
 }
 
 pub(crate) fn sky_glow(st: &Stars, sky: &SkyParams, ask: Ask) -> Out {
@@ -56,6 +57,7 @@ pub(crate) fn sky_glow(st: &Stars, sky: &SkyParams, ask: Ask) -> Out {
     let set = GlowSettings {
         nside: ask.nside,
         part: ask.part,
+        strands_apart: ask.strands_apart,
         ..GlowSettings::default()
     };
     let g = glow(
@@ -108,6 +110,18 @@ pub(crate) fn sky_glow(st: &Stars, sky: &SkyParams, ask: Ask) -> Out {
     });
     if let Some(o) = ask.part {
         out["part"] = o.into();
+    }
+    if let Some(a) = &g.apart {
+        out["strands"] = serde_json::json!({
+            "steps_kpc": lane::floats(&a.steps_kpc),
+            "dirs": lane::floats(a.dirs.as_flattened()),
+            "light": lane::floats(&a.light),
+        });
+        // The same in every part, so the first carries them.
+        if ask.part.unwrap_or(0) == 0 {
+            out["strands"]["boxes"] = lane::floats(&a.strands.boxes);
+            out["strands"]["beads"] = lane::floats(&a.strands.beads);
+        }
     }
     Ok(out)
 }
@@ -323,6 +337,64 @@ mod tests {
                         "{at:?}: {short}"
                     );
                 }
+            }
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    /// The glow with its strands apart, and what they add summed as the
+    /// picture's shader sums it (`strand-light.ts`), is the glow with every
+    /// strand read: at the Sun, and high above the disc, where strands are
+    /// much of the light. The plain glow is not touched by the asking.
+    #[test]
+    fn the_strands_taken_apart_add_back_up() {
+        use sse_sky::glow::{glow, GlowSettings, MILLION_YEARS};
+        let mut k = open();
+        let u = k.universe().unwrap();
+        let table = sse_light::LightTable::base();
+        let bands = sse_light::photometry::bands_of(&table, &["V".to_string()]).unwrap();
+        let pc_m = sse_core::Units::standard().get("pc").unwrap().scale;
+        let set = |leave_out: f64, strands_apart: bool| GlowSettings {
+            nside: 1,
+            leave_out,
+            strands_apart,
+            ..GlowSettings::default()
+        };
+        crate::cosmos::with_stars(&u.seed, &u.root, &u.home(), None, |st, now| {
+            for (at, least) in [([-359.0, 7770.0, 0.0], 0.0), ([0.0, 9000.0, 8000.0], 0.02)] {
+                let sky = crate::cosmos::sky_params().unwrap();
+                let map = |set: &GlowSettings| {
+                    let t = now * MILLION_YEARS;
+                    glow(st, &sky, set, at, t, 6.5, bands[0], &bands, pc_m).unwrap()
+                };
+                let (all, rest) = (map(&set(0.0, false)), map(&set(0.0, true)));
+                assert_eq!(all.a_v_total, rest.a_v_total);
+                assert!(all.apart.is_none());
+                let a = rest.apart.as_ref().unwrap();
+                let n = a.steps_kpc.len();
+                assert_eq!(a.strands.beads.len(), a.strands.boxes.len() / 8 * 8 * 12);
+                let mut most = 0.0_f64;
+                for (p, d) in a.dirs.iter().enumerate() {
+                    let mut adds = 0.0;
+                    for (k, s) in a.steps_kpc.iter().enumerate() {
+                        for b in a.strands.beads.chunks(12) {
+                            let [x, y, z] = [0, 1, 2].map(|j| s * d[j] - b[j]);
+                            let q = b[4] * x * x
+                                + b[5] * y * y
+                                + b[6] * z * z
+                                + 2.0 * (b[8] * x * y + b[9] * x * z + b[10] * y * z);
+                            if q <= 16.0 {
+                                let dense = b[3] as f64 * m::exp(-0.5 * q as f64);
+                                adds += dense * a.light[p * n + k] as f64;
+                            }
+                        }
+                    }
+                    most = most.max(adds);
+                    let off = rest.intensity[0][p] * (1.0 + adds) / all.intensity[0][p] - 1.0;
+                    assert!(off.abs() < 2.0e-3, "{at:?} pixel {p}: {off}");
+                }
+                assert!(most > least, "{at:?}: the strands add {most} at most");
             }
             Ok(())
         })

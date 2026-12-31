@@ -15,7 +15,10 @@ export const SHIPPED_LAYOUTS: readonly { file: string; label: string }[] = [
   { file: "players.survey.screen.json", label: "Tarn survey report" },
   { file: "players.land.screen.json", label: "Landing" },
   { file: "players.orbit.screen.json", label: "In orbit (a world's own screen)" },
+  { file: "players.ship.screen.json", label: "Ship's display (stays on all flight)" },
 ];
+/** The ship's own display (RG2): a screen that has it keeps it, whatever is sent, for a whole voyage. */
+export const SHIP_DISPLAY = "players.ship.screen.json";
 
 /** The arrangements the editor offers, in words, each a screen layout with a fixed set of boxes. */
 export const ARRANGEMENTS = {
@@ -137,9 +140,11 @@ export function situationOf(shown: Shown | null | undefined): Situation | null {
 
 /**
  * Which screen a role's screen opens (AT14 wiring, agreed with the Atlas): a send that names its own screen wins, then
- * a layout chosen for the role (`screens[0]`), then the kit's layout for the situation, then the Bridge (null).
+ * a layout chosen for the role (`screens[0]`), then the kit's layout for the situation, then the Bridge (null). The
+ * ship's display gives way only to a landing or a takeoff, which it shows as the ship's own screen of that.
  */
 export function screenFor(o: { sent?: string; chosen?: string | null; kit?: string; shown?: Shown | null; kitScreen: (kit: string, s: Situation) => ScreenDoc | null }): string | ScreenDoc | null {
+  if (o.chosen === SHIP_DISPLAY && !(o.shown && "scope" in o.shown && o.shown.landing)) return SHIP_DISPLAY;
   if (o.sent) return o.sent;
   if (o.chosen) return o.chosen;
   const s = situationOf(o.shown);

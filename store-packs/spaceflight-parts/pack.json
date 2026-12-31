@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "sse.spaceflight-parts",
- "version": "0.1.6",
+ "version": "0.1.7",
  "kind": [
   "universe"
  ],
@@ -14,7 +14,7 @@
     "title": "Spaceflight history: parts and craft",
     "text": "Every real rocket stage, engine, station module and craft from 1957 to now as Shipyard parts, and every historic craft pre-built from them: one design per family (every Soyuz of a generation shares one), a model for every probe that left Earth orbit, the ISS, Mir and Tiangong built module by module, every launcher flown and a few designed but never flown (Sea Dragon). Load it alone to fly your own missions with this technology; the History of spaceflight pack needs it.",
     "fictional": false,
-    "note": "Track HC (handover/status/historic-craft.md). Published on Explorers, not built into SSE4. Built by scripts/spaceflight/build_craft.py, build_rockets.py and build_iss_assembly.py."
+    "note": "Published on Explorers, not built into SSE4. Built by scripts/spaceflight/build_craft.py, build_rockets.py and build_iss_assembly.py."
    },
    "introduction": {
     "what": "Every real rocket stage, engine, station module and craft from 1957 to now as Shipyard parts, and every historic craft already built from them.",

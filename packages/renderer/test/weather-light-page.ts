@@ -19,7 +19,7 @@ const DAY = Math.PI; // a white surface under it is 1
 /** How bright air is that nothing shows through. */
 const HAZE = 0.4;
 
-export async function run(): Promise<{ backend: string; edge: number[]; lamp: { over: number; under: number; clear: number }; far: { below: number; horizon: number }; written: number; air: number; strike: { darkest: number; brightest: number }; rain: { share: number; widest: number } }> {
+export async function run(): Promise<{ backend: string; edge: number[]; lamp: { over: number; under: number; clear: number }; far: { below: number; horizon: number }; written: number; air: number; strike: { darkest: number; brightest: number; inCloud: number; inRain: number }; rain: { share: number; widest: number } }> {
   const r = new WebGPURenderer({ canvas: document.createElement("canvas"), logarithmicDepthBuffer: true });
   await r.init();
   const out = new RenderTarget(N, N, { type: FloatType });
@@ -93,9 +93,19 @@ export async function run(): Promise<{ backend: string; edge: number[]; lamp: { 
   cam.up.set(0, 0, 1);
   cam.lookAt(0, 1, 0);
   const sky = await read([flash.mesh], cam, 1);
+  // The same strike a moment later on black, through the weather's own cloud and rain: from inside a thick deck, and through 5 km of rain under one.
+  const through = createFlash(weather.straight);
+  const strikeIn = async (deck: CloudDeck | null, falls: FallsHere | null) => {
+    set(1000, deck, falls);
+    through.set(ask, { look: "true", eye, site_z: 0, time_s: f.at_s + 0.05, lux_per_unit: 1e5, exposure: 1, pixel: 1 / N, colour: [1, 1, 1], calm: false }, uniform(new Vector3()).value as never);
+    return (await read([through.mesh], cam)).reduce((a, b) => Math.max(a, b), 0);
+  };
 
   // Heavy rain on a ship coming down through it, on black: how much of the picture its streaks light, and the widest any of them is (up the picture: they pass nearly level).
   const rain: FallsHere = { kind: "rain", of: "water", rate_mm_h: 30, width_m: 0.0025, largest_m: 0.007, fall_m_s: 7, count_m3: 500, extinction_m: 1e-3, splash: 3, splash_height_m: 0.03, density_kg_m3: 998, viscosity_pa_s: 1e-3 };
+  const bare = await strikeIn(null, null);
+  const inCloud = (await strikeIn({ ...thick, base_m: 0, top_m: 6000 }, null)) / bare;
+  const inRain = (await strikeIn({ ...thick, base_m: 5000, top_m: 9000 }, rain)) / bare;
   set(500, null, rain, [60, 0, -30], PIXEL);
   cam.fov = (2 * Math.atan((BIG * PIXEL) / 2) * 180) / Math.PI;
   cam.updateProjectionMatrix();
@@ -123,5 +133,5 @@ export async function run(): Promise<{ backend: string; edge: number[]; lamp: { 
   const backend = (r.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "webgpu" : "webgl2";
   r.dispose();
   const strip = Array.from({ length: N }, (_, y) => edge[y * N]!);
-  return { backend, edge: strip, lamp, far, written, air, strike: { darkest: sky.reduce((a, b) => Math.min(a, b), 9), brightest: sky.reduce((a, b) => Math.max(a, b), 0) }, rain: { share: lit / BIG ** 2, widest } };
+  return { backend, edge: strip, lamp, far, written, air, strike: { darkest: sky.reduce((a, b) => Math.min(a, b), 9), brightest: sky.reduce((a, b) => Math.max(a, b), 0), inCloud, inRain }, rain: { share: lit / BIG ** 2, widest } };
 }

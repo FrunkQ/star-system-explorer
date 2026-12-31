@@ -84,6 +84,7 @@
         onkeydown={(e) => pick && key(e, b.s.address)}
       >
         <circle cx={x} cy={y} r="14" class="hit" />
+        {#if sel === b.s.address}<circle cx={x} cy={y} r={11 * markScale} class="ring" />{/if}
         {#if ctx.mark}
           {@const m = ctx.mark(b.s)}
           <Mark mark={{ ...m, size: Math.max(4, Math.min(8, m.size)) * markScale }} cx={x} cy={y} prefix="pc" />
@@ -99,6 +100,7 @@
       <g class="body star" class:sel={sel === star.address} role={pick ? "button" : "img"} tabindex={pick ? 0 : undefined} aria-pressed={pick ? sel === star.address : undefined} aria-label={subjectName(star)} onclick={() => pick && ctx.select(star.address)} onkeydown={(e) => pick && key(e, star.address)}>
         <circle {cx} {cy} r="16" class="hit" />
         <circle {cx} {cy} r="9" class="sun" />
+        {#if sel === star.address}<circle {cx} {cy} r="14" class="ring" />{/if}
         {#if showNames}<text x={cx + 13} y={cy + 22}>{subjectName(star)}</text>{/if}
       </g>
     {/if}
@@ -161,7 +163,14 @@
     font-size: var(--label-px, 15px);
   }
   .body.sel .dot {
-    fill: var(--sse-accent);
+    fill: var(--sse-target);
+  }
+  /* The one chosen wears a ring as well, so its colour never stands alone. */
+  .ring {
+    fill: none;
+    stroke: var(--sse-target);
+    stroke-width: 1.5;
+    pointer-events: none;
   }
   .body.sel text {
     font-weight: 600;
@@ -206,8 +215,8 @@
     cursor: pointer;
   }
   .unplaced button[aria-pressed="true"] {
-    border-color: var(--sse-accent);
-    color: var(--sse-accent-ink);
+    border: calc(2 * var(--sse-line)) solid var(--sse-target);
+    color: var(--sse-target);
   }
   /* On a phone in the frame the card's tab has the corner. */
   @media (max-width: 760px) {
