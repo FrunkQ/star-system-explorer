@@ -74,3 +74,10 @@ is `L g / (4 pi G M)`, so what matters is little light for its mass. The card no
 round a black hole, or a neutron star, white dwarf or brown dwarf that has had time to cool. It also says when its pull is so weak that air to
 breathe is more than the shell is built to carry, and when its lamps give more light than all the heat from inside could make.
 Not done: what share of that heat an engine can turn into light, and taking the lamps' share out of the heat in the ground.
+
+## Inside a spun sphere, and from close (31 Dec 2026)
+
+- **Frame looks along the strip**, low over it, with the star overhead (`from` and `up` in `formMiddle`; the picture is rolled so that `up` is up,
+  and Level does the same). It looked straight down at it, and Alex took it for the outside of the sphere.
+- The strip's noise is read from the eye's own place along it, so its cloud has no stripes. Its pattern starts again every 1,024 half widths.
+- A Birch planet's coasts and all cloud have finer detail from near. Each panel of a mirror or a shade leans a little its own way and catches the star.
