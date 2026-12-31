@@ -474,7 +474,7 @@ branch?: string, } | { "op": "read_dams", system?: string, body?: string, fixtur
 /**
  * GC2: a built deck at the site, judged in place of the bare ground.
  */
-deck?: { name: string; rated_kg: number; radius_m: number; height_m?: number }, 
+deck?: { name: string; rated_kg: number; radius_m: number; height_m?: number; catches?: boolean }, 
 /**
  * The rough air on the way down (the weather column's bands, metres
  * above the site): the answer then has `ride`, how far the craft
