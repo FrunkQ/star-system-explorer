@@ -2,6 +2,7 @@
  "construct": "juno",
  "name": "Juno",
  "about": "Juno from Cape Canaveral to Jupiter: the two deep space manoeuvres of 2012, the Earth flyby of 2013 and Jupiter orbit insertion on 5 Jul 2016, then its 53-day polar orbits, kept as one osculating orbit a year (the big-burns fudge). Still flying. From JPL Horizons (scripts/spaceflight/horizons_more.json); the launch time is from memory.",
+ "gcat": "D00906",
  "pieces": [
   {
    "from_s": 360649566,

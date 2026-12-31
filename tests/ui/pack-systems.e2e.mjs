@@ -173,7 +173,7 @@ try {
   const told = JSON.parse(readFileSync("store-packs/hail-mary/postcards.json", "utf8")).cards.length;
   assert.ok(told >= 11, `the story has its cards: ${told}`);
   assert.equal(await cards.count(), told);
-  assert.equal(await cards.locator("img").count(), told, "each with its picture");
+  assert.equal(await page.locator('[data-postcard-row="set:fan.hail-mary.postcards"] [data-postcard-press] img').count(), told, "each with its picture");
   // It is a story, so each says how long after the last it is: half way out, her own flight has taken six and a half years.
   assert.match(await cards.filter({ hasText: "Between the Sun and Tau Ceti" }).locator("[data-postcard-later]").innerText(), /^6\.6 years later$/);
   assert.equal(await cards.first().locator("[data-postcard-later]").count(), 0, "nothing comes before the first");

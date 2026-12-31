@@ -5,7 +5,7 @@
 import type { Livery } from "./belly-lander.ts";
 import { heldFiles, stackPalette, type Part, type PartsPalette, type ShipState } from "../../ui-contract/src/index.ts";
 import type { BuildRecipe, BuiltPart, BuiltWay } from "./ship-build.ts";
-import type { Rocket } from "./rockets.ts";
+import { rocketRecipe, type Rocket } from "./rockets.ts";
 
 /** Where an element sat from a day on: a build part's joining fields. */
 export interface Placement extends Omit<BuiltPart, "key" | "part"> {
@@ -130,7 +130,7 @@ export function dressed(build: BuildRecipe, look: unknown): BuildRecipe {
 }
 
 /** The last year of real craft: one flown by then is a record of what was, so nothing we made up is put on it. */
-const FLOWN_BY = 2025;
+const FLOWN_BY = 2026;
 
 const flown = (year: unknown): boolean => typeof year === "number" && year <= FLOWN_BY;
 
@@ -163,7 +163,7 @@ export function packDesigns(packs: readonly unknown[]): CraftDesign[] {
 
 /** What a real craft looks like (Alex 15 Dec 2026: every craft a Shipyard model; any picture of it is that model from
  * one angle): the design or station a history pack names for its catalogue id (`provides.other.files.craft_designs`,
- * `{ by_jcat: { <id>: "design:<id>" | "assembly:<id>" } }`), found among the stack's designs and assemblies. A
+ * `{ by_jcat: { <id>: "design:<id>" | "assembly:<id>" | "rocket:<id>" } }`), found among the stack's designs and assemblies. A
  * station is drawn as it stood on `day` (its whole history's last day when none is given). Null when no pack in the
  * stack names one, or the one it names is not loaded (the parts pack missing). */
 export function craftModel(packs: readonly unknown[], craftId: string, day?: string): { build: BuildRecipe; name: string; design?: string; assembly?: string } | null {
@@ -177,7 +177,18 @@ export function craftModel(packs: readonly unknown[], craftId: string, day?: str
     if (typeof v === "string") to = v;
   }
   if (!to) return null;
-  const { craft, assemblies } = heldBuilds(packs);
+  const { craft, assemblies, rockets, parts } = heldBuilds(packs);
+  if (to.startsWith("rocket:")) {
+    const r = rockets.find((x) => x.id === to!.slice(7));
+    if (!r) return null;
+    // As it stood on its pad: a fairing over what it carried, wider than the stage under it.
+    const { build } = rocketRecipe(r, { parts } as PartsPalette);
+    const top = build.parts.filter((p) => /^s\d+$/.test(p.key)).at(-1);
+    const R = parts.find((p) => p.id === top?.part)?.shape?.radius_m ?? 0;
+    const over = (key: string, on: string, length_m: number, ends: [number, number]): BuiltPart => ({ key, part: "hull-section", on, place: "front", length_m, radius_m: R * 1.4, ends });
+    const fairing = top && R > 0 ? [over("fairing", top.key, R * 4, [0.75, 1]), over("nose", "fairing", R * 3, [1, 0.12])] : [];
+    return { build: { ...build, parts: [...build.parts, ...fairing] }, name: r.name };
+  }
   if (to.startsWith("design:")) {
     const d = craft.find((x) => x.id === to!.slice(7));
     return d ? { build: d.build, name: d.name, design: d.id } : null;
