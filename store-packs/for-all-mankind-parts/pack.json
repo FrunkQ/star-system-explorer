@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.for-all-mankind-parts",
- "version": "0.1.6",
+ "version": "0.1.7",
  "kind": [
   "universe"
  ],
@@ -20,7 +20,7 @@
  "provides": {
   "other": {
    "introduction": {
-    "what": "The ships, stations and bases of the show as Shipyard models, from the lunar access module to Sojourner, built mostly from real rockets. An unofficial fan pack.",
+    "what": "The ships, stations and bases of the show as Shipyard models, from the lunar access module to Sojourner, built mostly from real rockets, and three Soviet working vehicles of ours that bunker-like bases park. An unofficial fan pack.",
     "how": [
      "In the Shipyard, Example ships has all 55. Open one to look inside and change it.",
      "Jamestown, Zvezda and Happy Valley each come as they stood in several years, so you can see them grow.",
@@ -67,6 +67,3404 @@
    },
    "palette": {
     "parts": [
+     {
+      "id": "fan.for-all-mankind-parts.vehicle-lamp",
+      "name": "Vehicle headlamp",
+      "kind": "light",
+      "alone": false,
+      "points": [
+       {
+        "id": "mount",
+        "place": "behind",
+        "size_m": 0.2,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "figures": {
+       "flux_lm": {
+        "v": 4000.0,
+        "unit": "lm",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: a good LED driving lamp"
+       },
+       "beam_deg": {
+        "v": 30.0,
+        "unit": "deg",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: a driving lamp's spread"
+       },
+       "efficacy_lm_w": {
+        "v": 120.0,
+        "unit": "lm W-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: LEDs of today"
+       }
+      },
+      "light": {
+       "flux_lm": 4000.0,
+       "beam_deg": 30.0,
+       "efficacy_lm_w": 120.0
+      },
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.16,
+       "radius_m": 0.13,
+       "profile": [
+        [
+         0.0,
+         0.5
+        ],
+        [
+         0.5,
+         1.0
+        ],
+        [
+         1.0,
+         1.0
+        ]
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "year": 2030,
+      "year_src": "ours",
+      "form": {"format":"sse.form/1","size":{"length_m":0.16,"radius_m":0.13},"bodies":[{"family":"hull","stations":[{"x":0,"r":0.0585},{"x":0.07200000000000001,"r":0.13},{"x":0.16,"r":0.13}],"material":"paint-smooth","colour":"#2a2c30"},{"family":"hull","stations":[{"x":0.1504,"r":0.1092},{"x":0.16640000000000002,"r":0.1014}],"material":"paint-smooth","colour":"#f4f2ea"}],"why":"ours: a round lamp in a dark case"}
+     },
+     {
+      "id": "fan.for-all-mankind-parts.verblyud-chassis",
+      "name": "Verblyud, its frame",
+      "kind": "truss",
+      "alone": true,
+      "figures": {
+       "mass_t": {
+        "v": 2.6,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       },
+       "load_t": {
+        "v": 1.5,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: what it carries"
+       },
+       "turn_radius_m": {
+        "v": 7.5,
+        "unit": "m",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about its own length round"
+       },
+       "store_j": {
+        "v": 5000000000.0,
+        "unit": "J",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: hydrogen and oxygen through fuel cells, or its own heat source"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         8.4,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "w1",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         1.3,
+         1.2,
+         -0.4
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w2",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         4.2,
+         1.2,
+         -0.4
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w3",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         7.0,
+         1.2,
+         -0.4
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w4",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         1.3,
+         -1.2,
+         -0.4
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       },
+       {
+        "id": "w5",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         4.2,
+         -1.2,
+         -0.4
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       },
+       {
+        "id": "w6",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         7.0,
+         -1.2,
+         -0.4
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 8.4,
+       "radius_m": 1.95,
+       "span_m": 3.9,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.0,
+           "corners": [
+            [
+             0.2359,
+             -0.12308
+            ],
+            [
+             0.32821,
+             -0.12308
+            ],
+            [
+             0.32821,
+             0.06154
+            ],
+            [
+             0.2359,
+             0.06154
+            ]
+           ]
+          },
+          {
+           "at": 1.0,
+           "corners": [
+            [
+             0.2359,
+             -0.12308
+            ],
+            [
+             0.32821,
+             -0.12308
+            ],
+            [
+             0.32821,
+             0.06154
+            ],
+            [
+             0.2359,
+             0.06154
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.0,
+           "corners": [
+            [
+             -0.2359,
+             0.06154
+            ],
+            [
+             -0.32821,
+             0.06154
+            ],
+            [
+             -0.32821,
+             -0.12308
+            ],
+            [
+             -0.2359,
+             -0.12308
+            ]
+           ]
+          },
+          {
+           "at": 1.0,
+           "corners": [
+            [
+             -0.2359,
+             0.06154
+            ],
+            [
+             -0.32821,
+             0.06154
+            ],
+            [
+             -0.32821,
+             -0.12308
+            ],
+            [
+             -0.2359,
+             -0.12308
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.99524,
+           "corners": [
+            [
+             -0.66667,
+             -0.11282
+            ],
+            [
+             0.66667,
+             -0.11282
+            ],
+            [
+             0.66667,
+             0.03077
+            ],
+            [
+             -0.66667,
+             0.03077
+            ]
+           ]
+          },
+          {
+           "at": 1.01905,
+           "corners": [
+            [
+             -0.66667,
+             -0.11282
+            ],
+            [
+             0.66667,
+             -0.11282
+            ],
+            [
+             0.66667,
+             0.03077
+            ],
+            [
+             -0.66667,
+             0.03077
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.01429,
+           "corners": [
+            [
+             -0.60513,
+             0.06154
+            ],
+            [
+             0.60513,
+             0.06154
+            ],
+            [
+             0.60513,
+             0.08718
+            ],
+            [
+             -0.60513,
+             0.08718
+            ]
+           ]
+          },
+          {
+           "at": 0.9881,
+           "corners": [
+            [
+             -0.60513,
+             0.06154
+            ],
+            [
+             0.60513,
+             0.06154
+            ],
+            [
+             0.60513,
+             0.08718
+            ],
+            [
+             -0.60513,
+             0.08718
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {"format":"sse.form/1","size":{"length_m":8.4,"radius_m":1.95},"bodies":[{"family":"hull","stations":[{"x":0.0,"r":[0.08999999999999997,0.18],"off":[0.55,-0.06]},{"x":8.4,"r":[0.08999999999999997,0.18],"off":[0.55,-0.06]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"mirror":"y","material":"paint-smooth","colour":"#41453a"},{"family":"lattice","rods":[[[1.3,0,-0.4],[1.3,1.25,-0.4],0.085],[[1.3,0.275,-0.4],[1.3,0.49500000000000005,-0.4],0.17],[[0.706,0.55,-0.05],[1.3,0.84,-0.4],0.045],[[4.2,0,-0.4],[4.2,1.25,-0.4],0.085],[[4.2,0.275,-0.4],[4.2,0.49500000000000005,-0.4],0.17],[[3.606,0.55,-0.05],[4.2,0.84,-0.4],0.045],[[7.0,0,-0.4],[7.0,1.25,-0.4],0.085],[[7.0,0.275,-0.4],[7.0,0.49500000000000005,-0.4],0.17],[[6.406,0.55,-0.05],[7.0,0.84,-0.4],0.045]],"rod_m":0.05,"mirror":"y","material":"paint-smooth","colour":"#25272a"},{"family":"hull","stations":[{"x":0,"r":[0.30000000000000004,0.018],"off":[0,-0.18480000000000002]},{"x":0.264,"r":[0.30000000000000004,0.018]},{"x":1.32,"r":[0.30000000000000004,0.018]},{"x":1.584,"r":[0.30000000000000004,0.018],"off":[0,-0.18480000000000002]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"at":[0.508,1.43,0.392],"aim":[1,0,0],"mirror":"y","material":"paint-tank","colour":"#66704a"},{"family":"hull","stations":[{"x":0,"r":[0.30000000000000004,0.018],"off":[0,-0.18480000000000002]},{"x":0.264,"r":[0.30000000000000004,0.018]},{"x":1.32,"r":[0.30000000000000004,0.018]},{"x":1.584,"r":[0.30000000000000004,0.018],"off":[0,-0.18480000000000002]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"at":[3.4080000000000004,1.43,0.392],"aim":[1,0,0],"mirror":"y","material":"paint-tank","colour":"#66704a"},{"family":"hull","stations":[{"x":0,"r":[0.30000000000000004,0.018],"off":[0,-0.18480000000000002]},{"x":0.264,"r":[0.30000000000000004,0.018]},{"x":1.32,"r":[0.30000000000000004,0.018]},{"x":1.584,"r":[0.30000000000000004,0.018],"off":[0,-0.18480000000000002]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"at":[6.208,1.43,0.392],"aim":[1,0,0],"mirror":"y","material":"paint-tank","colour":"#66704a"},{"family":"hull","stations":[{"x":8.360000000000001,"r":[1.2999999999999998,0.14],"off":[0.0,-0.08]},{"x":8.56,"r":[1.2999999999999998,0.14],"off":[0.0,-0.08]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"material":"paint-smooth","colour":"#25272a"},{"family":"lattice","rods":[[[8.540000000000001,0.59,-0.08],[8.700000000000001,0.59,-0.08],0.035],[[8.700000000000001,0.59,-0.08],[8.700000000000001,0.59,0.06],0.035],[[0.0,0,-0.08],[-0.2,0,-0.08],0.06]],"rod_m":0.04,"mirror":"y","material":"paint-smooth","colour":"#8a4a30"},{"family":"hull","stations":[{"x":0.12,"r":[1.18,0.02500000000000001],"off":[0.0,0.14500000000000002]},{"x":8.3,"r":[1.18,0.02500000000000001],"off":[0.0,0.14500000000000002]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"material":"paint-smooth","colour":"#41453a"}],"why":"ours: a base's everyday vehicle"},
+      "year": 2030,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "fan.for-all-mankind-parts.verblyud-cab",
+      "name": "Verblyud, its cab",
+      "kind": "truss",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 1.1,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         8.4,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 8.4,
+       "radius_m": 1.95,
+       "span_m": 3.9,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.72619,
+           "corners": [
+            [
+             -0.57949,
+             1.00308
+            ],
+            [
+             -0.57949,
+             0.13538
+            ],
+            [
+             -0.52154,
+             0.08718
+            ],
+            [
+             0.52154,
+             0.08718
+            ],
+            [
+             0.57949,
+             0.13538
+            ],
+            [
+             0.57949,
+             1.00308
+            ],
+            [
+             0.52154,
+             1.05128
+            ],
+            [
+             -0.52154,
+             1.05128
+            ]
+           ]
+          },
+          {
+           "at": 0.74048,
+           "corners": [
+            [
+             -0.59487,
+             1.06154
+            ],
+            [
+             -0.59487,
+             0.13846
+            ],
+            [
+             -0.53538,
+             0.08718
+            ],
+            [
+             0.53538,
+             0.08718
+            ],
+            [
+             0.59487,
+             0.13846
+            ],
+            [
+             0.59487,
+             1.06154
+            ],
+            [
+             0.53538,
+             1.11282
+            ],
+            [
+             -0.53538,
+             1.11282
+            ]
+           ]
+          },
+          {
+           "at": 0.89643,
+           "corners": [
+            [
+             -0.59487,
+             1.06154
+            ],
+            [
+             -0.59487,
+             0.13846
+            ],
+            [
+             -0.53538,
+             0.08718
+            ],
+            [
+             0.53538,
+             0.08718
+            ],
+            [
+             0.59487,
+             0.13846
+            ],
+            [
+             0.59487,
+             1.06154
+            ],
+            [
+             0.53538,
+             1.11282
+            ],
+            [
+             -0.53538,
+             1.11282
+            ]
+           ]
+          },
+          {
+           "at": 0.90833,
+           "corners": [
+            [
+             -0.57436,
+             0.99333
+            ],
+            [
+             -0.57436,
+             0.13487
+            ],
+            [
+             -0.51692,
+             0.08718
+            ],
+            [
+             0.51692,
+             0.08718
+            ],
+            [
+             0.57436,
+             0.13487
+            ],
+            [
+             0.57436,
+             0.99333
+            ],
+            [
+             0.51692,
+             1.04103
+            ],
+            [
+             -0.51692,
+             1.04103
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.90238,
+           "corners": [
+            [
+             -0.37518,
+             0.51179
+            ],
+            [
+             -0.37518,
+             0.13436
+            ],
+            [
+             -0.30014,
+             0.08718
+            ],
+            [
+             0.30014,
+             0.08718
+            ],
+            [
+             0.37518,
+             0.13436
+            ],
+            [
+             0.37518,
+             0.51179
+            ],
+            [
+             0.30014,
+             0.55897
+            ],
+            [
+             -0.30014,
+             0.55897
+            ]
+           ]
+          },
+          {
+           "at": 0.99048,
+           "corners": [
+            [
+             -0.35097,
+             0.47487
+            ],
+            [
+             -0.35097,
+             0.13026
+            ],
+            [
+             -0.28078,
+             0.08718
+            ],
+            [
+             0.28078,
+             0.08718
+            ],
+            [
+             0.35097,
+             0.13026
+            ],
+            [
+             0.35097,
+             0.47487
+            ],
+            [
+             0.28078,
+             0.51795
+            ],
+            [
+             -0.28078,
+             0.51795
+            ]
+           ]
+          },
+          {
+           "at": 1.0,
+           "corners": [
+            [
+             -0.30256,
+             0.43128
+            ],
+            [
+             -0.30256,
+             0.14821
+            ],
+            [
+             -0.24205,
+             0.11282
+            ],
+            [
+             0.24205,
+             0.11282
+            ],
+            [
+             0.30256,
+             0.14821
+            ],
+            [
+             0.30256,
+             0.43128
+            ],
+            [
+             0.24205,
+             0.46667
+            ],
+            [
+             -0.24205,
+             0.46667
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.90357,
+           "corners": [
+            [
+             -0.57436,
+             0.98974
+            ],
+            [
+             0.57436,
+             0.98974
+            ],
+            [
+             0.57436,
+             1.02051
+            ],
+            [
+             -0.57436,
+             1.02051
+            ]
+           ]
+          },
+          {
+           "at": 0.9369,
+           "corners": [
+            [
+             -0.57436,
+             0.94872
+            ],
+            [
+             0.57436,
+             0.94872
+            ],
+            [
+             0.57436,
+             0.97436
+            ],
+            [
+             -0.57436,
+             0.97436
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {"format":"sse.form/1","size":{"length_m":8.4,"radius_m":1.95},"bodies":[{"family":"hull","stations":[{"x":6.1,"r":[1.13,0.94],"off":[0,1.1099999999999999]},{"x":6.22,"r":[1.16,1.0],"off":[0,1.17]},{"x":7.530000000000001,"r":[1.16,1.0],"off":[0,1.17]},{"x":7.630000000000001,"r":[1.1199999999999999,0.9299999999999999],"off":[0,1.0999999999999999]}],"outline":[[-0.9,1],[0.9,1],[1,0.9],[1,-0.9],[0.9,-1],[-0.9,-1],[-1,-0.9],[-1,0.9]],"material":"paint-tank","colour":"#66704a"},{"family":"hull","stations":[{"x":7.580000000000001,"r":[0.7315999999999999,0.4599999999999999],"off":[0,0.6299999999999999]},{"x":8.32,"r":[0.6843999999999999,0.42],"off":[0,0.59]},{"x":8.4,"r":[0.59,0.345],"off":[0,0.565]}],"outline":[[-0.8,1],[0.8,1],[1,0.8],[1,-0.8],[0.8,-1],[-0.8,-1],[-1,-0.8],[-1,0.8]],"material":"paint-tank","colour":"#66704a"},{"family":"hull","stations":[{"x":0,"r":[0.44839999999999997,0.015]},{"x":0.6599999999999999,"r":[0.44839999999999997,0.015]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"at":[7.635000000000001,0.5428,1.23],"aim":[-0.02,0,1],"mirror":"y","material":"glass-dark"},{"family":"hull","stations":[{"x":7.590000000000001,"r":[1.1199999999999999,0.030000000000000027],"off":[0.0,1.96]},{"x":7.870000000000001,"r":[1.1199999999999999,0.025000000000000022],"off":[0.0,1.875]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"material":"paint-smooth","colour":"#25272a"},{"family":"hull","stations":[{"x":0,"r":0.24},{"x":0.05,"r":0.24}],"at":[6.8344000000000005,1.13,1.43],"aim":[0,1,0],"mirror":"y","material":"glass-dark"},{"family":"hull","stations":[{"x":0,"r":0.3},{"x":0.06,"r":0.3}],"at":[6.8344000000000005,1.0999999999999999,1.43],"aim":[0,1,0],"mirror":"y","material":"steel-bare","colour":"#80847f"},{"family":"hull","stations":[{"x":0,"r":0.12},{"x":0.14,"r":0.23,"hard":true},{"x":0.3,"r":0.23}],"at":[8.100000000000001,0.9675999999999999,0.42],"mirror":"y","material":"paint-smooth","colour":"#25272a"},{"family":"lattice","rods":[[[6.199999999999999,-1.26,0.2],[6.199999999999999,-1.26,2.87],0.075],[[6.199999999999999,-1.26,2.83],[5.9799999999999995,-1.26,2.9899999999999998],0.075],[[7.0,1.0799999999999998,2.07],[7.0,1.0799999999999998,3.87],0.012],[[7.530000000000001,1.21,0.2],[7.530000000000001,1.21,1.21],0.02],[[7.210000000000001,1.21,0.2],[7.210000000000001,1.21,1.21],0.02],[[7.210000000000001,1.21,0.35],[7.530000000000001,1.21,0.35],0.015],[[7.210000000000001,1.21,0.62],[7.530000000000001,1.21,0.62],0.015],[[7.210000000000001,1.21,0.89],[7.530000000000001,1.21,0.89],0.015],[[0,0,0.0],[8.4,0,0.0],0.03],[[0,0,0.0],[8.4,0,0.0],0.004]],"rod_m":0.03,"material":"paint-smooth","colour":"#25272a"}],"why":"ours: a base's everyday vehicle"},
+      "year": 2030,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "fan.for-all-mankind-parts.verblyud-load",
+      "name": "Verblyud, its cabin",
+      "kind": "habitat",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 2.8,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       },
+       "volume_m3": {
+        "v": 17.179978,
+        "unit": "m3",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "worked out from its outlines"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         8.4,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 8.4,
+       "radius_m": 1.95,
+       "span_m": 3.9,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.01429,
+           "corners": [
+            [
+             0.10794,
+             0.91699
+            ],
+            [
+             -0.10794,
+             0.91699
+            ],
+            [
+             -0.26058,
+             0.76435
+            ],
+            [
+             -0.26058,
+             0.54847
+            ],
+            [
+             -0.10794,
+             0.39583
+            ],
+            [
+             0.10794,
+             0.39583
+            ],
+            [
+             0.26058,
+             0.54847
+            ],
+            [
+             0.26058,
+             0.76435
+            ]
+           ]
+          },
+          {
+           "at": 0.02619,
+           "corners": [
+            [
+             0.157,
+             1.03544
+            ],
+            [
+             -0.157,
+             1.03544
+            ],
+            [
+             -0.37903,
+             0.81341
+            ],
+            [
+             -0.37903,
+             0.49941
+            ],
+            [
+             -0.157,
+             0.27738
+            ],
+            [
+             0.157,
+             0.27738
+            ],
+            [
+             0.37903,
+             0.49941
+            ],
+            [
+             0.37903,
+             0.81341
+            ]
+           ]
+          },
+          {
+           "at": 0.05,
+           "corners": [
+            [
+             0.20017,
+             1.13967
+            ],
+            [
+             -0.20017,
+             1.13967
+            ],
+            [
+             -0.48326,
+             0.85658
+            ],
+            [
+             -0.48326,
+             0.45624
+            ],
+            [
+             -0.20017,
+             0.17315
+            ],
+            [
+             0.20017,
+             0.17315
+            ],
+            [
+             0.48326,
+             0.45624
+            ],
+            [
+             0.48326,
+             0.85658
+            ]
+           ]
+          },
+          {
+           "at": 0.69881,
+           "corners": [
+            [
+             0.20017,
+             1.13967
+            ],
+            [
+             -0.20017,
+             1.13967
+            ],
+            [
+             -0.48326,
+             0.85658
+            ],
+            [
+             -0.48326,
+             0.45624
+            ],
+            [
+             -0.20017,
+             0.17315
+            ],
+            [
+             0.20017,
+             0.17315
+            ],
+            [
+             0.48326,
+             0.45624
+            ],
+            [
+             0.48326,
+             0.85658
+            ]
+           ]
+          },
+          {
+           "at": 0.72619,
+           "corners": [
+            [
+             0.157,
+             1.03544
+            ],
+            [
+             -0.157,
+             1.03544
+            ],
+            [
+             -0.37903,
+             0.81341
+            ],
+            [
+             -0.37903,
+             0.49941
+            ],
+            [
+             -0.157,
+             0.27738
+            ],
+            [
+             0.157,
+             0.27738
+            ],
+            [
+             0.37903,
+             0.49941
+            ],
+            [
+             0.37903,
+             0.81341
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {"format":"sse.form/1","size":{"length_m":8.4,"radius_m":1.95},"bodies":[{"family":"hull","stations":[{"x":0,"r":0.55},{"x":0.1,"r":0.8},{"x":0.3,"r":1.02,"hard":true},{"x":5.75,"r":1.02,"hard":true},{"x":5.98,"r":0.8}],"at":[0.12,0,1.28],"material":"paint-tank","colour":"#66704a"},{"family":"hull","stations":[{"x":0,"r":1.07},{"x":0.1,"r":1.07}],"at":[0.5,0,1.28],"array":[{"n":5,"step":[1.28,0,0]}],"material":"paint-smooth","colour":"#41453a"},{"family":"hull","stations":[{"x":0,"r":0.27},{"x":0.09,"r":0.27},{"x":0.1,"r":0.22}],"at":[1.18,0.93,1.52],"aim":[0,1,0.15],"mirror":"y","array":[{"n":4,"step":[1.28,0,0]}],"material":"steel-bare","colour":"#80847f"},{"family":"hull","stations":[{"x":0,"r":0.2},{"x":0.115,"r":0.2}],"at":[1.18,0.93,1.52],"aim":[0,1,0.15],"mirror":"y","array":[{"n":4,"step":[1.28,0,0]}],"material":"glass-dark"},{"family":"hull","stations":[{"x":0,"r":0.52},{"x":0.08,"r":0.52},{"x":0.12,"r":0.44}],"at":[0.12,0,1.28],"aim":[-1,0,0],"material":"paint-smooth","colour":"#8a4a30"},{"family":"hull","stations":[{"x":1.0,"r":[0.16999999999999998,0.22499999999999998],"off":[1.03,0.395]},{"x":5.6,"r":[0.16999999999999998,0.22499999999999998],"off":[1.03,0.395]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"mirror":"y","material":"paint-tank","colour":"#9a8f6c"},{"family":"hull","stations":[{"x":0,"r":0.08399999999999999},{"x":0.025199999999999997,"r":0.18},{"x":0.08399999999999999,"r":0.24},{"x":2.116,"r":0.24},{"x":2.1748000000000003,"r":0.18},{"x":2.2,"r":0.08399999999999999}],"curved":true,"at":[1.4,0.36,2.52],"aim":[1,0,0],"mirror":"y","material":"paint-tank","colour":"#9a8f6c"},{"family":"lattice","rods":[[[0.7,0.75,2.3499999999999996],[5.5,0.75,2.3499999999999996]],[[0.7,0.75,2.3499999999999996],[0.7,0.6,2.05]],[[5.5,0.75,2.3499999999999996],[5.5,0.6,2.05]],[[3.1,0.75,2.3499999999999996],[3.1,0.6,2.05]],[[0.7,0.75,2.3499999999999996],[0.7,0,2.3499999999999996]],[[5.5,0.75,2.3499999999999996],[5.5,0,2.3499999999999996]],[[-0.04,0.16,1.28],[-0.12,0.16,1.28]],[[-0.12,0.2,1.08],[-0.12,0.2,1.48]],[[-0.12,0.2,1.48],[-0.12,0,1.52]],[[-0.12,0.2,1.08],[-0.12,0,1.04]],[[0,0,0.0],[8.4,0,0.0],0.03],[[0,0,0.0],[8.4,0,0.0],0.004]],"rod_m":0.025,"mirror":"y","material":"paint-smooth","colour":"#25272a"}],"why":"ours: a base's everyday vehicle"},
+      "year": 2030,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "fan.for-all-mankind-parts.soviet-truck-wheel",
+      "name": "Truck wheel, iron, with its own motor",
+      "kind": "legs",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.08,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: a rim, its tread, a motor and an arm"
+       },
+       "drive_w": {
+        "v": 20000.0,
+        "unit": "W",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: enough for a steep slope at a crawl"
+       },
+       "geared_m_s": {
+        "v": 12.5,
+        "unit": "m s-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: 45 km/h at most, by its gears"
+       },
+       "efficiency": {
+        "v": 0.8,
+        "unit": "1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: an electric motor and its gears"
+       }
+      },
+      "points": [
+       {
+        "id": "hub",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.46,
+       "radius_m": 0.66,
+       "shape_src": "ours",
+       "look": "wheel",
+       "profile": [
+        [
+         0.0,
+         0.7
+        ],
+        [
+         0.03,
+         0.95
+        ],
+        [
+         0.15,
+         1.0
+        ],
+        [
+         0.85,
+         1.0
+        ],
+        [
+         0.97,
+         0.95
+        ],
+        [
+         1.0,
+         0.7
+        ],
+        [
+         1.0,
+         0.0
+        ]
+       ]
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {"format":"sse.form/1","size":{"length_m":0.46,"radius_m":0.66},"bodies":[{"family":"hull","stations":[{"x":0,"r":0.6204},{"x":0.0276,"r":0.66},{"x":0.23,"r":0.66},{"x":0.4324,"r":0.66},{"x":0.46,"r":0.6204}],"curved":false,"ends":["open","open"],"material":"truss-metal","colour":"#7b7e78"},{"family":"hull","stations":[{"x":0,"r":0.5544},{"x":0.0138,"r":0.6204,"hard":true},{"x":0.4462,"r":0.6204,"hard":true},{"x":0.46,"r":0.5544}],"ends":["open","open"],"material":"paint-smooth","colour":"#5c6146"},{"family":"lattice","rods":[[[0.23,0,0.09240000000000001],[0.23,0.0792,0.36300000000000004]],[[0.23,0.0792,0.36300000000000004],[0.23,0,0.5544]]],"rod_m":0.0198,"array":[{"n":10,"step_deg":36.0}],"material":"paint-smooth","colour":"#5c6146"},{"family":"hull","stations":[{"x":0,"r":0.565488},{"x":0.46,"r":0.565488}],"ends":["open","open"],"material":"paint-smooth","colour":"#5c6146"},{"family":"hull","stations":[{"x":-0.0552,"r":0.132},{"x":0.3956,"r":0.11220000000000001}],"material":"paint-smooth","colour":"#8a4a30"},{"family":"hull","stations":[{"x":0,"r":[0.025,0.03]},{"x":0.2522146902938051,"r":[0.025,0.03]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"at":[0.23,0,0.66],"aim":[1,0.45,-0.054],"array":[{"n":20,"step_deg":18.0}],"material":"truss-metal","colour":"#5b5e59"},{"family":"hull","stations":[{"x":0,"r":[0.025,0.03]},{"x":0.2522146902938051,"r":[0.025,0.03]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"at":[0.23,0,0.66],"aim":[-1,0.45,-0.054],"array":[{"n":20,"step_deg":18.0}],"material":"truss-metal","colour":"#5b5e59"}],"why":"ours: a base's everyday vehicle"},
+      "year": 2030,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "fan.for-all-mankind-parts.nosorog-chassis",
+      "name": "Nosorog, its frame",
+      "kind": "truss",
+      "alone": true,
+      "figures": {
+       "mass_t": {
+        "v": 6.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       },
+       "load_t": {
+        "v": 25.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: what it carries"
+       },
+       "turn_radius_m": {
+        "v": 8.0,
+        "unit": "m",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about its own length round"
+       },
+       "store_j": {
+        "v": 8000000000.0,
+        "unit": "J",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: hydrogen and oxygen through fuel cells, or its own heat source"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         7.6,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "w1",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         1.5,
+         1.45,
+         -0.35
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w2",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         5.9,
+         1.45,
+         -0.35
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w3",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         1.5,
+         -1.45,
+         -0.35
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       },
+       {
+        "id": "w4",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         5.9,
+         -1.45,
+         -0.35
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 7.6,
+       "radius_m": 2.3,
+       "span_m": 4.6,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.0,
+           "corners": [
+            [
+             0.2,
+             -0.10435
+            ],
+            [
+             0.27826,
+             -0.10435
+            ],
+            [
+             0.27826,
+             0.05217
+            ],
+            [
+             0.2,
+             0.05217
+            ]
+           ]
+          },
+          {
+           "at": 1.0,
+           "corners": [
+            [
+             0.2,
+             -0.10435
+            ],
+            [
+             0.27826,
+             -0.10435
+            ],
+            [
+             0.27826,
+             0.05217
+            ],
+            [
+             0.2,
+             0.05217
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.0,
+           "corners": [
+            [
+             -0.2,
+             0.05217
+            ],
+            [
+             -0.27826,
+             0.05217
+            ],
+            [
+             -0.27826,
+             -0.10435
+            ],
+            [
+             -0.2,
+             -0.10435
+            ]
+           ]
+          },
+          {
+           "at": 1.0,
+           "corners": [
+            [
+             -0.2,
+             0.05217
+            ],
+            [
+             -0.27826,
+             0.05217
+            ],
+            [
+             -0.27826,
+             -0.10435
+            ],
+            [
+             -0.2,
+             -0.10435
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.99474,
+           "corners": [
+            [
+             -0.63913,
+             -0.09565
+            ],
+            [
+             0.63913,
+             -0.09565
+            ],
+            [
+             0.63913,
+             0.02609
+            ],
+            [
+             -0.63913,
+             0.02609
+            ]
+           ]
+          },
+          {
+           "at": 1.02105,
+           "corners": [
+            [
+             -0.63913,
+             -0.09565
+            ],
+            [
+             0.63913,
+             -0.09565
+            ],
+            [
+             0.63913,
+             0.02609
+            ],
+            [
+             -0.63913,
+             0.02609
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.01579,
+           "corners": [
+            [
+             -0.58696,
+             0.05217
+            ],
+            [
+             0.58696,
+             0.05217
+            ],
+            [
+             0.58696,
+             0.07391
+            ],
+            [
+             -0.58696,
+             0.07391
+            ]
+           ]
+          },
+          {
+           "at": 0.98684,
+           "corners": [
+            [
+             -0.58696,
+             0.05217
+            ],
+            [
+             0.58696,
+             0.05217
+            ],
+            [
+             0.58696,
+             0.07391
+            ],
+            [
+             -0.58696,
+             0.07391
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {"format":"sse.form/1","size":{"length_m":7.6,"radius_m":2.3},"bodies":[{"family":"hull","stations":[{"x":0.0,"r":[0.08999999999999997,0.18],"off":[0.55,-0.06]},{"x":7.6,"r":[0.08999999999999997,0.18],"off":[0.55,-0.06]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"mirror":"y","material":"paint-smooth","colour":"#41453a"},{"family":"lattice","rods":[[[1.5,0,-0.35],[1.5,1.5,-0.35],0.085],[[1.5,0.275,-0.35],[1.5,0.49500000000000005,-0.35],0.17],[[0.645,0.55,-0.05],[1.5,1.015,-0.35],0.045],[[5.9,0,-0.35],[5.9,1.5,-0.35],0.085],[[5.9,0.275,-0.35],[5.9,0.49500000000000005,-0.35],0.17],[[5.045,0.55,-0.05],[5.9,1.015,-0.35],0.045]],"rod_m":0.05,"mirror":"y","material":"paint-smooth","colour":"#25272a"},{"family":"hull","stations":[{"x":0,"r":[0.445,0.018],"off":[0,-0.266]},{"x":0.38,"r":[0.445,0.018]},{"x":1.9,"r":[0.445,0.018]},{"x":2.28,"r":[0.445,0.018],"off":[0,-0.266]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"at":[0.3600000000000001,1.825,0.7899999999999999],"aim":[1,0,0],"mirror":"y","material":"paint-tank","colour":"#8f8b78"},{"family":"hull","stations":[{"x":0,"r":[0.445,0.018],"off":[0,-0.266]},{"x":0.38,"r":[0.445,0.018]},{"x":1.9,"r":[0.445,0.018]},{"x":2.28,"r":[0.445,0.018],"off":[0,-0.266]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"at":[4.760000000000001,1.825,0.7899999999999999],"aim":[1,0,0],"mirror":"y","material":"paint-tank","colour":"#8f8b78"},{"family":"hull","stations":[{"x":7.56,"r":[1.4700000000000002,0.14],"off":[0.0,-0.08]},{"x":7.76,"r":[1.4700000000000002,0.14],"off":[0.0,-0.08]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"material":"paint-smooth","colour":"#25272a"},{"family":"lattice","rods":[[[7.739999999999999,0.675,-0.08],[7.8999999999999995,0.675,-0.08],0.035],[[7.8999999999999995,0.675,-0.08],[7.8999999999999995,0.675,0.06],0.035],[[0.0,0,-0.08],[-0.2,0,-0.08],0.06]],"rod_m":0.04,"mirror":"y","material":"paint-smooth","colour":"#8a4a30"},{"family":"hull","stations":[{"x":0.12,"r":[1.35,0.02500000000000001],"off":[0.0,0.14500000000000002]},{"x":7.5,"r":[1.35,0.02500000000000001],"off":[0.0,0.14500000000000002]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"material":"paint-smooth","colour":"#41453a"}],"why":"ours: a base's everyday vehicle"},
+      "year": 2030,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "fan.for-all-mankind-parts.nosorog-cab",
+      "name": "Nosorog, its cab",
+      "kind": "truss",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 1.4,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         7.6,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 7.6,
+       "radius_m": 2.3,
+       "span_m": 4.6,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.69737,
+           "corners": [
+            [
+             -0.56522,
+             0.93304
+            ],
+            [
+             -0.56522,
+             0.11913
+            ],
+            [
+             -0.5087,
+             0.07391
+            ],
+            [
+             0.5087,
+             0.07391
+            ],
+            [
+             0.56522,
+             0.11913
+            ],
+            [
+             0.56522,
+             0.93304
+            ],
+            [
+             0.5087,
+             0.97826
+            ],
+            [
+             -0.5087,
+             0.97826
+            ]
+           ]
+          },
+          {
+           "at": 0.71316,
+           "corners": [
+            [
+             -0.57826,
+             0.98261
+            ],
+            [
+             -0.57826,
+             0.12174
+            ],
+            [
+             -0.52043,
+             0.07391
+            ],
+            [
+             0.52043,
+             0.07391
+            ],
+            [
+             0.57826,
+             0.12174
+            ],
+            [
+             0.57826,
+             0.98261
+            ],
+            [
+             0.52043,
+             1.03043
+            ],
+            [
+             -0.52043,
+             1.03043
+            ]
+           ]
+          },
+          {
+           "at": 0.93158,
+           "corners": [
+            [
+             -0.57826,
+             0.98261
+            ],
+            [
+             -0.57826,
+             0.12174
+            ],
+            [
+             -0.52043,
+             0.07391
+            ],
+            [
+             0.52043,
+             0.07391
+            ],
+            [
+             0.57826,
+             0.12174
+            ],
+            [
+             0.57826,
+             0.98261
+            ],
+            [
+             0.52043,
+             1.03043
+            ],
+            [
+             -0.52043,
+             1.03043
+            ]
+           ]
+          },
+          {
+           "at": 0.94474,
+           "corners": [
+            [
+             -0.56087,
+             0.92478
+            ],
+            [
+             -0.56087,
+             0.1187
+            ],
+            [
+             -0.50478,
+             0.07391
+            ],
+            [
+             0.50478,
+             0.07391
+            ],
+            [
+             0.56087,
+             0.1187
+            ],
+            [
+             0.56087,
+             0.92478
+            ],
+            [
+             0.50478,
+             0.96957
+            ],
+            [
+             -0.50478,
+             0.96957
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.93816,
+           "corners": [
+            [
+             -0.36391,
+             0.47461
+            ],
+            [
+             -0.36391,
+             0.11843
+            ],
+            [
+             -0.29113,
+             0.07391
+            ],
+            [
+             0.29113,
+             0.07391
+            ],
+            [
+             0.36391,
+             0.11843
+            ],
+            [
+             0.36391,
+             0.47461
+            ],
+            [
+             0.29113,
+             0.51913
+            ],
+            [
+             -0.29113,
+             0.51913
+            ]
+           ]
+          },
+          {
+           "at": 0.98947,
+           "corners": [
+            [
+             -0.34043,
+             0.4433
+            ],
+            [
+             -0.34043,
+             0.11496
+            ],
+            [
+             -0.27235,
+             0.07391
+            ],
+            [
+             0.27235,
+             0.07391
+            ],
+            [
+             0.34043,
+             0.11496
+            ],
+            [
+             0.34043,
+             0.4433
+            ],
+            [
+             0.27235,
+             0.48435
+            ],
+            [
+             -0.27235,
+             0.48435
+            ]
+           ]
+          },
+          {
+           "at": 1.0,
+           "corners": [
+            [
+             -0.29348,
+             0.40635
+            ],
+            [
+             -0.29348,
+             0.13017
+            ],
+            [
+             -0.23478,
+             0.09565
+            ],
+            [
+             0.23478,
+             0.09565
+            ],
+            [
+             0.29348,
+             0.13017
+            ],
+            [
+             0.29348,
+             0.40635
+            ],
+            [
+             0.23478,
+             0.44087
+            ],
+            [
+             -0.23478,
+             0.44087
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.93947,
+           "corners": [
+            [
+             -0.56087,
+             0.92609
+            ],
+            [
+             0.56087,
+             0.92609
+            ],
+            [
+             0.56087,
+             0.95217
+            ],
+            [
+             -0.56087,
+             0.95217
+            ]
+           ]
+          },
+          {
+           "at": 0.97632,
+           "corners": [
+            [
+             -0.56087,
+             0.8913
+            ],
+            [
+             0.56087,
+             0.8913
+            ],
+            [
+             0.56087,
+             0.91304
+            ],
+            [
+             -0.56087,
+             0.91304
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {"format":"sse.form/1","size":{"length_m":7.6,"radius_m":2.3},"bodies":[{"family":"hull","stations":[{"x":5.3,"r":[1.3,1.04],"off":[0,1.21]},{"x":5.42,"r":[1.33,1.1],"off":[0,1.27]},{"x":7.08,"r":[1.33,1.1],"off":[0,1.27]},{"x":7.18,"r":[1.29,1.03],"off":[0,1.2]}],"outline":[[-0.9,1],[0.9,1],[1,0.9],[1,-0.9],[0.9,-1],[-0.9,-1],[-1,-0.9],[-1,0.9]],"material":"paint-tank","colour":"#8f8b78"},{"family":"hull","stations":[{"x":7.13,"r":[0.8370000000000001,0.512],"off":[0,0.6819999999999999]},{"x":7.5200000000000005,"r":[0.783,0.47200000000000003],"off":[0,0.642]},{"x":7.6,"r":[0.675,0.397],"off":[0,0.617]}],"outline":[[-0.8,1],[0.8,1],[1,0.8],[1,-0.8],[0.8,-1],[-0.8,-1],[-1,-0.8],[-1,0.8]],"material":"paint-tank","colour":"#8f8b78"},{"family":"hull","stations":[{"x":0,"r":[0.513,0.015]},{"x":0.756,"r":[0.513,0.015]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"at":[7.185,0.6210000000000001,1.334],"aim":[-0.02,0,1],"mirror":"y","material":"glass-dark"},{"family":"hull","stations":[{"x":7.14,"r":[1.29,0.030000000000000027],"off":[0.0,2.16]},{"x":7.42,"r":[1.29,0.02499999999999991],"off":[0.0,2.075]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"material":"paint-smooth","colour":"#25272a"},{"family":"hull","stations":[{"x":0,"r":0.24},{"x":0.05,"r":0.24}],"at":[6.2024,1.3,1.534],"aim":[0,1,0],"mirror":"y","material":"glass-dark"},{"family":"hull","stations":[{"x":0,"r":0.3},{"x":0.06,"r":0.3}],"at":[6.2024,1.27,1.534],"aim":[0,1,0],"mirror":"y","material":"steel-bare","colour":"#80847f"},{"family":"hull","stations":[{"x":0,"r":0.12},{"x":0.14,"r":0.23,"hard":true},{"x":0.3,"r":0.23}],"at":[7.3,1.107,0.42],"mirror":"y","material":"paint-smooth","colour":"#25272a"},{"family":"lattice","rods":[[[5.3999999999999995,-1.4300000000000002,0.2],[5.3999999999999995,-1.4300000000000002,3.0700000000000003],0.075],[[5.3999999999999995,-1.4300000000000002,3.0300000000000002],[5.18,-1.4300000000000002,3.19],0.075],[[6.2,1.25,2.27],[6.2,1.25,4.07],0.012],[[7.08,1.3800000000000001,0.2],[7.08,1.3800000000000001,1.314],0.02],[[6.76,1.3800000000000001,0.2],[6.76,1.3800000000000001,1.314],0.02],[[6.76,1.3800000000000001,0.35],[7.08,1.3800000000000001,0.35],0.015],[[6.76,1.3800000000000001,0.62],[7.08,1.3800000000000001,0.62],0.015],[[6.76,1.3800000000000001,0.89],[7.08,1.3800000000000001,0.89],0.015],[[0,0,0.0],[7.6,0,0.0],0.03],[[0,0,0.0],[7.6,0,0.0],0.004]],"rod_m":0.03,"material":"paint-smooth","colour":"#25272a"}],"why":"ours: a base's everyday vehicle"},
+      "year": 2030,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "fan.for-all-mankind-parts.nosorog-load",
+      "name": "Nosorog, its tub",
+      "kind": "truss",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 4.2,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         7.6,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 7.6,
+       "radius_m": 2.3,
+       "span_m": 4.6,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": -0.04605,
+           "corners": [
+            [
+             -0.52174,
+             0.54348
+            ],
+            [
+             0.52174,
+             0.54348
+            ],
+            [
+             0.65217,
+             0.76087
+            ],
+            [
+             -0.65217,
+             0.76087
+            ]
+           ]
+          },
+          {
+           "at": 0.09211,
+           "corners": [
+            [
+             -0.6087,
+             0.23913
+            ],
+            [
+             0.6087,
+             0.23913
+            ],
+            [
+             0.76087,
+             0.91304
+            ],
+            [
+             -0.76087,
+             0.91304
+            ]
+           ]
+          },
+          {
+           "at": 0.55263,
+           "corners": [
+            [
+             -0.6087,
+             0.18261
+            ],
+            [
+             0.6087,
+             0.18261
+            ],
+            [
+             0.76087,
+             0.95652
+            ],
+            [
+             -0.76087,
+             0.95652
+            ]
+           ]
+          },
+          {
+           "at": 0.65132,
+           "corners": [
+            [
+             -0.6087,
+             0.52174
+            ],
+            [
+             0.6087,
+             0.52174
+            ],
+            [
+             0.76087,
+             1.0
+            ],
+            [
+             -0.76087,
+             1.0
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.59211,
+           "corners": [
+            [
+             -0.73913,
+             1.01739
+            ],
+            [
+             0.73913,
+             1.01739
+            ],
+            [
+             0.73913,
+             1.06957
+            ],
+            [
+             -0.73913,
+             1.06957
+            ]
+           ]
+          },
+          {
+           "at": 0.86842,
+           "corners": [
+            [
+             -0.73913,
+             1.01739
+            ],
+            [
+             0.73913,
+             1.01739
+            ],
+            [
+             0.73913,
+             1.06957
+            ],
+            [
+             -0.73913,
+             1.06957
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {"format":"sse.form/1","size":{"length_m":7.6,"radius_m":2.3},"bodies":[{"family":"hull","stations":[{"x":-0.35,"r":[1.5,0.25],"off":[0,1.5]},{"x":0.7,"r":[1.75,0.775],"off":[0,1.3250000000000002]},{"x":4.2,"r":[1.75,0.8900000000000001],"off":[0,1.31]},{"x":4.95,"r":[1.75,0.5499999999999999],"off":[0,1.75]}],"outline":[[-1,1],[1,1],[0.8,-1],[-0.8,-1]],"material":"paint-smooth","colour":"#8a4a30"},{"family":"hull","stations":[{"x":-0.1,"r":[0.9,0.12],"off":[0,1.72]},{"x":0.9,"r":[1.5,0.45],"off":[0,2.05]},{"x":2.2,"r":[1.6,0.68],"off":[0,2.2]},{"x":3.4,"r":[1.55,0.55],"off":[0,2.2]},{"x":4.6,"r":[1.1,0.15],"off":[0,2.15]}],"sides":9,"material":"rock","colour":"#6f675d"},{"family":"hull","stations":[{"x":0.55,"r":[0.16500000000000004,0.7000000000000001],"off":[1.665,1.4]},{"x":0.72,"r":[0.16500000000000004,0.7000000000000001],"off":[1.665,1.4]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"mirror":"y","array":[{"n":4,"step":[1.15,0,0]}],"material":"paint-smooth","colour":"#41453a"},{"family":"hull","stations":[{"x":4.5,"r":[1.7,0.06000000000000005],"off":[0.0,2.4]},{"x":6.6,"r":[1.7,0.06000000000000005],"off":[0.0,2.4]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"material":"paint-tank","colour":"#8f8b78"},{"family":"hull","stations":[{"x":0.0,"r":0.0084},{"x":0.08021286236252206,"r":0.2468698059628387},{"x":0.2902128623625221,"r":0.39944373684396445},{"x":0.5497871376374779,"r":0.3994437368439645},{"x":0.7597871376374778,"r":0.24686980596283875},{"x":0.84,"r":0.0084}],"curved":true,"at":[1.0,0.55,1.88],"aim":[0,0,1],"sides":6,"material":"rock","colour":"#6f675d"},{"family":"hull","stations":[{"x":0.0,"r":0.0074},{"x":0.07066371208126944,"r":0.21748054334821507},{"x":0.2556637120812694,"r":0.3518909110292068},{"x":0.48433628791873057,"r":0.35189091102920683},{"x":0.6693362879187306,"r":0.2174805433482151},{"x":0.74,"r":0.0074}],"curved":true,"at":[2.25,-0.55,1.9299999999999997],"aim":[0,0,1],"sides":6,"material":"rock","colour":"#6f675d"},{"family":"hull","stations":[{"x":0,"r":0.11},{"x":1.6,"r":0.11},{"x":1.62,"r":0.07},{"x":2.6,"r":0.07}],"at":[4.6,0.62,0.1],"aim":[-0.8,0,0.32],"mirror":"y","material":"steel-bare","colour":"#80847f"},{"family":"lattice","rods":[[[0.5,0.6,0.12],[0.5,0.6,0.75],0.1],[[5.0,1.6,2.3],[4.6,1.6,0.9],0.05],[[0,0,0.0],[7.6,0,0.0],0.03],[[0,0,0.0],[7.6,0,0.0],0.004]],"rod_m":0.05,"mirror":"y","material":"paint-smooth","colour":"#25272a"}],"why":"ours: a base's everyday vehicle"},
+      "year": 2030,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "fan.for-all-mankind-parts.nosorog-wheel",
+      "name": "Nosorog, a wheel with its own motor",
+      "kind": "legs",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.3,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: a rim, its tread, a motor and an arm"
+       },
+       "drive_w": {
+        "v": 60000.0,
+        "unit": "W",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: enough for a steep slope at a crawl"
+       },
+       "geared_m_s": {
+        "v": 9.0,
+        "unit": "m s-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: 32 km/h at most, by its gears"
+       },
+       "efficiency": {
+        "v": 0.8,
+        "unit": "1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: an electric motor and its gears"
+       }
+      },
+      "points": [
+       {
+        "id": "hub",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.75,
+       "radius_m": 0.95,
+       "shape_src": "ours",
+       "look": "wheel",
+       "profile": [
+        [
+         0.0,
+         0.7
+        ],
+        [
+         0.03,
+         0.95
+        ],
+        [
+         0.15,
+         1.0
+        ],
+        [
+         0.85,
+         1.0
+        ],
+        [
+         0.97,
+         0.95
+        ],
+        [
+         1.0,
+         0.7
+        ],
+        [
+         1.0,
+         0.0
+        ]
+       ]
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {"format":"sse.form/1","size":{"length_m":0.75,"radius_m":0.95},"bodies":[{"family":"hull","stations":[{"x":0,"r":0.8929999999999999},{"x":0.045,"r":0.95},{"x":0.375,"r":0.95},{"x":0.705,"r":0.95},{"x":0.75,"r":0.8929999999999999}],"curved":false,"ends":["open","open"],"material":"truss-metal","colour":"#7b7e78"},{"family":"hull","stations":[{"x":0,"r":0.7979999999999999},{"x":0.0225,"r":0.8929999999999999,"hard":true},{"x":0.7275,"r":0.8929999999999999,"hard":true},{"x":0.75,"r":0.7979999999999999}],"ends":["open","open"],"material":"paint-smooth","colour":"#5c6146"},{"family":"lattice","rods":[[[0.375,0,0.133],[0.375,0.11399999999999999,0.5225]],[[0.375,0.11399999999999999,0.5225],[0.375,0,0.7979999999999999]]],"rod_m":0.028499999999999998,"array":[{"n":10,"step_deg":36.0}],"material":"paint-smooth","colour":"#5c6146"},{"family":"hull","stations":[{"x":0,"r":0.8139599999999999},{"x":0.75,"r":0.8139599999999999}],"ends":["open","open"],"material":"paint-smooth","colour":"#5c6146"},{"family":"hull","stations":[{"x":-0.09,"r":0.19},{"x":0.645,"r":0.1615}],"material":"paint-smooth","colour":"#8a4a30"},{"family":"hull","stations":[{"x":0,"r":[0.025,0.03]},{"x":0.4112196037398996,"r":[0.025,0.03]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"at":[0.375,0,0.95],"aim":[1,0.45,-0.054],"array":[{"n":20,"step_deg":18.0}],"material":"truss-metal","colour":"#5b5e59"},{"family":"hull","stations":[{"x":0,"r":[0.025,0.03]},{"x":0.4112196037398996,"r":[0.025,0.03]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"at":[0.375,0,0.95],"aim":[-1,0.45,-0.054],"array":[{"n":20,"step_deg":18.0}],"material":"truss-metal","colour":"#5b5e59"}],"why":"ours: a base's everyday vehicle"},
+      "year": 2030,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "fan.for-all-mankind-parts.zhuravl-chassis",
+      "name": "Zhuravl, its frame",
+      "kind": "truss",
+      "alone": true,
+      "figures": {
+       "mass_t": {
+        "v": 5.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       },
+       "load_t": {
+        "v": 15.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: what it carries"
+       },
+       "turn_radius_m": {
+        "v": 9.0,
+        "unit": "m",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about its own length round"
+       },
+       "store_j": {
+        "v": 5000000000.0,
+        "unit": "J",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: hydrogen and oxygen through fuel cells, or its own heat source"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         9.4,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "w1",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         1.2,
+         1.25,
+         -0.4
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w2",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         3.2,
+         1.25,
+         -0.4
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w3",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         7.3,
+         1.25,
+         -0.4
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w4",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         1.2,
+         -1.25,
+         -0.4
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       },
+       {
+        "id": "w5",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         3.2,
+         -1.25,
+         -0.4
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       },
+       {
+        "id": "w6",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         7.3,
+         -1.25,
+         -0.4
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 9.4,
+       "radius_m": 2.0,
+       "span_m": 4.0,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.0,
+           "corners": [
+            [
+             0.23,
+             -0.12
+            ],
+            [
+             0.32,
+             -0.12
+            ],
+            [
+             0.32,
+             0.06
+            ],
+            [
+             0.23,
+             0.06
+            ]
+           ]
+          },
+          {
+           "at": 1.0,
+           "corners": [
+            [
+             0.23,
+             -0.12
+            ],
+            [
+             0.32,
+             -0.12
+            ],
+            [
+             0.32,
+             0.06
+            ],
+            [
+             0.23,
+             0.06
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.0,
+           "corners": [
+            [
+             -0.23,
+             0.06
+            ],
+            [
+             -0.32,
+             0.06
+            ],
+            [
+             -0.32,
+             -0.12
+            ],
+            [
+             -0.23,
+             -0.12
+            ]
+           ]
+          },
+          {
+           "at": 1.0,
+           "corners": [
+            [
+             -0.23,
+             0.06
+            ],
+            [
+             -0.32,
+             0.06
+            ],
+            [
+             -0.32,
+             -0.12
+            ],
+            [
+             -0.23,
+             -0.12
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.99574,
+           "corners": [
+            [
+             -0.655,
+             -0.11
+            ],
+            [
+             0.655,
+             -0.11
+            ],
+            [
+             0.655,
+             0.03
+            ],
+            [
+             -0.655,
+             0.03
+            ]
+           ]
+          },
+          {
+           "at": 1.01702,
+           "corners": [
+            [
+             -0.655,
+             -0.11
+            ],
+            [
+             0.655,
+             -0.11
+            ],
+            [
+             0.655,
+             0.03
+            ],
+            [
+             -0.655,
+             0.03
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.01277,
+           "corners": [
+            [
+             -0.595,
+             0.06
+            ],
+            [
+             0.595,
+             0.06
+            ],
+            [
+             0.595,
+             0.085
+            ],
+            [
+             -0.595,
+             0.085
+            ]
+           ]
+          },
+          {
+           "at": 0.98936,
+           "corners": [
+            [
+             -0.595,
+             0.06
+            ],
+            [
+             0.595,
+             0.06
+            ],
+            [
+             0.595,
+             0.085
+            ],
+            [
+             -0.595,
+             0.085
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {"format":"sse.form/1","size":{"length_m":9.4,"radius_m":2.0},"bodies":[{"family":"hull","stations":[{"x":0.0,"r":[0.08999999999999997,0.18],"off":[0.55,-0.06]},{"x":9.4,"r":[0.08999999999999997,0.18],"off":[0.55,-0.06]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"mirror":"y","material":"paint-smooth","colour":"#41453a"},{"family":"lattice","rods":[[[1.2,0,-0.4],[1.2,1.3,-0.4],0.085],[[1.2,0.275,-0.4],[1.2,0.49500000000000005,-0.4],0.17],[[0.57,0.55,-0.05],[1.2,0.875,-0.4],0.045],[[3.2,0,-0.4],[3.2,1.3,-0.4],0.085],[[3.2,0.275,-0.4],[3.2,0.49500000000000005,-0.4],0.17],[[2.5700000000000003,0.55,-0.05],[3.2,0.875,-0.4],0.045],[[7.3,0,-0.4],[7.3,1.3,-0.4],0.085],[[7.3,0.275,-0.4],[7.3,0.49500000000000005,-0.4],0.17],[[6.67,0.55,-0.05],[7.3,0.875,-0.4],0.045]],"rod_m":0.05,"mirror":"y","material":"paint-smooth","colour":"#25272a"},{"family":"hull","stations":[{"x":0,"r":[0.32,0.018],"off":[0,-0.196]},{"x":0.27999999999999997,"r":[0.32,0.018]},{"x":1.4,"r":[0.32,0.018]},{"x":1.68,"r":[0.32,0.018],"off":[0,-0.196]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"at":[0.36,1.5,0.43999999999999995],"aim":[1,0,0],"mirror":"y","material":"paint-tank","colour":"#6f7466"},{"family":"hull","stations":[{"x":0,"r":[0.32,0.018],"off":[0,-0.196]},{"x":0.27999999999999997,"r":[0.32,0.018]},{"x":1.4,"r":[0.32,0.018]},{"x":1.68,"r":[0.32,0.018],"off":[0,-0.196]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"at":[2.3600000000000003,1.5,0.43999999999999995],"aim":[1,0,0],"mirror":"y","material":"paint-tank","colour":"#6f7466"},{"family":"hull","stations":[{"x":0,"r":[0.32,0.018],"off":[0,-0.196]},{"x":0.27999999999999997,"r":[0.32,0.018]},{"x":1.4,"r":[0.32,0.018]},{"x":1.68,"r":[0.32,0.018],"off":[0,-0.196]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"at":[6.46,1.5,0.43999999999999995],"aim":[1,0,0],"mirror":"y","material":"paint-tank","colour":"#6f7466"},{"family":"hull","stations":[{"x":9.360000000000001,"r":[1.31,0.14],"off":[0.0,-0.08]},{"x":9.56,"r":[1.31,0.14],"off":[0.0,-0.08]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"material":"paint-smooth","colour":"#25272a"},{"family":"lattice","rods":[[[9.540000000000001,0.595,-0.08],[9.700000000000001,0.595,-0.08],0.035],[[9.700000000000001,0.595,-0.08],[9.700000000000001,0.595,0.06],0.035],[[0.0,0,-0.08],[-0.2,0,-0.08],0.06]],"rod_m":0.04,"mirror":"y","material":"paint-smooth","colour":"#8a4a30"},{"family":"hull","stations":[{"x":0.12,"r":[1.19,0.02500000000000001],"off":[0.0,0.14500000000000002]},{"x":9.3,"r":[1.19,0.02500000000000001],"off":[0.0,0.14500000000000002]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"material":"paint-smooth","colour":"#41453a"}],"why":"ours: a base's everyday vehicle"},
+      "year": 2030,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "fan.for-all-mankind-parts.zhuravl-cab",
+      "name": "Zhuravl, its cab",
+      "kind": "truss",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 1.3,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         9.4,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 9.4,
+       "radius_m": 2.0,
+       "span_m": 4.0,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.71277,
+           "corners": [
+            [
+             -0.57,
+             0.8355
+            ],
+            [
+             -0.57,
+             0.1245
+            ],
+            [
+             -0.513,
+             0.085
+            ],
+            [
+             0.513,
+             0.085
+            ],
+            [
+             0.57,
+             0.1245
+            ],
+            [
+             0.57,
+             0.8355
+            ],
+            [
+             0.513,
+             0.875
+            ],
+            [
+             -0.513,
+             0.875
+            ]
+           ]
+          },
+          {
+           "at": 0.72553,
+           "corners": [
+            [
+             -0.585,
+             0.8925
+            ],
+            [
+             -0.585,
+             0.1275
+            ],
+            [
+             -0.5265,
+             0.085
+            ],
+            [
+             0.5265,
+             0.085
+            ],
+            [
+             0.585,
+             0.1275
+            ],
+            [
+             0.585,
+             0.8925
+            ],
+            [
+             0.5265,
+             0.935
+            ],
+            [
+             -0.5265,
+             0.935
+            ]
+           ]
+          },
+          {
+           "at": 0.90745,
+           "corners": [
+            [
+             -0.585,
+             0.8925
+            ],
+            [
+             -0.585,
+             0.1275
+            ],
+            [
+             -0.5265,
+             0.085
+            ],
+            [
+             0.5265,
+             0.085
+            ],
+            [
+             0.585,
+             0.1275
+            ],
+            [
+             0.585,
+             0.8925
+            ],
+            [
+             0.5265,
+             0.935
+            ],
+            [
+             -0.5265,
+             0.935
+            ]
+           ]
+          },
+          {
+           "at": 0.91809,
+           "corners": [
+            [
+             -0.565,
+             0.826
+            ],
+            [
+             -0.565,
+             0.124
+            ],
+            [
+             -0.5085,
+             0.085
+            ],
+            [
+             0.5085,
+             0.085
+            ],
+            [
+             0.565,
+             0.124
+            ],
+            [
+             0.565,
+             0.826
+            ],
+            [
+             0.5085,
+             0.865
+            ],
+            [
+             -0.5085,
+             0.865
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.91277,
+           "corners": [
+            [
+             -0.3689,
+             0.4288
+            ],
+            [
+             -0.3689,
+             0.1232
+            ],
+            [
+             -0.29512,
+             0.085
+            ],
+            [
+             0.29512,
+             0.085
+            ],
+            [
+             0.3689,
+             0.1232
+            ],
+            [
+             0.3689,
+             0.4288
+            ],
+            [
+             0.29512,
+             0.467
+            ],
+            [
+             -0.29512,
+             0.467
+            ]
+           ]
+          },
+          {
+           "at": 0.99149,
+           "corners": [
+            [
+             -0.3451,
+             0.3928
+            ],
+            [
+             -0.3451,
+             0.1192
+            ],
+            [
+             -0.27608,
+             0.085
+            ],
+            [
+             0.27608,
+             0.085
+            ],
+            [
+             0.3451,
+             0.1192
+            ],
+            [
+             0.3451,
+             0.3928
+            ],
+            [
+             0.27608,
+             0.427
+            ],
+            [
+             -0.27608,
+             0.427
+            ]
+           ]
+          },
+          {
+           "at": 1.0,
+           "corners": [
+            [
+             -0.2975,
+             0.3503
+            ],
+            [
+             -0.2975,
+             0.1367
+            ],
+            [
+             -0.238,
+             0.11
+            ],
+            [
+             0.238,
+             0.11
+            ],
+            [
+             0.2975,
+             0.1367
+            ],
+            [
+             0.2975,
+             0.3503
+            ],
+            [
+             0.238,
+             0.377
+            ],
+            [
+             -0.238,
+             0.377
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.91383,
+           "corners": [
+            [
+             -0.565,
+             0.815
+            ],
+            [
+             0.565,
+             0.815
+            ],
+            [
+             0.565,
+             0.845
+            ],
+            [
+             -0.565,
+             0.845
+            ]
+           ]
+          },
+          {
+           "at": 0.94362,
+           "corners": [
+            [
+             -0.565,
+             0.775
+            ],
+            [
+             0.565,
+             0.775
+            ],
+            [
+             0.565,
+             0.8
+            ],
+            [
+             -0.565,
+             0.8
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {"format":"sse.form/1","size":{"length_m":9.4,"radius_m":2.0},"bodies":[{"family":"hull","stations":[{"x":6.7,"r":[1.14,0.79],"off":[0,0.96]},{"x":6.82,"r":[1.17,0.85],"off":[0,1.02]},{"x":8.530000000000001,"r":[1.17,0.85],"off":[0,1.02]},{"x":8.63,"r":[1.13,0.78],"off":[0,0.95]}],"outline":[[-0.9,1],[0.9,1],[1,0.9],[1,-0.9],[0.9,-1],[-0.9,-1],[-1,-0.9],[-1,0.9]],"material":"paint-tank","colour":"#6f7466"},{"family":"hull","stations":[{"x":8.58,"r":[0.7378,0.382],"off":[0,0.552]},{"x":9.32,"r":[0.6901999999999999,0.342],"off":[0,0.512]},{"x":9.4,"r":[0.595,0.267],"off":[0,0.487]}],"outline":[[-0.8,1],[0.8,1],[1,0.8],[1,-0.8],[0.8,-1],[-0.8,-1],[-1,-0.8],[-1,0.8]],"material":"paint-tank","colour":"#6f7466"},{"family":"hull","stations":[{"x":0,"r":[0.4522,0.015]},{"x":0.5159999999999998,"r":[0.4522,0.015]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"at":[8.635000000000002,0.5474,1.074],"aim":[-0.02,0,1],"mirror":"y","material":"glass-dark"},{"family":"hull","stations":[{"x":8.590000000000002,"r":[1.13,0.030000000000000027],"off":[0.0,1.66]},{"x":8.870000000000001,"r":[1.13,0.025000000000000022],"off":[0.0,1.5749999999999997]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"material":"paint-smooth","colour":"#25272a"},{"family":"hull","stations":[{"x":0,"r":0.24},{"x":0.05,"r":0.24}],"at":[7.6264,1.14,1.274],"aim":[0,1,0],"mirror":"y","material":"glass-dark"},{"family":"hull","stations":[{"x":0,"r":0.3},{"x":0.06,"r":0.3}],"at":[7.6264,1.1099999999999999,1.274],"aim":[0,1,0],"mirror":"y","material":"steel-bare","colour":"#80847f"},{"family":"hull","stations":[{"x":0,"r":0.12},{"x":0.14,"r":0.23,"hard":true},{"x":0.3,"r":0.23}],"at":[9.100000000000001,0.9757999999999999,0.42],"mirror":"y","material":"paint-smooth","colour":"#25272a"},{"family":"lattice","rods":[[[6.8,-1.27,0.2],[6.8,-1.27,2.57],0.075],[[6.8,-1.27,2.53],[6.58,-1.27,2.69],0.075],[[7.6000000000000005,1.0899999999999999,1.7699999999999998],[7.6000000000000005,1.0899999999999999,3.57],0.012],[[8.530000000000001,1.22,0.2],[8.530000000000001,1.22,1.054],0.02],[[8.21,1.22,0.2],[8.21,1.22,1.054],0.02],[[8.21,1.22,0.35],[8.530000000000001,1.22,0.35],0.015],[[8.21,1.22,0.62],[8.530000000000001,1.22,0.62],0.015],[[8.21,1.22,0.89],[8.530000000000001,1.22,0.89],0.015],[[0,0,0.0],[9.4,0,0.0],0.03],[[0,0,0.0],[9.4,0,0.0],0.004]],"rod_m":0.03,"material":"paint-smooth","colour":"#25272a"}],"why":"ours: a base's everyday vehicle"},
+      "year": 2030,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "fan.for-all-mankind-parts.zhuravl-load",
+      "name": "Zhuravl, its crane",
+      "kind": "truss",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 4.5,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         9.4,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 9.4,
+       "radius_m": 2.0,
+       "span_m": 4.0,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.05319,
+           "corners": [
+            [
+             -0.475,
+             0.66105
+            ],
+            [
+             -0.475,
+             0.22395
+            ],
+            [
+             -0.4465,
+             0.21
+            ],
+            [
+             0.4465,
+             0.21
+            ],
+            [
+             0.475,
+             0.22395
+            ],
+            [
+             0.475,
+             0.66105
+            ],
+            [
+             0.4465,
+             0.675
+            ],
+            [
+             -0.4465,
+             0.675
+            ]
+           ]
+          },
+          {
+           "at": 0.07447,
+           "corners": [
+            [
+             -0.525,
+             0.7335
+            ],
+            [
+             -0.525,
+             0.2165
+            ],
+            [
+             -0.4935,
+             0.2
+            ],
+            [
+             0.4935,
+             0.2
+            ],
+            [
+             0.525,
+             0.2165
+            ],
+            [
+             0.525,
+             0.7335
+            ],
+            [
+             0.4935,
+             0.75
+            ],
+            [
+             -0.4935,
+             0.75
+            ]
+           ]
+          },
+          {
+           "at": 0.30851,
+           "corners": [
+            [
+             -0.525,
+             0.7335
+            ],
+            [
+             -0.525,
+             0.2165
+            ],
+            [
+             -0.4935,
+             0.2
+            ],
+            [
+             0.4935,
+             0.2
+            ],
+            [
+             0.525,
+             0.2165
+            ],
+            [
+             0.525,
+             0.7335
+            ],
+            [
+             0.4935,
+             0.75
+            ],
+            [
+             -0.4935,
+             0.75
+            ]
+           ]
+          },
+          {
+           "at": 0.32979,
+           "corners": [
+            [
+             -0.475,
+             0.5883
+            ],
+            [
+             -0.475,
+             0.2217
+            ],
+            [
+             -0.4465,
+             0.21
+            ],
+            [
+             0.4465,
+             0.21
+            ],
+            [
+             0.475,
+             0.2217
+            ],
+            [
+             0.475,
+             0.5883
+            ],
+            [
+             0.4465,
+             0.6
+            ],
+            [
+             -0.4465,
+             0.6
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.0266,
+           "corners": [
+            [
+             -0.5,
+             0.225
+            ],
+            [
+             0.5,
+             0.225
+            ],
+            [
+             0.5,
+             0.65
+            ],
+            [
+             -0.5,
+             0.65
+            ]
+           ]
+          },
+          {
+           "at": 0.10106,
+           "corners": [
+            [
+             -0.5,
+             0.225
+            ],
+            [
+             0.5,
+             0.225
+            ],
+            [
+             0.5,
+             0.65
+            ],
+            [
+             -0.5,
+             0.65
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {"format":"sse.form/1","size":{"length_m":9.4,"radius_m":2.0},"bodies":[{"family":"hull","stations":[{"x":0,"r":0.95},{"x":0.2,"r":0.95}],"at":[2.4,0,0.18],"aim":[0,0,1],"material":"paint-smooth","colour":"#25272a"},{"family":"hull","stations":[{"x":0.5,"r":[0.95,0.4650000000000001],"off":[0,0.885]},{"x":0.7,"r":[1.05,0.55],"off":[0,0.95]},{"x":2.9,"r":[1.05,0.55],"off":[0,0.95]},{"x":3.1,"r":[0.95,0.39],"off":[0,0.8099999999999999]}],"outline":[[-0.94,1],[0.94,1],[1,0.94],[1,-0.94],[0.94,-1],[-0.94,-1],[-1,-0.94],[-1,0.94]],"material":"paint-tank","colour":"#6f7466"},{"family":"hull","stations":[{"x":0.25,"r":[1.0,0.42500000000000004],"off":[0.0,0.875]},{"x":0.95,"r":[1.0,0.42500000000000004],"off":[0.0,0.875]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"material":"paint-smooth","colour":"#25272a"},{"family":"hull","stations":[{"x":2.35,"r":[0.36,0.8250000000000001],"off":[0,1.2750000000000001]},{"x":3.2,"r":[0.36,0.8250000000000001],"off":[0,1.2750000000000001]},{"x":3.65,"r":[0.34,0.42500000000000004],"off":[0,0.875]}],"outline":[[-0.88,1],[0.88,1],[1,0.88],[1,-0.88],[0.88,-1],[-0.88,-1],[-1,-0.88],[-1,0.88]],"at":[0,-0.98,0],"material":"glass-dark"},{"family":"lattice","rods":[[[1.2,0.5,1.4],[1.7,0.35,2.5],0.05],[[1.9,0.5,1.4],[1.7,0.35,2.5],0.05],[[1.7,0.35,2.5],[10.05,0.12,2.72],0.012],[[1.7,0.35,2.5],[0.7,0.35,1.4],0.016]],"rod_m":0.03,"mirror":"y","material":"steel-bare","colour":"#80847f"},{"family":"lattice","rods":[[[2.75,0.34,1.69],[10.05,0.153,2.756],0.035],[[2.75,0.34,1.01],[10.05,0.153,2.484],0.035],[[2.75,0.34,1.69],[3.48,0.321,1.157],0.018],[[3.48,0.321,1.157],[4.21,0.303,1.903],0.018],[[4.21,0.303,1.903],[4.94,0.284,1.452],0.018],[[4.94,0.284,1.452],[5.67,0.265,2.116],0.018],[[5.67,0.265,2.116],[6.4,0.246,1.747],0.018],[[6.4,0.246,1.747],[7.13,0.228,2.33],0.018],[[7.13,0.228,2.33],[7.86,0.209,2.042],0.018],[[7.86,0.209,2.042],[8.59,0.19,2.543],0.018],[[8.59,0.19,2.543],[9.32,0.172,2.337],0.018],[[9.32,0.172,2.337],[10.05,0.153,2.756],0.018],[[2.75,0.34,1.69],[3.48,-0.321,1.797],0.016],[[3.48,0.321,1.797],[4.21,-0.303,1.903],0.016],[[4.21,0.303,1.903],[4.94,-0.284,2.01],0.016],[[4.94,0.284,2.01],[5.67,-0.265,2.116],0.016],[[5.67,0.265,2.116],[6.4,-0.246,2.223],0.016],[[6.4,0.246,2.223],[7.13,-0.228,2.33],0.016],[[7.13,0.228,2.33],[7.86,-0.209,2.436],0.016],[[7.86,0.209,2.436],[8.59,-0.19,2.543],0.016],[[8.59,0.19,2.543],[9.32,-0.172,2.649],0.016],[[9.32,0.172,2.649],[10.05,-0.153,2.756],0.016]],"rod_m":0.03,"mirror":"y","material":"paint-smooth","colour":"#8a4a30"},{"family":"lattice","rods":[[[10.05,-0.2,2.62],[10.05,0.2,2.62],0.06],[[10.05,0,2.62],[10.05,0,1.25],0.012],[[10.05,0,1.25],[10.05,0,1.0],0.07],[[10.05,0,1.0],[10.190000000000001,0,0.86],0.035],[[10.190000000000001,0,0.86],[10.05,0,0.76],0.035],[[0,0,0.0],[9.4,0,0.0],0.03],[[0,0,0.0],[9.4,0,0.0],0.004]],"rod_m":0.02,"material":"paint-smooth","colour":"#25272a"},{"family":"lattice","rods":[[[0.35,0.6,0.0],[0.35,1.5,0.02],0.09],[[0.35,1.5,0.12],[0.35,1.5,-0.55],0.07],[[0.35,1.5,-0.55],[0.35,1.5,-0.6],0.2],[[5.6,0.6,0.0],[5.6,1.5,0.02],0.09],[[5.6,1.5,0.12],[5.6,1.5,-0.55],0.07],[[5.6,1.5,-0.55],[5.6,1.5,-0.6],0.2]],"rod_m":0.08,"mirror":"y","material":"paint-smooth","colour":"#8a4a30"}],"why":"ours: a base's everyday vehicle"},
+      "year": 2030,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "fan.for-all-mankind-parts.zhuravl-wheel",
+      "name": "Zhuravl, a wheel with its own motor",
+      "kind": "legs",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.1,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: a rim, its tread, a motor and an arm"
+       },
+       "drive_w": {
+        "v": 24000.0,
+        "unit": "W",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: enough for a steep slope at a crawl"
+       },
+       "geared_m_s": {
+        "v": 8.0,
+        "unit": "m s-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: 29 km/h at most, by its gears"
+       },
+       "efficiency": {
+        "v": 0.8,
+        "unit": "1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: an electric motor and its gears"
+       }
+      },
+      "points": [
+       {
+        "id": "hub",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.5,
+       "radius_m": 0.7,
+       "shape_src": "ours",
+       "look": "wheel",
+       "profile": [
+        [
+         0.0,
+         0.7
+        ],
+        [
+         0.03,
+         0.95
+        ],
+        [
+         0.15,
+         1.0
+        ],
+        [
+         0.85,
+         1.0
+        ],
+        [
+         0.97,
+         0.95
+        ],
+        [
+         1.0,
+         0.7
+        ],
+        [
+         1.0,
+         0.0
+        ]
+       ]
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {"format":"sse.form/1","size":{"length_m":0.5,"radius_m":0.7},"bodies":[{"family":"hull","stations":[{"x":0,"r":0.6579999999999999},{"x":0.03,"r":0.7},{"x":0.25,"r":0.7},{"x":0.47,"r":0.7},{"x":0.5,"r":0.6579999999999999}],"curved":false,"ends":["open","open"],"material":"truss-metal","colour":"#7b7e78"},{"family":"hull","stations":[{"x":0,"r":0.588},{"x":0.015,"r":0.6579999999999999,"hard":true},{"x":0.485,"r":0.6579999999999999,"hard":true},{"x":0.5,"r":0.588}],"ends":["open","open"],"material":"paint-smooth","colour":"#5c6146"},{"family":"lattice","rods":[[[0.25,0,0.098],[0.25,0.08399999999999999,0.385]],[[0.25,0.08399999999999999,0.385],[0.25,0,0.588]]],"rod_m":0.020999999999999998,"array":[{"n":10,"step_deg":36.0}],"material":"paint-smooth","colour":"#5c6146"},{"family":"hull","stations":[{"x":0,"r":0.59976},{"x":0.5,"r":0.59976}],"ends":["open","open"],"material":"paint-smooth","colour":"#5c6146"},{"family":"hull","stations":[{"x":-0.06,"r":0.13999999999999999},{"x":0.43,"r":0.119}],"material":"paint-smooth","colour":"#8a4a30"},{"family":"hull","stations":[{"x":0,"r":[0.025,0.03]},{"x":0.2741464024932664,"r":[0.025,0.03]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"at":[0.25,0,0.7],"aim":[1,0.45,-0.054],"array":[{"n":20,"step_deg":18.0}],"material":"truss-metal","colour":"#5b5e59"},{"family":"hull","stations":[{"x":0,"r":[0.025,0.03]},{"x":0.2741464024932664,"r":[0.025,0.03]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"at":[0.25,0,0.7],"aim":[-1,0.45,-0.054],"array":[{"n":20,"step_deg":18.0}],"material":"truss-metal","colour":"#5b5e59"}],"why":"ours: a base's everyday vehicle"},
+      "year": 2030,
+      "year_src": "ours: when such a thing might first be built"
+     },
      {
       "id": "fan.for-all-mankind-parts.nuclear-engine-k32",
       "name": "K-32 nuclear engine",
@@ -30247,6 +33645,334 @@
        ]
       }
      }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.for-all-mankind-parts.verblyud",
+     "name": "Verblyud crew bus",
+     "class": "vehicle",
+     "about": "A pressure barrel with portholes, hoops and a hand wheel on its hatch, laid on a truck. The name means camel, and it rides like one.",
+     "vehicle": {
+      "moves": "rolls"
+     },
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Verblyud crew bus",
+       "crew": 12,
+       "parts": [
+        {
+         "key": "chassis",
+         "part": "fan.for-all-mankind-parts.verblyud-chassis"
+        },
+        {
+         "key": "cab",
+         "part": "fan.for-all-mankind-parts.verblyud-cab",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 8.4
+        },
+        {
+         "key": "load",
+         "part": "fan.for-all-mankind-parts.verblyud-load",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 8.4
+        },
+        {
+         "key": "wheel-1",
+         "part": "fan.for-all-mankind-parts.soviet-truck-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w1",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-2",
+         "part": "fan.for-all-mankind-parts.soviet-truck-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w2",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-3",
+         "part": "fan.for-all-mankind-parts.soviet-truck-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w3",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-4",
+         "part": "fan.for-all-mankind-parts.soviet-truck-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w4",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-5",
+         "part": "fan.for-all-mankind-parts.soviet-truck-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w5",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-6",
+         "part": "fan.for-all-mankind-parts.soviet-truck-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w6",
+         "sym": "wheels"
+        },
+        {
+         "key": "lamp-1",
+         "part": "fan.for-all-mankind-parts.vehicle-lamp",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 0.02,
+         "ring_m": 1.0548,
+         "clock_deg": 293.464
+        },
+        {
+         "key": "lamp-2",
+         "part": "fan.for-all-mankind-parts.vehicle-lamp",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 0.02,
+         "ring_m": 1.0548,
+         "clock_deg": 66.536
+        }
+       ]
+      }
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.for-all-mankind-parts.nosorog",
+     "name": "Nosorog dump truck",
+     "class": "vehicle",
+     "about": "A rust red tub of rock behind a cab with a stove pipe. The name means rhinoceros.",
+     "vehicle": {
+      "moves": "rolls"
+     },
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Nosorog dump truck",
+       "crew": 1,
+       "parts": [
+        {
+         "key": "chassis",
+         "part": "fan.for-all-mankind-parts.nosorog-chassis"
+        },
+        {
+         "key": "cab",
+         "part": "fan.for-all-mankind-parts.nosorog-cab",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 7.6
+        },
+        {
+         "key": "load",
+         "part": "fan.for-all-mankind-parts.nosorog-load",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 7.6
+        },
+        {
+         "key": "wheel-1",
+         "part": "fan.for-all-mankind-parts.nosorog-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w1",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-2",
+         "part": "fan.for-all-mankind-parts.nosorog-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w2",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-3",
+         "part": "fan.for-all-mankind-parts.nosorog-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w3",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-4",
+         "part": "fan.for-all-mankind-parts.nosorog-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w4",
+         "sym": "wheels"
+        },
+        {
+         "key": "lamp-1",
+         "part": "fan.for-all-mankind-parts.vehicle-lamp",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 0.02,
+         "ring_m": 1.184,
+         "clock_deg": 290.777
+        },
+        {
+         "key": "lamp-2",
+         "part": "fan.for-all-mankind-parts.vehicle-lamp",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 0.02,
+         "ring_m": 1.184,
+         "clock_deg": 69.223
+        }
+       ]
+      }
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.for-all-mankind-parts.zhuravl",
+     "name": "Zhuravl crane",
+     "class": "vehicle",
+     "about": "A lattice boom on a turning house of plate. The name means crane, the bird and the machine both, as it does in English.",
+     "vehicle": {
+      "moves": "rolls"
+     },
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Zhuravl crane",
+       "crew": 2,
+       "parts": [
+        {
+         "key": "chassis",
+         "part": "fan.for-all-mankind-parts.zhuravl-chassis"
+        },
+        {
+         "key": "cab",
+         "part": "fan.for-all-mankind-parts.zhuravl-cab",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 9.4
+        },
+        {
+         "key": "load",
+         "part": "fan.for-all-mankind-parts.zhuravl-load",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 9.4
+        },
+        {
+         "key": "wheel-1",
+         "part": "fan.for-all-mankind-parts.zhuravl-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w1",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-2",
+         "part": "fan.for-all-mankind-parts.zhuravl-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w2",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-3",
+         "part": "fan.for-all-mankind-parts.zhuravl-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w3",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-4",
+         "part": "fan.for-all-mankind-parts.zhuravl-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w4",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-5",
+         "part": "fan.for-all-mankind-parts.zhuravl-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w5",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-6",
+         "part": "fan.for-all-mankind-parts.zhuravl-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w6",
+         "sym": "wheels"
+        },
+        {
+         "key": "lamp-1",
+         "part": "fan.for-all-mankind-parts.vehicle-lamp",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 0.02,
+         "ring_m": 1.0623,
+         "clock_deg": 293.288
+        },
+        {
+         "key": "lamp-2",
+         "part": "fan.for-all-mankind-parts.vehicle-lamp",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 0.02,
+         "ring_m": 1.0623,
+         "clock_deg": 66.712
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "base_vehicles": [
+    {
+     "id": "fan.for-all-mankind-parts.verblyud",
+     "jobs": [
+      "bus"
+     ],
+     "look": "soviet",
+     "size_m": [
+      8.4,
+      3.32
+     ]
+    },
+    {
+     "id": "fan.for-all-mankind-parts.nosorog",
+     "jobs": [
+      "dig"
+     ],
+     "look": "soviet",
+     "size_m": [
+      7.6,
+      4.4
+     ]
+    },
+    {
+     "id": "fan.for-all-mankind-parts.zhuravl",
+     "jobs": [
+      "build"
+     ],
+     "look": "soviet",
+     "size_m": [
+      9.4,
+      3.5
+     ]
     }
    ],
    "groups": [

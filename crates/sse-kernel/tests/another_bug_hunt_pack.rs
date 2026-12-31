@@ -50,6 +50,11 @@ fn the_pack_reads_and_its_sites_can_be_built() {
         let r = ask(&mut k, json!({"op": "ship_sums", "design": d["id"]}));
         assert_eq!(r["type"], "ship_sums_are", "{r}");
         let dry_t = r["sums"]["totals"]["dry_t"].as_f64().unwrap();
+        // What drives weighs what a vehicle does (GV4).
+        if !d["vehicle"].is_null() {
+            assert!((1.0..30.0).contains(&dry_t), "{}: {dry_t} t", d["id"]);
+            continue;
+        }
         // The radio tower is a slim hollow shaft; the station and the wreck are hundreds of tonnes.
         let least_t = if d["id"] == "fan.another-bug-hunt.radio-tower" {
             20.0

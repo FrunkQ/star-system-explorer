@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.starship-to-mars-craft",
- "version": "0.1.0",
+ "version": "0.1.2",
  "kind": [
   "universe"
  ],
@@ -21,6 +21,7 @@
      "In the Shipyard, Example ships has every one of them, from the tanker to Arcadia base. Open one to look inside.",
      "Set the real Starship beside our Mars-only ship and compare their weights and reach.",
      "On the Edit desk, right-click a world and Put a ship or station here to fly one.",
+     "The Mole ice driller makes a ship's fuel from buried ice. Land on Mars, press Put something here on the Edit desk, pick it under Ground vehicles, then press Drive.",
      "Add Starship to Mars as well to see them fly the whole plan, tanker by tanker.",
      "Published figures are marked as SpaceX's. The rest are our guesses and say so."
     ]
@@ -5295,6 +5296,993 @@
       },
       "year": 2026,
       "year_src": "first flown 22 May 2026"
+     },
+     {
+      "id": "fan.starship-to-mars-craft.vehicle-lamp",
+      "name": "Vehicle headlamp",
+      "kind": "light",
+      "alone": false,
+      "points": [
+       {
+        "id": "mount",
+        "place": "behind",
+        "size_m": 0.2,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "figures": {
+       "flux_lm": {
+        "v": 4000.0,
+        "unit": "lm",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: a good LED driving lamp"
+       },
+       "beam_deg": {
+        "v": 30.0,
+        "unit": "deg",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: a driving lamp's spread"
+       },
+       "efficacy_lm_w": {
+        "v": 120.0,
+        "unit": "lm W-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: LEDs of today"
+       }
+      },
+      "light": {
+       "flux_lm": 4000.0,
+       "beam_deg": 30.0,
+       "efficacy_lm_w": 120.0
+      },
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.16,
+       "radius_m": 0.13,
+       "profile": [
+        [
+         0.0,
+         0.5
+        ],
+        [
+         0.5,
+         1.0
+        ],
+        [
+         1.0,
+         1.0
+        ]
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "year": 2030,
+      "year_src": "ours",
+      "form": {"format":"sse.form/1","size":{"length_m":0.16,"radius_m":0.13},"bodies":[{"family":"hull","stations":[{"x":0,"r":0.0585},{"x":0.07200000000000001,"r":0.13},{"x":0.16,"r":0.13}],"material":"paint-smooth","colour":"#2a2c30"},{"family":"hull","stations":[{"x":0.1504,"r":0.1092},{"x":0.16640000000000002,"r":0.1014}],"material":"paint-smooth","colour":"#f4f2ea"}],"why":"ours: a round lamp in a dark case"}
+     },
+     {
+      "id": "fan.starship-to-mars-craft.mole-chassis",
+      "name": "Mole, its frame and feet",
+      "kind": "truss",
+      "alone": true,
+      "figures": {
+       "mass_t": {
+        "v": 4.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       },
+       "load_t": {
+        "v": 6.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: what it carries"
+       },
+       "turn_radius_m": {
+        "v": 7.5,
+        "unit": "m",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about its own length round"
+       },
+       "store_j": {
+        "v": 1500000000.0,
+        "unit": "J",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: hydrogen and oxygen through fuel cells, or its own heat source"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         9.2,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "w1",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         1.3,
+         1.35,
+         -0.4
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w2",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         4.6,
+         1.35,
+         -0.4
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w3",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         7.9,
+         1.35,
+         -0.4
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w4",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         1.3,
+         -1.35,
+         -0.4
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       },
+       {
+        "id": "w5",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         4.6,
+         -1.35,
+         -0.4
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       },
+       {
+        "id": "w6",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         7.9,
+         -1.35,
+         -0.4
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 9.2,
+       "radius_m": 2.2,
+       "span_m": 4.4,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.02174,
+           "corners": [
+            [
+             0.28182,
+             -0.08182
+            ],
+            [
+             0.39091,
+             -0.08182
+            ],
+            [
+             0.39091,
+             0.07273
+            ],
+            [
+             0.28182,
+             0.07273
+            ]
+           ]
+          },
+          {
+           "at": 0.97826,
+           "corners": [
+            [
+             0.28182,
+             -0.08182
+            ],
+            [
+             0.39091,
+             -0.08182
+            ],
+            [
+             0.39091,
+             0.07273
+            ],
+            [
+             0.28182,
+             0.07273
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.02174,
+           "corners": [
+            [
+             -0.28182,
+             0.07273
+            ],
+            [
+             -0.39091,
+             0.07273
+            ],
+            [
+             -0.39091,
+             -0.08182
+            ],
+            [
+             -0.28182,
+             -0.08182
+            ]
+           ]
+          },
+          {
+           "at": 0.97826,
+           "corners": [
+            [
+             -0.28182,
+             0.07273
+            ],
+            [
+             -0.39091,
+             0.07273
+            ],
+            [
+             -0.39091,
+             -0.08182
+            ],
+            [
+             -0.28182,
+             -0.08182
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.03261,
+           "corners": [
+            [
+             -0.54545,
+             0.07273
+            ],
+            [
+             0.54545,
+             0.07273
+            ],
+            [
+             0.54545,
+             0.11818
+            ],
+            [
+             -0.54545,
+             0.11818
+            ]
+           ]
+          },
+          {
+           "at": 0.96739,
+           "corners": [
+            [
+             -0.54545,
+             0.07273
+            ],
+            [
+             0.54545,
+             0.07273
+            ],
+            [
+             0.54545,
+             0.11818
+            ],
+            [
+             -0.54545,
+             0.11818
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.96739,
+           "corners": [
+            [
+             -0.54545,
+             -0.06364
+            ],
+            [
+             0.54545,
+             -0.06364
+            ],
+            [
+             0.54545,
+             0.11818
+            ],
+            [
+             -0.54545,
+             0.11818
+            ]
+           ]
+          },
+          {
+           "at": 0.98913,
+           "corners": [
+            [
+             -0.54545,
+             -0.06364
+            ],
+            [
+             0.54545,
+             -0.06364
+            ],
+            [
+             0.54545,
+             0.11818
+            ],
+            [
+             -0.54545,
+             0.11818
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.01304,
+           "corners": [
+            [
+             -0.54545,
+             -0.06364
+            ],
+            [
+             0.54545,
+             -0.06364
+            ],
+            [
+             0.54545,
+             0.11818
+            ],
+            [
+             -0.54545,
+             0.11818
+            ]
+           ]
+          },
+          {
+           "at": 0.03261,
+           "corners": [
+            [
+             -0.54545,
+             -0.06364
+            ],
+            [
+             0.54545,
+             -0.06364
+            ],
+            [
+             0.54545,
+             0.11818
+            ],
+            [
+             -0.54545,
+             0.11818
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.20652,
+           "corners": [
+            [
+             -0.25,
+             -0.18182
+            ],
+            [
+             0.25,
+             -0.18182
+            ],
+            [
+             0.25,
+             0.06364
+            ],
+            [
+             -0.25,
+             0.06364
+            ]
+           ]
+          },
+          {
+           "at": 0.80435,
+           "corners": [
+            [
+             -0.25,
+             -0.18182
+            ],
+            [
+             0.25,
+             -0.18182
+            ],
+            [
+             0.25,
+             0.06364
+            ],
+            [
+             -0.25,
+             0.06364
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {"format":"sse.form/1","size":{"length_m":9.2,"radius_m":2.2},"bodies":[{"family":"hull","stations":[{"x":0.2,"r":[0.12,0.16999999999999998],"off":[0.74,-0.009999999999999995]},{"x":9.0,"r":[0.12,0.16999999999999998],"off":[0.74,-0.009999999999999995]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"mirror":"y","material":"paint-smooth","colour":"#7f8387"},{"family":"hull","stations":[{"x":0.3,"r":[1.2,0.05],"off":[0.0,0.21000000000000002]},{"x":8.9,"r":[1.2,0.05],"off":[0.0,0.21000000000000002]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"material":"paint-smooth","colour":"#dedcd3"},{"family":"lattice","rods":[[[0.8500000000000001,0.76,0.0],[1.3,1.35,-0.4],0.06],[[1.75,0.76,0.0],[1.3,1.35,-0.4],0.06],[[1.3,1.23,-0.4],[1.3,1.4100000000000001,-0.4],0.156],[[4.1499999999999995,0.76,0.0],[4.6,1.35,-0.4],0.06],[[5.05,0.76,0.0],[4.6,1.35,-0.4],0.06],[[4.6,1.23,-0.4],[4.6,1.4100000000000001,-0.4],0.156],[[7.45,0.76,0.0],[7.9,1.35,-0.4],0.06],[[8.35,0.76,0.0],[7.9,1.35,-0.4],0.06],[[7.9,1.23,-0.4],[7.9,1.4100000000000001,-0.4],0.156]],"rod_m":0.05,"mirror":"y","material":"truss-metal","colour":"#a9abad"},{"family":"hull","stations":[{"x":8.9,"r":[1.2,0.2],"off":[0.0,0.06]},{"x":9.1,"r":[1.2,0.2],"off":[0.0,0.06]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"material":"hazard-stripes"},{"family":"hull","stations":[{"x":0.12,"r":[1.2,0.2],"off":[0.0,0.06]},{"x":0.3,"r":[1.2,0.2],"off":[0.0,0.06]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"material":"hazard-stripes"},{"family":"hull","stations":[{"x":0,"r":0.32},{"x":0.06,"r":0.32,"hard":true},{"x":0.1,"r":0.09},{"x":0.95,"r":0.09}],"at":[2.95,1.42,-1.12],"aim":[0,0,1],"mirror":"y","array":[{"n":2,"step":[3.3,0,0]}],"material":"paint-smooth","colour":"#d3a02c"},{"family":"lattice","rods":[[[2.95,0.7,0.1],[2.95,1.42,0.0],0.08],[[6.25,0.7,0.1],[6.25,1.42,0.0],0.08]],"rod_m":0.08,"mirror":"y","material":"paint-smooth","colour":"#d3a02c"},{"family":"hull","stations":[{"x":1.9,"r":[0.55,0.27],"off":[0.0,-0.13]},{"x":7.4,"r":[0.55,0.27],"off":[0.0,-0.13]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"material":"film-silver","colour":"#c4c5c4"}],"why":"ours: a working vehicle of this size"},
+      "year": 2031,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "fan.starship-to-mars-craft.mole-derrick",
+      "name": "Mole, its mast and drill",
+      "kind": "truss",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 1.8,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         9.2,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 9.2,
+       "radius_m": 2.2,
+       "span_m": 4.4,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.72174,
+           "corners": [
+            [
+             -0.16364,
+             1.59091
+            ],
+            [
+             0.16364,
+             1.59091
+            ],
+            [
+             0.16364,
+             1.95455
+            ],
+            [
+             -0.16364,
+             1.95455
+            ]
+           ]
+          },
+          {
+           "at": 0.8,
+           "corners": [
+            [
+             -0.16364,
+             1.59091
+            ],
+            [
+             0.16364,
+             1.59091
+            ],
+            [
+             0.16364,
+             1.95455
+            ],
+            [
+             -0.16364,
+             1.95455
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.70652,
+           "corners": [
+            [
+             -0.22727,
+             2.8
+            ],
+            [
+             0.22727,
+             2.8
+            ],
+            [
+             0.22727,
+             2.83636
+            ],
+            [
+             -0.22727,
+             2.83636
+            ]
+           ]
+          },
+          {
+           "at": 0.81522,
+           "corners": [
+            [
+             -0.22727,
+             2.8
+            ],
+            [
+             0.22727,
+             2.8
+            ],
+            [
+             0.22727,
+             2.83636
+            ],
+            [
+             -0.22727,
+             2.83636
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.82826,
+           "corners": [
+            [
+             -0.04545,
+             0.77273
+            ],
+            [
+             0.43182,
+             0.77273
+            ],
+            [
+             0.43182,
+             0.81818
+            ],
+            [
+             -0.04545,
+             0.81818
+            ]
+           ]
+          },
+          {
+           "at": 0.85652,
+           "corners": [
+            [
+             -0.04545,
+             0.77273
+            ],
+            [
+             0.43182,
+             0.77273
+            ],
+            [
+             0.43182,
+             0.81818
+            ],
+            [
+             -0.04545,
+             0.81818
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {"format":"sse.form/1","size":{"length_m":9.2,"radius_m":2.2},"bodies":[{"family":"lattice","rods":[[[6.58,-0.42,0.26],[6.58,-0.42,6.2],0.04],[[7.42,-0.42,0.26],[7.42,-0.42,6.2],0.04],[[7.42,0.42,0.26],[7.42,0.42,6.2],0.04],[[6.58,0.42,0.26],[6.58,0.42,6.2],0.04],[[6.58,-0.42,0.26],[7.42,-0.42,1.1085714285714285],0.02],[[7.42,-0.42,0.26],[7.42,0.42,1.1085714285714285],0.02],[[7.42,0.42,0.26],[6.58,0.42,1.1085714285714285],0.02],[[6.58,0.42,0.26],[6.58,-0.42,1.1085714285714285],0.02],[[6.58,-0.42,1.1085714285714285],[7.42,-0.42,1.9571428571428573],0.02],[[7.42,-0.42,1.1085714285714285],[7.42,0.42,1.9571428571428573],0.02],[[7.42,0.42,1.1085714285714285],[6.58,0.42,1.9571428571428573],0.02],[[6.58,0.42,1.1085714285714285],[6.58,-0.42,1.9571428571428573],0.02],[[6.58,-0.42,1.9571428571428573],[7.42,-0.42,2.805714285714286],0.02],[[7.42,-0.42,1.9571428571428573],[7.42,0.42,2.805714285714286],0.02],[[7.42,0.42,1.9571428571428573],[6.58,0.42,2.805714285714286],0.02],[[6.58,0.42,1.9571428571428573],[6.58,-0.42,2.805714285714286],0.02],[[6.58,-0.42,2.805714285714286],[7.42,-0.42,3.654285714285715],0.02],[[7.42,-0.42,2.805714285714286],[7.42,0.42,3.654285714285715],0.02],[[7.42,0.42,2.805714285714286],[6.58,0.42,3.654285714285715],0.02],[[6.58,0.42,2.805714285714286],[6.58,-0.42,3.654285714285715],0.02],[[6.58,-0.42,3.654285714285715],[7.42,-0.42,4.502857142857143],0.02],[[7.42,-0.42,3.654285714285715],[7.42,0.42,4.502857142857143],0.02],[[7.42,0.42,3.654285714285715],[6.58,0.42,4.502857142857143],0.02],[[6.58,0.42,3.654285714285715],[6.58,-0.42,4.502857142857143],0.02],[[6.58,-0.42,4.502857142857143],[7.42,-0.42,5.351428571428571],0.02],[[7.42,-0.42,4.502857142857143],[7.42,0.42,5.351428571428571],0.02],[[7.42,0.42,4.502857142857143],[6.58,0.42,5.351428571428571],0.02],[[6.58,0.42,4.502857142857143],[6.58,-0.42,5.351428571428571],0.02],[[6.58,-0.42,5.351428571428571],[7.42,-0.42,6.2],0.02],[[7.42,-0.42,5.351428571428571],[7.42,0.42,6.2],0.02],[[7.42,0.42,5.351428571428571],[6.58,0.42,6.2],0.02],[[6.58,0.42,5.351428571428571],[6.58,-0.42,6.2],0.02]],"rod_m":0.03,"material":"paint-smooth","colour":"#c8642a"},{"family":"lattice","rods":[[[7.0,0,-1.15],[7.0,0,6.0],0.075],[[7.0,0,-1.2],[7.0,0,-0.7],0.14],[[7.0,0,-0.1],[7.0,0,0.4],0.24],[[0,0,0.2],[9.2,0,0.2],0.004]],"rod_m":0.07,"material":"steel-bare","colour":"#9a9c9e"},{"family":"hull","stations":[{"x":6.64,"r":[0.36,0.3999999999999999],"off":[0.0,3.9]},{"x":7.36,"r":[0.36,0.3999999999999999],"off":[0.0,3.9]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"material":"paint-smooth","colour":"#d3a02c"},{"family":"hull","stations":[{"x":0,"r":0.3},{"x":0.05,"r":0.24},{"x":0.11,"r":0.24},{"x":0.16,"r":0.3}],"at":[7.0,-0.08,6.35],"aim":[0,1,0],"material":"paint-smooth","colour":"#2a2c30"},{"family":"hull","stations":[{"x":6.5,"r":[0.5,0.040000000000000036],"off":[0.0,6.2]},{"x":7.5,"r":[0.5,0.040000000000000036],"off":[0.0,6.2]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"material":"paint-smooth","colour":"#7f8387"},{"family":"hull","stations":[{"x":0,"r":0.065},{"x":3.0,"r":0.065}],"at":[7.75,0.75,0.3],"aim":[0,0,1],"array":[{"n":5,"step":[0,-0.17,0]}],"material":"steel-bare","colour":"#9a9c9e"},{"family":"lattice","rods":[[[5.0,0.6,0.3],[6.58,0.4,4.4],0.045],[[5.0,-0.6,0.3],[6.58,-0.4,4.4],0.045],[[5.0,0.6,0.3],[5.9,0.5,2.0],0.075],[[5.0,-0.6,0.3],[5.9,-0.5,2.0],0.075]],"rod_m":0.05,"material":"truss-metal","colour":"#a9abad"},{"family":"hull","stations":[{"x":7.62,"r":[0.525,0.050000000000000044],"off":[0.425,1.75]},{"x":7.88,"r":[0.525,0.050000000000000044],"off":[0.425,1.75]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"material":"paint-smooth","colour":"#7f8387"}],"why":"ours: a working vehicle of this size"},
+      "year": 2031,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "fan.starship-to-mars-craft.mole-works",
+      "name": "Mole, its tanks and reactors",
+      "kind": "truss",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 3.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         9.2,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 9.2,
+       "radius_m": 2.2,
+       "span_m": 4.4,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.43478,
+           "corners": [
+            [
+             -0.47727,
+             0.12727
+            ],
+            [
+             0.47727,
+             0.12727
+            ],
+            [
+             0.47727,
+             0.79545
+            ],
+            [
+             -0.47727,
+             0.79545
+            ]
+           ]
+          },
+          {
+           "at": 0.52717,
+           "corners": [
+            [
+             -0.47727,
+             0.12727
+            ],
+            [
+             0.47727,
+             0.12727
+            ],
+            [
+             0.47727,
+             0.79545
+            ],
+            [
+             -0.47727,
+             0.79545
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {"format":"sse.form/1","size":{"length_m":9.2,"radius_m":2.2},"bodies":[{"family":"hull","stations":[{"x":0,"r":0.196},{"x":0.0588,"r":0.42000000000000004},{"x":0.196,"r":0.56},{"x":2.4539999999999997,"r":0.56},{"x":2.5911999999999997,"r":0.42000000000000004},{"x":2.65,"r":0.196}],"curved":true,"at":[0.45,0.62,0.9],"aim":[1,0,0],"mirror":"y","material":"felt-white","colour":"#d6d3c8"},{"family":"hull","stations":[{"x":0,"r":0.58},{"x":0.08,"r":0.58}],"at":[1.0,0.62,0.9],"mirror":"y","array":[{"n":2,"step":[1.45,0,0]}],"material":"paint-smooth","colour":"#3f6f9c"},{"family":"hull","stations":[{"x":0,"r":0.2},{"x":0.1,"r":0.27},{"x":1.5,"r":0.27},{"x":1.6,"r":0.2}],"at":[3.5,-0.72,0.28],"aim":[0,0,1],"array":[{"n":3,"step":[0,0.72,0]}],"material":"film-gold","colour":"#b08a45"},{"family":"hull","stations":[{"x":0,"r":0.13999999999999999},{"x":0.041999999999999996,"r":0.30000000000000004},{"x":0.13999999999999999,"r":0.4},{"x":2.06,"r":0.4},{"x":2.1580000000000004,"r":0.30000000000000004},{"x":2.2,"r":0.13999999999999999}],"curved":true,"at":[0.7,0.0,1.78],"aim":[1,0,0],"material":"steel-bare","colour":"#9a9c9e"},{"family":"hull","stations":[{"x":4.0,"r":[1.05,0.735],"off":[0.0,1.0150000000000001]},{"x":4.85,"r":[1.05,0.735],"off":[0.0,1.0150000000000001]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"material":"paint-smooth","colour":"#dedcd3"},{"family":"hull","stations":[{"x":0,"r":0.4},{"x":0.06,"r":0.4}],"at":[4.4,1.05,1.05],"aim":[0,1,0],"mirror":"y","ends":[null,"dark-opening"],"material":"paint-smooth","colour":"#7f8387"},{"family":"lattice","rods":[[[3.5,-0.72,1.86],[3.5,-0.72,2.05]],[[3.5,0,1.86],[3.5,0,2.05]],[[3.5,0.72,1.86],[3.5,0.72,2.05]],[[3.5,-0.72,2.05],[3.5,0.72,2.05]],[[3.5,0,2.05],[2.7,0,2.05]],[[4.4,0.7,1.7],[4.4,0.7,2.3]],[[4.4,0.7,2.3],[3.5,0.5,2.05]],[[1.8,0.0,1.3],[1.8,0.0,1.5],0.07],[[4.75,-0.9,1.7],[4.75,-0.9,3.9],0.016],[[0,0,0.2],[9.2,0,0.2],0.004]],"rod_m":0.045,"material":"truss-metal","colour":"#a9abad"},{"family":"hull","stations":[{"x":0,"r":0.44},{"x":0.06,"r":0.44,"hard":true},{"x":0.07,"r":0.3},{"x":0.5,"r":0.3},{"x":0.51,"r":0.44,"hard":true},{"x":0.57,"r":0.44}],"at":[8.45,-1.1,0.72],"aim":[0,1,0],"material":"paint-smooth","colour":"#c8642a"}],"why":"ours: a working vehicle of this size"},
+      "year": 2031,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "fan.starship-to-mars-craft.mole-wheel",
+      "name": "Mole, a wheel with its own motor",
+      "kind": "legs",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.12,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: a rim, its tread, a motor and an arm"
+       },
+       "drive_w": {
+        "v": 8000.0,
+        "unit": "W",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: enough for a steep slope at a crawl"
+       },
+       "geared_m_s": {
+        "v": 2.8,
+        "unit": "m s-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: 10 km/h at most, by its gears"
+       },
+       "efficiency": {
+        "v": 0.8,
+        "unit": "1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: an electric motor and its gears"
+       }
+      },
+      "points": [
+       {
+        "id": "hub",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.55,
+       "radius_m": 0.78,
+       "shape_src": "ours",
+       "look": "wheel",
+       "profile": [
+        [
+         0.0,
+         0.7
+        ],
+        [
+         0.03,
+         0.95
+        ],
+        [
+         0.15,
+         1.0
+        ],
+        [
+         0.85,
+         1.0
+        ],
+        [
+         0.97,
+         0.95
+        ],
+        [
+         1.0,
+         0.7
+        ],
+        [
+         1.0,
+         0.0
+        ]
+       ]
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {"format":"sse.form/1","size":{"length_m":0.55,"radius_m":0.78},"bodies":[{"family":"hull","stations":[{"x":0,"r":0.6965399999999999},{"x":0.033,"r":0.741},{"x":0.275,"r":0.78},{"x":0.517,"r":0.741},{"x":0.55,"r":0.6965399999999999}],"curved":true,"ends":["open","open"],"material":"paint-aluminium","colour":"#a3a5a6"},{"family":"hull","stations":[{"x":0,"r":0.62244},{"x":0.0165,"r":0.6965399999999999,"hard":true},{"x":0.5335,"r":0.6965399999999999,"hard":true},{"x":0.55,"r":0.62244}],"ends":["open","open"],"material":"paint-smooth","colour":"#6b6e72"},{"family":"lattice","rods":[[[0.33,0,0.10920000000000002],[0.33,0.0936,0.42900000000000005]],[[0.33,0.0936,0.42900000000000005],[0.33,0,0.62244]]],"rod_m":0.0234,"array":[{"n":8,"step_deg":45.0}],"material":"paint-smooth","colour":"#6b6e72"},{"family":"hull","stations":[{"x":0,"r":0.6348888},{"x":0.55,"r":0.6348888}],"ends":["open","open"],"material":"paint-smooth","colour":"#6b6e72"},{"family":"hull","stations":[{"x":-0.066,"r":0.15600000000000003},{"x":0.528,"r":0.13260000000000002}],"material":"paint-smooth","colour":"#c8642a"},{"family":"hull","stations":[{"x":0,"r":[0.025,0.02]},{"x":0.2871084289950402,"r":[0.025,0.02]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"at":[0.275,0,0.78],"aim":[1,0.3,-0.040999999999999995],"array":[{"n":26,"step_deg":13.846153846153847}],"material":"paint-aluminium","colour":"#7c7f82"},{"family":"hull","stations":[{"x":0,"r":[0.025,0.02]},{"x":0.2871084289950402,"r":[0.025,0.02]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"at":[0.275,0,0.78],"aim":[-1,0.3,-0.040999999999999995],"array":[{"n":26,"step_deg":13.846153846153847}],"material":"paint-aluminium","colour":"#7c7f82"}],"why":"ours: a working vehicle of this size"},
+      "year": 2031,
+      "year_src": "ours: when such a thing might first be built"
      }
     ]
    },
@@ -9581,6 +10569,129 @@
      "fit_out": {
       "crew": 52
      }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.starship-to-mars-craft.mole",
+     "name": "Mole ice driller",
+     "class": "vehicle",
+     "about": "It walks out from the base on its own, stands on four feet, and drills to the ice buried under Mars. The water it melts and the carbon dioxide it draws from the air leave it as methane and oxygen, a ship's fuel. A drum of cable brings power behind it.",
+     "vehicle": {
+      "moves": "rolls"
+     },
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Mole ice driller",
+       "parts": [
+        {
+         "key": "chassis",
+         "part": "fan.starship-to-mars-craft.mole-chassis"
+        },
+        {
+         "key": "derrick",
+         "part": "fan.starship-to-mars-craft.mole-derrick",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 9.2
+        },
+        {
+         "key": "works",
+         "part": "fan.starship-to-mars-craft.mole-works",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 9.2
+        },
+        {
+         "key": "wheel-1",
+         "part": "fan.starship-to-mars-craft.mole-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w1",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-2",
+         "part": "fan.starship-to-mars-craft.mole-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w2",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-3",
+         "part": "fan.starship-to-mars-craft.mole-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w3",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-4",
+         "part": "fan.starship-to-mars-craft.mole-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w4",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-5",
+         "part": "fan.starship-to-mars-craft.mole-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w5",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-6",
+         "part": "fan.starship-to-mars-craft.mole-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w6",
+         "sym": "wheels"
+        },
+        {
+         "key": "lamp-1",
+         "part": "fan.starship-to-mars-craft.vehicle-lamp",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 0.1,
+         "ring_m": 1.0232,
+         "clock_deg": 291.801
+        },
+        {
+         "key": "lamp-2",
+         "part": "fan.starship-to-mars-craft.vehicle-lamp",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 0.1,
+         "ring_m": 1.0232,
+         "clock_deg": 68.199
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "base_vehicles": [
+    {
+     "id": "fan.starship-to-mars-craft.mole",
+     "jobs": [
+      "soil"
+     ],
+     "look": "any",
+     "needs": [
+      "cold",
+      "dry",
+      "thin"
+     ],
+     "suits": [
+      "thin"
+     ],
+     "size_m": [
+      9.2,
+      3.8
+     ]
     }
    ]
   }

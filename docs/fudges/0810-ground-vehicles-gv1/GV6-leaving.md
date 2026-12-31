@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| GV6-leaving | A lifter leaving after she has set her vehicle down, `lander-cargo.ts` `leavingAt`, `letDown` | The last 26 s of her way down flown backwards, engines burning as they did; the vehicle let down over 5 s; she rests as she did when it was still aboard | It is a hover and a slow climb, which take about the same push either way; whether she can reach orbit is reckoned in full (`leaves_with_kg`), without the vehicle | A climb flown by the same laws as the way down, and springs that rise as the load comes off | Authored |
