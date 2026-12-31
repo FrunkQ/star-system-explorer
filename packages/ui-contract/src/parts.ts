@@ -123,6 +123,9 @@ export interface PartSolid {
   tone?: "dark" | "trim";
   /** Lit as one rounded skin (a grown hull, a cast shell), not as flat walls. */
   smooth?: boolean;
+  /** One stave of a round wall (a hull with a door cut in it, doors.ts): the middle it goes round and how far out the middle
+   * of the wall is, in the part's radius. Its outside and its inside are lit as one curve with the next. Never in a pack. */
+  round?: { at: [number, number]; r: number };
   stations: { at: number; corners: [number, number][] }[];
 }
 
@@ -504,12 +507,14 @@ export function shapeVolume(s: PartShape): number {
   if (s.hint === "lathe") {
     const prof = s.profile ?? [[0, 1], [1, 1]];
     let v = 0;
+    // Its radius is to its flats, so flat sides hold a little more than a round of the same radius.
+    const round = s.sides && s.sides >= 3 ? s.sides * Math.tan(Math.PI / s.sides) : Math.PI;
     for (let i = 1; i < prof.length; i++) {
       const [x0, a] = prof[i - 1]!;
       const [x1, b] = prof[i]!;
       const r0 = a * s.radius_m;
       const r1 = b * s.radius_m;
-      v += (Math.PI / 3) * (x1 - x0) * s.length_m * (r0 * r0 + r0 * r1 + r1 * r1);
+      v += (round / 3) * (x1 - x0) * s.length_m * (r0 * r0 + r0 * r1 + r1 * r1);
     }
     return v;
   }
