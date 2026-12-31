@@ -113,3 +113,14 @@ test("a wreck is dark inside", () => {
   const broken = brokenModel(m, { at_s: 1, pieces: [{ keys: m.placed.map((q) => q.key) }] } as never);
   assert.equal(broken.indoor, 0);
 });
+
+test("alongside the Hail Mary, lit, Blip-A still has no lamp and no window of her own", () => {
+  for (const pair of [".docked-pair", ".side-by-side"]) {
+    const r = build(pair), { placed } = placeBuild(r, palette);
+    const dark = new Set(placed.filter((q) => q.built.unlit).map((q) => q.key));
+    assert.ok(dark.size > 0 && dark.size < placed.length);
+    const lit = [...partLamps(placed), ...runningLights(placed, lightsSetting(r, placed)), ...hullWindows(placed)];
+    assert.ok(lit.length > 10);
+    assert.deepEqual(lit.filter((l) => dark.has(l.key)).map((l) => l.key), []);
+  }
+});
