@@ -320,6 +320,8 @@ export interface SurfaceGpu {
   setLander(l: LanderPose | null): void;
   /** The expression on its face from here on, where it wears one (SF1). */
   feelLander(f: FacePose): void;
+  /** How its engines' bells glow. */
+  heatBells(glow: readonly [number, number, number], k: number): void;
   /** What else is built here (GC1, ground-built.ts): bases, pads, parked ships and wrecks, each as it stands on the drawn ground. */
   setBuilt: BuiltOnGround["set"];
   /** A rocket and its pad (LP3), each piece a thing of its own; null: none. Posed and burning by `launchFrame`. */
@@ -1304,6 +1306,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       order = [...order.filter((s) => !now.has(s.key)), ...drawn];
       addMeshes(drawn);
     },
+    heatBells: (glow, k) => lander.bells(glow, k),
     feelLander(f) {
       lander.feel(f);
     },
