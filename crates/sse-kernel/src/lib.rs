@@ -250,6 +250,8 @@ mod scenario;
 mod sea;
 #[cfg(test)]
 mod sea_mixture_tests;
+#[cfg(test)]
+mod set_day_tests;
 mod settings_door;
 #[cfg(test)]
 mod settings_door_tests;

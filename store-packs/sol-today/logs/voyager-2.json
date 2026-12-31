@@ -1,7 +1,7 @@
 {
  "construct": "voyager-2",
  "name": "Voyager 2",
- "about": "RS3 test log. Big burns and flybys only (Alex, 23 Nov 2026); trims left out (fudge: big-burns-only). Times are whole universe seconds as in tests/fixtures/nav/sol.json (J2000 = 63115200000), on TT/TDB: UTC dates have TT-UTC added. Flyby times and closest distances (from the planet's centre) are Horizons' osculating periapsis passages (COMMAND -32, centre 500@599 etc., queried 23 Nov 2026). The last piece is a hyperbola about the Sun (a < 0, e > 1). The 60 days on the pad before launch are authored.",
+ "about": "Big burns and flybys only; trims left out. Times are on TT/TDB: UTC dates have TT-UTC added. Flyby times and closest distances (from the planet's centre) are Horizons' osculating periapsis passages (COMMAND -32, centre 500@599 etc., queried 23 Nov 2026). The last piece is a hyperbola about the Sun (a < 0, e > 1). The 60 days on the pad before launch are authored.",
  "pieces": [
   {
    "from_s": -710976568,

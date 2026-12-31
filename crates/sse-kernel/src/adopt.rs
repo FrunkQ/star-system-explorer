@@ -20,7 +20,7 @@ use sse_flow::SourceLabel;
 use sse_formation::pipeline::SystemRun;
 use sse_time::epoch::{DebrisSpec, PlanetSpec, SystemSpec};
 use sse_time::worlds::WorldSpec;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Event kinds written here.
 pub const ADOPT_V3: &str = "adopt.v3";
@@ -807,7 +807,14 @@ fn bare_insides(
             row.insert("atmosphere.surface_pressure".to_string(), f(0.0));
         }
     }
-    let bodies = bodies_from_facts(&bare, &Facts::new(), &bare, &Shines::new(), spec, s, None);
+    let bodies = bodies_from_facts(
+        &bare,
+        &Written::by_formation(&bare),
+        &Shines::new(),
+        spec,
+        s,
+        None,
+    );
     let grown = |b: &&sse_surface::Body| {
         let w = run.worlds.iter().find(|w| w.address == b.address);
         w.as_ref().is_some_and(rocky)
@@ -1381,8 +1388,7 @@ pub(crate) fn run_bodies(
     let spec = sse_time::generated::spec_from_run(run);
     let mut bodies = bodies_from_facts(
         &facts,
-        &Facts::new(),
-        &facts,
+        &Written::by_formation(&facts),
         &Shines::new(),
         &spec,
         s,
@@ -1394,23 +1400,48 @@ pub(crate) fn run_bodies(
     bodies
 }
 
+/// Who wrote a system's facts, where a world's surface record asks.
+pub(crate) struct Written<'a> {
+    /// The facts as their catalogued events left them: a measured temperature
+    /// answers to new sunlight against it.
+    pub catalogued: &'a Facts,
+    /// As formation's adoption left them: a spin formation settled says so.
+    pub grown: &'a Facts,
+    /// The worlds whose day somebody set ([`days_set`]).
+    pub set_days: BTreeSet<Address>,
+}
+
+impl<'a> Written<'a> {
+    /// All of it formation's own.
+    fn by_formation(facts: &'a Facts) -> Self {
+        static NONE: Facts = Facts::new();
+        Written {
+            catalogued: &NONE,
+            grown: facts,
+            set_days: BTreeSet::new(),
+        }
+    }
+}
+
 /// BV3, the one builder: every world's surface record, grown or catalogued,
-/// from the system's facts. `catalogued` is the facts as their catalogued
-/// events left them (a measured temperature answers to new sunlight against
-/// it); `grown` as formation's adoption left them (a spin formation settled
-/// says so); `shines` which stars' light is stated. A world formation handed over carries when it formed
+/// from the system's facts and who wrote them; `shines` which stars' light is
+/// stated. A world formation handed over carries when it formed
 /// (`early.formed`), and its climate follows its star's life line from that
 /// day; a world with none, or with a typed temperature, holds the temperature
 /// it has.
 pub(crate) fn bodies_from_facts(
     facts: &Facts,
-    catalogued: &Facts,
-    grown: &Facts,
+    written: &Written<'_>,
     shines: &Shines,
     spec: &SystemSpec,
     s: &sse_surface::SurfaceSettings,
     now_s: Option<i64>,
 ) -> Vec<sse_surface::Body> {
+    let Written {
+        catalogued,
+        grown,
+        set_days,
+    } = written;
     let star: Address = match spec.star_address.parse() {
         Ok(a) => a,
         Err(_) => return vec![],
@@ -1865,6 +1896,7 @@ pub(crate) fn bodies_from_facts(
                         "authored".to_string()
                     }
                 }),
+            spin_held: set_days.contains(a),
             // Measured light elements in the core, where the catalogue has them (HF7.2).
             core_light_fraction: r
                 .get("interior.core_light_fraction")
@@ -2022,6 +2054,45 @@ pub(crate) fn facts_left_by(
                 for (k, v) in fields {
                     row.insert(k.clone(), v.clone());
                 }
+            }
+        }
+    }
+    out
+}
+
+/// A world's day, and the two marks SSE3 leaves beside one its GM set.
+pub(crate) const DAY: &str = "body.rotation_period";
+pub(crate) const DAY_MARKS: [&str; 2] = ["v3.tidalLockManual", "v3.tidallyLocked"];
+
+/// The worlds whose day now is one somebody set by hand: the last event to
+/// write `body.rotation_period` was authored. An SSE3 save's days are all
+/// written as authored, most of them drawn by SSE3 itself, so those count only
+/// where its GM set them free (`v3.tidalLockManual`, which SSE3 writes for a
+/// day its GM set, without the `v3.tidallyLocked` of one set to the lock).
+pub(crate) fn days_set(ch: &Chronicle, system: &Address) -> BTreeSet<Address> {
+    let mut sel: Vec<&Event> = ch.events().iter().collect();
+    sel.retain(|e| {
+        let set = &e.body.payload.set;
+        set.iter()
+            .any(|(a, f)| f.contains_key(DAY) && system.contains(a))
+    });
+    sel.sort_by_key(|e| e.order_key());
+    let mut out = BTreeSet::new();
+    for e in sel {
+        let by_hand = matches!(
+            e.body.evidence,
+            Evidence::Authored | Evidence::AuthoredImpossible
+        );
+        let from_v3 = e.body.publisher.pack == "sse.import-v3";
+        for (a, fields) in &e.body.payload.set {
+            if !fields.contains_key(DAY) || !system.contains(a) {
+                continue;
+            }
+            let says = |k: &str| fields.get(k) == Some(&Value::Bool(true));
+            if by_hand && (!from_v3 || says(DAY_MARKS[0]) && !says(DAY_MARKS[1])) {
+                out.insert(a.clone());
+            } else {
+                out.remove(a);
             }
         }
     }
@@ -2324,8 +2395,11 @@ fn worlds_with(
             let measured = star_as_measured(&facts, sp, &star_dates, &shines, draw.as_ref());
             let bodies = bodies_from_facts(
                 &measured,
-                &catalogued,
-                &facts_left_by(ch, system, |e| e.body.publisher.pack == "sse.formation"),
+                &Written {
+                    catalogued: &catalogued,
+                    grown: &facts_left_by(ch, system, |e| e.body.publisher.pack == "sse.formation"),
+                    set_days: days_set(ch, system),
+                },
                 &shines,
                 sp,
                 s,
@@ -3830,6 +3904,10 @@ pub(crate) fn resolved_system(
                                 let mut sea = crate::sea::optics(physics.sheet(), &s.climate, name);
                                 sea["liquid"] = serde_json::json!(name);
                                 v["sea"] = sea;
+                            }
+                            // Its sea on record, and none of it liquid: why, in words.
+                            if let Some(why) = sse_surface::climate::sea_gone(&s, b, c) {
+                                v["sea_gone"] = serde_json::json!(why);
                             }
                         }
                     }

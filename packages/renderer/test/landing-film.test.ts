@@ -38,6 +38,8 @@ test("a flight with fire and cloud is cut into every shot, end to end, on its ow
   assert.deepEqual(filmView(mist.shot.camera, at, 1), filmView(down.shot.camera, at, 0), "no cut is seen where the mist ends");
   const blaze = cuts.find((c) => c.shot.id === "blaze")!;
   assert.ok(blaze.from_s < 330 && blaze.to_s > 330, "the hottest moment is seen from outside");
+  const gauges = cuts.find((c) => c.shot.id === "gauges")!;
+  assert.ok(gauges.shot.screen && gauges.to_s === blaze.from_s, "her own instruments as she heats, just before it");
 });
 
 test("with no cloud, or cloud too high to watch it come out of, nobody on the ground watches a dot", () => {

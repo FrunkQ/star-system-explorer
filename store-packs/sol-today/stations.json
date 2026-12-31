@@ -1,5 +1,5 @@
 {
-  "about": "Space stations, authored for track RS1: a station is any construct crews lived aboard or that was built to be lived aboard, launched as its own core. GCAT ids (JCAT) and dates are from GCAT's payload catalogue (CC BY 4.0, credit in pack.json); the grouping and the notes are ours. Modules that joined a core later (ISS after Zarya and Zvezda, Mir's modules, Wentian and Mengtian) come in RS4's join events, not here. '*' means still in orbit.",
+  "about": "Space stations: a station is any construct crews lived aboard or that was built to be lived aboard, launched as its own core. GCAT ids (JCAT) and dates are from GCAT's payload catalogue (CC BY 4.0, credit in pack.json); the grouping and the notes are ours. Modules that joined a core later (ISS after Zarya and Zvezda, Mir's modules, Wentian and Mengtian) come in RS4's join events, not here. '*' means still in orbit.",
   "columns": ["jcat", "piece", "name", "launched", "ended", "kind", "note"],
   "stations": [
     ["S05160", "1971-032A", "Salyut 1", "1971 Apr 19", "1971 Oct 11", "DOS", "first space station"],

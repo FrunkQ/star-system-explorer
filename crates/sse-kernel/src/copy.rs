@@ -777,6 +777,16 @@ impl Kernel {
                         .unwrap_or_default();
                     payload.data = Some(Value::Map([("kind".into(), Value::Text(kind))].into()));
                 }
+                // Who set a day goes with it, or their machine would let the
+                // tides lock a world the GM's does not.
+                if let (Some(told), Some(was)) = (payload.set.get_mut(a), e.payload.set.get(a)) {
+                    if told.contains_key(crate::adopt::DAY) {
+                        let marks = crate::adopt::DAY_MARKS.iter();
+                        told.extend(
+                            marks.filter_map(|k| Some((k.to_string(), was.get(*k)?.clone()))),
+                        );
+                    }
+                }
                 let keep = KINDS.contains(&e.kind.as_str())
                     || (of_record
                         && [sse_record::kinds::SET, sse_record::kinds::ACTOR]
