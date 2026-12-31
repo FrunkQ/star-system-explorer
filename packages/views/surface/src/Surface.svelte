@@ -828,7 +828,7 @@
     const aboard = camera === "window";
     const down_s = phase === "down" && !rising ? Math.max(0, (page - downAt) / 1000) : rested_s;
     const felt = flown ? rideAt(ride, plan.descent.telemetry, flyT) : null;
-    const stands_g = plan.gravity_m_s2 / 9.80665;
+    const stands_g = plan.gravity_m_s2 / constant("g0");
     const high = tel?.altitude_m ?? 0;
     return {
       ...here,

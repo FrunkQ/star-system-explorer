@@ -1,11 +1,11 @@
 // A craft as something that sounds (FS2): its engines, its size and its hull, from the figures it is flown with. Any
 // craft that lands, climbs or flies comes through here, so a new design sounds right without anyone tuning it.
-import type { AscentPlan, AscentSample } from "../../ui-contract/src/index.ts";
+import { constant, type AscentPlan, type AscentSample } from "../../ui-contract/src/index.ts";
 import { mouthFor_m, type CraftSound, type EngineGroup } from "./flight-laws.ts";
 import { hullOf, landerHull } from "./lander-hull.ts";
 
 /** Standard gravity, by which a specific impulse in seconds is quoted, m/s². */
-const G0 = 9.80665;
+const G0 = constant("g0");
 interface Engines {
   thrust_n?: number | null;
   isp_s?: number | null;
