@@ -34,6 +34,9 @@ export function rocketsIn(packs: readonly { id: string }[], palette: PartsPalett
   return { rockets: [...built.sort(by), ...stacks.sort(by)], palette: whole };
 }
 
+/** The pad a rocket is stood on until another is chosen: one with a stage that comes home stands where arms can take it. */
+export const padOf = (c: RocketChoice | null): PadLook => (c?.build()?.parts.some((p) => p.comes_home) ? "catch" : "apollo");
+
 /** What the view lends it each frame. */
 export interface TakeoffGround {
   gpu: SurfaceGpu;
@@ -67,6 +70,8 @@ export class Takeoff {
   shownU = $state(0);
   /** Drawn: the scene's key, for tests and for the picture to wait on. */
   drawn = $state("");
+  /** Its climb, and the way home of a stage that has one, are worked out: it can be let go. */
+  settled = $state(false);
   scene: LaunchScene | null = null;
   private kept: { palette: PartsPalette; show: LaunchShow; rocket: StagedRocket | null } | null = null;
   private cloud: ((t_s: number) => ReturnType<ReturnType<typeof launchCloud>>) | null = null;
@@ -104,12 +109,12 @@ export class Takeoff {
   }
 
   /** Stand a rocket on a pad here. */
-  async stand(c: RocketChoice, look: PadLook, packs: readonly unknown[]): Promise<boolean> {
+  async stand(c: RocketChoice, look: PadLook, packs: readonly unknown[], heading_deg?: number): Promise<boolean> {
     const build = c.build();
     if (!build) return false;
     const parts = (await packParts(packs))?.(build) ?? [];
     this.leave();
-    this.standing = JSON.parse(JSON.stringify({ name: c.name, build, look, ...(parts.length ? { parts } : {}) })) as LaunchShow;
+    this.standing = JSON.parse(JSON.stringify({ id: c.id, name: c.name, build, look, ...(heading_deg !== undefined ? { heading_deg } : {}), ...(parts.length ? { parts } : {}) })) as LaunchShow;
     return true;
   }
   /** Take the pad and all away. */
@@ -121,6 +126,7 @@ export class Takeoff {
     this.home = null;
     this.homeSays = null;
     this.failed = null;
+    this.settled = false;
     this.planning = this.flying = this.gone = false;
     this.u = 0;
     this.t_s = -10;
@@ -148,7 +154,7 @@ export class Takeoff {
     );
     // The way home is the game master's to work out, and goes with the rocket to every seat.
     const back = this.plan && session.planHop && !this.flying ? homeAsk(this.plan, r, padFor(r, padLook(s.look)), at) : null;
-    if (!back) return;
+    if (!back) return void (this.settled = !!this.plan || !!this.failed);
     await this.homeward.ask(
       JSON.stringify(back),
       () => session.planHop!(back.ask),
@@ -156,6 +162,7 @@ export class Takeoff {
         const home = got.ok && this.plan ? homeFrom(this.plan, back.stage, got.plan) : null;
         if (JSON.stringify(home) !== JSON.stringify(this.home)) this.home = home;
         this.homeSays = home ? null : got.ok ? (HOP_VERDICT_WORDS[got.plan.verdict ?? ""] ?? "It cannot come home") : got.message;
+        this.settled = true;
       },
     );
   }

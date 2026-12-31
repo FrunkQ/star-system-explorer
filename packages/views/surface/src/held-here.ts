@@ -2,7 +2,7 @@
 // pack gives each a place and the days it stood there (`files.logs`), and a model (`files.craft_designs`), a base as it
 // stood on that day (renderer assembly.ts `craftModel`). Pure reads of the packs in the stack; nothing goes in the record.
 import { heldFiles, readPartsFile, withFlown, type Json, type LandingBuilt, type Part, type PartsPalette, type PointOfInterest } from "../../../ui-contract/src/index.ts";
-import { buildSize, craftModel, everyPart, placeBuild, type BuildRecipe } from "../../../renderer/src/index.ts";
+import { buildSize, craftModel, dayAt, everyPart, placeBuild, type BuildRecipe } from "../../../renderer/src/index.ts";
 
 /** One stay on the ground, from a log. */
 interface Stay {
@@ -135,12 +135,6 @@ export function heldList(places: readonly HeldPlace[]): { site: string | null; p
   const sort = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true });
   return [...by].sort(([a], [b]) => sort(a, b)).map(([site, all]) => ({ site: site || null, places: site ? all.sort((a, b) => sort(a.name ?? "", b.name ?? "")) : all }));
 }
-
-/** The day a time falls on, as a pack's assemblies name their days (the present is J2000.0, UTC noon). */
-const dayAt = (t_s: number): string | undefined => {
-  const d = new Date(Date.UTC(2000, 0, 1, 12) + t_s * 1000);
-  return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : undefined;
-};
 
 /** Reads which parts a build uses that the app's own parts pack does not have, so a seat without the pack that has
  * them can draw it too. Null where the page cannot read the parts pack. */

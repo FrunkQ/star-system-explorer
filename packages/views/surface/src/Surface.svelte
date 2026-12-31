@@ -31,7 +31,8 @@
   import { designRefOf, facesHere, landingReadings, landingSpells, spellOn, whyFace, type FaceSpell, type LandingFace, type MoodReader } from "../../../ui-contract/src/index.ts";
   import { CALM, facePlaces, FacePlay, faceWorn, poseOf, type FaceWear, type LanderFace, type PoseData } from "../../../renderer/src/index.ts";
   import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, landerOverhead, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow, DEFAULT_LANDERS } from "../../../ui-contract/src/index.ts";
-  import { lightsSetting, padCleared, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckMeter, groundWeather, hullSeen, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, groundMarch, isPhone, levelCount, seedOf, siteFrame, localToDir, nearSea, swellSea, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, CAUGHT_FILM, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, shotShare, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, handAt, RESTS_S, windsDown, WINDS_DOWN_S, bellNow, heatSeen, lateBlast, flownAt, gatesAhead, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, seenAt, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow, blastOf, dustNow, stoneRoom, feetAt, nozzlesAft, scarShapes, flipUp, flipTurn, tailFeet, tailSole, caveLooks, siteCloud, COVER_ICE, inTheWay, vehicleEdge, cellsHit, groundBack } from "../../../renderer/src/index.ts";
+  import { lightsSetting, padCleared, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckMeter, groundWeather, hullSeen, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, groundMarch, isPhone, levelCount, seedOf, siteFrame, localToDir, nearSea, swellSea, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, shotShare, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, handAt, RESTS_S, windsDown, WINDS_DOWN_S, bellNow, heatSeen, lateBlast, flownAt, gatesAhead, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, seenAt, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow, blastOf, dustNow, stoneRoom, feetAt, nozzlesAft, scarShapes, flipUp, flipTurn, tailFeet, tailSole, caveLooks, siteCloud, COVER_ICE, inTheWay, vehicleEdge, cellsHit, groundBack, CAUGHT_FILM } from "../../../renderer/src/index.ts";
+  import { siteLaunchOf, type SiteLaunch } from "../../../ui-contract/src/index.ts";
   import { carriedStar, discRadiance, holdDisc, sunThrough, findShore, hotGlow, keepStar, keptStar, liveFace, readLiveStar, readPlaceAndStar, STAR_SETTLE_MS, starGiven, starKey, type LiveStar, type StarReader } from "../../../renderer/src/index.ts";
   import { cavesWithin, spotClear } from "../../../renderer/src/index.ts";
   // This world at another date of its star's life (GD2).
@@ -43,7 +44,7 @@
   import { SURFACE_CONTROLS } from "./controls.ts";
   import { BUILT_MOST, BUILT_REACH_M, builtFrom, builtRound, craftOverhead, type Overhead, whoLanded } from "./built-here.ts";
   import { BESIDE_M, besideSpot, stepNearer, putAhead, heldList, heldPins, heldPlaces, heldRound, packParts, type HeldPlace, heldAcross } from "./held-here.ts";
-  import { dirtOf, onTheGround, standToWatch, bellyMean, Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, formedParts, lampPoint, builtWay, clearedTo, clearing, covers, flashAt, standThings, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing, standOnDeck } from "../../../renderer/src/index.ts";
+  import { PAD_LOOKS, dirtOf, onTheGround, standToWatch, bellyMean, Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, formedParts, lampPoint, builtWay, clearedTo, clearing, covers, flashAt, standThings, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing, standOnDeck } from "../../../renderer/src/index.ts";
   import { between, Drive, driveEye, drovePiece, standOf, toldDrive, tracksFor, type DrivePose } from "./driving.ts";
   import { stackPalette, epochSecond, lookAtSecond, packDesigns, packGroups, seenSecond, weatherDay, PRESENT_S, readPartsFile, shipChoices, sincePresent, type DesignGroup, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign, roughAir, type RoughAir, type RideSample } from "../../../ui-contract/src/index.ts";
   import GoDown from "./GoDown.svelte";
@@ -68,7 +69,7 @@
   import GroundSpot from "./GroundSpot.svelte";
   import GroundTools from "./GroundTools.svelte";
   import { Catching } from "./catching.svelte.ts";
-  import { runOn, Takeoff, type TakeoffGround } from "./takeoff.svelte.ts";
+  import { padOf, rocketsIn, runOn, Takeoff, type TakeoffGround } from "./takeoff.svelte.ts";
   import { ABOARD, DropCargo } from "./drop-cargo.svelte.ts";
   import TakeoffPanel from "./TakeoffPanel.svelte";
   import { topsOf, type NamedTop, damModel, damStand, tilesNear, GroundWorks, lakeAt, lakeMesh, floodMesh, hollowsAmong, hollowVolume, withHollows, type CaveGround, type FloodHere, type LakeHere, rockMoved, workedCells, workedMesh, type DrawnWork } from "../../../renderer/src/index.ts";
@@ -332,13 +333,15 @@
   $effect(() => {
     const asked = watching ? null : ctx!.workspace.landing_site;
     const sub = subject;
-    if (!asked || !sub || !world || asked.body !== sub.address || (asked.arrive && !tiles)) return;
+    if (!asked || !sub || !world || asked.body !== sub.address || ((asked.arrive || asked.fly === "launch") && !tiles)) return;
+    // Watching a rocket leave (LP6) starts on foot beside its pad.
+    const over = asked.arrive ?? (asked.fly === "launch" ? { height_m: 0 } : undefined);
     untrack(() => {
       if (asked.next && phase !== "choose") return void (ctx!.workspace.landing_site = null);
       if (phase !== "choose") takeOff();
       // DN5: arriving over the site (the zoom down from System True, a press on a map) has no descent.
-      scout = !!asked.arrive;
-      if (asked.arrive) hover = asked.arrive.height_m > eyeM ? Math.min(hoverTop, asked.arrive.height_m) : null;
+      scout = !!over;
+      if (over) hover = over.height_m > eyeM ? Math.min(hoverTop, over.height_m) : null;
       backUp = asked.arrive?.back ?? null;
       const near = landmarks.find((l) => Math.abs(l.lat_deg - asked.lat_deg) < 0.05 && Math.abs(l.lon_deg - asked.lon_deg) < 0.05);
       site = { lat: asked.lat_deg, lon: asked.lon_deg, label: asked.next ?? (near ? (near.name ?? near.original_name) : "") };
@@ -346,12 +349,44 @@
       // A craft this campaign does not have gives way to the suggestion once the designs are read.
       if (asked.lander === "party" ? partyHere : asked.lander) (landerPick = asked.lander === "party" ? "party" : `design:${asked.lander}`), (landerChosen = true);
       askedTime = asked.time ?? null;
+      launchTo = asked.fly === "launch" ? siteLaunchOf(asked.launch) : null;
+      flyTo = asked.fly === "landing" ? { lat: asked.lat_deg, lon: asked.lon_deg } : null;
       ctx!.workspace.landing_site = null;
-      if (asked.arrive) void land(asked.arrive);
+      if (over) void land(over);
     });
+  });
+  /** The rocket a postcard stands at its site and watches leave (LP6), then whether it is waited on to be let go. */
+  let launchTo = $state.raw<SiteLaunch | null>(null);
+  let launchDue = $state(false);
+  $effect(() => {
+    const to = launchTo;
+    if (!to || watching || phase !== "down" || askedTime) return;
+    const palette = shipsPack?.palette;
+    untrack(() => {
+      rocketsOut = true;
+      if (!palette) return;
+      launchTo = null;
+      const packs = ctx!.session.stack().base;
+      const c = rocketsIn(packs, palette).rockets.find((r) => r.id === to.rocket) ?? null;
+      const pad = PAD_LOOKS.find((l) => l === to.pad) ?? padOf(c);
+      if (!c) return void (takeoff.failed = "The rocket this postcard launches is in none of this campaign's packs.");
+      void takeoff.stand(c, pad, packs, to.heading_deg).then((stood) => {
+        if (!stood) return void (takeoff.failed = "The rocket this postcard launches has no build to stand here.");
+        launchDue = true;
+        viewPad();
+      });
+    });
+  });
+  $effect(() => {
+    if (!launchDue) return;
+    if (phase !== "down" || !takeoff.standing || takeoff.flying) return void (launchDue = false);
+    if (!takeoff.settled || !takeoff.drawn) return;
+    untrack(() => ((launchDue = false), takeoff.launch(), groundStage?.invalidate()));
   });
   // The hour a link asked for is set once the world's clock at the site is known.
   let askedTime = $state<string | null>(null);
+  /** The site a postcard flies its landing to (TL8): it starts by itself when the way down is planned. */
+  let flyTo = $state.raw<{ lat: number; lon: number } | null>(null);
   $effect(() => {
     const t = TIMES.find((x) => x.id === askedTime);
     if (!t || !clock) return;
@@ -472,6 +507,19 @@
       planning = false;
       if (r.ok) plan = r.plan;
       else planFailed = r.message;
+    });
+  });
+  // A postcard that flies its landing (TL8) goes down by itself, once its hour is set, what stands there is read (its pad
+  // with it) and the way down is planned for its craft. One with no way down stays on this page, which says why. Another
+  // site picked meanwhile takes over.
+  $effect(() => {
+    const to = flyTo;
+    if (!to || watching || phase !== "choose" || !site || !world || !tiles) return;
+    if (site.lat !== to.lat || site.lon !== to.lon) return void (flyTo = null);
+    if (askedTime || !flownRead || foundFor !== site || (foundHere.length && !shipsPack && !shipsPackLost) || planning || (!plan && !planFailed)) return;
+    untrack(() => {
+      flyTo = null;
+      if (plan) void land();
     });
   });
   /**
@@ -1309,6 +1357,8 @@
   // changes; a seat draws the ones the GM's screen sent.
   let foundHere = $state.raw<LandingBuilt[]>([]);
   let bgen = 0;
+  /** The site what stands there was last read for. */
+  let foundFor = $state.raw<unknown>(null);
   const readRound = newestOnly();
   $effect(() => {
     const s = site;
@@ -1328,7 +1378,7 @@
       // A place made with one of them is on the map at once.
       const placed = session.resolvedSystem(a.system).then((r) => g === bgen && r.ok && (places = poisFromRecord(r.result.facts as Record<string, Record<string, Json>>, b.address)));
       const found = await builtRound(session, a);
-      if (g === bgen) foundHere = found;
+      if (g === bgen) ((foundHere = found), (foundFor = s));
       await placed;
     });
   });

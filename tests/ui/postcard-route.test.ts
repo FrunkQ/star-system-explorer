@@ -22,6 +22,12 @@ test("a flight stays by the world its log keeps to, and one between worlds stays
   for (const id of ["voyager-2", "cassini", "juno", "curiosity"]) assert.equal(homeOfLog(id), null, id);
 });
 
+test("a flight that leaves one world for another on the first of the dates began at the first", () => {
+  const log = json("for-all-mankind/logs/fam-phoenix.json") as { pieces: (LogPiece & { state: { kind: string } })[] };
+  const out = log.pieces.find((p) => p.state.kind === "course")!;
+  assert.equal(homeOf(log.pieces, out.from_s, out.to_s!), null);
+});
+
 test("Webb's log carries it out to L2 in a month", () => {
   const log = json("sol-today/logs/jwst.json") as { pieces: { from_s: number; state: { around?: string; elements?: { a_m: number; e: number } } }[]; events: { at_s: number }[] };
   const near = log.pieces.filter((p) => p.state.elements && p.state.around?.endsWith("/body:earth"));

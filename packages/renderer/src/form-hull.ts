@@ -44,6 +44,9 @@ const unit = (a: Vec3): Vec3 => {
 export const hasHull = (f: { parts: readonly FormPart[] }): boolean => f.parts.some(wears);
 const wears = (p: FormPart) => p.shape === "ball" || p.shape === "band" || (p.shape === "shell" && p.made === "ground");
 
+/** How steeply the way down a strip of ground is looked along: its rise over its run. */
+const LOW = 0.3;
+
 /** How big round the hull is whose ports may be opened (a station's), or null: a ring's and a shell's cannot yet. */
 export function portedHull(f: { parts: readonly FormPart[] }): number | null {
   for (const p of f.parts) if (p.shape === "ball") return p.radius_m;
@@ -56,6 +59,8 @@ export interface FormMiddle {
   gap: (eye: Vec3) => number;
   /** The way to look at it from, where one side of it is the side to see. */
   from?: Vec3;
+  /** What is overhead there, where that is not the pole. */
+  up?: Vec3;
   /** How near the camera comes, as a share of `r`, where that is not a hull's: its ground is one map, and a blur from closer. */
   near?: number;
 }
@@ -96,12 +101,15 @@ export function formMiddle(f: FormDraw & Pick<GpuForm, "nights" | "floor">): For
   }
   if (p?.shape !== "ball" && p?.shape !== "shell") return null;
   if (p.shape === "shell" && f.floor?.lie === "strip") {
-    // From inside, where it is always day: outside there is only its dark back.
+    // From inside, where it is always day: outside there is only its dark back. Low over the strip and along it, so it
+    // runs off ahead and climbs with the wall, under the star overhead.
     const on = onItsPlates(p);
     if (on) {
       const k1 = p.radius_m * k;
-      const flat = Math.hypot(...on) * k1;
-      return { at: add([0, 0, 0], on, k1), r: (f.floor.wide_m / 2) * k, solid: false, gap: (eye) => Math.max(k, flat - dot(eye, unit(on))) };
+      const flat = dot(on.at, on.mid) * k1;
+      const up = add([0, 0, 0], on.mid, -1);
+      const back = unit(cross(on.mid, [0, 0, 1]));
+      return { at: add([0, 0, 0], on.at, k1), r: (f.floor.wide_m / 2) * k, solid: false, gap: (eye) => Math.max(k, flat - dot(eye, on.mid)), from: unit(add(back, up, LOW)), up };
     }
   }
   const at = p.shape === "ball" ? add([0, 0, 0], ballPlace(p, f), k) : ([0, 0, 0] as Vec3);

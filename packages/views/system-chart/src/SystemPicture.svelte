@@ -100,7 +100,10 @@
     if (anyForms && looksTrue && !untrack(() => hullTables)) void readShipsFile().then((o) => (hullTables = readHullTables(o ?? undefined).tables));
   });
   let craftsBuilt = $state.raw<ReadonlyMap<string, SpaceModel | null>>(new Map());
-  const craftsPlaced = $derived(looksTrue ? CraftModels.placed(shipsHere?.now ?? null, shipsHere?.next ?? null) : []);
+  // The craft looked at: selected, gone to, or what the camera stands by or is being sent to.
+  const askedKey = $derived([...new Set([ctx.workspace.selection, ctx.workspace.frameAsk?.id, ctx.workspace.aim?.about, ctx.workspace.camera?.about].filter((x) => !!x))].join(" "));
+  const craftsAsked = $derived(askedKey ? askedKey.split(" ") : []);
+  const craftsPlaced = $derived(looksTrue ? CraftModels.placed(shipsHere?.now ?? null, shipsHere?.next ?? null, craftsAsked) : []);
   // How each one that wears a face feels (SF1), from its readings through the flow; asked again only when they have stirred.
   const craftMoods = new CraftMoods();
   let craftFaces = $state.raw<ReadonlyMap<string, FacePose>>(new Map());
@@ -131,6 +134,7 @@
   });
   // Their places move with the clock; what they are built as is read again only when others are there, the campaign
   // changes, or one of them has finished changing its state.
+  const craftsBeside = $derived(CraftModels.besides(craftsPlaced, craftsAsked).join(" "));
   const craftIds = $derived(craftsPlaced.map((c) => c.id).join(" "));
   const crafts = $derived(craftsPlaced.map((c) => ({ ...c, model: craftsBuilt.get(c.id) ?? null, feels: craftFaces.get(c.id) ?? null })));
   const craftsAt_s = $derived(shipsHere && ctx.workspace.time ? shipsHere.now.at_s - sincePresent(ctx.workspace.time.epoch_s) : undefined);
@@ -139,9 +143,10 @@
   $effect(() => {
     void [ctx.workspace.revision, craftsChanged];
     const ids = craftIds;
+    const flown = craftsBeside ? craftsBeside.split(" ") : [];
     const now_s = untrack(() => shipsHere?.now.at_s ?? 0);
     let on = true;
-    if (ids) void craftModels.of(ctx.session, scene.system, ids.split(" "), now_s).then((all) => on && ((craftsBuilt = all), (craftsDue_s = craftModels.due_s)));
+    if (ids) void craftModels.of(ctx.session, scene.system, ids.split(" "), now_s, flown).then((all) => on && ((craftsBuilt = all), (craftsDue_s = craftModels.due_s)));
     return () => (on = false);
   });
   // The camera's meter reading from System 3D (camera.ts), for the camera's brightness and the dials.
@@ -170,7 +175,7 @@
     const sys = scene.system;
     const waits = skyWaits;
     const out = betweenStars;
-    if (!looksTrue || ctx.workspace.held) return;
+    if (!looksTrue || ctx.workspace.held || ctx.workspace.rides) return;
     return untrack(() => {
       if (keptSky?.observer !== sys) ((keptSky = null), (skyOpened = pictureNow()));
       const heard = (s: KeptSky) => void (scene.system === sys && (keptSky = s));

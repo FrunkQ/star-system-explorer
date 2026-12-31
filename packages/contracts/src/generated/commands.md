@@ -2672,7 +2672,7 @@ TV2: where a construct is in its flights at `at_s`, read from its flight log on 
 
 ## `ships_at`
 
-TV3: every ship in a system at `at_s` (ship flight design section 7): each construct with a flight log on the record, and each log held with `hold_flights`, placed by one closed-form read of its log. A read only: nothing about a ship depends on whether it was asked for. With `audience` (absent: the GM), players get the constructs their scene of the system shows, and held logs marked public.
+TV3: every ship in a system at `at_s` (ship flight design section 7): each construct with a flight log on the record, and each log held with `hold_flights`, placed by one closed-form read of its log. A read only: nothing about a ship depends on whether it was asked for. With `audience` (absent: the GM), players get the constructs their scene of the system shows, and held logs marked public. `follow` names a craft of the held logs to be listed by itself where it is, with its place beside its world, and not counted among those gathered there.
 
 - light, reads; needs seat; settling
 - Answers: `ships_are`
@@ -2685,6 +2685,7 @@ TV3: every ship in a system at `at_s` (ship flight design section 7): each const
 | `fixture` | text | optional |  |
 | `nav` | NavSystem | optional |  |
 | `system` | address | optional |  |
+| `follow` | text | optional |  |
 
 ## `hold_flights`
 
