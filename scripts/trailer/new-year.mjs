@@ -39,13 +39,15 @@ try {
       if (typeof m?.request === "string" && m.request.includes('"ships_at"')) globalThis.shipsAsked = m.request;
       // The orbit the Add form writes for a craft put there by hand, given its tilt and place on it (the form asks only its height).
       if (typeof m?.request === "string" && m.request.includes("put there by hand") && globalThis.orbits?.length) {
-        const o = globalThis.orbits[Number(m.request.match(/ship:(\d+)/)[1]) - 1];
+        // Each craft's own address (ship:1, station:1), numbered in the order they are added; the message goes to two workers.
+        const key = m.request.match(/\/((?:ship|station|craft|construct|\w+):\d+)"/)?.[1] ?? "?", seen = (globalThis.orbitKeys ??= []);
+        if (!seen.includes(key)) seen.push(key);
+        const o = globalThis.orbits[seen.indexOf(key)];
         const was = m.request;
         m = { ...m, request: was.replace(/"elements":\s*\{[^}]*\}/, (e) => {
           const epoch = BigInt(e.match(/"epoch_s":\s*(-?\d+)/)[1]);
           const mid = BigInt(o.midnight), dt = Number((epoch > 10n ** 15n ? mid : mid - 435494880000000000n) - epoch);
-          const m0 = (((o.u - (Math.sqrt(3.986004418e14 / o.a_m ** 3) * 180 / Math.PI) * dt) % 360) + 360) % 360;
-          return `"elements":{"a_m":${o.a_m},"e":0,"i_deg":${o.i},"node_deg":${o.node},"peri_deg":0,"m0_deg":${m0},"epoch_s":${epoch}}`;
+          return `"elements":{"a_m":${o.a_m},"e":0,"i_deg":${o.i},"node_deg":${o.node},"peri_deg":0,"m0_deg":${o.u},"epoch_s":${epoch + BigInt(dt)}}`;
         }) };
         globalThis.orbitSent = m.request;
       }
@@ -85,32 +87,39 @@ try {
     const f = unit(side), base = s.up === "sun" ? SUN : s.up === "limb" ? mul(down, -1) : NORTH;
     let right = unit(cross(f, base)), up = cross(right, f);
     if (s.roll_deg) { const c = Math.cos(s.roll_deg * D), q = Math.sin(s.roll_deg * D); [right, up] = [add(mul(right, c), mul(up, q)), add(mul(up, c), mul(right, -q))]; }
-    const tan = Math.tan((s.fov_deg / 2) * D), put = s.ship ?? { x: 0.4, y: 0.3, km: 5 };
-    const dir = unit(add(f, add(mul(right, put.x * tan * (W / H)), mul(up, put.y * tan)))), P = add(C, mul(dir, put.km * 1000));
-    console.log(`${name}: Sun ${sunFromCentre.toFixed(2)} deg from Earth's centre, rim at ${rim.toFixed(2)}, camera over ${(Math.asin(dot(unit(C), NORTH)) / D).toFixed(1)} N, ship ${(len(P) / 1000 - 6371).toFixed(0)} km up`);
-    if (!s.no_ship) {
-      // A circular orbit through that point at midnight, going north-east by the angle asked.
-      const e = unit(cross(NORTH, P)), n = unit(cross(P, e)), h = (s.heading_deg ?? 70) * D, v = add(mul(e, Math.sin(h)), mul(n, Math.cos(h))), k = unit(cross(P, v));
+    const tan = Math.tan((s.fov_deg / 2) * D), list = s.no_ship ? [] : (s.ships ?? [s.ship ?? { x: 0.4, y: 0.3, km: 5 }]);
+    // Directions said from the camera: right, up, ahead.
+    const cam = ([r, u, a]) => unit(add(add(mul(right, r), mul(up, u)), mul(f, a)));
+    console.log(`${name}: Sun ${sunFromCentre.toFixed(2)} deg from Earth's centre, rim at ${rim.toFixed(2)}, camera over ${(Math.asin(dot(unit(C), NORTH)) / D).toFixed(1)} N, ${((Math.atan2(dot(C, ecl([0, 1, 0])), dot(C, [1, 0, 0])) / D - GMST + 540) % 360 - 180).toFixed(1)} E`);
+    const placed = list.map((put) => {
+      const P = add(C, mul(unit(add(f, add(mul(right, put.x * tan * (W / H)), mul(up, put.y * tan)))), put.km * 1000));
+      const e = unit(cross(NORTH, P)), n = unit(cross(P, e)), h = (put.course_deg ?? 70) * D;
+      // A wheel that turns keeps its axle on its orbit's pole, so `pole` picks the orbit whose pole leans nearest that way.
+      const v = put.pole ? unit(cross(cam(put.pole), P)) : add(mul(e, Math.sin(h)), mul(n, Math.cos(h))), k = unit(cross(P, v));
       const i = Math.acos(k[2]), node = Math.atan2(k[0], -k[1]), nv = [Math.cos(node), Math.sin(node), 0];
       const u = Math.atan2(dot(P, cross(k, nv)), dot(P, nv));
       orbits.push({ a_m: len(P), i: i / D, node: ((node / D) + 360) % 360, u: ((u / D) + 360) % 360, midnight: String(PRESENT + BigInt(MIDNIGHT)) });
-    }
-    plans.push({ name, s, P, C, d, f, up, dir, put, sunFromCentre, rim });
+      let heading = null;
+      if (put.nose) { const x = cam(put.nose), t = cam(put.top ?? [0, 1, 0]); heading = { of: "sky", x, y: unit(cross(t, x)) }; }
+      return { put, P, heading };
+    });
+    plans.push({ name, s, placed, C, d, f, up, sunFromCentre, rim });
   }
   await page.evaluate((o) => (globalThis.orbits = o), orbits);
-  const flown = shots.filter(([, x]) => !x.no_ship);
-  for (const [i] of (flown.length ? flown : [0]).entries()) {
+  const flown = plans.flatMap((p) => p.placed);
+  for (const [i, { put }] of flown.entries()) {
     await drive("add_construct", { at: earth });
     const form = page.locator("[data-add-construct]");
-    await form.locator('[data-construct-design="fan.blakes-7.liberator"]').click({ timeout: 90000 });
-    await form.locator("[data-construct-name]").fill(i ? `Liberator ${i + 1}` : "Liberator");
+    await form.locator(`[data-construct-design="${put.design ?? "fan.blakes-7.liberator"}"]`).click({ timeout: 90000 });
+    await form.locator("[data-construct-name]").fill(put.name ?? "Liberator");
     if (await form.locator("[data-construct-ground]").isChecked()) await form.locator("[data-construct-ground]").uncheck();
     await form.locator("[data-construct-height]").fill(String(6000 + 500 * i));
     await form.locator("[data-construct-add]").click();
-    await form.waitFor({ state: "hidden", timeout: 60000 });
+    await form.waitFor({ state: "hidden", timeout: 45000 }).catch(async (e) => { console.log("form says:", (await form.innerText()).slice(-1800)); await page.screenshot({ path: join(out, "form.png") }); throw e; });
   }
   await page.waitForFunction((s) => globalThis.shipsAsked?.includes(`"${s}"`), scope, { timeout: 90000 });
   await page.waitForTimeout(2500);
+  console.log("orbits given to", await page.evaluate(() => globalThis.orbitKeys?.join()));
   const nowT = BigInt((await page.evaluate(() => globalThis.shipsAsked)).match(/"at_s":\s*(\d+)/)[1]);
   console.log("campaign now, s before midnight", Number(PRESENT + BigInt(MIDNIGHT) - nowT));
   let own, ships;
@@ -118,7 +127,7 @@ try {
     ships = await kernelAsk([w], { op: "ships_at", system: scope, at_s: nowT });
     if (ships.ships?.length) { own = [w]; break; }
   }
-  const crafts = ships.ships.map((x) => x.construct), midnight = PRESENT + BigInt(MIDNIGHT);
+  const keys = await page.evaluate(() => globalThis.orbitKeys ?? []), crafts = ships.ships.map((x) => x.construct).sort((a, b) => keys.indexOf(a.split('/').pop()) - keys.indexOf(b.split('/').pop())), midnight = PRESENT + BigInt(MIDNIGHT);
   const at = async (t, ship) => (await kernelAsk(own, { op: "ships_at", system: scope, at_s: t })).ships.find((s) => s.construct === ship);
   const s0 = await at(midnight, crafts[0]);
   console.log("ships", crafts.join(), JSON.stringify(s0).slice(0, 700));
@@ -126,12 +135,14 @@ try {
   const sunLon = (Math.atan2(sunIs[1], sunIs[0]) / D + 360) % 360;
   console.log("Sun seen from Earth, ecliptic longitude", sunLon.toFixed(3), "latitude", (Math.asin(sunIs[2]) / D).toFixed(3), "distance AU", (len(earthAt) / 1.495978707e11).toFixed(5));
   const facts = { sun_lon_deg: sunLon, scope, crafts };
-  for (const p of plans.filter((x) => !x.s.no_ship)) {
-    p.ship = crafts.shift();
-    const a = await at(midnight, p.ship);
-    const off = len(add(a.near.r_m, mul(p.P, -1)));
-    console.log(`${p.name}: ${p.ship} asked ${p.P.map(Math.round)} got ${a.near.r_m.map(Math.round)}, off by ${off.toFixed(0)} m`);
-    p.at = a.near.r_m;
+  for (const one of flown) {
+    one.ship = crafts.shift();
+    const a = await at(midnight, one.ship);
+    console.log(`${one.put.name ?? "Liberator"}: ${one.ship.split("/").pop()} off by ${len(add(a.near.r_m, mul(one.P, -1))).toFixed(0)} m, ${(len(a.near.r_m) / 1000 - 6371).toFixed(0)} km up`);
+    if (one.heading) {
+      const r = await kernelAsk(own, { op: "set_authored_batch", occurred_at_s: nowT, edits: [{ address: one.ship, field: "construct.heading", value: one.heading }] });
+      if (r.type === "error") throw new Error(JSON.stringify(r).slice(0, 400));
+    }
   }
   // The campaign's own now becomes midnight; then the Play desk, where the picture can fill the screen.
   await drive("go", { to: { scope, scale: "system", instrument: "sse.workspace.gm", selected: earth, at_s: MIDNIGHT, view: { style: "true", seen: "free", hud: false } } });
@@ -139,20 +150,28 @@ try {
   await page.getByText("Make this now").waitFor({ state: "detached", timeout: 60000 });
   await desk(page, "Play");
   await page.waitForTimeout(1500);
-  for (const { name, s, ship, at: shipAt, C, d, f, up, dir, put, sunFromCentre, rim } of plans) {
-    const about = s.beside ? ship : earth, eye = s.beside ? mul(dir, -1) : C;
+  // The view kept as a postcard file, as a GM saves one: shutter, Send, Save file.
+  async function postcard(name, s) {
+    await drive("take_postcard", {});
+    await page.locator("[data-postcard-drawn]").waitFor({ state: "attached", timeout: 240000 });
+    await page.locator("[data-postcard-turn]").first().click();
+    await page.locator("[data-postcard-back]").getByRole("button", { name: "Send" }).click();
+    const box = page.locator("[data-postcard-sendbox]");
+    await box.locator("[data-postcard-whatgoes], [data-postcard-refused]").first().waitFor({ timeout: 60000 });
+    if (await box.locator("[data-postcard-leave]").count()) await box.locator("[data-postcard-leave]").uncheck();
+    await box.locator("[data-postcard-whatgoes]").waitFor({ timeout: 30000 });
+    await box.locator("[data-postcard-message-input]").fill(s.message ?? "");
+    const [download] = await Promise.all([page.waitForEvent("download"), box.locator("[data-postcard-file]").click()]);
+    const card = JSON.parse(readFileSync(await download.path(), "utf8"));
+    writeFileSync(join(out, `${name}.postcard.json`), JSON.stringify(card));
+    console.log(`  postcard saved as ${download.suggestedFilename()}: ${JSON.stringify(card).length} bytes, ships ${(card.world?.ships?.list ?? []).map((x) => x.name).join(", ")}`);
+  }
+  for (const { name, s, C, d, f, up, sunFromCentre, rim } of plans) {
     const view = { style: "true", seen: "free", hud: false, ...(s.view ?? {}) };
-    const to = { scope, scale: "system", instrument: "sse.workspace.gm", selected: s.beside ? ship : earth, view };
+    const to = { scope, scale: "system", instrument: "sse.workspace.gm", selected: earth, view };
     await drive("go", { to });
     await page.waitForTimeout(3000);
-    if (s.beside) {
-      for (let i = 0; !(await page.locator(".s3d[data-visiting]").count()); i++) {
-        if (i === 6) throw new Error("never went beside it");
-        await page.locator("[data-go-beside]").first().click({ timeout: 90000 });
-        await page.waitForSelector(".s3d[data-visiting]", { timeout: 30000 }).catch(() => {});
-      }
-    }
-    await drive("go", { to: { ...to, pose: { about, eye_dir: unit(eye), eye_m: s.beside ? put.km * 1000 : d, up, fov_deg: s.fov_deg, exposure: { mode: "eye", ev: 0 }, keep: [0, 0, 1, 1], look: { dir: f }, frame: "still" } } });
+    await drive("go", { to: { ...to, pose: { about: earth, eye_dir: unit(C), eye_m: d, up, fov_deg: s.fov_deg, exposure: { mode: "eye", ev: 0 }, keep: [0, 0, 1, 1], look: { dir: f }, frame: "still" } } });
     const t0 = Date.now();
     await page.waitForTimeout(3000);
     await drive("fill", { on: true }).catch((e) => console.log(String(e)));
@@ -169,6 +188,7 @@ try {
     await page.screenshot({ path: join(out, `${name}-page.jpg`), type: "jpeg", quality: 60, scale: "css" });
     console.log(`${name} drawn in ${Math.round((Date.now() - t0) / 1000)} s, canvas ${px}, box ${JSON.stringify(box)}`);
     await drive("fill", { on: false }).catch(() => {});
+    if (s.postcard) await postcard(name, s).catch((e) => console.log(`  postcard failed: ${e.message.slice(0, 600)}`));
     writeFileSync(join(out, "facts.json"), JSON.stringify(facts, (k, v) => (typeof v === "bigint" ? String(v) : v), 1));
   }
   if (errors.length) console.log(`page errors: ${errors.slice(0, 5).join("; ")}`);

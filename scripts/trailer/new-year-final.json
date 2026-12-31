@@ -1,0 +1,74 @@
+{
+ "w0-warm-up": {
+  "d_re": 1.08,
+  "gap_deg": 0.5,
+  "bearing_deg": 60,
+  "aim_deg": 62,
+  "aim_side_deg": -8,
+  "fov_deg": 50,
+  "up": "limb",
+  "roll_deg": 10,
+  "view": {
+   "ev": 0
+  },
+  "no_ship": true
+ },
+ "n1-final": {
+  "d_re": 1.08,
+  "gap_deg": 0.5,
+  "bearing_deg": 60,
+  "aim_deg": 62,
+  "aim_side_deg": -8,
+  "fov_deg": 50,
+  "up": "limb",
+  "roll_deg": 10,
+  "view": {
+   "ev": 0
+  },
+  "ships": [
+   {
+    "x": 0.52,
+    "y": -0.012,
+    "km": 7,
+    "nose": [
+     -0.8,
+     0.25,
+     0.5
+    ],
+    "top": [
+     -0.2,
+     1,
+     0
+    ]
+   },
+   {
+    "design": "fan.blakes-7.space-command",
+    "name": "Space Command",
+    "x": -0.86,
+    "y": 0.5,
+    "km": 0.095,
+    "pole": [
+     0.97,
+     0,
+     0.06
+    ]
+   }
+  ],
+  "postcard": true,
+  "message": "Happy New Year 2027 from Star System Explorer 4"
+ },
+ "n2-final-brighter": {
+  "d_re": 1.08,
+  "gap_deg": 0.5,
+  "bearing_deg": 60,
+  "aim_deg": 62,
+  "aim_side_deg": -8,
+  "fov_deg": 50,
+  "up": "limb",
+  "roll_deg": 10,
+  "view": {
+   "ev": 1
+  },
+  "no_ship": true
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "w0-warm-up": {
+  "d_re": 1.08,
+  "gap_deg": 0.5,
+  "bearing_deg": 60,
+  "aim_deg": 62,
+  "aim_side_deg": -8,
+  "fov_deg": 50,
+  "up": "limb",
+  "roll_deg": 10,
+  "view": {
+   "ev": 0
+  },
+  "no_ship": true
+ },
+ "s1-no-ships": {
+  "d_re": 1.08,
+  "gap_deg": 0.5,
+  "bearing_deg": 60,
+  "aim_deg": 62,
+  "aim_side_deg": -8,
+  "fov_deg": 50,
+  "up": "limb",
+  "roll_deg": 10,
+  "view": {
+   "ev": 0
+  },
+  "no_ship": true
+ },
+ "s2-no-ships-brighter": {
+  "d_re": 1.08,
+  "gap_deg": 0.5,
+  "bearing_deg": 60,
+  "aim_deg": 62,
+  "aim_side_deg": -8,
+  "fov_deg": 50,
+  "up": "limb",
+  "roll_deg": 10,
+  "view": {
+   "ev": 1
+  },
+  "no_ship": true
+ }
+}
