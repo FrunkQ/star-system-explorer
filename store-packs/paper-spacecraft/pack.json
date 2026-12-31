@@ -11526,12 +11526,16 @@
         },
         {
          "key": "boom",
-         "part": "boom",
+         "part": "hull-section",
          "on": "probe",
          "place": "front",
          "length_m": 3.0,
-         "radius_m": 0.5,
-         "paint": "#9A9C9C"
+         "radius_m": 0.8,
+         "ends": [
+          1,
+          0.8
+         ],
+         "paint": "foil-silver"
         },
         {
          "key": "shield",

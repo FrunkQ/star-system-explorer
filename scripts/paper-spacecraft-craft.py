@@ -645,7 +645,7 @@ def longshot():
         s.put(f"laser-{i + 1}", "hull-section", "hull", "probe", clock_deg=120.0 * i, along=.3, L=2.0, R=.5, ends=[1, .8], paint=WHITE, sym="laser")
         s.put(f"laser-aft-{i + 1}", "hull-section", "hull", f"tank-{2 * i + 1}", clock_deg=30.0 + 120 * i, along=.9, out_m=-.1, L=2.0, R=.5, ends=[1, .8], paint=WHITE, sym="laser-aft")
     s.put("dish", "dish", "hull", "probe", clock_deg=60, along=.7, R=1.6, paint=WHITE)
-    s.put("boom", "boom", L=3.0, R=.5, paint=STEEL)
+    s.put("boom", "hull-section", L=3.0, R=.8, ends=[1, .8], paint=SILVER)
     s.put("shield", "hull-section", L=.7, R=3.6, ends=[1, .8], paint=GREY)
     return s
 
