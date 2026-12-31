@@ -24,7 +24,7 @@
       "features": {
         "continent": 4,
         "deep": 1,
-        "ice-cap": 11,
+        "ice-cap": 12,
         "island": 18,
         "lake": 1,
         "mine": 20,
@@ -42,12 +42,12 @@
         "Lake Gangantor",
         "Zenrimi"
       ],
-      "layers": "2208dade9aa5163e9d69bfc3bbdf5bfe7f95e782e04402734386be40700ae5c6",
-      "register": "495fe23f17ffa3b7aae51a2ee8ae5170529aa4723baccf94ae810048bee8324c",
+      "layers": "6d0c7234409ddab766b80c5baa0770168198154ae5c5542cbfa359f6b6b15e77",
+      "register": "78210b9489b14d7033dced50b0f0a19d9546a6ab342c43d0ee7022a520fa6940",
       "tiles": [
-        "d25dcf119b07718e049388b8558866e77a90ac2d439a211dc81b30fefe1a8e8e",
+        "045edf36d7ff6662a54b50965643ffdd1098e47205c0f2732c8c0a260afbb1ff",
         "0344c67c160b378ae0be63d7dcdd68e9b075217a2abb8ba8c004f7144b823d1d",
-        "40903d3020a921c805e7665c9e4692c48b0d101eb177163221420ec51c94cbe5"
+        "22a7ff01acab70dd2332f0613ba3c21001a6d5ae297c1a3f22c9a3de1db82091"
       ]
     },
     {
