@@ -211,7 +211,7 @@
           "unit": "kg"
         },
         "gravity": {
-          "value": 9.81,
+          "value": 9.8,
           "unit": "m_s2"
         },
         "air_density": {

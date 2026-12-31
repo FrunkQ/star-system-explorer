@@ -31655,7 +31655,7 @@
         "why": "worked out: the circle they sweep"
        },
        "tip_m_s": {
-        "v": 215.0,
+        "v": 210.0,
         "unit": "m s-1",
         "src": "pack-choice",
         "mark": "authored",
@@ -31905,7 +31905,7 @@
         "why": "worked out: the circle they sweep"
        },
        "tip_m_s": {
-        "v": 215.0,
+        "v": 210.0,
         "unit": "m s-1",
         "src": "pack-choice",
         "mark": "authored",

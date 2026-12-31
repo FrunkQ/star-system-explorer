@@ -196,7 +196,7 @@ def flea_body():
     return form(1.0, 0.75, stand([
         # Two round-ended tanks behind, a box of valves, and a jet out on each side aimed straight down.
         hull([(0, 0.04), (0.05, 0.13), (0.16, 0.17), (0.74, 0.17), (0.85, 0.13), (0.9, 0.04)], curved=True, at=[-0.02 + 0.02, 0.19, -0.1], aim=[0, 0, 1], mirror="y", **white),
-        box(-0.12 + 0.12, 0.13, -0.16, 0.16, 0.76, 0.98, **paint("#d9722c")),
+        box(-0.12 + 0.12, 0.13, -0.16, 0.16, 0.765, 0.98, **paint("#d9722c")),
         rods([[[0.1, 0.1, 0.9], [0.3, 0.62, 0.86], 0.035]], 0.035, mirror="y", **STEEL),
         hull([(0, 0.04), (0.06, 0.045), (0.24, 0.1)], at=[0.3, 0.62, 0.88], aim=[0, 0, -1], mirror="y", ends=[None, "dark-opening"], **STEEL),
         rods([[[0.62, 0.36, 0.5], [0.62, 0.36, 0.56], 0.03]], 0.03, mirror="y", **paint("#d9722c")),
@@ -301,7 +301,7 @@ CRAFT.update({
         "about": "The everyday helicopter of a world with air to beat. It carries eight, or their boxes, wherever there is no road yet. How well it climbs depends on the air: at home on Earth, eager where the pull is weaker, and no use at all in a vacuum.",
         "trim": 9.8, "body": [("hull", "its hull and tail", heron_body, 1.75)], "flight": still(2.2, 75.0),
         "wheels": ((6.3, 9.7), 1.1, -0.62, 0.2, 0.26, tyre, 0.025, 0, 0), "lamps": [(10.72, 0.3, -0.12), (10.72, -0.3, -0.12)],
-        "more": [("rotor", "its rotor", lambda: rotor(0.35, 6.2, 4, 0.42, tip=paint("#d9722c")), 0.22, 0.35, 6.2, [7.7, 0, 2.5], UP, air(4, 6.2, 0.42, 215.0, 1.1e6)),
+        "more": [("rotor", "its rotor", lambda: rotor(0.35, 6.2, 4, 0.42, tip=paint("#d9722c")), 0.22, 0.35, 6.2, [7.7, 0, 2.5], UP, air(4, 6.2, 0.42, 210.0, 1.1e6)),
                  ("tail-rotor", "its tail rotor", lambda: rotor(0.18, 0.95, 4, 0.16), 0.02, 0.18, 0.95, [0.45, 0.13, 1.75], [0, 1, 0], spins(3.4))],
         "for": dict(g=9.81, r=1.225, p=101325.0),
     },
@@ -310,8 +310,8 @@ CRAFT.update({
         "about": "Dragonfly, in Russian. Two rotors on one mast turn opposite ways, so it needs no tail to speak of and will sit down on a roof, a deck or a clearing its own size. Heavy, loud and happy in the cold, with room for a dozen on canvas seats.",
         "trim": 9.4, "body": [("hull", "its hull and tail", strekoza_body, 4.4)], "flight": still(4.0, 65.0),
         "wheels": ((4.4, 8.0), 1.45, -0.8, 0.28, 0.34, tyre, 0.05, 0, 0), "lamps": [(9.15, 0.4, -0.34), (9.15, -0.4, -0.34)],
-        "more": [("rotor-low", "its lower rotor", lambda: rotor(0.42, 6.7, 3, 0.5, tip=paint("#d8b04a")), 0.36, 0.42, 6.7, [5.9, 0, 2.6], UP, air(3, 6.7, 0.5, 215.0, 3.2e6, many=2)),
-                 ("rotor-high", "its upper rotor", lambda: rotor(0.42, 6.7, 3, 0.5, tip=paint("#d8b04a")), 0.36, 0.42, 6.7, [5.9, 0, 3.75], UP, {**air(3, 6.7, 0.5, 215.0, 3.2e6, many=2, hz=-2.6), "disc_m2": (0.0, "m2", "it beats the same air as the one below")})],
+        "more": [("rotor-low", "its lower rotor", lambda: rotor(0.42, 6.7, 3, 0.5, tip=paint("#d8b04a")), 0.36, 0.42, 6.7, [5.9, 0, 2.6], UP, air(3, 6.7, 0.5, 210.0, 3.2e6, many=2)),
+                 ("rotor-high", "its upper rotor", lambda: rotor(0.42, 6.7, 3, 0.5, tip=paint("#d8b04a")), 0.36, 0.42, 6.7, [5.9, 0, 3.75], UP, {**air(3, 6.7, 0.5, 210.0, 3.2e6, many=2, hz=-2.6), "disc_m2": (0.0, "m2", "it beats the same air as the one below")})],
         "for": dict(g=9.81, r=1.225, p=101325.0),
     },
     "bat": {
@@ -364,8 +364,8 @@ CRAFT.update({
         "about": "Two rotors in line and a hull like a boat's, for rain, mud and clearings no bigger than itself. Bars on its nose push the branches aside. In thick wet air it lifts a truck's load and still climbs straight up out of the trees.",
         "trim": 12.4, "body": [("hull", "its hull and rotor towers", kingfisher_body, 5.2)], "flight": still(4.6, 62.0),
         "wheels": ((3.2, 9.4), 1.5, -1.0, 0.3, 0.36, tyre, 0.05, 0, 0), "lamps": [(12.1, 0.42, -0.3), (12.1, -0.42, -0.3)],
-        "more": [("rotor-aft", "its after rotor", lambda: rotor(0.4, 5.1, 3, 0.55, tip=paint("#d8b04a")), 0.3, 0.4, 5.1, [2.0, 0, 3.6], UP, air(3, 5.1, 0.55, 215.0, 4.0e6, many=2)),
-                 ("rotor-fore", "its forward rotor", lambda: rotor(0.4, 5.1, 3, 0.55, tip=paint("#d8b04a")), 0.3, 0.4, 5.1, [10.1, 0, 2.62], UP, air(3, 5.1, 0.55, 215.0, 4.0e6, many=2, hz=-2.6))],
+        "more": [("rotor-aft", "its after rotor", lambda: rotor(0.4, 5.1, 3, 0.55, tip=paint("#d8b04a")), 0.3, 0.4, 5.1, [2.0, 0, 3.6], UP, air(3, 5.1, 0.55, 210.0, 4.0e6, many=2)),
+                 ("rotor-fore", "its forward rotor", lambda: rotor(0.4, 5.1, 3, 0.55, tip=paint("#d8b04a")), 0.3, 0.4, 5.1, [10.1, 0, 2.62], UP, air(3, 5.1, 0.55, 210.0, 4.0e6, many=2, hz=-2.6))],
         "for": dict(g=9.81, r=1.225, p=101325.0),
     },
     "grasshopper": {
