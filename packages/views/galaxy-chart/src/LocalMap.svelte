@@ -3,14 +3,16 @@
   in one space, in every view style. Chart is the map seen from above with each system lifted on its stalk (SSE3's
   2D map); 3D turns it (above, tilted, edge-on, or Free by dragging) with a depth stretch and drop lines to the plane
   (SSE3's 3D map); True shows every star in its own colour and light against black; Wireframe is the same space as
-  lines only (the shared Wireframe looks). Grids lie on the map's plane in every style: square, hex, or Traveller's
+  lines only (the shared Wireframe looks). In True with a graphics card the stars themselves are the renderer's
+  (LocalSky, GZ18) and this drawing lies over them, seen by the same camera: its grid, names, routes and hands. Grids lie on the map's plane in every style: square, hex, or Traveller's
   parsec hexes with their subsector lines. Presentation only: every place is the campaign's or the kernel's.
 -->
 <script lang="ts" module>
   /** Each map on the page its own mask ids. */
   let maps = 0;
   import type { Pen as PenT } from "../../../chart-grammar/src/index.ts";
-  import type { LocalStar as LocalStarT, MapPoint as MapPointT } from "../../../ui-contract/src/index.ts";
+  import type { CameraMetered, CameraSetting, LocalStar as LocalStarT, MapPoint as MapPointT, SkyLight, ViewPort, ViewSession } from "../../../ui-contract/src/index.ts";
+  import type { NearStar } from "../../../renderer/src/index.ts";
   export interface MapSystem {
     system: string;
     title: string;
@@ -19,6 +21,24 @@
     life: boolean;
     stars: number;
     href: string;
+    /** True writes no name on it (the table does not know it): resting on it still says it. */
+    unnamed?: boolean;
+  }
+  /** What True needs to draw the neighbourhood as light under the map (LocalSky). */
+  export interface MapSky {
+    session: ViewSession;
+    /** The centre system, and where it is on the map. */
+    centre: string;
+    at: MapPointT;
+    near: readonly NearStar[];
+    known: ReadonlySet<string>;
+    camera: CameraSetting;
+    skyLight: SkyLight;
+    /** The sky behind them. */
+    on: boolean;
+    onmetered?: (m: CameraMetered | null) => void;
+    ontimes?: (times: number) => void;
+    onport?: (p: ViewPort | null) => void;
   }
   export interface MapStar {
     at: MapPointT;
@@ -28,8 +48,11 @@
 </script>
 
 <script lang="ts">
+  import { untrack } from "svelte";
   import { Pencilled, penStyle, type Pen } from "../../../chart-grammar/src/index.ts";
-  import { compassGrid, dragTurn, fitProjected, hexAt, hexCentres, hexGrid, projectPoint, squareGrid, starDot, subsectorLines, travellerHex, mapScaleBar, starColour, sayNumber, type LocalStar, type MapGrid, type MapPoint, type MapSegment, type MapFade, type MapTurn, type ViewStyle, type SystemRoute } from "../../../ui-contract/src/index.ts";
+  import { pictureFrame, pictureNow, compassGrid, dragTurn, fitProjected, hexAt, hexCentres, hexGrid, projectPoint, squareGrid, starDot, subsectorLines, travellerHex, mapScaleBar, starColour, sayNumber, type LocalStar, type MapGrid, type MapPoint, type MapSegment, type MapFade, type MapTurn, type ViewStyle, type SystemRoute } from "../../../ui-contract/src/index.ts";
+  import { cameraAxes, orbitCamEye, camAxes, clearCentre, pixelScale, projectPoint as project, type OrbitCam, type StageCamera } from "../../../renderer/src/index.ts";
+  import LocalSky from "./LocalSky.svelte";
   import { wireInk, wireSvg, type WireLook } from "./wire.ts";
 
   let {
@@ -59,11 +82,35 @@
     picture = null,
     compassCentre = null,
     fade = "view",
+    sky = null,
+    free = false,
+    reframe = 0,
+    covered = 0,
+    onturned,
+    oncross,
+    onscale,
+    onlight,
   }: {
     systems: readonly MapSystem[];
     routes: readonly SystemRoute[];
     stars?: readonly MapStar[];
     style: ViewStyle;
+    /** The neighbourhood as light, for True. Left out, or with no graphics card, True is this drawing's own dots. */
+    sky?: MapSky | null;
+    /** Seen from is Free: the turn is the hand's. */
+    free?: boolean;
+    /** Bumped each time a way of seeing it, or Home, is picked: back to that framing. */
+    reframe?: number;
+    /** How much of the map's right side is under the card, CSS pixels: the map's middle keeps to what is left. */
+    covered?: number;
+    /** A drag turned True's camera: the choice becomes Free. */
+    onturned?: () => void;
+    /** True's camera was pushed on past the nearest it comes to a campaign system, or past the farthest out. */
+    oncross?: (way: "in" | "out", system: string | null) => void;
+    /** Map units one CSS pixel spans at the middle of the map. */
+    onscale?: (units_per_px: number) => void;
+    /** Whether the stars shown are the renderer's light (true) or this drawing's dots. */
+    onlight?: (on: boolean) => void;
     /** The turn of the 3D styles as the Seen from choice gives it; a drag turns from here. */
     turn: MapTurn;
     stretch?: number;
@@ -97,18 +144,16 @@
   } = $props();
 
   const S = 560;
+  /** The most hex edges drawn: enough to fill a wide screen. */
+  const HEX_LINES = 9000;
+  /** The Chart's numbers down the left stand clear of the tool rail. */
+  const EDGE_PX = 84;
   const MARGIN = 56;
   const MIN_SPAN = 10;
   // The turn the picture shows: the Seen from choice's, until a drag turns it (Free).
   let dragged = $state<MapTurn | null>(null);
   let lastTurn: MapTurn | null = null;
-  $effect.pre(() => {
-    if (lastTurn && (lastTurn.yaw_deg !== turn.yaw_deg || lastTurn.tilt_deg !== turn.tilt_deg)) dragged = null;
-    lastTurn = turn;
-  });
   const flat = $derived(style !== "3d" && style !== "true" && style !== "wireframe");
-  const shownTurn = $derived<MapTurn>(flat ? { yaw_deg: 0, tilt_deg: 90 } : (dragged ?? turn));
-
   // One frame for every turn: the points' bounding ball, so the picture does not jump as it turns.
   const everything = $derived<MapPoint[]>([...systems.map((s) => s.position), ...stars.map((s) => s.at), ...(paths && wholePaths ? [...paths.free, ...paths.pushed] : [])]);
   const middle = $derived.by<MapPoint>(() => {
@@ -118,6 +163,180 @@
     for (const p of everything) [p.x, p.y, p.z].forEach((v, i) => ((lo[i] = Math.min(lo[i]!, v)), (hi[i] = Math.max(hi[i]!, v))));
     return { x: (lo[0]! + hi[0]!) / 2, y: (lo[1]! + hi[1]!) / 2, z: flat ? 0 : (lo[2]! + hi[2]!) / 2 };
   });
+
+  // The picture's size in CSS pixels, and the drawing's: the map's square fills the shorter side of what the card leaves
+  // clear, and its grid goes on to the edges.
+  let w = $state(0);
+  let h = $state(0);
+  const centreAt = $derived(clearCentre(w, h, { right: w > 700 ? covered : 0 }));
+  const short = $derived(Math.max(1, Math.min(2 * w * Math.min(centreAt[0], 1 - centreAt[0]) || 1, h || 1)));
+  /** Drawing units in one CSS pixel. */
+  const ups = $derived(w > 0 ? S / short : 1);
+  const [W, H] = $derived([w > 0 ? w * ups : S, h > 0 ? h * ups : S]);
+
+  // True with a graphics card (GZ18): the renderer's own camera, in parsecs about the centre system, with this drawing
+  // laid over its picture in CSS pixels.
+  let gpu = $state<boolean | null>(null);
+  const lit = $derived(style === "true" && !!sky && gpu !== false && w > 0 && h > 0);
+  $effect(() => {
+    const on = lit && gpu === true;
+    untrack(() => onlight)?.(on);
+  });
+  /** How far out into the neighbourhood the picture's shorter side reaches, as a share of it. */
+  const FILL = 0.75;
+  /** As near as the camera comes to a star, pc: about ten thousand astronomical units, well past the edge of its worlds. */
+  const NEAR_PC = 0.05;
+  const FOV = (45 * Math.PI) / 180;
+  /** Map units in a parsec: where the map's unit is no length, one unit is drawn as a parsec. */
+  const perPc = $derived(hexSize ?? 1);
+  const inPc = (p: MapPoint): [number, number, number] => [(p.x - (sky?.at.x ?? 0)) / perPc, (p.y - (sky?.at.y ?? 0)) / perPc, (p.z - (sky?.at.z ?? 0)) / perPc];
+  /** What the camera stands off to see: the point it goes round, and how far everything is from it, pc. */
+  const round = $derived.by(() => {
+    const ps = everything.map(inPc);
+    const m = inPc(middle);
+    const reach = (x: number, y: number) => Math.max(MIN_SPAN / 2 / perPc, ...ps.map((q) => Math.hypot(q[0] - x, q[1] - y, q[2])));
+    const r0 = reach(0, 0);
+    // Round the centre system itself, unless it stands well to one side of the rest.
+    const [x, y] = Math.hypot(m[0], m[1]) > 0.3 * r0 ? [m[0], m[1]] : [0, 0];
+    const own = systems.map((s) => inPc(s.position)).map((q) => Math.hypot(q[0] - x, q[1] - y, q[2]));
+    const r = reach(x, y);
+    // Every system of the campaign's is in the picture; the galaxy's stars run on past its edges.
+    return { x, y, r, fit: Math.max(FILL * r, 1.2 * Math.max(0, ...own)) };
+  });
+  const reach = $derived(round.r);
+  const limits = $derived({ pitch: 1.55, near: Math.min(NEAR_PC, reach / 20), far: reach * 12 });
+  const fitted = $derived<OrbitCam>({ yaw: -Math.PI / 2 - (turn.yaw_deg * Math.PI) / 180, pitch: Math.min(limits.pitch, (turn.tilt_deg * Math.PI) / 180), dist: (round.fit * h) / Math.tan(FOV / 2) / short, pan: [round.x, round.y] });
+  // Where the hand has put it, until another way of seeing it is picked or the map holds more or less.
+  let own = $state<OrbitCam | null>(null);
+  // Where the point the camera goes round has been carried to by flying, pc from where it was framed: the shared
+  // orbit goes round a point on the map's plane, and most stars are above or below it.
+  let flown = $state<[number, number, number]>([0, 0, 0]);
+  let wheelAt: { clientX: number; clientY: number; timeStamp: number } | null = null;
+  let glide: { left: number; to: [number, number, number] | null; system: string | null; at: number } | null = null;
+  let gliding: (() => void) | null = null;
+  let stoodSince = 0;
+  let lastReach = 0;
+  function backToFrame() {
+    own = null;
+    flown = [0, 0, 0];
+    glide = null;
+    stoodSince = 0;
+  }
+  $effect.pre(() => {
+    const r = reach;
+    if (Math.abs(r - lastReach) > 1e-6 * r) ((lastReach = r), backToFrame());
+  });
+  const cam = $derived(own ?? fitted);
+  const lens = $derived.by<StageCamera>(() => {
+    const a = camAxes(cam);
+    return { forward: a.f, up: a.u, fovY: FOV, centre: centreAt };
+  });
+  const eye = $derived.by<[number, number, number]>(() => {
+    const e = orbitCamEye(cam);
+    return [e[0] + flown[0], e[1] + flown[1], e[2] + flown[2]];
+  });
+  const EPS = $derived(cam.dist / 200);
+
+  // Coming closer is a flight, as the Grand Zoom's: the wheel carries the eye toward the star under the hand, so the
+  // rest go by at their own distances, and going back leads home to the whole neighbourhood. One notch is eased over a
+  // moment. Pushed on at the end of either way it goes on to the next level: into a campaign system, or out to the galaxy.
+  const GLIDE_MS = 110;
+  const PUSH_MS = 350;
+  const AIM_PX = 40;
+  /** What a flight goes toward: the nearest star to the hand, or what lies under it as far off as the camera looks. */
+  function aim(e: { clientX: number; clientY: number }): { to: [number, number, number]; system: string | null } {
+    const [x, y] = toDrawing(e);
+    let best: { to: [number, number, number]; system: string | null } | null = null;
+    let near = AIM_PX;
+    const see = (at: MapPoint, system: string | null) => {
+      const p = onSky(inPc(at));
+      const d = p ? Math.hypot(p.x - x, p.y - y) : Infinity;
+      if (d < near) ((near = d), (best = { to: inPc(at), system }));
+    };
+    for (const s of systems) see(s.position, s.system);
+    for (const m of stars) see(m.at, null);
+    if (best) return best;
+    const { f, r, u } = cameraAxes(lens);
+    const k = pixelScale(lens, w, h);
+    const [a, b] = [(x - w * centreAt[0]) / k, -(y - h * centreAt[1]) / k];
+    return { to: [0, 1, 2].map((i) => eye[i]! + (f[i]! + r[i]! * a + u[i]! * b) * cam.dist) as [number, number, number], system: null };
+  }
+  /** Take `share` of the flight that is left. Everything draws in on the point it goes to, which keeps its place on the
+   * picture; going back, the point the camera goes round returns to the middle. */
+  function fly(share: number) {
+    const g = glide;
+    if (!g) return;
+    const o = cam;
+    const want = o.dist * Math.exp(g.left * share);
+    const dist = Math.min(limits.far, Math.max(limits.near, want));
+    const q = dist / o.dist;
+    const at = [o.pan[0] + flown[0], o.pan[1] + flown[1], flown[2]];
+    const home = [round.x, round.y, 0];
+    const to = q < 1 ? (g.to ?? at) : home;
+    const k = q < 1 ? q : 1 / q;
+    flown = [0, 1, 2].map((i) => to[i]! + (at[i]! - to[i]!) * k - (i < 2 ? o.pan[i]! : 0)) as [number, number, number];
+    own = { ...o, dist };
+    g.left *= 1 - share;
+    if (dist !== want) ((glide = null), (stoodSince = stoodSince || pictureNow()));
+    else stoodSince = 0;
+  }
+  function flying(o: OrbitCam, factor: number): OrbitCam | undefined {
+    const now = pictureNow();
+    const e = wheelAt;
+    wheelAt = null;
+    const inward = factor < 1;
+    const stop = inward ? limits.near : limits.far;
+    if (Math.abs(o.dist / stop - 1) < 1e-6 && stoodSince) {
+      // By the hand's own clock: a slow picture is not a pause.
+      const hand = e?.timeStamp ?? now;
+      const waited = hand - stoodSince > PUSH_MS;
+      const t = e && inward ? aim(e) : null;
+      // At its end: a push made after a pause goes on; what is left of the last one does not.
+      if (waited && (!inward || t?.system)) ((stoodSince = 0), oncross?.(inward ? "in" : "out", t?.system ?? null));
+      else if (!waited) stoodSince = Math.max(stoodSince, hand);
+      return undefined;
+    }
+    // The same flight goes on toward what it set out for while the notches keep coming.
+    const same = glide && now - glide.at < 400 && glide.to && inward;
+    const t = same ? glide! : inward && e ? aim(e) : { to: null, system: null };
+    glide = { left: Math.log(factor) + (glide && Math.sign(glide.left) === Math.sign(Math.log(factor)) ? glide.left : 0), to: t.to, system: t.system, at: now };
+    if (!gliding) {
+      let was = now;
+      const step = (ms: number) => {
+        gliding = null;
+        if (!glide) return;
+        const dt = Math.max(1, ms - was);
+        was = ms;
+        fly(Math.abs(glide.left) < 1e-3 ? 1 : 1 - Math.exp(-dt / GLIDE_MS));
+        if (glide && Math.abs(glide.left) < 1e-6) glide = null;
+        if (glide) gliding = pictureFrame(step);
+      };
+      gliding = pictureFrame(step);
+    }
+    return undefined;
+  }
+  $effect(() => () => gliding?.());
+
+  /** A place, pc about the centre, on the picture; null behind the eye. */
+  function onSky(p: readonly [number, number, number]): { x: number; y: number; d: number } | null {
+    const q = project(lens, w, h, [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]]);
+    return q && q.depth > EPS ? { x: q.x, y: q.y, d: q.depth } : null;
+  }
+
+  const shownTurn = $derived<MapTurn>(flat ? { yaw_deg: 0, tilt_deg: 90 } : lit ? { yaw_deg: (((-90 - (cam.yaw * 180) / Math.PI) % 360) + 540) % 360 - 180, tilt_deg: (cam.pitch * 180) / Math.PI } : (dragged ?? turn));
+  let lastFrame = untrack(() => reframe);
+  $effect.pre(() => {
+    if (reframe !== lastFrame) {
+      lastFrame = reframe;
+      dragged = null;
+      backToFrame();
+      zoom = 1;
+      pan = [0, 0];
+    }
+    if (lastTurn && !free && (lastTurn.yaw_deg !== turn.yaw_deg || lastTurn.tilt_deg !== turn.tilt_deg)) backToFrame();
+    if (lastTurn && (lastTurn.yaw_deg !== turn.yaw_deg || lastTurn.tilt_deg !== turn.tilt_deg)) dragged = null;
+    lastTurn = turn;
+  });
   const rel = (p: MapPoint): MapPoint => ({ x: p.x - middle.x, y: p.y - middle.y, z: p.z - middle.z });
   const frame = $derived.by(() => {
     const r = Math.max(MIN_SPAN / 2, ...everything.map((p) => Math.hypot(p.x - middle.x, p.y - middle.y, (flat ? p.z : p.z - middle.z) * (flat ? 1 : stretch))));
@@ -126,6 +345,7 @@
   const upp = $derived(frame.unitsPerPx);
   /** A map point on the drawing: x, y in drawing units, and its depth (farther is bigger). */
   function at(p: MapPoint): { x: number; y: number; d: number } {
+    if (lit) return onSky(inPc(p)) ?? { x: -1e4, y: -1e4, d: -1 };
     if (flat) {
       // The chart: seen from above, a system lifted up the page by its height, on its stalk.
       const q = rel(p);
@@ -134,9 +354,39 @@
     const q = projectPoint(rel(p), shownTurn, stretch);
     return { x: S / 2 + q.x / upp, y: S / 2 - q.y / upp, d: q.depth };
   }
+  /** A straight line on the map as it is drawn, cut where it goes behind the eye; null when all of it does. */
+  function seg(a: MapPoint, b: MapPoint): { p: { x: number; y: number }; q: { x: number; y: number } } | null {
+    if (!lit) return { p: at(a), q: at(b) };
+    let [m, n] = [inPc(a), inPc(b)];
+    const depth = (v: readonly number[]) => (v[0]! - eye[0]) * lens.forward[0] + (v[1]! - eye[1]) * lens.forward[1] + (v[2]! - eye[2]) * lens.forward[2];
+    const [dm, dn] = [depth(m), depth(n)];
+    const edge = EPS * 2;
+    if (dm < edge && dn < edge) return null;
+    if (dm < edge || dn < edge) {
+      const t = (edge - dm) / (dn - dm);
+      const c: [number, number, number] = [m[0] + (n[0] - m[0]) * t, m[1] + (n[1] - m[1]) * t, m[2] + (n[2] - m[2]) * t];
+      if (dm < edge) m = c;
+      else n = c;
+    }
+    const [p, q] = [onSky(m), onSky(n)];
+    return p && q ? { p, q } : null;
+  }
+  /** Many lines as one path: a grid of thousands follows the camera as one mark. */
+  /** To a tenth of a pixel: a grid is thousands of lines. */
+  const tenth = (v: number) => Math.round(v * 10) / 10;
+  const asPath = (ls: readonly MapSegment[]) => ls.map(([a, b]) => seg(a, b)).map((s) => (s ? `M${tenth(s.p.x)} ${tenth(s.p.y)}L${tenth(s.q.x)} ${tenth(s.q.y)}` : "")).join("");
   const ground = (p: MapPoint): MapPoint => ({ x: p.x, y: p.y, z: 0 });
   /** The map point on the plane under a drawing point (when the plane is not seen edge-on). */
   function planeAt(px: number, py: number): MapPoint | null {
+    if (lit) {
+      const { f, r, u } = cameraAxes(lens);
+      const k = pixelScale(lens, w, h);
+      const [a, b] = [(px - w * centreAt[0]) / k, -(py - h * centreAt[1]) / k];
+      const dir = [0, 1, 2].map((i) => f[i]! + r[i]! * a + u[i]! * b);
+      const t = (-(sky?.at.z ?? 0) / perPc - eye[2]) / dir[2]!;
+      if (!(t > 0) || t > reach * 20) return null;
+      return { x: (eye[0] + dir[0]! * t) * perPc + (sky?.at.x ?? 0), y: (eye[1] + dir[1]! * t) * perPc + (sky?.at.y ?? 0), z: 0 };
+    }
     const sx = (px - S / 2) * upp;
     const sy = -(py - S / 2) * upp;
     if (flat) return { x: sx + middle.x, y: sy + middle.y, z: 0 };
@@ -152,15 +402,17 @@
   // Zoom and slide (rule 11), and in 3D a drag turns (Free); shift-drag slides there.
   let zoom = $state(1);
   let pan = $state<[number, number]>([0, 0]);
-  const view = $derived(`${S / 2 - S / 2 / zoom - pan[0]} ${S / 2 - S / 2 / zoom - pan[1]} ${S / zoom} ${S / zoom}`);
+  const view = $derived(lit ? `0 0 ${w} ${h}` : `${S / 2 - (W * centreAt[0]) / zoom - pan[0]} ${S / 2 - (H * centreAt[1]) / zoom - pan[1]} ${W / zoom} ${H / zoom}`);
   let svg = $state<SVGSVGElement | null>(null);
+  let host = $state<HTMLElement | null>(null);
   function toDrawing(e: { clientX: number; clientY: number }): [number, number] {
     const r = svg?.getBoundingClientRect();
     if (!r || !r.width) return [S / 2, S / 2];
-    const [vx, vy, vw] = view.split(" ").map(Number) as [number, number, number];
-    return [vx + ((e.clientX - r.left) / r.width) * vw, vy + ((e.clientY - r.top) / r.height) * vw];
+    const [vx, vy, vw, vh] = view.split(" ").map(Number) as [number, number, number, number];
+    return [vx + ((e.clientX - r.left) / r.width) * vw, vy + ((e.clientY - r.top) / r.height) * vh];
   }
   function onwheel(e: WheelEvent) {
+    if (lit) return;
     e.preventDefault();
     const [mx, my] = toDrawing(e);
     const z = Math.min(40, Math.max(1, zoom * (e.deltaY < 0 ? 1.25 : 0.8)));
@@ -180,14 +432,17 @@
       const p = planeAt(mx, my);
       if (p) {
         e.preventDefault();
+        e.stopPropagation();
         onpoint?.(p);
       }
       return;
     }
+    if (lit) return void (glide = null);
     drag = { x: e.clientX, y: e.clientY, pan, turn: shownTurn, slide: flat || e.shiftKey, moved: false };
   }
   function onmove(e: PointerEvent) {
     if (armed) ghost = toDrawing(e);
+    if (lit) return void (over = armed || e.buttons ? null : (starAt(e)?.star.address ?? null));
     if (!drag || !svg) return;
     const r = svg.getBoundingClientRect();
     const dxPx = e.clientX - drag.x;
@@ -195,13 +450,35 @@
     if (Math.abs(dxPx) + Math.abs(dyPx) > 3) drag.moved = true;
     if (!drag.moved) return;
     if (drag.slide) {
-      const k = S / zoom / (r.width || 1);
+        const k = W / zoom / (r.width || 1);
       pan = [drag.pan[0] + dxPx * k, drag.pan[1] + dyPx * k];
     } else dragged = dragTurn(drag.turn, dxPx, dyPx);
   }
   function onup() {
     drag = null;
   }
+  // In True the stars are light, not marks: a press or a rest finds the nearest one drawn, within a finger's width.
+  const REACH_PX = 14;
+  let over = $state<string | null>(null);
+  function starAt(e: { clientX: number; clientY: number }): MapStar | null {
+    const [x, y] = toDrawing(e);
+    let best: MapStar | null = null;
+    let near = REACH_PX;
+    for (const m of stars) {
+      const p = at(m.at);
+      const d = p.d > 0 ? Math.hypot(p.x - x, p.y - y) : Infinity;
+      if (d < near) ((near = d), (best = m));
+    }
+    return best;
+  }
+  function onlit(e: PointerEvent) {
+    if (armed) return;
+    const m = starAt(e);
+    if (m) onstar?.(m.star);
+  }
+  const marked = $derived(lit ? stars.filter((m) => m.star.address === over || m.star.address === chosen) : []);
+  const starWords = (s: LocalStar) => `${sayNumber(s.distance_pc, 3)} pc · ${s.phase || "star"}${s.companions ? ` with ${s.companions} companion${s.companions > 1 ? "s" : ""}` : ""}`;
+
   function press(e: MouseEvent, system: string) {
     if (drag?.moved) return void e.preventDefault();
     if (armed?.what === "link") {
@@ -212,10 +489,20 @@
 
   // The grid on the map's plane, round everything drawn.
   const box = $derived.by<[number, number, number, number]>(() => {
-    const r = (S / 2) * upp * 1.1;
-    return [middle.x - r, middle.y - r, middle.x + r, middle.y + r];
+    // The Chart's goes on to the picture's edges; a turned map is a board round what is on it.
+    const r = lit ? reach * perPc * 1.5 : (S / 2) * upp * 1.1;
+    const [rx, ry] = flat ? [W * Math.max(centreAt[0], 1 - centreAt[0]) * upp * 1.1, H * Math.max(centreAt[1], 1 - centreAt[1]) * upp * 1.1] : [r, r];
+    const c = lit ? { x: (sky?.at.x ?? 0) + round.x * perPc, y: (sky?.at.y ?? 0) + round.y * perPc } : middle;
+    return [c.x - rx, c.y - ry, c.x + rx, c.y + ry];
   });
-  const bar = $derived(mapScaleBar(upp / zoom, 110));
+  /** Map units one CSS pixel spans in the middle: as shown now, and as first framed (which the grid is ruled for, so it
+   * stays put as the camera moves). */
+  const pxNow = $derived(lit ? (cam.dist * perPc) / pixelScale(lens, w, h) : (upp * ups) / zoom);
+  const upg = $derived(lit ? (fitted.dist * perPc) / pixelScale(lens, w, h) : upp);
+  $effect(() => {
+    const u = pxNow;
+    untrack(() => onscale)?.(u);
+  });
   // The overlay's fade (SSE3's falloff): a mask bright in the middle, gone toward the edge.
   const fadeIs = $derived(fade === "view" ? (style === "true" || (style === "wireframe" && wire === "vector") ? "soft" : "even") : fade);
   const fadeId = `lm-fade-${++maps}`;
@@ -223,20 +510,20 @@
   // Ring distances in the short form ("5 pc"), so neighbouring rings' labels do not run into each other.
   const ringUnit = $derived(unitWords === "parsecs" ? "pc" : unitWords === "light years" ? "ly" : unitWords);
   // A hex's number grows with the hex, a fifth of its width, so it always sits inside it.
-  const hexFont = $derived(Math.min(18 / Math.sqrt(zoom), (hexSize ?? 1) / upp / 5));
+  const hexFont = $derived(lit ? Math.min(18, (hexSize ?? 1) / pxNow / 5) : Math.min(18 / Math.sqrt(zoom), (hexSize ?? 1) / upp / 5));
   type Words = { at: MapPoint; text: string; kind: "hex" | "ring" | "bearing" | "edge" };
   const gridLines = $derived.by<{ thin: MapSegment[]; thick: MapSegment[]; words: Words[] }>(() => {
     const none = { thin: [], thick: [], words: [] };
     if (!showGrid || grid === "none") return none;
     if (grid === "squares") {
       // Ruled like a chart: every fifth line heavier; on the Chart the lines are numbered along the top and left.
-      const step = mapScaleBar(upp, 110).units;
+      const step = mapScaleBar(upg, 110).units;
       const major = (v: number) => Math.abs(v / (5 * step) - Math.round(v / (5 * step))) < 1e-6;
       const all = squareGrid(box, step);
       const words: Words[] = [];
       if (flat) {
-        const top = middle.y + (S / 2 - 16) * upp;
-        const left = middle.x - (S / 2 - 22) * upp;
+        const top = middle.y + (H * centreAt[1] - 16 * ups) * upp;
+        const left = middle.x - (W * centreAt[0] - EDGE_PX * ups) * upp;
         for (const [a, b] of all) {
           if (a.x === b.x) words.push({ at: { x: a.x, y: top, z: 0 }, text: sayNumber(a.x, 3), kind: "edge" });
           else words.push({ at: { x: left, y: a.y, z: 0 }, text: sayNumber(a.y, 3), kind: "edge" });
@@ -258,15 +545,15 @@
         ],
       };
     }
-    const size = grid === "traveller" || grid === "subsector" ? hexSize : mapScaleBar(upp, 60).units;
+    const size = grid === "traveller" || grid === "subsector" ? hexSize : mapScaleBar(upg, 60).units;
     if (!size) return none;
     // Hexes too small to see are left out; the subsector borders stay. Traveller numbers each hex once it is big
     // enough to read (CCRR, counted from the map's own hex 0101).
-    const px = size / upp;
-    const thin = px >= 5 ? hexGrid(box, size) : [];
+    const px = size / upg;
+    const thin = px >= 5 ? hexGrid(box, size, HEX_LINES) : [];
     const thick = grid === "traveller" || grid === "subsector" ? subsectorLines(box, size) : [];
     const words: Words[] =
-      grid === "traveller" && px * zoom >= 30
+      grid === "traveller" && (lit ? size / pxNow : px * zoom) >= 30
         ? hexCentres(box, size, 600).map((h) => ({ at: { x: h.x, y: h.y + size * 0.3, z: 0 }, text: travellerHex(h.col, h.row).hex, kind: "hex" as const }))
         : [];
     return { thin, thick, words };
@@ -275,9 +562,10 @@
   // Draw far things first.
   const systemsDrawn = $derived(systems.map((s) => ({ s, p: at(s.position), g: at(ground(s.position)) })).sort((a, b) => b.p.d - a.p.d));
   const starsDrawn = $derived(stars.map((m) => ({ m, p: at(m.at), g: at(ground(m.at)) })).sort((a, b) => b.p.d - a.p.d));
-  const byId = $derived(new Map(systemsDrawn.map((x) => [x.s.system, x.p])));
+  const placeOf = $derived(new Map(systems.map((s) => [s.system, s.position])));
   const size = (s: MapSystem) => 5 + Math.min(4, s.stars) * 1.5;
-  const k = $derived(1 / Math.sqrt(zoom));
+  // Marks and names keep their size on the screen however large the map is, a little larger as it is zoomed into.
+  const k = $derived(lit ? 0.85 : Math.min(1, 1.1 * ups) / Math.sqrt(zoom));
   /** Each name's baseline: names that would sit on one another step down a line, top of the page first. */
   const nameY = $derived.by(() => {
     const out = new Map<string, number>();
@@ -296,6 +584,27 @@
   const ink = $derived(wireSvg(wire, (void style, wireInk(svg))));
   const isTrue = $derived(style === "true");
   const isWire = $derived(style === "wireframe");
+  /** Names True leaves unwritten until they are rested on. */
+  let rested = $state<string | null>(null);
+  const named = (s: MapSystem) => names && (!isTrue || !s.unnamed || rested === s.system);
+  /** The GM's picture on the plane under a perspective: the plane's own projection as a CSS matrix. */
+  const laidPicture = $derived.by(() => {
+    if (!lit || !picture) return null;
+    const { f, r, u } = cameraAxes(lens);
+    const kp = pixelScale(lens, w, h);
+    const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+    const row = (v: readonly number[]) => [w * centreAt[0] * dot(v, f) + kp * dot(v, r), h * centreAt[1] * dot(v, f) - kp * dot(v, u), dot(v, f)];
+    const a = (picture.rot_deg * Math.PI) / 180;
+    // Down the page is the map's -y; the picture's corner is half its size from its middle.
+    const [ex, ey] = [[Math.cos(a) / perPc, -Math.sin(a) / perPc, 0], [-Math.sin(a) / perPc, -Math.cos(a) / perPc, 0]];
+    const scale = picture.width / PICTURE_PX;
+    const o = inPc({ x: picture.cx, y: picture.cy, z: 0 });
+    const half = [picture.width / 2, (picture.width * picture.aspect) / 2];
+    const corner = [0, 1, 2].map((i) => o[i]! - eye[i]! - ex![i]! * half[0]! - ey![i]! * half[1]!);
+    const [ca, cb, co] = [row(ex!.map((v) => v * scale)), row(ey!.map((v) => v * scale)), row(corner)];
+    return `matrix3d(${ca[0]},${ca[1]},0,${ca[2]},${cb[0]},${cb[1]},0,${cb[2]},0,0,1,0,${co[0]},${co[1]},0,${co[2]})`;
+  });
+  const PICTURE_PX = 1000;
   const ghostPoint = $derived(ghost && armed?.what === "place" ? planeAt(ghost[0], ghost[1]) : null);
   const hexWords = (p: MapPoint) => {
     if ((grid !== "traveller" && grid !== "subsector") || !hexSize) return "";
@@ -305,7 +614,12 @@
   };
 </script>
 
-<figure class="map" class:true-look={isTrue} class:wire-look={isWire} class:armed={!!armed}>
+<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+<figure class="map" class:true-look={isTrue} class:wire-look={isWire} class:armed={!!armed} bind:this={host} bind:clientWidth={w} bind:clientHeight={h} tabindex={lit ? 0 : undefined} onwheelcapture={(e) => (wheelAt = e)} data-map-light={style === "true" ? (gpu === true && lit ? "gpu" : gpu === false || !sky ? "dots" : "starting") : undefined}>
+  {#if style === "true" && sky && gpu !== false && host}
+    <LocalSky session={sky.session} centre={sky.centre} near={sky.near} known={sky.known} {cam} from={flown} {limits} onzoom={flying} fov={FOV} width={w} height={h} middle={centreAt} target={host} camera={sky.camera} skyLight={sky.skyLight} sky={sky.on} {free} oncam={(c, at) => ((own = c), at && (flown = at))} onpress={onlit} onturned={() => onturned?.()} ongpu={(on) => (gpu = on)} onmetered={sky.onmetered} ontimes={sky.ontimes} onport={sky.onport} />
+    {#if picture && laidPicture}<img class="laid" src={picture.url} alt="" style="width: {PICTURE_PX}px; height: {PICTURE_PX * picture.aspect}px; opacity: {picture.opacity}; transform: {laidPicture}" data-map-picture />{/if}
+  {/if}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <svg
     bind:this={svg}
@@ -316,17 +630,16 @@
     onpointerdown={ondown}
     onpointermove={onmove}
     onpointerup={onup}
-    onpointerleave={() => ((ghost = null), onup())}
-    ondblclick={() => ((zoom = 1), (pan = [0, 0]), (dragged = null))}
-    data-zoom={zoom}
+    onpointerleave={() => ((ghost = null), (over = null), onup())}
+    ondblclick={() => ((zoom = 1), (pan = [0, 0]), (dragged = null), backToFrame())}
+    data-zoom={lit ? fitted.dist / cam.dist : zoom}
     data-map-style={style}
     data-map-turn="{Math.round(shownTurn.yaw_deg)},{Math.round(shownTurn.tilt_deg)}"
     data-map-grid={showGrid ? grid : "none"}
     data-placing={armed?.what === "place" ? "new" : undefined}
   >
-    <rect class="box" x="8" y="8" width={S - 16} height={S - 16} />
-    {#if isTrue}<rect class="space" x={-S} y={-S} width={S * 3} height={S * 3} />{:else if isWire && wire === "vector"}<rect x={-S} y={-S} width={S * 3} height={S * 3} fill={ink.ground} data-wire-ground />{/if}
-    {#if picture && !isWire}
+    {#if isTrue && !lit}<rect class="space" x={-W} y={-H} width={W * 3} height={H * 3} />{:else if isWire && wire === "vector"}<rect x={-W} y={-H} width={W * 3} height={H * 3} fill={ink.ground} data-wire-ground />{/if}
+    {#if picture && !isWire && !lit}
       {@const o = at({ x: picture.cx, y: picture.cy, z: 0 })}
       {@const ex = at({ x: picture.cx + 1, y: picture.cy, z: 0 })}
       {@const ey = at({ x: picture.cx, y: picture.cy - 1, z: 0 })}
@@ -338,20 +651,20 @@
     {#if gridLines.thin.length || gridLines.thick.length}
       {#if fadeIs !== "even"}
         <defs>
-          <radialGradient id="{fadeId}-g" gradientUnits="userSpaceOnUse" cx={fadeAt.x} cy={fadeAt.y} r={S * (fadeIs === "fast" ? 0.38 : 0.62)}>
+          <radialGradient id="{fadeId}-g" gradientUnits="userSpaceOnUse" cx={fadeAt.x} cy={fadeAt.y} r={(lit ? 1.35 * short : S) * (fadeIs === "fast" ? 0.38 : 0.62)}>
             <stop offset={fadeIs === "fast" ? 0.15 : 0.35} stop-color="white" />
             <stop offset="1" stop-color="black" />
           </radialGradient>
-          <mask id={fadeId} maskUnits="userSpaceOnUse" x={-S} y={-S} width={S * 3} height={S * 3}><rect x={-S} y={-S} width={S * 3} height={S * 3} fill="url(#{fadeId}-g)" /></mask>
+          <mask id={fadeId} maskUnits="userSpaceOnUse" x={-W} y={-H} width={W * 3} height={H * 3}><rect x={-W} y={-H} width={W * 3} height={H * 3} fill="url(#{fadeId}-g)" /></mask>
         </defs>
       {/if}
-      <g class="grid" class:vector-glow={isWire && wire === "vector"} data-grid={grid} data-grid-fade={fadeIs} mask={fadeIs !== "even" ? `url(#${fadeId})` : undefined} style={isWire ? `stroke: ${ink.line.stroke}; color: ${ink.line.stroke}; stroke-opacity: ${ink.line.strokeOpacity * 0.5}` : undefined}>
-        {#each gridLines.thin as [a, b], i (i)}{@const p = at(a)}{@const q = at(b)}<line x1={p.x} y1={p.y} x2={q.x} y2={q.y} />{/each}
-        {#each gridLines.thick as [a, b], i ("t" + i)}{@const p = at(a)}{@const q = at(b)}<line class="thick" x1={p.x} y1={p.y} x2={q.x} y2={q.y} />{/each}
-        {#each gridLines.words as w, i ("w" + i)}{@const p = at(w.at)}<text class="grid-word gw-{w.kind}" x={p.x} y={p.y} text-anchor="middle" style="font-size: {w.kind === 'hex' ? hexFont : (w.kind === 'edge' ? 10 : 12) * k}px" data-grid-word={w.kind}>{w.text}</text>{/each}
+      <g class="grid" class:vector-glow={isWire && wire === "vector"} data-grid={grid} data-grid-lines={gridLines.thin.length} data-grid-thick={gridLines.thick.length} data-grid-fade={fadeIs} mask={fadeIs !== "even" ? `url(#${fadeId})` : undefined} style={isWire ? `stroke: ${ink.line.stroke}; color: ${ink.line.stroke}; stroke-opacity: ${ink.line.strokeOpacity * 0.5}` : undefined}>
+        <path class="lines" d={asPath(gridLines.thin)} />
+        <path class="lines thick" d={asPath(gridLines.thick)} />
+        {#each gridLines.words as w, i ("w" + i)}{@const p = at(w.at)}{#if p.d >= 0}<text class="grid-word gw-{w.kind}" x={p.x} y={p.y} text-anchor="middle" style="font-size: {w.kind === 'hex' ? hexFont : (w.kind === 'edge' ? 10 : 12) * k}px" data-grid-word={w.kind}>{w.text}</text>{/if}{/each}
       </g>
     {/if}
-    {#if under}{@render under((q) => at({ x: q[0] ?? 0, y: q[1] ?? 0, z: 0 }), 1 / upp)}{/if}
+    {#if under}{@render under((q) => at({ x: q[0] ?? 0, y: q[1] ?? 0, z: 0 }), 1 / upg)}{/if}
     {#if paths}
       {@const line = (ps: readonly MapPoint[]) => ps.map((q) => at(q)).map((q) => `${q.x},${q.y}`).join(" ")}
       <g class="paths" data-star-paths style={isWire ? `stroke: ${ink.line.stroke}` : undefined}>
@@ -365,9 +678,10 @@
       </g>
     {/if}
     {#each routes as r (r.a + "|" + r.b)}
-      {@const p = byId.get(r.a)}
-      {@const q = byId.get(r.b)}
-      {#if p && q}
+      {@const ends = [placeOf.get(r.a), placeOf.get(r.b)]}
+      {@const s = ends[0] && ends[1] ? seg(ends[0], ends[1]) : null}
+      {#if s}
+        {@const { p, q } = s}
         <line class="route" class:one-way={r.one_way} x1={p.x} y1={p.y} x2={q.x} y2={q.y} marker-end={r.one_way ? "url(#lm-arrow)" : undefined} data-route={r.links.join(" ")} style={isWire ? `stroke: ${ink.line.stroke}` : undefined}><title>{r.words.length ? r.words.join(", ") : "A route the record holds"}</title></line>
       {/if}
     {/each}
@@ -376,7 +690,16 @@
       <radialGradient id="lm-glow"><stop offset="0" stop-color="white" stop-opacity="1" /><stop offset="0.25" stop-color="white" stop-opacity="0.6" /><stop offset="1" stop-color="white" stop-opacity="0" /></radialGradient>
     </defs>
     <!-- The galaxy's own stars round the map: dim dots in the diagrams, their own light in True. -->
-    {#each starsDrawn as { m, p, g } (m.star.address)}
+    {#each marked as m (m.star.address)}
+      {@const p = at(m.at)}
+      {#if p.d > 0}
+        <g class="near" class:picked={chosen === m.star.address} data-near-star={m.star.address}>
+          <circle cx={p.x} cy={p.y} r="9" />
+          {#if over === m.star.address}<text x={p.x + 14} y={p.y - 10}>{starWords(m.star)}</text>{/if}
+        </g>
+      {/if}
+    {/each}
+    {#each lit ? [] : starsDrawn as { m, p, g } (m.star.address)}
       {@const r = starDot(m.star.luminosity_lsun, isTrue ? 1 : 0.9) * k}
       <!-- svelte-ignore a11y_click_events_have_key_events -->
       <g class="field" class:picked={chosen === m.star.address} data-field-star={m.star.address} onclick={() => !drag?.moved && onstar?.(m.star)}>
@@ -390,13 +713,16 @@
         {:else}
           <circle class="fstar" cx={p.x} cy={p.y} r={r} />
         {/if}
-        <title>{sayNumber(m.star.distance_pc, 3)} pc · {m.star.phase || "star"}{m.star.companions ? ` with ${m.star.companions} companion${m.star.companions > 1 ? "s" : ""}` : ""}</title>
+        <title>{starWords(m.star)}</title>
       </g>
     {/each}
-    {#each systemsDrawn as { s, p, g } (s.system)}
-      <a href={s.href} class="sys" data-system={s.system} aria-label="{s.title}" onpointerenter={(e) => onrest?.(e, s.system)} onpointerleave={() => onleave?.(s.system)} onclick={(e) => press(e, s.system)}>
-        {#if Math.abs(p.y - g.y) > 1 && !isTrue}<line class="stalk" x1={g.x} y1={g.y} x2={p.x} y2={p.y} style={isWire ? `stroke: ${ink.line.stroke}` : undefined} />{/if}
-        {#if isTrue}
+    {#each systemsDrawn.filter((x) => x.p.d >= 0) as { s, p, g } (s.system)}
+      <a href={s.href} class="sys" data-system={s.system} aria-label="{s.title}" onpointerenter={(e) => ((rested = s.system), onrest?.(e, s.system))} onpointerleave={() => ((rested = null), onleave?.(s.system))} onfocus={() => (rested = s.system)} onblur={() => (rested = null)} onclick={(e) => press(e, s.system)}>
+        {#if Math.abs(p.y - g.y) > 1 && g.d >= 0 && (!isTrue || (lit && showGrid && grid !== "none"))}<line class="stalk" x1={g.x} y1={g.y} x2={p.x} y2={p.y} style={isWire ? `stroke: ${ink.line.stroke}` : undefined} />{/if}
+        {#if lit}
+          <circle class="ours" cx={p.x} cy={p.y} r={(size(s) + 5) * k} />
+          <circle class="press" cx={p.x} cy={p.y} r="14" />
+        {:else if isTrue}
           <circle cx={p.x} cy={p.y} r={size(s) * 1.8 * k} fill="url(#lm-glow)" style="mix-blend-mode: screen" />
           <circle class="ours" cx={p.x} cy={p.y} r={(size(s) + 4) * k} />
         {:else if isWire}
@@ -408,26 +734,18 @@
             {#if s.stars > 1}<circle class="ring" cx={p.x} cy={p.y} r={(size(s) + 4) * k} />{/if}
           </Pencilled>
         {/if}
-        {#if names}<text class="name" class:on-black={isTrue} x={p.x + (size(s) + 6) * k} y={nameY.get(s.system) ?? p.y + 4 * k} style="font-size: {18 * k}px; {penStyle(s.pen, 'name')}">{s.title}</text>{/if}
+        {#if named(s)}<text class="name" class:on-black={isTrue} x={p.x + (size(s) + 6) * k} y={nameY.get(s.system) ?? p.y + 4 * k} style="font-size: {18 * k}px; {isTrue ? (s.pen === 'ink' ? '' : 'opacity: 0.8') : penStyle(s.pen, 'name')}">{s.title}</text>{/if}
       </a>
     {/each}
     {#if armed && ghost}
       <g class="ghost" data-place-ghost aria-hidden="true">
-        {#if armed.from}{@const f = at(armed.from)}<line class="reach" x1={f.x} y1={f.y} x2={ghost[0]} y2={ghost[1]} />{/if}
+        {#if armed.from}{@const f = at(armed.from)}{#if f.d >= 0}<line class="reach" x1={f.x} y1={f.y} x2={ghost[0]} y2={ghost[1]} />{/if}{/if}
         <circle cx={ghost[0]} cy={ghost[1]} r={7 * k} />
         {#if ghostPoint}<text x={ghost[0] + 12 * k} y={ghost[1] - 8 * k} style="font-size: {14 * k}px" data-place-readout>{armed.say(ghostPoint)}{hexWords(ghostPoint) ? ` · ${hexWords(ghostPoint)}` : ""}</text>{/if}
       </g>
     {/if}
-    {#if !systems.length && !stars.length && !armed}<text class="empty" x={S / 2} y={S / 2} text-anchor="middle">No system has a place yet. Place a system, or place one from the list.</text>{/if}
+    {#if !systems.length && !stars.length && !armed}<text class="empty" x={lit ? w * centreAt[0] : S / 2} y={lit ? h / 2 : S / 2} text-anchor="middle">No system has a place yet. Place a system, or place one from the list.</text>{/if}
   </svg>
-  <figcaption class="hint">
-    {#if everything.length > 1}<span class="bar" style="width: {(bar.px / S) * 100}%" data-scale-bar></span>{bar.units} {unitWords}{" · "}{/if}
-    {#if flat}seen from above, x across, y up; a stalk drops to the plane from a system above or below it.{:else}turned in 3D{stretch !== 1 ? `, heights stretched ${stretch} times (distances are not)` : ""}; drag to turn, shift-drag to slide.{/if}
-    {#if stars.length}The galaxy's own stars are laid round the map with x toward the galaxy's centre.{/if}
-    {#if grid === "traveller" && showGrid}Traveller hexes are a parsec across, 0101 at the map's origin.{/if}
-    {#if flatDistances}Distances leave height out.{/if}
-    Wheel to zoom, double-click to put it back.
-  </figcaption>
 </figure>
 
 <style>
@@ -451,13 +769,52 @@
     fill: var(--sse-accent);
   }
   .map {
+    position: absolute;
+    inset: 0;
     margin: 0;
-    flex: 1 1 420px;
-    max-width: min(640px, 72vh);
+    overflow: hidden;
+    touch-action: none;
+    outline: none;
+  }
+  .map:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--sse-accent);
+  }
+  .laid {
+    position: absolute;
+    left: 0;
+    top: 0;
+    max-width: none;
+    transform-origin: 0 0;
+    mix-blend-mode: screen;
+    pointer-events: none;
+  }
+  .near circle {
+    fill: none;
+    stroke: var(--sse-ground);
+    stroke-opacity: 0.7;
+  }
+  .near.picked circle {
+    stroke: var(--sse-accent);
+    stroke-opacity: 1;
+  }
+  .near text {
+    fill: var(--sse-ground);
+    stroke: var(--sse-ink);
+    stroke-width: 3px;
+    paint-order: stroke;
+    font-size: 12px;
+  }
+  .near {
+    pointer-events: none;
+  }
+  .press {
+    fill: transparent;
   }
   svg {
+    position: absolute;
+    inset: 0;
     width: 100%;
-    aspect-ratio: 1;
+    height: 100%;
     display: block;
     touch-action: none;
     cursor: grab;
@@ -465,21 +822,8 @@
   .armed svg {
     cursor: crosshair;
   }
-  .box {
-    fill: none;
-    stroke: var(--sse-rule);
-    vector-effect: non-scaling-stroke;
-  }
   .space {
     fill: var(--sse-ink);
-  }
-  .grid line {
-    stroke: var(--sse-rule);
-    stroke-width: 0.5;
-    vector-effect: non-scaling-stroke;
-  }
-  .grid line.thick {
-    stroke-width: 1.4;
   }
   .grid-word.gw-edge {
     font-family: var(--sse-font-mono);
@@ -510,11 +854,32 @@
   .wire-look .grid-word {
     fill: currentColor;
   }
-  .true-look .grid line {
+  .grid .lines {
+    fill: none;
+    stroke: var(--sse-rule);
+    stroke-width: 0.5;
+    vector-effect: non-scaling-stroke;
+  }
+  .grid .lines.thick {
+    stroke-width: 1.4;
+  }
+  .wire-look .grid .lines {
+    stroke: inherit;
+  }
+  .true-look .grid .lines {
     stroke: var(--sse-ground);
+    stroke-width: 0.5;
     stroke-opacity: 0.28;
   }
-  .true-look .grid line.thick {
+  .true-look .grid .lines.thick {
+    stroke-width: 1.2;
+    stroke-opacity: 0.55;
+  }
+  .true-look .name {
+    stroke-width: 3px;
+  }
+  .true-look .stalk {
+    stroke: var(--sse-ground);
     stroke-opacity: 0.55;
   }
   .route {
@@ -609,21 +974,5 @@
   .empty {
     fill: var(--sse-ink-muted);
     font-size: 14px;
-  }
-  .hint {
-    color: var(--sse-ink-muted);
-    font-size: 12px;
-  }
-  .bar {
-    display: block;
-    height: 0;
-    border-top: 2px solid var(--sse-ink);
-    margin-bottom: 4px;
-  }
-  @media (max-width: 600px) {
-    .map {
-      flex-basis: 100%;
-      max-width: none;
-    }
   }
 </style>

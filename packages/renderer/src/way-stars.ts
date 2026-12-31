@@ -57,7 +57,7 @@ export interface WayTarget {
 const PC_M = constant("pc");
 const PC_AU = constant("pc") / constant("au");
 /** A star's light at a parsec, lux, from its power and temperature (no dust: it is near). */
-const luxAtPc = (s: WayTarget) => starLuxAtTop((s.luminosity_lsun * constant("L_sun")) / (4 * Math.PI * PC_M * PC_M), s.teff_k);
+export const luxAtPc = (s: WayTarget) => starLuxAtTop((s.luminosity_lsun * constant("L_sun")) / (4 * Math.PI * PC_M * PC_M), s.teff_k);
 /** The Sun's, where a system's own star is not known. */
 const sunAtPc = () => luxOfStar() / (PC_AU * PC_AU);
 

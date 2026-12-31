@@ -9,7 +9,7 @@ import "./chart-first.mjs";
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import assert from "node:assert/strict";
-import { go, pinClock } from "./nav.mjs";
+import { go, pinClock, view } from "./nav.mjs";
 import { chromium, collectErrors, serve } from "./harness.mjs";
 
 const PACK = "store-packs/sol-today";
@@ -72,7 +72,7 @@ try {
   await shot(page, "chart-2d-1985-voyager-2-followed");
 
   // Chart 3D draws it too (a pin over the scene).
-  await page.getByRole("button", { name: "3D", exact: true }).first().click();
+  await view(page, "View style", "3D");
   await page.locator("[aria-roledescription='3D chart']").waitFor({ timeout: 30000 });
   await page.locator('.ship-pin[data-ship="voyager-2"]').first().waitFor({ state: "attached", timeout: 30000 });
   await page.waitForTimeout(1500);
