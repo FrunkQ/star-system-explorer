@@ -428,6 +428,22 @@ fn a_companion_leans_the_same_in_the_sky_and_in_the_galaxy_picture() {
         let cos: f64 = (0..3).map(|j| f(&c["spin"][j]) * to[j] / far).sum();
         let seen = math::cos(f(&g["inclination_deg"]).to_radians());
         assert!((cos.abs() - seen).abs() < 0.02, "{cos} {seen} {g}");
+        // Its long axis, laid out as the sky picture lays it (sky-dome.ts):
+        // it lies across the axis the disc turns about.
+        let ax = sse_sky::glow::sky_axes([o[0], o[1], o[2]]);
+        let n: Vec<f64> = ax
+            .iter()
+            .map(|a| (0..3).map(|j| a[j] * f(&c["spin"][j])).sum())
+            .collect();
+        let d: Vec<f64> = (0..3).map(|j| f(&g["dir"][j])).collect();
+        let flat = math::hypot(d[0], d[1]);
+        let north = [-d[2] * d[0] / flat, -d[2] * d[1] / flat, flat];
+        let east = [-d[1] / flat, d[0] / flat, 0.0];
+        let pa = f(&g["position_angle_deg"]).to_radians();
+        let long: f64 = (0..3)
+            .map(|j| n[j] * (north[j] * math::cos(pa) + east[j] * math::sin(pa)))
+            .sum();
+        assert!(long.abs() < 0.02, "{long} {g}");
         let rows = played["motion"]["satellites"].as_array().unwrap();
         if let Some(s) = rows.iter().find(|s| s["address"] == c["address"]) {
             assert_eq!(s["spin"], c["spin"]);
