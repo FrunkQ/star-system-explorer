@@ -8,6 +8,7 @@ Set the clock anywhere from 1969 to 2012, in a Solar System campaign, and each s
 - **Needs**: `sse.base-sol`, `sse.spaceflight-parts`, `sse.starship-parts` and `fan.for-all-mankind-parts`. Not the real History of spaceflight: with both added you see both histories at once.
 - **Flight logs** (`logs/`): one for each craft and base. Real rockets stand on their pads for three days and fly to the show's launch schedule.
 - **Where to see it**: Roll call says who was in space and aboard what; the charts show the craft and their courses; a craft's card shows its model; the Surface screen offers "Here on this day" and puts you down beside a base.
+- **Journeys** (`postcards.json`): six of the flights as postcards that ride their route. Each points at its flight log and copies nothing. Written by `node scripts/build-missions-set.mjs --pack=for-all-mankind`, which lists them.
 - **Marks**: a date marked *authored* is the show's. *Estimated* is ours: the show gives many events only a year, and few places. Fine ground is drawn afresh in every campaign, so the same base can stand on a level floor in one and on a hillside in another.
 - **Characters**: 22 of the show's own. Real people who appear in it are left out, and no death is recorded.
 
