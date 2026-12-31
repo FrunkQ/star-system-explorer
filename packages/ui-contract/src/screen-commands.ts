@@ -99,7 +99,9 @@ export interface ScreenSeat {
   lookAtDate(when: string): Ran;
   /** Look ahead of the campaign's now by whole seconds, 0 to come back to it; the campaign does not move. */
   planAhead(seconds: number): void;
-  openFind(): void;
+  openFind(query?: string): void;
+  /** Light a tag, or every tag of a group, on the map; null turns it off. Why not, in words. */
+  lightTags(lit: import("./tags.ts").LitTags | null): Ran;
   openJourney(): void;
   // Desk, depth, lens, look.
   desk(d: Desk): void;
@@ -377,7 +379,13 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
     run: (s, a) => s.planAhead(Math.max(0, Math.round(a.seconds as number))),
   },
   { id: "focus_chart", words: "Put the keyboard on the chart.", args: [], keys: [{ key: "c" }], run: (s) => s.focus("chart") },
-  { id: "find", words: "Open Find on the place line.", args: [], keys: [{ key: "/" }], run: (s) => s.openFind() },
+  { id: "find", words: "Open Find on the place line, with something typed in it if you say what.", args: [text("query", "What to look for: a name, or # and a tag.", { optional: true })], keys: [{ key: "/" }], run: (s, a) => s.openFind(opt(a, "query")) },
+  {
+    id: "light_tags",
+    words: "Light up everything carrying a tag, or any tag of a group (who owns what, what is mined where), on the map and in 3D, each in its tag's own colour with a key. Say neither to turn it off.",
+    args: [text("tag", "The tag's id.", { optional: true }), text("group", "The group's id.", { optional: true })],
+    run: (s, a) => s.lightTags(opt(a, "tag") ? { tag: opt(a, "tag")! } : opt(a, "group") ? { group: opt(a, "group")! } : null),
+  },
   { id: "journey", words: "The Grand Zoom: one continuous zoom from the cosmic web down to the place in front.", args: [], run: (s) => s.openJourney() },
   {
     id: "back",

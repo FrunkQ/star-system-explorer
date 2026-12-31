@@ -355,7 +355,7 @@ export function plainPage(pack: Parameters<typeof aboutOf>[0]): PackPage | null 
   if (about.summary) blocks.push({ block: "lead", words: about.summary });
   if (rows.length) {
     blocks.push({ block: "heading", words: rows.length === 1 ? "The label it adds" : `The ${rows.length} labels it adds` });
-    blocks.push({ block: "words", words: "The app does not show labels on a world's card yet." });
+    blocks.push({ block: "words", words: "A world that carries one shows it on its card, and Find lists them all: type # and the label." });
     blocks.push({ block: "table", columns: ["Label", "Group", "What it says"], rows });
   }
   return blocks.length ? { schema: PAGE_SCHEMA, id: INTRO_PAGE, title: about.title ?? String((pack as { id?: unknown }).id), blocks } : null;

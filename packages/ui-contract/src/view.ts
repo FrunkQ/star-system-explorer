@@ -208,6 +208,10 @@ export interface Workspace {
   table?: import("./board.ts").TablePort;
   /** A site a link asked to land at (`~surface?site=lat,lon`): the Land screen takes it once its world is read, then clears it. */
   landing_site?: { body: string; lat_deg: number; lon_deg: number; time?: "dawn" | "midday" | "dusk" | "night"; lander?: string; arrive?: import("./place.ts").Arrive; /** Only where to land next, by this name (a set was put down there): nobody on the ground is moved for it. */ next?: string } | null;
+  /** TG10: every tag in the campaign, as last read (the shell keeps it current); null for a player, or until it is read. */
+  tags?: import("./tags.ts").TagsRead | null;
+  /** The tag or group lit on the map now (the `light_tags` command); null: none. */
+  litTags?: import("./tags.ts").LitTags | null;
   /** Values applied by intents in this session, keyed "address#field", shown until scenes come from the kernel. */
   applied: Record<string, { value: Json; display: string; event_id: string }>;
   /** Bumped whenever an intent is applied, so views can refresh history. */
@@ -305,6 +309,10 @@ export interface ViewContext {
   pages?: { screens: ReadonlySet<string>; open(a: import("./pack-pages.ts").PageOpens | { walk: string }): void };
   /** CT2: put a chain of the campaign's own, or a new start for one, in the draft (the `start_chain` command). */
   startChain?(a: import("./own-chains.ts").ChainAsk): void;
+  /** TG10: light a tag or a whole group on the map, or turn it off (the `light_tags` command). */
+  lightTags?(lit: import("./tags.ts").LitTags | null): void;
+  /** TG10: open Find on a search ("#water"), as the card's "Find others" does (the `find` command). */
+  find?(query: string): void;
   /** CT4: work a world out from the start again (the `redo_world` command). */
   redoWorld?(world: string): void;
   /** CT3b: put other starts for a shipped flow in the draft (the `change_starts` command). */

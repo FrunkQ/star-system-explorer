@@ -4,6 +4,7 @@
      that opens in place. The same component at every scale, with other content (ui-contract picker.ts holds the
      rule). Keyboard: type to search, arrows move, Enter picks, Escape closes and gives the keyboard back. -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import { opensFrom } from "./motion.ts";
   import { childWordsFor, elsewhereRows, kindChips, pickerRows, type ElsewhereItem, type PickItem } from "../../ui-contract/src/index.ts";
 
@@ -26,6 +27,8 @@
     elsewhere = [],
     lit = null,
     onlight,
+    tags = [],
+    ask = null,
     onpick,
   }: {
     /** What the chip says while closed ("12 bodies"). */
@@ -50,6 +53,10 @@
     lit?: string | null;
     /** Light up everything a "#tag" search finds (V3 gap 41), or turn it off (null). Absent: no Light up. */
     onlight?: (tag: string | null, ids: string[]) => void;
+    /** The tags and groups in use here with their counts, offered while the search starts with "#" (TG10). */
+    tags?: readonly { find: string; label: string; colour?: string; count: number }[];
+    /** Open the list with this typed in it; each ask is new (`n`). */
+    ask?: { q: string; n: number } | null;
     onpick: (id: string) => void;
   } = $props();
 
@@ -68,6 +75,10 @@
   const list = $derived(pickerRows(items, { query, kinds, open: opened, childWords: childWordsFor }));
   const searching = $derived(list.mode === "search");
   const away = $derived(elsewhereRows(elsewhere, query, items));
+  const tagged = $derived.by(() => {
+    const q = query.trim().toLowerCase();
+    return q.startsWith("#") ? tags.filter((t) => t.label.toLowerCase().includes(q.slice(1)) && t.find.toLowerCase() !== q) : [];
+  });
 
   function toggleKind(k: string) {
     kinds = kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k];
@@ -93,6 +104,16 @@
       opened = [...opened, selected, ...(host ? [host] : [])];
     }
   }
+  let asked = 0;
+  $effect(() => {
+    if (!ask || ask.n === asked) return;
+    asked = ask.n;
+    const q = ask.q;
+    untrack(() => {
+      if (!open) show();
+      query = q;
+    });
+  });
   // Typing finds at once on a keyboard; a touch screen waits for a tap on the box, so its keyboard does not cover the list.
   $effect(() => {
     if (open && !matchMedia("(pointer: coarse)").matches) queueMicrotask(() => input?.focus());
@@ -154,6 +175,11 @@
           {#if kinds.length}<button type="button" class="kind clear" onclick={() => (kinds = [])}>Clear</button>{/if}
         </div>
       {/if}
+      {#if tagged.length}
+        <div class="kinds" role="group" aria-label="Tags in use here">
+          {#each tagged as t (t.find)}<button type="button" class="kind" onclick={() => ((query = t.find), input?.focus())} data-picker-tag={t.find}>{#if t.colour}<i style:background={t.colour} aria-hidden="true"></i>{/if}{t.label} <span class="n">{t.count}</span></button>{/each}
+        </div>
+      {/if}
       <div class="rows">
         {#if !searching && above.length}
           <ul class="above" aria-label="Further out">
@@ -182,7 +208,7 @@
               {/if}
             </li>
           {:else}
-            {#if !away.rows.length}<li class="none">{searching ? (query.trim().startsWith("#") ? "Nothing here carries that tag." : "Nothing here by that name.") : "Nothing to show: try clearing the kinds."}</li>{/if}
+            {#if !away.rows.length}<li class="none">{searching ? (query.trim() === "#" ? "Type a tag, or pick one above." : query.trim().startsWith("#") ? "Nothing here carries that tag." : "Nothing here by that name.") : "Nothing to show: try clearing the kinds."}</li>{/if}
           {/each}
         </ul>
         {#if searching && away.rows.length}
@@ -225,6 +251,13 @@
   .chip[aria-expanded="true"] {
     color: var(--sse-ink);
     border-bottom-color: var(--sse-ink);
+  }
+  .kind i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 5px;
+    border-radius: 50%;
   }
   .sum {
     overflow: hidden;

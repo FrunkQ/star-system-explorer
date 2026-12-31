@@ -1,0 +1,183 @@
+// Tags on things (TG10), in a real browser against the built shell (scripts/build-shell.sh first).
+// A tag is typed on a world's card on the Edit desk, in a group of its own, and a pack's labels stand beside it with
+// why; it starts as known to the GM alone and can be told to everyone; one is held off and put back. "#" in Find offers
+// the tags in use with their counts. A whole group is lit on the chart, each tag in its own colour with a key, on a
+// ship as well as on worlds, and still in 3D. Your tags renames, colours, regroups and removes; an automatic tag made
+// from a rule puts itself on what fits, and Undo takes it back. A pack of them can be saved.
+// Usage: node tests/ui/tags.e2e.mjs [--screens DIR]
+import "./chart-first.mjs";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { desk, go, more } from "./nav.mjs";
+import { chromium, cli, collectErrors, drive, serve, shooter, startAt } from "./harness.mjs";
+
+const { screens } = cli();
+const server = await serve();
+const shot = shooter(screens, { settle: 400 });
+let failed = false;
+let browser;
+try {
+  browser = await chromium.launch();
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: screens ? 2 : 1, acceptDownloads: true })).newPage();
+  const errors = collectErrors(page);
+  await startAt(page, server.base, "sol");
+  await page.waitForFunction(() => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash"), null, { timeout: 60000 });
+
+  // A pack that labels worlds.
+  await more(page, "Campaign…");
+  const od = page.getByRole("dialog", { name: "Campaign" });
+  await od.getByLabel("File", { exact: true }).setInputFiles("packs/world-hooks/pack.json");
+  await od.locator("[data-pack-check]").waitFor({ timeout: 120000 });
+  await od.getByRole("button", { name: "Add it to this campaign" }).click();
+  await od.getByText(/^Added\./).waitFor({ timeout: 120000 });
+  await od.getByRole("button", { name: "Close", exact: true }).click();
+  await desk(page, "Edit");
+
+  // The real Solar System: its worlds have facts of their own for a pack's rules to read.
+  await page.waitForSelector('svg .body[data-address$="body:mars"], svg .body[aria-label^="Mars"]', { timeout: 60000 });
+  const bodies = await page.evaluate(() => [...document.querySelectorAll('svg .body[data-address*="body:"]')].map((b) => ({ a: b.getAttribute("data-address"), n: b.getAttribute("aria-label") })));
+  const at = (n) => bodies.find((b) => b.n?.startsWith(n))?.a;
+  const [w1, w2] = [at("Mars"), at("Jupiter")];
+  assert.ok(w1 && w2, JSON.stringify(bodies));
+  const tags = page.locator("[data-tags]");
+  const put = async (words, group) => {
+    if (!(await page.locator("[data-tag-new]").count())) await page.locator("[data-tag-add]").click();
+    await page.locator("[data-tag-new]").fill(words);
+    if (group) await page.locator("[data-tags] [data-tag-group]").fill(group);
+    await page.locator("[data-tag-put]").click();
+    await tags.locator(`[data-tag][data-by="gm"]`, { hasText: words }).waitFor({ timeout: 30000 });
+  };
+
+  // Typed on the card: it is on, in its own colour, and only the GM knows.
+  await drive(page, "select", { address: w1 });
+  await page.waitForSelector(`[data-tags="${w1}"]`, { timeout: 30000 });
+  await put("Red Syndicate", "Owner");
+  assert.match(await tags.locator('[data-by="gm"]').innerText(), /Red Syndicate\s*only you/);
+  await shot(page, "1-card-adding");
+  await page.locator("[data-tag-add]").click();
+  await tags.locator('[data-by="gm"]').click();
+  assert.equal(await page.locator('[data-tag-known="gm"]').getAttribute("aria-pressed"), "true");
+  await page.locator('[data-tag-known="all"]').click();
+  await page.waitForSelector('[data-tag-known="all"][aria-pressed="true"]', { timeout: 30000 });
+  assert.doesNotMatch(await tags.locator('[data-by="gm"]').innerText(), /only you/);
+  await shot(page, "2-card-who-knows");
+
+  await drive(page, "select", { address: w2 });
+  await page.waitForSelector(`[data-tags="${w2}"]`);
+  await put("Blue Fleet", "Owner");
+
+  // A ship carries the same tag: put on from its own card.
+  await drive(page, "add_construct", { at: at("Saturn") });
+  const form = page.locator("[data-add-construct]");
+  await form.locator('[data-construct-design="kittiwake"]').click({ timeout: 60000 });
+  await form.locator("[data-construct-name]").fill("Lark");
+  await form.locator("[data-construct-add]").click();
+  await form.waitFor({ state: "hidden", timeout: 40000 });
+  const ship = await page.waitForFunction(() => { const a = String(window.sse.where?.()?.record?.selected); return /construct|ship:/.test(a) && a; }, null, { timeout: 20000 }).then((h) => h.jsonValue());
+  await page.waitForSelector(`[data-tags="${ship}"]`, { timeout: 30000 });
+  await page.locator("[data-tag-new]").or(page.locator("[data-tag-add]")).first().waitFor();
+  if (!(await page.locator("[data-tag-new]").count())) await page.locator("[data-tag-add]").click();
+  await page.locator("[data-tag-offer]", { hasText: "Blue Fleet" }).click();
+  await tags.locator('[data-by="gm"]', { hasText: "Blue Fleet" }).waitFor({ timeout: 30000 });
+  await shot(page, "2b-ship-card");
+
+  // A pack's label says why, is held off, and comes back.
+  await drive(page, "select", { address: at("Venus") });
+  await page.waitForSelector(`[data-tags="${at("Venus")}"] [data-by="rule"]`, { timeout: 30000 });
+  const label = await tags.locator('[data-by="rule"]').first().getAttribute("data-tag");
+  await tags.locator(`[data-tag="${label}"]`).click();
+  assert.match(await page.locator("[data-tag-why]").innerText(), /World hooks.*Here, /s);
+  await shot(page, "3-card-from-a-pack");
+  await page.locator("[data-tag-off]").click();
+  await page.locator(`[data-tag-back="${label}"]`).waitFor({ timeout: 30000 });
+  assert.equal(await tags.locator(`[data-tag="${label}"]`).count(), 0);
+  await page.locator(`[data-tag-back="${label}"]`).click();
+  await tags.locator(`[data-tag="${label}"][data-by="rule"]`).waitFor({ timeout: 30000 });
+
+  // Find: "#" offers what is in use with counts; a whole group is lit, each tag its own colour.
+  await page.locator(".place [data-picker-chip]").click();
+  await page.locator("[data-picker-find]").fill("#");
+  assert.match(await page.locator('[data-picker-tag="#Owner/"]').innerText(), /Owner: all\s*3/);
+  await shot(page, "4-find");
+  await page.locator('[data-picker-tag="#Owner/"]').click();
+  assert.equal(await page.locator("[data-picker-pop] .tree [data-pick]").count(), 3);
+  await page.locator("[data-picker-light]").click();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  const key = page.locator("[data-lit-key]");
+  await key.waitFor();
+  assert.match(await key.innerText(), /Owner.*Blue Fleet\s*2.*Red Syndicate\s*1/s);
+  const glow = (a) => page.evaluate((x) => getComputedStyle(document.querySelector(`svg .body[data-address="${x}"]`)).filter, a);
+  const [g1, g2] = [await glow(w1), await glow(w2)];
+  assert.match(g1, /drop-shadow/);
+  assert.match(g2, /drop-shadow/);
+  assert.notEqual(g1, g2, "each owner in its own colour");
+  assert.equal(await page.evaluate((x) => getComputedStyle(document.querySelector(`svg [data-ship="${x}"]`)).filter, ship), g2, "a ship is lit as its owner's worlds are");
+  await shot(page, "5-owners-lit");
+  // In 3D, on the same worlds' pins.
+  await page.getByRole("button", { name: "3D", exact: true }).first().click();
+  const pin = (a) => page.evaluate((x) => { const d = document.querySelector(`.pin[data-address="${x}"] .dot`); return d && getComputedStyle(d).boxShadow; }, a);
+  await page.waitForFunction((x) => { const d = document.querySelector(`.pin[data-address="${x}"] .dot`); return d && getComputedStyle(d).boxShadow !== "none"; }, w2, { timeout: 60000 });
+  assert.notEqual(await pin(w1), await pin(w2));
+  await shot(page, "5b-owners-lit-3d");
+  await page.getByRole("button", { name: "Chart", exact: true }).first().click();
+
+  // Your tags: named, coloured, and removed from everything.
+  await go(page, "tags");
+  const mine = page.locator("[data-your-tags]");
+  await mine.locator("[data-my-tag]").first().waitFor({ timeout: 30000 });
+  assert.equal(await mine.locator("[data-my-tag]").count(), 2);
+  const id = await mine.locator("[data-my-tag]").nth(1).getAttribute("data-my-tag");
+  assert.match(id, /red-syndicate/);
+  const row = mine.locator(`[data-my-tag="${id}"]`);
+  await row.locator("[data-tag-name]").fill("Crimson Syndicate");
+  await row.locator("[data-tag-name]").press("Tab");
+  await page.waitForFunction(() => document.querySelector('[data-your-tags] [aria-label="Name of Crimson Syndicate"]'), null, { timeout: 30000 });
+  await row.locator("[data-tag-colour]").evaluate((el) => ((el.value = "#00aa55"), el.dispatchEvent(new Event("change", { bubbles: true }))));
+  await page.waitForFunction(() => document.querySelector('[data-your-tags] [aria-label="Colour of Crimson Syndicate"]')?.value === "#00aa55", null, { timeout: 30000 });
+
+  // An automatic tag of the GM's own: it puts itself on what fits.
+  await mine.locator("[data-rule-new]").click();
+  await mine.locator("[data-rule-label]").fill("Heavy");
+  await mine.locator("[data-condition-add]").click();
+  await mine.locator("[data-condition-field]").fill("body.mass");
+  await mine.locator("[data-condition-field]").press("Tab");
+  await mine.locator("[data-condition-op]").selectOption("above");
+  await mine.locator("[data-condition-value]").fill("5 Earths");
+  await shot(page, "6-automatic");
+  await mine.locator("[data-rule-save]").click();
+  const own = mine.locator("[data-own-rule]");
+  await own.waitFor({ timeout: 60000 });
+  await page.waitForFunction(() => Number(document.querySelector("[data-own-rule] .n")?.textContent) > 0, null, { timeout: 60000 });
+  await shot(page, "7-your-tags");
+  const [file] = await Promise.all([page.waitForEvent("download"), mine.locator("[data-tags-share]").click()]);
+  const pack = JSON.parse(readFileSync(await file.path(), "utf8"));
+  assert.equal(pack.provides.other.tags.tags.length, 3);
+  assert.equal(pack.provides.other.tag_rules.length, 1);
+  await drive(page, "undo");
+  await own.waitFor({ state: "detached", timeout: 60000 });
+  assert.equal(await mine.locator("[data-my-tag]").count(), 2, "the tags put on by hand stay");
+
+  await row.locator("[data-tag-remove]").click();
+  await row.locator("[data-tag-remove]").click();
+  await row.waitFor({ state: "detached", timeout: 30000 });
+
+  // The mark goes when it is turned off, and what was removed is off the card.
+  await go(page, "system");
+  assert.match(await glow(w2), /drop-shadow/);
+  assert.equal(await glow(w1), "none", "the removed tag marks nothing");
+  await page.locator("[data-lit-off]").click();
+  assert.equal(await glow(w2), "none");
+  assert.deepEqual(errors, []);
+  console.log("tags e2e: a tag typed, told and taken off; a pack's label with why, held off and put back; found by #; a group lit in each tag's colour; renamed, coloured and removed in Your tags; an automatic tag made and undone; saved as a pack");
+} catch (e) {
+  failed = true;
+  console.error(e);
+  console.error("card says:", await browser?.contexts()[0]?.pages()[0]?.locator("[data-tags], [data-tags-why]").allInnerTexts().catch(() => ""));
+  const p = browser?.contexts()[0]?.pages()[0];
+  if (screens && p) await p.screenshot({ path: `${screens}/failed.png` });
+} finally {
+  await browser?.close();
+  await server.close?.();
+}
+process.exit(failed ? 1 : 0);

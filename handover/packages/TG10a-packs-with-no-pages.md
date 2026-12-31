@@ -11,7 +11,7 @@ Thread "Let users add and manage tags", 30 Dec 2026. A user on the Discord added
 - `matchesQuery` (`packages/ui-contract/src/picker.ts`) matches after a dot too.
 
 ## Not here
-TG10 itself. No GM screen shows a pack's labels, a hand-put tag or an imported SSE3 tag for a measured, grown or imported system: `make.ts` gives those scenes only a size tag. So the plain page says "The app does not show labels on a world's card yet." **Take that line out when TG10 lands.** The proposal is with Alex (mock-up in project files, `sse4/mockups/2026-12-30-tags/`).
+Nothing: TG10 (`TG10-tags-on-screen.md`) put labels on the card, in Find and on the map, and the plain page now says where to see them.
 
 ## Checks
 - `pack-pages.test.ts` and `picker.test.ts`; `tests/ui/pack-pages.e2e.mjs` adds World hooks and reads its page (seen to fail on the old screen).

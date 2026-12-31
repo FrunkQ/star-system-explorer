@@ -11,6 +11,7 @@
   import { parseFact } from "./parse.ts";
   import Explain from "./Explain.svelte";
   import NameCard from "./NameCard.svelte";
+  import Tags from "./Tags.svelte";
   import { Pictures } from "../../pictures/src/index.ts";
   import { craftModel } from "../../../renderer/src/index.ts";
   // Imported, not loaded on demand: the player screens already hold it (the party ship's picture), and a dynamic
@@ -219,7 +220,7 @@
       .then((r) => r.json())
       .then((v) => (vocab = v));
   });
-  const pctx = $derived<PlayerContext | null>(vocab && theirs ? { params: { density: rule.density === "full" ? "full" : "compact" }, vocab, selection: () => theirs, select: () => {} } : null);
+  const pctx = $derived<PlayerContext | null>(vocab && theirs ? { params: { density: rule.density === "full" ? "full" : "compact" }, vocab: { ...vocab, tags: { ...Object.fromEntries((ws.tags?.tags ?? []).map((t) => [t.id, t.label])), ...vocab.tags } }, selection: () => theirs, select: () => {} } : null);
   let why = $state<string | null>(null);
   let note = $state<string | null>(null);
   $effect(() => {
@@ -362,6 +363,7 @@
           {#if subject}<BodyPicture {ctx} {scene} address={subject?.address ?? ""} label={subject?.label ?? ""} kind={subject?.kind ?? "planet"} show={id === "disc" ? (starLight === "xray" ? "x-ray" : "disc") : id === "map" ? id : "globe"} />{/if}
         {/snippet}
       </Pictures>
+      {#key subject.address}<Tags {ctx} address={subject.address} label={subject.label} {cls} />{/key}
       <!-- The handles (track ED): what you can set, one row; Build moves them, Explore shows them; Run has none. -->
       {#if ws.desk !== "run" && ctx.session.seat.authority === "gm"}<Handles {ctx} {scene} {subject} below={facts} />{:else}{@render facts()}{/if}
       {#if own.length}
@@ -384,6 +386,7 @@
   {:else if formNow}
     <Card title={formNow.label} subtitle="{formNow.name} {formHost?.kind === "star" ? "round" : "at"} {formHost?.label ?? "its world"}">
       {#key formNow.address}<FormCard session={ctx.session} workspace={ws} form={formNow} host={formHost?.label ?? "its world"} on={formHost?.kind === "star" ? "star" : "world"} />{/key}
+      {#key formNow.address}<Tags {ctx} address={formNow.address} label={formNow.label} />{/key}
     </Card>
   {:else if farShip}
     <Card title={farShip.name || farShip.construct}>
@@ -411,6 +414,7 @@
           {/if}
         </dl>
         {#if beside}<p><button type="button" class="names-open" onclick={beside} data-go-beside data-world-read={underReady ? "" : undefined}>{shipNow?.aloft ? "See it in the air" : "See it in orbit"} ›</button></p>{/if}
+        {#if shipNow.source === "record"}{#key shipNow.construct}<Tags {ctx} address={shipNow.construct} label={shipNow.name || shipNow.construct} />{/key}{/if}
         {#if craft}
           <div class="craft-rows">
           {#key craft.address}<StateRow session={ctx.session} construct={craft} way={stateWay(ws.desk, ctx.session.seat.authority === "gm")} now_s={ws.time?.now_s} tick={ws.revision} bind:standing={craftStanding} bind:design={craftDesign} />{/key}

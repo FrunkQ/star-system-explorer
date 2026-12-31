@@ -687,6 +687,12 @@ export interface ViewSession {
   readLight(ask: { fixture?: string; bodies?: Json[] }): Promise<{ ok: true; bodies: Json[] } | { ok: false; code: string; message: string }>;
   /** SV2: who knows a thing, or one fact on it (kernel `known_to`): per audience its landmark, rung and exceptions. GM only. */
   knownTo(address: string, field?: string, at_s?: bigint): Promise<{ ok: true; value: import("./known.ts").KnownTo } | { ok: false; code: string; message: string }>;
+  /** TG10: every tag on everything in the campaign, why, and who knows it (kernel `tags_in`). GM only. */
+  tagsIn?(scope?: string): Promise<{ ok: true; tags: import("./tags.ts").TagsRead } | { ok: false; message: string }>;
+  /** TG10: the words for every tag this seat's packs and its copy of the campaign name, by tag id: what a player reads. */
+  tagWords?(): Promise<Record<string, string>>;
+  /** TG10: name, colour, group or take off the list one of the campaign's own tags (kernel `edit_tag`); what is left out stays. */
+  editTag(t: { id: string; label?: string; about?: string; colour?: string; group?: string; group_label?: string; gone?: boolean }): Promise<{ ok: true } | { ok: false; message: string }>;
   /** NM6: every name a thing has, by layer (kernel `read_names`); a player seat sees only the layers its view discloses. */
   readNames(address: string): Promise<{ ok: true; value: import("./names.ts").NamesRead } | { ok: false; code: string; message: string }>;
   /** GZM1: every name given to a galaxy, by its address (`read_names` with `kinds`). Empty for a player's seat. */
@@ -2377,6 +2383,25 @@ export class Session implements ViewSession {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master sees who knows what" };
     const r = await this.#call({ op: "known_to", address, ...(field ? { field } : {}), ...(this.#roles.length ? { roles: this.#roles } : {}), ...(at_s !== undefined ? { at_s } : {}) } as unknown as Json);
     return r.type === "known_to" ? { ok: true, value: (r as unknown as { value: import("./known.ts").KnownTo }).value } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async tagsIn(scope?: string): Promise<{ ok: true; tags: import("./tags.ts").TagsRead } | { ok: false; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, message: "only the game master reads every tag" };
+    const r = await this.#call({ op: "tags_in", ...(scope ? { scope } : {}) } as Json);
+    return r.type === "tags_read" ? { ok: true, tags: (r as unknown as { tags: import("./tags.ts").TagsRead }).tags } : { ok: false, message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async tagWords(): Promise<Record<string, string>> {
+    const r = await this.#call({ op: "campaign_tags" });
+    const of = (x: unknown) => ((x as { tags?: { id: string; label: string }[] } | undefined)?.tags ?? []).map((t) => [t.id, t.label] as const);
+    const packs = this.stack().base.flatMap((p) => of((p.provides as { other?: { tags?: unknown } } | undefined)?.other?.tags));
+    return Object.fromEntries([...packs, ...(r.type === "campaign_tags_listed" ? of((r.pack as { tags?: unknown } | undefined)?.tags) : [])]);
+  }
+
+  async editTag(t: { id: string; label?: string; about?: string; colour?: string; group?: string; group_label?: string; gone?: boolean }): Promise<{ ok: true } | { ok: false; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, message: "the game master keeps the tags" };
+    const w = await this.#write("edit_tag", t as unknown as Record<string, Json>);
+    return !w.ok ? { ok: false, message: w.message } : w.reply.type === "tag_edited" ? { ok: true } : { ok: false, message: JSON.stringify(w.reply) };
   }
 
   async readNames(address: string): Promise<{ ok: true; value: import("./names.ts").NamesRead } | { ok: false; code: string; message: string }> {

@@ -364,6 +364,7 @@ export const FACT_FAMILIES = {
   "atmosphere.partial_pressure.*": { shape: "number", unit: "Pa", stability: "settled", describes: "partial pressure of one gas at the surface" },
   "budget.*": { shape: "number", unit: "1", stability: "internal", describes: "a budget count left (collapse)" },
   "campaign.tag_decl.*": { shape: "text", stability: "internal", describes: "a campaign's own tag declaration (JSON text)" },
+  "campaign.tag_group.*": { shape: "text", stability: "internal", describes: "a campaign's own tag group (JSON text)" },
   "claim.*": { shape: "number", unit: "1", stability: "settled", describes: "a claim on one budget stock" },
   "classic.**": { shape: "any", stability: "internal", describes: "the SSE3 classic scheme's own derived features (labels only, never physics inputs)" },
   "gm.life.*": { shape: "flag", stability: "settling", describes: "the GM pinned whether life is or was alive" },

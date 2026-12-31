@@ -830,6 +830,14 @@ fn campaign_tags(u: &Universe, stack: &tags::TagSet) -> Result<tags::TagSet, Res
                 );
             }
         }
+        if let (Some(id), Value::Text(t)) = (f.strip_prefix(tags::CAMPAIGN_GROUP), v) {
+            if !set.groups.contains_key(id) {
+                block.groups.push(
+                    sse_core::json::from_text(t)
+                        .map_err(|e| err("bad_record", format!("{f}: {e}")))?,
+                );
+            }
+        }
     }
     let mut errs = vec![];
     set.add("campaign", block, &mut errs);
@@ -848,16 +856,24 @@ fn declare_campaign_tag_as(u: &mut Universe, tag: &str, label: &str) -> Result<(
         id: tag.to_string(),
         label: label.to_string(),
         about: None,
+        why: None,
         group: None,
         source: tags::Source::Authored,
         tier: None,
         colour: None,
+        gone: false,
     };
-    let mut f = BTreeMap::new();
-    f.insert(
-        format!("{}{tag}", tags::CAMPAIGN_FIELD),
-        Value::Text(serde_json::to_string(&d).expect("plain data")),
-    );
+    keep_campaign_tag(
+        u,
+        BTreeMap::from([(
+            format!("{}{tag}", tags::CAMPAIGN_FIELD),
+            Value::Text(serde_json::to_string(&d).expect("plain data")),
+        )]),
+    )
+}
+
+/// Write the campaign's own tag or group declarations in its record.
+fn keep_campaign_tag(u: &mut Universe, f: BTreeMap<String, Value>) -> Result<(), Response> {
     let root = u.root.clone();
     let e = clock::timeless_set(
         &u.record,
