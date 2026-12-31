@@ -25,8 +25,15 @@ fn as_players(k: &mut Kernel, t: i64) -> J {
         panic!("no universe")
     };
     let shown = [SHIP.to_string()];
-    let (ships, ..) =
-        crate::flights::ships_at(u, &nav, key.as_deref(), None, t, Some(shown.as_slice()));
+    let (ships, ..) = crate::flights::ships_at(
+        u,
+        &nav,
+        key.as_deref(),
+        None,
+        t,
+        Some(shown.as_slice()),
+        None,
+    );
     ships[0].clone()
 }
 

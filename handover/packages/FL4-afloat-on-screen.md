@@ -24,6 +24,9 @@ ship", "general reuasble systems - even better if a few can be used in examples"
 `any_ship_tests.rs` `craft_come_down_on_the_sea_on_their_own_hulls`, `afloat_tests.rs`, `float-ride.test.ts`,
 `tests/ui/afloat.e2e.mjs`.
 
+The floating area's stored answers moved by one line of words: a launch from the sea is "well clear", where it said "clear of
+the tower". No core stored answer moved.
+
 ## Traps
 
 - The drawn ground's height at a sea can be its floor (`heightFar`): a film's camera set on it stood 4.9 km down. Afloat,

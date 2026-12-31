@@ -33,3 +33,10 @@ Looked at with the software picture only: `scripts/trailer/takeoff-film.mjs --cr
 - A postcard cannot yet start a launch or a catch: that follows "Put journeys in packs as travelogues". The launch's heading
   (`LaunchShow.heading_deg`; Flight 16 flew about 106.5°) is read but nothing sets it yet.
 - What is drawn by eye is fudge row LP5-home.
+
+Looked at in True on the graphics card (31 Dec), and mended here: a stage of many engines has its flame gathered into nine,
+picked round its rings, but engines of one ring differed in the last figure of how far out they are, so six stood on one side
+and none in the middle, and the fire came out as separate jets (`flameAt`, gate in `stage-home.test.ts`). At ignition the
+flame's box began level with the deck and fought it in stripes: it begins just under it (`gpu-launch.ts`). The ship's film
+starts once its card is closed. The ship's engines light only once it is upright; the real one lights them to turn. That is
+the descent's own physics, taken by "Land and launch any ship anywhere". `find-anywhere.e2e` carries PR 1561's mend.

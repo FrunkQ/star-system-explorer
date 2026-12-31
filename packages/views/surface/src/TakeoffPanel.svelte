@@ -5,7 +5,7 @@
 <script lang="ts">
   import { ASCENT_WORDS, say, stayed, sayNumber, type PartsPalette } from "../../../ui-contract/src/index.ts";
   import { LAUNCH_LOOKS, LAUNCH_WORDS, TAKEOFF_CAMERAS, TAKEOFF_CAMERA_WORDS, type LaunchLook } from "../../../renderer/src/index.ts";
-  import { rocketsIn, type Takeoff, type TakeoffChoice } from "./takeoff.svelte.ts";
+  import { padOf, rocketsIn, type Takeoff, type TakeoffChoice } from "./takeoff.svelte.ts";
 
   let { takeoff, packs, palette, liquid = false, onstand, onchange, onclose }: { takeoff: Takeoff; packs: readonly { id: string }[]; palette: PartsPalette | null; /** The place is open liquid: a rocket may stand in it. */ liquid?: boolean; onstand: () => void; onchange: () => void; onclose: () => void } = $props();
 
@@ -15,10 +15,8 @@
   let picked = $state("");
   const choice = $derived(shown.find((r) => r.id === picked) ?? shown.find((r) => /saturn v/i.test(r.name)) ?? shown[0] ?? null);
   let picks = $state<LaunchLook | null>(null);
-  /** A rocket with a stage that comes home stands where arms can take it, until another pad is chosen. */
-  const comesBack = $derived(!!choice?.build()?.parts.some((p) => p.comes_home));
   const looks = $derived(LAUNCH_LOOKS.filter((l) => l !== "afloat" || liquid));
-  const look = $derived<LaunchLook>(picks && looks.includes(picks) ? picks : (comesBack ? "catch" : "apollo"));
+  const look = $derived<LaunchLook>(picks && looks.includes(picks) ? picks : padOf(choice));
   let said = $state("");
   async function stand() {
     if (!choice) return;
