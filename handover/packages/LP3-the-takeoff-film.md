@@ -74,7 +74,8 @@
   kept the colour of the trees taken off it, and ended at an exact circle. Ground people keep is now a meadow, lighter than a
   wood, and the wood thins toward it by the plants' own cover, so its trees, its far carpet and its colour go together
   (`keptAt` in `ground-clipmap.ts`, `keptOpen` in `living-look.ts`). A craft's own small landing place is as it was. Seen in
-  software drawing at the Cape; Starbase on the card is still to look at.
+  software drawing at the Cape. On the card at Starbase that fringe took far too many trees off the skyline (it reached
+  540 m past a 450 m clearing), so it now ends within 200 m (`KEPT_EDGE` 0.8 to 0.3); the new fringe is still to look at there.
 
 ## Not done
 

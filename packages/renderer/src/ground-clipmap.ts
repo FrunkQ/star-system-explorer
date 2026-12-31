@@ -238,7 +238,7 @@ export interface ClipmapSetup {
 }
 
 /** The wood round ground people keep open thins over this much of the clearing's own reach, half to one and a half times it (fudge register, LP2-cleared). */
-const KEPT_EDGE = 0.8;
+const KEPT_EDGE = 0.3;
 /** Mown and driven over, a kept meadow is thinner by up to this share here and there, in patches of this many level-0 nodes (fudge register, LP2-cleared). */
 const KEPT_WORN = 0.1;
 const KEPT_PATCH = 2.5;
