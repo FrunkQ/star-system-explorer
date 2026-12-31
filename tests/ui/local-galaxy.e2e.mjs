@@ -59,7 +59,7 @@ try {
   // Traveller hexes, a parsec across, with the subsector lines.
   await ys.locator("[data-map-grid-choice]").selectOption("traveller");
   await page.waitForFunction(() => document.querySelector(".ys svg")?.getAttribute("data-map-grid") === "traveller");
-  assert.ok((await ys.locator("[data-grid] line").count()) > 20, "hexes drawn");
+  assert.ok(Number(await ys.locator("[data-grid]").getAttribute("data-grid-lines")) > 20, "hexes drawn");
   await shot("1-chart-traveller");
 
   // The galaxy's own stars within 10 pc of Anchor, from the kernel.
@@ -75,7 +75,7 @@ try {
     await page.waitForFunction((g) => document.querySelector(".ys svg")?.getAttribute("data-map-grid") === g, g);
   };
   await overlay("subsector");
-  assert.ok((await ys.locator("[data-grid] line.thick").count()) > 0, "subsector borders");
+  assert.ok(Number(await ys.locator("[data-grid]").getAttribute("data-grid-thick")) > 0, "subsector borders");
   assert.equal(await ys.locator('[data-grid-word="hex"]').count(), 0, "no numbers on plain subsector hexes");
   await overlay("compass");
   assert.equal(await ys.locator('[data-grid-word="bearing"]').count(), 8, "eight bearings round the compass");
@@ -124,20 +124,91 @@ try {
   if (TRUE) {
     await view(page, "View style", "True");
     await page.waitForFunction(() => document.querySelector(".ys svg")?.getAttribute("data-map-style") === "true");
+    // The stars are the renderer's own light, all of them, with the sky's beyond (GZ18).
+    await page.waitForFunction(() => document.querySelector(".ys figure.map")?.getAttribute("data-map-light") === "gpu", null, { timeout: 60000 });
+    const lit = page.locator(".ys [data-local-stars]");
+    assert.equal(Number(await lit.getAttribute("data-local-stars")), n + 2, "every star of the map is one of light, and so are Anchor and Outpost");
+    assert.equal(await ys.locator("[data-field-star]").count(), 0, "and none is drawn twice");
+    await page.waitForFunction(() => Number(document.querySelector(".ys [data-local-beyond]")?.getAttribute("data-local-beyond")) > 100, null, { timeout: 90000 });
     await shot("4-true");
+    // It fills the stage, and a drag turns it.
+    const [pic, whole] = [await map.boundingBox(), await ys.boundingBox()];
+    assert.ok(pic.width === whole.width && pic.height === whole.height && pic.width > 1400, "edge to edge");
+    const t0 = await map.getAttribute("data-map-turn");
+    await page.mouse.move(pic.x + 300, pic.y + 500);
+    await page.mouse.down();
+    await page.mouse.move(pic.x + 420, pic.y + 540, { steps: 4 });
+    await page.mouse.up();
+    assert.notEqual(await map.getAttribute("data-map-turn"), t0, "a drag turns the camera");
+    // A star of light is found by the hand: rest on one and it says what it is, press it and its card opens.
+    await ys.getByRole("button", { name: "Put it away" }).click();
+    const found = async () => {
+      for (let y = 120; y < pic.height - 60; y += 22)
+        for (let x = 120; x < pic.width - 420; x += 22) {
+          await page.mouse.move(pic.x + x, pic.y + y);
+          if (await ys.locator("[data-near-star]").count()) return [pic.x + x, pic.y + y];
+        }
+      return null;
+    };
+    const at = await found();
+    assert.ok(at, "a star under the hand");
+    await page.mouse.click(at[0], at[1]);
+    await ys.locator("[data-field-card]").waitFor();
+    // The wheel is a flight to the star under the hand, as the Grand Zoom's: that star keeps its place on the picture
+    // while the rest go by, each at its own distance, and going back leads home.
+    const ring = async (name) => {
+      const b = await ys.locator("svg a.sys", { hasText: name }).locator("circle.ours").first().boundingBox();
+      return [b.x + b.width / 2, b.y + b.height / 2];
+    };
+    const zoom = async () => Number(await map.getAttribute("data-zoom"));
+    const settled = async () => {
+      for (let was = NaN, i = 0; i < 40; i++) {
+        const now = await zoom();
+        if (now === was) return now;
+        was = now;
+        await page.waitForTimeout(200);
+      }
+      return zoom();
+    };
+    const [a0, o0, z0] = [await ring("Anchor"), await ring("Outpost"), await settled()];
+    await page.mouse.move(a0[0], a0[1]);
+    for (let i = 0; i < 5; i++) await page.mouse.wheel(0, -120);
+    const z1 = await settled();
+    const [a1, o1] = [await ring("Anchor"), await ring("Outpost")];
+    assert.ok(z1 > z0 * 1.3, `the wheel comes closer: ${z0} to ${z1}`);
+    assert.ok(Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) < 1.5, `the star flown to keeps its place: ${a0} to ${a1}`);
+    assert.ok(Math.hypot(o1[0] - a1[0], o1[1] - a1[1]) > Math.hypot(o0[0] - a0[0], o0[1] - a0[1]) * 1.2, "and its neighbour draws away");
+    for (let i = 0; i < 5; i++) await page.mouse.wheel(0, 120);
+    assert.ok((await settled()) < z1 / 1.3, "and back");
+    // Placing works by the same camera: the ghost says how far from the nearest system the press would land.
+    await ys.locator("[data-place-system]").click();
+    await page.mouse.move(pic.x + 500, pic.y + 520);
+    assert.match(await ys.locator("[data-place-readout]").textContent(), /from (Anchor|Outpost), bearing/);
+    await page.keyboard.press("Escape");
     await view(page, "HUD", "Names and lines");
     await overlay("compass-scaled");
     assert.ok((await ys.locator('[data-grid-word="ring"]').count()) >= 3, "the compass in True");
     assert.equal(await map.locator("[data-grid]").getAttribute("data-grid-fade"), "soft", "True fades its overlay like a HUD");
     await shot("4b-true-compass");
     await overlay("traveller");
+    // Pushed on past the farthest out, it is the galaxy.
+    await page.mouse.move(pic.x + 500, pic.y + 520);
+    for (let i = 0; i < 40 && /~systems/.test(page.url()); i++) (await page.mouse.wheel(0, 240), await page.waitForTimeout(i < 24 ? 50 : 600));
+    assert.match(page.url(), /#chart\/galaxy$/, "out to the galaxy");
+    await page.evaluate(() => (location.hash = "#chart/galaxy~systems"));
+    await map.waitFor();
   }
   await view(page, "View style", "Wireframe");
   await page.waitForFunction(() => document.querySelector(".ys svg")?.getAttribute("data-map-style") === "wireframe");
   await shot("5-wireframe");
   // Vector: the overlay glows like a beam and fades as a HUD does.
-  const wfb = page.getByRole("group", { name: "View style" }).first().locator("button").nth(3);
-  for (let i = 0; i < 4 && !/Vector/.test(await wfb.innerText()); i++) await wfb.click();
+  const wfb = page.locator("[data-chip-tray]").getByRole("group", { name: "View style", exact: true }).locator("button").nth(3);
+  for (let i = 0; i < 5; i++) {
+    if (!(await wfb.isVisible())) await page.locator('[data-frame-chip="View style"]').click();
+    if (/Vector/.test(await wfb.innerText())) break;
+    await wfb.click();
+  }
+  if (await wfb.isVisible()) await page.keyboard.press("Escape");
   await page.waitForFunction(() => document.querySelector(".ys [data-grid]")?.classList.contains("vector-glow"), null, { timeout: 10000 });
   assert.equal(await map.locator("[data-grid]").getAttribute("data-grid-fade"), "soft");
   await shot("5b-vector");

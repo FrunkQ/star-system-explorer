@@ -6,7 +6,7 @@
 // tests/ui/blends.e2e.mjs). The flat chart has no sensor. On a phone at most two bands are laid. Choosing writes nothing.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { cameraBox, go } from "./nav.mjs";
+import { cameraBox, go, view } from "./nav.mjs";
 import { chromium, devices, cli, collectErrors, serve, shooter } from "./harness.mjs";
 import { trueOnly } from "./true.mjs";
 
@@ -27,7 +27,7 @@ try {
   await gm.goto(root + "#chart");
   await ready(gm);
   const hash0 = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
-  const vc = gm.locator(".viewbar [data-view-controls]");
+  const vc = gm.locator("[data-frame-chips]");
   // The Lens is in the camera bar's sensor panel (CB1).
   const box = gm.locator("[data-sensor-box]");
   const openFold = () => cameraBox(gm, "sensor");
@@ -39,7 +39,7 @@ try {
   assert.equal(await band.count(), 0, "the chart has no Lens");
 
   // True: Composite is the Lens's last entry; one press shows the Observatory mix and its tick list.
-  await vc.getByRole("group", { name: "View style" }).getByRole("button", { name: "True" }).click();
+  await view(gm, "View style", "True");
   await openFold();
   assert.equal(await band.getByRole("button", { name: "Composite" }).count(), 1, "Composite is the Lens's last entry");
   await band.getByRole("button", { name: "Composite" }).click();
@@ -47,8 +47,8 @@ try {
   assert.equal(await vc.getAttribute("data-band"), "composite");
   assert.equal(await gm.locator("[data-composite-stack]").getAttribute("data-layers"), "visible xray infrared radio", "Visible at the bottom, then the mix");
   assert.equal(await gm.locator("[data-composite-stack] .layer").count(), 4);
-  assert.match(await vc.locator("[data-composite-legend]").innerText(), /^Composite: X-ray violet · Visible actual · Infrared red · Radio orange/);
-  assert.equal(await vc.locator("[data-composite-legend]").getAttribute("data-mapped"), "yes");
+  assert.match(await gm.locator("[data-words-line] [data-composite-legend]").innerText(), /^Composite: X-ray violet · Visible actual · Infrared red · Radio orange/);
+  assert.equal(await gm.locator("[data-words-line] [data-composite-legend]").getAttribute("data-mapped"), "yes");
   await shot(gm, "composite-1-system-true-observatory");
 
   // A blend sets the layers.
@@ -86,7 +86,7 @@ try {
     // page is, so the next red tells whether the press was lost or the lens was put back after it.
     const said = await gm.evaluate(() => ({
       hash: location.hash,
-      band: document.querySelector(".viewbar [data-view-controls]")?.getAttribute("data-band"),
+      band: document.querySelector("[data-frame-chips]")?.getAttribute("data-band"),
       pressed: [...document.querySelectorAll("[data-sensor-box] [role=group][aria-label=Lens] [aria-pressed=true]")].map((b) => b.textContent?.trim()),
       kept: Object.fromEntries(Object.keys(localStorage).filter((k) => /lens|view/.test(k)).map((k) => [k, localStorage.getItem(k)?.slice(0, 160)])),
       galaxy: !!document.querySelector("[data-galaxy-3d]"),
@@ -100,8 +100,8 @@ try {
   collectErrors(p, errors);
   await p.goto(root + "#chart");
   await ready(p);
-  const pvc = p.locator(".viewbar [data-view-controls]");
-  await pvc.getByRole("group", { name: "View style" }).getByRole("button", { name: "True" }).click();
+  const pvc = p.locator("[data-frame-chips]");
+  await view(p, "View style", "True");
   const pbox = await cameraBox(p, "sensor");
   await pbox.getByRole("group", { name: "Lens", exact: true }).getByRole("button", { name: "Composite" }).click();
   await p.waitForSelector("[data-composite-stack]");
