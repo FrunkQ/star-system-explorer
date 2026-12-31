@@ -287,3 +287,90 @@ fn an_answer_that_lacked_a_file_is_not_kept() {
         assert!(holds::<Waiting>(&3));
     });
 }
+
+/// A result that keeps working of its own, as an atlas does.
+#[derive(Debug, Serialize)]
+struct Ground(u32, #[serde(skip)] Mutex<Vec<u8>>);
+impl Weigh for Ground {
+    const WORKING: bool = true;
+    fn bytes(&self) -> usize {
+        1000
+    }
+    fn fingerprint(&self) -> Key {
+        by_serde(self).1
+    }
+    fn let_go(&self) {
+        self.1.lock().unwrap().clear();
+    }
+}
+struct Worked;
+impl Stage for Worked {
+    const ID: &'static str = "test.worked";
+    const VERSION: u32 = 1;
+    type Ask<'a> = u32;
+    type Out = Ground;
+    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out = |n| Ground(*n, Mutex::default());
+}
+
+#[test]
+fn only_the_last_results_read_hold_on_to_their_own_working() {
+    let store = Store::new(Mode::On, 1 << 20);
+    let read = |n: u32| {
+        with(&store, ctx(), || {
+            let g = get::<Worked>(&n);
+            g.1.lock().unwrap().resize(100, 1);
+            g
+        })
+    };
+    let worlds: Vec<_> = (0..10).map(read).collect();
+    let warm = |v: &[Arc<Ground>]| -> Vec<u32> {
+        v.iter()
+            .filter(|g| !g.1.lock().unwrap().is_empty())
+            .map(|g| g.0)
+            .collect()
+    };
+    assert_eq!(warm(&worlds), [7, 8, 9]);
+    // Read again, a world is among the last; the results themselves all stay.
+    read(7);
+    read(2);
+    assert_eq!(warm(&worlds), [2, 7, 9]);
+    assert_eq!(store.counts()["test.worked"].misses, 10);
+}
+
+/// An answer its asker keeps, made from one it does not.
+struct Handed;
+impl Stage for Handed {
+    const ID: &'static str = "test.handed";
+    const VERSION: u32 = 1;
+    const HANDED_OVER: bool = true;
+    type Ask<'a> = u32;
+    type Out = Ground;
+    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out = |n| Ground(*n, Mutex::default());
+}
+
+#[test]
+fn answers_handed_over_go_before_the_working_they_came_from() {
+    let store = Store::new(Mode::On, 10_000);
+    with(&store, ctx(), || {
+        for n in 0..4 {
+            get::<Worked>(&n);
+        }
+        for n in 0..50 {
+            get::<Handed>(&n);
+        }
+        for n in 0..4 {
+            get::<Worked>(&n);
+        }
+    });
+    let c = store.counts();
+    assert_eq!((c["test.worked"].misses, c["test.worked"].dropped), (4, 0));
+    assert_eq!(c["test.handed"].held, 6);
+    // Where they are few, the least recently used goes, whichever it is.
+    with(&store, ctx(), || {
+        for n in 4..12 {
+            get::<Worked>(&n);
+        }
+    });
+    assert!(store.counts()["test.handed"].held <= 5);
+    assert_eq!(store.held(), 10_000);
+}

@@ -72,6 +72,11 @@ pub trait Stage: 'static {
     /// may borrow (`(&'a SurfaceSettings, &'a Body)`), so building one for an
     /// ask copies nothing.
     type Ask<'a>: Serialize;
+    /// Whether the asker takes the whole answer away and keeps it itself (a
+    /// ground tile, which the page keeps as long as it draws it). Such
+    /// answers may fill half the store and no more: past that they go before
+    /// the working they were made from, which costs far more to do again.
+    const HANDED_OVER: bool = false;
     /// The result.
     type Out: Weigh + Send + Sync + 'static;
     /// The work. A function pointer, not a closure: it captures nothing.
@@ -87,7 +92,19 @@ pub trait Weigh {
     /// A hash of everything the result says: two results with the same
     /// fingerprint are the same answer.
     fn fingerprint(&self) -> Key;
+    /// Whether the result keeps working of its own, filled as it is read
+    /// after it was kept and so in no figure [`Weigh::bytes`] could give (an
+    /// atlas's tile grounds and craters). Only the last [`WARM`] results
+    /// read hold on to theirs between calls (MEM1, 31 Dec 2026: every world
+    /// of a system held some 15 MB of it, twice the store's whole budget).
+    const WORKING: bool = false;
+    /// Let that working go. No answer changes; the next read does it again.
+    fn let_go(&self) {}
 }
+
+/// How many results keep their own working between calls ([`Weigh::WORKING`]):
+/// the world being read, and the last few it is read beside.
+pub const WARM: usize = 3;
 
 /// Size and fingerprint of a serialisable result: its streamed bytes and
 /// their hash. A refusal by the type's own `Serialize` is fingerprinted as
@@ -117,6 +134,12 @@ macro_rules! weigh_by_serde {
 }
 
 impl<T: Weigh, E: Serialize> Weigh for Result<T, E> {
+    const WORKING: bool = T::WORKING;
+    fn let_go(&self) {
+        if let Ok(t) = self {
+            t.let_go();
+        }
+    }
     fn bytes(&self) -> usize {
         match self {
             Ok(t) => t.bytes(),
@@ -140,6 +163,12 @@ impl<T: Weigh, E: Serialize> Weigh for Result<T, E> {
 }
 
 impl<T: Weigh> Weigh for Option<T> {
+    const WORKING: bool = T::WORKING;
+    fn let_go(&self) {
+        if let Some(t) = self {
+            t.let_go();
+        }
+    }
     fn bytes(&self) -> usize {
         self.as_ref().map_or(0, Weigh::bytes)
     }
@@ -153,6 +182,10 @@ impl<T: Weigh> Weigh for Option<T> {
 }
 
 impl<T: Weigh> Weigh for Arc<T> {
+    const WORKING: bool = T::WORKING;
+    fn let_go(&self) {
+        (**self).let_go();
+    }
     fn bytes(&self) -> usize {
         (**self).bytes()
     }
@@ -216,7 +249,12 @@ struct Entry {
     stage: &'static str,
     /// The call it was last checked in ([`Mode::Check`]).
     checked: u64,
+    /// [`Stage::HANDED_OVER`].
+    handed: bool,
 }
+
+/// Lets a kept result's own working go.
+type LetGo = fn(&(dyn Any + Send + Sync));
 
 struct Inner {
     mode: Mode,
@@ -228,6 +266,11 @@ struct Inner {
     call: u64,
     entries: BTreeMap<Key, Entry>,
     by_use: BTreeMap<u64, Key>,
+    /// The handed-over results by use, and their bytes.
+    handed: BTreeMap<u64, Key>,
+    handed_bytes: usize,
+    /// Results with working of their own that have it now, last read last.
+    warm: Vec<(Key, LetGo)>,
     counts: BTreeMap<&'static str, StageCounts>,
 }
 
@@ -237,15 +280,62 @@ impl Inner {
         let tick = self.tick;
         if let Some(e) = self.entries.get_mut(k) {
             self.by_use.remove(&e.used);
+            if e.handed {
+                self.handed.remove(&e.used);
+                self.handed.insert(tick, *k);
+            }
             e.used = tick;
             self.by_use.insert(tick, *k);
         }
+    }
+
+    fn warmed(&mut self, k: &Key, f: LetGo) {
+        self.warm.retain(|(x, _)| x != k);
+        self.warm.push((*k, f));
+    }
+
+    /// Every result but the last `keep` read lets its own working go.
+    fn cool(&mut self, keep: usize) {
+        let past = self.warm.len().saturating_sub(keep);
+        for (k, f) in self.warm.drain(..past) {
+            if let Some(e) = self.entries.get(&k) {
+                f(&*e.value);
+            }
+        }
+    }
+
+    /// The next to go: the least recently used, of the handed-over results
+    /// alone while they hold more than half the budget.
+    fn next_to_go(&self) -> Option<Key> {
+        let of = if self.handed_bytes > self.budget / 2 {
+            &self.handed
+        } else {
+            &self.by_use
+        };
+        of.first_key_value().map(|(_, k)| *k)
+    }
+
+    fn placed(&mut self, k: Key, e: Entry) {
+        self.by_use.insert(e.used, k);
+        self.held += e.bytes;
+        if e.handed {
+            self.handed.insert(e.used, k);
+            self.handed_bytes += e.bytes;
+        }
+        let c = self.counts.entry(e.stage).or_default();
+        c.held += 1;
+        c.bytes += e.bytes as u64;
+        self.entries.insert(k, e);
     }
 
     fn remove(&mut self, k: &Key) -> Option<Entry> {
         let e = self.entries.remove(k)?;
         self.by_use.remove(&e.used);
         self.held -= e.bytes;
+        if e.handed {
+            self.handed.remove(&e.used);
+            self.handed_bytes -= e.bytes;
+        }
         let c = self.counts.entry(e.stage).or_default();
         c.held -= 1;
         c.bytes -= e.bytes as u64;
@@ -258,6 +348,7 @@ impl Inner {
         value: Arc<dyn Any + Send + Sync>,
         bytes: usize,
         stage: &'static str,
+        handed: bool,
     ) {
         if let Some(old) = self.remove(&k) {
             // Two asks of one key worked out at once (a stage asking for
@@ -273,7 +364,7 @@ impl Inner {
             return;
         }
         while self.held + bytes > self.budget {
-            let Some((_, oldest)) = self.by_use.first_key_value().map(|(t, k)| (*t, *k)) else {
+            let Some(oldest) = self.next_to_go() else {
                 break;
             };
             if let Some(e) = self.remove(&oldest) {
@@ -281,37 +372,21 @@ impl Inner {
             }
         }
         self.tick += 1;
-        self.by_use.insert(self.tick, k);
-        self.held += bytes;
-        let c = self.counts.entry(stage).or_default();
-        c.held += 1;
-        c.bytes += bytes as u64;
-        self.entries.insert(
-            k,
-            Entry {
-                value,
-                bytes,
-                used: self.tick,
-                stage,
-                checked: self.call,
-            },
-        );
+        let e = Entry {
+            value,
+            bytes,
+            used: self.tick,
+            stage,
+            checked: self.call,
+            handed,
+        };
+        self.placed(k, e);
     }
 
     fn reinsert(&mut self, k: Key, e: Entry) {
         self.tick += 1;
-        self.by_use.insert(self.tick, k);
-        self.held += e.bytes;
-        let c = self.counts.entry(e.stage).or_default();
-        c.held += 1;
-        c.bytes += e.bytes as u64;
-        self.entries.insert(
-            k,
-            Entry {
-                used: self.tick,
-                ..e
-            },
-        );
+        let used = self.tick;
+        self.placed(k, Entry { used, ..e });
     }
 }
 
@@ -349,6 +424,9 @@ impl Store {
             call: 0,
             entries: BTreeMap::new(),
             by_use: BTreeMap::new(),
+            handed: BTreeMap::new(),
+            handed_bytes: 0,
+            warm: Vec::new(),
             counts: BTreeMap::new(),
         })))
     }
@@ -381,7 +459,7 @@ impl Store {
         let mut i = self.lock();
         i.budget = bytes;
         while i.held > i.budget {
-            let Some(oldest) = i.by_use.first_key_value().map(|(_, k)| *k) else {
+            let Some(oldest) = i.next_to_go() else {
                 break;
             };
             if let Some(e) = i.remove(&oldest) {
@@ -444,7 +522,9 @@ pub fn with<R>(store: &Store, ctx: Context, f: impl FnOnce() -> R) -> R {
     }
     store.lock().call += 1;
     let _r = Restore(NOW.with(|n| n.replace(Some((store.clone(), ctx)))));
-    f()
+    let out = f();
+    store.lock().cool(WARM);
+    out
 }
 
 /// Run `f` with no store in force: every stage inside is worked out fresh.
@@ -558,6 +638,12 @@ pub fn get_keyed<S: Stage>(ask: &S::Ask<'_>) -> Keyed<S::Out> {
     fetch::<S>(ask)
 }
 
+fn let_go_of<T: Weigh + 'static>(v: &(dyn Any + Send + Sync)) {
+    if let Some(t) = v.downcast_ref::<T>() {
+        t.let_go();
+    }
+}
+
 fn fetch<S: Stage>(ask: &S::Ask<'_>) -> Keyed<S::Out> {
     let fresh = |key| Keyed {
         key,
@@ -582,6 +668,9 @@ fn fetch<S: Stage>(ask: &S::Ask<'_>) -> Keyed<S::Out> {
         });
         if found.is_some() {
             i.touch(&k);
+            if S::Out::WORKING {
+                i.warmed(&k, let_go_of::<S::Out>);
+            }
             i.counts.entry(S::ID).or_default().hits += 1;
         }
         found
@@ -623,7 +712,11 @@ fn fetch<S: Stage>(ask: &S::Ask<'_>) -> Keyed<S::Out> {
             value: out,
         };
     }
-    i.insert(k, out.clone() as Arc<dyn Any + Send + Sync>, bytes, S::ID);
+    let kept = out.clone() as Arc<dyn Any + Send + Sync>;
+    i.insert(k, kept, bytes, S::ID, S::HANDED_OVER);
+    if S::Out::WORKING {
+        i.warmed(&k, let_go_of::<S::Out>);
+    }
     Keyed {
         key: Some(k),
         value: out,

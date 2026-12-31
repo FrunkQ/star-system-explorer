@@ -1696,9 +1696,28 @@ impl Atlas {
                 h.text(&format!("{v:?}"));
                 bytes += v.bytes();
             }
-            bytes += p.heights.len() * 17 + p.flow.as_ref().map_or(0, |f| f.len() * 11);
+            // Height, age and two flags a cell, its direction and neighbours
+            // on the grid (MEM1: these last were left out), and what the wear
+            // left: its flow, net and lakes.
+            bytes += p.heights.len() * (18 + size_of::<[f64; 3]>() + size_of::<[usize; 4]>())
+                + p.flow.as_ref().map_or(0, |f| size_of_val(&f[..]))
+                + p.net.as_ref().map_or(0, |_| p.heights.len() * 18)
+                + p.lakes.as_ref().map_or(0, |l| l.own.len() * 26);
         }
         (bytes, h.finish())
+    }
+
+    /// Let go of what tile builds have left here for the next ones: the
+    /// tiles' grounds, craters and stamps. Each is a pure function of the
+    /// atlas, so a later tile works its own out again to the same bits.
+    pub fn let_working_go(&self) {
+        fn empty<T: Default>(m: &std::sync::Mutex<T>) {
+            *m.lock().unwrap_or_else(|e| e.into_inner()) = T::default();
+        }
+        empty(&self.stamp_cache);
+        empty(&self.feature_cache);
+        empty(&self.cell_cache);
+        empty(&self.ground_cache);
     }
 
     pub fn layers(&self) -> Option<&crate::cover::Layers> {

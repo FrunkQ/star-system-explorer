@@ -11,8 +11,8 @@
 //
 // The first two worlds' reads are timed (BuildTimes): on a device where level 1 of the side in view takes too long,
 // live views stop at level 1, or keep level 0, and the performance readout says which and why (Quality, Auto).
-import { backgroundHeld, BuildTimes, countPictures, inSlices, sayNumber, SLICE_MS, WarmCache, type SurfaceTile, type WarmHost } from "../../../ui-contract/src/index.ts";
-import { composePatchSteps, type PatchPicture, tilesFacing, type TileKey } from "../../../renderer/src/texture-ladder.ts";
+import { backgroundHeld, BuildTimes, countPictures, inSlices, overPictureBudget, pictureBudget, pictureRoom, picturesKept, sayNumber, SLICE_MS, WarmCache, type SurfaceTile, type WarmHost } from "../../../ui-contract/src/index.ts";
+import { type AnyTile, composePatchSteps, laidBytes, type LaidTile, type PatchPicture, tilesFacing, type TileKey } from "../../../renderer/src/texture-ladder.ts";
 import { AHEAD_HALF_TILES, aheadPlan, aheadShare, aimAhead, levelSpacing, wantedAt, speedCap, stackPlan, stackSignature, STACK_HALF_TILES, STACK_LEVELS, STACK_N, STACK_TILES, type GroundStack, type StackLevel, type StackView } from "../../../renderer/src/ground-stack.ts";
 import { normal16Steps } from "../../../renderer/src/texture-ladder-gpu.ts";
 import { stainTilesSteps, type StainHue } from "../../../renderer/src/stain-look.ts";
@@ -30,15 +30,24 @@ export const WARM_LEVEL = 1;
 /** The page counts as idle this long after the last press, key or wheel. */
 export const IDLE_MS = 4000;
 /**
- * What finer tiles the page may keep, bytes (the tiles as held: about 3 MB each at 256 samples). Enough for the
- * worlds on screen at level 2 on their seen side and a few more at level 1; worlds warmed ahead go first.
+ * What finer tiles the page may keep, bytes, as laid on their worlds' pictures (half a MB each at 256 samples; the
+ * kernel's own tile, six times that, goes once it is laid). Enough for the worlds on screen at level 2 on their seen
+ * side and a few more at level 1; worlds warmed ahead go first. Within the page's one picture budget as well.
  */
-export const FINER_BUDGET_BYTES = 400e6;
+export const FINER_BUDGET_BYTES = 160e6;
+/** What one tile holds once laid, bytes. */
+const LAID_TILE_BYTES = 256 * 256 * 8;
+/**
+ * MEM1: a world is warmed only while its whole level 1 still leaves this share of the budgets free, so what is warmed
+ * is not what must go next. Without it the worlds of a system were warmed, given up all at once over the budget, and
+ * warmed again for as long as the page was open.
+ */
+export const WARM_FREE = 0.25;
 /** About what one tile holds, bytes, for the budget. */
 export const tileBytes = (samples: number) => samples * samples * 48;
 
 /** Keyed `${system}|${body}`: every finer tile read so far (level 0 stays with each screen's own read). */
-const kept = new Map<string, Map<string, SurfaceTile>>();
+const kept = new Map<string, Map<string, AnyTile>>();
 /** The kernel's picture key each world's finer tiles were read under (KR2c). */
 const pictures = new Map<string, string | undefined>();
 /** Tiles the kernel refused (no surface there): not asked again this session. */
@@ -61,7 +70,7 @@ export function dropFiner(key: string): void {
 }
 
 /** The finer tiles read so far for a world, in a stable order. */
-export function finerTiles(key: string): SurfaceTile[] {
+export function finerTiles(key: string): AnyTile[] {
   const m = kept.get(key);
   return m ? [...m.values()] : [];
 }
@@ -151,6 +160,7 @@ export function measuredGround(): number | null {
 
 // ------------------------------------------------------------------ the one reader
 
+export type Got = (tiles: AnyTile[]) => void | readonly LaidTile[] | Promise<void | readonly LaidTile[]>;
 interface Job {
   session: FinerReader;
   system: string;
@@ -161,8 +171,8 @@ interface Job {
   toward: readonly number[];
   /** Disc size on screen (px); 0 for a world warmed ahead. */
   px: number;
-  /** Lays them on the world's picture; the next are read once it has. */
-  got: (tiles: SurfaceTile[]) => void | Promise<void>;
+  /** Lays them on the world's picture and gives back what the picture now holds of them; the next are read once it has. */
+  got: Got;
   /** When its first level-1 tile was asked for, for the timing. */
   started?: number;
 }
@@ -189,7 +199,7 @@ export const groundDepthNow = () => depth;
  * Ask for a world's finer ground: on screen (`px` its disc) to `level`, or warmed ahead (`px` 0) to WARM_LEVEL when
  * idle. A newer ask for the same world replaces the older; the reader starts if it is not running.
  */
-export function wantFiner(session: FinerReader, system: string, body: string, level: number, toward: readonly number[], px: number, got: (tiles: SurfaceTile[]) => void | Promise<void>): void {
+export function wantFiner(session: FinerReader, system: string, body: string, level: number, toward: readonly number[], px: number, got: Got): void {
   keepSystem(system);
   const key = `${system}|${body}`;
   const was = jobs.get(key);
@@ -229,6 +239,12 @@ export function nextTiles(key: string, level: number, toward: readonly number[],
     if (todo.length) return (todo = todo.slice(0, max));
   }
   return [];
+}
+
+/** Whether one more world may be warmed to WARM_LEVEL (`WARM_FREE`). */
+function roomToWarm(): boolean {
+  const world = 24 * LAID_TILE_BYTES;
+  return cache.bytes + world <= (1 - WARM_FREE) * FINER_BUDGET_BYTES && pictureRoom(world + WARM_FREE * pictureBudget());
 }
 
 const idle = (now: number) => now - lastInput >= IDLE_MS;
@@ -277,6 +293,10 @@ async function pump(): Promise<void> {
       return;
     }
     const key = `${j.system}|${j.body}`;
+    if (j.px === 0 && !kept.has(key) && !roomToWarm()) {
+      jobs.delete(key);
+      continue;
+    }
     // KR2c: the finer tiles kept are the world's as the kernel's picture key names it; an edit to the world gives a
     // new key, and its old tiles go (read again for the world as it is now). An edit elsewhere keeps them.
     const pk = await j.session.pictureKey?.(j.system, j.body);
@@ -304,9 +324,9 @@ async function pump(): Promise<void> {
     const tiles = await grounded(j.session, j.system, j.body, r.tiles);
     for (const t of tiles) m.set(tileKey(t.key), t);
     for (const k of todo) if (!m.has(tileKey(k))) refused.add(`${key}|${tileKey(k)}`);
-    const bytes = [...m.values()].reduce((a, t) => a + tileBytes(t.samples), 0);
+    const held = () => [...m.values()].reduce((a, t) => a + ("samples" in t ? tileBytes(t.samples) : laidBytes([t])), 0);
     const live = jobs.get(key) ?? j;
-    cache.keep({ key, bytes, warm: live.px === 0, level: null });
+    cache.keep({ key, bytes: held(), warm: live.px === 0, level: null });
     // The side in view at level 1 done: time it (the first two worlds set the depth on Auto).
     if (live.started !== undefined && todo[0]!.level === 1 && !nextTiles(key, 1, live.toward, false).length) {
       if (timed < 2) {
@@ -315,11 +335,17 @@ async function pump(): Promise<void> {
       }
       live.started = undefined;
     }
-    if (tiles.length) await live.got(finerTiles(key));
+    if (tiles.length) {
+      const laid = await live.got(finerTiles(key));
+      // MEM1: the picture holds them now as it draws them; the kernel's tiles go.
+      if (Array.isArray(laid) && kept.get(key) === m) for (const t of laid as readonly LaidTile[]) if (m.has(tileKey(t.key))) m.set(tileKey(t.key), t);
+      if (kept.get(key) === m) cache.keep({ key, bytes: held(), warm: live.px === 0, level: null });
+    }
     // Past the budget: worlds warmed ahead go first, then the least recently seen.
-    if (cache.bytes > FINER_BUDGET_BYTES)
-      for (const gone of cache.shed(cache.bytes - FINER_BUDGET_BYTES, 0)) {
-        if (gone === key) cache.keep({ key, bytes, warm: live.px === 0, level: null });
+    const past = Math.max(cache.bytes - FINER_BUDGET_BYTES, overPictureBudget() ? picturesKept().total - pictureBudget() : 0);
+    if (past > 0)
+      for (const gone of cache.shed(past, 0)) {
+        if (gone === key) cache.keep({ key, bytes: held(), warm: live.px === 0, level: null });
         else drop(gone);
       }
   }

@@ -30,6 +30,10 @@ fn measured_of(
 }
 
 impl Weigh for Atlas {
+    const WORKING: bool = true;
+    fn let_go(&self) {
+        self.let_working_go();
+    }
     fn bytes(&self) -> usize {
         self.weigh().0
     }
@@ -63,6 +67,10 @@ impl Survey {
 }
 
 impl Weigh for Survey {
+    const WORKING: bool = true;
+    fn let_go(&self) {
+        self.atlas.let_working_go();
+    }
     fn bytes(&self) -> usize {
         self.weigh_all().0
     }
@@ -538,6 +546,8 @@ pub struct AtlasTile;
 impl Stage for AtlasTile {
     const ID: &'static str = "surface.tile";
     const VERSION: u32 = 1;
+    // The page keeps every tile it draws.
+    const HANDED_OVER: bool = true;
     type Ask<'a> = TileAsk<'a>;
     type Out = Result<Tile, Refusal>;
     const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out =
