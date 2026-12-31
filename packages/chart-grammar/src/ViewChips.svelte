@@ -11,7 +11,7 @@
   import CameraBar from "./CameraBar.svelte";
   import HudFields from "./HudFields.svelte";
   import { onPhone } from "./phone.svelte.ts";
-  import { hudBoxOffered, hudChipWord, hudList, viewOptions, type CameraMetered, type Level, type ViewChoice, type ViewControlsSpec } from "../../ui-contract/src/index.ts";
+  import { COMPOSITE, lensBand, hudBoxOffered, hudChipWord, hudList, viewOptions, type CameraMetered, type Level, type ViewChoice, type ViewControlsSpec } from "../../ui-contract/src/index.ts";
 
   let {
     spec,
@@ -89,7 +89,7 @@
   });
 </script>
 
-<div class="chips" class:with-camera={camera} bind:this={root} data-frame-chips data-style={o.shown.style} data-seen={o.shown.seen} data-band={o.composite ? "composite" : o.shown.band}>
+<div class="chips" class:with-camera={camera} bind:this={root} data-frame-chips data-style={o.shown.style} data-wire={o.shown.wire} data-seen={o.shown.seen} data-scale={o.shown.scale} data-hud={o.shown.hud ? "on" : "off"} data-show-sky={o.shown.sky ? "on" : "off"} data-band={o.composite ? COMPOSITE : o.shown.band} data-view-lens={o.lens.id} data-lens-band={lensBand(o.lens)} data-lens-step={o.step ?? ""} data-exposure={o.shown.exposure} data-ev={o.shown.ev} data-camera={o.shown.camera.mode} data-relief={o.shown.relief} data-layers={o.layers.map((l) => l.band).join(" ")}>
   {#if onPhone()}
     {#if chips.length}<button type="button" class="chip" aria-expanded={!folded} data-chips-fold onclick={() => ((folded = !folded), (open = null))}><span class="k">View</span> {chips[0]!.value}</button>{/if}
     {#if !folded}
