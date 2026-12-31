@@ -41,6 +41,8 @@ pub(crate) struct Ask {
     /// `place`: the ground pressed on, its height above the datum and
     /// whether it is under the sea.
     pub ground: Option<sse_weather::place::Ground>,
+    /// `place`: that sea is frozen over there, so it has no waves to tell.
+    pub frozen_sea: bool,
     pub atlas: std::sync::Arc<sse_sift::Atlas>,
     /// `place`: radiation on the world's open ground, Sv/s, where known.
     pub dose_sv_s: Option<f64>,
@@ -316,7 +318,7 @@ pub(crate) fn weather(a: Ask) -> Out {
                 out["now"]["falls"] = to_json(&f);
             }
             // Dry land has no sea state; ground nobody named might be either.
-            if a.ground.is_none_or(|g| g.sea) {
+            if a.ground.is_none_or(|g| g.sea) && !a.frozen_sea {
                 if let Some(sea) = sea_here(&r) {
                     out["sea"] = sea;
                 }

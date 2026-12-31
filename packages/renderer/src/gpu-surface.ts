@@ -486,7 +486,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const uIrrTop = uniform(1); // the sky-light table's top height, m
   const uSkyLean = uniform(new Vector3(0, 0, 0)); // how far the sky's light leans toward the sun, per colour (skyLean)
   const uSunFlat = uniform(new Vector2(1, 0)); // the sun's heading along the ground
-  const uReach = uniform(20e3); // the view tables' slices reach this far, m
+  const uLook = uniform(new Vector4(0, 0, 0.5, 0)); // the view tables' eye height and first step's height, m, one over their steps' power, and their horizon (ViewTables.look)
   const uRate = uniform(0); // the slices are kept over this extinction, per m (ViewTables.rate)
   const uSkyK = uniform(0); // and the sky over this
   const uSkyLevel = uniform(SKY_LEVEL); // the lowest row of the sky table that is all sky, for an eye at this height
@@ -512,7 +512,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
    */
   const viewAt = (d: Node<"vec3">, lobe: Node<"float"> = float(1)) => {
     const nu = dot(d, uSun);
-    const x = clamp(sign(d.z).mul(sqrt(abs(d.z))), -1, 1);
+    const off = d.z.sub(uLook.w);
+    const x = sign(off).mul(sqrt(min(abs(off).div(select(off.greaterThan(0), float(1).sub(uLook.w), float(1).add(uLook.w))), 1)));
     const v = x.add(1).mul(0.5).mul((VT_EL - 1) / VT_EL).add(0.5 / VT_EL);
     const dh = vec2(d.x, d.y);
     const sh = vec2(uSun.x, uSun.y);
@@ -553,7 +554,16 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const airTo = (d: Node<"vec3">, dist: Node<"float">): { light: Node<"vec3">; trans: Node<"vec3"> } => {
     // The grains' narrow forward lobe only as far as the eye sees the star (GpuDraw.sun_seen).
     const { ray, ph, read } = viewAt(d, uSunSeen);
-    const sc = sqrt(min(dist.div(uReach), 1)).mul(VT_SL);
+    // Where the look's steps start and how far they go (ground-air.ts `lookSpan`), over 10 km to keep a float's digits.
+    const [r, z0, z1] = [uR.div(1e4), uLook.x.div(1e4), uLook.y.div(1e4)];
+    const down = min(d.z, 0).mul(r.add(z0));
+    const in2 = max(down.mul(down).sub(z0.sub(z1).mul(r.mul(2).add(z0).add(z1))), 0).toVar();
+    const half = sqrt(in2).toVar();
+    const q = in2.sub(z1.add(1).mul(r.mul(2).add(z1).sub(1)));
+    const soft = r.mul(0.8);
+    const from = max(down.negate().sub(half), 0);
+    const span = max(half.sub(q.div(sqrt(length(vec2(q, soft))))), 2);
+    const sc = pow(clamp(dist.div(1e4).sub(from).div(span), 0, 1), uLook.z).mul(VT_SL).toVar();
     // (sc − fract(sc), not floor(): the sea mesh has an attribute named "floor", which hides the function in GLSL.)
     const k0 = min(sc.sub(fract(sc)), float(VT_SL - 1));
     const f = sc.sub(k0);
@@ -1131,6 +1141,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         return vec4(weather.through(lit, normalize(p), length(p)).mul(uExp), 1);
       })(),
     glow: (radiance) => vec4(shines(radiance), 1),
+    seen: () => weather.straight(normalize(positionWorld), length(positionWorld)),
     // A lamp's own face hides what is behind it, so what the weather between sends back shows over it.
     // In a function of its own, or what the weather keeps for both sides of its choice is written into each (gpu-weather.ts `through`).
     lamp: (radiance) => Fn(() => vec4(weather.through(vec3(0, 0, 0), normalize(positionWorld), length(positionWorld)).mul(uExp).add(shines(radiance)), 1))(),
@@ -1488,7 +1499,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         viewShown = { air: ga.key, z, sun };
         putViews(vt);
         uSkyLevel.value = skyRow(ga.radius_m, z);
-        uReach.value = vt.reach_m;
+        uLook.value.set(vt.z0, vt.look.start_m, 1 / vt.look.power, vt.look.horizon);
         uRate.value = vt.rate;
         uSkyK.value = vt.rate * ga.shape.scale_height * ga.radius_m;
         uPeak.value.set(vt.peak.gas, vt.peak.grain, vt.peak.multi);

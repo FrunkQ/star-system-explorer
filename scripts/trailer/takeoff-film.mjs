@@ -4,11 +4,12 @@
 // test gate. Films go to project files, never the repo.
 //
 //   node scripts/trailer/takeoff-film.mjs --out DIR [--takes film,pad,track] [--stills 0.02,0.1,0.3] [--fps 60] [--every 1]
-//        [--width 1920] [--height 1080] [--scale 2] [--rocket "Saturn V with"] [--pad apollo] [--hour 17] [--from-day 0] [--days 20] [--site LAT,LON]
+//        [--width 1920] [--height 1080] [--scale 2] [--rocket "Saturn V with"] [--pad apollo] [--hour 17] [--from-day 0] [--days 20] [--overhead 20] [--sky site|orbit] [--site LAT,LON]
 //        [--from-u 0] [--to-u 1] [--quality full] [--gpu --channel chrome] [--base URL] [--ffmpeg PATH] [--keep] [--no-encode]
 //
-// Goes on day by day from the first one at --hour (campaign clock) until the sky is under half cloud and dry, --days at
-// most. `--stills` holds the film at each moment and takes one picture there, before any take; with no --takes, only those.
+// Goes on day by day from the first one at --hour (campaign clock) until it is dry with cloud over at most --overhead
+// percent of the sky above the pad, --days at most. The sky is
+// the site's own weather's; --sky orbit lays the banks the world was drawn with from orbit. `--stills` holds the film at each moment and takes one picture there, before any take (0.2@pad: from that camera, held from then on); with no --takes, only those.
 // `--no-encode` keeps the pictures in DIR/<take>/ and makes no video, so a graphics card is not held while one is made.
 // Writes DIR/<take>.mp4, DIR/<take>.json (each picture's `data-film-now`), DIR/still-<u>.jpg and DIR/report.json, which
 // says how many points the 3D was drawn at (`drawn`): 3840x2160 at the sizes above. One page, closed at the end.
@@ -71,7 +72,13 @@ try {
   const says = async () => {
     const text = await page.locator("body").innerText();
     const of = (r) => (r.exec(text)?.[1] ?? "").replace(/\s+/g, " ").slice(0, 80);
-    return { date: of(/(\d+ \w+ \d{4}, \d\d:\d\d)/), falling: of(/Falling\s+([^\n]+)/), cloud: of(/Cloud\s+([^\n]+)/) };
+    return { date: of(/(\d+ \w+ \d{4}, \d\d:\d\d)/), falling: of(/Falling\s+([^\n]+)/), cloud: of(/Cloud\s+([^\n]+)/), over: of(/Overhead\s+([^\n]+)/) };
+  };
+  /** The cloud map from orbit is laid well after the rest, and changes the sky: no sky is judged or filmed before it. */
+  const skyLaid = async () => {
+    // The day's weather is asked for first, and only then the map.
+    await page.waitForTimeout(1500);
+    await page.waitForFunction(() => document.querySelector("[data-surface]")?.getAttribute("data-cloud-from") !== "laying", null, { timeout: 180000 });
   };
   const later = async (h) => {
     const unit = page.locator("select").filter({ hasText: "hour" }).last();
@@ -79,29 +86,40 @@ try {
     const num = page.locator("input[type=number]:visible, input[inputmode]:visible").last();
     await num.fill(String(h));
     await num.press("Enter");
-    await page.getByRole("button", { name: /^(›|.*[Ff]orward.*|.*later.*)$/ }).last().click({ timeout: 10000 });
+    await page.getByRole("button", { name: /^(›|.*[Ff]orward.*|.*later.*)$/ }).last().evaluate((e) => e.click());
     // The sky said is the last one worked out until the new date's is in: a busy page once read one day's for all of them.
     await page.waitForTimeout(1500);
     await settled(8000);
   };
   const at0 = /, (\d\d):/.exec((await says()).date);
   if (at0) await later(((((hour - Number(at0[1])) % 24) + 24) % 24 || 24) + 24 * n("--from-day", 0));
-  for (let k = 0; ; k++) {
-    const s = await says();
-    // Drizzle too thin to see is dry: under a fiftieth of a millimetre a day.
-    const mm = /([\d.]+)(?: × 10\S*)? (mm|m) a day/.exec(s.falling);
-    const dry = !mm || mm[0].includes("×") || (mm[2] === "mm" && Number(mm[1]) < 0.02);
-    log("day", k, s.date, "| falling", s.falling, "| cloud", s.cloud);
-    report.day = s;
-    if (k >= days || (Number(/over (\d+)% of the sky/.exec(s.cloud)?.[1] ?? 0) < 45 && dry)) break;
-    await later(24);
-  }
+  /** Goes on day by day until it is dry, and `clear` too. */
+  let day = 0;
+  const till = async (clear) => {
+    for (; ; day++) {
+      let s = await says();
+      // Drizzle too thin to see is dry: under a fiftieth of a millimetre a day.
+      const mm = /([\d.]+)(?: × 10\S*)? (mm|m) a day/.exec(s.falling);
+      const dry = !mm || mm[0].includes("×") || (mm[2] === "mm" && Number(mm[1]) < 0.02);
+      if (dry && clear) await skyLaid(), (s = await says());
+      log("day", day, s.date, "| falling", s.falling, "| cloud", s.cloud, "| overhead", s.over);
+      report.day = s;
+      if (day >= days || (dry && (!clear || clear(s)))) return;
+      await later(24);
+    }
+  };
+  await till();
 
   await page.locator("[data-land]").click();
   await page.waitForSelector(`${S}[data-phase='flying'], ${S}[data-phase='down']`, { timeout: 120000 });
   if ((await page.locator(S).getAttribute("data-phase")) === "flying") await page.locator("[data-skip]").click();
   await page.waitForSelector(`${S}[data-phase='down']`, { timeout: 60000 });
   await view(page, "View style", "True", page.locator(S));
+  // The cloud over the pad itself, which only True draws and says: the film looks up through it and down on it.
+  // The orbit view's picture has a bank over the Cape on every day with cloud (its pattern stays where it is on a world).
+  if (arg("--sky", "site") === "site") await page.locator(S).evaluate((e) => e.dispatchEvent(new CustomEvent("sse-film-sky", { detail: "site" })));
+  await settled();
+  await till((s) => !s.over || s.over.startsWith("open") || Number(/(\d+)/.exec(s.over)?.[1] ?? 100) <= n("--overhead", 20));
   // Pressed on the page itself: a forest keeps a slow machine too busy for a mouse's press to be answered in time.
   await page.locator("[data-rockets-open]").waitFor({ timeout: 120000 });
   await page.evaluate(() => document.querySelector("[data-rockets-open]").click());
@@ -132,32 +150,46 @@ try {
     const c = [...document.querySelectorAll("[data-surface] .picture canvas")].filter((e) => e.checkVisibility({ visibilityProperty: true })).sort((a, b) => b.width - a.width)[0];
     return { ...JSON.parse(document.querySelector("[data-surface]").getAttribute("data-film-now") ?? "{}"), phase: document.querySelector("[data-surface]").getAttribute("data-rocket"), canvas: c ? `${c.width}x${c.height}` : "none", quality: document.querySelector("[data-surface] canvas[data-quality]")?.getAttribute("data-quality") ?? "" };
   });
+  const asked = `${width * scale}x${height * scale}`;
   const picture = async (path) => {
     await page.screenshot({ path, type: "jpeg", quality: 95, timeout: 180000 });
     const s = await now();
     report.drawn[s.canvas] = (report.drawn[s.canvas] ?? 0) + 1;
     report.quality[s.quality] = (report.quality[s.quality] ?? 0) + 1;
+    // A film at less than its size is not worth the card's time: said at once, not found in the pictures afterwards.
+    if (flag("--gpu") && s.canvas !== asked) throw new Error(`the picture is ${s.canvas}, not ${asked} (quality ${s.quality})`);
     return s;
+  };
+  /** From here on the picture's time moves only by steps, and the app holds its size and quality (true-run.ts `filmed`). */
+  const hold = async () => {
+    await page.evaluate(() => globalThis.ssePictureTime.hold());
+    for (let i = 0; i < 2; i++) await wind(0);
   };
   const launch = async (camera) => {
     await page.evaluate(() => globalThis.ssePictureTime.release());
     await settled();
     if ((await page.locator(S).getAttribute("data-rocket")) !== "leaving") await press("[data-rocket-launch]");
+    await skyLaid();
     await page.waitForSelector(`${S}[data-rocket='leaving']`, { state: "attached", timeout: 60000 });
     await press(`[data-takeoff-view="${camera}"]`);
   };
 
   await settled();
+  await hold();
   log("before", JSON.stringify(await picture(join(out, "still-stands.jpg"))));
   if (stills.length) {
     await launch("film");
     await put("[data-takeoff-pace]", 0);
-    for (const u of stills) {
+    for (const still of stills) {
+      const [u, camera] = still.split("@");
+      if (camera) await press(`[data-takeoff-view="${camera}"]`);
       await put("[data-takeoff-at]", u);
       await page.waitForTimeout(500);
       await settled();
-      const s = await picture(join(out, `still-${u}.jpg`));
-      log("still", u, s.shot, `${s.t_s?.toFixed(1)} s`, `${Math.round(s.altitude_m ?? -1)} m`, s.canvas, s.quality);
+      await hold();
+      const s = await picture(join(out, `still-${still}.jpg`));
+      await page.evaluate(() => globalThis.ssePictureTime.release());
+      log("still", u, await page.locator(S).getAttribute("data-cloud-from"), s.shot, `${s.t_s?.toFixed(1)} s`, `${Math.round(s.altitude_m ?? -1)} m`, s.canvas, s.quality);
     }
   }
   for (const take of takes) {
@@ -168,8 +200,7 @@ try {
     await put("[data-takeoff-at]", fromU);
     await page.waitForTimeout(500);
     await settled();
-    await page.evaluate(() => globalThis.ssePictureTime.hold());
-    for (let i = 0; i < 2; i++) await wind(0);
+    await hold();
     await put("[data-takeoff-pace]", 1);
     await wind(0);
     const records = [];

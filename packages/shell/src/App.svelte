@@ -427,6 +427,34 @@
     const here = scalesOf(SCREENS[lastInstrument] ?? {}).includes(railScale as PlaceScale);
     ws.screen = here ? lastInstrument : (firstScreen(railScale) ?? "system");
   }
+  // About this pack leads back to where it was opened from: the front page, or the view that was in front. Opening it is
+  // a step in the browser's history, though the Workshop has no place of its own, so the browser's Back leaves it too.
+  let beforeAbout: { screen: string; scale: RailScale } = { screen: "system", scale: "system" };
+  const inAbout = $derived(ws.screen === ABOUT_SCREEN);
+  const aboutEntry = () => typeof history !== "undefined" && !!(history.state as { sseAbout?: boolean } | null)?.sseAbout;
+  $effect(() => {
+    // Only a screen that is on the scale in view: on the way between two, one has changed before the other.
+    if (!inAbout && scalesOf(SCREENS[ws.screen] ?? {}).includes(railScale as PlaceScale)) beforeAbout = { screen: ws.screen, scale: railScale };
+  });
+  $effect(() => {
+    if (!inAbout) return;
+    untrack(() => {
+      if (aboutEntry()) return;
+      navTop = ++navAt;
+      history.pushState({ ...(history.state ?? {}), sseNav: navAt, sseAbout: true }, "", location.href);
+    });
+    return () => (about.start = false);
+  });
+  function putAboutAway() {
+    if (about.start) startOpen = true;
+    railScale = beforeAbout.scale;
+    ws.screen = beforeAbout.screen;
+  }
+  function leaveAbout() {
+    // Through the browser's own Back, so the step is not left behind in its history.
+    if (aboutEntry()) history.back();
+    else putAboutAway();
+  }
   // The camera goes on the bookmark only while the view that keeps it is in front (PC1).
   const cameraNow = () => (ws.camera && ws.screen !== "switchboard" ? ws.camera : instrumentNow() === lastCameraScreen ? lastCamera : null);
   let lastCamera: Whereabouts["pose"] = null;
@@ -2267,18 +2295,21 @@
       // The address bar follows: a new place is a step in the browser's history; another instrument at the same place is not.
       if ((p.scale === "world" && !p.world) || !linked) return;
       const h = placeHash(p);
-      if (typeof location === "undefined" || location.hash === h || startOpen) return;
+      if (typeof location === "undefined" || startOpen) return;
+      // Out of About this pack another way (a level, a page's own button): the place is a step after it.
+      const leftAbout = aboutEntry() && !inAbout;
+      if (location.hash === h && !leftAbout) return;
       const was = parsePlaceHash(location.hash);
       // The view naming its place (an id arriving for the same scale) refines this step rather than making a new one.
       const refined = was && was.scale === p.scale && was.system === p.system && !was.id && !!p.id;
       // A new level (Galaxy and Local stars, World and Ground share a place) is a step too (UF1b).
       // So is opening the Switchboard, so the browser's Back puts it away.
       const opened = p.screen === "switchboard" && was?.screen !== "switchboard";
-      if (was && !opened && ((samePlace(was, p) && levelOfPlace(was) === levelOfPlace(p)) || refined)) history.replaceState(history.state, "", h);
+      if (was && !opened && !leftAbout && ((samePlace(was, p) && levelOfPlace(was) === levelOfPlace(p)) || refined)) history.replaceState(history.state, "", h);
       else {
         navAt++;
         navTop = navAt;
-        history.pushState({ ...(history.state ?? {}), sseNav: navAt }, "", h);
+        history.pushState({ ...(history.state ?? {}), sseNav: navAt, sseAbout: undefined }, "", h);
       }
     });
   });
@@ -2355,6 +2386,15 @@
     if (again) return;
     const at = (history.state as { sseNav?: unknown } | null)?.sseNav;
     if (typeof at === "number") navAt = at;
+    // Back out of About this pack, or forward into it again.
+    if (inAbout && !aboutEntry()) return putAboutAway();
+    if (aboutEntry()) {
+      if (startOpen) about.start = true;
+      startOpen = false;
+      railScale = "workshop";
+      ws.screen = ABOUT_SCREEN;
+      return;
+    }
     const p = parsePlaceHash(location.hash);
     if (session && p?.screen !== "switchboard") leaveSwitchboard();
     // A link with a landing site always goes (a bookmarked landing fired while the Land screen is already open).
@@ -3193,6 +3233,7 @@
       scale: railScale as SeatState["scale"],
       filled,
       switchboard: ws.screen === "switchboard",
+      aboutPack: inAbout,
       canFill,
       clipArmed,
       publishing: publishSheet.open,
@@ -3263,6 +3304,7 @@
     },
     desk: (d) => (chooseDesk(d), leaveSwitchboard()),
     leaveSwitchboard,
+    leaveAbout,
     depth: (d) => chooseDepth(d ?? DEPTHS[(DEPTHS.findIndex((x) => x.value === depth) + 1) % DEPTHS.length]!.value),
     lens: (id) => {
       if (id !== undefined) return chooseLens(id);
@@ -3341,6 +3383,7 @@
     aboutPack: (pack, page) => {
       about.pack = pack ?? null;
       about.page = page ?? null;
+      about.start = startOpen || (inAbout && about.start);
       fromStart({ screen: ABOUT_SCREEN });
     },
     publish: (pick) => {
@@ -3413,7 +3456,7 @@
 
   /** The context every view is mounted with (and a postcard's still is drawn with). */
   function viewContext(params: Record<string, Json> = {}): ViewContext {
-    return { get session() { return onWhatIf(session!, ws.branch?.id); }, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), goBeside: (c) => void seeCraft(c), putOnGround: (g) => void drive("add_construct", { at: g.world, lat: g.lat_deg, lon: g.lon_deg }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), making: { desk: making, run: async (c, a) => { const r = await drive(c, a); return r.status === "done" ? undefined : r.why; } }, openScenario: (scenario) => void drive("scenario_open", { scenario }), setScenario: (figure, value) => void drive("scenario_set", { figure, value }), resetScenario: (figure) => void drive("scenario_reset", figure ? { figure } : {}), flyScenario: async (on) => { const r = await drive(on ? "scenario_fly" : "scenario_unfly"); return r.status === "done" ? undefined : r.why; }, toEdit: () => void drive("desk", { desk: "build" }), pages: { screens: PAGE_SCREENS, open: (a) => fromStart(a) }, startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(oracHost ? { askOrac: (r: string) => void drive("agents", { orac: r }) } : {}), openHelp: (page) => void drive("help", { page }), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
+    return { get session() { return onWhatIf(session!, ws.branch?.id); }, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), goBeside: (c) => void seeCraft(c), putOnGround: (g) => void drive("add_construct", { at: g.world, lat: g.lat_deg, lon: g.lon_deg }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), making: { desk: making, run: async (c, a) => { const r = await drive(c, a); return r.status === "done" ? undefined : r.why; } }, openScenario: (scenario) => void drive("scenario_open", { scenario }), setScenario: (figure, value) => void drive("scenario_set", { figure, value }), resetScenario: (figure) => void drive("scenario_reset", figure ? { figure } : {}), flyScenario: async (on) => { const r = await drive(on ? "scenario_fly" : "scenario_unfly"); return r.status === "done" ? undefined : r.why; }, toEdit: () => void drive("desk", { desk: "build" }), pages: { screens: PAGE_SCREENS, open: (a) => fromStart(a), get back() { return { to: about.start ? "the start sheet" : beforeAbout.scale === "workshop" ? (SCREENS[beforeAbout.screen]?.label ?? scene.title) : scene.title, go: () => void drive("back") }; } }, startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(oracHost ? { askOrac: (r: string) => void drive("agents", { orac: r }) } : {}), openHelp: (page) => void drive("help", { page }), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
   }
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
     const h = m.module.mount(node, viewContext(m.params), shown);
@@ -4256,7 +4299,8 @@
     .kicker {
       display: none;
     }
-    .lens select {
+    /* Named through the bar, so the plain rule further down doesn't undo it. */
+    .bar .lens select {
       max-width: 128px;
     }
   }

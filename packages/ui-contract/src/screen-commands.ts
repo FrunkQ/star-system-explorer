@@ -45,6 +45,8 @@ export interface SeatState {
   filled: boolean;
   /** The Switchboard is in front, over the view it was opened from. */
   switchboard?: boolean;
+  /** About this pack is in front, over the front page or the view it was opened from. */
+  aboutPack?: boolean;
   /** The desk shows Fill the screen. */
   canFill: boolean;
   /** Add here and the edit tools are armed (Edit desk, a lens with the tools). */
@@ -105,6 +107,8 @@ export interface ScreenSeat {
   desk(d: Desk): void;
   /** Put the Switchboard away, back to the view it was opened over. */
   leaveSwitchboard(): void;
+  /** Leave About this pack, back to the front page or the view it was opened from. */
+  leaveAbout(): void;
   depth(d?: Depth): void;
   lens(id?: string): void;
   theme(): void;
@@ -389,13 +393,14 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   { id: "journey", words: "The Grand Zoom: one continuous zoom from the cosmic web down to the place in front.", args: [], run: (s) => s.openJourney() },
   {
     id: "back",
-    words: "Step back: leave the picture alone, else put the Switchboard away, else clear the selection, else go up a step.",
+    words: "Step back: leave the picture alone, else put the Switchboard or About this pack away, else clear the selection, else go up a step.",
     args: [],
     keys: [{ key: "Escape" }],
     run: (s) => {
       const st = s.state();
       if (st.filled) s.fill(false);
       else if (st.switchboard) s.leaveSwitchboard();
+      else if (st.aboutPack) s.leaveAbout();
       else if (st.selection) s.select(null);
       else if (st.scale === "world" || st.scale === "workshop") s.system();
       else s.upAStep();

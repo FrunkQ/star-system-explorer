@@ -158,6 +158,10 @@ test("Escape steps back: the picture alone, then the selection, then up", async 
   const board = fakeSeat({ switchboard: true, selection: "x" });
   await driveCommand(board.seat, "back");
   assert.deepEqual(board.calls, ["leaveSwitchboard()"]);
+  // About this pack leads back to where it was opened from, at the first press, whatever is selected under it.
+  const about = fakeSeat({ aboutPack: true, selection: "planet:1", scale: "workshop" });
+  await driveCommand(about.seat, "back");
+  assert.deepEqual(about.calls, ["leaveAbout()"]);
   const sel = fakeSeat({ selection: "x" });
   await driveCommand(sel.seat, "back");
   assert.deepEqual(sel.calls, ["select(null)"]);

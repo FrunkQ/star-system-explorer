@@ -194,7 +194,11 @@
   {/if}
 {/snippet}
 
-<section class="about" class:editing={!!draft} aria-label="About this pack" data-about-pack={draft ? YOURS_PACK : (pack?.id ?? "")}>
+<section class="about" aria-label="About this pack" data-about-pack={draft ? YOURS_PACK : (pack?.id ?? "")}>
+  {#if ctx.pages?.back}
+    <p class="out"><button type="button" data-about-back onclick={() => ctx.pages?.back?.go()}>‹ Back to {ctx.pages.back.to}</button></p>
+  {/if}
+  <div class:editing={!!draft}>
   {#if draft && kind && pencil && desk}
     <div class="edit" data-page-editor>
       <Maker {kind} {draft} part={desk.part} holds={pencil.holds} faults={desk.faults(draft)} canUndo={desk.canUndo(draft)} {run}>
@@ -266,24 +270,40 @@
       {#if pack.faults}<p class="small" data-about-faults>{pack.faults === 1 ? "One part of this pack's pages could not be shown." : `${pack.faults} parts of this pack's pages could not be shown.`}</p>{/if}
     </footer>
   {/if}
+  </div>
 </section>
 
 <style>
   .about {
-    height: 100%;
-    overflow: auto;
-    padding: 20px 28px 40px;
+    padding: 0 28px 40px;
     color: var(--sse-ink);
     font-size: 15px;
     line-height: 1.5;
   }
-  /* The editor and the page each scroll by themselves, so the page stays in sight while a long list is worked on. */
+  /* The way back stays in sight however far down the page is read: the page does not scroll itself (the screen's own
+     area does), or this would have nothing to stay in. */
+  .out {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 0 0 12px;
+    padding: 12px 0 8px;
+    background: var(--sse-ground);
+  }
+  .out button {
+    padding: 5px 12px;
+    border: var(--sse-line, 1px) solid var(--sse-ink);
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  /* The editor and the page side by side. */
   .editing {
     display: grid;
     grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
     gap: 28px;
-    overflow: hidden;
   }
   .edit,
   .live {
@@ -297,8 +317,6 @@
   @media (max-width: 900px) {
     .editing {
       grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: none;
-      overflow: auto;
     }
     .edit,
     .live {
