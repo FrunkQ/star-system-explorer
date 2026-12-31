@@ -43,7 +43,7 @@ try {
     assert.match(await gal.getAttribute("data-galaxy"), /\/cell:-?\d+\.-?\d+\.-?\d+\/halo:[\w-]+$/);
     // The one frame (UF1): the rail's fixed group, the scale bar in kiloparsecs, the card, the words line, the time bar.
     await gm.locator("[data-framed] [data-frame-rail]").waitFor();
-    assert.deepEqual(await gm.locator("[data-rail-fixed] button").evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label")?.split(":")[0])), ["Measure", "Home", "Postcards"], "the fixed group, in its order");
+    assert.deepEqual(await gm.locator("[data-rail-fixed] button").evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label")?.split(":")[0])), ["Measure", "Home", "Postcards", "Find anything in the campaign"], "the fixed group, in its order");
     assert.equal(await gm.locator("[data-scale-bar]").getAttribute("data-scale-bar"), "kpc", "the scale bar picks kiloparsecs at the galaxy");
     assert.match(await gm.locator("[data-frame-words]").innerText(), /billion years after the Big Bang: a (barred spiral|spiral disc)/);
     assert.ok((await gm.locator("[data-frame-time] [data-mark-at]").count()) >= 3, "the line of marks");
