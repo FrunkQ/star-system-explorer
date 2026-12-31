@@ -47,6 +47,10 @@ pub struct SiteReport {
     /// level for a lake.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub liquid_level_m: Option<f64>,
+    /// How high what a craft meets stands from the datum, m: the top of the sea or of its ice, a lake's level, else the
+    /// ground (`height_m`, which under a sea is its floor). The kernel's own; not in the answer.
+    #[serde(skip)]
+    pub surface_m: f64,
     pub ok: bool,
     pub why: Vec<String>,
 }
@@ -141,6 +145,12 @@ pub fn site_over(
         a.lake_over(here, own)
     }
     .filter(|level| h0 < *level);
+    // A sea frozen over has no liquid to name, and is still what a craft comes down on.
+    let surface_m = if own < sea && !a.has_sea() {
+        h0
+    } else {
+        liquid_level.unwrap_or(h0)
+    };
     let liquid = liquid_level.and_then(|level| {
         let name = a.layers()?.climate.liquid.clone()?;
         Some((name, level))
@@ -187,6 +197,7 @@ pub fn site_over(
         relief_m: hi - lo,
         liquid_level_m: liquid.as_ref().map(|l| l.1),
         under_liquid: liquid.map(|l| l.0),
+        surface_m,
         ok,
         why,
     }

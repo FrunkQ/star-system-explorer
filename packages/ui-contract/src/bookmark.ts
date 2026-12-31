@@ -130,6 +130,12 @@ export interface Card extends ViewRecord {
    */
   travel?: Approach;
   /**
+   * A card of a route whose view is a picture picked along it (Alex, 31 Dec 2026: "the user is able to select any
+   * picture from the journey, and that becomes the default place/time you arrive"): that picture is its front and a
+   * press on it opens there. Left out, its front is the whole route. The route and the ride stay as they are.
+   */
+  picked?: true;
+  /**
    * "Hide from store" (Alex, 26 Dec 2026): a postcard only the game master is told of. They use it and show it like any
    * other; the store page, the pictures offered to it, the counts and the postcards that turn by themselves on a held
    * screen leave it out. Not a lock: whoever opens the file it is saved in can find it.
@@ -245,6 +251,23 @@ export function withTravel(list: readonly Card[], id: string, travel: Approach |
   });
 }
 
+/** The view in front, picked along a card's route, made that card's own: its picture, and where a press on it goes. Its
+ * name, route and way of arriving stay. A card that is not the campaign's own (a pack's) is kept as a new one. */
+export function withPicture(list: readonly Card[], of: Card, here: Card): { list: Card[]; id: string } {
+  const mine = list.some((b) => b.id === of.id && b.scope === of.scope);
+  const { stamp: _s, route: _r, travel: _t, gm_only: _g, ...view } = here;
+  const card: Card = { ...view, id: mine ? of.id : here.id, name: of.name, picked: true, ...(of.route ? { route: of.route } : {}), ...(of.travel ? { travel: of.travel } : {}), ...(of.gm_only ? { gm_only: true as const } : {}) };
+  return { list: mine ? list.map((b) => (b.id === of.id ? card : b)) : addCard(list, card), id: card.id };
+}
+/** The whole route on a card's front again; the view it was picked at stays where it opens. */
+export function withRouteFront(list: readonly Card[], id: string): Card[] {
+  return list.map((b) => {
+    if (b.id !== id) return b;
+    const { picked: _p, stamp: _s, ...rest } = b;
+    return rest;
+  });
+}
+
 /** A card hidden from the store and players, or not any more. */
 export function withGmOnly(list: readonly Card[], id: string, on: boolean): Card[] {
   return list.map((b) => {
@@ -311,6 +334,7 @@ export function cardsFrom(raw: unknown): Card[] {
     if (route) out[out.length - 1]!.route = route;
     const aloft = o.aloft === undefined ? null : airSeatFrom(o.aloft);
     if (aloft) out[out.length - 1]!.aloft = aloft;
+    if (o.picked === true && route) out[out.length - 1]!.picked = true;
     if (o.gm_only === true) out[out.length - 1]!.gm_only = true;
   }
   return out;

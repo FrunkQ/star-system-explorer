@@ -634,6 +634,7 @@ Weather from the rule-based weather block (weather track): `want` is `climate`, 
 | `light_t_k` | number (kelvin) | optional | The light's black-body temperature for `colour`, K; default the Sun's. |
 | `height_m` | number (metres) | optional | `want: "place"`: the height pressed on above the datum, m, and whether it is under the sea. Neither given: the band's own mix. |
 | `sea` | true or false | optional |  |
+| `ice` | true or false | optional | `want: "place"`: whether ice covers it. Ice below the datum of a world with a sea is that sea frozen over: the weather is on the ice, not at `height_m`, which is the sea's floor. |
 | `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
 ## `read_light`

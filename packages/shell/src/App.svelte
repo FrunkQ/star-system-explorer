@@ -21,7 +21,7 @@
   import YourData from "./YourData.svelte";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, latestProblem, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { SAMPLE_UNIVERSE, mintUniverse, reroot, listAssets, keepAsset, assetId, type Asset, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
-  import { clockFromSave, clockSaved, type SessionClock, ageYears, fromYears, lookAt, reopenAt, atAge, PRESENT_S, sincePresent } from "../../ui-contract/src/index.ts";
+  import { STARTER_IDS, clockFromSave, clockSaved, type SessionClock, ageYears, fromYears, lookAt, reopenAt, atAge, PRESENT_S, sincePresent } from "../../ui-contract/src/index.ts";
   import { CONVERTER_URL, NEEDS_CHOICE_KEY, askNeeds, choicePlan, unmetNeeds, fileText, checkPackDoc, fetchPlanned, needRowWords, readNeedsChoice, stackWith, type NeedRow, type NeedsChoice, type NeedsSheet, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
   import LensPanel from "./LensPanel.svelte";
@@ -101,10 +101,11 @@
   import bodyDoc from "./documents/body.gm.json";
   import compareDoc from "./documents/compare.gm.json";
   import { POSTCARD_SCREENS } from "./postcards/screens.postcards.svelte.ts";
-  import { visit, openOwn, GO_BOOKMARK_EVENT, PASTE_CLIP_EVENT } from "./postcards/visits.svelte.ts";
+  import { visit, openOwn, GO_POSTCARD_EVENT, PASTE_CLIP_EVENT, ROUTE_FRONT_EVENT, type GoPostcard } from "./postcards/visits.svelte.ts";
   import { loadSets, postcardSets, setsHere } from "./postcards/sets.svelte.ts";
-  import { checkPostcard, isPng, type Postcard, looksLikePostcard, readPostcard, postcardBlocker, isPostcard, fixDate, addCard, envelope, campaignHolds, campaignSketch } from "../../ui-contract/src/index.ts";
+  import { checkPostcard, isPng, type Postcard, looksLikePostcard, readPostcard, postcardBlocker, isPostcard, fixDate, addCard, withPicture, withRouteFront, dropStamp, envelope, campaignHolds, campaignSketch } from "../../ui-contract/src/index.ts";
   import { drawStill } from "./postcards/still.ts";
+  import { arrival, cardHere, howToOpen, lacksWords, putThere, type Lacks, yardDesign } from "./postcards/arrive.ts";
   import lifeDoc from "./documents/life.gm.json";
   import stylesScreenDoc from "./documents/styles.gm.json";
   import windowDoc from "./documents/window.gm.json";
@@ -426,6 +427,34 @@
     const here = scalesOf(SCREENS[lastInstrument] ?? {}).includes(railScale as PlaceScale);
     ws.screen = here ? lastInstrument : (firstScreen(railScale) ?? "system");
   }
+  // About this pack leads back to where it was opened from: the front page, or the view that was in front. Opening it is
+  // a step in the browser's history, though the Workshop has no place of its own, so the browser's Back leaves it too.
+  let beforeAbout: { screen: string; scale: RailScale } = { screen: "system", scale: "system" };
+  const inAbout = $derived(ws.screen === ABOUT_SCREEN);
+  const aboutEntry = () => typeof history !== "undefined" && !!(history.state as { sseAbout?: boolean } | null)?.sseAbout;
+  $effect(() => {
+    // Only a screen that is on the scale in view: on the way between two, one has changed before the other.
+    if (!inAbout && scalesOf(SCREENS[ws.screen] ?? {}).includes(railScale as PlaceScale)) beforeAbout = { screen: ws.screen, scale: railScale };
+  });
+  $effect(() => {
+    if (!inAbout) return;
+    untrack(() => {
+      if (aboutEntry()) return;
+      navTop = ++navAt;
+      history.pushState({ ...(history.state ?? {}), sseNav: navAt, sseAbout: true }, "", location.href);
+    });
+    return () => (about.start = false);
+  });
+  function putAboutAway() {
+    if (about.start) startOpen = true;
+    railScale = beforeAbout.scale;
+    ws.screen = beforeAbout.screen;
+  }
+  function leaveAbout() {
+    // Through the browser's own Back, so the step is not left behind in its history.
+    if (aboutEntry()) history.back();
+    else putAboutAway();
+  }
   // The camera goes on the bookmark only while the view that keeps it is in front (PC1).
   const cameraNow = () => (ws.camera && ws.screen !== "switchboard" ? ws.camera : instrumentNow() === lastCameraScreen ? lastCamera : null);
   let lastCamera: Whereabouts["pose"] = null;
@@ -527,25 +556,103 @@
   };
   // Postcards (PC3, PC4): the wall's Go there and Keep this system, and a postcard opened from outside as a visit.
   $effect(() => {
-    const go = (e: Event) => {
-      const r = checkPostcard({ schema: "sse.postcard/1", id: "go", name: "go", bookmark: (e as CustomEvent<unknown>).detail, world: { how: "here" } });
-      if (r.ok) void drive("travel", { to: r.postcard.bookmark });
-    };
+    const go = (e: Event) => void goPostcardTo((e as CustomEvent<GoPostcard>).detail);
     const paste = (e: Event) => {
       const t = (e as CustomEvent<unknown>).detail;
       if (typeof t === "string") void drive("keep_clip", { text: t });
     };
     // FC4: Take a postcard from the camera's menu: this view, its camera, zoom, lens and date, kept on a card.
     const take = () => void drive("take_postcard");
-    window.addEventListener(GO_BOOKMARK_EVENT, go);
+    window.addEventListener(GO_POSTCARD_EVENT, go);
     window.addEventListener(PASTE_CLIP_EVENT, paste);
+    const whole = (e: Event) => void drive("postcard_picture", { front: "route", id: (e as CustomEvent<string>).detail });
+    window.addEventListener(ROUTE_FRONT_EVENT, whole);
     window.addEventListener("sse:take-postcard", take);
     return () => {
-      window.removeEventListener(GO_BOOKMARK_EVENT, go);
+      window.removeEventListener(GO_POSTCARD_EVENT, go);
       window.removeEventListener(PASTE_CLIP_EVENT, paste);
+      window.removeEventListener(ROUTE_FRONT_EVENT, whole);
       window.removeEventListener("sse:take-postcard", take);
     };
   });
+  // A postcard pressed anywhere (the wall, a pack's own page): its system is opened first where it never has been, and
+  // what it shows that the campaign does not hold is offered, never added unasked (postcards/arrive.ts).
+  let lacking = $state.raw<{ card: Postcard; from: Card; to: Card; pack: string | null; lacks: Lacks } | null>(null);
+  let putting = $state(false);
+  let lackWhy = $state<string | null>(null);
+  let lackDialog: HTMLDialogElement | undefined = $state();
+  let going = 0;
+  /** The second a card is of; the date in view where it keeps none. */
+  const dateOfCard = (to: Card): bigint => (typeof to.at_s === "number" ? fromPresent(to.at_s) : typeof to.at_yr === "number" ? atAge(ws.birth_s ?? PRESENT_S, to.at_yr) : seenSecond(ws));
+  async function goPostcardTo(g: GoPostcard) {
+    const s = session;
+    if (!s) return;
+    const turn = ++going;
+    const pack = g.set?.pack ?? null;
+    let card = g.card;
+    // A set kept for its pack's own world (the History of spaceflight) is placed once the Solar System is open.
+    if (g.set?.here && card.bookmark.scope === g.set.here) {
+      await drive("sol");
+      const placed = () => postcardSets.list.find((x) => x.id === g.set!.id)?.cards.find((c) => c.id === card.id);
+      for (let i = 0; i < 100 && placed()?.bookmark.scope !== SOL; i++) await new Promise((r) => setTimeout(r, 100));
+      card = placed() ?? card;
+    }
+    const stack = s.stack().base as readonly PackDoc[];
+    const r = checkPostcard({ schema: "sse.postcard/1", id: "go", name: "go", bookmark: cardHere(card.bookmark, base.universe.id, stack, STARTER_IDS), world: { how: "here" } });
+    if (!r.ok) return void (clipNote = r.why);
+    // A picture picked along a route is where a press goes; the journey plays when it is asked for.
+    const { travel: way, ...still } = r.postcard.bookmark;
+    const to: Card = way && !(still.picked && !g.play) ? { ...still, travel: way } : still;
+    if (to.scope !== base.system && !adoptedSystems.some((x) => x.system === to.scope)) {
+      const o = howToOpen(to.scope, stack, STARTER_IDS);
+      if (!o) return void (clipNote = `“${card.name}” is of a system that is not in this campaign. ${card.world.how === "clip" ? "Open the card and press Keep this system to put it in." : ""}`);
+      await drive(o.command, "id" in o ? { id: o.id } : {});
+    }
+    const a = await arrival(s, card, to, pack, dateOfCard(to));
+    if (turn !== going) return;
+    if (!a.lacks) return void setOff(a.to);
+    lackWhy = null;
+    lacking = { card, from: to, to: a.to, pack, lacks: a.lacks };
+    lackDialog?.showModal();
+  }
+  async function setOff(to: Card) {
+    const r = await drive("travel", { to });
+    if (r.status === "refused") return void (clipNote = r.why);
+    // A camera beside a ship cannot be aimed before the view has the ship (one just put there, or in a system just
+    // opened), so it is asked again until it is there, or somebody takes the view in hand.
+    const beside = to.pose?.about;
+    // A card of a ship on the Shipyard's stage opens that ship.
+    const built = beside && yardDesign(beside);
+    if (built) return void (ws.yardAsk = { design: built, n: (ws.yardAsk?.n ?? 0) + 1 });
+    if (!beside || !/\/ship:[^/]+$/.test(beside)) return;
+    const turn = going;
+    const hands = new AbortController();
+    for (const e of ["pointerdown", "wheel", "keydown"]) window.addEventListener(e, () => hands.abort(), { capture: true, once: true, signal: hands.signal });
+    for (let i = 0; i < 60 && turn === going && !hands.signal.aborted; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      if (ws.camera?.about === beside && ws.aim === null) break;
+      if (shipsFeed.now?.ships.some((x) => x.construct === beside)) ws.aim = { ...to.pose! };
+    }
+    hands.abort();
+  }
+  /** The answer: put it there first, or go and see the place as it is. */
+  async function answerLack(put: boolean) {
+    const l = lacking;
+    if (!l || !session || putting) return;
+    let to = l.to;
+    if (put) {
+      putting = true;
+      lackWhy = null;
+      const r = await putThere(session, ws, l.card, l.from, l.lacks, dateOfCard(to), l.pack);
+      putting = false;
+      if (!r.ok) return void (lackWhy = `It could not be put there: ${r.message}.`);
+      if (r.note) clipNote = r.note;
+      ws.revision++;
+      to = r.to;
+    }
+    lackDialog?.close();
+    void setOff(to);
+  }
   // What the last shutter press says beside "Postcard kept": why its front cannot be drawn here, or nothing.
   let takenNote: string | null = null;
   function shutter(): string | null {
@@ -745,6 +852,26 @@
   // or when its zoom has ended; the zoom's last Go on starts it.
   let riding = $state.raw<{ card: Card; start: boolean; from_s: number } | null>(null);
   let rideAfter: Card | null = null;
+  // Any picture along the ride may be the card's (Alex 31 Dec 2026): the view in front becomes its front and where a
+  // press on it opens. A pack's own card is left alone, and the campaign keeps one of its own.
+  let rideSays = "";
+  function pictureFromRide(): string | void {
+    if (!riding) return "No postcard's route is being ridden";
+    const here = postcardHere();
+    const why = postcardBlocker(here);
+    if (why) return (rideSays = why);
+    const { list, id } = withPicture(ws.bookmarks ?? [], riding.card, here);
+    rideSays = id === riding.card.id ? "Its picture now. A press on the postcard opens here." : "Kept as a postcard of your own with this picture. A press on it opens here.";
+    ws.bookmarks = list;
+    dropStamp(here.scope, id);
+    riding = { ...riding, card: list.find((b) => b.id === id)! };
+  }
+  function wholeRouteFront(id: string | undefined): string | void {
+    const c = (ws.bookmarks ?? []).find((b) => b.id === (id ?? riding?.card.id));
+    if (!c?.route) return "There is no such postcard of a route";
+    ws.bookmarks = withRouteFront(ws.bookmarks ?? [], c.id);
+    dropStamp(c.scope, c.id);
+  }
   function openRide(card: Card, start: boolean) {
     if (!card.route) return;
     riding = { card, start, from_s: sincePresent(ws.time!.view_s) };
@@ -2167,18 +2294,21 @@
       // The address bar follows: a new place is a step in the browser's history; another instrument at the same place is not.
       if ((p.scale === "world" && !p.world) || !linked) return;
       const h = placeHash(p);
-      if (typeof location === "undefined" || location.hash === h || startOpen) return;
+      if (typeof location === "undefined" || startOpen) return;
+      // Out of About this pack another way (a level, a page's own button): the place is a step after it.
+      const leftAbout = aboutEntry() && !inAbout;
+      if (location.hash === h && !leftAbout) return;
       const was = parsePlaceHash(location.hash);
       // The view naming its place (an id arriving for the same scale) refines this step rather than making a new one.
       const refined = was && was.scale === p.scale && was.system === p.system && !was.id && !!p.id;
       // A new level (Galaxy and Local stars, World and Ground share a place) is a step too (UF1b).
       // So is opening the Switchboard, so the browser's Back puts it away.
       const opened = p.screen === "switchboard" && was?.screen !== "switchboard";
-      if (was && !opened && ((samePlace(was, p) && levelOfPlace(was) === levelOfPlace(p)) || refined)) history.replaceState(history.state, "", h);
+      if (was && !opened && !leftAbout && ((samePlace(was, p) && levelOfPlace(was) === levelOfPlace(p)) || refined)) history.replaceState(history.state, "", h);
       else {
         navAt++;
         navTop = navAt;
-        history.pushState({ ...(history.state ?? {}), sseNav: navAt }, "", h);
+        history.pushState({ ...(history.state ?? {}), sseNav: navAt, sseAbout: undefined }, "", h);
       }
     });
   });
@@ -2255,6 +2385,15 @@
     if (again) return;
     const at = (history.state as { sseNav?: unknown } | null)?.sseNav;
     if (typeof at === "number") navAt = at;
+    // Back out of About this pack, or forward into it again.
+    if (inAbout && !aboutEntry()) return putAboutAway();
+    if (aboutEntry()) {
+      if (startOpen) about.start = true;
+      startOpen = false;
+      railScale = "workshop";
+      ws.screen = ABOUT_SCREEN;
+      return;
+    }
     const p = parsePlaceHash(location.hash);
     if (session && p?.screen !== "switchboard") leaveSwitchboard();
     // A link with a landing site always goes (a bookmarked landing fired while the Land screen is already open).
@@ -2342,6 +2481,9 @@
   // A campaign keeps the values Sol was entered with, so a newer catalogue (more moons, a mass measured again) does not
   // reach it by itself: the kernel counts what is new (a look at `enter_sheet`), and the GM is offered it.
   let solNews = $state<SheetEntered | null>(null);
+  // A Sol from before 26 December 2026, entered value by value at numbered addresses: no newer catalogue can be laid over
+  // it, and where facts were renamed since (7 December) its Earth has no seas. It is said, never mended (no V4 backward compatibility).
+  let solOld = $state(false);
   let solNewsQuiet = $state(false);
   let solRead = false;
   async function readSolNews() {
@@ -2349,7 +2491,10 @@
     if (!s || solRead) return;
     solRead = true;
     const [sheet, r] = await Promise.all([solSheetForViews(), s.enterSheet({ system: SOL, title: SOL_TITLE, pack: "sse.base-sol", id: "sol" })]);
-    if (!r.ok) return;
+    if (!r.ok) {
+      solOld = r.code === "not_from_a_sheet";
+      return;
+    }
     solNews = r.entered;
     if (sheet) solUnverified = new Set(unverifiedRows(sheet).map((id) => r.entered.addresses[id]!));
     ws.revision++;
@@ -3093,6 +3238,7 @@
       scale: railScale as SeatState["scale"],
       filled,
       switchboard: ws.screen === "switchboard",
+      aboutPack: inAbout,
       canFill,
       clipArmed,
       publishing: publishSheet.open,
@@ -3163,6 +3309,7 @@
     },
     desk: (d) => (chooseDesk(d), leaveSwitchboard()),
     leaveSwitchboard,
+    leaveAbout,
     depth: (d) => chooseDepth(d ?? DEPTHS[(DEPTHS.findIndex((x) => x.value === depth) + 1) % DEPTHS.length]!.value),
     lens: (id) => {
       if (id !== undefined) return chooseLens(id);
@@ -3214,6 +3361,8 @@
     typeAdd: () => (ws.adding?.what === "construct" ? showConstruct(constructPlaceAt(null, freeOrbit(addOrbitsRoundStar))) : showAdd()),
     go,
     openBookmarks: () => document.querySelector<HTMLElement>("[data-bookmarks] > button")?.click(),
+    postcardPicture: (front, id) => (front === "here" ? pictureFromRide() : wholeRouteFront(id)),
+    postcardLacks: (answer) => (answer === "stay" ? lackDialog?.close() : answerLack(answer === "put")),
     takePostcard: (then = "wall") => {
       const b = postcardHere();
       ws.bookmarks = addCard(ws.bookmarks ?? [], b);
@@ -3239,6 +3388,7 @@
     aboutPack: (pack, page) => {
       about.pack = pack ?? null;
       about.page = page ?? null;
+      about.start = startOpen || (inAbout && about.start);
       fromStart({ screen: ABOUT_SCREEN });
     },
     publish: (pick) => {
@@ -3311,7 +3461,7 @@
 
   /** The context every view is mounted with (and a postcard's still is drawn with). */
   function viewContext(params: Record<string, Json> = {}): ViewContext {
-    return { get session() { return onWhatIf(session!, ws.branch?.id); }, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), goBeside: (c) => void seeCraft(c), putOnGround: (g) => void drive("add_construct", { at: g.world, lat: g.lat_deg, lon: g.lon_deg }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), making: { desk: making, run: async (c, a) => { const r = await drive(c, a); return r.status === "done" ? undefined : r.why; } }, openScenario: (scenario) => void drive("scenario_open", { scenario }), setScenario: (figure, value) => void drive("scenario_set", { figure, value }), resetScenario: (figure) => void drive("scenario_reset", figure ? { figure } : {}), flyScenario: async (on) => { const r = await drive(on ? "scenario_fly" : "scenario_unfly"); return r.status === "done" ? undefined : r.why; }, toEdit: () => void drive("desk", { desk: "build" }), pages: { screens: PAGE_SCREENS, open: (a) => fromStart(a) }, startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(oracHost ? { askOrac: (r: string) => void drive("agents", { orac: r }) } : {}), openHelp: (page) => void drive("help", { page }), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
+    return { get session() { return onWhatIf(session!, ws.branch?.id); }, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), goBeside: (c) => void seeCraft(c), putOnGround: (g) => void drive("add_construct", { at: g.world, lat: g.lat_deg, lon: g.lon_deg }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), making: { desk: making, run: async (c, a) => { const r = await drive(c, a); return r.status === "done" ? undefined : r.why; } }, openScenario: (scenario) => void drive("scenario_open", { scenario }), setScenario: (figure, value) => void drive("scenario_set", { figure, value }), resetScenario: (figure) => void drive("scenario_reset", figure ? { figure } : {}), flyScenario: async (on) => { const r = await drive(on ? "scenario_fly" : "scenario_unfly"); return r.status === "done" ? undefined : r.why; }, toEdit: () => void drive("desk", { desk: "build" }), pages: { screens: PAGE_SCREENS, open: (a) => fromStart(a), get back() { return { to: about.start ? "the start sheet" : beforeAbout.scale === "workshop" ? (SCREENS[beforeAbout.screen]?.label ?? scene.title) : scene.title, go: () => void drive("back") }; } }, startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(oracHost ? { askOrac: (r: string) => void drive("agents", { orac: r }) } : {}), openHelp: (page) => void drive("help", { page }), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
   }
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
     const h = m.module.mount(node, viewContext(m.params), shown);
@@ -3394,7 +3544,7 @@
 <svelte:window {onkeydown} {oncopy} {oncut} {onpaste} ondragover={(e) => e.dataTransfer?.types.includes("Files") && e.preventDefault()} ondrop={dropFile} onpopstate={fromHash} onhashchange={fromHash} onpointerdown={(e) => moreOpen && !(e.target as HTMLElement).closest(".more") && (moreOpen = false)} />
 
 {#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={journeyEndOf(j)} goes={journeyDest} named={() => namedBeside(j.system)} changes={ws.revision} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={journeyClosed} />{/if}
-{#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} nameOf={(id) => shipsFeed.heldName(id)} onclose={() => (riding = null)} />{/if}
+{#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} nameOf={(id) => shipsFeed.heldName(id)} onpick={() => { rideSays = ""; void drive("postcard_picture", { front: "here" }); return rideSays; }} onclose={() => (riding = null)} />{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
 {#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} {intros} onabout={(pack) => void drive("about_pack", { pack })} onopen={fromStart} onsystem={(id) => ((startOpen = false), void drive("pack_system", { id }))} onfresh={() => void drive("fresh")} />{/if}
 <div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-framed={framed ? "" : undefined} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-revision={ws.revision} data-scene-revision={sceneRevision} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
@@ -3587,9 +3737,11 @@
       </div>
     </footer>
     {#if explorersNote}<p class="kept-note" role="alert" data-explorers-note>{explorersNote} <button type="button" class="linkbtn" onclick={() => (explorersNote = null)}>OK</button></p>{/if}
-    <!-- One note at a time in the same place: the kept campaign's note first, then the old-Sol one. -->
+    <!-- One note at a time in the same place: an old Sol first (its worlds look wrong), then the kept campaign's note, then
+         the catalogue's news. -->
+    {#if solOld && !solNewsQuiet}<p class="kept-note" role="alert" data-sol-old>The Solar System in this campaign is from an early version of SSE4, and its worlds may not read right today: Earth can lose its seas. A new campaign has today's. <button type="button" class="linkbtn" data-sol-old-new onclick={() => void drive("campaign")}>Save this one or start a new one…</button> · <button type="button" class="linkbtn" onclick={() => drive("sol_news", { do: "keep" })}>Keep it</button></p>{/if}
     {#if solNews && solNews.written + solNews.removed > 0 && !solNewsQuiet && !keptNote}<p class="kept-note" role="status" data-sol-news>The Solar System's catalogue has moved on since this campaign entered it: {solNews.written + solNews.removed} {solNews.written + solNews.removed === 1 ? "value is" : "values are"} new or changed. Your own edits stay as they are. <button type="button" class="linkbtn" data-sol-bring onclick={() => drive("sol_news", { do: "bring" })}>Bring it up to date</button> · <button type="button" class="linkbtn" onclick={() => drive("sol_news", { do: "keep" })}>Keep it</button></p>{/if}
-    {#if keptNote}<p class="kept-note" role="status" data-kept-note>{keptNote}{#if recovery && setAsideText()}{" "}<button type="button" class="linkbtn" data-recover-try onclick={() => restoreSetAside() && location.reload()}>Try again</button> · <button type="button" class="linkbtn" data-rescue onclick={() => void downloadRescue(setAsideText() ?? "", "sse4-set-aside-campaign.json.gz")}>Download it</button> ·{/if} <button type="button" class="linkbtn" onclick={() => (keptNote = null)}>{recovery ? "Carry on fresh" : "OK"}</button></p>{/if}
+    {#if keptNote && !(solOld && !solNewsQuiet)}<p class="kept-note" role="status" data-kept-note>{keptNote}{#if recovery && setAsideText()}{" "}<button type="button" class="linkbtn" data-recover-try onclick={() => restoreSetAside() && location.reload()}>Try again</button> · <button type="button" class="linkbtn" data-rescue onclick={() => void downloadRescue(setAsideText() ?? "", "sse4-set-aside-campaign.json.gz")}>Download it</button> ·{/if} <button type="button" class="linkbtn" onclick={() => (keptNote = null)}>{recovery ? "Carry on fresh" : "OK"}</button></p>{/if}
     {#if session && ws.party?.flight}<FlightFollower {session} {ws}/>{/if}
     <div class="status" aria-label="Session">
       {#if partShows("status-line", desk, "seat")}<span>Seat: {session.seat.label}</span>{/if}
@@ -3699,6 +3851,15 @@
 
 <dialog bind:this={publishDialog} class="help seats-dialog" aria-label="Publish to Explorers" data-publish-dialog onclose={() => publishSheet.open && void drive("publish_close")}>
   {#if publishSheet.open}<Publish sheet={publishSheet} {drive} />{/if}
+</dialog>
+<dialog bind:this={lackDialog} class="help seats-dialog" aria-labelledby="lack-title" data-postcard-lacks onclose={() => (lacking = null)}>
+  {#if lacking}
+    {@const w = lacksWords(lacking.card, lacking.lacks)}
+    <h2 id="lack-title">{w.title}</h2>
+    <p>{w.words}</p>
+    {#if lackWhy}<p role="alert">{lackWhy}</p>{/if}
+    <p class="row"><button type="button" data-lacks-put disabled={putting} onclick={() => void drive("postcard_lacks", { answer: "put" })}>{putting ? "Putting it there…" : w.put}</button> <button type="button" data-lacks-go disabled={putting} onclick={() => void drive("postcard_lacks", { answer: "without" })}>Go without it</button> <button type="button" disabled={putting} onclick={() => void drive("postcard_lacks", { answer: "stay" })}>Stay here</button></p>
+  {/if}
 </dialog>
 <dialog bind:this={campaignDialog} class="help seats-dialog" aria-label="Campaign">
   <h2>Campaign</h2>
@@ -4145,7 +4306,8 @@
     .kicker {
       display: none;
     }
-    .lens select {
+    /* Named through the bar, so the plain rule further down doesn't undo it. */
+    .bar .lens select {
       max-width: 128px;
     }
   }

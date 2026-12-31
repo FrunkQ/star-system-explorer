@@ -303,8 +303,9 @@ export interface ViewContext {
   /** Go to the Edit desk, staying on the screen in front (the `desk` command), where what a view shows can be changed. */
   toEdit?(): void;
   /** A pack's pages (track PP): the screens a page may open, and the one way a page acts (a screen, a desk or one of
-   * the pack's walks, through the same door as the front page). Absent where pages are only read. */
-  pages?: { screens: ReadonlySet<string>; open(a: import("./pack-pages.ts").PageOpens | { walk: string }): void };
+   * the pack's walks, through the same door as the front page), and the way back to where they were opened from. Absent
+   * where pages are only read. */
+  pages?: { screens: ReadonlySet<string>; open(a: import("./pack-pages.ts").PageOpens | { walk: string }): void; back?: { to: string; go(): void } };
   /** CT2: put a chain of the campaign's own, or a new start for one, in the draft (the `start_chain` command). */
   startChain?(a: import("./own-chains.ts").ChainAsk): void;
   /** CT4: work a world out from the start again (the `redo_world` command). */

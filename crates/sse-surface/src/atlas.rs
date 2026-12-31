@@ -2169,6 +2169,11 @@ impl Atlas {
         })
     }
 
+    /// Whether the world holds a sea at all, open or frozen over.
+    pub fn has_sea(&self) -> bool {
+        self.plates.as_ref().is_some_and(|ps| ps.oceans)
+    }
+
     /// L7: a measured world's height read with `lt` as its finest level: the map at the level the octaves ask for,
     /// then past `lt` the fill.
     fn measured_height_from(

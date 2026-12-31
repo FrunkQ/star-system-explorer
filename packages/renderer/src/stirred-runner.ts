@@ -14,6 +14,7 @@ import { carryOnGpu } from "./stirred-gpu.ts";
 import { packCarry, type PackedCarry } from "./stirred-pack.ts";
 import { stillPicture } from "./giant-picture-gpu.ts";
 import { levelSheet, placesFor } from "./stirred-still.ts";
+import { deviceSlow, handFreeOrGiveUp, paced, SlowDevice } from "./stir-pace.ts";
 import type { StirAnswer, StirWork } from "./stirred-worker.ts";
 
 const KEPT = 32;
@@ -77,7 +78,7 @@ const r1 = (x: number) => Math.round(x * 10) / 10;
  * Today's stirred face for an unstirred `face` (its winding and curls left out, giant-detail.ts `source`) and the
  * kernel's carry table for the date, with the cloud older than the stir horizon read from `mixed`, the mixed face
  * (JB3; until it is given, from the face itself): built on the GPU, kept by `key`. Null where no GPU could be had or the carrying
- * was refused; the view keeps the face it has.
+ * was refused, or on a device found slow; the view keeps the face it has.
  */
 export function stirFace(key: string, face: TrueTexture, table: CarryTable, mixed?: TrueTexture): Promise<TrueTexture | null> {
   const have = kept.get(key);
@@ -87,6 +88,8 @@ export function stirFace(key: string, face: TrueTexture, table: CarryTable, mixe
     if (again) return again;
     // As the folds: not while a live view rides (stirred-folds-runner.ts).
     await backgroundFree();
+    // A device found slow keeps the folds (stir-pace.ts).
+    if (deviceSlow()) return null;
     const r = await renderer();
     if (!r) return null;
     try {
@@ -101,10 +104,11 @@ export function stirFace(key: string, face: TrueTexture, table: CarryTable, mixe
       // is under 10°; a shader that read back zeros puts every pixel on the equator, a median of about 45°.
       const places = placesFor(face.width, face.height);
       // Two batches in flight, each a few milliseconds of the GPU's time, so the view's own frames slip in between.
-      const read = await carryOnGpu(r, packed, places, face.width, face.height, {
+      const read = await paced(() => carryOnGpu(r, packed, places, face.width, face.height, {
         budgetMs: BUDGET_MS,
+        between: handFreeOrGiveUp,
         stats: (s) => console.info(`stirred still ${key}: ${r1(s.totalMs / 1000)} s, ${s.draws} draws in ${s.batches} batches, legs ${s.steps.join("+")} steps, shader built in ${r1(s.compileMs / 1000)} s`),
-      });
+      }));
       const n = packed.reads * 2;
       const shifts: number[] = [];
       let broken = 0;
@@ -123,6 +127,10 @@ export function stirFace(key: string, face: TrueTexture, table: CarryTable, mixe
       while (kept.size > KEPT) kept.delete(kept.keys().next().value!);
       return still;
     } catch (e) {
+      if (e instanceof SlowDevice) {
+        console.info(`stirred still ${key} given up: ${e.message}; giants keep their folds`);
+        return null;
+      }
       console.warn(`stirred still not built: ${String(e)}`);
       return null;
     }

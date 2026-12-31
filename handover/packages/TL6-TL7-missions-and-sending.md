@@ -37,7 +37,7 @@ Thread "Build postcards that carry routes and flights". On top of TL2 and TL3 (P
 - `node scripts/build-missions-set.mjs --check`, now in `scripts/check.sh`.
 
 ## Fudges and what is left
-- TL6-F1: a card's front is the system as Chart 3D draws it (or the Earth and Moon), not the craft's track: the still
+- TL6-F1 (CLOSED 31 Dec 2026, PC10: a card's front is its whole route with its craft): a card's front is the system as Chart 3D draws it (or the Earth and Moon), not the craft's track: the still
   tier draws no ships yet, so "the flight chart framed on the whole route" waits for ships in stills. The route itself
   is whole; only the picture is not framed on it.
 - A received card (a visit) cannot be ridden: Go there is offered only for a place in this campaign, for any visiting

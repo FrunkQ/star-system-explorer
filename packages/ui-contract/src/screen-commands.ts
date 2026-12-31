@@ -45,6 +45,8 @@ export interface SeatState {
   filled: boolean;
   /** The Switchboard is in front, over the view it was opened from. */
   switchboard?: boolean;
+  /** About this pack is in front, over the front page or the view it was opened from. */
+  aboutPack?: boolean;
   /** The desk shows Fill the screen. */
   canFill: boolean;
   /** Add here and the edit tools are armed (Edit desk, a lens with the tools). */
@@ -105,6 +107,8 @@ export interface ScreenSeat {
   desk(d: Desk): void;
   /** Put the Switchboard away, back to the view it was opened over. */
   leaveSwitchboard(): void;
+  /** Leave About this pack, back to the front page or the view it was opened from. */
+  leaveAbout(): void;
   depth(d?: Depth): void;
   lens(id?: string): void;
   theme(): void;
@@ -156,6 +160,10 @@ export interface ScreenSeat {
   openBookmarks(): void;
   /** Take a postcard of the view; "stay" keeps the view in front (the shutter), "wall" opens the wall on the card. */
   takePostcard(then?: "stay" | "wall"): void;
+  /** The answer to a postcard that shows what the campaign does not hold yet. */
+  postcardLacks(answer: (typeof LACKS_ANSWERS)[number]): void | Promise<void>;
+  /** What is on the front of a card of a route: the view in front, picked on its ride, or the whole route again. */
+  postcardPicture(front: (typeof FRONTS)[number], id?: string): Ran;
   /** Make a bookmark a postcard; why it cannot be one yet, or null. */
   postcard(id: string): string | null;
   // The object's own: a link to it, and showing it to the players.
@@ -237,6 +245,10 @@ const address = (name: string, words: string, more: Partial<ArgSpec> = {}): ArgS
 const text = (name: string, words: string, more: Partial<ArgSpec> = {}): ArgSpec => ({ name, kind: "text", words, ...more });
 /** What follows taking a postcard (take_postcard's `then`). */
 export const TAKE_THEN = ["wall", "stay"] as const;
+/** What a card of a route may have on its front (postcard_picture). */
+export const FRONTS = ["here", "route"] as const;
+/** What may be done about what a postcard shows and the campaign lacks (postcard_lacks). */
+export const LACKS_ANSWERS = ["put", "without", "stay"] as const;
 const pick = (name: string, kind: readonly string[], words: string, more: Partial<ArgSpec> = {}): ArgSpec => ({ name, kind, words, ...more });
 const str = (a: CommandArgs, k: string) => a[k] as string;
 const opt = (a: CommandArgs, k: string) => (a[k] === undefined ? undefined : (a[k] as string));
@@ -381,13 +393,14 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   { id: "journey", words: "The Grand Zoom: one continuous zoom from the cosmic web down to the place in front.", args: [], run: (s) => s.openJourney() },
   {
     id: "back",
-    words: "Step back: leave the picture alone, else put the Switchboard away, else clear the selection, else go up a step.",
+    words: "Step back: leave the picture alone, else put the Switchboard or About this pack away, else clear the selection, else go up a step.",
     args: [],
     keys: [{ key: "Escape" }],
     run: (s) => {
       const st = s.state();
       if (st.filled) s.fill(false);
       else if (st.switchboard) s.leaveSwitchboard();
+      else if (st.aboutPack) s.leaveAbout();
       else if (st.selection) s.select(null);
       else if (st.scale === "world" || st.scale === "workshop") s.system();
       else s.upAStep();
@@ -573,6 +586,18 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
     words: "Take a postcard: this view, its camera, lens and date, kept on a card. The camera bar's shutter stays on the view; the rest open the wall on the new card.",
     args: [pick("then", TAKE_THEN, "After taking it: open the wall on the card, or stay on the view (the shutter); left out: the wall.", { optional: true })],
     run: (s, a) => s.takePostcard(a.then === "stay" ? "stay" : "wall"),
+  },
+  {
+    id: "postcard_lacks",
+    words: "Answer a postcard that shows ships or places the campaign does not have yet: put them there and go (one Undo takes them away), go without them, or stay here.",
+    args: [pick("answer", LACKS_ANSWERS, "What to do.")],
+    run: (s, a) => s.postcardLacks(a.answer as (typeof LACKS_ANSWERS)[number]),
+  },
+  {
+    id: "postcard_picture",
+    words: "What a postcard of a route has on its front: the view in front, while its route is being ridden (it is also where the postcard then opens), or the whole route again.",
+    args: [pick("front", FRONTS, "The view in front now, or the whole route."), text("id", "Which postcard shows its whole route again; left out, the one being ridden.", { optional: true })],
+    run: (s, a) => s.postcardPicture(a.front as (typeof FRONTS)[number], typeof a.id === "string" ? a.id : undefined),
   },
   { id: "postcard", words: "Open a postcard on the wall (a postcard that follows now gets its date fixed).", args: [text("id", "The postcard's id.")], run: (s, a) => s.postcard(str(a, "id")) },
 ];

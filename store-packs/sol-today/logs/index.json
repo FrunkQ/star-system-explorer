@@ -29,7 +29,7 @@
 "construct": "apollo-11",
 "path": "apollo-11.json",
 "name": "Apollo 11 (Columbia)",
-"gcat": null,
+"gcat": "D00273",
 "from_s": -966464841,
 "to_s": null
 },
@@ -69,7 +69,7 @@
 "construct": "cassini",
 "path": "cassini.json",
 "name": "Cassini",
-"gcat": null,
+"gcat": "D00738",
 "from_s": -75006957,
 "to_s": null
 },
@@ -77,7 +77,7 @@
 "construct": "curiosity",
 "path": "curiosity.json",
 "name": "Curiosity (Mars Science Laboratory)",
-"gcat": null,
+"gcat": "D00911",
 "from_s": 370407786,
 "to_s": null
 },
@@ -93,7 +93,7 @@
 "construct": "dawn",
 "path": "dawn.json",
 "name": "Dawn",
-"gcat": null,
+"gcat": "D00864",
 "from_s": 238980905,
 "to_s": null
 },
@@ -10037,7 +10037,7 @@
 "construct": "juno",
 "path": "juno.json",
 "name": "Juno",
-"gcat": null,
+"gcat": "D00906",
 "from_s": 360649566,
 "to_s": null
 },
@@ -10053,7 +10053,7 @@
 "construct": "jwst",
 "path": "jwst.json",
 "name": "James Webb Space Telescope",
-"gcat": null,
+"gcat": "D01093",
 "from_s": 691114869,
 "to_s": null
 },
@@ -10349,7 +10349,7 @@
 "construct": "sts-1-columbia",
 "path": "sts-1-columbia.json",
 "name": "STS-1 Columbia (OV-102)",
-"gcat": null,
+"gcat": "S12399",
 "from_s": -593395145,
 "to_s": null
 },
@@ -10413,7 +10413,7 @@
 "construct": "voyager-2",
 "path": "voyager-2.json",
 "name": "Voyager 2",
-"gcat": null,
+"gcat": "D00574",
 "from_s": -710976568,
 "to_s": null
 }
