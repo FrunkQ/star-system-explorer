@@ -1137,6 +1137,9 @@
   // workspaceNow the save uses, so a field added to the save is watched too: party, unit choices, overlay anchors and
   // "could quiet" were saved but not watched before 6 Dec 2026), once things settle.
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  /** A change is not kept in this browser yet (its save is due or being made). */
+  let keeping = $state(false);
+  let changes = 0;
   $effect(() => {
     void status.hash;
     void status.stack;
@@ -1145,10 +1148,13 @@
     void seatsNow();
     if (!session || !status.hash) return;
     clearTimeout(saveTimer);
+    const mine = ++changes;
+    keeping = true;
     saveTimer = setTimeout(async () => {
       const save = await currentSave();
       if (!save) return;
       const bad = await keepSave(save);
+      if (mine === changes) keeping = false;
       saveProblem = bad ? `Not kept in this browser: ${bad}. Use Save campaign to download it.` : null;
       if (!bad) (savedAt = save.saved_at), void pruneKeptPacks();
     }, 600);
@@ -3592,7 +3598,7 @@
     <div class="status" aria-label="Session">
       {#if partShows("status-line", desk, "seat")}<span>Seat: {session.seat.label}</span>{/if}
       <span class="kept">
-        <span data-kept={savedAt ?? ""} title={saveProblem ?? "The campaign is kept in this browser after every change"}>{saveProblem ? "Not kept" : savedWords}</span>
+        <span data-kept={savedAt ?? ""} data-keeping={keeping ? "" : undefined} title={saveProblem ?? "The campaign is kept in this browser after every change"}>{saveProblem ? "Not kept" : savedWords}</span>
       </span>
       {#if share}
         <TableStatus

@@ -60,7 +60,8 @@ try {
 
   await go(gm, "system");
   await body("Thistle").waitFor({ timeout: 30000 });
-  await gm.waitForTimeout(1500);
+  // The last change is kept in the browser before the page goes, however long the engine takes over it.
+  await gm.locator("[data-kept]:not([data-keeping])").waitFor({ state: "attached", timeout: 30000 });
   await gm.reload();
   await body("Barsoom").waitFor({ timeout: 60000 });
   await body("Thistle").waitFor({ timeout: 30000 });
