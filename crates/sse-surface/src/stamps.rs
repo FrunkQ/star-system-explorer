@@ -617,7 +617,7 @@ impl<'a> Run<'a> {
         let g = a.ground_base(
             d,
             h0,
-            p0.liquid,
+            a.under_sea(&p0, d, h0, ctx.oct),
             &ctx.feats,
             ctx.lands.regions.iter(),
             &mut Default::default(),
