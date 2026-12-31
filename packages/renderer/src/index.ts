@@ -184,7 +184,7 @@ export function stationLayer(...a: Parameters<typeof import("./gpu-station.ts").
   return async (d: StageDevice) => (await import("./gpu-station.ts")).stationLayer(...a)(d);
 }
 
-export { curveDrop, eyeLevel, nearSea, descentTrack, floorFromRefusal, flownEyeZ, groundBack, groundColours, groundMesh, heightAt as groundHeightAt, horizonDistance, levelFor, localToDir, patchHasSea, patchKeys, patchPoint, seenAt, wetCover, COVER_ICE, playbackKeys, readPatch, siteFrame, sunSeenFrom, tileSpot, wetOnly } from "./surface-patch.ts";
+export { curveDrop, eyeLevel, nearSea, descentTrack, floorFromRefusal, flownEyeZ, groundBack, groundColours, groundMesh, heightAt as groundHeightAt, horizonDistance, levelFor, onPatch, localToDir, patchHasSea, patchKeys, patchPoint, seenAt, wetCover, COVER_ICE, playbackKeys, readPatch, siteFrame, sunSeenFrom, tileSpot, wetOnly } from "./surface-patch.ts";
 export type { GroundPoint, Patch, TileKey as SurfaceTileKey } from "./surface-patch.ts";
 // The baked ground below the fact floor (GU2).
 export { finestLevel, levelCentre, levelSpacing, stackPlan, stackSignature, STACK_HALF_TILES, STACK_LEVELS, STACK_N, STACK_PX_PER_SAMPLE, STACK_TILES, STACK_TOP, type GroundStack, type StackLevel, type StackView } from "./ground-stack.ts";
@@ -240,7 +240,9 @@ export { namesSeen, topsOf, type GroundLens, type NamedTop, type NameSeen } from
 export { builtModel, builtPoint, builtWay, clearedTo, clearing, covers, deckOf, faceShare, flashAt, footprint, lampPoint, lifted, onTheGround, standBuilt, standThings, type BuiltDeck, type BuiltLamp, type BuiltModel, type BuiltStand, type BuiltThing, wheelStand } from "./ground-built.ts";
 export { settle, touchdown, restedAt, spotClear, touchdownWords, shipFooting, STOCK_FOOTING, type LanderFooting, type LanderRest, type Touchdown, type TouchdownLimits, stoneRoom, feetAt, tailFeet, tailSole } from "./lander-rest.ts";
 export { rutsShape, trackShapes, type TrackPoint } from "./drive-tracks.ts";
-export { driveFigures, driveLimits, inTheWay, keepPath, LOOSE_LEAST_M, vehicleEdge, rangeLeft, readWheelGround, startDrive, stepDrive, cellsHit, underWheels, wheelRow, type DriveFigures, type DriveGround, type DriveKeys, type DriveLimits, type DriveReader, type DriveState } from "./drive.ts";
+export { farthestFrom, madeRound, mustSlow, nextMiddle, together } from "./ground-ahead.ts";
+export { canFly, CEILING_M, columnsHit, columnsOf, flyFigures, flyLeft, flyLimits, flyTimeLeft, groundedWords, startFly, stepFly, type FlyFigures, type FlyKeys, type FlyLimits, type FlyState, type FlyWorld } from "./fly.ts";
+export { airDensity, driveFigures, driveLimits, inTheWay, keepPath, LOOSE_LEAST_M, vehicleEdge, rangeLeft, readWheelGround, startDrive, stepDrive, cellsHit, underWheels, wheelRow, type DriveFigures, type DriveGround, type DriveKeys, type DriveLimits, type DriveReader, type DriveState } from "./drive.ts";
 // One light system (track LT): lamps placed, carried or on a ship, their light and their glow in the air.
 export { aimOf, airHere, beamSolidAngle, carriedLamp, lampCandela, glowPeak, lampGlow, lampLux, lampOf, lampPoolLooks, lampReach, lampRgb, lampSceneLight, lampsToDraw, luminousEfficacy, luxOfStar, MAX_GLOWS, MAX_LAMPS, NO_AIR, starLuxAtTop } from "./lights.ts";
 export type { AirHere, LampLight, LightNumbers, StageLight, StarLight } from "./lights.ts";

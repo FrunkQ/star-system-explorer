@@ -529,7 +529,9 @@
             {"id": "fuel", "name": "to fuel ships", "people_each": 40, "from": 10, "most": 4, "by": "fuel", "only_there": true, "more": {"gas": 2, "refinery": 2, "fuelling": 3, "port": 2}},
             {"id": "dig", "name": "to haul rock", "people_each": 15, "from": 3, "most": 5, "by": "pit", "only_there": true},
             {"id": "soil", "name": "to work the ground", "people_each": 40, "from": 6, "most": 2, "by": "out", "for": ["mining", "outpost", "foundry", "fuelling"]},
-            {"id": "build", "name": "to build with", "people_each": 100, "from": 40, "most": 2, "by": "works", "for": ["settlement", "port", "foundry", "mining", "terraforming", "refinery"]}
+            {"id": "build", "name": "to build with", "people_each": 100, "from": 40, "most": 2, "by": "works", "for": ["settlement", "port", "foundry", "mining", "terraforming", "refinery"]},
+            {"id": "fly", "name": "to fly where no road goes", "people_each": 60, "from": 20, "most": 2, "by": "pad", "more": {"port": 2, "science": 1.5}},
+            {"id": "hop", "name": "for one person to hop about in", "people_each": 25, "from": 6, "most": 3, "by": "door", "for": ["science", "outpost", "mining", "garrison", "surveillance", "terraforming"]}
           ],
           "src": "authored",
           "why": "how many of each is for the picture: a few dozen people keep about one vehicle for every six or eight of them, as Antarctic stations do (from memory, unverified)"

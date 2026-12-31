@@ -39,7 +39,14 @@ test("every vehicle a pack offers is one of its designs, does a job there is, an
       assert.ok(v.look === "any" || rules.fleet!.looks.some((l) => l.id === v.look), v.id);
     }
   }
-  for (const j of rules.fleet!.jobs) if (j.id !== "soil") assert.ok(base.some((v) => v.look === "plain" && v.jobs.includes(j.id)), j.id);
+  for (const j of rules.fleet!.jobs) if (j.id !== "soil") assert.ok(base.some((v) => (v.look === "plain" || v.look === "any") && v.jobs.includes(j.id)), j.id);
+});
+
+test("small craft are parked where they can fly, and nowhere else (GV3)", () => {
+  const can = (id: string, words: string[]) => (base.find((v) => v.id === id)!.needs ?? []).every((w) => words.includes(w));
+  assert.ok(can("heron", ["air", "wet"]) && !can("heron", ["airless", "light"]) && !can("heron", ["rare", "light"]));
+  assert.ok(can("bat", ["air", "thick"]) && !can("bat", ["air"]));
+  assert.ok(can("flea", ["airless", "light"]) && !can("flea", ["air"]));
 });
 
 test("no vehicle stands on a room, a road, a pad, a pit or another vehicle", async () => {

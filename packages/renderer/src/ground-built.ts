@@ -22,7 +22,8 @@ import { chunkLevels, floorsOf, liftOf, type Floors } from "./ground-levels.ts";
 import { settle, shipFooting, tailFeet } from "./lander-rest.ts";
 import { domePanes } from "./works-pieces.ts";
 import { doorOf, isRoom, roomSkirt } from "./room-pieces.ts";
-import { buildPieces, frameOf, isEnvelope, placeBuild, roomAt, type BuildRecipe, type BuiltWay, type PlacedPart } from "./ship-build.ts";
+import { flyFigures } from "./fly.ts";
+import { buildPieces, frameOf, isEnvelope, partToBuild, placeBuild, roomAt, type BuildRecipe, type BuiltWay, type PlacedPart } from "./ship-build.ts";
 import { shipMesh, SURFACE_OF, type ShipMesh, type Surface } from "./ship-mesh.ts";
 import type { Piece } from "./ship-design.ts";
 import { beamShare } from "./lights.ts";
@@ -64,6 +65,33 @@ export interface BuiltLamp {
   on?: number;
 }
 
+/** What a part of a flying craft does while it flies: turns about a line through `at`, or beats up and down about it, `rate` times a second. */
+export interface Moving {
+  how: "turns" | "beats";
+  at: V3;
+  about: V3;
+  rate: number;
+  /** How far it beats either way, radians. */
+  swing?: number;
+}
+/** A part that moves in flight: a rotor turns about its own length, and a beating wing about the line it is hinged on. A
+ * wheel of blades seen sixty times a second would seem to stand still or run backwards, so they turn as fast as reads well (fudge register, GV3-blades). */
+export function movingOf(q: PlacedPart): Moving | null {
+  const f = (q.part as { figures?: Record<string, { v: number }> }).figures;
+  const c = (k: string) => f?.[k]?.v;
+  if (c("turns_hz") !== undefined) {
+    const [at, top] = [partToBuild(q, [0, 0, 0]), partToBuild(q, [1, 0, 0])];
+    return { how: "turns", at, about: [top[0] - at[0], top[1] - at[1], top[2] - at[2]], rate: c("turns_hz")! };
+  }
+  if (c("beats_hz") === undefined) return null;
+  // A wing's hinge lies along the craft, at its own height and side.
+  const hinge = (x: number) => partToBuild(q, [x, c("hinge_y_m") ?? 0, c("hinge_z_m") ?? 0]);
+  const [at, on] = [hinge(0), hinge(1)];
+  return { how: "beats", at, about: [on[0] - at[0], on[1] - at[1], on[2] - at[2]], rate: c("beats_hz")!, swing: c("swing") ?? 0.5 };
+}
+/** How far round a moving part is at a moment, radians. */
+export const movedBy = (m: Moving, t_s: number): number => (m.how === "turns" ? 2 * Math.PI * ((m.rate * t_s) % 1) : (m.swing ?? 0.5) * Math.sin(2 * Math.PI * ((Math.abs(m.rate) * t_s) % 1)) * Math.sign(m.rate));
+
 /** A design ready to stand on the ground: one mesh with a colour at each corner, and what the ground needs of it. */
 export interface BuiltModel {
   positions: Float32Array;
@@ -74,7 +102,7 @@ export interface BuiltModel {
   uvs: Float32Array;
   indices: Uint32Array;
   /** Its parts drawn to a form of their own (part-form.ts), where they were asked for: what is not in the mesh above. One for each material. */
-  formed?: { material: string | null; positions: Float32Array; normals: Float32Array; colours: Float32Array; uvs: Float32Array }[];
+  formed?: { material: string | null; positions: Float32Array; normals: Float32Array; colours: Float32Array; uvs: Float32Array; moves?: Moving }[];
   /** Its corners in metres, x from the stern. */
   bounds: [V3, V3];
   mesh: ShipMesh;
@@ -102,6 +130,8 @@ export interface BuiltModel {
   winged?: boolean;
   /** It stands on these: each wheel's middle in the design's frame (x to the nose, y to the left, z up), and its radius. */
   wheels?: { at: V3; r_m: number }[];
+  /** It flies, on blades, wings or jets of its own (fly.ts). */
+  flies?: boolean;
   /** The deck a craft may land on, when a part of it is one and nothing stands on that part but its marking. */
   deck?: BuiltDeck;
   /** A launch pad's table: what stands on the pad stands on this, its top so far above the stern and its middle at (y, z). */
@@ -324,6 +354,7 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
     // One riding a launcher's side, or with boosters on its own, still points up.
     ...(placed.some((q) => q.part.kind === "wing") && !placed.some((q) => q.part.kind === "stage" && q.built.place === "hull") ? { winged: true } : {}),
     ...(wheels ? { wheels } : {}),
+    ...(wheels && flyFigures(placed) ? { flies: true } : {}),
     doors: rooms.map(doorOf).filter((d) => d !== null),
     lamps: [...lampsOf(placed, plan ? floorOf : null, !!wheels), ...runningLights(placed, lightsSetting(recipe, placed)).map(({ key: _on, ...l }): BuiltLamp => ({ ...l, aim: [1, 0, 0] }))],
     ...(panes.length
@@ -346,12 +377,14 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
 
 /** The parts with a form, gathered by material: each corner in the build's frame, its colour the piece's own, the part's paint or the material's. */
 function formedOf(parts: readonly PlacedPart[], paint: ReadonlyMap<string, V3 | null>, library: Library, plain: readonly number[], segments: number): NonNullable<BuiltModel["formed"]> {
-  const by = new Map<string, Record<"positions" | "normals" | "colours" | "uvs", number[]>>();
-  for (const q of parts)
+  const by = new Map<string, Record<"positions" | "normals" | "colours" | "uvs", number[]> & { material: string; moves?: Moving }>();
+  for (const q of parts) {
+    const moves = movingOf(q);
     for (const s of partShapes(q, segments)) {
       const material = s.material && library.material(s.material) ? s.material : "";
-      const to = by.get(material) ?? { positions: [], normals: [], colours: [], uvs: [] };
-      by.set(material, to);
+      const own = moves ? `${material}|${q.key}` : material;
+      const to = by.get(own) ?? { material, positions: [], normals: [], colours: [], uvs: [], ...(moves ? { moves } : {}) };
+      by.set(own, to);
       const c = paintOf(s.colour) ?? (material ? library.resolve(material).colour : (paint.get(q.key) ?? plain));
       const g = s.geometry.index ? s.geometry.toNonIndexed() : s.geometry;
       const [p, n, u] = [g.attributes.position!, g.attributes.normal!, g.attributes.uv!];
@@ -364,7 +397,8 @@ function formedOf(parts: readonly PlacedPart[], paint: ReadonlyMap<string, V3 | 
       if (g !== s.geometry) g.dispose();
       s.geometry.dispose();
     }
-  return [...by].map(([m, v]) => ({ material: m || null, positions: new Float32Array(v.positions), normals: new Float32Array(v.normals), colours: new Float32Array(v.colours), uvs: new Float32Array(v.uvs) }));
+  }
+  return [...by.values()].map((v) => ({ ...(v.moves ? { moves: v.moves } : {}), material: v.material || null, positions: new Float32Array(v.positions), normals: new Float32Array(v.normals), colours: new Float32Array(v.colours), uvs: new Float32Array(v.uvs) }));
 }
 
 /**
@@ -815,6 +849,8 @@ export interface BuiltOnGround {
   repose(stands: readonly BuiltStand[]): void;
   /** One of them stands elsewhere now: a vehicle being driven. */
   move(id: string, stand: BuiltStand): void;
+  /** One of them is flying: its rotors and wings as they are at a moment, s. */
+  fly(id: string, t_s: number): void;
   /** `t_s` is the lamps' clock, for those that flash; null: steady. */
   /** `wire`: which Wireframe look, in that style. */
   place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe", t_s?: number | null, wire?: WireAsk): void;
@@ -941,6 +977,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
   const pane = new MeshBasicNodeMaterial({ side: DoubleSide, transparent: true, depthWrite: false });
   if (paint.glass) pane.colorNode = paint.glass;
   let glazed: Mesh[] = [];
+  let movers: { id: string; mesh: Mesh; moves: Moving }[] = [];
   const lampMat = new MeshBasicNodeMaterial();
   lampMat.colorNode = paint.lamp(uLamp);
   // One more material for each colour and each beat a marker flashes at.
@@ -1060,6 +1097,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
       bulbs = [];
       parts = [];
       glazed = [];
+      movers = [];
       at = [];
       look = "";
       uLamp.value.set(lamp.rgb[0] ?? 0, lamp.rgb[1] ?? 0, lamp.rgb[2] ?? 0);
@@ -1072,7 +1110,12 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
         const dirt = thing.dirt && thing.model.wheels && !thing.wrecked ? dirtOn(thing.dirt, thing.model.wheels) : null;
         const meshes = [
           ...(thing.model.indices.length ? [put(root, g.body, dirt ? driven : thing.wrecked ? burnt : thing.model.soot ? sooted(thing.model) : whole)] : []),
-          ...g.formed.map((f, i) => put(root, f, formedMat(thing.model.formed![i]!.material, thing.wrecked ? SCORCHED : 1, !!dirt))),
+          ...g.formed.map((f, i) => {
+            const own = thing.model.formed![i]!;
+            const m = put(root, f, formedMat(own.material, thing.wrecked ? SCORCHED : 1, !!dirt));
+            if (own.moves) movers.push({ id: thing.id, mesh: m, moves: own.moves });
+            return m;
+          }),
         ];
         if (dirt) for (const m of meshes) m.userData["dirt"] = dirt;
         const clear = thing.model.glass;
@@ -1122,6 +1165,13 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
     move(id, stand) {
       for (const a of at) if (a.id === id) ((a.origin = stand.origin), turnTo(a.root, stand.axes));
       for (const b of bulbs) if (b.id === id) ((b.at = builtPoint(stand, b.l.at)), (b.aim = builtWay(stand, b.l.aim)));
+    },
+    fly(id, t_s) {
+      for (const { mesh, moves } of movers.filter((m) => m.id === id)) {
+        mesh.quaternion.setFromAxisAngle(new Vector3(...moves.about), movedBy(moves, t_s));
+        const p = new Vector3(...moves.at);
+        mesh.position.copy(p).sub(p.clone().applyQuaternion(mesh.quaternion));
+      }
     },
     place(eye, l, t_s = null, wire = { look: "lines" }) {
       for (const b of beats.values()) b.on.value = flashAt(b.l.flash_s, t_s, b.l.lit);

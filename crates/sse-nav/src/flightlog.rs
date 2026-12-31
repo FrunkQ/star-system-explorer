@@ -232,6 +232,14 @@ pub fn driven(way: &[[f64; 3]], s: f64) -> Option<[f64; 3]> {
     Some([a[1] + u * north, lon, (faces + 360.0) % 360.0])
 }
 
+/// How high it was over the ground at that time on the way, m, where it flew.
+// plumbing: reads a kept height between two of its points
+pub fn flown_m(way: &[[f64; 3]], up: &[f64], s: f64) -> Option<f64> {
+    let k = way.windows(2).position(|w| w[0][0] <= s && s < w[1][0])?;
+    let (a, b) = (*up.get(k)?, *up.get(k + 1)?);
+    Some(a + (b - a) * (s - way[k][0]) / (way[k + 1][0] - way[k][0]))
+}
+
 /// From one longitude to another the short way round, degrees.
 fn lon_step(a: f64, b: f64) -> f64 {
     let d = b - a + 180.0;
@@ -242,7 +250,10 @@ fn lon_step(a: f64, b: f64) -> f64 {
 pub const DRIVE_POINTS: usize = 1024;
 
 /// Why a drive cannot be kept, when it cannot.
-pub fn drive_fault(way: &[[f64; 3]]) -> Option<String> {
+pub fn drive_fault(way: &[[f64; 3]], up: &[f64]) -> Option<String> {
+    if !up.is_empty() && (up.len() != way.len() || up.iter().any(|x| !x.is_finite() || *x < 0.0)) {
+        return Some("a flight has a height over the ground for each of its points".into());
+    }
     if way.len() == 1 || way.len() > DRIVE_POINTS {
         return Some(format!("a drive has 2 to {DRIVE_POINTS} points"));
     }
@@ -295,6 +306,10 @@ pub enum State {
         /// It stands at `lat_deg`, `lon_deg` once the last has passed.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         drove: Vec<[f64; 3]>,
+        /// How high it was over the ground at each of those points, m, where
+        /// it flew there (GV3). Absent: it kept to the ground.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        flew_m: Vec<f64>,
         /// What that drive took from its store, MJ.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         drove_mj: Option<f64>,
