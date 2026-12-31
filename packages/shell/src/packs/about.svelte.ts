@@ -8,8 +8,9 @@ import type { ScreenDoc, SystemScene, ViewModule } from "../../../ui-contract/sr
 import aboutDoc from "../documents/about-pack.gm.json";
 import PackPages from "./PackPages.svelte";
 
-/** The pack and page in front; null: the newest added pack that has pages, and its introduction. */
-export const about = $state<{ pack: string | null; page: string | null }>({ pack: null, page: null });
+/** The pack and page in front; null: the newest added pack that has pages, and its introduction. `start`: it was opened
+ * from the front page, so its way back is the front page. */
+export const about = $state<{ pack: string | null; page: string | null; start: boolean }>({ pack: null, page: null, start: false });
 
 /** A pack's pages, drawn from the app's own blocks. Read only: it writes nothing. */
 export const packPagesView: ViewModule = {
