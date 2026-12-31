@@ -191,6 +191,12 @@ def fitted(pid, name, kind, length, area, about):
             "scale": {**FIXED, "src": "fits the body it lies on"}, "credit": "authored", **FLEW}
 
 
+def tiled(part):
+    """The heat the tiles take: the figure the ship's landing has always been flown with."""
+    part["figures"]["max_heat_flux_w_m2"] = fig(1.5e6, "W/m2", "ours", "our guess: the tiles and the blanket under them come back from orbit whole; SpaceX has not published what they take", "authored")
+    return part
+
+
 def engine(pid, name, radius, figures, why):
     return {"id": pid, "name": name, "kind": "engine", "alone": False, "cooled": True, "figures": figures, "points": [pt("mount", "front", [BELL_L, 0, 0], [1, 0, 0], 1.0, ("propellant", "power"))],
             "shape": {"hint": "lathe", "length_m": BELL_L, "radius_m": radius, "profile": [[0, 1], [0.62, 0.4], [1, 0.4]], "shape_src": why}, "scale": FIXED, "mix": CH4, "energy_from": "fuel", "credit": "authored", **FLEW}
@@ -203,7 +209,7 @@ def parts():
         (body("starship-v3-hull", "Starship V3 hull and tanks", BODY_L, SHIP_LINE, {
             "dry_t": fig(DRY, "t", GCAT, "GCAT's weight for the third ship with its tanks empty; it varies by ship, and SpaceX has not published one"),
             "propellant_t": fig(TANKFUL, "t", SPACEX, "the ship's published tankful")}, (CATCH_X - 0.27, width_at(CATCH_X))), ship_hull),
-        (fitted("starship-v3-tiles", "Heat tiles, belly side", "shield", BODY_L, belly_m2(), "the belly half of the hull, as the ship is tiled"), ship_tiles),
+        (tiled(fitted("starship-v3-tiles", "Heat tiles, belly side", "shield", BODY_L, belly_m2(), "the belly half of the hull, as the ship is tiled")), ship_tiles),
         (fitted("starship-v3-flaps", "Four flaps", "shell", BODY_L, 100.0, "two big flaps at the stern and two small ones by the nose, measured off SpaceX's side view"), ship_flaps),
         (body("super-heavy-v3-hull", "Super Heavy V3 hull and tanks", TANK_L, [[0, 1], [1, 1]], {
             "dry_t": fig(BOOSTER_DRY, "t", GCAT, "GCAT's weight for the third booster, empty"),

@@ -40543,6 +40543,13 @@
      "src": "geometry",
      "mark": "derived",
      "why": "worked out from its outline"
+    },
+    "max_heat_flux_w_m2": {
+     "v": 1500000,
+     "unit": "W/m2",
+     "src": "ours",
+     "mark": "authored",
+     "why": "our guess: the tiles and the blanket under them come back from orbit whole; SpaceX has not published what they take"
     }
    },
    "points": [

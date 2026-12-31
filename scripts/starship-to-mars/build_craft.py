@@ -26,7 +26,7 @@ import working_vehicles  # noqa: E402
 ROOT = HERE.parent.parent
 OUT = ROOT / "store-packs" / "starship-to-mars-craft"
 NS = "fan.starship-to-mars-craft"
-VERSION = "0.1.2"
+VERSION = "0.1.4"
 # How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
 # intro and a how to use). Checked by tests/ui/store-packs.test.ts.
 INTRODUCTION = {
@@ -40,6 +40,19 @@ INTRODUCTION = {
         "Published figures are marked as SpaceX's. The rest are our guesses and say so."
     ]
 }
+# LA1: three ways the one landing system answers (Alex, 31 Dec 2026: "even better if a few can be used in examples").
+PAGES = [{
+    "schema": "sse.page/1", "id": "can-it-land", "title": "Can it land?",
+    "blocks": [
+        {"block": "words", "words": "Most ships cannot land. The Land screen works out from a ship's own parts whether it can: its weight, its engines, its heat shield and what it stands on. Pick any craft there, on any world, and it says yes with the most propellant it can bring down, or no with the reason."},
+        {"block": "steps", "title": "Three to try", "steps": [
+            "The Mars crew ship, on Mars: it lands with its tanks full. On Earth, where it weighs more, it must burn some of that load first.",
+            "The Moon lander, on Earth: it stands on the same kind of engines but has no heat shield, so the air burns it. On the Moon it is at home.",
+            "Starship V3, anywhere: it has no legs, so it can come down only where something catches it. At Starbase that is the tower's arms.",
+        ]},
+        {"block": "open", "words": "Open the Land screen", "opens": {"screen": "surface"}},
+    ],
+}]
 CH4 = "methane-oxygen"
 
 DARK, TILE, WHITE, GREY, OCHRE = "#4A4E53", "#1D1E21", "#D9D8D2", "#8A8E8D", "#B8792E"
@@ -250,7 +263,7 @@ def parts():
         lagging("lagging-v4", V4_DEPOT_LINE, V4_BODY_L),
         body("booster-body-v4", "Super Heavy V4 hull and tanks", V4_TANK_L, [[0, 1], [1, 1]], fig(V4_BOOSTER_DRY, "t", "ours", "our guess: the third booster's weight grown by its length", "authored"),
              fig(V4_BOOSTER_FULL, "t", SPACEX, "announced, in SpaceX's table of versions"), "a plain tube", v3.booster_hull(V4_TANK_L, "the flown booster's hull, made longer"), year=2032),
-        laid("heat-tiles-v4", "Heat tiles, belly side", "shield", v3.belly_m2(V4_BODY_L, V4_LINE), "the belly half of the hull, as the third ship is tiled", v3.ship_tiles(V4_BODY_L, V4_LINE)),
+        v3.tiled(laid("heat-tiles-v4", "Heat tiles, belly side", "shield", v3.belly_m2(V4_BODY_L, V4_LINE), "the belly half of the hull, as the third ship is tiled", v3.ship_tiles(V4_BODY_L, V4_LINE))),
         laid("flaps-v4", "Four flaps", "shell", 100.0, "the third ship's flaps, in the same places from each end", v3.ship_flaps(V4_BODY_L, V4_LINE)),
         fitted("cargo-door-v4", "Cargo door", "shell", [patch(0.68, 0.83, 0.42, "trim", line=V4_LINE)], 70.0, "a door on its back, under the nose", V4_BODY_L),
         engine("raptor-sea-v4", "Raptor for the fourth ship, sea level", 0.65, V4_SEA_TF * 9806.65, V4_SEA_TF * 9806.65 * 350 / 327, 327, 350, "the booster's announced 10,000 t of push shared among 33 engines, raised as there is no air round it", "the booster's announced 10,000 t of push shared among 33 engines; the number of engines is our guess"),
@@ -435,7 +448,7 @@ def build():
     pack = {
         "format": "sse.pack/2", "id": NS, "version": VERSION, "kind": ["universe"], "kernel_range": "^0.1", "requires": [{"id": "sse.spaceflight-parts", "range": "^0.1"}], "licence": "CC-BY-4.0",
         "provides": {"other": {
-            "introduction": INTRODUCTION,
+            "introduction": INTRODUCTION, "pages": PAGES,
             "about": {"label": "Starship to Mars: craft", "title": "Starship to Mars: craft",
                       "text": "An unofficial pack: the third Starship for crews and as a tanker, on legs for Mars and for the Moon, an orbital depot, the announced fourth Starship, a Mars base that makes its own fuel, and a ship of our own made only for the Mars run, to set beside the real one. "
                               "The third Starship and its booster as they flew are in the Spaceflight history parts pack, which this one needs. Load it by itself to look inside and fly them, or with the Starship to Mars timeline to see them do it.",

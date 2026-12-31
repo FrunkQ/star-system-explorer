@@ -251,6 +251,9 @@ pub struct Deck {
     /// Its top above the ground it stands on, m.
     #[serde(default)]
     pub height_m: f64,
+    /// It takes hold of what comes down (a tower's arms): the craft needs nothing of its own to stand on.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub catches: bool,
 }
 
 impl Deck {

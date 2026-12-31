@@ -15,6 +15,8 @@ mod afar;
 mod afar_tests;
 #[cfg(test)]
 mod aged_pairs_tests;
+#[cfg(test)]
+mod any_ship_tests;
 mod ascent;
 #[cfg(test)]
 mod ascent_tests;

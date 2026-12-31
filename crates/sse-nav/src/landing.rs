@@ -1,0 +1,388 @@
+//! LA1: can this craft come down here, and how? One answer for any craft on
+//! any world, from its parts ([`crate::figures`]) and the descent every
+//! lander flies ([`crate::descent`]).
+//!
+//! Most craft cannot land. A landing asks four things, and the answer says
+//! which of them fails: that it lives through the air, that it slows down,
+//! that it can face the right way as it does, and that it has something to
+//! meet the ground with. Nothing is refused: the flight is still there to be
+//! watched, and the reasons are the GM's to overrule.
+//!
+//! How much it carries matters as much as what it is: a rocket that cannot
+//! hold itself up with full tanks lands on nearly empty ones. The heaviest
+//! load it can bring down is looked for, full tanks first.
+
+use crate::descent::{
+    hazards, plan_down, plan_from_orbit, Descent, DescentPack, Engine, EntryState, Flip, Lander,
+    World,
+};
+use crate::entry::{brief_g, EntrySettings};
+use crate::figures::{AbilityRules, Face, Figures, Push, Stands};
+use crate::{Ship, G0};
+use serde::Serialize;
+use sse_core::math as m;
+
+/// Shares of a full load tried, heaviest first.
+const LOADS: [f64; 10] = [1.0, 0.7, 0.5, 0.35, 0.25, 0.15, 0.1, 0.06, 0.03, 0.01];
+
+/// What a landing asks of a craft.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Asks {
+    /// It lives through the air: heat, and the push of slowing down.
+    LivesThroughTheAir,
+    SlowsDown,
+    FacesTheRightWay,
+    MeetsTheGround,
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize)]
+pub struct Fails {
+    pub asks: Asks,
+    pub why: String,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Can {
+    Yes,
+    No,
+    /// Its parts do not say enough.
+    Unknown,
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize)]
+pub struct Verdict {
+    pub can: Can,
+    pub words: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub fails: Vec<Fails>,
+    /// The propellant aboard as it starts down, kg: the most it can bring down, or the load that came nearest.
+    pub propellant_kg: f64,
+}
+
+impl Verdict {
+    /// What fails once it is down, whatever the flight was like.
+    pub fn on_the_ground(&self) -> impl Iterator<Item = &Fails> {
+        self.fails
+            .iter()
+            .filter(|f| matches!(f.asks, Asks::MeetsTheGround | Asks::FacesTheRightWay))
+    }
+}
+
+/// The craft as the descent flies it, with this much propellant aboard.
+// plumbing: which of its own figures goes in which place, and a mix of two rows by how thick the air is
+pub fn lander(
+    f: &Figures,
+    rules: &AbilityRules,
+    s: &EntrySettings,
+    ship: &Ship,
+    propellant_kg: f64,
+    thick: f64,
+) -> Lander {
+    // With no air to fall through there is nothing to lie across: it comes down on its engines all the way.
+    let belly = thick > 0.0 && lies_down(f) || f.stands == Stands::BellyFeet;
+    let shielded = f.shield.is_some() && thick > 0.0;
+    let (area_m2, cd) = match (&f.shield, belly) {
+        (Some(_), true) => (f.belly_m2, rules.cd.shield),
+        (Some(h), false) => (
+            f.front_m2
+                .max(m::PI * m::pow(h.nose_radius_m / rules.nose_over_base, 2.0)),
+            rules.cd.shield,
+        ),
+        (None, true) => (f.belly_m2, rules.cd.open),
+        (None, false) => (f.front_m2, rules.cd.open),
+    };
+    let on = lands_on(f);
+    let mix = |sea: f64, vac: f64| vac + (sea - vac) * thick.clamp(0.0, 1.0);
+    let engine = (on.thrust_n > 0.0 && propellant_kg > 0.0).then(|| Engine {
+        thrust_n: mix(on.sea_thrust_n, on.thrust_n),
+        isp_s: mix(on.sea_exhaust_m_s, on.exhaust_m_s) / G0,
+        propellant_kg,
+        vacuum_thrust_n: Some(on.thrust_n),
+        vacuum_isp_s: Some(on.exhaust_m_s / G0),
+    });
+    // It falls on its belly and stands on its tail: it has to turn.
+    let turns = belly && shielded && engine.is_some() && f.down.n == 0;
+    Lander {
+        name: f.name.clone(),
+        mass_kg: f.dry_kg + propellant_kg,
+        area_m2,
+        cd,
+        nose_radius_m: match &f.shield {
+            Some(h) => h.nose_radius_m,
+            None => m::sqrt(area_m2 / m::PI),
+        }
+        .max(0.05),
+        chute: None,
+        engine,
+        heat_limit_w_cm2: f
+            .shield
+            .as_ref()
+            .map_or(ship.flux_limit_w_m2, |h| h.max_heat_flux_w_m2)
+            / 1.0e4,
+        g_limit: if ship.crew == Some(0) {
+            ship.g_limit
+        } else {
+            brief_g(s, 60.0, ship.g_limit)
+        },
+        touchdown_m_s: match f.stands {
+            Stands::TailLegs | Stands::BellyFeet | Stands::Wheels => rules.legs.max_touchdown_m_s,
+            Stands::Base => rules.landing.base_touchdown_m_s,
+            Stands::Nothing => s.no_gear_touchdown_m_s,
+        },
+        lift_to_drag: if belly && shielded {
+            rules.landing.belly_l_over_d
+        } else {
+            0.0
+        },
+        bank_deg: 0.0,
+        steered: belly && shielded,
+        jettison_kg: 0.0,
+        belly_down: belly && !turns,
+        flip: turns.then_some(Flip {
+            s: rules.landing.turn_s,
+            area_m2: f.front_m2,
+            cd: rules.cd.open,
+        }),
+        sets_down_on: None,
+    }
+}
+
+/// It meets the air belly first.
+fn lies_down(f: &Figures) -> bool {
+    match &f.shield {
+        Some(h) => h.face == Face::Belly,
+        None => f.stands == Stands::BellyFeet,
+    }
+}
+
+/// The engines that can hold it up as it sets down: those that swing under
+/// it, else those at its stern when its tail can point at the ground.
+fn lands_on(f: &Figures) -> Push {
+    match f.stands {
+        _ if f.down.n > 0 => f.down,
+        Stands::BellyFeet | Stands::Wheels => Push::default(),
+        _ => f.astern,
+    }
+}
+
+fn tonnes(kg: f64) -> String {
+    let t = kg / 1000.0;
+    if t < 10.0 {
+        format!("{t:.1} t")
+    } else {
+        format!("{t:.0} t")
+    }
+}
+
+/// A craft as its parts have it, ready to be asked whether it can land.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Craft {
+    pub figures: Figures,
+    pub ship: Ship,
+}
+
+/// How it comes in: as said, or out of orbit the usual way, steeper where that never comes down.
+#[derive(Clone, PartialEq, Debug)]
+pub enum Way {
+    Said(EntryState),
+    FromOrbit(EntryState),
+}
+
+/// Fly it down with each load in turn, and say whether it can land.
+// plumbing: trials in order and figures against limits; every law is a block's
+pub fn comes_down(
+    craft: &Craft,
+    rules: &AbilityRules,
+    s: &EntrySettings,
+    d: &DescentPack,
+    w: &World,
+    way: &Way,
+    // Something there takes hold of it (a tower's arms): it needs nothing of its own to stand on.
+    held: bool,
+) -> (Verdict, Lander, EntryState, Descent) {
+    let (f, ship) = (&craft.figures, &craft.ship);
+    let rho = (w.air)(w.ground_m).0;
+    let thick = if rho > d.run.top_density {
+        rho / SEA_AIR_KG_M3
+    } else {
+        0.0
+    };
+    let fly = |kg: f64| {
+        let v = lander(f, rules, s, ship, kg, thick);
+        let (e, out) = match way {
+            Way::Said(e) => (e.clone(), plan_down(&d.run, w, &v, e)),
+            Way::FromOrbit(e) => plan_from_orbit(&d.run, w, &v, e.clone()),
+        };
+        let bad = hazards(&v, &out.outcome)
+            .iter()
+            .filter(|h| h.level == "danger")
+            .count();
+        let ends = usize::from(out.outcome.result != "landed");
+        (ends + bad, v, e, out)
+    };
+    let g = w.gravity_m_s2;
+    let on = lands_on(f);
+    let burns = on.thrust_n > 0.0 && f.propellant_kg > 0.0;
+    let mut best: Option<(usize, f64, Lander, EntryState, Descent)> = None;
+    for share in LOADS {
+        let kg = share * f.propellant_kg;
+        // One that cannot hold itself up is flown only as its last and lightest, to show how it ends.
+        let last = share == LOADS[LOADS.len() - 1];
+        // With nothing that burns, a load is only a weight: full, then empty.
+        if !burns && !last && share < 1.0 {
+            continue;
+        }
+        if burns && !last && on.thrust_n <= (f.dry_kg + kg) * g {
+            continue;
+        }
+        let (bad, v, e, out) = fly(kg);
+        if best.as_ref().is_none_or(|b| bad < b.0) {
+            best = Some((bad, kg, v, e, out));
+        }
+        if bad == 0 || (f.propellant_kg <= 0.0) {
+            break;
+        }
+    }
+    let (bad, kg, v, e, out) = best.expect("the lightest load is always flown");
+    // What it stands on and which way it faces are plain to see; the rest hangs on figures it may not give.
+    let mut plain = vec![];
+    if f.stands == Stands::Nothing && !held {
+        plain.push(Fails {
+            asks: Asks::MeetsTheGround,
+            why: match (f.astern.n > 0, bad) {
+                (_, 0) if f.unknown.is_empty() => {
+                    "it has no legs, so it can come down only where something catches it".into()
+                }
+                (true, _) => "it has no legs: it would come down on its engines' bells".into(),
+                _ => "it has no legs, feet or wheels to stand on".into(),
+            },
+        });
+    }
+    if f.stands == Stands::BellyFeet && f.down.n == 0 && f.astern.n > 0 {
+        plain.push(Fails {
+            asks: Asks::FacesTheRightWay,
+            why: "its engines push along it and it stands on its belly: they cannot hold it up as it sets down".into(),
+        });
+    }
+    let sure = f.unknown.is_empty();
+    let can = match (sure, plain.is_empty(), bad) {
+        (_, false, _) => Can::No,
+        (false, ..) => Can::Unknown,
+        (true, true, 0) => Can::Yes,
+        _ => Can::No,
+    };
+    let mut fails = if sure && bad > 0 {
+        why_not(f, &v, &out, w, burns)
+    } else {
+        vec![]
+    };
+    fails.append(&mut plain);
+    let mut words = match can {
+        Can::Yes if f.propellant_kg <= 0.0 => format!("It can land on {}.", w.name),
+        Can::Yes if kg >= 0.999 * f.propellant_kg => {
+            format!("It can land on {} with full tanks.", w.name)
+        }
+        Can::Yes => format!(
+            "It can land on {} with up to about {} of propellant aboard, of the {} it holds.",
+            w.name,
+            tonnes(kg),
+            tonnes(f.propellant_kg)
+        ),
+        Can::No => format!(
+            "It cannot land on {}: {}.",
+            w.name,
+            fails
+                .iter()
+                .map(|x| x.why.as_str())
+                .collect::<Vec<_>>()
+                .join("; ")
+        ),
+        Can::Unknown => format!(
+            "Not known, because its parts do not say enough: {}.",
+            f.unknown.join("; ")
+        ),
+    };
+    if can == Can::Yes && !f.not_counted.is_empty() {
+        words.push_str(&format!(" Its parts give {}.", f.not_counted.join("; ")));
+    }
+    (
+        Verdict {
+            can,
+            words,
+            fails,
+            propellant_kg: kg,
+        },
+        v,
+        e,
+        out,
+    )
+}
+
+/// Air at which an engine's sea level figures are read, kg/m³ (ICAO standard atmosphere, 1993).
+const SEA_AIR_KG_M3: f64 = 1.225;
+
+/// Why a way down ended badly.
+fn why_not(f: &Figures, v: &Lander, out: &Descent, w: &World, burns: bool) -> Vec<Fails> {
+    let o = &out.outcome;
+    let mut fails = vec![];
+    let mut add = |asks, why: String| fails.push(Fails { asks, why });
+    if o.peak_heat_w_cm2 > v.heat_limit_w_cm2 {
+        add(
+            Asks::LivesThroughTheAir,
+            format!(
+                "it would burn: {:.0} W/cm² of heating against the {:.0} {} can take",
+                o.peak_heat_w_cm2,
+                v.heat_limit_w_cm2,
+                if f.shield.is_some() {
+                    "its heat shield"
+                } else {
+                    "a bare hull"
+                }
+            ),
+        );
+    }
+    if o.peak_g > v.g_limit {
+        add(
+            Asks::LivesThroughTheAir,
+            format!(
+                "it would slow too hard: {:.0} g against {:.0} g",
+                o.peak_g, v.g_limit
+            ),
+        );
+    }
+    if o.touchdown_m_s > v.touchdown_m_s || o.result == "still-descending" {
+        let weight = v.mass_kg * w.gravity_m_s2;
+        let push = v.engine.as_ref().map_or(0.0, |e| e.thrust_n);
+        let why = if o.result == "still-descending" {
+            "nothing brings it down out of orbit".into()
+        } else if !burns {
+            format!(
+                "it has no engines that can hold it up, and would hit the ground at {:.0} m/s",
+                o.touchdown_m_s
+            )
+        } else if push <= weight {
+            format!(
+                "its engines push only {} of its weight here, even with nearly empty tanks",
+                share(push / weight)
+            )
+        } else {
+            format!(
+                "its engines cannot stop it in time with any load: it would hit the ground at {:.0} m/s",
+                o.touchdown_m_s
+            )
+        };
+        add(Asks::SlowsDown, why);
+    }
+    fails
+}
+
+/// A share in plain words.
+fn share(x: f64) -> String {
+    if x < 0.01 {
+        "less than a hundredth".into()
+    } else {
+        format!("{:.0}%", 100.0 * x)
+    }
+}

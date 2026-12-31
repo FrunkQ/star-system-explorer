@@ -51,7 +51,7 @@ export class Catching {
     if (rocket && pad && caught) {
       const hang_m = hangsAt(rocket, pad, s.held_m);
       // The arms stacked the rocket, so they lift the heaviest of its stages as it stands empty.
-      held = { pad, rocket, hang_m, deck: { name: "the tower's arms", rated_kg: Math.max(...rocket.flown.stages.map((x) => x.dry_kg)), radius_m: caught.held_m / 2, height_m: hang_m } };
+      held = { pad, rocket, hang_m, deck: { name: "the tower's arms", rated_kg: Math.max(...rocket.flown.stages.map((x) => x.dry_kg)), radius_m: caught.held_m / 2, height_m: hang_m, catches: true } };
     }
     this.kept = { palette: p, show: s, held };
     return held;

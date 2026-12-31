@@ -1,0 +1,18 @@
+# Any ship, anywhere (LA)
+
+Owner thread: "Land and launch any ship anywhere" (opened 31 Dec 2026).
+
+Alex, 31 Dec 2026: "we need a general pupose system that can be applied to ANY ship ... generally worked out from ship
+config - eg: most ships CAN'T land :)". And: "we want general reuasble systems - even better if a few can be used in
+examples". Say "liquid", not "water".
+
+| Package | State | Log |
+|---|---|---|
+| LA1 whether and how any craft can land, from its own parts; every craft offered on Land | built | `packages/LA1-can-it-land.md` |
+| LA2 the turn from belly to tail from the craft's own mass, flaps, thrusters and gimbal | next | |
+| LA3 a runway landing that is flown, not only checked | not started | |
+| LA4 other ways down: shields and chutes on the real capsules, chutes in stages, airbags, sky crane, rotors | not started | |
+
+Floating, splashdowns and launches from a liquid belong to the thread "Float and launch craft on water". It reads
+`crates/sse-nav/src/figures.rs` (outline, closed volume, middle of mass full and empty) and owns the liquid branch of the
+kernel's `descent.rs`.

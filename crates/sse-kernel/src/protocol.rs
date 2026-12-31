@@ -3464,7 +3464,7 @@ pub enum Request {
         #[serde(default)]
         #[ts(
             optional,
-            type = "{ name: string; rated_kg: number; radius_m: number; height_m?: number }"
+            type = "{ name: string; rated_kg: number; radius_m: number; height_m?: number; catches?: boolean }"
         )]
         deck: Option<sse_nav::descent::Deck>,
         /// The rough air on the way down (the weather column's bands, metres

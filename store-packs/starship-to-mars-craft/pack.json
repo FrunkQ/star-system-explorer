@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.starship-to-mars-craft",
- "version": "0.1.2",
+ "version": "0.1.4",
  "kind": [
   "universe"
  ],
@@ -26,6 +26,35 @@
      "Published figures are marked as SpaceX's. The rest are our guesses and say so."
     ]
    },
+   "pages": [
+    {
+     "schema": "sse.page/1",
+     "id": "can-it-land",
+     "title": "Can it land?",
+     "blocks": [
+      {
+       "block": "words",
+       "words": "Most ships cannot land. The Land screen works out from a ship's own parts whether it can: its weight, its engines, its heat shield and what it stands on. Pick any craft there, on any world, and it says yes with the most propellant it can bring down, or no with the reason."
+      },
+      {
+       "block": "steps",
+       "title": "Three to try",
+       "steps": [
+        "The Mars crew ship, on Mars: it lands with its tanks full. On Earth, where it weighs more, it must burn some of that load first.",
+        "The Moon lander, on Earth: it stands on the same kind of engines but has no heat shield, so the air burns it. On the Moon it is at home.",
+        "Starship V3, anywhere: it has no legs, so it can come down only where something catches it. At Starbase that is the tower's arms."
+       ]
+      },
+      {
+       "block": "open",
+       "words": "Open the Land screen",
+       "opens": {
+        "screen": "surface"
+       }
+      }
+     ]
+    }
+   ],
    "about": {
     "label": "Starship to Mars: craft",
     "title": "Starship to Mars: craft",
@@ -3577,6 +3606,13 @@
         "src": "geometry",
         "mark": "derived",
         "why": "worked out from its outline"
+       },
+       "max_heat_flux_w_m2": {
+        "v": 1500000.0,
+        "unit": "W/m2",
+        "src": "ours",
+        "mark": "authored",
+        "why": "our guess: the tiles and the blanket under them come back from orbit whole; SpaceX has not published what they take"
        }
       },
       "points": [

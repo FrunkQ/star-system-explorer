@@ -102,6 +102,8 @@ export interface DescentPlan {
   air_at_site: { density_kg_m3: number; sound_m_s: number; gas: string | null };
   gravity_m_s2: number;
   hazards: DescentHazard[];
+  /** Only for a craft judged from its own parts: whether it can land here, in plain words, and the most propellant it can bring down. */
+  can_land?: { can: "yes" | "no" | "unknown"; words: string; fails?: { asks: string; why: string }[]; propellant_kg: number };
   /** The deck it was asked to come down on, as asked. */
   deck?: LandingDeck;
   /** landed, landed-on-a-bad-site, hard-landing, crash, burned-up, out-of-fuel, still-descending. */
@@ -300,6 +302,8 @@ export interface LandingDeck {
   rated_kg: number;
   radius_m: number;
   height_m: number;
+  /** It takes hold of what comes down (a tower's arms): the craft needs nothing of its own to stand on. */
+  catches?: boolean;
 }
 
 /** A rocket on its pad at the site, or leaving it (LP3): what a seat needs to draw and fly the same one. */

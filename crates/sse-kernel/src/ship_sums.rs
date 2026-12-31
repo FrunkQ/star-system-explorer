@@ -392,6 +392,58 @@ impl crate::Kernel {
         Ok(Response::ShipSumsAre { sums })
     }
 
+    /// What a request asks to be flown down: `{design: id}` or `{build: …, year?}` is judged from its own parts (LA1),
+    /// and a design that states its landing figures flies on them; anything else is a lander as before.
+    pub(crate) fn flies(
+        &mut self,
+        v: &J,
+        at_s: Option<i64>,
+    ) -> Result<crate::descent::Flies, Response> {
+        use crate::descent::{lander_of, Flies};
+        let nav = sse_nav::settings();
+        let bad = |m: String| err("bad_value", m);
+        let only = |l| Flies {
+            given: Some(l),
+            parts: None,
+        };
+        let (given, build, year) = match (v.get("design"), v.get("build")) {
+            (Some(id), None) => {
+                let id = id
+                    .as_str()
+                    .ok_or_else(|| bad("lander: design is an id".into()))?;
+                let d = self.design_in(id, at_s)?;
+                match (crate::nav::made(&d)?, d.lander) {
+                    ((_, Some(b)), l) => (l, b, d.year.map(|y| y as f64)),
+                    (_, Some(l)) => return Ok(only(l)),
+                    // No parts to go by, only a ship's stated figures.
+                    ((Some(s), None), None) => {
+                        let ship = nav::ship(&nav, &s)?;
+                        return Ok(only(sse_nav::entry::ship_as_lander(&nav.entry, &ship)));
+                    }
+                    _ => return Err(bad(format!("design {id:?} has nothing to fly"))),
+                }
+            }
+            (None, Some(b)) => (None, b.clone(), v.get("year").and_then(J::as_f64)),
+            _ => return Ok(only(lander_of(&nav, v)?)),
+        };
+        let recipe: build::Recipe =
+            serde_json::from_value(build).map_err(|e| bad(format!("build: {e}")))?;
+        let parts = sse_physics::read::<ShipParts>();
+        let judged = parts.rules.abilities.clone().and_then(|rules| {
+            let (stores, t) = totals_of(&parts, &self.observe.reference, &recipe, year);
+            let figures = sse_nav::figures::figures(&recipe, &t, &parts.palette, &stores, &rules)?;
+            let ship = build::record(&recipe, &t, &parts.palette, &parts.rules, &stores);
+            Some((sse_nav::landing::Craft { figures, ship }, rules))
+        });
+        if given.is_none() && judged.is_none() {
+            return Err(bad("the build has no parts to come down".into()));
+        }
+        Ok(Flies {
+            given,
+            parts: judged,
+        })
+    }
+
     /// The design `id` the campaign keeps, as in force at `at_s` (absent: now).
     pub(crate) fn design_in(
         &mut self,
