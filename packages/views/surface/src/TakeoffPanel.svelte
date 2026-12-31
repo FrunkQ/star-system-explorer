@@ -14,7 +14,10 @@
   const shown = $derived((held?.rockets ?? []).filter((r) => r.name.toLowerCase().includes(find.trim().toLowerCase())).slice(0, 200));
   let picked = $state("");
   const choice = $derived(shown.find((r) => r.id === picked) ?? shown.find((r) => /saturn v/i.test(r.name)) ?? shown[0] ?? null);
-  let look = $state<PadLook>("apollo");
+  let picks = $state<PadLook | null>(null);
+  /** A rocket with a stage that comes home stands where arms can take it, until another pad is chosen. */
+  const comesBack = $derived(!!choice?.build()?.parts.some((p) => p.comes_home));
+  const look = $derived<PadLook>(picks ?? (comesBack ? "catch" : "apollo"));
   let said = $state("");
   async function stand() {
     if (!choice) return;
@@ -22,7 +25,7 @@
     if (await takeoff.stand(choice, look, packs)) onstand();
     else said = "That one has no build to stand here.";
   }
-  const VIEWS: { id: TakeoffChoice; label: string; says: string }[] = [{ id: "film", label: "Film", says: "Cuts between the views by itself as the climb goes" }, ...TAKEOFF_CAMERAS.map((id) => ({ id, ...TAKEOFF_CAMERA_WORDS[id] })), { id: "screen", label: "Ship's screen", says: "The way up as the ship's own old screen draws it, all the way to orbit" }];
+  const VIEWS = $derived<{ id: TakeoffChoice; label: string; says: string }[]>([{ id: "film", label: "Film", says: "Cuts between the views by itself as the climb goes" }, ...TAKEOFF_CAMERAS.filter((id) => id !== "home" || takeoff.home).map((id) => ({ id, ...TAKEOFF_CAMERA_WORDS[id] })), { id: "screen", label: "Ship's screen", says: "The way up as the ship's own old screen draws it, all the way to orbit" }]);
   /** The slider: stopped at the left, then life's own pace, then on up to the film's. */
   const REAL_AT = 0.12;
   let paceAt = $state(1);
@@ -33,7 +36,7 @@
     if (!p) return takeoff.planning ? "Working out its climb…" : "";
     const o = p.ascent.outcome;
     const push = `it pushes ${sayNumber(o.thrust_to_weight, 3)} times its own weight`;
-    return p.verdict === "stays-on-the-pad" ? `${ASCENT_WORDS[p.verdict]}: ${push}.` : `${ASCENT_WORDS[p.verdict] ?? p.verdict}: ${push}, ${say(o.max_q_pa, "pressure").text} of wind at its worst, ${sayNumber(o.peak_g, 2)} g at the most.`;
+    return p.verdict === "stays-on-the-pad" ? `${ASCENT_WORDS[p.verdict]}: ${push}.` : `${ASCENT_WORDS[p.verdict] ?? p.verdict}: ${push}, ${say(o.max_q_pa, "pressure").text} of wind at its worst, ${sayNumber(o.peak_g, 2)} g at the most.${takeoff.home ? ` Its first stage comes back to the arms ${Math.round(takeoff.home.from_s + (takeoff.home.path.at(-1)?.[0] ?? 0))} seconds after it leaves.` : takeoff.homeSays ? ` Its first stage does not come home: ${takeoff.homeSays}.` : ""}`;
   });
 </script>
 
@@ -52,7 +55,7 @@
   {:else}
     {#if held.rockets.length > 12}<label>Find <input type="search" size="10" bind:value={find} data-rocket-find /></label>{/if}
     <label>Rocket <select value={choice?.id} onchange={(e) => (picked = e.currentTarget.value)} data-rocket-pick>{#each shown as r (r.id)}<option value={r.id}>{r.name}</option>{/each}</select></label>
-    <label>Pad <select bind:value={look} title={PAD_WORDS[look].says} data-pad-pick>{#each PAD_LOOKS as l (l)}<option value={l}>{PAD_WORDS[l].label}</option>{/each}</select></label>
+    <label>Pad <select value={look} onchange={(e) => (picks = e.currentTarget.value as PadLook)} title={PAD_WORDS[look].says} data-pad-pick>{#each PAD_LOOKS as l (l)}<option value={l}>{PAD_WORDS[l].label}</option>{/each}</select></label>
     <button onclick={() => void stand()} disabled={!choice} data-rocket-stand>{takeoff.standing ? "Stand this one instead" : "Stand it here"}</button>
     {#if takeoff.standing}
       <button onclick={() => (takeoff.launch(), onchange())} disabled={!takeoff.plan} data-rocket-launch>{takeoff.gone ? "Launch it again" : "Launch"}</button>
