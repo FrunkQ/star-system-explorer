@@ -20,17 +20,18 @@ from form_kit import around, band, form, hull, rods  # noqa: E402
 OUT = ROOT / "store-packs" / "blakes-7" / "pack.json"
 NS = "fan.blakes-7"
 VERSION = "0.1.3"
+CARDS = OUT.parent / "postcards.json"  # taken in the app; see the README
 # How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
 # intro and a how to use). Checked by tests/ui/store-packs.test.ts.
 INTRODUCTION = {
     "what": "The Liberator, the London, the Scorpio, a Federation pursuit ship and Space Command. An unofficial fan pack.",
     "how": [
         "In the Shipyard, Example ships has all five. Open one to look inside, turn it and change it.",
+        "Open the postcard to stand off Space Command at midnight on 1 January 2027, with the Liberator against the sunrise.",
         "On the Edit desk, right-click a world and Put a ship or station here: it goes into orbit.",
         "Between stars the Liberator flies by Standard by. Standard by Twelve, her safe top, is about 30,000 times light.",
         "The others fly by Time Distort, half as fast for each number: Ten for the pursuit ship, Five for the London.",
-        "Space Command turns for weight. Its size is our guess, and so is the pursuit ship's.",
-        "Weights, pushes and speeds are ours, not the programme's."
+        "Weights, pushes and speeds are ours, and so are the sizes of Space Command and the pursuit ship."
     ]
 }
 YEAR_SRC = "the programme says only the third century of the second calendar; this is a guess"
@@ -773,7 +774,7 @@ def build():
             "about": {
                 "label": "Blake's 7: ships and Space Command (unofficial fan pack)",
                 "title": "Blake's 7: ships and Space Command (unofficial fan pack)",
-                "text": "The Liberator, the London, the Scorpio, a Federation pursuit ship and Space Command, ready to open in the Shipyard, with the Standard by and Time Distort scales for their star drives.",
+                "text": "The Liberator, the London, the Scorpio, a Federation pursuit ship and Space Command, ready to open in the Shipyard, with the Standard by and Time Distort scales for their star drives, and a postcard from midnight at New Year 2027.",
                 "fictional": True,
                 "note": "Free fan content. Not built into SSE4, not featured, never sold. Built by scripts/build-blakes-7-pack.py.",
             },
@@ -790,6 +791,7 @@ def build():
             "nav_ships": {"about": "The ships for voyages. Their star drives run on Standard by and Time Distort, which are this setting's, not physics.", "ships": {f"{NS}.liberator": NAV_SHIP, f"{NS}.london": LONDON_NAV, f"{NS}.pursuit-ship": PURSUIT_NAV, f"{NS}.scorpio": SCORPIO_NAV}},
             "palette": {"parts": [STAR_DRIVE, MAIN_DRIVE, cowl(), gold_band(), neck_root(), pod_drum(), *london_parts(), *command_parts(), *pursuit_parts(), *scorpio_parts()]},
             "designs": [liberator(), london(), pursuit_ship(), scorpio(), space_command()],
+            "postcard_sets": [json.loads(CARDS.read_text(encoding="utf-8"))],
         }},
     }
 

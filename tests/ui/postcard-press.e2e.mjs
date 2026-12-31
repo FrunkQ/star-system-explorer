@@ -1,7 +1,7 @@
 // A pack's postcard pressed on the wall or on the pack's own page goes to its place, date and view, from a campaign
 // that has never opened the pack's system (postcards/arrive.ts), against the built shell. What the card shows that the
 // campaign does not hold is offered first, put there by one press, and taken away by one Undo.
-// Usage: node tests/ui/postcard-press.e2e.mjs [--screens DIR] [--pack another-bug-hunt|hail-mary] [--all]
+// Usage: node tests/ui/postcard-press.e2e.mjs [--screens DIR] [--pack another-bug-hunt|hail-mary|blakes-7] [--all]
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
@@ -22,6 +22,7 @@ const log = (...a) => console.log(((performance.now() / 1000) | 0) + "s", ...a);
 const PACKS = {
   "another-bug-hunt": { needs: ["starship-parts", "mothership-ships"], set: "fan.another-bug-hunt.postcards", cards: ["heron-station", "greta-base", "samsa-vi"], rest: ["radio-tower-and-dam", "landing-zone", "metamorphosis", "drop-ship", "ship-in-the-hills"] },
   "hail-mary": { needs: ["starship-parts"], set: "fan.hail-mary.postcards", cards: ["tau-ceti", "blip-a", "docked"], rest: ["adrian", "leaving", "beetle", "under-way", "coming-over", "spinning", "turning-apart", "turning-together", "parting", "beetles-away", "turned", "forty-eridani", "erid"] },
+  "blakes-7": { needs: [], set: "fan.blakes-7.postcards", cards: ["new-year-2027"], rest: null },
   // The History of spaceflight: a set kept for the pack's own Solar System, placed here once that is open.
   "sol-today": { needs: ["spaceflight-parts"], set: "sse.sol-today.missions", bundled: true, cards: ["voyager-2", "apollo-11"], rest: null },
 };
@@ -122,6 +123,8 @@ try {
     await strip.waitFor();
     if (screens) await shot(page, `${pack}-about`);
     await strip.click();
+    // A set whose every card has ships asks for them here too: they were taken away just now.
+    if (first.world.ships && asked) await page.locator("[data-postcard-lacks] [data-lacks-put]").click();
     await page.waitForFunction((i) => window.sse.where().record.instrument === i, first.bookmark.instrument, { timeout: 60000 });
     log("the pack's own page goes to", first.id);
     assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);

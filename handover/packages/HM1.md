@@ -163,3 +163,4 @@ Alex, 31 Dec: the Liberator "does not have green nozzles", the rear "is halved -
 - Space Command turns once in 15 s for 1 g at the rim floor; "still" is its second state.
 - **Lights**: only the Liberator says none. The other four leave the setting out: since it also lights the rooms (PR 1575), none would put Space Command's windows out.
 - **Shipyard**: Example ships now lists a pack's stations beside its ships; keeping one keeps it a station.
+- **The New Year picture is a postcard in the pack** (Alex, 31 Dec: "put it as a postcard in the b7 pack. that shot, at that time"). `postcard-press.e2e.mjs --pack blakes-7` presses it from a campaign that has only the pack.
