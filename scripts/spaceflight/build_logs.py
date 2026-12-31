@@ -16,6 +16,8 @@ Horizons figures come from scripts/spaceflight/horizons_cassini.json (queried 24
 """
 import datetime, json, math, os, sys
 
+import webb_transfer
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "store-packs/sol-today/logs")
 HZ = json.load(open(os.path.join(ROOT, "scripts/spaceflight/horizons_cassini.json"), encoding="utf-8"))
@@ -113,9 +115,15 @@ def lambert(to, arrive):
     return course("lambert", to=to, arrive_s=arrive)
 
 
+# The craft's own row in Jonathan McDowell's catalogue (GCAT), by which its Shipyard model is found (craft-designs.json).
+GCAT = {"apollo-11": "D00273", "cassini": "D00738", "curiosity": "D00911", "dawn": "D00864", "juno": "D00906",
+        "jwst": "D01093", "sts-1-columbia": "S12399"}
+
+
 class Log:
     def __init__(self, construct, name, about, src):
-        self.d = {"construct": construct, "name": name, "about": about, "pieces": [], "events": []}
+        self.d = {"construct": construct, "name": name, "about": about,
+                  **({"gcat": GCAT[construct]} if construct in GCAT else {}), "pieces": [], "events": []}
         self.src = src
 
     def piece(self, t, state, mark="recorded", why=None, src=None):
@@ -463,6 +471,9 @@ for t, around, k in seq:
 t_dawn_end = utc("2018-11-01 00:00:00")
 dawn.end(t_dawn_end, "lost_contact", "recorded", "missed DSN contacts on 31 Oct and 1 Nov 2018, out of hydrazine; it still orbits Ceres (Horizons header)")
 dawn.ev(t_mars, "flyby", body=P("mars"), periapsis_m=round(DA["mars_flyby"]["QR"] * 1000.0))
+for t, kind, text, place in ((tdb("2011-07-16 04:47"), "arrive", "into orbit round Vesta", VESTA), (tdb("2012-09-05 06:26"), "depart", "left Vesta for Ceres", VESTA),
+                             (tdb("2015-03-06 12:39"), "arrive", "into orbit round Ceres", CERES)):
+    dawn.ev(t, "stop", "recorded", "the day from the Horizons header; the hour from memory", type=kind, text=text, place_id=place)
 keep(dawn, dst)
 
 # Curiosity (MSL): launch 26 Nov 2011 15:02 UTC, cruise, entry, sky crane landing at Gale crater on 6 Aug 2012.
@@ -502,7 +513,8 @@ JW = HM["jwst"]
 LW = utc("2021-12-25 12:20:00")
 jw = Log("jwst", "James Webb Space Telescope",
          "JWST from Kourou to its halo orbit about Sun-Earth L2. The Ariane 5 upper stage splits off 27 minutes after launch; "
-         "the first course correction, about 12 hours later, is the only big burn. Near L2 the log keeps Horizons' osculating "
+         "the first course correction, about 12 hours later, is the only big burn. The month out to L2 is worked out under the "
+         "Earth's and the Sun's pulls together, through the places Horizons gives. Near L2 the log keeps Horizons' osculating "
          "orbit about the Sun every few months, which Earth's pull moves between samples (the big-burns fudge). Still flying.", H)
 t_sep = LW + 27 * 60
 jw.piece(LW - 30 * DAY, PAD(5.239, -52.768), "authored", "at Kourou ELA-3 before launch; position from memory")
@@ -510,13 +522,20 @@ jw.piece(LW, planned("ascent"), "estimated", "Ariane 5 ECA ascent; RS5 flies it"
 jw.piece(t_sep, hz_orbit(EARTH, JW["after_launch"]), "recorded", "the transfer leaving Earth (Horizons, 14:00 UTC on launch day)")
 t_mcc = tdb("2021-12-26 01:25")
 helios = sorted(k for k in JW if k.startswith("helio_"))
-jw.piece(t_mcc, hz_orbit(SUN, JW[helios[0]]), "recorded", "after MCC-1a, about the Sun (Horizons, 2022-01-01)")
+at_day = lambda k: tdb(hzdate(k) + " 00:00")
+out_to_l2, _ = webb_transfer.transfer(hz_orbit(EARTH, JW["after_launch"])["elements"], t_mcc,
+                                      [(at_day(k), hz_orbit(SUN, JW[k])["elements"]) for k in helios[:2]], at_day(helios[1]))
+for t, el in out_to_l2:
+    jw.piece(t, {"kind": "orbit", "around": EARTH, "elements": el}, "estimated",
+             "on the way to L2, pulled by the Earth and the Sun, through Horizons' places for 26 December, 1 January and 1 February")
 for k in helios[1:]:
     jw.piece(tdb(hzdate(k) + " 00:00"), hz_orbit(SUN, JW[k]), "recorded", f"near L2: osculating orbit about the Sun on {hzdate(k)} (Horizons); station-keeping below the big-burns line")
 jw.ev(LW, "launch", src="nssdca-craft")
 jw.split(t_sep, ["jwst-ariane-5-upper-stage"], "estimated", "separation from the Ariane 5 upper stage, 27 min after launch (from memory)")
 jw.ev(t_mcc, "burn", "estimated", f"MCC-1a: Horizons' Earth-relative elements before ({JW['mcc1a']['pre'][5:22]}) and after ({JW['mcc1a']['post'][5:22]}), compared at the midpoint",
       dv_m_s=JW["mcc1a"]["dv_m_s"], engine="jwst-sct")
+jw.ev(utc("2022-01-24 19:00:00"), "burn", "estimated", "MCC-2, about five minutes: into its halo orbit about L2 (time and size from memory)",
+      dv_m_s=1.6, engine="jwst-sct")
 aus = Log("jwst-ariane-5-upper-stage", "JWST's Ariane 5 ESC-D upper stage", "Left on JWST's transfer away from Earth.", H)
 aus.piece(t_sep, hz_orbit(EARTH, JW["after_launch"]), "estimated", "on the same transfer as JWST at separation; it was not corrected and drifted away")
 keep(jw, aus)

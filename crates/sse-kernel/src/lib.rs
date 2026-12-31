@@ -134,6 +134,8 @@ mod from_here;
 mod from_here_tests;
 #[cfg(test)]
 mod from_star_tests;
+#[cfg(test)]
+mod frozen_sea_air_tests;
 mod galaxies;
 #[cfg(test)]
 mod galaxy_figures_tests;

@@ -10,7 +10,7 @@ import type { GpuHull } from "./gpu-hull.ts";
 import type { GpuForm } from "./gpu-forms.ts";
 import { hullOf, usualFeatures, type HullShape } from "./hull-sheets.ts";
 import { HullTiles } from "./hull-tiles.ts";
-import { ballPlace, cableWay, sheetPlace, squareTo, turned, type FormDraw, type FormPart } from "./forms.ts";
+import { ballPlace, cableWay, onItsPlates, sheetPlace, squareTo, turned, type FormDraw, type FormPart } from "./forms.ts";
 import type { Vec3 } from "./frames.ts";
 import { placeHash } from "./place-noise.ts";
 import { spaceLight } from "./space-built.ts";
@@ -56,12 +56,14 @@ export interface FormMiddle {
   gap: (eye: Vec3) => number;
   /** The way to look at it from, where one side of it is the side to see. */
   from?: Vec3;
+  /** How near the camera comes, as a share of `r`, where that is not a hull's: its ground is one map, and a blur from closer. */
+  near?: number;
 }
 /**
- * Where to go to see it, from its host's middle in the drawing's units: a station; the whole of a shell; a place on a ring,
+ * Where to go to see it, from its host's middle in the drawing's units: a station; the whole of a shell, or a place on the strip people live on inside a spun one; a place on a ring,
  * whose own middle is a star; the lit face of a sheet; the foot of a cable, with the ground it leaves. `gap` is how far an eye is from its hull, `solid` whether it is a ball to stay out of.
  */
-export function formMiddle(f: FormDraw & Pick<GpuForm, "nights">): FormMiddle | null {
+export function formMiddle(f: FormDraw & Pick<GpuForm, "nights" | "floor">): FormMiddle | null {
   const k = f.per_m;
   const p = f.parts.find(wears) ?? f.parts.find((x) => x.shape === "sheet" || x.shape === "cable" || x.shape === "shell");
   if (p?.shape === "sheet") {
@@ -93,9 +95,18 @@ export function formMiddle(f: FormDraw & Pick<GpuForm, "nights">): FormMiddle | 
     return { at: add([0, 0, 0], out, p.radius_m * k), r: (p.width_m / 2) * k, solid: false, gap: (eye) => fromBand(eye, f.axes[2], p, k) * k };
   }
   if (p?.shape !== "ball" && p?.shape !== "shell") return null;
+  if (p.shape === "shell" && f.floor?.lie === "strip") {
+    // From inside, where it is always day: outside there is only its dark back.
+    const on = onItsPlates(p);
+    if (on) {
+      const k1 = p.radius_m * k;
+      const flat = Math.hypot(...on) * k1;
+      return { at: add([0, 0, 0], on, k1), r: (f.floor.wide_m / 2) * k, solid: false, gap: (eye) => Math.max(k, flat - dot(eye, unit(on))) };
+    }
+  }
   const at = p.shape === "ball" ? add([0, 0, 0], ballPlace(p, f), k) : ([0, 0, 0] as Vec3);
   const r = p.radius_m * k;
-  return { at, r, solid: true, gap: (eye) => Math.hypot(...add(eye, at, -1)) - r };
+  return { at, r, solid: true, gap: (eye) => Math.hypot(...add(eye, at, -1)) - r, ...(f.floor ? { near: 1.2 } : {}) };
 }
 /** How far an eye, from the ring's middle, is from the nearest of the ring, metres. */
 function fromBand(eye: Vec3, pole: Vec3, p: { radius_m: number; width_m: number }, k: number): number {

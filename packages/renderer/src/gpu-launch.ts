@@ -130,7 +130,9 @@ export function createLaunch(paint: LanderPaint): LaunchOnGround {
         light.addAssign(colour.mul(u.bright).mul(heat.mul(heat).mul(heat)).mul(cooled).mul(take).mul(seen));
         seen.mulAssign(float(1).sub(take));
       });
-      return vec4(paint.glow(light).xyz, float(1).sub(seen).mul(u.soot));
+      // What it hides is behind it, and past a cloud between only as much of it shows as of its light: hiding all of it
+      // there cut a dark streak through the cloud (30 Dec 2026).
+      return vec4(paint.glow(light).xyz, float(1).sub(seen).mul(u.soot).mul(paint.seen ? paint.seen() : 1));
     })();
     const mesh = new Mesh(box, m);
     mesh.frustumCulled = false;

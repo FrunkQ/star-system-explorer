@@ -157,8 +157,8 @@ def lm_aerials():
     return form(2.8, 2.0, [
         # The rendezvous radar over the windows, the steerable dish at its shoulder.
         {"family": "dish", "at": [2.78, 0, 1.62], "aim": [0.35, 0, 1], "r": 0.31, "depth": 0.1, "material": "paint-smooth", "colour": WHITE, "back": {"material": "panel-black"}},
-        {"family": "dish", "at": [2.75, -1.55, 0.35], "aim": [0.5, -0.8, 0.3], "r": 0.33, "depth": 0.12, "material": "paint-smooth", "colour": "#6a6c70", "back": {"material": "paint-smooth", "colour": WHITE}},
-        rods([[[2.5, 0, 1.4], [2.76, 0, 1.6], 0.06], [[2.45, 0, 1.2], [2.6, 0, 1.45], 0.12], [[2.3, -0.9, 0.2], [2.75, -1.55, 0.35], 0.04], [[2.78, 0, 1.62], [2.88, 0, 1.92], 0.012],
+        {"family": "dish", "at": [2.75, 1.55, 0.35], "aim": [0.5, 0.8, 0.3], "r": 0.33, "depth": 0.12, "material": "paint-smooth", "colour": "#6a6c70", "back": {"material": "paint-smooth", "colour": WHITE}},
+        rods([[[2.5, 0, 1.4], [2.76, 0, 1.6], 0.06], [[2.45, 0, 1.2], [2.6, 0, 1.45], 0.12], [[2.3, 0.9, 0.2], [2.75, 1.55, 0.35], 0.04], [[2.78, 0, 1.62], [2.88, 0, 1.92], 0.012],
               [[2.5, 0.75, -0.6], [2.95, 1.2, -0.9]], [[2.82, 1.1, -1.05], [3.08, 1.3, -0.75], 0.012], [[2.5, -0.75, -1.1], [2.95, -1.1, -1.45]], [[2.82, -1.0, -1.6], [3.08, -1.2, -1.3], 0.012], [[2.4, 0.5, -1.7], [3.75, 0.5, -1.7], 0.012]], 0.025, material="film-gold"),
         # The forward hatch, square, its rim gold; the round tracking light above it.
         hull([(1.9, [0.36, 0.38], {"square": 0.95}), (2.06, [0.36, 0.38], {"square": 0.95})], at=[0.86, 0, 0], aim=[0, 0, 1], material="panel-nickel", colour="#9b9a94"),
@@ -207,9 +207,9 @@ def lm_gear():
         rods([[knee, [foot[0] - 0.12, 0, foot[2]], 0.085]], 0.085, material="film-gold", array=legs),
         # The braces from the foot of the body to the knee.
         rods([[[0.1, 0.9, 2.0], [mid[0], 0.06, mid[2] - 0.05], 0.045], [[0.1, -0.9, 2.0], [mid[0], -0.06, mid[2] - 0.05], 0.045], [[0.1, 0.9, 2.0], [-0.12, 0.5, 2.95], 0.075], [[0.1, -0.9, 2.0], [-0.12, -0.5, 2.95], 0.075]], 0.045, material="film-black", colour="#6b6c70", array=legs),
-        # The foot pads, 0.94 m across, and a long probe under three of them.
+        # The foot pads, 0.94 m across, and a long probe under each but the ladder's, as from Apollo 11 on.
 {"family": "dish", "at": [foot[0] - 0.13, 0, foot[2]], "r": 0.47, "depth": 0.15, "material": "film-gold", "array": legs},
-        rods([[[foot[0] - 0.1, 0, foot[2]], [foot[0] - 1.7, 0.05, foot[2] + 0.05]]], 0.012, material="film-gold", array=[around(3, 90, ), {"n": 1, "step_deg": 90}]),
+        rods([[[foot[0] - 0.1, foot[2], 0], [foot[0] - 1.7, foot[2] + 0.05, 0.05]]], 0.012, material="film-gold", array=[around(3, 90)]),
         # The ladder: nine rungs down the front leg.
         rods([[lerp([top[0], s * 0.23, top[2] + 0.17], [foot[0], s * 0.23, foot[2] + 0.17], 0.03), lerp([top[0], s * 0.23, top[2] + 0.17], [foot[0], s * 0.23, foot[2] + 0.17], 0.74)] for s in (-1, 1)]
              + [[lerp([top[0], -0.23, top[2] + 0.17], [foot[0], -0.23, foot[2] + 0.17], t), lerp([top[0], 0.23, top[2] + 0.17], [foot[0], 0.23, foot[2] + 0.17], t)] for t in [0.05 + 0.085 * i for i in range(9)]], 0.016, material="truss-metal", colour="#b4b5b2"),

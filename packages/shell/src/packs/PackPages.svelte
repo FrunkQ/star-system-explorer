@@ -16,6 +16,8 @@
   import { blockFaults, draftKey, draftName, MAKING_ON, PAGE_SCHEMA, shows, YOURS_PACK, type Json, type PageKindHolds } from "../../../ui-contract/src/index.ts";
   import { countWords, httpsHost, packFoot, packPages, packScenarios, plainPage, sayNumber, pagePlain, type PackFoot, type PackPage, type PageBlock, type PageOpens, type PageWords, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { about } from "./about.svelte.ts";
+  import { loadSets, postcardSets } from "../postcards/sets.svelte.ts";
+  import { goPostcard } from "../postcards/visits.svelte.ts";
   import PlanBlock from "./PlanBlock.svelte";
 
   let { ctx, scene }: { ctx: ViewContext; scene: SystemScene } = $props();
@@ -53,6 +55,13 @@
   const pack = $derived(shown.find((p) => p.id === about.pack) ?? shown[0] ?? null);
   const page = $derived(pack ? (pack.pages.find((p) => p.id === about.page) ?? pack.pages[0]!) : null);
   const foot = $derived(pack?.foot ?? null);
+
+  // The pack's own postcards along the top of its first page, each a press from where it was taken (postcards/arrive.ts).
+  $effect(() => {
+    void ws.revision;
+    void loadSets(ctx.session.stack().base);
+  });
+  const cards = $derived(pack ? postcardSets.list.filter((x) => x.pack === pack.id).flatMap((set) => set.cards.map((card) => ({ set, card }))) : []);
 
   const parts = (w: PageWords) => (typeof w === "string" ? [w] : w);
   const DRAWN: ReadonlySet<PageBlock["block"]> = new Set(["lead", "heading", "words", "steps", "figures", "walk", "open", "table", "link", "scenario"]);
@@ -190,7 +199,11 @@
   {/if}
 {/snippet}
 
-<section class="about" class:editing={!!draft} aria-label="About this pack" data-about-pack={draft ? YOURS_PACK : (pack?.id ?? "")}>
+<section class="about" aria-label="About this pack" data-about-pack={draft ? YOURS_PACK : (pack?.id ?? "")}>
+  {#if ctx.pages?.back}
+    <p class="out"><button type="button" data-about-back onclick={() => ctx.pages?.back?.go()}>‹ Back to {ctx.pages.back.to}</button></p>
+  {/if}
+  <div class:editing={!!draft}>
   {#if draft && kind && pencil && desk}
     <div class="edit" data-page-editor>
       <Maker {kind} {draft} part={desk.part} holds={pencil.holds} faults={desk.faults(draft)} canUndo={desk.canUndo(draft)} {run}>
@@ -237,6 +250,16 @@
     {/if}
     {@render making()}
 
+    {#if cards.length && page.id === pack.pages[0]?.id}
+      <section class="cards" data-about-postcards>
+        <p class="small">Press a postcard to go there.</p>
+        <ul>
+          {#each cards as { set, card } (`${set.id}:${card.id}`)}
+            <li><button type="button" data-postcard-press={card.id} onclick={() => goPostcard(card, set)}>{#if card.stamp}<img src={card.stamp} alt="" loading="lazy" />{:else}<span class="blank"></span>{/if}<span>{card.name}</span></button></li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
     {@render sheet(page, pack.id, pack.counts, foot.title)}
 
     <!-- The app's own foot: never the pack's to write or to leave out. -->
@@ -252,24 +275,40 @@
       {#if pack.faults}<p class="small" data-about-faults>{pack.faults === 1 ? "One part of this pack's pages could not be shown." : `${pack.faults} parts of this pack's pages could not be shown.`}</p>{/if}
     </footer>
   {/if}
+  </div>
 </section>
 
 <style>
   .about {
-    height: 100%;
-    overflow: auto;
-    padding: 20px 28px 40px;
+    padding: 0 28px 40px;
     color: var(--sse-ink);
     font-size: 15px;
     line-height: 1.5;
   }
-  /* The editor and the page each scroll by themselves, so the page stays in sight while a long list is worked on. */
+  /* The way back stays in sight however far down the page is read: the page does not scroll itself (the screen's own
+     area does), or this would have nothing to stay in. */
+  .out {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 0 0 12px;
+    padding: 12px 0 8px;
+    background: var(--sse-ground);
+  }
+  .out button {
+    padding: 5px 12px;
+    border: var(--sse-line, 1px) solid var(--sse-ink);
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  /* The editor and the page side by side. */
   .editing {
     display: grid;
     grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
     gap: 28px;
-    overflow: hidden;
   }
   .edit,
   .live {
@@ -283,8 +322,6 @@
   @media (max-width: 900px) {
     .editing {
       grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: none;
-      overflow: auto;
     }
     .edit,
     .live {
@@ -294,6 +331,43 @@
       border-right: 0;
       padding-right: 0;
     }
+  }
+  .cards ul {
+    display: flex;
+    gap: 10px;
+    margin: 0 0 18px;
+    padding: 0 0 6px;
+    overflow-x: auto;
+    list-style: none;
+  }
+  .cards button {
+    display: grid;
+    align-content: start;
+    width: 132px;
+    padding: 0 0 5px;
+    border: var(--sse-line) solid var(--sse-rule);
+    border-radius: var(--sse-radius);
+    background: var(--sse-ground-raised);
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+    overflow: hidden;
+    cursor: pointer;
+  }
+  .cards button:hover {
+    border-color: var(--sse-ink);
+  }
+  .cards img,
+  .cards .blank {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    background: #000;
+  }
+  .cards button span:last-child {
+    padding: 4px 6px 0;
   }
   .marks {
     padding: 0 10px;
