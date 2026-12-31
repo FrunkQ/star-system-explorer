@@ -676,6 +676,17 @@ fn a_voyage_to_a_world_with_no_orbit_told_is_followed_to_its_end() {
                 "{a}"
             );
         }
+        // Its path is drawn all the way there too, and the figures name where it is bound only if they know.
+        let q =
+            json!({"op":"flight_track","construct":TUG,"at_s":t + 86_500,"points":20,"system":SOL});
+        let r = send(&mut p, q);
+        let ends = r["track"]["runs"].as_array().unwrap().last().unwrap();
+        assert_eq!(ends["to_s"].as_i64(), Some(end), "{step}: {ends}");
+        assert_eq!(ends["points"].as_array().unwrap().len(), 20, "{step}");
+        let q = json!({"op":"flight_figures","construct":TUG,"at_s":t + 86_500,"system":SOL});
+        let r = send(&mut p, q);
+        let bound = r["figures"]["target"]["name"].as_str();
+        assert_eq!(bound, named.then_some("Mars"), "{step}: {r}");
     }
 }
 
