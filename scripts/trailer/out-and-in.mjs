@@ -150,24 +150,20 @@ try {
   log("every level ready");
   await page.addStyleTag({
     content: `html,body{background:#000!important} body *{visibility:hidden!important} [data-journey-player] canvas{visibility:visible!important} [data-journey-player]{background:#000!important}
-      /* The galaxies nearby are drawn as a picture of shapes, not on a canvas: left hidden, that whole level is missing. */
-      [data-journey-layer=cluster]:not(.hidden) svg,[data-journey-layer=cluster]:not(.hidden) svg *{visibility:visible!important} [data-journey-layer=cluster] svg{overflow:visible!important}
-      /* The film is the whole window, not the player's square: each level's camera shows more to the sides. */
-      [data-journey-player] .square{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important}
       ${flag("--labels")
         ? `/* A few labels: the ring on the destination, the galaxies passed, and the worlds' names over their orbit lines. */
-      [data-journey-mark],[data-journey-mark] *,body:has([data-journey-room]) [data-body] .name{visibility:visible!important}
+      [data-journey-mark],[data-journey-mark] *,[data-journey-layer]:not(.hidden) [data-nearby-name],body:has([data-journey-room]) [data-body] .name{visibility:visible!important}
       body:has([data-journey-room]) [data-body] .name{background:none!important;border:0!important;box-shadow:none!important;color:#e8e8e8!important;font-style:normal!important;text-shadow:0 0 3px #000,0 0 3px #000!important}
       /* Big enough to read in a video on a phone. */
-      [data-journey-mark] p{font-size:27px!important}[data-journey-mark] p span{font-size:20px!important}.lbl.passed{font-size:12px!important}
+      [data-journey-mark] p{font-size:27px!important}[data-journey-mark] p span{font-size:20px!important}[data-nearby-name]{font-size:12px!important}
       body:has([data-journey-room]) [data-body] .name{font-size:27px!important}
       /* The star's own name waits until the ring that says the same has gone. */
       body:has([data-journey-mark]) [data-body*="/star:"] .name{visibility:hidden!important}`
         : "[data-nearby-name]{visibility:hidden!important}"}
       /* The player's own room fills the window too, so its ring lands where the picture puts the destination. */
       [data-journey-player] .room{position:fixed!important;inset:0!important}
-      /* From the galaxy on the picture is the whole room's, let in through the square at first: the film has it whole from the start. */
-      [data-journey-player] .layer{clip-path:none!important}
+      /* The picture is the whole room's, let in through the square at first: the film has it whole from the start. */
+      [data-journey-player] .picture,[data-journey-player] .layer{clip-path:none!important}
       .area-card,.camera-at{translate:-20000px 0!important}
       body:has([data-journey-room]) canvas{visibility:visible!important} body:has([data-journey-room]) [data-journey-player]{background:transparent!important}`,
   });

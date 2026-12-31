@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { groundPicture, zoneColour } from "../src/built-ground.ts";
 import { formMiddle } from "../src/form-hull.ts";
+import { formMeshes } from "../src/forms.ts";
+import { ownLight } from "../../views/system-3d/src/forms.ts";
 
 const zone = (use: string, more = {}) => ({ use, share: 0.1, t_k: 288, label: use, ...more }) as Parameters<typeof zoneColour>[0];
 
@@ -56,4 +58,36 @@ test("a spun sphere is gone to inside, on its strip, and a Birch planet no neare
   assert.equal(formMiddle({ ...f, parts: [shell("plate")] } as never)!.solid, true);
   const top = formMiddle({ ...f, parts: [shell("ground")], floor: { lie: "top", wide_m: 3e6 } } as never)!;
   assert.ok(top.solid && top.near! > 1.1);
+});
+
+test("ground that boils its sea away has no cloud over it, and ground with a sea does", () => {
+  const of = (...zones: unknown[]) => groundPicture({ lie: "ball", wide_m: 1, stretches: 1, zones, plants: null, cells: { long: 1, wide: 1 } } as never, btoa("\0"), "k").clouds;
+  assert.equal(of(zone("sea", { boiled: true }), zone("city")), 0);
+  assert.equal(of(zone("sea"), zone("city")), 1);
+  assert.ok(Math.abs(of(zone("sea"), zone("farm", { boiled: true })) - 0.5) < 1e-9);
+});
+
+test("a Birch planet is round all over: no flat pieces, and its ground faces out", () => {
+  const f = { id: "x", per_m: 1, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], rel: [0, 0, 5000], star: [1, 0, 0], t_s: 0, pixel: 1e-3, colour: "#fff" };
+  const [m] = formMeshes({ ...f, parts: [{ shape: "shell", id: "g", radius_m: 1000, cover: 1, turn_s: 0, made: "ground" }] } as never);
+  assert.equal(m!.what, "ground");
+  const [p, n] = [m!.positions, m!.normals];
+  let least = Infinity;
+  for (let i = 0; i < m!.index.length; i += 3) {
+    const mid = [0, 1, 2].map((c) => (p[m!.index[i]! * 3 + c]! + p[m!.index[i + 1]! * 3 + c]! + p[m!.index[i + 2]! * 3 + c]!) / 3);
+    least = Math.min(least, Math.hypot(...mid));
+  }
+  assert.ok(least > 999.5, `the middle of a face stands ${least} of 1000 out`);
+  for (let i = 0; i < p.length; i += 3) {
+    const out = (p[i]! * n[i]! + p[i + 1]! * n[i + 1]! + p[i + 2]! * n[i + 2]!) / 1000;
+    assert.ok(out > 0.99, String(out));
+  }
+});
+
+test("ground hot enough to glow drowns its own lamps, and mild ground is lit by them", () => {
+  const at = (runs_at_k: number, radius_m: number) => ownLight({ parts: [{ shape: "shell", id: "g", radius_m, cover: 1, turn_s: 0, made: "ground" }], figures: { runs_at_k }, settings: { lamps_w_m2: 340 }, ground: { lie: "ball" } } as never, { is_star: true, star_k: 5772, radius_m: 6.96e8 });
+  const hot = at(2510, 3.7e9);
+  assert.equal(Math.max(...hot.glow!), 1);
+  assert.ok(hot.lamps < 0.01, String(hot.lamps));
+  assert.deepEqual(at(255, 3.6e11), { glow: null, lamps: 1 });
 });
