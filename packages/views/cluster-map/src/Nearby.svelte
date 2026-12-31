@@ -22,7 +22,7 @@
   import { galaxyTypePicture } from "../../../renderer/src/galaxy-types.ts";
   import GalaxyName from "../../galaxy-chart/src/GalaxyName.svelte";
   import { wireInk, wireSvg, type WireLook } from "../../galaxy-chart/src/wire.ts";
-  import { longerWords, constant, pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, biggestNeighbours, markedNeighbours, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyLabel, type GalaxyNames, type GalaxyAftermath, galaxyDistanceWords, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, passingLight, projectNearby, readableFactor, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type GalaxyChart, type FrameMark, type FrameTime, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { longerWords, constant, pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, biggestNeighbours, markedNeighbours, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyLabel, type GalaxyNames, type GalaxyAftermath, galaxyDistanceWords, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, projectNearby, readableFactor, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type GalaxyChart, type FrameMark, type FrameTime, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -32,16 +32,9 @@
     look = "3d",
     wire = "lines",
     onchart,
-    aim = null,
-    onread,
-    coarse = false,
-    oncoarse,
-    picture = "proper",
-    handed = 0,
     names,
     lines,
     paths,
-    framed = false,
     onframe,
     readOnly = false,
     homeAt = 0,
@@ -58,28 +51,6 @@
     /** Wireframe's look (the shared Wireframe looks), when look is "wireframe". */
     wire?: WireLook;
     onchart: (address: string) => void;
-    /**
-     * The journey port (grand zoom GZ8): while a journey travels through the galaxies nearby, the reach and turn it
-     * puts the drawing at, and how far off the middle (journey-play.ts `nearbyAim`). Set: only the picture is drawn (no reach buttons, no card),
-     * at that reach and turn, and every galaxy the catalogue holds out to the drawing's corners is on it.
-     */
-    aim?: { reach_mpc: number; turn: NearbyTurn; pan?: [number, number] } | null;
-    /** Told once the kernel's sky is read and everything here can draw (the journey port's "ready"). */
-    onread?: (ok: boolean) => void;
-    /**
-     * The journey's coarse picture (visual flourish FL5): read the galaxies without their light first (kernel
-     * `galaxy_light: false`, GZ15b), every galaxy the lit sky can show at the same place, type and masses, drawn
-     * plainly (no colour, one brightness), then the lit sky. Told through `oncoarse` with how many it holds.
-     */
-    coarse?: boolean;
-    oncoarse?: (galaxies: number) => void;
-    /** Which picture to draw once both are in: the journey keeps the coarse one until it rests (design 6). */
-    picture?: "proper" | "coarse";
-    /**
-     * On a journey, how far our own galaxy has been handed to the level below (grand zoom blends, GZB1), 0 to 1: that
-     * level draws it at its own size and light, so here it goes as it comes there. One thing, one drawing, by address.
-     */
-    handed?: number;
     /** The HUD's elements one by one (hud.ts): Names; Grid and scale rings (the disc's plane and stalks, the dark haloes,
      * the group's edge, the web's threads, the scale bar); Paths of motion (our satellites' orbits and streams, the bound
      * pairs). Each left out: with `hud`. */
@@ -90,7 +61,6 @@
      * In the one frame (UF2): the picture fills the frame; the reach, the chips and the galaxy's card are in the info
      * panel; the words, the scale and the satellites' time go to the frame through `onframe`, whose time bar plays them.
      */
-    framed?: boolean;
     onframe?: (f: { words: string; m_per_px: number | null; time: FrameTime | null; refining: boolean }) => void;
     /** The frame's time bar only shows where now sits (Play, 17.5). */
     readOnly?: boolean;
@@ -109,7 +79,7 @@
 
   // Free (GZ5 part 2): the turn the viewer has dragged to, starting from Tilted.
   let free = $state<NearbyTurn>({ ...FREE_START });
-  const turn = $derived(aim ? turnOf("free", aim.turn) : turnOf(seen, free));
+  const turn = $derived(turnOf(seen, free));
   const cosTilt = $derived(Math.cos((turn.tilt_deg * Math.PI) / 180));
   let drag: { x: number; y: number; at: NearbyTurn } | null = null;
   const down = (e: PointerEvent) => {
@@ -123,9 +93,7 @@
   };
   const up = () => (drag = null);
 
-  let full = $state.raw<NearbyRead | null>(null);
-  let plain = $state.raw<NearbyRead | null>(null);
-  const read = $derived(picture === "coarse" && plain ? plain : (full ?? plain));
+  let read = $state.raw<NearbyRead | null>(null);
   let failed = $state<string | null>(null);
   let reach = $state<NearbyReach>("group");
   let picked = $state<string | null>(untrack(() => first));
@@ -134,38 +102,24 @@
   $effect(() => {
     const s = session;
     untrack(() => {
-      full = null;
-      plain = null;
+      read = null;
       failed = null;
     });
-    const plainFirst = untrack(() => coarse);
     let on = true;
-    void (async () => {
-      // The kernel keeps the neighbourhood it grew (GZ15c), so the lit read after the plain one costs only the light.
-      // Both are kept by the session's node store: coming back, or turning to True, does not read the sky again.
-      const lit = await (plainFirst
-        ? s.nearby({ light: false }).then((d) => {
-            if (on && d.ok) ((plain = d.nearby), oncoarse?.(d.nearby.galaxies.length));
-            return s.nearby();
-          })
-        : s.nearby());
+    // Kept by the session's node store: coming back, or turning to True, does not read the sky again.
+    void s.nearby().then((r) => {
       if (!on) return;
-      if (!lit.ok) return void ((failed = lit.message), onread?.(false));
-      full = lit.nearby;
-      onread?.(true);
-    })();
+      if (r.ok) read = r.nearby;
+      else failed = r.message;
+    });
     return () => void (on = false);
   });
 
   const S = 560;
-  // On a cinematic journey our galaxy sits off the picture's middle, right and up, as parts of its width (GZM1).
-  const pan = $derived<[number, number]>(aim?.pan ?? [0, 0]);
-  const proj = (p: readonly [number, number, number]) => (aim ? projectNearby(p, "free", S, R, 24, aim.turn) : projectNearby(p, seen, S, R, 24, free));
-  const R = $derived(aim ? aim.reach_mpc : NEARBY_REACHES.find((x) => x.id === reach)!.mpc);
+  const proj = (p: readonly [number, number, number]) => projectNearby(p, seen, S, R, 24, free);
+  const R = $derived(NEARBY_REACHES.find((x) => x.id === reach)!.mpc);
   const factor = $derived(readableFactor(R));
-  // On a journey the drawing is a square in a wider window (up to 16 by 9), so it holds the galaxies out to that
-  // window's corners, as far as the catalogue reaches: at the square's own corners they would end in a wall.
-  const inReach = $derived(read ? withinReach(read.galaxies, aim ? Math.min(read.reach_mpc, R * (Math.hypot(1, 16 / 9) + 2 * Math.hypot(...pan)) * (S / 2) / (S / 2 - 24)) : R) : []);
+  const inReach = $derived(read ? withinReach(read.galaxies, R) : []);
   const home = $derived(read && read.home_r200_mpc && read.home_halo_msun ? { r200_mpc: read.home_r200_mpc, mass_msun: read.home_halo_msun } : null);
   // Drawn far side first, so nearer galaxies sit over farther ones.
   const marks = $derived(
@@ -180,15 +134,14 @@
     const kept: { address: string; x: number; y: number }[] = [];
     for (const g of [...inReach.filter((g) => g.address === picked), ...inReach]) {
       const m = at.get(g.address);
-      // On a journey only the galaxies someone has named: a catalogue's numbers say nothing on the way past.
-      if (!m || (aim && !given[g.address]) || kept.some((k) => k.address === g.address)) continue;
+      if (!m || kept.some((k) => k.address === g.address)) continue;
       const x = m.x + m.r + 4;
       const y = m.y + 3;
       // Our galaxy's own name keeps its place among its satellites'.
       if (g.address !== picked && Math.abs(y - (centre.y - 6)) < 12 && Math.abs(x - (centre.x + 6)) < 90) continue;
       if (g.address !== picked && kept.some((k) => Math.abs(k.y - y) < 12 && Math.abs(k.x - x) < 90)) continue;
       kept.push({ address: g.address, x, y });
-      if (kept.length >= (aim ? 6 : 12)) break;
+      if (kept.length >= 12) break;
     }
     return kept;
   });
@@ -343,7 +296,7 @@
     return cv.toDataURL();
   }
   // Brightness on the page by the galaxy's own absolute magnitude (fudge GZ-F14): a giant at full light, a faint dwarf dimmer, never gone.
-  const lightOf = (g: NearGalaxy) => (aim && read ? passingLight(g, read.reach_mpc) : g.abs_v === null ? 0.7 : Math.max(0.55, Math.min(1, 0.55 + (-g.abs_v - 12) / 12)));
+  const lightOf = (g: NearGalaxy) => (g.abs_v === null ? 0.7 : Math.max(0.55, Math.min(1, 0.55 + (-g.abs_v - 12) / 12)));
   // A real face from a galaxy's own light (the kernel's scene node, the same emitters Galaxy 3D's True draws), bulge
   // and torn satellites' streams included. A chart whose light could not be read has no face and stays a type picture.
   type Face = { url: string; outer_kpc: number };
@@ -487,44 +440,20 @@
     };
   });
   $effect(() => {
-    if (!framed || aim) return;
     onframe?.({ words: frameWords, m_per_px: mPerPx, time: frameTime, refining: !read && !failed });
   });
 </script>
 
-<div class="near" class:journey={!!aim} class:framed data-nearby={read ? inReach.length : ""} data-nearby-reach={aim ? "journey" : reach}>
-  {#if !aim && !framed}
-  <div class="bar">
-    <div class="seg" role="group" aria-label="How far out">
-      {#each NEARBY_REACHES as x (x.id)}
-        <button type="button" class:on={reach === x.id} aria-pressed={reach === x.id} onclick={() => (reach = x.id)} data-reach={x.id}>{x.label} · {x.mpc} Mpc</button>
-      {/each}
-    </div>
-    <span class="chip" data-nearby-scale={scale}>{scale === "readable" ? `galaxies drawn ${factor} times size` : "true sizes: most are points of light"}</span>
-    <span class="chip">as it is at the campaign's date, shapes as seen from home</span>
-    {#if isTrue}<span class="chip" data-true-chip>True: each galaxy a picture made by rule from its type, size, tilt, colour and star formation{homeFace ? "; ours its real face from the galaxy chart" : ""}; visible light only</span>{/if}
-          {#if isTrue && Object.keys(longer).length}<span class="chip" data-torn-exposed={one && longer[one.address] ? longer[one.address] : ""}>The stars of torn companions and of tails are exposed longer than their galaxies, so they show{one && longer[one.address] ? `: here ${longerWords(longer[one.address]!)}` : ""}</span>{/if}
-    {#if seen === "free"}<span class="chip">drag the map to turn it</span>{/if}
-    {#if read && wanted.length}<span class="chip" data-histories-read={facesRead}>Histories read: {facesRead} of {wanted.length}{isTrue ? "" : " (their real faces show in True)"}</span>{/if}
-  </div>
-  {#if read && R <= 2 && t0 !== null}
-    <div class="bar play" data-nearby-play={playT === null ? "now" : String(Math.round(playT * 100) / 100)}>
-      <button type="button" class="go" onclick={play} aria-pressed={playing} data-play-satellites>{playing ? "Pause" : playT === null ? "Play our satellites" : "Go on"}</button>
-      <input type="range" min={t0} max={read.t_gyr} step="0.01" value={tShown} oninput={(e) => scrub(Number((e.currentTarget as HTMLInputElement).value))} aria-label="When" />
-      <span class="hint" data-play-when>{gyrWords(tShown)}{playT === null ? " (the campaign's date)" : ""}</span>
-    </div>
-  {/if}
-  {/if}
-
+<div class="near" data-nearby={read ? inReach.length : ""} data-nearby-reach={reach}>
   {#if failed}
     <p class="note" role="alert">The galaxies around home could not be read: {failed}</p>
-  {:else if !read && !aim}
+  {:else if !read}
     <p class="hint" data-nearby-reading>Reading the galaxies around home from the kernel's sky…</p>
   {:else if read}
     <div class="split">
       <figure class="map" bind:clientWidth={mapW} bind:clientHeight={mapH}>
-        <svg bind:this={wireEl} class:wire={isWire} style={isWire ? `--wire-line: ${ink.line.stroke}; --wire-op: ${ink.line.strokeOpacity}` : undefined} style:background={framed && isTrue ? SPACE_CSS : undefined} data-nearby-look={look} viewBox="{-pan[0] * S} {pan[1] * S} {S} {S}" role="img" aria-label="Galaxies within {R} megaparsecs of home, {seen === 'above' ? 'seen from above our disc' : seen === 'edge' ? 'seen edge-on along our disc' : seen === 'free' ? 'turned freely: drag to turn' : 'seen tilted'}{isTrue ? ', each in its own light' : ''}" onpointerleave={() => (hover = null)} onpointerdown={down} onpointermove={moveDrag} onpointerup={up} onpointercancel={up} class:turning={seen === "free"} data-nearby-turn={seen === "free" ? `${Math.round(turn.yaw_deg)} ${Math.round(turn.tilt_deg)}` : ""}>
-          {#if !aim}<rect class="ground" x="0" y="0" width={S} height={S} style:fill={isTrue ? SPACE_CSS : undefined} data-nearby-true={isTrue ? "" : undefined} />{/if}
+        <svg bind:this={wireEl} class:wire={isWire} style={isWire ? `--wire-line: ${ink.line.stroke}; --wire-op: ${ink.line.strokeOpacity}` : undefined} style:background={isTrue ? SPACE_CSS : undefined} data-nearby-look={look} viewBox="0 0 {S} {S}" role="img" aria-label="Galaxies within {R} megaparsecs of home, {seen === 'above' ? 'seen from above our disc' : seen === 'edge' ? 'seen edge-on along our disc' : seen === 'free' ? 'turned freely: drag to turn' : 'seen tilted'}{isTrue ? ', each in its own light' : ''}" onpointerleave={() => (hover = null)} onpointerdown={down} onpointermove={moveDrag} onpointerup={up} onpointercancel={up} class:turning={seen === "free"} data-nearby-turn={seen === "free" ? `${Math.round(turn.yaw_deg)} ${Math.round(turn.tilt_deg)}` : ""}>
+          <rect class="ground" x="0" y="0" width={S} height={S} style:fill={isTrue ? SPACE_CSS : undefined} data-nearby-true={isTrue ? "" : undefined} />
           {#if !isTrue || L}
             {#if turn.tilt_deg >= 89.5}
               <line class="plane" x1="24" y1={S / 2} x2={S - 24} y2={S / 2} />
@@ -564,13 +493,11 @@
             {#if (!isTrue || L) && turn.tilt_deg > 0.5 && stalked(m.g) && Math.abs(m.y - m.fy) > 1}<line class="stalk" x1={m.fx} y1={m.fy} x2={m.x} y2={m.y} />{/if}
           {/each}
           <!-- Our own galaxy at the middle: a disc in our own plane. -->
-          {#if handed >= 1}
-            <!-- Our galaxy is drawn by the level below (the journey's galaxy level). -->
-          {:else if isTrue && homeFace && homeW > 4}
-            <image href={homeFace.url} x={-homeW / 2} y={-homeW / 2} width={homeW} height={homeW} transform="translate({centre.x} {centre.y}) scale(1 {Math.max(0.06, cosTilt)}) rotate({-turn.yaw_deg})" opacity={1 - handed} style="mix-blend-mode: screen" data-home-galaxy data-home-face />
+          {#if isTrue && homeFace && homeW > 4}
+            <image href={homeFace.url} x={-homeW / 2} y={-homeW / 2} width={homeW} height={homeW} transform="translate({centre.x} {centre.y}) scale(1 {Math.max(0.06, cosTilt)}) rotate({-turn.yaw_deg})" style="mix-blend-mode: screen" data-home-galaxy data-home-face />
             
           {:else}
-            <ellipse class="us" class:glow={isTrue} opacity={1 - handed} cx={centre.x} cy={centre.y} rx={Math.max(2.5, 0.015 * pxPerMpc * (scale === "readable" ? factor : 1))} ry={Math.max(1.2, 0.015 * pxPerMpc * (scale === "readable" ? factor : 1) * Math.max(0.12, cosTilt))} data-home-galaxy />
+            <ellipse class="us" class:glow={isTrue} cx={centre.x} cy={centre.y} rx={Math.max(2.5, 0.015 * pxPerMpc * (scale === "readable" ? factor : 1))} ry={Math.max(1.2, 0.015 * pxPerMpc * (scale === "readable" ? factor : 1) * Math.max(0.12, cosTilt))} data-home-galaxy />
           {/if}
           {#each marks as m (m.g.address)}
             <g
@@ -607,25 +534,14 @@
             </g>
           {/each}
           {#if N}
-            {#each labels as l (l.address)}<text class="lbl" class:passed={!!aim} x={l.x} y={l.y} data-nearby-name>{nameOf(l.address)}</text>{/each}
-            <!-- A journey marks its own destination by name. -->
-            {#if !aim}<text class="lbl us-lbl" x={centre.x + 6} y={centre.y - 6} data-home-name>{ours ? nameOf(ours) : "Our galaxy"}</text>{/if}
+            {#each labels as l (l.address)}<text class="lbl" x={l.x} y={l.y} data-nearby-name>{nameOf(l.address)}</text>{/each}
+            <text class="lbl us-lbl" x={centre.x + 6} y={centre.y - 6} data-home-name>{ours ? nameOf(ours) : "Our galaxy"}</text>
           {/if}
           {#if L}
             {#if N && edge && R > 0.5 && edge.radius_mpc * pxPerMpc < S / 2}<text class="lbl edge-lbl" x={centre.x} y={centre.y - edge.radius_mpc * pxPerMpc - 4} text-anchor="middle">edge of our group</text>{/if}
-            <!-- In the frame the scale bar is the frame's own. -->
-            {#if !framed}<line class="scale" x1="24" y1={S - 18} x2={24 + bar.px} y2={S - 18} data-nearby-bar />
-            <text class="lbl" x="24" y={S - 24}>{bar.words}</text>{/if}
           {/if}
         </svg>
-        {#if !aim && !framed}<figcaption class="hint" data-nearby-said>
-          {#if playT !== null}{gyrWords(playT)}: {playCounts.inn} satellites on their orbits, {playCounts.torn} torn into streams, {playCounts.merged} merged into ours. Every place is the kernel's own orbit.
-          {:else if said}<b>{nameOf(said.address)}</b>: {galaxyTypeWords(said.morphology)}, {sci(said.stellar_mass_msun)} suns of stars, {galaxyDistanceWords(said.distance_mpc)} away.
-          {:else}{inReach.length} galaxies within {R} Mpc of ours, each where the sky sees it. {read.remains ? `${read.remains} satellite${read.remains === 1 ? "" : "s"} torn into streams and ${read.merged} merged into ours are counted, not drawn. ` : ""}Galaxies whose halo is under the catalogue's floor are not placed.{#if L && edge && R > 0.5} The dashed sphere is the edge of our group, {Math.round(edge.radius_mpc * 100) / 100} Mpc out, holding {edge.members} galaxies besides ours: inside it gravity has stopped the expansion.{/if}{/if}
-        </figcaption>{/if}
       </figure>
-
-      {#if !aim && !framed}<aside class="card" data-galaxy-card={one?.address ?? ""}>{@render galaxyCard()}</aside>{/if}
     </div>
   {/if}
 
@@ -655,7 +571,6 @@
         {/if}
   {/snippet}
 
-  {#if framed && !aim}
     <!-- The one frame (UF2): the reach and the galaxy's card in the info panel over the right of the picture. -->
     <div class="card-at">
       <InfoPanel kind={one ? "Galaxy" : "Galaxies nearby"} name={one ? nameOf(one.address) : (NEARBY_REACHES.find((x) => x.id === reach)?.label ?? "Round home")} open={cardOpen} onopen={(o) => (cardOpen = o)}>
@@ -674,7 +589,6 @@
         <div class="card" data-galaxy-card={one?.address ?? ""}>{@render galaxyCard()}</div>
       </InfoPanel>
     </div>
-  {/if}
 </div>
 
 <style>
@@ -688,17 +602,6 @@
     stroke: var(--wire-line);
     stroke-opacity: var(--wire-op);
     fill: none;
-  }
-  .near {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 12px;
-    align-items: center;
   }
   .seg {
     display: inline-flex;
@@ -730,39 +633,21 @@
     padding: 2px 8px;
     border-radius: 999px;
   }
-  .split {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
-    gap: 16px;
-  }
-  @media (max-width: 760px) {
-    .split {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-  .map {
-    margin: 0;
-  }
   /* In the one frame (UF2): the picture fills the frame, the card lies over its right edge. */
-  .near.framed {
+  .near {
     position: absolute;
     inset: 0;
     display: block;
   }
-  .near.framed .split,
-  .near.framed .map {
+  .split,
+  .map {
     position: absolute;
     inset: 0;
     display: block;
     margin: 0;
   }
-  .near.framed svg {
-    max-width: none;
-    width: 100%;
-    height: 100%;
-  }
-  .near.framed > .hint,
-  .near.framed > .note {
+  .near > .hint,
+  .near > .note {
     padding: 24px 24px 24px 80px;
   }
   .chips {
@@ -771,23 +656,9 @@
     gap: 6px;
     margin: 8px 0;
   }
-  /* On a journey: only the picture, filling the square the player gives it. */
-  .near.journey,
-  .near.journey .split,
-  .near.journey .map {
-    display: block;
-    width: 100%;
-    height: 100%;
-  }
-  .near.journey svg {
-    max-width: none;
-    width: 100%;
-    height: 100%;
-  }
   svg {
     width: 100%;
-    max-width: 560px;
-    aspect-ratio: 1;
+    height: 100%;
     display: block;
   }
   /* Space is drawn as an inverted panel (ink ground), so the galaxies read as lights in the chart room. */
@@ -836,9 +707,6 @@
   .ghost.falling {
     fill: color-mix(in srgb, var(--sse-accent) 70%, transparent);
   }
-  .play input {
-    flex: 1 1 160px;
-  }
   .halo.home {
     stroke: color-mix(in srgb, var(--sse-accent) 60%, transparent);
   }
@@ -870,18 +738,8 @@
     font-size: 10px;
     pointer-events: none;
   }
-  /* On a journey, over black space whatever the page's own ground: the player says in what (Journey.svelte). */
-  .lbl.passed {
-    fill: var(--sse-on-space, var(--sse-ground));
-    font-size: 9px;
-    opacity: 0.85;
-  }
   .us-lbl {
     fill: var(--sse-accent);
-  }
-  .scale {
-    stroke: color-mix(in srgb, var(--sse-ground) 85%, transparent);
-    stroke-width: 2;
   }
   .hint,
   .type {
