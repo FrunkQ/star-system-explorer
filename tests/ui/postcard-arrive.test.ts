@@ -47,6 +47,7 @@ test("what a card shows that is not here is said, and not once it is", async () 
   assert.equal(there.lacks, null);
   assert.equal(there.to.selected, Object.keys(put)[0]);
   assert.equal(there.to.pose?.about, Object.keys(put)[0]);
+  assert.equal(there.to.route?.ship, Object.keys(put)[0], "a ride follows the one put down here");
   // A world's own card lacks nothing, and its camera is left alone.
   const w = cards(hail).find((x) => x.id.endsWith("card-erid"))!;
   assert.deepEqual(await arrival(session({}, hail), w, w.bookmark as Card, hail.id), { to: w.bookmark, lacks: null });

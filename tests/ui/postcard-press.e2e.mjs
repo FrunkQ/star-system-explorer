@@ -106,6 +106,19 @@ try {
         assert.ok(off(yr) <= 180, `${name}: its date is ${off(yr)} s from the card's (${yr})`);
       }
       if (ships.length) await page.waitForFunction((s) => window.sse.where().record.pose?.about === s, w.selected, { timeout: 40000 }).catch(() => assert.fail(`${name}: its camera is not beside its ship`));
+      // One of a flight between the stars rides it whole (TL9), and its end says how long it took by both clocks.
+      if (b.travel?.along && card.world.ships && /under-way|turned/.test(name)) {
+        await page.locator("[data-ride-go]:not([disabled])").waitFor();
+        assert.match(await page.locator("[data-ride-caption]").innerText(), /light years to go/, `${name}: it says how far`);
+        for (let i = 0; i < 400; i++) {
+          const says = (await page.locator("[data-ride-go]").innerText()).trim();
+          if (says === "Again") break;
+          if (says !== "Riding…") await page.locator("[data-ride-go]").click();
+          await page.waitForTimeout(300);
+        }
+        assert.match(await page.locator("[data-ride-caption]").innerText(), /At rest at its star: .* at home and .* aboard/, `${name}: it arrives`);
+        log(name, await page.locator("[data-ride-caption]").innerText());
+      }
       // One that flies its landing (TL8) goes down by itself, in its own craft, onto the pad put down here, under the
       // storm its set asks for.
       if (b.travel?.ends === "landing") {

@@ -33,3 +33,20 @@ stills only; For All Mankind and Starship to Mars held flights and no postcards.
   stars needs looking at first.
 - An hour set by the slider, not one of the four quick ones, is not kept on a landing's card (as before).
 - True on the PC's graphics card.
+
+## TL9: the Hail Mary's voyages (pack 0.2.8)
+- Five of her postcards ride: out to Tau Ceti (13.1 years at home, 3.9 aboard), the Blip-A coming over (96 minutes), the
+  parting, the beetles leaving, and the stop, turn and flight to 40 Eridani (13.3 years, 5.2 aboard). The rides are read
+  from the logs the cards already carry: `scripts/build-hail-mary-postcards.mjs --rides` writes them without taking a
+  picture again, and `--check` says when one is old.
+- `flight_track` now marks a leg between the stars (`star_marks`, `sse-nav/src/flightplan.rs`): setting out, a stop before
+  it turns, a long coast begun, turning round to brake, arriving, each with its speed and both clocks. The card of a ship
+  out there says how fast she goes.
+- A ride stops the sky from filling in while the date runs (`workspace.rides`): the kernel answers one ask at a time, and
+  a part of the sky (2 to 3 s in a software browser) held back every date's ship, so she never seemed to turn.
+- A ride of a ship put down from a pack's postcard follows the ship put down (`aboutShip` moved the camera and not the
+  route). A ride's end says what the log says of it.
+- Not done: a ride of the star map itself, the ship crossing from star to star; the flight home stops where she called it
+  off, so only its last minutes ride. Not looked at on a real graphics card.
+- Golden: `tests/golden/areas/flying.jsonl` moves on purpose. `flight_now` gives a ship's next mark, and for one between
+  the stars that is now its next change of engines, not only its arrival, as it already was inside a system.

@@ -175,7 +175,7 @@
     const sys = scene.system;
     const waits = skyWaits;
     const out = betweenStars;
-    if (!looksTrue || ctx.workspace.held) return;
+    if (!looksTrue || ctx.workspace.held || ctx.workspace.rides) return;
     return untrack(() => {
       if (keptSky?.observer !== sys) ((keptSky = null), (skyOpened = pictureNow()));
       const heard = (s: KeptSky) => void (scene.system === sys && (keptSky = s));

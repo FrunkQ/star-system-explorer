@@ -24,6 +24,7 @@
     dateWords,
     nameOf = (id) => id,
     onpick,
+    onmoving,
     onclose,
     onend,
   }: {
@@ -47,6 +48,8 @@
     nameOf?: (construct: string) => string;
     /** Make the view in front the postcard's picture, and where it opens; what to say of it. */
     onpick?: () => string;
+    /** Whether the date is running now, so that what can wait (the sky filling in) does not hold the ship's picture back. */
+    onmoving?: (is: boolean) => void;
     onclose: () => void;
     /** The ride has come to its end. */
     onend?: () => void;
@@ -124,6 +127,9 @@
   $effect(() => {
     if (done) untrack(() => onend?.());
   });
+  const runs = $derived(!!frame?.moving && playing);
+  $effect(() => onmoving?.(runs));
+  onDestroy(() => onmoving?.(false));
   function goOn() {
     if (!plan) return;
     if (done) return void ((t = 0), (released = 0), (playing = true));
@@ -150,7 +156,7 @@
       goOn();
     }
   }
-  const caption = $derived(frame?.stop && frame.hud !== false ? stopCaption(frame.stop, frame.words) : "");
+  const caption = $derived(frame && frame.hud !== false ? stopCaption(frame, frame.words) : "");
   const undrawn = $derived(!!plan && !!frame && !frame.done && frame.hud !== false && undrawnAt(gaps, frame.at_s));
   const tickAt = (s: number) => (plan ? `${(100 * (s - plan.from_s)) / (plan.to_s - plan.from_s)}%` : "0%");
   const stopNo = $derived(frame?.stop ? frame.stop.index : null);
