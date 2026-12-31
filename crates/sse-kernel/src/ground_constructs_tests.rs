@@ -150,6 +150,22 @@ fn a_driven_vehicle_is_along_its_way_and_then_where_it_stopped() {
         at(&mut k, 800),
         json!({"lat_deg":0.01,"lon_deg":0.0,"faces_deg":0.0})
     );
+    // Flown there by hand (GV3): as high over the ground as it was then, and down at the end.
+    let r = log(
+        &mut k,
+        1000,
+        json!({"kind":"landed","body":"Mars","lat_deg":0.0,"lon_deg":0.0,"faces_deg":180.0,"drove":[[0.0,0.01,0.0],[100.0,0.005,0.0],[200.0,0.0,0.0]],"flew_m":[0.0,40.0,0.0]}),
+    );
+    assert_eq!(r["type"], "flight_logged", "{r}");
+    let up = at(&mut k, 1050)["up_m"].as_f64().unwrap();
+    assert!((up - 20.0).abs() < 1e-9, "{up}");
+    assert!(at(&mut k, 1300)["up_m"].is_null());
+    let r = log(
+        &mut k,
+        1400,
+        json!({"kind":"landed","body":"Mars","lat_deg":0.0,"lon_deg":0.0,"drove":[[0.0,0.0,0.0],[9.0,0.001,0.0]],"flew_m":[0.0]}),
+    );
+    assert_eq!(r["type"], "error", "a height for each point: {r}");
     let r = log(
         &mut k,
         900,

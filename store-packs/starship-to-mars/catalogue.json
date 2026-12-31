@@ -5286,6 +5286,16 @@
    "span_m": 17.3
   },
   {
+   "jcat": "STM-arcadia-base-drives-1",
+   "name": "Arcadia base Hare",
+   "launched": "2031 Aug 20",
+   "owner": "SpaceX (as planned)",
+   "state": "US",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
    "jcat": "STM-booster-lc-39a-b",
    "name": "Super Heavy at Kennedy Space Center, pad 39A (2033)",
    "launched": "2032 Dec  1",
@@ -6114,6 +6124,16 @@
    "length_m": 52.1,
    "diameter_m": 12.0,
    "span_m": 12.0
+  },
+  {
+   "jcat": "STM-arcadia-base-drives-2",
+   "name": "Arcadia base Hare 2",
+   "launched": "2034 Feb 10",
+   "owner": "SpaceX (as planned)",
+   "state": "US",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
   }
  ],
  "landings": []

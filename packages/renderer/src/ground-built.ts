@@ -1,12 +1,14 @@
 // Built things standing on a world's ground (GC1 to GC3): a base, a landing pad, a parked ship, a wreck. Each is a
 // Shipyard design drawn from its parts (ship-build.ts), in its own paint, so a thing on the ground is the thing the
-// Shipyard shows. A design stands on its stern: its x is up. Five ways to stand, read from what it is made of:
+// Shipyard shows. A design stands on its stern: its x is up. Six ways to stand, read from what it is made of:
 //   a design with a slab (a part of kind `deck`) is founded: level, its slab at the highest ground under it, its
 //     foundation carried down to the lowest;
 //   a design with no slab rests on the ground as a landed craft does (lander-rest.ts), tilted with it;
 //   a winged craft lies level on its belly;
 //   a design on wheels (parts whose look is `wheel`, lower than the rest of it) stands on them, nose forward, leaning
 //     with the ground under each;
+//   what floats (a boat, a dock: floating.ts) lies level at the top of the liquid there, as deep as it weighs, and on the
+//     floor where there is none or too little;
 //   a wreck lies along the ground on its side, sunk a little, turned and rolled by a draw keyed to its address.
 // Its own light parts are lamps in the one light system. Pure numbers in this file but for `createBuilt`, which the
 // surface's GPU path (gpu-surface.ts `setBuilt`) draws with the lander's own paint hooks.
@@ -22,12 +24,14 @@ import { chunkLevels, floorsOf, liftOf, type Floors } from "./ground-levels.ts";
 import { settle, shipFooting, tailFeet } from "./lander-rest.ts";
 import { domePanes } from "./works-pieces.ts";
 import { doorOf, isRoom, roomSkirt } from "./room-pieces.ts";
-import { buildPieces, frameOf, isEnvelope, placeBuild, roomAt, type BuildRecipe, type BuiltWay, type PlacedPart } from "./ship-build.ts";
+import { flyFigures } from "./fly.ts";
+import { buildPieces, frameOf, isEnvelope, partToBuild, placeBuild, roomAt, type BuildRecipe, type BuiltWay, type PlacedPart } from "./ship-build.ts";
 import { shipMesh, SURFACE_OF, type ShipMesh, type Surface } from "./ship-mesh.ts";
 import type { Piece } from "./ship-design.ts";
 import { beamShare } from "./lights.ts";
 import { partShapes } from "./builder-shapes.ts";
 import { formOf } from "./part-form.ts";
+import { floatHullOf, lineOf, type Hull, type Liquid } from "./floating.ts";
 import type { Dirt } from "./vehicle-dirt.ts";
 import { materialColour, materialLook } from "./materials/gpu-material.ts";
 import type { Library } from "./materials/library.ts";
@@ -37,6 +41,8 @@ import type { LanderPaint } from "./surface-lander.ts";
 
 type V3 = [number, number, number];
 type Ground = (x: number, y: number) => number;
+/** The liquid over a point, and what it weighs, kg/m³. */
+export type AfloatOver = (x: number, y: number) => (Liquid & { density?: number }) | null;
 
 /** A deck to land on, as the kernel's landing verdict takes it (`plan_descent` `deck`). */
 export interface BuiltDeck {
@@ -64,6 +70,33 @@ export interface BuiltLamp {
   on?: number;
 }
 
+/** What a part of a flying craft does while it flies: turns about a line through `at`, or beats up and down about it, `rate` times a second. */
+export interface Moving {
+  how: "turns" | "beats";
+  at: V3;
+  about: V3;
+  rate: number;
+  /** How far it beats either way, radians. */
+  swing?: number;
+}
+/** A part that moves in flight: a rotor turns about its own length, and a beating wing about the line it is hinged on. A
+ * wheel of blades seen sixty times a second would seem to stand still or run backwards, so they turn as fast as reads well (fudge register, GV3-blades). */
+export function movingOf(q: PlacedPart): Moving | null {
+  const f = (q.part as { figures?: Record<string, { v: number }> }).figures;
+  const c = (k: string) => f?.[k]?.v;
+  if (c("turns_hz") !== undefined) {
+    const [at, top] = [partToBuild(q, [0, 0, 0]), partToBuild(q, [1, 0, 0])];
+    return { how: "turns", at, about: [top[0] - at[0], top[1] - at[1], top[2] - at[2]], rate: c("turns_hz")! };
+  }
+  if (c("beats_hz") === undefined) return null;
+  // A wing's hinge lies along the craft, at its own height and side.
+  const hinge = (x: number) => partToBuild(q, [x, c("hinge_y_m") ?? 0, c("hinge_z_m") ?? 0]);
+  const [at, on] = [hinge(0), hinge(1)];
+  return { how: "beats", at, about: [on[0] - at[0], on[1] - at[1], on[2] - at[2]], rate: c("beats_hz")!, swing: c("swing") ?? 0.5 };
+}
+/** How far round a moving part is at a moment, radians. */
+export const movedBy = (m: Moving, t_s: number): number => (m.how === "turns" ? 2 * Math.PI * ((m.rate * t_s) % 1) : (m.swing ?? 0.5) * Math.sin(2 * Math.PI * ((Math.abs(m.rate) * t_s) % 1)) * Math.sign(m.rate));
+
 /** A design ready to stand on the ground: one mesh with a colour at each corner, and what the ground needs of it. */
 export interface BuiltModel {
   positions: Float32Array;
@@ -74,7 +107,7 @@ export interface BuiltModel {
   uvs: Float32Array;
   indices: Uint32Array;
   /** Its parts drawn to a form of their own (part-form.ts), where they were asked for: what is not in the mesh above. One for each material. */
-  formed?: { material: string | null; positions: Float32Array; normals: Float32Array; colours: Float32Array; uvs: Float32Array }[];
+  formed?: { material: string | null; positions: Float32Array; normals: Float32Array; colours: Float32Array; uvs: Float32Array; moves?: Moving }[];
   /** Its corners in metres, x from the stern. */
   bounds: [V3, V3];
   mesh: ShipMesh;
@@ -102,6 +135,10 @@ export interface BuiltModel {
   winged?: boolean;
   /** It stands on these: each wheel's middle in the design's frame (x to the nose, y to the left, z up), and its radius. */
   wheels?: { at: V3; r_m: number }[];
+  /** It flies, on blades, wings or jets of its own (fly.ts). */
+  flies?: boolean;
+  /** It floats: the hull it does so on. Its frame is a vehicle's, x to the bow, y to the left, z up. */
+  floats?: Hull;
   /** The deck a craft may land on, when a part of it is one and nothing stands on that part but its marking. */
   deck?: BuiltDeck;
   /** A launch pad's table: what stands on the pad stands on this, its top so far above the stern and its middle at (y, z). */
@@ -290,6 +327,7 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
   const deck = deckOf(placed);
   const table = tableOf(placed);
   const wheels = slab || rooms.length ? null : wheelsOf(placed, mesh.bounds[0][2]);
+  const floats = slab || rooms.length || wheels ? null : floatHullOf(placed);
   // A leg is a room's post, or a row of panels', that starts at the ground.
   const footed = new Set([...rooms.filter((r) => !r.upper), ...tables].map((r) => r.key));
   const posts = slab ? [] : pieces.filter((p) => p.part !== undefined && footed.has(p.part) && p.tone === "trim" && !p.prism && p.x1 - p.x0 > 0.5 && p.x0 <= mesh.bounds[0][0] + 1e-3).map((p) => ({ at: [p.y, p.z] as [number, number], on: floorOf(p.part) }));
@@ -302,7 +340,7 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
   // What sits on the ground is founded as legs are: level over the highest ground under any corner of it.
   const sat = skirts.filter((k) => !k.legs);
   const feet = [...legs, ...sat.flatMap((k) => k.o)];
-  const own = feet.length || slab ? null : (gearFeet(forms, mesh.bounds[0][0]) ?? tailFeet(placed, mesh.bounds[0][0]));
+  const own = feet.length || slab || floats ? null : (gearFeet(forms, mesh.bounds[0][0]) ?? tailFeet(placed, mesh.bounds[0][0]));
   return {
     positions: new Float32Array(pos),
     normals: new Float32Array(nor),
@@ -324,8 +362,10 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
     // One riding a launcher's side, or with boosters on its own, still points up.
     ...(placed.some((q) => q.part.kind === "wing") && !placed.some((q) => q.part.kind === "stage" && q.built.place === "hull") ? { winged: true } : {}),
     ...(wheels ? { wheels } : {}),
+    ...(wheels && flyFigures(placed) ? { flies: true } : {}),
+    ...(floats ? { floats } : {}),
     doors: rooms.map(doorOf).filter((d) => d !== null),
-    lamps: [...lampsOf(placed, plan ? floorOf : null, !!wheels), ...runningLights(placed, lightsSetting(recipe, placed)).map(({ key: _on, ...l }): BuiltLamp => ({ ...l, aim: [1, 0, 0] }))],
+    lamps: [...lampsOf(placed, plan ? floorOf : null, !!wheels || !!floats), ...runningLights(placed, lightsSetting(recipe, placed)).map(({ key: _on, ...l }): BuiltLamp => ({ ...l, aim: [1, 0, 0] }))],
     ...(panes.length
       ? {
           glass: {
@@ -353,12 +393,14 @@ export function formedParts(placed: readonly PlacedPart[], library: Library, pla
 
 /** The parts with a form, gathered by material: each corner in the build's frame, its colour the piece's own, the part's paint or the material's. */
 function formedOf(parts: readonly PlacedPart[], paint: ReadonlyMap<string, V3 | null>, library: Library, plain: readonly number[], segments: number): NonNullable<BuiltModel["formed"]> {
-  const by = new Map<string, Record<"positions" | "normals" | "colours" | "uvs", number[]>>();
-  for (const q of parts)
+  const by = new Map<string, Record<"positions" | "normals" | "colours" | "uvs", number[]> & { material: string; moves?: Moving }>();
+  for (const q of parts) {
+    const moves = movingOf(q);
     for (const s of partShapes(q, segments)) {
       const material = s.material && library.material(s.material) ? s.material : "";
-      const to = by.get(material) ?? { positions: [], normals: [], colours: [], uvs: [] };
-      by.set(material, to);
+      const own = moves ? `${material}|${q.key}` : material;
+      const to = by.get(own) ?? { material, positions: [], normals: [], colours: [], uvs: [], ...(moves ? { moves } : {}) };
+      by.set(own, to);
       const c = paintOf(s.colour) ?? (material ? library.resolve(material).colour : (paint.get(q.key) ?? plain));
       const g = s.geometry.index ? s.geometry.toNonIndexed() : s.geometry;
       const [p, n, u] = [g.attributes.position!, g.attributes.normal!, g.attributes.uv!];
@@ -371,7 +413,8 @@ function formedOf(parts: readonly PlacedPart[], paint: ReadonlyMap<string, V3 | 
       if (g !== s.geometry) g.dispose();
       s.geometry.dispose();
     }
-  return [...by].map(([m, v]) => ({ material: m || null, positions: new Float32Array(v.positions), normals: new Float32Array(v.normals), colours: new Float32Array(v.colours), uvs: new Float32Array(v.uvs) }));
+  }
+  return [...by.values()].map((v) => ({ ...(v.moves ? { moves: v.moves } : {}), material: v.material || null, positions: new Float32Array(v.positions), normals: new Float32Array(v.normals), colours: new Float32Array(v.colours), uvs: new Float32Array(v.uvs) }));
 }
 
 /**
@@ -462,7 +505,7 @@ export function onTheGround(t: Pick<BuiltThing, "at_m" | "faces_deg">, [y, z]: r
 export function footprint(t: BuiltThing): number {
   const [lo, hi] = t.model.bounds;
   if (t.model.legs) return t.model.legs.radius_m + 2;
-  if ((t.wrecked || t.model.winged || t.model.wheels) && !t.model.slab) return Math.max((hi[0] - lo[0]) / 2, Math.abs(lo[1]), hi[1]);
+  if ((t.wrecked || t.model.winged || t.model.wheels || t.model.floats) && !t.model.slab) return Math.max((hi[0] - lo[0]) / 2, Math.abs(lo[1]), hi[1]);
   return t.model.slab ? t.model.slab.radius_m * 1.1 : Math.max(-lo[1], hi[1], -lo[2], hi[2]);
 }
 
@@ -480,8 +523,8 @@ export function clearedTo(reach_m: number, height_m: number, kept = true): numbe
 export function clearing(t: BuiltThing): { x: number; y: number; r: number; kept: boolean }[] {
   if (t.wrecked) return [];
   const [lo, hi] = t.model.bounds;
-  const { winged, wheels, slab, legs, skirts, floors, table, deck } = t.model;
-  const high = (winged || wheels) && !slab ? hi[2] - lo[2] : hi[0] - Math.max(0, lo[0]);
+  const { winged, wheels, floats, slab, legs, skirts, floors, table, deck } = t.model;
+  const high = (winged || wheels || floats) && !slab ? hi[2] - lo[2] : hi[0] - Math.max(0, lo[0]);
   // Founded for good, or only stood there. A deck is a place to land and keeps no more than a craft in the wild does, one
   // about as tall as the deck reaches out: a jungle stands close round its pad.
   const kept = !deck && !!(slab || legs || skirts?.length || floors || table);
@@ -571,8 +614,15 @@ export function wheelStand(wheels: NonNullable<BuiltModel["wheels"]>, at: readon
   return { origin: [origin[0]!, origin[1]!, origin[2]!], axes: [x, y, z], foundation_m: 0 };
 }
 
+/** What floats, level: at the top of the liquid under its middle, or on the ground where there is none. `at`: its middle. */
+export function floatStand(m: Pick<BuiltModel, "bounds">, h: Hull, at: readonly [number, number], heading: number, ground: number, l: (Liquid & { density?: number }) | null): BuiltStand {
+  const [e, n] = [Math.sin(heading), Math.cos(heading)];
+  const mid = (m.bounds[0][0] + m.bounds[1][0]) / 2;
+  return { origin: [at[0] - e * mid, at[1] - n * mid, l ? lineOf(h, l.density, l) : ground + h.keel_m], axes: [[e, n, 0], [-n, e, 0], [0, 0, 1]], foundation_m: 0 };
+}
+
 /** How a built thing stands on the drawn ground (see the head of this file). */
-export function standBuilt(t: BuiltThing, ground: Ground): BuiltStand {
+export function standBuilt(t: BuiltThing, ground: Ground, wet?: AfloatOver): BuiltStand {
   const [lo, hi] = t.model.bounds;
   const len = Math.max(1e-3, hi[0] - lo[0]);
   // A wreck's way of lying is its own, the same on every screen and every visit. What had a slab under it is still on
@@ -603,6 +653,7 @@ export function standBuilt(t: BuiltThing, ground: Ground): BuiltStand {
     return { origin: [mid[0] - x[0] * half, mid[1] - x[1] * half, mid[2] - x[2] * half], axes: [x, y, z], foundation_m: 0 };
   }
   if (t.model.wheels) return onWheels(t, t.model.wheels, ground);
+  if (t.model.floats) return floatStand(t.model, t.model.floats, t.at_m, lies(t), ground(...t.at_m), wet?.(...t.at_m) ?? null);
   if (t.model.winged) {
     // Its own way of facing, as a wreck has; level on the highest ground under it, belly down.
     const h = 2 * Math.PI * keyedShare(`${t.id}/heading`);
@@ -654,13 +705,13 @@ export function standBuilt(t: BuiltThing, ground: Ground): BuiltStand {
 /** Everything here as it stands on the drawn ground. A rocket on a launch pad's slab stands on the pad's table and not on
  * the ground under it, so a pack may stand its rocket at a real pad without knowing how that pad is built. One rocket to a
  * pad, the nearest its middle; what has a slab, rooms or wings of its own, or lies wrecked, stays on the ground. */
-export function standThings(things: readonly BuiltThing[], ground: Ground): { thing: BuiltThing; stand: BuiltStand }[] {
-  const out = things.map((thing) => ({ thing, stand: standBuilt(thing, ground) }));
+export function standThings(things: readonly BuiltThing[], ground: Ground, wet?: AfloatOver): { thing: BuiltThing; stand: BuiltStand }[] {
+  const out = things.map((thing) => ({ thing, stand: standBuilt(thing, ground, wet) }));
   for (const pad of [...out]) {
     const [m, slab] = [pad.thing.model.table, pad.thing.model.slab];
     if (!m || !slab || pad.thing.wrecked) continue;
     const off = (t: BuiltThing) => Math.hypot(t.at_m[0] - pad.thing.at_m[0], t.at_m[1] - pad.thing.at_m[1]);
-    const free = ({ thing: t }: { thing: BuiltThing }) => !t.wrecked && !t.model.winged && !t.model.slab && !t.model.legs && off(t) < slab.radius_m;
+    const free = ({ thing: t }: { thing: BuiltThing }) => !t.wrecked && !t.model.winged && !t.model.floats && !t.model.slab && !t.model.legs && off(t) < slab.radius_m;
     const rocket = out.filter(free).sort((a, b) => off(a.thing) - off(b.thing))[0];
     if (!rocket) continue;
     const at: V3 = builtPoint(pad.stand, [pad.thing.model.bounds[0][0] + m.height_m, ...m.at]);
@@ -822,6 +873,8 @@ export interface BuiltOnGround {
   repose(stands: readonly BuiltStand[]): void;
   /** One of them stands elsewhere now: a vehicle being driven. */
   move(id: string, stand: BuiltStand): void;
+  /** One of them is flying: its rotors and wings as they are at a moment, s. */
+  fly(id: string, t_s: number): void;
   /** `t_s` is the lamps' clock, for those that flash; null: steady. */
   /** `wire`: which Wireframe look, in that style. */
   place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe", t_s?: number | null, wire?: WireAsk): void;
@@ -948,6 +1001,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
   const pane = new MeshBasicNodeMaterial({ side: DoubleSide, transparent: true, depthWrite: false });
   if (paint.glass) pane.colorNode = paint.glass;
   let glazed: Mesh[] = [];
+  let movers: { id: string; mesh: Mesh; moves: Moving }[] = [];
   const lampMat = new MeshBasicNodeMaterial();
   lampMat.colorNode = paint.lamp(uLamp);
   // One more material for each colour and each beat a marker flashes at.
@@ -1067,6 +1121,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
       bulbs = [];
       parts = [];
       glazed = [];
+      movers = [];
       at = [];
       look = "";
       uLamp.value.set(lamp.rgb[0] ?? 0, lamp.rgb[1] ?? 0, lamp.rgb[2] ?? 0);
@@ -1079,7 +1134,12 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
         const dirt = thing.dirt && thing.model.wheels && !thing.wrecked ? dirtOn(thing.dirt, thing.model.wheels) : null;
         const meshes = [
           ...(thing.model.indices.length ? [put(root, g.body, dirt ? driven : thing.wrecked ? burnt : thing.model.soot ? sooted(thing.model) : whole)] : []),
-          ...g.formed.map((f, i) => put(root, f, formedMat(thing.model.formed![i]!.material, thing.wrecked ? SCORCHED : 1, !!dirt))),
+          ...g.formed.map((f, i) => {
+            const own = thing.model.formed![i]!;
+            const m = put(root, f, formedMat(own.material, thing.wrecked ? SCORCHED : 1, !!dirt));
+            if (own.moves) movers.push({ id: thing.id, mesh: m, moves: own.moves });
+            return m;
+          }),
         ];
         if (dirt) for (const m of meshes) m.userData["dirt"] = dirt;
         const clear = thing.model.glass;
@@ -1129,6 +1189,13 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
     move(id, stand) {
       for (const a of at) if (a.id === id) ((a.origin = stand.origin), turnTo(a.root, stand.axes));
       for (const b of bulbs) if (b.id === id) ((b.at = builtPoint(stand, b.l.at)), (b.aim = builtWay(stand, b.l.aim)));
+    },
+    fly(id, t_s) {
+      for (const { mesh, moves } of movers.filter((m) => m.id === id)) {
+        mesh.quaternion.setFromAxisAngle(new Vector3(...moves.about), movedBy(moves, t_s));
+        const p = new Vector3(...moves.at);
+        mesh.position.copy(p).sub(p.clone().applyQuaternion(mesh.quaternion));
+      }
     },
     place(eye, l, t_s = null, wire = { look: "lines" }) {
       for (const b of beats.values()) b.on.value = flashAt(b.l.flash_s, t_s, b.l.lit);

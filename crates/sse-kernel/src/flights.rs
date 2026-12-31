@@ -152,8 +152,8 @@ pub(crate) fn write(
         if piece.to_s.is_some_and(|t| t < piece.from_s) {
             return Err(bad("a piece ends after it starts"));
         }
-        if let State::Landed { drove, .. } = &piece.state {
-            if let Some(why) = sse_nav::flightlog::drive_fault(drove) {
+        if let State::Landed { drove, flew_m, .. } = &piece.state {
+            if let Some(why) = sse_nav::flightlog::drive_fault(drove, flew_m) {
                 return Err(bad(why));
             }
         }
@@ -645,6 +645,7 @@ fn part_from_dock(
             faces_deg: None,
             buried: None,
             drove: vec![],
+            flew_m: vec![],
             drove_mj: None,
         })
     } else {
@@ -1494,15 +1495,18 @@ fn ground_json(p: &Piece, at_s: i64) -> Option<serde_json::Value> {
         faces_deg,
         buried,
         drove,
+        flew_m,
         ..
     } = &p.state
     else {
         return None;
     };
     if let Some([lat, lon, faces]) = sse_nav::flightlog::driven(drove, (at_s - p.from_s) as f64) {
-        return Some(
-            serde_json::json!({ "lat_deg": lat, "lon_deg": lon, "faces_deg": faces, "driving": true }),
-        );
+        let mut g = serde_json::json!({ "lat_deg": lat, "lon_deg": lon, "faces_deg": faces, "driving": true });
+        if let Some(up) = sse_nav::flightlog::flown_m(drove, flew_m, (at_s - p.from_s) as f64) {
+            g["up_m"] = up.into();
+        }
+        return Some(g);
     }
     let mut g = serde_json::json!({ "lat_deg": lat_deg, "lon_deg": lon_deg });
     if let Some(x) = place {
@@ -2985,6 +2989,7 @@ fn leg_pieces(
                     faces_deg: None,
                     buried: None,
                     drove: vec![],
+            flew_m: vec![],
                     drove_mj: None,
                 },
                 ..raw.clone()

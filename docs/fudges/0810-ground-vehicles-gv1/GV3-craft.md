@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| GV3-craft | The ten small craft (GV3), `scripts/spaceflight/flying_vehicles.py` | Their masses, blades, power and stores are ours, near those of real ones of that size where there are any; a rotor is drawn turning 1.5 to 3 times a second and not at its true speed | They are of our own drawing; drawn at its true speed a rotor seems to stand still or run backwards on a screen | None for the figures: a design's own, for its maker to choose. For the picture, blades smeared over the time a shutter is open | Ours, and said so on each figure |
