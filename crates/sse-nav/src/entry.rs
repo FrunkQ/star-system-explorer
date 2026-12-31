@@ -805,6 +805,7 @@ fn lander(s: &EntrySettings, ship: &Ship, h: &Hull, tol: f64) -> Lander {
         cd: h.cd,
         nose_radius_m: h.nose_m,
         chute: ship.landing.as_ref().and_then(|l| l.chute.clone()),
+        drogue: None,
         engine: (thrust > 0.0 && ship.exhaust_km_s > 0.0).then(|| Engine {
             thrust_n: thrust,
             isp_s: ship.exhaust_km_s * 1000.0 / G0,

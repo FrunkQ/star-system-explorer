@@ -93,6 +93,8 @@ export interface LanderPose {
   flight?: LanderFlight;
 }
 
+/** A parachute line's radius as drawn, metres: a bundle of its cords, so it still shows. */
+const LINE_M = 0.025;
 /** Black heat tiles' albedo, linear RGB. */
 const BELLY_TILE = [0.035, 0.035, 0.04] as const;
 /** A craft's face: how it is worn, and for a ship's own model where, in its build's frame (face-patch.ts `facePlaces`). */
@@ -360,6 +362,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   clothMat.colorNode = finish(mix(vec3(0.75, 0.75, 0.72), vec3(0.7, 0.16, 0.04), step(float(0.5), fract(uv().x.mul(8)))));
   const cloth = new Mesh(new SphereGeometry(1, 32, 8, 0, 2 * Math.PI, 0.12, Math.PI / 2 - 0.12).scale(1, 0.75, 1).rotateX(Math.PI / 2).translate(0, 0, CHUTE_LINES), clothMat);
   canopy.add(cloth);
+  const lines: Mesh[] = [];
   for (let i = 0; i < 8; i++) {
     const a = (i * Math.PI) / 4;
     const rim = new Vector3(Math.cos(a), Math.sin(a), CHUTE_LINES);
@@ -367,6 +370,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     line.position.copy(rim).multiplyScalar(0.5);
     line.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), rim.clone().normalize());
     canopy.add(line);
+    lines.push(line);
   }
   const flown = [face, sheath, flame, ...(canopy.children as Mesh[])].map((mesh) => ({ mesh, lit: mesh.material as Material, glows: mesh === sheath || mesh === flame }));
   for (const f of flown) (f.mesh.frustumCulled = false), geoms.push(f.mesh.geometry);
@@ -812,6 +816,9 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       canopy.visible = !!fl && fl.chute_m > 0;
       canopy.scale.setScalar(Math.max(1e-6, (fl?.chute_m ?? 0) / s));
       canopy.position.set(0, 0, 0.9);
+      // Its lines stay rope, however wide the cloth over them.
+      const rope = Math.min(1, LINE_M / (0.004 * Math.max(1e-6, fl?.chute_m ?? 0)));
+      for (const l of lines) l.scale.set(rope, 1, rope);
       const bright = (v: readonly [number, number, number] | undefined) => !!v && Math.max(...v) > 0;
       sheath.visible = bright(fl?.sheath);
       flaming = bright(fl?.flame);

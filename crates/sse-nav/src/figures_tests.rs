@@ -234,14 +234,19 @@ fn any_craft_on_any_world_gets_a_plain_answer() {
                 // On its wings it lands with its engines off: what they burn need not be known.
                 Can::Yes => assert!(
                     v.fails.is_empty()
-                        && (f.unknown.is_empty() || f.wings.is_some() && f.wheels.is_some()),
+                        && (f.unknown.is_empty()
+                            || f.wings.is_some() && f.wheels.is_some()
+                            || f.home.is_some()),
                     "{at}"
                 ),
                 Can::No => assert!(!v.fails.is_empty(), "{at}"),
                 Can::Unknown => assert!(v.fails.is_empty() && v.words.contains("not"), "{at}"),
             }
             // Nothing lands with nothing to stand on.
-            assert!(v.can != Can::Yes || f.stands != Stands::Nothing, "{at}");
+            assert!(
+                v.can != Can::Yes || f.stands != Stands::Nothing || f.home.is_some(),
+                "{at}"
+            );
         }
     }
     let can = |id: &str| all[id].1.each_ref().map(|v| v.can);
@@ -254,12 +259,16 @@ fn any_craft_on_any_world_gets_a_plain_answer() {
         can(&craft("moon-lander")),
         [Can::Yes, Can::Yes, Can::No, Can::Yes]
     );
-    // Stations and whole rockets do not land.
-    for id in ["saturn-v-apollo", "fan.for-all-mankind-parts.moonlab"] {
-        assert_eq!(can(id), [Can::No; 4], "{id}");
-    }
-    // A capsule is not told it cannot come down through air because no part is a parachute yet.
-    assert_eq!(can("apollo-cm")[2], Can::Unknown);
+    // Stations do not land, and of a whole rocket only the capsule on its top does.
+    assert_eq!(can("fan.for-all-mankind-parts.moonlab"), [Can::No; 4]);
+    assert_eq!(
+        can("saturn-v-apollo"),
+        [Can::No, Can::No, Can::Yes, Can::Yes]
+    );
+    assert_eq!(
+        all["saturn-v-apollo"].1[2].words,
+        "Its Apollo command module can land on Earth. The rest is left behind to burn."
+    );
     // Wings and wheels bring the orbiters home through any air thick enough.
     for id in ["space-shuttle-orbiter", "buran-orbiter"] {
         assert_eq!(can(id), [Can::No, Can::No, Can::Yes, Can::Yes], "{id}");
@@ -438,5 +447,60 @@ fn the_shuttle_glides_home_to_a_runway() {
         let mut c = b.clone();
         (c.figures.wheels, c.figures.stands) = (None, Stands::Nothing);
         assert_eq!(down(&parts, &c, WORLDS[2]).0.can, Can::Unknown);
+    }
+}
+
+/// Each capsule comes home on its own shield and parachutes, about as fast as its agency says: the sums are not told.
+#[test]
+fn the_real_capsules_come_home_on_their_parachutes() {
+    let parts = every_pack();
+    for (id, real_m_s) in [
+        ("mercury", 9.1),
+        ("gemini", 9.1),
+        ("apollo-cm", 9.8),
+        ("soyuz-ms", 7.2),
+        ("shenzhou", 7.0),
+        ("dragon-2", 7.6),
+        ("orion", 7.6),
+    ] {
+        let b = built(&parts, id).unwrap();
+        let [moon, mars, earth, titan] = WORLDS.map(|w| down(&parts, &b, w));
+        let o = &earth.2.outcome;
+        println!(
+            "{id}: {:.1} m/s (real {real_m_s}), {:.1} g, {:.0} W/cm2 of {:.0}, {:.0} s\n  {}\n  {}\n  {}\n  {}",
+            o.touchdown_m_s, o.peak_g, o.peak_heat_w_cm2, earth.1.heat_limit_w_cm2, o.duration_s,
+            earth.0.words, mars.0.words, moon.0.words, titan.0.words
+        );
+        for e in &earth.2.events {
+            println!("    {:.0} {}", e.t_s, e.text);
+        }
+        assert_eq!(earth.0.can, Can::Yes, "{id}: {}", earth.0.words);
+        assert!(
+            (o.touchdown_m_s / real_m_s - 1.0).abs() < 0.16,
+            "{id}: {o:?}"
+        );
+        assert!(o.peak_g < 9.0, "{id}: {o:?}");
+        let at = |kind: &str| {
+            earth
+                .2
+                .events
+                .iter()
+                .find(|e| e.kind == kind)
+                .map(|e| e.t_s)
+        };
+        assert!(at("drogue").unwrap() < at("chute").unwrap(), "{id}");
+        // Mars's air is too thin for what was packed for Earth; Titan's is thick. The Moon has none: its engines decide.
+        assert_eq!(mars.0.can, Can::No, "{id}: {}", mars.0.words);
+        assert!(
+            mars.0.words.contains("too thin for its parachutes"),
+            "{}",
+            mars.0.words
+        );
+        assert_eq!(titan.0.can, Can::Yes, "{id}: {}", titan.0.words);
+        assert_ne!(moon.0.can, Can::Yes, "{id}: {}", moon.0.words);
+        // Without its mains it is lost.
+        let mut c = b.clone();
+        c.figures.home.as_mut().unwrap().mains = None;
+        assert_ne!(down(&parts, &c, WORLDS[2]).0.can, Can::Yes, "{id}");
     }
 }

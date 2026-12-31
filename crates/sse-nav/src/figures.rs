@@ -40,6 +40,25 @@ pub struct AbilityRules {
     pub legs: Legs,
     pub landing: LandingRules,
     pub wing: WingRules,
+    pub chutes: ChuteRules,
+}
+/// How parachutes open and hold where a craft's parts say only how wide they are (LA4).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct ChuteRules {
+    /// The small one that opens first, and the one it lands on.
+    pub first: ChuteRule,
+    pub main: ChuteRule,
+    /// What each of several side by side still holds of what it would alone.
+    pub crowded: f64,
+}
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct ChuteRule {
+    pub cd: f64,
+    pub max_mach: f64,
+    pub max_q_pa: f64,
+    pub fill_s: f64,
+    /// How high over the ground, where its part does not say.
+    pub opens_m: f64,
 }
 /// How wings are flown where the craft's parts do not say (LA3).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -208,6 +227,9 @@ pub struct Figures {
     pub shape_only: bool,
     /// Made to come down through air: a crew capsule, or one on a blunt shield.
     pub capsule: bool,
+    /// The part that comes home on its own shield and parachutes, the rest left behind to burn.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub home: Option<Home>,
     /// Driven over the ground, or held up by an air (`vehicle.moves` of its design says the second).
     pub drives: bool,
     pub flies: bool,
@@ -222,6 +244,32 @@ pub struct Figures {
     /// Small gaps the answer is given in spite of.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub not_counted: Vec<String>,
+}
+
+/// A crew capsule as it comes home, from its own part's figures.
+#[derive(Clone, PartialEq, Debug, Serialize)]
+pub struct Home {
+    pub key: String,
+    pub name: String,
+    pub kg: f64,
+    pub radius_m: f64,
+    /// Its stern and its nose along the whole craft, m.
+    pub from_m: f64,
+    pub to_m: f64,
+    pub shield: HeatFace,
+    pub lift_to_drag: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub drogues: Option<Canopies>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mains: Option<Canopies>,
+}
+/// Parachutes that open together: how many, their cloth in all, and how high.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize)]
+pub struct Canopies {
+    pub n: f64,
+    pub area_m2: f64,
+    /// Height over the ground they open at, m.
+    pub opens_m: Option<f64>,
 }
 
 struct Placed {
@@ -745,6 +793,7 @@ pub fn figures(
     let mut legs = (0, 0, 0);
     let mut faces: Vec<HeatFace> = vec![];
     let mut wheels = None;
+    let mut home = None;
     for q in &placed {
         let fig = |k: &str| q.part.figures.get(k).map(|f| f.v);
         // A hull that carries its own tiles and its own wheels, folded away until it lands.
@@ -761,6 +810,39 @@ pub fn figures(
             wheels = Some(Rolls {
                 sink_m_s: fig("wheels_sink_m_s"),
                 speed_m_s: fig("wheels_speed_m_s"),
+            });
+        }
+        if let Some(kg) = fig("comes_home_kg") {
+            let rad = q.part.shape.radius_m;
+            let row = rules.shields.iter().find(|s| s.kind == "ablative");
+            let own = fig("base_heat_w_m2");
+            let canopies = |n: &str, d: &str, opens: &str| {
+                fig(d).map(|d| {
+                    let n = fig(n).unwrap_or(1.0);
+                    Canopies {
+                        n,
+                        area_m2: n * m::PI * d * d / 4.0,
+                        opens_m: fig(opens),
+                    }
+                })
+            };
+            home = Some(Home {
+                key: q.key.clone(),
+                name: q.part.name.clone(),
+                kg,
+                radius_m: rad,
+                from_m: q.c[0] - q.part.shape.length_m / 2.0 - g.lo[0],
+                to_m: q.c[0] + q.part.shape.length_m / 2.0 - g.lo[0],
+                shield: HeatFace {
+                    part: q.part.name.clone(),
+                    face: Face::Tail,
+                    nose_radius_m: rad * rules.nose_over_base,
+                    max_heat_flux_w_m2: own.or(row.map(|s| s.max_heat_flux_w_m2)).unwrap_or(0.0),
+                    taken_as: own.is_none().then(|| row.map(|s| s.name.clone())).flatten(),
+                },
+                lift_to_drag: fig("home_lift_to_drag").unwrap_or(0.0),
+                drogues: canopies("drogues_n", "drogue_d_m", "drogues_open_m"),
+                mains: canopies("mains_n", "main_d_m", "mains_open_m"),
             });
         }
         match q.part.kind.as_str() {
@@ -933,6 +1015,7 @@ pub fn figures(
         wheels,
         shape_only: r.structure_t.is_some_and(|t| t > 0.0),
         capsule,
+        home,
         drives: legs.2 >= 3,
         flies: false,
         parts_missing,
@@ -943,6 +1026,63 @@ pub fn figures(
 }
 
 impl Figures {
+    /// The part of it that comes home alone, as a craft of its own.
+    // plumbing: the slices of its outline that are that part's, and a disc's area; its weight is its own figure
+    pub fn alone(&self) -> Option<Figures> {
+        let c = self.home.as_ref()?;
+        let outline: Vec<Slice> = self
+            .outline
+            .iter()
+            .filter(|s| (c.from_m..=c.to_m).contains(&s.x_m))
+            .map(|s| Slice {
+                x_m: s.x_m - c.from_m,
+                ..*s
+            })
+            .collect();
+        let long = c.to_m - c.from_m;
+        let [gyration_m] = crate::sums::run("sse.ship.solid_gyration", &[long, c.radius_m]);
+        let front_m2 = m::PI * c.radius_m * c.radius_m;
+        let middle = [long / 2.0, 0.0, 0.0];
+        let share = long / self.length_m.max(1e-9);
+        Some(Figures {
+            name: c.name.clone(),
+            dry_kg: c.kg,
+            propellant_kg: 0.0,
+            length_m: long,
+            width_m: 2.0 * c.radius_m,
+            closed_m3: self.closed_m3 * share,
+            outside_m3: self.outside_m3 * share,
+            outline,
+            middle_full_m: middle,
+            middle_dry_m: middle,
+            lumps: vec![Lump {
+                hull_kg: c.kg,
+                held_kg: 0.0,
+                x_m: long / 2.0,
+                gyration_m,
+            }],
+            front_m2,
+            belly_m2: long * 2.0 * c.radius_m,
+            astern: Push::default(),
+            down: Push::default(),
+            stands: Stands::Base,
+            legs: 0,
+            shield: Some(c.shield.clone()),
+            hull_heat_w_m2: None,
+            wings: None,
+            wheels: None,
+            shape_only: false,
+            capsule: true,
+            home: Some(c.clone()),
+            drives: false,
+            flies: false,
+            parts_missing: false,
+            unknown: vec![],
+            unknown_push: 0,
+            not_counted: vec![],
+        })
+    }
+
     /// The middle of its mass from its stern, and how hard it is to turn end over end, with this share of its tanks full.
     // plumbing: parts joined two by two, each pair by its block; what is aboard is taken to stay where its tank is
     pub fn end_over_end(&self, share: f64) -> (f64, f64) {

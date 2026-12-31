@@ -105,7 +105,7 @@ export interface DescentPlan {
   gravity_m_s2: number;
   hazards: DescentHazard[];
   /** Only for a craft judged from its own parts: whether it can land here, in plain words, and the most propellant it can bring down. */
-  can_land?: { can: "yes" | "no" | "unknown"; words: string; fails?: { asks: string; why: string }[]; propellant_kg: number };
+  can_land?: { can: "yes" | "no" | "unknown"; words: string; fails?: { asks: string; why: string }[]; propellant_kg: number; /** The one part of its build that comes down, where the rest is left behind. */ only?: string };
   /** The deck it was asked to come down on, as asked. */
   deck?: LandingDeck;
   /** landed, landed-on-a-bad-site, hard-landing, crash, burned-up, out-of-fuel, still-descending. */

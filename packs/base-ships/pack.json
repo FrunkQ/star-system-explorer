@@ -170,6 +170,13 @@
             "src": "hoerner-1965",
             "check": "unverified"
           },
+          "chutes": {
+            "first": { "cd": 0.55, "max_mach": 1.4, "max_q_pa": 10000.0, "fill_s": 3.0, "opens_m": 7000.0 },
+            "main": { "cd": 0.8, "max_mach": 0.8, "max_q_pa": 4300.0, "fill_s": 10.0, "opens_m": 3000.0 },
+            "crowded": 0.9,
+            "why": "how parachutes hold where a craft's parts say only how wide they are (LA4, fudge register): a ribbon one at 0.55 and a round one with rings at 0.8 of its cloth laid flat, and one of several leaning out from the others holds nine tenths (Knacke 1992, chapter 5, from memory); the hardest winds they open in are Apollo's, about 10 kPa for the small ones and 4.3 for the mains (from memory); they open about 7 and 3 km up, as Apollo's and Orion's do",
+            "check": "unverified"
+          },
           "wing": {
             "cl_max": 1.0,
             "aspect": 2.3,

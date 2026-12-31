@@ -11,7 +11,8 @@ examples". Say "liquid", not "water".
 | LA1 whether and how any craft can land, from its own parts; every craft offered on Land | built | `packages/LA1-can-it-land.md` |
 | LA2 the turn from belly to tail, worked out from its weight, its engines and how far they swivel; they light first | built, in PR 1570 with LA1 | [log](../packages/LA2-turning.md) |
 | LA3 a runway landing flown: glide, flare, touchdown and roll, for any craft with wings and wheels | built, goes up after 1570 | [log](../packages/LA3-runway.md) |
-| LA4 other ways down: shields and chutes on the real capsules, chutes in stages, airbags, sky crane, rotors | not started | |
+| LA4 capsules on their own shields and parachutes, small ones first, the rest of the craft left behind | built, goes up with LA3 | [log](../packages/LA4-capsules.md) |
+| LA5 other ways down: airbags, braking rockets, sky crane, rotors | not started | |
 
 Floating, splashdowns and launches from a liquid belong to the thread "Float and launch craft on water". It reads
 `crates/sse-nav/src/figures.rs` (outline, closed volume, middle of mass full and empty) and owns the liquid branch of the

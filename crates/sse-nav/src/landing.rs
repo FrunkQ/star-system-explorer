@@ -59,6 +59,9 @@ pub struct Verdict {
     pub fails: Vec<Fails>,
     /// The propellant aboard as it starts down, kg: the most it can bring down, or the load that came nearest.
     pub propellant_kg: f64,
+    /// The one part of it that comes down, where the rest is left behind.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub only: Option<String>,
 }
 
 impl Verdict {
@@ -106,7 +109,7 @@ pub fn lander(
             (f.belly_m2, cd, lift)
         }
         None if belly && shielded => (area_m2, cd, rules.landing.belly_l_over_d),
-        None => (area_m2, cd, 0.0),
+        None => (area_m2, cd, f.home.as_ref().map_or(0.0, |c| c.lift_to_drag)),
     };
     let on = lands_on(f);
     let push = push_in(&on, air.pressure_pa);
@@ -129,7 +132,8 @@ pub fn lander(
             None => m::sqrt(area_m2 / m::PI),
         }
         .max(0.05),
-        chute: None,
+        chute: chutes(f.home.as_ref().and_then(|c| c.mains), rules, false),
+        drogue: chutes(f.home.as_ref().and_then(|c| c.drogues), rules, true),
         engine,
         heat_limit_w_cm2: f
             .shield
@@ -154,7 +158,7 @@ pub fn lander(
         },
         lift_to_drag,
         bank_deg: 0.0,
-        steered: belly && shielded || wings.is_some(),
+        steered: belly && shielded || wings.is_some() || lift_to_drag > 0.0,
         jettison_kg: 0.0,
         belly_down: belly && !turns || wings.is_some(),
         flip: turns.then_some(Flip {
@@ -165,6 +169,25 @@ pub fn lander(
         sets_down_on: None,
         wings,
     }
+}
+
+/// Parachutes as the descent opens them.
+// plumbing: its own figures put in the places the descent reads
+fn chutes(
+    c: Option<crate::figures::Canopies>,
+    rules: &AbilityRules,
+    first: bool,
+) -> Option<crate::descent::Parachute> {
+    let (c, r) = (c?, &rules.chutes);
+    let k = if first { &r.first } else { &r.main };
+    Some(crate::descent::Parachute {
+        area_m2: c.area_m2,
+        cd: k.cd * if c.n > 1.0 { r.crowded } else { 1.0 },
+        max_mach: k.max_mach,
+        max_q_pa: k.max_q_pa,
+        fill_s: k.fill_s,
+        opens_below_m: Some(c.opens_m.unwrap_or(k.opens_m)),
+    })
 }
 
 /// Its wings as the glide flies them, where it has wheels to land them on.
@@ -281,12 +304,16 @@ pub fn comes_down(
     way: &Way,
     there: There,
 ) -> (Verdict, Lander, EntryState, Descent) {
-    let (f, ship) = (&craft.figures, &craft.ship);
     let There { pressure_pa, held } = there;
     let air = Air {
         felt: (w.air)(w.ground_m).0 > d.run.top_density,
         pressure_pa,
     };
+    // Only its capsule comes down through air, where it has one that says what it comes home on.
+    let alone = craft.figures.alone().filter(|_| air.felt);
+    let left_behind = alone.is_some()
+        && craft.figures.length_m > 1.05 * alone.as_ref().map_or(0.0, |a| a.length_m);
+    let (f, ship) = (alone.as_ref().unwrap_or(&craft.figures), &craft.ship);
     let fly = |kg: f64| {
         let v = lander(f, rules, s, ship, kg, air, w.gravity_m_s2);
         let (e, out) = match way {
@@ -374,20 +401,26 @@ pub fn comes_down(
         Way::FromOrbit(_) if burnt => " from orbit",
         _ => "",
     };
+    // Said of the part that comes down, where the rest does not.
+    let it = if left_behind {
+        format!("Its {}", f.name)
+    } else {
+        "It".into()
+    };
     let mut words =
         match can {
-            Can::Yes if f.propellant_kg <= 0.0 => format!("It can land on {}.", w.name),
+            Can::Yes if f.propellant_kg <= 0.0 => format!("{it} can land on {}.", w.name),
             Can::Yes if kg >= 0.999 * f.propellant_kg => {
-                format!("It can land on {} with full tanks.", w.name)
+                format!("{it} can land on {} with full tanks.", w.name)
             }
             Can::Yes => format!(
-                "It can land on {} with up to about {} of propellant aboard, of the {} it holds.",
+                "{it} can land on {} with up to about {} of propellant aboard, of the {} it holds.",
                 w.name,
                 tonnes(kg),
                 tonnes(f.propellant_kg)
             ),
             Can::No => format!(
-                "It cannot land on {}{from}: {}.",
+                "{it} cannot land on {}{from}: {}.",
                 w.name,
                 fails
                     .iter()
@@ -406,6 +439,9 @@ pub fn comes_down(
                     .join("; ")
             ),
         };
+    if left_behind && can == Can::Yes {
+        words.push_str(" The rest is left behind to burn.");
+    }
     if can == Can::Yes && !f.not_counted.is_empty() {
         words.push_str(&format!(" Its parts give {}.", f.not_counted.join("; ")));
     }
@@ -415,6 +451,11 @@ pub fn comes_down(
             words,
             fails,
             propellant_kg: kg,
+            only: f
+                .home
+                .as_ref()
+                .filter(|_| left_behind)
+                .map(|c| c.key.clone()),
         },
         v,
         e,
@@ -449,7 +490,12 @@ fn untold(f: &Figures, pushes: bool, felt: bool, burnt: bool) -> Vec<String> {
     } else if felt && f.wings.is_some() && f.wheels.is_none() {
         out.push("it has wings to glide in on, but nothing says whether it has wheels".into());
     }
-    if felt && f.capsule && !f.shape_only && !burnt {
+    if felt
+        && f.capsule
+        && f.home.as_ref().is_none_or(|c| c.mains.is_none())
+        && !f.shape_only
+        && !burnt
+    {
         out.push(
             "it is made to come down through air, and parachutes are not worked out yet".into(),
         );
@@ -511,6 +557,11 @@ fn why_not(
         } else if smothered {
             format!(
                 "the air is too thick for its engines to push at all, and it would hit the ground at {:.0} m/s",
+                o.touchdown_m_s
+            )
+        } else if v.chute.is_some() {
+            format!(
+                "the air is too thin for its parachutes: it would hit the ground at {:.0} m/s",
                 o.touchdown_m_s
             )
         } else if !burns {

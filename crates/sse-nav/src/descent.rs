@@ -34,6 +34,9 @@ pub struct Parachute {
     /// (Knacke 1992, Parachute Recovery Systems Design Manual, ch. 5).
     #[serde(default = "fill_s")]
     pub fill_s: f64,
+    /// Not above this height over the ground, m. Absent: as soon as the air allows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opens_below_m: Option<f64>,
 }
 
 fn fill_s() -> f64 {
@@ -64,6 +67,9 @@ pub struct Lander {
     pub nose_radius_m: f64,
     #[serde(default)]
     pub chute: Option<Parachute>,
+    /// A small one that opens first and is let go as the main one opens. Absent: the main one opens alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drogue: Option<Parachute>,
     #[serde(default)]
     pub engine: Option<Engine>,
     /// Heat shield limit, W/cm² at the stagnation point.
@@ -708,6 +714,7 @@ fn fly(
     let mut fuel = fuel0;
     let mut chute_open = false;
     let mut chute_t = 0.0;
+    let mut drogue_t = None;
     let mut burning = false;
     let mut lit_t = 0.0;
     let mut chute_cut = false;
@@ -800,6 +807,30 @@ fn fly(
         } else {
             (0.0, cd_a_belly)
         };
+        // A small parachute first, where it has one, let go as the main one opens.
+        if let Some(c) = v.drogue.as_ref().filter(|c| {
+            drogue_t.is_none()
+                && !chute_open
+                && !burning
+                && rho > 0.0
+                && mach < c.max_mach
+                && qdyn < c.max_q_pa
+                && c.opens_below_m.is_none_or(|top| h - ground < top)
+                && h - ground > 50.0
+        }) {
+            drogue_t = Some(t);
+            events.push(DescentEvent {
+                t_s: t,
+                kind: "drogue".into(),
+                text: format!(
+                    "small parachute out at {:.1} km, Mach {:.2}, {:.0} m/s, for up to {:.0} m²",
+                    (h - ground) / 1000.0,
+                    mach,
+                    speed,
+                    c.area_m2
+                ),
+            });
+        }
         // Parachute.
         if let Some(c) = &v.chute {
             if !chute_open
@@ -807,6 +838,7 @@ fn fly(
                 && rho > 0.0
                 && mach < c.max_mach
                 && qdyn < c.max_q_pa
+                && c.opens_below_m.is_none_or(|top| h - ground < top)
                 && speed > v.touchdown_m_s * 0.5
                 && h - ground > 50.0
             {
@@ -828,6 +860,13 @@ fn fly(
             + match (&v.chute, chute_open) {
                 (Some(c), true) if !chute_cut => {
                     let u = ((t - chute_t) / c.fill_s.max(1e-3)).min(1.0);
+                    c.cd * c.area_m2 * u * u
+                }
+                _ => 0.0,
+            }
+            + match (&v.drogue, drogue_t) {
+                (Some(c), Some(from)) if !chute_open && !burning => {
+                    let u = ((t - from) / c.fill_s.max(1e-3)).min(1.0);
                     c.cd * c.area_m2 * u * u
                 }
                 _ => 0.0,
@@ -1043,7 +1082,7 @@ fn fly(
                 heat_w_cm2: q,
                 phase: if burning {
                     "powered"
-                } else if chute_open {
+                } else if chute_open || drogue_t.is_some() {
                     "parachute"
                 } else {
                     "entry"

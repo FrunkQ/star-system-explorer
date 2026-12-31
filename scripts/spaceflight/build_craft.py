@@ -117,8 +117,8 @@ def crew_part(id_, name, L, R, profile=None, year=None, sides=None, why=EST, kin
     """A pressurised module or capsule: its room is its shape's volume (the crew sums read it)."""
     vol = round(lathe_volume(L, R, profile), 3)
     figs = {"volume_m3": {"v": vol, "unit": "m3", "src": "geometry", "mark": "derived", "why": "its profile turned about its axis"}} if kind == "habitat" else {}
-    return part(id_, name, kind, "lathe", L, R, profile=profile, sides=sides, year=year, why=why, crew=True,
-                figures=figs, alone=True, scale={"law": "volume", "stretch": True, "widen": True, "with_volume": ["volume_m3"] if figs else [], "src": "geometry"})
+    return on_parachutes(part(id_, name, kind, "lathe", L, R, profile=profile, sides=sides, year=year, why=why, crew=True,
+                figures=figs, alone=True, scale={"law": "volume", "stretch": True, "widen": True, "with_volume": ["volume_m3"] if figs else [], "src": "geometry"}))
 
 
 SCOM = "Shuttle Crew Operations Manual OI-25"
@@ -133,6 +133,84 @@ def comes_home(p):
         "wheels_speed_m_s": (115.7, "m/s", SCOM_URL, SCOM + " 2.14: main gear tires are rated at 225 knots maximum ground speed"),
     }
     p["figures"].update({k: {"v": v, "unit": u, "src": src, "mark": "estimated" if "unverified" in why else "cited", "why": why} for k, (v, u, src, why) in rows.items()})
+    return p
+
+
+M_FT = 0.3048
+# What each capsule comes home on (LA4). A row: value, unit, where from, why; "unverified" in the why marks it estimated.
+CSM_WIKI = "https://en.wikipedia.org/wiki/Apollo_command_and_service_module"
+ORION_SHEET = "https://www.nasa.gov/wp-content/uploads/2017/12/orion_parachutes.pdf"
+ESA_HOME = "https://www.esa.int/articles/the-return-home"
+SI_AIR = "https://www.airandspace.si.edu/es/collection-objects/"
+CAPSULES = {
+    "cap-mercury": {
+        "comes_home_kg": (1130, "kg", "authored", "about what a Mercury weighed under its parachute, unverified"),
+        "drogue_d_m": (6 * M_FT, "m", "https://si.edu/es/object/parachute-drogue-mercury:nasm_A19731085000", "6 ft across"),
+        "main_d_m": (63 * M_FT, "m", SI_AIR + "parachute-ringsail-mercury/nasm_A19720466000", "about 63 ft across, opened at about 10,000 ft"),
+        "drogues_open_m": (21000 * M_FT, "m", "authored", "about 21,000 ft, unverified (one source gives 40,000)"),
+        "mains_open_m": (10000 * M_FT, "m", SI_AIR + "parachute-ringsail-mercury/nasm_A19720466000", "about 10,000 ft"),
+    },
+    "cap-gemini": {
+        "comes_home_kg": (1980, "kg", "authored", "about what a Gemini weighed under its parachute, unverified"),
+        "home_lift_to_drag": (0.2, "1", "authored", "its weight was set off to one side to give a little lift, unverified"),
+        "drogue_d_m": (8.3 * M_FT, "m", "authored", "8.3 ft across, unverified"),
+        "main_d_m": (84.2 * M_FT, "m", SI_AIR + "parachute-main-gemini/nasm_A19680255000", "84.2 ft across, opened near 10,500 ft"),
+        "drogues_open_m": (50000 * M_FT, "m", SI_AIR + "parachute-pilot-gemini/nasm_A19720500000", "50,000 ft"),
+        "mains_open_m": (10500 * M_FT, "m", SI_AIR + "parachute-main-gemini/nasm_A20020433000", "about 10,500 ft"),
+    },
+    "cap-apollo": {
+        "comes_home_kg": (5307, "kg", "https://ntrs.nasa.gov/api/citations/19720063748/downloads/19720063748.pdf", "11,700 lb under its parachutes from Apollo 10 on, as a search gives the report"),
+        "home_lift_to_drag": (0.3, "1", "authored", "about 0.3 flown; Wikipedia gives 0.368, unverified"),
+        "drogues_n": (2, "1", CSM_WIKI, "two ribbon drogues"),
+        "drogue_d_m": (16.5 * M_FT, "m", CSM_WIKI, "16.5 ft across, opened at about 24,000 ft"),
+        "mains_n": (3, "1", CSM_WIKI, "three ringsail mains"),
+        "main_d_m": (83.5 * M_FT, "m", CSM_WIKI, "83.5 ft across, opened at 10,700 ft"),
+        "drogues_open_m": (24000 * M_FT, "m", CSM_WIKI, "24,000 ft"),
+        "mains_open_m": (10700 * M_FT, "m", CSM_WIKI, "10,700 ft"),
+    },
+    "soyuz-dm": {
+        "comes_home_kg": (2950, "kg", "authored", "about what a Soyuz descent module weighs, unverified"),
+        "home_lift_to_drag": (0.26, "1", "authored", "its weight is set off to one side to give a little lift, unverified"),
+        "drogue_d_m": (5.53, "m", "authored", "24 m2 of cloth, unverified (one source gives 16 m2)"),
+        "main_d_m": (35.68, "m", "https://www1.ru/en/news/2026/08/02/426177-rostex-rasskazal-o-sekretax-prizemleniia-soiuza-gigantskii-parasiut-ploshhadiu-1000-m2-spasaet-ekipazi.html", "about 1,000 m2 of cloth"),
+        "drogues_open_m": (10700, "m", "authored", "about 10.7 km, unverified"),
+        "mains_open_m": (8500, "m", "authored", "about 8.5 km, unverified"),
+    },
+    "cap-shenzhou": {
+        "comes_home_kg": (3240, "kg", "https://spaceflight101.com/spacecraft/?p=2354", "3,240 kg, unverified: the page may mean another module"),
+        "home_lift_to_drag": (0.3, "1", "authored", "as a Soyuz's, unverified"),
+        "drogue_d_m": (5.53, "m", "authored", "as a Soyuz's, unverified"),
+        "main_d_m": (39.09, "m", "https://news.cgtn.com/news/2021-09-17/Shenzhou-12-returned-How-important-is-the-parachute--13DorfQGnV6/index.html", "1,200 m2 of cloth"),
+        "drogues_open_m": (10000, "m", "https://en.wikipedia.org/wiki/Shenzhou_(spacecraft)", "10 km"),
+        "mains_open_m": (8000, "m", "authored", "some 15 s after its drogue, unverified"),
+    },
+    "cap-dragon2": {
+        "comes_home_kg": (7700, "kg", "https://en.wikipedia.org/wiki/SpaceX_Dragon_2", "7,700 kg empty"),
+        "home_lift_to_drag": (0.18, "1", "authored", "about 0.18, unverified"),
+        "drogues_n": (2, "1", "https://www.nasa.gov/humans-in-space/top-10-things-to-know-for-nasas-spacex-demo-2-return", "two drogues at about 18,000 ft and 350 mph"),
+        "drogue_d_m": (5.8, "m", "authored", "about 19 ft across, unverified"),
+        "mains_n": (4, "1", "https://www.nasa.gov/humans-in-space/top-10-things-to-know-for-nasas-spacex-demo-2-return", "four mains at about 6,000 ft and 119 mph"),
+        "main_d_m": (116 * M_FT, "m", "authored", "about 116 ft across, unverified"),
+        "drogues_open_m": (18000 * M_FT, "m", "https://www.nasa.gov/humans-in-space/top-10-things-to-know-for-nasas-spacex-demo-2-return", "about 18,000 ft"),
+        "mains_open_m": (6000 * M_FT, "m", "https://www.nasa.gov/humans-in-space/top-10-things-to-know-for-nasas-spacex-demo-2-return", "about 6,000 ft"),
+    },
+    "cap-orion": {
+        "comes_home_kg": (9300, "kg", "authored", "about what Orion's crew module weighs as it lands, unverified (NASA dropped a 21,000 lb stand-in)"),
+        "home_lift_to_drag": (0.27, "1", "authored", "about 0.27, unverified"),
+        "drogues_n": (2, "1", ORION_SHEET, "two drogues"),
+        "drogue_d_m": (23 * M_FT, "m", ORION_SHEET, "23 ft across"),
+        "mains_n": (3, "1", ORION_SHEET, "three mains"),
+        "main_d_m": (116 * M_FT, "m", ORION_SHEET, "116 ft across"),
+        "drogues_open_m": (25000 * M_FT, "m", ORION_SHEET, "25,000 ft"),
+        "mains_open_m": (9000 * M_FT, "m", ORION_SHEET, "9,000 ft"),
+    },
+}
+
+
+def on_parachutes(p):
+    """A capsule's landing weight and its parachutes, on its own part (LA4): a shield that names no heat takes what its kind takes."""
+    rows = CAPSULES.get(p["id"], {})
+    p["figures"].update({k: {"v": round(v, 3), "unit": u, "src": src, "mark": "estimated" if "unverified" in why else "cited", "why": why} for k, (v, u, src, why) in rows.items()})
     return p
 
 
