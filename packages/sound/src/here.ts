@@ -50,8 +50,13 @@ export const heardAt = (n: Pick<HeardNow, "rate" | "eases">): boolean => n.rate 
 let place: HeardHere | null = null;
 const listeners = new Set<(p: HeardHere | null) => void>();
 
-/** Say what is heard here; null when the picture leaves. */
+/** Say what is heard here; null when the picture leaves. The place is copied plain: a page's own state is wrapped, and a
+ * wrapped thing cannot be handed to another thread (a players' screen, 31 Dec 2026: no thunder, rain or creaks). */
 export function hearHere(p: HeardHere | null): void {
+  if (p) {
+    const { now, ...rest } = p;
+    p = { ...(JSON.parse(JSON.stringify(rest)) as typeof rest), now };
+  }
   place = p;
   for (const f of listeners) f(p);
 }

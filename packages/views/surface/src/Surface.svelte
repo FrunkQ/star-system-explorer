@@ -805,8 +805,9 @@
     if (climb) {
       const [s, scene] = [takeoff.now, takeoff.scene];
       if (!takeoff.flying || !s || !scene) return { ...here, rate: clockHeard(), flight: null };
-      const camera = takeoff.shot.camera;
-      const aboard = camera === "aboard" || takeoff.onScreen;
+      const camera: string = takeoff.shot.camera;
+      // Bolted to her: on her side, or looking back from the stage above as one parts.
+      const aboard = camera === "aboard" || camera === "parting" || takeoff.onScreen;
       const at = rocketAt(climb, scene.foot_z, takeoff.t_s).at;
       const thinner = climb.air_at_pad.pressure_pa > 0 ? s.air_pa / climb.air_at_pad.pressure_pa : 0;
       const { max_q_pa, peak_g } = climb.ascent.outcome;

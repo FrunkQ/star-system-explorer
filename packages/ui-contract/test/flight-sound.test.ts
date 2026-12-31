@@ -6,7 +6,7 @@ import { climbKnocks, landerSound, rocketSound, stageBurns } from "../../sound/s
 import type { CraftSound } from "../../sound/src/flight-laws.ts";
 import type { FlightNow } from "../../sound/src/flight-mix.ts";
 import { soundtrack, wavFile, type HeardPicture } from "../../sound/src/film-sound.ts";
-import { heardAt, NO_AIR, type HeardNow, type HeardPlace } from "../../sound/src/here.ts";
+import { hearHere, heardAt, heardNow, NO_AIR, type HeardNow, type HeardPlace } from "../../sound/src/here.ts";
 import type { AscentPlan, SoundAir } from "../src/index.ts";
 
 const RATE = 44100;
@@ -129,4 +129,12 @@ test("a climb's own plan says which engines burn and when it is knocked", () => 
   const ascent = { events: [{ t_s: 0, kind: "release", text: "" }, { t_s: 60, kind: "max-q", text: "" }, { t_s: 161, kind: "staging", text: "" }] } as unknown as AscentPlan["ascent"];
   assert.equal(climbKnocks({ ascent }, 100), 1);
   assert.equal(climbKnocks({ ascent }, 162), 2);
+});
+
+test("a place handed in wrapped, as a page's state is, can still cross to another thread", () => {
+  const air = new Proxy({ ...EARTH }, {});
+  assert.throws(() => structuredClone(air));
+  hearHere({ key: "wrapped", air, falls: null, lightning: null, craft: null, plants: null, now: () => ({ time_s: 0, wind_m_s: 0, under_cloud: false, rate: 1, flight: null }) });
+  assert.deepEqual(structuredClone(heardNow()!.place).air, EARTH);
+  hearHere(null);
 });
