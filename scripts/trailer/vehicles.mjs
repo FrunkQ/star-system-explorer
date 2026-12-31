@@ -20,7 +20,6 @@ const only = arg("only", "").split(",").filter(Boolean);
 const style = arg("style", "True");
 mkdirSync(dir, { recursive: true });
 const S = "[data-surface]";
-const HISTORY = "sse.spaceflight-parts.";
 
 const SHOOTS = [
   { id: "badger", design: "badger", world: "Moon", lat: 8, lon: 31 },
@@ -30,7 +29,7 @@ const SHOOTS = [
   { id: "mole", design: "fan.starship-to-mars-craft.mole", world: "Mars", lat: 40, lon: -170, packs: ["spaceflight-parts", "starship-to-mars-craft"] },
   { id: "capybara", design: "fan.another-bug-hunt.capybara", world: "Earth", lat: -4, lon: -62, packs: ["starship-parts", "mothership-ships", "another-bug-hunt"] },
   { id: "sawtooth", design: "fan.mothership-ships.comoco-sawtooth", world: "Mars", lat: 0, lon: -20, packs: ["starship-parts", "mothership-ships"] },
-  ...["sojourner", "mars-exploration-rover", "perseverance", "zhurong"].map((d) => ({ id: d, design: `${HISTORY}${d}`, world: "Mars", lat: 18, lon: 77, packs: ["spaceflight-parts"], small: true })),
+  ...["sojourner", "mars-exploration-rover", "perseverance", "zhurong"].map((d) => ({ id: d, design: d, world: "Mars", lat: 18, lon: 77, packs: ["spaceflight-parts"], small: true })),
 ];
 
 const port = 9800 + Math.floor(Math.random() * 90);

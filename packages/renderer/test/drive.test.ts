@@ -99,3 +99,10 @@ test("a wall, a leg and a hull are in its way; a low sill and a floor well over 
   assert.deepEqual([hits(1, 15, 5), hits(0.1, 15, 5), hits(3, 15, 5)], [true, false, false]);
   assert.deepEqual([hits(1, 9.2, 5), hits(1, 8.5, 5), hits(1, 15, 11), hits(1, 15, 12)], [true, false, true, false]);
 });
+
+test("a rover geared to crawl gets under way, at a crawl", () => {
+  // 19 W at the ground against 260 N: enough for 7 cm/s, and never enough at walking pace.
+  const weak = { ...F, wheel_power: 6, geared_speed: 0.05 };
+  const s = run(startDrive(0, 0, 0, 0), on(1), 60, flat, 3.71, { top_speed: 0.05 }, undefined, weak);
+  assert.ok(Math.abs(s.speed - 0.05) < 0.02 && s.gone_m > 2, `${s.speed} m/s, ${s.gone_m} m`);
+});
