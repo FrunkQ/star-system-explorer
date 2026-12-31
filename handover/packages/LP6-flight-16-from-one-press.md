@@ -38,3 +38,7 @@ True, so it runs on the PC (`tests/ui/pc-true.json`); here it was run with the s
 - The weather is our own for that day: rain at Starbase under low cloud, which hides the middle of the climb.
 - The twenty-two hours between are one trip round.
 - A True look and a 4K film on the PC.
+
+Seen on the graphics card (31 Dec) and mended here: a stage of many engines has its flame gathered into nine, picked round
+its rings; engines of one ring differed in the last figure of how far out they are, so six of the nine stood on one side and
+the flame came out as separate jets (`flameAt`, gate in `stage-home.test.ts`). The ship's film starts once its card is closed.
