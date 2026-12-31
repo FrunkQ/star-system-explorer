@@ -2,14 +2,17 @@
 // (`plan_ascent`) from the rocket's own build; the renderer cuts the film (takeoff-film.ts) and draws it (gpu-launch.ts).
 // The Surface view keeps one of these and asks it for the camera and the picture each frame; a seat's is set from what the
 // game master's screen sent, and plans the same climb on its own kernel.
-import { packDesigns, type AscentAsk, type AscentPlan, type LaunchShow, type Part, type PartsPalette, type ViewSession } from "../../../ui-contract/src/index.ts";
-import { ascentAt, BIG_FLAME_K, flameBright, cutAt, cutTakeoff, filmTime, flameAt, FLAMES, heldBuilds, lampOf, launchCloud, launchScene, launchStands, PAD_LOOKS, playOn, playRate, rocketAt, rocketRecipe, stagedRocket, takeoffClock, takeoffView, TAKEOFF_FILM, type BuildRecipe, type RocketFlame, type LampLight, type LaunchScene, type PadLook, type PlacedFlame, type StagedRocket, type SurfaceGpu, type TakeoffCamera, type TakeoffCut } from "../../../renderer/src/index.ts";
+import { packDesigns, pictureFrame, pictureNow, type AscentAsk, type AscentPlan, type LaunchShow, type Part, type PartsPalette, type ViewSession } from "../../../ui-contract/src/index.ts";
+import { ascentAt, BIG_FLAME_K, flameBright, cutAt, cutTakeoff, filmTime, flameAt, FLAMES, heldBuilds, lampOf, launchCloud, launchScene, launchStands, PAD_LOOKS, playOn, playRate, rocketAt, rocketRecipe, stagedRocket, takeoffClock, takeoffSpan, takeoffView, TAKEOFF_FILM, type BuildRecipe, type RocketFlame, type LampLight, type LaunchScene, type PadLook, type PlacedFlame, type StagedRocket, type SurfaceGpu, type TakeoffCamera, type TakeoffCut, type TakeoffShot } from "../../../renderer/src/index.ts";
+import { climbLens, climbOf } from "../../ship-display/src/index.ts";
 import { packParts } from "./held-here.ts";
 import { OneAsk } from "./one-ask.ts";
 
 type V3 = [number, number, number];
 type Star = Parameters<typeof flameBright>[2];
-export type TakeoffChoice = "film" | TakeoffCamera;
+export type TakeoffChoice = "film" | "screen" | TakeoffCamera;
+/** The ship's own screen (RG2) goes with it all the way to orbit. */
+const SCREEN_SHOT: readonly TakeoffShot[] = [{ id: "screen", camera: "aboard", until: { on: "end" }, seconds: 90 }];
 
 /** A rocket the campaign's packs hold: something whose engines sit on stages. */
 export interface RocketChoice {
@@ -73,7 +76,12 @@ export class Takeoff {
   private readonly climb = new OneAsk();
   private lamps_now: LampLight[] = [];
 
-  readonly cuts = $derived<TakeoffCut[]>(this.plan ? cutTakeoff(TAKEOFF_FILM, this.plan) : []);
+  /** This screen's own view of it, where it holds one (RG1's `landing_view`): the ship's own screen, whatever the game master watches. */
+  own = $state<string | null>(null);
+  readonly climb_of = $derived(this.plan ? climbOf(this.plan) : null);
+  /** The ship's own screen is what is seen. */
+  readonly onScreen = $derived(!!this.standing && !!this.climb_of && (this.own === "screen" || (this.own === null && this.flying && this.camera === "screen")));
+  readonly cuts = $derived<TakeoffCut[]>(!this.plan ? [] : this.camera === "screen" ? toOrbit(this.plan) : cutTakeoff(TAKEOFF_FILM, this.plan));
   readonly clock = $derived(takeoffClock(this.cuts));
   readonly now = $derived(this.plan ? ascentAt(this.plan.ascent.telemetry, this.t_s) : null);
   readonly events = $derived(this.plan ? this.plan.ascent.events.filter((e) => e.t_s <= this.t_s) : []);
@@ -130,6 +138,14 @@ export class Takeoff {
       },
     );
   }
+  /** Another view of it, at the moment it is at: the ship's own screen runs on to orbit, so its clock is another one. */
+  choose(c: TakeoffChoice) {
+    const t = this.t_s;
+    this.camera = c;
+    const { t_s, u } = this.clock;
+    const i = t_s.findIndex((x) => x >= t);
+    if (this.flying) this.u = i < 0 ? 0.999 : i === 0 ? 0 : u[i - 1]! + (u[i]! - u[i - 1]!) * ((t - t_s[i - 1]!) / Math.max(1e-6, t_s[i]! - t_s[i - 1]!));
+  }
   launch() {
     if (!this.plan) return;
     this.u = 0;
@@ -168,12 +184,17 @@ export class Takeoff {
     this.t_s = t;
     this.shownU = this.u;
     const cut = cutAt(this.cuts as unknown as Parameters<typeof cutAt>[0], t) as unknown as { cut: TakeoffCut; share: number } | null;
-    const camera = this.camera === "film" ? (cut?.cut.shot.camera ?? "pad") : this.camera;
-    const id = this.camera === "film" ? (cut?.cut.shot.id ?? "") : camera;
+    const camera = this.camera === "film" || this.camera === "screen" ? (cut?.cut.shot.camera ?? "pad") : this.camera;
+    const id = this.onScreen ? "screen" : this.camera === "film" ? (cut?.cut.shot.id ?? "") : camera;
     if (id !== this.shot.id || camera !== this.shot.camera) this.shot = { id, camera };
     const rate = playRate(this.clock, this.u, this.clock.length_s, this.pace);
     if (Math.abs(rate - this.rate) > 0.05 * this.rate || (rate === 0) !== (this.rate === 0)) this.rate = rate;
     if (this.u >= 1) (this.flying = false), (this.gone = p.verdict !== "stays-on-the-pad");
+    // The ship's own screen looks out past its nose; the ground is the picture's, as every other view's.
+    if (this.onScreen && this.climb_of) {
+      const { fwd, ...look } = climbLens(this.climb_of, t, s.foot_z + p.rocket.length_m * 1.02);
+      return { ...look, forward: fwd };
+    }
     const v = takeoffView(camera, { plan: p, rocket: s.rocket, foot_z: s.foot_z, ground_z: s.ground_z, clear_m: s.pad.clear_m - s.pad.stand_m, pad_m: s.pad.radius_m, ground: height, tops_m }, t, cut?.share ?? 0);
     // Framed for a wide picture: a tall one sees as much across.
     const fov = aspect >= 1.2 ? v.fov_deg : (2 * Math.atan(Math.tan((v.fov_deg * Math.PI) / 360) * Math.min(2, 1.2 / aspect)) * 180) / Math.PI;
@@ -296,6 +317,27 @@ export class Takeoff {
     const s = this.scene;
     return s ? { back: Math.max(2.3 * s.pad.clear_m, 1.6 * s.pad.radius_m), up: 0.42 * s.pad.clear_m } : null;
   }
+}
+/** The whole climb as one shot, to a few seconds after it is in orbit (or its end, for one that never is). */
+function toOrbit(p: AscentPlan): TakeoffCut[] {
+  const [from, film_end] = takeoffSpan(p);
+  const orbit = p.ascent.events.find((e) => e.kind === "orbit")?.t_s;
+  const last = p.ascent.telemetry[p.ascent.telemetry.length - 1]?.t_s ?? film_end;
+  return [{ shot: SCREEN_SHOT[0]!, from_s: from, to_s: orbit !== undefined ? orbit + 6 : Math.max(film_end, last) }];
+}
+/** How many seconds of the climb go by in each second watched, once the film has left it. */
+const RUNS_ON_AT = 8;
+/** Runs a screen on by itself for so many seconds of the climb, on the one picture time (a held picture is stepped). Gives its stop. */
+export function runOn(left_s: number, at: (gone_s: number) => void): () => void {
+  const from = pictureNow();
+  let stop = () => {};
+  const step = () => {
+    const gone = Math.min(Math.max(0, left_s), ((pictureNow() - from) / 1000) * RUNS_ON_AT);
+    at(gone);
+    if (gone < left_s) stop = pictureFrame(step);
+  };
+  step();
+  return () => stop();
 }
 const add = (a: Readonly<V3>, b: Readonly<V3>, k: number): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 /** A rocket nobody has flown yet stands where it is. */

@@ -109,7 +109,7 @@
       </div>
       <RunsRow {workspace} {runs} id="form-{kind}" pushes={picked.settings.some((s) => s.id === "aim_deg")} onruns={(r) => (runs = r)} />
       {#if worked}
-        <FormSays form={worked} {workspace} />
+        <FormSays {session} form={worked} {workspace} />
         <FormLook form={worked} address={standing?.address} {dress} ondress={(d) => (dress = d)} />
       {/if}
       <div><button type="button" class="go" disabled={busy || !worked} onclick={put} data-form-put>{busy ? "Working…" : standing ? "Change it" : `Put it ${on === "star" ? "round" : "at"} ${label}`}</button></div>

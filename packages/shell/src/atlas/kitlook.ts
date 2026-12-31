@@ -4,10 +4,12 @@
 // One mechanism for every palette: the look's own colours turn by the hue and saturation that take the look's accent
 // to the palette's, lightness kept, so its rules, glows, caps and tints follow; then the palette's six checked tokens
 // are laid exactly over them. A one-colour look (Phosphor) turns everything, its map and legend slots included,
-// since there they are all its one ink; any other look keeps the map, legend and field colours it was given, which
+// since there they are all its one ink, except its second ink (targets and warnings: ui-contract tube.ts), which is the
+// palette's own `alert`; any other look keeps the map, legend and field colours it was given, which
 // carry meaning. A kit or look the shell does not know gives null: the screen keeps the player's own theme.
-import { resolveKit, SHIPPED_PALETTES, type Palette } from "../../../ui-contract/src/index.ts";
-import { themeCss } from "../../../skins/chart-room/src/index.ts";
+import { DEFAULT_OLD_SCREENS, resolveKit, SHIPPED_PALETTES, tubePalette, type OldScreens, type Palette } from "../../../ui-contract/src/index.ts";
+import { SECOND_INK, themeCss } from "../../../skins/chart-room/src/index.ts";
+import { DECK, oldScreenFilters } from "../../../skins/player/src/index.ts";
 import { ATLAS_LOOKS, ATLAS_LOOK_EXTRA_CSS } from "./looks.ts";
 
 type ThemeDoc = (typeof ATLAS_LOOKS)[number];
@@ -93,8 +95,10 @@ export function wornLook(look: ThemeDoc, p: Palette | undefined, registry: reado
   const t = turnBetween(String(all.accent ?? ""), p.tokens.accent);
   const one = look.supports?.colours === 1;
   const tokens: Record<string, string | number> = { ...look.tokens };
-  if (t) for (const [k, v] of Object.entries(one ? all : look.tokens)) if (typeof v === "string" && (one || !MEANINGFUL.test(k))) tokens[k] = turnColours(v, t);
+  if (t) for (const [k, v] of Object.entries(one ? all : look.tokens)) if (typeof v === "string" && (one ? !SECOND_INK.includes(k) : !MEANINGFUL.test(k))) tokens[k] = turnColours(v, t);
   Object.assign(tokens, p.tokens, quietOf(p));
+  if (!one) Object.assign(tokens, { alert: p.tokens.alert ?? p.tokens["accent-ink"], target: p.tokens.accent });
+  else if (p.tokens.alert) for (const k of SECOND_INK) tokens[k] = (k === "target" && p.tokens.target) || p.tokens.alert;
   // A palette may turn a look's night into day (the Guide's Day): the mode follows the palette's ground.
   const g = rgbOf(p.tokens.ground);
   const mode = g ? (toHsl(...g)[2] > 0.5 ? "light" : "dark") : look.mode;
@@ -138,7 +142,26 @@ function resolveFlat(doc: ThemeDoc, registry: readonly ThemeDoc[]): Record<strin
   return { ...(up ? resolveFlat(up, registry) : {}), ...doc.tokens };
 }
 
-export function kitLookOf(kitId: string | undefined, paletteId?: string): KitLook | null {
+/** A one-colour screen look: the campaign's old screens setting is what it wears (ui-contract tube.ts). */
+export const isOldScreen = (look: ThemeDoc): boolean => look.supports.colours === 1 && look.mode === "dark";
+
+/**
+ * An old-screen look in the campaign's setting: its inks (or a role's own palette, when it chose one), and its drawing
+ * (tube or vector) and CRT level. A colour vector screen has a beam of every colour, so maps and symbols keep theirs.
+ */
+export function oldScreenLook(look: ThemeDoc, s: OldScreens, own?: Palette): KitLook {
+  const p = own ?? tubePalette(s);
+  const worn = wornLook(look, p);
+  const tokens = { ...worn.tokens };
+  if (s.kind === "colour-vector") for (const [k, v] of Object.entries(DECK.tokens)) if (MEANINGFUL.test(k)) tokens[k] = v;
+  if (s.kind !== "tube" && s.level > 0) tokens["point-glow"] = `0 0 ${2 + Math.round(6 * s.level)}px ${p.tokens.ink}`;
+  if (s.level <= 0) Object.assign(tokens, { "text-glow": "none", "frame-shadow": "none" });
+  const doc = { ...worn, tokens, filters: oldScreenFilters(s.kind, s.level), ...(s.kind === "colour-vector" ? { supports: { ...worn.supports, colours: "full" }, palette: DECK.palette } : {}) } as ThemeDoc;
+  const registry = ATLAS_LOOKS.map((t) => (t.id === doc.id ? doc : t));
+  return { theme: look.id, palette: p.id, doc, css: themeCss(look.id, registry) + extrasCss(look.id, p) };
+}
+
+export function kitLookOf(kitId: string | undefined, paletteId?: string, old: OldScreens = DEFAULT_OLD_SCREENS): KitLook | null {
   if (!kitId) return null;
   let kit;
   try {
@@ -149,6 +172,8 @@ export function kitLookOf(kitId: string | undefined, paletteId?: string): KitLoo
   const look = ATLAS_LOOKS.find((t) => t.id === kit.look);
   if (!look) return null;
   const p = paletteOf(kit.palettes, paletteId);
+  // A role with no palette of its own wears the campaign's.
+  if (isOldScreen(look)) return oldScreenLook(look, old, p?.id === paletteId ? p : undefined);
   const doc = wornLook(look, p);
   const registry = ATLAS_LOOKS.map((t) => (t.id === doc.id ? doc : t));
   return { theme: look.id, ...(p ? { palette: p.id } : {}), doc, css: themeCss(look.id, registry) + extrasCss(look.id, p) };

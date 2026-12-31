@@ -92,6 +92,9 @@ pub(crate) fn at_solved(c: &Course, p: &Piece, t_s: i64, eph: &dyn Ephemeris) ->
                 "coasting".to_string()
             } else if to.as_deref() == Some(around.as_str()) {
                 "falling in".to_string()
+            } else if elements.e < 1.0 && dot(r, v) < -dot(v, v) {
+                // Still held by the world, so not passing it: out of its orbit and on the way down to the air (TV13).
+                format!("falling from orbit towards {}", eph.name_of(around))
             } else if dot(r, v) < -dot(v, v) {
                 // Falling towards a world it is not going to: a slingshot pass (TV16). Its closest approach is more than
                 // the clock's own second away, so a ship leaving from there (r·v = 0 but for rounding) is not falling.
@@ -1139,6 +1142,127 @@ pub fn star_pushes(leg: &serde_json::Value, p: &Piece) -> Option<Vec<StarPush>> 
     Some(three(a, ta, ta))
 }
 
+/// One stretch of a leg between the stars, for a craft's own display: its engine pushing, coasting or braking.
+#[derive(Clone, PartialEq, Debug, Serialize)]
+pub struct StarStretch {
+    /// `push`, `coast` or `brake`.
+    pub kind: String,
+    pub from_s: i64,
+    pub to_s: i64,
+    /// Felt aboard, m/s².
+    pub push_m_s2: f64,
+    /// The crew's own clock as it begins, seconds since they left.
+    pub aboard_s: f64,
+}
+
+/// A leg between the stars as its own crew reads it at a second (RG2): how far, how fast, and both clocks.
+#[derive(Clone, PartialEq, Debug, Serialize)]
+pub struct StarCourse {
+    pub from_s: i64,
+    pub to_s: i64,
+    pub whole_m: f64,
+    /// Absent for a jump, which has no place between its ends.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gone_m: Option<f64>,
+    /// Against the stars, m/s and as a share of light's; for a leg faster than light, the speed it carries through.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub speed_m_s: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub of_light: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub times_light: Option<f64>,
+    /// Seconds aboard since it left, for the whole leg, and in each second at home now.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub aboard_s: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub aboard_whole_s: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub aboard_rate: Option<f64>,
+    pub stretches: Vec<StarStretch>,
+}
+
+/// The leg between the stars a piece flies, as its crew reads it at `t_s`. None for a leg that says neither how far
+/// it goes nor how long it takes.
+pub fn star_course(leg: &serde_json::Value, p: &Piece, t_s: i64) -> Option<StarCourse> {
+    let span = leg_span(leg, p)?;
+    let whole_m = leg["distance_pc"].as_f64()? * PC_M;
+    let to_s = p.from_s + m::round(span) as i64;
+    let at = t_s.clamp(p.from_s, to_s);
+    let light = sse_physics::in_force().constants().c;
+    let now = star_progress(leg, p, at);
+    let pushes = star_pushes(leg, p);
+    // Each push run by the block from the speed the one before it left: its clock is the crew's.
+    let clock = |until: f64| -> Option<(f64, f64)> {
+        let mut u = leaves_of(leg).map_or(0.0, |l| {
+            crate::star_burns::proper(norm(l.v_km_s) * 1000.0 / light)
+        });
+        let mut aboard = 0.0;
+        for (k, b) in pushes.as_ref()?.iter().enumerate() {
+            let t = (until.min(b.ends_in_s) - b.begins_in_s).max(0.0);
+            let by = signed(leg, pushes.as_ref()?, k);
+            let [w, _, y] = crate::star_burns::pushed(by, u, t);
+            (u, aboard) = (w, aboard + y);
+        }
+        Some((u, aboard))
+    };
+    let done = clock((at - p.from_s) as f64);
+    let stretches = pushes.as_ref().map_or(vec![], |all| {
+        all.iter()
+            .enumerate()
+            .map(|(k, b)| {
+                let by = signed(leg, all, k);
+                StarStretch {
+                    kind: if by > 0.0 {
+                        "push"
+                    } else if by < 0.0 {
+                        "brake"
+                    } else {
+                        "coast"
+                    }
+                    .into(),
+                    from_s: p.from_s + m::round(b.begins_in_s) as i64,
+                    to_s: p.from_s + m::round(b.ends_in_s) as i64,
+                    push_m_s2: norm(b.push_m_s2),
+                    aboard_s: clock(b.begins_in_s).map_or(0.0, |x| x.1),
+                }
+            })
+            .filter(|s| s.to_s > s.from_s)
+            .collect()
+    });
+    Some(StarCourse {
+        from_s: p.from_s,
+        to_s,
+        whole_m,
+        gone_m: now.map(|x| x.0 * whole_m),
+        speed_m_s: now.map(|x| x.1),
+        of_light: now.map(|x| x.1 / light),
+        times_light: faster_than_light(leg, p, at),
+        aboard_s: done.map(|x| x.1),
+        aboard_whole_s: clock(span)
+            .map(|x| x.1)
+            .or_else(|| leg["ship_days"].as_f64().map(|d| d * DAY_S)),
+        aboard_rate: done.map(|x| crate::star_burns::pushed(0.0, x.0, 1.0)[2]),
+        stretches,
+    })
+}
+
+/// A push of a leg along the way the craft moves: above zero speeds it up, below zero slows it. The stop before a turn
+/// comes first and slows it whatever way it lies.
+fn signed(leg: &serde_json::Value, all: &[StarPush], k: usize) -> f64 {
+    let by = norm(all[k].push_m_s2);
+    let end = |k: &str| serde_json::from_value::<V3>(leg.get(k)?.clone()).ok();
+    let stops = leaves_of(leg).and_then(|l| l.stops);
+    let from = stops.as_ref().map(|s| s.at_pc).or(end("from_pc"));
+    let ahead = from
+        .zip(end("to_pc"))
+        .is_some_and(|(a, b)| dot(sub(b, a), all[k].push_m_s2) > 0.0);
+    if ahead && !(stops.is_some() && k == 0) {
+        by
+    } else {
+        -by
+    }
+}
+
 /// A leg that left a drift (VS2): the share of its way flown at `t_s`, its speed then (m/s), and its place and motion
 /// (parsecs, km/s). First the stop, along the drift; then the flight from there; or one flight, carrying on.
 fn from_drift(
@@ -1728,7 +1852,9 @@ impl FlightLog {
                 for k in 0..per {
                     let t = a + (((b - a) as f64) * k as f64 / (per - 1) as f64) as i64;
                     let t = if k + 1 == per { b } else { t };
-                    if let Some(r) = place(t) {
+                    // Its last moment is the next piece's: where that one has no place here, this one's own end stands.
+                    let own = || self.at_piece(i, t, eph).filter(|_| t == end);
+                    if let Some(r) = place(t).or_else(own) {
                         pts.push(TrackPoint { t_s: t, r_m: r });
                     }
                 }

@@ -11,7 +11,7 @@
 //! segments in order and puts each back as a typed array of that dtype. The
 //! JSON answer is otherwise the same, key for key.
 //!
-//! dtypes: `u8`, `u16`, `i32`, `u32` (always little-endian).
+//! dtypes: `u8`, `u16`, `i32`, `u32`, `f32` (always little-endian).
 
 use std::cell::RefCell;
 
@@ -46,6 +46,11 @@ pub(crate) fn bytes(dtype: &'static str, bytes: Vec<u8>) -> serde_json::Value {
         }
         None => crate::adopt::base64(&bytes).into(),
     })
+}
+
+/// Numbers for a picture as one byte field of `f32`s.
+pub(crate) fn floats(x: &[f32]) -> serde_json::Value {
+    bytes("f32", x.iter().flat_map(|v| v.to_le_bytes()).collect())
 }
 
 /// Run `f` with the lane open; returns its result and the segments it set

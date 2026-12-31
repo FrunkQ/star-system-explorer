@@ -99,7 +99,7 @@ try {
     // The lineup survives a trip to another screen.
     await go(gm, "system");
     // Leaving gives the viewer's own scale back (Readable here); the comparison opens at Real again next time.
-    assert.equal(await gm.locator("[data-view-controls]").getAttribute("data-scale"), "readable");
+    assert.equal(await gm.locator("[data-frame-chips]").getAttribute("data-scale"), "readable");
     await go(gm, "compare");
     assert.equal(await gm.locator("[data-view-controls]").getAttribute("data-scale"), "real");
     assert.equal(Number(await gm.getByRole("region", { name: "Size comparison" }).getAttribute("data-compare")), start + 1);

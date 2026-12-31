@@ -88,10 +88,11 @@ try {
   await sp.goto(await sc.locator("[data-seat-link]").first().getAttribute("href"));
   await sp.waitForSelector("footer[data-link='live'][data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
   await sp.waitForFunction(() => /Sun/.test(document.body.textContent ?? ""), null, { timeout: 20000 });
-  // The interface it wears (AT14): a kit, then one of the kit's palettes; the kit's first is its default.
+  // The interface it wears (AT14): a kit, then one of the kit's palettes; the kit's first is its default, or the campaign's
+  // old screens (TB1) where that first is one.
   await sc.locator("[data-role-kit]").selectOption("sse.kit.hauler");
   await sc.locator("[data-role-palettes] [data-role-palette]").first().waitFor();
-  assert.equal(await sc.locator('[data-role-palette][aria-checked="true"]').getAttribute("data-role-palette"), "phosphor-green");
+  assert.equal(await sc.locator('[data-role-palette][aria-checked="true"]').getAttribute("data-role-palette"), "old-screens");
   await sc.locator('[data-role-palette="phosphor-amber"]').click();
   await sc.locator('[data-role-palette="phosphor-amber"][aria-checked="true"]').waitFor();
   await sc.locator("[data-role-kit]").selectOption("sse.kit.corporate");

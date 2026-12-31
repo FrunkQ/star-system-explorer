@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.hail-mary",
- "version": "0.2.5",
+ "version": "0.2.6",
  "kind": [
   "universe"
  ],
@@ -1402,7 +1402,7 @@
       0.008
      ],
      "particle_radius_um": 5.0,
-     "source": "Fictional (Project Hail Mary): breeds in carbon dioxide at 0.02 atmospheres and soaks up nearly all light. The dark red is Alex's, from Star System Explorer 3; depth and cover are ours."
+     "source": "Fictional (Project Hail Mary): breeds in carbon dioxide at 0.02 atmospheres and soaks up nearly all light. The dark red comes from Star System Explorer 3; depth and cover are ours."
     }
    },
    "tech": {

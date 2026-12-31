@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { chromium, firefox, webkit, cli, pinDate, serve, shooter } from "./harness.mjs";
 import "./chart-first.mjs";
+import { view } from "./nav.mjs";
 
 const { screens, engines } = cli();
 const server = await serve();
@@ -32,7 +33,7 @@ try {
     await gm.waitForFunction(() => { const h = document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash"); return !!h && (localStorage.getItem("sse4.campaign") ?? "").includes(h); }, null, { timeout: 120000 });
     const notice = gm.locator("[data-site-update]");
     // The chart needs none of the 3D code; the 3D view asks for it.
-    const turn3D = () => gm.locator("[data-view-controls]").first().getByRole("group", { name: "View style", exact: true }).getByRole("button", { name: "3D", exact: true }).click({ timeout: 60000 });
+    const turn3D = async () => (await gm.locator("[data-frame-chips]").waitFor({ timeout: 60000 }), view(gm, "View style", "3D"));
     await turn3D();
     await notice.waitFor({ timeout: 60000 });
     assert.ok(missed > 0, "code asked for later was missing");

@@ -40,6 +40,7 @@
     motion = null,
     tails = null,
     moment: given = null,
+    running = false,
     hidden = [],
     onmetered,
     onway,
@@ -96,6 +97,8 @@
     /** GH6: the tails and bridges its heavy companions pulled out, drawn with them. */
     tails?: GalaxyTails | null;
     moment?: number | null;
+    /** Whether time plays, or is wound: `moment` is then on its way, and not a date picked at rest. */
+    running?: boolean;
     /** True: what the camera's meter reads of the galaxy's light, as the view turns; null off True. */
     onmetered?: (read: CameraMetered | null) => void;
     /** Told, each picture of a journey in among the stars, what sets its exposure and where the named stars are. */
@@ -145,9 +148,9 @@
   // Played out, the moment it stopped at is held until the disc of that date is up.
   const moment = $derived(given ?? (behind ? last : null));
   $effect(() => {
-    if (given !== null && last !== null && given !== last) played = true;
+    if (running && last !== null && given !== last) played = true;
     if (given !== null) last = given;
-    else if (!behind) (last = null), (played = false);
+    if (!running && !behind) (last = given), (played = false);
   });
   $effect(() => {
     void arrived;
@@ -542,7 +545,7 @@
     let at = 0;
     return (read: number): number => {
       const now = pictureNow();
-      if (moment !== lastMoment) (movedAt = lastMoment === null ? -Infinity : now), (lastMoment = moment);
+      if (moment !== lastMoment) (movedAt = lastMoment === null || !running ? -Infinity : now), (lastMoment = moment);
       const on = moment !== null && now - movedAt < EASE_MS / 2 && read > 0 && last > 0;
       last = on ? last * (read / last) ** (1 - Math.exp(-Math.max(0, now - at) / EASE_MS)) : read;
       at = now;

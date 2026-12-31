@@ -322,7 +322,7 @@ export function deckMeter(ga: GroundAir, w: GroundWeather | null, sun: readonly 
       const [cx, cy] = [x + sun[0]! * reach, y + sun[1]! * reach];
       const [cover, depth] = deck.patch ? patchAt(deck.patch, cx, cy) : [deck.cover, deck.optical_depth];
       const { from, to } = lumpEdge(cover);
-      const cloud = smooth(from, to, patternAt(cx * per + du, cy * per + dv));
+      const cloud = smooth(from, to, deckAt(cx * per + du, cy * per + dv));
       return (1 - cloud * under(z) * (1 - Math.exp(-depth / up))) / opened;
     },
     sky: (clear, z) => (clear + (day * air.ground[1] - clear) * deck.cover * under(z)) / opened,
@@ -430,8 +430,34 @@ export function cloudOverhead(w: GroundWeather | null): number {
 }
 /** Pattern repeats a metre for a deck. */
 export const deckRepeats = (d: Pick<CloudDeck, "base_m" | "top_m">): number => 1 / (DECK_REPEATS * Math.max(200, d.top_m - d.base_m));
-/** How far the wind has carried a pattern of `per` repeats a metre by a time, in repeats, 0 to 1 each way. */
-export const deckDrift = (wind: readonly [number, number], time_s: number, per: number): [number, number] => [wrap01(-wind[0] * time_s * per), wrap01(-wind[1] * time_s * per)];
+/**
+ * The pattern is one small picture that repeats, and laid edge to edge it showed as a woven cloth from high up (30 Dec
+ * 2026). So each corner of a grid of repeats lays it its own way, slid and turned by its number (`laidAt`), and between
+ * three corners they are mixed as heights off a bell curve (Heitz and Neyret 2018, doi 10.1145/3233304), which keeps
+ * them as evenly spread as one alone: the cover holds, and nothing repeats short of DECK_CELLS repeats.
+ */
+export const DECK_CELLS = 61;
+/** How far one corner's pattern gives way to the next's: higher, sooner. */
+export const DECK_MIX = 1.5;
+/** How a corner lays the pattern: slid by so many repeats each way, and turned (rad). The first as it is, so the site is under cloud first. */
+export function laidAt(i: number, j: number): [number, number, number] {
+  const P = DECK_CELLS;
+  const m = (v: number) => v - P * Math.floor(v / P);
+  const [a, b] = [m(i), m(j)];
+  const [s, r] = [m(a * a * 23 + b * 47), m(b * b * 29 + a * 53)];
+  const [x, y] = [m(s * s * 7 + b * b * b * 3 + a * 13) / P, m(r * r * 11 + a * a * a * 5 + b * 31) / P];
+  return [x, y, 2 * Math.PI * (x * 7 + y * 3)];
+}
+/** The far ends of the spread stand for half a texel of the pattern, as far down the bell curve as its lowest one lies. */
+const BELL_END = 0.5 / (DECK_N * DECK_N);
+/** An even spread from 0 to 1 as heights off a bell curve, near enough, and back again (gpu-weather.ts has the way back). */
+export const toBell = (u: number): number => 4.91 * (Math.max(u, BELL_END) ** 0.14 - Math.max(1 - u, BELL_END) ** 0.14);
+/** The highest the curve goes, either way. */
+export const BELL_TOP = toBell(1);
+export const fromBell = (g: number): number => 1 / (1 + Math.exp(-g * (0.07056 * g * g + 1.5976)));
+/** How far the wind has carried a pattern of `per` repeats a metre by a time, in repeats, 0 to DECK_CELLS each way. */
+export const deckDrift = (wind: readonly [number, number], time_s: number, per: number): [number, number] =>
+  [wrap01((-wind[0] * time_s * per) / DECK_CELLS) * DECK_CELLS, wrap01((-wind[1] * time_s * per) / DECK_CELLS) * DECK_CELLS];
 
 /**
  * The share of a lamp's own light that reaches an eye straight, past the drops under the deck: what they scatter is
@@ -445,17 +471,43 @@ export function pastDrops(w: Pick<GroundWeather, "deck" | "falls"> | null, eye_z
   return Math.exp(-(w?.falls?.extinction_m ?? 0) * under * dist_m);
 }
 
-let laid: Uint8Array | null = null;
-/** The pattern, worked out once. */
-export const deckTable = (): Uint8Array => (laid ??= deckPattern());
+let laid: { levels: Uint8Array; bell: Float32Array } | null = null;
+/**
+ * The pattern, worked out once: its levels, and the same as heights off the bell curve. Those come from each texel's own
+ * place in the order and not from its level: read off 256 levels, the lowest few texels stood as one square-edged pit
+ * (30 Dec 2026, holes in the cloud from straight above).
+ */
+export const deckTable = (): { levels: Uint8Array; bell: Float32Array } => {
+  if (!laid) {
+    const even = evenPattern(DECK_N);
+    laid = { levels: Uint8Array.from(even, (v) => Math.round(v * 255)), bell: Float32Array.from(even, toBell) };
+  }
+  return laid;
+};
 /** The shadow reads the pattern at its third size (gpu-weather.ts `sunShare`): four texels a side made one. */
 const SHADE_N = DECK_N / 4;
 let shade: Float32Array | null = null;
-function patternAt(u: number, v: number): number {
+/** The pattern at a place, in repeats, laid so that no repeat shows (gpu-weather.ts `scattered`, the same sum). */
+export function deckAt(x: number, y: number): number {
+  const [i, j] = [Math.floor(x), Math.floor(y)];
+  const [fx, fy] = [x - i, y - j];
+  const low = fx + fy < 1;
+  const corners = [low ? [0, 0, 1 - fx - fy] : [1, 1, fx + fy - 1], [1, 0, low ? fx : 1 - fy], [0, 1, low ? fy : 1 - fx]] as [number, number, number][];
+  let [sum, squares] = [0, 0];
+  for (const [a, b, near] of corners) {
+    const w = near ** DECK_MIX;
+    const [u, v, turn] = laidAt(i + a, j + b);
+    const [c, s] = [Math.cos(turn), Math.sin(turn)];
+    sum += w * bellAt((fx - a) * c - (fy - b) * s + u, (fx - a) * s + (fy - b) * c + v);
+    squares += w * w;
+  }
+  return fromBell(sum / Math.sqrt(squares));
+}
+function bellAt(u: number, v: number): number {
   if (!shade) {
-    const t = deckTable();
+    const t = deckTable().bell;
     shade = new Float32Array(SHADE_N * SHADE_N);
-    for (let y = 0; y < DECK_N; y++) for (let x = 0; x < DECK_N; x++) shade[(y >> 2) * SHADE_N + (x >> 2)]! += t[y * DECK_N + x]! / (16 * 255);
+    for (let y = 0; y < DECK_N; y++) for (let x = 0; x < DECK_N; x++) shade[(y >> 2) * SHADE_N + (x >> 2)]! += t[y * DECK_N + x]! / 16;
   }
   const [fx, fy] = [wrap01(u) * SHADE_N - 0.5, wrap01(v) * SHADE_N - 0.5];
   const [x0, y0] = [Math.floor(fx), Math.floor(fy)];
@@ -477,7 +529,8 @@ function lattice(x: number, y: number, k: number): number {
  * then `c`, so the picture covers just the share of sky the kernel says. The first texel is its highest, so the site
  * itself is under cloud whenever there is any.
  */
-export function deckPattern(n = DECK_N): Uint8Array {
+export const deckPattern = (n = DECK_N): Uint8Array => Uint8Array.from(evenPattern(n), (v) => Math.round(v * 255));
+function evenPattern(n: number): Float32Array {
   const v = new Float32Array(n * n);
   for (let o = 0, cells = 4, amp = 1; o < 5; o++, cells *= 2, amp *= 0.55) {
     for (let y = 0; y < n; y++) {
@@ -499,11 +552,11 @@ export function deckPattern(n = DECK_N): Uint8Array {
   const order = Uint32Array.from(v, (_, i) => i).sort((a, b) => v[a]! - v[b]!);
   const top = order[order.length - 1]!;
   const [tx, ty] = [top % n, Math.floor(top / n)];
-  const out = new Uint8Array(n * n);
+  const out = new Float32Array(n * n);
   order.forEach((i, rank) => {
     const x = ((i % n) - tx + n) % n;
     const y = (Math.floor(i / n) - ty + n) % n;
-    out[y * n + x] = Math.round((rank / (order.length - 1)) * 255);
+    out[y * n + x] = rank / (order.length - 1);
   });
   return out;
 }

@@ -112,10 +112,10 @@
   }
   .over dd,
   .over dt {
-    color: var(--sse-warn, var(--sse-accent-ink));
+    color: var(--sse-alert);
   }
   .over .bar span {
-    background: var(--sse-warn, var(--sse-accent-ink));
+    background: var(--sse-alert);
   }
   .why {
     grid-column: 1 / -1;

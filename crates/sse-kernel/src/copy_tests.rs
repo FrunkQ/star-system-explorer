@@ -380,6 +380,88 @@ fn a_reveal_still_to_come_is_not_in_the_copy() {
     assert!(readable(&r["copy"]).contains("Tarn beacon"));
 }
 
+/// Whether a copy's bytes hold this number as it is written in them.
+fn holds(copy: &J, x: i64) -> bool {
+    let n = sse_core::cbor::to_canonical(&x).unwrap();
+    (copy["copy"]["put"].as_array().unwrap().iter()).any(|p| {
+        let b = crate::adopt::unhex(p.as_str().unwrap()).unwrap();
+        b.windows(n.len()).any(|w| w == n)
+    })
+}
+
+/// SV5: a value told instead of the true one is the only one in the copy, at
+/// every date, with nothing to say that it is a cover, what it waits for or
+/// when the truth last changed. The star's cover is one it has no true value
+/// for: how it looks from other systems.
+#[test]
+fn a_cover_goes_in_the_true_value_s_place_and_nothing_tells_it_is_one() {
+    let mut k = full_of_secrets();
+    let star = "u:kestrel/sys:0/star:0";
+    let den = done(
+        &mut k,
+        json!({"op":"create","under":TARN,"name":"Den of the Pale Choir","at_s":0,"known":"gm_only",
+            "design":{"id":"den","kind":"base","label":"Den"}}),
+        "created",
+    )["address"]
+        .clone();
+    let edit = |k: &mut Kernel, at: i64, a: &str, f: &str, v: J| {
+        let r = done(
+            k,
+            json!({"op":"set_authored_batch","occurred_at_s":at,"edits":[{"address":a,"field":f,"value":v}]}),
+            "authored",
+        );
+        assert_ne!(r["type"], "error", "{r}");
+    };
+    edit(&mut k, 0, star, "name", json!("Kes"));
+    let people = "settlements.population";
+    edit(&mut k, 777_123, TARN, people, json!(424_242));
+    set(&mut k, json!({"address": star, "landmark": "known"}));
+    let look = json!({"luminosity_w": 1.25e24, "temperature_k": 3111});
+    for (a, f, v) in [
+        (TARN, people, json!(40)),
+        (TARN, "name", json!("Dull Rock")),
+        (star, crate::afar::SAID, look.clone()),
+    ] {
+        set(
+            &mut k,
+            json!({"address": a, "field": f, "landmark": null, "told": {"value": v, "until": den}}),
+        );
+    }
+    let r = made(&mut k, json!({"audience":"everyone","grounds":[TARN]}));
+    let all = readable(&r["copy"]);
+    // The numbers are kept as they are written, not as text: look for both.
+    for s in ["31337", "424242", "777123", "Pale Choir", "told.", "until"] {
+        assert!(!all.contains(s), "{s}: {all}");
+    }
+    assert!([31_337, 424_242, 777_123].iter().all(|x| !holds(&r, *x)));
+    let mut p = tarn_screen();
+    take(&mut p, &r["copy"]);
+    let who = "everyone";
+    let (a, b) = (
+        scene(&mut p, who, "u:kestrel"),
+        scene(&mut k, who, "u:kestrel"),
+    );
+    assert_eq!(differ(&a, &b), None);
+    let fact = |s: &J, a: &str, f: &str| -> J {
+        let of = s["subjects"].as_array().unwrap();
+        let of = of.iter().find(|x| x["address"] == a);
+        let of = of.unwrap_or_else(|| panic!("no {a} in {s}"))["facts"].as_array();
+        let of = of.unwrap().iter().find(|x| x["field"] == f);
+        of.unwrap_or_else(|| panic!("no {f} on {a} in {s}"))["value"].clone()
+    };
+    assert_eq!(fact(&a, TARN, people), 40);
+    assert_eq!(fact(&a, star, crate::afar::SAID), look);
+    // Told of the den, they have the truth and no word of the cover.
+    set(&mut k, json!({"address": den, "landmark": "known"}));
+    let r = made(&mut k, json!({"audience":"everyone"}));
+    let mut p = tarn_screen();
+    take(&mut p, &r["copy"]);
+    let a = scene(&mut p, who, "u:kestrel");
+    assert_eq!(fact(&a, TARN, people), 424_242);
+    assert!(holds(&r, 424_242) && holds(&r, 777_123), "the search finds");
+    assert!(!readable(&r["copy"]).contains("seen_from_afar"));
+}
+
 /// A cult's den renamed before anyone hears of it, at a later date than it
 /// was placed: the name it had is still in the GM's history of it.
 #[test]
@@ -594,6 +676,17 @@ fn a_voyage_to_a_world_with_no_orbit_told_is_followed_to_its_end() {
                 "{a}"
             );
         }
+        // Its path is drawn all the way there too, and the figures name where it is bound only if they know.
+        let q =
+            json!({"op":"flight_track","construct":TUG,"at_s":t + 86_500,"points":20,"system":SOL});
+        let r = send(&mut p, q);
+        let ends = r["track"]["runs"].as_array().unwrap().last().unwrap();
+        assert_eq!(ends["to_s"].as_i64(), Some(end), "{step}: {ends}");
+        assert_eq!(ends["points"].as_array().unwrap().len(), 20, "{step}");
+        let q = json!({"op":"flight_figures","construct":TUG,"at_s":t + 86_500,"system":SOL});
+        let r = send(&mut p, q);
+        let bound = r["figures"]["target"]["name"].as_str();
+        assert_eq!(bound, named.then_some("Mars"), "{step}: {r}");
     }
 }
 
@@ -885,4 +978,84 @@ fn coasts_and_colours_are_the_same_on_a_players_machine() {
             assert!(a["packed"][f] == b["packed"][f], "{f} of {}", a["key"]);
         }
     }
+}
+
+/// Where a known system stands among the stars goes with it, so a player's
+/// sky is the GM's; what is kept back of its star, and that it replaced the
+/// one drawn there, do not.
+#[test]
+fn a_known_system_has_its_place_among_the_stars() {
+    const SYS: &str = "u:push/sys:@sn-sol";
+    let views = pack("packages/shell/src/documents/kestrel.player-data.pack.json");
+    let packs = [pack("packs/base-time/pack.json"), views];
+    let mut k = screen(&packs);
+    for q in [
+        json!({"op":"open_universe","id":"push","seed":"push"}),
+        json!({"op":"adopt","import_v3":std::fs::read_to_string(root().join("tests/fixtures/v3/synthetic-sol.json")).unwrap()}),
+    ] {
+        let r = send(&mut k, q);
+        assert_ne!(r["type"], "error", "{r}");
+    }
+    let tell = |k: &mut Kernel, a: &str, more: J| {
+        let mut q = json!({"op":"set_known","audience":"everyone","address":a,"at_s":0});
+        q.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        done(k, q, "known_set");
+    };
+    let sun = format!("{SYS}/star:@sun");
+    let theirs = |k: &mut Kernel| {
+        let r = made(k, json!({"audience":"everyone"}));
+        let mut p = screen(&packs);
+        take(&mut p, &r["copy"]);
+        (p, readable(&r["copy"]))
+    };
+    let near = |k: &mut Kernel| send(k, json!({"op":"local_stars","centre":SYS,"radius_pc":3.0}));
+    let here = |r: &J| {
+        let all = r["local"]["stars"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{r}"));
+        all.iter().find(|s| s["centre"] == true).unwrap().clone()
+    };
+    // Heard of at long range, its place is for the sky alone: their card for it says no more than the GM's view of them does.
+    tell(&mut k, SYS, json!({"landmark":"heard_of"}));
+    let (mut p, all) = theirs(&mut k);
+    assert!(all.contains("star_slot"), "{all}");
+    let (x, y) = (
+        scene(&mut p, "everyone", SYS),
+        scene(&mut k, "everyone", SYS),
+    );
+    assert_eq!(differ(&x, &y), None);
+    // Not a word of a system they do not know.
+    tell(&mut k, SYS, json!({"landmark":"gm_only"}));
+    let (mut p, all) = theirs(&mut k);
+    assert_eq!(near(&mut p)["type"], "error");
+    assert!(!all.contains("slot"), "{all}");
+    for a in [SYS, sun.as_str()] {
+        tell(&mut k, a, json!({"landmark":"known"}));
+    }
+    let (mut p, all) = theirs(&mut k);
+    let (a, b) = (near(&mut p), near(&mut k));
+    assert_eq!(here(&a), here(&b));
+    let n = |r: &J| r["local"]["stars"].as_array().unwrap().len();
+    assert_eq!(n(&a), n(&b));
+    for s in [
+        "star.drawn",
+        "authored_over",
+        "star_slot_by",
+        "star_slot_fits",
+        "impossible",
+    ] {
+        assert!(!all.contains(s), "{s}: {all}");
+    }
+    // Its mass kept back by hand: the star the galaxy drew there, in its place.
+    tell(
+        &mut k,
+        &sun,
+        json!({"field":"body.mass","landmark":"gm_only"}),
+    );
+    let (mut p, _) = theirs(&mut k);
+    let c = here(&near(&mut p));
+    assert_ne!(c["luminosity_lsun"], here(&b)["luminosity_lsun"]);
+    assert_eq!(c["system"], here(&b)["system"]);
 }

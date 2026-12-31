@@ -1007,7 +1007,7 @@ impl FlightLog {
     }
 
     /// Where piece `i` puts the craft at `t_s` (used as the start of a solved course).
-    fn at_piece(&self, i: usize, t_s: i64, eph: &dyn Ephemeris) -> Option<V3> {
+    pub(crate) fn at_piece(&self, i: usize, t_s: i64, eph: &dyn Ephemeris) -> Option<V3> {
         let mut one = self.clone();
         one.pieces.truncate(i + 1);
         one.pieces[i].to_s = None;

@@ -4,7 +4,7 @@
 // overlay. A record for people, never a test gate. Films go to project files, never the repo.
 //
 //   node scripts/trailer/landing-film.mjs --out DIR [--takes film,outside,window,chase,above,ground] [--fps 60]
-//        [--width 1920] [--height 1080] [--scale 1] [--later-h 18.5] [--flight-s 57] [--gpu --channel chrome] [--base URL]
+//        [--width 1920] [--height 1080] [--scale 1] [--later-h 18.5] [--flight-s 60] [--gpu --channel chrome] [--base URL]
 //        [--heat-s 4] [--tail-s 3] [--every 1] [--from-u 0] [--to-u 1] [--draw-ms 0] [--storm-min 10] [--quality full] [--scan 0] [--no-encode] [--at U,U,U] [--storm-at S] [--alert U,U]
 //
 // Lightning: flashes are keyed draws from the kernel's rate at the place, the same on every screen. Nothing is added
@@ -13,6 +13,9 @@
 // run in the same minute of the storm, so the two cut together.
 // `--alert 0.9,0.97`: the game master calls a red alert on the ship's screen at the first share of the film and calls it off at
 // the second.
+// `--tubes green-red,amber-ice:vector,#6FA8FF:tube:0.8`: with --at, each look in turn of the campaign's old screens (a pair, #one colour
+// or #first/#second, then tube, vector or colour-vector, then the CRT level), as DIR/look/TAKE-U-LOOK.jpg.
+// Without --at, the one look the whole film is made in: `--tubes green-red:colour-vector`.
 // `--every N` takes one picture in N, 100 at most (a quick look). Writes DIR/<take>/00000.jpg..., DIR/<take>.json (each picture's
 // `data-film-now`: height, speed, heat, face temperature, camera and craft), DIR/<take>.mp4 and DIR/report.json.
 import { execFileSync, spawn } from "node:child_process";
@@ -32,7 +35,7 @@ const flag = (k) => argv.includes(k);
 const n = (k, d) => Number(arg(k, d));
 const out = resolve(arg("--out", "/tmp/landing-film"));
 const takes = arg("--takes", "film,outside,window,chase,above,ground").split(",").filter(Boolean);
-const [fps, width, height, scale, laterH, flightS, heatS, tailS, every, fromU, toU, drawMs, stormMin, scanH] = [n("--fps", 60), n("--width", 1920), n("--height", 1080), n("--scale", 1), n("--later-h", 18.5), n("--flight-s", 57), n("--heat-s", 4), n("--tail-s", 3), n("--every", 1), n("--from-u", 0), n("--to-u", 1), n("--draw-ms", 0), n("--storm-min", 10), n("--scan", 0)];
+const [fps, width, height, scale, laterH, flightS, heatS, tailS, every, fromU, toU, drawMs, stormMin, scanH] = [n("--fps", 60), n("--width", 1920), n("--height", 1080), n("--scale", 1), n("--later-h", 18.5), n("--flight-s", 60), n("--heat-s", 4), n("--tail-s", 3), n("--every", 1), n("--from-u", 0), n("--to-u", 1), n("--draw-ms", 0), n("--storm-min", 10), n("--scan", 0)];
 mkdirSync(out, { recursive: true });
 const t0 = Date.now();
 const log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4), ...a);
@@ -141,13 +144,34 @@ try {
   const [alertFrom, alertTo] = (arg("--alert") ?? "-1").split(",").map(Number);
   const alertAt = (u) => (alertFrom >= 0 ? page.evaluate((want) => { const b = document.querySelector("[data-call-alert]"); if (b && (b.getAttribute("aria-pressed") === "true") !== want) b.click(); }, u >= alertFrom && u < (alertTo || 1)) : null);
   // The picture alone: its canvas and the ship's own screen fill the window.
+  let sheet = null;
+  // The campaign's old screens, set where the game master sets them: the page is shown again while it is done.
+  const tube = async (look) => {
+    const [ink, kind = "tube", level = "0.5"] = look.split(":");
+    await sheet.evaluate((e) => void (e.sheet.disabled = true));
+    await more(page, "Campaign…");
+    const box = page.locator("[data-old-screens]");
+    await box.getByRole("button", { name: { tube: "Tube", vector: "Vector", "colour-vector": "Colour vector" }[kind], exact: true }).click();
+    const set = (sel, v) => box.locator(sel).evaluate((e, to) => ((e.value = to), e.dispatchEvent(new Event("input", { bubbles: true }))), v);
+    if (ink.startsWith("#")) {
+      const [first, second] = ink.toLowerCase().split("/");
+      await box.locator("[data-tube-two]").setChecked(!!second);
+      await set("[data-tube-ink]", first);
+      if (second) await set("[data-tube-second]", second);
+    }
+    else await box.locator(`[data-tube-pair="${ink}"]`).click();
+    await set("[data-tube-level]", level);
+    if (flag("--show-setting")) await page.getByRole("dialog", { name: "Campaign" }).screenshot({ path: join(out, "look", `setting-${look.replace(/[#:/]/g, "-")}.png`) });
+    await page.getByRole("dialog", { name: "Campaign" }).getByRole("button", { name: "Close", exact: true }).click();
+    await sheet.evaluate((e) => void (e.sheet.disabled = false));
+  };
   const bare = async () => {
     // A page part that holds its own layout would keep the picture to its own size.
     await page.evaluate(() => {
       for (let e = document.querySelector("[data-surface] .picture")?.parentElement; e; e = e.parentElement)
         for (const [k, v] of [["contain", "none"], ["container-type", "normal"], ["transform", "none"], ["filter", "none"], ["backdrop-filter", "none"], ["will-change", "auto"], ["overflow", "visible"]]) e.style.setProperty(k, v, "important");
     });
-    await page.addStyleTag({
+    sheet = await page.addStyleTag({
       content: `html,body{background:#000!important} body *{visibility:hidden!important}
         ${surface} .picture{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;z-index:9999!important}
         ${surface} .picture canvas,${surface} [data-film-screen],${surface} [data-film-screen] *,${surface} [data-landing-display],${surface} [data-landing-display] *,${surface} [data-falling],${surface} [data-falling] *{visibility:visible!important}`,
@@ -193,6 +217,7 @@ try {
   };
   await launch();
   await bare();
+  if (arg("--tubes") && !arg("--at")) await tube(arg("--tubes"));
   // The choices are made at a desk's size; the film has its own.
   await page.setViewportSize({ width, height });
   await page.waitForTimeout(1000);
@@ -208,13 +233,14 @@ try {
     for (const take of takes) {
       await launch();
       await pick(take);
-      for (const u of arg("--at").split(",").map(Number)) {
+      for (const look of (arg("--tubes") ?? "").split(",")) for (const u of arg("--at").split(",").map(Number)) {
+        if (look) await tube(look);
         await at(u);
         await alertAt(u);
         // The ground sharpens for this eye first: half laid, a pad and what lands on it stand at different heights.
         for (const until = Date.now() + 60000; Date.now() < until && (await page.evaluate(() => !!document.querySelector("[data-surface][data-ground-laying]"))); await page.waitForTimeout(250)) await wind(0);
-        seen = await settled(`${take} at ${u}`, seen);
-        await picture(join(out, "look", `${take}-${u.toFixed(3)}.jpg`));
+        seen = await settled(`${take} at ${u} ${look}`, seen);
+        await picture(join(out, "look", `${take}-${u.toFixed(3)}${look && `-${look.replace(/[#:/]/g, "-")}`}.jpg`));
         const s = await now();
         log(take, u, "height", Math.round(s.altitude_m), "m", s.camera, "exposure", s.exposure?.toFixed(3), s.quality);
       }
@@ -272,9 +298,9 @@ try {
     let after = 0;
     for (let i = 0, k = 0; i < (flightS * fps * 1.3) / every; i++) {
       if (i) await wind((1000 / fps) * every);
-      // Down: a few seconds more on the ground, which have no figures of the flight.
+      // Down: a few seconds more, the first of them on the same camera, the rest from the ground with no figures of the flight.
       const s = await now();
-      if (s ? s.u >= toU : ++after > (tailS * fps) / every) break;
+      if (!s || s.u >= 1 ? ++after > (tailS * fps) / every : s.u >= toU) break;
       if (s) await alertAt(s.u);
       // Drawn again with no time gone: the picture on the canvas can be one step behind.
       await wind(0);
@@ -282,7 +308,7 @@ try {
       for (let w = 0; w < 60 && (await page.evaluate(() => !!document.querySelector("[data-surface][data-ground-laying]"))); w++) await wind(0);
       const file = `${String(k++).padStart(5, "0")}.jpg`;
       await picture(join(out, take, file));
-      records.push({ file, ...s });
+      records.push({ file, ...s, ...((await page.evaluate(() => !!document.querySelector("[data-red-alert]"))) ? { alert: true } : {}) });
       if (s && k % 100 === 0) log(take, k, "u", s.u.toFixed(3), (s.altitude_m / 1000).toFixed(1), "km", s.camera, s.quality);
     }
     writeFileSync(join(out, `${take}.json`), JSON.stringify(records));

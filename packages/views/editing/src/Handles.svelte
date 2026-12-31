@@ -10,7 +10,7 @@
 -->
 <script lang="ts">
   import { aboutFor, sheetRows, chosenReading, commitEdit, commitFields, FIELDS, PRESENCE, deskChanges, deskKeeps, deskTries, fieldValue, handleFigure, handlesFor, handleSubject, handleValue, referenceDots, resolveWith, resultsOf, say, makeupOf, PART_WORDS, type MakeupPart, scaleClass, stripDomain, sweepAsk, sweepMarks, atlasPacks, yearsToSeconds, classNamesIn, whatFollowed, type Followed, type PartMark, type Handle, type Json, type SceneSubject, type SolSheet, type StripDot, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import { untrack, type Snippet } from "svelte";
+  import { tick, untrack, type Snippet } from "svelte";
   import Strip from "./Strip.svelte";
   import Box from "./Box.svelte";
   import Reach from "./Reach.svelte";
@@ -120,6 +120,8 @@
   });
 
   let open = $state<string | null>(null);
+  /** Where the opened figure is drawn: brought into view on opening, since a phone's card is a low sheet. */
+  let dock = $state<HTMLElement>();
   // `undo` is how deep the undo stack was with this change on it: once Undo takes the change back the stack is
   // shallower and the card no longer says it (4 Dec 2026, a phone: "1.52 AU → 0.502 AU" stayed after the Undo).
   let followed = $state<{ handle: string; change: Followed; rest: Followed[] | null; undo: number } | null>(null);
@@ -344,6 +346,7 @@
           open = open === h.id ? null : h.id;
           followed = null;
           untaken = null;
+          if (open) void tick().then(() => dock?.querySelector("[data-strip]")?.scrollIntoView?.({ block: "nearest" }));
         }}
       >
         <span class="label">{depth === "curious" ? h.names.curious : h.names.science}</span>
@@ -359,7 +362,7 @@
   </div>
   <!-- On a phone the open strip docks across the full width above the time ruler, with the verdict over it (design
        section 15, "Phone"). -->
-  <div class="dock" data-dock class:docked={open !== null || followed !== null || untaken !== null}>
+  <div class="dock" data-dock bind:this={dock} class:docked={open !== null || followed !== null || untaken !== null}>
   {#if open === "sheet"}
     <Sheet {handles} facts={mine} {cls} {depth} {editable} apply={(edits, display, was, source) => commitMix(edits, display, was, "Typed in", source)} bodies={sheetBodies} rowsFor={(b) => sheetRows(handlesFor(handleSubject(scene.subjects.find((x) => x.address === b.address)?.kind ?? "") ?? "world"), depth)} applyTable={(edits, display, was, source) => commitMix(edits, display, was, "Typed in for the system", source)} onclose={() => (open = null)} />
   {:else if open}

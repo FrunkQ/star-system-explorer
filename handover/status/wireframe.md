@@ -33,7 +33,7 @@ scene. The canvas tier (no GPU) keeps its plain picture.
 | System | done: worlds as faceted globes turned to their own poles, orbits as lines |
 | Sizes | done: each globe or lump in the view's ink |
 | World (Body globe) | done: the globe (or a lump's facets) turned by the view, coasts in the accent ink and four height contours faint (`globe-wire.ts`, `globe-scene.ts` `wireScene`); heights never raise the globe; a star's disc stays Chart and True |
-| Ground | done: the ground's grid row by row (`wireQuadEdges`), Flat lit shaded by the real sun; the near baked ground (GU2) and the lander still use three's triangle wireframe (diagonals show), tinted and added as light in Vector |
+| Ground | done: the ground's grid row by row (`wireQuadEdges`), Flat lit shaded by the real sun; the near baked ground (GU2) and the lander still use three's triangle wireframe (diagonals show), tinted and added as light in Vector; Vector has its bright points where the ground's lines cross, and the campaign's old screens can be set to it (TB1, `handover/packages/TB1-old-screens.md`) |
 | Ship builder, ship plans, station plans | done (`builder-scene.ts`, `wireTwin` in `gpu-ship.ts` and `gpu-station.ts`); the builder keeps its mock-up look |
 | A star on the Body screen, the black hole, inside a giant, the descent | not drawn in Wireframe (a star and a black hole are drawn by their light; inside a giant is L11; the descent is L6) |
 

@@ -327,6 +327,10 @@ export function tidalStars(w: TidalDwarf, t: number): { grown: number; young_a_y
 /** Whether a collision's tails, or a dwarf that formed in one, show at `t`. */
 export const tailsShow = (read: GalaxyTails, t: number): boolean => read.meetings.some((g) => g.discs.some((d) => tailShown(d, t) > 0 || !!d.dwarfs?.some((w) => tidalShown(w, t) > 0)));
 
+/** The moment a galaxy at rest at `t` is drawn as: `t` itself where a galaxy it meets is still about then, or a tail shows,
+ * so it is the same picture as when time plays; else null, the chart's own light. */
+export const restMoment = (read: GalaxyTails | null, t: number): number | null => (read && (read.meetings.some((g) => t < g.ends_s) || tailsShow(read, t)) ? t : null);
+
 /** One that has merged, still going over into the galaxy it is now part of: sinking to its middle, and how much of it is
  * left to draw, 1 to 0. Null at any other time. */
 export function settlingAt(s: GalaxyMotion["satellites"][number], t: number): { at: [number, number, number]; left: number } | null {

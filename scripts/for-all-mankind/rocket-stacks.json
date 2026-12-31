@@ -1458,28 +1458,32 @@
    {
     "key": "s2-wing-r",
     "part": "lv-orbiter-wing",
+    "along": 0.3,
+    "clock_deg": 126.587,
+    "out_m": 0.493,
+    "turn_deg": -36.587,
     "on": "s2",
     "place": "hull",
-    "along": 0.3,
-    "clock_deg": 90,
     "mass_in": "s2"
    },
    {
     "key": "s2-wing-l",
     "part": "lv-orbiter-wing",
+    "along": 0.3,
+    "clock_deg": 233.413,
+    "out_m": 0.493,
+    "turn_deg": 36.587,
     "on": "s2",
     "place": "hull",
-    "along": 0.3,
-    "clock_deg": 270,
     "mass_in": "s2"
    },
    {
     "key": "s2-fin",
     "part": "lv-orbiter-fin",
-    "on": "s2",
-    "place": "hull",
     "along": 0.12,
     "clock_deg": 0,
+    "on": "s2",
+    "place": "hull",
     "mass_in": "s2"
    },
    {
@@ -1670,8 +1674,10 @@
     "on": "load-ov",
     "place": "hull",
     "along": 0.3,
-    "clock_deg": 90,
-    "sym": "load-wings"
+    "sym": "load-wings",
+    "clock_deg": 126.587,
+    "out_m": 0.493,
+    "turn_deg": -36.587
    },
    {
     "key": "load-p3",
@@ -1679,8 +1685,10 @@
     "on": "load-ov",
     "place": "hull",
     "along": 0.3,
-    "clock_deg": 270,
-    "sym": "load-wings"
+    "sym": "load-wings",
+    "clock_deg": 233.413,
+    "out_m": 0.493,
+    "turn_deg": 36.587
    },
    {
     "key": "load-p4",

@@ -129,8 +129,9 @@ fn every_record_key_is_the_envelopes_or_added_beside_it() {
         &mut k,
         serde_json::json!({"op":"resolved_system","system":SOL,"core_steps":true}),
     );
-    const BESIDE: [&str; 9] = [
+    const BESIDE: [&str; 10] = [
         "sea",
+        "sea_gone",
         "plumes",
         "weathering",
         "ground",
@@ -152,6 +153,11 @@ fn every_record_key_is_the_envelopes_or_added_beside_it() {
         }
     }
     for f in sse_surface::ENVELOPE_FIELDS {
+        // Only a day somebody set by hand writes this one, and Sol has none.
+        if f == "held_from_lock_s" {
+            assert!(!seen.contains(f));
+            continue;
+        }
         assert!(
             seen.contains(f),
             "no world of Sol writes the envelope field {f}"

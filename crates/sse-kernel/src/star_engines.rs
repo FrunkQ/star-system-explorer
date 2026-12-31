@@ -106,7 +106,7 @@ fn engine_of(a: &Address, row: &Row) -> Option<EngineSpec> {
 }
 
 /// A system's own rows: addresses sort with everything under one together.
-fn rows_of<'f>(
+pub(crate) fn rows_of<'f>(
     facts: &'f Facts,
     system: &'f Address,
 ) -> impl Iterator<Item = (&'f Address, &'f Row)> {
@@ -294,8 +294,8 @@ pub(crate) fn spec_of(state: &State, system: &Address) -> Option<(SystemSpec, i6
     Some((sp, birth))
 }
 
-/// The campaign's stars with what their engines do laid on: where each goes,
-/// and what is left of it. A universe with no engine pays one look at each
+/// The campaign's stars with what is built at them laid on: where engines take
+/// each and what is left of it, and what of its light gets out. A universe with no engine pays one look at each
 /// built thing's design.
 pub(crate) fn lay_on(state: &State, stars: &mut [StarSystem]) {
     for s in stars {
@@ -307,6 +307,7 @@ pub(crate) fn lay_on(state: &State, stars: &mut [StarSystem]) {
             },
             _ => s.address.clone(),
         };
+        s.afar = crate::afar::of_system(state, &system);
         let Some((sp, birth_s)) = spec_of(state, &system) else {
             continue;
         };

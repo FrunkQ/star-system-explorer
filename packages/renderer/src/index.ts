@@ -7,13 +7,14 @@ export type { Gpu, GpuDots, GpuHalo, GpuItem, GpuLight, GpuRing, WireDraw, WireS
 export * from "./wire-look.ts";
 export { ballPlace, byItsStar, cableWay, dockPlace, formAnchor, formLight, formMeshes, logHeight, nightsOf, onLogScale, ringAt as formRingAt, shellRadius, standsAt, type FormDraw, type FormMesh, type FormPart } from "./forms.ts";
 export type { GpuForm } from "./gpu-forms.ts";
+export { canHaveGround, groundPicture, type GroundPicture } from "./built-ground.ts";
 export { cloudMeter, cloudNoise, dustOrder, GALAXY_BANDS, GALAXY_CLOUDS, GALAXY_SHAPES, galaxyLightCloud, galaxyLightWords, lightFacePicture, TELESCOPE, telescopeColour } from "./galaxy-light.ts";
 export type { GalaxyBand, GalaxyLightCloud } from "./galaxy-light.ts";
 export { galaxyLightCloudOff } from "./galaxy-light-runner.ts";
 export * from "./torn-marks.ts";
 export { makeDissolve, type Dissolve } from "./dissolve.ts";
 export { turnedBy } from "./turned.ts";
-export { movingGalaxy, MOTION, takenFrom, turnedAt, TAILS, tailShares, tailShown, tailsShow, TIDAL, tidalAt, tidalShown, tidalStars, satelliteAt, starAt, strandThen, type MovingGalaxy, type MovingLights, type MovingTails, type LitAt } from "./galaxy-motion.ts";
+export { movingGalaxy, MOTION, takenFrom, turnedAt, TAILS, tailShares, tailShown, tailsShow, restMoment, TIDAL, tidalAt, tidalShown, tidalStars, satelliteAt, starAt, strandThen, type MovingGalaxy, type MovingLights, type MovingTails, type LitAt } from "./galaxy-motion.ts";
 export { besideHeavy, columnLight, faintLight, longerFor, wholeDwarfs } from "./multi-exposure.ts";
 export { cubeEdges, densityLevel, galaxyLight, mixCss, SPACE_CSS, SPACE_MARK_CSS, webGlow, webLights, webParcelLevels, webParcelPlaces, webParcels, WEB_DARK_GLOW, WEB_DENSITY_LEVELS, WEB_LEVEL_INK, WEB_LEVELS, WEB_KINDS, WEB_MARKS, webMarks, WEB_LIGHT_K, WEB_LIGHT_SHOW, webThreads } from "./web-cube.ts";
 export type { WebCubeData, WebGalaxyData, WebKind, WebLightGroup } from "./web-cube.ts";
@@ -153,14 +154,14 @@ export type { DiscScars, Frame as ScarFrame, Ring as ScarRing, Ripple } from "./
 // V3 gap item 14, stage 4: abilities (aerobraking, landing, skimming) size a shield, lift, legs, chute and scoop.
 export { stagedRocket, type RocketBody, type RocketJet, type StagedRocket } from "./rocket-stages.ts";
 export { CATCH_STANDS, launchPad, PAD_LOOKS, PAD_WORDS, type CatchArms, type CatchStand, type LaunchPad, type PadAsk, type PadLook } from "./launch-pad.ts";
-export { TAKEOFF_CAMERAS, TAKEOFF_CAMERA_WORDS, TAKEOFF_FILM, ascentAt, cutTakeoff, padCleared, padMoves, rocketAt, takeoffClock, takeoffView, type TakeoffCamera, type TakeoffCut } from "./takeoff-film.ts";
+export { TAKEOFF_CAMERAS, TAKEOFF_CAMERA_WORDS, TAKEOFF_FILM, ascentAt, placeOver, cutTakeoff, padCleared, padMoves, rocketAt, takeoffClock, takeoffSpan, takeoffView, type TakeoffCamera, type TakeoffCut, type TakeoffShot } from "./takeoff-film.ts";
 export { BIG_FLAME_K, exhaustOf, flameAt, flameBright, type RocketFlame, type Puff } from "./launch-fire.ts";
 export { launchCloud, launchScene, launchStands, type LaunchScene } from "./launch-scene.ts";
 export type { LaunchFrame, PlacedFlame } from "./gpu-launch.ts";
-export { FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, SHEATH_SEEN, FLAMES, FLAME_K, FLAME_SIZE, chuteRadius, craftLight, flameLumens, craftUp, cutAt, shotShare, cutFilm, filmClock, filmPlace, filmShake, rideAt, rockNow, rocked, loadNow, SHAKE_A_G, filmStart, filmTime, filmView, handAt, flownAt, gatesAhead, onCraft, playOn, playRate, telemetryAt, toTouchdown, upAt, type Exhaust, type FilmCamera, type FilmCut, type FilmShot, flipUp, flipTurn } from "./landing-film.ts";
+export { FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, SHEATH_SEEN, FLAMES, FLAME_K, FLAME_SIZE, chuteRadius, bellNow, heatSeen, craftLight, flameLumens, craftUp, cutAt, shotShare, cutFilm, filmClock, filmPlace, filmShake, rideAt, rockNow, rocked, loadNow, SHAKE_A_G, filmStart, filmTime, filmView, handAt, RESTS_S, WINDS_DOWN_S, windsDown, flownAt, gatesAhead, onCraft, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type Exhaust, type FilmCamera, type FilmCut, type FilmShot, flipUp, flipTurn } from "./landing-film.ts";
 export { type Hand } from "./ground-hand.ts";
 export { lateBlast, type LateBlast } from "./late-blast.ts";
-export { ALERT_GROUND, RELIEF_WITHIN_M, reliefRange, SCREEN_RED, diamondsAhead, displayView, flashOn, landingAlarms, landingCraft, landingFigures, onTape, pastHorizon, pathLeft, redAlert, siteRing, tapeMarks, type Alarm, type LandingCraft, type LandingFigures } from "./landing-display.ts";
+export { RELIEF_WITHIN_M, reliefRange, SCREEN_RED, diamondsAhead, displayView, flashOn, landingAlarms, landingCraft, landingFigures, SKIN_HOT_K, skinAt, onTape, pastHorizon, pathLeft, redAlert, siteRing, tapeMarks, type Alarm, type LandingCraft, type LandingFigures } from "./landing-display.ts";
 export { fitAbilities, fittedChecks, outlineOf, passGlow } from "./ship-abilities.ts";
 export type { Abilities, AbilityRules, AskShipAtWorld, FitResult, Fitted, ShieldKind } from "./ship-abilities.ts";
 export type { ShipView3D } from "./gpu-ship.ts";
@@ -233,7 +234,7 @@ export { hullIs, standardLivery, type PaintedPlate, type Stance } from "./livery
 export { bellyShip, type BellyShip, type Livery, type PosedShip } from "./belly-lander.ts";
 export { namesSeen, topsOf, type GroundLens, type NamedTop, type NameSeen } from "./built-names.ts";
 export { builtModel, builtPoint, builtWay, clearedTo, clearing, covers, deckOf, faceShare, flashAt, footprint, lampPoint, lifted, onTheGround, standBuilt, standThings, type BuiltDeck, type BuiltLamp, type BuiltModel, type BuiltStand, type BuiltThing, wheelStand } from "./ground-built.ts";
-export { settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type LanderFooting, type LanderRest, type Touchdown, type TouchdownLimits, stoneRoom, feetAt, tailFeet, tailSole } from "./lander-rest.ts";
+export { settle, touchdown, restedAt, spotClear, touchdownWords, shipFooting, STOCK_FOOTING, type LanderFooting, type LanderRest, type Touchdown, type TouchdownLimits, stoneRoom, feetAt, tailFeet, tailSole } from "./lander-rest.ts";
 export { rutsShape, trackShapes, type TrackPoint } from "./drive-tracks.ts";
 export { driveFigures, driveLimits, inTheWay, keepPath, LOOSE_LEAST_M, vehicleEdge, rangeLeft, readWheelGround, startDrive, stepDrive, cellsHit, underWheels, wheelRow, type DriveFigures, type DriveGround, type DriveKeys, type DriveLimits, type DriveReader, type DriveState } from "./drive.ts";
 // One light system (track LT): lamps placed, carried or on a ship, their light and their glow in the air.
@@ -260,7 +261,7 @@ export type { TrueBody, TrueLook } from "./true-body.ts";
 // Hot things glow in Visible and plumes above the limb (third audit R10 to R12, track TRUE).
 export { PLANT_FIRE_K, flamesOver, type Flame } from "./gpu-fire.ts";
 export { groundThen, readerThen } from "./face-then.ts";
-export { airFactsThen, CHAR, FIRE_SMOKE, readAirThen, seaStandsAt, steamSky, withSeaAt, type ThenAir } from "./ground-then.ts";
+export { airFactsThen, CHAR, FIRE_SMOKE, hazeUnder, readAirThen, seaStandsAt, steamSky, withSeaAt, type ThenAir } from "./ground-then.ts";
 export { daylightDilution, daylightFlux, drawnGlow, GLOW_FLOOR, hotGlow } from "./hot-glow.ts";
 export type { Daylight, HotGlow } from "./hot-glow.ts";
 export { plumeBrightness, plumeFacts, plumeGrains, plumeNote } from "./plumes.ts";
@@ -304,6 +305,7 @@ export { CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, CLOSE_REACH, STAR_CLOSE_SHARE, closeM
 export { startFinish, type Finish, type FinishFrame } from "./finish.ts";
 export { GLARE_FLOOR_DEG, glareLadder, glareShare, glareTotal, rungScale, type GlareRung } from "./finish-glare.ts";
 export { adaptingWeights, galaxiesBehind, LONG_STARS, longGain, seenLights, skyLight, starsBehind, starTint, type SeenLight } from "./stars-behind.ts";
+export { localField, localLight, nearExposure, skyGainOf, NEAR_CLIP, type LocalField, type LocalLight, type NearStar } from "./local-stars.ts";
 export { readWayStars, wayClouds, wayExposure, wayGasScale, targetLight, wayLeast, wayMeter, wayPlace, wayPointers, wayStars, WAY_EYES_PC, WAY_LIMIT, WAY_NEAR_PC, type SeenFromPlace, type WayFrame, type WayNamed, type WayPlace, type WayPointer, type WayStars, type WayTarget } from "./way-stars.ts";
 export { DOME_LONG_WHITE, DOME_SKY_FLOOR, DOME_WIDTH, cameraDome, domeDir, domeFor, domeGain, domeSample, longDome, nebulaVeil, skyDome, texelSr, type NebulaVeil, type SkyDome } from "./sky-dome.ts";
 export type { GpuStars } from "./gpu.ts";

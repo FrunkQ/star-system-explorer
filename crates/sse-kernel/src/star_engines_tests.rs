@@ -4,16 +4,16 @@
 use crate::Kernel;
 use serde_json::{json, Value};
 
-fn send(k: &mut Kernel, v: Value) -> Value {
+pub(crate) fn send(k: &mut Kernel, v: Value) -> Value {
     serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
 }
 
-const SOL: &str = include_str!("../../../tests/fixtures/v3/synthetic-sol.json");
-const SYS: &str = "u:push/sys:@sn-sol";
+pub(crate) const SOL: &str = include_str!("../../../tests/fixtures/v3/synthetic-sol.json");
+pub(crate) const SYS: &str = "u:push/sys:@sn-sol";
 const ENGINE: &str = "u:push/sys:@sn-sol/construct:@engine";
 const MYR: i64 = 1_000_000 * sse_core::time::YEAR_S;
 
-fn adopted() -> Kernel {
+pub(crate) fn adopted() -> Kernel {
     let mut k = Kernel::new();
     let time: Value = serde_json::from_str(sse_builtin::text("packs/base-time/pack.json")).unwrap();
     for ask in [
@@ -27,7 +27,7 @@ fn adopted() -> Kernel {
     k
 }
 
-fn build(k: &mut Kernel, form: Value) {
+pub(crate) fn build(k: &mut Kernel, form: Value) {
     let r = send(
         k,
         json!({"op": "set_authored_batch", "occurred_at_s": 0, "edits": [

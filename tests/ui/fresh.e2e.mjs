@@ -58,14 +58,13 @@ try {
     await gm.waitForFunction(() => { const h = document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash"); return !!h && (localStorage.getItem("sse4.campaign") ?? "").includes(h); }, null, { timeout: 120000 });
     assert.equal(await gm.locator("[data-sol-news]").count(), 0, "a Sol entered from today's catalogue has no news");
     // A first visit opens in True (alpha setting, AF2), so the new pictures show without a press.
-    const styleTrue = () => gm.locator("[data-view-controls]").first().getByRole("group", { name: "View style", exact: true }).getByRole("button", { name: "True", exact: true });
-    await gm.waitForFunction(() => !!document.querySelector("[data-view-controls]"), null, { timeout: 120000 });
+    await gm.waitForFunction(() => !!document.querySelector("[data-frame-chips]"), null, { timeout: 120000 });
     if (TRUE) {
-      assert.equal(await styleTrue().getAttribute("aria-pressed"), "true", "a first visit opens in True");
+      assert.equal(await gm.locator("[data-frame-chips]").getAttribute("data-style"), "true", "a first visit opens in True");
       // In True a keyboard reaches the worlds as on Chart (AF3): Tab to Earth by its name, Enter chooses it. Earth's pin
       // first: the kept campaign above is written as soon as the Sol door's changes land, before True has drawn its worlds.
       await gm.locator('[aria-label="Earth"]').first().waitFor({ timeout: 120000 });
-      await gm.locator("[data-view-controls]").first().focus();
+      await gm.locator("[data-frame-chips] button").last().focus();
       let tabs = 0;
       while (!(await gm.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Earth"))) {
         if (++tabs > 120) throw new Error("could not reach Earth with Tab in True");

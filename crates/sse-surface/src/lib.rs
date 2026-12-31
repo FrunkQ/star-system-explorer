@@ -351,6 +351,9 @@ pub struct Anchor {
 /// Another body's light on a world.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct OtherLight {
+    /// Which star it is, for what is built round it; not carried with the world.
+    #[serde(skip)]
+    pub star: String,
     pub life: Box<LifeLine>,
     /// Orbit-averaged distance, AU: √(a_companion² + a_world²) for a world and
     /// a companion on unrelated circular orbits (the mean of d²).
@@ -473,6 +476,10 @@ pub struct Body {
     /// "authored" (ruling 5: V3 values keep their mark).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spin_source: Option<String>,
+    /// Somebody set this day by hand, so it is the world's day whatever its
+    /// tides would have done ([`keeps_one_face`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub spin_held: bool,
     /// Light elements in the core (S, O, Si, C, H), mass fraction (MF1); the
     /// core settings' default when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -694,6 +701,10 @@ pub struct SurfaceEnvelope {
     pub speculative: bool,
     pub source: String,
     pub locked: bool,
+    /// How long tides take to turn one face of it to what it orbits, seconds,
+    /// where a day set by hand is kept instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_from_lock_s: Option<f64>,
     pub tidal_w_m2: f64,
     pub t_surface_now_k: f64,
     pub timeline: Vec<RegimeSpan>,
@@ -796,10 +807,10 @@ fn first_spin(t: &Tide) -> f64 {
     m::TAU / (t.spin_hours * 3600.0)
 }
 
-/// Despinning time, Gyr (block `sse.tides.locking_time`, Gladman et al.
+/// Despinning time, seconds (block `sse.tides.locking_time`, Gladman et al.
 /// 1996 eq. 9), with the world's own moment factor and k2/Q at its first
 /// spin.
-pub fn lock_time_gyr(s: &EnvelopeSettings<'_>, b: &Body, o: &Orbit) -> f64 {
+fn lock_time_s(s: &EnvelopeSettings<'_>, b: &Body, o: &Orbit) -> f64 {
     let mp = b.mass_earth * M_EARTH_KG;
     let r = b.radius_earth * R_EARTH_M;
     let mh = o.host_msun * M_SUN_KG;
@@ -809,7 +820,12 @@ pub fn lock_time_gyr(s: &EnvelopeSettings<'_>, b: &Body, o: &Orbit) -> f64 {
     sse_physics::run("sse.tides.locking_time", &[w, a, mp, r, mh, c, kq])
         .ok()
         .and_then(|o| o.first().copied())
-        .map_or(f64::INFINITY, |t| t / GYR_S)
+        .unwrap_or(f64::INFINITY)
+}
+
+/// [`lock_time_s`] in Gyr.
+pub fn lock_time_gyr(s: &EnvelopeSettings<'_>, b: &Body, o: &Orbit) -> f64 {
+    lock_time_s(s, b, o) / GYR_S
 }
 
 /// How near once an orbit a known turn must be to be the same turn: a measured
@@ -827,7 +843,9 @@ const HELD_TURN: f64 = 0.005;
 /// however long the tides have had: Goldreich and Peale 1966, AJ 71, 425,
 /// doi:10.1086/109947, and Mercury. Else the time the tides take says. A turn
 /// that is neither may be older than the orbit (the day a formed world was
-/// born with, a world since moved inward), so it does not outvote the tides.
+/// born with, a world since moved inward), so it does not outvote the tides,
+/// unless somebody set it by hand: then it is the day, and
+/// [`SurfaceEnvelope::held_from_lock_s`] says how soon the tides would end it.
 pub fn keeps_one_face(s: &EnvelopeSettings<'_>, b: &Body, o: &Orbit) -> bool {
     if let Some(h) = b.spin_hours.filter(|h| *h != 0.0) {
         let (days, _) = starlight::period_days(o.a_au, o.host_msun, b.mass_earth);
@@ -837,6 +855,9 @@ pub fn keeps_one_face(s: &EnvelopeSettings<'_>, b: &Body, o: &Orbit) -> bool {
             return true;
         }
         if o.e > 0.0 && [1.5, 2.0, 2.5, 3.0].iter().any(|n| near(*n, HELD_TURN)) {
+            return false;
+        }
+        if b.spin_held {
             return false;
         }
     }
@@ -1387,6 +1408,12 @@ fn before_history<'a>(s: EnvelopeSettings<'a>, b: &'a Body) -> (SurfaceEnvelope,
         source: def.source.clone(),
         regime_now: regime,
         locked: cx.locked,
+        held_from_lock_s: b
+            .orbit
+            .as_ref()
+            .filter(|_| b.spin_held && b.spin_hours.is_some() && !cx.locked)
+            .map(|o| lock_time_s(&s, b, o))
+            .filter(|t| t.is_finite()),
         tidal_w_m2: cx.tidal,
         t_surface_now_k: cx.t_surface(age),
         timeline,
@@ -1412,7 +1439,7 @@ pub const BEFORE_HISTORY: [&str; 6] = [
 /// Every field of a world's envelope as it is written out (`core` and
 /// `tide_orbit` only where it has them): a key under one of these is the
 /// envelope's; any other key of a surface record is added beside it.
-pub const ENVELOPE_FIELDS: [&str; 17] = [
+pub const ENVELOPE_FIELDS: [&str; 18] = [
     "address",
     "label",
     "kind",
@@ -1424,6 +1451,7 @@ pub const ENVELOPE_FIELDS: [&str; 17] = [
     "speculative",
     "source",
     "locked",
+    "held_from_lock_s",
     "tidal_w_m2",
     "t_surface_now_k",
     "timeline",

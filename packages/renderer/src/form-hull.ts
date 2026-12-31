@@ -10,7 +10,7 @@ import type { GpuHull } from "./gpu-hull.ts";
 import type { GpuForm } from "./gpu-forms.ts";
 import { hullOf, usualFeatures, type HullShape } from "./hull-sheets.ts";
 import { HullTiles } from "./hull-tiles.ts";
-import { ballPlace, turned, type FormDraw, type FormPart } from "./forms.ts";
+import { ballPlace, cableWay, sheetPlace, squareTo, turned, type FormDraw, type FormPart } from "./forms.ts";
 import type { Vec3 } from "./frames.ts";
 import { placeHash } from "./place-noise.ts";
 import { spaceLight } from "./space-built.ts";
@@ -54,16 +54,41 @@ export interface FormMiddle {
   r: number;
   solid: boolean;
   gap: (eye: Vec3) => number;
+  /** The way to look at it from, where one side of it is the side to see. */
+  from?: Vec3;
 }
 /**
- * Where to go to see its hull, from its host's middle in the drawing's units: a station; the whole of a shell; a place on a
- * ring, whose own middle is a star. `gap` is how far an eye is from its hull, `solid` whether it is a ball to stay out of.
+ * Where to go to see it, from its host's middle in the drawing's units: a station; the whole of a shell; a place on a ring,
+ * whose own middle is a star; the lit face of a sheet; the foot of a cable, with the ground it leaves. `gap` is how far an eye is from its hull, `solid` whether it is a ball to stay out of.
  */
-export function formMiddle(f: FormDraw): FormMiddle | null {
-  const p = f.parts.find(wears);
+export function formMiddle(f: FormDraw & Pick<GpuForm, "nights">): FormMiddle | null {
   const k = f.per_m;
+  const p = f.parts.find(wears) ?? f.parts.find((x) => x.shape === "sheet" || x.shape === "cable" || x.shape === "shell");
+  if (p?.shape === "sheet") {
+    const s = sheetPlace(p, f.star);
+    const at = add([0, 0, 0], s.at, k);
+    const r = p.radius_m * k;
+    // Its lit face, a little from one side, so it is seen to be a sheet.
+    const from = unit(add(s.faces, squareTo(s.faces)[0], 0.6));
+    const gap = (eye: Vec3) => {
+      const d = add(eye, at, -1);
+      const off = dot(d, s.faces);
+      return Math.hypot(off, Math.max(0, Math.hypot(...add(d, s.faces, -off)) - r));
+    };
+    return { at, r, solid: false, gap, from };
+  }
+  if (p?.shape === "cable") {
+    const way = cableWay(p, f);
+    // Square to it, on the day side.
+    const sun = unit(f.star);
+    const lit = add(sun, way, -dot(sun, way));
+    const from = Math.hypot(...lit) > 0.05 ? unit(lit) : squareTo(way)[0];
+    const at = add([0, 0, 0], way, p.from_m * 1.6 * k);
+    return { at, r: p.from_m * k, solid: false, gap: (eye) => Math.max(p.from_m * 1e-4 * k, Math.hypot(...eye) - p.from_m * k), from };
+  }
   if (p?.shape === "band") {
-    const a = turned(p.turn_s, f.t_s);
+    // Where it is noon, between two of its panels; the floor goes by underneath. With none it is day all round.
+    const a = f.nights ? f.nights.zero + Math.PI / f.nights.count : turned(p.turn_s, f.t_s);
     const out = add(add([0, 0, 0], f.axes[0], Math.cos(a)), f.axes[1], Math.sin(a));
     return { at: add([0, 0, 0], out, p.radius_m * k), r: (p.width_m / 2) * k, solid: false, gap: (eye) => fromBand(eye, f.axes[2], p, k) * k };
   }
@@ -107,6 +132,8 @@ export function hullsOf(f: GpuForm): { hulls: GpuHull[]; instead: string[] } {
       const x1 = add([x[0] * Math.cos(a), x[1] * Math.cos(a), x[2] * Math.cos(a)], y, Math.sin(a));
       put({ shape: { type: "band", radius_m: p.radius_m, width_m: p.width_m, wall_m: p.wall_m, thick_m: Math.max(p.thick_m, 1), floor: false }, rel: f.rel, axes: [x1, cross(z, x1), z], sun: f.star, ...(f.at_star ? { round_star: true, light: { star: 1, world: [0, 0, 0] } } : { light: { star: 1, world: [0.02, 0.02, 0.02] } }) });
     } else if (p.shape === "shell" && p.made === "ground") {
+      // Ground that has been planned is drawn as ground (built-ground.ts), not as plating.
+      if (f.floor) continue;
       const away = Math.max(1e-30, Math.hypot(...f.rel) - p.radius_m * k);
       if ((2 * p.radius_m * k) / away / f.pixel < HULL_PX) continue;
       // People live on its outside, which nothing lights but their lamps and its own warmth.

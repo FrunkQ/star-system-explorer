@@ -14,7 +14,7 @@ const GOES = new Set([
   "sensors", "gas_mixes", "habitat_rules", "placement", "processes", "resources", "time", "light", "sensing", "climate",
   "water_zone", "surface", "landforms", "ground", "real_ground", "small_bodies", "figures", "lenses", "blends",
   "holding_cards", "difficulty", "rolls", "code_sheets", "life_support", "weapons", "programs", "builds", "ship_design",
-  "ship_styles", "station_design", "station_shapes", "station_skin", "base_design", "built_materials", "built_textures",
+  "ship_styles", "station_design", "station_shapes", "station_skin", "base_design", "built_materials", "built_textures", "built_forms",
 ]);
 /** Families of parts that go whole: a world's weather and its living things are worked out from these. */
 const GOES_BY = /^(weather|life)(_|$)/;

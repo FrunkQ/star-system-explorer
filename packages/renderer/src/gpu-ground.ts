@@ -14,14 +14,16 @@
 //   softness of this star's disc), and round four ways for how much sky a point sees.
 // Light and air are the surface view's own (gpu-surface.ts passes them in), so the ground is lit like everything else.
 import { cornerProperty, faceDepth, onFace } from "./corner.ts";
-import { AdditiveBlending, NormalBlending, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DataUtils, FloatType, Group, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, LineSegments, Mesh, NearestFilter, RedFormat, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, Vector3, Vector4 } from "three";
+import { AdditiveBlending, NormalBlending, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DataUtils, FloatType, Group, HalfFloatType, InstancedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, LineSegments, Mesh, NearestFilter, RedFormat, RepeatWrapping, RGBAFormat, type Sprite, UnsignedByteType, Vector2, Vector3, Vector4 } from "three";
 import type { WireLook } from "./wire-look.ts";
+import { dotSprite } from "./screen-dots.ts";
 import { wireStride } from "../../ui-contract/src/index.ts";
-import { LineBasicNodeMaterial, MeshBasicNodeMaterial } from "three/webgpu";
-import { Discard, Fn, If, Loop, abs, acos, uniformArray, atan, asin, attribute, clamp, cos, cross, dFdx, dFdy, dot, exp, exp2, float, floor, fract, fwidth, int, ivec2, length, log2, max, min, mix, normalize, positionWorld, pow, reflect, select, sign, sin, smoothstep, sqrt, tan, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
-import { cliffOf, FADE_TEXELS, HORIZON_SIZE, KIT_SIZE, KitMaker, kitHas, kitHorizon, kitPicture, LS_REFERENCE, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
+import { LineBasicNodeMaterial, PointsNodeMaterial, MeshBasicNodeMaterial } from "three/webgpu";
+import { Discard, Fn, If, Loop, abs, uniformArray, atan, asin, attribute, clamp, cos, cross, dFdx, dFdy, dot, exp2, float, floor, fract, fwidth, int, ivec2, length, log2, max, min, mix, normalize, positionWorld, pow, select, sign, sin, smoothstep, sqrt, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
+import { cliffOf, FADE_TEXELS, HORIZON_SIZE, KIT_SIZE, KitMaker, kitHas, kitHorizon, kitPicture, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
 import { finestFor, GROUND_MARCH, levelPlace, type GroundClipmap } from "./ground-clipmap.ts";
 import { CARPET_FROM, createPlantsGpu, type PlantsDrawn } from "./gpu-plants.ts";
+import { sunReflectOf } from "./gpu-reflect.ts";
 import { coverTint, groundCover, wallAlong, type Relief } from "./gpu-relief.ts";
 import { NO_SLOPE } from "./ground-relief.ts";
 import type { FarLand } from "./gpu-far-land.ts";
@@ -77,6 +79,9 @@ export interface GroundLight {
   lineAt(n: N): N;
   /** And its depth there. */
   lineDepth(n: N): N;
+  /** Vector's bright points where its lines cross: one's light, `shows` as strong as they are (vec4), and its place from the eye, drawn a hair nearer. */
+  spotLight(shows: N): N;
+  spotNear(p: N, n: N): N;
   /** What fills its faces in the two filled Wireframe looks (vec4), so near ground hides what is behind and under it. */
   faces: Record<"flat" | "flat-lit", () => N>;
   /**
@@ -127,6 +132,8 @@ export interface GroundFrame {
   wire?: WireLook;
   /** How many of a level's cells Wireframe draws, a step of WIRE_DETAILS. */
   wire_detail?: number;
+  /** Vector: a bright point this many pixels across where the lines cross. Absent: none. */
+  spots_px?: number;
   /** The eye in the site's frame, m. */
   eye: [number, number, number];
   /** Toward the sun, unit, site frame. */
@@ -140,7 +147,7 @@ export interface GroundGpu {
   readonly group: Group;
   /** What on the ground casts the sun's shadow (gpu-shadow.ts): the rocks and plants drawn as shapes. */
   readonly casters: Group;
-  /** Re-centre on the eye, bake what is new (a whole new level only while under `budget` nodes this frame; at least one), upload what changed. */
+  /** `c`: any baked ground of the size this was made for. Re-centre on the eye, bake what is new (a whole new level only while under `budget` nodes this frame; at least one), upload what changed. */
   place(c: GroundClipmap, f: GroundFrame, budget?: number): { finest: number; drawn: number; triangles: number; baked: number; rocks: number; rocks_version: number; busy: boolean; standing: number; plants: PlantsDrawn & { version: number } };
   /** The standing rock to draw in the ground's material (ground-standing.ts; null: none). */
   setStanding(m: StandingMesh | null): void;
@@ -302,69 +309,10 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   holeTex.wrapS = holeTex.wrapT = ClampToEdgeWrapping;
   holeTex.needsUpdate = true;
   let holeKey = "";
-  /**
-   * The one reflectance model (ground-materials.ts sunRatio): the sun's light off reflectance `alb` with structure
-   * `kind`'s numbers at normal `nrm`, camera-relative point `p` — Lommel-Seeliger for the dusty share, the opposition
-   * surge, a gloss lobe — ready for `light.lit` as the sun's part. The ground and the rocks on it both use it.
-   */
-  /** Hapke's macroscopic roughness as ground-materials.ts `hapkeRoughness` works it: vec3(μ0e, μe, S). */
-  const hapke = (m0: N, m: N, cp: N, tt: N): N => {
-    const t = max(tt, float(1e-4));
-    const c0 = clamp(m0, float(1e-4), float(1));
-    const c = clamp(m, float(1e-4), float(1));
-    const si = sqrt(float(1).sub(c0.mul(c0)));
-    const se = sqrt(float(1).sub(c.mul(c)));
-    const cot = float(1).div(t);
-    const chi = float(1).div(sqrt(float(1).add(t.mul(t).mul(Math.PI))));
-    const cotI = c0.div(max(si, float(1e-6)));
-    const cotE = c.div(max(se, float(1e-6)));
-    const E1 = (cx: N): N => exp(cot.mul(cx).mul(-2 / Math.PI));
-    const E2 = (cx: N): N => exp(cot.mul(cot).mul(cx).mul(cx).mul(-1 / Math.PI));
-    const eta = (cs: N, sn: N, cx: N): N => chi.mul(cs.add(sn.mul(t).mul(E2(cx).div(float(2).sub(E1(cx))))));
-    const psi = acos(cp);
-    const sin2 = float(1).sub(cp).mul(0.5);
-    const f = exp(tan(min(psi, float(Math.PI - 1e-3)).mul(0.5)).mul(-2));
-    const etaI = eta(c0, si, cotI);
-    const etaE = eta(c, se, cotE);
-    const share = psi.div(Math.PI);
-    // The sun higher than the eye's line (i <= e), and the other way.
-    const dA = float(2).sub(E1(cotE)).sub(share.mul(E1(cotI)));
-    const m0A = chi.mul(c0.add(si.mul(t).mul(cp.mul(E2(cotE)).add(sin2.mul(E2(cotI))).div(dA))));
-    const mA = chi.mul(c.add(se.mul(t).mul(E2(cotE).sub(sin2.mul(E2(cotI))).div(dA))));
-    const sA = mA.div(etaE).mul(c0.div(etaI)).mul(chi).div(float(1).sub(f).add(f.mul(chi).mul(c0.div(etaI))));
-    const dB = float(2).sub(E1(cotI)).sub(share.mul(E1(cotE)));
-    const m0B = chi.mul(c0.add(si.mul(t).mul(E2(cotI).sub(sin2.mul(E2(cotE))).div(dB))));
-    const mB = chi.mul(c.add(se.mul(t).mul(cp.mul(E2(cotI)).add(sin2.mul(E2(cotE))).div(dB))));
-    const sB = mB.div(etaE).mul(c0.div(etaI)).mul(chi).div(float(1).sub(f).add(f.mul(chi).mul(c.div(etaE))));
-    const a: N = c0.greaterThanEqual(c);
-    const pick = (x: N, y: N): N => select(a, x, y);
-    return vec3(max(pick(m0A, m0B), float(0)), max(pick(mA, mB), float(1e-4)), clamp(pick(sA, sB), float(0), float(1)));
-  };
   /** A structure's numbers for it, two rows of the table. */
   const numbersOf = (kind: N): [N, N] => [textureLoad(reflTex, ivec2(kind.mul(3), int(0))), textureLoad(reflTex, ivec2(kind.mul(3).add(1), int(0)))];
   const sunReflect = (kind: N, alb: N, nrm: N, p: N): N => sunReflectBy(...numbersOf(kind), alb, nrm, p);
-  const sunReflectBy = (rp: N, rq: N, alb: N, nrm: N, p: N): N => {
-    const V = normalize(p.negate());
-    const mu0 = max(dot(nrm, uSun), float(0));
-    const mu = max(dot(nrm, V), float(1e-3));
-    const cosg = clamp(dot(uSun, V), float(-0.999), float(1));
-    const tanHalf = sqrt(float(1).sub(cosg).div(float(1).add(cosg)));
-    const surge = float(1).add(rp.x.div(float(1).add(tanHalf.div(max(rp.y, float(1e-3)))))).div(max(rq.x, float(1e-3)));
-    // Roughness finer than drawn (ground-materials.ts hapkeRoughness, Hapke 1984): the facets' own cosines and their
-    // shadowing, so rough ground darkens under a low sun as the Moon's and Mars's do; divided by the same at the
-    // reference geometry, where the ground is the kernel's reflectance.
-    const lp = uSun.sub(nrm.mul(mu0));
-    const vp = V.sub(nrm.mul(mu));
-    const cpsi = clamp(dot(lp, vp).div(max(length(lp).mul(length(vp)), float(1e-6))), float(-1), float(1));
-    const hk = hapke(mu0, mu, cpsi, rq.y);
-    const dusty = float(1).sub(rp.z).add(rp.z.mul(float(LS_REFERENCE).div(max(hk.x.add(hk.y), float(1e-4)))))
-      .mul(hk.z.mul(hk.x).div(max(mu0, float(1e-3))))
-      .div(max(rq.z, float(1e-3)));
-    // Gloss: a white lobe round the mirror direction (normalised Phong, exponent 40), its whole a few per cent.
-    const lobe = pow(max(dot(reflect(V.negate(), nrm), uSun), float(0)), 40).mul(21);
-    const spec = rp.w.mul(0.04).mul(lobe).div(max(mu0, float(0.05)));
-    return alb.mul(dusty.mul(surge)).add(vec3(spec));
-  };
+  const sunReflectBy = sunReflectOf(uSun);
   // Rocks near the eye as shapes (GU5), on the tiers that draw them; farther and smaller ones are in the heights.
   const rocks = createRocksGpu(light, march.rocks ?? 0, sunReflect, relief);
   const plantReach = march.plants ?? PLANT_REACH.basic;
@@ -586,9 +534,9 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   const vNumbersP = cornerProperty("vec4", "vGroundReflP");
   const vNumbersQ = cornerProperty("vec4", "vGroundReflQ");
 
-  const makeMaterial = (kind: "true" | "wire" | "flat" | "flat-lit"): MeshBasicNodeMaterial | LineBasicNodeMaterial => {
+  const makeMaterial = (kind: "true" | "wire" | "flat" | "flat-lit" | "spots"): MeshBasicNodeMaterial | LineBasicNodeMaterial | PointsNodeMaterial => {
     const uK = uniform(0).onObjectUpdate(({ object }) => (object?.userData as { level?: number } | undefined)?.level ?? 0);
-    const m = kind === "wire" ? new LineBasicNodeMaterial({ transparent: true, depthWrite: false }) : new MeshBasicNodeMaterial();
+    const m = kind === "spots" ? new PointsNodeMaterial({ sizeAttenuation: false, transparent: true, blending: AdditiveBlending, depthWrite: false }) : kind === "wire" ? new LineBasicNodeMaterial({ transparent: true, depthWrite: false }) : new MeshBasicNodeMaterial();
     // Drawn over the far ground where the two overlap (as the surface view's finer rings are).
     ((m.polygonOffset = true), (m.polygonOffsetFactor = -4), (m.polygonOffsetUnits = -8));
     // Filled faces lie a hair behind their own lines instead.
@@ -714,8 +662,9 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       // through the ground (RTX 4070, 30 Dec 2026). Flat's faces fall too: level with the rim they stood over the finer
       // level's own lines in a valley's floor, which broke into dots there (the same card, the same day).
       const past = d.x.greaterThan(t4.x.add(0.5)).and(d.x.lessThan(t4.z.sub(0.5))).and(d.y.greaterThan(t4.y.add(0.5))).and(d.y.lessThan(t4.w.sub(0.5)));
-      const laid = kind === "wire" ? z : z.sub(select(past, s0.mul(uStep).mul(RIM_FALLS), float(0)));
-      return select(inner, vec3(mid, laid), vec3(xy, laid));
+      const laid = kind === "wire" || kind === "spots" ? z : z.sub(select(past, s0.mul(uStep).mul(RIM_FALLS), float(0)));
+      const place: N = select(inner, vec3(mid, laid), vec3(xy, laid));
+      return kind === "spots" ? light.spotNear(place, nrm) : place;
     })();
     if (kind === "wire") ((m.vertexNode = light.lineAt(vNormal)), (m.depthNode = light.lineDepth(vNormal)));
     m.colorNode = Fn(() => {
@@ -757,6 +706,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
         });
       });
       if (kind === "wire") return vec4(light.ink, light.wireShows(positionWorld, normalize(vNormal), P(int(uK), 7).w.mul(uStep)));
+      if (kind === "spots") return light.spotLight(light.wireShows(positionWorld, normalize(vNormal), P(int(uK), 7).w.mul(uStep)));
       if (kind === "flat" || kind === "flat-lit") return light.faces[kind]();
       const lk: N = (texture(look, vUv) as N).depth(int(0));
       const nMesh = normalize(vNormal);
@@ -892,12 +842,31 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
     })();
     return m;
   };
-  const mats = { true: makeMaterial("true"), wire: makeMaterial("wire"), flat: makeMaterial("flat"), "flat-lit": makeMaterial("flat-lit") };
+  const mats = { true: makeMaterial("true"), wire: makeMaterial("wire"), flat: makeMaterial("flat"), "flat-lit": makeMaterial("flat-lit"), spots: makeMaterial("spots") as PointsNodeMaterial };
   const meshes: Mesh[] = [];
   /** The same squares again for the filled Wireframe looks: their faces, under their lines. */
   const filled: Mesh[] = [];
   /** And their rows, Wireframe's lines. */
   const rows: LineSegments[] = [];
+  /** Vector's bright points, a level's at a time, made when first asked for and again when their number of cells changes. */
+  let dots: { cells: number; each: Sprite[] } | null = null;
+  const dropDots = () => dots?.each.forEach((s) => (group.remove(s), s.geometry.dispose()));
+  const dotsFor = (cells: number, grid: BufferGeometry): Sprite[] => {
+    if (dots?.cells === cells) return dots.each;
+    dropDots();
+    const at = new InstancedBufferAttribute(grid.getAttribute("grid").array as Float32Array, 2);
+    const each = rows.map((_, k) => {
+      const s = dotSprite({}, mats.spots);
+      s.geometry.setAttribute("grid", at);
+      s.count = at.count;
+      s.userData.level = k;
+      s.renderOrder = 40 + k;
+      group.add(s);
+      return s;
+    });
+    dots = { cells, each };
+    return each;
+  };
   for (let k = 0; k < levels; k++) {
     const mesh = new Mesh(geom, mats.true);
     mesh.frustumCulled = false;
@@ -923,6 +892,8 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   const uploaded = new Int32Array(levels).fill(-1);
   let lookVersion = -1;
   let wornKey = "";
+  /** The baked ground last placed: another one has counts of its own, so all that was sent for the last is sent again. */
+  let placed: GroundClipmap | null = null;
   return {
     group,
     casters,
@@ -932,6 +903,15 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       standingFollowed = "";
     },
     place(c, f, budget = 0) {
+      if (c !== placed) {
+        placed = c;
+        uploaded.fill(-1);
+        lookVersion = standingRefined = -1;
+        standingFollowed = "";
+        used = [];
+        // Some caves' cuts can stand in the same places with other rims.
+        if (holeKey) holeKey = "another ground";
+      }
       const above = f.eye[2] - (Number.isFinite(c.heightAt(f.eye[0], f.eye[1])) ? c.heightAt(f.eye[0], f.eye[1]) : f.eye[2]);
       const want = finestFor(c, above);
       const baked = c.update(f.eye[0], f.eye[1], want, budget);
@@ -1022,6 +1002,9 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const step = f.look === "wireframe" ? wireStride(n - 1, f.wire_detail) : 1;
       const grid = gridAt(step);
       uStep.value = step;
+      const spots = f.look === "wireframe" && f.spots_px ? dotsFor(grid.cells, grid.rows) : null;
+      if (spots) mats.spots.size = f.spots_px!;
+      else dots?.each.forEach((s) => (s.visible = false));
       const places = [];
       for (let k = 0; k < levels; k++) {
         const L = c.levels[k]!;
@@ -1029,10 +1012,11 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
         meshes[k]!.visible = on && f.look === "true";
         rows[k]!.visible = on && f.look === "wireframe";
         rows[k]!.geometry = grid.rows;
+        if (spots) spots[k]!.visible = on;
         const face = f.look === "wireframe" && (f.wire === "flat" || f.wire === "flat-lit") ? f.wire : null;
         filled[k]!.visible = on && face !== null;
         if (face) ((filled[k]!.material = mats[face]), (filled[k]!.geometry = grid.faces));
-        if (f.look === "wireframe" && mats.wire.blending !== (f.wire === "vector" ? AdditiveBlending : NormalBlending)) ((mats.wire.blending = f.wire === "vector" ? AdditiveBlending : NormalBlending), (mats.wire.needsUpdate = true));
+        if (f.look === "wireframe" && mats.wire.blending !== (f.spots_px ? AdditiveBlending : NormalBlending)) ((mats.wire.blending = f.spots_px ? AdditiveBlending : NormalBlending), (mats.wire.needsUpdate = true));
         if (!on) {
           places.push(null);
           continue;
@@ -1127,6 +1111,8 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       params.dispose();
       mats.true.dispose();
       mats.wire.dispose();
+      dropDots();
+      mats.spots.dispose();
       mats.flat.dispose();
       mats["flat-lit"].dispose();
     },

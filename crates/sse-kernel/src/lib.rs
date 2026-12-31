@@ -10,6 +10,9 @@ mod adopt;
 mod adopt_bary_tests;
 #[cfg(test)]
 mod adopt_v3_record_tests;
+mod afar;
+#[cfg(test)]
+mod afar_tests;
 #[cfg(test)]
 mod aged_pairs_tests;
 mod ascent;
@@ -43,6 +46,11 @@ mod break_tests;
 #[cfg(test)]
 mod budget_tests;
 mod budgets;
+mod built_ground;
+#[cfg(test)]
+mod built_ground_tests;
+#[cfg(test)]
+mod built_pairs_tests;
 mod caller;
 mod catalogue;
 #[cfg(test)]
@@ -242,6 +250,8 @@ mod scenario;
 mod sea;
 #[cfg(test)]
 mod sea_mixture_tests;
+#[cfg(test)]
+mod set_day_tests;
 mod settings_door;
 #[cfg(test)]
 mod settings_door_tests;
@@ -335,6 +345,8 @@ mod wake_tests;
 #[cfg(test)]
 mod warmth_tests;
 mod weather;
+#[cfg(test)]
+mod whatif_reads_tests;
 mod withdraw;
 #[cfg(test)]
 mod withdraw_tests;
@@ -3856,6 +3868,34 @@ impl Kernel {
             dust: r.dust,
             frame: frame::of(&u.seed, &a)?.json(),
         })
+    }
+
+    /// Runs `read` with a what-if `branch` in the main line's place, for ops
+    /// whose work reads the universe in many places. The branch's line is a
+    /// copy, put away after: nothing `read` does to it is kept. What the
+    /// reads keep is filed by what they were worked out from, so a what-if's
+    /// answer never stands in for the main line's.
+    pub(crate) fn on_line<T>(
+        &mut self,
+        branch: Option<String>,
+        read: impl FnOnce(&mut Kernel) -> Result<T, Response>,
+    ) -> Result<T, Response> {
+        let Some(b) = branch else {
+            return read(self);
+        };
+        let u = self.universe()?;
+        let id = u
+            .branches
+            .get(&b)
+            .ok_or_else(|| err("unknown_branch", b.clone()))?;
+        let line = u
+            .chronicle
+            .branch_as_main(id)
+            .map_err(|e| err("chronicle", format!("{e}")))?;
+        let main = std::mem::replace(&mut u.chronicle, line);
+        let answer = read(self);
+        self.universe()?.chronicle = main;
+        answer
     }
 
     /// Runs `read` on one system's line: the main chronicle, or a what-if

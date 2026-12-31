@@ -1,10 +1,12 @@
 // MG1: the system's megastructures in the 3D picture: which are in this frame, and at what scale. Their shapes are the
 // kernel's (`built_forms`), drawn by renderer forms.ts.
-import { byItsStar, dockPlace, dressOf, drawnGlow, formAnchor, formLight, formMiddle, hasHull, hotGlow, logHeight, nightsOf, onLogScale, formRingAt, shellRadius, standsAt, type FormDraw, type FormMiddle, type GpuForm, type HullTables, type Vec3, type WireShape, formMeshes } from "../../../renderer/src/index.ts";
-import type { FormHere } from "../../../ui-contract/src/index.ts";
+import { byItsStar, dockPlace, dressOf, drawnGlow, formAnchor, formLight, formMiddle, hasHull, hotGlow, logHeight, nightsOf, onLogScale, formRingAt, shellRadius, standsAt, type FormDraw, type FormMiddle, type GpuForm, type GroundPicture, type HullTables, type Vec3, type WireShape, formMeshes } from "../../../renderer/src/index.ts";
+import type { FormHere as Kept } from "../../../ui-contract/src/index.ts";
 
+/** One that stands, and the plan of its ground once it is read (MG16). */
+export type FormHere = Kept & { ground?: GroundPicture };
 export { formAnchor, formMiddle, hasHull };
-export type { FormHere, FormMiddle };
+export type { FormMiddle };
 
 /** As near a hull as the camera comes going round it, in its own radii; Fly goes nearer. */
 export const HULL_NEAR = 1.004;
@@ -96,6 +98,7 @@ export function formDrawn(f: FormHere, p: FormPlace): GpuForm | null {
     at_star: host.is_star,
     host_radius_m: host.radius_m,
     ...(p.tables ? { hull: dressOf(f.address, f.kept.dress, p.tables) } : {}),
+    ...(f.ground ? { floor: f.ground, lamps: Math.min(1, (f.settings["lamps_w_m2"] ?? 0) / 340) } : {}),
     nights: host.is_star ? nightsOf(f.parts, p.t_s, host.radius_m) : null,
   };
 }

@@ -129,7 +129,7 @@ try {
   await gm.waitForFunction(() => document.querySelector("[data-galaxy-3d]")?.getAttribute("data-hud") === "off");
   assert.equal(await g3d.locator("[data-galaxy-name]").count(), 0, "Off takes the names away");
   await drive(gm, "scale", { scale: "system" });
-  await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-hud") === "on", null, { timeout: 20000 });
+  await gm.waitForFunction(() => document.querySelector("[data-frame-chips]")?.getAttribute("data-hud") === "on", null, { timeout: 20000 });
   await drive(gm, "scale", { scale: "galaxy" });
   await gm.waitForFunction(() => document.querySelector("[data-galaxy-3d]")?.getAttribute("data-hud") === "off", null, { timeout: 20000 });
   await shot(gm, `v9t-galaxy-${TRUE ? "true" : "3d"}-above-hud-off`);

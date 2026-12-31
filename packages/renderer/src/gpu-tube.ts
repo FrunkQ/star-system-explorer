@@ -15,6 +15,8 @@ export interface TubeFrame {
   glass: number;
   /** The colour past its edge. */
   rim: string;
+  /** A vector screen (ui-contract tube.ts): its beam draws the lines themselves, so there are no rows of a picture to keep to. */
+  vector?: boolean;
 }
 export interface Tube {
   render(scene: Scene, camera: Camera, f: TubeFrame): void;
@@ -27,8 +29,8 @@ export const TUBE_LINES = 1080;
 const CORNER = 0.04;
 
 /** The size of the tube's own picture for a screen this many pixels across and down. */
-export function tubeSize(w: number, h: number): [number, number] {
-  const k = Math.min(1, TUBE_LINES / Math.max(1, h));
+export function tubeSize(w: number, h: number, vector = false): [number, number] {
+  const k = vector ? 1 : Math.min(1, TUBE_LINES / Math.max(1, h));
   return [Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))];
 }
 
@@ -53,7 +55,7 @@ export function createTube(renderer: WebGPURenderer): Tube {
   return {
     render(scene, camera, f) {
       renderer.getDrawingBufferSize(size);
-      const [w, h] = tubeSize(size.x, size.y);
+      const [w, h] = tubeSize(size.x, size.y, f.vector);
       if (rt.width !== w || rt.height !== h) rt.setSize(w, h);
       uGlass.value = GLASS_MOST * Math.min(1, Math.max(0, f.glass));
       uRim.value.set(f.rim);

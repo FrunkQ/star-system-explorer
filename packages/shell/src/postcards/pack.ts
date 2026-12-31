@@ -5,7 +5,7 @@
 // A route card (travelogues TL7, design section 4) takes its route with it: the campaign's own flight as a clip of its
 // one log beside the world clip, a flight held from a pack as that pack named as needed; a route that is neither cannot
 // go, and Send says why.
-import { besideable, clipThroughSeat, copyClip, goesInOrigin, knownAt, speaksOf, tableHides, type PlayerScene, routeForSending, shipsForCard, type FlightClip, type PackDoc, type PostcardOrigin, envelope, primaryOf, subtree, within, type Card, type Postcard, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+import { besideable, campaignOf, clipThroughSeat, copyClip, goesInOrigin, knownAt, speaksOf, tableHides, type PlayerScene, routeForSending, shipsForCard, type FlightClip, type PackDoc, type PostcardOrigin, envelope, primaryOf, subtree, within, type Card, type Postcard, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
 import { folderRead, packFolder } from "../rollcall/feed.ts";
 
 /** The History of spaceflight pack opened from a `?spaceflight=` folder (not on the stack), by name and version. */
@@ -44,6 +44,8 @@ const calledIn = (s: PlayerScene, address: string): string => {
 
 /** `asTable`: as players know the place (always so while the campaign is shared), or as the game master does. */
 export async function packForSending(ctx: ViewContext, scene: SystemScene, b: Card & { at_yr: number }, opts: { packs: readonly { id: string; version: string }[]; kernel: string; credit: readonly string[]; asTable: boolean }): Promise<Packed | string> {
+  // What is sent is the campaign, never a what-if open on this screen (ED17).
+  ctx = { ...ctx, session: campaignOf(ctx.session) };
   if (b.scope !== scene.system) return "Open this postcard's system to send it.";
   const primary = primaryOf(scene);
   if (!primary) return "There is no star here to send with it.";

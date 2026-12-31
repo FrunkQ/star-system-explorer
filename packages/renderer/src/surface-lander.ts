@@ -116,7 +116,7 @@ export interface LanderFlight {
   flame: readonly [number, number, number];
   /** How much longer the flame is than its usual length. Absent: 1. */
   flame_long?: number;
-  /** The flight's second, for the flicker. */
+  /** The picture's second, for the flicker: a flight shown faster than it flies would make its streaks jump, not stream. */
   t_s: number;
 }
 
@@ -126,6 +126,8 @@ export interface LanderPaint {
   lit(albedo: Node<"vec3">, look?: SurfaceLook): Node<"vec4">;
   /** Light it gives out itself, to add to what it sends back. */
   glow(radiance: Node<"vec3">): Node<"vec4">;
+  /** The share of a thing seen straight, past the weather between: a flame hides no more of the cloud in front than that. */
+  seen?(): Node<"float">;
   /** The whole of a lamp's own face. */
   lamp(radiance: Node<"vec3">): Node<"vec4">;
   ink: Node<"vec4">;
@@ -144,6 +146,8 @@ export interface LanderOnGround {
   set(pose: LanderPose | null): void;
   /** Its face's expression from here on, where it wears one. */
   feel(pose: FacePose): void;
+  /** Its engines' bells from here on: what they glow with, and how hot they are, K (0: cold). */
+  bells(glow: readonly [number, number, number], k: number): void;
   /**
    * Each frame: the scene is drawn about the eye, so the lander is placed relative to it; the look picks the paint.
    * Seen from `aboard`, its own bow wave and flames are the window's to draw (gpu-window.ts), and a screen that draws
@@ -192,6 +196,9 @@ export const BELLY_NOSE = 0.2;
 const WIEN_NM_K = 1.4388e7;
 /** Red, green and blue as the eye's three primaries stand, nm. */
 const SEEN_NM = [610, 550, 465] as const;
+const fallsAt = (k: number) => SEEN_NM.map((nm) => (k > 0 ? WIEN_NM_K / (nm * k) : 0)) as [number, number, number];
+/** How hot a belly is some way back from its nose (a share of its length), as a share of the nose's. */
+export const bellyShare = (back: number): number => (1 + back / BELLY_NOSE) ** (-1 / 8);
 /** The mean of a belly's glow over its length, as a share of its nose's, for the meter. */
 export function bellyMean(face_k: number): number {
   if (!(face_k > 0)) return 1;
@@ -294,6 +301,9 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   const uBelly = uniform(0);
   /** How fast each colour of its glow falls as the skin cools, and where a belly lander's nose is along it and how long it is. */
   const uFalls = uniform(new Vector3(0, 0, 0));
+  /** Its engines' bells: their mean's glow, and how fast each colour of it goes with the heat of the wall. */
+  const uBell = uniform(new Vector3(0, 0, 0));
+  const uBellFalls = uniform(new Vector3(0, 0, 0));
   const uNose = uniform(1);
   const uLong = uniform(1);
   const sternward = (along: Node<"float">) => exp(uFalls.mul(float(1).sub(uNose.sub(along).max(0).div(uLong.mul(BELLY_NOSE)).add(1).pow(1 / 8)))) as Node<"vec3">;
@@ -460,6 +470,9 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     };
     // Bare frames are one flat colour and glass its own: given to the points, one material draws both, a shader fewer to wait for.
     const plain = painted("glass");
+    // Bells are bare too: each part of the wall glows at its own heat.
+    const wall = attribute<"float">("bell", "float");
+    plain.colorNode = (plain.colorNode as Node<"vec4">).add(paint.glow(uBell.mul(exp(uBellFalls.mul(float(1).sub(float(1).div(wall.max(0.05)))))).mul(step(float(0.05), wall)) as Node<"vec3">).mul(vec4(1, 1, 1, 0)));
     const lits = { plate: painted("plate"), tiles: painted("tiles"), frames: plain, glass: plain };
     const frames = sh.livery?.frames ? hexToLinear(sh.livery.frames) : null;
     const mesh = (s: PosedShip) => {
@@ -474,6 +487,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       g.setAttribute("tint", new BufferAttribute(tint, 3));
       g.setAttribute("coord", new BufferAttribute(s.coords, 2));
       g.setAttribute("place", new BufferAttribute(s.places, 3));
+      g.setAttribute("bell", new BufferAttribute(s.bells, 1));
       const hull = new Group();
       for (const cover of ["plate", "tiles", "frames", "glass"] as const) {
         // A cover it has none of (an open lander's tiles) would still cost the first picture a shader.
@@ -746,8 +760,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       sheath.visible = bright(fl?.sheath);
       flaming = bright(fl?.flame);
       uFace.value.set(...(fl?.face ?? NONE));
-      const k = fl?.face_k ?? 0;
-      uFalls.value.set(...(SEEN_NM.map((nm) => (k > 0 ? WIEN_NM_K / (nm * k) : 0)) as [number, number, number]));
+      uFalls.value.set(...fallsAt(fl?.face_k ?? 0));
       uSheath.value.set(...(fl?.sheath ?? NONE));
       uFlame.value.set(...(fl?.flame ?? NONE));
       // Wrapped to whole turns of both waves (2π), so 32-bit floats keep it smooth.
@@ -767,6 +780,10 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     },
     feel(f) {
       faceNumbers?.set(f);
+    },
+    bells(glow, k) {
+      uBell.value.set(...(k > 0 ? glow : NONE));
+      uBellFalls.value.set(...fallsAt(k));
     },
     place(eye, l, t_s = null, aboard = false, wire = { look: "lines" }) {
       if (!pose) return;
