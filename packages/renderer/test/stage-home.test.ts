@@ -50,6 +50,7 @@ test("the few flames drawn for its many engines stand all round it", () => {
   const ring = f.jets.filter(([y, z]) => Math.hypot(y, z) > 0.95 * reach).map(([y, z]) => Math.atan2(z, y)).sort((x, y) => x - y);
   const gaps = ring.map((w, i) => (ring[i + 1] ?? ring[0]! + 2 * Math.PI) - w);
   assert.ok(ring.length >= 5 && Math.max(...gaps) < (1.4 * 2 * Math.PI) / ring.length, `gaps ${gaps.map((g) => g.toFixed(2))}`);
+  assert.ok(f.jets.some(([y, z]) => Math.hypot(y, z) < 0.3 * reach), "and one in its middle");
 });
 
 test("the booster goes from the climb to the arms without a jump, and hangs in them by its fins", () => {
