@@ -28,6 +28,8 @@ ship", "general reuasble systems - even better if a few can be used in examples"
 
 - The drawn ground's height at a sea can be its floor (`heightFar`): a film's camera set on it stood 4.9 km down. Afloat,
   the camera's ground is never lower than the surface.
+- `ascentAt` held every climb at or over height 0, so a rocket lit under a liquid was drawn jumping to the surface. It now
+  climbs from where the plan starts it.
 - `launchScene`'s first thing is the pad only where there is one. Find it by its id.
 
 ## Known gaps
