@@ -66,3 +66,11 @@ again on software drawing:
 - **Corners on a mirror's rim**: four times as many steps round.
 
 A strip is thousands of stretches long, more than the graphics card's numbers can count finely, so places along it are counted from the eye's own.
+
+## What to build a Birch planet round (Alex, 31 Dec 2026)
+
+Its card named 2.4 AU as the mild distance from the Sun, where people would weigh 0.0001 g. The ground is at 1 g only where the heat from below
+is `L g / (4 pi G M)`, so what matters is little light for its mass. The card now says what people would weigh at the mild distance, and to put it
+round a black hole, or a neutron star, white dwarf or brown dwarf that has had time to cool. It also says when its pull is so weak that air to
+breathe is more than the shell is built to carry, and when its lamps give more light than all the heat from inside could make.
+Not done: what share of that heat an engine can turn into light, and taking the lamps' share out of the heat in the ground.

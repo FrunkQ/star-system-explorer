@@ -1232,6 +1232,7 @@ pub fn ground_of(b: &mut Built, r: &GroundRules, h: &Host, at: &Asked) -> Option
     let (varied, natural) = (set("varied", 0.5), set("natural", 0.5));
     let (off, roll) = (set("industry_out", 0.0), set("roll", 1.0));
     let lamps = set("lamps_w_m2", 0.0).max(0.0);
+    let load = set("load_kg_m2", f64::MAX).max(1.0);
     let spun = set("gravity_g", 0.0).max(0.0) * g0();
     let pi = sse_core::math::PI;
     let noon = |r_m: f64| h.luminosity_w / (4.0 * pi * r_m * r_m);
@@ -1384,7 +1385,7 @@ pub fn ground_of(b: &mut Built, r: &GroundRules, h: &Host, at: &Asked) -> Option
             (round_m / (STRETCH as f64 * wide_m)).round().max(1.0)
         },
         gravity_m_s2: g,
-        says: says(&belts, lie, r_m, below),
+        says: says(&belts, lie, r_m, below, g, r.air_pa / load),
         belts,
         natural,
         outside,
@@ -1407,28 +1408,52 @@ fn au_words(x: f64) -> String {
     }
 }
 
-/// Ground too hot or too cold to live on, and where it would be better.
-// plumbing: the block's warmth goes as the root of the distance; this turns it round to name one
-fn says(belts: &[Belt], lie: Lie, r_m: f64, below: f64) -> Vec<String> {
+/// Ground too hot or too cold to live on, or with too little pull to hold its
+/// air by, and what would be better.
+// plumbing: the block's warmth goes as the root of the distance, and the pull as its square; this turns them round to name one
+fn says(belts: &[Belt], lie: Lie, r_m: f64, below: f64, g: f64, bears_m_s2: f64) -> Vec<String> {
     let t = belts.iter().map(|b| b.share * b.t_k).sum::<f64>();
+    let mut out = vec![];
+    // A weak pull wants more air for the same pressure: under `bears_m_s2` the
+    // air alone is more than the shell is built to carry.
+    let slack = |g: f64| g < bears_m_s2;
+    // A pull in the Earth's, to two figures.
+    let g_words = |g: f64| {
+        let x = g / g0();
+        let places = (1.0 - sse_core::math::log10(x).floor()).clamp(0.0, 9.0) as usize;
+        format!("{x:.places$} g")
+    };
+    if lie == Lie::Ball && slack(g) {
+        out.push(format!("People weigh almost nothing here ({}), so air thick enough to breathe would be more than its shell is built to carry. Build it closer in, or round something heavier.", g_words(g)));
+    }
+    // Light made from its heat can never be more than the heat.
+    if lie == Lie::Ball && below > 0.0 && belts[0].light_w_m2 > below {
+        out.push("Its lamps give more light than all the heat of what it is built round could make. They need power from somewhere else, or to be dimmer.".to_string());
+    }
     if (263.0..=308.0).contains(&t) {
-        return vec![];
+        return out;
     }
     let c = (t - sse_core::sheet::T0C).round();
     let what = if t > 288.0 { "hot" } else { "cold" };
-    let au = r_m * (t / 288.0) * (t / 288.0) / sse_core::sheet::AU;
-    let au = au_words(au);
+    let far = r_m * (t / 288.0) * (t / 288.0);
+    let au = au_words(far / sse_core::sheet::AU);
     let mend = if lie == Lie::Ball && t > 288.0 && below > belts[0].light_w_m2 {
-        format!("What it is built round heats it from below. It would be mild at about {} AU, or round a black hole.", au)
+        let there = g * (r_m / far) * (r_m / far);
+        if slack(there) {
+            format!("What it is built round heats it from below. At about {au} AU it would be mild, but people would weigh almost nothing ({}). Put it round a black hole, or a neutron star, white dwarf or brown dwarf that has had time to cool.", g_words(there))
+        } else {
+            format!("What it is built round heats it from below. It would be mild at about {au} AU, where people would weigh {}, or round a black hole.", g_words(there))
+        }
     } else if lie == Lie::Ball {
         let more = if t > 288.0 { "less" } else { "more" };
         format!("It wants {more} light from its lamps.")
     } else {
-        format!("It would be mild at about {} AU.", au)
+        format!("It would be mild at about {au} AU.")
     };
-    vec![format!(
+    out.push(format!(
         "Its ground is at {c} °C on average, too {what} for most life. {mend}"
-    )]
+    ));
+    out
 }
 
 /// A hull the size of a moon.
