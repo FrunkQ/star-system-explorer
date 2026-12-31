@@ -92,10 +92,6 @@
   "STM-2031-ship-19": "design:fan.starship-to-mars-craft.mars-cargo",
   "STM-2031-ship-20": "design:fan.starship-to-mars-craft.mars-crew",
   "STM-arcadia-base-drives-1": "design:hare",
-  "STM-arcadia-base-drives-2": "design:hare",
-  "STM-arcadia-base-drives-3": "design:ox",
-  "STM-arcadia-base-drives-4": "design:fan.starship-to-mars-craft.mole",
-  "STM-arcadia-base-drives-5": "design:flea",
   "STM-booster-lc-39a-b": "design:super-heavy-v3",
   "STM-booster-louisiana-1-v4": "design:fan.starship-to-mars-craft.booster-v4",
   "STM-booster-louisiana-10-v4": "design:fan.starship-to-mars-craft.booster-v4",
@@ -179,14 +175,6 @@
   "STM-2033-ship-18": "design:fan.starship-to-mars-craft.mars-cargo-v4",
   "STM-2033-ship-19": "design:fan.starship-to-mars-craft.mars-cargo-v4",
   "STM-2033-ship-20": "design:fan.starship-to-mars-craft.mars-ship",
-  "STM-arcadia-base-drives-10": "design:hare",
-  "STM-arcadia-base-drives-11": "design:ox",
-  "STM-arcadia-base-drives-12": "design:camel",
-  "STM-arcadia-base-drives-13": "design:fan.starship-to-mars-craft.cranefly",
-  "STM-arcadia-base-drives-14": "design:flea",
-  "STM-arcadia-base-drives-6": "design:hare",
-  "STM-arcadia-base-drives-7": "design:hare",
-  "STM-arcadia-base-drives-8": "design:hare",
-  "STM-arcadia-base-drives-9": "design:hare"
+  "STM-arcadia-base-drives-2": "design:hare"
  }
 }

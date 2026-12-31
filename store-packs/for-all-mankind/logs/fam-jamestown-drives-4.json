@@ -1,17 +1,17 @@
 {
  "construct": "fam-jamestown-drives-4",
- "name": "Jamestown Badger",
- "about": "Badger oxygen digger of Jamestown, there from 1978 Jun  1. That it has one, and where it is parked, is ours.",
+ "name": "Jamestown Hare",
+ "about": "Hare open buggy of Jamestown, there from 1992 Jun  1. That it has one, and where it is parked, is ours.",
  "gcat": "FAM-jamestown-drives-4",
  "pieces": [
   {
-   "from_s": -681177600,
+   "from_s": -239328000,
    "state": {
     "kind": "landed",
     "body": "u:sol/sys:sun/body:earth/body:moon",
-    "lat_deg": -89.7010652,
-    "lon_deg": -155.9088506,
-    "faces_deg": 268
+    "lat_deg": -89.6996208,
+    "lon_deg": -154.8866299,
+    "faces_deg": 90
    },
    "mark": "estimated",
    "src": "estimate",

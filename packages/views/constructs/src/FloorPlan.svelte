@@ -234,6 +234,7 @@
       {#if plan.ways.length}<button type="button" class="quiet" onclick={() => onchange({ ...plan, ways: plan.ways.slice(0, -1) })} data-way-undo>Take the last one up</button>{/if}
       <button type="button" onclick={turnBy} data-turn>Turn</button>
       <button type="button" disabled={!room || plan.rooms.length < 2} onclick={remove} data-remove>Remove</button>
+      {#if room && (room.opening ?? parts.get(room.part)?.shape.opening) === "gate"}<button type="button" onclick={() => onchange(roomChanged(plan, room.key, { shut: !room.shut }))} data-gate={room.shut ? "shut" : "open"}>{room.shut ? "Open the gate" : "Shut the gate"}</button>{/if}
       {#if room}<label class="paint">Paint <input type="color" value={/^#[0-9a-f]{6}$/i.test(room.paint ?? "") ? room.paint : (style?.paints?.[0] ?? palette.room_styles?.[0]?.paints?.[0])} onchange={(e) => onchange(roomChanged(plan, room.key, { paint: e.currentTarget.value }))} data-room-paint /></label>{/if}
       {#if beyond.length}<label><input type="checkbox" bind:checked={whole} data-floor-whole /> Show what stands apart</label>{/if}
     </div>

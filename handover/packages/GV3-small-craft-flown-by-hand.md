@@ -31,5 +31,5 @@ Thread "Model Mars rovers and future vehicles", 31 Dec 2026. Alex: "Ornithopters
 
 ## Joined with the docks and boats (WC1)
 
-The dated bases of For All Mankind and Starship to Mars keep hoppers too (`scripts/base-round.mjs`), so those packs go to 0.1.6 and
-0.1.4 and ask for the parts that hold them (for-all-mankind-parts 0.1.10, starship-to-mars-craft 0.1.3).
+Flyers count among the few vehicles a base has (one, and one more for every 40 people), so a small base rarely keeps one: a town in
+air does, by its pad. The dated bases of For All Mankind and Starship to Mars come out with none, and those two packs are unchanged.

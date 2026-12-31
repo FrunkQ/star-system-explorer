@@ -1,6 +1,6 @@
 {
  "construct": "fam-isn-mars-base-drives-3",
- "name": "ISN Mars base Hare 3",
+ "name": "ISN Mars base Hare 2",
  "about": "Hare open buggy of ISN Mars base, there from 2008 Sep  1. That it has one, and where it is parked, is ours.",
  "gcat": "FAM-isn-mars-base-drives-3",
  "pieces": [
@@ -10,8 +10,8 @@
     "kind": "landed",
     "body": "u:sol/sys:sun/body:mars",
     "lat_deg": -8.7004369,
-    "lon_deg": -70.2002372,
-    "faces_deg": 4
+    "lon_deg": -70.2000768,
+    "faces_deg": 1.5
    },
    "mark": "estimated",
    "src": "estimate",

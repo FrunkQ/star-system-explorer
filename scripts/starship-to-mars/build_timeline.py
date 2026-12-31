@@ -24,7 +24,7 @@ sys.path.append(str(ROOT / "scripts" / "spaceflight"))
 import starship as v3  # noqa: E402
 
 CRAFT = "fan.starship-to-mars-craft"
-VERSION = "0.1.4"
+VERSION = "0.1.3"
 SAID, OURS = "planned", "estimated"
 SRC = {SAID: "spacex-plan", OURS: "estimate"}
 
@@ -660,7 +660,7 @@ def build():
     f = FACTS
     pack = {
         "format": "sse.pack/2", "id": "fan.starship-to-mars", "version": VERSION, "kind": ["universe"],
-        "requires": [{"id": r, "range": "^0.1.3" if r == CRAFT else "^0.1"} for r in ("sse.base-sol", "sse.spaceflight-parts", CRAFT)], "suggests": [{"id": "sse.space-centres", "range": "^0.1"}, {"id": "sse.sol-today", "range": "^0.8"}], "kernel_range": "^0.1", "licence": "CC-BY-4.0",
+        "requires": [{"id": r, "range": "^0.1"} for r in ("sse.base-sol", "sse.spaceflight-parts", CRAFT)], "suggests": [{"id": "sse.space-centres", "range": "^0.1"}, {"id": "sse.sol-today", "range": "^0.8"}], "kernel_range": "^0.1", "licence": "CC-BY-4.0",
         "provides": {"other": {
             "about": {"label": "Starship to Mars", "title": "Starship to Mars", "fictional": False,
                       "text": "An unofficial pack: SpaceX's published plan for Mars, flown as a dated schedule on the real Solar System. Tankers fill ships in orbit and come home to go again, a fleet leaves at each close pass, and a base on Mars makes the fuel for the way back. "

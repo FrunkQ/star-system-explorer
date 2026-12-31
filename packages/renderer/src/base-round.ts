@@ -41,7 +41,7 @@ export function parkedAt(made: { pieces: readonly SetPiece[]; digs?: readonly Se
   const fleet = base?.recipe.fleet;
   const plan = made.plan ?? (base && planOfBuild(base.recipe, palette));
   if (!fleet || !plan) return [];
-  return parkFleet({ plan, pieces: made.pieces, ...(made.digs ? { digs: made.digs } : {}) }, chooseFleet(fleet, peopleOf(fleet, plan, palette), offered), palette, fleet.seed, flat ? { flat } : {});
+  return parkFleet({ plan, pieces: made.pieces, ...(made.digs ? { digs: made.digs } : {}) }, chooseFleet(fleet, peopleOf(fleet, plan, palette), offered, made), palette, fleet.seed, flat ? { flat } : {});
 }
 /** The steepest ground a vehicle is left standing on, rise over run (about 11°; fudge register, GV5-fleet). */
 const PARK_SLOPE = 0.2;
@@ -97,6 +97,7 @@ export async function fleetSpot(session: ViewSession, world: string, at: GroundS
 export interface Round {
   parked: Parked[];
   dock?: Dock;
+  works?: SetPiece;
   ways: BuiltWay[];
 }
 /** Lay them out: the dock first, so that nothing is parked in the way of its dock. */
@@ -106,25 +107,27 @@ export function layRound(set: { plan: BasePlan | null; pieces: readonly SetPiece
     return build ? floatHullOf(placeBuild(build, motors.palette).placed) : null;
   };
   const standing = o.standing ?? [];
-  const w = o.wet ? shoreside(set, list, motors.palette, o.wet, hull, { standing, ...(o.had ? { had: o.had } : {}) }) : null;
+  const w = o.wet ? shoreside(set, list, motors.palette, o.wet, hull, { standing, ...(o.flat ? { flat: o.flat } : {}), ...(o.had ? { had: o.had } : {}) }) : null;
   const plan = set.plan && w?.ways.length ? { ...set.plan, ways: [...set.plan.ways, ...w.ways] } : set.plan;
-  const land = parkFleet({ ...set, plan }, list, motors.palette, seed, { ...(o.flat ? { flat: o.flat } : {}), standing: [...standing, ...(w ? shoresideStands(w) : [])] });
-  return { parked: [...land, ...(w?.boats ?? [])], ...(w?.dock ? { dock: w.dock } : {}), ways: w?.ways ?? [] };
+  const land = parkFleet({ ...set, plan, pieces: [...set.pieces, ...(w?.works ? [w.works] : [])] }, list, motors.palette, seed, { ...(o.flat ? { flat: o.flat } : {}), standing: [...standing, ...(w ? shoresideStands(w) : [])] });
+  return { parked: [...land, ...(w?.boats ?? [])], ...(w?.dock ? { dock: w.dock } : {}), ...(w?.works ? { works: w.works } : {}), ways: w?.ways ?? [] };
 }
 type Put = { from: MadeFrom; name: string; at: ConstructPlace };
 /** Those as things to put down. `had`: the designs of the vehicles it has already, for the numbers in their names. */
 export function roundToPut(motors: Motors, label: string, world: World, middle: GroundSpot, round: Round, had: readonly string[] = []): Put[] {
   const d = round.dock;
+  const y = round.works;
   const name = `${label} dock`;
   return [
     ...(d ? [{ from: { design: { id: "base-dock", kind: "site" as const, label: name, made: JSON.parse(JSON.stringify({ build: { ...d.recipe, name } })) } }, name, at: { ...world, ground: { ...spotBeside(middle, world.radius_m, d.east_m, d.north_m), faces_deg: d.faces_deg } } }] : []),
+    ...(y ? [{ from: { design: { id: "base-dock-stores", kind: "site" as const, label: `${label} ${y.name}`, made: JSON.parse(JSON.stringify({ build: { ...y.recipe, name: `${label} ${y.name}` } })) } }, name: `${label} ${y.name}`, at: { ...world, ground: spotBeside(middle, world.radius_m, y.east_m, y.north_m) } }] : []),
     ...vehiclesToPut(motors, label, world, middle, round.parked, had),
   ];
 }
 /** In words, what it has at the shore; "" where that is nothing. */
 export function afloatWords(round: Round, wet: Wet | null): string {
   const boats = round.parked.filter((v) => v.job.by === "dock").length;
-  return boats && wet ? `${boats === 1 ? "a boat" : `${sayCount(boats)} boats`}${round.dock ? ` and a dock` : ""} on the ${wet.name ?? "shore"}` : "";
+  return boats && wet ? `${boats === 1 ? "a boat" : `${sayCount(boats)} boats`}${round.dock ? ` and a dock` : ""}${round.works ? " with its stores" : ""} on the ${wet.name ?? "shore"}` : "";
 }
 const sayCount = (n: number) => ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"][n] ?? String(n);
 
@@ -161,7 +164,7 @@ export async function comesToBases(session: ViewSession, world: World, things: r
     }
     const reach = Math.max(groundReach(recipe, motors.palette), ...pieces.map((p) => Math.hypot(p.east_m, p.north_m)));
     const [flat, wet] = await Promise.all([flatRound(session, world.world, world.radius_m, middle, reach + 120), wetRound(session, world, middle, groundReach(recipe, motors.palette))]);
-    const round = layRound({ plan, pieces }, chooseFleet(fleet.fleet, fleet.people, motors.offered), motors, fleet.fleet.seed, { standing, wet, ...(flat ? { flat } : {}) });
+    const round = layRound({ plan, pieces }, chooseFleet(fleet.fleet, fleet.people, motors.offered, { pieces }), motors, fleet.fleet.seed, { standing, wet, ...(flat ? { flat } : {}) });
     const put = roundToPut(motors, t.name, world, middle, { ...round, ways: [] });
     for (const p of put) parked.push({ at: (p.at as World).ground!, reach_m: 7 });
     if (round.dock) parked.push({ at: spotBeside(middle, world.radius_m, round.dock.east_m, round.dock.north_m), reach_m: round.dock.length_m / 2 });

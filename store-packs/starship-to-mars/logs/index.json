@@ -730,38 +730,6 @@
    "to_s": null
   },
   {
-   "construct": "stm-arcadia-base-drives-2",
-   "path": "stm-arcadia-base-drives-2.json",
-   "name": "Arcadia base Hare 2",
-   "gcat": "STM-arcadia-base-drives-2",
-   "from_s": 998265600,
-   "to_s": null
-  },
-  {
-   "construct": "stm-arcadia-base-drives-3",
-   "path": "stm-arcadia-base-drives-3.json",
-   "name": "Arcadia base Ox",
-   "gcat": "STM-arcadia-base-drives-3",
-   "from_s": 998265600,
-   "to_s": null
-  },
-  {
-   "construct": "stm-arcadia-base-drives-4",
-   "path": "stm-arcadia-base-drives-4.json",
-   "name": "Arcadia base Mole",
-   "gcat": "STM-arcadia-base-drives-4",
-   "from_s": 998265600,
-   "to_s": null
-  },
-  {
-   "construct": "stm-arcadia-base-drives-5",
-   "path": "stm-arcadia-base-drives-5.json",
-   "name": "Arcadia base Flea",
-   "gcat": "STM-arcadia-base-drives-5",
-   "from_s": 998265600,
-   "to_s": null
-  },
-  {
    "construct": "stm-booster-lc-39a-b",
    "path": "stm-booster-lc-39a-b.json",
    "name": "Super Heavy at Kennedy Space Center, pad 39A (2033)",
@@ -1426,74 +1394,10 @@
    "to_s": null
   },
   {
-   "construct": "stm-arcadia-base-drives-10",
-   "path": "stm-arcadia-base-drives-10.json",
-   "name": "Arcadia base Hare 7",
-   "gcat": "STM-arcadia-base-drives-10",
-   "from_s": 1076457600,
-   "to_s": null
-  },
-  {
-   "construct": "stm-arcadia-base-drives-11",
-   "path": "stm-arcadia-base-drives-11.json",
-   "name": "Arcadia base Ox 2",
-   "gcat": "STM-arcadia-base-drives-11",
-   "from_s": 1076457600,
-   "to_s": null
-  },
-  {
-   "construct": "stm-arcadia-base-drives-12",
-   "path": "stm-arcadia-base-drives-12.json",
-   "name": "Arcadia base Camel",
-   "gcat": "STM-arcadia-base-drives-12",
-   "from_s": 1076457600,
-   "to_s": null
-  },
-  {
-   "construct": "stm-arcadia-base-drives-13",
-   "path": "stm-arcadia-base-drives-13.json",
-   "name": "Arcadia base Crane",
-   "gcat": "STM-arcadia-base-drives-13",
-   "from_s": 1076457600,
-   "to_s": null
-  },
-  {
-   "construct": "stm-arcadia-base-drives-14",
-   "path": "stm-arcadia-base-drives-14.json",
-   "name": "Arcadia base Flea 2",
-   "gcat": "STM-arcadia-base-drives-14",
-   "from_s": 1076457600,
-   "to_s": null
-  },
-  {
-   "construct": "stm-arcadia-base-drives-6",
-   "path": "stm-arcadia-base-drives-6.json",
-   "name": "Arcadia base Hare 3",
-   "gcat": "STM-arcadia-base-drives-6",
-   "from_s": 1076457600,
-   "to_s": null
-  },
-  {
-   "construct": "stm-arcadia-base-drives-7",
-   "path": "stm-arcadia-base-drives-7.json",
-   "name": "Arcadia base Hare 4",
-   "gcat": "STM-arcadia-base-drives-7",
-   "from_s": 1076457600,
-   "to_s": null
-  },
-  {
-   "construct": "stm-arcadia-base-drives-8",
-   "path": "stm-arcadia-base-drives-8.json",
-   "name": "Arcadia base Hare 5",
-   "gcat": "STM-arcadia-base-drives-8",
-   "from_s": 1076457600,
-   "to_s": null
-  },
-  {
-   "construct": "stm-arcadia-base-drives-9",
-   "path": "stm-arcadia-base-drives-9.json",
-   "name": "Arcadia base Hare 6",
-   "gcat": "STM-arcadia-base-drives-9",
+   "construct": "stm-arcadia-base-drives-2",
+   "path": "stm-arcadia-base-drives-2.json",
+   "name": "Arcadia base Hare 2",
+   "gcat": "STM-arcadia-base-drives-2",
    "from_s": 1076457600,
    "to_s": null
   }

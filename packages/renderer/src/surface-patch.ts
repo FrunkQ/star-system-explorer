@@ -303,6 +303,7 @@ export function sunSeenFrom(eye: readonly [number, number, number], sun: readonl
 /** The kernel's cover codes for water and liquid hydrocarbon. */
 export const COVER_WATER = 1;
 export const COVER_HYDROCARBON = 3;
+export const COVER_MAGMA = 2;
 /** The kernel's cover code for ice (sse-surface atlas COVERS: none, water, magma, hydrocarbon, ice). */
 export const COVER_ICE = 4;
 
@@ -319,6 +320,8 @@ export function wetCover(cover: number, depth: number): boolean {
 
 /** A cover that is a sea's or a lake's liquid. */
 export const isSea = (cover: number): boolean => cover === COVER_WATER || cover === COVER_HYDROCARBON;
+/** Nothing stands on it: a liquid of any kind, molten rock too. */
+export const isLiquid = (cover: number): boolean => isSea(cover) || cover === COVER_MAGMA;
 
 const ANY_ROCK = -1;
 /**

@@ -77,6 +77,10 @@ test("a base by a sea has a dock that reaches deep enough, a track to it, and it
         for (const [x, y] of corners(b)) assert.ok((wet.at(x, y)?.depth_m ?? 0) > need, `${said}: ${b.id} afloat`);
         for (const o of w.boats) if (o !== b) assert.ok(Math.hypot(o.east_m - b.east_m, o.north_m - b.north_m) > (o.vehicle.size_m[1] + b.vehicle.size_m[1]) / 2, `${said}: ${b.id} and ${o.id}`);
       }
+      // Its stores stand on the bank at its foot, dry, and hard ground runs from them to it.
+      assert.ok(w.works && !wet.at(w.works.east_m, w.works.north_m - groundReach(w.works.recipe, palette)), said);
+      assert.ok(Math.hypot(w.works!.east_m - w.dock!.shore[0], w.works!.north_m - w.dock!.shore[1]) < 40 && w.ways.at(-1)!.kind === "road", said);
+      assert.ok(!shoreside(m, list(m), palette, wet, hull, { flat: () => false })!.works, "none on a slope");
       // What is parked after keeps off it, and no boat is parked on land.
       const f = m.pieces[0]!.recipe.fleet!;
       const on = parkFleet(m, list(m), palette, f.seed, { standing: shoresideStands(w) });
@@ -107,7 +111,7 @@ test("more people have every boat fewer had, where it lies, and a base with a do
     assert.ok(had.every((b) => now.includes(b)), `${people}`);
     had = now;
   }
-  assert.ok(had.length >= 5);
+  assert.ok(had.length >= 3 && had.length <= 4, `${had.length}`);
   const lying = first.boats.map((b) => ({ east_m: b.east_m, north_m: b.north_m, reach_m: b.vehicle.size_m[0] / 2 }));
   const more = shoreside(m, list(m, 200).slice(-1), palette, wet, hull, { had: dock, standing: lying })!;
   assert.ok(more.boats.every((b) => lying.every((l) => Math.hypot(b.east_m - l.east_m, b.north_m - l.north_m) > b.vehicle.size_m[1])));

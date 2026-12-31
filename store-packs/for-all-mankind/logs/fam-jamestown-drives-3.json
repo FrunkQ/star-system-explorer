@@ -1,11 +1,11 @@
 {
  "construct": "fam-jamestown-drives-3",
  "name": "Jamestown Ox",
- "about": "Ox truck of Jamestown, there from 1978 Jun  1. That it has one, and where it is parked, is ours.",
+ "about": "Ox truck of Jamestown, there from 1992 Jun  1. That it has one, and where it is parked, is ours.",
  "gcat": "FAM-jamestown-drives-3",
  "pieces": [
   {
-   "from_s": -681177600,
+   "from_s": -239328000,
    "state": {
     "kind": "landed",
     "body": "u:sol/sys:sun/body:earth/body:moon",

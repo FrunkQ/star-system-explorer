@@ -1,17 +1,17 @@
 {
  "construct": "fam-happy-valley-drives-8",
- "name": "Happy Valley Camel",
- "about": "Camel crew bus of Happy Valley, there from 1997 Jun  1. That it has one, and where it is parked, is ours.",
+ "name": "Happy Valley Ox 2",
+ "about": "Ox truck of Happy Valley, there from 2002 Jun  1. That it has one, and where it is parked, is ours.",
  "gcat": "FAM-happy-valley-drives-8",
  "pieces": [
   {
-   "from_s": -81561600,
+   "from_s": 76204800,
    "state": {
     "kind": "landed",
     "body": "u:sol/sys:sun/body:mars",
     "lat_deg": -10.0741902,
-    "lon_deg": -72.2993369,
-    "faces_deg": 87.2
+    "lon_deg": -72.2993403,
+    "faces_deg": 93.1
    },
    "mark": "estimated",
    "src": "estimate",

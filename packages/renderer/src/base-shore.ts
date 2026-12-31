@@ -8,7 +8,7 @@ import { type GroundSpot, type MatterReader, type PartsPalette, readRow, spotBes
 import type { FleetOne, Parked } from "./base-vehicles.ts";
 import { yardOf, groundReach, type SetDig, type SetPiece } from "./base-maker.ts";
 import { digReach } from "./base-digs.ts";
-import type { BasePlan } from "./base-plan.ts";
+import { buildOfPlan, type BasePlan } from "./base-plan.ts";
 import { routeWays } from "./base-ways.ts";
 import type { River } from "./ground-rivers.ts";
 import { draughtOf, floats, type Hull, type Liquid } from "./floating.ts";
@@ -163,7 +163,7 @@ export function findDock(at: LiquidAt, palette: PartsPalette, o: { from: readonl
       if (deep(o.from[0] + m * u[0], o.from[1] + m * u[1]) > 0) wet = m;
       else dry = m;
     }
-    // As deep as that at its very edge, it stands over the land beside it like a wall (Titan's seas have no level yet).
+    // As deep as that at its very edge, it is a cliff's foot: no way down to a dock.
     if (deep(o.from[0] + wet * u[0], o.from[1] + wet * u[1]) > BANK_MOST_M) continue;
     const shore: [number, number] = [o.from[0] + dry * u[0], o.from[1] + dry * u[1]];
     if (!o.clear(...shore)) continue;
@@ -248,15 +248,44 @@ export function moorBoats(dock: Dock, boats: readonly Boat[], wet: Wet, there: r
 export interface Shoreside {
   /** Absent where it has one already. */
   dock?: Dock;
+  /** The stores and the tank on the bank at the dock's foot, where there is level ground for them. */
+  works?: SetPiece;
   ways: BuiltWay[];
   boats: Parked[];
+}
+
+/** The yard at a dock's foot: how far back from the shore and along it it may stand, and half the hard ground from it to the dock, m. */
+const YARD = { back_m: 40, across_m: 42, half_m: 3 } as const;
+/** What stands on the bank by a dock, in its base's own walls and paint. Null where nothing level and clear is there. */
+function dockYard(dock: Dock, palette: PartsPalette, like: BuildRecipe | undefined, ok: (x: number, y: number) => boolean): SetPiece | null {
+  const parts = new Set(palette.parts.map((p) => p.id));
+  if (!parts.has("room-stores") || !parts.has("room-tank")) return null;
+  const root = like?.parts.find((p) => p.style || p.paint);
+  const own = { ...(root?.paint ? { paint: root.paint } : {}), ...(root?.style ? { style: root.style } : {}) };
+  const a = (dock.faces_deg * Math.PI) / 180;
+  const [out, side] = [[Math.sin(a), Math.cos(a)], [Math.cos(a), -Math.sin(a)]] as const;
+  const [store, tank] = [{ key: "stores", part: "room-stores", e: 1, n: 1.5, turn: 0, ...own }, { key: "tank", part: "room-tank", e: 3, n: 1, turn: 0, ...own }];
+  // Both, or on a tight bank the one there is room for.
+  for (const rooms of [[store, tank], [store], [{ ...tank, e: 1 }]]) {
+    const recipe = buildOfPlan({ name: "dock stores", cell_m: 3.6, rooms, rest: [{ key: "lamp", part: "floodlight", on: rooms[0]!.key, place: "hull", clock_deg: 0, along: 0.92 }], ways: [] }, palette);
+    const r = groundReach(recipe, palette);
+    const ring = Array.from({ length: 12 }, (_, i) => [r * Math.sin((i * Math.PI) / 6), r * Math.cos((i * Math.PI) / 6)] as const);
+    let best: { d: number; x: number; y: number } | null = null;
+    for (let back = r + 1; back <= YARD.back_m; back += 3) for (let across = -YARD.across_m; across <= YARD.across_m; across += 3) {
+      const [x, y] = [dock.shore[0] - back * out[0] + across * side[0], dock.shore[1] - back * out[1] + across * side[1]];
+      const d = Math.hypot(back, across);
+      if ((!best || d < best.d) && ok(x, y) && ring.every(([e, n]) => ok(x + e, y + n))) best = { d, x, y };
+    }
+    if (best) return { id: "works-shore", name: "dock stores", recipe, east_m: r1(best.x), north_m: r1(best.y) };
+  }
+  return null;
 }
 
 /**
  * A base's dock and boats, where a shore is near enough and its boats float on what is there. `list`: the vehicles it has
  * the people for (`chooseFleet`); only those kept `by` a dock are looked at. `had`: the dock it has. `hull`: a design's hull.
  */
-export function shoreside(set: { plan: BasePlan | null; pieces: readonly SetPiece[]; digs?: readonly SetDig[] }, list: readonly FleetOne[], palette: PartsPalette, wet: Wet, hull: (design: string) => Hull | null, more: { had?: Dock; standing?: readonly { east_m: number; north_m: number; reach_m: number }[] } = {}): Shoreside | null {
+export function shoreside(set: { plan: BasePlan | null; pieces: readonly SetPiece[]; digs?: readonly SetDig[] }, list: readonly FleetOne[], palette: PartsPalette, wet: Wet, hull: (design: string) => Hull | null, more: { had?: Dock; standing?: readonly { east_m: number; north_m: number; reach_m: number }[]; flat?: (east_m: number, north_m: number) => boolean } = {}): Shoreside | null {
   const boats = list.filter((v) => v.job.by === "dock").flatMap((one): Boat[] => {
     const h = hull(one.vehicle.id);
     return h && floats(h, wet.density) ? [{ one, hull: h }] : [];
@@ -283,12 +312,22 @@ export function shoreside(set: { plan: BasePlan | null; pieces: readonly SetPiec
     const moored = moorBoats(dock, boats, wet, more.standing);
     if (!moored.length) continue;
     const ways = yard ? routeWays([{ from: yard.hall, to: dock.shore, kind: "track" }], [...yard.blocked, ...discs.slice(rest.length)]) : [];
-    return { dock, ways, boats: moored };
+    // What comes and goes by the dock is kept at its foot: off the track, on level dry ground.
+    const near = (x: number, y: number) => ways.some((w) => w.points.slice(1).some((q, i) => toLine(x, y, w.points[i]!, q) < 2.5));
+    const works = dockYard(dock, palette, base?.recipe, (x, y) => clear(x, y) && !wet.at(x, y) && !near(x, y) && (more.flat?.(x, y) ?? true));
+    // Hard ground from its door to where the dock leaves the bank.
+    if (works && yard) ways.push({ kind: "road", points: [[works.east_m, works.north_m], [r1(dock.shore[0] - 6 * Math.sin((dock.faces_deg * Math.PI) / 180)), r1(dock.shore[1] - 6 * Math.cos((dock.faces_deg * Math.PI) / 180))], dock.shore], half_m: YARD.half_m });
+    return { dock, ...(works ? { works } : {}), ways, boats: moored };
   }
   return null;
 }
 
 /** The ground a dock and its boats take, as discs for whatever is parked after them to keep off. */
+const toLine = (x: number, y: number, a: readonly [number, number], b: readonly [number, number]) => {
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy);
+};
 export function shoresideStands(w: Shoreside): { east_m: number; north_m: number; reach_m: number }[] {
   const d = w.dock;
   return d ? [{ east_m: d.shore[0], north_m: d.shore[1], reach_m: 8 }, { east_m: d.east_m, north_m: d.north_m, reach_m: d.length_m / 2 }] : [];
@@ -299,7 +338,7 @@ const LOOK_M = 9000;
 const BACK_M = 150;
 /** The shore of a lake or a sea on the line from a dry spot to its middle, and as far back from it as a base stands: by
  * halves, so a sea as wide as a country is a dozen reads. Null where its middle is dry, the spot is not, or nothing can be read. */
-export async function shoreward(k: Pick<SetReader, "surfaceTilesAt">, system: string, body: string, radius_m: number, spot: GroundSpot, middle: GroundSpot): Promise<GroundSpot | null> {
+export async function shoreward(k: Pick<SetReader, "surfaceTilesAt">, system: string, body: string, radius_m: number, spot: GroundSpot, middle: GroundSpot, isDry: IsDry = anywhere): Promise<GroundSpot | null> {
   const turn = ((((middle.lon_deg - spot.lon_deg + 180) % 360) + 360) % 360) - 180;
   const at = (t: number): GroundSpot => ({ lat_deg: spot.lat_deg + (middle.lat_deg - spot.lat_deg) * t, lon_deg: spot.lon_deg + turn * t });
   const wet = async (t: number) => {
@@ -317,12 +356,26 @@ export async function shoreward(k: Pick<SetReader, "surfaceTilesAt">, system: st
     if (w) in_ = t;
     else dry = t;
   }
-  const back = dry - BACK_M / far;
-  return (await wet(back)) === false ? at(back) : null;
+  return dryBack(k, system, body, radius_m, isDry, (m) => (m < dry * far ? at(dry - m / far) : null));
+}
+
+/** Whether a landing would come down dry at a spot. It reads the ground a little more broadly than it is drawn, which on flat land moves a shore by hundreds of metres. */
+export type IsDry = (at: GroundSpot) => Promise<boolean>;
+const anywhere: IsDry = async () => true;
+
+/** Back from a shore to where a base's own ground is dry, as drawn and as landed on, by `back`: farther where the land is so flat that the liquid lies in pools behind it. */
+async function dryBack(k: Pick<SetReader, "surfaceTilesAt">, system: string, body: string, radius_m: number, dry: IsDry, back: (m: number) => GroundSpot | null): Promise<GroundSpot | null> {
+  for (let m = BACK_M; m <= LOOK_M; m *= 2) {
+    const s = back(m);
+    const p = s && (await patchRound(k, system, body, s, radius_m, BACK_M / 2, 7));
+    if (!p) return null;
+    if (!p.cover.some((c) => isSea(c)) && (await dry(s))) return s;
+  }
+  return null;
 }
 
 /** Dry ground by the shore nearest a spot, for a base that wants to be by a liquid; null where there is none near. */
-export async function besideLiquid(k: Pick<SetReader, "groundCharacter" | "surfaceTilesAt"> & MatterReader, system: string, body: string, radius_m: number, spot: GroundSpot): Promise<GroundSpot | null> {
+export async function besideLiquid(k: Pick<SetReader, "groundCharacter" | "surfaceTilesAt"> & MatterReader, system: string, body: string, radius_m: number, spot: GroundSpot, dry: IsDry = anywhere): Promise<GroundSpot | null> {
   const wet = await readWet(k, system, body, radius_m, spot, LOOK_M);
   if (!wet) return null;
   let best: { r: number; x: number; y: number } | null = null;
@@ -331,11 +384,12 @@ export async function besideLiquid(k: Pick<SetReader, "groundCharacter" | "surfa
     const u = [Math.sin((a * Math.PI) / 48), Math.cos((a * Math.PI) / 48)] as const;
     for (let r = 0; r < (best?.r ?? LOOK_M); r += step) if ((wet.at(r * u[0], r * u[1])?.depth_m ?? 0) > 1) {
       // Back from it the way it was come upon.
-      best = { r, x: (r - BACK_M) * u[0], y: (r - BACK_M) * u[1] };
+      best = { r, x: u[0], y: u[1] };
       break;
     }
   }
   // Nearer than that already, it backs off; in it, or with more of it behind, there is no shore here.
-  if (!best || best.r === 0 || wet.at(best.x, best.y)) return null;
-  return spotBeside(spot, radius_m, best.x, best.y);
+  if (!best || best.r === 0) return null;
+  const { r, x, y } = best;
+  return dryBack(k, system, body, radius_m, dry, (m) => (wet.at((r - m) * x, (r - m) * y) ? null : spotBeside(spot, radius_m, (r - m) * x, (r - m) * y)));
 }

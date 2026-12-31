@@ -514,30 +514,31 @@
       "base_design": {
         "about": "The base maker (renderer base-maker.ts, BM1): how many people a base is for, what they are and what it is for choose its rooms; the world's own air, light, radiation, wind and day decide how it is built. The numbers here feed the kernel's base_sums op; the rooms, purposes and looks are the maker's to arrange. Any pack may give its own: more kinds of people, more rooms, more purposes.",
         "fleet": {
-          "about": "The vehicles a base on the ground keeps (renderer base-vehicles.ts, GV5; Alex 31 Dec 2026: \"sprinkle a correct set of vehicles in reasonable places as a base grows\"). A job has one vehicle for every so many people once there are `from` of them, never more than `most`; `for` keeps it to some purposes and `more` asks for more of it in some. `by` says where they are parked. Which vehicle does which job is each pack's to say (`base_vehicles`), in the look the base is built in.",
+          "about": "The vehicles a base on the ground keeps (renderer base-vehicles.ts, GV5; Alex 31 Dec 2026: \"sprinkle a correct set of vehicles in reasonable places as a base grows\"). A job has one vehicle for every so many people once there are `from` of them, never more than `most`, and all of them together never more than one and one more for every `after_first` people, on land and afloat (Alex 31 Dec 2026: \"just have one or two for a small base\"); `for` keeps it to some purposes and `more` asks for more of it in some. `by` says where they are parked, and `at` the places their work is, likeliest first. Which vehicle does which job is each pack's to say (`base_vehicles`), in the look the base is built in.",
           "looks": [
             {"id": "plain", "styles": {"prefab": 1, "drum": 0.7, "dome": 1, "printed": 1, "inflatable": 1, "frontier": 0.6, "bunker": 0.35, "facet": 0.5, "salvage": 0.4, "monolith": 0.5}},
             {"id": "retro", "styles": {"streamline": 1, "facet": 0.5, "dome": 0.3}},
             {"id": "soviet", "styles": {"bunker": 0.65, "drum": 0.3, "frontier": 0.4, "salvage": 0.6}}
           ],
           "jobs": [
-            {"id": "crew", "name": "to get about in", "people_each": 12, "from": 1, "most": 4, "by": "door"},
-            {"id": "survey", "name": "for long trips out", "people_each": 14, "from": 4, "most": 3, "by": "door", "for": ["science", "outpost", "terraforming", "surveillance"], "more": {"science": 2}},
-            {"id": "guard", "name": "to guard it", "people_each": 12, "from": 1, "most": 4, "by": "gate", "for": ["garrison", "surveillance", "hideout"]},
-            {"id": "haul", "name": "to carry loads", "people_each": 30, "from": 8, "most": 4, "by": "gate", "more": {"mining": 1.5, "foundry": 1.5, "port": 2}},
-            {"id": "bus", "name": "to carry its people", "people_each": 60, "from": 25, "most": 3, "by": "pad", "more": {"port": 2, "settlement": 1.5}},
-            {"id": "fuel", "name": "to fuel ships", "people_each": 40, "from": 10, "most": 4, "by": "fuel", "only_there": true, "more": {"gas": 2, "refinery": 2, "fuelling": 3, "port": 2}},
+            {"id": "crew", "name": "to get about in", "people_each": 12, "from": 1, "most": 4, "by": "door", "at": ["garage", "door"]},
+            {"id": "survey", "name": "for long trips out", "people_each": 14, "from": 4, "most": 3, "by": "door", "at": ["out", "pad", "door"], "for": ["science", "outpost", "terraforming", "surveillance"], "more": {"science": 2}},
+            {"id": "guard", "name": "to guard it", "people_each": 12, "from": 1, "most": 4, "by": "gate", "at": ["out", "gate"], "for": ["garrison", "surveillance", "hideout"]},
+            {"id": "haul", "name": "to carry loads", "people_each": 30, "from": 8, "most": 4, "by": "gate", "at": ["works", "pad", "fuel", "gate"], "more": {"mining": 1.5, "foundry": 1.5, "port": 2}},
+            {"id": "bus", "name": "to carry its people", "people_each": 60, "from": 25, "most": 3, "by": "pad", "at": ["pad", "door"], "more": {"port": 2, "settlement": 1.5}},
             {"id": "dig", "name": "to haul rock", "people_each": 15, "from": 3, "most": 5, "by": "pit", "only_there": true},
+            {"id": "fuel", "name": "to fuel ships", "people_each": 40, "from": 10, "most": 4, "by": "fuel", "only_there": true, "more": {"gas": 2, "refinery": 2, "fuelling": 3, "port": 2}},
             {"id": "soil", "name": "to work the ground", "people_each": 40, "from": 6, "most": 2, "by": "out", "for": ["mining", "outpost", "foundry", "fuelling"]},
-            {"id": "build", "name": "to build with", "people_each": 100, "from": 40, "most": 2, "by": "works", "for": ["settlement", "port", "foundry", "mining", "terraforming", "refinery"]},
-            {"id": "fly", "name": "to fly where no road goes", "people_each": 60, "from": 20, "most": 2, "by": "pad", "more": {"port": 2, "science": 1.5}},
-            {"id": "hop", "name": "for one person to hop about in", "people_each": 25, "from": 6, "most": 3, "by": "door", "for": ["science", "outpost", "mining", "garrison", "surveillance", "terraforming"]},
+            {"id": "build", "name": "to build with", "people_each": 100, "from": 40, "most": 2, "by": "works", "at": ["works", "out"], "for": ["settlement", "port", "foundry", "mining", "terraforming", "refinery"]},
+            {"id": "fly", "name": "to fly where no road goes", "people_each": 60, "from": 20, "most": 2, "by": "pad", "at": ["pad", "out"], "more": {"port": 2, "science": 1.5}},
+            {"id": "hop", "name": "for one person to hop about in", "people_each": 25, "from": 6, "most": 3, "by": "door", "at": ["door", "pad"], "for": ["science", "outpost", "mining", "garrison", "surveillance", "terraforming"]},
             {"id": "boat", "name": "to go out on the sea, the lake or the river", "people_each": 15, "from": 3, "most": 3, "by": "dock", "only_there": true, "more": {"science": 1.5, "terraforming": 1.5}},
             {"id": "workboat", "name": "to work afloat", "people_each": 45, "from": 15, "most": 2, "by": "dock", "only_there": true, "more": {"port": 2, "refinery": 2, "fuelling": 1.5, "terraforming": 1.5}},
             {"id": "ferry", "name": "to carry people and loads across", "people_each": 90, "from": 40, "most": 2, "by": "dock", "only_there": true, "for": ["settlement", "port", "refinery", "foundry"], "more": {"port": 2}}
           ],
+          "after_first": {"land": 40, "afloat": 80},
           "src": "authored",
-          "why": "how many of each is for the picture: a few dozen people keep about one vehicle for every six or eight of them, as Antarctic stations do (from memory, unverified)"
+          "why": "how many of each is for the picture: a small base keeps one or two (Alex, 31 Dec 2026), a town of two hundred six"
         },
         "people": [
           {

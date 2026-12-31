@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 OUT = ROOT / "store-packs" / "for-all-mankind"
 CRAFT = "fan.for-all-mankind-parts"
-VERSION = "0.1.6"
+VERSION = "0.1.5"
 SHOW, OURS, REAL = "authored", "estimated", "recorded"
 SRC = {SHOW: "for-all-mankind", OURS: "estimate", REAL: "gcat"}
 
@@ -582,7 +582,7 @@ def build():
     calendar = json.loads((ROOT / "store-packs/sol-today/pack.json").read_text(encoding="utf-8"))["provides"]["other"]["calendar"]
     pack = {
         "format": "sse.pack/2", "id": "fan.for-all-mankind", "version": VERSION, "kind": ["universe"],
-        "requires": [{"id": r, "range": {"sse.spaceflight-parts": "^0.1.3", CRAFT: "^0.1.10"}.get(r, "^0.1")} for r in ("sse.base-sol", "sse.spaceflight-parts", "sse.starship-parts", CRAFT)], "suggests": [{"id": "sse.space-centres", "range": "^0.1"}], "kernel_range": "^0.1", "licence": "CC-BY-4.0",
+        "requires": [{"id": r, "range": "^0.1.3" if r == "sse.spaceflight-parts" else "^0.1"} for r in ("sse.base-sol", "sse.spaceflight-parts", "sse.starship-parts", CRAFT)], "suggests": [{"id": "sse.space-centres", "range": "^0.1"}], "kernel_range": "^0.1", "licence": "CC-BY-4.0",
         "provides": {"other": {
             "about": {"label": "For All Mankind", "title": "For All Mankind", "fictional": True,
                       "text": "An unofficial fan pack: the space race that never stopped, on the real Solar System. Set the clock anywhere from 1969 to 2012 and find the ships, stations and bases of the show where they were on that day, as they stood on that day. "

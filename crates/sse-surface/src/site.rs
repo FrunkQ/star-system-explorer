@@ -145,9 +145,8 @@ pub fn site_over(
         a.lake_over(here, own)
     }
     .filter(|level| h0 < *level);
-    // A lake that is a landform (Titan's seas) has no level of its own yet: it
-    // is drawn at the datum, or on its bed where that stands higher.
-    let basin = a.basin_liquid(here).map(|name| (name, h0.max(0.0)));
+    // A lake that is a landform (Titan's seas) stands at its own level.
+    let basin = a.basin_liquid(here, own).filter(|(_, level)| h0 < *level);
     // A sea frozen over has no liquid to name, and is still what a craft comes down on.
     let surface_m = if let Some((_, level)) = basin {
         level

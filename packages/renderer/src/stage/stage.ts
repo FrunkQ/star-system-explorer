@@ -28,6 +28,7 @@ import { LIBRARY } from "../passes.ts";
 import { paintScene } from "./paint2d.ts";
 import { pickItem, projectPoint, type StageCamera } from "./project.ts";
 import { drawStill, type Still, type StillOptions } from "./stills.ts";
+import type { SharedSeat } from "./shared.ts";
 
 export type { StageCamera } from "./project.ts";
 
@@ -179,6 +180,8 @@ export interface StageOptions {
   camera?: StageCameraSpec;
   /** True while the view still waits on reads it asked for to draw its proper picture (port `settled("proper")`). */
   busy?(): boolean;
+  /** Draw into one picture shared with other views (shared.ts) in place of a canvas and a renderer of its own. */
+  shared?: SharedSeat | null;
 }
 
 export interface Stage {
@@ -227,6 +230,7 @@ function shotCamera(c: StageCamera): StageCamera {
 }
 
 export function createStage(o: StageOptions): Stage {
+  if (o.shared) return o.shared.picture.join(o, () => o.shared!.share());
   let disposed = false;
   let held = false;
   let gpu: Gpu | null = null;
