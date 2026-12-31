@@ -20,7 +20,8 @@
 // (gpu-ground.ts), so the triangles cost no memory of their own.
 import type { Hole } from "./ground-solids.ts";
 import { cubeDirection as direction, type LiquidOptics, type LivingLook, type SurfaceTile } from "../../ui-contract/src/index.ts";
-import { PLANT_REACH } from "./ground-plants.ts";
+import { grove, GROVE_M, PLANT_REACH } from "./ground-plants.ts";
+import { keptOpen } from "./living-look.ts";
 import { offStrip, type WornStrip } from "./ground-tracks.ts";
 import { nearestRuts, rutGroups, type RutGroup, type RutRun } from "./ground-tracks.ts";
 import { bareAt, groundColours, isSea, openGround, plantsAt, siteFrame, wetCover, type GroundPoint } from "./surface-patch.ts";
@@ -227,13 +228,20 @@ export interface ClipmapSetup {
   /** Ground cleared for what stands on it (ground-built.ts `footprint`): discs in site metres where nothing grows and no rock lies. */
   clear?: readonly { x: number; y: number; r: number }[];
   /** Ground kept clear of trees and bushes round what is built and where a craft stands (ground-built.ts `clearing`): grass
-   * and stones may lie there, but nothing at all grows within `low`. */
-  woods?: readonly { x: number; y: number; r: number; low?: number }[];
+   * and stones may lie there, but nothing at all grows within `low`. `kept`: people keep it open, so it is a meadow, and
+   * the wood round it thins toward it (`keptAt`). */
+  woods?: readonly { x: number; y: number; r: number; low?: number; kept?: boolean }[];
   /** Ground worn bare between and round what is built (ground-tracks.ts): nothing grows there, and rain makes mud of it. */
   worn?: readonly WornStrip[];
   /** What this world's plants look like (VG4), when its tiles carry a living cover: drawn round the eye (ground-plants.ts). */
   living?: LivingLook;
 }
+
+/** The wood round ground people keep open thins over this much of the clearing's own reach, half to one and a half times it (fudge register, LP2-cleared). */
+const KEPT_EDGE = 0.8;
+/** Mown and driven over, a kept meadow is thinner by up to this share here and there, in patches of this many level-0 nodes (fudge register, LP2-cleared). */
+const KEPT_WORN = 0.1;
+const KEPT_PATCH = 2.5;
 
 /** The site's face has nodes closer together toward its corners than its nominal spacing, by up to this. */
 const WORK_BOX_SLACK = 1.5;
@@ -733,10 +741,18 @@ export class GroundClipmap {
       const lv = t.living;
       if (this.plants && lv) {
         const tall = lv.canopy_dm[a]! / 10;
-        this.plants.set([lv.closure[a]!, lv.ground[a]!, lv.moist[a]!, Math.min(255, Math.round(tall * 2))], q * 4);
+        let [closure, low] = [lv.closure[a]!, lv.ground[a]!];
+        const open = cover === 0 && s.living ? this.keptAt(i, j) : 0;
+        if (open > 0) {
+          const k = keptOpen(s.living!, closure / 255, low / 255, lv.moist[a]! / 255, open);
+          const thin = 1 - KEPT_WORN * open * grove(s.seed + 1, i / KEPT_PATCH, j / KEPT_PATCH);
+          [closure, low] = [Math.round(k.closure * 255), Math.round(k.low * thin * 255)];
+          plants = [k.rgba[0], k.rgba[1], k.rgba[2], Math.round(k.rgba[3] * thin)];
+        }
+        this.plants.set([closure, low, lv.moist[a]!, Math.min(255, Math.round(tall * 2))], q * 4);
         // No carpet of far crowns over what is built. The plants themselves are asked one by one (ground-plants.ts): a
         // node here is tens of metres across, and clearing the whole of it for a track left a bare field either side.
-        if (!this.unwooded(...this.localOfNode(i, j), s.spacing_m / 2) && !((s.clear?.length || s.worn?.length || this.works.length || s.drowned) && this.cleared(...this.localOfNode(i, j), s.spacing_m / 2))) canopy = (tall * lv.closure[a]!) / 255;
+        if (!this.unwooded(...this.localOfNode(i, j), s.spacing_m / 2) && !((s.clear?.length || s.worn?.length || this.works.length || s.drowned) && this.cleared(...this.localOfNode(i, j), s.spacing_m / 2))) canopy = (tall * closure) / 255;
       }
       const gt = this.charByKey.get(`${this.face}/${s.level}/${Math.floor(i / S)}/${Math.floor(j / S)}`);
       const g = gt;
@@ -1062,6 +1078,27 @@ export class GroundClipmap {
   /** Is this spot kept clear of trees and bushes, or (`low`) of everything that grows? `more`: how far a plant here reaches. */
   unwooded(x: number, y: number, more = 0, low = false): boolean {
     return !!this.s.woods?.some((c) => Math.hypot(x - c.x, y - c.y) < (low ? (c.low ?? -Infinity) : c.r) + more);
+  }
+
+  /**
+   * How far people have opened the wood at a level-0 node, 0..1: wholly inside the ground they keep, then less and less
+   * over KEPT_EDGE of its size past that, here sooner and there later. A clearing cut to a circle showed from above as one
+   * (Starbase, 31 Dec 2026).
+   */
+  private keptAt(i: number, j: number): number {
+    const kept = this.s.woods?.filter((c) => c.kept);
+    if (!kept?.length) return 0;
+    const [x, y] = this.localOfNode(i, j);
+    let open = 0;
+    for (const c of kept) {
+      const past = Math.hypot(x - c.x, y - c.y) - c.r;
+      const edge = KEPT_EDGE * c.r;
+      if (past >= 1.5 * edge) continue;
+      const m = this.s.spacing_m / (3 * GROVE_M);
+      const t = Math.max(0, Math.min(1, past / (edge * (0.5 + grove(this.s.seed, i * m, j * m)))));
+      open = Math.max(open, 1 - t * t * (3 - 2 * t));
+    }
+    return open;
   }
 
   /** Is this spot (and `more` metres round it) on ground cleared for something built? Worn ground asks only for `foot`. */

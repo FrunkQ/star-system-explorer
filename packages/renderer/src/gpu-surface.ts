@@ -36,7 +36,7 @@ import { createFarLand, type FarLandTable } from "./gpu-far-land.ts";
 import { NO_SLOPE } from "./ground-relief.ts";
 import { skyLean } from "./ground-sky.ts";
 import type { StandingMesh } from "./gpu-standing.ts";
-import { eyeLevel } from "./surface-patch.ts";
+import { eyeLevel, RUNS_ON, type Swell } from "./surface-patch.ts";
 import { createTube, TUBE_LINES, type Tube, type TubeFrame } from "./gpu-tube.ts";
 import { createWindow, type WindowFrame } from "./gpu-window.ts";
 import { createAirTables, tableUv, type AirTable } from "./air-tables.ts";
@@ -44,7 +44,7 @@ import { castShadows, createSunShadow } from "./gpu-shadow.ts";
 import { GROUND_MARCH, type GroundClipmap } from "./ground-clipmap.ts";
 import type { Library } from "./materials/library.ts";
 import { createLaunch, type LaunchFrame, type LaunchOnGround } from "./gpu-launch.ts";
-import { frothToDraw, MAX_TRAINS, trainsToDraw, type SeaOptics, type TrainDraw } from "./sea.ts";
+import { frothToDraw, MAX_TRAINS, SHOAL, trainsToDraw, type SeaOptics, type TrainDraw } from "./sea.ts";
 import { Discard, Fn, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fract, fwidth, length, max, min, mix, normalize, normalWorld, modelWorldMatrix, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, uniform, vec2, vec3, vec4, acos, atan, clamp, sign, texture, uv, varying, cubeTexture, cameraProjectionMatrix, positionView } from "three/tsl";
 import { createLampNodes } from "./gpu-lights.ts";
 import { airHere, NO_AIR, type StageLight } from "./lights.ts";
@@ -104,6 +104,10 @@ export interface SurfaceMesh {
   grid?: number;
   /** The looks this mesh is drawn in (absent: all). The baked ground replaces the near ground in True (GU2). */
   looks?: SurfaceFrame["look"][];
+  /** Water cut fine enough to rise and fall in waves (`swellSea`): where, and how fine. */
+  swell?: Swell;
+  /** How many of its indices True draws, the rest being drawn there by a finer piece. Absent: all. */
+  true_count?: number;
 }
 
 export interface SurfaceFrame {
@@ -425,6 +429,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const uTime = uniform(0);
   const uTide = uniform(0);
   const uFlowTime = uniform(0);
+  // The water that stands in waves (`swellSea`): its middle, its reach and its least cell.
+  const uSwell = uniform(new Vector4(0, 0, 0, 1));
   // The liquid's own optics when the kernel sends them (W-sea2): deep-water reflectance, absorption per metre, and
   // refractive index. uHasBody is 0 until the colour numbers come; then the water's body is the kernel's.
   const uDeep = uniform(new Vector3(0, 0, 0));
@@ -784,6 +790,10 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     // The coarse sheet gives way to the baked ground inside its square, but for a strip at the rim that hides the join.
     // (Its cells chord across valleys, so where both were drawn it stood through the baked ground in hard-edged pieces.)
     Discard(onSheet.and(outOnBaked(here).lessThan(uBaked.z.mul(SHEET_GIVES_WAY))));
+    // The near water runs on under the shore, for the baked ground to cut its edge. Past that ground's square nothing covers
+    // it, and it lay over the coarse sheet's land in a hard grey band round every lake, a cell wide (Starbase from 2 km up,
+    // RTX 4070, 31 Dec 2026). There it ends half way to the first dry sample.
+    Discard(wet.greaterThan((1 + RUNS_ON) / 2).and(uBaked.z.greaterThan(0)).and(outOnBaked(here).greaterThan(uBaked.z)));
     // The ground finer than the sheet's cells: the same picture the baked ground draws (gpu-relief.ts), with its mean
     // roughness and its mean shares of bare rock and mantle.
     const nMesh = normalize(normalWorld);
@@ -1033,17 +1043,36 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const day = clamp(uSun.z.mul(4).add(0.4), float(0.12), float(1));
     return vec4(attribute("albedo", "vec3").mul(2).mul(flatShade()).mul(day), 1);
   })();
+  // How far the waves lift the cut water at a corner of it: the very trains the surface's slopes are drawn from, as
+  // `swellAt` and `swellShare` have it for whatever floats there.
+  const swellRise = Fn(() => {
+    const p = positionLocal.xy;
+    const far = max(abs(p.x.sub(uSwell.x)), abs(p.y.sub(uSwell.y)));
+    const cell = max(uSwell.w, far.div(32));
+    const inside = float(1).sub(smoothstep(float(0.7), float(0.97), far.div(max(uSwell.z, float(1)))));
+    let rise: Node<"float"> = float(0);
+    let most: Node<"float"> = float(0);
+    for (let i = 0; i < MAX_TRAINS; i++) {
+      const t = uTrain[i]!;
+      const at = t.x.mul(p.x.mul(cos(t.w)).add(p.y.mul(cos(t.w.sub(Math.PI / 2))))).sub(t.z.mul(uTime)).add(uTrainPh[i]!);
+      const share = smoothstep(float(4), float(8), float(2 * Math.PI).div(max(t.x, float(1e-6))).div(cell));
+      rise = rise.add(t.y.mul(share).mul(cos(at.sub(Math.PI / 2))));
+      most = most.add(t.y);
+    }
+    return rise.mul(inside).mul(min(float(1), attribute("depth", "float").mul(SHOAL).div(max(most, float(1e-3))))).mul(attribute("wet", "float"));
+  });
   // One set of materials per layer: a finer ring is pulled toward the eye where it overlaps a coarser one.
-  const layers = new Map<number, { true: MeshBasicNodeMaterial; plain: MeshBasicNodeMaterial; chart: MeshBasicNodeMaterial; wire: MeshBasicNodeMaterial; line: LineBasicNodeMaterial; lineAdd: LineBasicNodeMaterial; fill: MeshBasicNodeMaterial; fillLit: MeshBasicNodeMaterial }>();
+  const layers = new Map<number, { true: MeshBasicNodeMaterial; waves: MeshBasicNodeMaterial; plain: MeshBasicNodeMaterial; chart: MeshBasicNodeMaterial; wire: MeshBasicNodeMaterial; line: LineBasicNodeMaterial; lineAdd: LineBasicNodeMaterial; fill: MeshBasicNodeMaterial; fillLit: MeshBasicNodeMaterial }>();
   const matsFor = (layer: number) => {
     let e = layers.get(layer);
     if (!e) {
-      const make = (node: typeof wireNode, wireframe = false, dip = false) => {
+      const make = (node: typeof wireNode, wireframe = false, dip = false, waves = false) => {
         const m = new MeshBasicNodeMaterial({ wireframe });
         m.colorNode = node;
         if (layer > 0) ((m.polygonOffset = true), (m.polygonOffsetFactor = -2 * layer), (m.polygonOffsetUnits = -4 * layer));
         // The tide raises and lowers the sea surface (wet vertices) about mean sea level.
-        const up = attribute("wet", "float").mul(uTide);
+        const tide = attribute("wet", "float").mul(uTide);
+        const up = waves ? tide.add(swellRise()) : tide;
         m.positionNode = positionLocal.add(vec3(0, 0, dip ? up.sub(sheetDip) : up));
         m.depthNode = faceDepth();
         return m;
@@ -1061,7 +1090,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       const fillLit = make(givesWay(vec4(litGround(true), 1), SHEET_GIVES_WAY), false, true);
       // Faces a hair behind their own lines, on top of the layer's own pull toward the eye.
       for (const m of [fill, fillLit]) ((m.polygonOffset = true), (m.polygonOffsetFactor = (m.polygonOffsetFactor || 0) + 1), (m.polygonOffsetUnits = (m.polygonOffsetUnits || 0) + 2));
-      e = { true: make(trueNode, false, true), plain: make(plainNode), chart: make(chartNode), wire: make(wireNode, true), line: line(false), lineAdd: line(true), fill, fillLit };
+      e = { true: make(trueNode, false, true), waves: make(trueNode, false, true, true), plain: make(plainNode), chart: make(chartNode), wire: make(wireNode, true), line: line(false), lineAdd: line(true), fill, fillLit };
       layers.set(layer, e);
     }
     return e;
@@ -1289,7 +1318,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       g.setIndex(new BufferAttribute(s.indices, 1));
       g.computeVertexNormals();
       g.computeBoundingSphere();
-      const m = new Mesh(g, matsFor(s.layer).true);
+      if (s.swell) uSwell.value.set(s.swell.x, s.swell.y, s.swell.reach_m, s.swell.cell_m);
+      const m = new Mesh(g, s.swell ? matsFor(s.layer).waves : matsFor(s.layer).true);
       m.frustumCulled = false;
       m.renderOrder = s.layer;
       m.userData.sheet = s.sheet ?? 0;
@@ -1716,7 +1746,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         m.position.set(-asked.eye[0], -asked.eye[1], -asked.eye[2]);
         const ms = matsFor(s.layer);
         const wl = f.look === "wireframe" ? (f.wire ?? "lines") : null;
-        m.material = isTrue ? ms.true : wl === "flat" ? ms.fill : wl === "flat-lit" ? ms.fillLit : wl ? ms.wire : ms.chart;
+        if (s.true_count !== undefined) m.geometry.setDrawRange(0, isTrue ? s.true_count : Infinity);
+        m.material = isTrue ? (s.swell ? ms.waves : ms.true) : wl === "flat" ? ms.fill : wl === "flat-lit" ? ms.fillLit : wl ? ms.wire : ms.chart;
         const shown = !s.looks || s.looks.includes(f.look);
         m.visible = shown && (wl === null || wl === "flat" || wl === "flat-lit");
         const lined = wl !== null && shown;

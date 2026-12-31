@@ -1,6 +1,6 @@
 // MG1: the system's megastructures in the 3D picture: which are in this frame, and at what scale. Their shapes are the
 // kernel's (`built_forms`), drawn by renderer forms.ts.
-import { byItsStar, dockPlace, dressOf, drawnGlow, formAnchor, formLight, formMiddle, hasHull, hotGlow, logHeight, nightsOf, onLogScale, formRingAt, shellRadius, standsAt, type FormDraw, type FormMiddle, type GpuForm, type GroundPicture, type HullTables, type Vec3, type WireShape, formMeshes } from "../../../renderer/src/index.ts";
+import { byItsStar, dockPlace, dressOf, daylightFlux, drawnGlow, formAnchor, formLight, formMiddle, hasHull, hotGlow, logHeight, nightsOf, onLogScale, formRingAt, shellRadius, standsAt, type FormDraw, type FormMiddle, type GpuForm,  type GroundPicture, type HullTables, type Vec3, type WireShape, formMeshes } from "../../../renderer/src/index.ts";
 import type { FormHere as Kept } from "../../../ui-contract/src/index.ts";
 
 /** One that stands, and the plan of its ground once it is read (MG16). */
@@ -81,6 +81,7 @@ export function formDrawn(f: FormHere, p: FormPlace): GpuForm | null {
   const across = Math.max(0, ...f.parts.map((x) => standsAt(x)));
   const per_m = host.is_star && across > 0 ? p.dist(across) / across : p.real ? p.dist(host.radius_m) / host.radius_m : host.radius / host.radius_m;
   const parts = host.is_star ? byItsStar(f.parts, host.radius / host.radius_m / per_m) : p.real || (p.centre && !p.first) ? f.parts : onLogScale(f.parts, host.radius_m, p.first && { r_m: p.first.r_m, drawn_m: p.first.drawn / per_m });
+  const own = ownLight(f, host);
   return {
     id: f.address,
     parts,
@@ -94,21 +95,30 @@ export function formDrawn(f: FormHere, p: FormPlace): GpuForm | null {
     pixel: p.pixel,
     colour: p.colour,
     selected: p.selected,
-    glow: glowOf(f, host),
+    glow: own.glow,
     at_star: host.is_star,
     host_radius_m: host.radius_m,
     ...(p.tables ? { hull: dressOf(f.address, f.kept.dress, p.tables) } : {}),
-    ...(f.ground ? { floor: f.ground, lamps: Math.min(1, (f.settings["lamps_w_m2"] ?? 0) / 340) } : {}),
+    ...(f.ground ? { floor: f.ground, lamps: own.lamps } : {}),
     nights: host.is_star ? nightsOf(f.parts, p.t_s, host.radius_m) : null,
   };
 }
 
-/** How its outside glows, where it is hot enough to see. */
-function glowOf(f: FormHere, host: FormHost): [number, number, number] | null {
+/** How its outside glows, where it is hot enough to see, and how bright its lamps leave ground on it. No star lights that
+ * ground, so the eye is set to the brighter of the two; elsewhere the glow is seen beside the star's light. */
+export function ownLight(f: Pick<FormHere, "parts" | "figures" | "settings" | "ground">, host: Pick<FormHost, "is_star" | "star_k" | "radius_m">): { glow: Vec3 | null; lamps: number } {
+  const lit = f.settings["lamps_w_m2"] ?? 0;
   const [t, r] = [f.figures["runs_at_k"], shellRadius(f.parts)];
-  if (r === null || !host.is_star) return null;
-  return drawnGlow(hotGlow(t, host.star_k ? { t_k: host.star_k, r_m: host.radius_m, d_m: r } : null))?.rgb ?? null;
+  if (r === null || !host.is_star) return { glow: null, lamps: Math.min(1, lit / EARTH_W_M2) };
+  const star = host.star_k ? { t_k: host.star_k, r_m: host.radius_m, d_m: r } : null;
+  const glow = hotGlow(t, star)?.rgb ?? null;
+  if (f.ground?.lie !== "ball" || !glow) return { glow: drawnGlow(hotGlow(t, star))?.rgb ?? null, lamps: Math.min(1, lit / EARTH_W_M2) };
+  const lamps = star ? Math.min(1, lit / daylightFlux(star)) : 0;
+  const most = Math.max(...glow, lamps);
+  return { glow: glow.map((x) => x / most) as Vec3, lamps: lamps / most };
 }
+/** Sunlight on level ground on Earth, over a day and a night: what lamps are measured by. */
+const EARTH_W_M2 = 340;
 
 /** For Wireframe: its faces and its own lines. */
 export function formShapes(f: GpuForm): WireShape[] {

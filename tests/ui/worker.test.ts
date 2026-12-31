@@ -63,12 +63,16 @@ test("a kernel the site does not hold comes from the bucket; without one the sit
   assert.equal(await a.text(), "\0asm");
   assert.equal(a.headers.get("content-type"), "application/wasm", "so it compiles as it arrives");
   assert.match(a.headers.get("cache-control")!, /immutable/);
-  assert.equal(await (await get(`/kernel/wasm/${name}`, { ...site, KERNELS })).text(), "\0asm");
-  assert.deepEqual(asked, [name], "the second ask is answered at the edge");
+  await new Promise((r) => setTimeout(r));
+  assert.deepEqual(asked, [name, name], "read once for the page and once for the edge");
+  const again = await get(`/kernel/wasm/${name}`, { ...site, KERNELS });
+  assert.equal(await again.text(), "\0asm");
+  assert.equal(again.headers.get("content-type"), "application/wasm");
+  assert.equal(asked.length, 2, "the second ask is answered at the edge");
   assert.equal((await get(`/kernel/wasm/${"cd".repeat(32)}.wasm`, { ...site, KERNELS })).status, 404, "a kernel nobody kept");
   for (const p of ["/kernel/wasm/x.wasm", `/kernel/wasm/../${name}`, `/kernel/wasm/${name}.map`, "/kernel/wasm/"]) await get(p, { ...site, KERNELS });
   await get(`/kernel/wasm/${name}`, { ...site, KERNELS }, { method: "DELETE" });
-  assert.equal(asked.length, 2, "only a GET for a hash reaches the bucket");
+  assert.equal(asked.length, 3, "only a GET for a hash reaches the bucket");
 });
 
 test("a page left open across a deploy still gets its own build's code, from the bucket", async () => {
