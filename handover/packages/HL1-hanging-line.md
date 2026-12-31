@@ -28,6 +28,25 @@ worked out, and the picture, the readings and the hull's sounds all follow from 
 Held at 0.0078 bar with the sampler at 0.03 bar, 4.7 km below her; 399 m/s at a lean of 30 degrees; 200 kN on the chain, 0.16%
 of what parts it; 1.37 g felt, jolts up to 0.17 g; the hull at 46% of its limit, give or take 2.3%; gusts of 11 m/s.
 
+## Second round, 31 Dec (after Alex saw the clip)
+
+Alex: "shake is about right"; "Mayeb have teh chain move more? Would it as it gets dragged around. The bucketr at the end does
+some strange turns. You would get a bit of chaotic behavious in a 10km line"; "maybe have a high speed travel down teh line -
+through cloud layers".
+
+- It does move, and more the farther down: about 15 m a quarter of the way, 30 m half way, 75 m near the end, 175 m at the
+  end, whose speed is about 85 m/s (root mean squares, gusts of 10.5 m/s). At 80, 160 and 320 lengths the end moves 150, 176
+  and 179 m. The air's push is a drag on how fast the line crosses it, so a wave is carried down at the wind's speed; where
+  that is faster than the line's own waves they grow. The views had hidden it: one rides beside her, one with the end.
+- The sampler's turns were partly the drawing: it took the direction of the line's last length, told twice a second and eased
+  to a stop at each. It is now a ball made fast at its rim, turned by the line's pull (`end_way`), and shapes are told four
+  times a second with the speed kept through each. While the line is slack it tumbles freely; that is the sum's.
+- A length of line feels the mean of the gusts along it, so swirls shorter than a length cancel.
+- "Ride down the line" (`rideDown`, `rideEye`): from beside her to beside the end in 16 s along the line as it lies at each
+  moment, its air painted a quarter as fine. Under reduced motion it goes straight to the end.
+- A chart of the whole line from the side to one scale, with the layers it hangs through, live.
+- Left out: her own small throws are not passed down the line, and the wind is the same at every height.
+
 ## Traps
 
 - Follow the line as too few lengths and its free end grows a swing of its own in still air: at 40 and 80 it does, at 160 and

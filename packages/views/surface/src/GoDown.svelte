@@ -9,10 +9,10 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { builtModel, createStage, drawGlares, drawHung, nameInk, type NameInk, type SeenLamp, LOOK_DOWN, standOff, readFromHere, skyTable, drawInside, type Stage, type StageFrame, levelAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type OrbitCam, type SkyTable, type BuildRecipe, type BuiltModel } from "../../../renderer/src/index.ts";
+  import { builtModel, createStage, drawGlares, drawHung, nameInk, type NameInk, type SeenLamp, LOOK_DOWN, standOff, readFromHere, skyTable, drawInside, type Stage, type StageFrame, levelAt, pressureAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type OrbitCam, type SkyTable, type BuildRecipe, type BuiltModel } from "../../../renderer/src/index.ts";
   import { pictureNow, readPartsFile, say, sayNumber, shipChoices, type PartsPalette, type LineHangs, type ViewSession, stackPalette } from "../../../ui-contract/src/index.ts";
   import { afloatIn, type Afloat } from "./built-here.ts";
-  import { heldEye, paintHeld, type HeldAir, type HeldSeat, type HeldThing } from "./held-view.ts";
+  import { heldEye, paintHeld, rideEye, RIDE_S, type HeldAir, type HeldSeat, type HeldThing } from "./held-view.ts";
   import { AIR_FOV, heldPose, poseLook, readHeld, sunHeight } from "./held-read.ts";
   import HeldPanel from "./HeldPanel.svelte";
   import { hearHere } from "../../../sound/src/here.ts";
@@ -190,7 +190,22 @@
     }, hangs ? 250 : 0);
     return () => clearTimeout(wait);
   });
+  // A ride down the line, from beside her to beside its end (HL1): the clock second it began, and how far it has come.
+  let rode = $state<number | null>(null);
+  let along = $state<number | null>(null);
+  function ride() {
+    if (!held || !things) return;
+    if (reduced) return sit("end");
+    sit("beside");
+    [flying, target, station] = [false, null, held.p_bar];
+    rode = clockS();
+    along = 0;
+  }
+  /** The line as it lies now, told a few times a second to the chart of it. */
+  let lies = $state.raw<[number, number, number][] | null>(null);
+  let toldAt = 0;
   function sit(to: HeldSeat) {
+    [rode, along] = [null, null];
     seat = to;
     if (!held) return;
     if (things) ({ yaw, pitch } = heldEye(things, to));
@@ -210,7 +225,7 @@
   // Told to the page, so a card taken here keeps it.
   $effect(() => {
     const [x, t] = [held, things];
-    const at = x && t && !flying ? { pose: heldPose(x.id, t, seat, yaw, pitch, exposure === "long"), seat: () => ({ seat, hour_deg: hour, t_s: shaking ? clockS() % t.motion.loop_s : 0 }) } : null;
+    const at = x && t && !flying && rode === null ? { pose: heldPose(x.id, t, seat, yaw, pitch, exposure === "long"), seat: () => ({ seat, hour_deg: hour, t_s: shaking ? clockS() % t.motion.loop_s : 0 }) } : null;
     untrack(() => onseat?.(at));
   });
   $effect(() => () => onseat?.(null));
@@ -243,6 +258,8 @@
     });
     return () => hearHere(null);
   });
+  /** How high she is, m: the chart of the line is laid out from there. */
+  const overAll = $derived(fh && held ? levelAt(fh, held.p_bar).z_m : 0);
   let heldAir: HeldAir | null = null;
   let heldLayer: HTMLCanvasElement | null = null;
   let began = 0;
@@ -276,7 +293,21 @@
     if (things && held && !flying) {
       const t = shaking ? clockS() : null;
       const now = things.motion.at(t);
-      const drawn = paintHeld(g, { fh, table, mu0, view: { yaw, pitch, fov: FOV, sun, sun_radius: sunRadius, exposure }, station, x: things, seat, now, air: heldAir, layer: (heldLayer ??= document.createElement("canvas")) }, f.width, f.height);
+      if (performance.now() - toldAt > 90 || t === null) [toldAt, lies] = [performance.now(), now.line];
+      let riding: [number, number, number] | undefined;
+      let look = { yaw, pitch };
+      if (rode !== null) {
+        const u = (clockS() - rode) / RIDE_S;
+        if (u >= 1) return void sit("end");
+        const r = rideEye(things, now, u);
+        [riding, look, along] = [r.eye, r, r.along];
+        // The air at the eye's own height, coming to the end's own level at the last.
+        const z = levelAt(fh, held.p_bar).z_m + r.eye[2];
+        const k = Math.max(0, (u - 0.75) / 0.25);
+        station = Math.min(fh.ends_bar, pressureAt(fh, z) * (1 - k) + held.held!.end_bar * k);
+        table = skyTable(fh, station, mu0);
+      }
+      const drawn = paintHeld(g, { fh, table, mu0, view: { yaw: look.yaw, pitch: look.pitch, fov: FOV, sun, sun_radius: sunRadius, exposure, ...(riding ? { at: [riding[0], riding[1]] as const } : {}) }, station, x: things, seat, now, riding, air: heldAir, layer: (heldLayer ??= document.createElement("canvas")) }, f.width, f.height);
       heldAir = drawn.air;
       canvas!.dataset.afloatPixels = String(drawn.pixels);
       canvas!.dataset.heldRock = String(Math.round((now.lean * 180e3) / Math.PI) / 1e3);
@@ -309,7 +340,7 @@
       canvas2d: canvas,
       backend: "canvas2d",
       pixelRatio: (w) => (flying ? 320 : besideOne && !turning ? (shaking ? 960 : 1280) : 640) / Math.max(1, w),
-      animate: () => flying || shaking,
+      animate: () => flying || shaking || rode !== null,
       paintPlain: paint,
       // The one camera controller on the canvas: looking about from where the line hangs is the controller's look
       // around (the picture follows the hand, the field across the height), its arrows too; no zoom, so the wheel stays
@@ -401,7 +432,7 @@
   const beyondMeasured = $derived(fh && station !== null && fh.stretched_bar !== null && station > fh.stretched_bar);
 </script>
 
-<div class="godown" data-godown data-station={station ?? ""} data-exposure={exposure} data-flying={flying || undefined}>
+<div class="godown" data-godown data-station={station ?? ""} data-exposure={exposure} data-flying={flying || undefined} data-riding={rode !== null || undefined}>
   {#if failed}
     <p class="quiet" data-godown-failed>{failed}</p>
   {:else if !fh || station === null}
@@ -461,7 +492,7 @@
       <label>Time of day <input type="range" min="-180" max="180" step="5" bind:value={hour} data-godown-hour /> {Math.abs(hour) < 3 ? "noon" : `${sayNumber(Math.abs(hour) / 15, 2)} h ${hour < 0 ? "before" : "after"} noon`}</label>
       <label>Latitude <input type="range" min="-80" max="80" step="5" bind:value={lat} onchange={() => (readLat = lat)} data-godown-lat /> {lat}°</label>
     </div>
-    {#if held}<HeldPanel name={held.name} {hangs} why={hangsWhy} {seat} sit={sit} />{/if}
+    {#if held}<HeldPanel name={held.name} {hangs} why={hangsWhy} {seat} sit={sit} ride={ride} riding={rode !== null} {along} {lies} decks={fh.decks.map((d) => ({ name: d.condensate, from_m: d.top_z_m - overAll, to_m: d.base_z_m - overAll }))} />{/if}
     <p class="quiet ends">{fh.ends_why}.</p>
     {#if afloat.length}
       <p class="quiet floats" data-godown-afloat>In the air here: {#each afloat as x, i (x.id)}{i ? ", " : ""}<button type="button" class="link" aria-pressed={x.id === beside} onclick={() => goBeside(x)}>{x.name}</button> at {fmtP(x.p_bar)} bar{/each}.</p>

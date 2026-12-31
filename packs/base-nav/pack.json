@@ -346,6 +346,7 @@
       "hull_drag": 1.2,
       "stretch_at_break": 0.05,
       "stretch_damping": 0.05,
+      "end_swing_damping": 0.1,
       "stir": 0.6,
       "pieces": 160,
       "tones": 16,
