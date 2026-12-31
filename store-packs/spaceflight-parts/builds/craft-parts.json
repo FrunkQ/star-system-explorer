@@ -40111,6 +40111,13 @@
      "src": "spacex-starship",
      "mark": "cited",
      "why": "the ship's published tankful"
+    },
+    "max_heat_flux_w_m2": {
+     "v": 77400,
+     "unit": "W/m2",
+     "src": "ours",
+     "mark": "derived",
+     "why": "a bare stainless hull glowing at 1,143 K, the usual limit of 304 steel heated now and then in air (870 C), at an emissivity of 0.8 for oxidised steel: both from memory, unverified"
     }
    },
    "points": [
@@ -40962,6 +40969,13 @@
      "src": "spacex-starship",
      "mark": "cited",
      "why": "the booster's published tankful"
+    },
+    "max_heat_flux_w_m2": {
+     "v": 77400,
+     "unit": "W/m2",
+     "src": "ours",
+     "mark": "derived",
+     "why": "a bare stainless hull glowing at 1,143 K, the usual limit of 304 steel heated now and then in air (870 C), at an emissivity of 0.8 for oxidised steel: both from memory, unverified"
     }
    },
    "points": [

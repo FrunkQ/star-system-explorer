@@ -120,7 +120,9 @@ pub fn lander(
         heat_limit_w_cm2: f
             .shield
             .as_ref()
-            .map_or(ship.flux_limit_w_m2, |h| h.max_heat_flux_w_m2)
+            .map_or(f.hull_heat_w_m2.unwrap_or(ship.flux_limit_w_m2), |h| {
+                h.max_heat_flux_w_m2
+            })
             / 1.0e4,
         g_limit: if ship.crew == Some(0) {
             ship.g_limit
@@ -294,43 +296,63 @@ pub fn comes_down(
         });
     }
     let sure = f.unknown.is_empty();
-    let can = match (sure, plain.is_empty(), bad) {
-        (_, false, _) => Can::No,
-        (false, ..) => Can::Unknown,
-        (true, true, 0) => Can::Yes,
-        _ => Can::No,
-    };
     let mut fails = if sure && bad > 0 {
         why_not(f, &v, &out, w, burns, smothered)
     } else {
         vec![]
     };
-    fails.append(&mut plain);
-    let mut words = match can {
-        Can::Yes if f.propellant_kg <= 0.0 => format!("It can land on {}.", w.name),
-        Can::Yes if kg >= 0.999 * f.propellant_kg => {
-            format!("It can land on {} with full tanks.", w.name)
-        }
-        Can::Yes => format!(
-            "It can land on {} with up to about {} of propellant aboard, of the {} it holds.",
-            w.name,
-            tonnes(kg),
-            tonnes(f.propellant_kg)
-        ),
-        Can::No => format!(
-            "It cannot land on {}: {}.",
-            w.name,
-            fails
-                .iter()
-                .map(|x| x.why.as_str())
-                .collect::<Vec<_>>()
-                .join("; ")
-        ),
-        Can::Unknown => format!(
-            "Not known, because its parts do not say enough: {}.",
-            f.unknown.join("; ")
-        ),
+    let burnt = fails.iter().any(|x| x.asks == Asks::LivesThroughTheAir);
+    let untold = untold(f, on.thrust_n > 0.0, air.felt, burnt);
+    // A no needs every part that matters to be known; a yes only what it was flown on.
+    let can = match (sure, plain.is_empty(), bad) {
+        (true, true, 0) => Can::Yes,
+        _ if !untold.is_empty() || f.parts_missing => Can::Unknown,
+        (_, false, _) => Can::No,
+        (false, ..) => Can::Unknown,
+        _ => Can::No,
     };
+    if can == Can::Unknown {
+        fails.clear();
+    } else {
+        fails.append(&mut plain);
+    }
+    // Fails in the air are those of the usual way down.
+    let from = match way {
+        Way::FromOrbit(_) if burnt => " from orbit",
+        _ => "",
+    };
+    let mut words =
+        match can {
+            Can::Yes if f.propellant_kg <= 0.0 => format!("It can land on {}.", w.name),
+            Can::Yes if kg >= 0.999 * f.propellant_kg => {
+                format!("It can land on {} with full tanks.", w.name)
+            }
+            Can::Yes => format!(
+                "It can land on {} with up to about {} of propellant aboard, of the {} it holds.",
+                w.name,
+                tonnes(kg),
+                tonnes(f.propellant_kg)
+            ),
+            Can::No => format!(
+                "It cannot land on {}{from}: {}.",
+                w.name,
+                fails
+                    .iter()
+                    .map(|x| x.why.as_str())
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            ),
+            Can::Unknown => format!(
+                "Not known yet: {}.",
+                untold
+                    .into_iter()
+                    .chain((!sure).then(|| {
+                        format!("its parts do not say enough ({})", f.unknown.join("; "))
+                    }))
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            ),
+        };
     if can == Can::Yes && !f.not_counted.is_empty() {
         words.push_str(&format!(" Its parts give {}.", f.not_counted.join("; ")));
     }
@@ -345,6 +367,39 @@ pub fn comes_down(
         e,
         out,
     )
+}
+
+/// What could bring it down that its parts do not say, or that no way down here flies yet.
+fn untold(f: &Figures, pushes: bool, felt: bool, burnt: bool) -> Vec<String> {
+    let mut out = vec![];
+    if f.shape_only {
+        let may: Vec<&str> = [
+            (felt && f.shield.is_none(), "a heat shield"),
+            (felt, "parachutes"),
+            (!pushes, "landing engines"),
+            (f.stands == Stands::Nothing, "legs"),
+        ]
+        .into_iter()
+        .filter_map(|(open, what)| open.then_some(what))
+        .collect();
+        let may = match may.split_last() {
+            None => "fuel to land on".into(),
+            Some((last, [])) => (*last).to_string(),
+            Some((last, rest)) => format!("{} or {last}", rest.join(", ")),
+        };
+        out.push(format!(
+            "its pack gives only its shape and its total weight, not whether it has {may}"
+        ));
+    }
+    if felt && (f.wing_m2 > 0.0 || f.flies) {
+        out.push("flying down on wings or blades is not worked out yet".into());
+    }
+    if felt && f.capsule && !f.shape_only && !burnt {
+        out.push(
+            "it is made to come down through air, and parachutes are not worked out yet".into(),
+        );
+    }
+    out
 }
 
 /// Why a way down ended badly.
@@ -369,7 +424,7 @@ fn why_not(
                 if f.shield.is_some() {
                     "its heat shield"
                 } else {
-                    "a bare hull"
+                    "its bare hull"
                 }
             ),
         );
@@ -386,7 +441,9 @@ fn why_not(
     if o.touchdown_m_s > v.touchdown_m_s || o.result == "still-descending" {
         let weight = v.mass_kg * w.gravity_m_s2;
         let push = v.engine.as_ref().map_or(0.0, |e| e.thrust_n);
-        let why = if o.result == "still-descending" {
+        let why = if f.drives && !burns && !smothered {
+            "it is made to drive, and has nothing of its own to bring it down: something has to carry it there".into()
+        } else if o.result == "still-descending" {
             "nothing brings it down out of orbit".into()
         } else if smothered {
             format!(

@@ -21,11 +21,19 @@ One answer for any craft on any world. A design says only what it is made of; th
 ## Checked
 
 All 536 craft in every pack on an airless, a thin-air, an Earth-like and a thick-air world
-(`figures_tests.rs`; `census` prints the table). 5 can land, 513 cannot, 18 are not known, nearly all for want of weights
-and propellant in their packs. Starship V3's area, nose and width from its parts agree with its pack's own figures.
+(`figures_tests.rs`; `census` prints the table). On Earth 4 can land, 196 cannot, 336 are "not known yet", with what is
+missing named. A no is only given where every part that matters is known: a pack that gives a craft's shape and total
+weight (`structure_t`, all the real capsules and probes) says nothing of shields, chutes, engines or legs, so its craft are
+never told no for want of them. The answers are held to the real record: `nothing_that_really_landed_is_told_it_cannot`
+reads every landing in History of spaceflight's flight logs (82 pairs of craft and world) and in the Mars plan. Rovers are
+carried down and told so; Starship and its booster are asked as they really came, into something that holds them. That test
+found the bare hull's heat limit was the starlight a ship can shed, 1 W/cm²; the steel hulls now state their own.
+Starship V3's area, nose and width from its parts agree with its pack's own figures.
 
 ## Known gaps
 
-- The real capsules' parts have no heat shield or parachute yet, so Apollo and Soyuz are told they cannot land (LA4).
-- Winged craft are judged as if they fell; no runway is flown (LA3).
+- The real capsules' parts have no heat shield or parachute yet: "not known yet" until LA4.
+- Winged craft are "not known yet" in air, and the flight still shows them falling (LA3).
+- A bare hull whose part gives no heat figure is still held to the ship's starlight limit.
+- For All Mankind's landing shuttle and Titan probe are drawn with no legs, so they are told no though they land in its story.
 - "The most it can bring down" asks nothing of the hull's or the legs' strength (fudge F-LA1-from-parts).

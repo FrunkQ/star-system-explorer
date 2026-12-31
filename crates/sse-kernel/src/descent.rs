@@ -250,7 +250,14 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         (true, false) => "landed-on-a-bad-site",
         _ => out.outcome.result.as_str(),
     };
-    hz.extend(hazards(&lander, &out.outcome));
+    // Flown without what its parts do not say, a bad end is only what would happen if there were nothing more to it.
+    let unsure = can.as_ref().is_some_and(|v| v.can == Can::Unknown);
+    hz.extend(hazards(&lander, &out.outcome).into_iter().map(|mut h| {
+        if unsure && h.level == "danger" {
+            h.level = "caution".into();
+        }
+        h
+    }));
     // What it stands on, and which way it faces: no flight says that.
     for f in can.iter().flat_map(|v| v.on_the_ground()) {
         hz.push(Hazard {

@@ -116,13 +116,13 @@ def width(line, at):
 def body(pid, name, length, line, dry, wet, about, shape, year=2026):
     """`shape`: its form, from the flown ship's."""
     lines = ["propellant", "power"]
-    return {"id": f"{NS}.{pid}", "name": name, "kind": "stage",
+    return v3.steel({"id": f"{NS}.{pid}", "name": name, "kind": "stage",
             "figures": {"dry_t": dry, "propellant_t": wet},
             "points": [{"id": "front", "place": "front", "size_m": 9, "lines": lines, "at": [length, 0, 0], "facing": [1, 0, 0]},
                        {"id": "behind", "place": "behind", "size_m": 9, "lines": lines, "at": [0, 0, 0], "facing": [-1, 0, 0]},
                        {"id": "inside", "place": "bay", "size_m": 9, "lines": lines, "at": [length / 2, 0, 0], "facing": [1, 0, 0]}],
             "shape": {"hint": "lathe", "length_m": length, "radius_m": R, "profile": line, "shape_src": f"ours, to the published length and width: {about}"},
-            "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "comes in one size"}, "mix": CH4, "form": shape, "year": year, "year_src": "first flown 22 May 2026" if year == 2026 else "announced with no date; the year is our guess"}
+            "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "comes in one size"}, "mix": CH4, "form": shape, "year": year, "year_src": "first flown 22 May 2026" if year == 2026 else "announced with no date; the year is our guess"})
 
 
 def fitted(pid, name, kind, solids, area, about, length=BODY_L):

@@ -149,8 +149,21 @@ pub struct Figures {
     pub legs: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shield: Option<HeatFace>,
+    /// The heat its bare hull takes, where its largest part says, W/m².
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hull_heat_w_m2: Option<f64>,
     /// Wings, one face of each, m².
     pub wing_m2: f64,
+    /// Its weight is given for the whole craft and not by its parts: they are its shape, and what is not among them may
+    /// still be aboard.
+    pub shape_only: bool,
+    /// Made to come down through air: a crew capsule, or one on a blunt shield.
+    pub capsule: bool,
+    /// Driven over the ground, or held up by an air (`vehicle.moves` of its design says the second).
+    pub drives: bool,
+    pub flies: bool,
+    /// A part of it is in no pack loaded.
+    pub parts_missing: bool,
     /// What no part gives.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub unknown: Vec<String>,
@@ -581,6 +594,13 @@ fn engine_of(b: &BuiltPart, p: &Part) -> Option<[f64; 4]> {
     Some([t, v, f("thrust_sea_n").unwrap_or(t), sea])
 }
 
+/// How big a part is beside the others.
+// plumbing: length by width twice (geometry), only ever compared
+fn size(q: &Placed) -> f64 {
+    let s = &q.part.shape;
+    s.length_m * s.radius_m * s.radius_m
+}
+
 /// The figures of a build. None: no part of it is in any pack loaded.
 // plumbing: parts sorted by which way they face, and lengths compared; every law is a block's
 pub fn figures(
@@ -604,8 +624,6 @@ pub fn figures(
     let mut not_counted = vec![];
     if !t.unmassed.is_empty() {
         // A lamp with no weight changes nothing; a hull with none changes everything.
-        let size =
-            |q: &Placed| q.part.shape.length_m * q.part.shape.radius_m * q.part.shape.radius_m;
         let all: f64 = placed.iter().map(size).sum();
         let none: f64 = placed
             .iter()
@@ -619,6 +637,7 @@ pub fn figures(
             unknown.push(says);
         }
     }
+    let parts_missing = r.parts.iter().any(|b| !palette.parts.contains_key(&b.part));
     for b in &r.parts {
         if !palette.parts.contains_key(&b.part) {
             unknown.push(format!("{} is in no pack loaded", b.part));
@@ -644,7 +663,9 @@ pub fn figures(
                 let rad = q.part.shape.radius_m;
                 let disc = q.part.shape.solids.is_none() && q.part.shape.length_m < rad;
                 let face = match (disc, q.place.as_str()) {
-                    (false, _) | (_, "hull" | "bay") => Face::Belly,
+                    (_, "hull" | "bay") => Face::Belly,
+                    // A long one on an end is a cover for what is in it, dropped on the way up.
+                    (false, _) => continue,
                     (_, "behind") => Face::Tail,
                     _ => Face::Nose,
                 };
@@ -712,6 +733,10 @@ pub fn figures(
         let (a, b) = (big(a), big(b));
         a.0.cmp(&b.0).then(a.1.total_cmp(&b.1))
     });
+    let capsule = shield.as_ref().is_some_and(|s| s.face != Face::Belly)
+        || placed
+            .iter()
+            .any(|q| q.part.shape.look.as_deref() == Some("capsule"));
     let tail_engines = !aft.is_empty();
     let stands = match legs {
         (_, n, _) if n >= 3 => Stands::BellyFeet,
@@ -769,7 +794,18 @@ pub fn figures(
             .find(|n| *n > 0)
             .unwrap_or(0),
         shield,
+        hull_heat_w_m2: hull
+            .iter()
+            .filter(|q| q.part.kind != "shield")
+            .max_by(|a, b| size(a).total_cmp(&size(b)))
+            .and_then(|q| q.part.figures.get("max_heat_flux_w_m2"))
+            .map(|f| f.v),
         wing_m2,
+        shape_only: r.structure_t.is_some_and(|t| t > 0.0),
+        capsule,
+        drives: legs.2 >= 3,
+        flies: false,
+        parts_missing,
         unknown,
         not_counted,
     })

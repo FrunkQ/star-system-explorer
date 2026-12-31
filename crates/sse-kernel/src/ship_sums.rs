@@ -406,12 +406,17 @@ impl crate::Kernel {
             given: Some(l),
             parts: None,
         };
+        let mut on_air = false;
         let (given, build, year) = match (v.get("design"), v.get("build")) {
             (Some(id), None) => {
                 let id = id
                     .as_str()
                     .ok_or_else(|| bad("lander: design is an id".into()))?;
                 let d = self.design_in(id, at_s)?;
+                on_air = d
+                    .vehicle
+                    .as_ref()
+                    .is_some_and(|v| v.moves == sse_nav::design::Moves::FliesOnAir);
                 match (crate::nav::made(&d)?, d.lander) {
                     ((_, Some(b)), l) => (l, b, d.year.map(|y| y as f64)),
                     (_, Some(l)) => return Ok(only(l)),
@@ -431,7 +436,9 @@ impl crate::Kernel {
         let parts = sse_physics::read::<ShipParts>();
         let judged = parts.rules.abilities.clone().and_then(|rules| {
             let (stores, t) = totals_of(&parts, &self.observe.reference, &recipe, year);
-            let figures = sse_nav::figures::figures(&recipe, &t, &parts.palette, &stores, &rules)?;
+            let mut figures =
+                sse_nav::figures::figures(&recipe, &t, &parts.palette, &stores, &rules)?;
+            figures.flies = on_air;
             let ship = build::record(&recipe, &t, &parts.palette, &parts.rules, &stores);
             Some((sse_nav::landing::Craft { figures, ship }, rules))
         });
