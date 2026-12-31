@@ -6,6 +6,7 @@
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { level, more } from "./nav.mjs";
+import { TRUE } from "./true.mjs";
 import { chromium, cli, collectErrors, drive, serve, shooter, startAt } from "./harness.mjs";
 
 const { screens } = cli();
@@ -99,15 +100,17 @@ try {
   await input.fill("long");
   assert.equal(await row("Long Haul").locator(".cap").innerText(), "orbiting Mars, in The Solar System");
   await shot(page, "3-typed-from-another-system");
-  await row("Long Haul").locator("[data-pick]").click();
-  await page.waitForSelector(".s3d[data-visiting]", { timeout: 90000 });
-  assert.equal(await page.locator('nav.place .lv[data-current]').getAttribute("data-level"), "system");
-  await shot(page, "4-at-the-ship");
-  step("beside the ship");
-  // Beside a ship the picture is always True, and the ground would keep it: up to 45 s a picture with no graphics card.
-  await page.locator('[data-frame-chip="View style"]').click();
-  await page.locator("[data-chip-tray]").getByRole("group", { name: "View style" }).getByRole("button", { name: "3D", exact: true }).click();
-  await page.keyboard.press("Escape");
+  if (TRUE) {
+    // Beside a ship the picture is always True, and the ground below keeps it: Alex's PC draws both.
+    await row("Long Haul").locator("[data-pick]").click();
+    await page.waitForSelector(".s3d[data-visiting]", { timeout: 90000 });
+    assert.equal(await page.locator('nav.place .lv[data-current]').getAttribute("data-level"), "system");
+    await shot(page, "4-at-the-ship");
+    step("beside the ship");
+  } else {
+    await rail.click();
+    await pop.waitFor({ state: "detached" });
+  }
 
   // A pack's system nobody has opened: a press on one of its worlds opens it and goes there.
   await level(page, "galaxy");
@@ -126,7 +129,7 @@ try {
   await page.waitForFunction(() => document.querySelector("nav.place .lv[data-current]")?.getAttribute("data-level") === "ground", null, { timeout: 90000 });
   await page.locator("[data-surface] canvas").first().waitFor({ timeout: 90000 });
   if (screens) await page.waitForTimeout(12000);
-  assert.notEqual(await page.locator("[data-surface]").getAttribute("data-look"), "true", "the ground is not drawn in True here");
+  assert.equal((await page.locator("[data-surface]").getAttribute("data-look")) === "true", TRUE, "the ground is in True on the PC and nowhere else");
   await shot(page, "6-beside-the-camp");
   step("on the ground");
   assert.deepEqual(errors, [], "no page errors");
