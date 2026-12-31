@@ -6,7 +6,7 @@
 // the faces it lies on are drawn again, into the same two cubes.
 import { BackSide, NoBlending, ClampToEdgeWrapping, CubeCamera, DataTexture, DataUtils, FloatType, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, NoColorSpace, NoToneMapping, type PerspectiveCamera, RGBAFormat, Scene, SphereGeometry, UnsignedByteType, Vector3 } from "three";
 import { CubeRenderTarget, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type WebGPURenderer } from "three/webgpu";
-import { abs, atan, clamp, cross, fwidth, cubeTexture, dot, float, floor, Fn, If, int, ivec2, length, max, min, mix, normalize, positionLocal, positionWorld, select, smoothstep, sRGBTransferEOTF, texture, textureLoad, transformNormalToView, uniform, uniformArray, vec2, vec3, vec4 } from "three/tsl";
+import { abs, atan, clamp, cross, fwidth, cubeTexture, dot, float, floor, Fn, If, int, ivec2, length, Loop, max, min, mix, normalize, positionLocal, positionWorld, select, smoothstep, sRGBTransferEOTF, texture, textureLoad, transformNormalToView, uniform, uniformArray, vec2, vec3, vec4 } from "three/tsl";
 import { cubeBytes, texelAngle, type Composite, type FacePicture, type PatchPicture } from "./texture-ladder.ts";
 import { dropLayer, heightOf, layFaces, type Atlas } from "./lay-faces-gpu.ts";
 import { STACK_LEVELS, type GroundStack } from "./ground-stack.ts";
@@ -190,39 +190,42 @@ const Q = Math.PI / 4;
 function surfaceRead(rgbTex: N, hTex: N, uM: N, uN: N, low: N, span: N, wet = false) {
   return Fn(([d]: [N]) => {
     const big: N = abs(d).toVar();
-    const isX = big.x.greaterThanEqual(big.y).and(big.x.greaterThanEqual(big.z));
-    const isY = isX.not().and(big.y.greaterThanEqual(big.z));
+    const own = select(big.x.greaterThanEqual(big.y).and(big.x.greaterThanEqual(big.z)), float(0), select(big.y.greaterThanEqual(big.z), float(1), float(2))).toVar();
     const sum = vec4(0).toVar();
     const weight = float(0).toVar();
     const bare = float(0).toVar(); // 1 where the direction's own face has no picture
-    // Each axis's face (atlas.rs FACES), its right · d and up · d written out.
-    const faces: { own: N; back: N; k: N; first: number; right: N; up: N }[] = [
-      { own: isX, back: d.x.lessThan(0), k: big.x, first: 0, right: select(d.x.greaterThanEqual(0), d.y, d.y.negate()), up: d.z },
-      { own: isY, back: d.y.lessThan(0), k: big.y, first: 2, right: select(d.y.greaterThanEqual(0), d.x.negate(), d.x), up: d.z },
-      { own: isX.or(isY).not(), back: d.z.lessThan(0), k: big.z, first: 4, right: d.y, up: select(d.z.greaterThanEqual(0), d.x.negate(), d.x) },
-    ];
-    for (const f of faces) {
-      If(f.k.greaterThan(0.4), () => {
-        const face: N = select(f.back, float(f.first + 1), float(f.first)).toVar();
-        const own: N = uN.element(int(face)).toVar();
-        const u = atan(f.right.div(f.k)).div(Q).toVar();
-        const v = atan(f.up.div(f.k)).div(Q).toVar();
+    // Each axis's face (atlas.rs FACES), its right · d and up · d written out. A loop, so the reading stands once in the
+    // shader and not once a face: with the four places a slope is read at it made 78,000 characters to build (31 Dec 2026).
+    Loop({ start: int(0), end: int(3), type: "int", condition: "<", name: "axis" }, ({ axis }: { axis: N }) => {
+      const k = big.element(axis).toVar();
+      If(k.greaterThan(0.4), () => {
+        const first = float(axis).toVar();
+        const isX = first.lessThan(0.5);
+        const isZ = first.greaterThan(1.5);
+        const back = d.element(axis).lessThan(0).toVar();
+        const turned = select(back, d.x, d.x.negate()).toVar();
+        const right = select(isX, select(back, d.y.negate(), d.y), select(isZ, d.y, turned));
+        const up = select(isZ, turned, d.z);
+        const face: N = first.mul(2).add(select(back, float(1), float(0))).toVar();
+        const size: N = uN.element(int(face)).toVar();
+        const u = atan(right.div(k)).div(Q).toVar();
+        const v = atan(up.div(k)).div(Q).toVar();
         // Half on the edge itself, all of it half a texel in, none half a texel out.
-        const w = clamp(float(1).sub(max(abs(u), abs(v))).mul(own).mul(0.5).add(0.5), 0, 1).toVar();
-        If(own.lessThan(0.5), () => {
+        const w = clamp(float(1).sub(max(abs(u), abs(v))).mul(size).mul(0.5).add(0.5), 0, 1).toVar();
+        If(size.lessThan(0.5), () => {
           w.assign(0);
-          If(f.own, () => {
+          If(first.equal(own), () => {
             bare.assign(1);
           });
         });
         If(w.greaterThan(0), () => {
-          const n = max(own, 1);
+          const n = max(size, 1).toVar();
           const cx: N = face.mod(3);
           const cy: N = floor(face.div(3));
           const x = clamp(u.add(1).mul(0.5).mul(n).sub(0.5), 0, n.sub(1)).toVar();
           const y = clamp(v.add(1).mul(0.5).mul(n).sub(0.5), 0, n.sub(1)).toVar();
-          const i0 = floor(x);
-          const j0 = floor(y);
+          const i0 = floor(x).toVar();
+          const j0 = floor(y).toVar();
           const i1 = min(i0.add(1), n.sub(1));
           const j1 = min(j0.add(1), n.sub(1));
           const fx = x.sub(i0);
@@ -233,7 +236,7 @@ function surfaceRead(rgbTex: N, hTex: N, uM: N, uN: N, low: N, span: N, wet = fa
           weight.addAssign(w);
         });
       });
-    }
+    });
     return select(bare.greaterThan(0).or(weight.lessThanEqual(0)), vec4(128 / 255, 128 / 255, 128 / 255, 0), sum.div(max(weight, 1e-6)));
   });
 }
@@ -306,15 +309,21 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
     const uSpan = uniform(1);
     const normalMat = new MeshBasicNodeMaterial({ ...flat });
     normalMat.colorNode = Fn(() => {
-      const r = dir;
+      const r = dir.toVar();
       // East round the pole (z); near the pole round x instead.
       const e0 = vec3(r.y.negate(), r.x, 0);
       const e1 = vec3(0, r.z.negate(), r.y);
-      const e = normalize(select(length(e0).greaterThan(1e-4), e0, e1));
-      const n = cross(r, e);
-      const h = (p: N) => read(normalize(p)).w;
-      const ge = h(r.add(e.mul(uStep))).sub(h(r.sub(e.mul(uStep)))).div(uSpan);
-      const gn = h(r.add(n.mul(uStep))).sub(h(r.sub(n.mul(uStep)))).div(uSpan);
+      const e = normalize(select(length(e0).greaterThan(1e-4), e0, e1)).toVar();
+      const n = cross(r, e).toVar();
+      // One place east, west, north and south, in a loop for the same reason (`surfaceRead`).
+      const h = vec4(0).toVar();
+      Loop({ start: int(0), end: int(4), type: "int", condition: "<", name: "place" }, ({ place }: { place: N }) => {
+        const along = select(place.lessThan(int(2)), e, n);
+        const step = select(place.equal(int(0)).or(place.equal(int(2))), uStep, uStep.negate());
+        h.element(place).assign(read(normalize(r.add(along.mul(step)))).w);
+      });
+      const ge = h.x.sub(h.y).div(uSpan);
+      const gn = h.z.sub(h.w).div(uSpan);
       // Stored as n/2 + 1/2: a material's colour output does not keep negative values.
       return vec4(normalize(r.sub(e.mul(ge)).sub(n.mul(gn))).mul(0.5).add(0.5), 1);
     })();
