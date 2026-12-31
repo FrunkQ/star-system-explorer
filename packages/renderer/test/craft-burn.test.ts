@@ -2,7 +2,7 @@
 // the kernel has it on every second, whichever part of a second the engines burn for and whichever way time is stepped.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { carried, flownBetween, flownOn, visitFrom, type CraftHere } from "../../views/system-3d/src/crafts.ts";
+import { carried, flownBetween, flownOn, standing, visitFrom, type CraftHere } from "../../views/system-3d/src/crafts.ts";
 
 import { nodeKernel } from "../../ui-contract/test/node-kernel.ts";
 import { gmSeat } from "../../ui-contract/src/seat.ts";
@@ -33,6 +33,19 @@ test("a craft gone to is first seen whole, whichever way it lies in the part of 
     const end = 62 / visitFrom(62, fovY, clear);
     assert.ok(end < edge && end > 0.7 * edge, `${clear}: ${end} of ${edge}`);
   }
+});
+
+test("one told which way to face keeps its roof where it was when its engines light", () => {
+  // Low over a world, tail first and roof outward: the engines' own way of standing it is belly outward.
+  const c = { id: "a", name: "a", words: "", with: "w", near: { r_m: [6.5e6, 0, 0], v_m_s: [0, 7500, 0] }, sun: [0, 0, 1], model: null } as unknown as CraftHere;
+  const burn = { throttle: 1, along: [0, -1, 0] as V3 };
+  const roof = (x: CraftHere) => standing([x], 0)[0]!.axes![2];
+  near(roof({ ...c, burn }), [-1, 0, 0]);
+  const heading = { of: "sky" as const, x: [0.05, -1, 0] as V3, y: [0, 0, -1] as V3 };
+  near(roof({ ...c, burn, heading }), [1, 0, 0]);
+  near(standing([{ ...c, burn, heading }], 0)[0]!.axes![0], burn.along);
+  // Told to face along its own upright, it has no such side to keep.
+  near(roof({ ...c, burn, heading: { of: "sky", x: [1, 0, 0], y: [0, 1, 0] } }), [-1, 0, 0]);
 });
 
 test("a beetle at 500 g leaves smoothly: 6 m in a twentieth of a second, 613 m in half", () => {

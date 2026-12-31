@@ -186,3 +186,44 @@ down in the last 20 s, and nothing appears or jumps after landing.
 their cost is writing the shaders' text, and that would not be saved by keeping the canvas: a ship's painted materials
 are made for each showing. What would be saved is WebGL2's wait for the link check, about 0.15 s an opening, and nothing
 in Chrome.
+
+## The empty ground in True, 30 Dec 2026
+
+- In WebGL2 on the RTX 4070 the ground was an empty page for about 19 s after True was asked for, while its shaders were
+  built. `gpu.ts` already put plain balls on a canvas with nothing on it; the ground had no such thing. Now the tiles' own
+  ground stands there in its own colour, under a sky of one colour (none where there is no air), and follows the eye until
+  the first True picture is whole (`drawPlain`, `gpu-surface.ts`). A canvas that has a picture keeps it, as before; one
+  whose size changed has lost it, and gets the plain ground.
+- `aurora.e2e` read only the words and passed over the empty page. It now looks at the ground within 5 s of True and at each
+  heading. Seen red with the plain ground taken out and the shaders held back.
+- Trees near a landing: the ground was cleared for a size guessed from the lander's weight when that came before the ship's
+  own shape, and is never laid again for a smaller one, so 8 trees came and went from run to run. The guess is no longer
+  used while the shape is being read (`craftDue`, `Surface.svelte`). Read in the code; the unlucky order was not caught in a run.
+- Checked here on a software device, which builds its shaders in line, with the wait put in by hand. Owed: seen on the PC.
+
+## Players told late where the party's ship is, 30 Dec 2026
+
+`party.e2e` went red online on the players' header (15 s after the ship reached Mars). Measured with three copies on two
+cores: what the table knows of a place (`look`, `share.svelte.ts`) was read in the kernel's ordinary queue, behind 20 of
+the game master's own voyage sums, and took 13 s; the reads themselves take a tenth of a second. They now go first
+(`session.urgently`): the longest was 2.2 s in nine runs, one sum already under way, and all nine passed. What each
+audience is told is unchanged; only when it is asked.
+
+That was not the whole cause: the same line went red on PR 1522 with it in, on a main that had each audience's own copy of the
+campaign (SV8). What a screen is told waits for its copy, and the copy (`audience_copy`) was still asked for in the ordinary
+queue, behind the same sums. It now goes before what is queued there, and after anything the game master is waiting on
+(`#ahead`, `session.ts`; checked in `urgent-lane.test.ts`). From the last press to the header, three copies at once: on four
+cores 3.2, 8.5 and 8.1 s before, 2.3, 2.6 and 2.7 s after; on two cores 14.4, 18.8 and 3.1 s before, 6.0, 4.1 and 5.2 s after.
+
+## Every ground shader in True was written out twice, 30 Dec 2026
+
+The 32 s of the empty ground were one program's link, the land's. Its text held the whole colouring twice, some 3,150 lines
+in each branch of one `if`: `through` in `gpu-weather.ts` ended in a `select` (under the cloud deck, or over it), and three.js
+writes whatever a `select` is the first to ask for into both of its branches. What it was handed is a surface's finished colour,
+so the lander, rocks, plants, standing rock and sheets had the same. The colour, the deck and the murk are now kept in variables before the choice.
+Letters in each fragment text at the aurora test's site: the land 361,000 to 209,000, the lander 335,000 to 184,000, standing
+rock 262,000 to 156,000, the far sheet 207,000 to 118,000, plants 160,000 to 106,000. The light is the same to the last bit
+in 1.18 million values under, in and over thin, thick and no cloud, with and without rain. `weather-light.e2e` now counts it
+(red before). Owed: how long the link takes now, on the PC.
+
+**The rule:** before a `select` (or `If`), keep in a variable (`toVar`) anything long that both sides use.

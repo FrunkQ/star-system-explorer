@@ -459,6 +459,9 @@ function sidesOf(s: Part["shape"]): number | undefined {
 /** Which of seven strokes each numeral takes: top, upper right, lower right, foot, lower left, upper left, middle. */
 const STROKES = ["1111110", "0110000", "1101101", "1111001", "0110011", "1011011", "1011111", "1110000", "1111111", "1111011"];
 
+/** Tiles as long as the hull they cover lap its ends by their own thickness, metres: ending in the hull's own plane, the
+ * two flickered on the Dunlin's blunt nose (RTX 4070, 30 Dec 2026). */
+const TILE_LIP = 0.02;
 /** Scorch on a pad where drives come down, outermost first: how far it reaches (share of the pad), how ragged its edge
  * is, its colour, and whether it lies over the paint (burnt off) or under it (soot blown between). */
 const SCORCH: readonly [reach: number, ragged: number, hue: string, over: boolean][] = [
@@ -525,7 +528,7 @@ function padMarking(x: number, R: number, y: number, z: number, system: SystemKi
     // From the middle round and back, so that its face is a fan whatever its edge does.
     const outline: [number, number][] = [[0, 0], ...edge, edge[0]!];
     const top = x + (over ? PAINT_UP : 0) + SKIN * (over ? j - 1 : j + 1);
-    out.push({ ...own, shape: "body", x0: x, x1: top, r0: reach * R, r1: reach * R, y, z, sides: n, prism: { foot: outline, head: outline }, tone: "dark", hue });
+    out.push({ ...own, shape: "body", x0: x, x1: top, r0: reach * R, r1: reach * R, y, z, sides: n, prism: { foot: outline, head: outline }, tone: "dark", hue, soot_m: R });
   });
   return out;
 }
@@ -580,7 +583,9 @@ export function buildPieces(placed: readonly PlacedPart[]): Piece[] {
       continue;
     }
     if (s.solids) {
-      out.push(...solidPieces({ key: q.key, shape: standingShape(q), x0: q.x0, y: q.y, z: q.z, engine: q.part.kind === "engine" }, system, label));
+      const own = solidPieces({ key: q.key, shape: standingShape(q), x0: q.x0, y: q.y, z: q.z, engine: q.part.kind === "engine" }, system, label);
+      if (q.part.kind === "shield") for (const p of own) (p.x0 === q.x0 && (p.x0 -= TILE_LIP)), (Math.abs(p.x1 - q.x0 - s.length_m) < 1e-6 && (p.x1 += TILE_LIP));
+      out.push(...own);
       continue;
     }
     if (isRoom(s)) {

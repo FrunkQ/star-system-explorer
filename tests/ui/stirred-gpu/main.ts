@@ -3,9 +3,12 @@
 import { WebGPURenderer } from "three/webgpu";
 import { Carrier, frame, generations, latLon, sourcePlaces, unit, patchPlace, type CarryTable } from "../../../packages/renderer/src/stirred-carry.ts";
 import { carryOnGpu, packCarry } from "../../../packages/renderer/src/stirred-gpu.ts";
+import { stillPicture } from "../../../packages/renderer/src/giant-picture-gpu.ts";
+import { readsOf } from "../../../packages/renderer/src/stirred-carry.ts";
+import { composeStill, levelSheet, placesFor } from "../../../packages/renderer/src/stirred-still.ts";
 import fixture from "../../fixtures/weather/carry.json";
 
-type Out = { backend?: string; longest?: number; cells?: { k: number; gpu: number[]; cpu: number[]; km: number[]; stretch: number[] }[]; ms?: number; wind?: number; error?: string };
+type Out = { picture?: { most: number; off: number; ms: number; cpuMs: number }; backend?: string; longest?: number; cells?: { k: number; gpu: number[]; cpu: number[]; km: number[]; stretch: number[] }[]; ms?: number; wind?: number; error?: string };
 const w = window as unknown as { __done?: Out };
 const km = (a: number, la1: number, lo1: number, la2: number, lo2: number) => {
   const p = unit(la1, lo1);
@@ -110,6 +113,30 @@ function withHorizon(t: CarryTable): CarryTable {
     });
     out.ms = performance.now() - t0;
     const c = new Carrier(t);
+    // The still laid from read places, against the processor's (composeStill): places dragged along the bands and
+    // across them, so every level of the face is read.
+    {
+      const [width, height] = location.search.includes("big") ? [1024, 512] : [128, 64];
+      const paint = (f: (i: number) => number[]) => ({ width, height, data: Uint8Array.from({ length: width * height * 4 }, (_, i) => f(i >> 2)[i % 4]!), mean: [90, 100, 110] as [number, number, number] });
+      const face = paint((i) => [(i * 37) % 256, 128 + 100 * Math.sin(i / 90), (Math.floor(i / width) * 255) / height, 255]);
+      const mixed = paint((i) => [60, (Math.floor(i / width) * 200) / height, 140, 255]);
+      const from = placesFor(width, height);
+      const reads = readsOf(t, 0).ages.length;
+      const read = new Float32Array(width * height * reads * 2);
+      for (let i = 0; i < width * height; i++)
+        for (let g = 0; g < reads; g++) {
+          const [la, lo] = [from[i * 2]!, from[i * 2 + 1]!];
+          const x = lo + (g + 1) * (la + 30 * Math.sin(la / 7) + 5 * Math.sin(lo / 20));
+          read.set([Math.max(-90, Math.min(90, la + g * 9 * Math.sin(lo / 11))), x - 360 * Math.round(x / 360)], (i * reads + g) * 2);
+        }
+      await stillPicture(r, face, t, read, levelSheet(face), mixed);
+      const t1 = performance.now();
+      const got = await stillPicture(r, face, t, read, levelSheet(face), mixed);
+      const t2 = performance.now();
+      const want = composeStill(face, t, read, { mixed });
+      const diffs = got.data.map((v, i) => Math.abs(v - want.data[i]!));
+      out.picture = { most: diffs.reduce((a, b) => Math.max(a, b), 0), off: diffs.filter((d) => d > 0).length / diffs.length, ms: t2 - t1, cpuMs: performance.now() - t2 };
+    }
     out.cells = [];
     const m = packed.reads * 2;
     for (let k = 0; k < n * n; k++) {

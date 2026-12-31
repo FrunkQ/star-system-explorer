@@ -75,6 +75,28 @@ export function packSystems(packs: readonly { id: string }[]): { id: string; tit
   return [...out.values()];
 }
 
+/** The address a pack's system has once it is opened: its id under the universe ("tau_ceti" at "…/sys:tau-ceti"). */
+export const packSystemAddress = (universe: string, id: string): string => `u:${universe}/sys:${id.replace(/_/g, "-")}`;
+
+/** A star system one of the campaign's packs carries that has not been opened yet, so nothing in the campaign holds it. */
+export interface OfferedSystem {
+  /** Its id in the pack (the `pack_system` command's argument). */
+  id: string;
+  title: string;
+  about: string;
+  pack: string;
+  /** The address it will have once opened. */
+  system: string;
+}
+
+/** The pack systems still to open, for the lists that offer them beside the campaign's own (Alex, 31 Dec 2026: Samsa
+ * was in the pack and no list named it). `opened`: the addresses of the systems the campaign already has. */
+export function packSystemsOffered(packs: readonly { id: string }[], universe: string, opened: readonly string[]): OfferedSystem[] {
+  return packSystems(packs)
+    .map(({ id, title, about, pack }) => ({ id, title, about, pack, system: packSystemAddress(universe, id) }))
+    .filter((x) => !opened.includes(x.system));
+}
+
 /** SI units the kernel's facts are held in: a value printed in one of these goes in as it is. */
 const SI_UNITS: ReadonlySet<string> = new Set(["1", "m", "kg", "s", "K", "W", "W/m2", "Pa", "m/s", "kg/m3", "rad"]);
 /**

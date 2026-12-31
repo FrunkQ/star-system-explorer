@@ -93,7 +93,7 @@ try {
     assert.equal(await logo.evaluate((e) => getComputedStyle(e).pointerEvents), "none");
     await shot("4-logo");
     assert.ok(!(await page.locator("[data-campaign-clock]").isVisible()), "no clock");
-    assert.ok(!(await page.locator(".viewbar").isVisible()), "no view controls");
+    assert.ok(!(await page.locator("[data-frame-chips]").isVisible()), "no view controls");
     await page.mouse.move(700, 400);
     await page.waitForFunction(() => (document.querySelector("header.bar")?.getBoundingClientRect().bottom ?? 1) <= 1);
     // The picture takes the whole window (the stage must not slide into the bar's empty grid row).
@@ -168,10 +168,12 @@ try {
     const sheet = phone.locator(".area-card[data-picked]");
     await sheet.waitFor({ state: "visible" });
     const sheetBox = await sheet.boundingBox();
-    assert.ok(Math.abs(sheetBox.y + sheetBox.height - 844) <= 1, `the card is a sheet at the foot: ${JSON.stringify(sheetBox)}`);
+    const picBox = await phone.locator(".framed > .picture").boundingBox();
+    assert.ok(Math.abs(sheetBox.y + sheetBox.height - picBox.y - picBox.height) <= 1, `the card is a sheet at the foot of the picture: ${JSON.stringify(sheetBox)}`);
+    assert.ok(sheetBox.y > picBox.y + picBox.height * 0.3, "and the top of the picture stays in sight");
     await pshot("2-sheet");
-    await phone.locator("[data-sheet-close]").click();
-    await sheet.waitFor({ state: "detached" });
+    await phone.getByRole("button", { name: "Close the card" }).click();
+    await sheet.waitFor({ state: "hidden" });
     assert.ok(!(await phone.locator(".area-card").isVisible()), "Close puts the sheet away");
     const pover = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert.ok(pover <= 1, `the phone page overflows by ${pover}px`);
