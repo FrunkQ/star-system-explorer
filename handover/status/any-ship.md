@@ -9,7 +9,7 @@ examples". Say "liquid", not "water".
 | Package | State | Log |
 |---|---|---|
 | LA1 whether and how any craft can land, from its own parts; every craft offered on Land | built | `packages/LA1-can-it-land.md` |
-| LA2 the turn from belly to tail from the craft's own mass, flaps, thrusters and gimbal | next | |
+| LA2 the turn from belly to tail, worked out from its weight, its engines and how far they swivel; they light first | built, goes up after LA1 | [log](../packages/LA2-turning.md) |
 | LA3 a runway landing that is flown, not only checked | not started | |
 | LA4 other ways down: shields and chutes on the real capsules, chutes in stages, airbags, sky crane, rotors | not started | |
 

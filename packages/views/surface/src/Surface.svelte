@@ -1442,7 +1442,7 @@
   function turnNow(): number {
     if (!armsHeld || !flip) return landerTurn;
     const end = flightTel.at(-1)?.t_s ?? 0;
-    const [from, to] = [litAt === null ? end - 6 : litAt - flip.s / 2, end - 1];
+    const [from, to] = [litAt === null ? end - 6 : litAt + flip.s / 2, end - 1];
     const k = Math.min(1, Math.max(0, (flyT - from) / Math.max(0.1, to - from)));
     return 270 + (ARMS_TURN - 270) * k * k * (3 - 2 * k);
   }

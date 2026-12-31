@@ -1712,6 +1712,290 @@
    }
   },
   {
+   "id": "sse.flight.turn_over",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "inertia",
+     "letter": "I"
+    },
+    {
+     "port": "push",
+     "letter": "F"
+    },
+    {
+     "port": "engine_swivel",
+     "letter": "g"
+    },
+    {
+     "port": "lever_arm",
+     "letter": "b"
+    },
+    {
+     "port": "turn_angle",
+     "letter": "A"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "turn_time",
+     "letter": "s"
+    }
+   ],
+   "checks": [
+    {
+     "port": "inertia",
+     "min": 0,
+     "finite": true,
+     "says": "the moment of inertia must be zero or more, got {}"
+    },
+    {
+     "port": "push",
+     "min": 0,
+     "finite": true,
+     "says": "the push must be zero or more, got {}"
+    },
+    {
+     "port": "engine_swivel",
+     "min": 0,
+     "finite": true,
+     "says": "the swivel of the engines must be zero or more, got {}"
+    },
+    {
+     "port": "lever_arm",
+     "min": 0,
+     "finite": true,
+     "says": "the distance from the engines to the middle of mass must be zero or more, got {}"
+    },
+    {
+     "port": "turn_angle",
+     "min": 0,
+     "finite": true,
+     "says": "the angle to turn through must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Halliday, D., Resnick, R. and Walker, J. 2018, Fundamentals of Physics, 11th edn, Wiley, chapter 10 (torque, and turning at a steady angular acceleration). https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856"
+   ],
+   "shown": "s = 2 √(A I / (F b sin g))",
+   "equation": {
+    "name": "How long a craft takes to swing round on its engines",
+    "formula": "q = F * sin(g) * b\ns = if q <= 0 then 0 else 2 * sqrt(A * I / q)",
+    "inputs": {
+     "I": {
+      "kind": "ship.turn_inertia",
+      "unit": "kg m2",
+      "name": "moment of inertia end over end"
+     },
+     "F": {
+      "kind": "flight.engine_push",
+      "unit": "N",
+      "name": "push of the engines that turn it"
+     },
+     "g": {
+      "kind": "flight.engine_swivel",
+      "unit": "1",
+      "name": "how far they swivel, radians"
+     },
+     "b": {
+      "kind": "flight.lever_arm",
+      "unit": "m",
+      "name": "from the engines to the middle of its mass"
+     },
+     "A": {
+      "kind": "flight.turn_angle",
+      "unit": "1",
+      "name": "angle to turn through, radians"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "flight.turn_time",
+      "unit": "s",
+      "name": "time from rest to rest"
+     }
+    },
+    "source": {
+     "text": "Halliday, Resnick and Walker 2018, Fundamentals of Physics",
+     "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856",
+     "where": "chapter 10, put together here"
+    },
+    "explain": {
+     "curious": "A falling ship tips upright by pointing its engines a little to one side, then to the other to stop the swing. A long heavy ship takes longer; engines that swivel further make it quicker.",
+     "science": "Engines swivelled by g push across the craft with F sin g, at a lever arm b from the middle of its mass, a torque of F b sin g. It speeds the swing up over half the angle and slows it over the other half, so A/2 = (1/2)(torque/I)(s/2)². The swivel is taken as instant, and the air's own push on the turning hull and any flaps are left out. No torque gives 0, said so by the reader."
+    },
+    "examples": [
+     {
+      "I": 45000000.0,
+      "F": 2000000.0,
+      "g": 0.25,
+      "b": 20.0,
+      "A": 1.5707963267948966,
+      "s": 5.345186620751251,
+      "tolerance": 1e-12
+     },
+     {
+      "I": 45000000.0,
+      "F": 2000000.0,
+      "g": 0.0,
+      "b": 20.0,
+      "A": 1.5,
+      "s": 0.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.flight.turned_so_far",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "time_into_turn",
+     "letter": "t"
+    },
+    {
+     "port": "turn_time",
+     "letter": "s"
+    },
+    {
+     "port": "side_drag_area",
+     "letter": "b"
+    },
+    {
+     "port": "end_drag_area",
+     "letter": "e"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "turned_share",
+     "letter": "h"
+    },
+    {
+     "port": "drag_area_now",
+     "letter": "c"
+    }
+   ],
+   "checks": [
+    {
+     "port": "time_into_turn",
+     "min": 0,
+     "finite": true,
+     "says": "the time since the turn began must be zero or more, got {}"
+    },
+    {
+     "port": "turn_time",
+     "min": 0,
+     "finite": true,
+     "says": "the time the turn takes must be zero or more, got {}"
+    },
+    {
+     "port": "side_drag_area",
+     "min": 0,
+     "finite": true,
+     "says": "the drag area side on must be zero or more, got {}"
+    },
+    {
+     "port": "end_drag_area",
+     "min": 0,
+     "finite": true,
+     "says": "the drag area end on must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Halliday, D., Resnick, R. and Walker, J. 2018, Fundamentals of Physics, 11th edn, Wiley, chapter 10 (turning at a steady angular acceleration). https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856",
+    "Hoerner, S. F. 1965, Fluid-Dynamic Drag, chapter 3 (the cross-flow principle: a long body's drag across the wind goes with the square of the wind's share across it)"
+   ],
+   "shown": "h = 2x², then 1 − 2(1 − x)²; c = e + (b − e) cos²(hπ/2), x = t/s",
+   "equation": {
+    "name": "How far a craft has swung from its side onto its end, and what the air has to push on",
+    "formula": "x = if s <= 0 then 1 else min(1, t / s)\nh = if x < 1 / 2 then 2 * x * x else 1 - 2 * (1 - x) * (1 - x)\nk = cos(pi / 2 * h)\nc = e + (b - e) * k * k",
+    "inputs": {
+     "t": {
+      "kind": "flight.time_into_turn",
+      "unit": "s",
+      "name": "time since the turn began"
+     },
+     "s": {
+      "kind": "flight.turn_time",
+      "unit": "s",
+      "name": "time the whole turn takes"
+     },
+     "b": {
+      "kind": "flight.drag_area",
+      "unit": "m2",
+      "name": "drag coefficient times area, side on"
+     },
+     "e": {
+      "kind": "flight.drag_area",
+      "unit": "m2",
+      "name": "drag coefficient times area, end on"
+     }
+    },
+    "outputs": {
+     "h": {
+      "kind": "flight.turned_share",
+      "unit": "1",
+      "name": "share of the quarter turn done"
+     },
+     "c": {
+      "kind": "flight.drag_area",
+      "unit": "m2",
+      "name": "drag coefficient times area now"
+     }
+    },
+    "source": {
+     "text": "Halliday, Resnick and Walker 2018, Fundamentals of Physics",
+     "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856",
+     "where": "chapter 10, with the cross-flow principle"
+    },
+    "explain": {
+     "curious": "It starts slowly, swings fastest half way round and stops as it stands up. All the while it shows the air less and less of itself, so the air holds it up less.",
+     "science": "A steady torque one way for half the time and the other way for the rest gives an angle that grows as the square of the time, then eases in the same way. Side-on drag goes with the square of the wind's share across the hull, cos² of the angle turned."
+    },
+    "examples": [
+     {
+      "t": 1.0,
+      "s": 4.0,
+      "b": 750.0,
+      "e": 64.0,
+      "h": 0.125,
+      "c": 723.8906796513713,
+      "tolerance": 1e-12
+     },
+     {
+      "t": 2.0,
+      "s": 4.0,
+      "b": 750.0,
+      "e": 64.0,
+      "h": 0.5,
+      "c": 407.00000000000006,
+      "tolerance": 1e-12
+     },
+     {
+      "t": 3.0,
+      "s": 4.0,
+      "b": 750.0,
+      "e": 64.0,
+      "h": 0.875,
+      "c": 90.10932034862866,
+      "tolerance": 1e-12
+     },
+     {
+      "t": 9.0,
+      "s": 4.0,
+      "b": 750.0,
+      "e": 64.0,
+      "h": 1,
+      "c": 64.0,
+      "tolerance": 1e-12
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.flight.level_lift",
    "version": "1.0.0",
    "cost": "trivial",

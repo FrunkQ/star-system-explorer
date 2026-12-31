@@ -312,7 +312,8 @@ fn a_ship_that_rolls_lands_on_mars_straight_from_earth() {
     ] {
         let o = descend(&d.run, &w, &belly_ship(dry, fuel, true), &e(v, path)).outcome;
         assert_eq!(o.result, "landed", "{dry} t at {v} m/s, {path}: {o:?}");
-        assert!(o.propellant_used_kg < 0.25 * dry * 1000.0, "{o:?}");
+        // A little over a quarter of its weight, the turn on its engines paid for.
+        assert!(o.propellant_used_kg < 0.26 * dry * 1000.0, "{o:?}");
         // The same ship held at one bank does not get down.
         let o = descend(&d.run, &w, &belly_ship(dry, fuel, false), &e(v, path)).outcome;
         assert_ne!(o.result, "landed", "{dry} t at {v} m/s, {path}: {o:?}");
@@ -398,4 +399,31 @@ fn small_worlds_with_almost_no_air_are_landed_on() {
         };
         assert_eq!(out.outcome.result, ends, "{name}");
     }
+}
+
+/// A ship turns upright with its engines lit, on the time its own weight, engines and swivel give it, and pays for it.
+#[test]
+fn a_belly_ship_lights_its_engines_and_they_turn_it() {
+    let s = settings();
+    let d = &s.descent;
+    let air = iso(1.225, 250.0, 0.029, 1.4, 9.81);
+    let w = world("Earth", 6371.0, 9.81, &air, d.sutton_graves["N2-O2"]);
+    let e = EntryState {
+        altitude_m: 125_000.0,
+        speed_m_s: 7800.0,
+        flight_path_deg: -1.5,
+    };
+    let fly = |turn_s: f64| {
+        let mut v = belly_ship(180.0, 60.0, true);
+        v.flip.as_mut().unwrap().s = turn_s;
+        let o = descend(&d.run, &w, &v, &e);
+        assert_eq!(o.outcome.result, "landed", "{turn_s} s: {:?}", o.outcome);
+        let lit = o.telemetry.iter().find(|t| t.thrust > 0.0).unwrap();
+        (o.outcome.propellant_used_kg, lit.altitude_m)
+    };
+    let (quick, slow) = (fly(0.0), fly(5.0));
+    // Slower to turn, it lights higher and burns more.
+    assert!(slow.1 > quick.1 + 250.0, "{quick:?} {slow:?}");
+    assert!(slow.0 > quick.0 + 1000.0, "{quick:?} {slow:?}");
+    assert!((400.0..1500.0).contains(&slow.1), "{slow:?}");
 }

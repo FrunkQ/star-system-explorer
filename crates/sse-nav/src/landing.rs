@@ -80,6 +80,7 @@ pub fn lander(
     ship: &Ship,
     propellant_kg: f64,
     air: Air,
+    gravity_m_s2: f64,
 ) -> Lander {
     // With no air to fall through there is nothing to lie across: it comes down on its engines all the way.
     let belly = air.felt && lies_down(f) || f.stands == Stands::BellyFeet;
@@ -144,7 +145,7 @@ pub fn lander(
         jettison_kg: 0.0,
         belly_down: belly && !turns,
         flip: turns.then_some(Flip {
-            s: rules.landing.turn_s,
+            s: turn_time(f, &on, propellant_kg, gravity_m_s2),
             area_m2: f.front_m2,
             cd: rules.cd.open,
         }),
@@ -167,6 +168,23 @@ fn push_in(on: &Push, pressure_pa: f64) -> f64 {
         &[on.thrust_n, on.sea_thrust_n, pressure_pa],
     );
     f
+}
+
+/// How long it takes to swing from its belly onto its tail, s, its engines pushing as hard as it weighs here.
+// plumbing: its weight, and how far its engines are from the middle of its mass; the turn is a block's
+fn turn_time(f: &Figures, on: &Push, propellant_kg: f64, gravity_m_s2: f64) -> f64 {
+    let (middle_m, inertia) = f.end_over_end(propellant_kg / f.propellant_kg.max(1e-9));
+    let [s] = crate::sums::run(
+        "sse.flight.turn_over",
+        &[
+            inertia,
+            (f.dry_kg + propellant_kg) * gravity_m_s2,
+            on.swivel_deg.to_radians(),
+            (middle_m - on.swivel_at_m).abs(),
+            m::PI / 2.0,
+        ],
+    );
+    s
 }
 
 /// It meets the air belly first.
@@ -237,7 +255,7 @@ pub fn comes_down(
         pressure_pa,
     };
     let fly = |kg: f64| {
-        let v = lander(f, rules, s, ship, kg, air);
+        let v = lander(f, rules, s, ship, kg, air, w.gravity_m_s2);
         let (e, out) = match way {
             Way::Said(e) => (e.clone(), plan_down(&d.run, w, &v, e)),
             Way::FromOrbit(e) => plan_from_orbit(&d.run, w, &v, e.clone()),

@@ -158,6 +158,7 @@ def engine(pid, name, radius, sea, vac, isp_sea, isp_vac, thrust_why, sea_why=No
     if sea is not None:
         figures["thrust_sea_n"] = fig(sea, "N", SPACEX, sea_why)
         figures["exhaust_sea_km_s"] = fig(isp_sea * g, "km s-1", WIKI, f"{isp_sea} s at sea level; SpaceX has not published the figure for this engine", check="unverified")
+    figures["swivel_deg"] = fig(0 if sea is None else 15, "deg", "ours", "fixed in its mount, as the third ship's is" if sea is None else "as far as the third ship's engine", "authored")
     return {**v3.engine(f"{NS}.{pid}", name, radius, figures, "the third ship's engine; how wide this one's bell is has not been published"), "form": v3.raptor(radius), "year": 2032, "year_src": "announced with no date; the year is our guess"}
 
 

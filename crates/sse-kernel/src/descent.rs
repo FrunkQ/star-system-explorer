@@ -187,6 +187,13 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
     });
     let (can, lander, entry, out) = match (&a.lander.given, judged) {
         (Some(l), judged) => {
+            // Stated figures, but how long its turn takes is worked out where its parts say.
+            let mut l = l.clone();
+            let own = judged.as_ref().and_then(|j| j.1.flip.as_ref());
+            if let (Some(f), Some(own)) = (l.flip.as_mut(), own) {
+                f.s = own.s;
+            }
+            let l = &l;
             let (e, out) = match way {
                 Way::Said(e) => {
                     let out = plan_down(&d.run, &w, l, &e);
