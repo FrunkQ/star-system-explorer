@@ -290,6 +290,9 @@ try {
       // Sol's date survives a reload (TP2): it read 1 January 2000, the universe's present, once the page came back
       // (and a landing site there then fell at that date's hour: noon on 1 January 2000 is dusk in Nepal).
       const solDate = () => ruler.locator(".now").innerText();
+      // Sol's calendar is a kernel read of its own: until it lands the ruler counts in plain years ("Year 1, day 1"), so
+      // the date is read once it is told in Sol's calendar (red once online, 31 Dec 2026, read before it landed).
+      await page.waitForFunction(() => !/^Year \d/.test(document.querySelector(".area-ruler .ruler .now")?.innerText ?? "Year 1"), null, { timeout: 30000 });
       const opened = await solDate();
       assert.doesNotMatch(opened, /January 2000/, `the Sol door opens on the device's date, not ${opened}`);
       await page.waitForTimeout(900);
