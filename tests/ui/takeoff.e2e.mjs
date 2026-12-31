@@ -78,6 +78,9 @@ try {
   await gm.waitForSelector(`${S}[data-rocket='leaving']`);
   const slide = (what, to) => gm.locator(`[${what}]`).evaluate((e, v) => ((e.value = v), e.dispatchEvent(new Event("input", { bubbles: true }))), String(to));
   const now = (p) => p.locator(S).evaluate((e) => JSON.parse(e.getAttribute("data-film-now") ?? "null"));
+  // The page takes new copies of the world as it goes, and must not fall silent over them (31 Dec 2026: nine seconds of it).
+  const gaps = await gm.evaluate(async () => { let n = 0; for (let k = 0; k < 40; k++) { await new Promise((r) => setTimeout(r, 200)); if (!globalThis.sseHeard()?.now.flight) n++; } return n; });
+  assert.equal(gaps, 0, "heard without a break while it leaves");
   await slide("data-takeoff-pace", 0);
   // Heard with nothing asked for (FS2), from where the camera is.
   assert.equal(await gm.locator(".sound").first().getAttribute("data-started"), "true", "sound is on by default");

@@ -765,12 +765,15 @@
     const sub = subject;
     const sys = system;
     const g = ++soundGen;
-    soundAir = null;
-    if (watching || !s || !sub || (phase !== "flying" && phase !== "down")) return;
-    const key = `${sub.address}/${s.lat}/${s.lon}`;
+    const there = !watching && s && sub && (phase === "flying" || phase === "down");
+    const key = there ? `${sub.address}/${s.lat}/${s.lon}` : "";
+    // The page takes a new copy of the world now and then, and the kernel can be busy for seconds: the same place is
+    // heard on in the air already known until the answer comes.
+    if (untrack(() => soundAir?.key) !== key) soundAir = null;
+    if (!there) return;
     void ctx!.session.weather({ want: "sound", system: sys, body: sub.address, lat: s.lat, lon: s.lon, day: campaignDay() }).then((r) => {
       const air = r.ok ? (r.data as { air?: SoundAir }).air : undefined;
-      if (g === soundGen) soundAir = { air: air ?? NO_AIR, key };
+      if (g === soundGen && (r.ok || !soundAir)) soundAir = { air: air ?? NO_AIR, key };
     });
   });
   /** The game master's screen reads the air; a player's is told it with the rest of the landing. */

@@ -80,7 +80,7 @@ try {
     // Ask for the orbit tones: one AudioContext, captions, and the state hash unmoved by any setting.
     await control.getByRole("button", { name: "Sound on", exact: true }).click();
     const panel = gm.getByRole("group", { name: "Sound" });
-    await panel.getByLabel(/^Orbit tones/).check();
+    await panel.getByLabel(/Orbit tones/).check();
     await panel.getByLabel("Captions").check();
     assert.equal(await gm.evaluate(() => window.__audio), 1);
     assert.equal(await control.getAttribute("data-sound"), "on");
@@ -94,12 +94,13 @@ try {
     assert.equal(await hash(), h0, "no sound setting changes the state hash");
     await shot(gm, "n1-gm-sound");
 
-    // Reload: what was chosen waits for the first tap before making audio.
+    // Reload: what was chosen comes back by itself only where the browser says this page has been pressed; else on the first tap.
     await gm.reload();
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     await gm.waitForTimeout(800);
     assert.equal(await control.getAttribute("data-sound"), "on");
-    assert.equal(await gm.evaluate(() => window.__audio), 0, "a reload does not start audio by itself");
+    const [made, pressed] = await gm.evaluate(() => [window.__audio, navigator.userActivation.hasBeenActive]);
+    assert.equal(made, pressed ? 1 : 0, "after a reload, sound starts by itself only where the browser lets it");
     await gm.locator(".area-chart").click({ position: { x: 240, y: 300 } });
     await gm.waitForFunction(() => window.__audio === 1);
     assert.equal(await control.getAttribute("data-started"), "true");

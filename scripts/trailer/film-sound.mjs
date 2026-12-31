@@ -15,7 +15,7 @@ import { pathToFileURL } from "node:url";
 import { soundtrack, wavFile } from "../../packages/sound/src/film-sound.ts";
 
 /** AAC gives a crackle back up to 1.5 dB taller than it was: turned down by that, nothing clips. */
-const ROOM_FOR_AAC = "volume=-2.3dB";
+const ROOM_FOR_AAC = "volume=-2.3dB,apad"; // and padded, so that -shortest ends the sound with the picture and never cuts the picture
 
 export class FilmSound {
   constructor(page) {
@@ -47,7 +47,7 @@ export function makeSound(heard, video, ffmpeg = "ffmpeg") {
   writeFileSync(wav, wavFile(soundtrack(pictures, length_s)));
   if (video) {
     const out = video.replace(/(\.\w+)$/, ".sound$1");
-    execFileSync(ffmpeg, ["-y", "-loglevel", "error", "-i", video, "-i", wav, "-map", "0:v", "-map", "1:a", "-af", ROOM_FOR_AAC, "-c:v", "copy", "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", out]);
+    execFileSync(ffmpeg, ["-y", "-loglevel", "error", "-i", video, "-i", wav, "-map", "0:v", "-map", "1:a", "-af", ROOM_FOR_AAC, "-c:v", "copy", "-c:a", "aac", "-b:a", "320k", "-shortest", "-movflags", "+faststart", out]);
     renameSync(out, video);
   }
   return wav;
