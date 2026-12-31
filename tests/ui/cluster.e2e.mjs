@@ -208,29 +208,42 @@ try {
     await view(gm, "Seen from", "Tilted");
     let trueNote = "";
     if (TRUE) {
-      // GZ5 part 2: True, each galaxy a type picture in its own light, ours its real face; Free turns it by dragging.
+      // UR4b: True, the galaxies in 3D in the one picture behind the levels, ours among them; each marked one is where the
+      // picture has it, and a press finds one that is only in the picture.
       await near.locator("[data-reach='group']").click();
       await view(gm, "View style", "True");
-      await near.locator("[data-nearby-true]").waitFor({ timeout: 10000 });
-      await gm.waitForFunction(() => document.querySelectorAll(".clu [data-type-picture], .clu [data-real-face]").length > 0, null, { timeout: 60000 });
-      const typePictures = await near.locator("[data-type-picture], [data-real-face]").count();
-      await near.locator("[data-home-face]").waitFor({ timeout: 60000 });
+      await near.locator("[data-galaxies-3d]:not([data-galaxies-3d='0'])").waitFor({ timeout: 60000 });
+      const inPicture = Number(await near.locator("[data-galaxies-3d]").getAttribute("data-galaxies-3d"));
+      assert.ok(inPicture >= inHood, `every galaxy of the neighbourhood is in the picture (${inPicture} of ${inHood})`);
+      assert.equal(await gm.locator("[data-level-picture]").count(), 1, "one picture behind the levels");
+      assert.equal(await near.locator("[data-home-galaxy]").count(), 1);
       await shot(gm, "gz5-nearby-true");
-      // GZ6 part 3: in the neighbourhood the three biggest neighbours' real charts are read in the background and
-      // their real faces replace their type pictures.
       await near.locator("[data-reach='neighbourhood']").click();
-      await gm.waitForFunction(() => document.querySelector(".clu [data-histories-read]")?.getAttribute("data-histories-read") === "3", null, { timeout: 120000 });
-      const realFaces = await near.locator("[data-real-face]").count();
-      assert.ok(realFaces >= 1, `real faces drawn (${realFaces})`);
-      await shot(gm, "gz6-nearby-real-faces");
-      // GE7: the other wide galaxies are asked what their last collisions left on them.
-      await gm.waitForFunction(() => document.querySelectorAll(".clu [data-type-picture][data-aftermath]").length > 0, null, { timeout: 60000 });
-      // Torn companions are exposed longer than their galaxy, and wherever one is drawn the page says so.
-      const tornAt = near.locator("[data-type-picture][data-aftermath='torn dwarf'], [data-type-picture][data-aftermath='shells']");
-      if (await tornAt.count()) await near.locator("[data-torn-exposed]").first().waitFor({ timeout: 10000 });
-      const tornDrawn = await tornAt.count();
-      await shot(gm, "ge7-far-torn");
-      trueNote = `, True with ${typePictures} pictures and our real face, ${realFaces} neighbours' real faces, ${tornDrawn} with torn companions`;
+      await gm.waitForTimeout(600);
+      await shot(gm, "ur4b-nearby-neighbourhood-true");
+      // The wheel goes on past the level's ends (Alex, 31 Dec 2026: "the mouse wheel to zoom from gaactic thread to pebble"):
+      // in to our galaxy, out again through here to the web, in the one picture.
+      const wheel = async (way, there) => {
+        const pic = await gm.locator("[data-level-picture]").boundingBox();
+        await gm.mouse.move(pic.x + pic.width * 0.35, pic.y + pic.height * 0.5);
+        for (let i = 0; i < 90 && !(await gm.locator(there).count()); i++) {
+          await gm.mouse.wheel(0, way === "in" ? -120 : 120);
+          await gm.waitForTimeout(120);
+        }
+        await gm.locator(there).first().waitFor({ timeout: 60000 });
+        await gm.waitForFunction(() => document.querySelector("[data-between-levels]")?.hidden, null, { timeout: 60000 });
+        assert.equal(await gm.locator("[data-level-picture]").count(), 1, `one picture at ${there}`);
+      };
+      await wheel("in", "[data-galaxy-3d]");
+      await wheel("out", "[data-galaxies-3d]");
+      await wheel("out", "[data-web-dist]");
+      await shot(gm, "ur4b-wheel-to-the-web");
+      await wheel("in", "[data-galaxies-3d]");
+      await gm.waitForFunction(() => Number(document.querySelector(".clu [data-nearby]")?.getAttribute("data-nearby")) > 0, null, { timeout: 120000 });
+      // Framed as Tilted again, however the web's slow turn left it.
+      await view(gm, "Seen from", "Edge-on");
+      await view(gm, "Seen from", "Tilted");
+      trueNote = `, the wheel from there in to our galaxy, out to the web and back, True with ${inPicture} galaxies in 3D`;
     } else await view(gm, "View style", "Wireframe");
     await near.locator("[data-reach='group']").click();
     await view(gm, "Seen from", "Free");
