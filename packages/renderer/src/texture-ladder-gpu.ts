@@ -196,7 +196,7 @@ function surfaceRead(rgbTex: N, hTex: N, uM: N, uN: N, low: N, span: N, wet = fa
     const bare = float(0).toVar(); // 1 where the direction's own face has no picture
     // Each axis's face (atlas.rs FACES), its right · d and up · d written out. A loop, so the reading stands once in the
     // shader and not once a face: with the four places a slope is read at it made 78,000 characters to build (31 Dec 2026).
-    Loop({ start: int(0), end: int(3), type: "int", condition: "<", name: "axis" }, ({ axis }: { axis: N }) => {
+    Loop({ start: int(0), end: int(3), type: "int", condition: "<", name: "axis" } as N, ({ axis }: N) => {
       const k = big.element(axis).toVar();
       If(k.greaterThan(0.4), () => {
         const first = float(axis).toVar();
@@ -316,8 +316,8 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
       const e = normalize(select(length(e0).greaterThan(1e-4), e0, e1)).toVar();
       const n = cross(r, e).toVar();
       // One place east, west, north and south, in a loop for the same reason (`surfaceRead`).
-      const h = vec4(0).toVar();
-      Loop({ start: int(0), end: int(4), type: "int", condition: "<", name: "place" }, ({ place }: { place: N }) => {
+      const h: N = vec4(0).toVar();
+      Loop({ start: int(0), end: int(4), type: "int", condition: "<", name: "place" } as N, ({ place }: N) => {
         const along = select(place.lessThan(int(2)), e, n);
         const step = select(place.equal(int(0)).or(place.equal(int(2))), uStep, uStep.negate());
         h.element(place).assign(read(normalize(r.add(along.mul(step)))).w);
