@@ -227,3 +227,13 @@ in 1.18 million values under, in and over thin, thick and no cloud, with and wit
 (red before). Owed: how long the link takes now, on the PC.
 
 **The rule:** before a `select` (or `If`), keep in a variable (`toVar`) anything long that both sides use.
+
+## A wood of the wrong trees stood first, 31 Dec 2026
+
+On the PC in WebGL2 at the aurora test's site a trunk stood across the picture for 3 to 4 s and went. Plants are placed by the
+world's place seed, which comes with the ground's own read (`read_ground_character`); until then the ground was planted from a
+stand-in, a hash of the world's address, so all of its trees were others, and were swapped when the read landed. Seen in two
+runs there; the camera and the lander had not changed. Now no plants are laid before the read, as no rocks are. The ground
+also says it is waiting as soon as its fine tiles are here: between those and the read, while the caves are surveyed, it was
+laid once more, rough and wooded. `aurora.e2e` asks for no early plants; with the read held back 70 s here, it was red on the
+old page and is green on this one. Owed: seen on the PC.

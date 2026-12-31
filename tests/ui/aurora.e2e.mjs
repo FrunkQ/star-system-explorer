@@ -150,6 +150,9 @@ try {
         const left = await bare(gm);
         assert.ok(left <= 0.5, `the ground is drawn at each heading: ${Math.round(100 * left)}% of it is the bare page at ${k}`);
       }
+      // Its woods stood once, where the kernel puts them: never others first, swapped for them seconds later.
+      await gm.waitForSelector("[data-surface][data-ground-plants]", { timeout: 60000 });
+      assert.equal(await gm.locator("[data-surface]").getAttribute("data-ground-plants"), "yes", "no plants before the ground's own read");
     }
 
     if (vp === "phone") {
