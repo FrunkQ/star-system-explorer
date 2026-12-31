@@ -6,6 +6,7 @@ SpaceX's published plan for Mars, flown as a dated schedule on the real Solar Sy
 
 - Everything is written by `python3 scripts/starship-to-mars/build_timeline.py` (`--check` in `scripts/check.sh`, `--facts` prints the totals). Never edit it by hand.
 - **Needs** `sse.base-sol`, `sse.spaceflight-parts` (the third Starship as it flew) and `fan.starship-to-mars-craft`. **Goes well with** `sse.space-centres`, which draws the pads that stand today in Texas and Florida, and `sse.sol-today` (History of spaceflight), which has the real flights of 2026.
+- **Journeys** (`postcards.json`): four of the flights as postcards that ride their route. Each points at its flight log and copies nothing. Written by `node scripts/build-missions-set.mjs --pack=starship-to-mars`, which lists them.
 - **Marks**: *planned* was announced (the propellant transfer in early 2027). *Estimated* is our own guess, which is every day after that.
 
 ## What it shows, in story order

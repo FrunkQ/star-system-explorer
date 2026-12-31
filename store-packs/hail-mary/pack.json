@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.hail-mary",
- "version": "0.2.7",
+ "version": "0.2.8",
  "kind": [
   "universe"
  ],
@@ -115,7 +115,7 @@
     "headline": "Project Hail Mary: the science, running (unofficial fan pack)",
     "what": "Two real stars with the book's worlds round them, both ships and the four beetles, and postcards of the story in order. Earth's own system is the Solar System you already have.",
     "how": [
-     "Open the postcards: Hail Mary, in order. Each one can be opened, turned and changed.",
+     "Open the postcards: Hail Mary, in order. Each one can be opened, turned and changed. Five of them ride: press one, then Ride, and she flies while the date runs.",
      "Make a system, From your packs: Tau Ceti has Adrian, 40 Eridani has Erid and Threeworld.",
      "In the Shipyard, Example ships has the Hail Mary, the Blip-A, the two docked and side by side, and a beetle. Press a ship's states to see her split and turn.",
      "On the Edit desk, right-click a world and Put a ship or station here: any of them goes into orbit. Put four beetles up and name them John, Paul, George and Ringo.",
@@ -6638,6 +6638,20 @@
           1
          ],
          "frame": "still"
+        },
+        "route": {
+         "ship": "u:kestrel/sys:sol/body:earth/ship:1",
+         "from_s": 848969675,
+         "to_s": 1263595595
+        },
+        "travel": {
+         "schema": "sse.approach/1",
+         "stops": "each",
+         "hud": "at_stops",
+         "words": "captions",
+         "pace": "stately",
+         "style": "true",
+         "along": true
         }
        },
        "world": {
@@ -10552,6 +10566,20 @@
           1
          ],
          "frame": "still"
+        },
+        "route": {
+         "ship": "u:kestrel/sys:tau-ceti/ship:2",
+         "from_s": 1266538050,
+         "to_s": 1266543810
+        },
+        "travel": {
+         "schema": "sse.approach/1",
+         "stops": "each",
+         "hud": "at_stops",
+         "words": "captions",
+         "pace": "stately",
+         "style": "true",
+         "along": true
         }
        },
        "world": {
@@ -16369,8 +16397,17 @@
         },
         "route": {
          "ship": "u:kestrel/sys:tau-ceti/ship:2",
-         "from_s": 1280698055,
-         "to_s": 1280703444
+         "from_s": 1280703195,
+         "to_s": 1280703855
+        },
+        "travel": {
+         "schema": "sse.approach/1",
+         "stops": "each",
+         "hud": "at_stops",
+         "words": "captions",
+         "pace": "stately",
+         "style": "true",
+         "along": true
         }
        },
        "world": {
@@ -17448,6 +17485,20 @@
           1
          ],
          "frame": "still"
+        },
+        "route": {
+         "ship": "u:kestrel/sys:tau-ceti/body:adrian/ship:1",
+         "from_s": 1328627595,
+         "to_s": 1328628296
+        },
+        "travel": {
+         "schema": "sse.approach/1",
+         "stops": "each",
+         "hud": "at_stops",
+         "words": "captions",
+         "pace": "stately",
+         "style": "true",
+         "along": true
         }
        },
        "world": {
@@ -19047,6 +19098,20 @@
           1
          ],
          "frame": "still"
+        },
+        "route": {
+         "ship": "u:kestrel/sys:tau-ceti/body:adrian/ship:1",
+         "from_s": 1328628935,
+         "to_s": 1747148295
+        },
+        "travel": {
+         "schema": "sse.approach/1",
+         "stops": "each",
+         "hud": "at_stops",
+         "words": "captions",
+         "pace": "stately",
+         "style": "true",
+         "along": true
         }
        },
        "world": {

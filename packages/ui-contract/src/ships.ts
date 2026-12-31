@@ -198,7 +198,8 @@ export function shipsFrom(r: Json): ShipsAt {
   const list = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
   const names = new Map(list<ShipNow>(o.ships).map((s) => [s.construct, s.name]));
   // The kernel's words name a carrier by its address; here it is called what it is called.
-  const said = (s: ShipNow): ShipNow => (s.held && names.get(s.held.on) ? { ...s, words: s.words.replaceAll(s.held.on, names.get(s.held.on)!) } : s);
+  // Its log may say so of a day whose berth is no longer kept, so the words are read, not what holds it now.
+  const said = (s: ShipNow): ShipNow => ((s.words ?? "").includes("/ship:") ? { ...s, words: s.words.replace(/u:[^\s,;]*\/ship:[\w@-]+/g, (a) => names.get(a) || a) } : s);
   return {
     at_s: Number(o.at_s ?? 0),
     ships: list<ShipNow>(o.ships).filter((s) => Array.isArray(s.r_m) && s.r_m.length === 3 && s.r_m.every((x) => Number.isFinite(x))).map(said),

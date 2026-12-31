@@ -41,5 +41,6 @@ They are now kept under `builtin/` and served like the page's code (asked for by
 
 - To switch deleting on: Alex's yes first. Then remove what `removable` returns (R2 takes 1,000 names a call), and each list
   only once its own files are gone or wanted by another. `clear-out.test.ts` holds that nothing deletes: change it then.
+- Since SZ6 a kernel over 25 MiB is in the bucket and nowhere else: a wrong delete would stop the site, not only an old page.
 - Lists are never removed, so at 30 deploys a day the report stops itself after about a month. Decide before then.
 - A deleted file can still be answered from an edge or browser cache. Do not test a delete by asking for the file.

@@ -124,6 +124,15 @@ test("one smooth ride rests only at its start and runs through the events", () =
   assert.equal(rideAt(p.plan, p.plan.total_s / 2).stop, null);
 });
 
+test("the end of a ride says what the log says of it", () => {
+  const arrives = { at_s: span.to_s, kind: "arrive", words: "at rest at its star", mark: "planned" as const };
+  const p = ridePlan({ ship: "s", ...span, events: [...events, arrives], approach: { along: true, stops: "none", words: "captions" } });
+  assert.ok(p.ok);
+  const f = rideAt(p.plan, p.plan.total_s);
+  assert.equal(f.stop, null);
+  assert.equal(stopCaption(f, f.words), "At rest at its star (planned)");
+});
+
 test("under reduced motion the date jumps from stop to stop, never sweeping", () => {
   const p = ridePlan({ ship: "s", ...span, events, approach: { along: true, stops: "each" }, reduced_motion: true });
   assert.ok(p.ok);
