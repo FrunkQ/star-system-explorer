@@ -50,5 +50,9 @@ cores, 1.5 to 4.0 s before.
 31 Dec: `rename.e2e.mjs` failed now and then on main, the last names missing after its reload. A change is kept in the
 browser 0.6 s after it settles plus the time the engine and the packing take (0.4 to 2.1 s in all here), and the test
 reloaded after a fixed wait. The page now marks a change that is not kept yet (`data-keeping` beside `data-kept`), and the
-test waits for that. With the save slowed by 4 s the old test fails the same way and the new one passes. A person who
-reloads or closes the page within that time still loses their last change.
+test waits for that. With the save slowed by 4 s the old test fails the same way and the new one passes. While
+a change is not kept the browser asks before the page is closed or reloaded (`beforeunload`; the coordinator's call), never
+when the app reloads itself. "Reset settings" now keeps the campaign first.
+
+Found on the way: with the clock running every tick put the autosave off again, so nothing was kept until the clock
+stopped. A change someone made now has a count of its own (App.svelte `autosave`); the clock's own place is kept once it rests.

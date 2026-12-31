@@ -16,6 +16,9 @@ try {
   await startAt(gm, server.base, "sol");
   const body = (name) => gm.locator(`.area-chart .body[aria-label^="${name},"]`).first();
   const title = (t) => gm.waitForFunction((x) => document.querySelector(".place h1.title")?.textContent?.trim() === x, t, { timeout: 30000 });
+  // Whether the browser would ask before the page is left: only while a change is not kept yet.
+  const asks = () => gm.evaluate(() => !dispatchEvent(new Event("beforeunload", { cancelable: true })));
+  const kept = () => gm.locator("[data-kept]:not([data-keeping])").waitFor({ state: "attached", timeout: 30000 });
   const type = async (field, name) => {
     await field.fill(name);
     await field.press("Enter");
@@ -39,8 +42,15 @@ try {
   await gm.evaluate(() => document.activeElement?.blur());
   await gm.keyboard.press("Control+z");
   await body("Mars").waitFor({ timeout: 30000 });
+  // With the clock running, a change is still kept while it runs, and the ticks alone hold nobody on the page.
+  await kept();
+  await gm.locator('button[aria-label="Play"]').first().click();
+  await gm.waitForTimeout(1000);
+  assert.equal(await asks(), false, "a running clock is not a change to lose");
   await gm.keyboard.press("Control+Shift+z");
   await body("Barsoom").waitFor({ timeout: 30000 });
+  await kept();
+  await gm.locator('button[aria-label="Pause"]').first().click();
 
   // A world just added, and the system, on the system edit screen.
   await go(gm, "system-edit");
@@ -55,13 +65,16 @@ try {
   await type(added, "Thistle");
   await gm.locator("[data-strip-body]", { hasText: "Thistle" }).waitFor({ timeout: 30000 });
   await type(gm.locator("[data-system-edit] aside [data-name-of] input"), "Homeward");
+  await gm.waitForSelector("[data-keeping]", { state: "attached", timeout: 5000 });
+  assert.equal(await asks(), true, "a change not kept yet: the browser asks before the page is left");
   await title("Homeward");
   if (process.env.SHOTS) await gm.screenshot({ path: `${process.env.SHOTS}/system-edit.png` });
 
   await go(gm, "system");
   await body("Thistle").waitFor({ timeout: 30000 });
   // The last change is kept in the browser before the page goes, however long the engine takes over it.
-  await gm.locator("[data-kept]:not([data-keeping])").waitFor({ state: "attached", timeout: 30000 });
+  await kept();
+  assert.equal(await asks(), false, "with everything kept, the page is left without a word");
   await gm.reload();
   await body("Barsoom").waitFor({ timeout: 60000 });
   await body("Thistle").waitFor({ timeout: 30000 });

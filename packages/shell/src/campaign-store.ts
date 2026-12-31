@@ -80,6 +80,9 @@ export function writeStored(save: CampaignSave): string | null {
   }
 }
 
+/** Whether this page is on its way into another campaign, or none. */
+export const isLeaving = (): boolean => leaving !== null;
+
 /** From now on this page keeps no save (it is about to reload into another campaign, or none). */
 export function stopKeeping(why: string): void {
   leaving ??= why;
