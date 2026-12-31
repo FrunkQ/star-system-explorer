@@ -151,3 +151,15 @@ Ground temperatures in kelvin, run: before that change, with it on 0.2.4, and wi
 Threeworld's temperature is worked out, not stated: no source we could read gives one.
 
 All sixteen cards were taken again and laid beside the old: the framing is the same, Adrian is still green with dark red streaks in a new pattern, and the flights take as long. Adrian's close-up first ran out of time, because the picture was asked for before the globe had drawn the day's weather; `build-hail-mary-postcards.mjs` now waits for it.
+
+## The Liberator mended, and four more from Blake's 7 (blakes-7 0.1.3, 31 Dec 2026)
+
+Alex, 31 Dec: the Liberator "does not have green nozzles", the rear "is halved - not thirded", and the London, Space Command, the pursuit ship and the Scorpio go in the same pack.
+
+- **Liberator**: plain caps on the pods; the ball ringed about its two sides, halved by one level band. Her length, weight and push are unchanged.
+- **New parts** are forms written in `build-blakes-7-pack.py`. `piece()` is a one-size part; `plate()` in `command_parts()` lays a plate on a tube bent into a wheel. A form's `ring` is always ten sides round its tube, too coarse for a rim seen close, so the rim is 48 straight lengths. An `outline` must go round its own origin once, or its corners fly off.
+- **Patches in one detail must not overlap**: they lie at one height and flicker into each other.
+- **Sizes** and where they come from: the pack's README. Weights are the kernel's own sums; `blakes_7_pack.rs` holds `nav_ships` to them for every ship.
+- Space Command turns once in 15 s for 1 g at the rim floor; "still" is its second state.
+- **Lights**: only the Liberator says none. The other four leave the setting out: since it also lights the rooms (PR 1575), none would put Space Command's windows out.
+- **Shipyard**: Example ships now lists a pack's stations beside its ships; keeping one keeps it a station.
