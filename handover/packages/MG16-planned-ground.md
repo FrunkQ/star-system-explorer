@@ -49,3 +49,20 @@ Every kind framed in True on software drawing (`sse4/handover-screens/MG16-scree
 - **A Birch planet let the camera into its clouds.** It stops where the map still bears looking at (`near`).
 
 A Birch planet round the Sun at its first size is bare rock at 2,567 °C; its card says so and names the distance where it would be mild.
+
+## Looked at on a real graphics card (31 Dec 2026)
+
+All five kinds drew with WebGPU on Alex's RTX 4070 (main feb04355c, no page errors, 2.03 GB at most). Faults seen there and mended, looked at
+again on software drawing:
+
+- **Triangles over a Birch planet.** Its ground was 1,280 flat plates, and its glow was shaded by which way each one faced. It is one smooth ball now.
+- **Its map was smeared into the pole**, and four times too narrow at the equator. The plan is laid in six pieces, one to a side of a cube, that end
+  along ragged lines. So the ball no longer shows the card's map place for place, only the same kinds of ground in the same sizes.
+- **White clouds over ground at 2,567 °C, and no glow.** No cloud where the sea has boiled away. No star lights that ground, so the picture is set to
+  the brighter of its own heat and its lamps (`ownLight`): the hot one glows, a mild one is seen by its lamps.
+- **Blocky coasts and ruler-straight ice.** A cell of the plan is bigger than a cove, so from near its edges are broken up by noise, and fade back to
+  the plain plan from far off. The spun sphere's strip has cloud over it too.
+- **A flat blue wall beside the strip.** Works by the strip, fewer farther up, among fields of collectors: a drawing, not the kernel's plan.
+- **Corners on a mirror's rim**: four times as many steps round.
+
+A strip is thousands of stretches long, more than the graphics card's numbers can count finely, so places along it are counted from the eye's own.
