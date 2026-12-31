@@ -287,8 +287,24 @@ fn subject(inp: &SceneInput, a: &Address, v: &DataView, audience: &str) -> Optio
             _ => d.tag_tier(t),
         }
     };
+    // The GM's word to this audience about this tag on this thing: told, or
+    // kept from them, whatever everyone else knows.
+    let tag_told = |t: &str| -> Option<bool> {
+        match inp
+            .state
+            .get(a, &except_field(audience, &format!("tag.{t}")))
+        {
+            Some(Value::Text(x)) if audience != GM => {
+                Landmark::parse(x).map(|l| l == Landmark::Known)
+            }
+            _ => None,
+        }
+    };
     // Shown, held back one rung (the marker), or nothing.
     let tag_seen = |t: &String| -> (bool, bool) {
+        if let Some(told) = tag_told(t) {
+            return (told, false);
+        }
         let ov = v
             .overrides
             .iter()
@@ -347,6 +363,7 @@ fn subject(inp: &SceneInput, a: &Address, v: &DataView, audience: &str) -> Optio
                 .iter()
                 .filter(|t| {
                     let tiered = d.tags.contains_key(*t)
+                        || tag_told(t).is_some()
                         || inp.state.get(a, &format!("{TAG_TIER_PREFIX}{t}")).is_some();
                     !tiered || tag_seen(t).0
                 })

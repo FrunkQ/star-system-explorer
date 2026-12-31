@@ -1002,6 +1002,15 @@ impl Kernel {
                 now_s: i64::MAX,
                 ..Default::default()
             };
+            let excepted: Vec<(&str, &str, bool)> = f
+                .iter()
+                .filter_map(|(k, v)| {
+                    let (who, tag) = k.strip_prefix("observe.except.")?.split_once(".tag.")?;
+                    let Value::Text(l) = v else { return None };
+                    let told = sse_observe::Landmark::parse(l)? == sse_observe::Landmark::Known;
+                    (!who.contains('.')).then_some((who, tag, told))
+                })
+                .collect();
             let on: Vec<serde_json::Value> = self
                 .observe
                 .rules
@@ -1020,6 +1029,15 @@ impl Kernel {
                     });
                     if own.is_some() {
                         j["set_tier"] = true.into();
+                    }
+                    // Who was told of it, or kept from it, apart from the rest.
+                    let to: serde_json::Map<String, serde_json::Value> = excepted
+                        .iter()
+                        .filter(|(_, tag, _)| *tag == t.tag)
+                        .map(|(who, _, told)| (who.to_string(), (*told).into()))
+                        .collect();
+                    if !to.is_empty() {
+                        j["told"] = to.into();
                     }
                     if t.rule != sse_sift::rules::AUTHORED {
                         j["rule"] = t.rule.into();

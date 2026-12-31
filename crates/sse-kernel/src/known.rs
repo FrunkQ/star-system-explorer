@@ -306,6 +306,14 @@ impl Kernel {
             let covers = covers(&state, &a, &aud);
             let landmark = match field {
                 None => thing,
+                // A tag is there or it is not: no placeholder stands for one.
+                Some(f) if f.starts_with("tag.") => {
+                    if sub.is_some_and(|s| s.tags.iter().any(|t| *t == f[4..])) {
+                        Landmark::Known
+                    } else {
+                        Landmark::GmOnly
+                    }
+                }
                 Some(f) => match (ex.get(f), sub) {
                     (Some(l), _) if thing != Landmark::GmOnly => *l,
                     (_, None) => Landmark::GmOnly,
@@ -413,7 +421,10 @@ impl Kernel {
             })?),
         };
         if let Some(f) = field {
-            if f.is_empty() || setup.disclosure.is_internal(f) {
+            // A tag is a fact on its thing, shown as a tag: who knows it is
+            // set the same way.
+            let tag = f.strip_prefix("tag.").is_some_and(|t| !t.is_empty());
+            if f.is_empty() || (!tag && setup.disclosure.is_internal(f)) {
                 return Err(bad(
                     "bad_field",
                     format!("{f:?} is not a fact a seat can be shown"),
