@@ -285,7 +285,7 @@ export { grainAlbedo, indexTableOf, layerReflectance, mixAlbedo, seenColour, GRA
 export type { GrainShare, IndexTable } from "./sheet-optics.ts";
 export { CROWN_SHADE, grown, grownNear, kindRgb, kindWeight, MOIST_SPAN, plantsOver, plantsRgba, readLiving, standRgb, withLiving } from "./living-look.ts";
 export type { LivingReader } from "./living-look.ts";
-export { findSetting } from "./find-ground.ts";
+export { findSetting, stormOverhead } from "./find-ground.ts";
 export { putSet, type PutSet } from "./put-set.ts";
 export { readStains, stainFacts, stainHue, stainNote, stainPrepared, stainTiles, STAIN_GRAIN_UM } from "./stain-look.ts";
 export type { StainFact, StainHue, StainReader } from "./stain-look.ts";
