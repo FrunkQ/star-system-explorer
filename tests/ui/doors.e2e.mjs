@@ -1,0 +1,128 @@
+// Doors craft can go through (DK1), against the built shell (scripts/build-shell.sh first).
+// Usage: node tests/ui/doors.e2e.mjs [--screens <dir>]
+// In the Shipyard a ready hangar ship opens with its doors open and shuts; a door is added to a plain part of another
+// ship, sized, shut, turned into a ramp and taken off, its states with it. Then a hangar ship, a skiff and a drop ship are
+// put in orbit of Jupiter: the skiff goes inside, a second finds a place of its own, and the drop ship is told it is too
+// big, by how much, and is held outside.
+import "./chart-first.mjs";
+import assert from "node:assert/strict";
+import { desk as chooseDesk, go, more } from "./nav.mjs";
+import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness.mjs";
+
+const { screens } = cli();
+const server = await serve();
+const shot = shooter(screens, { settle: 1500 });
+const step = (s) => console.log(`doors e2e: ${s}`);
+
+try {
+  const browser = await chromium.launch();
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: screens ? 2 : 1 })).newPage();
+  const errors = collectErrors(page);
+  await startAt(page, server.base);
+  await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
+  await go(page, "system");
+  await more(page, "Start sheet");
+  await page.locator('[data-door="sol"]').click();
+  const jupiter = page.locator('.area-chart .body[aria-label^="Jupiter"]').first();
+  await jupiter.waitFor({ timeout: 30000 });
+  await jupiter.locator(".hit").click({ timeout: 30000 });
+  const address = `${decodeURIComponent(page.url()).match(/u:[^/]+\/sys:[\w@-]+/)?.[0]}/body:jupiter`;
+  await chooseDesk(page, "Edit");
+
+  // --- the Shipyard ---
+  await go(page, "ship-builder");
+  const b = page.locator("[data-builder-screen] [data-builder]");
+  await b.locator("[data-totals]").waitFor({ timeout: 30000 });
+  const open = async (id) => {
+    await b.locator("[data-example-ships]").click();
+    await page.locator(`[data-example-ship="${id}"]`).click();
+  };
+  const stands = (id) => page.waitForFunction((x) => (document.querySelector("[data-builder-screen] canvas[data-ship-model]")?.dataset.standing ?? "") === x, id, { timeout: 30000 });
+  const pick = async (name) => {
+    await b.locator('[data-tab="tree"]').click();
+    await b.locator("[data-tree] button").filter({ hasText: name }).first().click();
+  };
+  await open("gannet");
+  await stands("doors-open");
+  await shot(page, "1-hangar-open");
+  await b.locator('.states [data-state="doors-shut"]').click();
+  await stands("doors-shut");
+  await page.waitForTimeout(screens ? 5000 : 0);
+  await shot(page, "2-hangar-shut");
+  await open("eider");
+  await stands("doors-open");
+  await shot(page, "3-cargo-bay");
+  await open("garage");
+  await stands("doors-open");
+  await shot(page, "4-garage");
+  step("the three ready examples open with their doors");
+
+  await open("kestrel");
+  await stands("");
+  await pick("propellant tank");
+  await b.locator("[data-door-add]").click();
+  await stands("doors-open");
+  assert.deepEqual(await b.locator(".states [data-state]").allInnerTexts(), ["Doors open", "Doors shut"]);
+  const door = b.locator("[data-door]");
+  assert.equal(await door.locator('[data-door-stands="open"]').getAttribute("aria-pressed"), "true");
+  await door.locator("[data-door-side]").selectOption("starboard");
+  await door.locator('[data-door-opens="ramp"]').click();
+  await door.locator("[data-door-long]").fill("2");
+  assert.match(await door.locator("[data-door-long] + output").innerText(), /^2(\.0)? m$/);
+  await shot(page, "5-door-added");
+  await b.locator('.states [data-state="doors-shut"]').click();
+  assert.equal(await door.locator('[data-door-stands="shut"]').getAttribute("aria-pressed"), "true");
+  await door.locator("[data-door-remove]").click();
+  await door.locator("[data-door-add]").waitFor();
+  await stands("");
+  assert.equal(await b.locator(".states [data-state]").count(), 0);
+  step("a door is added to a part, set, shut and taken off");
+
+  // --- in space ---
+  await go(page, "system");
+  const drive = (c, a) => page.evaluate(([x, y]) => globalThis.sse.drive(x, y), [c, a]);
+  const card = page.locator("[data-ship-card]");
+  const row = card.locator("[data-craft-held]");
+  const put = async (design, name) => {
+    assert.equal((await drive("add_construct", { at: address })).status, "done");
+    const form = page.locator("[data-add-construct]");
+    await form.locator(`[data-construct-design$="${design}"]`).click({ timeout: 60000 });
+    await form.locator("[data-construct-name]").fill(name);
+    await form.locator("[data-construct-add]").click();
+    await form.waitFor({ state: "hidden", timeout: 30000 }).catch(async () => assert.fail(await form.innerText()));
+  };
+  const hold = async (name, fits) => {
+    await row.locator("[data-attach-to]").waitFor({ timeout: 60000 });
+    await row.locator("[data-attach-to]").selectOption({ label: "Mother" });
+    await row.locator("[data-attach]").waitFor({ timeout: 60000 });
+    if (fits === "no") await row.locator("[data-attach-at]").selectOption({ label: await row.locator("[data-attach-at] option").first().innerText() });
+    assert.match(await row.locator("[data-attach-at] option:checked").innerText(), /Inside: bay, door on top/);
+    assert.equal(await row.locator("[data-attach-inside]").getAttribute("data-attach-inside"), fits);
+    const said = await row.locator("[data-attach-inside]").innerText();
+    await row.locator("[data-attach]").scrollIntoViewIfNeeded();
+    await shot(page, `6-${name}`);
+    await row.locator("[data-attach]").click();
+    await row.locator("[data-detach]").waitFor({ timeout: 30000 }).catch(async () => assert.fail(await row.innerText()));
+    return said;
+  };
+  await put("gannet", "Mother");
+  await put("dunnock", "Skiff One");
+  assert.match(await hold("skiff-one", "in"), /It fits inside\./);
+  assert.match(await card.locator(".prose").first().innerText(), /inside Mother/i);
+  assert.doesNotMatch(await card.innerText(), /not checked/);
+  await shot(page, "7-inside");
+  await put("dunnock", "Skiff Two");
+  await hold("skiff-two", "in");
+  await put("kittiwake", "Drop One");
+  assert.match(await hold("drop-one", "no"), /Too big for the door: it wants .* by .*, and the door is 22 m by 8 m/);
+  assert.match(await card.locator(".prose").first().innerText(), /outside Mother/i);
+  step("two skiffs are held inside, and a drop ship is told it is too big and held outside");
+
+  await row.locator("[data-detach]").click();
+  await row.locator("[data-attach-to]").waitFor({ timeout: 30000 });
+  assert.deepEqual(errors, []);
+  await browser.close();
+  console.log("doors e2e: ok");
+} finally {
+  server.kill();
+}

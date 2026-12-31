@@ -116,12 +116,14 @@ export function namePaint(host: PlacedPart, name: string, under: readonly [numbe
       // Lettered round: up is the build's x, and it reads from the sides its z faces.
       const p: N = lay.round ? vec3(q.y, q.z, q.x) : q;
       const facing: N = lay.round ? (normalLocal as N).z : (normalLocal as N).y;
+      // Through an open door the wall's inside is seen, and nobody letters that.
+      const outward: N = host.whole ? facing.mul(p.y.sign()) : facing.abs();
       const out: N = p.y.abs().max(1e-4);
       const along: N = lay.lie === "ball" ? atan(p.x, out).mul(lay.r) : p.x;
       const up: N = lay.lie === "ball" ? asin(clamp(p.z.div(p.length()), -1, 1)).mul(lay.r) : lay.lie === "drum" ? atan(p.z, out).mul(lay.r) : p.z;
       // Read from outside on either side: the ship's right is where y is less than nothing.
       const at: N = vec2(along.mul(p.y.sign().negate()).div(lay.wide_m).add(0.5), up.add(lay.down_m).div(lay.high_m).add(0.5));
-      return mix(c, vec3(...ink), (texture(map, at) as N).r.mul(smoothstep(lay.round ? 0.2 : 0.4, lay.round ? 0.3 : 0.5, facing.abs())));
+      return mix(c, vec3(...ink), (texture(map, at) as N).r.mul(smoothstep(lay.round ? 0.2 : 0.4, lay.round ? 0.3 : 0.5, outward)));
     },
     dispose: () => map.dispose(),
   };
