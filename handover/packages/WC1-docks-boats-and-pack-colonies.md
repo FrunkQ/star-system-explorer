@@ -29,3 +29,5 @@ vehicles thread's.
 
 - Boats are not driven. Nobody walks on a dock. Waves and tides do not move them.
 - The dam's lake at Heron Station is made with the station, so no dock is put on it in the same press.
+
+- Reference answers: `tests/golden/areas/ground.jsonl`, one line: Titan's ground now names its liquid, methane. Its seas are landforms, so its climate has no sea to take the name from. A landing or a base in one is told so. Their level shores are the thread "Give Titan's seas level shores".

@@ -264,6 +264,8 @@ jobs:
       - run: node tests/ui/drop-ship.e2e.mjs --screens ui-screens/drop-ship
       - run: node tests/ui/base-afloat.e2e.mjs --screens ui-screens/base-afloat
       - run: node tests/ui/base-yard.e2e.mjs --screens ui-screens/base-yard
+      # A base by a lake has a dock and boats afloat, and never stands in the liquid; an older base gains vehicles as it grows.
+      - run: node tests/ui/base-shore.e2e.mjs --screens ui-screens/base-shore
       - run: node tests/ui/local-galaxy.e2e.mjs --screens ui-screens/local-galaxy
       - run: node tests/ui/star-engines.e2e.mjs --screens ui-screens/star-engines
       - run: node tests/ui/lenses.e2e.mjs chromium firefox --screens ui-screens
