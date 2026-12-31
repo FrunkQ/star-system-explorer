@@ -603,7 +603,8 @@ impl<'a> Run<'a> {
             for l in &ctx.lands.relief {
                 h += crate::regimes::landform_height(l, q, rk).0;
             }
-            (a.carved_last(q, h, ctx.oct), p)
+            h = a.carved_last(q, h, ctx.oct);
+            (ctx.lands.settled(ctx.lands.pools.iter(), q, rk, h), p)
         };
         let (e, nn) = frame(d);
         let sp = a.spacing_m(level);
@@ -620,6 +621,7 @@ impl<'a> Run<'a> {
             a.under_sea(&p0, d, h0, ctx.oct),
             &ctx.feats,
             ctx.lands.regions.iter(),
+            ctx.lands.pools.iter(),
             &mut Default::default(),
         );
         let (cover, wet, dust) = match (a.layers.as_ref(), ctx.tl.as_ref()) {
