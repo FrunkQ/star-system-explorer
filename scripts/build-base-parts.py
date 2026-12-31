@@ -41,6 +41,8 @@ from pathlib import Path
 from base_parts_jets import JETS, UNCOOLED
 
 sys.path.append(str(Path(__file__).resolve().parent / "spaceflight"))
+import boats  # noqa: E402
+import flying_vehicles  # noqa: E402
 import styled_vehicles  # noqa: E402
 import working_vehicles  # noqa: E402
 
@@ -1585,7 +1587,7 @@ LEGS = {"part": "splayed-leg", "counts": [4, 6, 8], "clear_m": 0.5,
         "why": "spread: the lunar module's footpads 167.57 in from its axis (NASA TN D-6850), so its edge between two pads is 0.43 of its 7.04 m height out; each_n: a quarter of Apollo 11's 7,327 kg at touchdown in the Moon's gravity (both from memory, unverified); clear_m: ours, the room under the engine"}
 
 
-VEHICLES = ["badger", "marmot", "walrus", "tortoise", *styled_vehicles.BASE]
+VEHICLES = ["badger", "marmot", "walrus", "tortoise", *styled_vehicles.BASE, *flying_vehicles.BASE]
 
 
 def vehicles():
@@ -1596,6 +1598,8 @@ def vehicles():
 def build():
     kinds = sensor_kinds()
     vehicle_parts, vehicle_designs = vehicles()
+    boat_parts, boat_designs = boats.of(lambda v, unit, why: fig(v, unit, "authored", "authored", why=why))
+    vehicle_parts, vehicle_designs = vehicle_parts + boat_parts, vehicle_designs + boat_designs
     parts = real_parts() + generic_parts() + armour_parts() + open_lander_parts() + vehicle_parts + tech_parts() + sensor_parts(kinds)
     for p in parts:
         if (fold := fold_of(p)) is not None:
@@ -1631,7 +1635,7 @@ def build():
                 "sources": SOURCES,
                 "examples": EXAMPLES,
                 "designs": ground_designs() + lander_designs() + vehicle_designs,
-                "base_vehicles": working_vehicles.parked(VEHICLES),
+                "base_vehicles": working_vehicles.parked(VEHICLES) + boats.moored(),
                 "groups": GROUPS,
             }
         },

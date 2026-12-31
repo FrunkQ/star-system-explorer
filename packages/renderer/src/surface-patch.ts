@@ -72,6 +72,8 @@ export interface Patch {
   n: number;
   half_m: number;
   step_m: number;
+  /** Its middle, m east and north of the site; left out: the site itself. */
+  about?: readonly [number, number];
   /** The kernel's sample spacing the grid was read from (the fact floor at this level). */
   spacing_m: number;
   level: number;
@@ -135,7 +137,7 @@ const BALD = new WeakMap<SurfaceTile, SurfaceTile>();
  * below the round size gives `lump`, its radius along a direction in its mean radius (small-body.ts `smallBodyShape`
  * `mean`): the ground is raised or lowered by the lump under it, so Land stands on the same lump the globe draws.
  */
-export function readPatch(tiles: readonly SurfaceTile[], lat_deg: number, lon_deg: number, radius_m: number, half_m: number, n: number, sea_m = 0, lump?: (d: [number, number, number]) => number): Patch {
+export function readPatch(tiles: readonly SurfaceTile[], lat_deg: number, lon_deg: number, radius_m: number, half_m: number, n: number, sea_m = 0, lump?: (d: [number, number, number]) => number, about: readonly [number, number] = [0, 0]): Patch {
   const byKey = new Map<string, SurfaceTile>();
   for (const t of tiles) byKey.set(keyText(t.key), t);
   const level = tiles[0]?.key.level ?? 0;
@@ -143,7 +145,7 @@ export function readPatch(tiles: readonly SurfaceTile[], lat_deg: number, lon_de
   const f = siteFrame(lat_deg, lon_deg);
   const step = (2 * half_m) / (n - 1);
   const N = n * n;
-  const p: Patch = { n, half_m, step_m: step, spacing_m: tiles[0]?.spacing_m ?? 0, level, height_m: new Float32Array(N), floor_m: new Float32Array(N), cover: new Uint8Array(N), material: new Uint8Array(N), albedo: new Float32Array(N), missing: 0, tiles: tiles.map((t) => t.hash) };
+  const p: Patch = { n, half_m, step_m: step, ...(about[0] || about[1] ? { about } : {}), spacing_m: tiles[0]?.spacing_m ?? 0, level, height_m: new Float32Array(N), floor_m: new Float32Array(N), cover: new Uint8Array(N), material: new Uint8Array(N), albedo: new Float32Array(N), missing: 0, tiles: tiles.map((t) => t.hash) };
   const liquid = tiles.find((t) => t.liquid)?.liquid;
   if (liquid) p.liquid = liquid;
   if (tiles.some((t) => t.plants_rgba)) p.plants = new Uint8Array(N * 4);
@@ -152,7 +154,7 @@ export function readPatch(tiles: readonly SurfaceTile[], lat_deg: number, lon_de
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
       const k = j * n + i;
-      const dir = localToDir(f, -half_m + i * step, -half_m + j * step, radius_m);
+      const dir = localToDir(f, about[0] - half_m + i * step, about[1] - half_m + j * step, radius_m);
       const s = tileSpot(dir, level, samples);
       const t = byKey.get(keyText(s.key));
       if (!t) {
@@ -193,6 +195,7 @@ export function readPatch(tiles: readonly SurfaceTile[], lat_deg: number, lon_de
 
 /** Height at a point of the patch (bilinear), m; the patch's edge value outside it. */
 export function heightAt(p: Patch, x: number, y: number): number {
+  if (p.about) ((x -= p.about[0]), (y -= p.about[1]));
   const fi = Math.min(p.n - 1.0001, Math.max(0, (x + p.half_m) / p.step_m));
   const fj = Math.min(p.n - 1.0001, Math.max(0, (y + p.half_m) / p.step_m));
   const i = Math.floor(fi);
@@ -300,6 +303,7 @@ export function sunSeenFrom(eye: readonly [number, number, number], sun: readonl
 /** The kernel's cover codes for water and liquid hydrocarbon. */
 export const COVER_WATER = 1;
 export const COVER_HYDROCARBON = 3;
+export const COVER_MAGMA = 2;
 /** The kernel's cover code for ice (sse-surface atlas COVERS: none, water, magma, hydrocarbon, ice). */
 export const COVER_ICE = 4;
 
@@ -316,6 +320,8 @@ export function wetCover(cover: number, depth: number): boolean {
 
 /** A cover that is a sea's or a lake's liquid. */
 export const isSea = (cover: number): boolean => cover === COVER_WATER || cover === COVER_HYDROCARBON;
+/** Nothing stands on it: a liquid of any kind, molten rock too. */
+export const isLiquid = (cover: number): boolean => isSea(cover) || cover === COVER_MAGMA;
 
 const ANY_ROCK = -1;
 /**
@@ -429,7 +435,7 @@ export function groundColours(g: GroundPoint): { albedo: [number, number, number
  * leaving out the cells wholly inside ±hole_m (where a finer ring lies). `at` gives the ground at a point. A higher
  * `layer` is drawn over lower ones where rings overlap. `without` names cells (row times n plus column) drawn elsewhere.
  */
-export function groundMesh(key: string, n: number, half_m: number, hole_m: number, radius_m: number, at: (x: number, y: number) => GroundPoint, layer = 0, without?: ReadonlySet<number>): { key: string; positions: Float32Array; albedo: Float32Array; chart: Float32Array; kernel_z: Float32Array; wet: Float32Array; depth: Float32Array; floor: Float32Array; indices: Uint32Array; layer: number; grid?: number } {
+export function groundMesh(key: string, n: number, half_m: number, hole_m: number, radius_m: number, at: (x: number, y: number) => GroundPoint, layer = 0, without?: ReadonlySet<number>, o: { about?: readonly [number, number] | undefined; hole_about?: readonly [number, number] | undefined } = {}): { key: string; positions: Float32Array; albedo: Float32Array; chart: Float32Array; kernel_z: Float32Array; wet: Float32Array; depth: Float32Array; floor: Float32Array; indices: Uint32Array; layer: number; grid?: number } {
   const N = n * n;
   const positions = new Float32Array(N * 3);
   const kernel_z = new Float32Array(N);
@@ -439,10 +445,12 @@ export function groundMesh(key: string, n: number, half_m: number, hole_m: numbe
   const albedo = new Float32Array(N * 3);
   const chart = new Float32Array(N * 3);
   const step = (2 * half_m) / (n - 1);
+  const [cx, cy] = o.about ?? [0, 0];
+  const [hx, hy] = o.hole_about ?? [0, 0];
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
-      const x = -half_m + i * step;
-      const y = -half_m + j * step;
+      const x = cx - half_m + i * step;
+      const y = cy - half_m + j * step;
       const g = at(x, y);
       const k = j * n + i;
       positions[k * 3] = x;
@@ -461,8 +469,8 @@ export function groundMesh(key: string, n: number, half_m: number, hole_m: numbe
   for (let j = 0; j < n - 1; j++)
     for (let i = 0; i < n - 1; i++) {
       if (without?.has(j * n + i)) continue;
-      const x0 = -half_m + i * step;
-      const y0 = -half_m + j * step;
+      const x0 = cx - hx - half_m + i * step;
+      const y0 = cy - hy - half_m + j * step;
       if (hole_m > 0 && x0 >= -hole_m && x0 + step <= hole_m && y0 >= -hole_m && y0 + step <= hole_m) continue;
       const a = j * n + i;
       idx.push(a, a + 1, a + n, a + 1, a + n + 1, a + n);
@@ -539,10 +547,13 @@ export function patchHasSea(p: Pick<Patch, "cover" | "lake"> | null | undefined)
   return false;
 }
 
+/** Is a point on a patch? */
+export const onPatch = (p: Patch, x: number, y: number): boolean => Math.max(Math.abs(x - (p.about?.[0] ?? 0)), Math.abs(y - (p.about?.[1] ?? 0))) <= p.half_m * (1 + 1e-9);
+
 /** A patch's ground at a point (nearest cover and material, bilinear height and albedo). */
 export function patchPoint(p: Patch, x: number, y: number): GroundPoint {
-  const i = Math.min(p.n - 1, Math.max(0, Math.round((x + p.half_m) / p.step_m)));
-  const j = Math.min(p.n - 1, Math.max(0, Math.round((y + p.half_m) / p.step_m)));
+  const i = Math.min(p.n - 1, Math.max(0, Math.round((x - (p.about?.[0] ?? 0) + p.half_m) / p.step_m)));
+  const j = Math.min(p.n - 1, Math.max(0, Math.round((y - (p.about?.[1] ?? 0) + p.half_m) / p.step_m)));
   const k = j * p.n + i;
   const z = heightAt(p, x, y);
   return { z, cover: p.cover[k]!, material: p.material[k]!, albedo: p.albedo[k]!, depth: Math.max(0, p.height_m[k]! - p.floor_m[k]!), ...(p.liquid ? { liquid: p.liquid } : {}), ...(p.bare && p.bare[k * 3]! >= 0 ? { bare: [p.bare[k * 3]!, p.bare[k * 3 + 1]!, p.bare[k * 3 + 2]!] as const } : {}), ...(p.plants && p.plants[k * 4 + 3]! > 0 ? { plants: [p.plants[k * 4]!, p.plants[k * 4 + 1]!, p.plants[k * 4 + 2]!, p.plants[k * 4 + 3]!] as const } : {}) };
@@ -554,10 +565,9 @@ export function patchPoint(p: Patch, x: number, y: number): GroundPoint {
  * baked ground, its water with it, so without this the bare sea floor showed there as a dark band with square corners
  * (Kennedy from 500 m up, RTX 4070, 29 Dec 2026).
  */
-export function nearSea(near: Patch, coarse: Patch, reach_m: number, radius_m: number) {
+export function nearSea(near: Patch, coarse: Patch, reach_m: number, radius_m: number, o: { about?: readonly [number, number]; at?: (x: number, y: number) => Patch } = {}) {
   const more = Math.max(0, Math.ceil((reach_m - near.half_m) / near.step_m));
-  const inNear = (x: number, y: number) => Math.max(Math.abs(x), Math.abs(y)) <= near.half_m * (1 + 1e-9);
-  return wetOnly(groundMesh("sea", near.n + 2 * more, near.half_m + more * near.step_m, 0, radius_m, (x, y) => patchPoint(inNear(x, y) ? near : coarse, x, y), 1));
+  return wetOnly(groundMesh("sea", near.n + 2 * more, near.half_m + more * near.step_m, 0, radius_m, (x, y) => patchPoint(o.at?.(x, y) ?? (onPatch(near, x, y) ? near : coarse), x, y), 1, undefined, { about: o.about }));
 }
 
 /** Where the near water is cut fine enough to stand in waves: its middle, how far out, and its least cell, m. */
@@ -598,12 +608,13 @@ export function swellShare(s: Swell, x: number, y: number, wavelength_m: number)
  * The near water in two pieces: the water within reach of a middle cut fine, to rise and fall in waves, and the rest as
  * it was. True draws the two; every other look draws the water level and whole, so `rest` keeps all its cells, the ones
  * left to the fine piece last (`true_count`). The fine piece is the same surface to the last corner, only cut into smaller cells, so its shore is the same.
- * Its cells line up right across, so no crack opens between one size and the next.
+ * Its cells line up right across, so no crack opens between one size and the next. `about` is the middle of the water's
+ * own grid, where that isn't the site (GV8).
  */
-export function swellSea(sea: ReturnType<typeof nearSea>, step_m: number, x = 0, y = 0): { rest: ReturnType<typeof nearSea> & { true_count?: number }; near: (ReturnType<typeof nearSea> & { swell: Swell }) | null } {
+export function swellSea(sea: ReturnType<typeof nearSea>, step_m: number, x = 0, y = 0, about: readonly [number, number] = [0, 0]): { rest: ReturnType<typeof nearSea> & { true_count?: number }; near: (ReturnType<typeof nearSea> & { swell: Swell }) | null } {
   const n = sea.grid ?? 0;
   const half = ((n - 1) / 2) * step_m;
-  const [ci, cj] = [Math.round((x + half) / step_m), Math.round((y + half) / step_m)];
+  const [ci, cj] = [Math.round((x - about[0] + half) / step_m), Math.round((y - about[1] + half) / step_m)];
   const lines = (c: number) => {
     const at: number[] = [];
     for (let k = -CUT_REACH; k < CUT_REACH; k++) {
@@ -672,7 +683,7 @@ export function swellSea(sea: ReturnType<typeof nearSea>, step_m: number, x = 0,
       idx.push(a, a + 1, a + w, a + 1, a + w + 1, a + w);
     }
   const { grid: _, ...flat } = sea;
-  const swell = { x: ci * step_m - half, y: cj * step_m - half, reach_m: CUT_REACH * step_m, cell_m: step_m / CUTS[0][1] };
+  const swell = { x: about[0] + ci * step_m - half, y: about[1] + cj * step_m - half, reach_m: CUT_REACH * step_m, cell_m: step_m / CUTS[0][1] };
   return { rest: { ...sea, indices: Uint32Array.from(rest.concat(under)), true_count: rest.length }, near: { ...flat, ...made, key: "swell", indices: new Uint32Array(idx), swell } as ReturnType<typeof nearSea> & { swell: Swell } };
 }
 
@@ -686,7 +697,7 @@ export function groundBack(p: Patch): [number, number, number] {
   let count = 0;
   for (let j = 0; j < p.n; j += stride)
     for (let i = 0; i < p.n; i += stride) {
-      const c = groundColours(patchPoint(p, i * p.step_m - p.half_m, j * p.step_m - p.half_m)).albedo;
+      const c = groundColours(patchPoint(p, (p.about?.[0] ?? 0) + i * p.step_m - p.half_m, (p.about?.[1] ?? 0) + j * p.step_m - p.half_m)).albedo;
       for (let k = 0; k < 3; k++) sum[k]! += Math.min(1, Math.max(0, c[k]!));
       count++;
     }
