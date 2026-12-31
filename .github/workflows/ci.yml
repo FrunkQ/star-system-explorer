@@ -479,10 +479,13 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - uses: actions/download-artifact@v4
-        with: { name: used-site, path: site/assets }
+        # Where it was built: the source maps name their sources from there.
+        with: { name: used-site, path: packages/shell/dist/assets }
       - uses: actions/download-artifact@v4
         with: { pattern: "used-[0-9]", path: used, merge-multiple: true }
-      - run: node tests/ui/used-map.mjs used site used-map.json
+      - run: node tests/ui/used-map.mjs used packages/shell/dist used-map.json
+      # Also in the log, so past pull requests can be tried against it: base64 -d | gunzip.
+      - run: echo "MAP $(gzip -9c used-map.json | base64 -w0)"
       - uses: actions/upload-artifact@v4
         with: { name: used-map, path: used-map.json, retention-days: 30 }
 
