@@ -4,6 +4,7 @@
 // is on everything, why, and who knows; everything here is plain functions over that one read, so the card, Find, the
 // map's lit marks and Your tags cannot disagree. No tag is ever an input to the physics that ships.
 import type { Json } from "./json.ts";
+import { knownAt } from "./known.ts";
 import type { PackDoc } from "./physics.ts";
 import type { AppliedEdit, Workspace } from "./view.ts";
 import type { IntentResult, ViewSession } from "./session.ts";
@@ -19,8 +20,8 @@ import { PACK_FORMAT } from "./pack-check.ts";
 import { pushSlug } from "./push.ts";
 import { aboutOf } from "./pack-label.ts";
 
-/** One tag on one thing. `tier` is the rung of the disclosure ladder it is known from; `set_tier` when the GM chose it. */
-export interface TagOn { tag: string; by: "gm" | "rule"; rule?: string; why?: { field: string; value: Json }[]; tier: string; set_tier?: true }
+/** One tag on one thing. `tier` is the rung of the disclosure ladder it is known from; `set_tier` when the GM chose it. `told`: the roles told of it (true) or kept from it (false), whatever the rest know. */
+export interface TagOn { tag: string; by: "gm" | "rule"; rule?: string; why?: { field: string; value: Json }[]; tier: string; set_tier?: true; told?: Record<string, boolean> }
 export interface TagThing { name?: string; on: TagOn[]; held?: string[] }
 export interface TagGroup { id: string; label: string; about?: string; colour?: string; applies_to?: string[]; exclusive?: boolean; pack: string }
 export interface TagDecl { id: string; label: string; about?: string; why?: string; group?: string; source?: string; tier?: string; colour?: string; gone?: boolean; pack: string }
@@ -221,10 +222,33 @@ export async function typeTag(s: ViewSession, ws: Workspace, r: TagsRead, addres
 /** Who knows a tag on this one thing. */
 export async function setTagKnown(s: ViewSession, ws: Workspace, r: TagsRead, address: string, on: TagOn, k: TagKnown): Promise<string | null> {
   const value = tierOf(r, k);
+  // This is for all of them, so a word to one role before it is taken back.
+  for (const who of Object.keys(on.told ?? {})) {
+    const no = whyNot(await s.send({ kind: "set_known", address, audience: who, field: `tag.${on.tag}`, landmark: null, scope: "this", ...knownAt(ws) }));
+    if (no) return no;
+  }
   const before = on.set_tier ? on.tier : null;
   if (value === before) return null;
   const l = tagLabel(r, on.tag);
   return whyNot(await commitEdit(s, ws, { address, field: tierField(on.tag), value, display: `${l} known to ${k === "all" ? "everyone" : k === "gm" ? "only you" : "as the pack says"}`, before: { value: before, display: `${l} known to ${knownWords(r, on)}` } }));
+}
+
+/** One role at the table and whether it sees a tag on one thing. `told` is the GM's word to that role alone. */
+export interface TagRole { audience: string; label: string; sees: boolean; told?: boolean }
+
+/** The roles at the table, for one tag on one thing; none when everybody shares one screen. */
+export async function tagRoles(s: ViewSession, ws: Workspace, address: string, on: TagOn): Promise<TagRole[]> {
+  const r = await s.knownTo(address, `tag.${on.tag}`, BigInt(knownAt(ws).at_s));
+  if (!r.ok) return [];
+  return r.value.audiences
+    .filter((a) => a.audience !== "everyone")
+    .map((a) => ({ audience: a.audience, label: a.label, sees: a.landmark === "known", ...(on.told && a.audience in on.told ? { told: on.told[a.audience]! } : {}) }));
+}
+
+/** Tell one role of a tag, or keep it from them; a role with a word of its own already goes back to what the rest know. */
+export async function tellRole(s: ViewSession, ws: Workspace, address: string, on: TagOn, role: TagRole): Promise<string | null> {
+  const landmark = role.told !== undefined ? null : role.sees ? "gm_only" : "known";
+  return whyNot(await s.send({ kind: "set_known", address, audience: role.audience, field: `tag.${on.tag}`, landmark, scope: "this", ...knownAt(ws) }));
 }
 
 /** Take one of the campaign's own tags off everything and off the list. The things go in one Undo. */

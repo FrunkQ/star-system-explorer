@@ -236,7 +236,7 @@ fn the_channel_lies_on_the_valley_floor() {
 #[test]
 fn the_land_keeps_its_mean_height() {
     let (with, without) = pair();
-    let n = 60_000;
+    let n = 90_000;
     let (mut a, mut b, mut land, mut most) = (0.0, 0.0, 0.0, 0.0f64);
     let oct = with.atlas.octaves_at(9);
     for i in 0..n {
