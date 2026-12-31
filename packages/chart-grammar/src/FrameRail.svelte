@@ -1,6 +1,6 @@
 <!-- The frame's tool rail (track UF1; one render engine design 17.9 and 17.10): one slim column over the left edge of
      the picture, in the chart style, the same at every level and desk. The fixed group sits at the top in a fixed order
-     (Measure, Home, Postcards) and never changes; what this level, desk or screen brings comes beneath it, never among
+     (Measure, Home, Postcards, Find) and never changes; what this level, desk or screen brings comes beneath it, never among
      it. Shown by default; the viewer may tuck it away to a small tab for a clear view, and it stays tucked until they
      bring it back (the shell keeps that on the device).
      On a phone (17.9) it is always a small tab, and its tools open as a sheet over the foot of the picture: a press on

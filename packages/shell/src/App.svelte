@@ -48,6 +48,7 @@
   import Ride from "./journey/Ride.svelte";
   import { galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, type Pose, tableLandmarks, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, overToWorld, journeyPose, endingOn, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
   import { enterSol, packSystemAddress, packSystems, packSystemsOffered, readSol, unverifiedRows, SOL_TITLE, type SheetEntered, type SolSheet } from "../../ui-contract/src/index.ts";
+  import { aboutOf, findIndex, groundPlace, packWorlds, rootOf, standBeside, type FoundSystem, type ShipsAt } from "../../ui-contract/src/index.ts";
   import { fmtAge, formerNames, heldName, isCampaignSystem, listedTitle, typedName, namesInLayer, relabel, runFlowNow, sceneAt, sceneFromResolved, reachStart, thingsOf, draftChain, draftStarts, PAGE_BUILT, WORLD_RESOLVED, SYSTEM_FORMED, type LookedAhead, type OwnFrom, type SystemSpec } from "../../ui-contract/src/index.ts";
   import { viewOptions, describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, levelLens, levelLensKey, withLevelHud, levelHudKey, deviceHud, hudChosen, LENS_PICKED, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
   import AgentsPanel from "../../agents/src/AgentsPanel.svelte";
@@ -1773,7 +1774,7 @@
   });
   const shown = $derived(relabel(ahead && ahead.snapshots[aheadAt] ? sceneAt(timed, ahead, ahead.snapshots[aheadAt]!, aheadRunning) : timed, layerLabels));
   // TG10: the campaign's tags, for the card, Find, the lit map and Your tags; the GM's own screens only.
-  let findAsk = $state.raw<{ q: string; n: number } | null>(null);
+  let findAsk = $state.raw<{ q?: string; n: number; from?: HTMLElement | null } | null>(null);
   $effect(() => {
     const s = session;
     if (!s || s.seat.authority !== "gm") return void (ws.tags = null);
@@ -3051,6 +3052,94 @@
   const moreKey = (id: string) => keyWords(actionById(id)!.key!);
   /** FC4: a camera action from the object menu, in the system's 3D view: a flat chart turns to 3D first (suggest, never
    * refuse), and the ask waits for the view to be there to take it. */
+  // Find (FA1): everything in the campaign, read afresh each time the list opens (two light asks), the last one shown meanwhile.
+  let found = $state.raw<FoundSystem[] | null>(null);
+  let finding = $state(false);
+  let findFrom: HTMLElement | null = null;
+  /** Where every craft of the campaign is now: any system with orbits can say, and one a GM drew by hand may have none. */
+  async function craftNow(s: ViewSession, systems: string[]): Promise<{ ships: ShipsAt; ships_of: string } | null> {
+    const at_s = sincePresent(shownSecond ?? ws.time!.now_s);
+    for (const system of new Set(systems)) {
+      const r = await s.shipsAt?.({ at_s, system });
+      if (r?.ok) return { ships: r.ships, ships_of: system };
+    }
+    return null;
+  }
+  $effect(() => {
+    if (finding) untrack(() => void readFound());
+  });
+  async function readFound(): Promise<FoundSystem[] | null> {
+    const s = session;
+    if (!s) return null;
+    const at = scene.system;
+    const [all, ships] = await Promise.all([s.scene(rootOf(base.system)), craftNow(s, [at, ...adoptedSystems.map((x) => x.system)])]);
+    if (!all.ok || s !== session) return found;
+    const added = stackParts().added;
+    const packs = packSystems(added).filter((p) => packOffers.some((o) => o.id === p.id));
+    const list = findIndex({
+      scene: all.scene,
+      systems: [{ system: base.system, title: ownTitle }, ...adoptedSystems],
+      drawn: { [base.system]: base.subjects, [at]: scene.subjects },
+      ...(ships ?? {}),
+    });
+    return (found = [...list, ...packs.map((p) => packWorlds(p, aboutOf(added.find((d) => d.id === p.pack)!).title ?? p.pack))]);
+  }
+  /** Wait for the chart to stand on a system with its craft read; false when the GM has gone somewhere else meanwhile. */
+  async function standsOn(system: string): Promise<boolean> {
+    for (let i = 0; i < 300; i++) {
+      if (scene.system === system && shipsFeed.now) return true;
+      if ((viewing?.system ?? base.system) !== system) return false;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return scene.system === system;
+  }
+  /** Go straight to anything in the campaign (FA1), wherever it is: `goPlace` for a world, the camera for what flies, the ground beside what stands on it. */
+  async function goToThing(id: string): Promise<string | void> {
+    const list = found ?? (await readFound());
+    const it = (list ?? []).flatMap((f) => f.items).find((i) => i.id === id) ?? (await readFound())?.flatMap((f) => f.items).find((i) => i.id === id);
+    if (!it) return "There is nothing by that address in this campaign";
+    const s = session!;
+    const place = (system: string) => (system === base.system ? "" : system);
+    if (it.at === "pack") {
+      const [sys, row] = it.id.split("|") as [string, string];
+      const p = packSystems(stackParts().added).find((x) => x.id === sys);
+      if (!p) return `No pack in this campaign carries a system called ${sys}`;
+      const address = packSystemAddress(base.universe.id, sys);
+      await openPackSystem(sys);
+      if (!adoptedSystems.some((x) => x.system === address)) return whatNote ?? `Could not open ${p.title}`;
+      const r = await s.enterSheet({ system: address, title: p.title, pack: p.pack, id: p.id, sheet: p.sheet, evidence: "authored", apply: false });
+      const world = r.ok ? r.entered.addresses[row] : undefined;
+      if (!world) return;
+      return p.sheet.bodies.some((b) => b.id === row) ? goPlace({ scale: "world", system: address, world }) : frameThere(address, world);
+    }
+    if (it.at === "world") return goPlace({ scale: "world", system: place(it.system), world: it.id });
+    if (it.at === "ground") {
+      // Where it stands is asked now, of its own system: it may have been moved since the list was read.
+      const now = await s.shipsAt?.({ at_s: sincePresent(shownSecond ?? ws.time!.now_s), system: it.system });
+      const craft = now?.ok ? now.ships.ships.find((x) => x.construct === it.id) : undefined;
+      const world = craft?.with ?? it.parent;
+      const facts = await s.scene(world ?? it.system);
+      const of = (a: string, field: string) => (facts.ok ? facts.scene.subjects.find((x) => x.address === a)?.facts.find((f) => f.field === field)?.value : undefined);
+      const [lat, lon] = [of(it.id, "place.lat"), of(it.id, "place.lon")];
+      const spot = craft?.ground ?? (typeof lat === "number" && typeof lon === "number" ? { lat_deg: (lat * 180) / Math.PI, lon_deg: (lon * 180) / Math.PI } : null);
+      if (!world) return `${it.label} is on no world this campaign holds`;
+      const r_m = of(world, "body.radius");
+      if (!spot || typeof r_m !== "number") return goPlace({ scale: "world", system: place(it.system), world });
+      const at = standBeside(spot.lat_deg, spot.lon_deg, r_m);
+      return goPlace(groundPlace(place(it.system), world, at.lat_deg, at.lon_deg, at.arrive));
+    }
+    if (!it.system) return void (await cameraAction(it.id, "frame"));
+    return frameThere(place(it.system), it.id);
+  }
+  /** Its system on the chart, with it selected and framed. */
+  async function frameThere(system: string, address: string): Promise<string | void> {
+    const why = goPlace({ scale: "system", system, screen: "system" });
+    if (why) return why;
+    if (!(await standsOn(system || base.system))) return;
+    // A craft in the air floats in it, and one beside its world is drawn there; a belt or a craft under way, on the chart.
+    if (shipsFeed.now?.ships.some((x) => x.construct === address)) return void (await seeCraft(address));
+    pickBody(address);
+  }
   /** See a craft where it is (UR8): beside its world in True, or in the air it floats in. */
   async function seeCraft(construct: string) {
     const air = shipsFeed.now?.ships.find((x) => x.construct === construct && x.aloft && x.with);
@@ -3162,7 +3251,11 @@
     focus: (what) => (what === "ruler" ? document.querySelector<HTMLElement>("[role=slider]") : document.querySelector<HTMLElement>(".area-chart [role=button][aria-pressed=true], .area-chart [role=button]"))?.focus(),
     lookAtDate,
     planAhead,
-    openFind: (query) => (query === undefined ? document.querySelector<HTMLElement>(".place [data-picker-chip]")?.click() : void (findAsk = { q: query, n: ++frameAsks })),
+    openFind: (query) => {
+      findAsk = { ...(query === undefined ? {} : { q: query }), n: ++frameAsks, from: findFrom };
+      findFrom = null;
+    },
+    goToThing,
     lightTags: (l) => {
       if (l && !ws.tags) return "The campaign's tags are not read yet";
       ws.litTags = l;
@@ -3409,7 +3502,7 @@
 {#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} nameOf={(id) => shipsFeed.heldName(id)} onclose={() => (riding = null)} />{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
 {#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} {intros} onabout={(pack) => void drive("about_pack", { pack })} onopen={fromStart} onsystem={(id) => ((startOpen = false), void drive("pack_system", { id }))} onfresh={() => void drive("fresh")} />{/if}
-<div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-framed={framed ? "" : undefined} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-revision={ws.revision} data-scene-revision={sceneRevision} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
+<div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-framed={framed ? "" : undefined} data-filled={filled ? "" : undefined} data-peek={filled && (peek || finding) ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-revision={ws.revision} data-scene-revision={sceneRevision} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
   {#if filled}
     <!-- The top edge: the pointer there brings the bar back over the picture. -->
     <div class="fill-edge" aria-hidden="true" onpointerenter={() => (peek = true)}></div>
@@ -3458,6 +3551,10 @@
       litTags={ws.litTags ?? null}
       onlighttags={(l) => void drive("light_tags", l ?? {})}
       {findAsk}
+      {found}
+      ownSystem={base.system}
+      bind:finding
+      onfound={(id) => void drive("go_to_thing", { id })}
     />
     <!-- The system's subtitle belongs to the system; above it the line itself says where. -->
     {#if railScale === "system" || railScale === "world" || railScale === "workshop"}<div class="kicker" class:gone={kickerW < 140} bind:clientWidth={kickerW} title="{scene.subtitle} · {ageWords(ws.now_yr, starsOf(scene))}">{scene.subtitle} · {ageWords(ws.now_yr, starsOf(scene))}</div>{/if}
@@ -3563,6 +3660,7 @@
         {railTucked}
         {tuckRail}
         goPostcards={() => void drive("screen", { screen: "postcards" })}
+        goFind={(from) => { findFrom = from; void drive("find"); }}
       >
         {#snippet extraTools()}<Bookmarks list={ws.bookmarks ?? []} scope={scene.system} mark={markHere} where={whereabouts} go={(b) => void drive("go", { to: b })} onchange={(next) => (ws.bookmarks = next)} postcard={async (b) => { const r = await drive("postcard", { id: b.id }); return r.status === "refused" ? r.why : null; }} />{/snippet}
       </Stage>

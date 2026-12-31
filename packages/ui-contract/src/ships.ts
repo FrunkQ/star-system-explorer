@@ -116,6 +116,8 @@ export interface ShipBroken {
 /** A craft with no place in this system: between the stars, or lost sight of. */
 export interface ShipElsewhere extends Pick<ShipNow, "construct" | "name" | "kind" | "words" | "progress" | "held" | "burn" | "heading"> {
   source?: string;
+  /** What it is at, by address, when that is in another system of the campaign. */
+  with?: string;
   /** Between the stars: where, on the star map's axes (parsecs), and how it moves there (km/s). */
   at_pc?: V3;
   v_km_s?: V3;
