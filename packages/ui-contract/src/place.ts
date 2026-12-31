@@ -164,7 +164,7 @@ export function placeHash(p: Place): string {
     if (third) parts.push(encodeURIComponent(third));
   }
   const s = p.site;
-  const site = p.screen && s ? `?site=${+s.lat_deg.toFixed(4)},${+s.lon_deg.toFixed(4)}${s.time ? `&time=${s.time}` : ""}${s.lander ? `&lander=${encodeURIComponent(s.lander)}` : ""}${s.launch ? `&rocket=${encodeURIComponent(s.launch.rocket)}${s.launch.pad ? `&pad=${s.launch.pad}` : ""}${s.launch.heading_deg !== undefined ? `&heading=${+s.launch.heading_deg.toFixed(1)}` : ""}` : ""}${s.arrive ? `&over=${Math.round(Math.max(0, s.arrive.height_m))}` : ""}` : "";
+  const site = p.screen && s ? `?site=${+s.lat_deg.toFixed(4)},${+s.lon_deg.toFixed(4)}${s.time ? `&time=${s.time}` : ""}${s.lander ? `&lander=${encodeURIComponent(s.lander)}` : ""}${s.launch ? `&rocket=${encodeURIComponent(s.launch.rocket)}${s.launch.pad ? `&pad=${s.launch.pad}` : ""}${s.launch.heading_deg !== undefined ? `&heading=${Math.round(s.launch.heading_deg * 10) / 10}` : ""}` : ""}${s.arrive ? `&over=${Math.round(Math.max(0, s.arrive.height_m))}` : ""}` : "";
   return `#${parts.join("/")}${p.screen ? `~${encodeURIComponent(p.screen)}${site}` : ""}`;
 }
 

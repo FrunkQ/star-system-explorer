@@ -3585,6 +3585,7 @@
     go,
     openBookmarks: () => document.querySelector<HTMLElement>("[data-bookmarks] > button")?.click(),
     postcardPicture: (front, id) => (front === "here" ? pictureFromRide() : wholeRouteFront(id)),
+    postcardNext: (answer) => (!coming ? "No postcard is waiting to be gone on to" : answer === "go" ? goNext() : dropNext()),
     postcardLacks: (answer) => (answer === "stay" ? lackDialog?.close() : answerLack(answer === "put")),
     takePostcard: (then = "wall") => {
       const b = postcardHere();
@@ -3768,7 +3769,7 @@
 
 {#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={journeyEndOf(j)} goes={journeyDest} named={() => namedBeside(j.system)} changes={ws.revision} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={journeyClosed} />{/if}
 {#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} ready={!flownBy(r.card.pose?.about) || ws.camera?.about === r.card.pose?.about} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} nameOf={(id) => shipsFeed.heldName(id)} onmoving={(is) => (ws.rides = is)} onpick={() => { rideSays = ""; void drive("postcard_picture", { front: "here" }); return rideSays; }} onclose={() => ((riding = null), dropNext())} onend={() => flightEnded("ride")} />{/if}
-{#if coming}<div class="next-card" role="status" data-next-card={coming.id}><span>Next: {coming.name}</span><button type="button" onclick={goNext} data-next-go>Go on</button><button type="button" onclick={dropNext} data-next-stay>Stay here</button></div>{/if}
+{#if coming}<div class="next-card" role="status" data-next-card={coming.id}><span>Next: {coming.name}</span><button type="button" onclick={() => void drive("postcard_next", { answer: "go" })} data-next-go>Go on</button><button type="button" onclick={() => void drive("postcard_next", { answer: "stay" })} data-next-stay>Stay here</button></div>{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
 {#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} {intros} onabout={(pack) => void drive("about_pack", { pack })} onopen={fromStart} onsystem={(id) => ((startOpen = false), void drive("pack_system", { id }))} onfresh={() => void drive("fresh")} />{/if}
 <div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-framed={framed ? "" : undefined} data-filled={filled ? "" : undefined} data-peek={filled && (peek || finding) ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-revision={ws.revision} data-scene-revision={sceneRevision} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>

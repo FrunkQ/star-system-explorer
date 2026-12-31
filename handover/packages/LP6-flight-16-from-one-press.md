@@ -9,7 +9,7 @@ LP5 built the takeoff and both catches; this makes them postcards that play and 
   card that `ends: "launch"` stands it there and watches it leave. "Watch the launch" is a way of arriving on any card taken
   while a rocket is leaving, and "Then watch the launch" follows a zoom. The link carries it too (`rocket`, `pad`, `heading`).
 - **A postcard can go on to another** (`travel.next: { card }`). When its launch, landing or ride has ended, a small bar names
-  the next and goes there after 7 s, or at once, or not at all (Stay here). Going anywhere else ends it. A ride gone on to
+  the next and goes there after 7 s, or at once, or not at all (Stay here). Both answers are the screen command `postcard_next`. Going anywhere else ends it. A ride gone on to
   sets off without a press, once its camera is where the card says.
 - **A craft from a pack is drawn beside its world when it is the one looked at.** The kernel only counted such craft at a
   world; `ships_at` takes `follow`, which tells that one by itself with its place about its world. The chart room draws it as

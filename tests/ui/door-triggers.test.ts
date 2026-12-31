@@ -35,7 +35,10 @@ const NOT_COMMANDS: readonly [string, number][] = [
   ["onpointerdown (e) => moreOpen && !(e.target as HTMLElement).closest(\".more\") && (moreOpen = false)", 1],
   ["onclose journeyClosed", 1],
   // The ride (travelogues TL3) closes its own overlay; the ride itself only moves the screen's date.
-  ["onclose () => (riding = null)", 1],
+  // Closed, it goes on to no further postcard (LP6); at its own end it says what comes next, which the door then answers.
+  ["onclose () => ((riding = null), dropNext())", 1],
+  ["onend () => flightEnded(\"ride\")", 1],
+  ["onmoving (is) => (ws.rides = is)", 1],
   ["onend endWalk", 1],
   ["onopen fromStart", 1],
   ["onpointerenter () => (peek = true)", 1],
