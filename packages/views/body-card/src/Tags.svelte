@@ -42,6 +42,18 @@
       box?.focus();
     }
   }
+  // The row is one stop on the way down the card, however many tags it holds: the arrows go along it.
+  let stop = $state(0);
+  const last = $derived(on.length - (edits ? 0 : 1));
+  function along(e: KeyboardEvent) {
+    const all = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("button")];
+    const i = all.indexOf(e.target as HTMLElement);
+    const to = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? all.length - 1 : -1;
+    if (i < 0 || !all[to]) return;
+    e.preventDefault();
+    stop = to;
+    all[to]!.focus();
+  }
   const off = (t: TagOn) => run(() => setTag(ctx.session, ws, read!, address, t.tag, t.by === "gm" ? null : false)).then((ok) => ok && (open = null));
   const know = (t: TagOn, k: TagKnown) => run(() => setTagKnown(ctx.session, ws, read!, address, t, k));
   const knownAs = (t: TagOn): TagKnown => (!t.set_tier ? "pack" : t.tier === read!.tiers[0] ? "all" : "gm");
@@ -54,13 +66,13 @@
 {#if read && (on.length || held.length || edits)}
   <section class="tags" aria-label="Tags" data-tags={address}>
     <h3>Tags</h3>
-    <div class="chips">
-      {#each on as t (t.tag)}
-        <button type="button" class="chip" class:auto={t.by === "rule"} aria-expanded={open === t.tag} aria-controls="{uid}-slip" style:--c={tagColour(read, t.tag)} data-tag={t.tag} data-by={t.by} onclick={() => ((open = open === t.tag ? null : t.tag), (why = null))}>
-          <i aria-hidden="true"></i>{tagLabel(read, t.tag)}{#if knownWords(read, t) === "only you"}<span class="quiet">only you</span>{/if}
+    <div class="chips" role="toolbar" tabindex="-1" aria-label="Tags on {label}" onkeydown={along}>
+      {#each on as t, i (t.tag)}
+        <button type="button" class="chip" tabindex={i === Math.min(stop, last) ? 0 : -1} onfocus={() => (stop = i)} class:auto={t.by === "rule"} aria-expanded={open === t.tag} aria-controls="{uid}-slip" style:--c={tagColour(read, t.tag)} data-tag={t.tag} data-by={t.by} onclick={() => ((open = open === t.tag ? null : t.tag), (why = null))}>
+          <i aria-hidden="true"></i>{tagLabel(read, t.tag)}{#if knownWords(read, t) === "only you"}{" "}<span class="quiet">only you</span>{/if}
         </button>
       {/each}
-      {#if edits}<button type="button" class="chip add" aria-expanded={adding} data-tag-add onclick={() => ((adding = !adding), (why = null), adding && queueMicrotask(() => box?.focus()))}>{adding ? "Done" : on.length ? "+" : "+ Add a tag"}<span class="sr">{adding || !on.length ? "" : "Add a tag"}</span></button>{/if}
+      {#if edits}<button type="button" class="chip add" tabindex={stop >= last ? 0 : -1} onfocus={() => (stop = on.length)} aria-label={adding ? "Done adding tags" : "Add a tag"} aria-expanded={adding} data-tag-add onclick={() => ((adding = !adding), (why = null), adding && queueMicrotask(() => box?.focus()))}>{adding ? "Done" : on.length ? "+" : "+ Add a tag"}</button>{/if}
     </div>
     {#if front}
       {@const g = groupOf(read, front.tag)}
@@ -217,13 +229,6 @@
   }
   .wrong {
     color: var(--sse-accent-ink);
-  }
-  .sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
   @media (pointer: coarse) {
     button:not(.link),
