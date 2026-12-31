@@ -4321,6 +4321,854 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.climate.wind_by_ground",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "wind_speed",
+     "letter": "U"
+    },
+    {
+     "port": "land_share",
+     "letter": "f"
+    },
+    {
+     "port": "land_drag",
+     "letter": "Dl"
+    },
+    {
+     "port": "sea_drag",
+     "letter": "Ds"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "land_wind",
+     "letter": "l"
+    },
+    {
+     "port": "sea_wind",
+     "letter": "s"
+    }
+   ],
+   "references": [
+    "Archer, C. L. and Jacobson, M. Z. 2005, Journal of Geophysical Research 110, D12110: mean wind at 10 m, 6.6 m/s over the sea and 3.3 m/s over land. doi:10.1029/2004JD005462",
+    "Garratt, J. R. 1992, The Atmospheric Boundary Layer, Cambridge University Press: the drag of the ground on the wind. ISBN 978-0-521-38052-2, https://www.cambridge.org/9780521380522"
+   ],
+   "positive": [
+    {
+     "port": "land_drag",
+     "says": "the land's drag"
+    },
+    {
+     "port": "sea_drag",
+     "says": "the sea's drag"
+    }
+   ],
+   "shown": "C_l U_l² = C_s U_s²,  f U_l + (1 − f) U_s = U",
+   "equation": {
+    "name": "How much faster the wind blows over the sea than over land",
+    "formula": "r = sqrt(Dl / Ds)\nl = U / (f + (1 - f) * r)\ns = r * l",
+    "inputs": {
+     "U": {
+      "kind": "climate.band_wind",
+      "unit": "m s-1",
+      "name": "mean wind speed the belt would have over ground like the whole world's"
+     },
+     "f": {
+      "kind": "climate.world_land_share",
+      "unit": "1",
+      "name": "land's share of the whole world"
+     },
+     "Dl": {
+      "kind": "ocean.drag_coefficient",
+      "unit": "1",
+      "name": "the land's drag coefficient"
+     },
+     "Ds": {
+      "kind": "ocean.drag_coefficient",
+      "unit": "1",
+      "name": "the sea's drag coefficient"
+     }
+    },
+    "outputs": {
+     "l": {
+      "kind": "surface.mean_wind_speed",
+      "unit": "m s-1",
+      "name": "mean wind speed over the belt's land"
+     },
+     "s": {
+      "kind": "ocean.wind_speed",
+      "unit": "m s-1",
+      "name": "mean wind speed over its sea"
+     }
+    },
+    "source": {
+     "text": "Archer, C. L. and Jacobson, M. Z. 2005, Journal of Geophysical Research 110, D12110",
+     "doi": "10.1029/2004JD005462",
+     "where": "measured winds at 10 m over sea and land, which the balance is held against"
+    },
+    "explain": {
+     "curious": "The same push that gives a breeze over fields gives a wind over open water, because water is smoother.",
+     "science": "Land and sea in one belt lie under the same push from the pressure pattern, and near the ground drag balances it: ρ C_D U² is the same on both. So the winds stand as the inverse roots of their drags. The belt's wind is given for ground like the whole world's, a share f of it land; a belt with more sea than that is windier, as the southern oceans are."
+    },
+    "examples": [
+     {
+      "U": 6.0,
+      "f": 0.3,
+      "Dl": 0.0034,
+      "Ds": 0.0012,
+      "l": 4.058783150336422,
+      "s": 6.831950078427248
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.overturning_wind",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "heat_spread",
+     "letter": "D"
+    },
+    {
+     "port": "world_radius",
+     "letter": "Ra"
+    },
+    {
+     "port": "overturning_share",
+     "letter": "w"
+    },
+    {
+     "port": "heat_slope",
+     "letter": "s"
+    },
+    {
+     "port": "overturning_stability",
+     "letter": "G"
+    },
+    {
+     "port": "air_heat_capacity",
+     "letter": "c"
+    },
+    {
+     "port": "air_column",
+     "letter": "m"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "overturning_wind",
+     "letter": "v"
+    }
+   ],
+   "params": [
+    {
+     "param": "inflow_share",
+     "letter": "i",
+     "default": 0.15,
+     "range": [
+      0.02,
+      0.5
+     ],
+     "description": "share of the air's mass in the layer that flows toward the rising air"
+    }
+   ],
+   "references": [
+    "Siler, N., Roe, G. H. and Armour, K. C. 2018, Insights into the zonal-mean response of the hydrologic cycle to global warming from a diffusive energy balance model, J. Climate 31, 7481. doi:10.1175/JCLI-D-18-0081.1",
+    "Neelin, J. D. and Held, I. M. 1987, Modeling tropical convergence based on the moist static energy budget, Monthly Weather Review 115, 3: the heat the overturning winds export for each kilogram of air they bring in. doi:10.1175/1520-0493(1987)115<0003:MTCBOT>2.0.CO;2"
+   ],
+   "positive": [
+    {
+     "port": "overturning_stability",
+     "says": "heat the overturning winds carry off"
+    },
+    {
+     "port": "air_heat_capacity",
+     "says": "the air's heat capacity"
+    },
+    {
+     "port": "air_column",
+     "says": "the air's mass"
+    }
+   ],
+   "shown": "v = D R w (∂h/∂φ) / (G c_p i m)",
+   "equation": {
+    "name": "The wind that feeds the rising air",
+    "formula": "v = D * Ra * w * s / (G * c * i * m)",
+    "inputs": {
+     "D": {
+      "kind": "climate.diffusion",
+      "unit": "W m-2 K-1",
+      "name": "how readily the world's air spreads heat and water poleward"
+     },
+     "Ra": {
+      "kind": "ocean.world_radius",
+      "unit": "m",
+      "name": "the world's radius"
+     },
+     "w": {
+      "kind": "climate.overturning_share",
+      "unit": "1",
+      "name": "share of the heat the overturning winds carry here"
+     },
+     "s": {
+      "kind": "climate.moist_heat_slope",
+      "unit": "K",
+      "name": "rise of the air's heat, warmth and water together, per radian northward"
+     },
+     "G": {
+      "kind": "climate.overturning_stability",
+      "unit": "K",
+      "name": "heat the overturning winds carry off for each kilogram of air they bring in, as a warming of that air"
+     },
+     "c": {
+      "kind": "climate.air_heat_capacity",
+      "unit": "J kg-1 K-1",
+      "name": "heat a kilogram of the air holds per kelvin"
+     },
+     "m": {
+      "kind": "atmosphere.column_mass",
+      "unit": "kg m-2",
+      "name": "air over each square metre"
+     },
+     "i": {
+      "kind": "model.inflow_share",
+      "unit": "1",
+      "name": "share of the air's mass in the layer that flows toward the rising air"
+     }
+    },
+    "outputs": {
+     "v": {
+      "kind": "climate.overturning_wind",
+      "unit": "m s-1",
+      "name": "wind toward the rising air near the ground, northward positive"
+     }
+    },
+    "source": {
+     "text": "Neelin, J. D. and Held, I. M. 1987, Monthly Weather Review 115, 3",
+     "doi": "10.1175/1520-0493(1987)115<0003:MTCBOT>2.0.CO;2",
+     "where": "the mass the overturning brings in, from the heat it must carry off"
+    },
+    "explain": {
+     "curious": "Warm air rises near the equator, and the trade winds lean toward it to fill the gap.",
+     "science": "The overturning carries its share of the poleward heat, and each kilogram of air it brings in along the ground takes G of heat away aloft. That gives the mass on the move; spread through the lowest part of the air it is a wind. The layer's share of the mass is Earth's, about the lowest 1.5 km."
+    },
+    "examples": [
+     {
+      "D": 0.5,
+      "Ra": 6000000.0,
+      "w": 0.7,
+      "s": -25.0,
+      "G": 12.0,
+      "c": 1000.0,
+      "m": 10000.0,
+      "i": 0.15,
+      "v": -2.9166666666666665
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.cloud_foot",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "air_humidity",
+     "letter": "h"
+    },
+    {
+     "port": "air_temperature",
+     "letter": "T"
+    },
+    {
+     "port": "latent_heat",
+     "letter": "L"
+    },
+    {
+     "port": "molar_mass",
+     "letter": "M"
+    },
+    {
+     "port": "air_molar_mass",
+     "letter": "Ma"
+    },
+    {
+     "port": "air_heat_capacity",
+     "letter": "c"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "cloud_foot",
+     "letter": "b"
+    }
+   ],
+   "constants": {
+    "R": "sheet/R_gas"
+   },
+   "references": [
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. doi:10.1017/CBO9780511780783"
+   ],
+   "positive": [
+    {
+     "port": "air_humidity",
+     "says": "humidity"
+    },
+    {
+     "port": "latent_heat",
+     "says": "the heat to boil the liquid"
+    },
+    {
+     "port": "molar_mass",
+     "says": "the liquid's molar mass"
+    },
+    {
+     "port": "air_molar_mass",
+     "says": "the air's molar mass"
+    },
+    {
+     "port": "air_heat_capacity",
+     "says": "the air's heat capacity"
+    },
+    {
+     "port": "gravity",
+     "says": "gravity"
+    },
+    {
+     "port": "air_temperature",
+     "says": "temperature"
+    }
+   ],
+   "shown": "b = −ln(h) (R/M) T²/L / (g/c_p − g (Mₐ/M) T/L)",
+   "equation": {
+    "name": "How high air must rise off a sea before it makes cloud",
+    "formula": "d = -ln(min(h, 1)) * R * T * T / (M * L)\nf = g / c * max(1 - Ma * T * c / (M * L), 1 / 32 ^ 2)\nb = d / f",
+    "inputs": {
+     "h": {
+      "kind": "surface.air_humidity",
+      "unit": "1",
+      "name": "how full of vapour the air over the sea is, 0 to 1"
+     },
+     "T": {
+      "kind": "climate.air_temperature",
+      "unit": "K",
+      "name": "temperature of the air"
+     },
+     "L": {
+      "kind": "climate.latent_heat",
+      "unit": "J kg-1",
+      "name": "heat taken to boil a kilogram of the liquid"
+     },
+     "M": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "molar mass of the liquid"
+     },
+     "Ma": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "mean molar mass of the air"
+     },
+     "c": {
+      "kind": "climate.air_heat_capacity",
+      "unit": "J kg-1 K-1",
+      "name": "heat a kilogram of the air holds per kelvin"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the world's surface gravity"
+     },
+     "R": {
+      "kind": "constant.R_gas",
+      "unit": "J mol-1 K-1",
+      "name": "gas constant"
+     }
+    },
+    "outputs": {
+     "b": {
+      "kind": "climate.mixed_air_height",
+      "unit": "m",
+      "name": "height at which air lifted off the sea first makes cloud"
+     }
+    },
+    "source": {
+     "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate",
+     "doi": "10.1017/CBO9780511780783",
+     "where": "the dry adiabat against the falling dew point (Clausius and Clapeyron)"
+    },
+    "explain": {
+     "curious": "The flat bottoms of fair weather clouds mark the height where the sea's vapour first turns to drops. Below them the air is well stirred.",
+     "science": "Rising air cools by g/c_p a metre, and its dew point falls by g (Mₐ/M) T/L as the pressure drops. Cloud starts where the two meet. The layer below is the air that lies on the sea and trades heat and vapour with it."
+    },
+    "examples": [
+     {
+      "h": 0.8,
+      "T": 300.0,
+      "L": 2450000.0,
+      "M": 0.018,
+      "Ma": 0.029,
+      "c": 1000.0,
+      "g": 10.0,
+      "b": 471.6911989535481
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.sea_air_gap",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "heat_to_space",
+     "letter": "F"
+    },
+    {
+     "port": "cloud_foot",
+     "letter": "b"
+    },
+    {
+     "port": "air_column",
+     "letter": "m"
+    },
+    {
+     "port": "air_heat_capacity",
+     "letter": "c"
+    },
+    {
+     "port": "exchange_speed",
+     "letter": "E"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "air_colder",
+     "letter": "d"
+    }
+   ],
+   "references": [
+    "Fairall, C. W. et al. 1996, Journal of Geophysical Research 101, 3747: bulk parameterization of air-sea fluxes. doi:10.1029/95JC03205",
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. doi:10.1017/CBO9780511780783"
+   ],
+   "positive": [
+    {
+     "port": "air_column",
+     "says": "the air's mass"
+    },
+    {
+     "port": "air_heat_capacity",
+     "says": "the air's heat capacity"
+    },
+    {
+     "port": "exchange_speed",
+     "says": "the exchange speed"
+    }
+   ],
+   "shown": "d = F b / (m c_p E)",
+   "equation": {
+    "name": "How much colder the air is than the sea it lies on",
+    "formula": "d = F * b / (m * c * E)",
+    "inputs": {
+     "F": {
+      "kind": "climate.heat_to_space",
+      "unit": "W m-2",
+      "name": "heat the world sends to space"
+     },
+     "b": {
+      "kind": "climate.mixed_air_height",
+      "unit": "m",
+      "name": "depth of the stirred air lying on the sea"
+     },
+     "m": {
+      "kind": "atmosphere.column_mass",
+      "unit": "kg m-2",
+      "name": "air over each square metre"
+     },
+     "c": {
+      "kind": "climate.air_heat_capacity",
+      "unit": "J kg-1 K-1",
+      "name": "heat a kilogram of the air holds per kelvin"
+     },
+     "E": {
+      "kind": "ocean.exchange_speed",
+      "unit": "m s-1",
+      "name": "how fast the sea and the air trade heat and vapour"
+     }
+    },
+    "outputs": {
+     "d": {
+      "kind": "climate.sea_air_gap",
+      "unit": "K",
+      "name": "how much colder the air is than the sea under it"
+     }
+    },
+    "source": {
+     "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate",
+     "doi": "10.1017/CBO9780511780783",
+     "where": "the balance of an air layer that cools to space and is warmed from below"
+    },
+    "explain": {
+     "curious": "The sea keeps the air above it warm, so the air is always a little colder than the water. In a calm the gap grows.",
+     "science": "The stirred layer over the sea loses heat to space as its share ρb/m of all the air's mass, and the sea makes it good at ρ c_p E per kelvin; the density cancels. On Earth it is about 1 K, as measured. The colder air holds less vapour, so it takes more from the sea."
+    },
+    "examples": [
+     {
+      "F": 200.0,
+      "b": 500.0,
+      "m": 10000.0,
+      "c": 1000.0,
+      "E": 0.008,
+      "d": 1.25
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.rising_air_wind",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "air_temperature",
+     "letter": "T"
+    },
+    {
+     "port": "air_density",
+     "letter": "r"
+    },
+    {
+     "port": "air_heat_capacity",
+     "letter": "c"
+    },
+    {
+     "port": "latent_heat",
+     "letter": "L"
+    },
+    {
+     "port": "heat_to_space",
+     "letter": "F"
+    },
+    {
+     "port": "air_column",
+     "letter": "m"
+    },
+    {
+     "port": "cloud_foot",
+     "letter": "b"
+    },
+    {
+     "port": "evaporation",
+     "letter": "e"
+    },
+    {
+     "port": "molar_mass",
+     "letter": "M"
+    },
+    {
+     "port": "air_molar_mass",
+     "letter": "Ma"
+    },
+    {
+     "port": "rain",
+     "letter": "p"
+    },
+    {
+     "port": "thermal_depth",
+     "letter": "h"
+    },
+    {
+     "port": "free_convection",
+     "letter": "B"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "rising_air_wind",
+     "letter": "u"
+    }
+   ],
+   "params": [
+    {
+     "param": "rain_stir",
+     "letter": "y",
+     "default": 1.0,
+     "range": [
+      0.0,
+      2.0
+     ],
+     "description": "wind near the sea that rain clouds raise, gusts and the weather they gather into, over the speed their heat gives the air"
+    }
+   ],
+   "references": [
+    "Beljaars, A. C. M. 1995, Quarterly Journal of the Royal Meteorological Society 121, 255: the parametrization of surface fluxes in large-scale models under free convection. doi:10.1002/qj.49712152203",
+    "Deardorff, J. W. 1970, Journal of the Atmospheric Sciences 27, 1211: convective velocity and temperature scales. doi:10.1175/1520-0469(1970)027<1211:CVATSF>2.0.CO;2",
+    "Redelsperger, J.-L., Guichard, F. and Mondon, S. 2000, Journal of Climate 13, 402: a parameterization of mesoscale enhancement of surface fluxes for large-scale models; gusts under rain clouds against the rain. doi:10.1175/1520-0442(2000)013<0402:APOMEO>2.0.CO;2",
+    "Hersbach, H. et al. 2020, Quarterly Journal of the Royal Meteorological Society 146, 1999: the ERA5 global reanalysis; measured winds over the sea. doi:10.1002/qj.3803"
+   ],
+   "positive": [
+    {
+     "port": "air_temperature",
+     "says": "temperature"
+    },
+    {
+     "port": "air_density",
+     "says": "the air's density"
+    },
+    {
+     "port": "air_heat_capacity",
+     "says": "the air's heat capacity"
+    },
+    {
+     "port": "air_column",
+     "says": "the air's mass"
+    }
+   ],
+   "shown": "u² = (β ∛(g/T (F b/(m c_p) + T (Mₐ/M − 1) e/ρ) b))² + (∛(g/T L p/(ρ c_p) h))²",
+   "equation": {
+    "name": "The gusts rising air makes in a calm",
+    "formula": "q = F * b / (m * c) + T * (Ma / M - 1) * e / r\nw = cbrt(g / T * max(q, 0) * b)\nW = cbrt(g / T * L * max(p, 0) / (r * c) * h)\nu = sqrt((B * w) * (B * w) + (y * W) * (y * W))",
+    "inputs": {
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the world's surface gravity"
+     },
+     "T": {
+      "kind": "climate.air_temperature",
+      "unit": "K",
+      "name": "temperature of the air"
+     },
+     "r": {
+      "kind": "ocean.air_density",
+      "unit": "kg m-3",
+      "name": "density of the air over the sea"
+     },
+     "c": {
+      "kind": "climate.air_heat_capacity",
+      "unit": "J kg-1 K-1",
+      "name": "heat a kilogram of the air holds per kelvin"
+     },
+     "L": {
+      "kind": "climate.latent_heat",
+      "unit": "J kg-1",
+      "name": "heat taken to boil a kilogram of the liquid"
+     },
+     "F": {
+      "kind": "climate.heat_to_space",
+      "unit": "W m-2",
+      "name": "heat the world sends to space"
+     },
+     "m": {
+      "kind": "atmosphere.column_mass",
+      "unit": "kg m-2",
+      "name": "air over each square metre"
+     },
+     "b": {
+      "kind": "climate.mixed_air_height",
+      "unit": "m",
+      "name": "depth of the stirred air lying on the sea"
+     },
+     "e": {
+      "kind": "climate.evaporation",
+      "unit": "kg m-2 s-1",
+      "name": "vapour leaving the sea"
+     },
+     "M": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "molar mass of the liquid"
+     },
+     "Ma": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "mean molar mass of the air"
+     },
+     "p": {
+      "kind": "climate.rain",
+      "unit": "kg m-2 s-1",
+      "name": "rain falling here"
+     },
+     "h": {
+      "kind": "air.thermal_depth",
+      "unit": "m",
+      "name": "how high rain clouds reach"
+     },
+     "B": {
+      "kind": "surface.free_convection_beta",
+      "unit": "1",
+      "name": "Beljaars's factor on the stirring of rising air"
+     },
+     "y": {
+      "kind": "model.rain_stir",
+      "unit": "1",
+      "name": "wind near the sea that rain clouds raise, gusts and the weather they gather into, over the speed their heat gives the air"
+     }
+    },
+    "outputs": {
+     "u": {
+      "kind": "climate.rising_air_wind",
+      "unit": "m s-1",
+      "name": "wind near the sea that rising air makes by itself"
+     }
+    },
+    "source": {
+     "text": "Beljaars, A. C. M. 1995, Quarterly Journal of the Royal Meteorological Society 121, 255",
+     "doi": "10.1002/qj.49712152203",
+     "where": "the convective velocity added to the wind; the same scale with the rain's heat and the clouds' depth gives the wind rain clouds raise"
+    },
+    "explain": {
+     "curious": "Even with no wind about, a warm sea stirs its own. Air lifts off it, and under rain clouds cold air comes down and spreads out in gusts.",
+     "science": "Deardorff's convective speed (g/T · buoyancy · depth)^⅓ twice over: the shallow stirring under the cloud's foot, by the sea's warmth and by its vapour where that is lighter than the air, and the deep stirring of rain clouds by the heat of the rain. A belt's mean wind holds no tropical weather of its own, so the whole of that speed counts: the equator's sea wind comes to about 5.6 m/s, close to the measured (ERA5, 2001 to 2010: 5.2 to 5.5). The gusts inside one 100 km square alone are about 0.4 of it (Redelsperger et al. 2000)."
+    },
+    "examples": [
+     {
+      "g": 10.0,
+      "T": 300.0,
+      "r": 1.2,
+      "c": 1000.0,
+      "L": 2450000.0,
+      "F": 200.0,
+      "m": 10000.0,
+      "b": 500.0,
+      "e": 4e-05,
+      "M": 0.018,
+      "Ma": 0.029,
+      "p": 5e-05,
+      "h": 12000.0,
+      "B": 1.0,
+      "y": 1.0,
+      "u": 3.503451297685677
+     },
+     {
+      "g": 10.0,
+      "T": 300.0,
+      "r": 0.1,
+      "c": 14000.0,
+      "L": 2450000.0,
+      "F": 200.0,
+      "m": 10000.0,
+      "b": 500.0,
+      "e": 4e-05,
+      "M": 0.018,
+      "Ma": 0.0023,
+      "p": 0.0,
+      "h": 12000.0,
+      "B": 1.0,
+      "y": 1.0,
+      "u": 0.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.evaporation",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "air_density",
+     "letter": "r"
+    },
+    {
+     "port": "exchange_speed",
+     "letter": "E"
+    },
+    {
+     "port": "full_at_sea",
+     "letter": "qs"
+    },
+    {
+     "port": "full_in_air",
+     "letter": "qa"
+    },
+    {
+     "port": "air_humidity",
+     "letter": "h"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "evaporation",
+     "letter": "e"
+    }
+   ],
+   "references": [
+    "Fairall, C. W. et al. 1996, Journal of Geophysical Research 101, 3747: bulk parameterization of air-sea fluxes. doi:10.1029/95JC03205"
+   ],
+   "shown": "e = ρ E (q_s − h q_a)",
+   "equation": {
+    "name": "How fast a sea evaporates",
+    "formula": "e = r * E * max(qs - h * qa, 0)",
+    "inputs": {
+     "r": {
+      "kind": "ocean.air_density",
+      "unit": "kg m-3",
+      "name": "density of the air over the sea"
+     },
+     "E": {
+      "kind": "ocean.exchange_speed",
+      "unit": "m s-1",
+      "name": "how fast the sea and the air trade heat and vapour"
+     },
+     "qs": {
+      "kind": "climate.vapour_share",
+      "unit": "1",
+      "name": "vapour the air would hold if full, at the sea's own warmth"
+     },
+     "qa": {
+      "kind": "climate.vapour_share",
+      "unit": "1",
+      "name": "vapour it would hold if full, at the air's warmth"
+     },
+     "h": {
+      "kind": "surface.air_humidity",
+      "unit": "1",
+      "name": "how full it is, 0 to 1"
+     }
+    },
+    "outputs": {
+     "e": {
+      "kind": "climate.evaporation",
+      "unit": "kg m-2 s-1",
+      "name": "vapour leaving the sea"
+     }
+    },
+    "source": {
+     "text": "Fairall, C. W. et al. 1996, Journal of Geophysical Research 101, 3747",
+     "doi": "10.1029/95JC03205",
+     "where": "the bulk formula for vapour leaving the sea"
+    },
+    "explain": {
+     "curious": "A sea gives up its water fastest when it is warm and the wind is strong and dry.",
+     "science": "The bulk law: density, exchange speed, and the gap between the air right at the water, which is full, and the air above it. Any liquid under any air. Rain over the whole world must equal it."
+    },
+    "examples": [
+     {
+      "r": 1.2,
+      "E": 0.008,
+      "qs": 0.015,
+      "qa": 0.014,
+      "h": 0.8,
+      "e": 3.6479999999999976e-05
+     }
+    ]
+   }
   }
  ]
 }

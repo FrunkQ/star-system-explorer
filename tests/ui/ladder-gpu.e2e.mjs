@@ -39,6 +39,10 @@ try {
       console.log(`${ok ? "ok" : "FAIL"} ${label} ${kind}: largest difference ${maxErr.toExponential(2)} of ${maxVal.toFixed(3)}`);
       if (!ok) failed = true;
     }
+    // The processor's answer is rounded to a whole level.
+    const ringOk = out.ring.levels <= 0.6 && out.ring.brightest > 100;
+    console.log(`${ringOk ? "ok" : "FAIL"} ${label} ring light: within ${out.ring.levels.toFixed(2)} levels of 255 (brightest ${out.ring.brightest})`);
+    if (!ringOk) failed = true;
     // VP3: the baked cubes against the processor twin. Colour is linear 0..1; the normal's error is a length.
     const { colourErr, normalErr, tiltMax, lit, dark } = out.bake;
     const bakeOk = colourErr <= 0.03 && normalErr <= 0.02 && tiltMax > 0.003 && lit > 0 && dark === 0;

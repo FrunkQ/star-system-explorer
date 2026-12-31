@@ -11,9 +11,11 @@ import { createTextureBaker, facesToDraw, stackNodes } from "../../../packages/r
 import { dropLayer, layFaces } from "../../../packages/renderer/src/lay-faces-gpu.ts";
 import { cubeTexture, floor, normalize, sRGBTransferEOTF, uniform } from "three/tsl";
 import { DirectionalLight, PerspectiveCamera, SphereGeometry, Vector3 } from "three";
+import { ringLookNode } from "../../../packages/renderer/src/ring-look-gpu.ts";
+import { ringLook } from "../../../packages/renderer/src/rings.ts";
 import type { SurfaceTile } from "../../../packages/ui-contract/src/index.ts";
 
-type Out = { backend?: string; rungs?: number; results?: Record<string, { maxErr: number; maxVal: number }>; bake?: { colourErr: number; normalErr: number; tiltMax: number; lit: number; dark: number }; part?: { partErr: number; moved: number; kept: boolean; drawn: unknown }; kept?: { remade: number; both: boolean; after: boolean }; patch?: { colourErr: number; weightErr: number; normalErr: number; tiltMax: number; texels: number; rim: { colourErr: number; between: number } }; error?: string };
+type Out = { ring?: { levels: number; brightest: number }; backend?: string; rungs?: number; results?: Record<string, { maxErr: number; maxVal: number }>; bake?: { colourErr: number; normalErr: number; tiltMax: number; lit: number; dark: number }; part?: { partErr: number; moved: number; kept: boolean; drawn: unknown }; kept?: { remade: number; both: boolean; after: boolean }; patch?: { colourErr: number; weightErr: number; normalErr: number; tiltMax: number; texels: number; rim: { colourErr: number; between: number } }; error?: string };
 
 /** Made-up deep tiles (level 6, 64 samples) round a point: rolling hills a few hundred metres high. */
 function deepTiles(toward: [number, number, number]): SurfaceTile[] {
@@ -114,6 +116,46 @@ const normalize3 = (v: [number, number, number]): [number, number, number] => {
         }
       }
       out.results[kind] = { maxErr, maxVal };
+    }
+    // VP-R2: a ring's light at each pixel's centre against the processor's (rings.ts `ringLook`), in levels of 255: seen
+    // from the lit face, from the unlit one, with the sun and the eye equally high, and edge on.
+    {
+      const n = 256;
+      const d = {
+        tau: Float32Array.from({ length: n }, (_, i) => (i % 16 ? 3 * (i / n) ** 2 : 0)),
+        rgb: Float32Array.from({ length: n * 3 }, (_, i) => 0.2 + 0.25 * (i % 3)),
+        dust: Float32Array.from({ length: n }, (_, i) => (i > 200 ? 0.9 : 0.01)),
+        phase: { back_g: -0.3, forward_g: 0.7, surge_b0: 0.5, surge_width_deg: 1 },
+      };
+      const look = ringLookNode(d, uv().x);
+      const m = new MeshBasicNodeMaterial();
+      m.colorNode = vec4(look.node.xyz, 1);
+      const cover = new MeshBasicNodeMaterial();
+      cover.colorNode = vec4(look.node.www, 1);
+      const cam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      cam.position.z = 0.5;
+      const rt = new RenderTarget(n, 1, { type: FloatType, format: RGBAFormat, minFilter: NearestFilter, magFilter: NearestFilter });
+      r.setRenderTarget(rt);
+      const byte = (v: number) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+      out.ring = { levels: 0, brightest: 0 };
+      for (const [sun, eye] of [[[1, 0, 0.4], [0.2, 0.1, 1]], [[1, 0, 0.4], [0.2, 0.3, -1]], [[1, 0, 0.5], [0, 1, -0.5]], [[1, 0, 0.3], [1, 0.1, 0.001]]] as const) {
+        look.set([0, 0, 1], sun, eye);
+        const cpu = ringLook(d, [0, 0, 1], sun, eye);
+        for (const mat of [m, cover]) {
+          const scene = new Scene();
+          scene.add(new Mesh(new PlaneGeometry(2, 2), mat));
+          await r.renderAsync(scene, cam);
+          const px = (await r.readRenderTargetPixelsAsync(rt, 0, 0, n, 1)) as Float32Array;
+          for (let i = 0; i < n * 4; i++) {
+            if (i % 4 === 3) continue;
+            const got = mat === cover ? 255 * px[i]! : byte(px[i]!);
+            const want = cpu[mat === cover ? i - (i % 4) + 3 : i]!;
+            out.ring.levels = Math.max(out.ring.levels, Number.isFinite(got) ? Math.abs(got - want) : Infinity);
+            out.ring.brightest = Math.max(out.ring.brightest, want);
+          }
+        }
+      }
+      look.dispose();
     }
     // VP3: bake the made-up world's faces, read the cubes back along a grid of directions, compare with the processor.
     {

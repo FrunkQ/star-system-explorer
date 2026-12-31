@@ -24,6 +24,7 @@ Historic parts and builds live in their own store pack, **Spaceflight history: p
 | HC11 Apollo landers, rovers and experiment packages where orbital pictures show them; the descent stages left standing; ascent and descent stages no longer swapped | done, with this PR | packages/HC11-apollo-sites-and-stages.md |
 | HC12 nothing on a craft hangs loose and nothing covers a window: handrails on posts, struts that end in the hull, windows clear of slanted panels, on both spaceflight packs; foil in shade fades instead of breaking into black dashes; a test measures every named craft | done, with this PR; the the second stills' faults mended in the next PR; one more look owed | packages/HC12-nothing-hangs-loose.md |
 | CW1 a ready-made crew wheel in the Shipyard (one or a pair, already turning, with its settings), and a word about what turning, folding or let-out parts would hit | done, with this PR; True on the PC owed | packages/CW1-crew-wheel-and-hits.md |
+| HC13 low wings: the Shuttle, Buran and the winged ships of For All Mankind carry their wings level with the belly, one flat underside | done, with this PR | packages/HC13-low-wings.md |
 | Visiting ships at the ISS on their dates | paused before starting: needs HC3 builds and a docking list (port and date per visit); the GCAT tables in hand have none | |
 
 ## What it rests on (not this track's to build)

@@ -168,3 +168,10 @@ tube with beads, its torn sheet had a bright outline, and small companions were 
 - Seen in the cloud at `u:h2/cell:-1.1.-1/halo:1`, whose loop holds from a million light years down. Not yet seen on a real GPU.
 - Film scripts for the trailer: `scripts/trailer/out-and-in.mjs` (the web to one galaxy) and `star-ages.mjs` (Look ahead's
   steps, one picture each). `collision.mjs` sets its date before True opens and can step the camera back.
+
+## A date typed with time stopped (30 Dec 2026)
+- Where a collision's tails still show today, every date typed at rest drew the companions and tails of today beside the
+  main galaxy of that date (seen on Alex's PC at `u:sse4/cell:-1.2.2/halo:1`). The moment at rest was the present, whatever
+  the chart's date.
+- `restMoment` (`galaxy-motion.ts`) now gives the chart's own date, from before a meeting until its tails are gone, so a
+  typed date is the picture that playing to it gives. Otherwise the chart's own light is drawn, as before.

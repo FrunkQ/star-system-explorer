@@ -28,7 +28,7 @@ PACK = ROOT / "store-packs" / "expanse-sol"
 SRC = PACK / "src"
 
 PACK_ID = "fan.expanse-sol"
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 # How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
 # intro and a how to use). Checked by tests/ui/store-packs.test.ts.
 INTRODUCTION = {
@@ -378,8 +378,8 @@ def build():
                         "from the RPG books, the novels and the TV series, each with its source and a line for fans.",
                 "fictional": True,
                 "start": START,
-                "note": "Free fan content (Alex, 8 Dec 2026). Not built into SSE4, not featured, never sold. "
-                        "Built by scripts/build-expanse-pack.py; plan in project file sse4/designs/SSE4-expanse-pack-plan.md.",
+                "note": "Free fan content. Not built into SSE4, not featured, never sold. "
+                        "Built by scripts/build-expanse-pack.py.",
             },
             "notice": {"text": "Unofficial fan content about The Expanse. Not affiliated with or endorsed by the "
                                "authors, Green Ronin Publishing or the TV series' makers."},

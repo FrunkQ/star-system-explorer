@@ -31,9 +31,10 @@ test("each starter kit wears each of its palettes readably", () => {
   }
 });
 
-test("a palette asked for that the kit lacks gives the kit's first; no kit, no look", () => {
-  assert.equal(kitLookOf("sse.kit.hauler", "glass-blue")?.palette, "phosphor-green");
-  assert.equal(kitLookOf("sse.kit.hauler")?.palette, "phosphor-green");
+test("an old screen with no palette of its own wears the campaign's; one asked for is kept; no kit, no look", () => {
+  assert.equal(kitLookOf("sse.kit.hauler", "glass-blue")?.palette, "old-screens");
+  assert.equal(kitLookOf("sse.kit.hauler")?.palette, "old-screens");
+  assert.equal(kitLookOf("sse.kit.hauler", "phosphor-green")?.palette, "phosphor-green");
   assert.equal(kitLookOf(undefined), null);
   assert.equal(kitLookOf("no.such.kit"), null);
 });

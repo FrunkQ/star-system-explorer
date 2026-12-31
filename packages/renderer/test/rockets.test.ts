@@ -4,8 +4,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { Box3 } from "three";
+import { partShapes } from "../src/builder-shapes.ts";
 import { engineRing, rocketRecipe, type Rocket } from "../src/rockets.ts";
-import { buildLayout, frameOf, placeBuild } from "../src/ship-build.ts";
+import { buildLayout, frameOf, placeBuild, type PlacedPart } from "../src/ship-build.ts";
 import { heldPack, shipKernel } from "./ship-kernel.ts";
 import { type PartsPalette } from "../../ui-contract/src/index.ts";
 
@@ -88,6 +90,22 @@ test("the Shuttle: the orbiter rides on the tank's side with its wings and fin, 
   const extras = build.parts.filter((b) => b.on === ov.key && b.place === "hull");
   assert.deepEqual(extras.map((b) => b.part).sort(), ["lv-orbiter-fin", "lv-orbiter-wing", "lv-orbiter-wing"]);
   assert.ok(extras.every((b) => b.mass_in === ov.key));
+  // The wings lie level and low, one flat underside with the hull: she comes home belly first.
+  const low = (q: PlacedPart) => {
+    const box = new Box3();
+    for (const p of partShapes(q, 24)) {
+      p.geometry.computeBoundingBox();
+      box.union(p.geometry.boundingBox!);
+    }
+    return box.min.z;
+  };
+  const belly = -2.72;
+  const wings = extras.filter((b) => b.part === "lv-orbiter-wing").map((b) => at(b.key));
+  for (const w of wings) {
+    assert.ok(Math.abs(low(w) - orbiter[2] - belly) < 0.1, `${w.key}'s underside is ${low(w) - orbiter[2]} m from the middle line, the belly ${belly}`);
+    assert.ok(Math.abs(Math.sin((w.roll_deg * Math.PI) / 180)) > 0.9999, `${w.key} lies level`);
+  }
+  assert.ok(Math.abs(wings[0]!.y + wings[1]!.y) < 1e-3, "one each side");
   // Two solid boosters on the tank.
   assert.equal(build.parts.filter((b) => b.part.endsWith("-strap-on") && b.on === "s1").length, 2);
 });
