@@ -577,7 +577,7 @@ pub fn land_sea_coupling(cs: &ClimateSettings, c: &Conditions) -> Vec<f64> {
             // A pair of coasts bounds one stretch of land and one of sea.
             let round = 2.0 * m::PI * c.radius_m * m::cos(rad(lat[j])).max(1e-6);
             let pair = 2.0 * round / coasts[j].max(1e-6);
-            let (east, west) = air_reach(stir, circ.prevailing_wind(lat[j]));
+            let (east, west) = air_reach(stir, circ.pattern_wind(lat[j]));
             let share = first(sse_physics::run(
                 "sse.climate.sea_air_inland",
                 &[east, west, f[j] * pair, (1.0 - f[j]) * pair],

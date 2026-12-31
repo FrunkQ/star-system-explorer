@@ -113,6 +113,74 @@ pub fn wind_over_sea(
     found
 }
 
+/// EV2: the share of its pattern wind each cell of the circulation keeps near the ground, equator to pole. Storms carry
+/// eastward momentum out of the easterly cells into the westerly ones (block `sse.climate.eddy_push`), and the ground
+/// takes it out by drag (block `sse.climate.wind_against_drag`) over the world's mean ground, with the sea roughened by
+/// its own waves. No cell blows harder at the ground than the pattern wind. Empty (all of it) with no storm belt.
+pub fn held_by_ground(cs: &ClimateSettings, c: &Conditions, circ: &crate::Circulation) -> Vec<f64> {
+    let e = &circ.edges_deg;
+    let rho = crate::saltation::air_density_of(c, c.t_surface_k);
+    let laws = (
+        sse_physics::law("sse.climate.eddy_push"),
+        sse_physics::law("sse.climate.wind_against_drag"),
+        Laws::take(),
+    );
+    let (Ok(push), Ok(steady), Some(l)) = laws else {
+        return vec![];
+    };
+    if circ.storm_tracks_deg.is_empty() || !c.solid_surface || rho <= 0.0 {
+        return vec![];
+    }
+    let land = match ebm::liquid(cs, c) {
+        Some(_) => world_land(cs, c),
+        None => 1.0,
+    };
+    let (z, k) = (cs.saltation.wind_height_m, cs.saltation.karman);
+    let land_drag = l.drag.run1(&[z, cs.wind10.roughness_m, k]).unwrap_or(0.0);
+    let sticky =
+        crate::saltation::viscosity(&cs.saltation, &c.gases, c.mean_molar_kg, c.t_surface_k) / rho;
+    let (charnock, steps) = cs
+        .ocean
+        .as_ref()
+        .map_or((0.0, 1), |o| (o.charnock, o.roughness_iterations.max(1)));
+    let middle: Vec<f64> = e.windows(2).map(|w| 0.5 * (w[0] + w[1])).collect();
+    let (own, storms) = crate::wind::pattern(cs, c, circ, &middle, None);
+    let from = [
+        cs.circulation.momentum_from_low_edge,
+        cs.circulation.momentum_from_high_edge,
+    ];
+    let hold = |i: usize| -> Option<f64> {
+        // A westerly cell gains across both edges what its neighbours lose; nothing crosses the equator.
+        let (low, high) = match (i % 2, i) {
+            (1, _) => (from[0], from[1]),
+            (_, 0) => (0.0, from[0]),
+            _ => (from[1], from[0]),
+        };
+        let x = [
+            circ.wind_m_s,
+            c.scale_height_m(),
+            c.radius_m,
+            ebm::rad(e[i]),
+            ebm::rad(e[i + 1]),
+            low,
+            high,
+        ];
+        let p = push.run1(&x).ok()?;
+        let (mut drag, mut u) = (FIRST_DRAG, 0.0);
+        for _ in 0..steps {
+            let ground = land * land_drag + (1.0 - land) * drag;
+            u = steady.run1(&[p, ground, storms[i]]).ok()?;
+            let whole = m::sqrt(u * u + 2.0 * storms[i] * storms[i]);
+            let mut sea = [0.0; 2];
+            let y = [whole, drag, sticky, c.gravity_m_s2, charnock, k, z];
+            l.sea.run_into(&y, &mut sea).ok()?;
+            drag = sea[0];
+        }
+        (own[i] != 0.0).then(|| (u / own[i].abs()).min(1.0))
+    };
+    (0..middle.len()).map(|i| hold(i).unwrap_or(1.0)).collect()
+}
+
 /// The exchange speed of [`wind_over_sea`] for each band's prevailing wind and storms alone, for what is worked out
 /// before the rain is known.
 pub fn steady_exchange(
@@ -164,17 +232,15 @@ impl Seas<'_> {
         (self.liquid.molar_kg / self.c.mean_molar_kg * ebm::p_sat(self.liquid, t) / p0).min(1.0)
     }
 
-    /// Each band's sea and the wind over it, the overturning's inflow with the prevailing wind.
-    pub fn bands(&self, l: &Laws) -> Vec<Sea> {
-        let (cs, c) = (self.cs, self.c);
+    /// The overturning's inflow along the ground at each band's middle, m/s northward.
+    pub fn inflow(&self, l: &Laws) -> Vec<f64> {
+        let c = self.c;
         let n = self.lat.len();
-        let land = world_land(cs, c);
         let step = m::PI / n.max(1) as f64;
-        let circ = crate::circulation::circulation(cs, c);
-        let cp = crate::air_heat::air_cp(cs, c, c.t_surface_k);
+        let cp = crate::air_heat::air_cp(self.cs, c, c.t_surface_k);
         let heat = &self.belt.heat_k;
-        // The inflow at the edge between bands k - 1 and k, m/s northward.
-        let inflow = |k: usize| {
+        // At the edge between bands k - 1 and k.
+        let at = |k: usize| {
             if k == 0 || k >= n {
                 return 0.0;
             }
@@ -192,14 +258,23 @@ impl Seas<'_> {
             ];
             l.inflow.run1(&x).unwrap_or(0.0)
         };
+        (0..n).map(|j| 0.5 * (at(j) + at(j + 1))).collect()
+    }
+
+    /// Each band's sea and the wind over it, the overturning's inflow with the prevailing wind.
+    pub fn bands(&self, l: &Laws) -> Vec<Sea> {
+        let (cs, c) = (self.cs, self.c);
+        let land = world_land(cs, c);
+        let circ = crate::circulation::circulation(cs, c);
+        let cp = crate::air_heat::air_cp(cs, c, c.t_surface_k);
+        let inflow = self.inflow(l);
         winds(cs, c, &circ)
             .into_iter()
             .enumerate()
             .map(|(j, w)| {
                 // The trades meet where air rises this season, not at the equator.
                 let mean = circ.prevailing_wind(circ.under(self.belt.rises_deg, self.lat[j]));
-                let v = 0.5 * (inflow(j) + inflow(j + 1));
-                let steady = m::sqrt(mean * mean + v * v);
+                let steady = m::sqrt(mean * mean + inflow[j] * inflow[j]);
                 let t = self.t[j];
                 let x = [
                     cs.moisture.humidity,
