@@ -20,7 +20,7 @@ const server = await serve();
 const log = (...a) => console.log(((performance.now() / 1000) | 0) + "s", ...a);
 
 const PACKS = {
-  "another-bug-hunt": { needs: ["starship-parts", "mothership-ships"], set: "fan.another-bug-hunt.postcards", cards: ["samsa-vi", "heron-station", "greta-base"], rest: ["radio-tower-and-dam", "landing-zone", "metamorphosis", "drop-ship", "ship-in-the-hills"] },
+  "another-bug-hunt": { needs: ["starship-parts", "mothership-ships"], set: "fan.another-bug-hunt.postcards", cards: ["heron-station", "greta-base", "samsa-vi"], rest: ["radio-tower-and-dam", "landing-zone", "metamorphosis", "drop-ship", "ship-in-the-hills"] },
   "hail-mary": { needs: ["starship-parts"], set: "fan.hail-mary.postcards", cards: ["tau-ceti", "blip-a", "docked"], rest: ["adrian", "leaving", "beetle", "under-way", "coming-over", "spinning", "turning-apart", "turning-together", "parting", "beetles-away", "turned", "forty-eridani", "erid"] },
   // The History of spaceflight: a set kept for the pack's own Solar System, placed here once that is open.
   "sol-today": { needs: ["spaceflight-parts"], set: "sse.sol-today.missions", bundled: true, cards: ["voyager-2", "apollo-11"], rest: null },
@@ -42,8 +42,9 @@ try {
     const doc = JSON.parse(readFileSync(`store-packs/${pack}/pack.json`, "utf8"));
     const cards = doc.provides.other.postcard_sets[0].cards;
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    // Ground in True holds a software GPU for tens of seconds at a time.
-    page.setDefaultTimeout(90000);
+    // Ground can hold the page for minutes on a software GPU (137 s on an online runner), so each step out of it is
+    // given that long, and the ground cards come before the globe: the pack's own page is not opened from the ground.
+    page.setDefaultTimeout(240000);
     const errors = collectErrors(page);
     await startAt(page, server.base);
     await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 60000 });
@@ -67,7 +68,7 @@ try {
       if (await leave.isVisible()) await leave.click();
       await go(page, "postcards");
       const press = page.locator(`[data-postcard-row="set:${p.set}"] [data-postcard-press="${card.id}"]`);
-      await press.waitFor({ timeout: 60000 });
+      await press.waitFor();
       await press.click();
       // It asks, or it is on its way there.
       const lacks = page.locator("[data-postcard-lacks] [data-lacks-put]");
@@ -118,7 +119,7 @@ try {
     const first = cards.find((c) => c.world.how !== "clip" || !c.world.ships) ?? cards[0];
     await page.evaluate((id) => window.sse.drive("about_pack", { pack: id }), doc.id);
     const strip = page.locator(`[data-about-postcards] [data-postcard-press="${first.id}"]`);
-    await strip.waitFor({ timeout: 60000 });
+    await strip.waitFor();
     if (screens) await shot(page, `${pack}-about`);
     await strip.click();
     await page.waitForFunction((i) => window.sse.where().record.instrument === i, first.bookmark.instrument, { timeout: 60000 });
