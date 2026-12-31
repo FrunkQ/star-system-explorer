@@ -256,6 +256,12 @@ FAM_PARTS = [
     crew_part("buran-fuselage", "Buran's fuselage", 34.0, 2.745, [[0, 0.95], [0.08, 1], [0.8, 1], [0.92, 0.78], [1, 0.3]], 1988, why=ORBITER),
     # Voyager: a ten-sided bus with its arms, and the dish it sits behind (photo-voyager).
     part("voyager-bus", "Voyager's bus and booms", "shell", "lathe", 0.47, 0.9, sides=10, year=1977),
+    # Cassini: its tanks and electronics in one tall stack under the dish, Huygens on its side (photo-cassini).
+    part("cassini-body", "Cassini's body, booms and Huygens", "shell", "lathe", 4.9, 1.1, year=1997),
+    part("cassini-dish", "Cassini's dish", "shell", "lathe", 1.0, 2.0, profile=[[0, 0.45], [0.2, 0.5], [1, 1]], year=1997),
+    # Curiosity: the warm box, its mast, arm and generator, and the frame its six wheels hang from (photo-curiosity).
+    part("rover-msl-body", "Curiosity's body, mast and arm", "shell", "box", 2.2, 0.6, year=2011),
+    part("rover-msl-wheels", "Curiosity's wheels and suspension", "legs", "lathe", 2.2, 1.3, points=[{"id": "base", "place": "behind", "size_m": 0.8, "lines": [], "at": [0, 0, 0], "facing": [-1, 0, 0]}], year=2011),
     part("voyager-dish", "Voyager's dish", "shell", "lathe", 0.75, 1.85, profile=[[0, 0.3], [0.2, 0.45], [1, 1]], year=1977),
     # Hubble: a wide drum of instruments behind a long tube (13.2 m by 4.2 m).
     part("hubble-body", "Hubble's body", "shell", "lathe", 13.2, 2.13, profile=[[0, 1], [0.28, 1], [0.29, 0.73], [1, 0.73]], year=1990),
@@ -500,6 +506,10 @@ def family_designs():
         add(id_, nm, b, yr, about, structure_t=78.0, crew=7 if main else None)
     b = B("Voyager"); v = b.add("voyager-bus", key="bus"); b.add("voyager-dish", v, "front", key="dish")
     add("voyager", "Voyager", b, 1977, "The ten-sided bus behind its dish, cameras on one arm, three nuclear generators on another, the magnetometer's boom trailing (drawn at its first 13 m).", structure_t=0.722, cls="probe")
+    b = B("Cassini"); v = b.add("cassini-body", key="body"); b.add("cassini-dish", v, "front", key="dish")
+    add("cassini", "Cassini", b, 1997, "The tall stack of tanks and electronics behind its 4 m dish, the Huygens probe on its side, three nuclear generators at the foot, and the magnetometer's boom out (drawn at its full 11 m).", structure_t=2.125, cls="probe")
+    b = B("Curiosity"); v = b.add("rover-msl-body", key="body"); b.add("rover-msl-wheels", v, "front", key="wheels", sink_m=2.2)
+    add("curiosity", "Curiosity", b, 2011, "The car-sized rover as it drives: six wheels, the camera mast up, the arm folded in front and the nuclear generator behind. The same model serves Perseverance.", structure_t=0.899, cls="probe")
     b = B("Hubble Space Telescope"); h = b.add("hubble-body", key="body"); b.panels(h, 2, 2.6, 7.1, along=0.42, sym="arrays")
     add("hubble", "Hubble Space Telescope", b, 1990, "The telescope as it has flown since 2002: its door open, two stiff array wings, two dishes on masts.", structure_t=11.11, cls="probe")
     b = B("OV4"); b.add("sf-cyl", key="body", length_m=17.5, radius_m=1.5)
@@ -540,6 +550,8 @@ NAMED = [
 # Departed craft that are a family's (the lunar Apollos, the LMs left on or round the Moon, Zond's loops, Artemis).
 DEPARTED_NAMED = [
     (r"^Voyager [12]$", "voyager"),
+    (r"^Cassini$", "cassini"),
+    (r"^(Curiosity|Perseverance)$", "curiosity"),
     (r"^Apollo (8|10|11|12|13|14|15|16|17)$", "apollo-csm"),
     (r"^Zond-[45678]$", "zond"),
     (r"^Artemis I+$", "orion"),
@@ -867,7 +879,7 @@ SC_ENGINES = [
 # ("hull", key) round that part. None: the craft had no main engine of its own, said in its about line.
 ENGINE_FIT = {
     "vostok": [("sc-engine-tdu-1", "stern", 1, 0, None, None)], "voskhod": [("sc-engine-tdu-1", "stern", 1, 0, None, None)], "voskhod-2": [("sc-engine-tdu-1", "stern", 1, 0, None, None)],
-    "voyager": None, "hubble": None,
+    "voyager": None, "hubble": None, "curiosity": None, "cassini": [("sf-engine", "stern", 2, 0.4, 0.5, 0.16)],
     "mercury": None, "gemini": [("sf-engine", "stern", 1, 0, 0.4, 0.15)],
     "agena-target": [("lv-engine-bell-8096", "stern", 1, 0, 1.5, 0.5)],
     "apollo-csm": [("sc-engine-sps", "stern", 1, 0, None, None)], "apollo-csm-block-1": [("sc-engine-sps", "stern", 1, 0, None, None)],
@@ -894,6 +906,7 @@ ENGINE_FIT = {
 }
 NO_ENGINE = {
     "voyager": " It has no main engine: small thrusters turn it and trim its course.",
+    "curiosity": " It has no engine of its own: a sky crane set it down.",
     "hubble": " It has no main engine: the Shuttle put it up and lifted it again.",
     "mercury": " It had no main engine: its only rockets were the three solid retro-rockets in the retro pack.",
     "shenzhou-om": " The orbital module flew on alone with no main engine.",

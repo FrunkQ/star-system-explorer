@@ -2,6 +2,7 @@
  "construct": "jwst",
  "name": "James Webb Space Telescope",
  "about": "JWST from Kourou to its halo orbit about Sun-Earth L2. The Ariane 5 upper stage splits off 27 minutes after launch; the first course correction, about 12 hours later, is the only big burn. Near L2 the log keeps Horizons' osculating orbit about the Sun every few months, which Earth's pull moves between samples (the big-burns fudge). Still flying.",
+ "gcat": "D01093",
  "pieces": [
   {
    "from_s": 691114869,

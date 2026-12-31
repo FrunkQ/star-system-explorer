@@ -10,6 +10,7 @@ import { loadSurface } from "../../../views/body/src/surface.ts";
 import { airOver, dayWeather, wearing } from "../../../views/body/src/day-weather.ts";
 import { yearOf } from "../../../views/body/src/ground-season.ts";
 import { layVisit } from "./visiting.ts";
+import { photographRoute } from "./route-picture.ts";
 import { photographView } from "../../../views/system-chart/src/index.ts";
 import { DESIGN_ABOUT, photographBuild } from "../../../views/ship-builder/src/index.ts";
 
@@ -75,6 +76,12 @@ export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcar
     } catch (e) {
       return { ok: false, why: e instanceof Error ? e.message : String(e) };
     }
+  }
+  if (p.bookmark.route && p.world.how === "here") {
+    const shot = await photographRoute({ ctx, scene, route: p.bookmark.route, ...at_size });
+    if (typeof shot === "string") return { ok: false, why: shot };
+    opts.onProgress?.(1, 1);
+    return { ok: true, photo: { canvas: shot.canvas, tier: "still", backend: "webgl2", recipe: "route", frames: 0, ms: shot.ms, note: shot.note }, lon: 0, lat: 0 };
   }
   // The craft there at the card's date: the card's own on a visit, the campaign's at home.
   const at_s = p.world.how === "clip" && p.world.ships ? p.world.ships.at_s : p.bookmark.at_s;

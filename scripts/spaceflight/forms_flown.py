@@ -14,6 +14,8 @@ SOURCES = {
     "photo-orion": "NASA photographs art001e000670 and art001e001713, Artemis I's Orion from its own array camera, https://images.nasa.gov/details/art001e001713 (public domain)",
     "photo-dragon": "NASA photograph ISS063-E-021563, Crew Dragon Endeavour arriving, https://images.nasa.gov/details/iss063e021563 (public domain)",
     "photo-falcon-9": "NASA photograph KSC-20260927-PH-SPX01_0007, a Falcon 9 and its Dragon on the pad, https://images.nasa.gov (public domain)",
+    "photo-cassini": "NASA photograph KSC-97pc732 and JPL's drawings of Cassini, https://images.nasa.gov/details/KSC-97pc732 (public domain)",
+    "photo-curiosity": "NASA/JPL-Caltech/MSSS photographs PIA16239 and PIA16027, Curiosity by its own cameras, https://images.nasa.gov/details/PIA16239 (public domain)",
     "photo-voyager": "NASA/JPL photographs PIA21477 and PIA21734, Voyager's proof test model, https://images.nasa.gov/details/PIA21477 (public domain)",
     "photo-iss": "NASA photographs S134-E-010593, -010658 and -010665, the station from Endeavour, https://images.nasa.gov/details/s134e010593 (public domain)",
 }
@@ -336,6 +338,77 @@ def voyager_dish():
     ], None, "photo-voyager: 3.66 m across")
 
 
+def cassini_body():
+    twelve = [[math.sin(2 * math.pi * (k + 0.5) / 12), math.cos(2 * math.pi * (k + 0.5) / 12)] for k in range(12)]
+    # The boom out one side, the three radio antennas another way.
+    return form(4.9, 1.1, [
+        # The tanks in their gold blankets, the engines' skirt below, the electronics' twelve bays above.
+        hull([(0, 0.75), (0.25, 1.0, {"hard": True}), (0.9, 1.0, {"hard": True}), (0.95, 0.8, {"hard": True}), (3.5, 0.8, {"hard": True}), (3.7, 0.95), (4.0, 0.95), (4.9, 0.6)], material="foil-gold", colour="#b98a3a", ends=["film-black", None]),
+        hull([(3.95, 1.0), (4.55, 1.0)], outline=twelve, material="film-black"),
+        # Huygens, a gold saucer face out.
+        hull([(0, 0.5), (0.1, 1.0), (0.25, 1.3), (0.35, 1.35, {"hard": True}), (0.42, 1.3), (0.95, 0.35), (1.0, 0.1)], curved=True, at=[2.3, 0.8, 0], aim=[0, 1, 0], material="foil-gold", colour="#c07a2c"),
+        # The three generators at its foot.
+        hull([(0, 0.21), (1.13, 0.21)], at=[0.5, 0, 1.0], aim=[-0.25, 0, 0.968], material="paint-smooth", colour="#3a3b3d", array=[{"n": 3, "step_deg": 90, "about": [1, 0, 0]}]),
+        # The cameras' pallet.
+        hull([(-0.55, [0.42, 0.28], {"square": 0.9}), (0.55, [0.42, 0.28], {"square": 0.9})], at=[3.3, -1.1, 0.1], material="film-black"),
+        hull([(-0.2, 0.17), (1.0, 0.17)], at=[3.3, -1.45, 0.35], aim=[0, 0, 1], material="paint-smooth", colour="#cfcec6", ends=[None, "dark-opening"], array=[{"n": 2, "step": [0.42, 0, 0]}]),
+        {"family": "lattice", "truss": {"from": [4.2, -0.7, -0.8], "to": [4.2, -5.6, -10.6], "r": 0.12, "sides": 3, "bay_m": 0.45}, "rod_m": 0.009, "material": "truss-metal", "colour": "#c9b26a"},
+        rods([[[3.7, -0.9, -0.2], [5.2, -7.0, 5.2]], [[3.7, -0.9, -0.2], [0.4, -6.4, 6.0]], [[3.7, -0.9, -0.2], [1.6, -9.6, -1.2]]], 0.014, material="truss-metal", colour="#d5d3c8"),
+    ], [{"kind": "rib", "on": 0, "from": 1.1, "to": 3.4, "high_m": 0.02, "wide_m": 0.06, "n": 4}, {"kind": "patches", "on": 1, "at": [4.25, 45], "run_deg": 270, "material": "radiator-white", "n": 4, "step_deg": 90, "list": [{"box": [-0.2, -0.22, 0.4, 0.44], "colour": "#c9cac6"}]}], "photo-cassini: 6.7 m tall, 4 m across its dish")
+
+
+def cassini_dish():
+    return form(1.0, 2.0, [
+        {"family": "dish", "at": [0.16, 0, 0], "r": 2.0, "depth": 0.55, "material": "paint-smooth", "colour": "#ebeae4"},
+        hull([(-0.35, 0.95), (0.1, 1.0), (0.24, 0.9)], material="paint-smooth", colour="#dcdbd4"),
+        # The small mirror at the focus on its struts, and the horn it feeds.
+        hull([(1.35, 0.1), (1.42, 0.36), (1.52, 0.36), (1.66, 0.16)], material="paint-smooth", colour="#e4e3dc"),
+        hull([(0.18, 0.2), (0.6, 0.13)], material="paint-smooth", colour="#c9c8c0", ends=[None, "dark-opening"]),
+        rods([[[0.42, 0, 1.35], [1.45, 0, 0.32]]], 0.03, material="paint-smooth", colour="#dcdbd4", array=[around(3)]),
+    ], None, "photo-cassini: 4 m across")
+
+
+def rover_body():
+    box = {"square": 0.96}
+    white = {"material": "paint-smooth", "colour": "#e6e5df"}
+    return form(2.2, 0.6, [
+        # The warm box: white deck, a wider lid over it.
+        hull([(0.35, [0.5, 0.2], box), (2.15, [0.5, 0.2], box)], **white),
+        hull([(0.3, [0.62, 0.035], box), (2.2, [0.62, 0.035], box)], at=[0, 0, 0.22], material="paint-smooth", colour="#f0efea"),
+        # The generator, tilted up behind, between its two white heat plates.
+        hull([(0, 0.2), (0.62, 0.2)], at=[0.3, 0, 0.12], aim=[-0.9, 0, 0.436], material="paint-smooth", colour="#8b8d8e"),
+        hull([(-0.72, [0.02, 0.27], box), (0.0, [0.02, 0.27], box)], at=[0.36, 0.34, 0.14], aim=[0.9, 0, -0.436], mirror="y", **white),
+        # The mast at the front right corner, its head's two boxes and the big round eye.
+        rods([[[1.95, -0.42, 0.24], [1.95, -0.42, 1.02], 0.05], [[1.95, -0.42, 0.3], [1.75, -0.42, 0.24], 0.04], [[2.2, 0.15, -0.02], [2.62, 0.55, 0.18], 0.065], [[2.62, 0.55, 0.18], [2.72, -0.35, 0.1], 0.055], [[1.0, 0.42, 0.24], [1.0, 0.42, 0.62], 0.03], [[0.7, -0.45, 0.24], [0.7, -0.45, 0.7], 0.035]], 0.05, material="paint-smooth", colour="#b9bab8"),
+        hull([(-0.13, [0.24, 0.12], box), (0.16, [0.24, 0.12], box)], at=[1.95, -0.42, 1.16], **white),
+        # The arm's turret of tools, folded before the nose.
+        hull([(-0.17, 0.15), (0.17, 0.15)], at=[2.74, -0.42, 0.08], aim=[0, 1, 0], material="paint-smooth", colour="#77797a"),
+        # The dish to Earth, a flat six-sided plate on its post.
+        hull([(0, 0.17), (0.05, 0.17)], sides=6, at=[1.0, 0.42, 0.64], aim=[0.3, 0.2, 0.93], material="paint-smooth", colour="#d8d7cf"),
+    ], [
+        {"kind": "band", "on": 0, "from": 0.35, "to": 2.15, "clock": [100, 260], "material": "paint-smooth", "colour": "#5a5b5c"}], "photo-curiosity: 3 m long, 2.1 m to the top of its mast")
+
+
+def rover_wheels():
+    # Drawn over the body, in the same place: x to the rover's nose, z up. The belly rides 60 cm off the ground.
+    y, z = 1.12, -0.62
+    legs = [
+        # The rocker to the front wheel and to the pivot of the bogie behind, the bogie to the other two.
+        [[1.35, 0.56, 0.02], [2.45, 0.92, -0.12], 0.05], [[2.45, 0.92, -0.12], [2.45, 0.95, z], 0.045],
+        [[1.35, 0.56, 0.02], [0.72, 0.92, -0.2], 0.05],
+        [[0.72, 0.92, -0.2], [1.22, 0.95, z + 0.12], 0.045], [[1.22, 0.95, z + 0.12], [1.22, 0.95, z], 0.045],
+        [[0.72, 0.92, -0.2], [0.0, 0.92, -0.22], 0.045], [[0.0, 0.92, -0.22], [0.0, 0.95, z], 0.045],
+    ]
+    return form(2.2, 1.3, [
+        hull([(-0.2, 0.235), (-0.18, 0.25, {"hard": True}), (0.18, 0.25, {"hard": True}), (0.2, 0.235)], at=[0.0, y, z], aim=[0, 1, 0], material="paint-aluminium", colour="#8a8c8e", mirror="y", ends=["dark-opening", "dark-opening"], array=[{"n": 3, "step": [1.225, 0, 0]}]),
+        hull([(-0.22, 0.07), (0.22, 0.07)], at=[0.0, y, z], aim=[0, 1, 0], material="paint-smooth", colour="#c9c9c4", mirror="y", array=[{"n": 3, "step": [1.225, 0, 0]}]),
+        rods(legs, 0.045, material="paint-smooth", colour="#2e2f31", mirror="y"),
+        # The mast's big laser eye, and the two cameras under it.
+        hull([(0, 0.085), (0.05, 0.085)], at=[2.1, -0.36, 1.19], material="paint-smooth", colour="#c9c9c4", ends=[None, "dark-opening"]),
+        hull([(0, 0.035), (0.05, 0.035)], at=[2.1, -0.6, 1.12], material="film-black", array=[{"n": 2, "step": [0, 0.1, 0]}]),
+    ], [{"kind": "rib", "on": 0, "from": -0.18, "to": 0.18, "high_m": 0.012, "wide_m": 0.012, "along": True, "n": 24}], "photo-curiosity: wheels 50 cm across, 40 cm wide")
+
+
 def hubble():
     R = 2.13
     return form(13.2, R, [
@@ -388,7 +461,7 @@ FORMS = {
     "cap-dragon2": crew_dragon, "sc-engine-superdraco": superdraco, "trunk-dragon2": dragon_trunk, "cap-orion": orion_capsule, "esm-orion": orion_service,
     **{f"lv-stage-falcon-9-st-1-1d{v}": falcon_first(L) for v, L in (("", 42), ("-4", 43.5), ("-5", 43.5), ("-ft", 43.5))},
     **{f"lv-stage-falcon-9-st-2{v}": falcon_second(L) for v, L in (("-1d", 12.6), ("-1d-4", 12.6), ("-1d-5", 12.6))},
-    "voyager-bus": voyager_bus, "voyager-dish": voyager_dish, "hubble-body": hubble,
+    "cassini-body": cassini_body, "cassini-dish": cassini_dish, "rover-msl-body": rover_body, "rover-msl-wheels": rover_wheels, "voyager-bus": voyager_bus, "voyager-dish": voyager_dish, "hubble-body": hubble,
     **{f"iss-{k}": us_module(L, R) for k, L, R in (("unity", 5.47, 2.285), ("destiny", 8.53, 2.135), ("quest", 5.5, 2.0), ("harmony", 7.2, 2.2), ("columbus", 6.9, 2.25), ("elm-ps", 4.2, 2.2), ("jem-pm", 11.2, 2.2), ("tranquility", 6.7, 2.24), ("leonardo", 6.4, 2.285))},
     "iss-zarya": russian_module([(0, 0.7), (0.5, 1.45), (0.9, 1.45), (3.4, 2.05), (9.4, 2.05), (10.2, 1.45), (11.6, 1.1), (12.6, 0.7)]),
     "iss-nauka": russian_module([(0, 1.3), (0.5, 2.0), (6.4, 2.125), (7.6, 1.5), (11.2, 1.45), (12.4, 1.1), (13.12, 0.7)]),

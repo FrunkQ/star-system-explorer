@@ -1,12 +1,13 @@
 <script lang="ts">
   // The wall (PC3, design section 6): this campaign's postcards, then postcards opened from outside (visits), then the
-  // sets from packs. A row of stamps; press one and it opens as a card. Presentation only.
+  // sets from packs. A row of stamps; press a picture and it goes there, its name and it opens as a card. Presentation only.
   import { untrack } from "svelte";
-  import { addCard, constant, laterThan, withGmOnly, withTravel, isTravelogue, type Approach, chosenLens, envelope, nextCardId, type Card, type Postcard, type PostcardSet, type PostcardView, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { addCard, constant, laterThan, withGmOnly, withTravel, isTravelogue, type Approach, chosenLens, envelope, nextCardId, STARTER_IDS, universeOf, type Card, type Postcard, type PostcardSet, type PostcardView, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import CardFace from "./Card.svelte";
   import { DAY_S, spanWords } from "../../../chart-grammar/src/index.ts";
   import { keepStamp, stampFor, withStamp } from "../../../ui-contract/src/index.ts";
-  import { visits, GO_BOOKMARK_EVENT, PASTE_CLIP_EVENT } from "./visits.svelte.ts";
+  import { goPostcard, visits, PASTE_CLIP_EVENT } from "./visits.svelte.ts";
+  import { howToOpen } from "./arrive.ts";
   import { packForSending } from "./pack.ts";
   import { loadSets, postcardSets } from "./sets.svelte.ts";
 
@@ -79,9 +80,7 @@
   });
   const packs = $derived(ctx.session.stack().base.map((p) => ({ id: p.id, version: p.version })));
 
-  function go(c: Postcard) {
-    window.dispatchEvent(new CustomEvent(GO_BOOKMARK_EVENT, { detail: c.bookmark }));
-  }
+  const openedSet = $derived(postcardSets.list.find((x) => openId?.startsWith(`set:${x.id}:`)));
   function keep(c: Postcard) {
     if (c.world.how !== "clip") return;
     window.dispatchEvent(new CustomEvent(PASTE_CLIP_EVENT, { detail: JSON.stringify(c.world.clip) }));
@@ -96,9 +95,28 @@
     ws.bookmarks = addCard(list, b);
     openId = b.id;
   }
-  const reachable = (c: Postcard) => c.bookmark.scope === scene.system;
+  // A system the card is of is opened if it has to be (postcards/arrive.ts); one nothing here carries is only looked at.
+  const reachable = (c: Postcard, set?: PostcardSet) => {
+    if (c.bookmark.scope === scene.system || (set?.here && c.bookmark.scope === set.here)) return true;
+    const stack = ctx.session.stack().base;
+    if (howToOpen(c.bookmark.scope, stack, STARTER_IDS)) return true;
+    // One of this campaign's own is of a system already in it; one from elsewhere is only looked at.
+    return !set && ownCards.includes(c) && universeOf(c.bookmark.scope) === universeOf(scene.system);
+  };
   const newer = (c: Postcard) => (c.world.how !== "here" && c.world.made_with && kernel && c.world.made_with !== kernel ? kernel : null);
 </script>
+
+<!-- The picture goes where it was taken, in one press; the name under it opens the card, to turn over or send. -->
+{#snippet tile(c: Postcard, stamp: string | null, id: string, set?: PostcardSet, later?: string)}
+  <li class="tile" data-travelogue={isTravelogue(c.bookmark) ? "" : undefined}>
+    {#if reachable(c, set)}
+      <button type="button" class="picture" data-postcard-press={c.id} aria-label={`Go to ${c.name}`} title="Go there" onclick={() => goPostcard(c, set)}>{#if stamp}<img src={stamp} alt="" />{:else}<span class="blank"></span>{/if}<span class="there" aria-hidden="true">Go there</span></button>
+    {:else}
+      <button type="button" class="picture" tabindex="-1" aria-hidden="true" onclick={() => (openId = id)}>{#if stamp}<img src={stamp} alt="" />{:else}<span class="blank"></span>{/if}</button>
+    {/if}
+    <button type="button" class="words" data-postcard-tile={c.id} title="Open the card" onclick={() => (openId = id)}>{#if later}<span class="later" data-postcard-later>{later}</span>{/if}<span class="name">{isTravelogue(c.bookmark) ? "▶ " : ""}{c.name}</span>{#if c.bookmark.gm_only}<span class="hidden-mark" data-postcard-hidden>Hidden from the store</span>{/if}</button>
+  </li>
+{/snippet}
 
 <section class="wall" data-postcard-wall aria-label="Postcards">
   {#if opened}
@@ -112,10 +130,10 @@
           later={openedLater}
           visiting={opened.visiting}
           stamp={stampOf(opened.card, opened.visiting)}
-          reachable={reachable(opened.card)}
+          reachable={reachable(opened.card, openedSet)}
           newer={newer(opened.card)}
           {packs}
-          ongo={() => go(opened.card)}
+          ongo={() => goPostcard(opened.card, openedSet)}
           {...opened.visiting && opened.card.world.how === "clip" ? { onkeep: () => keep(opened.card) } : {}}
           onstamp={(uri) => {
             if (opened.visiting) return;
@@ -134,13 +152,13 @@
     </div>
   {:else}
     <h2>Postcards</h2>
-    <p class="lede">A postcard is where you were and how you were looking: the place, the date and the exact camera. It takes you back there, frames what players see, and travels to anyone. Every screen draws its own picture from it, and the back says why it looks that way.</p>
+    <p class="lede">A postcard is where you were and how you were looking: the place, the date and the exact camera. It takes you back there, frames what players see, and travels to anyone. Press a picture to go there; press its name to open the card.</p>
     <h3>This campaign</h3>
     {#if ownCards.length}
       <ul class="row" data-postcard-row="campaign">
         {#each ownCards as c (c.id)}
           {@const s = stampOf(c, false)}
-          <li><button type="button" class="tile" data-postcard-tile={c.id} data-travelogue={isTravelogue(c.bookmark) ? "" : undefined} onclick={() => (openId = c.id)}>{#if s}<img src={s} alt="" />{:else}<span class="blank"></span>{/if}<span class="name">{isTravelogue(c.bookmark) ? "▶ " : ""}{c.name}</span>{#if c.bookmark.gm_only}<span class="hidden-mark" data-postcard-hidden>Hidden from the store</span>{/if}</button></li>
+          {@render tile(c, s, c.id)}
         {/each}
       </ul>
     {:else}
@@ -150,7 +168,7 @@
       <h3>Opened here</h3>
       <ul class="row" data-postcard-row="visits">
         {#each visits.list as c (c.id)}
-          <li><button type="button" class="tile" data-postcard-tile={c.id} onclick={() => (openId = `visit:${c.id}`)}>{#if c.stamp}<img src={c.stamp} alt="" />{:else}<span class="blank"></span>{/if}<span class="name">{c.name}</span>{#if c.bookmark.gm_only}<span class="hidden-mark" data-postcard-hidden>Hidden from the store</span>{/if}</button></li>
+          {@render tile(c, c.stamp ?? null, `visit:${c.id}`)}
         {/each}
       </ul>
     {/if}
@@ -159,7 +177,7 @@
       <h3>{set.title}</h3>
       <ul class="row" data-postcard-row={`set:${set.id}`}>
         {#each set.cards as c (c.id)}
-          <li><button type="button" class="tile" data-postcard-tile={c.id} onclick={() => (openId = `set:${set.id}:${c.id}`)}>{#if c.stamp}<img src={c.stamp} alt="" />{:else}<span class="blank"></span>{/if}{#if later.has(c.id)}<span class="later" data-postcard-later>{later.get(c.id)}</span>{/if}<span class="name">{c.name}</span>{#if c.bookmark.gm_only}<span class="hidden-mark" data-postcard-hidden>Hidden from the store</span>{/if}</button></li>
+          {@render tile(c, c.stamp ?? null, `set:${set.id}:${c.id}`, set, later.get(c.id))}
         {/each}
       </ul>
     {/each}
@@ -200,21 +218,50 @@
   }
   .tile {
     display: grid;
-    gap: 4px;
+    align-content: start;
     width: 160px;
-    padding: 0 0 6px;
     border: var(--sse-line) solid var(--sse-ink);
     border-radius: var(--sse-radius);
     background: var(--sse-ground-raised);
-    color: inherit;
-    font: inherit;
     font-size: 12px;
-    cursor: pointer;
     overflow: hidden;
     transition: transform 120ms ease-out;
   }
   .tile:hover {
     transform: translateY(-2px);
+  }
+  .tile button {
+    border: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .picture {
+    position: relative;
+  }
+  .there {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 4px 6px;
+    background: rgb(0 0 0 / 0.65);
+    color: #fff;
+    text-align: left;
+    opacity: 0;
+    transition: opacity 120ms ease-out;
+  }
+  .picture:hover .there,
+  .picture:focus-visible .there {
+    opacity: 1;
+  }
+  .tile .words {
+    display: grid;
+    gap: 4px;
+    padding: 4px 0 6px;
+  }
+  .words:hover .name {
+    text-decoration: underline;
   }
   .tile img,
   .blank {
@@ -252,7 +299,8 @@
     cursor: pointer;
   }
   @media (prefers-reduced-motion: reduce) {
-    .tile {
+    .tile,
+    .there {
       transition: none;
     }
   }

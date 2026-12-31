@@ -16,6 +16,15 @@ export function visit(p: Postcard): void {
   visits.open = p.id;
 }
 
-/** The events the wall sends the shell: go to a bookmark's place, or paste a clip (Keep this system). */
-export const GO_BOOKMARK_EVENT = "sse:go-bookmark";
+/** A postcard pressed: go where it was taken. `set`: the pack's set it is in, which says whose things it shows. */
+export interface GoPostcard {
+  card: Postcard;
+  set?: { id: string; pack: string; here?: string };
+}
+export function goPostcard(card: Postcard, set?: GoPostcard["set"]): void {
+  window.dispatchEvent(new CustomEvent<GoPostcard>(GO_POSTCARD_EVENT, { detail: { card, ...(set ? { set } : {}) } }));
+}
+
+/** The events the wall sends the shell: go to a postcard's place, or paste a clip (Keep this system). */
+export const GO_POSTCARD_EVENT = "sse:go-postcard";
 export const PASTE_CLIP_EVENT = "sse:paste-clip";

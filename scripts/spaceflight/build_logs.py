@@ -113,9 +113,15 @@ def lambert(to, arrive):
     return course("lambert", to=to, arrive_s=arrive)
 
 
+# The craft's own row in Jonathan McDowell's catalogue (GCAT), by which its Shipyard model is found (craft-designs.json).
+GCAT = {"apollo-11": "D00273", "cassini": "D00738", "curiosity": "D00911", "dawn": "D00864", "juno": "D00906",
+        "jwst": "D01093", "sts-1-columbia": "S12399"}
+
+
 class Log:
     def __init__(self, construct, name, about, src):
-        self.d = {"construct": construct, "name": name, "about": about, "pieces": [], "events": []}
+        self.d = {"construct": construct, "name": name, "about": about,
+                  **({"gcat": GCAT[construct]} if construct in GCAT else {}), "pieces": [], "events": []}
         self.src = src
 
     def piece(self, t, state, mark="recorded", why=None, src=None):

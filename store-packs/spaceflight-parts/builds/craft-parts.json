@@ -28,6 +28,8 @@
   "photo-orion": "NASA photographs art001e000670 and art001e001713, Artemis I's Orion from its own array camera, https://images.nasa.gov/details/art001e001713 (public domain)",
   "photo-dragon": "NASA photograph ISS063-E-021563, Crew Dragon Endeavour arriving, https://images.nasa.gov/details/iss063e021563 (public domain)",
   "photo-falcon-9": "NASA photograph KSC-20260927-PH-SPX01_0007, a Falcon 9 and its Dragon on the pad, https://images.nasa.gov (public domain)",
+  "photo-cassini": "NASA photograph KSC-97pc732 and JPL's drawings of Cassini, https://images.nasa.gov/details/KSC-97pc732 (public domain)",
+  "photo-curiosity": "NASA/JPL-Caltech/MSSS photographs PIA16239 and PIA16027, Curiosity by its own cameras, https://images.nasa.gov/details/PIA16239 (public domain)",
   "photo-voyager": "NASA/JPL photographs PIA21477 and PIA21734, Voyager's proof test model, https://images.nasa.gov/details/PIA21477 (public domain)",
   "photo-iss": "NASA photographs S134-E-010593, -010658 and -010665, the station from Endeavour, https://images.nasa.gov/details/s134e010593 (public domain)",
   "spacex-starship": "SpaceX, Starship, https://www.spacex.com/vehicles/starship and its update on the third version (its table of the versions seen 28 Dec 2026, the rest as collected for the Starship to Mars pack; facts only)",
@@ -31370,6 +31372,1978 @@
      }
     ],
     "why": "photo-voyager: a ten-sided bus 1.8 m across, its booms out"
+   }
+  },
+  {
+   "id": "cassini-body",
+   "name": "Cassini's body, booms and Huygens",
+   "kind": "shell",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      4.9,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "top",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      2.45,
+      0,
+      1.1
+     ],
+     "facing": [
+      0,
+      0,
+      1
+     ]
+    },
+    {
+     "id": "bottom",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      2.45,
+      0,
+      -1.1
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "left",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      2.45,
+      1.1,
+      0
+     ],
+     "facing": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "id": "right",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      2.45,
+      -1.1,
+      0
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    },
+    {
+     "id": "w1",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.8166666666666667,
+      1.1,
+      -0.6050000000000001
+     ],
+     "facing": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "id": "w2",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      2.45,
+      1.1,
+      -0.6050000000000001
+     ],
+     "facing": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "id": "w3",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      4.083333333333334,
+      1.1,
+      -0.6050000000000001
+     ],
+     "facing": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "id": "w4",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.8166666666666667,
+      -1.1,
+      -0.6050000000000001
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    },
+    {
+     "id": "w5",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      2.45,
+      -1.1,
+      -0.6050000000000001
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    },
+    {
+     "id": "w6",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      4.083333333333334,
+      -1.1,
+      -0.6050000000000001
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    },
+    {
+     "id": "l1",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.735,
+      0.7150000000000001,
+      -1.1
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "l2",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.735,
+      -0.7150000000000001,
+      -1.1
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "l3",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      4.165,
+      0.7150000000000001,
+      -1.1
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "l4",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      4.165,
+      -0.7150000000000001,
+      -1.1
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 4.9,
+    "radius_m": 1.1,
+    "shape_src": "estimated: rounded from the agencies' pages and photographs; a drawing size, unverified until the paper search"
+   },
+   "scale": {
+    "law": "volume",
+    "stretch": true,
+    "widen": true,
+    "src": "a drawing size only: no figure follows it"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 1997,
+   "year_src": "first flight",
+   "form": {
+    "format": "sse.form/1",
+    "size": {
+     "length_m": 4.9,
+     "radius_m": 1.1
+    },
+    "bodies": [
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 0,
+        "r": 0.75
+       },
+       {
+        "x": 0.25,
+        "r": 1,
+        "hard": true
+       },
+       {
+        "x": 0.9,
+        "r": 1,
+        "hard": true
+       },
+       {
+        "x": 0.95,
+        "r": 0.8,
+        "hard": true
+       },
+       {
+        "x": 3.5,
+        "r": 0.8,
+        "hard": true
+       },
+       {
+        "x": 3.7,
+        "r": 0.95
+       },
+       {
+        "x": 4,
+        "r": 0.95
+       },
+       {
+        "x": 4.9,
+        "r": 0.6
+       }
+      ],
+      "material": "foil-gold",
+      "colour": "#b98a3a",
+      "ends": [
+       "film-black",
+       null
+      ]
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 3.95,
+        "r": 1
+       },
+       {
+        "x": 4.55,
+        "r": 1
+       }
+      ],
+      "outline": [
+       [
+        0.2588,
+        0.9659
+       ],
+       [
+        0.7071,
+        0.7071
+       ],
+       [
+        0.9659,
+        0.2588
+       ],
+       [
+        0.9659,
+        -0.2588
+       ],
+       [
+        0.7071,
+        -0.7071
+       ],
+       [
+        0.2588,
+        -0.9659
+       ],
+       [
+        -0.2588,
+        -0.9659
+       ],
+       [
+        -0.7071,
+        -0.7071
+       ],
+       [
+        -0.9659,
+        -0.2588
+       ],
+       [
+        -0.9659,
+        0.2588
+       ],
+       [
+        -0.7071,
+        0.7071
+       ],
+       [
+        -0.2588,
+        0.9659
+       ]
+      ],
+      "material": "film-black"
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 0,
+        "r": 0.5
+       },
+       {
+        "x": 0.1,
+        "r": 1
+       },
+       {
+        "x": 0.25,
+        "r": 1.3
+       },
+       {
+        "x": 0.35,
+        "r": 1.35,
+        "hard": true
+       },
+       {
+        "x": 0.42,
+        "r": 1.3
+       },
+       {
+        "x": 0.95,
+        "r": 0.35
+       },
+       {
+        "x": 1,
+        "r": 0.1
+       }
+      ],
+      "curved": true,
+      "at": [
+       2.3,
+       0.8,
+       0
+      ],
+      "aim": [
+       0,
+       1,
+       0
+      ],
+      "material": "foil-gold",
+      "colour": "#c07a2c"
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 0,
+        "r": 0.21
+       },
+       {
+        "x": 1.13,
+        "r": 0.21
+       }
+      ],
+      "at": [
+       0.5,
+       0,
+       1
+      ],
+      "aim": [
+       -0.25,
+       0,
+       0.968
+      ],
+      "material": "paint-smooth",
+      "colour": "#3a3b3d",
+      "array": [
+       {
+        "n": 3,
+        "step_deg": 90,
+        "about": [
+         1,
+         0,
+         0
+        ]
+       }
+      ]
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": -0.55,
+        "r": [
+         0.42,
+         0.28
+        ],
+        "square": 0.9
+       },
+       {
+        "x": 0.55,
+        "r": [
+         0.42,
+         0.28
+        ],
+        "square": 0.9
+       }
+      ],
+      "at": [
+       3.3,
+       -1.1,
+       0.1
+      ],
+      "material": "film-black"
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": -0.2,
+        "r": 0.17
+       },
+       {
+        "x": 1,
+        "r": 0.17
+       }
+      ],
+      "at": [
+       3.3,
+       -1.45,
+       0.35
+      ],
+      "aim": [
+       0,
+       0,
+       1
+      ],
+      "material": "paint-smooth",
+      "colour": "#cfcec6",
+      "ends": [
+       null,
+       "dark-opening"
+      ],
+      "array": [
+       {
+        "n": 2,
+        "step": [
+         0.42,
+         0,
+         0
+        ]
+       }
+      ]
+     },
+     {
+      "family": "lattice",
+      "truss": {
+       "from": [
+        4.2,
+        -0.7,
+        -0.8
+       ],
+       "to": [
+        4.2,
+        -5.6,
+        -10.6
+       ],
+       "r": 0.12,
+       "sides": 3,
+       "bay_m": 0.45
+      },
+      "rod_m": 0.009,
+      "material": "truss-metal",
+      "colour": "#c9b26a"
+     },
+     {
+      "family": "lattice",
+      "rods": [
+       [
+        [
+         3.7,
+         -0.9,
+         -0.2
+        ],
+        [
+         5.2,
+         -7,
+         5.2
+        ]
+       ],
+       [
+        [
+         3.7,
+         -0.9,
+         -0.2
+        ],
+        [
+         0.4,
+         -6.4,
+         6
+        ]
+       ],
+       [
+        [
+         3.7,
+         -0.9,
+         -0.2
+        ],
+        [
+         1.6,
+         -9.6,
+         -1.2
+        ]
+       ]
+      ],
+      "rod_m": 0.014,
+      "material": "truss-metal",
+      "colour": "#d5d3c8"
+     }
+    ],
+    "details": [
+     {
+      "kind": "rib",
+      "on": 0,
+      "from": 1.1,
+      "to": 3.4,
+      "high_m": 0.02,
+      "wide_m": 0.06,
+      "n": 4
+     },
+     {
+      "kind": "patches",
+      "on": 1,
+      "at": [
+       4.25,
+       45
+      ],
+      "run_deg": 270,
+      "material": "radiator-white",
+      "n": 4,
+      "step_deg": 90,
+      "list": [
+       {
+        "box": [
+         -0.2,
+         -0.22,
+         0.4,
+         0.44
+        ],
+        "colour": "#c9cac6"
+       }
+      ]
+     }
+    ],
+    "why": "photo-cassini: 6.7 m tall, 4 m across its dish"
+   }
+  },
+  {
+   "id": "cassini-dish",
+   "name": "Cassini's dish",
+   "kind": "shell",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      1.0,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "top",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      0.5,
+      0,
+      2.0
+     ],
+     "facing": [
+      0,
+      0,
+      1
+     ]
+    },
+    {
+     "id": "bottom",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      0.5,
+      0,
+      -2.0
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "left",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      0.5,
+      2.0,
+      0
+     ],
+     "facing": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "id": "right",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      0.5,
+      -2.0,
+      0
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    },
+    {
+     "id": "w1",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.16666666666666666,
+      2.0,
+      -1.1
+     ],
+     "facing": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "id": "w2",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.5,
+      2.0,
+      -1.1
+     ],
+     "facing": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "id": "w3",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.8333333333333334,
+      2.0,
+      -1.1
+     ],
+     "facing": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "id": "w4",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.16666666666666666,
+      -2.0,
+      -1.1
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    },
+    {
+     "id": "w5",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.5,
+      -2.0,
+      -1.1
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    },
+    {
+     "id": "w6",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.8333333333333334,
+      -2.0,
+      -1.1
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    },
+    {
+     "id": "l1",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.15,
+      1.3,
+      -2.0
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "l2",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.15,
+      -1.3,
+      -2.0
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "l3",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.85,
+      1.3,
+      -2.0
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "l4",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.85,
+      -1.3,
+      -2.0
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 1.0,
+    "radius_m": 2.0,
+    "profile": [
+     [
+      0,
+      0.45
+     ],
+     [
+      0.2,
+      0.5
+     ],
+     [
+      1,
+      1
+     ]
+    ],
+    "shape_src": "estimated: rounded from the agencies' pages and photographs; a drawing size, unverified until the paper search"
+   },
+   "scale": {
+    "law": "volume",
+    "stretch": true,
+    "widen": true,
+    "src": "a drawing size only: no figure follows it"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 1997,
+   "year_src": "first flight",
+   "form": {
+    "format": "sse.form/1",
+    "size": {
+     "length_m": 1,
+     "radius_m": 2
+    },
+    "bodies": [
+     {
+      "family": "dish",
+      "at": [
+       0.16,
+       0,
+       0
+      ],
+      "r": 2,
+      "depth": 0.55,
+      "material": "paint-smooth",
+      "colour": "#ebeae4"
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": -0.35,
+        "r": 0.95
+       },
+       {
+        "x": 0.1,
+        "r": 1
+       },
+       {
+        "x": 0.24,
+        "r": 0.9
+       }
+      ],
+      "material": "paint-smooth",
+      "colour": "#dcdbd4"
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 1.35,
+        "r": 0.1
+       },
+       {
+        "x": 1.42,
+        "r": 0.36
+       },
+       {
+        "x": 1.52,
+        "r": 0.36
+       },
+       {
+        "x": 1.66,
+        "r": 0.16
+       }
+      ],
+      "material": "paint-smooth",
+      "colour": "#e4e3dc"
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 0.18,
+        "r": 0.2
+       },
+       {
+        "x": 0.6,
+        "r": 0.13
+       }
+      ],
+      "material": "paint-smooth",
+      "colour": "#c9c8c0",
+      "ends": [
+       null,
+       "dark-opening"
+      ]
+     },
+     {
+      "family": "lattice",
+      "rods": [
+       [
+        [
+         0.42,
+         0,
+         1.35
+        ],
+        [
+         1.45,
+         0,
+         0.32
+        ]
+       ]
+      ],
+      "rod_m": 0.03,
+      "material": "paint-smooth",
+      "colour": "#dcdbd4",
+      "array": [
+       {
+        "n": 3,
+        "step_deg": 120
+       }
+      ]
+     }
+    ],
+    "why": "photo-cassini: 4 m across"
+   }
+  },
+  {
+   "id": "rover-msl-body",
+   "name": "Curiosity's body, mast and arm",
+   "kind": "shell",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      2.2,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "top",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      1.1,
+      0,
+      0.6
+     ],
+     "facing": [
+      0,
+      0,
+      1
+     ]
+    },
+    {
+     "id": "bottom",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      1.1,
+      0,
+      -0.6
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "left",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      1.1,
+      0.6,
+      0
+     ],
+     "facing": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "id": "right",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      1.1,
+      -0.6,
+      0
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    },
+    {
+     "id": "w1",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.3666666666666667,
+      0.6,
+      -0.33
+     ],
+     "facing": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "id": "w2",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      1.1,
+      0.6,
+      -0.33
+     ],
+     "facing": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "id": "w3",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      1.8333333333333335,
+      0.6,
+      -0.33
+     ],
+     "facing": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "id": "w4",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.3666666666666667,
+      -0.6,
+      -0.33
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    },
+    {
+     "id": "w5",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      1.1,
+      -0.6,
+      -0.33
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    },
+    {
+     "id": "w6",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      1.8333333333333335,
+      -0.6,
+      -0.33
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    },
+    {
+     "id": "l1",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.33,
+      0.39,
+      -0.6
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "l2",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.33,
+      -0.39,
+      -0.6
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "l3",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      1.87,
+      0.39,
+      -0.6
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "l4",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      1.87,
+      -0.39,
+      -0.6
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "box",
+    "length_m": 2.2,
+    "radius_m": 0.6,
+    "shape_src": "estimated: rounded from the agencies' pages and photographs; a drawing size, unverified until the paper search"
+   },
+   "scale": {
+    "law": "volume",
+    "stretch": true,
+    "widen": true,
+    "src": "a drawing size only: no figure follows it"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 2011,
+   "year_src": "first flight",
+   "form": {
+    "format": "sse.form/1",
+    "size": {
+     "length_m": 2.2,
+     "radius_m": 0.6
+    },
+    "bodies": [
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 0.35,
+        "r": [
+         0.5,
+         0.2
+        ],
+        "square": 0.96
+       },
+       {
+        "x": 2.15,
+        "r": [
+         0.5,
+         0.2
+        ],
+        "square": 0.96
+       }
+      ],
+      "material": "paint-smooth",
+      "colour": "#e6e5df"
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 0.3,
+        "r": [
+         0.62,
+         0.035
+        ],
+        "square": 0.96
+       },
+       {
+        "x": 2.2,
+        "r": [
+         0.62,
+         0.035
+        ],
+        "square": 0.96
+       }
+      ],
+      "at": [
+       0,
+       0,
+       0.22
+      ],
+      "material": "paint-smooth",
+      "colour": "#f0efea"
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 0,
+        "r": 0.2
+       },
+       {
+        "x": 0.62,
+        "r": 0.2
+       }
+      ],
+      "at": [
+       0.3,
+       0,
+       0.12
+      ],
+      "aim": [
+       -0.9,
+       0,
+       0.436
+      ],
+      "material": "paint-smooth",
+      "colour": "#8b8d8e"
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": -0.72,
+        "r": [
+         0.02,
+         0.27
+        ],
+        "square": 0.96
+       },
+       {
+        "x": 0,
+        "r": [
+         0.02,
+         0.27
+        ],
+        "square": 0.96
+       }
+      ],
+      "at": [
+       0.36,
+       0.34,
+       0.14
+      ],
+      "aim": [
+       0.9,
+       0,
+       -0.436
+      ],
+      "mirror": "y",
+      "material": "paint-smooth",
+      "colour": "#e6e5df"
+     },
+     {
+      "family": "lattice",
+      "rods": [
+       [
+        [
+         1.95,
+         -0.42,
+         0.24
+        ],
+        [
+         1.95,
+         -0.42,
+         1.02
+        ],
+        0.05
+       ],
+       [
+        [
+         1.95,
+         -0.42,
+         0.3
+        ],
+        [
+         1.75,
+         -0.42,
+         0.24
+        ],
+        0.04
+       ],
+       [
+        [
+         2.2,
+         0.15,
+         -0.02
+        ],
+        [
+         2.62,
+         0.55,
+         0.18
+        ],
+        0.065
+       ],
+       [
+        [
+         2.62,
+         0.55,
+         0.18
+        ],
+        [
+         2.72,
+         -0.35,
+         0.1
+        ],
+        0.055
+       ],
+       [
+        [
+         1,
+         0.42,
+         0.24
+        ],
+        [
+         1,
+         0.42,
+         0.62
+        ],
+        0.03
+       ],
+       [
+        [
+         0.7,
+         -0.45,
+         0.24
+        ],
+        [
+         0.7,
+         -0.45,
+         0.7
+        ],
+        0.035
+       ]
+      ],
+      "rod_m": 0.05,
+      "material": "paint-smooth",
+      "colour": "#b9bab8"
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": -0.13,
+        "r": [
+         0.24,
+         0.12
+        ],
+        "square": 0.96
+       },
+       {
+        "x": 0.16,
+        "r": [
+         0.24,
+         0.12
+        ],
+        "square": 0.96
+       }
+      ],
+      "at": [
+       1.95,
+       -0.42,
+       1.16
+      ],
+      "material": "paint-smooth",
+      "colour": "#e6e5df"
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": -0.17,
+        "r": 0.15
+       },
+       {
+        "x": 0.17,
+        "r": 0.15
+       }
+      ],
+      "at": [
+       2.74,
+       -0.42,
+       0.08
+      ],
+      "aim": [
+       0,
+       1,
+       0
+      ],
+      "material": "paint-smooth",
+      "colour": "#77797a"
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 0,
+        "r": 0.17
+       },
+       {
+        "x": 0.05,
+        "r": 0.17
+       }
+      ],
+      "sides": 6,
+      "at": [
+       1,
+       0.42,
+       0.64
+      ],
+      "aim": [
+       0.3,
+       0.2,
+       0.93
+      ],
+      "material": "paint-smooth",
+      "colour": "#d8d7cf"
+     }
+    ],
+    "details": [
+     {
+      "kind": "band",
+      "on": 0,
+      "from": 0.35,
+      "to": 2.15,
+      "clock": [
+       100,
+       260
+      ],
+      "material": "paint-smooth",
+      "colour": "#5a5b5c"
+     }
+    ],
+    "why": "photo-curiosity: 3 m long, 2.1 m to the top of its mast"
+   }
+  },
+  {
+   "id": "rover-msl-wheels",
+   "name": "Curiosity's wheels and suspension",
+   "kind": "legs",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "base",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 2.2,
+    "radius_m": 1.3,
+    "shape_src": "estimated: rounded from the agencies' pages and photographs; a drawing size, unverified until the paper search"
+   },
+   "scale": {
+    "law": "volume",
+    "stretch": true,
+    "widen": true,
+    "src": "a drawing size only: no figure follows it"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 2011,
+   "year_src": "first flight",
+   "form": {
+    "format": "sse.form/1",
+    "size": {
+     "length_m": 2.2,
+     "radius_m": 1.3
+    },
+    "bodies": [
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": -0.2,
+        "r": 0.235
+       },
+       {
+        "x": -0.18,
+        "r": 0.25,
+        "hard": true
+       },
+       {
+        "x": 0.18,
+        "r": 0.25,
+        "hard": true
+       },
+       {
+        "x": 0.2,
+        "r": 0.235
+       }
+      ],
+      "at": [
+       0,
+       1.12,
+       -0.62
+      ],
+      "aim": [
+       0,
+       1,
+       0
+      ],
+      "material": "paint-aluminium",
+      "colour": "#8a8c8e",
+      "mirror": "y",
+      "ends": [
+       "dark-opening",
+       "dark-opening"
+      ],
+      "array": [
+       {
+        "n": 3,
+        "step": [
+         1.225,
+         0,
+         0
+        ]
+       }
+      ]
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": -0.22,
+        "r": 0.07
+       },
+       {
+        "x": 0.22,
+        "r": 0.07
+       }
+      ],
+      "at": [
+       0,
+       1.12,
+       -0.62
+      ],
+      "aim": [
+       0,
+       1,
+       0
+      ],
+      "material": "paint-smooth",
+      "colour": "#c9c9c4",
+      "mirror": "y",
+      "array": [
+       {
+        "n": 3,
+        "step": [
+         1.225,
+         0,
+         0
+        ]
+       }
+      ]
+     },
+     {
+      "family": "lattice",
+      "rods": [
+       [
+        [
+         1.35,
+         0.56,
+         0.02
+        ],
+        [
+         2.45,
+         0.92,
+         -0.12
+        ],
+        0.05
+       ],
+       [
+        [
+         2.45,
+         0.92,
+         -0.12
+        ],
+        [
+         2.45,
+         0.95,
+         -0.62
+        ],
+        0.045
+       ],
+       [
+        [
+         1.35,
+         0.56,
+         0.02
+        ],
+        [
+         0.72,
+         0.92,
+         -0.2
+        ],
+        0.05
+       ],
+       [
+        [
+         0.72,
+         0.92,
+         -0.2
+        ],
+        [
+         1.22,
+         0.95,
+         -0.5
+        ],
+        0.045
+       ],
+       [
+        [
+         1.22,
+         0.95,
+         -0.5
+        ],
+        [
+         1.22,
+         0.95,
+         -0.62
+        ],
+        0.045
+       ],
+       [
+        [
+         0.72,
+         0.92,
+         -0.2
+        ],
+        [
+         0,
+         0.92,
+         -0.22
+        ],
+        0.045
+       ],
+       [
+        [
+         0,
+         0.92,
+         -0.22
+        ],
+        [
+         0,
+         0.95,
+         -0.62
+        ],
+        0.045
+       ]
+      ],
+      "rod_m": 0.045,
+      "material": "paint-smooth",
+      "colour": "#2e2f31",
+      "mirror": "y"
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 0,
+        "r": 0.085
+       },
+       {
+        "x": 0.05,
+        "r": 0.085
+       }
+      ],
+      "at": [
+       2.1,
+       -0.36,
+       1.19
+      ],
+      "material": "paint-smooth",
+      "colour": "#c9c9c4",
+      "ends": [
+       null,
+       "dark-opening"
+      ]
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 0,
+        "r": 0.035
+       },
+       {
+        "x": 0.05,
+        "r": 0.035
+       }
+      ],
+      "at": [
+       2.1,
+       -0.6,
+       1.12
+      ],
+      "material": "film-black",
+      "array": [
+       {
+        "n": 2,
+        "step": [
+         0,
+         0.1,
+         0
+        ]
+       }
+      ]
+     }
+    ],
+    "details": [
+     {
+      "kind": "rib",
+      "on": 0,
+      "from": -0.18,
+      "to": 0.18,
+      "high_m": 0.012,
+      "wide_m": 0.012,
+      "along": true,
+      "n": 24
+     }
+    ],
+    "why": "photo-curiosity: wheels 50 cm across, 40 cm wide"
    }
   },
   {

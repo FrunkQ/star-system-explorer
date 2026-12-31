@@ -16,6 +16,8 @@
   import { blockFaults, draftKey, draftName, MAKING_ON, PAGE_SCHEMA, shows, YOURS_PACK, type Json, type PageKindHolds } from "../../../ui-contract/src/index.ts";
   import { countWords, httpsHost, packFoot, packPages, packScenarios, sayNumber, pagePlain, type PackFoot, type PackPage, type PageBlock, type PageOpens, type PageWords, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { about } from "./about.svelte.ts";
+  import { loadSets, postcardSets } from "../postcards/sets.svelte.ts";
+  import { goPostcard } from "../postcards/visits.svelte.ts";
   import PlanBlock from "./PlanBlock.svelte";
 
   let { ctx, scene }: { ctx: ViewContext; scene: SystemScene } = $props();
@@ -48,6 +50,13 @@
   const pack = $derived(shown.find((p) => p.id === about.pack) ?? shown[0] ?? null);
   const page = $derived(pack ? (pack.pages.find((p) => p.id === about.page) ?? pack.pages[0]!) : null);
   const foot = $derived(pack?.foot ?? null);
+
+  // The pack's own postcards along the top of its first page, each a press from where it was taken (postcards/arrive.ts).
+  $effect(() => {
+    void ws.revision;
+    void loadSets(ctx.session.stack().base);
+  });
+  const cards = $derived(pack ? postcardSets.list.filter((x) => x.pack === pack.id).flatMap((set) => set.cards.map((card) => ({ set, card }))) : []);
 
   const parts = (w: PageWords) => (typeof w === "string" ? [w] : w);
   const DRAWN: ReadonlySet<PageBlock["block"]> = new Set(["lead", "heading", "words", "steps", "figures", "walk", "open", "table", "link", "scenario"]);
@@ -232,6 +241,16 @@
     {/if}
     {@render making()}
 
+    {#if cards.length && page.id === pack.pages[0]?.id}
+      <section class="cards" data-about-postcards>
+        <p class="small">Press a postcard to go there.</p>
+        <ul>
+          {#each cards as { set, card } (`${set.id}:${card.id}`)}
+            <li><button type="button" data-postcard-press={card.id} onclick={() => goPostcard(card, set)}>{#if card.stamp}<img src={card.stamp} alt="" loading="lazy" />{:else}<span class="blank"></span>{/if}<span>{card.name}</span></button></li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
     {@render sheet(page, pack.id, pack.counts, foot.title)}
 
     <!-- The app's own foot: never the pack's to write or to leave out. -->
@@ -289,6 +308,43 @@
       border-right: 0;
       padding-right: 0;
     }
+  }
+  .cards ul {
+    display: flex;
+    gap: 10px;
+    margin: 0 0 18px;
+    padding: 0 0 6px;
+    overflow-x: auto;
+    list-style: none;
+  }
+  .cards button {
+    display: grid;
+    align-content: start;
+    width: 132px;
+    padding: 0 0 5px;
+    border: var(--sse-line) solid var(--sse-rule);
+    border-radius: var(--sse-radius);
+    background: var(--sse-ground-raised);
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+    overflow: hidden;
+    cursor: pointer;
+  }
+  .cards button:hover {
+    border-color: var(--sse-ink);
+  }
+  .cards img,
+  .cards .blank {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    background: #000;
+  }
+  .cards button span:last-child {
+    padding: 4px 6px 0;
   }
   .marks {
     padding: 0 10px;

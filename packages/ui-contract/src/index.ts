@@ -293,7 +293,7 @@ export { CLASS_FIELD, TAG_FIELD, conditionFields, conditionIn, conditionOps, con
 export { CraftMoods, spaceReadings, facesHere, faceFor, feelingsOf, heldSpells, landingReadings, landingSpells, moodFlows, spellAt, spellOn, stirred, strongest, whyFace, LANDING_HOLD_S, type CraftReadings, type FaceLadder, type FacesHere, type FaceSpell, type MoodReader } from "./craft-mood.ts";
 export { CHAIN_THINGS, chainId, chainItems, draftChain, inputsToFeed, numberFacts, ownChains, ownRowsOf, ownValues, reachStart, chainWords, draftStarts, setValues, startsItem, type ChainAsk, type SetValue, type StartsAsk, type OwnFrom, type OwnRow, type OwnThing } from "./own-chains.ts";
 export { ASKED, CRAFT_DRAWN, LIGHT_ASKED, PAGE_BUILT, PICTURE_DRAWN, SYSTEM_FORMED, WORLD_RESOLVED, lastRan, runFlowNow, startsWhen, type FlowRunNow } from "./flow-starts.ts";
-export { SCREEN_COMMANDS, PUBLISH_FIELDS, CAMERA_MOVES, GM_CALLER, checkArgs, commandById, commandForKey, describeCommands, driveCommand, keyName } from "./screen-commands.ts";
+export { SCREEN_COMMANDS, STARTER_IDS, PUBLISH_FIELDS, CAMERA_MOVES, GM_CALLER, checkArgs, commandById, commandForKey, describeCommands, driveCommand, keyName } from "./screen-commands.ts";
 export type { ArgKind, ArgSpec, CameraMove, CommandArgs, CommandKey, HelpPage, DriveCaller, DriveResult, Ran, ScreenCommand, ScreenSeat, SeatState, StarterId } from "./screen-commands.ts";
 // One units engine (ED1a): every figure said and read back the same way.
 export { say, sayText, readFigure, readingsFor, nextReading, waitingUnits, choiceKey, chosenReading, withChoice, significantFigures, factAbout, factUnit, sayFact, readFact, figureTable, sayNumber, roundTo, drawn, FIGURE_KINDS, SCALE_CLASSES, UNIT_FAMILIES } from "./figures.ts";
