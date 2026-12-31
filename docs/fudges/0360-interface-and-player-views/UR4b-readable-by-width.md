@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| UR4b-readable-by-width. How large the galaxies nearby are drawn in True at Readable scale, `ui-contract/src/galaxies-nearby.ts` `readableAt` | Their own size where our galaxy's level takes over (0.25 Mpc across), 30 times it at 26 Mpc, evenly in powers of ten between; as bright on their faces | At their own size most are points; the chart's three fixed factors would jump as the wheel turns. Real scale draws them at their own size | None: a drawing choice, and the page says the factor | kept |
