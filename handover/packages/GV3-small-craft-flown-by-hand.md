@@ -23,7 +23,8 @@ Thread "Model Mars rovers and future vehicles", 31 Dec 2026. Alex: "Ornithopters
   that each flies in the place it was drawn for).
 - Tests: `packages/renderer/test/flying.test.ts`, `ground_constructs_tests.rs`, `tests/ui/flying.e2e.mjs`.
 - Fudges: GV3-blades, GV3-hand, GV3-craft, GV3-words.
+- Goldens: two new files, `tests/golden/reach/G/sse.fly.*.txt`, for the two new blocks. `contract.jsonl` is unchanged.
 
 ## Owed
 
-- Ingenuity as one to fly. Wind that pushes them. Their sound. True on a real graphics card.
+- A person in the packs: they fly empty. Ingenuity as one to fly. Wind that pushes them. Their sound. True on a real graphics card.
