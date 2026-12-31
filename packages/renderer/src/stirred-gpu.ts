@@ -754,7 +754,7 @@ export interface CarryStats {
  * left idle waiting on the page, and no batch holds it long from the view's own frames. Returns, per place, each read
  * age's lat and lon in turn (two ages: younger lat, lon, older lat, lon, as before JB3).
  */
-export async function carryOnGpu(renderer: WebGPURenderer, p: PackedCarry, places: Float32Array, width: number, height: number, opts: { budgetMs?: number; stats?: (s: CarryStats) => void; probe?: { kind: 0 | 1 | 2; h?: number } } = {}): Promise<Float32Array> {
+export async function carryOnGpu(renderer: WebGPURenderer, p: PackedCarry, places: Float32Array, width: number, height: number, opts: { budgetMs?: number; stats?: (s: CarryStats) => void; between?: () => Promise<boolean>; probe?: { kind: 0 | 1 | 2; h?: number } } = {}): Promise<Float32Array> {
   const began = performance.now();
   // Every table texture must fit the device: a texture too tall to exist is not an error three.js throws, it only
   // leaves every draw after it invalid, and the carrying would return its places unmoved (AC-ProArt, 28 Nov).
@@ -834,6 +834,8 @@ export async function carryOnGpu(renderer: WebGPURenderer, p: PackedCarry, place
     stats.batches++;
     flying.push({ kept: done(), draws: batch });
     if (flying.length >= 2) await settle();
+    // The person first (stir-pace.ts): a wait here is not the card's time on a batch.
+    if (opts.between && (await opts.between())) lastKept = 0;
   };
   const finish = async () => {
     if (inBatch) {

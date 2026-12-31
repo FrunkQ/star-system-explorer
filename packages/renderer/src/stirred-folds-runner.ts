@@ -13,6 +13,7 @@ import { backgroundFree } from "../../ui-contract/src/index.ts";
 import { Folds, type FoldTable } from "./stirred-folds.ts";
 import { composeFolds, facePlaces, foldOnGpu } from "./stirred-folds-gpu.ts";
 import type { TrueTexture } from "./true-look.ts";
+import { handFree, paced } from "./stir-pace.ts";
 import type { StirAnswer, StirWork } from "./stirred-worker.ts";
 
 const KEPT = 32;
@@ -109,7 +110,7 @@ export function foldFace(key: string, face: TrueTexture, table: CarryTable, mixe
     const r = await renderer();
     let tex: TrueTexture;
     let where: "gpu" | "processor";
-    const read = r ? await foldOnGpu(r, folds, facePlaces(face.width, face.height), face.width, face.height).catch(() => null) : null;
+    const read = r ? await paced(() => foldOnGpu(r, folds, facePlaces(face.width, face.height), face.width, face.height, { between: handFree })).catch(() => null) : null;
     if (read) {
       tex = await composeOff(folds, table, face, mixed ?? null, read, face.width, face.height);
       where = "gpu";
