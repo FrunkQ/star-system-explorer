@@ -124,6 +124,15 @@ export function lateLight(shares: readonly number[], lit: readonly number[]): nu
   return out;
 }
 
+/** The web behind the galaxies nearby goes as the picture closes in on ours, metres across: whole, then gone. It is put at
+ * its own middle grey whatever is in front (a mapped colour, not light), so left whole it shone brighter again as the
+ * picture turned to our galaxy (fudge UR4-web-sinks). */
+export const WEB_SINKS = { whole: 3e23, gone: 1e22 } as const;
+export function webSinks(width_m: number): number {
+  const k = Math.max(0, Math.min(1, Math.log(width_m / WEB_SINKS.gone) / Math.log(WEB_SINKS.whole / WEB_SINKS.gone)));
+  return k * k * (3 - 2 * k);
+}
+
 // --- warming up the way down (FL7's journey use, design 6A) ------------------------------------------------------
 
 /** The design's first-time estimates for a level's reads on a desktop, ms (GZ0: the web cube with its galaxies 4 to

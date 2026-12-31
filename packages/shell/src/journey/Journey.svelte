@@ -6,14 +6,16 @@
   outgoing one going as the incoming one comes while both keep zooming (fudge GZ-F1). The place line across the top is the progress bar; Go on (Space or Enter) leaves a stop, Back up returns to
   the one before, Escape leaves the journey. The journey's time is camera travel, not the campaign's clock: the
   universe does not move while it plays (5.7). If a level below has not finished reading when its seam comes, the
-  journey holds just before it with one quiet line, never half-faded (5.4).
+  journey goes on with the level above in the picture and one quiet line saying what is still being read, and the
+  level comes up once it is in (UR4a: no picture waits for the kernel). It holds only before the chart room's own
+  screens, and where there is nowhere yet to go (`goesThrough`).
 
   Warming up (visual flourish FL5 with FL7's journey use, SSE4-visual-flourish-design.md sections 6 and 6A): the
   levels read one after another in the order the journey needs them, the one on screen first, and are kept in memory
   for the visit only (each view's own cache; never a file). By default the journey waits at its start, the web turning
   slowly and the place line inking in level by level, and Go says "Getting ready…" with the time left until every level
   is ready. A press before that goes early: a level with a coarse picture that keeps the filled-in rule is travelled on
-  and settles at the next rest; a level without one holds before its seam as before. Played for film (`film`, or
+  and settles at the next rest. Played for film (`film`, or
   `film=1` in the link) it never shows a coarse picture and holds until each level is proper.
 
   Levels drawn: the cosmic web, the galaxies nearby, our galaxy (carried by its camera port, step E, closing in on the
@@ -43,7 +45,7 @@
   import { savePref } from "../prefs.ts";
   import { createSharedPicture, farLonger, SPACE_CSS, type SharedPicture, type SharedSeat, type WayFrame, type WayPlace } from "../../../renderer/src/index.ts";
   import { GALAXY_TRUE } from "../../../renderer/src/recipes.ts";
-  import { REDUCED_FADE_S, ROOM_DIP_S, aloneFrom, OVER_TO_WORLD, overToWorld, starAside, starSlides, worldAside, turnsAt, arrival, roomCam, holdBackground, roomRungsFor, constant, ZOOM_IN_FROM, DEFAULT_GOOD, type RungAim, type JourneyRoom, journeyAt, journeyHold, lateLight, journeyPlan, journeyStep, journeySteps, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, type MarkGoal, markGoalAt, markOf, towardAt, type Turn3, type ApproachPath, RUNG_WORDS, RUNG_INFO, RUNGS, rungRank, galaxyLabel, widthAt, NEARBY_REACHES, sayNumber, say, webGoalAt, type Vec3, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { REDUCED_FADE_S, ROOM_DIP_S, aloneFrom, OVER_TO_WORLD, overToWorld, starAside, starSlides, worldAside, turnsAt, arrival, roomCam, holdBackground, roomRungsFor, constant, ZOOM_IN_FROM, DEFAULT_GOOD, type RungAim, type JourneyRoom, journeyAt, journeyHold, lateLight, webSinks, journeyPlan, journeyStep, journeySteps, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, type MarkGoal, markGoalAt, markOf, towardAt, type Turn3, type ApproachPath, RUNG_WORDS, RUNG_INFO, RUNGS, rungRank, galaxyLabel, widthAt, NEARBY_REACHES, sayNumber, say, webGoalAt, type Vec3, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -344,7 +346,7 @@
     return seam ? turnsAt((frame!.t - seam.fade[0]) / (seam.fade[1] - seam.fade[0]), far_m, aloneFrom(plan!, roomFirst)) : null;
   });
   const turnLight = (i: number) => {
-    if (webBehind && i === clusterAt - 1) return camOf(clusterAt)?.opacity ?? 0;
+    if (webBehind && i === clusterAt - 1) return (camOf(clusterAt)?.opacity ?? 0) * webSinks(frame!.width_m);
     if (webBehind && i === clusterAt) return (1 - (camOf(clusterAt - 1)?.opacity ?? 0)) * (camOf(clusterAt)?.opacity ?? 0);
     if (i === discAt && turns) return 1 - turns.world;
     return own(i);
@@ -531,7 +533,7 @@
   const glare = $derived(way && layerShown(discAt) ? 1 - eased(Math.log(way.target / GLARE[0]) / Math.log(GLARE[1] / GLARE[0])) : 1);
   /** Why the picture's exposure is what it is, among the gas and the stars: the camera's own meter says which (GZ7). */
   const lightLine = $derived.by(() => {
-    if (!way || !frame || !layerShown(discAt) || (shown(galaxyAt) && galaxyAt > 0 && shown(galaxyAt - 1)) || roomShows) return null;
+    if (!way || !frame || !layerShown(discAt) || (galaxyAt > 0 && layerShown(galaxyAt - 1)) || roomShows) return null;
     if (way.starlight <= 0.5) return "Telescope view: a long exposure, to show the faint gas and dust";
     return `${goes?.star === "Sun" ? "The Sun" : goes?.star || "The star"} is bright now: a shorter exposure, so the gas and dust fade`;
   });

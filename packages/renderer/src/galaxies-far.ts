@@ -210,8 +210,8 @@ export function movedGalaxies(f: FarGalaxies, by: (i: number) => Vec3 | null, sh
 }
 
 /** A galaxy's middle grey in the picture, and the size, Mpc, under which it is a point: a pixel wider than that gathers
- * less of its light than it is bright, so the exposure is longer by as much (fudge GZ-F14b). */
-export const FAR_EXPOSURE = { grey: 0.18, point_mpc: 8e-4, most: 2000 } as const;
+ * less of its light than it is bright, so the exposure is longer by as much (fudge UR4-galaxies-nearby-in-3d). */
+export const FAR_EXPOSURE = { grey: 0.18, point_mpc: 1.2e-3, most: 1000 } as const;
 
 /** How many times longer a camera exposes for galaxies when a pixel is `pixel_mpc` across: 1 near, more once they are points. */
 export const farLonger = (pixel_mpc: number): number => Math.min(FAR_EXPOSURE.most, 1 + (pixel_mpc / FAR_EXPOSURE.point_mpc) ** 2);

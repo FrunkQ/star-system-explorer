@@ -19,7 +19,8 @@ Every package is checked against these before it merges:
 1. **One time.** A level reads the campaign clock (`workspace.time`: `now_s`, `view_s`) and keeps no date of its own.
 2. **One place.** A level is given the one camera (an anchor address and an offset from it, in metres) and keeps none of its own.
 3. **One engine.** One renderer, one frame loop, one quality control. A package deletes what it replaces.
-4. **The test at the end:** one unbroken turn of the wheel from the web to a pebble and back out, for the GM and the players.
+4. **No frame waits for the kernel.** The picture goes on at the screen's own rate whatever is being worked out. The rough version shows until the detail arrives, one shared line says what is still being worked out, and something not read yet never looks like empty space. A level that waits today is mended as it moves over. Views ask through one small door (what is wanted, how much it matters, cancel: `session.want` in `ui-contract/src/session.ts`), so a queue of kernels can be put behind it without changing a view.
+5. **The test at the end:** one unbroken turn of the wheel from the web to a pebble and back out, for the GM and the players.
 
 500 Mpc to 5 mm is 27.5 powers of ten. A 64-bit number holds about 16, so a place is never one number: it is an address and an offset from it (section 2).
 
