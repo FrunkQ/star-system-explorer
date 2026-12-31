@@ -549,6 +549,8 @@
   let lackWhy = $state<string | null>(null);
   let lackDialog: HTMLDialogElement | undefined = $state();
   let going = 0;
+  /** The second a card is of; the date in view where it keeps none. */
+  const dateOfCard = (to: Card): bigint => (typeof to.at_s === "number" ? fromPresent(to.at_s) : typeof to.at_yr === "number" ? atAge(ws.birth_s ?? PRESENT_S, to.at_yr) : seenSecond(ws));
   async function goPostcardTo(g: GoPostcard) {
     const s = session;
     if (!s) return;
@@ -571,7 +573,7 @@
       if (!o) return void (clipNote = `“${card.name}” is of a system that is not in this campaign. ${card.world.how === "clip" ? "Open the card and press Keep this system to put it in." : ""}`);
       await drive(o.command, "id" in o ? { id: o.id } : {});
     }
-    const a = await arrival(s, card, to, pack);
+    const a = await arrival(s, card, to, pack, dateOfCard(to));
     if (turn !== going) return;
     if (!a.lacks) return void setOff(a.to);
     lackWhy = null;
@@ -606,8 +608,7 @@
     if (put) {
       putting = true;
       lackWhy = null;
-      const at_s = typeof to.at_s === "number" ? fromPresent(to.at_s) : typeof to.at_yr === "number" ? atAge(ws.birth_s ?? PRESENT_S, to.at_yr) : seenSecond(ws);
-      const r = await putThere(session, ws, l.card, l.from, l.lacks, at_s, l.pack);
+      const r = await putThere(session, ws, l.card, l.from, l.lacks, dateOfCard(to), l.pack);
       putting = false;
       if (!r.ok) return void (lackWhy = `It could not be put there: ${r.message}.`);
       if (r.note) clipNote = r.note;
@@ -3275,6 +3276,7 @@
     typeAdd: () => (ws.adding?.what === "construct" ? showConstruct(constructPlaceAt(null, freeOrbit(addOrbitsRoundStar))) : showAdd()),
     go,
     openBookmarks: () => document.querySelector<HTMLElement>("[data-bookmarks] > button")?.click(),
+    postcardLacks: (answer) => (answer === "stay" ? lackDialog?.close() : answerLack(answer === "put")),
     takePostcard: (then = "wall") => {
       const b = postcardHere();
       ws.bookmarks = addCard(ws.bookmarks ?? [], b);
@@ -3765,7 +3767,7 @@
     <h2 id="lack-title">{w.title}</h2>
     <p>{w.words}</p>
     {#if lackWhy}<p role="alert">{lackWhy}</p>{/if}
-    <p class="row"><button type="button" data-lacks-put disabled={putting} onclick={() => answerLack(true)}>{putting ? "Putting it there…" : w.put}</button> <button type="button" data-lacks-go disabled={putting} onclick={() => answerLack(false)}>Go without it</button> <button type="button" disabled={putting} onclick={() => lackDialog?.close()}>Stay here</button></p>
+    <p class="row"><button type="button" data-lacks-put disabled={putting} onclick={() => void drive("postcard_lacks", { answer: "put" })}>{putting ? "Putting it there…" : w.put}</button> <button type="button" data-lacks-go disabled={putting} onclick={() => void drive("postcard_lacks", { answer: "without" })}>Go without it</button> <button type="button" disabled={putting} onclick={() => void drive("postcard_lacks", { answer: "stay" })}>Stay here</button></p>
   {/if}
 </dialog>
 <dialog bind:this={campaignDialog} class="help seats-dialog" aria-label="Campaign">

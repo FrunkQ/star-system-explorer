@@ -90,3 +90,14 @@ test("a route fills the picture and leaves a corner for the craft", () => {
   const ring = orbitPath([AU, 0, 0], [0, v, 0], 2 * Math.PI * Math.sqrt(AU ** 3 / 1.327e20))!;
   for (const p of ring) assert.ok(Math.abs(Math.hypot(...p) / AU - 1) < 1e-3);
 });
+
+test("the base set, made in the sample campaign's own Sol, opens this campaign's", () => {
+  const set = JSON.parse(readFileSync(new URL("../../packs/base-presentation/postcards.json", import.meta.url), "utf8")) as { cards: Postcard[] };
+  assert.ok(set.cards.length >= 3);
+  for (const c of set.cards) {
+    const b = cardHere(c.bookmark as Card, "mine", [], STARTER_IDS);
+    assert.equal(b.scope, "u:mine/sys:sol", c.id);
+    assert.match(b.pose!.about, /^u:mine\/sys:sol\/body:(earth|moon)$/);
+    assert.ok(!JSON.stringify(b).includes("@"), `${c.id} names nothing of the sample's`);
+  }
+});

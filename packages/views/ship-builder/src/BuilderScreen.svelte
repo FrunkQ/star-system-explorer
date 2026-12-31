@@ -64,14 +64,16 @@
     const [a, p, d] = [ctx.workspace.aim, port, design ?? fromPack];
     if (!a || !p || !d || a.about.split("#")[0] !== `${DESIGN_ABOUT}${d.id}`) return;
     let live = true;
-    void (async () => {
+    // Asked outside the effect: a port reads the builder's own state, which moves as the camera is placed.
+    const ask = async () => {
       for (let i = 0; i < 100 && live; i++) {
         const r = await p.aim(a);
         if (!live) return;
         if (r.ok) return void (ctx.workspace.aim === a && (ctx.workspace.aim = null));
         await new Promise((next) => setTimeout(next, 200));
       }
-    })();
+    };
+    untrack(() => void ask());
     return () => void (live = false);
   });
   // OS1: Orac is told which design is open, where it is one he can read; the GM finishes the sentence.

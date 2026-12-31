@@ -15,7 +15,10 @@ Thread "Make mission postcards show the journey". Alex, 31 Dec 2026:
 - **What the card shows and the campaign lacks** (ships in a clip, a pack's group on the ground) is asked about once:
   put it there, go without it, or stay. Put there, it is one Undo. Never unasked.
 - A second card of the same pack takes the first card's ships away with it, so the Hail Mary is not in two places.
-- On the ground the view stands back from the thing the card is named for.
+- On the ground the view stands back from the thing the card is named for, by how big its design is, looking at its
+  middle; one hidden among crags is seen from the side they leave open.
+- The base set's three cards name the sample's own Sol (`sys:@sn-sol`), which is read as this campaign's.
+- The answer to what is lacking is a command (`postcard_lacks`).
 - A camera beside a ship is asked for again until the view has the ship, and no longer once somebody touches the view.
 - A card of a design on the Shipyard's stage opens that design, a pack's own included, with the card's camera
   (`BuilderScreen` never read `workspace.aim` before).
@@ -24,8 +27,12 @@ Thread "Make mission postcards show the journey". Alex, 31 Dec 2026:
 - `postcards/route-frame.ts` and `route-picture.ts`: the flight's drawn path, framed to it, its stops with their faces
   and dates, and the craft (`renderer/photograph-craft.ts`). `still.ts` picks it for a card that has a route.
 - Cassini and Curiosity have their own models (spaceflight-parts).
-- Three samples went to Alex (`sse4/handover-screens/PC10-screens/route-cards/`). **The History set is not redone until
-  he has said yes to the look.**
+- Three samples went to Alex (`sse4/handover-screens/PC10-screens/route-cards/`). He said
+  "beautiful!" of them (31 Dec 01:07), so the History set is redone in that look next, in sol-today 0.8.6.
+
+## Also mended
+- In the Shipyard a craft pressed before the first ship's record came was replaced by it (seen on a loaded machine;
+  `ShipBuilder` now remembers what it began with).
 
 ## Checks
 - `tests/ui/postcard-arrive.test.ts` (rules), `tests/ui/postcard-press.e2e.mjs` (`--pack`, `--cards a,b`, `--all`): each
