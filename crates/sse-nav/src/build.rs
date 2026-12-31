@@ -443,6 +443,25 @@ pub struct BuiltPart {
     pub fuel: Option<String>,
     #[serde(default)]
     pub drive: Option<StatedDrive>,
+    /// Just where on its carrier it sits (LA1, [`crate::figures`]).
+    #[serde(flatten, default, skip_serializing)]
+    pub at: Option<At>,
+}
+
+/// A part's place on its carrier, as the builder writes it: how far out and
+/// round on the clock, how far along, and how it is turned.
+#[derive(Clone, PartialEq, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct At {
+    pub ring_m: f64,
+    pub clock_deg: f64,
+    pub along: Option<f64>,
+    pub out_m: f64,
+    pub sink_m: f64,
+    pub turn_deg: f64,
+    pub flip: bool,
+    /// The carrier's port it is at.
+    pub point: Option<String>,
 }
 
 /// A build recipe (`sse.build/1`), as much of it as the sums read.

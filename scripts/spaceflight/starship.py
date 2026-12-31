@@ -191,6 +191,18 @@ def fitted(pid, name, kind, length, area, about):
             "scale": {**FIXED, "src": "fits the body it lies on"}, "credit": "authored", **FLEW}
 
 
+def tiled(part):
+    """The heat the tiles take: the figure the ship's landing has always been flown with."""
+    part["figures"]["max_heat_flux_w_m2"] = fig(1.5e6, "W/m2", "ours", "our guess: the tiles and the blanket under them come back from orbit whole; SpaceX has not published what they take", "authored")
+    return part
+
+
+def steel(part):
+    """The heat a bare steel hull sheds, glowing at the hottest its metal bears: 0.8 x 5.670e-8 x 1143^4."""
+    part["figures"]["max_heat_flux_w_m2"] = fig(77400.0, "W/m2", "ours", "a bare stainless hull glowing at 1,143 K, the usual limit of 304 steel heated now and then in air (870 C), at an emissivity of 0.8 for oxidised steel: both from memory, unverified", "derived")
+    return part
+
+
 def engine(pid, name, radius, figures, why):
     return {"id": pid, "name": name, "kind": "engine", "alone": False, "cooled": True, "figures": figures, "points": [pt("mount", "front", [BELL_L, 0, 0], [1, 0, 0], 1.0, ("propellant", "power"))],
             "shape": {"hint": "lathe", "length_m": BELL_L, "radius_m": radius, "profile": [[0, 1], [0.62, 0.4], [1, 0.4]], "shape_src": why}, "scale": FIXED, "mix": CH4, "energy_from": "fuel", "credit": "authored", **FLEW}
@@ -200,14 +212,14 @@ def parts():
     push, g = SEA_N, 9.80665e-3
     speed = lambda isp, where: fig(isp * g, "km s-1", WIKI, f"{isp} s {where}; SpaceX has not published the figure for this engine", check="unverified")
     out = [
-        (body("starship-v3-hull", "Starship V3 hull and tanks", BODY_L, SHIP_LINE, {
+        (steel(body("starship-v3-hull", "Starship V3 hull and tanks", BODY_L, SHIP_LINE, {
             "dry_t": fig(DRY, "t", GCAT, "GCAT's weight for the third ship with its tanks empty; it varies by ship, and SpaceX has not published one"),
-            "propellant_t": fig(TANKFUL, "t", SPACEX, "the ship's published tankful")}, (CATCH_X - 0.27, width_at(CATCH_X))), ship_hull),
-        (fitted("starship-v3-tiles", "Heat tiles, belly side", "shield", BODY_L, belly_m2(), "the belly half of the hull, as the ship is tiled"), ship_tiles),
+            "propellant_t": fig(TANKFUL, "t", SPACEX, "the ship's published tankful")}, (CATCH_X - 0.27, width_at(CATCH_X)))), ship_hull),
+        (tiled(fitted("starship-v3-tiles", "Heat tiles, belly side", "shield", BODY_L, belly_m2(), "the belly half of the hull, as the ship is tiled")), ship_tiles),
         (fitted("starship-v3-flaps", "Four flaps", "shell", BODY_L, 100.0, "two big flaps at the stern and two small ones by the nose, measured off SpaceX's side view"), ship_flaps),
-        (body("super-heavy-v3-hull", "Super Heavy V3 hull and tanks", TANK_L, [[0, 1], [1, 1]], {
+        (steel(body("super-heavy-v3-hull", "Super Heavy V3 hull and tanks", TANK_L, [[0, 1], [1, 1]], {
             "dry_t": fig(BOOSTER_DRY, "t", GCAT, "GCAT's weight for the third booster, empty"),
-            "propellant_t": fig(BOOSTER_TANKFUL, "t", SPACEX, "the booster's published tankful")}, (FIN_X - 1.55, R)), booster_hull),
+            "propellant_t": fig(BOOSTER_TANKFUL, "t", SPACEX, "the booster's published tankful")}, (FIN_X - 1.55, R))), booster_hull),
         (fitted("super-heavy-v3-fins", "Three grid fins", "shell", FIN_L, 3 * FIN_REACH * FIN_WIDE, "three fixed fins, sunk back from the front of the hull to where they stand; size and place measured off SpaceX's side view"), fin_grid),
         ({"id": "super-heavy-v3-ring", "name": "Hot-staging ring", "kind": "shell", "alone": False, "figures": {"area_m2": fig(2 * math.pi * R * RING_L, "m2", "geometry", "round the ring", "derived")},
           "points": [pt("front", "front", [RING_L, 0, 0], [1, 0, 0]), pt("behind", "behind", [0, 0, 0], [-1, 0, 0])],
@@ -268,6 +280,23 @@ def booster(key="booster"):
             {"key": "ring", "part": "super-heavy-v3-ring", "on": key, "place": "front", "mass_in": key}, {"key": "fins", "part": "super-heavy-v3-fins", "on": key, "place": "front", "sink_m": FIN_SINK, "mass_in": key}]
 
 
+# How the booster comes home. Its engines, their least push and the lots it lands on are published
+# (tests/launch/starship-flight-16.json says where); what it keeps in its tanks, the push it climbs on, how it meets the air
+# and the speed at which it goes to 3 engines are ours, chosen so that it is let go and caught at SpaceX's published times.
+COMES_HOME = {"keep_t": 420.0, "push": 0.9, "wait_s": 5.0, "takes_s": 249.0, "burn": 13, "land": [{"count": 13, "to_m_s": 50.0}, {"count": 3}], "least_thrust": 0.4,
+              "area_m2": round(math.pi * R * R, 1), "cd": 1.7, "nose_radius_m": R, "heat_limit_w_cm2": 100.0, "g_limit": 5.0, "touchdown_m_s": 3.0, "held_m": round(FIN_X - 1.55 + BELL_L, 1)}
+
+
+def flies_home(rows):
+    """The same booster under a ship: it goes back to the tower once it lets go."""
+    return [{**rows[0], "comes_home": COMES_HOME}, *rows[1:]]
+
+
+def is_caught(rows):
+    """The ship by itself comes down into the arms of the tower it was stacked by."""
+    return [{**rows[0], "caught": {"held_m": round(CATCH_X - 0.27 + BELL_L, 1), "rocket": "starship-v3-stack"}}, *rows[1:]]
+
+
 def lander():
     """It falls on its belly, steers by rolling, and turns onto its tail as its engines light. The belly's size is worked out
     from the model; how it meets the air is our own estimate, as nobody has published it."""
@@ -287,10 +316,10 @@ def designs():
         return {"format": "sse.design/1", "id": slug, "name": name, "class": "ship", "about": about, "made": {"build": {"format": "sse.build/1", "name": name, "fuels": [CH4], **cargo, "parts": rows}}, "look": {**NEW, "plate": "steel-bare"}, "year": 2026, **k}
     return [
         one("starship-v3", "Starship V3", "The third Starship as it flew in 2026: 52 m of bare steel, tiled black on its belly, with a slot under its nose that satellites leave by. It comes in belly first and its tower catches it by two fittings under its forward flaps; Ship 42 was the first caught, on 14 November 2026.",
-            ship(), cargo_t=100.0, lander=lander()),
+            is_caught(ship()), cargo_t=100.0, lander=lander()),
         one("super-heavy-v3", "Super Heavy V3", "Starship's booster as it flew in 2026: 33 engines, three fixed grid fins, and a hot-staging ring that stays on. It flies back within minutes and its tower catches it by its fins; Booster 23 was the first of this version caught, on 21 December 2026.", booster()),
-        one("starship-v3-stack", "Starship V3 on Super Heavy", "The whole rocket, 124 m tall, as it stood on Pad 2 at Starbase. Flight 16, on 21 and 22 December 2026, was the first to bring both its stages home.",
-            booster() + ship(on="ring", place="front", sink_m=-BELL_L)),
+        one("starship-v3-stack", "Starship V3 on Super Heavy", "The whole rocket, 124 m tall, as it stood on Pad 2 at Starbase. Flight 16, on 21 and 22 December 2026, was the first to bring both its stages home. Stood on a catch tower's pad and launched, its booster flies back to the arms.",
+            flies_home(booster()) + ship(on="ring", place="front", sink_m=-BELL_L), cargo_t=48.0),
     ]
 
 

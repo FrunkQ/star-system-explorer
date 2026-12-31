@@ -102,6 +102,8 @@ export interface DescentPlan {
   air_at_site: { density_kg_m3: number; sound_m_s: number; gas: string | null };
   gravity_m_s2: number;
   hazards: DescentHazard[];
+  /** Only for a craft judged from its own parts: whether it can land here, in plain words, and the most propellant it can bring down. */
+  can_land?: { can: "yes" | "no" | "unknown"; words: string; fails?: { asks: string; why: string }[]; propellant_kg: number };
   /** The deck it was asked to come down on, as asked. */
   deck?: LandingDeck;
   /** landed, landed-on-a-bad-site, hard-landing, crash, burned-up, out-of-fuel, still-descending. */
@@ -300,6 +302,8 @@ export interface LandingDeck {
   rated_kg: number;
   radius_m: number;
   height_m: number;
+  /** It takes hold of what comes down (a tower's arms): the craft needs nothing of its own to stand on. */
+  catches?: boolean;
 }
 
 /** A rocket on its pad at the site, or leaving it (LP3): what a seat needs to draw and fly the same one. */
@@ -310,10 +314,20 @@ export interface LaunchShow {
   parts?: Json[];
   /** Which pad it stands on (renderer launch-pad.ts). */
   look: string;
+  /** The way it goes, degrees from north; missing: east, with the world's own spin. */
+  heading_deg?: number;
+  /** A stage of it that flies back to the pad's arms: worked out on the game master's screen. */
+  home?: import("./launching.ts").StageHome;
   /** Leaving: how far through the film, how it is watched and how fast. Absent: it stands on the pad. */
   fly?: { u: number; camera: string; pace: number };
   /** It has gone. */
   gone?: boolean;
+}
+
+/** The tower a craft comes down to be caught by: its pad is sized for the rocket that craft flew up on. */
+export interface CatchShow extends Pick<LaunchShow, "name" | "build" | "parts" | "look"> {
+  /** How far up the craft the arms take it, over its lowest point, metres. */
+  held_m: number;
 }
 
 /** One landing as the table watches it. */
@@ -336,6 +350,8 @@ export interface LandingShow {
   film?: { camera: string; pace: number; /** The game master called a red alert on the ship's own screen, or called it off; absent: its instruments decide. */ alert?: boolean };
   pose?: LandingPose;
   launch?: LaunchShow;
+  /** Arms wait for it here. */
+  arms?: CatchShow;
   /**
    * Where the lander set down, metres east and north of the site (LR7: off the aim when the aimed spot was too steep
    * or rough for it), so every seat stands it on the same spot; each seat settles it on its own drawn ground there.
@@ -425,6 +441,7 @@ export interface LandingGround {
   surfaceTilesAt: import("./session.ts").ViewSession["surfaceTilesAt"];
   planDescent: import("./session.ts").ViewSession["planDescent"];
   planAscent?: import("./session.ts").ViewSession["planAscent"];
+  planHop?: import("./session.ts").ViewSession["planHop"];
   surveyCaves?: import("./session.ts").ViewSession["surveyCaves"];
   groundCharacter?: import("./session.ts").ViewSession["groundCharacter"];
   livingCover?: import("./session.ts").ViewSession["livingCover"];

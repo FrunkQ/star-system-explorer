@@ -484,6 +484,7 @@ impl Kernel {
         }: args::PlanDescent,
     ) -> Result<Response, Response> {
         let quick = quick.unwrap_or(false);
+        let flies = self.flies(&lander, at_s)?;
         let w = self.world_ask(fixture, system, body, at_s)?;
         let hidden = self.works_hidden(&w)?;
         let works = |radius_m: f64| self.works_laid_on(&w, &hidden, radius_m, true);
@@ -491,7 +492,7 @@ impl Kernel {
             from,
             options: options.as_ref(),
             quick,
-            lander: &lander,
+            lander: &flies,
             lat_deg,
             lon_deg,
             entry: entry.as_ref(),

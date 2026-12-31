@@ -58,10 +58,10 @@ export interface RocketFlame {
 /** At most this many jets are followed one by one; more are gathered into rings of as many. */
 export const MOST_JETS = 9;
 
-/** The flame at a moment, or null when nothing burns. */
-export function flameAt(p: AscentPlan, jets: readonly RocketJet[], s: AscentSample): RocketFlame | null {
+/** The flame at a moment, or null when nothing burns. A stage on its way home (`climbs` false) is long let go. */
+export function flameAt(p: AscentPlan, jets: readonly RocketJet[], s: AscentSample, climbs = true): RocketFlame | null {
   // The figures between two samples run on past an engine's stop: it is out by the time its stage is let go.
-  const goes = p.ascent.dropped.find((d) => d.stage === s.stage)?.t_s ?? Infinity;
+  const goes = !climbs ? Infinity : p.ascent.dropped.find((d) => d.stage === s.stage)?.t_s ?? Infinity;
   const thrust = s.thrust * Math.min(1, Math.max(0, (goes - s.t_s) / DIES_S));
   if (!(s.engines > 0) || !(thrust > 0)) return null;
   const on = burningAt(p, s);

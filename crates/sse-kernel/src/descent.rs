@@ -11,6 +11,8 @@ use sse_nav::descent::{
     hazards, level, plan_down, plan_from_orbit, ride, Deck, EntryState, Hazard, Lander, RoughAir,
     World,
 };
+use sse_nav::figures::AbilityRules;
+use sse_nav::landing::{comes_down, Can, Craft, There, Way};
 use sse_surface::site::{site_over, SiteLimits};
 
 /// Gas constant, J/(mol K).
@@ -24,7 +26,7 @@ pub(crate) struct Ask<'a> {
     pub from: From<'a>,
     pub options: Option<&'a sse_surface::survey::SurveyOptions>,
     pub quick: bool,
-    pub lander: &'a serde_json::Value,
+    pub lander: &'a Flies,
     pub lat_deg: f64,
     pub lon_deg: f64,
     pub entry: Option<&'a EntryState>,
@@ -38,6 +40,13 @@ pub(crate) struct Ask<'a> {
     pub blast: Option<&'a sse_nav::blast::Blaster>,
     /// The hull that meets a liquid, where the place is one (FL1).
     pub splash: Option<&'a crate::afloat::Splash>,
+}
+
+/// What comes down: a craft on given landing figures, a craft judged from its own parts (LA1), or both. Where both are
+/// there it flies on the figures its maker gives, and its parts say whether it can land.
+pub(crate) struct Flies {
+    pub given: Option<Lander>,
+    pub parts: Option<(Craft, AbilityRules)>,
 }
 
 fn bad(e: impl std::fmt::Display) -> Response {
@@ -84,7 +93,6 @@ pub(crate) fn heating_k(d: &sse_nav::descent::DescentPack, gas: &str) -> f64 {
 pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
     let nav = sse_nav::settings();
     let d = &nav.descent;
-    let lander = lander_of(&nav, a.lander)?;
     if !(-90.0..=90.0).contains(&a.lat_deg) || !a.lon_deg.is_finite() {
         return Err(bad("site: lat_deg in -90..90 and a finite lon_deg"));
     }
@@ -142,8 +150,8 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         sutton_graves_k: k,
         surface_wind_m_s: 0.0,
     };
-    let (entry, out) = match a.entry {
-        Some(e) => (e.clone(), plan_down(&d.run, &w, &lander, e)),
+    let way = match a.entry {
+        Some(e) => Way::Said(e.clone()),
         None => {
             // The top of the air, else a low orbit over the site.
             let mut z = rep.surface_m.max(0.0);
@@ -155,13 +163,45 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
                 z += AIRLESS_ENTRY_M;
             }
             let mu = g * radius * radius;
-            let usual = EntryState {
+            Way::FromOrbit(EntryState {
                 altitude_m: z,
                 speed_m_s: m::sqrt(mu / (radius + z)),
                 flight_path_deg: if has_air { d.entry_fpa_deg } else { 0.0 },
-            };
-            plan_from_orbit(&d.run, &w, &lander, usual)
+            })
         }
+    };
+    let pressure_pa = if has_air {
+        air.profile(&cover, g, ground_m).1 * 1.0e5
+    } else {
+        0.0
+    };
+    let held = a.deck.is_some_and(|k| k.catches);
+    let judged = a.lander.parts.as_ref().map(|(c, rules)| {
+        comes_down(
+            c,
+            rules,
+            &nav.entry,
+            d,
+            &w,
+            &way,
+            There { pressure_pa, held },
+        )
+    });
+    let (can, lander, entry, out) = match (&a.lander.given, judged) {
+        (Some(l), judged) => {
+            let (e, out) = match way {
+                Way::Said(e) => {
+                    let out = plan_down(&d.run, &w, l, &e);
+                    (e, out)
+                }
+                Way::FromOrbit(e) => plan_from_orbit(&d.run, &w, l, e),
+            };
+            // Parts that do not say enough have nothing to add to figures that do.
+            let can = judged.map(|j| j.0).filter(|v| v.can != Can::Unknown);
+            (can, l.clone(), e, out)
+        }
+        (None, Some((v, l, e, out))) => (Some(v), l, e, out),
+        (None, None) => return Err(bad("lander: nothing to fly")),
     };
     let landed = matches!(out.outcome.result.as_str(), "landed");
     let (rho_g, a_g) = air_fn(rep.surface_m);
@@ -240,12 +280,30 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         (true, false) => "landed-on-a-bad-site",
         _ => out.outcome.result.as_str(),
     };
+    // Flown without what its parts do not say, a bad end is only what would happen if there were nothing more to it.
+    let unsure = can.as_ref().is_some_and(|v| v.can == Can::Unknown);
     hz.extend(
         hazards(&lander, &out.outcome)
             .into_iter()
             // How hard a liquid stops it is said above, in place of the speed its legs bear.
-            .filter(|h| splash.is_none() || h.kind != "touchdown"),
+            .filter(|h| splash.is_none() || h.kind != "touchdown")
+            .map(|mut h| {
+                if unsure && h.level == "danger" {
+                    h.level = "caution".into();
+                }
+                h
+            }),
     );
+    // What it stands on, and which way it faces: no flight says that.
+    let on_ground = can.iter().filter(|_| splash.is_none());
+    for f in on_ground.flat_map(|v| v.on_the_ground()) {
+        hz.push(Hazard {
+            kind: "craft".into(),
+            level: "danger".into(),
+            source: "craft".into(),
+            why: f.why.clone(),
+        });
+    }
     let mut o = serde_json::json!({
         "body": body.address.to_string(),
         "label": body.label,
@@ -259,6 +317,10 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         "verdict": verdict,
         "descent": &out,
     });
+    if let (Some(v), Some((craft, _))) = (&can, &a.lander.parts) {
+        o["can_land"] = serde_json::to_value(v).expect("plain");
+        o["figures"] = serde_json::to_value(&craft.figures).expect("plain");
+    }
     if let Some(rough) = a.rough {
         let r = ride(&d.ride, &w, &lander, &out.telemetry, rough);
         o["ride"] = serde_json::to_value(r).expect("plain");
