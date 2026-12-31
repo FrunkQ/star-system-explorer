@@ -38,6 +38,7 @@ const NOT_COMMANDS: readonly [string, number][] = [
   // Closed, it goes on to no further postcard (LP6); at its own end it says what comes next, which the door then answers.
   ["onclose () => ((riding = null), dropNext())", 1],
   ["onend () => flightEnded(\"ride\")", 1],
+  // A ride says when its date is running, so the sky waits (TL9): nothing anyone does.
   ["onmoving (is) => (ws.rides = is)", 1],
   ["onend endWalk", 1],
   ["onopen fromStart", 1],

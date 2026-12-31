@@ -49,4 +49,4 @@ stills only; For All Mankind and Starship to Mars held flights and no postcards.
 - Not done: a ride of the star map itself, the ship crossing from star to star; the flight home stops where she called it
   off, so only its last minutes ride. Not looked at on a real graphics card.
 - Golden: `tests/golden/areas/flying.jsonl` moves on purpose. `flight_now` gives a ship's next mark, and for one between
-  the stars that is now its next change of engines, not only its arrival, as it already was inside a system.
+  the stars that is now its next change of engines, not only its arrival, as it already was inside a system. The generator epoch rises for it, as the rule asks, though no generated world moves.
