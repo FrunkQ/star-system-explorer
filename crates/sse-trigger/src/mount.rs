@@ -823,6 +823,8 @@ pub fn mount(
             bay_id = Some(bays[0].clone());
         }
         match &bay_id {
+            // Berthed inside by its door, it was measured against the build's own opening and room.
+            None if bays.is_empty() && ask.berth.is_some() => {}
             None if bays.is_empty() => notes.push(format!(
                 "{h} has no bay part, so whether {c} fits inside is not checked"
             )),

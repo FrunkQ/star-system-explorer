@@ -5125,6 +5125,130 @@
       }
      },
      {
+      "id": "bay-square",
+      "name": "bay, four flat sides",
+      "kind": "bay",
+      "alone": true,
+      "figures": {
+       "volume_m3": {
+        "v": 64.0,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its floor times its height"
+       }
+      },
+      "points": [
+       {
+        "id": "mouth",
+        "place": "bay",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         4.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "power",
+         "propellant"
+        ],
+        "at": [
+         4.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "power",
+         "propellant"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "floor",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.1,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "sill",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.1,
+         -1.9,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 4.0,
+       "radius_m": 2.0,
+       "sides": 4
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "geometry"
+      }
+     },
+     {
       "id": "dish",
       "name": "dish antenna",
       "kind": "dish",
@@ -91426,6 +91550,432 @@
        }
       ]
      }
+    },
+    {
+     "id": "gannet",
+     "name": "Gannet hangar ship",
+     "year": 2080,
+     "about": "A long hangar under two doors that open to the sky, with a small skiff inside. Other craft can dock there too, if they fit",
+     "build": {
+      "format": "sse.build/1",
+      "name": "Gannet hangar ship",
+      "fuels": [
+       "hydrogen"
+      ],
+      "crew": 8,
+      "parts": [
+       {
+        "key": "hab",
+        "part": "habitat-4m",
+        "length_m": 9,
+        "radius_m": 3.4,
+        "paint": "#C9CBC8"
+       },
+       {
+        "key": "port",
+        "part": "docking-port",
+        "on": "hab",
+        "place": "front"
+       },
+       {
+        "key": "hangar",
+        "part": "bay",
+        "on": "hab",
+        "place": "behind",
+        "length_m": 26,
+        "radius_m": 5.4,
+        "paint": "#8E979B",
+        "door": {
+         "side": "top",
+         "long_m": 22,
+         "across_m": 8,
+         "opens": "leaves"
+        }
+       },
+       {
+        "key": "skiff-cab",
+        "part": "crew-capsule",
+        "length_m": 2.6,
+        "radius_m": 1.4,
+        "paint": "#D9D4C6",
+        "on": "hangar",
+        "place": "bay"
+       },
+       {
+        "key": "skiff-tank",
+        "part": "tank-2m",
+        "on": "skiff-cab",
+        "place": "behind",
+        "length_m": 3.2,
+        "radius_m": 1.3,
+        "paint": "#B98A2E"
+       },
+       {
+        "key": "skiff-engine",
+        "part": "engine-rl10a-3",
+        "on": "skiff-tank",
+        "place": "behind"
+       },
+       {
+        "key": "spine",
+        "part": "truss",
+        "on": "hangar",
+        "place": "behind",
+        "length_m": 12
+       },
+       {
+        "key": "rad1",
+        "part": "radiator-panel",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 90.0,
+        "sym": "rad-g",
+        "along": 0.45,
+        "length_m": 9
+       },
+       {
+        "key": "rad2",
+        "part": "radiator-panel",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 270.0,
+        "sym": "rad-g",
+        "along": 0.45,
+        "length_m": 9
+       },
+       {
+        "key": "shield",
+        "part": "shadow-shield",
+        "on": "spine",
+        "place": "behind",
+        "radius_m": 3.9
+       },
+       {
+        "key": "tank1",
+        "part": "tank-10m",
+        "on": "shield",
+        "place": "behind",
+        "length_m": 18,
+        "radius_m": 4.4,
+        "paint": "#C9CBC8"
+       },
+       {
+        "key": "engine",
+        "part": "tech-nuclear-thermal",
+        "on": "tank1",
+        "place": "behind"
+       }
+      ]
+     },
+     "states": [
+      {
+       "id": "doors-open",
+       "name": "Doors open",
+       "poses": {
+        "hangar": "open"
+       },
+       "to": [
+        {
+         "state": "doors-shut",
+         "s": 60
+        }
+       ]
+      },
+      {
+       "id": "doors-shut",
+       "name": "Doors shut",
+       "poses": {
+        "hangar": "shut"
+       },
+       "to": [
+        {
+         "state": "doors-open",
+         "s": 60
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "eider",
+     "name": "Eider freighter",
+     "year": 2080,
+     "about": "A cargo bay with doors that slide apart along the hull, and three pods in a row inside",
+     "build": {
+      "format": "sse.build/1",
+      "name": "Eider freighter",
+      "fuels": [
+       "hydrogen"
+      ],
+      "crew": 4,
+      "parts": [
+       {
+        "key": "hab",
+        "part": "habitat-4m",
+        "length_m": 7,
+        "radius_m": 2.8,
+        "paint": "#D8D2C0"
+       },
+       {
+        "key": "port",
+        "part": "docking-port",
+        "on": "hab",
+        "place": "front"
+       },
+       {
+        "key": "hold",
+        "part": "hull-section-flat",
+        "on": "hab",
+        "place": "behind",
+        "length_m": 32,
+        "radius_m": 4.2,
+        "paint": "#5F7A6B",
+        "door": {
+         "side": "top",
+         "long_m": 15,
+         "across_m": 5.4,
+         "opens": "slide"
+        }
+       },
+       {
+        "key": "pod2",
+        "part": "pod-4m",
+        "on": "hold",
+        "place": "bay",
+        "paint": "#C8402A"
+       },
+       {
+        "key": "pod1",
+        "part": "pod-4m",
+        "on": "pod2",
+        "place": "front",
+        "paint": "#2B5FA8"
+       },
+       {
+        "key": "pod3",
+        "part": "pod-4m",
+        "on": "pod2",
+        "place": "behind",
+        "paint": "#ECEFF4"
+       },
+       {
+        "key": "spine",
+        "part": "truss",
+        "on": "hold",
+        "place": "behind",
+        "length_m": 12
+       },
+       {
+        "key": "rad1",
+        "part": "radiator-panel",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 90.0,
+        "sym": "rad-g",
+        "along": 0.45,
+        "length_m": 9
+       },
+       {
+        "key": "rad2",
+        "part": "radiator-panel",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 270.0,
+        "sym": "rad-g",
+        "along": 0.45,
+        "length_m": 9
+       },
+       {
+        "key": "shield",
+        "part": "shadow-shield",
+        "on": "spine",
+        "place": "behind",
+        "radius_m": 3.9
+       },
+       {
+        "key": "tank1",
+        "part": "tank-10m",
+        "on": "shield",
+        "place": "behind",
+        "length_m": 18,
+        "radius_m": 4.4,
+        "paint": "#C9CBC8"
+       },
+       {
+        "key": "engine",
+        "part": "tech-nuclear-thermal",
+        "on": "tank1",
+        "place": "behind"
+       }
+      ]
+     },
+     "states": [
+      {
+       "id": "doors-open",
+       "name": "Doors open",
+       "poses": {
+        "hold": "open"
+       },
+       "to": [
+        {
+         "state": "doors-shut",
+         "s": 60
+        }
+       ]
+      },
+      {
+       "id": "doors-shut",
+       "name": "Doors shut",
+       "poses": {
+        "hold": "shut"
+       },
+       "to": [
+        {
+         "state": "doors-open",
+         "s": 60
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "garage",
+     "name": "Rover garage",
+     "about": "A garage on a slab, with a ramp for a door and a buggy half inside",
+     "build": {
+      "format": "sse.build/1",
+      "name": "Rover garage",
+      "crew": 0,
+      "parts": [
+       {
+        "key": "slab",
+        "part": "slab",
+        "radius_m": 9,
+        "length_m": 0.3
+       },
+       {
+        "key": "garage",
+        "part": "bay-square",
+        "on": "slab",
+        "place": "front",
+        "length_m": 4,
+        "radius_m": 3.4,
+        "paint": "#B9B4A6",
+        "door": {
+         "side": "port-side",
+         "long_m": 3.2,
+         "across_m": 4.6,
+         "opens": "ramp",
+         "floor": "stern"
+        }
+       },
+       {
+        "key": "buggy-chassis",
+        "part": "hare-chassis",
+        "on": "garage",
+        "place": "port",
+        "point": "sill",
+        "across": true,
+        "sink_m": 0.85,
+        "flip": true
+       },
+       {
+        "key": "buggy-cab",
+        "part": "hare-cab",
+        "on": "buggy-chassis",
+        "place": "front",
+        "sink_m": 4.4
+       },
+       {
+        "key": "buggy-load",
+        "part": "hare-load",
+        "on": "buggy-chassis",
+        "place": "front",
+        "sink_m": 4.4
+       },
+       {
+        "key": "buggy-wheel-1",
+        "part": "hare-wheel",
+        "on": "buggy-chassis",
+        "place": "port",
+        "point": "w1",
+        "sym": "buggy-wheels"
+       },
+       {
+        "key": "buggy-wheel-2",
+        "part": "hare-wheel",
+        "on": "buggy-chassis",
+        "place": "port",
+        "point": "w2",
+        "sym": "buggy-wheels"
+       },
+       {
+        "key": "buggy-wheel-3",
+        "part": "hare-wheel",
+        "on": "buggy-chassis",
+        "place": "port",
+        "point": "w3",
+        "sym": "buggy-wheels"
+       },
+       {
+        "key": "buggy-wheel-4",
+        "part": "hare-wheel",
+        "on": "buggy-chassis",
+        "place": "port",
+        "point": "w4",
+        "sym": "buggy-wheels"
+       },
+       {
+        "key": "buggy-lamp-1",
+        "part": "vehicle-lamp",
+        "on": "buggy-chassis",
+        "place": "front",
+        "sink_m": 0.12,
+        "ring_m": 0.5657,
+        "clock_deg": 315.0
+       },
+       {
+        "key": "buggy-lamp-2",
+        "part": "vehicle-lamp",
+        "on": "buggy-chassis",
+        "place": "front",
+        "sink_m": 0.12,
+        "ring_m": 0.5657,
+        "clock_deg": 45.0
+       }
+      ]
+     },
+     "states": [
+      {
+       "id": "doors-open",
+       "name": "Doors open",
+       "poses": {
+        "garage": "open"
+       },
+       "to": [
+        {
+         "state": "doors-shut",
+         "s": 60
+        }
+       ]
+      },
+      {
+       "id": "doors-shut",
+       "name": "Buggy out, doors shut",
+       "poses": {
+        "garage": "shut"
+       },
+       "to": [
+        {
+         "state": "doors-open",
+         "s": 60
+        }
+       ],
+       "mounts": {
+        "buggy-chassis": "released"
+       }
+      }
+     ]
     }
    ],
    "designs": [
@@ -93860,6 +94410,483 @@
        ]
       }
      ]
+    },
+    {
+     "format": "sse.design/1",
+     "id": "gannet",
+     "name": "Gannet hangar ship",
+     "class": "ship",
+     "about": "A long hangar under two doors that open to the sky, with a small skiff inside. Other craft can dock there too, if they fit",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Gannet hangar ship",
+       "fuels": [
+        "hydrogen"
+       ],
+       "crew": 8,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-4m",
+         "length_m": 9,
+         "radius_m": 3.4,
+         "paint": "#C9CBC8"
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "hangar",
+         "part": "bay",
+         "on": "hab",
+         "place": "behind",
+         "length_m": 26,
+         "radius_m": 5.4,
+         "paint": "#8E979B",
+         "door": {
+          "side": "top",
+          "long_m": 22,
+          "across_m": 8,
+          "opens": "leaves"
+         }
+        },
+        {
+         "key": "skiff-cab",
+         "part": "crew-capsule",
+         "length_m": 2.6,
+         "radius_m": 1.4,
+         "paint": "#D9D4C6",
+         "on": "hangar",
+         "place": "bay"
+        },
+        {
+         "key": "skiff-tank",
+         "part": "tank-2m",
+         "on": "skiff-cab",
+         "place": "behind",
+         "length_m": 3.2,
+         "radius_m": 1.3,
+         "paint": "#B98A2E"
+        },
+        {
+         "key": "skiff-engine",
+         "part": "engine-rl10a-3",
+         "on": "skiff-tank",
+         "place": "behind"
+        },
+        {
+         "key": "spine",
+         "part": "truss",
+         "on": "hangar",
+         "place": "behind",
+         "length_m": 12
+        },
+        {
+         "key": "rad1",
+         "part": "radiator-panel",
+         "on": "spine",
+         "place": "hull",
+         "clock_deg": 90.0,
+         "sym": "rad-g",
+         "along": 0.45,
+         "length_m": 9
+        },
+        {
+         "key": "rad2",
+         "part": "radiator-panel",
+         "on": "spine",
+         "place": "hull",
+         "clock_deg": 270.0,
+         "sym": "rad-g",
+         "along": 0.45,
+         "length_m": 9
+        },
+        {
+         "key": "shield",
+         "part": "shadow-shield",
+         "on": "spine",
+         "place": "behind",
+         "radius_m": 3.9
+        },
+        {
+         "key": "tank1",
+         "part": "tank-10m",
+         "on": "shield",
+         "place": "behind",
+         "length_m": 18,
+         "radius_m": 4.4,
+         "paint": "#C9CBC8"
+        },
+        {
+         "key": "engine",
+         "part": "tech-nuclear-thermal",
+         "on": "tank1",
+         "place": "behind"
+        }
+       ]
+      }
+     },
+     "states": [
+      {
+       "id": "doors-open",
+       "name": "Doors open",
+       "poses": {
+        "hangar": "open"
+       },
+       "to": [
+        {
+         "state": "doors-shut",
+         "s": 60
+        }
+       ]
+      },
+      {
+       "id": "doors-shut",
+       "name": "Doors shut",
+       "poses": {
+        "hangar": "shut"
+       },
+       "to": [
+        {
+         "state": "doors-open",
+         "s": 60
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "format": "sse.design/1",
+     "id": "eider",
+     "name": "Eider freighter",
+     "class": "ship",
+     "about": "A cargo bay with doors that slide apart along the hull, and three pods in a row inside",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Eider freighter",
+       "fuels": [
+        "hydrogen"
+       ],
+       "crew": 4,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-4m",
+         "length_m": 7,
+         "radius_m": 2.8,
+         "paint": "#D8D2C0"
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "hold",
+         "part": "hull-section-flat",
+         "on": "hab",
+         "place": "behind",
+         "length_m": 32,
+         "radius_m": 4.2,
+         "paint": "#5F7A6B",
+         "door": {
+          "side": "top",
+          "long_m": 15,
+          "across_m": 5.4,
+          "opens": "slide"
+         }
+        },
+        {
+         "key": "pod2",
+         "part": "pod-4m",
+         "on": "hold",
+         "place": "bay",
+         "paint": "#C8402A"
+        },
+        {
+         "key": "pod1",
+         "part": "pod-4m",
+         "on": "pod2",
+         "place": "front",
+         "paint": "#2B5FA8"
+        },
+        {
+         "key": "pod3",
+         "part": "pod-4m",
+         "on": "pod2",
+         "place": "behind",
+         "paint": "#ECEFF4"
+        },
+        {
+         "key": "spine",
+         "part": "truss",
+         "on": "hold",
+         "place": "behind",
+         "length_m": 12
+        },
+        {
+         "key": "rad1",
+         "part": "radiator-panel",
+         "on": "spine",
+         "place": "hull",
+         "clock_deg": 90.0,
+         "sym": "rad-g",
+         "along": 0.45,
+         "length_m": 9
+        },
+        {
+         "key": "rad2",
+         "part": "radiator-panel",
+         "on": "spine",
+         "place": "hull",
+         "clock_deg": 270.0,
+         "sym": "rad-g",
+         "along": 0.45,
+         "length_m": 9
+        },
+        {
+         "key": "shield",
+         "part": "shadow-shield",
+         "on": "spine",
+         "place": "behind",
+         "radius_m": 3.9
+        },
+        {
+         "key": "tank1",
+         "part": "tank-10m",
+         "on": "shield",
+         "place": "behind",
+         "length_m": 18,
+         "radius_m": 4.4,
+         "paint": "#C9CBC8"
+        },
+        {
+         "key": "engine",
+         "part": "tech-nuclear-thermal",
+         "on": "tank1",
+         "place": "behind"
+        }
+       ]
+      }
+     },
+     "states": [
+      {
+       "id": "doors-open",
+       "name": "Doors open",
+       "poses": {
+        "hold": "open"
+       },
+       "to": [
+        {
+         "state": "doors-shut",
+         "s": 60
+        }
+       ]
+      },
+      {
+       "id": "doors-shut",
+       "name": "Doors shut",
+       "poses": {
+        "hold": "shut"
+       },
+       "to": [
+        {
+         "state": "doors-open",
+         "s": 60
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "format": "sse.design/1",
+     "id": "garage",
+     "name": "Rover garage",
+     "class": "site",
+     "about": "A garage on a slab, with a ramp for a door and a buggy half inside",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Rover garage",
+       "crew": 0,
+       "parts": [
+        {
+         "key": "slab",
+         "part": "slab",
+         "radius_m": 9,
+         "length_m": 0.3
+        },
+        {
+         "key": "garage",
+         "part": "bay-square",
+         "on": "slab",
+         "place": "front",
+         "length_m": 4,
+         "radius_m": 3.4,
+         "paint": "#B9B4A6",
+         "door": {
+          "side": "port-side",
+          "long_m": 3.2,
+          "across_m": 4.6,
+          "opens": "ramp",
+          "floor": "stern"
+         }
+        },
+        {
+         "key": "buggy-chassis",
+         "part": "hare-chassis",
+         "on": "garage",
+         "place": "port",
+         "point": "sill",
+         "across": true,
+         "sink_m": 0.85,
+         "flip": true
+        },
+        {
+         "key": "buggy-cab",
+         "part": "hare-cab",
+         "on": "buggy-chassis",
+         "place": "front",
+         "sink_m": 4.4
+        },
+        {
+         "key": "buggy-load",
+         "part": "hare-load",
+         "on": "buggy-chassis",
+         "place": "front",
+         "sink_m": 4.4
+        },
+        {
+         "key": "buggy-wheel-1",
+         "part": "hare-wheel",
+         "on": "buggy-chassis",
+         "place": "port",
+         "point": "w1",
+         "sym": "buggy-wheels"
+        },
+        {
+         "key": "buggy-wheel-2",
+         "part": "hare-wheel",
+         "on": "buggy-chassis",
+         "place": "port",
+         "point": "w2",
+         "sym": "buggy-wheels"
+        },
+        {
+         "key": "buggy-wheel-3",
+         "part": "hare-wheel",
+         "on": "buggy-chassis",
+         "place": "port",
+         "point": "w3",
+         "sym": "buggy-wheels"
+        },
+        {
+         "key": "buggy-wheel-4",
+         "part": "hare-wheel",
+         "on": "buggy-chassis",
+         "place": "port",
+         "point": "w4",
+         "sym": "buggy-wheels"
+        },
+        {
+         "key": "buggy-lamp-1",
+         "part": "vehicle-lamp",
+         "on": "buggy-chassis",
+         "place": "front",
+         "sink_m": 0.12,
+         "ring_m": 0.5657,
+         "clock_deg": 315.0
+        },
+        {
+         "key": "buggy-lamp-2",
+         "part": "vehicle-lamp",
+         "on": "buggy-chassis",
+         "place": "front",
+         "sink_m": 0.12,
+         "ring_m": 0.5657,
+         "clock_deg": 45.0
+        }
+       ]
+      }
+     },
+     "states": [
+      {
+       "id": "doors-open",
+       "name": "Doors open",
+       "poses": {
+        "garage": "open"
+       },
+       "to": [
+        {
+         "state": "doors-shut",
+         "s": 60
+        }
+       ]
+      },
+      {
+       "id": "doors-shut",
+       "name": "Buggy out, doors shut",
+       "poses": {
+        "garage": "shut"
+       },
+       "to": [
+        {
+         "state": "doors-open",
+         "s": 60
+        }
+       ],
+       "mounts": {
+        "buggy-chassis": "released"
+       }
+      }
+     ]
+    },
+    {
+     "format": "sse.design/1",
+     "id": "dunnock",
+     "name": "Dunnock skiff",
+     "class": "ship",
+     "about": "A cabin for two on a tank and one engine: small enough to dock inside a Gannet",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Dunnock skiff",
+       "fuels": [
+        "hydrogen-oxygen"
+       ],
+       "crew": 2,
+       "parts": [
+        {
+         "key": "cab",
+         "part": "crew-capsule",
+         "length_m": 2.6,
+         "radius_m": 1.4,
+         "paint": "#D9D4C6"
+        },
+        {
+         "key": "tank",
+         "part": "tank-2m",
+         "on": "cab",
+         "place": "behind",
+         "length_m": 3.2,
+         "radius_m": 1.3,
+         "paint": "#B98A2E"
+        },
+        {
+         "key": "engine",
+         "part": "engine-rl10a-3",
+         "on": "tank",
+         "place": "behind"
+        }
+       ]
+      }
+     }
     },
     {
      "format": "sse.design/1",

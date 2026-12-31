@@ -8,6 +8,7 @@
 // exhaust, the ship record) is the kernel's `ship_sums` of the recipe (SS1, crates/sse-nav/src/build.rs), worked out
 // by the editable ship blocks; this file only lays it beside the drawing and words it.
 
+import { layDoor, leafOf, takesDoor, type BuiltDoor } from "./doors.ts";
 import { isRoom, roomPieces, type RoomAt } from "./room-pieces.ts";
 import type { RockShape } from "./mined-rock.ts";
 import { solidPieces, standingShape } from "./solid-pieces.ts";
@@ -82,6 +83,9 @@ export interface BuiltPart {
   opening?: "door" | "gate" | "blind";
   /** A garage's gate is up; it is down otherwise. */
   gate_up?: boolean;
+  /** A door craft can go through (doors.ts), on a part with room in it. It stands open unless `shut`, until a state says otherwise. */
+  door?: BuiltDoor;
+  shut?: boolean;
   /** A landing marking: the number painted in its ring, for a place with more than one pad. */
   number?: number;
   /** A drive whose figures its part does not give yet (a tech advance's): the push and exhaust speed stated by the
@@ -172,6 +176,8 @@ export interface PlacedPart {
   point?: string;
   /** A room's style, found in the palette. */
   style?: RoomStyle;
+  /** With a door: the part as its pack gives it, before the opening was cut. */
+  whole?: Part;
 }
 
 /** What holds a floating build up: such a build hangs with its x upwards. */
@@ -405,7 +411,8 @@ export function placeBuild(r: BuildRecipe, palette: PartsPalette, tried = 0): { 
             const z = [lf[0] / fl, lf[1] / fl, lf[2] / fl];
             const x = Math.abs(z[1]!) > 0.9 ? [0, 0, 1] : [0, 1, 0];
             m = mm(cf.m, [...x, ...cross(z, x), ...z] as Axes);
-            c = [base[0] + out[0] * R, base[1] + out[1] * R, base[2] + out[2] * R];
+            const up = R - (b.sink_m ?? 0);
+            c = [base[0] + out[0] * up, base[1] + out[1] * up, base[2] + out[2] * up];
           } else if (flat) {
             // A wing or dish at a port reaches straight out along the port's facing from where it meets it.
             m = mm(mm(cf.m, facingAxes(pt.facing)), [0, -1, 0, 1, 0, 0, 0, 0, 1]);
@@ -427,6 +434,12 @@ export function placeBuild(r: BuildRecipe, palette: PartsPalette, tried = 0): { 
     if (b.opening && isRoom(p.shape)) at.part = { ...p, shape: { ...p.shape, opening: b.opening } };
     placed.push(at);
     byKey.set(b.key, at);
+    if (b.door && takesDoor(at.part)) {
+      const { part, leaves } = layDoor(at, b.door, b.shut === true);
+      at.whole = at.part;
+      at.part = part;
+      placed.push(...leaves);
+    }
   }
   // The stern is at 0. The last `tried` parts of the recipe are only being tried, so they never move it: the build and
   // its connection points hold still under the hand.
@@ -772,6 +785,8 @@ export function freePoints(r: BuildRecipe, placed: readonly PlacedPart[], o: { s
   const clocks = sym === 1 ? [0, 90, 180, 270] : sym === 2 ? [0, 90] : sym === 3 ? [0, 60] : sym === 4 ? [0, 45] : [0, 30];
   const atPorts = !o.part || o.part.kind === "truss" || ROOMS.includes(o.part.kind);
   for (const q of placed) {
+    // A door's leaf is no place to clip to.
+    if (leafOf(q.key)) continue;
     const s = q.part.shape;
     const used = (place: BuildPlace) => r.parts.some((b) => b.on === q.key && (b.place ?? "front") === place);
     // Where a point of the part's own (x from its stern) sits in the build: the plain sum for a part along x, else by
