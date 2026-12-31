@@ -5,6 +5,7 @@
 import { throughGlass } from "../../packages/ui-contract/src/index.ts";
 
 import { decodeExact, encodeRequest } from "../../packages/ui-contract/src/json.ts";
+import { readsOnly } from "../../packages/contracts/src/index.ts";
 
 /** The level a scale's screen id names on the level line. */
 const SCALE_LEVEL = { web: "filament", cluster: "nearby", galaxy: "galaxy" };
@@ -378,13 +379,24 @@ export async function drawn(page, limitMs, busy = BUSY_WORDS) {
 }
 
 /** One kernel request, asked inside the page's own kernel worker (as the shell's session asks it), so a script reads
- * exactly the world the page draws. `workers` is the page's workers as seen by `page.on("worker")`; the newest kernel
- * worker answers (a landing link is a page load, which starts a new one). A date may be sent as a bigint; `exact` gives
- * the answer's dates back as bigints, since a plain number is up to half a minute out at the universe's present. */
+ * exactly the world the page draws. `workers` is the page's workers as seen by `page.on("worker")`; the first one
+ * still running answers (a page load closes the last page's). A write goes to every kernel, as the session sends it: a
+ * second one draws the worlds. A date may be sent as a bigint; `exact` gives the answer's dates back as bigints, since a
+ * plain number is up to half a minute out at the universe's present. */
 export async function kernelAsk(workers, req, { exact = false } = {}) {
-  const w = [...workers].reverse().find((x) => /kernel/.test(x.url())) ?? workers.at(-1);
-  if (!w) throw new Error("no kernel worker on the page");
-  const text = await w.evaluate(async (r) => {
+  const texts = [];
+  for (const w of workers.filter((x) => /kernel/.test(x.url()))) {
+    const text = await askOne(w, encodeRequest(req)).catch(() => null);
+    if (text !== null) texts.push(text);
+    if (texts.length && readsOnly(req.op)) break;
+  }
+  if (!texts.length) throw new Error("no kernel worker on the page");
+  return exact ? decodeExact(texts[0]) : JSON.parse(texts[0]);
+}
+
+/** One request, as text, put to one kernel worker: its answer's text. */
+const askOne = (w, request) =>
+  w.evaluate(async (r) => {
     const id = 2e9 + Math.floor(Math.random() * 1e6);
     const was = globalThis.postMessage;
     const got = new Promise((res) => {
@@ -396,6 +408,4 @@ export async function kernelAsk(workers, req, { exact = false } = {}) {
     } finally {
       globalThis.postMessage = was;
     }
-  }, encodeRequest(req));
-  return exact ? decodeExact(text) : JSON.parse(text);
-}
+  }, request);

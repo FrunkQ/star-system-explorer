@@ -7,7 +7,7 @@ import { Session } from "./session.ts";
 import type { Seat } from "./seat.ts";
 import { perf } from "./perf.ts";
 
-export async function openBrowserSession(opts: { base: string; seat: Seat; universe: { id: string; seed: string }; packs?: unknown[] }): Promise<Session> {
+export async function openBrowserSession(opts: { base: string; seat: Seat; universe: { id: string; seed: string }; packs?: unknown[]; pictureKernel?: boolean }): Promise<Session> {
   let first: KernelClient | undefined;
   const kernel = () => {
     const worker = new Worker(new URL("kernel/worker.js", opts.base), { type: "module" });
@@ -18,7 +18,8 @@ export async function openBrowserSession(opts: { base: string; seat: Seat; unive
   await client.info();
   perf.stamp("startup.kernel", performance.now());
   // Trials (physics and pack previews) run on a second kernel, started on first use, from the module the first one compiled.
-  const session = await Session.open(client, opts.seat, opts.universe, opts.packs ?? [], kernel);
+  // So does the drawing of worlds, where the page asks for it (`Session`'s picture kernel).
+  const session = await Session.open(client, opts.seat, opts.universe, opts.packs ?? [], kernel, opts.pictureKernel ? kernel : undefined);
   perf.stamp("startup.session", performance.now());
   await client.measure();
   perf.stamp("startup.measure", performance.now());
