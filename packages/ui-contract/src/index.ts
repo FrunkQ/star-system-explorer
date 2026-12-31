@@ -132,7 +132,7 @@ export type { GuideDoc, GuideDone, GuideGesture, GuideSeen, GuideStep, GuideTarg
 export { POSTCARDS_OPENS, checkIntroduction, packIntros } from "./pack-intro.ts";
 export type { PackIntro, PackIntroduction } from "./pack-intro.ts";
 // A pack's pages (track PP): lists of blocks from a fixed set the app owns; the page `intro` is the introduction.
-export { BLOCK_KEYS, FIGURE_MARKS, INTRO_PAGE, PAGE_LIMITS, PAGE_SCHEMA, blockFaults, checkPages, httpsHost, countWords, introAsPage, packFoot, pageHolds, packPages, pagePlain } from "./pack-pages.ts";
+export { BLOCK_KEYS, FIGURE_MARKS, INTRO_PAGE, PAGE_LIMITS, PAGE_SCHEMA, blockFaults, checkPages, httpsHost, countWords, introAsPage, packFoot, pageHolds, packPages, pagePlain, plainPage } from "./pack-pages.ts";
 export type { PageFigureMark, PackFoot, PackHolds, PackPage, PageBlock, PageFault, PageFigure, PageOpens, PageStep, PageWords } from "./pack-pages.ts";
 export { KEEP_ALL, POSE_FOV_MAX, POSE_FOV_MIN, POSE_FRAMES, checkPose, fovToFit, globeOfPose, lookDir, poseFrom, poseOfGlobe } from "./pose.ts";
 export type { Pose, PoseExposure, PoseFrame, PoseLook, Vec3 } from "./pose.ts";
@@ -397,3 +397,6 @@ export type { PageKindHolds } from "./page-kind.ts";
 export { keptPlan, planDraftFaults, planDrawn, planKind, planTells, settlePlan } from "./plan-kind.ts";
 export type { DraftStep, PlanHere, PlanWorld } from "./plan-kind.ts";
 export { fieldText, readField, readYmd } from "./field-text.ts";
+export { CAMPAIGN_TAGS, declOf, findWords, groupAsk, groupOf, keepRule, knownWords, litChoices, litMarks, litSystems, newTagId, offers, ownRules, packName, plainTag, ruleWords, removeTag, sameLit, sameTag, saidOf, setTag, setTagKnown, tagColour, tagCounts, tagLabel, tagsAsPack, tagsWithin, typeTag, tagWhyWords, TAG_PALETTE } from "./tags.ts";
+export type { LitMarks, LitTags, TagDecl, TagGroup, TagKnown, TagOffer, TagOn, TagsRead, TagThing } from "./tags.ts";
+export type { OwnRule } from "./own-tag-rules.ts";

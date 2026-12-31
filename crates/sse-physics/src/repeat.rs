@@ -55,6 +55,7 @@
 
 use crate::Law;
 use serde::Deserialize;
+use sse_core::order::Order as _;
 use std::collections::BTreeMap;
 
 /// The `provides.other` key the documents are read from.
@@ -337,7 +338,7 @@ impl Repeat {
                 names.push(out.clone());
             }
         }
-        names.sort();
+        names.order();
         let place = |name: &str| names.iter().position(|x| x == name);
         let mut data: Vec<Vec<f64>> = Vec::with_capacity(names.len());
         for nm in &names {

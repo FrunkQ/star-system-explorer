@@ -29,6 +29,7 @@
 
 use serde::{Deserialize, Serialize};
 use sse_core::cbor::Value;
+use sse_core::order::Order as _;
 use sse_pack::PackManifest;
 use sse_sift::rules::TagState;
 use sse_sift::{Atlas, Bound, Label, RuleSet, SiftContent, Subject};
@@ -703,7 +704,7 @@ impl Codes {
                                 .unwrap_or_default()
                         })
                         .collect();
-                    members.sort();
+                    members.order();
                     let n = (members.len() as i64).min(*max);
                     (
                         ehex(n).map(String::from).unwrap_or_else(|| UNKNOWN.into()),
@@ -740,7 +741,7 @@ fn defaulted(atlas: &Atlas, label: &Label, s: &Subject) -> Vec<String> {
         .filter(|ax| ax.missing.is_some() && s.get(&ax.field).is_none())
         .map(|ax| ax.field.clone())
         .collect();
-    out.sort();
+    out.order();
     out.dedup();
     out
 }

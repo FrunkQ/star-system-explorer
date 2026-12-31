@@ -1,0 +1,123 @@
+// TG10: what the screens make of the kernel's one read of the tags.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { findWords, groupAsk, knownWords, litChoices, litMarks, litSystems, matchesQuery, newTagId, offers, saidOf, sameTag, tagColour, tagCounts, tagLabel, tagsAsPack, tagsWithin, typeTag, removeTag, ruleWords, tagWhyWords, type TagsRead } from "../src/index.ts";
+import { withYours } from "../src/making.ts";
+import type { OwnRule } from "../src/own-tag-rules.ts";
+import type { PackDoc } from "../src/physics.ts";
+
+const S = "u:t/sys:1";
+const read: TagsRead = {
+  things: {
+    [`${S}/body:a`]: { name: "Orme", on: [{ tag: "owner.Red", by: "gm", tier: "secret" }, { tag: "resource.water", by: "rule", rule: "w", why: [{ field: "body.mass", value: 2e24 }], tier: "scanned" }] },
+    [`${S}/body:b`]: { on: [{ tag: "owner.Blue", by: "gm", tier: "obvious", set_tier: true }], held: ["resource.water"] },
+    "u:t/sys:2/construct:c": { name: "Lark", on: [{ tag: "owner.Red", by: "gm", tier: "secret" }, { tag: "owner.Blue", by: "gm", tier: "secret" }] },
+  },
+  tags: [
+    { id: "owner.Red", label: "Red Syndicate", group: "owner", pack: "campaign" },
+    { id: "owner.Blue", label: "Blue Fleet", group: "owner", colour: "#123456", pack: "campaign" },
+    { id: "old", label: "Old", gone: true, pack: "campaign" },
+    { id: "plain", label: "Plain", pack: "campaign" },
+    { id: "resource.water", label: "water", group: "resource", source: "derived", pack: "sse.base-resources" },
+  ],
+  groups: [{ id: "owner", label: "Owner", pack: "campaign" }, { id: "resource", label: "Resources", pack: "sse.base-resources" }],
+  tiers: ["obvious", "scanned", "surveyed", "secret"],
+};
+
+test("a group lights each of its tags in its own colour, on worlds, ships and whole systems", () => {
+  const m = litMarks(read, { group: "owner" });
+  assert.equal(m.title, "Owner");
+  assert.deepEqual(m.key.map((k) => [k.label, k.count]), [["Blue Fleet", 2], ["Red Syndicate", 2]]);
+  const [red, blue] = [tagColour(read, "owner.Red"), "#123456"];
+  assert.notEqual(red, blue);
+  assert.deepEqual(m.marks.get(`${S}/body:a`), [red]);
+  assert.deepEqual(m.marks.get("u:t/sys:2/construct:c"), [blue, red], "two owners: both colours, in the key's order");
+  assert.deepEqual([...litSystems(m, [S, "u:t/sys:2", "u:t/sys:20"])], [[S, [blue, red]], ["u:t/sys:2", [blue, red]]]);
+  // A resource lights the same way, and one tag alone does.
+  assert.deepEqual([...litMarks(read, { group: "resource" }).marks.keys()], [`${S}/body:a`]);
+  assert.equal(litMarks(read, { tag: "owner.Red" }).marks.size, 2);
+  assert.deepEqual(litChoices(read), [{ group: "owner", label: "Owner", count: 3 }, { group: "resource", label: "Resources", count: 1 }]);
+});
+
+test("tags of one group that nobody coloured never share a colour", () => {
+  const many: TagsRead = { ...read, tags: Array.from({ length: 12 }, (_, i) => ({ id: `owner.t${i}`, label: `t${i}`, group: "owner", pack: "campaign" })) };
+  assert.equal(new Set(many.tags.map((t) => tagColour(many, t.id))).size, 12);
+});
+
+test("a tag named for a colour has it, and a pack's colour is a colour or nothing", () => {
+  assert.equal(tagColour(read, "owner.Red"), "#c0392b");
+  const bad: TagsRead = { ...read, tags: [{ id: "x", label: "X", colour: "red}</style><script>", pack: "p" }] };
+  assert.match(tagColour(bad, "x"), /^#[0-9a-f]{6}$/);
+});
+
+test("why a tag is on, and a rule of one's own, are said in the reader's units", () => {
+  assert.equal(tagWhyWords([{ field: "body.obliquity", value: 3.0955 }]), "tilt of the spin axis from the orbit's pole: 177°");
+  assert.match(ruleWords({ if: "range", field: "body.mass", above: 2.9860839338956896e25 }), /^mass is above 5(\.00)? M⊕$/);
+});
+
+test("Find matches a thing by a tag's words, any word of them, and its group", () => {
+  const item = { label: "Orme", tags: findWords(read, `${S}/body:a`) };
+  for (const q of ["#red", "#syndicate", "#red syndicate", "#owner/", "#water", "#owner.red"]) assert.ok(matchesQuery(item, q), q);
+  assert.ok(!matchesQuery(item, "#blue"));
+});
+
+test("offers leave out what is on, held off, taken off the list or a pack's to work out", () => {
+  assert.deepEqual(offers(read, `${S}/body:a`, "").map((t) => t.id), ["owner.Blue", "plain"]);
+  assert.deepEqual(offers(read, `${S}/body:a`, "own").map((t) => t.id), ["owner.Blue"], "a group's name finds its tags");
+});
+
+test("a typed tag gets an id with no spaces, never one in use, in its group", () => {
+  assert.equal(newTagId(read, "Gas  giants / rich", "owner"), "owner.gas-giants-rich");
+  assert.equal(newTagId(read, "plain"), "plain-2");
+  assert.equal(newTagId(read, "Émile Zola"), "emile-zola");
+  assert.equal(newTagId(read, "赤い星"), "tag", "another alphabet: the label keeps the words");
+  assert.deepEqual(groupAsk(read, " owner "), { group: "owner" });
+  assert.deepEqual(groupAsk(read, "Trade"), { group: "trade-2", group_label: "Trade" });
+  assert.equal(groupAsk(read, "  "), null);
+  assert.equal(sameTag(read, "#red syndicate")?.id, "owner.Red");
+});
+
+test("who knows, and what the GM has said", () => {
+  const [a, b] = [read.things[`${S}/body:a`]!, read.things[`${S}/body:b`]!];
+  assert.equal(knownWords(read, a.on[0]!), "only you");
+  assert.equal(knownWords(read, b.on[0]!), "everyone");
+  assert.equal(knownWords(read, a.on[1]!), "players who have it scanned");
+  assert.deepEqual([saidOf(read, `${S}/body:a`, "owner.Red"), saidOf(read, `${S}/body:b`, "resource.water"), saidOf(read, `${S}/body:a`, "resource.water")], [true, false, null]);
+  assert.equal(tagLabel(read, "faction.Lost-Boys"), "Lost Boys");
+  assert.equal(tagCounts(tagsWithin(read, S)).get("owner.Red"), 1);
+});
+
+test("typing a tag makes it, then puts it on; removing it takes it off everything in one Undo", async () => {
+  const sent: unknown[] = [];
+  const s = {
+    seat: { authority: "gm" },
+    send: async (i: unknown) => (sent.push(i), { status: "applied", event_id: "e" }),
+    editTag: async (t: unknown) => (sent.push(t), { ok: true }),
+  } as never;
+  const noted: unknown[] = [];
+  const ws = { desk: "build", noteApplied: (e: unknown) => noted.push(e) } as never;
+  assert.equal(await typeTag(s, ws, read, `${S}/body:a`, "#Green Hand", "Owner"), null);
+  assert.deepEqual(sent[0], { id: "owner.green-hand", label: "Green Hand", gone: false, colour: "#1f9d55", group: "owner" });
+  assert.equal((sent[1] as { field: string }).field, "tag.owner.green-hand");
+  assert.match((await typeTag(s, ws, read, `${S}/body:b`, "Water"))!, /worked out by a pack/);
+  sent.length = noted.length = 0;
+  assert.equal(await removeTag(s, ws, read, "owner.Red"), null);
+  assert.equal((sent[0] as { edits: unknown[] }).edits.length, 2);
+  assert.deepEqual(sent[1], { id: "owner.Red", gone: true });
+  assert.equal(noted.length, 1);
+});
+
+test("an automatic tag and its declaration are kept and taken back together, and go in the pack to share", () => {
+  const rule: OwnRule = { id: "yours.climate.Cold", tag: "climate.Cold", label: "Cold", when: { if: "range", field: "planet.surface_temperature", below: 150 }, applies_to: ["body"], group: { id: "climate", label: "Climate" } };
+  const page = { id: "campaign.yours", version: "0.0.1", provides: { other: { pages: [{ id: "page-1" }] } } } as unknown as PackDoc;
+  const on = withYours([page], "tag_rules", rule.id, { at: 0, doc: rule as never });
+  const other = (on[0]!.provides as unknown as { other: Record<string, unknown> }).other;
+  assert.deepEqual(other.tags, { groups: [{ id: "climate", label: "Climate" }], tags: [{ id: "climate.Cold", label: "Cold", source: "either", group: "climate" }] });
+  assert.ok(other.pages, "what else is yours stays");
+  assert.deepEqual(Object.keys((withYours(on, "tag_rules", rule.id, null)[0]!.provides as unknown as { other: object }).other), ["pages"]);
+  const p = tagsAsPack(read, [rule], "Tags of Kestrel") as unknown as { id: string; provides: { other: { tags: { groups: { id: string }[]; tags: { id: string; pack?: string }[] }; tag_rules: object[] } } };
+  assert.equal(p.id, "local.tags-of-kestrel");
+  assert.deepEqual(p.provides.other.tags.tags.map((t) => t.id), ["owner.Red", "owner.Blue", "plain", "climate.Cold"], "a tag taken off the list and a pack's own stay behind");
+  assert.deepEqual(p.provides.other.tags.groups.map((g) => g.id), ["owner", "climate"]);
+  assert.ok(p.provides.other.tags.tags.every((t) => t.pack === undefined));
+});

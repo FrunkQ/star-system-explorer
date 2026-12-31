@@ -13,6 +13,7 @@
 
 use crate::{err, Response};
 use serde_json::{json, Value};
+use sse_core::order::Order as _;
 use sse_core::time::Instant;
 use sse_nav::flightlog::{Course, Ephemeris, FlightLog, State};
 use sse_nav::flightplan::Lenient;
@@ -178,7 +179,7 @@ fn burns(log: &FlightLog, eph: &dyn Ephemeris, s: usize, e: usize, now: i64) -> 
             words: m.words.clone(),
         });
     }
-    out.sort_by(|a, b| a.start_s.total_cmp(&b.start_s));
+    out.order_by(|a, b| a.start_s.total_cmp(&b.start_s));
     out
 }
 

@@ -3708,3 +3708,31 @@ fn a_listening_post_farther_out_needs_more_dishes() {
     assert!(n(&europa, "count") > n(&mars, "count"), "{europa} {mars}");
     assert!(n(&europa, "reach_m") < n(&europa, "distance_m"));
 }
+
+/// Io given its thin sulphur dioxide air (about a ten-thousandth of a pascal): the air freezes out on the cold polar
+/// ground and leaves the warm equator bare. Before the sheet had sulphur dioxide's frost curve nothing froze.
+#[test]
+fn ios_sulphur_dioxide_air_freezes_onto_its_poles() {
+    let mut k = open_sol(&[]);
+    let io = world(&mut k, "Io")["address"].clone();
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"set_authored_batch","occurred_at_s":0,"evidence":"authored","source":"test","edits":[
+            {"address": io, "field": "atmosphere.surface_pressure", "value": 1.0e-4},
+            {"address": io, "field": "atmosphere.composition.so2", "value": 1.0}]}),
+    );
+    assert_eq!(r["type"], "authored", "{r}");
+    let w = send(
+        &mut k,
+        serde_json::json!({"op":"weather","want":"climate","system":SOL,"body":io}),
+    );
+    let c = &w["data"]["core"];
+    assert_eq!(c["exchange"]["gas"], "so2", "{:.600}", c["exchange"]);
+    let ice = c["exchange"]["ice_mean_kg_m2"].as_array().unwrap();
+    assert!(ice[0].as_f64().unwrap() > 1.0, "{ice:?}");
+    assert_eq!(ice[ice.len() / 2].as_f64(), Some(0.0), "{ice:?}");
+    let frost = c["circulation"]["strengths"]["condense_k"]
+        .as_f64()
+        .unwrap();
+    assert!((105.0..118.0).contains(&frost), "{frost}");
+}

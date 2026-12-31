@@ -82,6 +82,9 @@ test("a search starting with # finds a tag, from its start, ignoring case", () =
   assert.equal(matchesQuery({ label: "Tarn", tags: ["class:planet/ocean"] }, "#ocean"), true);
   assert.equal(matchesQuery({ label: "Tarn", tags: ["class:planet/ocean"] }, "#class:planet"), true);
   assert.equal(matchesQuery({ label: "Tarn", tags: ["class:planet/ocean"] }, "#cean"), false);
+  // SSE4's own tags are parted by dots ("status.damaged").
+  assert.equal(matchesQuery({ label: "Tarn", tags: ["status.damaged"] }, "#damaged"), true);
+  assert.equal(matchesQuery({ label: "Tarn", tags: ["status.damaged"] }, "#status.dam"), true);
   assert.equal(matchesQuery({ label: "Ruins Hill" }, "#ruins"), false, "a # search does not match names");
   assert.equal(matchesQuery({ label: "Ruins Hill" }, "#"), false);
 });

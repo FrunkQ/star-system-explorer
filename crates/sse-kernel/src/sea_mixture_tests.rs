@@ -128,3 +128,19 @@ fn a_v3_ethane_sea_is_liquid_between_its_own_lines() {
     assert!((90.4..184.0).contains(&t), "{c}");
     assert_eq!(c["liquid"], "ethane", "{c}");
 }
+
+/// Sulphur dioxide had optical figures alone, so a V3 sea of it was never liquid. It melts at 197.7 K and boils near
+/// 260 K under one bar (Gao et al. 2016): too warm at 1.5 AU, a sea at 1.7, ice at 2.5.
+#[test]
+fn a_v3_sulphur_dioxide_sea_is_liquid_between_its_own_lines() {
+    let c = climate(&far_earth(1.7, "sulfur-dioxide"));
+    let t = c["t_surface_k"].as_f64().unwrap();
+    assert!((197.7..262.0).contains(&t), "{c}");
+    assert_eq!(c["liquid"], "sulphur dioxide", "{c}");
+    let (warm, _) = sea_said(&far_earth(1.5, "sulfur-dioxide"));
+    let warm = warm.unwrap();
+    assert!(warm.contains("Its sulphur dioxide has boiled"), "{warm}");
+    let (cold, _) = sea_said(&far_earth(2.5, "sulfur-dioxide"));
+    let cold = cold.unwrap();
+    assert!(cold.contains("Its sulphur dioxide is frozen"), "{cold}");
+}

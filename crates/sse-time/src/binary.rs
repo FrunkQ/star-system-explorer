@@ -17,6 +17,7 @@ use crate::epoch::TimeEvent;
 use crate::star::{AgeingStar, StarSettings};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_formation::{FormationHistory, Phase};
 use std::collections::BTreeMap;
 
@@ -202,7 +203,7 @@ pub fn interactions(
             out.push(i);
         }
     }
-    out.sort_by(|x, y| x.age_myr.total_cmp(&y.age_myr));
+    out.order_by(|x, y| x.age_myr.total_cmp(&y.age_myr));
     out
 }
 

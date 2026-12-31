@@ -29,7 +29,7 @@ pub struct ShieldData {
 
 impl Default for ShieldData {
     fn default() -> Self {
-        let v: serde_json::Value = serde_json::from_str(SHIELDING).expect("shielding.json parses");
+        let v: serde_json::Value = sse_core::json::value(SHIELDING).expect("shielding.json parses");
         let list = |k: &str| -> Vec<f64> {
             v[k].as_array()
                 .map(|a| a.iter().filter_map(|x| x.as_f64()).collect())

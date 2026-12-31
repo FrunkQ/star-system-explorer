@@ -17,6 +17,7 @@ use crate::habitat::HabitatGraph;
 use crate::history::HistoryParams;
 use crate::*;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::{Draws, Seed, Stream};
 
 /// The world's physics that traits need, at the epoch (from the planet
@@ -312,7 +313,7 @@ fn size_counts(
     cuts.retain(|c| *c > lo && *c < hi);
     cuts.push(lo);
     cuts.push(hi);
-    cuts.sort_by(|a, b| a.total_cmp(b));
+    cuts.order_by(|a, b| a.total_cmp(b));
     cuts.dedup();
     let class_of = |m_kg: f64| -> String {
         sp.classes
@@ -398,12 +399,12 @@ pub fn resolve(
     birth_s: i64,
 ) -> Result<Biosphere, String> {
     let mut caps: Vec<String> = caps.to_vec();
-    caps.sort();
+    caps.order();
     caps.dedup();
     let has = |c: &str| caps.iter().any(|x| x == c);
     // Order-independent: habitats sorted by address.
     let mut g = g.clone();
-    g.habitats.sort_by(|a, b| a.address.cmp(&b.address));
+    g.habitats.order_by(|a, b| a.address.cmp(&b.address));
     let wb = budget_with(&g, bp, hp, &caps);
     let colour_seed = seed;
     let draws = Draws::new(
@@ -903,9 +904,9 @@ pub fn resolve(
         }
     }
     relations
-        .sort_by(|a, b| (a.from.as_str(), a.to.as_str()).cmp(&(b.from.as_str(), b.to.as_str())));
-    out_guilds.sort_by(|a, b| a.id.cmp(&b.id));
-    guilds.sort_by(|a, b| a.id.cmp(&b.id));
+        .order_by(|a, b| (a.from.as_str(), a.to.as_str()).cmp(&(b.from.as_str(), b.to.as_str())));
+    out_guilds.order_by(|a, b| a.id.cmp(&b.id));
+    guilds.order_by(|a, b| a.id.cmp(&b.id));
     share_out(&mut guilds, &relations, bp, hp, &g);
     // F: diversity by species-area, provinces and climate variety.
     let living: Vec<&budget::HabitatBudget> = wb
@@ -927,7 +928,7 @@ pub fn resolve(
                 .map(|t| m::floor(0.5 * (t.lo + t.hi) / 10.0) as i64)
         })
         .collect();
-    bins.sort();
+    bins.order();
     bins.dedup();
     let recovered = since_catastrophe_myr.map_or(1.0, |t| 1.0 - m::exp(-t / hp.recovery_myr));
     let grade = if animals {

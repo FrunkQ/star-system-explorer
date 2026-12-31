@@ -17,6 +17,7 @@ use crate::kepler::V3;
 use crate::{plan, Course, Endpoint, NavSettings, NavSystem, RoutePlan, RouteRequest, Ship, G0};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use std::collections::BTreeMap;
 
 const DAY: f64 = sse_core::sheet::DAY;
@@ -426,7 +427,7 @@ impl Ctx<'_> {
         let mut thrust_s = 0.0;
         let mut at = c.depart_s;
         let mut sorted = burns.clone();
-        sorted.sort_by(|a, b| a.at_s.total_cmp(&b.at_s));
+        sorted.order_by(|a, b| a.at_s.total_cmp(&b.at_s));
         for b in &sorted {
             let from = c.depart_s + b.at_s;
             if from > at + 1.0 {
@@ -769,7 +770,7 @@ fn push_marks(ship: &Ship) -> (Vec<PushMark>, f64, Vec<String>) {
             now * m_now / ship.dry_t
         ));
     }
-    marks.sort_by(|a, b| a.g.total_cmp(&b.g).then(a.words.cmp(&b.words)));
+    marks.order_by(|a, b| a.g.total_cmp(&b.g).then(a.words.cmp(&b.words)));
     (marks, now, off)
 }
 
@@ -1103,7 +1104,7 @@ fn offer(
             .position(|o| o == f)
             .unwrap_or(usize::MAX)
     };
-    rows.sort_by_key(|r| pos(&r.family));
+    rows.order_by_key(|r| pos(&r.family));
     // The recommendation: the most efficient course that is enough.
     let wishes = dials.fuel_share.is_some() || dials.by_s.is_some() || dials.risk.is_some();
     let ok: Vec<usize> = (0..rows.len())

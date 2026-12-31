@@ -8,6 +8,7 @@ use crate::protocol::Response;
 use crate::{err, latest_hash, Kernel};
 use sse_chronicle::{Publisher, UniverseTime};
 use sse_core::cbor::Value;
+use sse_core::order::Order as _;
 use sse_core::{Address, ContentHash};
 use sse_observe::known::{covers, exceptions, KnownChange, Landmark};
 use sse_observe::scene::{Scene, GM};
@@ -474,7 +475,7 @@ impl Kernel {
                     .chronicle
                     .state_at(UniverseTime::seconds(from_s.unwrap_or(at_s)));
                 let mut tops = vec![a.clone()];
-                drawn.sort();
+                drawn.order();
                 for x in &drawn {
                     if !tops.iter().any(|t| t.contains(x)) {
                         tops.push(x.clone());

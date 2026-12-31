@@ -13,6 +13,7 @@ import type { PackDoc } from "./physics.ts";
 import { PACK_FORMAT } from "./pack-check.ts";
 import { aboutOf } from "./pack-label.ts";
 import { builtOnFor } from "./push-goes.ts";
+import { OWN_RULES, ownDeclarations, type OwnRule } from "./own-tag-rules.ts";
 
 /** Where things are made by hand: the Edit desk (the commands refuse elsewhere; a screen asks `shows(MAKING_ON, desk)`). */
 export const MAKING_ON: { desks: readonly ["build"] } = { desks: ["build"] };
@@ -366,7 +367,13 @@ export function withYours(added: readonly PackDoc[], key: string, id: string, ke
   const list = yoursIn(added, key).filter((x) => x.id !== id);
   if (kept) list.splice(kept.at, 0, copy(kept.doc));
   const { [key]: _, ...others } = otherOf(mine);
-  const other = { ...others, ...(list.length ? { [key]: list } : {}) };
+  const other: Record<string, unknown> = { ...others, ...(list.length ? { [key]: list } : {}) };
+  // An automatic tag is a rule and its tag's declaration: the second is written from the first, so one Undo is both.
+  if (key === OWN_RULES) {
+    const says = ownDeclarations(list as unknown as OwnRule[]);
+    if (says) other.tags = says;
+    else delete other.tags;
+  }
   const rest = added.filter((p) => p.id !== YOURS_PACK);
   if (!Object.keys(other).length) return rest;
   const [a = 0, b = 0, c = 0] = (mine?.version ?? "0.0.0").split(".").map(Number);

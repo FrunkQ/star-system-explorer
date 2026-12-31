@@ -27,7 +27,16 @@ export function createWorkspace(age_yr: number): Workspace {
     const t = ws.time!;
     (t.now_s = c.now_s), (t.view_s = c.view_s), (t.epoch_s = c.epoch_s), (t.rate = c.rate), (t.pace = c.pace);
   };
+  // Read whole each time and never changed in place, so it need not be watched field by field (TG10).
+  let tags = $state.raw<Workspace["tags"]>(null);
   const ws: Workspace = $state({
+    get tags() {
+      return tags;
+    },
+    set tags(t: Workspace["tags"]) {
+      tags = t;
+    },
+    litTags: null,
     selection: null,
     // The session clock, sse.clock/2 (clock.ts): every time the screens keep, in whole seconds. The years below are
     // read from it, never kept beside it, so nothing can drift.

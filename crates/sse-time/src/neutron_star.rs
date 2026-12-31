@@ -32,6 +32,7 @@
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::quantity::consts::{G, GM_SUN, JULIAN_YEAR};
 use sse_core::time::Instant;
 use sse_core::Address;
@@ -533,7 +534,7 @@ fn glitches(
             }
         }
     }
-    out.sort_by_key(|g| g.at);
+    out.order_by_key(|g| g.at);
     Ok(GlitchWindow {
         from_myr: w.from_myr,
         years: w.years,
@@ -672,7 +673,7 @@ fn bursts(
             }
         }
     }
-    out.sort_by_key(|x| x.at);
+    out.order_by_key(|x| x.at);
     Ok(BurstWindow {
         from_myr: w.from_myr,
         years: w.years,

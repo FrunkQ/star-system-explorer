@@ -13,6 +13,7 @@
 
 use crate::cover::Layers;
 use crate::laws;
+use sse_core::order::Order as _;
 use sse_core::{math as m, sphere};
 
 /// EW1: each sea place's own temperature, carried along its basin's flow.
@@ -616,7 +617,7 @@ pub fn current_lines(
                     i += dir;
                 }
             }
-            rows.sort_by_key(|r| r.0);
+            rows.order_by_key(|r| r.0);
             if rows.len() < 2 {
                 continue;
             }

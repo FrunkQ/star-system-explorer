@@ -8,6 +8,7 @@
 //! - the string `"$branch"` becomes the id from the latest `branch_opened` response.
 
 use serde_json::Value;
+use sse_core::order::Order as _;
 use std::collections::BTreeMap;
 
 pub fn expand(v: &Value, packs: &BTreeMap<String, Value>, branch: &str) -> Value {
@@ -162,7 +163,7 @@ pub fn load_packs(dir: &std::path::Path) -> BTreeMap<String, Value> {
         .expect("packs dir")
         .map(|e| e.unwrap().path())
         .collect();
-    entries.sort();
+    entries.order();
     for p in entries {
         if p.extension().is_some_and(|e| e == "json") {
             let name = p.file_stem().unwrap().to_string_lossy().to_string();

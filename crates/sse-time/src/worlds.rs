@@ -25,6 +25,7 @@ use crate::epoch::{Ageing, AgeingRun, Snapshot};
 use serde::{Deserialize, Serialize};
 use sse_air::{Care, Held, Light, Moved, Sky, Sum, World, GASES, N};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::quantity::consts::{AU, G};
 use sse_core::Address;
 use sse_physics::warmth;
@@ -289,7 +290,7 @@ fn since_birth(ageing: &Ageing, s: &Snapshot) -> f64 {
 /// it has, with every orbit read evenly between them.
 fn add_steps(ageing: &Ageing, out: &mut AgeingRun, mut marks: Vec<f64>) {
     let since = |s: &Snapshot| since_birth(ageing, s);
-    marks.sort_by(f64::total_cmp);
+    marks.order_by(f64::total_cmp);
     for t in marks.into_iter().map(whole_years) {
         let i = out.snapshots.partition_point(|s| since(s) < t);
         if i == 0 || i >= out.snapshots.len() {

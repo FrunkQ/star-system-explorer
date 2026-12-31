@@ -22,6 +22,7 @@
 //! only its bulk and the sheet.
 
 use serde::{Deserialize, Serialize};
+use sse_core::order::Order as _;
 use sse_core::sheet::{M_EARTH, R_EARTH_MEAN};
 use sse_core::Address;
 use sse_reference::Reference;
@@ -596,7 +597,7 @@ pub fn compose(
             })
         })
         .collect::<Result<_, String>>()?;
-    elements.sort_by(|a, b| b.kg.total_cmp(&a.kg).then_with(|| a.id.cmp(&b.id)));
+    elements.order_by(|a, b| b.kg.total_cmp(&a.kg).then_with(|| a.id.cmp(&b.id)));
 
     let mut stand_ins = vec![
         "elements are shares of six coarse formation materials, by CI chondrite make-up; no element is lost to its own volatility yet (MP14)".to_string(),
@@ -775,7 +776,7 @@ pub fn holdings(
         .iter()
         .flat_map(|h| h.elements.iter().map(|e| e.id.clone()))
         .collect();
-    ids.sort();
+    ids.order();
     ids.dedup();
     let mut crust = vec![];
     let mut capped = vec![];

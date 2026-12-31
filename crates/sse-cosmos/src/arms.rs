@@ -31,6 +31,7 @@ use crate::galaxy::GalaxyState;
 use crate::haloes::Halo;
 use crate::structure::{Structure, StructureParams};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_physics::Law;
 use std::sync::OnceLock;
 
@@ -290,7 +291,7 @@ impl ArmHistory {
         if !self.1.is_empty() {
             let n = m::floor((now - first) / FINE) as i64;
             dates.extend((1..=n).map(|i| first + i as f64 * FINE));
-            dates.sort_by(f64::total_cmp);
+            dates.order_by(f64::total_cmp);
             dates.dedup_by(|a, b| (*a - *b).abs() < 1.0e-6);
             dates.retain(|t| *t < now - 1.0e-6);
         }

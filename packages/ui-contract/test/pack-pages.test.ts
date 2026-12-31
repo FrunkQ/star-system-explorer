@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
-import { PAGE_LIMITS, blockFaults, checkPages, httpsHost, introAsPage, pageHolds, packPages, type PackHolds } from "../src/index.ts";
+import { PAGE_LIMITS, blockFaults, checkPages, httpsHost, introAsPage, pageHolds, packPages, plainPage, type PackHolds } from "../src/index.ts";
 
 const guide = { schema: "sse.guide/1", id: "see-it", title: "See it", steps: [{ caption: "Look." }] };
 const pack = {
@@ -132,4 +132,19 @@ test("every store pack shows an introduction page with no fault", () => {
     n++;
   }
   assert.ok(n >= 18, `${n} packs read`);
+});
+
+test("an added pack that wrote no page still says what it is and lists its labels", () => {
+  for (const id of ["world-hooks", "base-hooks", "intrigue", "base-resources"]) {
+    const p = JSON.parse(readFileSync(new URL(`../../../packs/${id}/pack.json`, import.meta.url), "utf8"));
+    assert.deepEqual(packPages(p).pages, [], `${id} wrote none`);
+    const got = plainPage(p);
+    assert.ok(got, id);
+    const table = got.blocks.find((b) => b.block === "table");
+    assert.ok(table && table.block === "table" && table.rows.length === p.provides.other.tags.tags.length, `${id}: every label is listed`);
+    assert.ok(table.rows.every((r) => r.length === 3 && r.every((c) => c.trim())), `${id}: each with its group and what it says`);
+  }
+  // A tag in no group only names a kind of thing for the pack's rules, so it is not listed; nothing to say is no page.
+  const kinds = { id: "a.b", version: "1.0.0", provides: { other: { tags: { groups: [], tags: [{ id: "ship", label: "ship" }] } } } };
+  assert.equal(plainPage(kinds as never), null);
 });

@@ -17,6 +17,7 @@ use crate::biosphere::Biosphere;
 use crate::history::LifeHistory;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use std::collections::BTreeMap;
 
 /// The world as an observer could measure it (the planet layer supplies
@@ -312,7 +313,7 @@ pub fn signatures(
     let (summary, guild_cards, hazard, biomass_gc) = match bio {
         Some(b) => {
             let mut g: Vec<_> = b.guilds.iter().collect();
-            g.sort_by(|x, y| {
+            g.order_by(|x, y| {
                 y.production_gc_yr
                     .total_cmp(&x.production_gc_yr)
                     .then(y.intake_gc_yr.total_cmp(&x.intake_gc_yr))

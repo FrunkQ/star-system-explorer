@@ -10,6 +10,7 @@
 use crate::shift::*;
 use crate::*;
 use serde::{Deserialize, Serialize};
+use sse_core::order::Order as _;
 
 /// Wien's displacement constant for the peak of B_λ, m K (CODATA 2018).
 pub const WIEN_B: f64 = sse_core::sheet::B_WIEN;
@@ -253,7 +254,7 @@ pub fn observe(t: &Target, o: &Observer, table: &LightTable) -> Result<Spectrum,
             }
         }
     }
-    lines.sort_by(|a, b| {
+    lines.order_by(|a, b| {
         a.observed_m
             .total_cmp(&b.observed_m)
             .then(a.component.cmp(&b.component))

@@ -40,6 +40,7 @@ use crate::atlas::{direction, face_of};
 use crate::place_hash::{fold, unit};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
+use sse_core::order::Order as _;
 use sse_core::Address;
 use sse_core::{math as m, sphere};
 
@@ -457,7 +458,7 @@ pub fn vents(
             None => out.vents.push(v),
         }
     }
-    out.vents.sort_by_key(|a| a.key);
+    out.vents.order_by_key(|a| a.key);
     out.drawn_w = out.vents.iter().map(|v| v.power_w).sum();
     let plumes = |k: &str| {
         out.vents

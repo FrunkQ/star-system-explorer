@@ -54,6 +54,7 @@ use crate::templates::fields;
 use sse_chronicle::UniverseTime;
 use sse_chronicle::{Chronicle, Event, EventBody, Evidence, Payload, Publisher, State};
 use sse_core::cbor::Value;
+use sse_core::order::Order as _;
 use sse_core::{Address, ContentHash};
 use std::collections::BTreeMap;
 
@@ -729,7 +730,7 @@ pub fn mount(
             lines.push(l.clone());
         }
     }
-    lines.sort();
+    lines.order();
     let mut notes = vec![];
     let others = carried_by(&st, h);
     // Ports: the carrier's must exist, be free, sit at this place and carry these lines.

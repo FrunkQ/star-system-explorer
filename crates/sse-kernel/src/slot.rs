@@ -15,6 +15,7 @@ use crate::cosmos::STAR_DESCRIPTION;
 use sse_chronicle::State;
 use sse_core::cbor::Value;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::Address;
 use sse_cosmos::slot::Wanted;
 use sse_cosmos::stars::{Companion, StarSystem};
@@ -61,7 +62,7 @@ pub(crate) fn stars_of<'a>(state: &'a State, system: &Address) -> Vec<Row<'a>> {
         .filter(|(a, r)| system.contains(a) && is_star(r))
         .collect();
     let mass = |r: &BTreeMap<String, Value>| r.get("body.mass").and_then(as_f64).unwrap_or(0.0);
-    stars.sort_by(|a, b| {
+    stars.order_by(|a, b| {
         let ha = a.1.contains_key("orbit.host");
         let hb = b.1.contains_key("orbit.host");
         ha.cmp(&hb)

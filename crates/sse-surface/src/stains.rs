@@ -32,6 +32,7 @@
 use crate::laws;
 use crate::{Body, SurfaceEnvelope};
 use serde::{Deserialize, Serialize};
+use sse_core::order::Order as _;
 use sse_core::{math as m, sphere};
 
 pub const STAINS_VERSION: &str = "surface-stains-v3";
@@ -246,7 +247,7 @@ pub fn stains(b: &Body, env: &SurfaceEnvelope, i: &StainInputs) -> Vec<Stain> {
             });
         }
     }
-    out.sort_by(|a, b| b.share.total_cmp(&a.share));
+    out.order_by(|a, b| b.share.total_cmp(&a.share));
     out
 }
 

@@ -12,6 +12,7 @@
 //! how the star changes, not how bright this one is: a stated star keeps what
 //! was stated, carried by that change.
 
+use sse_core::order::Order as _;
 use std::collections::BTreeMap;
 
 use sse_chronicle::{Chronicle, Event, Evidence, UniverseTime};
@@ -304,7 +305,7 @@ fn events_of<'c>(ch: &'c Chronicle, system: &Address, at: UniverseTime) -> Vec<&
             e.body.activated_at <= at && e.body.payload.set.keys().any(|a| system.contains(a))
         })
         .collect();
-    events.sort_by_key(|e| e.order_key());
+    events.order_by_key(|e| e.order_key());
     events
 }
 

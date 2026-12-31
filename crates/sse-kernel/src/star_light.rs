@@ -18,6 +18,7 @@
 
 use crate::adopt::{as_f64, f, t, Facts};
 use sse_core::cbor::Value;
+use sse_core::order::Order as _;
 use sse_core::predicate::Subject;
 use sse_core::{Quantity, QuantityKind, Seed, Units};
 use sse_flow::{AtomRegistry, Context, Env, Flow, InputValue, SourceLabel, Val};
@@ -309,7 +310,7 @@ fn left(row: &Row, thing: &str) -> Result<Option<Left>, String> {
         return Ok(None);
     }
     let mut air: Vec<(String, f64)> = makeup_of(row).into_iter().collect();
-    air.sort_by(|a, b| b.1.total_cmp(&a.1));
+    air.order_by(|a, b| b.1.total_cmp(&a.1));
     let most = air.first().map_or("gas", |a| a.0.as_str());
     let why = format!(
         "its light crosses the gas above it (mostly {most}), which takes some colours more than others, by the chain {}",
