@@ -68,7 +68,7 @@ export function chooseFleet(fleet: Fleet, people: number, offered: readonly Base
     if (!can.length) return [];
     return Array.from({ length: n }, (_, k) => {
       // The first of a job is the one made for that ground, where there is one; the rest are thrown for.
-      const score = (v: BaseVehicle) => (v.look === fleet.look ? 4 : v.look === "any" ? 3 : v.look === "plain" ? 1 : 0) + (k ? 1.5 : 3) * (v.suits ?? []).filter((w) => words.has(w)).length + 1.5 * share(`${fleet.seed}/${job.id}/${k}/${v.design}`);
+      const score = (v: BaseVehicle) => (v.look === fleet.look ? 4 : v.look === "any" ? 3 : v.look === "plain" ? 1 : 0) + (k ? 1.5 : 3) * (v.suits ?? []).filter((w) => words.has(w)).length + 1.5 * share(`${fleet.seed}/${job.id}/${k}/${v.id}`);
       const vehicle = can.map((v) => ({ v, s: score(v) })).sort((a, b) => b.s - a.s || (a.v.id < b.v.id ? -1 : 1))[0]!.v;
       return { id: `vehicle-${job.id}-${k + 1}`, job, vehicle };
     });
