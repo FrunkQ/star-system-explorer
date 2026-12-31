@@ -5,11 +5,19 @@
 // the pack's own world (the set's `here`, the Sun's address as the pack's flight logs write it): its world is "here",
 // its route points at the craft's whole log from its first event to its last, and it arrives along the route with a
 // stop at each event. Nothing of the flight is copied into the card: the log stays the one record of it.
-// Usage: scripts/build-shell.sh first, then node scripts/build-missions-set.mjs [--check].
+// Usage: scripts/build-shell.sh first, then node scripts/build-missions-set.mjs [--only=ID] [--faces] [--check].
+// Its picture is the flight's whole route with the craft that flew it (PC10), so once the cards are written each is
+// opened on the wall of a campaign that holds the pack and its craft, and the face drawn there is kept. --faces does
+// only that, to the cards already in the set, with their dates and captions read again from the logs. Needs the
+// spaceflight parts pack beside it. --looks=DIR also writes each face as a picture file.
 // --check rebuilds nothing: it reads the set and says whether every card reads, has a stamp, and points at a log the
 // pack holds over that log's own events.
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+import { STAMP_MOST_CHARS, STAMP_SIDE } from "../packages/ui-contract/src/index.ts";
 
 const PACK = "store-packs/sol-today";
 const PACK_JSON = join(PACK, "pack.json");
@@ -65,6 +73,16 @@ function missions() {
   return out.sort((a, b) => a.from_s - b.from_s);
 }
 
+const captionOf = (m) => {
+  const last = m.events.at(-1);
+  return `From its launch on ${dateWords(m.from_s)} to its ${last.type === "arrive" ? "arrival" : KIND[last.kind] ?? last.kind} on ${dateWords(m.to_s)}: ${m.events.length} events from its flight log, each with where the figure came from.`;
+};
+const writeSet = (pack, cards) => {
+  const other = pack.provides.other;
+  other.postcard_sets = [...(other.postcard_sets ?? []).filter((s) => s.id !== SET.id), { ...SET, cards }];
+  writeFileSync(PACK_JSON, `${JSON.stringify(pack, null, 2)}\n`);
+};
+
 function setNow() {
   const pack = JSON.parse(readFileSync(PACK_JSON, "utf8"));
   return { pack, set: (pack.provides?.other?.postcard_sets ?? []).find((s) => s.id === SET.id) ?? null };
@@ -96,16 +114,70 @@ if (process.argv.includes("--check")) {
 
 // The browser only to make the set: --check needs none.
 await import("../tests/ui/chart-first.mjs");
-const { go, pinClock } = await import("../tests/ui/nav.mjs");
-const { chromium, serve } = await import("../tests/ui/harness.mjs");
+const { go, more, pinClock } = await import("../tests/ui/nav.mjs");
+const { chromium, serve, startAt } = await import("../tests/ui/harness.mjs");
 const server = await serve();
 const base = server.base;
+
+/** Each card's face, as the wall draws it in a campaign with the pack and its craft. */
+async function faces(browser, only) {
+  const looks = process.argv.find((a) => a.startsWith("--looks="))?.slice(8);
+  const { pack, set } = setNow();
+  for (const m of missions()) {
+    const c = set.cards.find((x) => x.bookmark.route.ship === m.construct);
+    c.caption = captionOf(m);
+    c.bookmark.route = { ship: m.construct, from_s: m.from_s, to_s: m.to_s };
+  }
+  writeSet(pack, set.cards);
+  const dir = mkdtempSync(join(tmpdir(), "missions-"));
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
+  const page = await ctx.newPage();
+  await startAt(page, base, "sol");
+  await page.locator('.area-chart .body[aria-label^="Earth,"]').first().waitFor({ timeout: 90000 });
+  await more(page, "Campaign…");
+  const box = page.getByRole("dialog", { name: "Campaign" });
+  for (const p of ["spaceflight-parts", "sol-today"]) {
+    const file = join(dir, `${p}.json`);
+    execFileSync(process.execPath, ["scripts/bundle-pack.mjs", `store-packs/${p}`, file]);
+    await box.getByLabel("File", { exact: true }).setInputFiles(file);
+    await box.locator("[data-pack-check]").waitFor({ timeout: 120000 });
+    await box.getByRole("button", { name: "Add it to this campaign" }).click();
+    await box.getByText(/^Added\./).waitFor({ timeout: 120000 });
+  }
+  await box.getByRole("button", { name: "Close", exact: true }).click();
+  await go(page, "postcards");
+  for (const c of set.cards) {
+    if (only && c.bookmark.route.ship !== only) continue;
+    await page.locator(`[data-postcard-row="set:${SET.id}"] [data-postcard-tile="${c.id}"]`).click();
+    await page.locator("[data-postcard-drawn]").waitFor({ state: "attached", timeout: 180000 });
+    const said = await page.locator("[data-postcard-wall]").innerText();
+    if (!said.includes("'s route in true proportion")) throw new Error(`${c.name}: its face is not its route`);
+    // The set's card shows its kept face when it is sent, so the new one is read off the drawing itself, as small and as
+    // light as the wall keeps its own (STAMP_SIDE, STAMP_MOST_CHARS).
+    const stamp = await page.evaluate(([side, most]) => {
+      const from = document.querySelector("[data-postcard-drawn]");
+      const c = document.createElement("canvas");
+      c.width = c.height = side;
+      c.getContext("2d").drawImage(from, 0, 0, side, side);
+      return [0.9, 0.82, 0.74, 0.66, 0.5].map((q) => c.toDataURL("image/webp", q)).find((d) => d.length <= most) ?? null;
+    }, [STAMP_SIDE, STAMP_MOST_CHARS]);
+    if (!/^data:image\//.test(stamp ?? "")) throw new Error(`${c.name}: no stamp came with it`);
+    c.stamp = stamp;
+    if (looks) writeFileSync(join(looks, `${c.bookmark.route.ship}.webp`), Buffer.from(stamp.split(",")[1], "base64"));
+    console.log(`drew ${c.name} (${Math.round(stamp.length / 1024)} KB)`);
+    await page.locator("[data-postcard-close]").first().click();
+  }
+  await ctx.close();
+  rmSync(dir, { recursive: true });
+  writeSet(pack, set.cards);
+  console.log(`wrote ${set.cards.length} postcards to ${PACK_JSON}`);
+}
 
 try {
   const browser = pinClock(await chromium.launch());
   const cards = [];
   const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7);
-  for (const m of missions()) {
+  for (const m of process.argv.includes("--faces") ? [] : missions()) {
     if (only && only !== m.construct) continue;
     // Each card on a browser of its own: a page holds only so many drawing contexts.
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
@@ -167,8 +239,8 @@ try {
       await page.waitForTimeout(1500);
     }
     // A flight that stays by the Earth is framed on the Earth, as a GM frames it (the camera's Frame on the Earth);
-    // any other keeps the chart's own framing of the Sun's system. Fudge TL6-F1: the front draws the system, not the
-    // craft's track (the still tier draws no ships yet), so it is not yet framed on the route itself.
+    // any other keeps the chart's own framing of the Sun's system. This is only where a card
+    // arrives: its front is drawn afterwards, framed on the route itself (faces, above).
     const sys = decodeURIComponent(await page.evaluate(() => location.hash)).match(/(u:[^/]+\/sys:[^/?&#]+)/)?.[1];
     if (!sys) throw new Error(`${m.name}: no system in the address`);
     if (m.frame.on) await drive("camera", { address: `${sys}/${m.frame.on}`, move: "frame" });
@@ -178,12 +250,11 @@ try {
     // holds the pack, `placeSet`), its date is its route's start, and it arrives along the route, a stop at each event.
     const move = (a) => (typeof a === "string" && (a === sys || a.startsWith(`${sys}/`)) ? HERE + a.slice(sys.length) : a);
     const b = sent.bookmark;
-    const last = m.events.at(-1);
     cards.push({
       schema: sent.schema,
       id: `${SET.id}.${m.construct}`,
       name: m.name,
-      caption: `From its launch on ${dateWords(m.from_s)} to its ${KIND[last.kind] ?? last.kind} on ${dateWords(m.to_s)}: ${m.events.length} events from its flight log, each with where the figure came from.`,
+      caption: captionOf(m),
       bookmark: {
         ...b,
         id: m.construct,
@@ -201,14 +272,13 @@ try {
     });
     console.log(`made ${m.name} at ${day} (${Math.round(JSON.stringify(cards.at(-1)).length / 1024)} KB)`);
   }
+  if (cards.length) {
+    const { pack, set } = setNow();
+    const keep = only && set ? set.cards.filter((c) => c.bookmark?.route?.ship !== only) : [];
+    writeSet(pack, [...keep, ...cards].sort((a, b) => a.bookmark.route.from_s - b.bookmark.route.from_s));
+  }
+  await faces(browser, only);
   await browser.close();
-  const { pack, set } = setNow();
-  const keep = only && set ? set.cards.filter((c) => c.bookmark?.route?.ship !== only) : [];
-  const all = [...keep, ...cards].sort((a, b) => a.bookmark.route.from_s - b.bookmark.route.from_s);
-  const other = pack.provides.other;
-  other.postcard_sets = [...(other.postcard_sets ?? []).filter((s) => s.id !== SET.id), { ...SET, cards: all }];
-  writeFileSync(PACK_JSON, `${JSON.stringify(pack, null, 2)}\n`);
-  console.log(`wrote ${all.length} postcards to ${PACK_JSON}`);
 } finally {
   server.kill();
 }

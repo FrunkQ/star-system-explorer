@@ -77,7 +77,7 @@ export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcar
       return { ok: false, why: e instanceof Error ? e.message : String(e) };
     }
   }
-  if (p.bookmark.route && p.world.how === "here") {
+  if (p.bookmark.route && !p.bookmark.picked && p.world.how === "here") {
     const shot = await photographRoute({ ctx, scene, route: p.bookmark.route, ...at_size });
     if (typeof shot === "string") return { ok: false, why: shot };
     opts.onProgress?.(1, 1);

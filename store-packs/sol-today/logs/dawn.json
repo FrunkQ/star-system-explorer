@@ -547,6 +547,39 @@
    "periapsis_m": 3936962
   },
   {
+   "at_s": 364063620,
+   "kind": "stop",
+   "mark": "recorded",
+   "src": "jpl-horizons",
+   "writer": "pack",
+   "type": "arrive",
+   "text": "into orbit round Vesta",
+   "place_id": "u:sol/sys:sun/body:vesta",
+   "why": "the day from the Horizons header; the hour from memory"
+  },
+  {
+   "at_s": 400098360,
+   "kind": "stop",
+   "mark": "recorded",
+   "src": "jpl-horizons",
+   "writer": "pack",
+   "type": "depart",
+   "text": "left Vesta for Ceres",
+   "place_id": "u:sol/sys:sun/body:vesta",
+   "why": "the day from the Horizons header; the hour from memory"
+  },
+  {
+   "at_s": 478917540,
+   "kind": "stop",
+   "mark": "recorded",
+   "src": "jpl-horizons",
+   "writer": "pack",
+   "type": "arrive",
+   "text": "into orbit round Ceres",
+   "place_id": "u:sol/sys:sun/body:ceres",
+   "why": "the day from the Horizons header; the hour from memory"
+  },
+  {
    "at_s": 594172805,
    "kind": "stop",
    "mark": "recorded",

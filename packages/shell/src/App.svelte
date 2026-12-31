@@ -101,9 +101,9 @@
   import bodyDoc from "./documents/body.gm.json";
   import compareDoc from "./documents/compare.gm.json";
   import { POSTCARD_SCREENS } from "./postcards/screens.postcards.svelte.ts";
-  import { visit, openOwn, GO_POSTCARD_EVENT, PASTE_CLIP_EVENT, type GoPostcard } from "./postcards/visits.svelte.ts";
+  import { visit, openOwn, GO_POSTCARD_EVENT, PASTE_CLIP_EVENT, ROUTE_FRONT_EVENT, type GoPostcard } from "./postcards/visits.svelte.ts";
   import { loadSets, postcardSets, setsHere } from "./postcards/sets.svelte.ts";
-  import { checkPostcard, isPng, type Postcard, looksLikePostcard, readPostcard, postcardBlocker, isPostcard, fixDate, addCard, envelope, campaignHolds, campaignSketch } from "../../ui-contract/src/index.ts";
+  import { checkPostcard, isPng, type Postcard, looksLikePostcard, readPostcard, postcardBlocker, isPostcard, fixDate, addCard, withPicture, withRouteFront, dropStamp, envelope, campaignHolds, campaignSketch } from "../../ui-contract/src/index.ts";
   import { drawStill } from "./postcards/still.ts";
   import { arrival, cardHere, howToOpen, lacksWords, putThere, type Lacks, yardDesign } from "./postcards/arrive.ts";
   import lifeDoc from "./documents/life.gm.json";
@@ -535,10 +535,13 @@
     const take = () => void drive("take_postcard");
     window.addEventListener(GO_POSTCARD_EVENT, go);
     window.addEventListener(PASTE_CLIP_EVENT, paste);
+    const whole = (e: Event) => void drive("postcard_picture", { front: "route", id: (e as CustomEvent<string>).detail });
+    window.addEventListener(ROUTE_FRONT_EVENT, whole);
     window.addEventListener("sse:take-postcard", take);
     return () => {
       window.removeEventListener(GO_POSTCARD_EVENT, go);
       window.removeEventListener(PASTE_CLIP_EVENT, paste);
+      window.removeEventListener(ROUTE_FRONT_EVENT, whole);
       window.removeEventListener("sse:take-postcard", take);
     };
   });
@@ -567,7 +570,9 @@
     const stack = s.stack().base as readonly PackDoc[];
     const r = checkPostcard({ schema: "sse.postcard/1", id: "go", name: "go", bookmark: cardHere(card.bookmark, base.universe.id, stack, STARTER_IDS), world: { how: "here" } });
     if (!r.ok) return void (clipNote = r.why);
-    const to = r.postcard.bookmark;
+    // A picture picked along a route is where a press goes; the journey plays when it is asked for.
+    const { travel: way, ...still } = r.postcard.bookmark;
+    const to: Card = way && !(still.picked && !g.play) ? { ...still, travel: way } : still;
     if (to.scope !== base.system && !adoptedSystems.some((x) => x.system === to.scope)) {
       const o = howToOpen(to.scope, stack, STARTER_IDS);
       if (!o) return void (clipNote = `“${card.name}” is of a system that is not in this campaign. ${card.world.how === "clip" ? "Open the card and press Keep this system to put it in." : ""}`);
@@ -817,6 +822,26 @@
   // or when its zoom has ended; the zoom's last Go on starts it.
   let riding = $state.raw<{ card: Card; start: boolean; from_s: number } | null>(null);
   let rideAfter: Card | null = null;
+  // Any picture along the ride may be the card's (Alex 31 Dec 2026): the view in front becomes its front and where a
+  // press on it opens. A pack's own card is left alone, and the campaign keeps one of its own.
+  let rideSays = "";
+  function pictureFromRide(): string | void {
+    if (!riding) return "No postcard's route is being ridden";
+    const here = postcardHere();
+    const why = postcardBlocker(here);
+    if (why) return (rideSays = why);
+    const { list, id } = withPicture(ws.bookmarks ?? [], riding.card, here);
+    rideSays = id === riding.card.id ? "Its picture now. A press on the postcard opens here." : "Kept as a postcard of your own with this picture. A press on it opens here.";
+    ws.bookmarks = list;
+    dropStamp(here.scope, id);
+    riding = { ...riding, card: list.find((b) => b.id === id)! };
+  }
+  function wholeRouteFront(id: string | undefined): string | void {
+    const c = (ws.bookmarks ?? []).find((b) => b.id === (id ?? riding?.card.id));
+    if (!c?.route) return "There is no such postcard of a route";
+    ws.bookmarks = withRouteFront(ws.bookmarks ?? [], c.id);
+    dropStamp(c.scope, c.id);
+  }
   function openRide(card: Card, start: boolean) {
     if (!card.route) return;
     riding = { card, start, from_s: sincePresent(ws.time!.view_s) };
@@ -3273,6 +3298,7 @@
     typeAdd: () => (ws.adding?.what === "construct" ? showConstruct(constructPlaceAt(null, freeOrbit(addOrbitsRoundStar))) : showAdd()),
     go,
     openBookmarks: () => document.querySelector<HTMLElement>("[data-bookmarks] > button")?.click(),
+    postcardPicture: (front, id) => (front === "here" ? pictureFromRide() : wholeRouteFront(id)),
     postcardLacks: (answer) => (answer === "stay" ? lackDialog?.close() : answerLack(answer === "put")),
     takePostcard: (then = "wall") => {
       const b = postcardHere();
@@ -3454,7 +3480,7 @@
 <svelte:window {onkeydown} {oncopy} {oncut} {onpaste} ondragover={(e) => e.dataTransfer?.types.includes("Files") && e.preventDefault()} ondrop={dropFile} onpopstate={fromHash} onhashchange={fromHash} onpointerdown={(e) => moreOpen && !(e.target as HTMLElement).closest(".more") && (moreOpen = false)} />
 
 {#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={journeyEndOf(j)} goes={journeyDest} named={() => namedBeside(j.system)} changes={ws.revision} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={journeyClosed} />{/if}
-{#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} nameOf={(id) => shipsFeed.heldName(id)} onclose={() => (riding = null)} />{/if}
+{#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} nameOf={(id) => shipsFeed.heldName(id)} onpick={() => { rideSays = ""; void drive("postcard_picture", { front: "here" }); return rideSays; }} onclose={() => (riding = null)} />{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
 {#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} {intros} onabout={(pack) => void drive("about_pack", { pack })} onopen={fromStart} onfresh={() => void drive("fresh")} />{/if}
 <div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-framed={framed ? "" : undefined} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-revision={ws.revision} data-scene-revision={sceneRevision} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>

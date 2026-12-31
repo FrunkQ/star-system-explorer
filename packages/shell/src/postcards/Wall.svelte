@@ -6,7 +6,7 @@
   import CardFace from "./Card.svelte";
   import { DAY_S, spanWords } from "../../../chart-grammar/src/index.ts";
   import { keepStamp, stampFor, withStamp } from "../../../ui-contract/src/index.ts";
-  import { goPostcard, visits, PASTE_CLIP_EVENT } from "./visits.svelte.ts";
+  import { goPostcard, visits, PASTE_CLIP_EVENT, ROUTE_FRONT_EVENT } from "./visits.svelte.ts";
   import { howToOpen } from "./arrive.ts";
   import { packForSending } from "./pack.ts";
   import { loadSets, postcardSets } from "./sets.svelte.ts";
@@ -133,7 +133,7 @@
           reachable={reachable(opened.card, openedSet)}
           newer={newer(opened.card)}
           {packs}
-          ongo={() => goPostcard(opened.card, openedSet)}
+          ongo={() => goPostcard(opened.card, openedSet, true)}
           {...opened.visiting && opened.card.world.how === "clip" ? { onkeep: () => keep(opened.card) } : {}}
           onstamp={(uri) => {
             if (opened.visiting) return;
@@ -145,7 +145,7 @@
           }}
           shared={!!ws.shared}
           onpack={(leave) => packForSending(ctx, scene, opened.card.bookmark, { packs, kernel, credit: [], asTable: !!ws.shared || leave })}
-          {...opened.visiting ? {} : { onkeepnew: (v: PostcardView) => keepNew(opened.card, v), ongmonly: (on: boolean) => (ws.bookmarks = withGmOnly(ws.bookmarks ?? [], opened.card.id, on)), ontravel: (t: Approach | null) => (ws.bookmarks = withTravel(ws.bookmarks ?? [], opened.card.id, t)) }}
+          {...opened.visiting ? {} : { onkeepnew: (v: PostcardView) => keepNew(opened.card, v), ongmonly: (on: boolean) => (ws.bookmarks = withGmOnly(ws.bookmarks ?? [], opened.card.id, on)), onrouteback: () => window.dispatchEvent(new CustomEvent(ROUTE_FRONT_EVENT, { detail: opened.card.id })), ontravel: (t: Approach | null) => (ws.bookmarks = withTravel(ws.bookmarks ?? [], opened.card.id, t)) }}
           others={opened.visiting ? [] : ownCards.filter((x) => x.id !== opened.card.id && x.bookmark.scope === opened.card.bookmark.scope).map((x) => ({ id: x.id, name: x.name }))}
         />
       {/key}

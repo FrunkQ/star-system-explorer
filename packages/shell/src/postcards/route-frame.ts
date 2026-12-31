@@ -17,6 +17,8 @@ export interface RouteCamera {
   back: V3;
   /** A place on the picture, in pixels, and how far it is from the eye over the distance of the middle. */
   put(p: V3): { x: number; y: number; far: number };
+  /** Where the eye is. */
+  eye: V3;
   /** Pixels for each metre at the middle of the route. */
   per_m: number;
 }
@@ -61,6 +63,7 @@ export function cameraFor(points: readonly V3[], az: number, el: number, into: B
     right,
     up,
     back,
+    eye: [mid[0] + back[0] * eye, mid[1] + back[1] * eye, mid[2] + back[2] * eye],
     per_m: k,
     put: (p) => {
       const f = flat(p);
@@ -72,8 +75,27 @@ export function cameraFor(points: readonly V3[], az: number, el: number, into: B
 const TURNS = 24;
 const HEIGHTS = [28, 38, 50].map((d) => (d * Math.PI) / 180);
 
-/** The best side to see the route from. `stops` are places along it that carry a world and its name. */
-export function frameRoute(path: readonly V3[], stops: readonly V3[], size: { width: number; height: number }): Framing {
+/** A ball in front of the eye: how wide it is seen, and whether it stands before a place. */
+export function ballSeen(eye: V3, middle: V3, radius: number): { /** Its edge, as the sine of its angle from its middle. */ sine: number; hides(p: V3): boolean } {
+  const m: V3 = [middle[0] - eye[0], middle[1] - eye[1], middle[2] - eye[2]];
+  const far2 = dot(m, m);
+  return {
+    sine: Math.min(1, radius / Math.sqrt(far2)),
+    hides(p) {
+      const d: V3 = [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]];
+      const l = Math.sqrt(dot(d, d));
+      const along = dot(d, m) / l;
+      const off2 = far2 - along * along;
+      return along > 0 && off2 < radius * radius && l > along - Math.sqrt(radius * radius - off2);
+    },
+  };
+}
+
+/**
+ * The best side to see the route from. `stops` are places along it that carry a world and its name. `about`: the world
+ * the whole route is round, when it is large in the picture: the way to its star from it, so it is seen from its day side.
+ */
+export function frameRoute(path: readonly V3[], stops: readonly V3[], size: { width: number; height: number }, about?: { radius: number; sun: V3 }): Framing {
   const { width: w, height: h } = size;
   const u = Math.min(w, h);
   const [mx, my] = [u * 0.11, u * 0.1];
@@ -85,9 +107,11 @@ export function frameRoute(path: readonly V3[], stops: readonly V3[], size: { wi
     { x: u * 0.02, y: u * 0.02, w: c, h: c },
     { x: w - c - u * 0.02, y: u * 0.02, w: c, h: c },
   ];
-  const all = [...path, ...stops];
+  const R = about?.radius ?? 0;
+  const ball: V3[] = R ? [[R, 0, 0], [-R, 0, 0], [0, R, 0], [0, -R, 0], [0, 0, R], [0, 0, -R]] : [];
+  const all = [...path, ...stops, ...ball];
   let best: { score: number; framing: Framing } | null = null;
-  for (const el of HEIGHTS)
+  for (const el of about ? [...HEIGHTS, ...HEIGHTS.map((x) => -x)] : HEIGHTS)
     for (let i = 0; i < TURNS; i++) {
       const camera = cameraFor(all, (2 * Math.PI * i) / TURNS, el, into);
       const at = stops.map((p) => camera.put(p));
@@ -102,12 +126,21 @@ export function frameRoute(path: readonly V3[], stops: readonly V3[], size: { wi
       const fill = ((x1 - x0) * (y1 - y0)) / (into.w * into.h);
       // How far apart the stops stand, each from its nearest, up to a world's width.
       const apart = at.length < 2 ? 1 : at.reduce((t, a, k) => t + Math.min(1, Math.min(...at.filter((_, j) => j !== k).map((b) => Math.hypot(a.x - b.x, a.y - b.y))) / (u * 0.2)), 0) / at.length;
+      // Round a world: from its day side, and with as much of the route before it, and as long across, as there is.
+      let lit = 0;
+      if (about) {
+        const ball = ballSeen(camera.eye, [0, 0, 0], R);
+        const front = line.filter((_, j) => !ball.hides(path[j]!));
+        let across = 0;
+        for (const p of front) across = Math.max(across, Math.hypot(p.x - front[0]!.x, p.y - front[0]!.y));
+        lit = Math.min(0.7, dot(camera.back, about.sun)) * 2 + front.length / line.length + Math.min(1, across / (u * 0.4));
+      }
       corners.forEach((box, k) => {
         const inside = (p: { x: number; y: number }, grow: number) => Math.hypot((p.x - box.x - box.w / 2) / (box.w / 2 + grow), (p.y - box.y - box.h / 2) / (box.h / 2 + grow)) < 1;
         const hidden = line.filter((p) => inside(p, 0)).length / Math.max(1, line.length);
         const covered = at.filter((p) => inside(p, u * 0.05)).length;
         // A craft low in the picture stands in front of the map; high in it, it hangs over it.
-        const score = fill * 0.8 + apart - hidden * 1.6 - covered * 0.8 - (k > 1 ? 0.12 : 0);
+        const score = fill * 0.8 + apart - hidden * 1.6 - covered * 0.8 - (k > 1 ? 0.12 : 0) + lit;
         if (!best || score > best.score + 1e-9) best = { score, framing: { camera, craft: box } };
       });
     }
@@ -135,5 +168,20 @@ export function orbitPath(r: V3, v: V3, lap_s: number, points = 180): V3[] | nul
     const t = (2 * Math.PI * i) / points;
     const d = semi / (1 + el * Math.cos(t));
     return [0, 1, 2].map((k) => d * (p[k]! * Math.cos(t) + q[k]! * Math.sin(t))) as V3;
+  });
+}
+
+/** The way round the star from one place to another at a steady turn, its distance changing evenly: the short way. */
+export function roundTo(a: V3, b: V3, n = 48): V3[] {
+  const [ra, rb] = [Math.hypot(...a), Math.hypot(...b)];
+  const ua = a.map((x) => x / ra) as V3;
+  const ub = b.map((x) => x / rb) as V3;
+  const turn = Math.acos(Math.max(-1, Math.min(1, ua[0] * ub[0] + ua[1] * ub[1] + ua[2] * ub[2])));
+  const s = Math.sin(turn);
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const f = i / n;
+    const [p, q] = s < 1e-6 ? [1 - f, f] : [Math.sin((1 - f) * turn) / s, Math.sin(f * turn) / s];
+    const r = ra + (rb - ra) * f;
+    return [0, 1, 2].map((k) => (ua[k]! * p + ub[k]! * q) * r) as V3;
   });
 }
