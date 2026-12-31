@@ -9,6 +9,7 @@ use crate::protocol::Response;
 use crate::survey::{surveyed, From, Kept};
 use serde::{Deserialize, Serialize};
 use sse_nav::descent::{level, Hazard, Lander};
+use sse_nav::figures::{Face, Figures};
 use sse_nav::float::{afloat, ballast, hit, rides, settle, Hull, Liquid, Rest, Wave};
 use sse_surface::site::{site_over, SiteLimits, SiteReport};
 
@@ -29,6 +30,23 @@ pub struct Splash {
     pub hull: Hull,
     #[serde(default)]
     pub lean_deg: f64,
+}
+
+impl Splash {
+    /// How a craft meets a liquid, off its own parts and the way it comes down: on the shield that faced the air, on
+    /// its belly, or on its foot.
+    pub fn of(f: &Figures, v: &Lander, propellant_kg: f64) -> Option<Self> {
+        let face = f.shield.as_ref().map(|s| s.face);
+        let hung = v.chute.as_ref().map_or(0.0, |c| c.hangs_deg);
+        Some(Self {
+            hull: Hull::of_parts(f, propellant_kg)?,
+            lean_deg: match face {
+                _ if v.belly_down => 90.0,
+                Some(Face::Nose) => 180.0 - hung,
+                _ => hung,
+            },
+        })
+    }
 }
 
 pub(crate) struct Ask<'a> {

@@ -158,6 +158,7 @@ fn come(parts: &ShipParts, b: &Craft, w: At, said: Option<EntryState>, held: boo
         &said.map_or(Way::FromOrbit(e), Way::Said),
         There {
             pressure_pa: p,
+            wet: false,
             held,
         },
     );

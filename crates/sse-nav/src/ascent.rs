@@ -1236,7 +1236,16 @@ impl Flight<'_> {
                     say(
                         t,
                         "clear",
-                        format!("clear of the tower at {:.0} m/s, tipping over", a.va),
+                        format!(
+                            "{}clear{} at {:.0} m/s, tipping over",
+                            if self.wet.is_some() { "well " } else { "" },
+                            if self.wet.is_some() {
+                                ""
+                            } else {
+                                " of the tower"
+                            },
+                            a.va
+                        ),
                     );
                 }
                 if a.path <= up - tip {

@@ -366,6 +366,8 @@ export interface ViewSession {
   /** A descent planned to any site (SL1, kernel `plan_descent` on the quick survey): the site judged, a lander flown down; GM only. */
   /** A rocket flown up from a site, from its own numbers (LP1). */
   planAscent(ask: import("./launching.ts").AscentAsk): Promise<{ ok: true; plan: import("./launching.ts").AscentPlan } | { ok: false; code: string; message: string }>;
+  /** How anything floats in the liquid at a place, and how the waves going by carry it (FL1, kernel `float_craft`); as `planAscent`, who may land there may ask. */
+  floatCraft(ask: import("./floating.ts").FloatAsk): Promise<{ ok: true; plan: import("./floating.ts").FloatPlan } | { ok: false; code: string; message: string }>;
   planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown>; deck?: import("./landing.ts").LandingDeck; rough?: import("./landing.ts").RoughAir[]; blast?: import("./landing.ts").LandingBlast; branch?: string }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }>;
   /** A hop from one place on a world to another, or how far the craft could go when no place is given (HP1, kernel `plan_hop`); GM only. */
   planHop?(ask: import("./hop.ts").HopAsk): Promise<{ ok: true; plan: import("./hop.ts").HopPlan } | { ok: false; code: string; message: string }>;
@@ -2093,6 +2095,12 @@ export class Session implements ViewSession {
     if (!this.#mayLand(ask.system, ask.body)) return { ok: false, code: "not_gm", message: "only the game master plans a climb against a world's full record" };
     const r = await this.#call({ op: "plan_ascent", quick: true, ...(ask as unknown as Record<string, Json>) });
     return r.type === "ascent_planned" ? { ok: true, plan: (r as unknown as { ascent: import("./launching.ts").AscentPlan }).ascent } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async floatCraft(ask: import("./floating.ts").FloatAsk): Promise<{ ok: true; plan: import("./floating.ts").FloatPlan } | { ok: false; code: string; message: string }> {
+    if (!this.#mayLand(ask.system, ask.body)) return { ok: false, code: "not_gm", message: "only the game master floats a craft against a world's full record" };
+    const r = await this.#call({ op: "float_craft", quick: true, ...(ask as unknown as Record<string, Json>) });
+    return r.type === "craft_floated" ? { ok: true, plan: (r as unknown as { float: import("./floating.ts").FloatPlan }).float } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown>; deck?: import("./landing.ts").LandingDeck; rough?: import("./landing.ts").RoughAir[]; blast?: import("./landing.ts").LandingBlast; branch?: string }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }> {

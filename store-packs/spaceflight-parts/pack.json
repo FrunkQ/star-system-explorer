@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "sse.spaceflight-parts",
- "version": "0.1.11",
+ "version": "0.1.12",
  "kind": [
   "universe"
  ],
@@ -27,6 +27,35 @@
      "Sizes come from the launch catalogue and the agencies. Shapes are estimated."
     ]
    },
+   "pages": [
+    {
+     "schema": "sse.page/1",
+     "id": "at-sea",
+     "title": "Down and up at sea",
+     "blocks": [
+      {
+       "block": "words",
+       "words": "Anything here can come down on a sea or a lake, and a rocket can leave from one. The program works out from the craft's own shape and weight how hard the liquid hits it, whether it floats and which way up it lies. It works on any world and in any liquid, and the waves carry whatever is afloat."
+      },
+      {
+       "block": "steps",
+       "title": "Three to try",
+       "steps": [
+        "Sea Dragon, from the open sea: land anywhere on deep water, open Launch a rocket, find Sea Dragon and choose Afloat in place of a pad. Most of it stands under water, its engine about 90 m down. It lights there and is out in four seconds.",
+        "The Apollo command module, down on the Pacific: pick it on the Land screen and choose a place at sea. It hangs at a slant under three parachutes so that an edge cuts in, and then it bobs.",
+        "Starship V3, on any deep sea: with no legs it cannot stand on the ground, but it can set down gently on the water. It then falls over and lies there."
+       ]
+      },
+      {
+       "block": "open",
+       "words": "Open the Land screen",
+       "opens": {
+        "screen": "surface"
+       }
+      }
+     ]
+    }
+   ],
    "credits": [
     "Shapes, colours and markings of the best-known craft checked against NASA photographs, public domain, https://images.nasa.gov/ ; each part says which. NASA does not endorse this pack.",
     "Rocket stages, engines and craft sizes from GCAT: General Catalog of Artificial Space Objects, Jonathan C. McDowell, https://planet4589.org/space/gcat/ , CC BY 4.0. Rearranged; values unchanged.",
@@ -386,7 +415,7 @@
      "id": "apollo-cm",
      "name": "Apollo command module",
      "class": "ship",
-     "about": "The command module alone, as it was catalogued on the way to and from the Moon. The command module had no main engine (the service module's carried it), only small thrusters to steer its re-entry.",
+     "about": "The command module alone, as it was catalogued on the way to and from the Moon. It comes down on the sea under three parachutes. The command module had no main engine (the service module's carried it), only small thrusters to steer its re-entry.",
      "made": {
       "build": {
        "format": "sse.build/1",
@@ -404,6 +433,25 @@
      "year": 1966,
      "fit_out": {
       "crew": 3
+     },
+     "lander": {
+      "name": "Apollo command module",
+      "mass_kg": 4930,
+      "area_m2": 12.0,
+      "cd": 1.3,
+      "nose_radius_m": 4.7,
+      "lift_to_drag": 0.3,
+      "steered": true,
+      "chute": {
+       "area_m2": 1520.0,
+       "cd": 0.57,
+       "max_mach": 0.6,
+       "max_q_pa": 6000.0,
+       "hangs_deg": 27.5
+      },
+      "heat_limit_w_cm2": 700.0,
+      "g_limit": 20.0,
+      "touchdown_m_s": 10.0
      }
     },
     {

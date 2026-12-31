@@ -111,6 +111,7 @@ export * from "./groundworks.ts";
 export * from "./hollows.ts";
 export { areaShares, areasFromHoldings, insideRings, itemArea, letterArea, nearestWithin, parsecs, ringArea, traceRings, type AreasAsk } from "./areas.ts";
 export * from "./landing.ts";
+export * from "./floating.ts";
 export * from "./launching.ts";
 export * from "./hop.ts";
 export * from "./hop-picture.ts";

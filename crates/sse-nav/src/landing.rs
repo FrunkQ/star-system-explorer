@@ -62,6 +62,18 @@ pub struct Verdict {
 }
 
 impl Verdict {
+    /// It came down as it should and what it came down on is the end of it.
+    pub fn undone(&mut self, on: &str, why: String) {
+        if self.can == Can::Yes {
+            self.can = Can::No;
+            self.words = format!("It cannot come down on {on}: {why}.");
+            self.fails.push(Fails {
+                asks: Asks::MeetsTheGround,
+                why,
+            });
+        }
+    }
+
     /// What fails once it is down, whatever the flight was like.
     pub fn on_the_ground(&self) -> impl Iterator<Item = &Fails> {
         self.fails
@@ -217,6 +229,9 @@ pub struct There {
     pub pressure_pa: f64,
     /// Something there takes hold of it (a tower's arms): it needs nothing of its own to stand on.
     pub held: bool,
+    /// It comes down on a liquid that its own hull may keep it up in: how hard that meets it, and whether it floats, are
+    /// float.rs's to say, in place of the legs it stands on and the speed they bear.
+    pub wet: bool,
 }
 
 /// Fly it down with each load in turn, and say whether it can land.
@@ -231,7 +246,11 @@ pub fn comes_down(
     there: There,
 ) -> (Verdict, Lander, EntryState, Descent) {
     let (f, ship) = (&craft.figures, &craft.ship);
-    let There { pressure_pa, held } = there;
+    let There {
+        pressure_pa,
+        held,
+        wet,
+    } = there;
     let air = Air {
         felt: (w.air)(w.ground_m).0 > d.run.top_density,
         pressure_pa,
@@ -244,9 +263,10 @@ pub fn comes_down(
         };
         let bad = hazards(&v, &out.outcome)
             .iter()
-            .filter(|h| h.level == "danger")
+            .filter(|h| h.level == "danger" && !(wet && h.kind == "touchdown"))
             .count();
-        let ends = usize::from(out.outcome.result != "landed");
+        let down = |r: &str| r == "landed" || wet && matches!(r, "hard-landing" | "crash");
+        let ends = usize::from(!down(&out.outcome.result));
         (ends + bad, v, e, out)
     };
     let g = w.gravity_m_s2;
@@ -277,7 +297,7 @@ pub fn comes_down(
     let (bad, kg, v, e, out) = best.expect("the lightest load is always flown");
     // What it stands on and which way it faces are plain to see; the rest hangs on figures it may not give.
     let mut plain = vec![];
-    if f.stands == Stands::Nothing && !held {
+    if f.stands == Stands::Nothing && !held && !wet {
         plain.push(Fails {
             asks: Asks::MeetsTheGround,
             why: match (f.astern.n > 0, bad) {
@@ -289,7 +309,7 @@ pub fn comes_down(
             },
         });
     }
-    if f.stands == Stands::BellyFeet && f.down.n == 0 && f.astern.n > 0 {
+    if f.stands == Stands::BellyFeet && f.down.n == 0 && f.astern.n > 0 && !wet {
         plain.push(Fails {
             asks: Asks::FacesTheRightWay,
             why: "its engines push along it and it stands on its belly: they cannot hold it up as it sets down".into(),
@@ -302,7 +322,7 @@ pub fn comes_down(
         vec![]
     };
     let burnt = fails.iter().any(|x| x.asks == Asks::LivesThroughTheAir);
-    let untold = untold(f, on.thrust_n > 0.0, air.felt, burnt);
+    let untold = untold(f, on.thrust_n > 0.0, air.felt, burnt, wet);
     // A no needs every part that matters to be known; a yes only what it was flown on.
     let can = match (sure, plain.is_empty(), bad) {
         (true, true, 0) => Can::Yes,
@@ -370,14 +390,14 @@ pub fn comes_down(
 }
 
 /// What could bring it down that its parts do not say, or that no way down here flies yet.
-fn untold(f: &Figures, pushes: bool, felt: bool, burnt: bool) -> Vec<String> {
+fn untold(f: &Figures, pushes: bool, felt: bool, burnt: bool, wet: bool) -> Vec<String> {
     let mut out = vec![];
     if f.shape_only {
         let may: Vec<&str> = [
             (felt && f.shield.is_none(), "a heat shield"),
             (felt, "parachutes"),
             (!pushes, "landing engines"),
-            (f.stands == Stands::Nothing, "legs"),
+            (f.stands == Stands::Nothing && !wet, "legs"),
         ]
         .into_iter()
         .filter_map(|(open, what)| open.then_some(what))

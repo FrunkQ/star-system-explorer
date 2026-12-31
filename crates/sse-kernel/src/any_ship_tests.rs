@@ -36,9 +36,8 @@ fn a_design_that_states_its_landing_figures_flies_on_them() {
     assert!(r["descent"]["can_land"].is_null());
 }
 
-#[test]
-fn a_ship_with_no_legs_lands_only_in_arms() {
-    let mut k = crate::Kernel::new();
+/// The spaceflight parts as the page loads them.
+fn spaceflight() -> J {
     let mut p = pack("store-packs/spaceflight-parts/pack.json");
     let o = p["provides"]["other"].as_object_mut().unwrap();
     let held: serde_json::Map<String, J> = o["builds"]["parts"]
@@ -52,7 +51,14 @@ fn a_ship_with_no_legs_lands_only_in_arms() {
         })
         .collect();
     o.insert("contents".into(), held.into());
-    let r = send(&mut k, json!({"op":"load_stack","packs":[p]}));
+    p
+}
+
+#[test]
+fn a_ship_with_no_legs_lands_only_in_arms() {
+    let mut k = crate::Kernel::new();
+    let p = spaceflight();
+    let r = send(&mut k, json!({"op":"load_stack","packs":[p.clone()]}));
     assert_eq!(r["type"], "stack_loaded", "{r}");
     let ship = json!({"design":"starship-v3"});
     let mut build = p["provides"]["other"]["designs"]
@@ -86,4 +92,46 @@ fn a_ship_with_no_legs_lands_only_in_arms() {
         held["descent"]["can_land"]
     );
     assert!(!craft(&held));
+}
+
+/// Over open sea a craft comes down on its own hull, worked out from its parts: nobody has to say what it is.
+#[test]
+fn craft_come_down_on_the_sea_on_their_own_hulls() {
+    let mut k = crate::Kernel::new();
+    let r = send(&mut k, json!({"op":"load_stack","packs":[spaceflight()]}));
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    let mut on = |lander: J, deck: Option<J>| {
+        let mut q = json!({"op":"plan_descent","fixture":"Earth","quick":true,"lander":lander,"lat_deg":10.0,"lon_deg":-150.0});
+        if let Some(d) = deck {
+            q["deck"] = d;
+        }
+        let r = send(&mut k, q);
+        assert_eq!(r["type"], "descent_planned", "{r}");
+        r["descent"].clone()
+    };
+    // Apollo's own cone, on its shield, under its three parachutes.
+    let cm = on(json!({"design":"apollo-cm"}), None);
+    assert_eq!(
+        cm["verdict"], "splashed-down",
+        "{} {}",
+        cm["hazards"], cm["splash"]
+    );
+    let v = cm["descent"]["outcome"]["touchdown_m_s"].as_f64().unwrap();
+    assert!((9.0..10.0).contains(&v), "{v} m/s");
+    let deep = cm["splash"]["rest"]["under_m"].as_f64().unwrap();
+    assert!((0.3..1.8).contains(&deep), "{}", cm["splash"]["rest"]);
+    // Starship sets down on its engines, then falls over and lies on the water, as the first ones did.
+    let ship = on(json!({"design":"starship-v3"}), None);
+    assert_eq!(
+        ship["verdict"], "splashed-down",
+        "{} {}",
+        ship["hazards"], ship["splash"]
+    );
+    let rests = ship["splash"]["afloat"]["rests"].as_array().unwrap();
+    assert!(rests.iter().all(|r| r["way"] != "upright"), "{rests:?}");
+    // A barge under it is a deck, and it needs legs again.
+    let barge = json!({"name":"barge","rated_kg":5.0e5,"radius_m":26.0,"height_m":6.0});
+    let aboard = on(json!({"design":"starship-v3"}), Some(barge));
+    assert!(aboard["splash"].is_null());
+    assert_eq!(aboard["can_land"]["can"], "no");
 }

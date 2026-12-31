@@ -60,6 +60,41 @@ pub struct Hull {
     pub square: bool,
 }
 
+impl Hull {
+    /// A craft's hull off its own parts (figures.rs), with so much propellant left aboard. None: they shut nothing in.
+    // plumbing: the round that covers what a slice shuts in (geometry), and a middle shared between full and empty by weight.
+    pub fn of_parts(f: &crate::figures::Figures, propellant_kg: f64) -> Option<Self> {
+        let first = f.outline.iter().position(|s| s.closed_m2 > 0.0)?;
+        let last = f.outline.iter().rposition(|s| s.closed_m2 > 0.0)?;
+        let left = propellant_kg.clamp(0.0, f.propellant_kg);
+        let full = if f.propellant_kg > 0.0 {
+            let (all, now) = (f.dry_kg + f.propellant_kg, f.dry_kg + left);
+            (left / f.propellant_kg) * all / now
+        } else {
+            0.0
+        };
+        let mid = |i: usize| f.middle_dry_m[i] + full * (f.middle_full_m[i] - f.middle_dry_m[i]);
+        let stations: Vec<Station> = f.outline[first..=last]
+            .iter()
+            .map(|s| Station {
+                at_m: s.x_m,
+                width_m: 2.0 * m::sqrt(s.closed_m2 / m::PI),
+                depth_m: None,
+                up_m: 0.0,
+            })
+            .collect();
+        let h = Self {
+            name: f.name.clone(),
+            mass_kg: f.dry_kg + left,
+            mass_at_m: mid(0),
+            mass_up_m: mid(2),
+            stations,
+            ..Self::default()
+        };
+        h.check().is_ok().then_some(h)
+    }
+}
+
 /// What it floats in.
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct Liquid {

@@ -176,6 +176,11 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         0.0
     };
     let held = a.deck.is_some_and(|k| k.catches);
+    // Nothing built there to stand on, and open liquid: a craft comes down on that, on its own hull.
+    let liquid = match a.deck {
+        None => crate::afloat::liquid_here(&sv, &rep),
+        Some(_) => None,
+    };
     let judged = a.lander.parts.as_ref().map(|(c, rules)| {
         comes_down(
             c,
@@ -184,10 +189,14 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
             d,
             &w,
             &way,
-            There { pressure_pa, held },
+            There {
+                pressure_pa,
+                held,
+                wet: liquid.is_some() && c.figures.closed_m3 > 0.0,
+            },
         )
     });
-    let (can, lander, entry, out) = match (&a.lander.given, judged) {
+    let (mut can, lander, entry, out) = match (&a.lander.given, judged) {
         (Some(l), judged) => {
             let (e, out) = match way {
                 Way::Said(e) => {
@@ -242,9 +251,15 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         out.outcome.result.as_str(),
         "landed" | "hard-landing" | "crash"
     );
+    // The hull that meets it: as it was given, or off the craft's own parts.
+    let hull = a.splash.cloned().or_else(|| {
+        let (c, _) = a.lander.parts.as_ref()?;
+        let left = down_kg - c.figures.dry_kg;
+        crate::afloat::Splash::of(&c.figures, &lander, left)
+    });
     let mut splash = None;
     if let Some(l) = &rep.under_liquid {
-        match (a.deck, a.splash, crate::afloat::liquid_here(&sv, &rep)) {
+        match (a.deck, &hull, &liquid) {
             // The deck keeps it out of the liquid.
             (Some(k), _, _) => hz.push(site_h(
                 "liquid",
@@ -256,11 +271,14 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
                 ),
             )),
             (None, Some(s), Some(q)) if reached => {
-                let s =
-                    crate::afloat::come_down(s, &lander, down_kg, &q, out.outcome.touchdown_m_s)
-                        .map_err(bad)?;
+                let s = crate::afloat::come_down(s, &lander, down_kg, q, out.outcome.touchdown_m_s)
+                    .map_err(bad)?;
                 // Nothing here stands on the ground under it.
                 hz = s.hazards.clone();
+                if let (Some(c), Some(h)) = (can.as_mut(), hz.iter().find(|h| h.level == "danger"))
+                {
+                    c.undone(l, h.why.clone());
+                }
                 splash = Some(s);
             }
             _ => hz.push(site_h(

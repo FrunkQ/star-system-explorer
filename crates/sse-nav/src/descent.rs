@@ -34,6 +34,13 @@ pub struct Parachute {
     /// (Knacke 1992, Parachute Recovery Systems Design Manual, ch. 5).
     #[serde(default = "fill_s")]
     pub fill_s: f64,
+    /// How far from straight up the craft hangs under it, so that an edge and not a flat face meets a liquid, degrees.
+    #[serde(default, skip_serializing_if = "level_hung")]
+    pub hangs_deg: f64,
+}
+
+fn level_hung(v: &f64) -> bool {
+    *v == 0.0
 }
 
 fn fill_s() -> f64 {

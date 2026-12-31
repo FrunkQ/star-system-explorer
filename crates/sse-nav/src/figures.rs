@@ -397,6 +397,30 @@ impl Placed {
     }
 }
 
+/// The middle of a turned shape, as a share of its length from its aft end: a cone's is low in it.
+// plumbing: slices of cones, their volumes and moments (geometry)
+fn heart(s: &crate::part::Shape) -> f64 {
+    let Some(p) = s
+        .profile
+        .as_ref()
+        .filter(|_| !matches!(s.hint.as_str(), "panel" | "dish" | "box" | "truss"))
+    else {
+        return 0.5;
+    };
+    let (mut whole, mut moment) = (0.0, 0.0);
+    for w in p.windows(2) {
+        let (h, a, b) = (w[1][0] - w[0][0], w[0][1], w[1][1]);
+        let v = h * (a * a + a * b + b * b) / 3.0;
+        whole += v;
+        moment += w[0][0] * v + h * h * (a * a + 2.0 * a * b + 3.0 * b * b) / 12.0;
+    }
+    if whole > 0.0 {
+        moment / whole
+    } else {
+        0.5
+    }
+}
+
 /// Whether a point is inside an outline of corners.
 fn within(c: &[[f64; 2]], y: f64, z: f64) -> bool {
     let n = c.len();
@@ -753,7 +777,11 @@ pub fn figures(
     // Its middle of mass, from its parts' own weights where they stand.
     let at_m: BTreeMap<String, V3> = placed
         .iter()
-        .map(|q| (q.key.clone(), [q.c[0] - g.lo[0], q.c[1], q.c[2]]))
+        .map(|q| {
+            let off = (heart(&q.part.shape) - 0.5) * q.part.shape.length_m;
+            let c: V3 = core::array::from_fn(|i| q.c[i] + off * q.a[0][i]);
+            (q.key.clone(), [c[0] - g.lo[0], c[1], c[2]])
+        })
         .collect();
     let bodies = crate::breakup::bodies(r, palette, stores, t, &at_m, None);
     let middle = |full: f64| -> V3 {

@@ -1,3 +1,4 @@
+import type { FloatRest, FloatSettling, Hull } from "./floating.ts";
 import type { LandingTime, Place } from "./place.ts";
 import type { Json } from "./json.ts";
 import { constant } from "./sheet.ts";
@@ -106,8 +107,10 @@ export interface DescentPlan {
   can_land?: { can: "yes" | "no" | "unknown"; words: string; fails?: { asks: string; why: string }[]; propellant_kg: number };
   /** The deck it was asked to come down on, as asked. */
   deck?: LandingDeck;
-  /** landed, landed-on-a-bad-site, hard-landing, crash, burned-up, out-of-fuel, still-descending. */
+  /** landed, landed-on-a-bad-site, hard-landing, crash, burned-up, out-of-fuel, still-descending; on open liquid splashed-down, sinks or broken-by-the-splash. */
   verdict: string;
+  /** It came down on open liquid, on its own hull: how hard that hit, how it lies, and how it came to lie so. */
+  splash?: { liquid: { name: string; density_kg_m3: number; depth_m?: number }; hull: Hull; hit: { peak_g: number; speed_m_s: number }; afloat: { result: string; rests: FloatRest[]; why: string[] }; rest: FloatRest | null; settling: FloatSettling[] };
   descent: {
     outcome: { result: string; touchdown_m_s: number; duration_s: number; peak_g: number; peak_heat_w_cm2: number; propellant_used_kg: number; downrange_km: number; method: string; needs_engines: boolean; why: string[]; chute_terminal_m_s?: number };
     events: DescentEvent[];
@@ -188,6 +191,9 @@ export function landerOverhead<D extends { id: string; made: object }>(flown: re
 export const DESCENT_VERDICT_WORDS: Record<string, string> = {
   landed: "Lands safely",
   "landed-on-a-bad-site": "Gets down, onto bad ground",
+  "splashed-down": "Comes down on the liquid here and floats",
+  sinks: "Comes down on the liquid here and sinks",
+  "broken-by-the-splash": "Hits the liquid here too hard",
   "hard-landing": "Lands hard",
   crash: "Crashes",
   "burned-up": "Burns up on the way in",
@@ -441,6 +447,7 @@ export interface LandingGround {
   surfaceTilesAt: import("./session.ts").ViewSession["surfaceTilesAt"];
   planDescent: import("./session.ts").ViewSession["planDescent"];
   planAscent?: import("./session.ts").ViewSession["planAscent"];
+  floatCraft?: import("./session.ts").ViewSession["floatCraft"];
   planHop?: import("./session.ts").ViewSession["planHop"];
   surveyCaves?: import("./session.ts").ViewSession["surveyCaves"];
   groundCharacter?: import("./session.ts").ViewSession["groundCharacter"];
