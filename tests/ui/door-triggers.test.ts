@@ -36,6 +36,8 @@ const NOT_COMMANDS: readonly [string, number][] = [
   ["onclose journeyClosed", 1],
   // The ride (travelogues TL3) closes its own overlay; the ride itself only moves the screen's date.
   ["onclose () => (riding = null)", 1],
+  // A ride says when its date is running, so the sky waits (TL9): nothing anyone does.
+  ["onmoving (is) => (ws.rides = is)", 1],
   ["onend endWalk", 1],
   ["onopen fromStart", 1],
   ["onpointerenter () => (peek = true)", 1],
