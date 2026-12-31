@@ -4,6 +4,47 @@ Status: **accepted by Alex 18 Dec 2026 18:19** ("1-5 yes. 6 hold for now"), thre
 
 Alex's ask (18 Dec 2026, five messages): the cosmic web still reads as scattered stars and the Grand Zoom's blends are not working; "can we use that exact same process [the one collapse engine] in the visualization... one smooth drill down through any portion of our galaxy as it collapses and works ahead"; "can we unify our render engine? Co-opting systems between levels like Nebula and Galactic Glow being the same thing mechanically"; "we can just work on one set of efficiencies"; "at the moment we're loading another engine effectively whilst playing with the existing one. That was never going to work"; pre-caching where the user is heading is "a tuning thought later on"; "no drastic hurry... Working the collapse engine and the renderer together coherently".
 
+## 0. The rule for this track (Alex, 31 Dec 2026)
+
+> "One time axis. One space axis. All driving one render engine" (12:31 UTC)
+>
+> "time axis = big bang to heat death. space axis = 500megaprsecs down to 5mm" (12:32)
+>
+> "Bing able to use the mouse wheel to zoom from gaactic thread to pebble is teh dream" (12:29)
+>
+> "We should never have more than 1 copy of a susyem. One set of perfromnace stuff" (12:27)
+
+Every package is checked against these before it merges:
+
+1. **One time.** A level reads the campaign clock (`workspace.time`: `now_s`, `view_s`) and keeps no date of its own.
+2. **One place.** A level is given the one camera (an anchor address and an offset from it, in metres) and keeps none of its own.
+3. **One engine.** One renderer, one frame loop, one quality control. A package deletes what it replaces.
+4. **No frame waits for the kernel.** The picture goes on at the screen's own rate whatever is being worked out. The rough version shows until the detail arrives, one shared line says what is still being worked out, and something not read yet never looks like empty space. A level that waits today is mended as it moves over. Views ask through one small door (what is wanted, how much it matters, cancel: `session.want` in `ui-contract/src/session.ts`), so a queue of kernels can be put behind it without changing a view.
+5. **The test at the end:** one unbroken turn of the wheel from the web to a pebble and back out, for the GM and the players.
+
+500 Mpc to 5 mm is 27.5 powers of ten. A 64-bit number holds about 16, so a place is never one number: it is an address and an offset from it (section 2).
+
+**Where the ends stand** (read in the code at f5e6a7a0, not run):
+
+| End | Today | Short by |
+|---|---|---|
+| Space, far | The Web level draws 500 Mpc across (`WHOLE_WEB_MPC`); the kernel reads up to 2,000 Mpc. The Grand Zoom starts at 100 Mpc | Nothing on the level; 5 times on the Grand Zoom |
+| Space, near | The ground's finest shape is 2 cm on Ultra and High, 10 cm on Basic (`CLIPMAP_TIERS`). The wheel stops at eye height, 1.7 m, a picture about 2 m across | 4 times in shape (20 on Basic); about 400 times in picture width |
+| Time, start | The clock's origin is the Big Bang | Nothing |
+| Time, end | The clock counts whole seconds in 64 bits and ends near 292 billion years (`sse_core::time`). Later eras exist only as powers of ten of years (`sse-cosmos/epochs.rs`), with nothing drawn from them | Last stars are near 1e14 years; black holes go near 1e100 |
+
+**Levels that keep their own date or camera today** (each folds in as it moves over):
+
+| Level | Own date | Own camera |
+|---|---|---|
+| Web, Filament | A step along a list of ages (`FoamMap.svelte` `step`) | `Web3D.svelte` yaw, pitch, dist, pan |
+| Galaxies nearby | `Nearby.svelte` `playT` | `Nearby.svelte` `free`, `reach` |
+| Galaxy | `GalaxyChart.svelte` `at`, `playing` | `Galaxy3D.svelte` yaw, pitch, dist, pan |
+| Local stars | Not checked yet | `LocalMap.svelte` zoom, pan, and the camera in `LocalSky.svelte` |
+| System | None: the campaign clock | `System3D.svelte` yaw, dist, pan |
+| Ground | None: the campaign clock | `Surface.svelte` eye and `hover` |
+| Grand Zoom | None, on purpose: its time is camera travel | `journey.ts`, one camera for each level |
+
 ## 1. The short answer
 
 Yes. The picture can follow the same parent-to-child chain the kernel already has, and doing so removes more than it adds.
@@ -513,7 +554,7 @@ Nothing is pinned on the picture except the scale bar (17.5). The card opens on 
 
 Alex: "it could go to the left, which would then zoom out further so you can see all the galactic filaments around you... they are so big and so far away, we probably don't need to work much out."
 
-The level line is Web, Filament, Galaxies nearby, Galaxy, Local stars, System, World, Ground. Web is the root of the scene tree drawn at its coarsest detail: the same web light the Filament level refines, read once at low detail. It needs no new kernel read and no new row kind, only a `look` row for the level and a default framing. It is the cheapest level, as he says. Not checked: how far the kernel's web box reaches, which sets how wide this view can honestly go; the UF2 builder reads it from the web code and puts the number on the card. Checked by UF2 (21 Dec 2026): the slice is read at any extent on the same 48-cell grid, so width sets cell size; at 1000 Mpc (about 21 Mpc a cell) the strands blur to fog, at 500 Mpc they still read, so Web is the whole web round home 500 Mpc across and Filament keeps 200, 100 and 50 (`handover/packages/UF2.md`).
+The level line is Web, Filament, Galaxies nearby, Galaxy, Local stars, System, World, Ground. Web is the root of the scene tree drawn at its coarsest detail: the same web light the Filament level refines, read once at low detail. It needs no new kernel read and no new row kind, only a `look` row for the level and a default framing. It is the cheapest level, as he says. Not checked: how far the kernel's web box reaches, which sets how wide this view can honestly go; the UF2 builder reads it from the web code and puts the number on the card.
 
 The app opens on Local stars (Alex: "when used 90% of time will be on Local Stars and below. Local stars is likely the best default opener"). This is the level UR5 un-holds, so the opener depends on UR5; until then the app opens on System as today.
 
@@ -745,7 +786,7 @@ W = Web and Filament, N = Galaxies nearby, G = Galaxy, L = Local stars, S = Syst
 |---|---|---|---|---|---|---|---|---|
 | Names | yes | yes | yes | yes | yes | yes | yes | "names", System 3D only draws it |
 | Grid and scale rings (grid, range rings, distances) | yes | yes | yes | yes | yes | yes | yes | overlay layers on diagrams |
-| Paths of motion (orbit lines; our satellites' orbits and streams at N; star drift at L; the Sun's orbit at G) | | yes | yes | yes | yes | yes | | "orbits" (N added by UF2, 21 Dec 2026) |
+| Paths of motion (orbit lines; star drift at L; the Sun's orbit at G) | | | yes | yes | yes | yes | | "orbits" |
 | Your places (points of interest, postcards taken, your systems) | yes | yes | yes | yes | yes | yes | yes | scattered |
 | Unsurveyed | | | yes | yes | yes | yes | yes | overlay layer |
 | Tracks (craft: flown solid, plan dashed) | | | | yes | yes | yes | yes | flight, System only |
@@ -809,7 +850,7 @@ The old diagrammatic views of SSE3 are not brought back as views. What they show
 ### 20.3 Who would build it
 
 - UR6 (systems and worlds on the tree) already builds the world summary and its drawing; the detail ceiling is one more input to its refine test.
-- UF3 (World into the frame) adds the Lens entry. UF3 (21 Dec 2026) left it to UR6: the entry would offer a plain sphere that no code draws yet, and a control never promises what the picture does not do (`handover/packages/UF3.md`).
+- UF3 (World into the frame) adds the Lens entry.
 - The 2D canvas quality keeps working as merged until UR6, then reads the same summary instead of its own plain picture.
 
 ### 20.4 Question
@@ -1126,3 +1167,272 @@ Design only; the build comes after the spring clean, with the Shipyard's states 
 - Nothing is lit by light that has already bounced. So moonlight falls on the ground and is seen, and that is where it ends: the ground-bounce term (LT2) takes starlight and lamp light only, never moonlight or planetshine; a moon is not lit by its planet's planetshine reflected back again beyond the one bounce it already is (planetshine on a moon's night side is one bounce and stays; that lit night side does not then light anything).
 - Sky light is scattering in the air, not a bounce off a surface, and is unchanged.
 - This also bounds the cost: the light list for a surface is its self-shining sources plus the reflectors those light directly, the brightest few in full and the rest as one soft term (23.2). UR6 states the cap per quality tier and, per the coordinator's note, proves its frame rate on the PC as a first step without gating CI on it.
+
+---
+
+## 26. The flat "2D" picture is the 3D scene seen from above, at every level; Chart stays its own SVG drawing (Alex, 22 Dec 17:44 to 17:48)
+
+Alex, 22 Dec 2026: 17:44 (cmsg_01GfHXPYo5jriztTyorb19BH6js8eQVQDFXkyHZvtAK9VF) "2d view i thought was being eliminated - or if kept is just a fioxed perspective 3d view - that seems simple"; 17:45 (cmsg_01GfHXPYo5jriztTyorb19BHKaVGn4eKbUXQSXLh9fNALu) "If we do have 2d - lets keep it but is really just shows 3D from a top down perspective - same at starmap level.. perhaps all the way up and down?"; 17:46 "To align" and "at every level".
+
+### 26.1 The rule
+
+There is no 2D engine and no 2D scene. Wherever the program shows something flat, it is **the one scene tree on the one stage, drawn through a camera locked looking straight down** (no perspective, north or the level's reference direction up). This holds at every level from Web to Ground, so the flat view and the turning view of the same place always line up: the same nodes, the same positions, the same picks, the same labels, and unlocking the camera tilts the very picture you were looking at.
+
+This is what 18.10 already said for Chart ("Seen from: Above" is the flat chart, and Tilted, Edge-on and Free are the same chart turned) and what 20 said for the Diagram lens and the "2D canvas" quality (worlds drawn as their plain summary). Alex's ruling makes it a rule for all of them and for every level:
+
+- ~~Chart, Seen from Above = the Chart style through the locked camera.~~ Withdrawn, see 26.5: Chart is its own SVG drawing.
+- **"2D canvas" quality and the Diagram lens** = the detail ceiling "plain" (20) through whichever camera is in use; on a slow device the governor may also lock Seen from to Above. It is not a separate drawing path.
+- **"Above" means the same thing per level**: down the pole of the level's own reference plane (the galaxy's disc at Galaxy and Local stars, the system's invariable plane at System, the world's north at World as a flat map projection of the globe, plumb down at Ground). Each level's `look` row names its plane, so the lock needs nothing per screen.
+
+### 26.2 What this removes or changes
+
+- **Built today and contradicting it:** the "2D canvas" quality of PR 1247 draws by a separate canvas path, and the old 2D drawing engine is already marked for removal in the spring clean. (An earlier draft of this line also listed the SVG system chart and the SVG Galaxies nearby as things to go. That was wrong and is withdrawn: see 26.5.)
+- **Already designed and consistent:** 18.2's page flip (each Chart page is the level's scene from above, flipped at the refine threshold), the contour map at Ground (the ground from plumb above), the dated weather plan at Depths.
+- **Two designed pages are diagrams, not views from above, and stay as named exceptions:** the sounding at Depths (21.3, pressure down the page) and the ship's plan at a station (24.4). They are instruments about a place, opened from Chart at that level, and do not claim to be a map. If Alex wants no exceptions, the sounding moves to an info-panel instrument and Chart at Depths is only the weather plan from above.
+
+### 26.3 Who carries it
+
+UR4 (Web, Filament, Galaxies nearby), UR5 (Local stars), UR6 (System and World: the "2D canvas" path replaced; Diagram lens), UR7 (Ground and Depths), with the frame's "Seen from" chip (UF2 to UF4) as the one lock. UR9's sweep deletes whatever flat drawing code is left. No new package.
+
+### 26.4 Notes for the UR4 and UR5 briefs, from UR3's PC pictures (coordinator, 22 Dec; not Alex's words, not seen by this thread)
+
+- Every galaxy is drawn with spiral arms, ellipticals and irregulars included. UR4 must draw by the quick type of 18.3 (elliptical, spiral, lenticular, irregular) and keep arms for spirals only.
+- Close in, the home disc is a dim blur. It needs UR5's stars, plus a kernel read of **light and dust by cell** that is in no package yet. Proposed here as part of engine step E3 (star cells and count-tree nodes): each cell's `scene_node` summary carries its unresolved starlight by band and its dust column, so the blur has structure and lanes before stars resolve. The coordinator should place it with UR5's kernel half.
+- Star-forming regions read as brighter arms, not knots. They should be their own child nodes (line-glow emitters, section 15) at a finer detail than the arm, so they resolve as knots on approach; UR2b's line glow supplies the look, UR4 the nodes.
+
+### 26.5 Correction: the Chart viewer stays, in SVG, at every level (Alex, 22 Dec 17:48)
+
+Alex, 22 Dec 2026 17:48 (cmsg_01GfHXPYo5jriztTyorb19BHFjuNqxnaMhogtqk8PKhWsb): "NB: Chart viewer (the svg) STILL exists." and (cmsg_01GfHXPYo5jriztTyorb19BH93VBkavJajtqAQhNDw7p6X) "at every level too".
+
+So 26.1 is about the flat **picture** (the "2D canvas" quality, the Diagram lens, any flat rendering of the 3D scene), not about Chart. I had read it as retiring the SVG charts; that was my error. The corrected position:
+
+1. **Chart is its own drawing, in SVG, at every one of the eight levels.** It is the Style chip's third entry everywhere (18.9). Levels that have no SVG chart page today get one when they move into the frame (UF2 to UF4); which levels lack one was not checked for this note.
+2. **It is not a sixth render mechanism and not a second scene.** The one-stage plan (sections 2 and 3) is about one scene tree, one camera pose and one want list. Chart fits that by being a second **drawer of the same tree**: the SVG page takes its nodes, positions, names, picks and the user's places from the same `scene_node` reads and the same pose as True and Wireframe, and draws them with chart-grammar. What it must not have is its own data reads or its own idea of where things are. That is the only note the one-stage plan needs: "Lines" on the stage remains for HUD and Wireframe; Chart pages are SVG over the stage.
+3. **While a Chart page is up, the stage rests.** A Chart page covers the picture, so the GPU stage draws nothing behind it. This is why Chart is the right default on slow devices (22) and why the flip is fast.
+4. **Section 18's page flip needs no change in what the user sees**, and gets simpler to build: one SVG page per level, zoom on the page, flip to the next page at the same threshold True refines at, one page drawn at a time, the next asked for through the want list. Two wording changes follow: 18.1's "three drawings on one stage" becomes "three drawings of one tree under one camera pose, two on the stage and Chart in SVG over it"; and 18.4 and 22's build order "Chart first at each level" now means the level's SVG page reads the tree, not that Chart is drawn by the stage.
+5. **"Seen from" in Chart (18.10).** Above is the flat page. Tilted, Edge-on and Free stay, drawn by the same SVG page projecting the tree's positions through the camera pose (a system chart tilted is still symbols and orbit lines). Where a level's page cannot sensibly tilt (the contour map, the world map), the chip offers Above only.
+6. **The sounding at Depths and the ship's plan stay instruments opened from Chart** (26.2), as recommended and as the coordinator confirmed.
+7. **Who carries it, corrected.** Flat picture from above and the detail ceiling: UR6 (with UR4, UR5, UR7 naming each level's plane). Chart pages reading the tree: the UF package of each level, on UR3's node store. Nothing deletes the SVG charts.
+
+---
+
+## 27. Four views: "2D" swaps worlds for plain coloured balls, and True shows the ball first (Alex, 22 Dec 17:50)
+
+Alex, 22 Dec 2026 17:50 (cmsg_01GfHXPYo5jriztTyorb19BH5A4Cy88mEnSS1RCU9aZ53X): "4 "views". 2d should be clicked and swap the planets from true images to simple coloured spheresbased on trerrestrial/gas/ice... much like the simple view in SSE3. the True could have a simmilar capability and in fact show the coloured balls FIRST before adding teh proper tesxture - so rather than grey spheres we see the orhganre terrestrial, red gas giant, etc"
+
+### 27.1 The four views
+
+The Style chip has four entries, in this order at every level: **True, Wireframe, Chart, 2D**. This replaces "exactly three" in 18.9.
+
+| View | What it is | Drawn by |
+|---|---|---|
+| True | the scene as a camera would see it | the stage |
+| Wireframe | the scene in line | the stage |
+| Chart | the level's chart page | SVG over the stage (26.5) |
+| 2D | the same 3D scene, every world a plain coloured ball, seen from straight above (26.1) | the stage, detail ceiling "plain", camera locked Above |
+
+**2D is the Diagram lens of section 20, moved to the Style chip.** It is the same mechanism (the detail ceiling "plain": a world is drawn as its summary sphere and never refined), so the separate "Diagram" entry on the Lens chip is dropped and section 20's question 25 answer still holds in substance. The "2D canvas" quality setting becomes simply "open in 2D on this device", and the governor may drop a struggling True view to plain balls for a moment as before. One mechanism, three callers, one name the user sees: 2D.
+
+In 2D the Lens chip is hidden (lens rules: True only), orbits, names and the HUD layer draw as in any style, and "Seen from" reads Above. At levels with no worlds (Web to Local stars) 2D is the same rule applied to what is there: each node as its plain summary mark from above (a galaxy as a plain disc of its colour, a star as a plain dot of its colour).
+
+### 27.2 Where the ball's colour comes from
+
+Two cases, kept apart so neither misleads.
+
+1. **In 2D the colour is a key, by kind**, as Alex asked and as SSE3's simple view did: rocky, gas giant, ice giant, ice world, and so on, each one colour, with a legend on the words line. It comes from the symbology the Chart already uses (`ui-contract/src/symbology.ts`, the mark's colour channel bound from class and tags), so Chart and 2D agree and a theme or pack can change it. This is presentation; class stays a label and feeds no physics.
+2. **In True the first ball is the world's own colour where we have it**, because True claims to show what is there. In order: (a) the mean colour of the world's own picture if one has ever been drawn (today `surfaces.get(id).mean`, which the far "spot" rule already uses; it should be kept by the kept-results store so it is there on the next visit without a read); (b) when the tree exists, the node's summary colour from `scene_node` (UR6, E4); (c) otherwise the kind colour of case 1, drawn slightly muted so it reads as "not yet looked at". Never the theme's grey.
+
+So a red gas giant is red in True because its picture's mean is red, and a never-visited one is the gas giant key colour until its picture arrives, then swaps.
+
+### 27.3 The ball first, ahead of UR6: small, and can be built now
+
+Read at main `e5017b9a`. In System True an unread world is drawn "plain and faint": `packages/views/system-3d/src/System3D.svelte`, `trueItem`, passes `colour: ... : faint` (the theme's faint ink) to `trueFace` until its surface is read. The change:
+
+- `System3D.svelte` `trueItem`: replace `faint` with the 27.2 case 2 order (kept mean, else the mark's colour, else faint only if there is no mark).
+- The mark function: System True already receives marks for its bodies (`Body3D.mark`); the Body screen and side Globe call `fromSystemScene(scene, () => null)` (`views/body/src/Body.svelte`, `TrueGlobe.svelte`, `BodyRing.svelte`) and would need the real mark function to get a kind colour.
+- The background world-picture store (thread "Draw world pictures in the background"): its "grey blob on the main map" placeholder takes the same colour; keeping `mean` per world in the kept-results store is the only new stored thing.
+- Checks: any picture test that expects the faint placeholder colour moves once, on purpose. No kernel change, no core golden.
+
+Not checked: whether the World (globe) and Ground levels show a grey stand-in of their own, and how many picture tests pin the placeholder. A builder should confirm both before sizing it. It does not conflict with UR6, which replaces the same line with the node's summary colour.
+
+The 2D view itself (fourth chip entry, plain ceiling, locked camera) is UR6 with the Style chip change in the frame (UF); it should not be built ahead on the old path.
+
+### 27.4 Questions for Alex
+
+38. **2D is the fourth entry on the Style chip and replaces the "Diagram" lens (same thing, one name)?** Recommended: yes.
+39. **Colours: 2D uses one key colour per kind with a legend; True's first ball uses the world's own remembered colour where we have one and the kind colour only until then?** Recommended: yes.
+40. **Build "coloured ball first" now as a small job on today's System True, ahead of UR6?** Recommended: yes, when a builder slot is free.
+
+### 27.5 Every view and its variants at every level; 2D is a material swap (Alex, 22 Dec 17:51)
+
+Alex, 22 Dec 2026 17:51 (cmsg_01GfHXPYo5jriztTyorb19BHUaSqaFEKi3dnSsRitcE3ro): "like you can click on wireframe multiple tikes to change view - they all work at every level? Shouydl be easy - as all we are doing is providing "simple textures" instead of complex ones"
+
+**Rule.** Each of the four views, and each variant of a view (Wireframe's four looks stepped by pressing Wireframe again: Lines, Vector, Flat, Flat lit), works at all eight levels. No level greys one out.
+
+**2D is a material swap on the same scene: confirmed, with one precise meaning.** Same tree, same meshes, same camera and picks as True. The only difference is what each node is painted with: its plain colour (27.2) instead of its picture. In the engine's words that is the detail ceiling "plain" of section 20: the node's summary is drawn and its children are never asked for, so no texture read happens at all, which is why it is cheap and why True can show the same ball first and swap. Things that are not a surface follow the same swap: air, clouds and glows are left off; rings draw as a plain band; stars as plain discs of their colour. The camera opens and stays Above (26.1).
+
+**What works where today.** Read at main `e5017b9a` from each level's declared controls (`ui-contract/src/map-controls.ts`, and `controls.ts` in `views/cluster-map`, `galaxy-chart`, `system-chart`, `body`, `surface`) and from which view files use the shared Wireframe looks. This is what the code declares and wires up; I did not run the app or look at pictures, so "declared" is not "looks right".
+
+| Level | True | Wireframe, four looks | Chart, and what draws it | Old "3D" entry still listed | 2D |
+|---|---|---|---|---|---|
+| Web | yes | yes | yes; a 2D canvas slice with an SVG overlay, turned views on the GPU | no (folded) | no |
+| Filament | yes | yes | same as Web | no | no |
+| Galaxies nearby | yes | yes | yes; SVG | no | no |
+| Galaxy | yes | yes | yes; SVG | **yes** | no |
+| Local stars | yes | yes | yes; SVG | **yes** | no |
+| System | yes | yes | yes; SVG | **yes** | no |
+| World | yes | yes (not for a star's disc) | yes; the globe drawn in chart colours on the GPU, not SVG | no | no |
+| Ground | yes | yes | yes; the ground drawn as a shaded diagram on the GPU, not SVG (contour map comes with UR7) | no | no |
+
+Readings of the table:
+
+- **Wireframe's looks are in place at every level.** No level's controls switch the looks off (`wireLooks` is never set), and every level's view reads the chosen look. Exceptions are single objects, not levels: a star's disc on the World screen and the black hole view have no Wireframe.
+- **True and Chart are declared at every level.** The slow-device "2D canvas" quality (PR 1247) is a device setting, not a view, and is not in this table.
+- **2D exists at no level today.** SSE4 has no simple coloured-ball view; the nearest things are the far "spot of its mean colour" rule in System True and the Chart's marks.
+- **"3D" is still a fourth style entry at Galaxy, Local stars and System**, against 18.10 (folded into Chart at the other five). With 2D arriving, those three would show five entries unless the fold is finished there first. That is frame work (UF), small, and should go before or with the 2D entry.
+- **Correction to 26.5 point 1.** "Chart is SVG at every level" is true today at Galaxies nearby, Galaxy, Local stars and System. Web and Filament draw the chart slice on a 2D canvas; World and Ground draw Chart on the GPU as the globe or ground in chart colours. Nothing here needs to change for Alex's ruling (the Chart viewer still exists at every level, which it does); 26.5's rule stands as "Chart is its own drawing at every level, reading the same tree", whatever draws it.
+
+**Is it easy?** The swap itself is: one plain material per node kind, used wherever the picture would be. What makes it more than a texture switch is only that the eight levels are still separate views until UR4 to UR7, so today it would be eight small changes, and on the one stage it is one. Recommended order: coloured ball first in System True now (27.3), 2D as a real view with UR6, not eight times on the old paths.
+
+### 27.6 A view a level cannot draw is greyed out, never hidden (Alex, 22 Dec 17:52)
+
+Alex, 22 Dec 2026 17:52 (cmsg_01GfHXPYo5jriztTyorb19BH3z4K1PApndezNQP8vKzoFg): "and if a view is not available grey it out at a level."
+
+**Rule.** The Style chip lists the same four entries in the same order at every level. One that a level, an object or this device cannot draw stays in its place, greyed, and says why when pointed at or pressed. This replaces "none greyed" in 18.9 and softens 27.5's "no level greys one out" to the aim it is: greyed is the honest state until the level draws it. The same holds for Wireframe's looks and for "Seen from".
+
+**What the chips do today** (read at main `e5017b9a`: `ui-contract/src/view-controls.ts` `viewOptions`, `chart-grammar/src/ViewChips.svelte`, `Segmented.svelte`). Mostly this already:
+
+- An option a view cannot do is kept in the list, disabled, with its reason as the title (`unavailable` on the option; `Segmented` sets `disabled` and `data-unavailable`). So a missing view is already greyed inside the tray.
+- **Gap 1: the whole chip disappears when only one option is usable.** `ViewChips` filters out any chip with fewer than two available options, so on a view with one style there is no Style chip at all and the greyed entries are never seen. Change: always show the Style chip.
+- **Gap 2: the old "3D" entry is removed, not greyed, where Chart turns** (`chartTurns`), which is right, since it is no longer a view; it should be removed at Galaxy, Local stars and System too (27.5).
+- **Gap 3: 2D has no entry yet.** Until UR6 it should be listed greyed at every level with the reason "2D comes with the one render engine", so the four are visible from the day the chip changes.
+- A disabled button gives its reason only as a hover title, which a phone never shows. The reason should also show on a press (the words line is the place).
+
+### 27.7 Questions 38 to 40 settled, and the builder's small job
+
+**Settled 22 Dec 2026 17:53 by the coordinator from Alex's words of that day** (four views; 2D by kind; coloured ball first), not by a separate answer from him: 38 yes, 2D is the fourth Style entry and replaces the Diagram lens under one name; 39 yes, a key colour per kind with a legend in 2D, the world's own remembered colour for True's first ball and the kind colour until then; 40 yes, built when a builder is free. 2D itself waits for UR6.
+
+One small job for a builder on today's code, ahead of UR6: (a) coloured ball first (27.3); (b) grey out, never hide: the three gaps of 27.6; (c) finish folding "3D" into Chart at Galaxy, Local stars and System (27.5).
+
+---
+
+## 28. Galaxies as people expect them, and clouds that pass the camera (Alex, 22 Dec 18:29)
+
+Alex, 22 Dec 2026 18:29 (cmsg_01GfHXPYo5jriztTyorb19BHEggNWWu1D27jJx2Kwf7YkY, in thread "Build the render engine's node store", with two Hubble pictures as the target: NGC 4414 and M51 as named by the coordinator): "was hoping for more like these: if right wavelenegths enabled (they shoudl be by default) as this is what peopel EXPACXT to see... and rather thna just zoom - do we see teh volumetric clouds of gas pasisng teh camera? It kinda looks like a low res zoom. Doable or not?"
+
+Doable. The pictures show four things ours lacks: fine brown dust threads across the whole disc, blue-white clusters in clumps, pink hydrogen knots strung along the arms, and a warm bulge. The node store's builder is taking those as a follow-on to UR3 (the coordinator's note). This section is the design for the two parts that reach into UR4 and UR5: the default colours, and clouds as volumes that split.
+
+### 28.1 Telescope colours are the default where a telescope is how anyone has seen it
+
+- **A Lens preset "Telescope".** Visible light plus the hydrogen line laid in as its own layer (the pink of M51's knots), at a long exposure. It is one of the Lens chip's blends (14.11), built from the one line-glow rule (section 15) and the bands the galaxy light already has; nothing is invented, the line is real light that a narrow filter brings up.
+- **Default at Galaxy and Galaxies nearby**, in True. "Eye" is one press away on the same chip and shows what an eye there would see (dimmer, greyer, almost no pink). The words line says which: "Telescope colours: hydrogen glow added, long exposure" or "As the eye sees".
+- **Per level, not per device.** The lens is otherwise kept per device (22.2); the default lens is a field on the level's `look` row, so Galaxy and Galaxies nearby open on Telescope and System, World and Ground open on Eye. A choice the user makes at a level is kept for that level.
+- Web and Filament keep their own default (the web's light with the Hydrogen glow lens offered). Chart stays the default style (22); this is what True shows when chosen.
+
+### 28.2 Why it reads as a low-res zoom today, and the rule that ends it
+
+A galaxy drawn as one picture gets magnified as the camera nears, so its pixels grow. Nothing moves against anything else, because there is nothing in front of anything else.
+
+**Rule: no summary is ever drawn larger than it was made for.** When a node's summary would cover more pixels than its own detail supports, it must either hand over to children (they dissolve in with flux conserved, section 3) or, if the camera is inside it, become fog (28.4). This is the refine threshold already in the design, stated as a ban on magnification, and it is the acceptance test for the fly-in.
+
+### 28.3 Clouds are tree nodes with a volume, and they split
+
+Gas and dust in a galaxy are drawn as **cloud nodes**: each has a place in 3D, a 3-axis extent, a gas mass, a dust column, and what lights it (starlight scattered, hot stars exciting hydrogen). Its summary is one soft Light volume that both glows and dims what is behind it.
+
+1. **Splitting.** At the refine threshold a cloud is replaced by a handful of smaller clouds inside its volume (about four to eight), each a keyed draw from the parent's budget: their masses, dust and glow sum to the parent's, their places follow the parent's shape, and the same key always gives the same children. This is the one collapse logic (statistical is glow, specific is points) applied to gas. Roughly: arm segment, cloud complex (hundreds of light years), cloud (tens), clump (a few), and below that UR2b's nebulae and the stars themselves.
+2. **Why they pass the camera.** The children have real places at different depths, so on a fly-in the near ones slide outward and past while the far ones hold, exactly as stars do. Dust threads (the brown lanes) are the same nodes with dust and little glow, seen against the starlight behind; pink knots are the ones with hot stars inside; blue clusters are their stars, already nodes.
+3. **Statistical until looked at.** A cloud is nobody's in particular until the camera makes it split. What it split into is kept (kept-results store) for as long as the session holds it, so flying back out and in gives the same clouds. Nothing is stored for a cloud never approached.
+4. **Cost is bounded by the screen, not the galaxy.** Only clouds past the pixel threshold split, so the count in view stays near a fixed budget at any distance (the one quality knob, section 3). A slow device gets a higher threshold: bigger, softer clouds, same places.
+
+### 28.4 Going through a cloud
+
+When the camera is inside a node's extent, its summary is no longer a thing in front of the camera: it is drawn as fog (even dimming and glow along every line of sight, from the same mass and dust) while its children are drawn as things. So entering a cloud dims and tints the view smoothly and its clumps drift by; nothing pops, and nothing is a flat picture seen from inside.
+
+This needs Light to do absorption as well as glow. That is the same need as the giant's cloud decks (L11, section 21.3) and UR2b's nebulae, so it is **one volume primitive**, written once: galactic dust, nebulae and giant decks differ by inputs. Whoever lands first builds it; the others reuse it.
+
+### 28.5 What the kernel must give
+
+The "light and dust by cell" read that is in no package yet (26.4). It becomes part of `scene_node` for a galaxy cell (engine step E3): unresolved starlight by band, gas mass, dust column, and the rate of star formation, which sets how many of a cell's clouds hold hot stars (pink) and how many young clusters (blue). The split in 28.3 is then a draw from that budget, not from a picture. For galaxies other than home, the quick type (18.3) gives the same four numbers per ring and arm, coarsely; they need to look right from outside, and split only as far as a visit takes the camera.
+
+### 28.6 Packages
+
+| Part | Package |
+|---|---|
+| Telescope preset; default lens on the level's `look` row; words line | UR4, with the Lens chip entry in the frame |
+| Dust threads, blue clusters, pink knots on the galaxy picture from outside | UR3 follow-on (the node store's builder, already taken) |
+| Cloud nodes, splitting, fog when inside; the volume primitive if not already built | UR4 for the Galaxy level down to cloud complexes; UR5 from complexes to clumps among the resolved stars |
+| Light and dust by cell in `scene_node` | UR5's kernel half (E3) |
+| Acceptance | the galaxy-to-Local-stars seam film: no picture magnified at any frame; at least a dozen clouds seen to pass the camera with parallax; flux steady through each split; same clouds on a second pass |
+
+This document change enters the repo with the first code of UR4, as usual.
+
+### 28.7 Question for Alex
+
+41. **Telescope colours as the default at Galaxy and Galaxies nearby only, with the eye's view one press away and the words line saying which, and Eye staying the default from System down?** Recommended: yes.
+
+**Alex's word for 28.3, 22 Dec 2026 18:29** (cmsg_01GfHXPYo5jriztTyorb19BHFEWSQkthYP1fTqwVwotNBD, same thread): "or effectively teselate". That is the splitting of 28.3: a cloud subdivides into finer clouds as the camera nears, as ground patches already do, by the same refine threshold. No change to the design; "tessellate" is the builder's short name for it.
+
+**28.8 Render tricks that add detail on approach (Alex, 22 Dec 2026 18:29, cmsg_01GfHXPYo5jriztTyorb19BHAiNbBGf2Yh6ecidHWEC9dV, same thread):** "or use all teh 3d rebnder tricks to "add detail" as you get closer". Yes, and they sit between the splits of 28.3, so the builder need not split as deep:
+
+- **Detail inside a cloud by shader.** Each cloud volume is roughened by keyed noise in its own frame (wisps, filaments, a ragged edge), with finer octaves fading in as it grows on screen, so a cloud gains texture continuously and a split is never the first sign of detail. The noise is fixed to the cloud, so it moves with it and shows parallax within the cloud itself.
+- **Light that makes it solid.** Dimming of the stars behind, a bright rim toward the nearest hot stars, and self-shadowing along the light's direction, each a few steps in the shader.
+- **Small things last.** Soft particles where a volume meets the camera, and a faint drift of the finest octave on the picture clock if wanted.
+
+These are presentation under the standing rule ("cheat using shaders", preserve the important physics, accept soft edges): the cloud's mass, dust, glow and place stay the node's and are conserved; the shader only decides where inside the cloud they sit. A slow device drops octaves first. Split depth and octave count are both set by the one quality knob.
+
+**Question 41 settled, 22 Dec 2026 18:30, by the coordinator (not Alex's own answer; open to his correction):** yes. Telescope is the default lens at Galaxy and Galaxies nearby only; Eye stays the default from System down. It is a default on the level's `look` row and easy to change later.
+
+### 28.9 One cloud level-of-detail for the whole render train (Alex, 22 Dec 18:31)
+
+Alex, 22 Dec 2026 18:31 (cmsg_01GfHXPYo5jriztTyorb19BHKKFHgcqKJv3mGGeACBUxj5, same thread): "a cloud LoD... that is fine at distance, but needs to be evolved as it approaches the camera - again this probably needs to be considered alon the whole rebnder train before we finish... but this is a good initial test. So mechnisms created here will be reused at other levcels - reuse will keep us in memeory limits". He has set the node store's builder going on the galaxy clouds as the first test, building to this section.
+
+**The galaxy clouds are the first use of one mechanism, not a galaxy feature.** What the builder writes here is the engine's single "soft volume with level of detail", and every level that has something diffuse uses it with different inputs:
+
+| Level | What is a soft volume there | Splits into |
+|---|---|---|
+| Web, Filament | filament gas, the web's glow | knots, then haloes |
+| Galaxies nearby | a galaxy's outer light, tidal streams, shells | the galaxy's own parts |
+| Galaxy | arm gas, dust lanes, star-forming complexes | clouds, clumps |
+| Local stars | nebulae, shed shells, dust between stars | filaments, globules |
+| System | comas and tails, belt and ring haze, zodiacal dust, drive plumes | jets, clumps, ring particles |
+| World | air seen from outside, cloud decks, storm systems, plumes | cells, towers |
+| Ground and Depths | fog, dust storms, rain veils, the giant's decks (L11) | banks, gusts |
+
+**What is shared, so it is written and held in memory once:**
+
+1. **One node shape.** Place, 3-axis extent, mass, absorber column, glow by band, what lights it. Already the scene node's summary (section 3); a cloud adds nothing.
+2. **One split rule.** Children drawn by key from the parent's budget at the refine threshold, conserved, kept only while in use (28.3). The level's `look` row supplies the numbers (how many children, how clumpy, how elongated), never a new routine.
+3. **One volume drawer** in Light: glow plus absorption, fog when the camera is inside (28.4), with the shader detail of 28.8.
+4. **One small set of noise textures** shared by every cloud at every level (a few tiling volumes, sampled in each cloud's own frame with its own key and stretch). No cloud owns a texture. This is the main memory rule: memory is a fixed few textures plus a bounded list of live nodes, whatever the level and however deep the zoom.
+5. **One budget.** The count of live volumes on screen and the octaves each gets are set by the one quality knob (section 3); a node leaving the screen or shrinking below the threshold gives its children back.
+
+**Along the whole train.** Because every level's clouds are the same nodes, a fly-in from Web to Ground never changes mechanism at a join: a filament's glow splits into haloes, a halo's galaxy into arms, an arm into clouds, a cloud into a nebula, and so on down to fog at the ground. UR9's end-to-end pass (18.8) checks this as one thing: the count of live volumes and the memory in use should stay flat across the whole zoom.
+
+**Order.** First test at Galaxy (the node store's builder, now). Then, as each level moves onto the stage, it takes the mechanism as is: UR2b nebulae and comas, UR4 web and nearby, UR5 Local stars, UR6 system haze and air from outside, UR7 ground weather and the giant's decks. A level that finds it needs something new adds an input to the shared drawer, not a second drawer; if that cannot be done, it comes back to this design first.
+
+**Asked of the first builder,** so reuse is real: keep the volume drawer, the split rule and the noise set free of anything galaxy-specific (no arm, disc or kiloparsec inside them; those are inputs from the `look` row), and report the memory held per live volume and in total.
+
+### 28.10 The lens is defaulted and remembered per level (Alex, 22 Dec 19:55)
+
+Alex, 22 Dec 2026 19:55 (cmsg_01GfHXPYo5jriztTyorb19BHAdiWrTzp5xtAGc5sHxGhQk, same thread): "and those would appear with teh right lens selected (by default) - each levek may have a different lens defualt - will be good if they are remembered by level". This confirms 28.1's "per level" in his own words and makes it a rule for all eight levels:
+
+- **Each level names its default lens** on its `look` row (Telescope at Galaxy and Galaxies nearby; the web's own light at Web and Filament; Eye from Local stars down, until a level says otherwise).
+- **The lens the user picks at a level is remembered for that level**, on the device, and comes back when they return to it. Changing the lens at Galaxy does not change it at System. This replaces 22.2's "lens kept per device" with "kept per device, per level". The Style, by contrast, stays one choice across levels (22.2), so moving between levels never flips Chart to True.
+- **A way back.** The Lens chip marks the level's default in its list, so one press returns to it.
+- **Made things carry their own.** A postcard, a shown view or a film names its lens and is not changed by, and does not change, what is remembered (22.2).
+- **Through the Grand Zoom** the lens changes at a join are part of the flux-conserving dissolve (section 3): the incoming level fades in under its own remembered lens, so there is no flash when Telescope gives way to Eye.
+
+Builder: the frame's Lens chip (UF), with the default read from the `look` row as UR4 adds it.
+
+### 28.11 Question 41 confirmed by Alex; HUD on by default (Alex, 22 Dec 22:42)
+
+Alex, 22 Dec 2026 22:42 (cmsg_01GfHXPYo5jriztTyorb19BH5b1XTMMHA7f9nM34bHxqNN), replying to the coordinator's post that System and below default to the eye's view with the galaxy levels on the telescope composite: "I agree. Maybe with HUD on by default so things are labelled".
+
+- **Question 41 is now Alex's own yes** (it was the coordinator's decision at 18:30): Telescope is the default lens at Galaxy and Galaxies nearby, Eye from System down.
+- **The HUD opens on.** A fresh device opens every level with the HUD chip on its "Names" quick choice (section 19: names of what is in view, and the user's own places), so things are labelled from the first picture. His "maybe" is taken as yes, since it is a default the user changes in one press. My reading is that this holds at every level and in every style, not only from System down; the labels are the same one HUD layer everywhere (19.2), and an unlabelled level beside labelled ones would be the inconsistency he asked to avoid.
+- **Remembered like the lens.** What the user sets on the HUD chip is kept per device and per level (28.10), with the level's default marked. Made things (postcards, shown views, films) carry their own HUD choice, so a postcard taken with the HUD off stays clean.
+- Lines beyond names (grid, scale rings, paths of motion) stay off until asked for, so the picture is not crowded by default.
+
+Builder: the galaxy builder takes the HUD default (the coordinator's note); the default sits on the level's `look` row beside the default lens.
+
+**Question 41 again, 27 Dec 2026 02:33.** Alex wrote "yes" in this design's thread (cmsg_01GfHXPYo5jriztTyorb19BHF2e9wtU1boV68eCrKMy6xF). The last question open in that thread was question 41, so it is read as a second yes to it (he had already agreed on 22 Dec, 28.11). Nothing changes.

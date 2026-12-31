@@ -70,7 +70,6 @@
     names={tick("names")}
     lines={tick("scale")}
     paths={tick("orbits")}
-    framed
     {first}
     {homeAt}
     {given}

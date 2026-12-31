@@ -25,7 +25,7 @@
 //! line is made fast. Air is met at rest, so the wind she feels is her speed.
 
 use crate::descent::RideSettings;
-use crate::kepler::{add, dot, norm, scale, sub, V3};
+use crate::kepler::{add, cross, dot, norm, scale, sub, V3};
 use crate::sums::run;
 use serde::{Deserialize, Serialize};
 use sse_core::draw::mix64;
@@ -46,6 +46,8 @@ pub struct HangSettings {
     pub stretch_at_break: f64,
     /// Damping of the whole line's slowest stretch, a share of what would stop it dead.
     pub stretch_damping: f64,
+    /// Share of its swinging what hangs on the end loses where it is made fast, of what would stop it swinging at all.
+    pub end_swing_damping: f64,
     /// Speed of the gusts along each direction, over the speed rising air has.
     pub stir: f64,
     /// Weights the line is followed as.
@@ -326,6 +328,8 @@ pub struct Moment {
     /// How hard she is jolted, over her steady flight, standard gravities.
     pub jolt_g: V3,
     pub pull_n: f64,
+    /// Which way what hangs on the line's end is turned: from its middle to where it is made fast.
+    pub end_way: V3,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize)]
@@ -384,9 +388,17 @@ impl Tones {
     /// At `t`, and `turns_up`: how far up or down the place is, in seconds of the wind's passing.
     // plumbing: adds up the waves at a moment; their shares are laid out above.
     fn at(&self, t: f64, up_s: f64) -> V3 {
+        self.over(t, up_s, 0.0)
+    }
+    /// The same, averaged over a stretch that takes `long_s` to pass: a length of line feels the mean of what lies
+    /// along it, so swirls shorter than it cancel.
+    // plumbing: the mean of a sine over a stretch is the sine at its middle times sin(z)/z.
+    fn over(&self, t: f64, up_s: f64, long_s: f64) -> V3 {
         let mut out = [0.0; 3];
         for (f, a, ph, k) in &self.waves {
             let x = 2.0 * m::PI * f * (t + 2.0 * k * up_s);
+            let z = m::PI * f * long_s;
+            let a = if z > 1e-6 { a * m::sin(z) / z } else { *a };
             for j in 0..3 {
                 out[j] += a * m::sin(x + ph[j]);
             }
@@ -395,11 +407,16 @@ impl Tones {
     }
 }
 
+// plumbing: a way of length one.
+fn unit(a: V3) -> V3 {
+    scale(a, 1.0 / norm(a).max(1e-9))
+}
+
 /// How often the gusts on the line are read again, s.
 const GUST_STEP_S: f64 = 0.1;
 /// Moments and shapes are told this far apart, s.
 const TOLD_S: f64 = 0.05;
-const SHAPES_S: f64 = 0.5;
+const SHAPES_S: f64 = 0.25;
 
 /// Fly on for `for_s` in rough air from the steady state.
 // plumbing: steps weights and springs by Newton's law; the air's push on the line, how the air swings a craft and what gusts and wake do to it are blocks, read once and scaled by the square of the wind they go with.
@@ -519,6 +536,11 @@ pub fn shaken(
         pull_most_n: 0.0,
         pull_least_n: f64::INFINITY,
     };
+    // What hangs on the end, as an even ball made fast at its rim: how quickly the line's pull turns it.
+    // plumbing: a uniform ball's moment of inertia is two fifths of its mass times its radius squared.
+    let turns = 1.0 / (0.4 * l.end_mass_kg * l.end_radius_m).max(1e-9);
+    let mut way = unit(sub(x[n - 1], x[n]));
+    let mut spin: V3 = [0.0; 3];
     let mut force = vec![[0.0; 3]; n + 1];
     let still: V3 = [-speed, 0.0, 0.0];
     // Its pull once it hangs even, as this string of weights has it.
@@ -529,7 +551,7 @@ pub fn shaken(
             for (k, w) in on_line.iter_mut().enumerate() {
                 // The air she met a while ago is what the line behind her meets now.
                 *w = scale(
-                    gusts.at(t + x[k][0] / speed, x[k][2] / speed),
+                    gusts.over(t + x[k][0] / speed, x[k][2] / speed, ds / speed),
                     rough.gust_m_s,
                 );
             }
@@ -543,12 +565,16 @@ pub fn shaken(
         for (k, f) in force.iter_mut().enumerate() {
             *f = [0.0, 0.0, -mass(k) * g];
         }
+        let mut hauls: V3 = [0.0; 3];
         for k in 0..n {
             let d = sub(x[k + 1], x[k]);
             let long = norm(d).max(1e-9);
             let e = scale(d, 1.0 / long);
             // A line pulls and cannot push.
             let pulls = (stiff * (long - ds)).max(0.0);
+            if k + 1 == n {
+                hauls = scale(e, -pulls);
+            }
             force[k] = add(force[k], scale(e, pulls));
             force[k + 1] = sub(force[k + 1], scale(e, pulls));
             // The air on this length, half met at each of its ends.
@@ -596,6 +622,14 @@ pub fn shaken(
         for k in 1..=n {
             x[k] = add(x[k], scale(v[k], dt));
         }
+        // The line's pull turns what hangs on it to hang straight; where it is made fast rubs, harder the harder it is
+        // pulled. While the line is slack nothing turns it or stops it.
+        let rubs = 2.0 * s.end_swing_damping * m::sqrt(norm(hauls) * turns);
+        spin = scale(
+            add(spin, scale(cross(way, hauls), turns * dt)),
+            m::exp(-rubs * dt),
+        );
+        way = unit(add(way, scale(cross(spin, way), dt)));
         // The line's pull beyond its steady one, made fast ahead of her middle.
         if i < settle / 2 {
             even = pull;
@@ -610,10 +644,10 @@ pub fn shaken(
             arm[2] * tug[1] - arm[1] * tug[2],
         ];
         // Gusts across her, in the plane she leans in and out of it.
-        let cross = [gust[2], gust[1]];
+        let broad = [gust[2], gust[1]];
         let shakes = [wake[0], wake[1]];
         for j in 0..2 {
-            let to = rock_1 * cross[j] + rock_w * shakes[j];
+            let to = rock_1 * broad[j] + rock_w * shakes[j];
             let a = rate * rate * (to - rock[j]) - 2.0 * r.damping * rate * turn[j]
                 + twist[j] / inertia;
             turn[j] += a * dt;
@@ -647,6 +681,7 @@ pub fn shaken(
             rock_deg: [rock[0].to_degrees(), rock[1].to_degrees()],
             jolt_g: jolt,
             pull_n,
+            end_way: way.map(|q| m::round(q * 1e4) / 1e4),
         });
     }
     let count = out.moments.len().max(1) as f64;
