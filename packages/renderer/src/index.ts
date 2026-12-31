@@ -233,6 +233,7 @@ export { makeRock } from "./base-rock.ts";
 export { aloftWords, belowTheRoof, makeFloating } from "./base-float.ts";
 export { smallPicture, type SmallScene } from "./small-picture.ts";
 export { hullIs, standardLivery, type PaintedPlate, type Stance } from "./livery.ts";
+export { fitsUnder, gone, hangs_m, leavingAt, letDown, LET_DOWN_S, LEAVES_S, slingRoom, slungStand, type SlingRoom } from "./lander-cargo.ts";
 export { bellyShip, type BellyShip, type Livery, type PosedShip } from "./belly-lander.ts";
 export { namesSeen, topsOf, type GroundLens, type NamedTop, type NameSeen } from "./built-names.ts";
 export { builtModel, builtPoint, builtWay, clearedTo, clearing, covers, deckOf, faceShare, flashAt, footprint, lampPoint, lifted, onTheGround, standBuilt, standThings, type BuiltDeck, type BuiltLamp, type BuiltModel, type BuiltStand, type BuiltThing, wheelStand } from "./ground-built.ts";

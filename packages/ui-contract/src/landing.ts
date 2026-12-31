@@ -376,6 +376,10 @@ export interface LandingShow {
   works_at_s?: number;
   /** The dams among them with their lakes, by the work's id. */
   dams?: Record<string, import("./groundworks.ts").Dam>;
+  /** The vehicle under her deck (GV6), and whether she has let it down; once it is on the ground in its own right it is one of `built`. */
+  cargo?: { id: string; name: string; model: LandingBuilt["model"]; let_down?: true };
+  /** She has taken off again and left the landing place. */
+  left?: true;
   /**
    * The party's ship's own model on the ground (LR6b), when it is the lander: its numbers, the kernel's `ship_sums`
    * needs of it (SS1, asked by the GM, since a seat does not read the data sheet) and the design kept with the

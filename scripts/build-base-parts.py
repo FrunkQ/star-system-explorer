@@ -1067,6 +1067,7 @@ def armour_parts():
     out = []
 
     def part(pid, name, kind, length, radius, solids, figures=None, volume=False, points=None, **more):
+        assert 1 <= len(solids) <= 32, f"{pid}: {len(solids)} solids, and the kernel reads 1 to 32 of them"
         v, a = map(sum, zip(*(solid_size(b, length, radius) for b in solids)))
         f = {("volume_m3" if volume else "area_m2"): fig(round(v if volume else a, 6), "m3" if volume else "m2", "geometry", "derived", why="worked out from its outlines")}
         out.append({"id": pid, "name": name, "kind": kind, "alone": False, "figures": {**f, **(figures or {})},
@@ -1144,6 +1145,7 @@ def open_lander_parts():
     out = []
 
     def part(pid, name, kind, L, R, solids, figures, points, **more):
+        assert 1 <= len(solids) <= 32, f"{pid}: {len(solids)} solids, and the kernel reads 1 to 32 of them"
         out.append({"id": pid, "name": name, "kind": kind, "alone": False, "figures": figures, "points": points,
                     "shape": {"hint": "box", "length_m": L, "radius_m": R, "span_m": 2 * R, "solids": solids, "shape_src": "ours"},
                     "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "comes in one size (ours)"}, **more})
@@ -1189,6 +1191,34 @@ def open_lander_parts():
     foot = [pad(-2.2, -2.1, 1.0), pad(-2.1, -1.98, 0.6), s(_slab(0.41, 0.69, -0.14, 0.14, -1.1, 0.3, L)), s(_slab(0.47, 0.63, -0.08, 0.08, -2.0, -1.1, L), "trim")]
     part("open-foot", "open lander's foot", "legs", L, R, foot, {"reach_m": fig(2.2, "m", "geometry", "derived", why="how far it stands below where it is fixed"), "mass_t": fig(0.08, "t", "authored", why="ours: four of them, about a twentieth of the empty weight")},
          [{"id": "root", "place": "hull", "size_m": 0.8, "lines": [], "at": [0.55, 0, 0], "facing": [0, 0, 1]}])
+    # The lifter (GV6): the same way of building on tall legs, with nothing under its deck but four arms that hold a
+    # vehicle by its sides. Its outriggers stand wider than any truck, so what it sets down drives out between its legs.
+    L, R = 12.0, 3.95
+    s = lambda rows, tone=None: solid(R, rows, tone)
+    lifter = [s([(round(x / L, 6), _box(-w, w, -0.08, 0.1)) for x, w in ((0.3, 1.6), (8.6, 1.6), (8.8, 1.1), (11.9, 1.1))])]
+    for y in (-1.75, 1.75):
+        lifter += [s(_slab(0, 11.4, y - 0.13, y + 0.13, -0.26, 0.24, L), "trim"), s(_strut(1.0, 0.24, 2.9, 2.5, y, 0.06, L), "trim"), s(_strut(5.6, 2.5, 7.6, 0.24, y, 0.06, L), "trim")]
+    for x in (2.2, 9.2):
+        lifter += [s(_slab(x - 0.17, x + 0.17, -R, R, -0.18, 0.16, L), "trim"), *[s(_brace(x, side * 3.8, 0.1, side * 1.72, 2.0, 0.07, L) if side > 0 else _brace(x, -1.72, 2.0, -3.8, 0.1, 0.07, L), "trim") for side in (1, -1)]]
+    # The engines' own arms, and a rail that ties the outriggers on each side.
+    for x in (3.7, 7.7):
+        lifter += [s(_slab(x - 0.12, x + 0.12, -3.2, 3.2, -0.14, 0.1, L), "trim")]
+    lifter += [s(_slab(2.2, 9.2, y - 0.08, y + 0.08, -0.1, 0.06, L), "trim") for y in (-3.15, 3.15)]
+    # The arms that hold what it carries, their pads turned in.
+    for x in (4.4, 7.0):
+        for side in (1, -1):
+            lifter += [s(_slab(x - 0.09, x + 0.09, *sorted((side * 1.72, side * 1.88)), -1.5, -0.2, L), "trim"), s(_slab(x - 0.28, x + 0.28, *sorted((side * 1.66, side * 1.76)), -1.62, -1.3, L), "dark")]
+    # A ladder down a leg, from the deck.
+    lifter += [s(_slab(9.44, 9.5, y - 0.03, y + 0.03, -3.7, 0.1, L), "trim") for y in (3.2, 3.7)] + [s(_slab(9.44, 9.5, 3.2, 3.7, z - 0.025, z + 0.025, L), "trim") for z in (-3.3, -2.6, -1.9, -1.2, -0.5)]
+    part("lifter-frame", "lifter's frame and holding arms", "truss", L, R, lifter, {"mass_t": fig(2.2, "t", "authored", why="ours: a light alloy frame, about a fifteenth of the loaded weight")},
+         [{"id": "front", "place": "front", "size_m": 2.0, "lines": ["power", "propellant"], "at": [L, 0, 0], "facing": [1, 0, 0]}, {"id": "sling", "place": "hull", "size_m": 2.0, "lines": ["power"], "at": [5.7, 0, -0.26], "facing": [0, 0, -1]}])
+    # Its legs: a tall one under each outrigger, on a wide round pad.
+    L, R = 1.4, 0.7
+    s = lambda rows, tone=None: solid(R, rows, tone)
+    pad = lambda z0, z1, k: s([(round((0.7 + x * k) / L, 6), _box(-w * k, w * k, z0, z1)) for x, w in ((-0.7, 0.28), (-0.48, 0.5), (-0.28, 0.66), (0.28, 0.66), (0.48, 0.5), (0.7, 0.28))])
+    leg = [pad(-4.1, -3.98, 1.0), pad(-3.98, -3.84, 0.6), s(_slab(0.52, 0.88, -0.18, 0.18, -2.3, 0.4, L)), s(_slab(0.59, 0.81, -0.11, 0.11, -3.86, -2.3, L), "trim")]
+    part("lifter-leg", "lifter's tall leg", "legs", L, R, leg, {"reach_m": fig(4.1, "m", "geometry", "derived", why="how far it stands below where it is fixed"), "mass_t": fig(0.2, "t", "authored", why="ours: four of them, about a tenth of the empty weight")},
+         [{"id": "root", "place": "hull", "size_m": 0.8, "lines": [], "at": [0.7, 0, 0], "facing": [0, 0, 1]}])
     # Radiators: two white leaves over the tanks, facing the sky.
     L, R = 4.0, 1.7
     s = lambda rows, tone=None: solid(R, rows, tone)
@@ -1303,6 +1333,27 @@ LANDER_DESIGNS = [
                {"key": "beacon", "part": "beacon", "on": "cabin", "place": "hull", "clock_deg": 0, "along": 0.12, "out_m": -0.2},
                *[{"key": f"lamp-{side}", "part": "floodlight", "on": "frame", "place": "hull", "clock_deg": c, "along": 0.93, "out_m": -2.4, "length_m": 0.2, "radius_m": 0.14} for side, c in (("right", 90), ("left", 270))]],
      "states": [{"id": "landed", "name": "Landing", "poses": {f"engine-{k}-{s}": "down" for k in ("aft", "fore") for s in ("right", "left")}}]},
+    # The lifter (GV6; Alex, 31 Dec 2026: "have a dropship drop one"). Figures typed beside the build (fudge register, GV6-fulmar).
+    {"id": "fulmar", "name": "Fulmar vehicle lifter", "about": "An open drop ship for worlds with little or no air. It carries a truck or a rover under its deck, comes down over the spot on tall legs, lets go, and leaves the vehicle standing there to be driven away",
+     "lander": {"name": "Fulmar vehicle lifter", "mass_kg": 34000.0, "area_m2": 62.0, "cd": 1.2, "nose_radius_m": 1.5,
+                "engine": {"thrust_n": 280000.0, "isp_s": 450.0, "propellant_kg": 18000.0, "vacuum_thrust_n": 280000.0, "vacuum_isp_s": 450.0},
+                "heat_limit_w_cm2": 1.0, "touchdown_m_s": 2.0, "belly_down": True, "carries_kg": 8000.0},
+     "look": {"plate": "blanket-white", "frames": "#6E6F6C"},
+     "crew": 2,
+     "fuels": ["hydrogen", "oxygen"],
+     "parts": [{"key": "frame", "part": "lifter-frame", "paint": "#8B8C88"},
+               {"key": "cabin", "part": "open-cabin", "on": "frame", "place": "hull", "clock_deg": 0, "along": round(10.2 / 12, 6), "out_m": round(1.42 - 3.95 - 1.5, 6), "paint": "#D8D6CC"},
+               *[{"key": f"tank-{k}-{side}", "part": "tank-round", "on": "frame", "place": "hull", "length_m": 2.9, "radius_m": 1.45, "along": round(x / 12, 6), "clock_deg": c, "out_m": round(math.hypot(1.5, 1.6) - 3.95 - 1.45, 6), "paint": "#C08A3A"}
+                 for k, x in (("aft", 2.3), ("fore", 6.3)) for side, c in (("right", round(math.degrees(math.atan2(1.5, 1.6)), 6)), ("left", round(360 - math.degrees(math.atan2(1.5, 1.6)), 6)))],
+               {"key": "roof", "part": "open-roof", "on": "frame", "place": "hull", "clock_deg": 0, "along": round(4.3 / 12, 6), "out_m": round(3.2 - 3.95 - 1.7, 6), "paint": "#E6E5DF"},
+               *[{"key": f"engine-{k}-{side}", "part": "open-engine", "on": "frame", "place": "hull", "along": round((x - 0.75) / 12, 6), "clock_deg": c, "out_m": round(3.15 - 3.95 - 0.48, 6), "paint": "#77787A"}
+                 for k, x in (("aft", 3.2), ("aft-mid", 4.2), ("fore-mid", 7.2), ("fore", 8.2)) for side, c in (("right", 90), ("left", 270))],
+               *[{"key": f"leg-{k}-{side}", "part": "lifter-leg", "on": "frame", "place": "hull", "along": round(x / 12, 6), "clock_deg": c, "turn_deg": 90 - c, "out_m": round(3.75 - 3.95 - 0.7, 6), "paint": "#C9A24A"}
+                 for k, x in (("aft", 2.2), ("fore", 9.2)) for side, c in (("right", 90), ("left", 270))],
+               {"key": "dish", "part": "dish", "on": "cabin", "place": "hull", "clock_deg": 300, "along": 0.15, "length_m": 0.25, "radius_m": 0.45},
+               {"key": "beacon", "part": "beacon", "on": "cabin", "place": "hull", "clock_deg": 0, "along": 0.12, "out_m": -0.2},
+               *[{"key": f"lamp-{side}", "part": "floodlight", "on": "frame", "place": "hull", "clock_deg": c, "along": 0.95, "out_m": -2.9, "length_m": 0.2, "radius_m": 0.14} for side, c in (("right", 90), ("left", 270))]],
+     "states": [{"id": "landed", "name": "Landing", "poses": {f"engine-{k}-{s}": "down" for k in ("aft", "aft-mid", "fore-mid", "fore") for s in ("right", "left")}}]},
     {"id": "kittiwake", "name": "Kittiwake drop ship", "about": "An armoured nuclear drop ship. It comes in on its tiled belly, swings four engines down to land, and carries the hydrogen to fly back to orbit",
      "lander": {"name": "Kittiwake drop ship", "mass_kg": 111000.0, "area_m2": 300.0, "cd": 1.3, "nose_radius_m": 4.0,
                 "engine": {"thrust_n": 1571200.0, "isp_s": 890.0, "propellant_kg": 74000.0, "vacuum_thrust_n": 1765200.0, "vacuum_isp_s": 1000.0},
