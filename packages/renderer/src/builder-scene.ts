@@ -631,9 +631,12 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
         }
         // Not on a hull cut open or drawn in lines, nor on a part only being tried.
         const panes = s.windows && !s.cut && !wireLook ? windowPieces(hullWindows(s.ghost ? s.placed.filter((q) => !isGhost(q.key)) : s.placed)) : null;
-        for (const q of s.placed)
-          for (const p of [...(indoor > 0 && !s.cut && !wireLook && !q.built.unlit ? lookedInto(partShapes(q, o.segments, { cut: s.cut === true })) : partShapes(q, o.segments, { cut: s.cut === true })), ...(panes?.get(q.key) ?? [])])
+        for (const q of s.placed) {
+          const own = partShapes(q, o.segments, { cut: s.cut === true });
+          const lit = indoor > 0 && !s.cut && !wireLook && !q.built.unlit;
+          for (const p of [...(lit ? lookedInto(own) : own), ...(panes?.get(q.key) ?? [])])
             addMesh(q.key, p.geometry, wornBy(maker, skin, p, s.paints?.[q.key]), (p.material ? null : worn?.coat(p.geometry, p.finish, s.paints?.[q.key])) ?? null, q === host && !p.material && (p.finish === "hull" || p.finish === "tanks") ? letter : null);
+        }
       } else {
         const keys = [...new Set(s.layout.pieces.map((p) => p.member ?? ""))];
         for (const key of keys) {
