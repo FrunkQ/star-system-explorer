@@ -53,19 +53,26 @@ const axesFree = (c: CraftHere, turned_s: number): Triad => {
  */
 export function standing(crafts: readonly CraftHere[], turned_s: number, rate = 0): readonly CraftHere[] {
   const tied = new Set(crafts.flatMap((c) => (c.held?.line ? [c.held.on] : [])));
+  const eye = (hz: number) => (hz * rate * 60 > MAX_DRAWN_RPM ? (turned_s * MAX_DRAWN_RPM) / 60 : undefined);
+  const free = (c: CraftHere) => axesFree(c, turned_s);
+  // One told which way to face keeps the side it had uppermost while it burns: only its nose is the engines' to point.
+  const side = (c: CraftHere): V3 | null => {
+    const y = c.heading ? stood([c], free, () => null, eye).get(c.id)!.axes[1] : null;
+    return y && Math.hypot(...cross(y, c.burn!.along)) > 1e-3 ? [y[0], y[1], y[2]] : null;
+  };
   const by = stood(
     // Its engines push it the way it is told to go, so while they burn its nose points there whatever it is told to face;
     // one held by another, or on a line with it, stands as the two do.
     crafts.map((c) =>
       c.burn && !c.held && !tied.has(c.id)
-        ? { ...c, heading: { of: "sky" as const, x: c.burn.along, y: c.way ? aside(c.way.r, c.burn.along) : cross(c.near.r_m, c.near.v_m_s) } }
+        ? { ...c, heading: { of: "sky" as const, x: c.burn.along, y: side(c) ?? (c.way ? aside(c.way.r, c.burn.along) : cross(c.near.r_m, c.near.v_m_s)) } }
         : c.heading && !c.heading.turn && !tied.has(c.id) && c.model?.pose?.spin
           ? { ...c, heading: undefined }
           : c,
     ),
-    (c) => axesFree(c, turned_s),
+    free,
     (on, c) => (on.model && c.model ? usualBerth(on.model, c.model) : null),
-    (hz) => (hz * rate * 60 > MAX_DRAWN_RPM ? (turned_s * MAX_DRAWN_RPM) / 60 : undefined),
+    eye,
   );
   return crafts.map((c) => {
     const s = by.get(c.id)!;
