@@ -13,6 +13,7 @@ use crate::{field, kinds, RecordError};
 use serde::{Deserialize, Serialize};
 use sse_chronicle::{Chronicle, Event, EventBody, Evidence, Payload, Publisher, UniverseTime};
 use sse_core::cbor::Value;
+use sse_core::order::Order as _;
 use sse_core::{Address, ContentHash};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -118,7 +119,7 @@ pub fn write(
         }
         (_, Some(_)) => return Err(bad("only a withdrawal names another entry".into())),
         _ => {
-            serde_json::from_str::<serde_json::Value>(&d.body)
+            sse_core::json::value(&d.body)
                 .map_err(|e| bad(format!("the entry is not JSON: {e}")))?;
         }
     }
@@ -192,7 +193,7 @@ pub fn entries<'a>(
                 && e.body.subject.first() == Some(construct)
         })
         .collect();
-    sel.sort_by_key(|e| e.order_key());
+    sel.order_by_key(|e| e.order_key());
     let mut out = vec![];
     let mut gone = BTreeSet::new();
     for e in sel {

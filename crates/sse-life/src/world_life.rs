@@ -19,6 +19,7 @@ use crate::HabitatGraph;
 use serde::{Deserialize, Serialize};
 use sse_climate::{Climate, ClimateSettings, Conditions};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::sheet;
 use sse_world::{Extent, Region, Shell, WorldStack};
 use std::collections::BTreeMap;
@@ -200,7 +201,7 @@ pub fn epochs_by_heat(
         .copied()
         .filter(|x| x.at_myr.is_finite() && x.heat_flow_w_m2.is_finite())
         .collect();
-    h.sort_by(|a, b| a.at_myr.total_cmp(&b.at_myr));
+    h.order_by(|a, b| a.at_myr.total_cmp(&b.at_myr));
     // The heat at an age: the last sample at or before it (the first if none).
     let at = |t: f64| {
         h.iter()
@@ -810,7 +811,7 @@ pub fn life(
                 )
             })
             .collect();
-        air.reductant_by_myr.sort_by(|a, b| a.0.total_cmp(&b.0));
+        air.reductant_by_myr.order_by(|a, b| a.0.total_cmp(&b.0));
         let man = crate::feedback::CoupledManifest {
             format: crate::feedback::MANIFEST_FORMAT.into(),
             world,

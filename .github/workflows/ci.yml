@@ -260,6 +260,8 @@ jobs:
       # What the table is sent of a thing the game master keeps to themselves, read off the wire.
       - run: node tests/ui/placed-secret.e2e.mjs --screens ui-screens/placed-secret
       - run: node tests/ui/base-maker.e2e.mjs --screens ui-screens/base-maker
+      # A drop ship brings a vehicle down, lets it go and leaves without it, a player's screen watching.
+      - run: node tests/ui/drop-ship.e2e.mjs --screens ui-screens/drop-ship
       - run: node tests/ui/base-afloat.e2e.mjs --screens ui-screens/base-afloat
       - run: node tests/ui/base-yard.e2e.mjs --screens ui-screens/base-yard
       - run: node tests/ui/local-galaxy.e2e.mjs --screens ui-screens/local-galaxy
@@ -364,6 +366,8 @@ jobs:
       - run: node tests/ui/pack-intro.e2e.mjs --screens ui-screens/pack-intro
       # A pack's pages (PP1): About this pack draws them from the app's own blocks; a pack's markup is shown as words.
       - run: node tests/ui/pack-pages.e2e.mjs --screens ui-screens/pack-pages
+      # Tags (TG10): put on, told, held off, found, lit on the map in their colours, kept in Your tags, automatic ones.
+      - run: node tests/ui/tags.e2e.mjs --screens ui-screens/tags
       # Mission plans: a pack's plan changed by its figures and flown (MS1 to MS4), and a plan made by hand (MS5).
       - run: node tests/ui/scenarios.e2e.mjs --screens ui-screens/scenarios
       - run: node tests/ui/plan-maker.e2e.mjs --screens ui-screens/plan-maker

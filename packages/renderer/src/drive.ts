@@ -213,7 +213,8 @@ export function stepDrive(s0: DriveState, keys: DriveKeys, f: DriveFigures, L: D
       if (keys.go !== 0 && !braking && !empty && keys.go * s.speed < L.top_speed) {
         const power = (f.wheel_count * f.wheel_power * f.drive_efficiency) / mass_kg;
         // The motors' power at this speed, never more than the wheels grip.
-        force = keys.go * Math.min(hold, power / Math.max(0.3, Math.abs(s.speed)));
+        // From rest its push is that at walking pace, or at its best speed where it never reaches one (a rover geared to crawl).
+        force = keys.go * Math.min(hold, power / Math.max(Math.min(0.3, L.top_speed), Math.abs(s.speed), 1e-3));
       }
       if (empty) s.held = "empty";
       const slow = drag + (braking || (keys.go === 0 && Math.abs(s.speed) < 0.3) ? hold : 0);

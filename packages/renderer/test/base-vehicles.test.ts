@@ -1,0 +1,122 @@
+// The vehicles a base keeps (GV5): the same base has the same ones; a bigger one has all of those and more; each is parked
+// clear of rooms, doors, roads, pads and pits; what is chosen suits the ground and the look of the place.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { readFileSync } from "node:fs";
+import { chooseFleet, digReach, groundReach, makeBase, parkFleet, peopleOf, type BaseOrder, type BuildRecipe, type MadeBase, type Parked } from "../src/index.ts";
+import { baseVehicles, type BaseDesignRules, type BaseSums, type PartsPalette } from "../../ui-contract/src/index.ts";
+
+const pack = (p: string) => JSON.parse(readFileSync(new URL(`../../../${p}/pack.json`, import.meta.url), "utf8"));
+const parts = pack("packs/base-parts");
+const palette = parts.provides.other.palette as PartsPalette;
+const rules = pack("packs/base-ships").provides.other.base_design as BaseDesignRules;
+const kept = new Map((parts.provides.other.designs as { id: string; made: { build: BuildRecipe } }[]).map((d) => [d.id, d.made.build]));
+const base = baseVehicles([parts]);
+const PACKS = ["packs/space-opera", "store-packs/for-all-mankind-parts", "store-packs/starship-to-mars-craft", "store-packs/another-bug-hunt", "store-packs/mothership-ships"].map(pack);
+const each = rules.people[0]!.m3_per_person;
+const MOON: Partial<BaseSums> = { push: "out", outside_pa: 0, wall_m: 0.006, round: true, cover_m: 2.3, source: "reactor", source_why: "long_night", standoff_m: 90, panels_m2: undefined };
+const MILD: Partial<BaseSums> = { push: "even", outside_pa: 1e5 };
+const FUEL = { id: "fuel", name: "fuel", days: 1, mass_kg: 2e5, each_m3: 90, count: 2, from: "made" } as unknown as BaseSums["stores"][number];
+const make = async (o: Partial<BaseOrder> & { people: number }, s: Partial<BaseSums>): Promise<MadeBase> => {
+  const pit = ["mining", "foundry"].includes(o.purpose ?? "");
+  const t: BaseSums = { population: o.people, people: "human", volume_m3: each * o.people, inside_pa: 1e5, round: false, dug_in: false, allowed_dose_sv_s: 1.6e-9, power_w: 1e4 * o.people, source: "solar", source_why: "sun", panels_m2: 100 * o.people, radiator_m2: 0, braced: false, stores: [FUEL], blocks: {}, ...(pit ? { pit_m3: 4000 * o.people, spoil_m3: 2000 * o.people } : {}), ...s };
+  return makeBase({ name: "Test", purpose: "outpost", seed: 1, walkable: s === MILD, ...o }, rules, palette, t, async () => t, kept);
+};
+const park = (m: MadeBase, offered = base): Parked[] => {
+  const f = m.pieces[0]!.recipe.fleet!;
+  return parkFleet(m, chooseFleet(f, peopleOf(f, m.plan, palette), offered), palette, f.seed);
+};
+const looks = (vs: readonly Parked[]) => new Set(vs.map((v) => v.vehicle.look));
+
+test("every vehicle a pack offers is one of its designs, does a job there is, and there is one for every job", () => {
+  for (const p of [parts, ...PACKS]) {
+    const offered = baseVehicles([p]);
+    assert.ok(offered.length, p.id);
+    const jobs = new Set(rules.fleet!.jobs.map((j) => j.id));
+    for (const v of offered) {
+      assert.ok((p.provides.other.designs as { id: string }[]).some((d) => d.id === v.id), v.id);
+      assert.ok(v.jobs.length && v.jobs.every((j) => jobs.has(j)), v.id);
+      assert.ok(v.look === "any" || rules.fleet!.looks.some((l) => l.id === v.look), v.id);
+    }
+  }
+  for (const j of rules.fleet!.jobs) if (j.id !== "soil") assert.ok(base.some((v) => v.look === "plain" && v.jobs.includes(j.id)), j.id);
+});
+
+test("no vehicle stands on a room, a road, a pad, a pit or another vehicle", async () => {
+  let count = 0;
+  for (const purpose of ["outpost", "mining", "fuelling", "settlement", "garrison"])
+    for (const [people, seed] of [[6, 1], [24, 2], [90, 3]] as const)
+      for (const world of [MOON, MILD]) {
+        const m = await make({ people, seed, purpose, style: "prefab" }, world);
+        const vs = park(m);
+        count += vs.length;
+        assert.deepEqual(park(m), vs);
+        for (const v of vs) {
+          const said = `${v.id} at ${purpose}, ${people} people, seed ${seed}`;
+          // Its four corners and its middle.
+          const h = (v.faces_deg * Math.PI) / 180;
+          const [l, w] = v.vehicle.size_m.map((x) => x / 2) as [number, number];
+          const at = [[0, 0], [l, w], [l, -w], [-l, w], [-l, -w]].map(([a, b]) => [v.east_m + a! * Math.sin(h) + b! * Math.cos(h), v.north_m + a! * Math.cos(h) - b! * Math.sin(h)] as const);
+          for (const p of m.pieces.slice(1)) for (const [x, y] of at) assert.ok(Math.hypot(p.east_m - x, p.north_m - y) > groundReach(p.recipe, palette), `${said}: on ${p.id}`);
+          for (const d of m.digs ?? []) for (const [x, y] of at) assert.ok(Math.hypot(d.east_m - x, d.north_m - y) > digReach(d.digs), `${said}: in the ${d.id}`);
+          for (const way of m.plan.ways) for (const [i, b] of way.points.slice(1).entries()) {
+            const a = way.points[i]!;
+            for (let k = 0; k <= 20; k++) assert.ok(Math.hypot(a[0] + ((b[0] - a[0]) * k) / 20 - v.east_m, a[1] + ((b[1] - a[1]) * k) / 20 - v.north_m) > w, `${said}: on a ${way.kind}`);
+          }
+          for (const o of vs) if (o !== v) assert.ok(Math.hypot(o.east_m - v.east_m, o.north_m - v.north_m) >= Math.min(w, o.vehicle.size_m[1] / 2) * 2, `${said}: on ${o.id}`);
+        }
+      }
+  assert.ok(count > 150, `${count} parked`);
+});
+
+test("more people have every vehicle fewer had, and more of them", async () => {
+  for (const purpose of ["mining", "settlement", "science"]) {
+    const f = (await make({ people: 20, purpose, style: "prefab" }, MOON)).pieces[0]!.recipe.fleet!;
+    let had: string[] = [];
+    for (const people of [4, 12, 20, 45, 90, 200]) {
+      const now = chooseFleet(f, people, base).map((v) => `${v.id} ${v.vehicle.id}`);
+      assert.ok(had.every((v) => now.includes(v)), `${purpose}, ${people}`);
+      had = now;
+    }
+    assert.ok(had.length >= 8, `${purpose}: ${had.length}`);
+  }
+});
+
+test("a mine has dump trucks by its pit, a fuel station tankers by its tanks, and an outpost neither", async () => {
+  const near = (m: MadeBase, vs: readonly Parked[], job: string, to: { east_m: number; north_m: number }[], within: number) => vs.filter((v) => v.job.id === job).every((v) => to.some((t) => Math.hypot(t.east_m - v.east_m, t.north_m - v.north_m) < within));
+  const mine = await make({ people: 40, purpose: "mining", style: "prefab" }, MOON);
+  const vs = park(mine);
+  const pit = mine.digs!.filter((d) => d.id === "pit");
+  assert.ok(vs.some((v) => v.job.id === "dig") && near(mine, vs, "dig", pit, 1.5 * digReach(pit[0]!.digs) + 40));
+  const fuel = await make({ people: 40, purpose: "fuelling", style: "prefab" }, MOON);
+  assert.ok(near(fuel, park(fuel), "fuel", fuel.pieces.filter((p) => p.id.startsWith("fuel-")), 45) && park(fuel).filter((v) => v.job.id === "fuel").length >= 2);
+  assert.ok(!park(await make({ people: 40, style: "prefab" }, MOON)).some((v) => v.job.id === "dig"));
+});
+
+test("the look goes with the walls, and what the ground asks for comes first", async () => {
+  const of = async (style: string, o: Partial<BaseOrder> = {}, s = MOON, offered = base) => looks(park(await make({ people: 60, style, ...o }, s), offered));
+  assert.ok((await of("streamline")).has("retro"));
+  const all = await Promise.all([1, 2, 3, 4, 5, 6].map((seed) => of("bunker", { seed })));
+  assert.ok(all.some((l) => l.has("soviet")) && all.every((l) => !l.has("retro")));
+  // Walls nobody has made a truck to go with.
+  assert.equal((await make({ people: 60, style: "coral", words: ["strange"] }, MILD)).pieces[0]!.recipe.fleet, undefined);
+  const names = async (o: Partial<BaseOrder>, s: Partial<BaseSums>, more = PACKS) => park(await make({ people: 60, style: "prefab", ...o }, s), baseVehicles([parts, ...more])).map((v) => v.vehicle.id);
+  assert.ok((await names({ gravity_m_s2: 20 }, MILD)).includes("tortoise"));
+  assert.ok(!(await names({ gravity_m_s2: 9 }, MILD)).includes("tortoise"));
+  assert.ok((await names({ temperature_k: 95, purpose: "science" }, MOON)).includes("walrus"));
+  assert.ok((await names({ temperature_k: 295, wet: true, purpose: "science" }, MILD)).some((d) => d.endsWith("capybara")));
+  assert.ok(!(await names({ temperature_k: 295, wet: true }, MILD)).includes("badger"));
+});
+
+test("ground too steep is left alone, and what already stands there is parked round", async () => {
+  const m = await make({ people: 60, style: "prefab" }, MOON);
+  const f = m.pieces[0]!.recipe.fleet!;
+  const list = chooseFleet(f, 60, base);
+  const flat = (e: number) => e < 0;
+  const vs = parkFleet(m, list, palette, f.seed, { flat });
+  assert.ok(vs.length && vs.every((v) => v.east_m <= 0));
+  assert.equal(parkFleet(m, list, palette, f.seed, { flat: () => false }).length, 0);
+  const first = park(m)[0]!;
+  const again = parkFleet(m, list, palette, f.seed, { standing: [{ east_m: first.east_m, north_m: first.north_m, reach_m: 4 }] });
+  assert.ok(again.every((v) => Math.hypot(v.east_m - first.east_m, v.north_m - first.north_m) > 4));
+});

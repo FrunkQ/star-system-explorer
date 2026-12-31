@@ -14,7 +14,7 @@
   import Maker from "../../../chart-grammar/src/Maker.svelte";
   import Words from "../../../chart-grammar/src/Words.svelte";
   import { blockFaults, draftKey, draftName, MAKING_ON, PAGE_SCHEMA, shows, YOURS_PACK, type Json, type PageKindHolds } from "../../../ui-contract/src/index.ts";
-  import { countWords, httpsHost, packFoot, packPages, packScenarios, sayNumber, pagePlain, type PackFoot, type PackPage, type PageBlock, type PageOpens, type PageWords, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { countWords, httpsHost, packFoot, packPages, packScenarios, plainPage, sayNumber, pagePlain, type PackFoot, type PackPage, type PageBlock, type PageOpens, type PageWords, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { about } from "./about.svelte.ts";
   import { loadSets, postcardSets } from "../postcards/sets.svelte.ts";
   import { goPostcard } from "../postcards/visits.svelte.ts";
@@ -30,6 +30,11 @@
     const out: { id: string; foot: PackFoot; pages: PackPage[]; faults: number; counts: ReadonlyMap<string, number>; own: ReadonlySet<string> }[] = [];
     for (const p of [...st.base].reverse()) {
       const got = packPages(p, ctx.pages?.screens);
+      // An added pack that wrote no pages still says what it is and what it adds.
+      if (!got.pages.length && st.added.some((a) => a.id === p.id)) {
+        const plain = plainPage(p);
+        if (plain) got.pages.push(plain);
+      }
       if (!got.pages.length || out.some((o) => o.id === p.id)) continue;
       // The two things a published pack owes (`need`) are not parts that could not be shown.
       const own = (p as { provides?: { other?: { pages?: unknown } } }).provides?.other?.pages;

@@ -86,7 +86,8 @@ try {
       // V9w6: True opens on dark matter and gas, with far finer strands, haloes on them; Visible gives the web's light.
       if ((await gm.locator("[data-web-3d]").getAttribute("data-tier")) === "gpu") {
         await gm.waitForSelector("[data-web-3d][data-lens='dark-matter']", { timeout: 60000 });
-        assert.ok(Number(await gm.locator("[data-web-3d]").getAttribute("data-strands")) > 500000, "the fine strands are drawn");
+        // V9w8: coarse strands are drawn first, and the fine ones take their place once they are read.
+        await gm.waitForFunction(() => Number(document.querySelector("[data-web-3d]")?.getAttribute("data-strands") ?? 0) > 500000, null, { timeout: 90000 });
         await gm.waitForFunction(() => Number(document.querySelector("[data-web-3d]")?.getAttribute("data-strand-haloes") ?? 0) > 1000, null, { timeout: 90000 });
         await gm.locator("[data-web-3d] [data-chart-notes-open]").click();
         assert.match(await gm.locator("[data-web-3d] .note.open").innerText(), /neither gives light a camera could take/);

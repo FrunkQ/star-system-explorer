@@ -24,6 +24,7 @@ use crate::chemistry::{chemistry_for, ThermoTable, HYDROGEN_ION};
 use crate::habitat::HabitatGraph;
 use crate::*;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use std::collections::BTreeSet;
 
 pub const MODEL: &str = "gradients/1";
@@ -562,7 +563,7 @@ pub fn habitat_catalogue_using(
                 && usable.is_none_or(|u| u.contains(&g.id))
         })
         .collect();
-    order.sort_by(|a, b| {
+    order.order_by(|a, b| {
         yield_per_mol(&gradients[*b])
             .total_cmp(&yield_per_mol(&gradients[*a]))
             .then(gradients[*a].id.cmp(&gradients[*b].id))
@@ -638,7 +639,7 @@ pub fn habitat_catalogue_using(
         }
         out.by_metabolism.insert(g.id.clone(), gc);
     }
-    gradients.sort_by(|a, b| {
+    gradients.order_by(|a, b| {
         b.open
             .cmp(&a.open)
             .then(
@@ -653,7 +654,7 @@ pub fn habitat_catalogue_using(
         gradients.truncate(gp.cap);
     }
     cat.gradients = gradients;
-    missing.sort();
+    missing.order();
     missing.dedup();
     if !any {
         // A missing supply or input is a gap, never a zero (as box B).
@@ -672,7 +673,7 @@ pub fn habitat_catalogue_using(
                     }
                 }
             }
-            missing.sort();
+            missing.order();
             missing.dedup();
             out.missing = missing;
             return (cat, out);

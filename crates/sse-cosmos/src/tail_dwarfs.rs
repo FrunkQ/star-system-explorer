@@ -29,6 +29,7 @@ use crate::galaxy::Galaxy;
 use crate::infall::{kms, Motion, GYR, SURVIVES};
 use crate::tails::{add, cross, dot, far, thin, Meeting, Pair, Sheet, TailParams, EVERY};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 
 /// Steps of a core's path in one of a sheet's ticks.
 const FINE: u32 = 2;
@@ -203,7 +204,7 @@ fn clump(
         .map(|(i, b)| (far(b.at.0, middle), i))
         .filter(|b| b.0 <= most)
         .collect();
-    near.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    near.order_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
     let (mut gas, mut all_in, mut x, mut v) = (0.0, 0.0, [0.0; 3], [0.0; 3]);
     // Their turning and spread about `middle`, moved to their own middle below.
     let (mut l0, mut w0) = ([0.0; 3], 0.0);
@@ -339,7 +340,7 @@ pub fn dwarfs(g: &Galaxy, mt: &Meeting, s: &Sheet, tp: &TailParams) -> Vec<Dwarf
                 ripe.push((c, q));
             }
         }
-        ripe.sort_by(|a, b| b.1.gas.total_cmp(&a.1.gas).then(a.0.cmp(&b.0)));
+        ripe.order_by(|a, b| b.1.gas.total_cmp(&a.1.gas).then(a.0.cmp(&b.0)));
         for (_, q) in ripe {
             if q.bits.iter().any(|i| taken[all[*i].cell]) {
                 continue;
@@ -365,7 +366,7 @@ pub fn dwarfs(g: &Galaxy, mt: &Meeting, s: &Sheet, tp: &TailParams) -> Vec<Dwarf
                     None => takes.push((cell, took)),
                 }
             }
-            takes.sort_by_key(|c| c.0);
+            takes.order_by_key(|c| c.0);
             let made = Made {
                 gas: q.gas,
                 stars,

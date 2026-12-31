@@ -10,6 +10,7 @@
 
 use crate::{err, Response};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::quantity::consts::{C, JULIAN_YEAR};
 use sse_cosmos::sky::SkyParams;
 use sse_cosmos::stars::Stars;
@@ -304,7 +305,7 @@ pub(crate) fn nebulae_seen(
     let (deaths, dw) = crate::sky_deaths::deaths_seen(st, sky, &ask, &eye, &plan, first)?;
     let regions = out.len();
     out.extend(deaths);
-    out.sort_by(|a, b| {
+    out.order_by(|a, b| {
         a.0.total_cmp(&b.0)
             .then_with(|| a.1["address"].as_str().cmp(&b.1["address"].as_str()))
     });

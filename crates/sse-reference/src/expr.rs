@@ -4,6 +4,7 @@
 //! arithmetic with `sse_core::math::pow`, so every device gets the same bits.
 
 use sse_core::math as m;
+use sse_core::order::Order as _;
 
 #[derive(Clone, PartialEq, Debug)]
 enum Tok {
@@ -153,7 +154,7 @@ pub fn names(s: &str) -> Vec<String> {
             _ => None,
         })
         .collect();
-    v.sort();
+    v.order();
     v.dedup();
     v
 }

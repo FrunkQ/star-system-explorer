@@ -104,6 +104,27 @@ test("a page left open across a deploy still gets its own build's code, from the
   assert.equal(asked.length, n, "only a GET for a named build file reaches the bucket");
 });
 
+test("and what its engine reads: packs, names and surfaces under their own build's names", async () => {
+  const [old, live] = ["00b3f735a1b2a548-venus-L1.srg", "290a403c36fc54ac-physics.json"];
+  const site = { ASSETS: { fetch: async (r: Request) => (r.url.endsWith(live) ? new Response("new") : new Response("no such file", { status: 404, headers: { "cache-control": "max-age=60" } })) } };
+  const asked: string[] = [];
+  const held = [`builtin/${old}`, "builtin/290a403c36fc54ad-physics.json"];
+  const KERNELS = { get: async (n: string) => (asked.push(n), held.includes(n) ? { body: "old", httpEtag: '"e"' } : null) };
+  const get = (name: string, env: object = { ...site, KERNELS }) => worker.fetch(new Request(`https://x/kernel/builtin/files/${name}`), env, { waitUntil: () => {} }, {});
+  const a = await get(old);
+  assert.equal(await a.text(), "old");
+  assert.equal(a.headers.get("content-type"), "application/octet-stream");
+  assert.equal((await get("290a403c36fc54ad-physics.json")).headers.get("content-type"), "application/json");
+  assert.equal(await (await get(live)).text(), "new", "the site's own file comes first");
+  assert.deepEqual(asked, held);
+  for (const [name, env] of [[old, site], ["ffffffffffffffff-nobody.json", undefined], ["index.json", undefined], [`a/${old}`, undefined]] as const) {
+    const miss = await get(name, env);
+    assert.equal(miss.status, 404);
+    assert.equal(miss.headers.get("cache-control"), "no-store", "a browser never keeps the miss");
+  }
+  assert.equal(asked.length, 3, "only a named file reaches the bucket");
+});
+
 test("the Worker serves the site and sends only well-formed room joins to rooms", async () => {
   const env = { ASSETS: { fetch: async () => new Response("site") }, ROOMS: { idFromName: (n: string) => n, get: () => ({ fetch: async () => new Response("room") }) } };
   assert.equal(await (await worker.fetch(new Request("https://x/"), env)).text(), "site");

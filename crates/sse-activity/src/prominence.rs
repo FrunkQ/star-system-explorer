@@ -27,6 +27,7 @@ use crate::{addr, cycle_factor, regions, run, Activity, Settings, Star};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Stream};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::quantity::consts::*;
 use sse_flow::Reference;
 use sse_light::LightDescription;
@@ -539,7 +540,7 @@ pub fn prominences(
         }
     }
     out.prominences
-        .sort_by(|x, y| x.born_s.total_cmp(&y.born_s).then(x.kind.cmp(&y.kind)));
+        .order_by(|x, y| x.born_s.total_cmp(&y.born_s).then(x.kind.cmp(&y.kind)));
     // A long list keeps the earliest born; the list is whole up to the first one left out.
     if out.prominences.len() > p.max_listed {
         out.complete_to_s = out.prominences[p.max_listed].born_s.max(from_s);

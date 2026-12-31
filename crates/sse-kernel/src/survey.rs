@@ -8,6 +8,7 @@ use crate::adopt::{worlds_at, MAX_TILES};
 use crate::err;
 use crate::protocol::{Response, SurfaceTile};
 use sse_chronicle::Chronicle;
+use sse_core::order::Order as _;
 use sse_core::{Address, Seed};
 use sse_formation::pipeline::SystemRun;
 use sse_surface::atlas::TileKey;
@@ -530,7 +531,7 @@ pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> 
         o.insert("air".into(), v(&l.air));
         let total = l.deposits.len();
         let mut order: Vec<usize> = (0..total).collect();
-        order.sort_by(|&a, &b| {
+        order.order_by(|&a, &b| {
             l.deposits[b]
                 .radius_km
                 .total_cmp(&l.deposits[a].radius_km)
@@ -564,7 +565,7 @@ pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> 
             (tier, -x.extent_km)
         };
         let mut order: Vec<usize> = (0..f.len()).collect();
-        order.sort_by(|&a, &b| {
+        order.order_by(|&a, &b| {
             let (ta, ea) = rank(a);
             let (tb, eb) = rank(b);
             ta.cmp(&tb).then(ea.total_cmp(&eb)).then(a.cmp(&b))
@@ -652,7 +653,7 @@ fn keep(order: &[usize], limit: usize) -> Vec<usize> {
         limit.min(order.len())
     };
     let mut k = order[..n].to_vec();
-    k.sort();
+    k.order();
     k
 }
 

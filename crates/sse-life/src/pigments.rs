@@ -28,6 +28,7 @@
 
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_physics::{law, Law};
 
 /// Metres in a nanometre: the settings are in nm, the blocks in metres.
@@ -352,7 +353,7 @@ pub fn rank(p: &PigmentParams, light: &GroundLight) -> Vec<Ranked> {
             }
         })
         .collect();
-    out.sort_by(|x, y| y.score.total_cmp(&x.score).then(x.id.cmp(&y.id)));
+    out.order_by(|x, y| y.score.total_cmp(&x.score).then(x.id.cmp(&y.id)));
     let best = out[0].score;
     let chance = held("sse.life.pigment_chance");
     let mut sum = 0.0;

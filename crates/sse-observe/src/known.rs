@@ -17,6 +17,7 @@ use sse_chronicle::{
     UniverseTime,
 };
 use sse_core::cbor::Value;
+use sse_core::order::Order as _;
 use sse_core::{Address, ContentHash};
 use std::collections::BTreeMap;
 
@@ -334,7 +335,7 @@ pub fn set_known(
     if subject.is_empty() {
         return Ok(None);
     }
-    subject.sort();
+    subject.order();
     write(
         chronicle,
         subject,
@@ -452,7 +453,7 @@ pub fn undo_known(
             subject.push(a);
         }
     }
-    subject.sort();
+    subject.order();
     let id = *id;
     write(
         chronicle,

@@ -58,6 +58,7 @@ use crate::star::{AgeingStar, StarSettings};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::quantity::consts::*;
 use sse_core::Address;
 use sse_flow::Reference;
@@ -2588,7 +2589,7 @@ pub fn novae_in(
             layer[at].1 = grown - n as f64;
         }
     }
-    all.sort_by(|a, b| {
+    all.order_by(|a, b| {
         a.age_myr
             .total_cmp(&b.age_myr)
             .then(a.white_dwarf.cmp(&b.white_dwarf))

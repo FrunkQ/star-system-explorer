@@ -18,6 +18,7 @@
 use crate::{PackKind, PackManifest};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value as J;
+use sse_core::order::Order as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
@@ -358,7 +359,7 @@ pub fn label_from(written: &[PackKind], keys: &[String], shelf: Option<&str>) ->
         .copied()
         .filter(|k| !(base && *k == PackKind::Physics))
         .collect();
-    kinds.sort_by_key(order);
+    kinds.order_by_key(order);
     let added: Vec<PackKind> = kinds
         .iter()
         .copied()
@@ -407,7 +408,7 @@ pub fn label_from(written: &[PackKind], keys: &[String], shelf: Option<&str>) ->
             .position(|r| &r.id == s)
             .unwrap_or(usize::MAX)
     };
-    given.sort_by_key(rank);
+    given.order_by_key(rank);
     if let Some(main) = shelf.filter(|s| given.iter().any(|g| g == s)) {
         given.retain(|g| g != main);
         given.insert(0, main.to_string());

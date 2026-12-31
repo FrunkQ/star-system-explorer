@@ -10,6 +10,7 @@
 
 use crate::{err, Response};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::quantity::consts::{C, JULIAN_YEAR, L_SUN};
 use sse_cosmos::sky::SkyParams;
 use sse_cosmos::stars::{StarSystem, Stars};
@@ -395,7 +396,7 @@ pub(crate) fn sky_from_here(
         ));
     }
     // Brightest first; ties by address, so the list is the same everywhere.
-    stars.sort_by(|a, b| {
+    stars.order_by(|a, b| {
         a.0.total_cmp(&b.0)
             .then_with(|| a.1["address"].as_str().cmp(&b.1["address"].as_str()))
     });

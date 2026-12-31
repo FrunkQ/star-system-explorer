@@ -600,3 +600,155 @@ fn hidden_tags_give_one_marker_and_a_gm_only_tag_reaches_no_player() {
     let near = subject(&mut k, "crew");
     assert_eq!(near["notes"][0]["tags"], serde_json::json!(["beacon"]));
 }
+
+/// TG10: one read gives the screens everything about tags: what put each one
+/// there with the facts it read, what the GM holds off, who knows it, and the
+/// labels, groups and colours in force. The campaign's own tags are edited in
+/// place; a pack's are the pack's.
+#[test]
+fn tags_are_read_with_why_and_who_and_the_campaigns_own_are_edited() {
+    let mut k = crate::Kernel::new();
+    let mut extra = pack("tests/fixtures/packs/rpg-rules.json");
+    extra["id"] = "test.tg10".into();
+    extra["provides"]["other"] = serde_json::json!({
+        "tags": {"groups": [{"id": "hook", "label": "Hooks"}],
+            "tags": [{"id": "hook.heavy", "label": "heavy", "why": "over two Earths", "tier": "scanned"}]},
+        "tag_rules": [{"id": "hook.heavy.v1", "tag": "hook.heavy", "applies_to": ["body"],
+            "when": {"if": "range", "field": "body.mass", "min": 1.2e25}}]});
+    let r = load(&mut k, vec![pack("packs/base-physics/pack.json"), extra]);
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    send(
+        &mut k,
+        serde_json::json!({"op": "open_universe", "id": "t", "seed": "t"}),
+    );
+    let (a, b) = ("u:t/sys:1/body:a", "u:t/sys:1/body:b");
+    let set = |k: &mut crate::Kernel, a: &str, f: &str, v: serde_json::Value| {
+        let r = send(
+            k,
+            serde_json::json!({"op": "set_authored", "edit": {
+                "address": a, "field": f, "value": v, "occurred_at_s": 0}}),
+        );
+        assert_eq!(r["type"], "authored", "{r}");
+    };
+    let read = |k: &mut crate::Kernel, scope: &str| {
+        send(k, serde_json::json!({"op": "tags_in", "scope": scope}))["tags"].clone()
+    };
+    set(&mut k, a, "body.mass", serde_json::json!(2.0e25));
+    set(&mut k, b, "body.mass", serde_json::json!(1.0e24));
+    set(&mut k, b, "tag.haunted", serde_json::json!(true));
+    set(&mut k, b, "name.common", serde_json::json!("Orme"));
+    let t = read(&mut k, "u:t/sys:1");
+    assert_eq!(t["things"][b]["name"], "Orme");
+    let on = &t["things"][a]["on"][0];
+    assert_eq!(on["tag"], "hook.heavy", "{t}");
+    assert_eq!(on["by"], "rule");
+    assert_eq!(on["why"][0]["field"], "body.mass");
+    assert_eq!(on["why"][0]["value"], 2.0e25);
+    // With no data views there is no pack tier to read: the plain ladder's.
+    let mine = &t["things"][b]["on"][0];
+    assert_eq!(
+        (&mine["tag"], &mine["by"]),
+        (&"haunted".into(), &"gm".into())
+    );
+    assert_eq!(mine["tier"], "secret", "a new tag is the GM's alone");
+    assert_eq!(t["tiers"][0], "obvious");
+    let decl = |t: &serde_json::Value, id: &str| {
+        let l = t["tags"].as_array().unwrap();
+        l.iter().find(|x| x["id"] == id).cloned().unwrap()
+    };
+    assert_eq!(decl(&t, "hook.heavy")["group"], "hook");
+    assert_eq!(decl(&t, "hook.heavy")["why"], "over two Earths");
+    assert_eq!(decl(&t, "haunted")["pack"], "campaign");
+    // The scope is the thing asked for and what is in it, no more.
+    assert!(read(&mut k, b)["things"].get(a).is_none());
+
+    // Held off, then left to its rule again.
+    set(&mut k, a, "tag.hook.heavy", serde_json::json!(false));
+    let t = read(&mut k, a);
+    assert_eq!(
+        t["things"][a],
+        serde_json::json!({"on": [], "held": ["hook.heavy"]})
+    );
+    set(&mut k, a, "tag.hook.heavy", serde_json::json!(null));
+    assert_eq!(read(&mut k, a)["things"][a]["on"][0]["by"], "rule");
+    // Told to everyone, on this thing alone.
+    set(
+        &mut k,
+        b,
+        "observe.tag_tier.haunted",
+        serde_json::json!("obvious"),
+    );
+    let t = read(&mut k, b);
+    assert_eq!(t["things"][b]["on"][0]["tier"], "obvious", "{t}");
+    assert_eq!(t["things"][b]["on"][0]["set_tier"], true);
+    // A tag in a group has a dot in its name: as good a name as any.
+    set(
+        &mut k,
+        a,
+        "observe.tag_tier.hook.heavy",
+        serde_json::json!("secret"),
+    );
+    assert_eq!(read(&mut k, a)["things"][a]["on"][0]["tier"], "secret");
+    // Taken off: nothing is left to say of it.
+    set(&mut k, b, "tag.haunted", serde_json::json!(false));
+    assert!(read(&mut k, b)["things"].get(b).is_none());
+
+    let edit = |k: &mut crate::Kernel, v: serde_json::Value| {
+        let mut q = serde_json::json!({"op": "edit_tag"});
+        q.as_object_mut()
+            .unwrap()
+            .extend(v.as_object().unwrap().clone());
+        send(k, q)
+    };
+    let r = edit(
+        &mut k,
+        serde_json::json!({"id": "haunted", "label": "Haunted house",
+        "colour": "#2F8F83", "group": "story", "group_label": "Story"}),
+    );
+    assert_eq!(r["type"], "tag_edited", "{r}");
+    let r = edit(&mut k, serde_json::json!({"id": "haunted", "gone": true}));
+    assert_eq!(
+        r["tag"]["label"], "Haunted house",
+        "what is left out stays: {r}"
+    );
+    let t = read(&mut k, b);
+    let d = decl(&t, "haunted");
+    assert_eq!(d["colour"], "#2f8f83");
+    assert_eq!(d["group"], "story");
+    assert_eq!(d["gone"], true);
+    assert!(t["groups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|g| g["label"] == "Story" && g["pack"] == "campaign"));
+    for (q, why) in [
+        (
+            serde_json::json!({"id": "hook.heavy", "label": "x"}),
+            "belongs to the pack",
+        ),
+        (
+            serde_json::json!({"id": "haunted", "colour": "red"}),
+            "#rrggbb",
+        ),
+        (
+            serde_json::json!({"id": "haunted", "group": "nowhere"}),
+            "give it a label",
+        ),
+        (serde_json::json!({"id": "trade.salt"}), "reserved"),
+        (serde_json::json!({"id": "two words"}), "no spaces"),
+    ] {
+        let r = edit(&mut k, q);
+        assert_eq!(r["type"], "error", "{r}");
+        assert!(r["message"].as_str().unwrap().contains(why), "{r}");
+    }
+    // They travel with the save.
+    let ex = send(&mut k, serde_json::json!({"op": "export_chronicle"}));
+    let mut k2 = crate::Kernel::new();
+    send(
+        &mut k2,
+        serde_json::json!({"op": "import_chronicle", "export": ex["export"]}),
+    );
+    let c = send(&mut k2, serde_json::json!({"op": "campaign_tags"}));
+    assert_eq!(c["pack"]["tags"]["groups"][0]["id"], "story", "{c}");
+    assert_eq!(c["pack"]["tags"]["tags"][0]["label"], "Haunted house");
+}

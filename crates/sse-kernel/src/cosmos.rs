@@ -6,6 +6,7 @@
 
 use crate::err;
 use crate::protocol::Response;
+use sse_core::order::Order as _;
 use sse_core::{math as m, Address, Seed};
 use sse_cosmos::cosmology::Cosmology;
 use sse_cosmos::cosmology::Params;
@@ -1603,7 +1604,7 @@ pub(crate) fn halo_cell(a: CellAsk) -> Result<serde_json::Value, Response> {
         .filter(|h| h.mass >= a.min_mass)
         .collect();
     // Biggest first; ties by address so every device agrees.
-    list.sort_by(|x, y| {
+    list.order_by(|x, y| {
         y.mass
             .total_cmp(&x.mass)
             .then_with(|| x.address.cmp(&y.address))
@@ -1723,7 +1724,7 @@ pub(crate) fn cell_events(a: CellEventsAsk) -> Result<serde_json::Value, Respons
         .iter()
         .filter(|h| h.mass >= a.min_mass)
         .collect();
-    list.sort_by(|x, y| {
+    list.order_by(|x, y| {
         y.mass
             .total_cmp(&x.mass)
             .then_with(|| x.address.cmp(&y.address))
@@ -1929,7 +1930,7 @@ pub(crate) fn star_pins(
     for f in state.facts.values() {
         if let Some(sse_core::cbor::Value::Text(t)) = f.get(STAR_DESCRIPTION) {
             out.push(
-                serde_json::from_str(t)
+                sse_core::json::from_text(t)
                     .map_err(|e| err("bad_record", format!("stored star: {e}")))?,
             );
         }

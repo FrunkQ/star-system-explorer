@@ -21,6 +21,7 @@
 //!   `for` one fuel counts only for an advance or a design of that fuel.
 
 use serde::Serialize;
+use sse_core::order::Order as _;
 use std::collections::BTreeMap;
 
 #[derive(Clone, PartialEq, Debug, Serialize)]
@@ -773,7 +774,7 @@ pub fn reading(
             // An advance made for this kind of part first (a "drive" need is
             // not met by an "electric drive", which also needs a power plant),
             // then the lowest level, then by id.
-            meets.sort_by(|a, b| {
+            meets.order_by(|a, b| {
                 (a.part != p.part)
                     .cmp(&(b.part != p.part))
                     .then(a.level.cmp(&b.level))

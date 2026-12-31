@@ -16,6 +16,7 @@ use crate::{RegimeDef, SurfaceEnvelope, SurfaceSettings};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -253,7 +254,7 @@ fn moments(x: &[f64], w: &[f64]) -> (f64, f64) {
 /// Area-weighted quantile.
 fn quantile(x: &[f64], w: &[f64], q: f64) -> f64 {
     let mut idx: Vec<usize> = (0..x.len()).collect();
-    idx.sort_by(|&a, &b| x[a].total_cmp(&x[b]).then(a.cmp(&b)));
+    idx.order_by(|&a, &b| x[a].total_cmp(&x[b]).then(a.cmp(&b)));
     let total: f64 = w.iter().sum();
     let mut acc = 0.0;
     for i in idx {

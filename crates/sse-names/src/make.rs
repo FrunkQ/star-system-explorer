@@ -8,6 +8,7 @@
 use crate::scheme::{Library, Row, Scheme, Tok, Weighted, MAX_TRIES};
 use crate::text;
 use serde::{Deserialize, Serialize};
+use sse_core::order::Order as _;
 use sse_core::{Address, Draws, Seed, Stream};
 use std::collections::BTreeMap;
 
@@ -551,7 +552,7 @@ pub fn name(lib: &Library, r: &Request) -> Result<Named, String> {
 /// result is in the order given.
 pub fn siblings(lib: &Library, rs: &[Request]) -> Vec<Result<Named, String>> {
     let mut order: Vec<usize> = (0..rs.len()).collect();
-    order.sort_by(|a, b| rs[*a].address.cmp(rs[*b].address).then(a.cmp(b)));
+    order.order_by(|a, b| rs[*a].address.cmp(rs[*b].address).then(a.cmp(b)));
     let mut out: Vec<Option<Result<Named, String>>> = vec![None; rs.len()];
     let mut seen: Vec<(String, bool)> = vec![];
     for i in order {

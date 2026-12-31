@@ -80,8 +80,8 @@ function tree(items: readonly PickItem[]) {
 
 /**
  * Does an item answer a search? By name, any part of it; a query starting with "#" asks for a tag instead, matching
- * the start of a tag or of any part of one after ":" or "/" ("#ruin" finds "ruins", "#ocean" finds
- * "class:planet/ocean", "#size:small" finds "size:small"), ignoring case. A tag's own leading "#" is ignored too.
+ * the start of a tag or of any part of one after ".", ":" or "/" ("#ruin" finds "ruins", "#damaged" finds
+ * "status.damaged", "#ocean" finds "class:planet/ocean"), ignoring case. A tag's own leading "#" is ignored too.
  */
 export function matchesQuery(i: Pick<PickItem, "label" | "tags">, q: string): boolean {
   const t = q.trim().toLowerCase();
@@ -91,7 +91,7 @@ export function matchesQuery(i: Pick<PickItem, "label" | "tags">, q: string): bo
     if (!want) return false;
     return (i.tags ?? []).some((g) => {
       const tag = g.toLowerCase().replace(/^#/, "");
-      return tag.startsWith(want) || [...tag.matchAll(/[:/]/g)].some((m) => tag.startsWith(want, m.index + 1));
+      return tag.startsWith(want) || [...tag.matchAll(/[.:/]/g)].some((m) => tag.startsWith(want, m.index + 1));
     });
   }
   return i.label.toLowerCase().includes(t);

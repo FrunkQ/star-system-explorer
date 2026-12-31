@@ -24,6 +24,7 @@
 
 use crate::colour::{response, run};
 use crate::haze::IndexTable;
+use sse_core::order::Order as _;
 use sse_flow::Atom;
 use std::sync::Arc;
 
@@ -643,7 +644,7 @@ impl Painter {
                 pieces.push((d.height_m, d.cover, vec![(d.material, d.optical_depth)]));
                 continue;
             }
-            cuts.sort_by(f64::total_cmp);
+            cuts.order_by(f64::total_cmp);
             let span = d.top_m - d.base_m;
             let mut lo = d.base_m;
             for hi in cuts.into_iter().chain([d.top_m]) {
@@ -669,7 +670,7 @@ impl Painter {
                 pieces.push((0.5 * (p.0 + p.1), 1.0, vec![(p.3, p.4)]));
             }
         }
-        pieces.sort_by(|a, b| a.0.total_cmp(&b.0));
+        pieces.order_by(|a, b| a.0.total_cmp(&b.0));
         let mut z = pieces.first().map(|p| p.0).unwrap_or(0.0);
         for (height, cover, parts) in pieces {
             if height > z {

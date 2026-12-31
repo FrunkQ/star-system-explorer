@@ -338,6 +338,29 @@ export function packPages(pack: unknown, screens?: ReadonlySet<string>): { pages
   return { pages, faults, holds };
 }
 
+/** The app's own page for an added pack that wrote none, so choosing it is never a blank: what it says it is, and the
+ * labels it puts on things in its own words. The app's, not the pack's: no limit of `PAGE_LIMITS` applies. */
+export function plainPage(pack: Parameters<typeof aboutOf>[0]): PackPage | null {
+  const about = aboutOf(pack);
+  const other = (pack as { provides?: { other?: unknown } }).provides?.other;
+  const tags = isObject(other) && isObject(other.tags) ? other.tags : {};
+  const groups = new Map((Array.isArray(tags.groups) ? tags.groups : []).filter(isObject).map((g) => [g.id, g] as const));
+  const text = (v: unknown) => (typeof v === "string" ? v : "");
+  // A tag in no group names a kind of thing for the pack's own rules ("ship"), not something a reader looks for.
+  const rows = (Array.isArray(tags.tags) ? tags.tags : [])
+    .filter(isObject)
+    .filter((t) => groups.has(t.group))
+    .map((t) => [text(t.label) || text(t.id), text(groups.get(t.group)!.label), text(t.about)]);
+  const blocks: PageBlock[] = [];
+  if (about.summary) blocks.push({ block: "lead", words: about.summary });
+  if (rows.length) {
+    blocks.push({ block: "heading", words: rows.length === 1 ? "The label it adds" : `The ${rows.length} labels it adds` });
+    blocks.push({ block: "words", words: "A world that carries one shows it on its card, and Find lists them all: type # and the label." });
+    blocks.push({ block: "table", columns: ["Label", "Group", "What it says"], rows });
+  }
+  return blocks.length ? { schema: PAGE_SCHEMA, id: INTRO_PAGE, title: about.title ?? String((pack as { id?: unknown }).id), blocks } : null;
+}
+
 /** The words for something counted: "17 designs", "1 star system". */
 export function countWords(thing: string, n: number): string {
   const words = thing === "scenarios" ? "mission plans" : thing.replace(/_/g, " ");

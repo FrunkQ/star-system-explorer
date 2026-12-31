@@ -4,7 +4,7 @@
   add. Fields listed in `fields` come first, in that order.
 -->
 <script lang="ts">
-  import { controlOn, describeFact, isName, subjectName, type PlayerContext, type PlayerScene } from "../../../ui-contract/src/index.ts";
+  import { controlOn, describeFact, isName, plainTag, subjectName, type PlayerContext, type PlayerScene } from "../../../ui-contract/src/index.ts";
   import { childrenOf, focusOf } from "./pick.ts";
 
   let { ctx, scene }: { ctx: PlayerContext; scene: PlayerScene } = $props();
@@ -32,7 +32,7 @@
       {#if ctx.params.show_view !== false}<span class="view">{subject.view.replace(/-/g, " ")}</span>{/if}
     </header>
     {#if subject.tags.length && ctx.params.show_tags !== false}
-      <ul class="tags" aria-label="Tags">{#each subject.tags as t}<li>{ctx.vocab.tags?.[t] ?? t}</li>{/each}</ul>
+      <ul class="tags" aria-label="Tags">{#each subject.tags as t}<li>{ctx.vocab.tags?.[t] ?? plainTag(t)}</li>{/each}</ul>
     {/if}
     <dl>
       {#each shown as { f, d } (f.field)}

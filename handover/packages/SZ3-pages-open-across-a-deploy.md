@@ -32,7 +32,7 @@ eight files (`main`, `players`, `PerfReadout`, `gpu`, `gpu-surface`, `gpu-light-
 ## For the next person
 
 - Tabs opened before the first deploy with this are not covered by it: their build kept nothing.
-- Nothing is deleted from the bucket. A build adds up to 9 MB of code, usually 4 to 9.
+- Nothing is deleted from the bucket yet; `SZ4-bucket-clear-out.md` has the rule and its report. A build adds up to 9 MB of code, usually 4 to 9.
 - Fonts are not kept. Files with no hash in their name (`kernel/worker.js`, `packs/*.json`) are always the newest build's:
   a second kernel an old page starts for a trial is the new site's kernel.
 - A clean output (`?clean=1`) shows no notice.

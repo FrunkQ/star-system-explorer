@@ -4,6 +4,7 @@
 use crate::decl::{AtomDecl, AtomRegistry, Call, DimRule, Env, Port};
 use crate::value::{Shape, Val};
 use serde::{Deserialize, Serialize};
+use sse_core::order::Order as _;
 use sse_core::predicate::Predicate;
 use sse_core::{ContentHash, Dimension, Quantity, QuantityKind, Units};
 use std::collections::{BTreeMap, BTreeSet};
@@ -1274,7 +1275,7 @@ impl Evaluation<'_> {
                 }
             }
         }
-        out.sort_by(|x, y| x.0.cmp(&y.0));
+        out.order_by(|x, y| x.0.cmp(&y.0));
         out.dedup();
         Some(out)
     }

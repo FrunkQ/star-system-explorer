@@ -38,6 +38,7 @@ use crate::infall::{coast, Coast, Host, Leaving, OrbitParams, GYR};
 use crate::rings::RingParams;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::{Address, Seed};
 use sse_physics::Law;
 use std::cell::RefCell;
@@ -948,7 +949,7 @@ fn shapes(comps: &[Component], op: &OrbitParams, rp: &RemainsParams, t: f64) -> 
         })
         .map(|m| (*m, 0.0))
         .collect();
-    faintest.sort_by(|a, b| a.0.total_cmp(&b.0));
+    faintest.order_by(|a, b| a.0.total_cmp(&b.0));
     let mut so_far = 0.0;
     for (most, with_fainter) in &mut faintest {
         so_far += *most;

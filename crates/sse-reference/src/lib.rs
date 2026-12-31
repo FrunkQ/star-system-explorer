@@ -25,6 +25,7 @@
 use serde::Serialize;
 use serde_json::{Map, Value as J};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use std::collections::BTreeMap;
 
 pub mod expr;
@@ -882,7 +883,7 @@ impl Reference {
                 }
             }
         }
-        light.sort_by(|a, b| a.0.total_cmp(&b.0));
+        light.order_by(|a, b| a.0.total_cmp(&b.0));
         for w in light.windows(2) {
             if (w[0].1 - w[1].0).abs() > 1e-12 * w[1].0 {
                 p.push(format!(
@@ -914,7 +915,7 @@ impl Reference {
             .iter()
             .filter_map(|(_, v)| v.get("src").and_then(J::as_str).map(str::to_string))
             .collect();
-        cited.sort();
+        cited.order();
         cited.dedup();
         let sources: Vec<J> = cited
             .iter()

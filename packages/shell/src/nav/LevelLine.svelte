@@ -8,7 +8,7 @@
   import { tick } from "svelte";
   import { FrameSteps, Picker, opensFrom } from "../../../chart-grammar/src/index.ts";
   import PlaceNotes from "./PlaceNotes.svelte";
-  import { lastOf, LEVELS, LEVEL_WORDS, LEVEL_SCALE, levelLine, waysOf, PLACE_WORDS, SUBJECT_KIND_ORDER, subjectItems, subjectKinds, insideOf, trailRoot, campaignAddress, webId, WEB_SLICES_MPC, type ElsewhereItem, type Level, type LevelCell, type PickItem, type Place, type PlaceNote, type PlaceScale, type PlaceStep, type RailGroup, type RailLine, type RailScale, type SceneSubject, type ViewSession, type Framing, type FrameStep } from "../../../ui-contract/src/index.ts";
+  import { lastOf, LEVELS, LEVEL_WORDS, LEVEL_SCALE, levelLine, waysOf, PLACE_WORDS, SUBJECT_KIND_ORDER, subjectItems, subjectKinds, insideOf, trailRoot, campaignAddress, webId, WEB_SLICES_MPC, type ElsewhereItem, type Level, type LevelCell, type PickItem, type Place, type PlaceNote, type PlaceScale, type PlaceStep, type RailGroup, type RailLine, type RailScale, type SceneSubject, type ViewSession, type Framing, type FrameStep, findWords, groupOf, litChoices, plainTag, sameLit, tagColour, tagCounts, tagLabel, tagsWithin, type LitTags, type TagsRead } from "../../../ui-contract/src/index.ts";
 
   type Rail = { group: RailGroup; words: string; lines: RailLine[] }[];
   let {
@@ -45,6 +45,10 @@
     back,
     forward,
     depths = false,
+    tags = null,
+    litTags = null,
+    onlighttags,
+    findAsk = null,
   }: {
     railScale: RailScale;
     place: Place | null;
@@ -97,6 +101,12 @@
     forward?: () => void;
     /** The world in view has no ground: its last level reads Depths (21.2), as the view there says (`FrameFill.depths`). */
     depths?: boolean;
+    /** TG10: every tag in the campaign, for "#" in Find; what is lit; and the press that lights. */
+    tags?: TagsRead | null;
+    litTags?: LitTags | null;
+    onlighttags?: (lit: LitTags | null) => void;
+    /** Find opened with something typed in it. */
+    findAsk?: { q: string; n: number } | null;
   } = $props();
 
   const pressBody = (v: string) => (pickBody ?? goTo)(v);
@@ -278,8 +288,38 @@
     pressBody(v);
   }
   const pickSystems = $derived(systems.map((s) => ({ id: `sys:${s.id}`, label: s.label })));
+  // Tags (TG10): each thing is found by its tags' words as well as its name, and so is a ship or a station that carries
+  // one, which the scene's own list does not hold.
+  function withTags(items: PickItem[], system: string): PickItem[] {
+    const t = tags;
+    if (!t) return items;
+    const have = new Set(items.map((i) => i.id));
+    const more: PickItem[] = system
+      ? Object.entries(t.things).filter(([a, x]) => x.on.length && !have.has(a) && a.startsWith(`${system}/`)).map(([a, x]) => ({ id: a, label: x.name ?? plainTag(lastOf(a)), kinds: subjectKinds({ kind: "construct" }), caption: "ship or station" }))
+      : [];
+    return [...items, ...more].map((i) => (t.things[i.id]?.on.length ? { ...i, tags: [...(i.tags ?? []), ...findWords(t, i.id)] } : i));
+  }
+  const tagsHere = $derived(tags && atBodies && systemAddress ? tagsWithin(tags, systemAddress) : tags);
+  const tagOffers = $derived.by(() => {
+    const t = tagsHere;
+    if (!t) return [];
+    const n = tagCounts(t);
+    return [
+      ...litChoices(t).map((g) => ({ find: `#${g.label}/`, label: `${g.label}: all`, count: g.count })),
+      ...[...n].map(([id, count]) => ({ find: `#${tagLabel(t, id)}`, label: groupOf(t, id) ? `${groupOf(t, id)!.label}: ${tagLabel(t, id)}` : tagLabel(t, id), colour: tagColour(t, id), count })).sort((a, b) => a.label.localeCompare(b.label)),
+    ];
+  });
+  /** The tag or group a "#" search names in full, so it is lit in its own colours; any other search is lit as found. */
+  function named(q: string): LitTags | null {
+    const t = tags;
+    const w = q.replace(/^#/, "").toLowerCase();
+    if (!t || !w) return null;
+    const g = t.groups.find((x) => w === `${x.label.toLowerCase()}/`);
+    const id = [...tagCounts(t).keys()].find((x) => tagLabel(t, x).toLowerCase() === w || x.toLowerCase() === w);
+    return g ? { group: g.id } : id ? { tag: id } : null;
+  }
   const pickItems = $derived.by<PickItem[]>(() => {
-    if (atBodies) return subjectItems(subjects);
+    if (atBodies) return withTags(subjectItems(subjects), systemAddress);
     if (railScale === "galaxy") return pickSystems.map((x) => ({ ...x, kinds: [] }));
     return [...(downScale ? [{ id: `scale:${downScale}`, label: PLACE_WORDS[downScale], kinds: [] }] : []), ...(downScale ? (belowNote?.children ?? []).map((c, j) => ({ id: `child:${j}`, label: c.name, kinds: [] })) : [])];
   });
@@ -399,8 +439,14 @@
       placeholder={atBodies ? "Find a body…" : "Find…"}
       heading={!atBodies && belowNote?.children?.length ? `In ${belowNote.name}` : undefined}
       elsewhere={pickElsewhere}
-      lit={lit?.tag ?? null}
-      onlight={(tag, ids) => (lit = tag ? { tag, ids } : null)}
+      lit={litTags && tags ? ("tag" in litTags ? `#${tagLabel(tags, litTags.tag).toLowerCase()}` : `#${(tags.groups.find((g) => g.id === (litTags as { group: string }).group)?.label ?? "").toLowerCase()}/`) : (lit?.tag ?? null)}
+      onlight={(tag, ids) => {
+        const l = tag ? named(tag) : null;
+        lit = tag && !l ? { tag, ids } : null;
+        if (!sameLit(l, litTags)) onlighttags?.(l);
+      }}
+      tags={tagOffers}
+      ask={findAsk}
       onpick={findPick}
     />
   </span>

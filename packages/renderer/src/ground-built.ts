@@ -13,9 +13,9 @@
 import { createWireShapes, wireAskKey, type WireAsk } from "./gpu-wire-shapes.ts";
 import { lineRgb } from "./line-colour.ts";
 import { lightsSetting, runningLights } from "./running-lights.ts";
-import { BufferAttribute, BufferGeometry, DoubleSide, Group, Matrix4, Mesh, SphereGeometry, Vector3, LineSegments } from "three";
+import { BufferAttribute, BufferGeometry, DoubleSide, Group, Matrix4, Mesh, SphereGeometry, Vector3, Vector4, LineSegments } from "three";
 import { MeshBasicNodeMaterial, type Node, LineBasicNodeMaterial } from "three/webgpu";
-import { attribute, distance, float, max, mix, mx_noise_float, positionGeometry, select, smoothstep, uniform, vec2, vec3 } from "three/tsl";
+import { attribute, distance, float, max, mix, mx_noise_float, normalGeometry, positionGeometry, select, smoothstep, uniform, vec2, vec3 } from "three/tsl";
 import { keyedShare, type PartsPalette } from "../../ui-contract/src/index.ts";
 import { discsOver } from "./ground-tracks.ts";
 import { chunkLevels, floorsOf, liftOf, type Floors } from "./ground-levels.ts";
@@ -28,6 +28,7 @@ import type { Piece } from "./ship-design.ts";
 import { beamShare } from "./lights.ts";
 import { partShapes } from "./builder-shapes.ts";
 import { formOf } from "./part-form.ts";
+import type { Dirt } from "./vehicle-dirt.ts";
 import { materialColour, materialLook } from "./materials/gpu-material.ts";
 import type { Library } from "./materials/library.ts";
 import { linear255 } from "./srgb.ts";
@@ -310,7 +311,7 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
     indices: new Uint32Array(idx),
     bounds: mesh.bounds,
     mesh,
-    ...(forms.length ? { formed: formedOf(forms, paint, o.forms!, albedo.hull ?? HULL) } : {}),
+    ...(forms.length ? { formed: formedOf(forms, paint, o.forms!, albedo.hull ?? HULL, segments < 28 ? segments : 48) } : {}),
     ...(slab ? { slab: { radius_m: slab.part.shape.radius_m, sides: slab.part.shape.sides ?? 24, top_m: slab.x0 + slab.part.shape.length_m } } : {}),
     ...(feet.length ? { legs: { at: feet, radius_m: Math.max(...feet.map((p) => Math.hypot(...p))) }, ground: discsOver([...skirts.map((k) => k.o), ...legs.map((p) => [p])]) } : {}),
     ...(own ? { feet: own } : {}),
@@ -344,10 +345,10 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
 }
 
 /** The parts with a form, gathered by material: each corner in the build's frame, its colour the piece's own, the part's paint or the material's. */
-function formedOf(parts: readonly PlacedPart[], paint: ReadonlyMap<string, V3 | null>, library: Library, plain: readonly number[]): NonNullable<BuiltModel["formed"]> {
+function formedOf(parts: readonly PlacedPart[], paint: ReadonlyMap<string, V3 | null>, library: Library, plain: readonly number[], segments: number): NonNullable<BuiltModel["formed"]> {
   const by = new Map<string, Record<"positions" | "normals" | "colours" | "uvs", number[]>>();
   for (const q of parts)
-    for (const s of partShapes(q, 48)) {
+    for (const s of partShapes(q, segments)) {
       const material = s.material && library.material(s.material) ? s.material : "";
       const to = by.get(material) ?? { positions: [], normals: [], colours: [], uvs: [] };
       by.set(material, to);
@@ -411,6 +412,8 @@ export interface BuiltThing {
   faces_deg?: number;
   /** How much of a wreck lies in the ground, 0 to 1 of its height; a tenth where nobody says. */
   buried?: number;
+  /** What the ground has left on it, a vehicle (vehicle-dirt.ts). */
+  dirt?: Dirt;
 }
 
 /** How it stands: its own frame in the site's metres, and how far its foundation reaches below its stern. */
@@ -861,6 +864,14 @@ function sootOn(s: NonNullable<BuiltModel["soot"]>[number]): Node<"float"> {
   return lies.mul(lies).mul(near).mul(SOOT_MOST) as Node<"float">;
 }
 
+const CLEAN = new Vector4(0, 0, 0, 0);
+/** What a vehicle's meshes bring its material: the dirt, and from where its wheels stand how far up it gets, m, by how much there is. */
+const dirtOn = (d: Dirt, wheels: NonNullable<BuiltModel["wheels"]>): [Vector4, Vector4] => {
+  const foot = Math.min(...wheels.map((w) => w.at[2] - w.r_m));
+  const r = Math.max(...wheels.map((w) => w.r_m));
+  return [new Vector4(...d.rgb, d.share), new Vector4(foot, r * (2.2 + 2.4 * d.share), d.wet, 0)];
+};
+
 export function createBuilt(paint: LanderPaint): BuiltOnGround {
   const group = new Group();
   const uLamp = uniform(new Vector3(0, 0, 0));
@@ -875,9 +886,23 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
     const at = attribute("uv", "vec2") as Node<"vec2">;
     return select(distance(at, vec2(SMOOTH_AT, SMOOTH_AT)).lessThan(float(1e-5)), c, materialColour(dressedBy, WALL, c, at)) as Node<"vec3">;
   };
-  const uShade = (s: number) => {
+  // A vehicle's dirt: its colour and how much, and in its own frame where its wheels stand, how high up it gets and whether it is
+  // mud. Each mesh brings its own, so every vehicle shares these materials, and nothing else built pays for them.
+  const uDirt = uniform(new Vector4()).onObjectUpdate(({ object }) => (object?.userData as { dirt?: [Vector4, Vector4] } | undefined)?.dirt?.[0] ?? CLEAN);
+  const uOver = uniform(new Vector4()).onObjectUpdate(({ object }) => (object?.userData as { dirt?: [Vector4, Vector4] } | undefined)?.dirt?.[1] ?? CLEAN);
+  /** How much of the paint is hidden: thick on the wheels and low down, ragged where it ends; dry dust lies thin on what faces up as well. */
+  const dirty = () => {
+    const p = positionGeometry;
+    const low = float(1).sub(smoothstep(float(0), uOver.y, p.z.sub(uOver.x)));
+    const patchy = mx_noise_float(p.mul(1.7) as Node<"vec3">).mul(0.45).add(mx_noise_float(p.mul(8.3) as Node<"vec3">).mul(0.25));
+    const thick = smoothstep(float(-0.22), float(0.3), low.add(patchy).add(uDirt.w).sub(1.12));
+    const film = max(normalGeometry.z, float(0)).mul(0.45).add(0.12).mul(uDirt.w).mul(float(1).sub(uOver.z.mul(0.7)));
+    return max(thick.mul(0.82), film).mul(smoothstep(float(0), float(0.05), uDirt.w)) as Node<"float">;
+  };
+  const uShade = (s: number, driven = false) => {
     const m = new MeshBasicNodeMaterial({ side: DoubleSide });
-    m.colorNode = paint.lit(walled(albedo).mul(s) as Node<"vec3">);
+    const c = walled(albedo).mul(s) as Node<"vec3">;
+    m.colorNode = paint.lit(driven ? (mix(c, uDirt.xyz, dirty()) as Node<"vec3">) : c);
     return m;
   };
   /** A pad's own material: the walls' own, darkened where the drives that come down on it have burnt it. One for each design. */
@@ -892,18 +917,24 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
   };
   /** A formed part's material, lit as the ground is; `s` is a wreck's scorching. Made once for each. */
   const formedMats = new Map<string, MeshBasicNodeMaterial>();
-  const formedMat = (material: string | null, s: number) => {
-    const key = `${material ?? ""}|${s}`;
+  const formedMat = (material: string | null, s: number, driven = false) => {
+    const key = `${material ?? ""}|${s}|${driven ? 1 : 0}`;
     const had = formedMats.get(key);
     if (had) return had;
     const m = new MeshBasicNodeMaterial({ side: DoubleSide });
     const look = material && dressedBy?.material(material) ? materialLook(dressedBy, material, authored, attribute("uv", "vec2")) : null;
-    m.colorNode = look ? paint.lit(look.colour.mul(s), look) : paint.lit(authored.mul(s) as Node<"vec3">);
+    if (driven) {
+      // Dirt is dull whatever it lies on, and what it lies on shows no shine through it.
+      const d = dirty().toVar();
+      const c = mix((look?.colour ?? authored).mul(s), uDirt.xyz, d) as Node<"vec3">;
+      m.colorNode = look ? paint.lit(c, { ...look, rough: mix(look.rough, float(0.95), d) as Node<"float">, metal: look.metal.mul(float(1).sub(d)) as Node<"float"> }) : paint.lit(c);
+    } else m.colorNode = look ? paint.lit(look.colour.mul(s), look) : paint.lit(authored.mul(s) as Node<"vec3">);
     formedMats.set(key, m);
     return m;
   };
   let whole = uShade(1);
   let burnt = uShade(SCORCHED);
+  let driven = uShade(1, true);
   const footing = new MeshBasicNodeMaterial({ side: DoubleSide });
   footing.colorNode = paint.lit(albedo);
   // Clear panes: all that shows of them is what they send back, more the flatter the look along them. They cast no shadow.
@@ -1015,11 +1046,12 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
         dressedBy = library;
         whole.dispose();
         burnt.dispose();
+        driven.dispose();
         for (const m of formedMats.values()) m.dispose();
         formedMats.clear();
         for (const m of sootMats.values()) m.dispose();
         sootMats.clear();
-        [whole, burnt] = [uShade(1), uShade(SCORCHED)];
+        [whole, burnt, driven] = [uShade(1), uShade(SCORCHED), uShade(1, true)];
       }
       uSoil.value.set(...(soil ?? TONES.soil));
       group.clear();
@@ -1037,8 +1069,12 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
         const g = own ?? geomOf(thing.model);
         const root = new Group();
         turnTo(root, stand.axes);
-        if (thing.model.indices.length) put(root, g.body, thing.wrecked ? burnt : thing.model.soot ? sooted(thing.model) : whole);
-        g.formed.forEach((f, i) => put(root, f, formedMat(thing.model.formed![i]!.material, thing.wrecked ? SCORCHED : 1)));
+        const dirt = thing.dirt && thing.model.wheels && !thing.wrecked ? dirtOn(thing.dirt, thing.model.wheels) : null;
+        const meshes = [
+          ...(thing.model.indices.length ? [put(root, g.body, dirt ? driven : thing.wrecked ? burnt : thing.model.soot ? sooted(thing.model) : whole)] : []),
+          ...g.formed.map((f, i) => put(root, f, formedMat(thing.model.formed![i]!.material, thing.wrecked ? SCORCHED : 1, !!dirt))),
+        ];
+        if (dirt) for (const m of meshes) m.userData["dirt"] = dirt;
         const clear = thing.model.glass;
         if (clear && paint.glass && !thing.wrecked) {
           const panes = new BufferGeometry();
@@ -1110,7 +1146,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
     },
     dispose() {
       for (const g of geoms.values()) for (const x of [g.body, g.foot, ...g.formed]) if (x) (disposeWireEdges(x), x.dispose());
-      for (const m of [...formedMats.values(), ...sootMats.values(), whole, burnt, footing, pane, lampMat, ink, paper, inkLine, ...[...beats.values()].map((b) => b.mat)]) m.dispose();
+      for (const m of [...formedMats.values(), ...sootMats.values(), whole, burnt, driven, footing, pane, lampMat, ink, paper, inkLine, ...[...beats.values()].map((b) => b.mat)]) m.dispose();
       ball.dispose();
       wires.dispose();
     },

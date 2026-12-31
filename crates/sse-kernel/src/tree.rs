@@ -7,6 +7,7 @@ use crate::orbits;
 use crate::stability;
 use sse_chronicle::State;
 use sse_core::cbor::Value;
+use sse_core::order::Order as _;
 use sse_core::{Address, Seed};
 use std::collections::BTreeMap;
 
@@ -121,7 +122,7 @@ pub fn changed(before: &serde_json::Value, after: &serde_json::Value) -> Vec<Str
         .filter(|k| b.get(*k) != a.get(*k))
         .cloned()
         .collect();
-    out.sort();
+    out.order();
     out.dedup();
     out
 }

@@ -20,6 +20,7 @@ use crate::{addr, cycle_factor, poisson, Activity, Settings};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Stream};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::sheet::DAY;
 use sse_flow::Reference;
 
@@ -517,7 +518,7 @@ pub fn regions(
         .into_iter()
         .filter(|g| g.end_s() >= from_s)
         .collect();
-    list.sort_by(|x, y| x.born_s.total_cmp(&y.born_s));
+    list.order_by(|x, y| x.born_s.total_cmp(&y.born_s));
     if list.len() > r.max_listed {
         let cut = list.len() - r.max_listed;
         out.why.push(format!(

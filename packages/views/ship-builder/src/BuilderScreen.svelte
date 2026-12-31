@@ -88,7 +88,7 @@
     return packShipDesigns(ctx.session.stack().base).flatMap(({ design: d }) => ("build" in d.made && afloat(d) ? [{ id: d.id, name: d.name || d.id, build: dressed(d.made.build as BuildRecipe, d.look), states: d.states ?? [], was: d }] : []));
   });
   const fromPack = $derived(pick.startsWith(PACK) ? (theirs.find((d) => `${PACK}${d.id}` === pick) ?? null) : null);
-  const catalogue = $derived([...mine.map((d) => ({ id: `${MINE}${d.id}`, name: `${d.name} (your design)` })), ...STOCK_SHIPS, ...theirs.map((d) => ({ id: `${PACK}${d.id}`, name: d.name, drive: "from a pack" }))]);
+  const catalogue = $derived([...mine.map((d) => ({ id: `${MINE}${d.id}`, name: `${d.name} (your design)` })), ...STOCK_SHIPS, ...theirs.map((d) => ({ id: `${PACK}${d.id}`, name: d.name, ...(d.was.class === "vehicle" ? { vehicle: true } : {}), drive: "from a pack" }))]);
   const design = $derived(pick.startsWith(MINE) ? (mine.find((d) => `${MINE}${d.id}` === pick) ?? null) : null);
   async function keepDesign(r: BuildRecipe, states: ShipState[]) {
     const taken = new Set(mine.map((d) => d.id));

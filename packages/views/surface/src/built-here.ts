@@ -1,11 +1,11 @@
 // What stands on the ground round a landing site (GC1): the campaign's landed constructs near it, each with what its
 // model is rebuilt from, so the game master's screen and every seat draw the same things. Reads only.
 import { buildOf, designById, designOf, designRefOf, DESIGN_FIELD, factOf, flownAs, navShipOf, shipRecordOf, stackPalette, tableOf, type BuiltFrom, type LandingBuilt, type Json, type NavShip, type Part, type PlayerSubject, type ShipChoice, type ViewSession } from "../../../ui-contract/src/index.ts";
-import { heldBuilds, lookOf } from "../../../renderer/src/index.ts";
+import { drivenIn, heldBuilds, lookOf } from "../../../renderer/src/index.ts";
 
-/** How far off things are drawn, and the most of them: nearest first. */
+/** How far off things are drawn, and the most of them: nearest first. Two large bases with what they drive. */
 export const BUILT_REACH_M = 12000;
-export const BUILT_MOST = 40;
+export const BUILT_MOST = 60;
 
 const plain = <T>(v: unknown): T => JSON.parse(JSON.stringify(v)) as T;
 
@@ -104,6 +104,9 @@ export async function afloatIn(session: ViewSession, a: { system: string; body: 
   );
 }
 
+/** Whether a model is of a thing that rolls: some part of its build is a wheel by name. */
+const onWheels = (m: BuiltFrom) => ((m.build as { parts?: { part?: string }[] } | undefined)?.parts ?? []).some((p) => /wheel/.test(p.part ?? ""));
+
 /** The campaign's landed constructs within reach of a site, nearest first; `skip` is the party's ship, drawn as the lander. */
 export async function builtRound(
   session: ViewSession,
@@ -131,7 +134,10 @@ export async function builtRound(
       const model = await builtFrom(session, c, c ? navShipOf(factOf(c, "construct.nav_ship"), a.choices) : null);
       const known = session.knownTo ? await session.knownTo(s.construct) : null;
       const hidden = !!known?.ok && tableOf(known.value)?.landmark === "gm_only";
-      return model ? { id: s.construct, name: s.name, lat_deg: g.lat_deg, lon_deg: g.lon_deg, ...(g.wrecked !== undefined ? { wrecked: g.wrecked } : {}), ...(g.faces_deg !== undefined ? { faces_deg: g.faces_deg } : {}), ...(g.buried !== undefined ? { buried: g.buried } : {}), ...(hidden ? { gm_only: true } : {}), model } : null;
+      // Its own drives are read only for a thing that has wheels to drive on.
+      const log = model && c?.facts.length && onWheels(model) ? await session.flightLog({ construct: s.construct }).catch(() => null) : null;
+      const driven_m = log?.ok ? Math.round(drivenIn(log.log, a.radius_m, a.since_present_s)) : 0;
+      return model ? { id: s.construct, name: s.name, lat_deg: g.lat_deg, lon_deg: g.lon_deg, ...(g.wrecked !== undefined ? { wrecked: g.wrecked } : {}), ...(g.faces_deg !== undefined ? { faces_deg: g.faces_deg } : {}), ...(g.buried !== undefined ? { buried: g.buried } : {}), ...(driven_m ? { driven_m } : {}), ...(hidden ? { gm_only: true } : {}), model } : null;
     }),
   );
   return out.filter((x) => x !== null) as LandingBuilt[];

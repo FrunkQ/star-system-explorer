@@ -353,7 +353,7 @@ pub fn import_into(
     taken: &BTreeSet<String>,
 ) -> Result<Import, ImportError> {
     let root: Json =
-        serde_json::from_str(text).map_err(|e| ImportError(format!("not JSON: {e}")))?;
+        sse_core::json::value(text).map_err(|e| ImportError(format!("not JSON: {e}")))?;
     let obj = root
         .as_object()
         .ok_or_else(|| ImportError("a V3 save is a JSON object".into()))?;

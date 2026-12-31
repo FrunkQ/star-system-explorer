@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.mothership-ships",
- "version": "0.1.1",
+ "version": "0.1.3",
  "kind": [
   "universe"
  ],
@@ -10,7 +10,7 @@
  "requires": [
   {
    "id": "sse.starship-parts",
-   "range": "^0.1.1"
+   "range": "^0.1.2"
   }
  ],
  "provides": {
@@ -22,6 +22,7 @@
      "In the Shipyard, Example ships has every one of them. Open one to see its decks, drive and radiators.",
      "Change one to make your crew's own ship: it is built from the Starship parts pack.",
      "On the Edit desk, right-click a world and Put a ship or station here to place one.",
+     "To drive the Comoco Sawtooth: land on a world, press Put something here on the Edit desk, pick it under Ground vehicles, then press Drive Comoco Sawtooth. The arrow keys drive, space brakes and Escape gets out.",
      "The jump drive and the gravity deck are fiction and say so. Everything else is weighed and summed."
     ]
    },
@@ -7264,6 +7265,13 @@
          "paint": "#565b4b"
         },
         {
+         "key": "fittings",
+         "part": "carrier-fittings",
+         "on": "hull",
+         "place": "front",
+         "sink_m": 8.0
+        },
+        {
          "key": "wheel-1",
          "part": "carrier-wheel",
          "on": "hull",
@@ -7399,6 +7407,19 @@
      "vehicle": {
       "moves": "rolls"
      }
+    }
+   ],
+   "base_vehicles": [
+    {
+     "id": "fan.mothership-ships.comoco-sawtooth",
+     "jobs": [
+      "guard"
+     ],
+     "look": "any",
+     "size_m": [
+      8.0,
+      3.6
+     ]
     }
    ]
   }

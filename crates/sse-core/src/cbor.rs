@@ -14,6 +14,7 @@
 //! The decoder rejects anything that is not in canonical form, so
 //! `encode(decode(b)) == b` for every accepted `b`.
 
+use crate::order::Order as _;
 use std::collections::BTreeMap;
 use std::fmt;
 
@@ -127,7 +128,7 @@ fn encode_into(v: &Value, out: &mut Vec<u8>, depth: usize) -> Result<(), CborErr
             // Canonical key order: encoded key bytes, i.e. shorter keys first,
             // then bytewise. BTreeMap gives bytewise order; re-sort by length.
             let mut keys: Vec<&String> = m.keys().collect();
-            keys.sort_by(|a, b| {
+            keys.order_by(|a, b| {
                 a.len()
                     .cmp(&b.len())
                     .then_with(|| a.as_bytes().cmp(b.as_bytes()))

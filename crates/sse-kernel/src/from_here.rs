@@ -26,6 +26,7 @@ use crate::giant_colour::{prepare, Book};
 use serde::Serialize;
 use sse_climate::Conditions;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_light::column::Material;
 use sse_light::descent::{self, Layer, Lighting, Particles};
 use sse_weather::giants::{Profile, COLUMN_BOTTOM_BAR};
@@ -297,7 +298,7 @@ pub(crate) fn read(
             }
         }
     }
-    cuts.sort_by(f64::total_cmp);
+    cuts.order_by(f64::total_cmp);
     cuts.dedup_by(|a, b| (*a / *b - 1.0).abs() < 1e-6);
 
     // Hydrostatic heights through the real temperatures, from the 1 bar
@@ -724,7 +725,7 @@ pub(crate) fn read(
         bottom,
         ends_why.clone(),
     );
-    named.sort_by(|a, b| a.p_bar.total_cmp(&b.p_bar));
+    named.order_by(|a, b| a.p_bar.total_cmp(&b.p_bar));
     let star_rgb = rgb(&star);
     note(&mut said, "The light is worked out for the star overhead; the view dims and slants it for the star's height (fudge register)".into());
     Ok(FromHere {

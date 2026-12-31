@@ -12,6 +12,7 @@
 use crate::laws::AccreteLaws;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use std::sync::Arc;
 
 pub const RULE_VERSION: &str = "accrete-frunkq-v1";
@@ -406,7 +407,7 @@ impl Cloud {
             }
         }
         // Stable sort by inner edge (as JavaScript's), then merge alike neighbours.
-        out.sort_by(|x, y| x.lower_au.partial_cmp(&y.lower_au).expect("finite"));
+        out.order_by(|x, y| x.lower_au.partial_cmp(&y.lower_au).expect("finite"));
         let mut merged: Vec<DustBand> = Vec::new();
         for b in out {
             match merged.last_mut() {
@@ -670,7 +671,7 @@ impl System {
             .chain(&second.formed_from)
             .cloned()
             .collect();
-        from.sort();
+        from.order();
         from.dedup();
         let ledger = Ledger {
             id: id.clone(),
@@ -855,7 +856,7 @@ pub fn run(req: &Request) -> Result<Run, String> {
             ledger: p.ledger,
         })
         .collect();
-    bodies.sort_by(|x, y| x.a_au.partial_cmp(&y.a_au).expect("finite"));
+    bodies.order_by(|x, y| x.a_au.partial_cmp(&y.a_au).expect("finite"));
     events.push(Event::FormationComplete {
         iteration: iterations,
         time_years: duration,

@@ -21,6 +21,7 @@ use crate::kepler::{
 use crate::NavSystem;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::time::Instant;
 
 /// Who stands behind a piece or event.
@@ -737,7 +738,7 @@ impl FlightLog {
             .iter()
             .filter(|e| e.at_s >= from_s && e.at_s <= to_s)
             .collect();
-        out.sort_by_key(|e| e.at_s);
+        out.order_by_key(|e| e.at_s);
         out
     }
 

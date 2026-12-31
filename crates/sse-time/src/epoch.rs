@@ -18,6 +18,7 @@ use crate::star::{blackbody_rgb, colour_name, AgeingStar, StarSettings};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::Seed;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::quantity::consts::{AU, G, GM_EARTH, JULIAN_YEAR};
 use sse_formation::hurley::Fits;
 use sse_formation::lifeline::{LifeLine, Phase};
@@ -444,7 +445,7 @@ impl<'a> Ageing<'a> {
         ts.push(t1);
         if let Some(c) = &self.course {
             ts.extend(c.dates().filter(|t| *t > t0 && *t < t1));
-            ts.sort_by(f64::total_cmp);
+            ts.order_by(f64::total_cmp);
             ts.dedup();
         }
         ts
@@ -813,7 +814,7 @@ impl<'a> Ageing<'a> {
         crate::engines::tell(self, &mut run, &mut books)?;
         run.books = books.page();
         run.events
-            .sort_by(|a, b| a.age_myr.total_cmp(&b.age_myr).then(a.kind.cmp(&b.kind)));
+            .order_by(|a, b| a.age_myr.total_cmp(&b.age_myr).then(a.kind.cmp(&b.kind)));
         Ok(Some(run))
     }
 
@@ -927,7 +928,7 @@ impl<'a> Ageing<'a> {
 
     fn closest_pair(mass: f64, live: &[Live]) -> Option<(String, String, f64)> {
         let mut alive: Vec<&Live> = live.iter().filter(|x| x.here()).collect();
-        alive.sort_by(|a, b| a.p.a.total_cmp(&b.p.a));
+        alive.order_by(|a, b| a.p.a.total_cmp(&b.p.a));
         alive
             .windows(2)
             .map(|w| {
