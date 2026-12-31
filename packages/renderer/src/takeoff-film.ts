@@ -163,7 +163,9 @@ export function ascentAt(tel: readonly AscentSample[], t_s: number): AscentSampl
     return (2 * f3 - 3 * f2 + 1) * p + (f3 - 2 * f2 + f) * dt * u + (3 * f2 - 2 * f3) * q + (f3 - f2) * dt * v;
   };
   const level = (s: AscentSample) => Math.sqrt(Math.max(0, s.speed_m_s ** 2 - s.vertical_m_s ** 2)) / 1000;
-  out.altitude_m = t_s <= 0 ? 0 : Math.max(0, curve(a.altitude_m, b.altitude_m, a.vertical_m_s, b.vertical_m_s));
+  // Never under where it stood to leave: the pad, or as deep as it floats.
+  const stood = tel[0]!.altitude_m;
+  out.altitude_m = t_s <= 0 ? stood : Math.max(stood, curve(a.altitude_m, b.altitude_m, a.vertical_m_s, b.vertical_m_s));
   out.downrange_km = curve(a.downrange_km, b.downrange_km, level(a), level(b));
   return out;
 }

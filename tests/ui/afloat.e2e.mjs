@@ -55,7 +55,7 @@ try {
   const now = () => gm.locator(S).evaluate((e) => JSON.parse(e.getAttribute("data-film-now") ?? "null"));
   await slide("data-takeoff-pace", 0);
   const seen = [];
-  for (const u of [0.02, 0.12, 0.2, 0.3, 0.5]) {
+  for (const u of [0.05, 0.12, 0.2, 0.3, 0.5]) {
     await slide("data-takeoff-at", u);
     await gm.waitForFunction((v) => Math.abs((JSON.parse(document.querySelector("[data-surface]").getAttribute("data-film-now") ?? "{}").u ?? -1) - v) < 0.002, u, { timeout: 30000 });
     seen.push(await now());

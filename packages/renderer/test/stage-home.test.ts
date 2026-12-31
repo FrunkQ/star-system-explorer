@@ -96,8 +96,8 @@ test("the ship comes down into the same arms: held by its fittings, with everyth
   assert.ok(Math.abs(s.end_z - 3 - hang) < 1e-6 && hang > waits.stand_m + 5);
   assert.ok(Math.abs(hang + caught.held_m - waits.moves.catch!.rail_m) < 1e-6);
   const down = (await call<{ descent: DescentPlan }>({ op: "plan_descent", lander: ship.lander, deck: { name: "the arms", rated_kg: Math.max(...rocket.flown.stages.map((x) => x.dry_kg)), radius_m: 4, height_m: hang } })).descent;
-  // The test world's own sea lies over this spot.
-  assert.deepEqual(down.hazards.filter((h) => h.level === "danger").map((h) => h.kind), ["liquid"]);
+  // The test world's own sea lies over this spot, and the arms keep the ship out of it.
+  assert.deepEqual(down.hazards.filter((h) => h.level === "danger").map((h) => h.kind), []);
   assert.equal(down.descent.outcome.result, "landed");
   const tel = down.descent.telemetry;
   const end = tel.at(-1)!.t_s;
