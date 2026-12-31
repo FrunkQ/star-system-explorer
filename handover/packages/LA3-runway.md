@@ -15,6 +15,8 @@ Before: a craft with wings was told "not worked out yet". Now it is flown the wh
   (`roll_slope_limit_deg`) in place of the site's own circle, or whether a deck is long enough.
 - **The answer**: too thin an air says how fast it would touch and what its wheels take.
 - **The film**: `RUNWAY_FILM` follows it to the touch, then watches it roll. `gliderNose` points it as the kernel flies it.
+- **The wheels** (`roll-gear.ts`): any such craft folds out three legs, long enough that its tail clears the ground as it
+  touches, and turns about the main pair as its nose comes down. Where they sit is a picture choice (fudge F-LA3-wheels).
 
 Checked against figures the sums were not told (test `the_shuttle_glides_home_to_a_runway`):
 
@@ -27,5 +29,5 @@ Checked against figures the sums were not told (test `the_shuttle_glides_home_to
 
 On Mars both are told no: the wings hold them up only above about 375 m/s. On Titan they land at a crawl.
 
-Owed: the wheels are not drawn, so it lies on its belly on the ground; it does not turn to line up with a runway, it comes in
+Owed: it does not turn to line up with a runway, it comes in
 from the west; no wind across it. Left out (fudge F-LA3-wings).
