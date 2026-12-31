@@ -42,3 +42,7 @@ True, so it runs on the PC (`tests/ui/pc-true.json`); here it was run with the s
 Seen on the graphics card (31 Dec) and mended here: a stage of many engines has its flame gathered into nine, picked round
 its rings; engines of one ring differed in the last figure of how far out they are, so six of the nine stood on one side and
 the flame came out as separate jets (`flameAt`, gate in `stage-home.test.ts`). The ship's film starts once its card is closed.
+At ignition the flame's box began level with the deck and fought it in stripes: it begins just under it (`gpu-launch.ts`).
+Not mended here: the ship's engines light only once it is upright. The descent brakes along its way from the moment they
+light, so the turn has to be over by then (`descent.rs` `Flip`, `flipTurn`); the real ship lights them to turn. That is the
+descent's own physics, handed to "Land and launch any ship anywhere".
