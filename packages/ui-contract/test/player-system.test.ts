@@ -28,6 +28,9 @@ test("a world is placed only by a distance this audience was given, and a craft 
       subject(`${S}/body:1`, [fact("name", "Tarn"), fact("orbit.semi_major_axis", 8e10)]),
       subject(`${S}/body:2`, [fact("name", "Far Light"), { field: "orbit.semi_major_axis", placeholder: "not known" }]),
       subject(`${S}/construct:ferry`, [fact("name", "Ferry")]),
+      subject(`${S}/body:1/ship:2`, [fact("name", "Lighter")]),
+      subject(`${S}/body:2/body:3`, [fact("name", "Dot")]),
+      subject(`${S}/region:rocks`, [fact("name", "The Rocks")]),
     ),
   )!;
   const by = (a: string) => read.subjects.find((s) => s.address === a);
@@ -38,6 +41,8 @@ test("a world is placed only by a distance this audience was given, and a craft 
   assert.equal(by(`${S}/body:2`)?.unplaced, true);
   assert.equal(by(`${S}/body:2`)?.label, "Far Light");
   assert.equal(by(`${S}/construct:ferry`)?.unplaced, undefined, "a craft is not named among the worlds");
+  assert.equal(by(`${S}/body:1/ship:2`), undefined, "nor is a ship the game master added in orbit");
+  assert.deepEqual([by(`${S}/body:2`)?.kind, by(`${S}/body:2/body:3`)?.kind, by(`${S}/region:rocks`)?.kind], ["planet", "moon", "belt"]);
   const placed = withPhases(read, new Map([[`${S}/body:1`, 90]]));
   assert.equal(placed.subjects.find((s) => s.address === `${S}/body:1`)?.orbit?.spread, undefined);
   assert.equal(systemFromPlayer({ ...scene(), scope: "u:k" }), null);

@@ -479,7 +479,7 @@ export function clearedTo(reach_m: number, height_m: number, kept = true): numbe
 }
 
 /** The ground a thing keeps clear of woods. A wreck keeps none but what it lies on (`covers`): nobody has cleared it. */
-export function clearing(t: BuiltThing): { x: number; y: number; r: number }[] {
+export function clearing(t: BuiltThing): { x: number; y: number; r: number; kept: boolean }[] {
   if (t.wrecked) return [];
   const [lo, hi] = t.model.bounds;
   const { winged, wheels, floats, slab, legs, skirts, floors, table, deck } = t.model;
@@ -487,7 +487,7 @@ export function clearing(t: BuiltThing): { x: number; y: number; r: number }[] {
   // Founded for good, or only stood there. A deck is a place to land and keeps no more than a craft in the wild does, one
   // about as tall as the deck reaches out: a jungle stands close round its pad.
   const kept = !deck && !!(slab || legs || skirts?.length || floors || table);
-  return [{ x: t.at_m[0], y: t.at_m[1], r: clearedTo(footprint(t), Math.max(high, deck?.radius_m ?? 0), kept) }];
+  return [{ x: t.at_m[0], y: t.at_m[1], r: clearedTo(footprint(t), Math.max(high, deck?.radius_m ?? 0), kept), kept }];
 }
 
 /** Which way a wreck with nothing under it lies, radians clockwise from north: as it was laid, else its own way. */
