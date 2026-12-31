@@ -462,8 +462,9 @@ export function worldAside(cam: Pick<JourneyCamera, "eye_dir" | "up">, apart: Ve
 
 /** Where the room can only show the world up close (a view framed on it), all the widths out to the stars are crossed in one
  * fade, and by the widths alone the star was gone in a quarter of a second. So the two take turns over the fade instead, as
- * shares of it: the star slides off, then the world comes in; and how far off, in picture heights from the middle. */
-export const TURNS = { slide: [0.15, 0.7], world: [0.55, 1], off: 1.1 } as const;
+ * shares of it: the star slides off, then the world comes in, as soon as it is out and quickly (spread to the fade's end,
+ * the middle was nearly empty: 30 Dec 2026); and how far off, in picture heights from the middle. */
+export const TURNS = { slide: [0.15, 0.7], world: [0.53, 0.8], off: 1.1 } as const;
 const share = (s: number, [a, b]: readonly [number, number]) => {
   const k = Math.max(0, Math.min(1, (s - a) / (b - a)));
   return k * k * (3 - 2 * k);

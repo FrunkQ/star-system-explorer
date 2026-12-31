@@ -8871,6 +8871,86 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.surface.air_lost_to_space",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "heat_loss_slope",
+     "letter": "B"
+    },
+    {
+     "port": "remade",
+     "letter": "t"
+    },
+    {
+     "port": "air_heat",
+     "letter": "C"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "lost_share",
+     "letter": "s"
+    }
+   ],
+   "references": [
+    "North, G. R. 1975, Theory of energy-balance climate models, Journal of the Atmospheric Sciences 32, 2033. doi:10.1175/1520-0469(1975)032<2033:TOEBCM>2.0.CO;2"
+   ],
+   "positive": [
+    {
+     "port": "air_heat",
+     "says": "the air's heat"
+    }
+   ],
+   "shown": "s = B τ / C",
+   "equation": {
+    "name": "How much of its warmth moving air loses to space",
+    "formula": "s = B * t / C",
+    "inputs": {
+     "B": {
+      "kind": "climate.heat_loss_slope",
+      "unit": "W m-2 K-1",
+      "name": "heat lost to space for each kelvin of warming"
+     },
+     "t": {
+      "kind": "climate.air_remade_time",
+      "unit": "s",
+      "name": "time the ground takes to remake the air over it"
+     },
+     "C": {
+      "kind": "climate.air_column_heat",
+      "unit": "J m-2 K-1",
+      "name": "heat a column of the air holds per kelvin"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "climate.air_lost_share",
+      "unit": "1",
+      "name": "warmth the air loses to space against what it takes from the ground"
+     }
+    },
+    "source": {
+     "text": "North, G. R. 1975, Journal of the Atmospheric Sciences 32, 2033",
+     "doi": "10.1175/1520-0469(1975)032<2033:TOEBCM>2.0.CO;2",
+     "where": "the linear loss of heat to space, A + B T"
+    },
+    "explain": {
+     "curious": "Air carried far from home slowly forgets its warmth, even if nothing beneath it asks for it.",
+     "science": "The ground gives the air its warmth in a time τ, at C/τ watts per kelvin; space takes B. On Earth it is a few hundredths. In thin air it is larger, so a warm patch there does not warm its neighbours."
+    },
+    "examples": [
+     {
+      "B": 2.0,
+      "t": 200000.0,
+      "C": 10000000.0,
+      "s": 0.04
+     }
+    ]
+   }
   }
  ]
 }

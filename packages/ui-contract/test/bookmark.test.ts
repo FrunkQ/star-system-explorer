@@ -60,3 +60,10 @@ test("a postcard's stamp is saved with the campaign, small or not at all (FC1b)"
   assert.equal(back[1]!.stamp, undefined);
   assert.ok(isStamp(stamp) && !isStamp(42));
 });
+
+test("a card from inside a world's air keeps its seat, hour and second, and a damaged one is dropped (HL1)", async () => {
+  const { airSeatFrom } = await import("../src/bookmark.ts");
+  const seat = { seat: "end", hour_deg: -40, t_s: 12.5 };
+  assert.deepEqual(airSeatFrom({ ...seat, more: 1 }), seat);
+  for (const bad of [null, { ...seat, seat: "above" }, { ...seat, hour_deg: 200 }, { ...seat, t_s: -1 }, { ...seat, t_s: Number.NaN }]) assert.equal(airSeatFrom(bad), null);
+});

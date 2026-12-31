@@ -4,7 +4,7 @@
   tags are put on and taken off on the Edit and Play desks, where a change is kept.
 -->
 <script lang="ts">
-  import { deskTries, groupOf, packName, knownWords, litMarks, offers, sameLit, setTag, setTagKnown, tagColour, tagCounts, tagLabel, typeTag, tagWhyWords, declOf, type TagKnown, type TagOn, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { deskTries, groupOf, packName, knownWords, litMarks, offers, sameLit, setTag, setTagKnown, tagColour, tagCounts, tagLabel, typeTag, tagRoles, tagWhyWords, tellRole, declOf, type TagKnown, type TagOn, type TagRole, type ViewContext } from "../../../ui-contract/src/index.ts";
 
   let { ctx, address, label, cls = "" }: { ctx: ViewContext; address: string; label: string; cls?: string } = $props();
 
@@ -18,6 +18,17 @@
   const edits = $derived(!deskTries(ws.desk) && ctx.session.seat.authority === "gm");
   let open = $state<string | null>(null);
   const front = $derived(on.find((t) => t.tag === open) ?? null);
+  // The roles at the table and which of them see the open tag, read again after every change to it.
+  let roles = $state.raw<TagRole[]>([]);
+  $effect(() => {
+    const t = front;
+    void ws.shared;
+    if (!t || !edits) return void (roles = []);
+    let live = true;
+    void tagRoles(ctx.session, ws, address, t).then((r) => live && (roles = r));
+    return () => (live = false);
+  });
+  const some = (t: TagOn) => Object.values(t.told ?? {}).includes(true);
   let adding = $state(false);
   let typed = $state("");
   let group = $state("");
@@ -69,7 +80,7 @@
     <div class="chips" role="toolbar" tabindex="-1" aria-label="Tags on {label}" onkeydown={along}>
       {#each on as t, i (t.tag)}
         <button type="button" class="chip" tabindex={i === Math.min(stop, last) ? 0 : -1} onfocus={() => (stop = i)} class:auto={t.by === "rule"} aria-expanded={open === t.tag} aria-controls="{uid}-slip" style:--c={tagColour(read, t.tag)} data-tag={t.tag} data-by={t.by} onclick={() => ((open = open === t.tag ? null : t.tag), (why = null))}>
-          <i aria-hidden="true"></i>{tagLabel(read, t.tag)}{#if knownWords(read, t) === "only you"}{" "}<span class="quiet">only you</span>{/if}
+          <i aria-hidden="true"></i>{tagLabel(read, t.tag)}{#if knownWords(read, t) === "only you"}{" "}<span class="quiet">{some(t) ? "some players" : "only you"}</span>{/if}
         </button>
       {/each}
       {#if edits}<button type="button" class="chip add" tabindex={stop >= last ? 0 : -1} onfocus={() => (stop = on.length)} aria-label={adding ? "Done adding tags" : "Add a tag"} aria-expanded={adding} data-tag-add onclick={() => ((adding = !adding), (why = null), adding && queueMicrotask(() => box?.focus()))}>{adding ? "Done" : on.length ? "+" : "+ Add a tag"}</button>{/if}
@@ -87,10 +98,17 @@
         {#if edits}
           <div class="row" role="group" aria-label="Who knows {label} is tagged {tagLabel(read, front.tag)}">
             <span class="quiet">Who knows</span>
-            <button type="button" aria-pressed={knownAs(front) === "gm" || (knownAs(front) === "pack" && knownWords(read, front) === "only you")} disabled={busy} data-tag-known="gm" onclick={() => know(front, "gm")}>Only you</button>
-            <button type="button" aria-pressed={knownWords(read, front) === "everyone"} disabled={busy} data-tag-known="all" onclick={() => know(front, "all")}>Everyone</button>
-            {#if front.by === "rule"}<button type="button" aria-pressed={!front.set_tier} disabled={busy} data-tag-known="pack" onclick={() => know(front, "pack")}>As the pack says</button>{/if}
+            <button type="button" aria-pressed={!front.told && (knownAs(front) === "gm" || (knownAs(front) === "pack" && knownWords(read, front) === "only you"))} disabled={busy} data-tag-known="gm" onclick={() => know(front, "gm")}>Only you</button>
+            <button type="button" aria-pressed={!front.told && knownWords(read, front) === "everyone"} disabled={busy} data-tag-known="all" onclick={() => know(front, "all")}>Everyone</button>
+            {#if front.by === "rule"}<button type="button" aria-pressed={!front.told && !front.set_tier} disabled={busy} data-tag-known="pack" onclick={() => know(front, "pack")}>As the pack says</button>{/if}
           </div>
+          {#if roles.length}
+            <div class="row" role="group" aria-label="Or by role">
+              <span class="quiet">Or by role</span>
+              {#each roles as r (r.audience)}<button type="button" aria-pressed={r.told ?? r.sees} disabled={busy} data-tag-role={r.audience} onclick={() => run(() => tellRole(ctx.session, ws, address, front, r))}>{r.label}</button>{/each}
+            </div>
+            {#each roles.filter((r) => r.told && !r.sees) as r (r.audience)}<p class="quiet">{r.label} will see it once they know of {label}.</p>{/each}
+          {/if}
           {#if knownAs(front) === "pack" && !["only you", "everyone"].includes(knownWords(read, front))}<p class="quiet">Known to {knownWords(read, front)}.</p>{/if}
         {:else}<p class="quiet">Known to {knownWords(read, front)}.</p>{/if}
         <div class="row">

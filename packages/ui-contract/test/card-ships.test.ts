@@ -179,3 +179,36 @@ test("ships in orbit, one held by another, kept on a card and opened in another 
     await Promise.all([k.close(), l.close(), m.close()]);
   }
 });
+
+test("two met in orbit round a star go on a card together, name no address, and stand as far apart where it is opened", async () => {
+  const [k, l] = [nodeKernel(), nodeKernel()];
+  try {
+    const home = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, [...BASE, NAV, FAN]);
+    const [here, there] = ["u:kestrel/sys:t", "u:visit/sys:1"];
+    assert.equal((await home.send({ kind: "set_values", edits: world(here), at_yr: 0, evidence: "authored" })).status, "applied");
+    const [a, b] = orbitSet([{ height_km: 1500, east_m: 0 }, { height_km: 1500, east_m: 450 }], { around: "star", system: here, a_au: 0.8, angle_deg: 40 })!;
+    const ship = (d: string, name: string) => ({ from: { design: { id: `fan.hail-mary.${d}`, kind: "ship", label: d } }, name });
+    const put = await putConstructs(home, plainWorkspace(), { name: "met", set: [{ ...ship("hail-mary", "Hail Mary"), at: a! }, { ...ship("blip-a", "Blip-A"), at: b! }], since_present_s: 1000 });
+    assert.ok(put.ok, JSON.stringify(put));
+    const other = await putConstructs(home, plainWorkspace(), { ...ship("beetle", "Far round"), at: [{ around: "star", system: here, a_au: 0.8, angle_deg: 200 }], since_present_s: 1000 });
+    assert.ok(other.ok);
+    // The app's own systems keep the star under the system, so its address is not the one the log says.
+    const kept = await shipsForCard(home, { system: here, at_s: 5000, worlds: new Map([[`${here}/star:s`, "@n0"]]), first: put.made[0]! });
+    assert.ok(typeof kept !== "string" && kept.ships, JSON.stringify(kept));
+    assert.deepEqual(kept.ships.list.map((x) => x.name).sort(), ["Blip-A", "Hail Mary"], "the one across the orbit is not in the picture");
+    const text = JSON.stringify(kept.ships);
+    assert.ok(!text.includes("u:kestrel"), text);
+    const v = await Session.open(l.client, gmSeat(), { id: "visit", seed: "v" }, [...BASE, NAV, FAN]);
+    assert.equal((await v.send({ kind: "set_values", edits: world(there), at_yr: 0, evidence: "authored" })).status, "applied");
+    const laid = await layShips(v, shipsOnCardFrom(JSON.parse(text))!, { system: there, worlds: new Map([["@n0", `${there}/star:s`]]), key: "card" });
+    assert.ok(typeof laid !== "string", String(laid));
+    const now = await v.shipsAt({ at_s: 5000, system: there });
+    assert.ok(now.ok && now.ships.ships.length === 2 && now.ships.ships.every((x) => x.near), JSON.stringify(now));
+    const [p, q] = now.ships.ships.map((x) => x.near!.r_m);
+    const gap = Math.hypot(...p!.map((x, i) => x - q![i]!));
+    assert.ok(Math.abs(gap - 450) < 1, `${gap} m`);
+  } finally {
+    await k.close();
+    await l.close();
+  }
+});

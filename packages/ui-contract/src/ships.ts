@@ -89,7 +89,7 @@ export interface ShipNow {
   /** On a world's ground (the campaign's own ships): where, the place it stands at, and what wrecked it, if it lies there a wreck. */
   ground?: { lat_deg: number; lon_deg: number; place?: string; wrecked?: string; faces_deg?: number; buried?: number };
   /** Afloat in a world's air (BM4): over what, and at what level, the wind having carried it there by this date. */
-  aloft?: { lat_deg: number; lon_deg: number; p_bar: number; z_m: number; implausible?: string };
+  aloft?: { lat_deg: number; lon_deg: number; p_bar: number; z_m: number; implausible?: string; /** Held up on its engines with a line let down (HL1), not afloat. */ held?: import("./hang-line.ts").HeldThere };
   /** On its way over a world's ground from one spot to another (HP1): over what now, how high, and where it comes down. */
   hop?: { lat_deg: number; lon_deg: number; height_m: number; to_lat_deg: number; to_lon_deg: number; left_s: number };
   words: string;
@@ -116,6 +116,8 @@ export interface ShipBroken {
 /** A craft with no place in this system: between the stars, or lost sight of. */
 export interface ShipElsewhere extends Pick<ShipNow, "construct" | "name" | "kind" | "words" | "progress" | "held" | "burn" | "heading"> {
   source?: string;
+  /** What it is at, by address, when that is in another system of the campaign. */
+  with?: string;
   /** Between the stars: where, on the star map's axes (parsecs), and how it moves there (km/s). */
   at_pc?: V3;
   v_km_s?: V3;

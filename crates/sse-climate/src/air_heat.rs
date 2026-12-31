@@ -65,6 +65,31 @@ pub fn gas_heat(stack: &[sse_pack::PackManifest]) -> Result<BTreeMap<String, Gas
     gas_heat_of(&crate::settings::sheet(stack)?)
 }
 
+/// Every gas on the sheet's molar mass, kg/mol, by substance id.
+pub fn gas_weight(stack: &[sse_pack::PackManifest]) -> Result<BTreeMap<String, f64>, String> {
+    let r = crate::settings::sheet(stack)?;
+    let rows = r.tables.get("substances");
+    Ok(rows
+        .into_iter()
+        .flat_map(|t| t.keys())
+        .filter_map(|id| Some((id.clone(), r.molar_mass_kg_mol(id)?)))
+        .collect())
+}
+
+/// What a mole of an air of these gases weighs, kg, by their shares of molecules. None where it names no gas the sheet
+/// can weigh, for the caller to say what it guesses instead.
+// plumbing: a mean by share.
+pub fn mix_molar_kg(cs: &ClimateSettings, gases: &BTreeMap<String, f64>) -> Option<f64> {
+    let (mut sum, mut all) = (0.0, 0.0);
+    for (g, x) in gases.iter().filter(|(_, x)| **x > 0.0) {
+        if let Some(kg) = cs.gas_molar.get(g) {
+            sum += x * kg;
+            all += x;
+        }
+    }
+    (all > 0.0).then(|| sum / all)
+}
+
 /// [`gas_heat`] off a sheet already in hand.
 pub fn gas_heat_of(r: &sse_reference::Reference) -> Result<BTreeMap<String, GasCp>, String> {
     let mut out = BTreeMap::new();
@@ -114,8 +139,13 @@ pub fn gas_heat_of(r: &sse_reference::Reference) -> Result<BTreeMap<String, GasC
 /// The air's molar heat capacity at `t_k`, J mol⁻¹ K⁻¹: its gases' by mole fraction.
 /// A gas not on the sheet counts as a two-atom gas; an air with no gases listed is one.
 pub fn air_cp_molar(cs: &ClimateSettings, c: &Conditions, t_k: f64) -> f64 {
+    mix_cp_molar(cs, &c.gases, t_k)
+}
+
+/// [`air_cp_molar`] of a mix in hand.
+pub fn mix_cp_molar(cs: &ClimateSettings, gases: &BTreeMap<String, f64>, t_k: f64) -> f64 {
     let (mut sum, mut x_all) = (0.0, 0.0);
-    for (g, x) in &c.gases {
+    for (g, x) in gases {
         if *x <= 0.0 {
             continue;
         }

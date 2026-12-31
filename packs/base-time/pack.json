@@ -378,6 +378,7 @@
        "ships_at",
        "flight_now",
        "flight_figures",
+       "hang_line",
        "commit_flight",
        "fly",
        "change_flight",
