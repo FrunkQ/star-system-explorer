@@ -4,7 +4,7 @@
 // falling away), read from the kernel's plan, so the same list cuts any rocket on any world: a shot whose mark never comes
 // is not in that film. Near the pad it plays at life's own speed, because a rocket that heavy is slow and that is the
 // picture. Pure: positions in the site's frame in metres (east, north, up), seconds from the letting go; nothing here draws.
-import type { AscentPlan, AscentSample } from "../../ui-contract/src/index.ts";
+import { constant, type AscentPlan, type AscentSample } from "../../ui-contract/src/index.ts";
 import type { FilmClock, FilmView } from "./landing-film.ts";
 import type { StagedRocket } from "./rocket-stages.ts";
 import { clearedTo } from "./ground-built.ts";
@@ -131,8 +131,9 @@ export function ascentAt(tel: readonly AscentSample[], t_s: number): AscentSampl
   const f = dt > 0 ? (t_s - a.t_s) / dt : 1;
   const out = { ...a, t_s };
   for (const k of ["speed_m_s", "vertical_m_s", "orbit_speed_m_s", "accel_g", "pitch_deg", "mass_kg", "q_pa", "mach", "air_pa", "thrust"] as const) out[k] = a[k] + (b[k] - a[k]) * f;
-  // Jets open by orders as the air goes: by equal ratios.
-  for (const k of ["jet_m", "jet_deg"] as const) out[k] = a[k] > 0 && b[k] > 0 ? a[k] * Math.pow(b[k] / a[k], f) : f < 0.5 ? a[k] : b[k];
+  // Jets open by orders as the air goes: by equal ratios. One lighting or going out is as wide as it burns, and only its
+  // push comes or goes.
+  for (const k of ["jet_m", "jet_deg"] as const) out[k] = a[k] > 0 && b[k] > 0 ? a[k] * Math.pow(b[k] / a[k], f) : a[k] || b[k];
   // Between two samples it goes by its speed at each, or it would start off with a jerk.
   const curve = (p: number, q: number, u: number, v: number) => {
     const [f2, f3] = [f * f, f * f * f];
@@ -190,6 +191,10 @@ export function rocketAt(p: AscentPlan, foot_z: number, t_s: number): { at: V3; 
 /** How fast a dropped stage draws back from the one above it as its small rockets push it off, m/s². A picture value
  * where the stages part (fudge register, LP3-film); after that each goes its own way as the kernel flew it. */
 const PUSHED_OFF_M_S2 = 1.6;
+/** What is shed off the front (an escape tower) has a motor of its own: how fast it goes off ahead and to one side of the
+ * rocket, m/s, once that has burnt, and for how many seconds it burns. Picture values (fudge register, LP3-film); then
+ * it coasts, and the rocket, still burning, goes past it. */
+const PULLED_OFF = { ahead_m_s: 30, aside_m_s: 7, burns_s: 1 } as const;
 /** How a dropped thing turns over: degrees a second, growing as it leaves. */
 const TURNS_DEG_S = 1.6;
 
@@ -199,6 +204,7 @@ export function bodiesAt(p: AscentPlan, r: StagedRocket, foot_z: number, t_s: nu
   const gone = new Map(p.ascent.dropped.map((d) => [d.stage, d]));
   const shedAt = (name: string) => p.ascent.events.find((e) => e.kind === "shed" && e.text.startsWith(name))?.t_s ?? null;
   const lit = whole.s.engines > 0 && whole.s.thrust > 0;
+  const tip = Math.max(...r.bodies.map((b) => b.to_m));
   return r.bodies.map((b): BodyPose => {
     const d = b.kind === "stage" ? gone.get(b.stage) : undefined;
     const t0 = d?.t_s ?? (b.kind === "shed" ? shedAt(b.name) : null);
@@ -210,10 +216,18 @@ export function bodiesAt(p: AscentPlan, r: StagedRocket, foot_z: number, t_s: nu
     const speed = whole.s.speed_m_s;
     const w = d ? placeOver(...coasted(d.track, t_s), p.heading_deg, foot_z, p.radius_m) : null;
     const drift = w ? w.at : add(whole.at, whole.nose, -0.25 * Math.min(speed, 40) * dt * dt);
+    const mid = (b.from_m + b.to_m) / 2;
     const turn = (TURNS_DEG_S * Math.PI * dt * smooth(1, 14, dt)) / 180;
+    if (!d && b.to_m > tip - 0.01) {
+      const went = dt < PULLED_OFF.burns_s ? (0.5 * dt * dt) / PULLED_OFF.burns_s : dt - PULLED_OFF.burns_s / 2;
+      const ahead = PULLED_OFF.ahead_m_s * went - 0.5 * then.s.accel_g * constant("g0") * dt * dt;
+      // To the side of its way, or the pad's east where it points straight up.
+      const aside = Math.hypot(...cross(then.nose, then.up)) > 0.02 ? norm(cross(then.up, then.nose)) : ([1, 0, 0] as V3);
+      const nose = norm(add([then.nose[0] * Math.cos(turn), then.nose[1] * Math.cos(turn), then.nose[2] * Math.cos(turn)], aside, Math.sin(turn)));
+      return { key: b.key, at: add(add(add(whole.at, whole.nose, mid + ahead), aside, PULLED_OFF.aside_m_s * went), nose, -mid), nose, lit: false, loose: true };
+    }
     const nose = norm(add([then.nose[0] * Math.cos(turn), then.nose[1] * Math.cos(turn), then.nose[2] * Math.cos(turn)], then.up, -Math.sin(turn)));
     // It turns about its own middle, not the rocket's foot.
-    const mid = (b.from_m + b.to_m) / 2;
     const held = add(add(drift, then.nose, mid - back), nose, -mid);
     return { key: b.key, at: held, nose, lit: false, loose: true };
   });
@@ -249,12 +263,20 @@ export interface TakeoffPlace {
   ground: (x: number, y: number) => number;
 }
 
+/** How long the camera takes to go over from the whole rocket to what is left of it, seconds. */
+const GOES_OVER_S = 6;
+
 /** A shot's camera at a second of the climb; `share` is how far through the shot. */
 export function takeoffView(camera: TakeoffCamera, p: TakeoffPlace, t_s: number, share: number): FilmView {
   const r = rocketAt(p.plan, p.foot_z, t_s);
   // What is left of it: its foot moves up as stages go.
   const live = p.rocket.bodies.filter((b) => b.kind !== "stage" || !p.plan.ascent.dropped.some((d) => d.stage === b.stage && d.t_s <= t_s));
-  const [lo, hi] = [Math.min(...live.map((b) => b.from_m)), Math.max(...live.map((b) => b.to_m))];
+  const [foot, hi] = [Math.min(...live.map((b) => b.from_m)), Math.max(...live.map((b) => b.to_m))];
+  // A camera that flies with it goes over to what is left as the two draw apart, not in one picture. One on the hull has
+  // to be on what is left.
+  const last = p.plan.ascent.dropped.filter((d) => d.t_s <= t_s).reduce<number | null>((a, d) => Math.max(a ?? d.t_s, d.t_s), null);
+  const before = last === null ? foot : Math.min(...p.rocket.bodies.filter((b) => b.kind !== "stage" || !p.plan.ascent.dropped.some((d) => d.stage === b.stage && d.t_s < last)).map((b) => b.from_m));
+  const lo = last === null || camera === "aboard" ? foot : before + (foot - before) * smooth(0, GOES_OVER_S, t_s - last);
   const L = p.rocket.flown.length_m;
   const D = p.rocket.foot_m;
   const mid = add(r.at, r.nose, (lo + hi) / 2);
@@ -331,10 +353,12 @@ export function takeoffView(camera: TakeoffCamera, p: TakeoffPlace, t_s: number,
   return { eye, forward, up: r.up, fov_deg: 50 };
 }
 
+/** Swung back, an arm lies along the tower's face. */
+const ARM_BACK_DEG = 90;
 /** The arms and clamps at a second: each arm's swing back in degrees, and how far each clamp has fallen open (0 to 1).
  * The last two arms leave as the engines light and the rest as it goes, as Apollo's did; clamps let go at the release. */
 export function padMoves(n: number, p: AscentPlan, t_s: number): { arms: number[]; clamps: number } {
   if (p.verdict === "stays-on-the-pad") return { arms: Array<number>(n).fill(0), clamps: 0 };
   const lit = p.ascent.events.find((e) => e.kind === "ignition")?.t_s ?? -6;
-  return { arms: Array.from({ length: n }, (_, i) => 100 * smooth(0, 4.5, t_s - (i === n - 1 ? lit - 60 : i === 0 ? lit - 1 : -0.2))), clamps: smooth(0, 0.9, t_s) };
+  return { arms: Array.from({ length: n }, (_, i) => ARM_BACK_DEG * smooth(0, 4.5, t_s - (i === n - 1 ? lit - 60 : i === 0 ? lit - 1 : -0.2))), clamps: smooth(0, 0.9, t_s) };
 }

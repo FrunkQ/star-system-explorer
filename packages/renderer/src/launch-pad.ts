@@ -6,7 +6,7 @@
 // parts, so any campaign can stand it, change it in the Shipyard, or put a dozen in one place.
 // The rocket's middle is the build's middle, its nozzles at `stand_m` above the build's foot. The flame goes out north and
 // south (east and west at a catch tower, clear of its foot), the tower is on the north, the ramp comes up from the south. Pure: a script can call it.
-import { CARRIAGE, CATCHER, mastWidth, MOUNT } from "./launch-pieces.ts";
+import { armHalf, CARRIAGE, CATCHER, mastWidth, MOUNT } from "./launch-pieces.ts";
 import type { BuildRecipe, BuiltPart } from "./ship-build.ts";
 
 export const PAD_LOOKS = ["apollo", "modern", "frontier", "catch"] as const;
@@ -59,7 +59,7 @@ export interface PadAsk {
 }
 /** A part of the pad that moves out of the rocket's way, by its key: what it swings about and how. */
 export interface PadMoves {
-  /** Arms swing about the tower's corner; clamps fall back from the hold. */
+  /** Arms swing about their own root's side, at the tower's face, all to the east, until they lie along it; clamps fall back from the hold. */
   arms: { key: string; hinge: [number, number]; height_m: number; crew?: boolean }[];
   clamps: { key: string; clock_deg: number }[];
   /** A catch tower's two arms and what carries them up it: hinged each about an upright line, their rails' top `rail_m`
@@ -83,6 +83,8 @@ export interface LaunchPad {
 const PAINT = { concrete: "#A09C92", steel: "#8E9294", red: "#B4432C", white: "#DAD8D0", grey: "#6E7377", dark: "#3E4245", slab: "#7C7A72" } as const;
 /** A catch tower beside its rocket: Starbase's first is 146 m (479 ft, the FAA's obstruction study 2021-ASW-4185-OE) for one 121.4 m tall. */
 const TOWER_OVER = 1.205;
+/** An arm's hinge stands this far out from the tower's face, metres, so that swung back it lies clear of the beams there. */
+const HINGE_OUT = 0.15;
 /** How far each arm swings out from due south to stand open. */
 const OPEN_DEG = 50;
 const clockOf = (y: number, z: number) => (((Math.atan2(y, z) * 180) / Math.PI) + 360) % 360;
@@ -108,7 +110,7 @@ export function launchPad(ask: PadAsk): LaunchPad {
   const tanks = r.tanks_m3 ?? [0.5, 0.3].map((k) => k * (Math.PI / 4) * D * D * L * 0.7);
   const ball = (m3: number) => Math.cbrt((3 * m3) / (4 * Math.PI)) + 0.3;
   /** Arms from a tower's south face to the rocket's skin. `face`: that face's north; `foot`: the tower's foot over the nozzles. */
-  const arms = (tower: string, face: number, half: number, tall: number, foot: number, paint: string, wanted: number[]) => {
+  const arms = (tower: string, face: number, tall: number, foot: number, paint: string, wanted: number[]) => {
     wanted.forEach((up, i) => {
       const key = `arm-${i + 1}`;
       const reach = face - widthAt(up) / 2;
@@ -117,7 +119,7 @@ export function launchPad(ask: PadAsk): LaunchPad {
       const mid = up - foot;
       if (!(mid > deep && mid < tall - deep)) return;
       parts.push({ key, part: "launch-arm", on: tower, place: "hull", along: mid / tall, clock_deg: 180, length_m: deep, radius_m: reach / 2, paint });
-      moves.arms.push({ key, hinge: [i % 2 ? -half : half, face], height_m: up, ...(i === wanted.length - 1 ? { crew: true } : {}) });
+      moves.arms.push({ key, hinge: [armHalf(reach / 2, deep), face - HINGE_OUT], height_m: up, ...(i === wanted.length - 1 ? { crew: true } : {}) });
     });
   };
 
@@ -148,7 +150,7 @@ export function launchPad(ask: PadAsk): LaunchPad {
     // Its arm is turned aside, as it is for a launch.
     on("crane", "launch-crane", "tower", 0, 0, 9 * k, 3 * k, PAINT.red, { turn_deg: 90 });
     on("rod", "launch-mast", "crane", 0, 0, 12 * k, 0.8 * k, PAINT.white);
-    arms("tower", at + north - w, w, tower, 0, PAINT.red, r.arms_m ?? [0.13, 0.27, 0.38, 0.47, 0.56, 0.65, 0.73, 0.82, 0.9].map((s) => s * L));
+    arms("tower", at + north - w, tower, 0, PAINT.red, r.arms_m ?? [0.13, 0.27, 0.38, 0.47, 0.56, 0.65, 0.73, 0.82, 0.9].map((s) => s * L));
     for (const [i, [y, z]] of ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).entries()) {
       const [my, mz] = [y * 0.76 * wide, z * 0.82 * 59.5 * k];
       on(`light-${i + 1}`, "launch-mast", "mound", my, mz, 38 * k, 1.5 * k, PAINT.white);
@@ -184,7 +186,7 @@ export function launchPad(ask: PadAsk): LaunchPad {
     }
     const north = Math.max(D / 2 + w + 0.75 * D, at + half * (24.5 / 20.5) + w + 0.5);
     on("tower", "launch-clad", "mound", 0, north, tall + table, w, PAINT.white);
-    arms("tower", north - w, w, tall + table, -table, PAINT.white, r.arms_m ?? [0.28 * tall, 0.93 * tall]);
+    arms("tower", north - w, tall + table, -table, PAINT.white, r.arms_m ?? [0.28 * tall, 0.93 * tall]);
     for (const [i, [y, z]] of ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).entries()) {
       const [my, mz] = [y * 1.32 * wide, z * 1.32 * wide];
       on(`mast-${i + 1}`, "launch-mast", "slab", my, mz, 1.35 * L + mound + table, Math.max(1.2, 0.02 * L), PAINT.white);
@@ -253,7 +255,7 @@ export function launchPad(ask: PadAsk): LaunchPad {
     const foot = 0.6 + mound + table;
     moves.catch = { carriage: "carriage", arms: catching, open_deg: -OPEN_DEG, holding_deg: inward(held), held_m: held, arm_m: arm, rail_m: foot + rail, reach_m: [foot + reach[0], foot + reach[1]] };
     // The arm that fills the upper stage: only while the carriage is not in its way and there is a whole rocket to fill.
-    if (stand === "open") arms("tower", north - w, w, tall, -table, PAINT.dark, (r.arms_m ?? [0.63 * L]).filter((up) => Math.abs(up + table - mid) > frame / 2 + 1.5));
+    if (stand === "open") arms("tower", north - w, tall, -table, PAINT.dark, (r.arms_m ?? [0.63 * L]).filter((up) => Math.abs(up + table - mid) > frame / 2 + 1.5));
     for (const [i, side] of [-1, 1].entries()) {
       const [my, mz] = [side * 1.32 * wide, -1.32 * wide];
       on(`mast-${i + 1}`, "launch-mast", "slab", my, mz, Math.max(9, 0.4 * L), Math.max(0.8, 0.014 * L), PAINT.white);
@@ -275,7 +277,7 @@ export function launchPad(ask: PadAsk): LaunchPad {
   const w = Math.max(0.8, 0.012 * L);
   const north = D / 2 + w + Math.max(1.2, 0.35 * D);
   on("tower", "launch-tower", "slab", 0, north, tall, w, PAINT.grey);
-  arms("tower", north - w, w, tall, -table, PAINT.grey, r.arms_m ?? [0.68 * L]);
+  arms("tower", north - w, tall, -table, PAINT.grey, r.arms_m ?? [0.68 * L]);
   on("light", "launch-mast", "slab", -0.8 * radius, -0.3 * radius, Math.max(9, 0.5 * L), 0.8, PAINT.white);
   lamp("lamp", "light", -0.8 * radius, -0.3 * radius, 0.8);
   if (!ask.bare) for (const [i, m3] of tanks.slice(0, 2).entries()) on(`tank-${i + 1}`, "room-tank", "slab", 0.72 * radius, (0.45 - 0.75 * i) * radius, 3.4 * Math.cbrt(m3 / (3.4 * Math.PI)), Math.cbrt(m3 / (3.4 * Math.PI)), PAINT.white);
