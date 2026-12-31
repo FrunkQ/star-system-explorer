@@ -1,6 +1,6 @@
 # TS1: seas and lakes that are landforms stand level
 
-31 Dec 2026. Core lane.
+31 Dec 2026. No stored golden answer moves; one is added, the new block's own reach line.
 
 **Seen.** Putting docks on Titan (WC1): the methane was drawn at the datum, while the land at its edge lay 290 to 640 m
 under it, or 345 m over it with no depth of liquid at all. No beach, and nowhere for a dock.
