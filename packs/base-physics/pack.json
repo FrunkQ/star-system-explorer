@@ -93661,6 +93661,297 @@
             ],
             "shown": "d = v t + a t² / 2, w = v + a t",
             "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "air_density_here",
+                "says": "density of the air here must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "closing_speed",
+                "says": "speed through the air must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "line_slant",
+                "says": "how squarely the air meets the line, 1 for square on (the sine of the angle between them) must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "line_drag",
+                "says": "push of air square on, over the air's own push on that width must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "line_rub",
+                "says": "rub of air running along it, over the air's own push on its skin must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "C": 1.2,
+                  "K": 0.01,
+                  "d": 0.02,
+                  "f": 6.0,
+                  "k": 0.0,
+                  "r": 0.05,
+                  "s": 1.0,
+                  "tolerance": 1e-12,
+                  "v": 100.0
+                },
+                {
+                  "C": 1.2,
+                  "K": 0.01,
+                  "d": 0.02,
+                  "f": 4.859999999999999,
+                  "k": 1.2864821916450204,
+                  "r": 0.05,
+                  "s": 0.3,
+                  "tolerance": 1e-12,
+                  "v": 300.0
+                },
+                {
+                  "C": 1.2,
+                  "K": 0.01,
+                  "d": 0.02,
+                  "f": 0.0,
+                  "k": 0.0,
+                  "r": 0.0,
+                  "s": 0.3,
+                  "tolerance": 1e-12,
+                  "v": 300.0
+                }
+              ],
+              "explain": {
+                "curious": "Hang a line in a wind and the wind leans on it. Square on it gets the full push. Lay the line back along the wind and most of the air just slides past, so a long line trailing behind something fast finds the slant where its weight and the push match.",
+                "science": "The stream is split into a part across the line and a part along it. Only the part across builds a wake, so the push goes with the square of the sine of the slant. The rub along the skin is small. The drag figure is near 1.2 for a smooth round line over a wide range of speeds, and rises past the speed of sound; it is given, not worked out here."
+              },
+              "formula": "q = r * v * v / 2\nf = q * C * d * s * s\nk = q * K * pi * d * (1 - s * s)",
+              "inputs": {
+                "C": {
+                  "kind": "flight.line_drag",
+                  "name": "push of air square on, over the air's own push on that width",
+                  "unit": "1"
+                },
+                "K": {
+                  "kind": "flight.line_rub",
+                  "name": "rub of air running along it, over the air's own push on its skin",
+                  "unit": "1"
+                },
+                "d": {
+                  "kind": "flight.line_width",
+                  "name": "how thick the line is",
+                  "unit": "m"
+                },
+                "r": {
+                  "kind": "air.density",
+                  "name": "density of the air here",
+                  "unit": "kg m-3"
+                },
+                "s": {
+                  "kind": "flight.line_slant",
+                  "name": "how squarely the air meets the line, 1 for square on (the sine of the angle between them)",
+                  "unit": "1"
+                },
+                "v": {
+                  "kind": "flight.closing_speed",
+                  "name": "speed through the air",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How moving air pushes on a slanted line",
+              "outputs": {
+                "f": {
+                  "kind": "flight.line_push",
+                  "name": "push across the line, for each metre of it",
+                  "unit": "N m-1"
+                },
+                "k": {
+                  "kind": "flight.line_push",
+                  "name": "rub along the line, for each metre of it",
+                  "unit": "N m-1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.jfluidstructs.2014.09.005",
+                "text": "Bourguet, Karniadakis and Triantafyllou 2015, Journal of Fluids and Structures 53, 58; the law as in Hoerner 1965, Fluid-Dynamic Drag, chapter 3",
+                "where": "the independence principle: only the part of the stream that crosses a slanted cylinder counts, and how well that holds at 60 degrees"
+              }
+            },
+            "id": "sse.flight.line_in_air",
+            "inputs": [
+              {
+                "letter": "r",
+                "port": "air_density_here"
+              },
+              {
+                "letter": "v",
+                "port": "closing_speed"
+              },
+              {
+                "letter": "s",
+                "port": "line_slant"
+              },
+              {
+                "letter": "d",
+                "port": "line_width"
+              },
+              {
+                "letter": "C",
+                "port": "line_drag"
+              },
+              {
+                "letter": "K",
+                "port": "line_rub"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "f",
+                "port": "push_across"
+              },
+              {
+                "letter": "k",
+                "port": "rub_along"
+              }
+            ],
+            "positive": [
+              {
+                "port": "line_width",
+                "says": "how thick the line is"
+              }
+            ],
+            "references": [
+              "Hoerner, S. F. 1965, Fluid-Dynamic Drag (published by the author), chapter 3: the crossflow principle, by which a slanted cylinder feels only the part of the stream that crosses it.",
+              "Bourguet, R., Karniadakis, G. E. and Triantafyllou, M. S. 2015, Journal of Fluids and Structures 53, 58: how well that principle holds for a line 60 degrees from square on. doi:10.1016/j.jfluidstructs.2014.09.005"
+            ],
+            "shown": "f = ½ ρ v² C d sin²φ, k = ½ ρ v² K π d cos²φ",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "end_mass",
+                "says": "mass of what hangs on its end must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 10.0,
+                  "M": 1000.0,
+                  "T": 6.346446953612261,
+                  "g": 9.8,
+                  "m": 1.0,
+                  "tolerance": 1e-12
+                },
+                {
+                  "L": 10000.0,
+                  "M": 300.0,
+                  "T": 141.58448260556253,
+                  "g": 13.7,
+                  "m": 6300.0,
+                  "tolerance": 1e-12
+                }
+              ],
+              "explain": {
+                "curious": "A long line swings slowly, whatever it weighs. Ten kilometres of it takes a couple of minutes to go there and back.",
+                "science": "Moment of inertia over the turning pull of gravity, for a uniform bar with a point mass on its end. A chain is not stiff: with nothing on its end it swings in 5.23 √(L/g) against the bar's 5.13, two per cent slower, and the two agree as the end grows heavy."
+              },
+              "formula": "T = 2 * pi * sqrt(L / g * (m / 3 + M) / (m / 2 + M))",
+              "inputs": {
+                "L": {
+                  "kind": "ship.cable_length",
+                  "name": "how long the line is",
+                  "unit": "m"
+                },
+                "M": {
+                  "kind": "ship.body_mass",
+                  "name": "mass of what hangs on its end",
+                  "unit": "kg"
+                },
+                "g": {
+                  "kind": "flight.gravity_here",
+                  "name": "pull of gravity where it hangs",
+                  "unit": "m s-2"
+                },
+                "m": {
+                  "kind": "ship.body_mass",
+                  "name": "mass of the line",
+                  "unit": "kg"
+                }
+              },
+              "name": "How long a heavy line takes to swing",
+              "outputs": {
+                "T": {
+                  "kind": "flight.swing_time",
+                  "name": "time of one swing there and back",
+                  "unit": "s"
+                }
+              },
+              "source": {
+                "text": "Halliday, Resnick and Walker, Fundamentals of Physics, 10th edition",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+                "where": "chapter 15, the physical pendulum"
+              }
+            },
+            "id": "sse.flight.line_swing",
+            "inputs": [
+              {
+                "letter": "g",
+                "port": "gravity_here"
+              },
+              {
+                "letter": "L",
+                "port": "line_length"
+              },
+              {
+                "letter": "m",
+                "port": "line_mass"
+              },
+              {
+                "letter": "M",
+                "port": "end_mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "T",
+                "port": "swing_time"
+              }
+            ],
+            "positive": [
+              {
+                "port": "gravity_here",
+                "says": "pull of gravity where it hangs"
+              },
+              {
+                "port": "line_length",
+                "says": "how long the line is"
+              },
+              {
+                "port": "line_mass",
+                "says": "mass of the line"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J., Fundamentals of Physics, 10th edition, Wiley, chapter 15: the physical pendulum, here a bar with a weight on its end. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+            ],
+            "shown": "T = 2π √((L/g) (m/3 + M) / (m/2 + M))",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.flight",

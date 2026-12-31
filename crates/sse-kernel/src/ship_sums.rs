@@ -726,7 +726,7 @@ impl crate::Kernel {
     /// What a world's own record says of its open ground (BM1): the climate's
     /// conditions and the field stage's dose. A deep envelope has no ground
     /// to say anything of but its sunlight.
-    fn open_ground(
+    pub(crate) fn open_ground(
         &mut self,
         world: &str,
         latitude_deg: f64,
@@ -788,7 +788,7 @@ impl crate::Kernel {
 /// A world's open ground as [`crate::Kernel::base_sums`] fills in what was not
 /// said of the spot.
 #[derive(Default)]
-struct OpenGround {
+pub(crate) struct OpenGround {
     pressure_pa: Option<f64>,
     temperature_k: Option<f64>,
     dose_sv_s: Option<f64>,

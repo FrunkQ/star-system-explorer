@@ -340,6 +340,16 @@
       "steering_rad_s": 1.0,
       "damping": 0.3
      },
+     "hang": {
+      "line_drag": 1.2,
+      "line_rub": 0.01,
+      "hull_drag": 1.2,
+      "stretch_at_break": 0.05,
+      "stir": 0.6,
+      "pieces": 40,
+      "tones": 16,
+      "settle_s": 40.0
+     },
      "landers": {
       "capsule": {
        "name": "Crew capsule",

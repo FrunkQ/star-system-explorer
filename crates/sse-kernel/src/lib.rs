@@ -150,6 +150,9 @@ mod gz15_tests;
 mod gz15b_tests;
 #[cfg(test)]
 mod gz15c_tests;
+mod hang_line;
+#[cfg(test)]
+mod hang_line_tests;
 #[cfg(test)]
 mod home_tests;
 #[cfg(test)]

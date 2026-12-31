@@ -256,9 +256,13 @@ pub(crate) fn read(
     for a in cell.aerosols.iter().filter(|a| a.optical_depth > 0.0) {
         let (material, tau) = book.haze(sheet, a, &mut said)?;
         // The chromophore sits just over the top deck (Sromovsky et al.
-        // 2017); other hazes are spread through the air over the tropopause.
+        // 2017); hazes with no level of their own are spread through the air over the tropopause.
         let (top_bar, base_bar) = if a.kind == "chromophore" && top_deck.is_finite() {
             (top_deck * m::exp(-1.0), top_deck)
+        } else if let Some(p) = a.at_bar {
+            // One that keeps to a level of its own (a living layer) is laid there.
+            let w = m::exp(a.width_ln_p.max(0.05));
+            ((p / w).max(TOP_BAR), (p * w).max(TOP_BAR * 2.0))
         } else {
             (TOP_BAR, trop.max(TOP_BAR * 10.0))
         };
@@ -271,7 +275,7 @@ pub(crate) fn read(
         });
         deck_names.push((a.kind.clone(), true));
     }
-    note(&mut said, "Hazes carry no heights in the weather: the chromophore is laid one scale height thick on the top deck, other hazes through the air above the tropopause (fudge register)".into());
+    note(&mut said, "Hazes carry no heights in the weather: the chromophore is laid one scale height thick on the top deck, one with a level of its own at that level, other hazes through the air above the tropopause (fudge register)".into());
 
     // The pressures the column is cut at: even steps of log pressure, with
     // every deck's top and base among them.
