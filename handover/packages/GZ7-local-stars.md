@@ -203,9 +203,10 @@ screen the pose now goes over to the card's look and lens on the way (`endingOn`
   needles, all lying one way, across its arms. Every shaped cloud was flattened as seen along the middle of the picture,
   though it was placed in true perspective. Far off the middle the two lines of sight differ, so a disc whose sheet lies
   edge on to the picture's axis had flat cells drawn as needles. Each is now seen along its own line of sight
-  (`gpu-light-cloud.ts` `seen`, `lean`), light and dust alike. Clouds wide for their distance are left as they were
+  (`gpu-light-cloud.ts` `seen`, `lean`), light and plain dust alike. Clouds wide for their distance are left as they were
   (`LEAN_NEAR`): without that limit the galaxy's own near clouds smeared over the view, and the sky was 3 to 5 times too
   bright on one side in the first film of the mend. Checked against the light summed exactly along 60 lines of sight.
+  A galaxy's threaded dust is also left as it was: leaned, it drew dark parallel lines at 20 to 21.6 s.
 - Found on the way: a companion's disc is laid by our own galaxy's drawing, which gave it our disc's heights in kpc, and its
   few wide cells in many different heights, so small ones were streaked however they were seen. The heights now go with its
   scale length (`heights_rd_kpc`) and its cells stand level (`flat`). Our own galaxy's cells are laid as before.
@@ -213,6 +214,8 @@ screen the pose now goes over to the card's look and lens on the way (`endingOn`
   comes in quickly as soon as Varrow is out (`TURNS.world`).
 - An orange column right of centre at 1.9 to 2.7 s: a crowd of galaxies in the nearby catalogue, each with a flat see-through
   disc round it, 6 page points wide, which added up to solid orange. On a journey those discs are gone (`Nearby.svelte`).
+  They were orange because each was coloured as seen from home, through our own disc's dust. The view looks from outside, so
+  it now takes each galaxy's own colour (`colourOutside`, from the kernel's dust-free magnitudes).
 - Open: from 6.9 to about 8 s the web and every galaxy beyond have faded, and our galaxy and one companion are on pure black.
 - Open: at 28 s that galaxy becomes a plain oval lying another way. The system's sky draws it from the kernel's tilt and
   position angle (`cosmos.galaxy.sky.v1`), and the zoom from the renderer's own (`keyedSpin`): one galaxy, two spins. It

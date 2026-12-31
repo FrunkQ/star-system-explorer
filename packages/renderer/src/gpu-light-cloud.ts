@@ -376,7 +376,7 @@ export function makeLightClouds(): LightClouds {
      * one: near the edge of a wide picture the two are far apart, and a tilted disc's flat cells, flattened for the
      * middle, all stood edge on as needles across its arms.
      */
-    const seen = (rows: Packer, shape: Float32Array, at: Node<"vec3">, pix: Node<"float">) => {
+    const seen = (rows: Packer, shape: Float32Array, at: Node<"vec3">, pix: Node<"float">, leans = true) => {
       rows.add("cloudDiag", shape, 3, 6, 0);
       rows.add("cloudOff", shape, 3, 6, 3);
       const dg = attribute("cloudDiag", "vec3");
@@ -387,7 +387,7 @@ export function makeLightClouds(): LightClouds {
       const eye = modelViewMatrix.mul(vec4(at, 1)).xyz;
       // A flat picture of a cloud holds while it is small for its distance: a near, wide one would be smeared over the view.
       const near = sqrt(max(dg.x.add(dg.y).add(dg.z), float(0))).mul(uSize).div(max(length(eye), float(1e-9)));
-      const off = eye.xy.div(max(eye.z.negate(), length(eye.xy).div(LEAN_MOST)).max(float(1e-9))).mul(float(1).sub(smoothstep(float(LEAN_NEAR[0]), float(LEAN_NEAR[1]), near)));
+      const off = eye.xy.div(max(eye.z.negate(), length(eye.xy).div(LEAN_MOST)).max(float(1e-9))).mul(float(1).sub(smoothstep(float(LEAN_NEAR[0]), float(LEAN_NEAR[1]), near))).mul(leans ? 1 : 0);
       const back = vec3(mv[0]!.z, mv[1]!.z, mv[2]!.z);
       const r = vec3(mv[0]!.x, mv[1]!.x, mv[2]!.x).add(back.mul(off.x));
       const u = vec3(mv[0]!.y, mv[1]!.y, mv[2]!.y).add(back.mul(off.y));
@@ -557,7 +557,9 @@ export function makeLightClouds(): LightClouds {
       m.blendDstAlpha = OneFactor;
       const at = attribute("cloudAt", "vec3");
       const sig = attribute("cloudSigma", "float");
-      const { major, minor, turn, lean } = seen(rows, dark.shape, at, pixAt(at));
+      // A galaxy's threaded dust is not leaned: it is looked at from among it, and its thin sheets then stood edge on as dark
+      // straight lines, like wood grain (seen in a film, 31 Dec 2026).
+      const { major, minor, turn, lean } = seen(rows, dark.shape, at, pixAt(at), !dark.grain);
       const place = max(float(0.5), along(at)).min(DUST_LAYERS - 1.5);
       const share = handed(place).mul(kept(rows, dark.gives, uEaseDark, at)).mul(ahead(at, major.div(lean), rows, dark.phase));
       m.positionNode = at;
