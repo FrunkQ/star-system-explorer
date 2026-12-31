@@ -24,13 +24,22 @@ torn companions from outside (GE7 did). The kernel's `galaxy_aftermath` op stays
 
 **Measured**, both built from this machine's same tools: page code 11,554,520 bytes before (main f06a434b), 11,561,079 after,
 6,559 more. No Rust changed, so the engine file is the same. Live drawing surfaces going from the web to our galaxy: one, where
-each level opened its own. **The page does not shrink from this.** What is held twice is elsewhere: six background workers hold
-about 4.3 MB of the 11.6, and by sampling, 60 to 90 parts in a hundred of each is also in the page or another worker.
+each level opened its own. **The page does not shrink from this.** What was held twice was elsewhere: next.
+
+**The background workers share the page's files** (UR4c, in the same PR). Six workers held 4.3 MB of the 11.6: each was built
+apart, with its own three.js, command list and logo sheet. Now each is one more way in to the page's own build
+(`packages/shell/shared-workers.ts`), and `ui-contract`, `contracts` and `renderer` say in `package.json` that a file nobody
+uses anything from can be left out. Page code: **11,561,079 bytes before, 7,215,933 after**, 4.3 MB or 38 parts in a hundred less.
+What the first screen loads is much the same (GM 6.86 to 6.84 MB, players 5.10 to 4.90), in 28 and 22 files where it was 11 and 10.
+`tests/ui/workers.mjs`, run by `shell.e2e`, starts each built worker and makes it answer; seen to fail with a shared file that
+reaches for `document`. No large file is now in two places; the rest is the app's own code.
 
 **Looked at**, in software (WebGL2, 900 by 700), in and out: project files `sse4/handover-screens/UR4b-screens/`.
 `cluster.e2e.mjs` turns the wheel in to our galaxy, out to the web and back (its True part, so the PC's list) and passes in software.
 
 **Traps**
+- A file a worker imports must not touch `document` or `localStorage` as it loads: it may be in a file the page shares.
+- In those three packages a file imported only for what it does on loading (`import "./x.ts"`) is left out of the build. Give it something to import.
 - `renderer/src/index.ts` must not reach `recipes.ts`: Node's tests cannot load its JSON. The shell hands the recipe in.
 - A view that starts by framing itself in an effect undoes where the wheel put its camera, when a child component makes the stage
   (child effects run first): Nearby frames itself only when the way of seeing it changes.
