@@ -7,6 +7,7 @@ import { craftModel, everyPart, paintSpaceBehind, photographCraft, readLooks, sp
 import { photographView } from "../../../views/system-chart/src/index.ts";
 import { readTrueWorld } from "../../../views/body/src/true-store.ts";
 import { heldRoll } from "../rollcall/feed.ts";
+import { DAY_S } from "../../../chart-grammar/src/index.ts";
 import { frameRoute, orbitPath, type Box, type RouteCamera, type V3 } from "./route-frame.ts";
 
 const AU = constant("au");
@@ -128,7 +129,7 @@ async function readRoute(o: RouteAsk): Promise<{ legs: Leg[]; stops: Stop[]; nam
       if (d < 0.05 && (!best || d < best.d)) best = { d, stop: { body: w, at_s, at } };
     }
     const last = stops.at(-1);
-    if (best && !(last && last.body === best.stop.body && Math.abs(last.at_s - at_s) < 30 * 86400)) stops.push(best.stop);
+    if (best && !(last && last.body === best.stop.body && Math.abs(last.at_s - at_s) < 30 * DAY_S)) stops.push(best.stop);
   };
   for (const l of legs) {
     const slack = (l.to_s - l.from_s) / (l.points.length - 1);
