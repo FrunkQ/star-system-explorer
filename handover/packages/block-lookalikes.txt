@@ -82,3 +82,5 @@ crates/sse-nav/src/forms.rs::sized_for sse.cave.tube_forming a structure's size 
 crates/sse-nav/src/forms.rs::sized_for sse.chance.mean_even_in_log the same margin at a limit, met by chance
 crates/sse-nav/src/hop.rs::pull sse.galaxy.pull one name for two things: a world's gravity at a height over that at its ground; the block is a galaxy's pull on a star
 crates/sse-kernel/src/flights.rs::pull_of sse.galaxy.pull reads the pull (GM) of the world or moon a craft goes round; the block is a galaxy's pull on a star
+crates/sse-cosmos/src/feed.rs::stands_up sse.float.stands_up one name for two things: turns a galaxy's disc upright in its frame; the block is a floating hull's stiffness
+crates/sse-nav/src/base.rs::held_up sse.float.held_up picks the gas that fills a base floating in air; the block is a liquid's lift on what is under it

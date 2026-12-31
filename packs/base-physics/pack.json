@@ -3957,444 +3957,6 @@
       },
       {
         "format": "sse.flow/1",
-        "hook": "vehicle.fly",
-        "id": "sse.base.small-flight",
-        "inputs": [
-          {
-            "kind": "fly.vehicle_mass",
-            "name": "vehicle_mass"
-          },
-          {
-            "kind": "fly.gravity",
-            "name": "gravity"
-          },
-          {
-            "kind": "fly.air_density",
-            "name": "air_density"
-          },
-          {
-            "kind": "fly.air_pressure",
-            "name": "air_pressure"
-          },
-          {
-            "kind": "fly.blade_area",
-            "name": "blade_area"
-          },
-          {
-            "kind": "fly.disc_area",
-            "name": "disc_area"
-          },
-          {
-            "kind": "fly.tip_speed",
-            "name": "tip_speed"
-          },
-          {
-            "kind": "fly.sweep_share",
-            "name": "sweep_share"
-          },
-          {
-            "kind": "fly.lift_coefficient",
-            "name": "lift_coefficient"
-          },
-          {
-            "kind": "fly.flight_power",
-            "name": "flight_power"
-          },
-          {
-            "kind": "fly.figure_of_merit",
-            "name": "figure_of_merit"
-          },
-          {
-            "kind": "fly.jet_thrust",
-            "name": "jet_thrust"
-          },
-          {
-            "kind": "fly.drag_area",
-            "name": "drag_area"
-          },
-          {
-            "kind": "fly.steady_speed",
-            "name": "steady_speed"
-          },
-          {
-            "kind": "fly.exhaust_speed",
-            "name": "exhaust_speed"
-          }
-        ],
-        "nodes": [
-          {
-            "atom": "sse.fly.lift_and_hover",
-            "id": "lift"
-          },
-          {
-            "atom": "sse.fly.level_flight",
-            "id": "level"
-          }
-        ],
-        "publishes": [
-          {
-            "from": "lift.weight",
-            "kind": "fly.weight"
-          },
-          {
-            "from": "lift.tip_speed_here",
-            "kind": "fly.tip_speed_here"
-          },
-          {
-            "from": "lift.most_lift",
-            "kind": "fly.most_lift"
-          },
-          {
-            "from": "lift.hover_power",
-            "kind": "fly.hover_power"
-          },
-          {
-            "from": "level.top_speed",
-            "kind": "fly.top_speed"
-          },
-          {
-            "from": "level.level_push",
-            "kind": "fly.level_push"
-          },
-          {
-            "from": "level.climb_speed",
-            "kind": "fly.climb_speed"
-          },
-          {
-            "from": "level.jet_burn",
-            "kind": "fly.jet_burn"
-          }
-        ],
-        "starts": [
-          "picture.drawn"
-        ],
-        "tests": [
-          {
-            "expect": {
-              "fly.hover_power": {
-                "tol": 50000.0,
-                "unit": "w",
-                "value": 1360000.0
-              },
-              "fly.most_lift": {
-                "tol": 4000.0,
-                "unit": "n",
-                "value": 128000.0
-              },
-              "fly.top_speed": {
-                "tol": 6.0,
-                "unit": "m_s",
-                "value": 77.0
-              }
-            },
-            "inputs": {
-              "air_density": {
-                "unit": "kg_m3",
-                "value": 1.225
-              },
-              "air_pressure": {
-                "unit": "pa",
-                "value": 100000.0
-              },
-              "blade_area": {
-                "unit": "m2",
-                "value": 17.3
-              },
-              "disc_area": {
-                "unit": "m2",
-                "value": 210.0
-              },
-              "drag_area": {
-                "unit": "m2",
-                "value": 3.3
-              },
-              "exhaust_speed": {
-                "unit": "m_s",
-                "value": 0.0
-              },
-              "figure_of_merit": {
-                "unit": "one",
-                "value": 0.72
-              },
-              "flight_power": {
-                "unit": "w",
-                "value": 2800000.0
-              },
-              "gravity": {
-                "unit": "m_s2",
-                "value": 9.8
-              },
-              "jet_thrust": {
-                "unit": "n",
-                "value": 0.0
-              },
-              "lift_coefficient": {
-                "unit": "one",
-                "value": 0.85
-              },
-              "steady_speed": {
-                "unit": "m_s",
-                "value": 82.0
-              },
-              "sweep_share": {
-                "unit": "one",
-                "value": 0.3333333333333333
-              },
-              "tip_speed": {
-                "unit": "m_s",
-                "value": 221.0
-              },
-              "vehicle_mass": {
-                "unit": "kg",
-                "value": 8000.0
-              }
-            },
-            "name": "A ten-seat helicopter of 8 tonnes on Earth: it lifts 12 to 14 tonnes, hovers on half its 2.8 MW, and does 70 to 80 m/s"
-          },
-          {
-            "expect": {
-              "fly.hover_power": {
-                "tol": 8.0,
-                "unit": "w",
-                "value": 194.0
-              },
-              "fly.most_lift": {
-                "tol": 0.4,
-                "unit": "n",
-                "value": 8.6
-              }
-            },
-            "inputs": {
-              "air_density": {
-                "unit": "kg_m3",
-                "value": 0.017
-              },
-              "air_pressure": {
-                "unit": "pa",
-                "value": 650.0
-              },
-              "blade_area": {
-                "unit": "m2",
-                "value": 0.17
-              },
-              "disc_area": {
-                "unit": "m2",
-                "value": 1.15
-              },
-              "drag_area": {
-                "unit": "m2",
-                "value": 0.03
-              },
-              "exhaust_speed": {
-                "unit": "m_s",
-                "value": 0.0
-              },
-              "figure_of_merit": {
-                "unit": "one",
-                "value": 0.45
-              },
-              "flight_power": {
-                "unit": "w",
-                "value": 350.0
-              },
-              "gravity": {
-                "unit": "m_s2",
-                "value": 3.71
-              },
-              "jet_thrust": {
-                "unit": "n",
-                "value": 0.0
-              },
-              "lift_coefficient": {
-                "unit": "one",
-                "value": 0.7
-              },
-              "steady_speed": {
-                "unit": "m_s",
-                "value": 10.0
-              },
-              "sweep_share": {
-                "unit": "one",
-                "value": 0.3333333333333333
-              },
-              "tip_speed": {
-                "unit": "m_s",
-                "value": 160.0
-              },
-              "vehicle_mass": {
-                "unit": "kg",
-                "value": 1.8
-              }
-            },
-            "name": "Ingenuity on Mars: its 1.8 kg is close to all its blades can hold up"
-          },
-          {
-            "expect": {
-              "fly.most_lift": {
-                "tol": 0.1,
-                "unit": "n",
-                "value": 0.0
-              }
-            },
-            "inputs": {
-              "air_density": {
-                "unit": "kg_m3",
-                "value": 0.0
-              },
-              "air_pressure": {
-                "unit": "pa",
-                "value": 0.0
-              },
-              "blade_area": {
-                "unit": "m2",
-                "value": 17.3
-              },
-              "disc_area": {
-                "unit": "m2",
-                "value": 210.0
-              },
-              "drag_area": {
-                "unit": "m2",
-                "value": 3.3
-              },
-              "exhaust_speed": {
-                "unit": "m_s",
-                "value": 0.0
-              },
-              "figure_of_merit": {
-                "unit": "one",
-                "value": 0.72
-              },
-              "flight_power": {
-                "unit": "w",
-                "value": 2800000.0
-              },
-              "gravity": {
-                "unit": "m_s2",
-                "value": 1.62
-              },
-              "jet_thrust": {
-                "unit": "n",
-                "value": 0.0
-              },
-              "lift_coefficient": {
-                "unit": "one",
-                "value": 0.85
-              },
-              "steady_speed": {
-                "unit": "m_s",
-                "value": 82.0
-              },
-              "sweep_share": {
-                "unit": "one",
-                "value": 0.3333333333333333
-              },
-              "tip_speed": {
-                "unit": "m_s",
-                "value": 221.0
-              },
-              "vehicle_mass": {
-                "unit": "kg",
-                "value": 8000.0
-              }
-            },
-            "name": "The same ten-seat helicopter with no air: nothing holds it up"
-          }
-        ],
-        "version": "0.1.0",
-        "wires": [
-          {
-            "from": "in.vehicle_mass",
-            "to": "lift.vehicle_mass"
-          },
-          {
-            "from": "in.gravity",
-            "to": "lift.gravity"
-          },
-          {
-            "from": "in.air_density",
-            "to": "lift.air_density"
-          },
-          {
-            "from": "in.air_pressure",
-            "to": "lift.air_pressure"
-          },
-          {
-            "from": "in.blade_area",
-            "to": "lift.blade_area"
-          },
-          {
-            "from": "in.disc_area",
-            "to": "lift.disc_area"
-          },
-          {
-            "from": "in.tip_speed",
-            "to": "lift.tip_speed"
-          },
-          {
-            "from": "in.sweep_share",
-            "to": "lift.sweep_share"
-          },
-          {
-            "from": "in.lift_coefficient",
-            "to": "lift.lift_coefficient"
-          },
-          {
-            "from": "in.flight_power",
-            "to": "lift.flight_power"
-          },
-          {
-            "from": "in.figure_of_merit",
-            "to": "lift.figure_of_merit"
-          },
-          {
-            "from": "in.jet_thrust",
-            "to": "lift.jet_thrust"
-          },
-          {
-            "from": "lift.weight",
-            "to": "level.weight"
-          },
-          {
-            "from": "lift.most_lift",
-            "to": "level.most_lift"
-          },
-          {
-            "from": "in.air_density",
-            "to": "level.air_density"
-          },
-          {
-            "from": "in.drag_area",
-            "to": "level.drag_area"
-          },
-          {
-            "from": "in.flight_power",
-            "to": "level.flight_power"
-          },
-          {
-            "from": "in.figure_of_merit",
-            "to": "level.figure_of_merit"
-          },
-          {
-            "from": "lift.hover_power",
-            "to": "level.hover_power"
-          },
-          {
-            "from": "in.jet_thrust",
-            "to": "level.jet_thrust"
-          },
-          {
-            "from": "in.steady_speed",
-            "to": "level.steady_speed"
-          },
-          {
-            "from": "in.exhaust_speed",
-            "to": "level.exhaust_speed"
-          }
-        ]
-      },
-      {
-        "format": "sse.flow/1",
         "hook": "star.main_sequence",
         "id": "sse.base.star-main-sequence",
         "inputs": [
@@ -115230,295 +114792,151 @@
         "format": "sse.formulas/1"
       },
       {
-        "about": "Physics blocks whose maths is a formula: a small craft held up by turning blades, beating wings or jets (track GV). The craft's figures come from its own design, and the gravity and the air from the world it flies in; the flow sse.base.small-flight joins them.",
+        "about": "Physics blocks whose maths is a formula: how anything floats, bobs, falls into and leaves a liquid (track FL). The liquid's density is the data sheet's, the gravity the world's and the hull the craft's own; crates/sse-nav/src/float.rs runs the blocks slice by slice.",
         "atoms": [
           {
             "cost": "trivial",
             "equation": {
               "examples": [
                 {
-                  "A": 210.0,
-                  "C": 0.85,
-                  "F": 0.72,
-                  "H": 1344153.626336445,
-                  "J": 0.0,
-                  "L": 127875.93186514007,
-                  "P": 2800000.0,
-                  "S": 17.3,
-                  "V": 221.0,
-                  "W": 78400.0,
-                  "g": 9.8,
-                  "k": 0.3333333333333333,
-                  "m": 8000.0,
-                  "p": 100000.0,
-                  "r": 1.225,
-                  "tolerance": 1e-6,
-                  "u": 221.0
+                  "A": 39.269908169872416,
+                  "M": -83.33333333333331,
+                  "W": 10.0,
+                  "a": 5.0,
+                  "b": 5.0,
+                  "q": 0.0,
+                  "s": 0.0,
+                  "tolerance": 1e-6
                 },
                 {
-                  "A": 1.15,
-                  "C": 0.7,
-                  "F": 0.45,
-                  "H": 193.94059765010468,
-                  "J": 0.0,
-                  "L": 8.631466666666666,
-                  "P": 350.0,
-                  "S": 0.17,
-                  "V": 160.0,
-                  "W": 6.678,
-                  "g": 3.71,
-                  "k": 0.3333333333333333,
-                  "m": 1.8,
-                  "p": 650.0,
-                  "r": 0.017,
-                  "tolerance": 1e-6,
-                  "u": 160.0
+                  "A": 25.27407804285415,
+                  "M": -8.660254037844384,
+                  "W": 8.660254037844386,
+                  "a": 5.0,
+                  "b": 2.0,
+                  "q": 0.0,
+                  "s": 1.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "A": 30.0,
+                  "M": -15.0,
+                  "W": 10.0,
+                  "a": 5.0,
+                  "b": 2.0,
+                  "q": 1.0,
+                  "s": 1.0,
+                  "tolerance": 1e-6
                 },
                 {
                   "A": 0.0,
-                  "C": 0.0,
-                  "F": 0.7,
-                  "H": 0.0,
-                  "J": 1200.0,
-                  "L": 1200.0,
-                  "P": 0.0,
-                  "S": 0.0,
-                  "V": 0.0,
-                  "W": 340.20000000000005,
-                  "g": 1.62,
-                  "k": 0.3333333333333333,
-                  "m": 210.0,
-                  "p": 0.0,
-                  "r": 0.0,
-                  "tolerance": 1e-6,
-                  "u": 0.0
+                  "M": 0.0,
+                  "W": 0.0,
+                  "a": 5.0,
+                  "b": 2.0,
+                  "q": 1.0,
+                  "s": -3.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "A": 50.26548245743669,
+                  "M": 0.0,
+                  "W": 0.0,
+                  "a": 4.0,
+                  "b": 4.0,
+                  "q": 0.0,
+                  "s": 9.0,
+                  "tolerance": 1e-6
                 }
               ],
               "explain": {
-                "curious": "A helicopter stays up by throwing air down. Thin air needs big fast blades, and no air at all gives them nothing to throw, so on the Moon only a jet will do.",
-                "science": "Blade element theory gives the most lift, momentum theory the power: an ideal disc needs W^(3/2)/√(2ρA), and a real one that over its figure of merit. Beating wings are taken as the disc they sweep, with the mean square of a sine for their speed (Ellington 1984). The air's own buoyancy, the ground's cushion and the height's thinner air are left out."
+                "curious": "Cut a floating hull like a loaf. Each slice has a wet part below the surface, and the wet parts together are what the liquid holds up.",
+                "science": "The area of an ellipse, or of a box, below a straight line, and its first moment about the slice's middle. A hull is the sum of its slices; the slice's own tilt against the surface is taken up by the slices' heights."
               },
-              "formula": "W = m * g\nu = min(V, M * sqrt(G * p / max(a, r)))\nq = 2 * max(a, r) * max(d, A)\ny = (P * F / q) ^ (1 / 3)\nL = min(r * S * k * u * u * C / 2, q * y * y) + J\nR = max(0, W - J)\nH = R * sqrt(R / q) / F",
+              "formula": "x = clamp(s / b, 0 - 1, 1)\nr = sqrt(1 - x * x)\nC = a * b * (atan2(r, 0 - x) + x * r)\nN = 0 - 2 / 3 * a * b * b * r * r * r\nA = C + q * (2 * a * b * (1 + x) - C)\nM = N + q * (0 - a * b * b * (1 - x * x) - N)\nW = 2 * a * r + q * ((if x * x < 1 then 2 * a else 0) - 2 * a * r)",
               "inputs": {
-                "A": {
-                  "kind": "fly.disc_area",
-                  "name": "size of the ring of air they sweep",
-                  "unit": "m2"
-                },
-                "C": {
-                  "kind": "fly.lift_coefficient",
-                  "name": "most lift a blade makes, over the air's push on it",
-                  "unit": "1"
-                },
-                "F": {
-                  "kind": "fly.figure_of_merit",
-                  "name": "share of that power that goes into holding it up",
-                  "unit": "1"
-                },
-                "G": {
-                  "kind": "fly.heat_ratio",
-                  "name": "how stiffly this air springs back when squeezed",
-                  "unit": "1"
-                },
-                "J": {
-                  "kind": "fly.jet_thrust",
-                  "name": "push of its jets, all together",
-                  "unit": "N"
-                },
-                "M": {
-                  "kind": "fly.tip_mach",
-                  "name": "most of the speed of sound a tip may reach",
-                  "unit": "1"
-                },
-                "P": {
-                  "kind": "fly.flight_power",
-                  "name": "power its engines or motors give the blades",
-                  "unit": "W"
-                },
-                "S": {
-                  "kind": "fly.blade_area",
-                  "name": "size of its blades or wings, all together",
-                  "unit": "m2"
-                },
-                "V": {
-                  "kind": "fly.tip_speed",
-                  "name": "fastest their tips are driven",
-                  "unit": "m s-1"
-                },
                 "a": {
-                  "kind": "model.least_air_density",
-                  "name": "floor that keeps the sums finite with no air",
-                  "unit": "kg m-3"
+                  "kind": "float.half_width",
+                  "name": "half the slice's width along the surface",
+                  "unit": "m"
                 },
-                "d": {
-                  "kind": "model.least_disc",
-                  "name": "floor for a craft with no blades",
-                  "unit": "m2"
+                "b": {
+                  "kind": "float.half_depth",
+                  "name": "half the slice's depth, across the surface",
+                  "unit": "m"
                 },
-                "g": {
-                  "kind": "fly.gravity",
-                  "name": "pull of the world's gravity",
-                  "unit": "m s-2"
-                },
-                "k": {
-                  "kind": "fly.sweep_share",
-                  "name": "mean of the air's speed squared along a blade, over that at its tip: a third for one that turns, a sixth for a wing that beats",
+                "q": {
+                  "kind": "float.squareness",
+                  "name": "0 for a round slice, 1 for a square one",
                   "unit": "1"
                 },
-                "m": {
-                  "kind": "fly.vehicle_mass",
-                  "name": "mass of the craft and all it carries",
-                  "unit": "kg"
-                },
-                "p": {
-                  "kind": "fly.air_pressure",
-                  "name": "pressure of that air",
-                  "unit": "Pa"
-                },
-                "r": {
-                  "kind": "fly.air_density",
-                  "name": "density of the air it flies in",
-                  "unit": "kg m-3"
+                "s": {
+                  "kind": "float.surface_above",
+                  "name": "how far the surface is above the slice's middle",
+                  "unit": "m"
                 }
               },
-              "name": "What a small craft's blades, wings and jets can hold up in this air, and the power it takes to hover",
+              "name": "How much of a slice of a hull is under the liquid",
               "outputs": {
-                "H": {
-                  "kind": "fly.hover_power",
-                  "name": "power it takes to hang still",
-                  "unit": "W"
+                "A": {
+                  "kind": "float.area_under",
+                  "name": "area of the slice that is under",
+                  "unit": "m2"
                 },
-                "L": {
-                  "kind": "fly.most_lift",
-                  "name": "most it can hold up",
-                  "unit": "N"
+                "M": {
+                  "kind": "float.area_moment",
+                  "name": "that area times how far its middle is above the slice's own",
+                  "unit": "m3"
                 },
                 "W": {
-                  "kind": "fly.weight",
-                  "name": "what must be held up",
-                  "unit": "N"
-                },
-                "u": {
-                  "kind": "fly.tip_speed_here",
-                  "name": "how fast its tips can go in this air",
-                  "unit": "m s-1"
+                  "kind": "float.surface_width",
+                  "name": "width of the slice at the surface",
+                  "unit": "m"
                 }
               },
               "source": {
-                "text": "Leishman 2006, Principles of Helicopter Aerodynamics, 2nd edition",
-                "url": "https://www.cambridge.org/9780521858601",
-                "where": "chapters 2, 3 and 5"
+                "text": "Newman 1977, Marine Hydrodynamics",
+                "url": "https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/",
+                "where": "chapter 6"
               }
             },
-            "id": "sse.fly.lift_and_hover",
+            "id": "sse.float.slice_under",
             "inputs": [
               {
-                "letter": "m",
-                "port": "vehicle_mass"
+                "letter": "a",
+                "port": "half_width"
               },
               {
-                "letter": "g",
-                "port": "gravity"
+                "letter": "b",
+                "port": "half_depth"
               },
               {
-                "letter": "r",
-                "port": "air_density"
+                "letter": "s",
+                "port": "surface_above_middle"
               },
               {
-                "letter": "p",
-                "port": "air_pressure"
-              },
-              {
-                "letter": "S",
-                "port": "blade_area"
-              },
-              {
-                "letter": "A",
-                "port": "disc_area"
-              },
-              {
-                "letter": "V",
-                "port": "tip_speed"
-              },
-              {
-                "letter": "k",
-                "port": "sweep_share"
-              },
-              {
-                "letter": "C",
-                "port": "lift_coefficient"
-              },
-              {
-                "letter": "P",
-                "port": "flight_power"
-              },
-              {
-                "letter": "F",
-                "port": "figure_of_merit"
-              },
-              {
-                "letter": "J",
-                "port": "jet_thrust"
+                "letter": "q",
+                "port": "squareness"
               }
             ],
-            "models": {
-              "a": {
-                "grade": "assumed",
-                "source": "guard: far below what the thinnest air does",
-                "value": 1e-9
-              },
-              "d": {
-                "grade": "assumed",
-                "source": "guard: a craft with no blades sweeps nothing",
-                "value": 1e-6
-              }
-            },
             "outputs": [
               {
-                "letter": "W",
-                "port": "weight"
+                "letter": "A",
+                "port": "area_under"
               },
               {
-                "letter": "u",
-                "port": "tip_speed_here"
-              },
-              {
-                "letter": "L",
-                "port": "most_lift"
-              },
-              {
-                "letter": "H",
-                "port": "hover_power"
-              }
-            ],
-            "params": [
-              {
-                "default": 1.3,
-                "description": "How stiffly this air springs back when it is squeezed: 1.4 for air like ours, 1.3 for carbon dioxide or methane, 1.67 for helium.",
-                "letter": "G",
-                "param": "heat_ratio",
-                "range": [
-                  1.05,
-                  1.67
-                ]
-              },
-              {
-                "default": 0.85,
-                "description": "How near the speed of sound a blade's tip may go before the air tears off it.",
                 "letter": "M",
-                "param": "tip_mach",
-                "range": [
-                  0.5,
-                  1.0
-                ]
+                "port": "area_moment"
+              },
+              {
+                "letter": "W",
+                "port": "width_at_surface"
               }
             ],
             "references": [
-              "Leishman, J. G. 2006, Principles of Helicopter Aerodynamics, 2nd edition, Cambridge University Press, chapters 2, 3 and 5: the momentum of the air a rotor drives down, the lift of its blades, and forward flight. https://www.cambridge.org/9780521858601",
-              "Ellington, C. P. 1984, The aerodynamics of hovering insect flight. V. A vortex theory, Philosophical Transactions of the Royal Society B 305, 115: beating wings hold a body up as a disc that drives air down does. https://doi.org/10.1098/rstb.1984.0053",
-              "Koning, W. J. F. 2024, Mars Helicopter Ingenuity Rotor Geometry, NASA/TM-20240001510: its rotors' size. https://rotorcraft.arc.nasa.gov/Publications/files/NASA-TM-20240001510.pdf"
+              "Newman, J. N. 1977, Marine Hydrodynamics, MIT Press, chapters 4 and 6: added mass, hydrostatics and the motions of a floating body in waves. https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/"
             ],
-            "shown": "L = min(½ρ S k u² C_L, (P F √(2ρA))^⅔) + J, P_hover = (W − J)^(3/2)/(F √(2ρA))",
+            "shown": "A = ab(arccos(−x) + x√(1−x²)), x = s/b",
             "version": "1.0.0"
           },
           {
@@ -115526,251 +114944,1093 @@
             "equation": {
               "examples": [
                 {
-                  "A": 1.2885616671629623,
-                  "D": 3.3,
-                  "F": 0.72,
-                  "H": 1344153.626336445,
-                  "J": 0.0,
-                  "L": 127875.93186514007,
-                  "N": 82.0,
-                  "P": 2800000.0,
-                  "Q": 0.0,
-                  "W": 78400.0,
-                  "c": 13.370017717318362,
-                  "e": 0.0,
-                  "r": 1.225,
-                  "tolerance": 1e-6,
-                  "v": 82.0
+                  "F": 49000.0,
+                  "N": 9800.0,
+                  "V": 5.0,
+                  "g": 9.8,
+                  "m": 4000.0,
+                  "p": 1000.0,
+                  "tolerance": 1e-6
                 },
                 {
-                  "A": 0.818910837308068,
-                  "D": 0.03,
-                  "F": 0.45,
-                  "H": 193.94059765010468,
-                  "J": 0.0,
-                  "L": 8.631466666666666,
-                  "N": 10.0,
-                  "P": 350.0,
-                  "Q": 0.0,
-                  "W": 6.678,
-                  "c": 5.0,
-                  "e": 0.0,
-                  "r": 0.017,
-                  "tolerance": 1e-6,
-                  "v": 10.0
-                },
-                {
-                  "A": 3.3826181174709413,
-                  "D": 1.0,
-                  "F": 0.7,
-                  "H": 0.0,
-                  "J": 1200.0,
-                  "L": 1200.0,
-                  "N": 20.0,
-                  "P": 0.0,
-                  "Q": 0.11731034482758622,
-                  "W": 340.20000000000005,
-                  "c": 10.0,
-                  "e": 2900.0,
-                  "r": 0.0,
-                  "tolerance": 1e-6,
-                  "v": 20.0
+                  "F": 3037.5,
+                  "N": -2362.5,
+                  "V": 5.0,
+                  "g": 1.35,
+                  "m": 4000.0,
+                  "p": 450.0,
+                  "tolerance": 1e-6
                 }
               ],
               "explain": {
-                "curious": "To go forward a small craft leans, and spends some of its lift on pushing. What is left after holding itself up is all the hurry it has.",
-                "science": "Lift leaned over until its upright part equals the weight leaves √(L² − W²) to push level. At top speed the parasite drag of a helicopter takes a little under half its power, the blades and the lift the rest. With no air only its handling limits it."
+                "curious": "A thing floats when it has pushed aside its own weight of liquid. Gravity pulls on both, so a boat sits just as deep on a small moon as on a heavy world. Only what the liquid weighs matters: in Titan's light methane everything sits deeper.",
+                "science": "Archimedes' principle: the pressure of a still liquid over the wetted hull sums to the weight of the liquid displaced. The air's own lift is left out; it is under a thousandth of this in air like ours."
               },
-              "formula": "X = sqrt(max(0, L * L - W * W))\nk = max(a, r * D / 2)\nv = min(N, min(sqrt(X / k), ((s * P + J * N) / k) ^ (1 / 3)))\nA = X / W\nc = min(N / 2, (max(0, P - H) * F + J * N / 2) / W)\nQ = min(W, J) / max(b, e)",
+              "formula": "F = p * V * g\nN = (p * V - m) * g",
               "inputs": {
-                "D": {
-                  "kind": "fly.drag_area",
-                  "name": "size of a flat plate the air would hold back as hard as it",
-                  "unit": "m2"
+                "V": {
+                  "kind": "float.volume_under",
+                  "name": "volume of the hull under the surface",
+                  "unit": "m3"
                 },
+                "g": {
+                  "kind": "float.gravity",
+                  "name": "pull of the world's gravity",
+                  "unit": "m s-2"
+                },
+                "m": {
+                  "kind": "float.mass",
+                  "name": "mass of all that floats",
+                  "unit": "kg"
+                },
+                "p": {
+                  "kind": "float.liquid_density",
+                  "name": "density of the liquid",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "What the liquid holds up",
+              "outputs": {
                 "F": {
-                  "kind": "fly.figure_of_merit",
-                  "name": "share of that power that goes into holding it up",
-                  "unit": "1"
-                },
-                "H": {
-                  "kind": "fly.hover_power",
-                  "name": "power it takes to hang still",
-                  "unit": "W"
-                },
-                "J": {
-                  "kind": "fly.jet_thrust",
-                  "name": "push of its jets, all together",
-                  "unit": "N"
-                },
-                "L": {
-                  "kind": "fly.most_lift",
-                  "name": "most it can hold up",
+                  "kind": "float.lift",
+                  "name": "push of the liquid upward",
                   "unit": "N"
                 },
                 "N": {
-                  "kind": "fly.steady_speed",
-                  "name": "fastest it can be flown and kept steady",
-                  "unit": "m s-1"
-                },
-                "P": {
-                  "kind": "fly.flight_power",
-                  "name": "power its engines or motors give the blades",
-                  "unit": "W"
-                },
-                "W": {
-                  "kind": "fly.weight",
-                  "name": "what must be held up",
+                  "kind": "float.net_lift",
+                  "name": "that push less the weight; below zero it sinks deeper",
                   "unit": "N"
-                },
-                "a": {
-                  "kind": "model.least_air_hold",
-                  "name": "floor that keeps the root finite with no air",
-                  "unit": "kg m-1"
-                },
-                "b": {
-                  "kind": "model.least_exhaust",
-                  "name": "floor for a craft with no jets",
-                  "unit": "m s-1"
-                },
-                "e": {
-                  "kind": "fly.exhaust_speed",
-                  "name": "speed its jets throw what they burn",
-                  "unit": "m s-1"
-                },
-                "r": {
-                  "kind": "fly.air_density",
-                  "name": "density of the air it flies in",
-                  "unit": "kg m-3"
-                },
-                "s": {
-                  "kind": "fly.power_against_air",
-                  "name": "share of its power left to push the air aside at top speed",
-                  "unit": "1"
-                }
-              },
-              "name": "How fast a small craft flies and climbs, how hard it can push level, and what its jets burn",
-              "outputs": {
-                "A": {
-                  "kind": "fly.level_push",
-                  "name": "how hard it can push level while it holds itself up, over its weight",
-                  "unit": "1"
-                },
-                "Q": {
-                  "kind": "fly.jet_burn",
-                  "name": "what its jets burn to hold it up",
-                  "unit": "kg s-1"
-                },
-                "c": {
-                  "kind": "fly.climb_speed",
-                  "name": "fastest it climbs",
-                  "unit": "m s-1"
-                },
-                "v": {
-                  "kind": "fly.top_speed",
-                  "name": "fastest it goes on the level",
-                  "unit": "m s-1"
                 }
               },
               "source": {
-                "text": "Leishman 2006, Principles of Helicopter Aerodynamics, 2nd edition",
-                "url": "https://www.cambridge.org/9780521858601",
-                "where": "chapters 2, 3 and 5"
+                "text": "Newman 1977, Marine Hydrodynamics",
+                "url": "https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/",
+                "where": "chapter 6"
               }
             },
-            "id": "sse.fly.level_flight",
+            "id": "sse.float.held_up",
             "inputs": [
               {
-                "letter": "W",
-                "port": "weight"
+                "letter": "p",
+                "port": "liquid_density"
               },
               {
-                "letter": "L",
-                "port": "most_lift"
+                "letter": "V",
+                "port": "volume_under"
               },
               {
-                "letter": "r",
-                "port": "air_density"
+                "letter": "m",
+                "port": "mass"
               },
               {
-                "letter": "D",
-                "port": "drag_area"
-              },
-              {
-                "letter": "P",
-                "port": "flight_power"
-              },
+                "letter": "g",
+                "port": "gravity"
+              }
+            ],
+            "outputs": [
               {
                 "letter": "F",
-                "port": "figure_of_merit"
-              },
-              {
-                "letter": "H",
-                "port": "hover_power"
-              },
-              {
-                "letter": "J",
-                "port": "jet_thrust"
+                "port": "lift"
               },
               {
                 "letter": "N",
-                "port": "steady_speed"
+                "port": "net_lift"
+              }
+            ],
+            "references": [
+              "Newman, J. N. 1977, Marine Hydrodynamics, MIT Press, chapters 4 and 6: added mass, hydrostatics and the motions of a floating body in waves. https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/"
+            ],
+            "shown": "F = ρ g V",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "B": -1.5,
+                  "I": 490.0,
+                  "V": 125.0,
+                  "h": 2.42,
+                  "tolerance": 1e-6
+                },
+                {
+                  "B": -28.0,
+                  "I": 13700.0,
+                  "V": 17700.0,
+                  "h": -27.225988700564972,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "A wide raft always rights itself. A tall rocket does so only if its weight hangs below the middle of its wet part, so a rocket that must float upright needs something heavy at its foot.",
+                "science": "The metacentric height for small leans. For large leans the kernel sums the slices at each angle instead."
+              },
+              "formula": "h = I / V + B",
+              "inputs": {
+                "B": {
+                  "kind": "float.lift_above_weight",
+                  "name": "how far the middle of the wet part is above the middle of the mass",
+                  "unit": "m"
+                },
+                "I": {
+                  "kind": "float.second_moment",
+                  "name": "how widely the hull spreads along the surface: each bit of area times its distance from the middle squared",
+                  "unit": "m4"
+                },
+                "V": {
+                  "kind": "float.volume_under",
+                  "name": "volume of the hull under the surface",
+                  "unit": "m3"
+                }
+              },
+              "name": "Whether a floating thing stands up again when it leans",
+              "outputs": {
+                "h": {
+                  "kind": "float.metacentre",
+                  "name": "height of its metacentre above the middle of its mass; below zero it falls over",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "text": "Newman 1977, Marine Hydrodynamics",
+                "url": "https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/",
+                "where": "chapter 6"
+              }
+            },
+            "id": "sse.float.stands_up",
+            "inputs": [
+              {
+                "letter": "I",
+                "port": "surface_second_moment"
               },
               {
-                "letter": "e",
-                "port": "exhaust_speed"
+                "letter": "V",
+                "port": "volume_under"
+              },
+              {
+                "letter": "B",
+                "port": "lift_above_weight"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "h",
+                "port": "metacentre"
+              }
+            ],
+            "references": [
+              "Newman, J. N. 1977, Marine Hydrodynamics, MIT Press, chapters 4 and 6: added mass, hydrostatics and the motions of a floating body in waves. https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/"
+            ],
+            "shown": "GM = I/V + (KB − KG)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 12.566370614359172,
+                  "M": 10674.025816954101,
+                  "a": 2.0,
+                  "p": 1000.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "A": 30.0,
+                  "M": 13277.114363355415,
+                  "a": 6.0,
+                  "p": 450.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Push a plate down into water and some of the water has to go with it. The hull feels that as extra mass, which is why boats bob slowly and why belly flops hurt.",
+                "science": "Half of Lamb's added mass for a flat elliptical disc moving face on, since only its lower side is wet; (4/3) ρ a³ for a round one. The elliptic integral is Newman and Raju's fit, within 0.1%. The surface's own give is left out, which holds for quick motions."
+              },
+              "formula": "b = A / (pi * a)\nk = min(1, b / a)\nM = 2 / 3 * p * A * b / sqrt(1 + c * k ^ w)",
+              "inputs": {
+                "A": {
+                  "kind": "float.surface_area",
+                  "name": "area the hull covers at the surface",
+                  "unit": "m2"
+                },
+                "a": {
+                  "kind": "float.half_length",
+                  "name": "half the longer way across that area",
+                  "unit": "m"
+                },
+                "c": {
+                  "kind": "model.ellipse_scale",
+                  "name": "scale of the fit to the ellipse's integral",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "float.liquid_density",
+                  "name": "density of the liquid",
+                  "unit": "kg m-3"
+                },
+                "w": {
+                  "kind": "model.ellipse_power",
+                  "name": "power of the fit to the ellipse's integral",
+                  "unit": "1"
+                }
+              },
+              "name": "How much liquid has to move with a hull",
+              "outputs": {
+                "M": {
+                  "kind": "float.added_mass",
+                  "name": "mass of liquid that moves with the hull",
+                  "unit": "kg"
+                }
+              },
+              "source": {
+                "text": "Lamb 1932, Hydrodynamics",
+                "url": "https://archive.org/details/hydrodynamics00lamb",
+                "where": "articles 102 to 114"
+              }
+            },
+            "id": "sse.float.moves_with_it",
+            "inputs": [
+              {
+                "letter": "p",
+                "port": "liquid_density"
+              },
+              {
+                "letter": "A",
+                "port": "surface_area"
+              },
+              {
+                "letter": "a",
+                "port": "half_length"
               }
             ],
             "models": {
-              "a": {
-                "grade": "assumed",
-                "source": "guard: far below what the thinnest air does",
-                "value": 1e-9
+              "c": {
+                "grade": "fitted",
+                "source": "Newman, J. C. and Raju, I. S. 1981, Engineering Fracture Mechanics 15, 185: a close fit to the complete elliptic integral of the second kind, 1 + 1.464 (b/a)^1.65 for its square. doi:10.1016/0013-7944(81)90116-8",
+                "value": 1.464
               },
-              "b": {
-                "grade": "assumed",
-                "source": "guard: a craft with no jets burns nothing in them",
-                "value": 1.0
+              "w": {
+                "grade": "fitted",
+                "source": "Newman, J. C. and Raju, I. S. 1981, Engineering Fracture Mechanics 15, 185: a close fit to the complete elliptic integral of the second kind, 1 + 1.464 (b/a)^1.65 for its square. doi:10.1016/0013-7944(81)90116-8",
+                "value": 1.65
               }
             },
             "outputs": [
               {
-                "letter": "v",
-                "port": "top_speed"
-              },
-              {
-                "letter": "A",
-                "port": "level_push"
-              },
-              {
-                "letter": "c",
-                "port": "climb_speed"
-              },
-              {
-                "letter": "Q",
-                "port": "jet_burn"
-              }
-            ],
-            "params": [
-              {
-                "default": 0.45,
-                "description": "How much of its power is left at top speed to push the air aside, after holding it up and turning its blades.",
-                "letter": "s",
-                "param": "power_against_air",
-                "range": [
-                  0.2,
-                  0.7
-                ]
+                "letter": "M",
+                "port": "added_mass"
               }
             ],
             "references": [
-              "Leishman, J. G. 2006, Principles of Helicopter Aerodynamics, 2nd edition, Cambridge University Press, chapters 2, 3 and 5: the momentum of the air a rotor drives down, the lift of its blades, and forward flight. https://www.cambridge.org/9780521858601"
+              "Lamb, H. 1932, Hydrodynamics, 6th edition, Cambridge University Press, articles 102 to 114: the mass of liquid that moves with a disc and an ellipsoid. https://archive.org/details/hydrodynamics00lamb",
+              "Newman, J. C. and Raju, I. S. 1981, Engineering Fracture Mechanics 15, 185: a close fit to the complete elliptic integral of the second kind, 1 + 1.464 (b/a)^1.65 for its square. doi:10.1016/0013-7944(81)90116-8"
             ],
-            "shown": "v = min(v_steady, [√(L² − W²)/½ρD]^½, [(sP + J v_steady)/½ρD]^⅓)",
+            "shown": "M = ⅔ ρ A b/E(k), b = A/πa",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 12.0,
+                  "M": 10700.0,
+                  "T": 2.295757615802179,
+                  "g": 9.8,
+                  "m": 5000.0,
+                  "p": 1000.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "A": 12.0,
+                  "M": 4800.0,
+                  "T": 7.284993054412604,
+                  "g": 1.35,
+                  "m": 5000.0,
+                  "p": 450.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Push a float down and let go, and it bobs at its own pace. A flat raft bobs quickly, a tall spar slowly. On a world with weak gravity everything bobs in slow motion.",
+                "science": "A mass on the spring that Archimedes makes: pushed down a metre, a hull gains ρ g A of lift."
+              },
+              "formula": "T = 2 * pi * sqrt((m + M) / (p * g * A))",
+              "inputs": {
+                "A": {
+                  "kind": "float.surface_area",
+                  "name": "area the hull covers at the surface",
+                  "unit": "m2"
+                },
+                "M": {
+                  "kind": "float.added_mass",
+                  "name": "mass of liquid that moves with it",
+                  "unit": "kg"
+                },
+                "g": {
+                  "kind": "float.gravity",
+                  "name": "pull of the world's gravity",
+                  "unit": "m s-2"
+                },
+                "m": {
+                  "kind": "float.mass",
+                  "name": "mass of all that floats",
+                  "unit": "kg"
+                },
+                "p": {
+                  "kind": "float.liquid_density",
+                  "name": "density of the liquid",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "How long one bob takes",
+              "outputs": {
+                "T": {
+                  "kind": "float.bob_period",
+                  "name": "time for one bob up and down",
+                  "unit": "s"
+                }
+              },
+              "source": {
+                "text": "Newman 1977, Marine Hydrodynamics",
+                "url": "https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/",
+                "where": "chapter 6"
+              }
+            },
+            "id": "sse.float.bob_time",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "mass"
+              },
+              {
+                "letter": "M",
+                "port": "added_mass"
+              },
+              {
+                "letter": "p",
+                "port": "liquid_density"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "A",
+                "port": "surface_area"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "T",
+                "port": "bob_period"
+              }
+            ],
+            "references": [
+              "Newman, J. N. 1977, Marine Hydrodynamics, MIT Press, chapters 4 and 6: added mass, hydrostatics and the motions of a floating body in waves. https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/"
+            ],
+            "shown": "T = 2π √((m + M)/(ρ g A))",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "T": 3.01063488473174,
+                  "g": 9.8,
+                  "h": 1.2,
+                  "j": 0.2,
+                  "k": 1.5,
+                  "tolerance": 1e-6
+                },
+                {
+                  "T": 60.58785831923172,
+                  "g": 9.8,
+                  "h": 4.0,
+                  "j": 0.8,
+                  "k": 45.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "A stiff, wide boat snaps upright. A tall one with its weight high up leans slowly and comes back slowly.",
+                "science": "A pendulum of the hull's own turning mass on the righting moment m g GM sin θ, for small leans."
+              },
+              "formula": "T = 2 * pi * k * sqrt((1 + j) / (g * h))",
+              "inputs": {
+                "g": {
+                  "kind": "float.gravity",
+                  "name": "pull of the world's gravity",
+                  "unit": "m s-2"
+                },
+                "h": {
+                  "kind": "float.metacentre",
+                  "name": "height of its metacentre above the middle of its mass",
+                  "unit": "m"
+                },
+                "j": {
+                  "kind": "float.added_share",
+                  "name": "liquid that rocks with it, over its own share",
+                  "unit": "1"
+                },
+                "k": {
+                  "kind": "float.spread",
+                  "name": "how far its mass is spread from its middle (radius of gyration)",
+                  "unit": "m"
+                }
+              },
+              "name": "How long one rock takes",
+              "outputs": {
+                "T": {
+                  "kind": "float.rock_period",
+                  "name": "time for one rock over and back",
+                  "unit": "s"
+                }
+              },
+              "source": {
+                "text": "Newman 1977, Marine Hydrodynamics",
+                "url": "https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/",
+                "where": "chapter 6"
+              }
+            },
+            "id": "sse.float.rock_time",
+            "inputs": [
+              {
+                "letter": "k",
+                "port": "spread"
+              },
+              {
+                "letter": "h",
+                "port": "metacentre"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "j",
+                "port": "added_share"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "T",
+                "port": "rock_period"
+              }
+            ],
+            "references": [
+              "Newman, J. N. 1977, Marine Hydrodynamics, MIT Press, chapters 4 and 6: added mass, hydrostatics and the motions of a floating body in waves. https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/"
+            ],
+            "shown": "T = 2π k √((1 + j)/(g GM))",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 1.0720757287272495,
+                  "B": 1.206874164933935,
+                  "D": 1.0,
+                  "H": 3.0,
+                  "L": 100.0,
+                  "P": 8.0,
+                  "R": 4.0,
+                  "Y": 0.1728045937921887,
+                  "Z": 0.260602391747341,
+                  "l": 5.0,
+                  "tolerance": 1e-6,
+                  "z": 0.2
+                },
+                {
+                  "A": 6.985219059935627e-6,
+                  "B": 6.564130371266501e-7,
+                  "D": 40.0,
+                  "H": 14.0,
+                  "L": 30.0,
+                  "P": 4.4,
+                  "R": 60.0,
+                  "Y": 3.0719590429033787,
+                  "Z": 3.126847755054124,
+                  "l": 23.0,
+                  "tolerance": 1e-6,
+                  "z": 0.1
+                },
+                {
+                  "A": 0.047729915688399425,
+                  "B": 0.0004084581289754196,
+                  "D": 1.0,
+                  "H": 5.0,
+                  "L": 20.0,
+                  "P": 3.6,
+                  "R": 6.0,
+                  "Y": 2.6026401449318914,
+                  "Z": 2.782821983319221,
+                  "l": 90.0,
+                  "tolerance": 1e-6,
+                  "z": 0.2
+                }
+              ],
+              "explain": {
+                "curious": "A cork follows every wave. A long ship spans several and hardly notices. A deep, narrow float reaches down to still liquid, so it stays put while the waves run past it, unless they come at its own pace.",
+                "science": "One regular wave on a damped oscillator. The push is the undisturbed wave's own pressure at the hull's foot, e^(−kD), averaged along its length (Froude and Krylov); the hull's bending of the wave is left out, so a hull wider than about a fifth of the wavelength is only roughly right. A sea is the sum over its wave trains. A negative share is one that moves against the wave."
+              },
+              "formula": "k = 2 * pi / L\nx = max(1 / 20, k * l / 2)\ns = sin(x)\ne = exp(0 - k * D)\nu = H / P\nv = R / P\nc = 1 - u * u\nd = 1 - v * v\nA = e * s / x / sqrt(c * c + 4 * z * z * u * u)\nY = atan2(2 * z * u, c)\nB = 3 * e * (s - x * cos(x)) / (x * x * x) / sqrt(d * d + 4 * z * z * v * v)\nZ = atan2(2 * z * v, d)",
+              "inputs": {
+                "D": {
+                  "kind": "float.depth_under",
+                  "name": "how deep the hull sits",
+                  "unit": "m"
+                },
+                "H": {
+                  "kind": "float.bob_period",
+                  "name": "time of the hull's own bob",
+                  "unit": "s"
+                },
+                "L": {
+                  "kind": "float.wave_length",
+                  "name": "from one crest to the next",
+                  "unit": "m"
+                },
+                "P": {
+                  "kind": "float.wave_period",
+                  "name": "time from one crest to the next",
+                  "unit": "s"
+                },
+                "R": {
+                  "kind": "float.rock_period",
+                  "name": "time of the hull's own rock",
+                  "unit": "s"
+                },
+                "l": {
+                  "kind": "float.hull_length",
+                  "name": "the hull's length along the way the wave goes",
+                  "unit": "m"
+                },
+                "z": {
+                  "kind": "float.damping",
+                  "name": "how quickly the hull's own bobbing dies away, 1 for no swing at all",
+                  "unit": "1"
+                }
+              },
+              "name": "How a wave lifts and tips what floats on it",
+              "outputs": {
+                "A": {
+                  "kind": "float.rise_share",
+                  "name": "how far it rises, over the wave's own height",
+                  "unit": "1"
+                },
+                "B": {
+                  "kind": "float.lean_share",
+                  "name": "how far it leans, over the wave's own slope",
+                  "unit": "1"
+                },
+                "Y": {
+                  "kind": "float.rise_lag",
+                  "name": "how late it rises, radians of the wave",
+                  "unit": "1"
+                },
+                "Z": {
+                  "kind": "float.lean_lag",
+                  "name": "how late it leans, radians of the wave",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Newman 1977, Marine Hydrodynamics",
+                "url": "https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/",
+                "where": "chapter 6"
+              }
+            },
+            "id": "sse.float.rides_wave",
+            "inputs": [
+              {
+                "letter": "L",
+                "port": "wave_length"
+              },
+              {
+                "letter": "D",
+                "port": "depth_under"
+              },
+              {
+                "letter": "l",
+                "port": "hull_length"
+              },
+              {
+                "letter": "P",
+                "port": "wave_period"
+              },
+              {
+                "letter": "H",
+                "port": "bob_period"
+              },
+              {
+                "letter": "R",
+                "port": "rock_period"
+              },
+              {
+                "letter": "z",
+                "port": "damping"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "A",
+                "port": "rise_share"
+              },
+              {
+                "letter": "Y",
+                "port": "rise_lag"
+              },
+              {
+                "letter": "B",
+                "port": "lean_share"
+              },
+              {
+                "letter": "Z",
+                "port": "lean_lag"
+              }
+            ],
+            "references": [
+              "Newman, J. N. 1977, Marine Hydrodynamics, MIT Press, chapters 4 and 6: added mass, hydrostatics and the motions of a floating body in waves. https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/"
+            ],
+            "shown": "A = e^(−kD) (sin x/x)/√((1−r²)² + (2ζr)²), x = kl/2, r = T_bob/T_wave",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 625.0,
+                  "a": 187.62096021947875,
+                  "d": 14800.0,
+                  "m": 5000.0,
+                  "tolerance": 1e-6,
+                  "v": 9.5,
+                  "w": 8.444444444444445
+                },
+                {
+                  "M": 280.0,
+                  "a": 101.16479066230487,
+                  "d": 6600.0,
+                  "m": 5000.0,
+                  "tolerance": 1e-6,
+                  "v": 9.5,
+                  "w": 8.996212121212121
+                }
+              ],
+              "explain": {
+                "curious": "Hit a liquid fast and it cannot get out of the way in time. A flat face stops almost at once; a curved or tilted one slips in and is let down gently. Heavy liquids hit harder than light ones.",
+                "science": "The craft's momentum is shared with the liquid that moves with it: m v = (m + M) w, so the slowing is w² M′/(m + M). It holds for the first instants, before gravity, lift and drag matter. The rise of the liquid round the hull, which makes the hit quicker, and the air caught under a flat face, which softens it, are left out."
+              },
+              "formula": "t = m + M\nw = v * m / t\na = v * v * m * m * d / (t * t * t)",
+              "inputs": {
+                "M": {
+                  "kind": "float.added_mass",
+                  "name": "mass of liquid moving with it by now",
+                  "unit": "kg"
+                },
+                "d": {
+                  "kind": "float.added_mass_growth",
+                  "name": "how much more joins for each metre deeper",
+                  "unit": "kg m-1"
+                },
+                "m": {
+                  "kind": "float.mass",
+                  "name": "mass of what falls in",
+                  "unit": "kg"
+                },
+                "v": {
+                  "kind": "float.arrival_speed",
+                  "name": "how fast it meets the surface",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How hard the liquid hits what falls into it",
+              "outputs": {
+                "a": {
+                  "kind": "float.slowing",
+                  "name": "how hard it is slowed",
+                  "unit": "m s-2"
+                },
+                "w": {
+                  "kind": "float.speed_left",
+                  "name": "how fast it still goes",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "text": "von Karman 1929, NACA Technical Note 321",
+                "url": "https://ntrs.nasa.gov/citations/19930081174",
+                "where": "the momentum of the float and the liquid moving with it"
+              }
+            },
+            "id": "sse.float.meets_liquid",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "mass"
+              },
+              {
+                "letter": "v",
+                "port": "arrival_speed"
+              },
+              {
+                "letter": "M",
+                "port": "added_mass"
+              },
+              {
+                "letter": "d",
+                "port": "added_mass_growth"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "w",
+                "port": "speed_left"
+              },
+              {
+                "letter": "a",
+                "port": "slowing"
+              }
+            ],
+            "references": [
+              "von Karman, T. 1929, The impact on seaplane floats during landing, NACA Technical Note 321: the momentum a float hands to the liquid it meets. https://ntrs.nasa.gov/citations/19930081174"
+            ],
+            "shown": "a = v² m² M′/(m + M)³",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 400.0,
+                  "D": 1150000.0,
+                  "S": 6000.0,
+                  "c": 0.2,
+                  "f": 0.002,
+                  "p": 1000.0,
+                  "tolerance": 1e-6,
+                  "v": 5.0
+                }
+              ],
+              "explain": {
+                "curious": "Water is 800 times as dense as air, so even a slow rocket feels it. Leaving it is like shedding a heavy coat.",
+                "science": "Pressure drag on the frontal area with friction on the wetted sides."
+              },
+              "formula": "D = p * v * v / 2 * (c * A + f * S)",
+              "inputs": {
+                "A": {
+                  "kind": "float.face_area",
+                  "name": "area of the hull seen from ahead",
+                  "unit": "m2"
+                },
+                "S": {
+                  "kind": "float.side_area",
+                  "name": "area of the wet sides",
+                  "unit": "m2"
+                },
+                "c": {
+                  "kind": "float.face_drag",
+                  "name": "drag of its face and wake",
+                  "unit": "1"
+                },
+                "f": {
+                  "kind": "float.skin_drag",
+                  "name": "drag of the liquid rubbing its sides",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "float.liquid_density",
+                  "name": "density of the liquid",
+                  "unit": "kg m-3"
+                },
+                "v": {
+                  "kind": "float.arrival_speed",
+                  "name": "how fast it goes",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How the liquid holds back a hull going through it",
+              "outputs": {
+                "D": {
+                  "kind": "float.drag",
+                  "name": "force holding it back",
+                  "unit": "N"
+                }
+              },
+              "source": {
+                "text": "Hoerner 1965, Fluid-Dynamic Drag",
+                "url": "https://archive.org/details/FluidDynamicDragHoerner1965",
+                "where": "chapters 2 and 3"
+              }
+            },
+            "id": "sse.float.drag_in_liquid",
+            "inputs": [
+              {
+                "letter": "p",
+                "port": "liquid_density"
+              },
+              {
+                "letter": "v",
+                "port": "speed"
+              },
+              {
+                "letter": "A",
+                "port": "face_area"
+              },
+              {
+                "letter": "S",
+                "port": "side_area"
+              },
+              {
+                "letter": "c",
+                "port": "face_drag"
+              },
+              {
+                "letter": "f",
+                "port": "skin_drag"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "D",
+                "port": "drag"
+              }
+            ],
+            "references": [
+              "Hoerner, S. F. 1965, Fluid-Dynamic Drag, published by the author, chapters 2 and 3: skin friction, and the drag of blunt bodies along the flow. https://archive.org/details/FluidDynamicDragHoerner1965"
+            ],
+            "shown": "D = ½ ρ v² (c A + f S)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "P": 492000.0,
+                  "a": 100000.0,
+                  "d": 40.0,
+                  "g": 9.8,
+                  "p": 1000.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "P": 171300.0,
+                  "a": 147000.0,
+                  "d": 40.0,
+                  "g": 1.35,
+                  "p": 450.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Every ten metres down in the sea adds about one more atmosphere. A rocket lit down there has to push its flame out against all of it, so it starts weaker than it would on a pad.",
+                "science": "A still liquid of one density. The jet's own bubble soon lowers the pressure at the nozzle, so this is the most it can be."
+              },
+              "formula": "P = a + p * g * d",
+              "inputs": {
+                "a": {
+                  "kind": "float.air_pressure",
+                  "name": "pressure of the air on the surface",
+                  "unit": "Pa"
+                },
+                "d": {
+                  "kind": "float.depth",
+                  "name": "depth below the surface",
+                  "unit": "m"
+                },
+                "g": {
+                  "kind": "float.gravity",
+                  "name": "pull of the world's gravity",
+                  "unit": "m s-2"
+                },
+                "p": {
+                  "kind": "float.liquid_density",
+                  "name": "density of the liquid",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "How hard the liquid presses at a depth",
+              "outputs": {
+                "P": {
+                  "kind": "float.pressure",
+                  "name": "pressure at that depth",
+                  "unit": "Pa"
+                }
+              },
+              "source": {
+                "text": "Newman 1977, Marine Hydrodynamics",
+                "url": "https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/",
+                "where": "chapter 6"
+              }
+            },
+            "id": "sse.float.pressure_below",
+            "inputs": [
+              {
+                "letter": "p",
+                "port": "liquid_density"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "d",
+                "port": "depth"
+              },
+              {
+                "letter": "a",
+                "port": "air_pressure"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "P",
+                "port": "pressure"
+              }
+            ],
+            "references": [
+              "Newman, J. N. 1977, Marine Hydrodynamics, MIT Press, chapters 4 and 6: added mass, hydrostatics and the motions of a floating body in waves. https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/"
+            ],
+            "shown": "p = p_air + ρ g d",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 1000000.0,
+                  "F": 350000000.0,
+                  "M": 2000000.0,
+                  "P": 27.25,
+                  "V": 18000.0,
+                  "g": 9.8,
+                  "m": 18000000.0,
+                  "p": 1000.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "D": 0.0,
+                  "F": 350000000.0,
+                  "M": 0.0,
+                  "P": 19.444444444444443,
+                  "V": 0.0,
+                  "g": 9.8,
+                  "m": 18000000.0,
+                  "p": 1000.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "A rocket lit while it floats has no pad to hold it down: the liquid already carries its whole weight, so the first breath of thrust starts it upward. The help fades as it climbs out.",
+                "science": "Thrust, lift, weight and drag on the rocket and the liquid that moves with it, written as the push that would give the same motion in the open. The liquid thrown back by the jet, and the jet's lift on the hull through it, are left out."
+              },
+              "formula": "P = g + (F + (p * V - m) * g - D) / (m + M)",
+              "inputs": {
+                "D": {
+                  "kind": "float.drag",
+                  "name": "force holding it back",
+                  "unit": "N"
+                },
+                "F": {
+                  "kind": "float.thrust",
+                  "name": "thrust of its engines",
+                  "unit": "N"
+                },
+                "M": {
+                  "kind": "float.added_mass",
+                  "name": "mass of liquid that moves with the hull",
+                  "unit": "kg"
+                },
+                "V": {
+                  "kind": "float.volume_under",
+                  "name": "volume of the hull under the surface",
+                  "unit": "m3"
+                },
+                "g": {
+                  "kind": "float.gravity",
+                  "name": "pull of the world's gravity",
+                  "unit": "m s-2"
+                },
+                "m": {
+                  "kind": "float.mass",
+                  "name": "mass of all that floats",
+                  "unit": "kg"
+                },
+                "p": {
+                  "kind": "float.liquid_density",
+                  "name": "density of the liquid",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "How hard a rocket is pushed while it is still in the liquid",
+              "outputs": {
+                "P": {
+                  "kind": "float.push",
+                  "name": "push it feels, as if there were no liquid round it",
+                  "unit": "m s-2"
+                }
+              },
+              "source": {
+                "text": "Newman 1977, Marine Hydrodynamics",
+                "url": "https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/",
+                "where": "chapter 6"
+              }
+            },
+            "id": "sse.float.push_in_liquid",
+            "inputs": [
+              {
+                "letter": "F",
+                "port": "thrust"
+              },
+              {
+                "letter": "p",
+                "port": "liquid_density"
+              },
+              {
+                "letter": "V",
+                "port": "volume_under"
+              },
+              {
+                "letter": "m",
+                "port": "mass"
+              },
+              {
+                "letter": "M",
+                "port": "added_mass"
+              },
+              {
+                "letter": "D",
+                "port": "drag"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "P",
+                "port": "push"
+              }
+            ],
+            "references": [
+              "Newman, J. N. 1977, Marine Hydrodynamics, MIT Press, chapters 4 and 6: added mass, hydrostatics and the motions of a floating body in waves. https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/",
+              "Lamb, H. 1932, Hydrodynamics, 6th edition, Cambridge University Press, articles 102 to 114: the mass of liquid that moves with a disc and an ellipsoid. https://archive.org/details/hydrodynamics00lamb"
+            ],
+            "shown": "P = g + (F + ρ g V − m g − D)/(m + M)",
             "version": "1.0.0"
           }
         ],
-        "family": "fly",
+        "family": "float",
         "format": "sse.formulas/1"
       }
     ],
@@ -124736,9 +124996,9 @@
         "range": null
       },
       {
-        "description": "density of the air it flies in",
+        "description": "mass of liquid that moves with the hull",
         "dim": [
-          -3,
+          0,
           1,
           0,
           0,
@@ -124746,11 +125006,39 @@
           0,
           0
         ],
-        "id": "fly.air_density",
+        "id": "float.added_mass",
         "range": null
       },
       {
-        "description": "pressure of that air",
+        "description": "how much more joins for each metre deeper",
+        "dim": [
+          -1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.added_mass_growth",
+        "range": null
+      },
+      {
+        "description": "liquid that rocks with it, over its own share",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.added_share",
+        "range": null
+      },
+      {
+        "description": "pressure of the air on the surface",
         "dim": [
           -1,
           1,
@@ -124760,11 +125048,25 @@
           0,
           0
         ],
-        "id": "fly.air_pressure",
+        "id": "float.air_pressure",
         "range": null
       },
       {
-        "description": "size of its blades or wings, all together",
+        "description": "that area times how far its middle is above the slice's own",
+        "dim": [
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.area_moment",
+        "range": null
+      },
+      {
+        "description": "area of the slice that is under",
         "dim": [
           2,
           0,
@@ -124774,11 +125076,11 @@
           0,
           0
         ],
-        "id": "fly.blade_area",
+        "id": "float.area_under",
         "range": null
       },
       {
-        "description": "fastest it climbs",
+        "description": "how fast it meets the surface",
         "dim": [
           1,
           0,
@@ -124788,13 +125090,27 @@
           0,
           0
         ],
-        "id": "fly.climb_speed",
+        "id": "float.arrival_speed",
         "range": null
       },
       {
-        "description": "size of the ring of air they sweep",
+        "description": "time for one bob up and down",
         "dim": [
-          2,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.bob_period",
+        "range": null
+      },
+      {
+        "description": "how quickly the hull's own bobbing dies away, 1 for no swing at all",
+        "dim": [
+          0,
           0,
           0,
           0,
@@ -124802,41 +125118,27 @@
           0,
           0
         ],
-        "id": "fly.disc_area",
+        "id": "float.damping",
         "range": null
       },
       {
-        "description": "size of a flat plate the air would hold back as hard as it",
-        "dim": [
-          2,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "id": "fly.drag_area",
-        "range": null
-      },
-      {
-        "description": "speed its jets throw what they burn",
+        "description": "depth below the surface",
         "dim": [
           1,
           0,
-          -1,
+          0,
           0,
           0,
           0,
           0
         ],
-        "id": "fly.exhaust_speed",
+        "id": "float.depth",
         "range": null
       },
       {
-        "description": "share of that power that goes into holding it up",
+        "description": "how deep the hull sits",
         "dim": [
-          0,
+          1,
           0,
           0,
           0,
@@ -124844,21 +125146,49 @@
           0,
           0
         ],
-        "id": "fly.figure_of_merit",
+        "id": "float.depth_under",
         "range": null
       },
       {
-        "description": "power its engines or motors give the blades",
+        "description": "force holding it back",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.drag",
+        "range": null
+      },
+      {
+        "description": "area of the hull seen from ahead",
         "dim": [
           2,
-          1,
-          -3,
+          0,
+          0,
           0,
           0,
           0,
           0
         ],
-        "id": "fly.flight_power",
+        "id": "float.face_area",
+        "range": null
+      },
+      {
+        "description": "drag of its face and wake",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.face_drag",
         "range": null
       },
       {
@@ -124872,39 +125202,389 @@
           0,
           0
         ],
-        "id": "fly.gravity",
+        "id": "float.gravity",
         "range": null
       },
       {
-        "description": "power it takes to hang still",
+        "description": "half the slice's depth, across the surface",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.half_depth",
+        "range": null
+      },
+      {
+        "description": "half the longer way across that area",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.half_length",
+        "range": null
+      },
+      {
+        "description": "half the slice's width along the surface",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.half_width",
+        "range": null
+      },
+      {
+        "description": "the hull's length along the way the wave goes",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.hull_length",
+        "range": null
+      },
+      {
+        "description": "how late it leans, radians of the wave",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.lean_lag",
+        "range": null
+      },
+      {
+        "description": "how far it leans, over the wave's own slope",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.lean_share",
+        "range": null
+      },
+      {
+        "description": "push of the liquid upward",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.lift",
+        "range": null
+      },
+      {
+        "description": "how far the middle of the wet part is above the middle of the mass",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.lift_above_weight",
+        "range": null
+      },
+      {
+        "description": "density of the liquid",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.liquid_density",
+        "range": null
+      },
+      {
+        "description": "mass of all that floats",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.mass",
+        "range": null
+      },
+      {
+        "description": "height of its metacentre above the middle of its mass; below zero it falls over",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.metacentre",
+        "range": null
+      },
+      {
+        "description": "that push less the weight; below zero it sinks deeper",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.net_lift",
+        "range": null
+      },
+      {
+        "description": "pressure at that depth",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.pressure",
+        "range": null
+      },
+      {
+        "description": "push it feels, as if there were no liquid round it",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.push",
+        "range": null
+      },
+      {
+        "description": "how late it rises, radians of the wave",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.rise_lag",
+        "range": null
+      },
+      {
+        "description": "how far it rises, over the wave's own height",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.rise_share",
+        "range": null
+      },
+      {
+        "description": "time for one rock over and back",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.rock_period",
+        "range": null
+      },
+      {
+        "description": "how widely the hull spreads along the surface: each bit of area times its distance from the middle squared",
+        "dim": [
+          4,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.second_moment",
+        "range": null
+      },
+      {
+        "description": "area of the wet sides",
         "dim": [
           2,
-          1,
-          -3,
+          0,
+          0,
           0,
           0,
           0,
           0
         ],
-        "id": "fly.hover_power",
+        "id": "float.side_area",
         "range": null
       },
       {
-        "description": "what its jets burn to hold it up",
+        "description": "drag of the liquid rubbing its sides",
         "dim": [
           0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.skin_drag",
+        "range": null
+      },
+      {
+        "description": "how hard it is slowed",
+        "dim": [
           1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.slowing",
+        "range": null
+      },
+      {
+        "description": "how fast it still goes",
+        "dim": [
+          1,
+          0,
           -1,
           0,
           0,
           0,
           0
         ],
-        "id": "fly.jet_burn",
+        "id": "float.speed_left",
         "range": null
       },
       {
-        "description": "push of its jets, all together",
+        "description": "how far its mass is spread from its middle (radius of gyration)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.spread",
+        "range": null
+      },
+      {
+        "description": "0 for a round slice, 1 for a square one",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.squareness",
+        "range": null
+      },
+      {
+        "description": "how far the surface is above the slice's middle",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.surface_above",
+        "range": null
+      },
+      {
+        "description": "area the hull covers at the surface",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.surface_area",
+        "range": null
+      },
+      {
+        "description": "width of the slice at the surface",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.surface_width",
+        "range": null
+      },
+      {
+        "description": "thrust of its engines",
         "dim": [
           1,
           1,
@@ -124914,13 +125594,13 @@
           0,
           0
         ],
-        "id": "fly.jet_thrust",
+        "id": "float.thrust",
         "range": null
       },
       {
-        "description": "how hard it can push level while it holds itself up, over its weight",
+        "description": "volume of the hull under the surface",
         "dim": [
-          0,
+          3,
           0,
           0,
           0,
@@ -124928,133 +125608,35 @@
           0,
           0
         ],
-        "id": "fly.level_push",
+        "id": "float.volume_under",
         "range": null
       },
       {
-        "description": "most lift a blade makes, over the air's push on it",
-        "dim": [
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "id": "fly.lift_coefficient",
-        "range": null
-      },
-      {
-        "description": "most it can hold up",
-        "dim": [
-          1,
-          1,
-          -2,
-          0,
-          0,
-          0,
-          0
-        ],
-        "id": "fly.most_lift",
-        "range": null
-      },
-      {
-        "description": "fastest it can be flown and kept steady",
+        "description": "from one crest to the next",
         "dim": [
           1,
           0,
-          -1,
-          0,
-          0,
-          0,
-          0
-        ],
-        "id": "fly.steady_speed",
-        "range": null
-      },
-      {
-        "description": "mean of the air's speed squared along a blade, over that at its tip: a third for one that turns, a sixth for a wing that beats",
-        "dim": [
-          0,
-          0,
           0,
           0,
           0,
           0,
           0
         ],
-        "id": "fly.sweep_share",
+        "id": "float.wave_length",
         "range": null
       },
       {
-        "description": "fastest their tips are driven",
+        "description": "time from one crest to the next",
         "dim": [
-          1,
           0,
-          -1,
-          0,
-          0,
-          0,
-          0
-        ],
-        "id": "fly.tip_speed",
-        "range": null
-      },
-      {
-        "description": "how fast its tips can go in this air",
-        "dim": [
-          1,
-          0,
-          -1,
-          0,
-          0,
-          0,
-          0
-        ],
-        "id": "fly.tip_speed_here",
-        "range": null
-      },
-      {
-        "description": "fastest it goes on the level",
-        "dim": [
-          1,
-          0,
-          -1,
-          0,
-          0,
-          0,
-          0
-        ],
-        "id": "fly.top_speed",
-        "range": null
-      },
-      {
-        "description": "mass of the craft and all it carries",
-        "dim": [
           0,
           1,
           0,
           0,
           0,
-          0,
           0
         ],
-        "id": "fly.vehicle_mass",
-        "range": null
-      },
-      {
-        "description": "what must be held up",
-        "dim": [
-          1,
-          1,
-          -2,
-          0,
-          0,
-          0,
-          0
-        ],
-        "id": "fly.weight",
+        "id": "float.wave_period",
         "range": null
       },
       {
