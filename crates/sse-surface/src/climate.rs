@@ -148,7 +148,7 @@ fn conditions_with(
         .filter(|f| *f > 0.0 && b.oceans <= 0.0 && !b.deep_envelope)
         .and_then(|f| {
             let p = b.pressure_bar * 1e5;
-            hollows_filled(&s.climate, &gases, t, p, f, &b.address.to_string())
+            what_fills(&s.climate, &gases, t, p, f, &b.address.to_string())
         });
     let liquid = x
         .liquid
@@ -658,7 +658,7 @@ pub fn with_land(
 /// weather op read the same strips, so they keep one climate. `run` hands
 /// over the Orbit-level plate run (the store's, or one already in hand); it
 /// carries its own date, and is asked for only when needed. A world with no
-/// sea on record has the seas its regime lays as landforms at `epoch_gyr`
+/// sea on record has the seas its regime lays as landforms at `epoch_s`
 /// ([`LandformSeas`]); a dry world, or one without a surface, gets `x` back
 /// unchanged.
 #[allow(clippy::too_many_arguments)]
@@ -667,7 +667,7 @@ pub fn land_extra(
     env: &SurfaceEnvelope,
     seed: &sse_core::draw::Seed,
     oceans: f64,
-    epoch_gyr: f64,
+    epoch_s: f64,
     x: &Extra,
     run: &dyn Fn() -> std::sync::Arc<crate::plates::PlateHistory>,
     measured: Option<&crate::measured::Measured>,
@@ -676,7 +676,7 @@ pub fn land_extra(
         return x.clone();
     }
     if oceans <= 0.0 {
-        let seas = LandformSeas::of(s, env, seed, oceans, epoch_gyr);
+        let seas = LandformSeas::of(s, env, seed, oceans, epoch_s);
         return with_landform_seas(&seas, s.climate.bands as usize, x);
     }
     let h = run();
@@ -728,12 +728,18 @@ impl LandformSeas {
         env: &SurfaceEnvelope,
         seed: &sse_core::draw::Seed,
         oceans: f64,
-        epoch_gyr: f64,
+        epoch_s: f64,
     ) -> Self {
         if oceans > 0.0 || env.kind == "cloud-deck" {
             return Self::default();
         }
-        let rs = crate::regimes::regime_surface(s, env, seed, &Default::default(), epoch_gyr);
+        let rs = crate::regimes::regime_surface(
+            s,
+            env,
+            seed,
+            &Default::default(),
+            epoch_s / crate::GYR_S,
+        );
         let pools = rs.landforms.iter();
         let discs = pools
             .filter(|l| crate::atlas::pools::liquid_of(l).is_some())
@@ -958,7 +964,7 @@ fn lying<'a>(
 /// TS2: what fills the hollows that are `share` of a world's ground, and the share of the world it covers: the flow
 /// that starts when a world's climate is worked out (shipped: `sse.base.landform-seas`), asked of the gas of the air
 /// that lies liquid there. None where none does, or where the flow does not start.
-fn hollows_filled(
+fn what_fills(
     cs: &sse_climate::ClimateSettings,
     gases: &BTreeMap<String, f64>,
     t_k: f64,

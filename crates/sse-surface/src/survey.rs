@@ -331,20 +331,17 @@ fn chain(
         &e,
         seed,
         water.oceans,
-        epoch_gyr,
+        epoch_gyr * crate::GYR_S,
         &opts.extra(opts.rotation_hours),
         &orbit_run,
         measured.as_deref(),
     );
     let h: &crate::plates::PlateHistory = &h;
+    let now = epoch_gyr * 1000.0;
     let climate = wet_climate(
-        s,
-        body,
-        &e,
-        &water,
+        s, body, &e, &water,
         // The climate locks the spin itself from the year (as the weather does).
-        &x,
-        epoch_gyr * 1000.0,
+        &x, now,
     );
     let mut climate = climate;
     if let Some(track) = &opts.orbit_track {
@@ -354,7 +351,7 @@ fn chain(
             &climate,
             track,
             &opts.moons,
-            epoch_gyr * 1000.0,
+            now,
         ));
     }
     let w = wear_world(s, &e, seed, h, &water, &climate, body.magma_end_myr);

@@ -23,7 +23,16 @@ fn facts(b: &Body, seed: &Seed, gases: Option<BTreeMap<String, f64>>) -> (Extra,
         ..Default::default()
     };
     let run = || crate::kept::plates(&s.plates, &env, seed, b.age_gyr);
-    let x = land_extra(&s, &env, seed, b.oceans, b.age_gyr, &given, &run, None);
+    let x = land_extra(
+        &s,
+        &env,
+        seed,
+        b.oceans,
+        b.age_gyr * crate::GYR_S,
+        &given,
+        &run,
+        None,
+    );
     let c = conditions(&s, b, &env, &x).0;
     (x, c)
 }
@@ -75,6 +84,6 @@ fn a_landform_sea_is_the_climates_open_liquid() {
     // A world with a sea on record keeps that one.
     let earth = body("Earth");
     let env = crate::envelope(&s, &earth);
-    let none = LandformSeas::of(&s, &env, &seed, earth.oceans, earth.age_gyr);
+    let none = LandformSeas::of(&s, &env, &seed, earth.oceans, earth.age_gyr * crate::GYR_S);
     assert_eq!(none, LandformSeas::default());
 }

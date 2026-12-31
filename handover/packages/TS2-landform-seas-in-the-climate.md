@@ -1,6 +1,6 @@
 # TS2: the climate and weather count seas that are landforms
 
-31 Dec 2026. No stored golden answer moves.
+31 Dec 2026. No stored answer about a world moves. `areas/physics-creator` gains the new start point in its list.
 
 **Seen.** After TS1, Titan's methane seas stood level on its ground, and its climate and weather still read a world with
 no sea: no liquid, no rain, no waves, and no weather that knew it stood over a lake.
@@ -18,7 +18,18 @@ none on record: its lakes are landforms its regime lays (`regime_features`), whi
 - Shown up by it: a moon's sea took its planet's tide by the planet's year, so Titan's standing bulge of 152 m came and
   went twice a day. A moon now goes round in its month, and one that keeps its face to its planet has a still bulge.
 
-**Check.** `a_landform_sea_is_the_climates_open_liquid` (Titan's share, mostly northern, the map agreeing with the
+**Editable** (Alex, 31 Dec 19:36: "physics chains andeditable?"). The flow `sse.base.landform-seas` starts when a world's
+climate is worked out (new start point `climate.asked`), where its ground has lake hollows. Two new formula blocks:
+- `sse.surface.lies_liquid`: whether a gas of the air can lie on the ground as a liquid. `liquid_by_phase` asks it of
+  every gas, so an edit changes which liquid a frozen-out sea is too. It was plain Rust; the answers are the same.
+- `sse.surface.hollows_filled`: the share of the world its lakes cover, from the share of the ground in hollows. An edit
+  (lakes that stand half empty, say) reaches the world's share and each strip of latitude.
+A flow told not to start leaves the climate dry. Picking the most abundant such gas, and adding up the hollows by
+latitude, stay in the engine: they gather, and hold no law. The map of where lakes lie (`holds`) is not scaled by the
+second block, so half-empty lakes keep their drawn shores.
+
+**Check.** `a_change_to_the_lakes_chain_changes_a_worlds_sea` edits each block and the start, and Titan's sea follows.
+ `a_landform_sea_is_the_climates_open_liquid` (Titan's share, mostly northern, the map agreeing with the
 climate, rain; pure nitrogen air dry; the carbon world dry; Earth's own sea kept) and
 `titans_climate_counts_its_lakes` (the shipped Titan: liquid methane, waves on a lake, no 152 m tide). Titan: 1.1% sea,
 1 to 2 mm of methane a year near the poles, temperatures the same to 0.001 K. Under 0.02 s, once per world. Joined with

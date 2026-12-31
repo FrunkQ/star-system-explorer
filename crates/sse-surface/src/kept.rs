@@ -139,10 +139,6 @@ impl<'a> AtlasAsk<'a> {
             measured,
         }
     }
-
-    pub fn epoch_gyr(&self) -> f64 {
-        self.epoch_gyr
-    }
 }
 
 /// A world's one ground atlas (stage `surface.atlas`, track GA): every
@@ -316,7 +312,7 @@ impl Stage for Land {
             a.envelope,
             a.seed,
             a.oceans,
-            a.epoch_gyr,
+            a.epoch_gyr * crate::GYR_S,
             &Default::default(),
             &|| a.plates(),
             measured_of(a.measured).ok().flatten().as_deref(),
@@ -357,7 +353,13 @@ impl BroadMap {
             None => Heights::Grown(sse_kept::get::<GrownLand>(ask)),
         };
         let (s, env) = (ask.settings, ask.envelope);
-        let lakes = crate::climate::LandformSeas::of(s, env, ask.seed, ask.oceans, ask.epoch_gyr);
+        let lakes = crate::climate::LandformSeas::of(
+            s,
+            env,
+            ask.seed,
+            ask.oceans,
+            ask.epoch_gyr * crate::GYR_S,
+        );
         Ok(BroadMap { heights, lakes })
     }
 

@@ -34,11 +34,12 @@ pub(crate) fn raisers(body: &sse_surface::Body, c: &Conditions, moons: &[MoonPul
         if o.host_msun > 0.0 && o.a_au > 0.0 {
             // TS2: a moon goes round its planet in its month, not in the year it shares with it, and one that keeps
             // its face to the planet has its bulge standing still.
+            let day_s = sheet::DAY;
             let period_s = match body.star_au {
                 Some(_) => sse_surface::starlight::orbit_days(body)
-                    .map(|(days, _)| days * sheet::DAY)
+                    .map(|(days, _)| days * day_s)
                     .filter(|p| (c.rotation_hours.abs() * 3600.0 / p - 1.0).abs() > 1.0e-3),
-                None => (!c.star_locked).then_some(c.year_days * sheet::DAY),
+                None => (!c.star_locked).then_some(c.year_days * day_s),
             };
             out.push(Raiser {
                 name: "host".into(),

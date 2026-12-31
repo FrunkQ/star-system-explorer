@@ -91,6 +91,8 @@ fn a_change_to_the_lakes_chain_changes_a_worlds_sea() {
         let block = all.find(|a| a["id"] == id).unwrap();
         block["equation"]["formula"] = json!(formula);
         block["equation"]["examples"] = examples;
+        // The flow's own worked cases are the shipped blocks' figures.
+        flow_mut(&mut packs, "sse.base.landform-seas")["tests"] = json!([]);
         sea(&packs)
     };
     // Lakes that stand half empty.
