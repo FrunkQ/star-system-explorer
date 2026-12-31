@@ -14302,6 +14302,420 @@
             ],
             "shown": "f = 2Ω sin φ,  along = r/(f² + r²),  turned = f/(f² + r²)",
             "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "sigma": "constants/sigma_SB"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 1.66,
+                  "T": 250.0,
+                  "e": 0.39967494319628427,
+                  "o": 180.0
+                }
+              ],
+              "explain": {
+                "curious": "Air glows with its own warmth, and half the art of staying warm is having a sky that glows back. A dry polar sky gives little back, a cloudy one nearly all.",
+                "science": "The place's own outgoing heat against its ground's glow says how grey its air is (T⁴ = T_bare⁴ (1 + ¾ τ), turned about). What such an air lets through on the slant is what the ground loses for good."
+              },
+              "formula": "tau = 4 / 3 * max(sigma * T ^ 4 / o - 1, 0)\ne = 1 - exp(-D * tau)",
+              "inputs": {
+                "D": {
+                  "kind": "model.slant_path",
+                  "name": "how much longer the average path up is than straight up",
+                  "unit": "1"
+                },
+                "T": {
+                  "kind": "planet.surface_temperature",
+                  "name": "temperature of the ground and the air over it",
+                  "unit": "K"
+                },
+                "o": {
+                  "kind": "planet.outgoing_longwave",
+                  "name": "heat the place sheds to space",
+                  "unit": "W m-2"
+                },
+                "sigma": {
+                  "kind": "constant.sigma_SB",
+                  "name": "the Stefan-Boltzmann constant",
+                  "unit": "W m-2 K-4"
+                }
+              },
+              "name": "How much of the ground's glow the sky gives back",
+              "outputs": {
+                "e": {
+                  "kind": "climate.sky_glow_share",
+                  "name": "the air's glow down on the ground, over what the ground itself glows",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9780511780783",
+                "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+                "where": "chapter 4: the grey air, and the heat that gets through it"
+              }
+            },
+            "id": "sse.climate.sky_glow",
+            "inputs": [
+              {
+                "letter": "T",
+                "port": "surface_temperature"
+              },
+              {
+                "letter": "o",
+                "port": "outgoing"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "e",
+                "port": "glow_share"
+              }
+            ],
+            "params": [
+              {
+                "default": 1.66,
+                "description": "how much longer the average path up is than straight up",
+                "letter": "D",
+                "param": "slant",
+                "range": [
+                  1,
+                  2
+                ]
+              }
+            ],
+            "references": [
+              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: chapter 4, the grey air. doi:10.1017/CBO9780511780783"
+            ],
+            "shown": "e = 1 − e^(−D τ),  τ = 4/3 (σT⁴ / OLR − 1)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "sigma": "constants/sigma_SB"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "C": 0.00335,
+                  "H": 300.0,
+                  "T": 250.0,
+                  "U": 5.0,
+                  "b": 5.0,
+                  "c": 1000.0,
+                  "e": 0.6,
+                  "g": 9.8,
+                  "q": 5.0,
+                  "r": 1.4,
+                  "s": 5.0,
+                  "x": 2.8849300353377223,
+                  "z": 10.0
+                }
+              ],
+              "explain": {
+                "curious": "On a clear, calm winter night the ground glows its warmth away, and the air touching it goes cold and heavy. Cold air lies still, so it gets colder yet. A wind stirs the warmth back down.",
+                "science": "Ground and air are held to shed to space what they would well mixed, so the air aloft is warmer as the ground is colder: x below, x (1 − e)/e above, Δ = x/e between them. The wind's hold weakens as the layer grows stable (bulk Richardson number g z Δ/(T U²)); its first weakening is the measured (1 − b Rb)², with a long tail so that the balance has one answer. With no air to speak of, e and x are nothing. Under thick air N is nothing. The gap is never wider than from here to the warmest air on the world, for the wind can bring no heat warmer than that."
+              },
+              "formula": "N = max((1 - e) * sigma * T ^ 4 - s - q, 0)\nh = r * c * C * U\nk = 2 * b * g * z / (T * U * U)\nl = 4 * sigma * T ^ 3 * e * (2 - e)\nB = h + l - N * k\nd = 2 * N / (B + sqrt(B * B + 4 * l * k * N))\nx = e * min(d, max(H - T, 0))",
+              "inputs": {
+                "C": {
+                  "kind": "ocean.drag_coefficient",
+                  "name": "the ground's drag coefficient",
+                  "unit": "1"
+                },
+                "H": {
+                  "kind": "planet.surface_temperature",
+                  "name": "warmest air near the ground anywhere on the world that season",
+                  "unit": "K"
+                },
+                "T": {
+                  "kind": "planet.surface_temperature",
+                  "name": "temperature the ground and its air would share if well mixed",
+                  "unit": "K"
+                },
+                "U": {
+                  "kind": "surface.mean_wind_speed",
+                  "name": "wind near the ground",
+                  "unit": "m s-1"
+                },
+                "b": {
+                  "kind": "model.stability_slope",
+                  "name": "how fast a stable layer weakens the wind's stirring",
+                  "unit": "1"
+                },
+                "c": {
+                  "kind": "layer.specific_heat",
+                  "name": "heat to warm a kilogram of the air by one kelvin",
+                  "unit": "J kg-1 K-1"
+                },
+                "e": {
+                  "kind": "climate.sky_glow_share",
+                  "name": "share of the ground's glow the sky gives back",
+                  "unit": "1"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "gravity",
+                  "unit": "m s-2"
+                },
+                "q": {
+                  "kind": "climate.ground_store_heat",
+                  "name": "heat the ground gives up from its own store",
+                  "unit": "W m-2"
+                },
+                "r": {
+                  "kind": "ocean.air_density",
+                  "name": "density of the air at the ground",
+                  "unit": "kg m-3"
+                },
+                "s": {
+                  "kind": "climate.ground_sunlight",
+                  "name": "sunlight the ground takes in",
+                  "unit": "W m-2"
+                },
+                "sigma": {
+                  "kind": "constant.sigma_SB",
+                  "name": "the Stefan-Boltzmann constant",
+                  "unit": "W m-2 K-4"
+                },
+                "z": {
+                  "kind": "climate.wind_height",
+                  "name": "height that wind is told at",
+                  "unit": "m"
+                }
+              },
+              "name": "How cold still air gets on ground that glows its heat away",
+              "outputs": {
+                "x": {
+                  "kind": "climate.ground_chill",
+                  "name": "how much colder the ground and the air on it are than well-mixed air",
+                  "unit": "K"
+                }
+              },
+              "source": {
+                "doi": "10.1175/JAS-D-16-0180.1",
+                "text": "van de Wiel, B. J. H., Vignon, E., Baas, P. and others 2017, Regime transitions in near-surface temperature inversions: a conceptual model, Journal of the Atmospheric Sciences 74, 1057",
+                "where": "the balance of a stable layer: what the ground loses, what the wind brings down to it, and what its own cooling saves"
+              }
+            },
+            "id": "sse.climate.still_air",
+            "inputs": [
+              {
+                "letter": "T",
+                "port": "surface_temperature"
+              },
+              {
+                "letter": "e",
+                "port": "glow_share"
+              },
+              {
+                "letter": "s",
+                "port": "ground_sunlight"
+              },
+              {
+                "letter": "q",
+                "port": "ground_store"
+              },
+              {
+                "letter": "r",
+                "port": "air_density"
+              },
+              {
+                "letter": "c",
+                "port": "air_heat_capacity"
+              },
+              {
+                "letter": "C",
+                "port": "drag_coefficient"
+              },
+              {
+                "letter": "U",
+                "port": "wind"
+              },
+              {
+                "letter": "g",
+                "port": "surface_gravity"
+              },
+              {
+                "letter": "z",
+                "port": "wind_height"
+              },
+              {
+                "letter": "H",
+                "port": "warmest_air"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "x",
+                "port": "ground_chill"
+              }
+            ],
+            "params": [
+              {
+                "default": 5.0,
+                "description": "how fast a stable layer weakens the wind's stirring: Businger and Dyer's measured slope",
+                "letter": "b",
+                "param": "stability_slope",
+                "range": [
+                  1,
+                  10
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "surface_temperature",
+                "says": "temperature"
+              },
+              {
+                "port": "glow_share",
+                "says": "sky glow"
+              },
+              {
+                "port": "wind",
+                "says": "wind"
+              }
+            ],
+            "references": [
+              "van de Wiel, B. J. H., Vignon, E., Baas, P. and others 2017, Regime transitions in near-surface temperature inversions: a conceptual model, Journal of the Atmospheric Sciences 74, 1057. doi:10.1175/JAS-D-16-0180.1",
+              "King, J. C., Connolley, W. M. and Derbyshire, S. H. 2001, Sensitivity of modelled Antarctic climate to surface and boundary-layer flux parametrizations, Quarterly Journal of the Royal Meteorological Society 127, 779. doi:10.1002/qj.49712757304"
+            ],
+            "shown": "(1 − e) σT⁴ − S − Q = h Δ / (1 + 2b g z Δ / (T U²)) + 4σT³ e (2 − e) Δ,  h = ρ c C U,  x = e min(Δ, H − T)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "sigma": "constants/sigma_SB"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 10400000.0,
+                  "C": 0.00335,
+                  "T": 288.0,
+                  "U": 7.0,
+                  "c": 1000.0,
+                  "e": 0.75,
+                  "r": 1.2,
+                  "t": 322945.30741566955
+                }
+              ],
+              "explain": {
+                "curious": "Sea air stays mild for days as it crosses a frozen country. Heavy air remembers longest. A strong wind makes it forget sooner.",
+                "science": "A column's heat over what it trades with the ground for each kelvin between them: the wind's bulk exchange, and the glow each takes from the other. Earth's comes to about three days, as cold air over a warm sea is seen to change in two to three."
+              },
+              "formula": "t = A / (r * c * C * U + 4 * sigma * T ^ 3 * e)",
+              "inputs": {
+                "A": {
+                  "kind": "climate.air_column_heat",
+                  "name": "heat a column of the air holds for each kelvin",
+                  "unit": "J m-2 K-1"
+                },
+                "C": {
+                  "kind": "ocean.drag_coefficient",
+                  "name": "the ground's drag coefficient",
+                  "unit": "1"
+                },
+                "T": {
+                  "kind": "planet.surface_temperature",
+                  "name": "the ground's temperature",
+                  "unit": "K"
+                },
+                "U": {
+                  "kind": "surface.mean_wind_speed",
+                  "name": "mean wind near the ground",
+                  "unit": "m s-1"
+                },
+                "c": {
+                  "kind": "layer.specific_heat",
+                  "name": "heat to warm a kilogram of the air by one kelvin",
+                  "unit": "J kg-1 K-1"
+                },
+                "e": {
+                  "kind": "climate.sky_glow_share",
+                  "name": "share of the ground's glow that the air takes up",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "ocean.air_density",
+                  "name": "density of the air at the ground",
+                  "unit": "kg m-3"
+                },
+                "sigma": {
+                  "kind": "constant.sigma_SB",
+                  "name": "the Stefan-Boltzmann constant",
+                  "unit": "W m-2 K-4"
+                }
+              },
+              "name": "How long air remembers the ground it came from",
+              "outputs": {
+                "t": {
+                  "kind": "climate.air_remade_time",
+                  "name": "time the ground takes to remake the air over it",
+                  "unit": "s"
+                }
+              },
+              "source": {
+                "doi": "10.1175/JCLI-D-13-00021.1",
+                "text": "McKinnon, K. A., Stine, A. and Huybers, P. 2013, Journal of Climate 26, 7852",
+                "where": "land and ocean exchanging heat with an air that moves"
+              }
+            },
+            "id": "sse.climate.air_remade_time",
+            "inputs": [
+              {
+                "letter": "A",
+                "port": "air_heat"
+              },
+              {
+                "letter": "r",
+                "port": "air_density"
+              },
+              {
+                "letter": "c",
+                "port": "air_heat_capacity"
+              },
+              {
+                "letter": "C",
+                "port": "drag_coefficient"
+              },
+              {
+                "letter": "U",
+                "port": "wind"
+              },
+              {
+                "letter": "T",
+                "port": "surface_temperature"
+              },
+              {
+                "letter": "e",
+                "port": "glow_share"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "t",
+                "port": "remade"
+              }
+            ],
+            "positive": [
+              {
+                "port": "surface_temperature",
+                "says": "temperature"
+              }
+            ],
+            "references": [
+              "McKinnon, K. A., Stine, A. and Huybers, P. 2013, Journal of Climate 26, 7852: the annual cycle at a place follows the time its air has spent over land and over ocean. doi:10.1175/JCLI-D-13-00021.1",
+              "van de Wiel, B. J. H., Vignon, E., Baas, P. and others 2017, Regime transitions in near-surface temperature inversions: a conceptual model, Journal of the Atmospheric Sciences 74, 1057. doi:10.1175/JAS-D-16-0180.1"
+            ],
+            "shown": "t = A / (ρ c C U + 4 e σT³)",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.climate",
@@ -30115,7 +30529,7 @@
               ],
               "explain": {
                 "curious": "Air coming off the sea keeps the sea's mild temperature for a while after it crosses the coast, and air coming off a frozen continent keeps its cold out over the sea. The wind carries it one way, and storms stir it both ways, so no place is out of the sea's reach only because its winds are light.",
-                "science": "The share c of the air that has come over land obeys u ∂c/∂x − K ∇²c = (ground − c) / τ. Past a coast it fades exponentially, over the longer length downwind and the shorter one upwind. Their product is K τ and their difference u τ. With no stirring the first is |u| τ and the second nothing. One time τ for every world."
+                "science": "The share c of the air that has come over land obeys u ∂c/∂x − K ∇²c = (ground − c) / τ. Past a coast it fades exponentially, over the longer length downwind and the shorter one upwind. Their product is K τ and their difference u τ. With no stirring the first is |u| τ and the second nothing. The time τ is the world's own (sse.climate.air_remade_time)."
               },
               "formula": "r = sqrt(u ^ 2 + 4 * K / tau)\nE = tau * (r + u) / 2\nWt = tau * (r - u) / 2",
               "inputs": {
@@ -30125,8 +30539,8 @@
                   "unit": "m2 s-1"
                 },
                 "tau": {
-                  "kind": "model.air_mass_time",
-                  "name": "time the ground takes to remake the air",
+                  "kind": "climate.air_remade_time",
+                  "name": "time the ground takes to remake the air over it",
                   "unit": "s"
                 },
                 "u": {
@@ -30163,6 +30577,10 @@
               {
                 "letter": "K",
                 "port": "air_stirring"
+              },
+              {
+                "letter": "tau",
+                "port": "remade"
               }
             ],
             "outputs": [
@@ -30175,24 +30593,13 @@
                 "port": "reach_west"
               }
             ],
-            "params": [
-              {
-                "default": 216000.0,
-                "description": "time air near the ground takes to take on the temperature of new ground beneath it, s: 2.5 days. Cold continental air crossing a warmer sea is most transformed within 2 to 3 days of meeting it (Kanno et al. 2026, 39 Januaries of trajectories over the northwest Pacific). A model value read off Earth's air",
-                "letter": "tau",
-                "param": "air_mass_time",
-                "range": [
-                  21600.0,
-                  1728000.0
-                ]
-              }
-            ],
+            "params": [],
             "references": [
               "McKinnon, K. A., Stine, A. and Huybers, P. 2013, Journal of Climate 26, 7852: the time air parcels have spent over land and over ocean, weighted back along their paths, explains 84% of the extratropical annual cycle's variance; an energy balance with land and ocean and an advecting atmosphere reproduces it. doi:10.1175/JCLI-D-13-00021.1",
               "Kanno, Y., Yamamoto, A. et al. 2026, Journal of Climate, Wintertime marine cold air outbreaks over the northwest Pacific: Lagrangian climatology and downstream impacts; the most pronounced air-mass transformation occurs within 2 to 3 days of the air first meeting the ocean. doi:10.1175/JCLI-D-25-0620.1"
             ],
             "shown": "L = τ (√(u² + 4K/τ) ± u) / 2",
-            "version": "2.0.0"
+            "version": "3.0.0"
           },
           {
             "cost": "trivial",
@@ -119092,6 +119499,34 @@
         "range": null
       },
       {
+        "description": "how much colder the ground and the air on it are than well-mixed air (K)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "climate.ground_chill",
+        "range": null
+      },
+      {
+        "description": "heat the ground gives up from its own store (W/m²)",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.ground_store_heat",
+        "range": null
+      },
+      {
         "description": "how fast it falls with the column",
         "dim": [
           0,
@@ -119117,6 +119552,20 @@
           0
         ],
         "id": "climate.ground_sun_share",
+        "range": null
+      },
+      {
+        "description": "sunlight the ground takes in (W/m²)",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.ground_sunlight",
         "range": null
       },
       {
@@ -119708,6 +120157,20 @@
         "range": null
       },
       {
+        "description": "share of the ground's own glow that the air takes up, and gives back",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.sky_glow_share",
+        "range": null
+      },
+      {
         "description": "how far the troposphere sits from neutral toward isothermal",
         "dim": [
           0,
@@ -119985,6 +120448,20 @@
           0
         ],
         "id": "climate.wave_time",
+        "range": null
+      },
+      {
+        "description": "height above the ground a wind is told at (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.wind_height",
         "range": null
       },
       {
