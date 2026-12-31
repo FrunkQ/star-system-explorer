@@ -6,6 +6,8 @@ import { addressSlug, layShips, missingWords, packGroups, packSystems, poisFromP
 import { putSet } from "../../../renderer/src/index.ts";
 
 export const DESIGN = "construct.design";
+/** The design on the Shipyard's stage that a pose looks at ("design:id#state"), if it looks at one. */
+export const yardDesign = (about: string): string | null => /^design:([^#]+)/.exec(about)?.[1] ?? null;
 
 /** How to open a card's system: the app's own, or one a pack carries. */
 export type Opens = { command: "sol" } | { command: "starter" | "pack_system"; id: string };

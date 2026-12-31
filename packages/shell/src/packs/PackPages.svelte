@@ -51,7 +51,7 @@
   const page = $derived(pack ? (pack.pages.find((p) => p.id === about.page) ?? pack.pages[0]!) : null);
   const foot = $derived(pack?.foot ?? null);
 
-  // The pack's own postcards, each a press from where it was taken (postcards/arrive.ts).
+  // The pack's own postcards along the top of its first page, each a press from where it was taken (postcards/arrive.ts).
   $effect(() => {
     void ws.revision;
     void loadSets(ctx.session.stack().base);
@@ -241,11 +241,9 @@
     {/if}
     {@render making()}
 
-    {@render sheet(page, pack.id, pack.counts, foot.title)}
     {#if cards.length && page.id === pack.pages[0]?.id}
       <section class="cards" data-about-postcards>
-        <h2>Postcards</h2>
-        <p class="small">Press one to go there.</p>
+        <p class="small">Press a postcard to go there.</p>
         <ul>
           {#each cards as { set, card } (`${set.id}:${card.id}`)}
             <li><button type="button" data-postcard-press={card.id} onclick={() => goPostcard(card, set)}>{#if card.stamp}<img src={card.stamp} alt="" loading="lazy" />{:else}<span class="blank"></span>{/if}<span>{card.name}</span></button></li>
@@ -253,6 +251,7 @@
         </ul>
       </section>
     {/if}
+    {@render sheet(page, pack.id, pack.counts, foot.title)}
 
     <!-- The app's own foot: never the pack's to write or to leave out. -->
     <footer class="foot" data-about-foot>
@@ -312,15 +311,16 @@
   }
   .cards ul {
     display: flex;
-    flex-wrap: wrap;
     gap: 10px;
-    margin: 0;
-    padding: 0;
+    margin: 0 0 18px;
+    padding: 0 0 6px;
+    overflow-x: auto;
     list-style: none;
   }
   .cards button {
     display: grid;
-    width: 150px;
+    align-content: start;
+    width: 132px;
     padding: 0 0 5px;
     border: var(--sse-line) solid var(--sse-rule);
     border-radius: var(--sse-radius);

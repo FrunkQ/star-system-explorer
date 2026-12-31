@@ -56,9 +56,13 @@ try {
     }
     log(pack, "added");
     const names = args.includes("--cards") ? args[args.indexOf("--cards") + 1].split(",") : [...p.cards, ...(every ? (p.rest ?? cards.map((c) => c.id.split(".").at(-1)).filter((x) => !p.cards.includes(x))) : [])];
+    let asked = false;
     for (const name of names) {
       const card = cards.find((c) => c.id.endsWith(`card-${name}`) || c.id.endsWith(`.${name}`));
       const b = { ...card.bookmark, ...(card.bookmark.scope === "u:sol/sys:sun" ? { scope: "u:kestrel/sys:sol" } : {}) };
+      // A travelogue is riding its route: it is left before the next.
+      const leave = page.locator("[data-ride]").getByRole("button", { name: "Leave" });
+      if (await leave.isVisible()) await leave.click();
       await go(page, "postcards");
       const press = page.locator(`[data-postcard-row="set:${p.set}"] [data-postcard-press="${card.id}"]`);
       await press.waitFor({ timeout: 60000 });
@@ -66,7 +70,7 @@ try {
       // It asks, or it is on its way there.
       const lacks = page.locator("[data-postcard-lacks] [data-lacks-put]");
       const there = () => page.evaluate(() => window.sse.where().record);
-      let asked = false;
+      asked = false;
       let w;
       for (let i = 0; i < 240; i++) {
         if (!asked && (await lacks.isVisible())) {
@@ -85,14 +89,38 @@ try {
       assert.equal(w.instrument, b.instrument, `${name}: its screen`);
       const ships = card.world.ships?.list ?? [];
       if (ships.length) assert.match(w.selected ?? "", /\/ship:/, `${name}: its ship`);
-      // Its date, as the ruler says it: "Year 41, day 49, 02:25", years of 365 days or so from the campaign's first.
-      const said = await page.locator("[data-clock-date]").first().innerText().catch(() => "");
-      if (b.at_s !== undefined && said) {
-        const [, y, d] = /Year (-?\d+), day (\d+)/.exec(said) ?? [];
-        assert.ok(Math.abs((Number(y) - 1) * 365.25 + Number(d) - 1 - b.at_s / 86400) < 1.5, `${name}: its date, ${said}`);
+      // Its date, as the time ruler holds it: the star's age in years, which is a round one (to 100,000 years) at the
+      // universe's present, plus the card's seconds from it. A double of that size is good to about a minute.
+      const at_s = b.at_s ?? b.route?.from_s;
+      if (at_s !== undefined && b.scale !== "workshop") {
+        const off = (yr) => { const r = (yr - at_s / 31557600) / 1e5; return Math.abs(r - Math.round(r)) * 1e5 * 31557600; };
+        const read = () => page.locator("[data-ruler-date]").first().getAttribute("data-viewing").then(Number);
+        let yr = await read();
+        for (let i = 0; i < 40 && off(yr) > 180; i++) (await page.waitForTimeout(500), (yr = await read()));
+        assert.ok(off(yr) <= 180, `${name}: its date is ${off(yr)} s from the card's (${yr})`);
       }
+      if (ships.length) await page.waitForFunction((s) => window.sse.where().record.pose?.about === s, w.selected, { timeout: 40000 }).catch(() => assert.fail(`${name}: its camera is not beside its ship`));
       if (screens) (await page.waitForTimeout(b.site ? 25000 : 6000), await shot(page, `${pack}-${name}`));
     }
+    // One Undo takes away what the last press put there, so the card asks again.
+    if (asked) {
+      const undone = await page.evaluate(() => window.sse.drive("undo"));
+      assert.equal(undone.status, "done", JSON.stringify(undone));
+      await go(page, "postcards");
+      await page.locator(`[data-postcard-row="set:${p.set}"] [data-postcard-press$="card-${names.at(-1)}"]`).click();
+      await page.locator("[data-lacks-go]").waitFor({ timeout: 60000 });
+      await page.getByRole("button", { name: "Stay here" }).click();
+      log(names.at(-1), "taken away by Undo, and asked for again");
+    }
+    // The pack's own page has them too.
+    const first = cards.find((c) => c.world.how !== "clip" || !c.world.ships) ?? cards[0];
+    await page.evaluate((id) => window.sse.drive("about_pack", { pack: id }), doc.id);
+    const strip = page.locator(`[data-about-postcards] [data-postcard-press="${first.id}"]`);
+    await strip.waitFor({ timeout: 60000 });
+    if (screens) await shot(page, `${pack}-about`);
+    await strip.click();
+    await page.waitForFunction((i) => window.sse.where().record.instrument === i, first.bookmark.instrument, { timeout: 60000 });
+    log("the pack's own page goes to", first.id);
     assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
     await page.close();
   }

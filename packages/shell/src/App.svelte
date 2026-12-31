@@ -105,7 +105,7 @@
   import { loadSets, postcardSets, setsHere } from "./postcards/sets.svelte.ts";
   import { checkPostcard, isPng, type Postcard, looksLikePostcard, readPostcard, postcardBlocker, isPostcard, fixDate, addCard, envelope, campaignHolds, campaignSketch } from "../../ui-contract/src/index.ts";
   import { drawStill } from "./postcards/still.ts";
-  import { arrival, cardHere, howToOpen, lacksWords, putThere, type Lacks } from "./postcards/arrive.ts";
+  import { arrival, cardHere, howToOpen, lacksWords, putThere, type Lacks, yardDesign } from "./postcards/arrive.ts";
   import lifeDoc from "./documents/life.gm.json";
   import stylesScreenDoc from "./documents/styles.gm.json";
   import windowDoc from "./documents/window.gm.json";
@@ -581,12 +581,22 @@
   async function setOff(to: Card) {
     const r = await drive("travel", { to });
     if (r.status === "refused") return void (clipNote = r.why);
-    // A camera beside a ship is aimed again once the chart has the ship: one just put there, or in a system just opened.
+    // A camera beside a ship cannot be aimed before the view has the ship (one just put there, or in a system just
+    // opened), so it is asked again until it is there, or somebody takes the view in hand.
     const beside = to.pose?.about;
+    // A card of a ship on the Shipyard's stage opens that ship.
+    const built = beside && yardDesign(beside);
+    if (built) return void (ws.yardAsk = { design: built, n: (ws.yardAsk?.n ?? 0) + 1 });
     if (!beside || !/\/ship:[^/]+$/.test(beside)) return;
     const turn = going;
-    for (let i = 0; i < 150 && !shipsFeed.now?.ships.some((x) => x.construct === beside); i++) await new Promise((r) => setTimeout(r, 100));
-    if (turn === going && ws.selection === to.selected) ws.aim = to.pose ?? null;
+    const hands = new AbortController();
+    for (const e of ["pointerdown", "wheel", "keydown"]) window.addEventListener(e, () => hands.abort(), { capture: true, once: true, signal: hands.signal });
+    for (let i = 0; i < 60 && turn === going && !hands.signal.aborted; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      if (ws.camera?.about === beside && ws.aim === null) break;
+      if (shipsFeed.now?.ships.some((x) => x.construct === beside)) ws.aim = { ...to.pose! };
+    }
+    hands.abort();
   }
   /** The answer: put it there first, or go and see the place as it is. */
   async function answerLack(put: boolean) {

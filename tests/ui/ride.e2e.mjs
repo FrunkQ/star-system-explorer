@@ -140,7 +140,7 @@ try {
   await missions.first().waitFor({ timeout: 30000 });
   const shown = await missions.count();
   assert.ok(shown >= 2, `the Missions set shows its cards (${shown})`);
-  assert.equal(await page.locator('[data-postcard-row="set:sse.sol-today.missions"] [data-postcard-tile] img').count(), shown, "each with its stamp");
+  assert.equal(await page.locator('[data-postcard-row="set:sse.sol-today.missions"] [data-postcard-press] img').count(), shown, "each with its stamp");
   await page.locator('[data-postcard-row="set:sse.sol-today.missions"] [data-postcard-tile="sse.sol-today.missions.voyager-2"]').click();
   await page.locator("[data-postcard-go]").waitFor({ timeout: 15000 });
   assert.match(await page.locator("[data-postcard-go]").innerText(), /▶ Go there/, "a travelogue, reachable in this campaign");
