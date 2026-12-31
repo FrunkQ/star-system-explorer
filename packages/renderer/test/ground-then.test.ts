@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { LivingRead, SurfaceTile } from "../../ui-contract/src/index.ts";
-import { airFactsThen, CHAR, flamesOver, readLiving, seaStandsAt, steamSky, withSeaAt } from "../src/index.ts";
+import { airFactsThen, CHAR, flamesOver, hazeUnder, readLiving, seaStandsAt, steamSky, withSeaAt } from "../src/index.ts";
 
 const N = 32;
 /** A face whose left half is a sea growing evenly from nothing to 4 km deep, a lake on a hill, sea ice in one corner. */
@@ -64,6 +64,20 @@ test("steam closes the sky, and the deeper it is the darker the ground under it"
   assert.ok(boil!.base_m > 100 && steamSky(1e7, 0, 100, 9.8)!.deck!.base_m > boil!.base_m, "held higher over dry hot ground");
   // The last wisp hides nothing.
   assert.ok(steamSky(1, 0, 1e-5, 9.8)!.deck!.optical_depth < 0.1);
+});
+
+test("today's dust goes as the steam's cloud closes, never all in one step", () => {
+  const dust = { tau: 0.4, albedo: [0.9, 0.8, 0.7], g: 0.7 };
+  assert.equal(hazeUnder(dust, 0), dust);
+  assert.equal(hazeUnder(dust, 1), null);
+  assert.equal(hazeUnder(null, 0.3), null);
+  let was = dust.tau;
+  for (let pa = 1e3; pa < 2e5; pa *= 1.005) {
+    const tau = hazeUnder(dust, steamSky(pa, 0.9, 1 + pa / 1e5, 9.8)?.deck?.cover ?? 0)?.tau ?? 0;
+    assert.ok(tau <= was && was - tau < 0.05 * dust.tau, `${pa} Pa: ${was} to ${tau}`);
+    was = tau;
+  }
+  assert.ok(was < 0.02 * dust.tau, `${was} left under a closed sky`);
 });
 
 test("plants the heat has just killed stand burnt where they stood, and flames stand only on plants", async () => {
