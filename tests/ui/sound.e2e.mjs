@@ -1,8 +1,9 @@
 // N1 acceptance in a real browser, against the built shell
 // (scripts/build-shell.sh first). Usage:
 //   node tests/ui/sound.e2e.mjs [chromium firefox webkit] [--screens <dir>]
-// Silent until enabled: no AudioContext exists until the GM turns sound on,
-// and a saved "on" waits for the first tap after a reload. The chart's score
+// On by default since 31 Dec 2026 (Alex: "all real shots should have audo in game"),
+// yet no AudioContext exists while there is nothing to hear; the orbit tones are asked
+// for, one press mutes, and what was chosen waits for the first tap after a reload. The chart's score
 // fingerprint equals the one Node computes for the same derived scene (two
 // engines, one score). No sound setting changes the state hash. Players on
 // long-range sensors have no periods, so their bed is silence.
@@ -63,18 +64,24 @@ try {
     const hash = () => gm.locator("[data-state-hash]").getAttribute("data-state-hash");
     const control = gm.locator(".ruler-side .sound");
     await gm.waitForTimeout(1500);
-    assert.equal(await control.getAttribute("data-sound"), "off", "off by default");
-    assert.equal(await gm.evaluate(() => window.__audio), 0, "no audio made before the user turns sound on");
+    assert.equal(await control.getAttribute("data-sound"), "on", "on by default");
+    assert.equal(await gm.evaluate(() => window.__audio), 0, "no audio made while nothing real can be heard");
     // The derived scene settles after the kernel answers; wait for the fingerprint to match Node's.
     await gm.waitForFunction((h) => document.querySelector(".ruler-side .sound")?.getAttribute("data-score-hash") === h, expected, { timeout: 10000 }).catch(() => {});
     assert.equal(await control.getAttribute("data-score-hash"), expected, "the browser's score equals Node's for the same scene");
     assert.equal(await control.getAttribute("data-sources"), "5");
     const h0 = await hash();
 
-    // Turn it on: one AudioContext, captions, and the state hash unmoved by any setting.
-    await control.getByRole("button", { name: /Sound off/ }).click();
+    // One press mutes, one more brings it back.
+    await control.getByRole("button", { name: "Mute sound" }).click();
+    assert.equal(await control.getAttribute("data-sound"), "off");
+    await control.getByRole("button", { name: "Turn sound on" }).click();
+    assert.equal(await gm.evaluate(() => window.__audio), 0, "a chart in silence makes no audio");
+    // Ask for the orbit tones: one AudioContext, captions, and the state hash unmoved by any setting.
+    await control.getByRole("button", { name: "Sound on", exact: true }).click();
     const panel = gm.getByRole("group", { name: "Sound" });
-    await panel.getByLabel("Sound on").check();
+    await panel.getByLabel(/^Orbit tones/).check();
+    await panel.getByLabel("Captions").check();
     assert.equal(await gm.evaluate(() => window.__audio), 1);
     assert.equal(await control.getAttribute("data-sound"), "on");
     await gm.waitForSelector(".ruler-side .sound .caption", { timeout: 8000 });
@@ -87,12 +94,12 @@ try {
     assert.equal(await hash(), h0, "no sound setting changes the state hash");
     await shot(gm, "n1-gm-sound");
 
-    // Reload: the saved "on" waits for the first tap before making audio.
+    // Reload: what was chosen waits for the first tap before making audio.
     await gm.reload();
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     await gm.waitForTimeout(800);
     assert.equal(await control.getAttribute("data-sound"), "on");
-    assert.equal(await gm.evaluate(() => window.__audio), 0, "a saved on does not start audio by itself");
+    assert.equal(await gm.evaluate(() => window.__audio), 0, "a reload does not start audio by itself");
     await gm.locator(".area-chart").click({ position: { x: 240, y: 300 } });
     await gm.waitForFunction(() => window.__audio === 1);
     assert.equal(await control.getAttribute("data-started"), "true");
@@ -104,11 +111,11 @@ try {
     const ps = pl.locator(".soundbar .sound");
     await ps.waitFor({ timeout: 20000 });
     assert.equal(await ps.getAttribute("data-sources"), "0", "players hear nothing their view does not give");
-    await ps.getByRole("button", { name: /Sound/ }).click();
+    await ps.getByRole("button", { name: "Sound on", exact: true }).click();
     assert.match(await pl.getByRole("group", { name: "Sound" }).innerText(), /Silence/);
     assert.deepEqual(errors, []);
     await browser.close();
-    console.log(`PASS ${name}: silent until enabled; score ${expected} equals Node's; settings leave the state hash alone; players' bed silent on long-range`);
+    console.log(`PASS ${name}: on by default and silent where nothing is heard; score ${expected} equals Node's; settings leave the state hash alone; players' bed silent on long-range`);
   }
 } finally {
   server.kill();
