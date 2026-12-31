@@ -264,6 +264,17 @@ pub struct Cover {
 }
 
 impl Cover {
+    /// What grows in a year, grams of carbon a square metre.
+    fn grown_gc(&self) -> f64 {
+        self.npp_gc_m2_yr
+    }
+
+    /// The same in kilograms of carbon a second, for what is worked in those.
+    // plumbing: grams and years to kilograms and seconds
+    pub fn grows_kg_m2_s(&self) -> f64 {
+        self.grown_gc() / 1000.0 / sse_core::quantity::consts::JULIAN_YEAR
+    }
+
     /// Fires in a year, for words.
     pub fn fires_a_year(&self) -> f64 {
         self.fire_per_yr
@@ -391,7 +402,7 @@ impl CoverParams {
             r.ice.is_none_or(|i| i == cv.ice)
                 && within(cv.closure, r.closure_min, r.closure_max)
                 && within(cv.canopy_m, r.height_min_m, r.height_max_m)
-                && within(cv.npp_gc_m2_yr, r.npp_min_gc, r.npp_max_gc)
+                && within(cv.grown_gc(), r.npp_min_gc, r.npp_max_gc)
                 && within(x.t_cold_k, r.t_cold_min_k, r.t_cold_max_k)
                 && within(x.t_warm_k, r.t_warm_min_k, r.t_warm_max_k)
         });
