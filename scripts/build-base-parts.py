@@ -40,6 +40,9 @@ from pathlib import Path
 
 from base_parts_jets import JETS, UNCOOLED
 
+sys.path.append(str(Path(__file__).resolve().parent / "spaceflight"))
+import working_vehicles  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 SOL = ROOT / "store-packs/sol-today"
 OUT = ROOT / "packs/base-parts/pack.json"
@@ -1530,15 +1533,21 @@ LEGS = {"part": "splayed-leg", "counts": [4, 6, 8], "clear_m": 0.5,
         "why": "spread: the lunar module's footpads 167.57 in from its axis (NASA TN D-6850), so its edge between two pads is 0.43 of its 7.04 m height out; each_n: a quarter of Apollo 11's 7,327 kg at touchdown in the Moon's gravity (both from memory, unverified); clear_m: ours, the room under the engine"}
 
 
+def vehicles():
+    """Working vehicles for any world: no air, ice, or a heavy pull (scripts/spaceflight/working_vehicles.py)."""
+    return working_vehicles.of(["badger", "marmot", "walrus", "tortoise"], lambda v, unit, why: fig(v, unit, "authored", "authored", why=why))
+
+
 def build():
     kinds = sensor_kinds()
-    parts = real_parts() + generic_parts() + armour_parts() + open_lander_parts() + tech_parts() + sensor_parts(kinds)
+    vehicle_parts, vehicle_designs = vehicles()
+    parts = real_parts() + generic_parts() + armour_parts() + open_lander_parts() + vehicle_parts + tech_parts() + sensor_parts(kinds)
     for p in parts:
         if (fold := fold_of(p)) is not None:
             p["motion"] = fold
     refuse_names(parts)
     check_examples(parts)
-    check_examples(parts, [{"id": d["id"], "build": d["made"]["build"]} for d in ground_designs() + lander_designs()])
+    check_examples(parts, [{"id": d["id"], "build": d["made"]["build"]} for d in ground_designs() + lander_designs() + vehicle_designs])
     known = {d["id"] for d in ground_designs() + lander_designs()}
     for g in GROUPS:
         lost = [t["design"] for t in g["things"] if t["design"] not in known]
@@ -1566,7 +1575,7 @@ def build():
                 "sensors": {"about": "Sensor kinds (SN1): one sse-sense instrument each; a part names its kind. A setting's pack adds its own (suites of several instruments, a range band) to the same list.", "kinds": kinds},
                 "sources": SOURCES,
                 "examples": EXAMPLES,
-                "designs": ground_designs() + lander_designs(),
+                "designs": ground_designs() + lander_designs() + vehicle_designs,
                 "groups": GROUPS,
             }
         },

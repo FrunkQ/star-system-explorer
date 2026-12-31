@@ -38,6 +38,7 @@ import forms  # noqa: E402  (its folder is not on the path under -I)
 from form_kit import ORBITER_WINGS  # noqa: E402
 import starship  # noqa: E402
 import rover  # noqa: E402
+import rovers_mars  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 PARTS_PACK = os.path.join(ROOT, "store-packs/spaceflight-parts")
@@ -509,7 +510,7 @@ def family_designs():
     b = B("Cassini"); v = b.add("cassini-body", key="body"); b.add("cassini-dish", v, "front", key="dish")
     add("cassini", "Cassini", b, 1997, "The tall stack of tanks and electronics behind its 4 m dish, the Huygens probe on its side, three nuclear generators at the foot, and the magnetometer's boom out (drawn at its full 11 m).", structure_t=2.125, cls="probe")
     b = B("Curiosity"); v = b.add("rover-msl-body", key="body"); b.add("rover-msl-wheels", v, "front", key="wheels", sink_m=2.2)
-    add("curiosity", "Curiosity", b, 2011, "The car-sized rover as it drives: six wheels, the camera mast up, the arm folded in front and the nuclear generator behind. The same model serves Perseverance.", structure_t=0.899, cls="probe")
+    add("curiosity", "Curiosity", b, 2011, "The car-sized rover as it drives: six wheels, the camera mast up, the arm folded in front and the nuclear generator behind.", structure_t=0.899, cls="probe")
     b = B("Hubble Space Telescope"); h = b.add("hubble-body", key="body"); b.panels(h, 2, 2.6, 7.1, along=0.42, sym="arrays")
     add("hubble", "Hubble Space Telescope", b, 1990, "The telescope as it has flown since 2002: its door open, two stiff array wings, two dishes on masts.", structure_t=11.11, cls="probe")
     b = B("OV4"); b.add("sf-cyl", key="body", length_m=17.5, radius_m=1.5)
@@ -551,7 +552,7 @@ NAMED = [
 DEPARTED_NAMED = [
     (r"^Voyager [12]$", "voyager"),
     (r"^Cassini$", "cassini"),
-    (r"^(Curiosity|Perseverance)$", "curiosity"),
+    (r"^Curiosity$", "curiosity"),
     (r"^Apollo (8|10|11|12|13|14|15|16|17)$", "apollo-csm"),
     (r"^Zond-[45678]$", "zond"),
     (r"^Artemis I+$", "orion"),
@@ -977,13 +978,13 @@ def main():
     index = dict(starship.BY_JCAT)
     fit_engines(families)
     families += starship.designs()
-    families += rover.designs(B, design)
+    families += rover.designs(B, design) + rovers_mars.designs(B, design)
     fam_ids = {d["id"] for d in families}
     unknown_words = {}
     probes = {}  # recipe hash -> design
     for row in cat["departed"]:
         name = row["name"]
-        to = DEPARTED_JCAT.get(row["jcat"]) or rover.BY_JCAT.get(row["jcat"]) or ("apollo-lm-descent" if row.get("left_by") else None) or next((d for pat, d in DEPARTED_NAMED if re.search(pat, name)), None)
+        to = DEPARTED_JCAT.get(row["jcat"]) or rover.BY_JCAT.get(row["jcat"]) or rovers_mars.BY_JCAT.get(row["jcat"]) or ("apollo-lm-descent" if row.get("left_by") else None) or next((d for pat, d in DEPARTED_NAMED if re.search(pat, name)), None)
         if to:
             index[row["jcat"]] = f"design:{to}"
             continue
@@ -1041,8 +1042,8 @@ def main():
     asc["points"].append(pt("roof", "port", [0, 0, 0], [1, 0, 0]))
     w(os.path.join(PARTS_PACK, "builds/craft-parts.json"), {
         "about": "The simple parts every historic craft is built from (bodies by shape, arrays, dishes, antennas, legs, wheels, booms, open trusswork) and the custom shapes the families need. Drawing sizes, marked estimated. Written by scripts/spaceflight/build_craft.py; do not edit by hand.",
-        "sources": {**ENGINE_SOURCES, **forms.SOURCES, **starship.SOURCES, **rover.SOURCES},
-        "parts": forms.dress(GENERIC + FAM_PARTS + SC_ENGINES) + forms.rounded(starship.parts()) + forms.rounded(rover.parts(part, pt))})
+        "sources": {**ENGINE_SOURCES, **forms.SOURCES, **starship.SOURCES, **rover.SOURCES, **rovers_mars.SOURCES},
+        "parts": forms.dress(GENERIC + FAM_PARTS + SC_ENGINES) + forms.rounded(starship.parts()) + forms.rounded(rover.parts(part, pt)) + forms.rounded(rovers_mars.parts(part))})
     w(os.path.join(PARTS_PACK, "builds/mir.json"), mir_assembly())
     w(os.path.join(PARTS_PACK, "builds/tiangong.json"), tiangong_assembly())
     w(os.path.join(PARTS_PACK, "builds/studies.json"), studies())

@@ -22,7 +22,7 @@
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, latestProblem, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { SAMPLE_UNIVERSE, mintUniverse, reroot, listAssets, keepAsset, assetId, type Asset, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
   import { STARTER_IDS, clockFromSave, clockSaved, type SessionClock, ageYears, fromYears, lookAt, reopenAt, atAge, PRESENT_S, sincePresent } from "../../ui-contract/src/index.ts";
-  import { CONVERTER_URL, NEEDS_CHOICE_KEY, askNeeds, choicePlan, unmetNeeds, fileText, checkPackDoc, fetchPlanned, needRowWords, readNeedsChoice, stackWith, type NeedRow, type NeedsChoice, type NeedsSheet, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
+  import { CONVERTER_URL, NEEDS_CHOICE_KEY, askNeeds, choicePlan, unmetNeeds, fileText, checkPackDoc, heldVersion, fetchPlanned, needRowWords, readNeedsChoice, stackWith, type NeedRow, type NeedsChoice, type NeedsSheet, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
   import LensPanel from "./LensPanel.svelte";
   import SoundControl from "../../sound/src/SoundControl.svelte";
@@ -1304,6 +1304,8 @@
   let makeFile = $state<{ text: string; name: string } | null>(null);
   let packCheck = $state<StackPreview | null>(null);
   let packNote = $state<string | null>(null);
+  /** The version of the opened pack this campaign holds already: the opened one takes its place. */
+  const heldHere = $derived.by(() => (void ws?.revision, given?.sniffed.kind === "pack" && packCheck?.ok && session ? heldVersion(given.sniffed.doc as PackDoc, session.stack().added as PackDoc[]) : null));
   // The "this needs" sheet (SP4): every pack the opened one needs, with the version this campaign has, the version it
   // needs and what Explorers has (Alex, 14 Dec 2026). Nothing is fetched until the GM chooses the needed versions or
   // the newest, unless this device was told not to ask; once fetched and checked, the packs go below it (an upgrade
@@ -1372,7 +1374,7 @@
     }
     if (sniffed.kind === "pack" && session) {
       const info = session.stack();
-      const bad = checkPackDoc(sniffed.doc, [...info.base, ...(info.campaign ? [info.campaign] : [])].map((p) => p.id));
+      const bad = checkPackDoc(sniffed.doc, [...info.base, ...(info.campaign ? [info.campaign] : [])].map((p) => p.id), info.added as PackDoc[]);
       if (!bad) {
         const doc = sniffed.doc as PackDoc;
         const suggests = unmetNeeds(doc, stackDocs()).suggests.map((n) => n.id);
@@ -1387,7 +1389,7 @@
           if (standing && needSheet?.sheet) await fetchNeeds(standing, true);
         }
       }
-      if ((!packCheck && !needsWaiting) || bad) packCheck = bad ? { ok: false, problems: [bad], changes: [] } : await previewStack(session, scene, [...(info.added as PackDoc[]), sniffed.doc as PackDoc], { report: (sniffed.doc as PackDoc).id });
+      if ((!packCheck && !needsWaiting) || bad) packCheck = bad ? { ok: false, problems: [bad], changes: [] } : await previewStack(session, scene, stackWith(info.added as PackDoc[], [sniffed.doc as PackDoc]), { report: (sniffed.doc as PackDoc).id });
     }
   }
   async function pickFile(e: Event) {
@@ -1425,8 +1427,9 @@
     }
     if (k === "pack" && session && packCheck?.ok) {
       if (o.link) packCameFrom(o.sniffed.doc as PackDoc, o.link);
-      const r = await addPacks(session, ws, $state.snapshot([...stackWith(session.stack().added as PackDoc[], needSheet?.docs ?? []), o.sniffed.doc as PackDoc]) as PackDoc[]);
-      packNote = r.status === "applied" ? "Added. Every value it touches is worked out again and labelled." : r.status === "refused" ? r.reason : "Not added.";
+      const held = heldVersion(o.sniffed.doc as PackDoc, session.stack().added as PackDoc[]);
+      const r = await addPacks(session, ws, $state.snapshot([...stackWith(session.stack().added as PackDoc[], [...(needSheet?.docs ?? []), o.sniffed.doc as PackDoc])]) as PackDoc[]);
+      packNote = r.status === "applied" ? `${held ? `Updated from ${held.version}` : "Added"}. Every value it touches is worked out again and labelled.` : r.status === "refused" ? r.reason : "Not added.";
     }
   }
   // Drop a file anywhere on the chart room: the same door.
@@ -3827,7 +3830,7 @@
         {:else if packCheck.ok}
           <p data-pack-check>The kernel accepts it. It would change {packCheck.changes.length} {packCheck.changes.length === 1 ? "value" : "values"} on this chart{packCheck.changes.length ? `, such as ${packCheck.changes.slice(0, 3).map((c) => c.label).join(", ")}` : ""}.</p>
           {#if packCheck.report}<p data-pack-report={packCheck.report.pack}>It brings {reportWords(packCheck.report)}{packCheck.report.sources.length ? `, citing ${packCheck.report.sources.map((x) => x.text).slice(0, 2).join(" and ")}${packCheck.report.sources.length > 2 ? " and more" : ""}` : ""}.</p>{/if}
-          {#if packNote}<p role="status">{packNote}</p>{:else}<p class="row"><button type="button" onclick={openOpened}>{needSheet?.docs?.length ? `Add it and the ${needSheet.docs.length} it needs` : "Add it to this campaign"}</button></p>{/if}
+          {#if packNote}<p role="status">{packNote}</p>{:else}<p class="row"><button type="button" onclick={openOpened}>{heldHere ? `Replace ${heldHere.version} with ${(given.sniffed.doc as PackDoc).version}${needSheet?.docs?.length ? `, and add the ${needSheet.docs.length} it needs` : ""}` : needSheet?.docs?.length ? `Add it and the ${needSheet.docs.length} it needs` : "Add it to this campaign"}</button></p>{/if}
         {:else}<p role="alert" data-pack-problem>It cannot be added: {packCheck.problems.join("; ")}.<ReportThis error={`Adding a pack: ${packCheck.problems.join("; ")}`} /></p>{/if}
       {:else if given.sniffed.kind === "other-app"}
         <p class="row"><a class="linkbtn" href={CONVERTER_URL} target="_blank" rel="noopener">Open the converter</a></p>

@@ -46,7 +46,7 @@ export type { SystemScene, SceneSubject, SceneFact, SceneEvent, FactSource, Star
 export { KM_PER_AU, primaryOf, childrenOf, systemOrder, frameFor, isShell } from "./scene.ts";
 export { describeFact, wordsFor, fact, isName, subjectName, parentOf, sentence, checkPlayerScene } from "./player-scene.ts";
 export type { PlayerScene, PlayerSubject, PlayerFact, Vocab, FieldWords, FactText } from "./player-scene.ts";
-export { packSummary, previewStack, stackPacks, checkPackDoc, sourceLink, percentWords, reportWords, unitWords } from "./packs-edit.ts";
+export { packSummary, previewStack, stackPacks, checkPackDoc, heldVersion, sourceLink, percentWords, reportWords, unitWords } from "./packs-edit.ts";
 export type { PackSummary, ValueChange, StackPreview, PackReport } from "./packs-edit.ts";
 export { layeringOf, keyRule, refusedClash, unreadKeys } from "./pack-layering.ts";
 export type { Layering, Clash, OneAtATime } from "./pack-layering.ts";

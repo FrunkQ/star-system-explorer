@@ -50,7 +50,7 @@
     /** The picture alone: a card off its edit desk. */
     readonly?: boolean;
     /** Example ships to open (the catalogue, the default start), and how to open one ("" for a blank build). */
-    catalogue?: readonly { id: string; name: string; drive?: string }[];
+    catalogue?: readonly { id: string; name: string; drive?: string; vehicle?: boolean }[];
     onopen?: (id: string) => void;
     /** The system on the chart: the ship broker's places, and the worlds its verdict is asked at. */
     scene?: SystemScene | null;
@@ -70,6 +70,7 @@
     /** UR8: this one is in orbit now, and True goes there to see it beside its world. */
     ontrue?: (() => void) | undefined;
   } = $props();
+  const vehicles = $derived(catalogue.filter((c) => c.vehicle));
 
   type Pack = { rules: DesignRules; styles: Record<string, ShipStyle> };
   let pack = $state<Pack | null>(null);
@@ -1548,8 +1549,10 @@
               <input type="search" class="find" placeholder="Find a craft: Soyuz, Voyager, Dragon..." bind:value={craftFind} aria-label="Find a craft" data-craft-find />
               {#each craftShown as d (d.id)}<button type="button" onclick={() => ((pop = null), openCraft(d))} data-craft={d.id}><b>{d.name}</b><span>{d.year ?? ""}{d.class ? ` · ${d.class}` : ""}</span></button>{/each}
             {/if}
-            {#if catalogue.length}<span class="lbl">From the catalogue (converted from the old layout)</span>{/if}
-            {#each catalogue as c (c.id)}<button type="button" onclick={() => ((pop = null), onopen?.(c.id))} data-catalogue-ship={c.id}><b>{c.name}</b>{#if c.drive}<span>{c.drive}</span>{/if}</button>{/each}
+            {#if vehicles.length}<span class="lbl" data-ground-vehicles>Ground vehicles: put one down and drive it from the ground, with Put something here</span>{/if}
+            {#each vehicles as c (c.id)}<button type="button" onclick={() => ((pop = null), onopen?.(c.id))} data-catalogue-ship={c.id}><b>{c.name}</b>{#if c.drive}<span>{c.drive}</span>{/if}</button>{/each}
+            {#if catalogue.length > vehicles.length}<span class="lbl">From the catalogue (converted from the old layout)</span>{/if}
+            {#each catalogue.filter((c) => !c.vehicle) as c (c.id)}<button type="button" onclick={() => ((pop = null), onopen?.(c.id))} data-catalogue-ship={c.id}><b>{c.name}</b>{#if c.drive}<span>{c.drive}</span>{/if}</button>{/each}
             <button type="button" onclick={() => ((pop = null), onopen?.(""))} data-catalogue-ship=""><b>Nothing</b><span>a blank build</span></button>
           </div>
         {:else if pop === "broker"}

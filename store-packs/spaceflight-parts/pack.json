@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "sse.spaceflight-parts",
- "version": "0.1.7",
+ "version": "0.1.8",
  "kind": [
   "universe"
  ],
@@ -19,10 +19,10 @@
    "introduction": {
     "what": "Every real rocket stage, engine, station module and craft from 1957 to now as Shipyard parts, and every historic craft already built from them.",
     "how": [
-     "In the Shipyard, Example ships has every craft, from Vostok to the ISS. Open one to see what it is made of.",
+     "In the Shipyard, Example ships has every craft, from Vostok to the ISS, which is built module by module as Mir and Tiangong are. Open one to see what it is made of.",
      "Build your own from the same parts: a Saturn V first stage under anything you like.",
-     "The ISS, Mir and Tiangong are built module by module, in the order they went up.",
      "On the Edit desk, right-click a world and Put a ship or station here to fly one in your own campaign.",
+     "The Mars rovers and Apollo's car can be driven: land on a world, press Put something here on the Edit desk, pick one under Ground vehicles, then press Drive.",
      "Add History of spaceflight as well to see every one of them fly on its real date.",
      "Sizes come from the launch catalogue and the agencies. Shapes are estimated."
     ]
@@ -3318,7 +3318,7 @@
      "id": "curiosity",
      "name": "Curiosity",
      "class": "probe",
-     "about": "The car-sized rover as it drives: six wheels, the camera mast up, the arm folded in front and the nuclear generator behind. The same model serves Perseverance. It has no engine of its own: a sky crane set it down.",
+     "about": "The car-sized rover as it drives: six wheels, the camera mast up, the arm folded in front and the nuclear generator behind. It has no engine of its own: a sky crane set it down.",
      "made": {
       "build": {
        "format": "sse.build/1",
@@ -4447,6 +4447,373 @@
      },
      "vehicle": {
       "moves": "rolls"
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "sojourner",
+     "name": "Sojourner",
+     "class": "vehicle",
+     "about": "The first rover to drive on another planet, in 1997: 65 cm long and 10.6 kg, with a flat solar panel for a roof. It kept within about 12 m of the lander that carried it.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Sojourner",
+       "parts": [
+        {
+         "key": "body",
+         "part": "rover-mpf-body"
+        },
+        {
+         "key": "wheel-1",
+         "part": "rover-mpf-wheel",
+         "on": "body",
+         "place": "port",
+         "point": "w1",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-2",
+         "part": "rover-mpf-wheel",
+         "on": "body",
+         "place": "port",
+         "point": "w2",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-3",
+         "part": "rover-mpf-wheel",
+         "on": "body",
+         "place": "port",
+         "point": "w3",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-4",
+         "part": "rover-mpf-wheel",
+         "on": "body",
+         "place": "port",
+         "point": "w4",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-5",
+         "part": "rover-mpf-wheel",
+         "on": "body",
+         "place": "port",
+         "point": "w5",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-6",
+         "part": "rover-mpf-wheel",
+         "on": "body",
+         "place": "port",
+         "point": "w6",
+         "sym": "wheels"
+        }
+       ],
+       "structure_t": 0.0106,
+       "crew": 0
+      }
+     },
+     "year": 1996,
+     "vehicle": {
+      "moves": "rolls"
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "mars-exploration-rover",
+     "name": "Mars Exploration Rover",
+     "class": "vehicle",
+     "about": "Spirit and Opportunity, twins built to last 90 days on Mars. Spirit drove for over five years; Opportunity lasted over fourteen and covered 45 km. Solar panels for wings, a mast of cameras at about eye height, and an arm of tools.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Mars Exploration Rover",
+       "parts": [
+        {
+         "key": "body",
+         "part": "rover-mer-body"
+        },
+        {
+         "key": "deck",
+         "part": "rover-mer-deck",
+         "on": "body",
+         "place": "front",
+         "sink_m": 1.41
+        },
+        {
+         "key": "mast",
+         "part": "rover-mer-mast",
+         "on": "body",
+         "place": "front",
+         "sink_m": 1.41
+        },
+        {
+         "key": "wheel-1",
+         "part": "rover-mer-wheel",
+         "on": "body",
+         "place": "port",
+         "point": "w1",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-2",
+         "part": "rover-mer-wheel",
+         "on": "body",
+         "place": "port",
+         "point": "w2",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-3",
+         "part": "rover-mer-wheel",
+         "on": "body",
+         "place": "port",
+         "point": "w3",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-4",
+         "part": "rover-mer-wheel",
+         "on": "body",
+         "place": "port",
+         "point": "w4",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-5",
+         "part": "rover-mer-wheel",
+         "on": "body",
+         "place": "port",
+         "point": "w5",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-6",
+         "part": "rover-mer-wheel",
+         "on": "body",
+         "place": "port",
+         "point": "w6",
+         "sym": "wheels"
+        }
+       ],
+       "structure_t": 0.185,
+       "crew": 0
+      }
+     },
+     "year": 2003,
+     "vehicle": {
+      "moves": "rolls"
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "perseverance",
+     "name": "Perseverance",
+     "class": "vehicle",
+     "about": "The car-sized rover that landed in Jezero crater in 2021 to look for signs of old life and put away samples of rock: a laser and cameras on its mast, a drill in its fist, and a nuclear generator behind.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Perseverance",
+       "parts": [
+        {
+         "key": "body",
+         "part": "rover-m2020-body"
+        },
+        {
+         "key": "deck",
+         "part": "rover-m2020-deck",
+         "on": "body",
+         "place": "front",
+         "sink_m": 2.9
+        },
+        {
+         "key": "mast",
+         "part": "rover-m2020-mast",
+         "on": "body",
+         "place": "front",
+         "sink_m": 2.9
+        },
+        {
+         "key": "wheel-1",
+         "part": "rover-m2020-wheel",
+         "on": "body",
+         "place": "port",
+         "point": "w1",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-2",
+         "part": "rover-m2020-wheel",
+         "on": "body",
+         "place": "port",
+         "point": "w2",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-3",
+         "part": "rover-m2020-wheel",
+         "on": "body",
+         "place": "port",
+         "point": "w3",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-4",
+         "part": "rover-m2020-wheel",
+         "on": "body",
+         "place": "port",
+         "point": "w4",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-5",
+         "part": "rover-m2020-wheel",
+         "on": "body",
+         "place": "port",
+         "point": "w5",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-6",
+         "part": "rover-m2020-wheel",
+         "on": "body",
+         "place": "port",
+         "point": "w6",
+         "sym": "wheels"
+        }
+       ],
+       "structure_t": 1.025,
+       "crew": 0
+      }
+     },
+     "year": 2020,
+     "vehicle": {
+      "moves": "rolls"
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "zhurong",
+     "name": "Zhurong",
+     "class": "vehicle",
+     "about": "China's first rover on Mars, landed in Utopia Planitia in 2021: four solar panels spread like a butterfly's wings, and two dark windows in its lid that stored the day's heat for the night.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Zhurong",
+       "parts": [
+        {
+         "key": "body",
+         "part": "rover-zhurong-body"
+        },
+        {
+         "key": "wings",
+         "part": "rover-zhurong-wings",
+         "on": "body",
+         "place": "front",
+         "sink_m": 1.9
+        },
+        {
+         "key": "wheel-1",
+         "part": "rover-zhurong-wheel",
+         "on": "body",
+         "place": "port",
+         "point": "w1",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-2",
+         "part": "rover-zhurong-wheel",
+         "on": "body",
+         "place": "port",
+         "point": "w2",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-3",
+         "part": "rover-zhurong-wheel",
+         "on": "body",
+         "place": "port",
+         "point": "w3",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-4",
+         "part": "rover-zhurong-wheel",
+         "on": "body",
+         "place": "port",
+         "point": "w4",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-5",
+         "part": "rover-zhurong-wheel",
+         "on": "body",
+         "place": "port",
+         "point": "w5",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-6",
+         "part": "rover-zhurong-wheel",
+         "on": "body",
+         "place": "port",
+         "point": "w6",
+         "sym": "wheels"
+        }
+       ],
+       "structure_t": 0.24,
+       "crew": 0
+      }
+     },
+     "year": 2020,
+     "vehicle": {
+      "moves": "rolls"
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "ingenuity",
+     "name": "Ingenuity",
+     "class": "vehicle",
+     "about": "The helicopter Perseverance carried to Mars: 1.8 kg, two rotors turning opposite ways in air a hundredth as thick as ours, and a solar panel on top. It was built for five flights and made 72.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Ingenuity",
+       "parts": [
+        {
+         "key": "body",
+         "part": "ingenuity-body"
+        },
+        {
+         "key": "rotor-low",
+         "part": "ingenuity-rotor",
+         "on": "body",
+         "place": "front",
+         "sink_m": 0.195
+        },
+        {
+         "key": "rotor-high",
+         "part": "ingenuity-rotor",
+         "on": "body",
+         "place": "front",
+         "sink_m": 0.096,
+         "turn_deg": 62
+        }
+       ],
+       "structure_t": 0.0018,
+       "crew": 0
+      }
+     },
+     "year": 2020,
+     "vehicle": {
+      "moves": "flies_on_air"
      }
     },
     {
@@ -9342,90 +9709,6 @@
     },
     {
      "format": "sse.design/1",
-     "id": "craft-d00734",
-     "name": "Sojourner",
-     "class": "probe",
-     "about": "Built from the catalogue's shape, \"Box + 2 Wheel\", at its length, width and span.",
-     "made": {
-      "build": {
-       "format": "sse.build/1",
-       "name": "Sojourner",
-       "parts": [
-        {
-         "key": "body",
-         "part": "sf-box",
-         "length_m": 0.3,
-         "radius_m": 0.15
-        },
-        {
-         "key": "p2",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w1",
-         "length_m": 0.05,
-         "radius_m": 0.051,
-         "sym": "wheels"
-        },
-        {
-         "key": "p3",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w2",
-         "length_m": 0.05,
-         "radius_m": 0.051,
-         "sym": "wheels"
-        },
-        {
-         "key": "p4",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w3",
-         "length_m": 0.05,
-         "radius_m": 0.051,
-         "sym": "wheels"
-        },
-        {
-         "key": "p5",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w4",
-         "length_m": 0.05,
-         "radius_m": 0.051,
-         "sym": "wheels"
-        },
-        {
-         "key": "p6",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w5",
-         "length_m": 0.05,
-         "radius_m": 0.051,
-         "sym": "wheels"
-        },
-        {
-         "key": "p7",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w6",
-         "length_m": 0.05,
-         "radius_m": 0.051,
-         "sym": "wheels"
-        }
-       ],
-       "structure_t": 0.011,
-       "crew": 0
-      }
-     },
-     "year": 1996
-    },
-    {
-     "format": "sse.design/1",
      "id": "craft-d00735",
      "name": "ACE",
      "class": "probe",
@@ -10326,106 +10609,6 @@
         }
        ],
        "structure_t": 0.034,
-       "crew": 0
-      }
-     },
-     "year": 2003
-    },
-    {
-     "format": "sse.design/1",
-     "id": "craft-d00807",
-     "name": "Spirit Rover",
-     "class": "probe",
-     "about": "Built from the catalogue's shape, \"Box + 6 Wheel + 2 Ant\", at its length, width and span. The same model serves Opportunity Rover.",
-     "made": {
-      "build": {
-       "format": "sse.build/1",
-       "name": "Spirit Rover",
-       "parts": [
-        {
-         "key": "body",
-         "part": "sf-box",
-         "length_m": 1.4,
-         "radius_m": 0.3
-        },
-        {
-         "key": "p2",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w1",
-         "length_m": 0.09,
-         "radius_m": 0.238,
-         "sym": "wheels"
-        },
-        {
-         "key": "p3",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w2",
-         "length_m": 0.09,
-         "radius_m": 0.238,
-         "sym": "wheels"
-        },
-        {
-         "key": "p4",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w3",
-         "length_m": 0.09,
-         "radius_m": 0.238,
-         "sym": "wheels"
-        },
-        {
-         "key": "p5",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w4",
-         "length_m": 0.09,
-         "radius_m": 0.238,
-         "sym": "wheels"
-        },
-        {
-         "key": "p6",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w5",
-         "length_m": 0.09,
-         "radius_m": 0.238,
-         "sym": "wheels"
-        },
-        {
-         "key": "p7",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w6",
-         "length_m": 0.09,
-         "radius_m": 0.238,
-         "sym": "wheels"
-        },
-        {
-         "key": "p8",
-         "part": "sf-antenna",
-         "on": "body",
-         "place": "port",
-         "point": "top",
-         "length_m": 0.3
-        },
-        {
-         "key": "p9",
-         "part": "sf-antenna",
-         "on": "body",
-         "place": "port",
-         "point": "left",
-         "length_m": 0.3
-        }
-       ],
-       "structure_t": 0.174,
        "crew": 0
       }
      },
@@ -13518,198 +13701,6 @@
         }
        ],
        "structure_t": 1.245,
-       "crew": 0
-      }
-     },
-     "year": 2020
-    },
-    {
-     "format": "sse.design/1",
-     "id": "craft-d01032",
-     "name": "Zhurong",
-     "class": "probe",
-     "about": "Built from the catalogue's shape, \"Box+wheels+2 pan\", at its length, width and span.",
-     "made": {
-      "build": {
-       "format": "sse.build/1",
-       "name": "Zhurong",
-       "parts": [
-        {
-         "key": "body",
-         "part": "sf-box",
-         "length_m": 2.6,
-         "radius_m": 0.57
-        },
-        {
-         "key": "p2",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w1",
-         "length_m": 0.171,
-         "radius_m": 0.442,
-         "sym": "wheels"
-        },
-        {
-         "key": "p3",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w2",
-         "length_m": 0.171,
-         "radius_m": 0.442,
-         "sym": "wheels"
-        },
-        {
-         "key": "p4",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w3",
-         "length_m": 0.171,
-         "radius_m": 0.442,
-         "sym": "wheels"
-        },
-        {
-         "key": "p5",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w4",
-         "length_m": 0.171,
-         "radius_m": 0.442,
-         "sym": "wheels"
-        },
-        {
-         "key": "p6",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w5",
-         "length_m": 0.171,
-         "radius_m": 0.442,
-         "sym": "wheels"
-        },
-        {
-         "key": "p7",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w6",
-         "length_m": 0.171,
-         "radius_m": 0.442,
-         "sym": "wheels"
-        },
-        {
-         "key": "p8",
-         "part": "sf-panel-flat",
-         "on": "body",
-         "place": "hull",
-         "along": 0.5,
-         "clock_deg": 90.0,
-         "length_m": 1.56,
-         "radius_m": 0.0275,
-         "sym": "arrays7"
-        },
-        {
-         "key": "p9",
-         "part": "sf-panel-flat",
-         "on": "body",
-         "place": "hull",
-         "along": 0.5,
-         "clock_deg": 270.0,
-         "length_m": 1.56,
-         "radius_m": 0.0275,
-         "sym": "arrays7"
-        }
-       ],
-       "structure_t": 0.24,
-       "crew": 0
-      }
-     },
-     "year": 2020
-    },
-    {
-     "format": "sse.design/1",
-     "id": "craft-d01043",
-     "name": "Ingenuity",
-     "class": "probe",
-     "about": "Built from the catalogue's shape, \"Box + 4 legs + 2 Rotor\", at its length, width and span.",
-     "made": {
-      "build": {
-       "format": "sse.build/1",
-       "name": "Ingenuity",
-       "parts": [
-        {
-         "key": "body",
-         "part": "sf-box",
-         "length_m": 0.2,
-         "radius_m": 0.15
-        },
-        {
-         "key": "p2",
-         "part": "sf-leg",
-         "on": "body",
-         "place": "port",
-         "point": "l1",
-         "length_m": 0.2,
-         "radius_m": 0.01,
-         "sym": "legs"
-        },
-        {
-         "key": "p3",
-         "part": "sf-leg",
-         "on": "body",
-         "place": "port",
-         "point": "l2",
-         "length_m": 0.2,
-         "radius_m": 0.01,
-         "sym": "legs"
-        },
-        {
-         "key": "p4",
-         "part": "sf-leg",
-         "on": "body",
-         "place": "port",
-         "point": "l3",
-         "length_m": 0.2,
-         "radius_m": 0.01,
-         "sym": "legs"
-        },
-        {
-         "key": "p5",
-         "part": "sf-leg",
-         "on": "body",
-         "place": "port",
-         "point": "l4",
-         "length_m": 0.2,
-         "radius_m": 0.01,
-         "sym": "legs"
-        },
-        {
-         "key": "p6",
-         "part": "sf-rotor",
-         "on": "body",
-         "place": "hull",
-         "along": 0.98,
-         "clock_deg": 0.0,
-         "length_m": 0.1,
-         "radius_m": 0.0225,
-         "sym": "rotor5"
-        },
-        {
-         "key": "p7",
-         "part": "sf-rotor",
-         "on": "body",
-         "place": "hull",
-         "along": 0.98,
-         "clock_deg": 180.0,
-         "length_m": 0.1,
-         "radius_m": 0.0225,
-         "sym": "rotor5"
-        }
-       ],
-       "structure_t": 0.002,
        "crew": 0
       }
      },
