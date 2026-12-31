@@ -96,3 +96,44 @@ test("a pack the store would refuse is refused here in words", () => {
   assert.equal(c.problems.length, 4);
   assert.ok(c.problems.some((p) => p.includes("not a pack id")));
 });
+
+// A store pack is read by strangers: its listing, its pages and the file itself. Notes meant for us (who ruled what
+// and when, a track or package, a path in our own folders, a message id) stay in the build scripts and the package
+// logs. Found on the store on 30 Dec 2026 in the Space quotes pack's description.
+const OURS_ONLY: [RegExp, string][] = [
+  [/cmsg_/, "a message id"],
+  [/\(Alex\b|\bAlex's\b|\bAlex,? \d{1,2} [A-Z][a-z]{2}\b|\b(?:by|to) Alex\b|\bAlex (?:ruled|said|chose)\b/, "who ruled it"],
+  [/\b[Tt]rack [A-Z]{2,3}\d{0,2}\b|\b[Pp]ackage [A-Z]{2,3}\d|\b[A-Z]{2,3}\d{1,2}[a-z]?: /, "a track or package"],
+  [/handover\/|\bsse4\/|\btests\/fixtures\//, "a path in our own folders"],
+  [/\bruling \d|\bdesign, question \d|\bfudge: /, "a design reference"],
+  [/\bthe \w+ thread\b|\bcoordinator\b|\btest log\b/, "how the work was done"]
+];
+
+function wordsOf(v: unknown, at: string, out: [string, string][]) {
+  if (typeof v === "string") out.push([at, v]);
+  else if (Array.isArray(v)) v.forEach((x, i) => wordsOf(x, `${at}[${i}]`, out));
+  else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) wordsOf(x, `${at}.${k}`, out);
+}
+
+function jsonFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((n) => {
+    const full = join(dir, n);
+    return statSync(full).isDirectory() ? jsonFiles(full) : n.endsWith(".json") ? [full] : [];
+  });
+}
+
+test("no store pack carries a note meant only for us", () => {
+  const found: string[] = [];
+  for (const n of folders) {
+    for (const file of jsonFiles(join(root, "store-packs", n))) {
+      const words: [string, string][] = [];
+      wordsOf(JSON.parse(readFileSync(file, "utf8")), "", words);
+      for (const [at, text] of words)
+        for (const [re, what] of OURS_ONLY) {
+          const m = re.exec(text);
+          if (m) found.push(`${relative(root, file)} ${at}: ${what}, "${text.slice(Math.max(0, m.index - 30), m.index + m[0].length + 30)}"`);
+        }
+    }
+  }
+  assert.deepEqual(found, []);
+});

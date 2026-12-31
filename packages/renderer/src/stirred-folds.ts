@@ -7,7 +7,7 @@
 //
 // This is the processor version: the GPU pass runs the same sums, and the canvas tier draws with this one.
 
-import { constant } from "../../ui-contract/src/index.ts";
+import { constant, drain } from "../../ui-contract/src/index.ts";
 import type { TrueTexture } from "./true-look.ts";
 import { latLon, REACH_R, unit, wrap, zonalWind, type CarryEddy, type CarryStorm, type CarryTable } from "./stirred-carry.ts";
 
@@ -252,11 +252,12 @@ export class Folds {
    */
   stormRate(lat: number, lon: number, scale = 1): number {
     const day = this.t.day;
-    const p = unit(lat, lon);
+    let p: V3 | undefined;
     for (const st of this.storms) {
       if (!(day >= st.born && day < st.ends)) continue;
       const cLon = wrap(st.lon_deg + st.drift_deg_d * (day - st.day_ref));
       if ((Math.abs(st.lat_deg - lat) / DEG) * this.a > scale * 0.5 * Math.max(st.size_km, 1) * 1000 * Math.max(st.aspect, 1)) continue;
+      p ??= unit(lat, lon);
       const c = unit(st.lat_deg, cLon);
       const r = scale * 0.5 * Math.max(st.size_km, 1) * 1000;
       const k = st.aspect > 0 ? Math.sqrt(st.aspect) : 1;
@@ -372,14 +373,19 @@ export class Folds {
     );
   }
 
-  /** The picture from where each pixel `i` (row by row from the south) reads at each age `k`. */
+  /** What `drawFrom` reads: the face and it without its storms, then the mixed face (or the face) and it without its storms. A row a step. */
+  *pictures(face: TrueTexture, mixed: TrueTexture | null): Generator<void, [TrueTexture, TrueTexture, TrueTexture, TrueTexture], void> {
+    const free = yield* this.withoutStorms(face, mixed ?? face);
+    return [face, free, mixed ?? face, mixed ? yield* this.withoutStorms(mixed, mixed) : free];
+  }
+
+  /** The picture from where each pixel `i` (row by row from the south) reads at each age `k` (on the GPU: giant-picture-gpu.ts). */
   drawFrom(placeOf: (k: number, i: number) => [number, number], face: TrueTexture, mixed: TrueTexture | null, width: number, height: number): TrueTexture {
     // The face draws each storm where it stands on the table's date. Cloud outside every storm is read from a face
     // with the storms taken out (each row's colour in their place), so a place carried back along its row never
     // reads a storm's colour from where the storm stands today and draws it out as a streak; cloud inside a storm is
     // read from the face itself, in the storm's own frame (`place`).
-    const freeFace = this.withoutStorms(face, mixed ?? face);
-    const freeMixed = mixed ? this.withoutStorms(mixed, mixed) : freeFace;
+    const [, freeFace, oldFace, freeMixed] = drain(this.pictures(face, mixed));
     const out = new Uint8Array(width * height * 4);
     const acc = [0, 0, 0, 0];
     const px = [0, 0, 0, 0];
@@ -397,7 +403,7 @@ export class Folds {
           readLinear(held ? face : freeFace, last[0], last[1], px);
           for (let c = 0; c < 4; c++) acc[c]! += this.weights[k]! * px[c]!;
         }
-        readLinear(held ? (mixed ?? face) : freeMixed, last[0], last[1], px);
+        readLinear(held ? oldFace : freeMixed, last[0], last[1], px);
         for (let c = 0; c < 4; c++) acc[c]! += this.oldWeight * px[c]!;
         const o = i * 4;
         for (let c = 0; c < 3; c++) {
@@ -415,10 +421,11 @@ export class Folds {
    * A picture with each living storm (out to half as far again as its outline, where its drawing fades) replaced by
    * its row's colour away from every storm, read from `rows` (the mixed face: one colour a row outside the storms).
    */
-  private withoutStorms(f: TrueTexture, rows: TrueTexture): TrueTexture {
+  private *withoutStorms(f: TrueTexture, rows: TrueTexture): Generator<void, TrueTexture, void> {
     const data = f.data.slice();
     let any = false;
     for (let y = 0; y < f.height; y++) {
+      yield;
       const lat = -90 + (180 * (y + 0.5)) / f.height;
       let row = -1;
       for (let x = 0; x < f.width; x++) {
