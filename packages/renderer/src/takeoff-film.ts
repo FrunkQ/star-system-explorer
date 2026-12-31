@@ -4,7 +4,7 @@
 // falling away), read from the kernel's plan, so the same list cuts any rocket on any world: a shot whose mark never comes
 // is not in that film. Near the pad it plays at life's own speed, because a rocket that heavy is slow and that is the
 // picture. Pure: positions in the site's frame in metres (east, north, up), seconds from the letting go; nothing here draws.
-import { constant, type AscentPlan, type AscentSample } from "../../ui-contract/src/index.ts";
+import { constant, type AscentPlan, type AscentSample, type StageHome } from "../../ui-contract/src/index.ts";
 import type { FilmClock, FilmView } from "./landing-film.ts";
 import type { StagedRocket } from "./rocket-stages.ts";
 import { clearedTo } from "./ground-built.ts";
@@ -15,9 +15,9 @@ type V3 = [number, number, number];
  * Where a shot is seen from. `pad`: standing back from the pad, the whole of it in frame. `mount`: low beside the mount,
  * at the engines. `tower`: from the tower's top, down the rocket's side. `track`: from the ground, a long lens following it
  * up. `beside`: flying with it. `aboard`: on its hull, looking back at the ground. `behind`: below and astern, looking up
- * past it at the dark.
+ * past it at the dark. `parting`: on the hull of the stage above, looking back at the one that falls away. `home`: flying with a stage that goes back to the pad (home-film.ts), where one does.
  */
-export const TAKEOFF_CAMERAS = ["pad", "mount", "tower", "track", "beside", "aboard", "behind"] as const;
+export const TAKEOFF_CAMERAS = ["pad", "mount", "tower", "track", "beside", "aboard", "behind", "parting", "home"] as const;
 export type TakeoffCamera = (typeof TAKEOFF_CAMERAS)[number];
 export const TAKEOFF_CAMERA_WORDS: Record<TakeoffCamera, { label: string; says: string }> = {
   pad: { label: "Pad", says: "From across the pad, the rocket and its tower in the picture" },
@@ -27,16 +27,20 @@ export const TAKEOFF_CAMERA_WORDS: Record<TakeoffCamera, { label: string; says: 
   beside: { label: "Beside", says: "Flying with it, to one side" },
   aboard: { label: "Aboard", says: "From its own hull, looking back down at the ground" },
   behind: { label: "Behind", says: "Below and behind it, looking up past it" },
+  parting: { label: "Next stage", says: "On the stage above, looking back as the one below falls away" },
+  home: { label: "Flying home", says: "Flying with the stage that goes back to the pad" },
 };
 
 /** What ends a shot: one of the climb's own events, so many seconds after it (before it when negative), or a height. */
-export type TakeoffMark = { on: string; plus_s?: number } | { height_m: number } | { on: "end" };
+export type TakeoffMark = { on: string; plus_s?: number; /** Which of them, where there are several: 0, or missing, is the first. */ nth?: number } | { height_m: number } | { on: "end" };
 export interface TakeoffShot {
   id: string;
   camera: TakeoffCamera;
   until: TakeoffMark;
   /** How long it holds the screen, seconds; missing: as long as it takes in life. */
   seconds?: number;
+  /** It watches the stage that flies home, not the rocket. */
+  home?: true;
 }
 
 /** The film a takeoff opens with. */
@@ -48,13 +52,34 @@ export const TAKEOFF_FILM: readonly TakeoffShot[] = [
   { id: "climb", camera: "track", until: { on: "mach-1" }, seconds: 10 },
   { id: "push", camera: "beside", until: { on: "max-q", plus_s: 22 }, seconds: 8 },
   { id: "aboard", camera: "aboard", until: { on: "staging", plus_s: -4 }, seconds: 9 },
-  { id: "staging", camera: "beside", until: { on: "staging", plus_s: 9 } },
+  { id: "parting", camera: "parting", until: { on: "staging", plus_s: 3 } },
+  { id: "staging", camera: "beside", until: { on: "staging", plus_s: 11 } },
   { id: "dark", camera: "behind", until: { on: "staging", plus_s: 45 }, seconds: 9 },
-  { id: "away", camera: "aboard", until: { on: "end" }, seconds: 6 },
+  { id: "away", camera: "aboard", until: { on: "staging", nth: 1, plus_s: -45 }, seconds: 7 },
+  { id: "thin", camera: "beside", until: { on: "staging", nth: 1, plus_s: -5 }, seconds: 5 },
+  { id: "parting-2", camera: "parting", until: { on: "staging", nth: 1, plus_s: 7 } },
+  { id: "staging-2", camera: "beside", until: { on: "staging", nth: 1, plus_s: 15 } },
+  { id: "last-burn", camera: "behind", until: { on: "orbit", plus_s: -5 }, seconds: 8 },
+  { id: "orbit", camera: "beside", until: { on: "end" }, seconds: 12 },
 ];
-/** The film opens this long before the engines light, and runs on this long after the first stage falls (or to its orbit). */
+/** After the parting, where a stage of it flies home to be caught: the rocket goes its way in one shot between. */
+export const HOME_FILM: readonly TakeoffShot[] = [
+  ...TAKEOFF_FILM.slice(0, TAKEOFF_FILM.findIndex((s) => s.id === "staging") + 1),
+  { id: "burns-back", camera: "home", until: { on: "home-cutoff", plus_s: 5 }, seconds: 10, home: true },
+  { id: "away", camera: "beside", until: { on: "home-cutoff", plus_s: 40 }, seconds: 5 },
+  { id: "falls", camera: "home", until: { on: "home-brake", plus_s: -14 }, seconds: 12, home: true },
+  { id: "comes", camera: "track", until: { on: "home-brake", plus_s: 3 }, seconds: 8, home: true },
+  { id: "arms", camera: "pad", until: { on: "home-caught", plus_s: -3.5 }, home: true },
+  { id: "caught", camera: "tower", until: { on: "home-caught", plus_s: 4 }, home: true },
+  { id: "held", camera: "pad", until: { on: "end" }, seconds: 7, home: true },
+];
+/** The film opens this long before the engines light, and runs on this long once in orbit; one that never gets there is left
+ * so long after its first stage falls. */
 const OPENS_S = 3.5;
+const GLIDES_S = 7;
 const RUNS_ON_S = 75;
+/** With a stage coming home it runs on this long after that is held. */
+const HELD_S = 11;
 /** A shot with less of the climb than this is dropped: it would be a flash. */
 const SHORTEST_S = 1;
 
@@ -64,34 +89,37 @@ export interface TakeoffCut {
   to_s: number;
 }
 
-const eventAt = (p: AscentPlan, kind: string): number | null => p.ascent.events.find((e) => e.kind === kind)?.t_s ?? null;
+const eventAt = (p: AscentPlan, kind: string, home: StageHome | null = null, nth = 0): number | null => [...p.ascent.events, ...(home?.events ?? [])].filter((e) => e.kind === kind)[nth]?.t_s ?? null;
 /** Seconds of the climb the film covers. */
-export function takeoffSpan(p: AscentPlan): [number, number] {
+export function takeoffSpan(p: AscentPlan, home: StageHome | null = null): [number, number] {
   const tel = p.ascent.telemetry;
   const last = tel[tel.length - 1]?.t_s ?? 0;
   const lit = eventAt(p, "ignition") ?? tel[0]?.t_s ?? 0;
   const staged = eventAt(p, "staging");
+  if (home) return [lit - OPENS_S, home.from_s + (home.path.at(-1)?.[0] ?? 0) + HELD_S];
+  const orbit = eventAt(p, "orbit");
+  if (orbit !== null) return [lit - OPENS_S, orbit + GLIDES_S];
   // One that cannot lift holds, shuts down and stands there.
   return [lit - OPENS_S, p.verdict === "stays-on-the-pad" ? last + 5 : Math.min(last, staged === null ? Math.max(200, 0.4 * last) : staged + RUNS_ON_S)];
 }
-export function takeoffMarkAt(m: TakeoffMark, p: AscentPlan): number | null {
+export function takeoffMarkAt(m: TakeoffMark, p: AscentPlan, home: StageHome | null = null): number | null {
   if ("height_m" in m) {
     const tel = p.ascent.telemetry;
     const i = tel.findIndex((s) => s.altitude_m >= m.height_m);
     return i < 0 ? null : tel[i]!.t_s;
   }
-  if (m.on === "end") return takeoffSpan(p)[1];
-  const t = eventAt(p, m.on);
+  if (m.on === "end") return takeoffSpan(p, home)[1];
+  const t = eventAt(p, m.on, home, "nth" in m ? m.nth : 0);
   return t === null ? null : t + ("plus_s" in m ? (m.plus_s ?? 0) : 0);
 }
 
 /** The shots as they fall in this climb, end to end. */
-export function cutTakeoff(shots: readonly TakeoffShot[], p: AscentPlan): TakeoffCut[] {
-  const [from, end] = takeoffSpan(p);
+export function cutTakeoff(shots: readonly TakeoffShot[], p: AscentPlan, home: StageHome | null = null): TakeoffCut[] {
+  const [from, end] = takeoffSpan(p, home);
   const out: TakeoffCut[] = [];
   let at = from;
   for (const shot of shots) {
-    const t = takeoffMarkAt(shot.until, p);
+    const t = takeoffMarkAt(shot.until, p, home);
     if (t === null || Math.min(t, end) - at < SHORTEST_S) continue;
     out.push({ shot, from_s: at, to_s: Math.min(t, end) });
     at = Math.min(t, end);
@@ -120,7 +148,11 @@ export function takeoffClock(cuts: readonly TakeoffCut[]): FilmClock & { length_
 export function ascentAt(tel: readonly AscentSample[], t_s: number): AscentSample {
   let [lo, hi] = [0, tel.length - 1];
   if (!(t_s > tel[0]!.t_s)) return { ...tel[0]!, engines: 0, thrust: 0, t_s };
-  if (t_s >= tel[hi]!.t_s) return tel[hi]!;
+  if (t_s >= tel[hi]!.t_s) {
+    // Its engines out, it goes on as it went.
+    const z = tel[hi]!;
+    return { ...z, t_s, engines: 0, thrust: 0, jet_m: 0, downrange_km: z.downrange_km + (Math.sqrt(Math.max(0, z.speed_m_s ** 2 - z.vertical_m_s ** 2)) / 1000) * (t_s - z.t_s) };
+  }
   while (hi - lo > 1) {
     const m = (lo + hi) >> 1;
     if (tel[m]!.t_s <= t_s) lo = m;
@@ -257,14 +289,22 @@ export interface TakeoffPlace {
   /** The tower's top over the nozzles, metres, and how far from the middle the pad reaches. */
   clear_m: number;
   pad_m: number;
+  /** Which ways the flame leaves the pad (launch-pad.ts); missing: north and south. */
+  ways?: readonly (readonly [number, number])[];
   /** How tall what grows here stands, metres (0 or left out: nothing does). */
   tops_m?: number;
   /** The drawn ground's height at a point (NaN where none is drawn). */
   ground: (x: number, y: number) => number;
 }
 
+/** Where the pad is watched from: south-west of it, and out of the way its cloud is led, which hides all in it. */
+export const padWatch = (ways?: TakeoffPlace["ways"]): [number, number] => (ways?.some(([e]) => Math.abs(e) > 0.7) ? [-0.42, -0.91] : [-0.8, -0.6]);
+
 /** How long the camera takes to go over from the whole rocket to what is left of it, seconds. */
 const GOES_OVER_S = 6;
+
+/** How long after a parting the camera on the stage above still looks back at it, seconds. */
+const WATCHES_S = 30;
 
 /** A shot's camera at a second of the climb; `share` is how far through the shot. */
 export function takeoffView(camera: TakeoffCamera, p: TakeoffPlace, t_s: number, share: number): FilmView {
@@ -291,7 +331,8 @@ export function takeoffView(camera: TakeoffCamera, p: TakeoffPlace, t_s: number,
   if (camera === "pad") {
     // South-west of it, clear of the flame, low: the mount, the tower north of it and the sky it goes to.
     const far = Math.max(2.1 * L, 1.7 * p.pad_m);
-    const eye = stand(-0.80 * far, -0.60 * far, 2.2);
+    const [x, y] = padWatch(p.ways);
+    const eye = stand(x * far, y * far, 2.2);
     const base = p.foot_z - eye[2];
     const tall = p.foot_z + p.clear_m;
     // Framed on the pad until the rocket nears the top of the picture, and then on the rocket.
@@ -331,12 +372,24 @@ export function takeoffView(camera: TakeoffCamera, p: TakeoffPlace, t_s: number,
   const len = hi - lo;
   if (camera === "beside") {
     // Drifting forward past it, so that the flame grows into the picture; at a parting it stays with what falls and what goes on.
-    const out = Math.max(1.25 * L, 1.5 * len);
+    const out = 1.5 * len;
     const ahead = (0.1 + 0.25 * share) * len;
     const eye = add(add(add(r.at, r.nose, lo + ahead), s, out), norm(cross(s, r.nose)), 0.16 * out);
     const aim = add(r.at, r.nose, lo + 0.18 * len);
     const forward = onto(eye, aim);
     return { eye, forward, up: norm(add(r.nose, r.up, 0.6)), fov_deg: 58 };
+  }
+  if (camera === "parting") {
+    // On the stage that goes on, over its own engines, from before the one under it is let go: the ring opens, that one draws
+    // back against the ground, and these engines light in front of the lens.
+    const next = p.plan.ascent.dropped.find((d) => t_s < d.t_s + WATCHES_S);
+    const on = p.rocket.bodies.find((b) => b.kind === "stage" && b.stage === (next ? next.stage + 1 : r.s.stage)) ?? live[0]!;
+    const x = on.from_m + 0.12 * (on.to_m - on.from_m);
+    // Far enough out to see past the widest thing under it, a ring that flares to a stage twice as wide.
+    const w = Math.max(...p.rocket.widths_m.filter(([m]) => m <= x && m > x - 1.2 * D).map(([, m]) => m), p.rocket.widths_m.filter(([m]) => m <= x).at(-1)?.[1] ?? D);
+    const out = norm(cross(s, r.nose));
+    const forward = norm(add([-r.nose[0], -r.nose[1], -r.nose[2]], out, -0.12));
+    return { eye: add(add(r.at, r.nose, x), out, 0.62 * w), forward, up: out, fov_deg: 78 };
   }
   if (camera === "aboard") {
     // On the hull of the highest stage that burns, on the side the sky is, looking aft: the ground is under the rocket.
@@ -354,7 +407,7 @@ export function takeoffView(camera: TakeoffCamera, p: TakeoffPlace, t_s: number,
 }
 
 /** Swung back, an arm lies along the tower's face. */
-const ARM_BACK_DEG = 90;
+export const ARM_BACK_DEG = 90;
 /** The arms and clamps at a second: each arm's swing back in degrees, and how far each clamp has fallen open (0 to 1).
  * The last two arms leave as the engines light and the rest as it goes, as Apollo's did; clamps let go at the release. */
 export function padMoves(n: number, p: AscentPlan, t_s: number): { arms: number[]; clamps: number } {

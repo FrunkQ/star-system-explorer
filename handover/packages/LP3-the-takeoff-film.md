@@ -80,3 +80,17 @@
 
 Sound (`handover/design/SSE4-engine-sound.md`), launching on the campaign's own clock, and the film in True on a real card.
 Fudge rows LP3-fire, LP3-cloud, LP3-film. Tests: `takeoff-film.test.ts`, `tests/ui/one-ask.test.ts`, `tests/ui/takeoff.e2e.mjs`.
+
+## On to orbit (31 Dec 2026)
+
+Alex, on the seventh film: "will it also eject 2nd stage or is that a follow on film?" The one film now goes on until its
+engines are out in orbit: 130 s for a Saturn V, of which the first 54 are as they were.
+
+- A mark may name the second (or third) of its kind (`nth`), so a rocket with two partings has both and one with a single
+  parting has neither shot of the other.
+- **`parting`, a new camera** ("Next stage"): on the stage above, over its own engines, looking back as the one below falls
+  away. It is on board, so the bang and the rumble are heard there and nowhere outside (Alex, 31 Dec 2026). It stands far
+  enough out to see past a ring that flares to a wider stage.
+- Once in orbit it glides on for 7 s (`ascentAt` past its last sample goes on as it went).
+- Beside, the camera keeps its distance by what is left of the rocket, so a third stage is not a speck.
+- Hydrogen's flame is nearly unseen in sunlight, as in life. It is not brightened.

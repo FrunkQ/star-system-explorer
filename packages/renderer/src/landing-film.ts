@@ -83,6 +83,11 @@ export const LANDING_FILM: readonly FilmShot[] = [
   { id: "down", camera: "ground", seconds: 7, until: { at: "touchdown" }, low_cloud: false },
 ];
 
+/** The same for a craft a tower's arms take: once it nears, it is watched from the ground, from its fall on its belly to the arms. */
+export const CAUGHT_FILM: readonly FilmShot[] = LANDING_FILM.filter((s) => s.id !== "final" || s.low_cloud).map((s) =>
+  s.id === "mist" ? { ...s, until: { at: "height", m: 900 } } : s.id === "under" ? { ...s, until: { at: "height", m: 1100 } } : s.id === "down" ? { ...s, seconds: 14 } : s,
+);
+
 /** One shot as cut into this flight: from when to when, seconds of the flight. */
 export interface FilmCut {
   shot: FilmShot;
