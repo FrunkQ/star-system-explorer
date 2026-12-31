@@ -16,6 +16,8 @@ Thread "Find any planet or construct anywhere". Alex, 31 Dec 2026 (00:31 UTC): S
 - Where the craft are is asked of the first system that can answer: one with no star mass or age refuses `ships_at`.
 - Picking a kind chip lasts until the list closes, so an old choice never hides what is looked for next.
 
+- The rail is one Tab stop with the arrows along it (`chart-grammar/src/one-stop.ts`), the toolbar pattern the card's tags use. The fourth tool had made Mass one Tab press too far from a world in Firefox (`shell.e2e.mjs` allows 36).
+
 ## Not done
 - A player at Roam cannot step from Find to another system: their screen holds only the system sent.
 - True pictures were drawn on the cloud's software renderer; not looked at on Alex's PC.

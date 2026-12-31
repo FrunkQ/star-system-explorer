@@ -76,6 +76,16 @@ try {
   // Pressed again, the button puts it away.
   await rail.click();
   await pop.waitFor({ state: "detached" });
+  // The rail is one Tab stop, however many tools it holds; the arrows go along it.
+  const held = () => page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
+  await rail.focus();
+  assert.equal(await page.locator('[data-frame-rail] .tool:not(:disabled):not([tabindex="-1"])').count(), 1);
+  await page.keyboard.press("ArrowUp");
+  assert.equal(await held(), "Postcards");
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await held(), "Find anything in the campaign");
+  await page.keyboard.press("Tab");
+  assert.ok(!(await page.evaluate(() => !!document.activeElement?.closest("[data-frame-rail]"))), "one Tab leaves the rail");
 
   // From another system: typing finds the ship and says where it is; a press goes to it.
   await open("tarn");
