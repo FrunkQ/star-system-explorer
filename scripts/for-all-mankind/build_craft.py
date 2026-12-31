@@ -21,13 +21,14 @@ from forms_fam import LOOKS, OWN as OWN_FORMS, form_for, tidy  # noqa: E402
 from form_kit import low_wing  # noqa: E402  (forms_fam puts its folder on the path)
 
 sys.path.insert(0, str(HERE.parent / "spaceflight"))
+import flying_vehicles  # noqa: E402
 import styled_vehicles  # noqa: E402
 import working_vehicles  # noqa: E402
 
 ROOT = HERE.parent.parent
 OUT = ROOT / "store-packs" / "for-all-mankind-parts"
 NS = "fan.for-all-mankind-parts"
-VERSION = "0.1.9"
+VERSION = "0.1.10"
 # How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
 # intro and a how to use). Checked by tests/ui/store-packs.test.ts.
 INTRODUCTION = {
@@ -105,7 +106,7 @@ def fig(v, unit, why, mark="authored", src="pack choice", **k):
 
 
 # Three vehicles for the Soviet side of the Moon: a bus, a dump truck and a crane (scripts/spaceflight/styled_vehicles.py).
-DEPOT_PARTS, DEPOT = working_vehicles.of(styled_vehicles.FOR_ALL_MANKIND, fig, f"{NS}.")
+DEPOT_PARTS, DEPOT = working_vehicles.of([*styled_vehicles.FOR_ALL_MANKIND, *flying_vehicles.FOR_ALL_MANKIND], fig, f"{NS}.")
 
 
 def room(length, radius, profile):
@@ -986,7 +987,7 @@ def build():
             "builds": {"assemblies": sorted(files)},
             "palette": {"parts": [*DEPOT_PARTS, *({**p, **({"form": tidy(OWN_FORMS[p["id"][len(NS) + 1:]]())} if p["id"][len(NS) + 1:] in OWN_FORMS else {})} for p in parts()), *DRESSED.values()]},
             "designs": [*designs, *DEPOT],
-            "base_vehicles": working_vehicles.parked(styled_vehicles.FOR_ALL_MANKIND, f"{NS}."),
+            "base_vehicles": working_vehicles.parked([*styled_vehicles.FOR_ALL_MANKIND, *flying_vehicles.FOR_ALL_MANKIND], f"{NS}."),
             "groups": groups(),
         }},
     }

@@ -64101,6 +64101,8134 @@
       "year_src": "ours: when such a thing might first be built"
      },
      {
+      "id": "heron-hull",
+      "name": "Heron, its hull and tail",
+      "kind": "habitat",
+      "alone": true,
+      "figures": {
+       "mass_t": {
+        "v": 1.575,
+        "unit": "t",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       },
+       "drag_m2": {
+        "v": 2.2,
+        "unit": "m2",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: how it lies to the wind"
+       },
+       "steady_m_s": {
+        "v": 75.0,
+        "unit": "m s-1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: as fast as it holds steady"
+       },
+       "load_t": {
+        "v": 0.9,
+        "unit": "t",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: what it carries"
+       },
+       "store_j": {
+        "v": 6000000000.0,
+        "unit": "J",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: hydrogen and oxygen through fuel cells, or its own heat source"
+       },
+       "volume_m3": {
+        "v": 14.358107,
+        "unit": "m3",
+        "src": "authored",
+        "mark": "authored",
+        "why": "worked out from its outlines"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         11.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "w1",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         6.3,
+         1.1,
+         -0.62
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w2",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         9.7,
+         1.1,
+         -0.62
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w3",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         6.3,
+         -1.1,
+         -0.62
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       },
+       {
+        "id": "w4",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         9.7,
+         -1.1,
+         -0.62
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       },
+       {
+        "id": "rotor",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         7.7,
+         0,
+         2.5
+        ],
+        "facing": [
+         0,
+         0,
+         1
+        ]
+       },
+       {
+        "id": "tail-rotor",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.45,
+         0.13,
+         1.75
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 11.0,
+       "radius_m": 1.6,
+       "span_m": 3.2,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.45455,
+           "corners": [
+            [
+             0.08371,
+             0.91609
+            ],
+            [
+             -0.08371,
+             0.91609
+            ],
+            [
+             -0.2021,
+             0.76388
+            ],
+            [
+             -0.2021,
+             0.54862
+            ],
+            [
+             -0.08371,
+             0.39641
+            ],
+            [
+             0.08371,
+             0.39641
+            ],
+            [
+             0.2021,
+             0.54862
+            ],
+            [
+             0.2021,
+             0.76388
+            ]
+           ]
+          },
+          {
+           "at": 0.54545,
+           "corners": [
+            [
+             0.23918,
+             0.93605
+            ],
+            [
+             -0.23918,
+             0.93605
+            ],
+            [
+             -0.57742,
+             0.61472
+            ],
+            [
+             -0.57742,
+             0.16028
+            ],
+            [
+             -0.23918,
+             -0.16105
+            ],
+            [
+             0.23918,
+             -0.16105
+            ],
+            [
+             0.57742,
+             0.16028
+            ],
+            [
+             0.57742,
+             0.61472
+            ]
+           ]
+          },
+          {
+           "at": 0.68182,
+           "corners": [
+            [
+             0.26788,
+             0.9313
+            ],
+            [
+             -0.26788,
+             0.9313
+            ],
+            [
+             -0.64672,
+             0.57614
+            ],
+            [
+             -0.64672,
+             0.07386
+            ],
+            [
+             -0.26788,
+             -0.2813
+            ],
+            [
+             0.26788,
+             -0.2813
+            ],
+            [
+             0.64672,
+             0.07386
+            ],
+            [
+             0.64672,
+             0.57614
+            ]
+           ]
+          },
+          {
+           "at": 0.83636,
+           "corners": [
+            [
+             0.25831,
+             0.85867
+            ],
+            [
+             -0.25831,
+             0.85867
+            ],
+            [
+             -0.62362,
+             0.52043
+            ],
+            [
+             -0.62362,
+             0.04207
+            ],
+            [
+             -0.25831,
+             -0.29617
+            ],
+            [
+             0.25831,
+             -0.29617
+            ],
+            [
+             0.62362,
+             0.04207
+            ],
+            [
+             0.62362,
+             0.52043
+            ]
+           ]
+          },
+          {
+           "at": 0.93636,
+           "corners": [
+            [
+             0.19613,
+             0.53015
+            ],
+            [
+             -0.19613,
+             0.53015
+            ],
+            [
+             -0.47349,
+             0.30014
+            ],
+            [
+             -0.47349,
+             -0.02514
+            ],
+            [
+             -0.19613,
+             -0.25515
+            ],
+            [
+             0.19613,
+             -0.25515
+            ],
+            [
+             0.47349,
+             -0.02514
+            ],
+            [
+             0.47349,
+             0.30014
+            ]
+           ]
+          },
+          {
+           "at": 0.98636,
+           "corners": [
+            [
+             0.09567,
+             0.19728
+            ],
+            [
+             -0.09567,
+             0.19728
+            ],
+            [
+             -0.23097,
+             0.08904
+            ],
+            [
+             -0.23097,
+             -0.06404
+            ],
+            [
+             -0.09567,
+             -0.17228
+            ],
+            [
+             0.09567,
+             -0.17228
+            ],
+            [
+             0.23097,
+             -0.06404
+            ],
+            [
+             0.23097,
+             0.08904
+            ]
+           ]
+          },
+          {
+           "at": 1.0,
+           "corners": [
+            [
+             0.01913,
+             0.01494
+            ],
+            [
+             -0.01913,
+             0.01494
+            ],
+            [
+             -0.04619,
+             -0.01212
+            ],
+            [
+             -0.04619,
+             -0.05038
+            ],
+            [
+             -0.01913,
+             -0.07744
+            ],
+            [
+             0.01913,
+             -0.07744
+            ],
+            [
+             0.04619,
+             -0.05038
+            ],
+            [
+             0.04619,
+             -0.01212
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 11.0,
+        "radius_m": 1.6
+       },
+       "bodies": [
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 5.0,
+           "r": [
+            0.35,
+            0.45
+           ],
+           "off": [
+            0,
+            1.05
+           ]
+          },
+          {
+           "x": 6.0,
+           "r": [
+            1.0,
+            0.95
+           ],
+           "off": [
+            0,
+            0.62
+           ]
+          },
+          {
+           "x": 7.5,
+           "r": [
+            1.12,
+            1.05
+           ],
+           "off": [
+            0,
+            0.52
+           ]
+          },
+          {
+           "x": 9.2,
+           "r": [
+            1.08,
+            1.0
+           ],
+           "off": [
+            0,
+            0.45
+           ]
+          },
+          {
+           "x": 10.3,
+           "r": [
+            0.82,
+            0.68
+           ],
+           "off": [
+            0,
+            0.22
+           ]
+          },
+          {
+           "x": 10.85,
+           "r": [
+            0.4,
+            0.32
+           ],
+           "off": [
+            0,
+            0.02
+           ]
+          },
+          {
+           "x": 11.0,
+           "r": [
+            0.08,
+            0.08
+           ],
+           "off": [
+            0,
+            -0.05
+           ]
+          }
+         ],
+         "curved": true,
+         "material": "paint-smooth",
+         "colour": "#dedcd3"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 5.4,
+           "r": [
+            0.7,
+            0.35
+           ],
+           "off": [
+            0,
+            1.42
+           ]
+          },
+          {
+           "x": 6.2,
+           "r": [
+            0.75,
+            0.42
+           ],
+           "off": [
+            0,
+            1.62
+           ]
+          },
+          {
+           "x": 8.4,
+           "r": [
+            0.7,
+            0.42
+           ],
+           "off": [
+            0,
+            1.66
+           ]
+          },
+          {
+           "x": 9.3,
+           "r": [
+            0.4,
+            0.2
+           ],
+           "off": [
+            0,
+            1.42
+           ]
+          }
+         ],
+         "curved": true,
+         "material": "paint-smooth",
+         "colour": "#d9722c"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.2,
+           "r": [
+            0.13,
+            0.17
+           ],
+           "off": [
+            0,
+            1.2
+           ]
+          },
+          {
+           "x": 5.4,
+           "r": [
+            0.36,
+            0.44
+           ],
+           "off": [
+            0,
+            1.05
+           ]
+          }
+         ],
+         "curved": true,
+         "material": "paint-smooth",
+         "colour": "#d9722c"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.0,
+           "r": [
+            0.05,
+            0.30000000000000004
+           ],
+           "off": [
+            0,
+            2.2
+           ]
+          },
+          {
+           "x": 0.75,
+           "r": [
+            0.07,
+            0.19999999999999996
+           ],
+           "off": [
+            0,
+            1.3
+           ]
+          },
+          {
+           "x": 1.2,
+           "r": [
+            0.05,
+            0.07499999999999996
+           ],
+           "off": [
+            0,
+            1.125
+           ]
+          }
+         ],
+         "outline": [
+          [
+           -1,
+           1
+          ],
+          [
+           1,
+           1
+          ],
+          [
+           1,
+           -1
+          ],
+          [
+           -1,
+           -1
+          ]
+         ],
+         "material": "paint-smooth",
+         "colour": "#dedcd3"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.7,
+           "r": [
+            1.25,
+            0.03500000000000003
+           ],
+           "off": [
+            0.0,
+            1.2149999999999999
+           ]
+          },
+          {
+           "x": 1.35,
+           "r": [
+            1.25,
+            0.03500000000000003
+           ],
+           "off": [
+            0.0,
+            1.2149999999999999
+           ]
+          }
+         ],
+         "outline": [
+          [
+           -1,
+           1
+          ],
+          [
+           1,
+           1
+          ],
+          [
+           1,
+           -1
+          ],
+          [
+           -1,
+           -1
+          ]
+         ],
+         "material": "paint-smooth",
+         "colour": "#dedcd3"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.6,
+           "r": [
+            0.030000000000000027,
+            0.30000000000000004
+           ],
+           "off": [
+            1.25,
+            1.25
+           ]
+          },
+          {
+           "x": 1.4,
+           "r": [
+            0.030000000000000027,
+            0.30000000000000004
+           ],
+           "off": [
+            1.25,
+            1.25
+           ]
+          }
+         ],
+         "outline": [
+          [
+           -1,
+           1
+          ],
+          [
+           1,
+           1
+          ],
+          [
+           1,
+           -1
+          ],
+          [
+           -1,
+           -1
+          ]
+         ],
+         "mirror": "y",
+         "material": "paint-smooth",
+         "colour": "#d9722c"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 9.2,
+           "r": [
+            1.1,
+            0.74
+           ],
+           "off": [
+            0,
+            0.76
+           ]
+          },
+          {
+           "x": 10.2,
+           "r": [
+            0.9,
+            0.58
+           ],
+           "off": [
+            0,
+            0.5
+           ]
+          },
+          {
+           "x": 10.78,
+           "r": [
+            0.54,
+            0.34
+           ],
+           "off": [
+            0,
+            0.18
+           ]
+          }
+         ],
+         "curved": true,
+         "material": "glass-dark"
+        }
+       ],
+       "why": "ours: a small craft flown by hand"
+      },
+      "year": 2040,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "heron-trim",
+      "name": "Heron, its glass, legs and fittings",
+      "kind": "truss",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.175,
+        "unit": "t",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         11.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 9.8,
+       "radius_m": 1.6,
+       "span_m": 3.2,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.66327,
+           "corners": [
+            [
+             0.66875,
+             0.34375
+            ],
+            [
+             0.71875,
+             0.34375
+            ],
+            [
+             0.71875,
+             0.7
+            ],
+            [
+             0.66875,
+             0.7
+            ]
+           ]
+          },
+          {
+           "at": 0.77551,
+           "corners": [
+            [
+             0.66875,
+             0.34375
+            ],
+            [
+             0.71875,
+             0.34375
+            ],
+            [
+             0.71875,
+             0.7
+            ],
+            [
+             0.66875,
+             0.7
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.66327,
+           "corners": [
+            [
+             -0.66875,
+             0.7
+            ],
+            [
+             -0.71875,
+             0.7
+            ],
+            [
+             -0.71875,
+             0.34375
+            ],
+            [
+             -0.66875,
+             0.34375
+            ]
+           ]
+          },
+          {
+           "at": 0.77551,
+           "corners": [
+            [
+             -0.66875,
+             0.7
+            ],
+            [
+             -0.71875,
+             0.7
+            ],
+            [
+             -0.71875,
+             0.34375
+            ],
+            [
+             -0.66875,
+             0.34375
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.80612,
+           "corners": [
+            [
+             0.65625,
+             0.3125
+            ],
+            [
+             0.70625,
+             0.3125
+            ],
+            [
+             0.70625,
+             0.7
+            ],
+            [
+             0.65625,
+             0.7
+            ]
+           ]
+          },
+          {
+           "at": 0.92857,
+           "corners": [
+            [
+             0.65625,
+             0.3125
+            ],
+            [
+             0.70625,
+             0.3125
+            ],
+            [
+             0.70625,
+             0.7
+            ],
+            [
+             0.65625,
+             0.7
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.80612,
+           "corners": [
+            [
+             -0.65625,
+             0.7
+            ],
+            [
+             -0.70625,
+             0.7
+            ],
+            [
+             -0.70625,
+             0.3125
+            ],
+            [
+             -0.65625,
+             0.3125
+            ]
+           ]
+          },
+          {
+           "at": 0.92857,
+           "corners": [
+            [
+             -0.65625,
+             0.7
+            ],
+            [
+             -0.70625,
+             0.7
+            ],
+            [
+             -0.70625,
+             0.3125
+            ],
+            [
+             -0.65625,
+             0.3125
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 9.8,
+        "radius_m": 1.6
+       },
+       "bodies": [
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 6.5,
+           "r": [
+            0.039999999999999925,
+            0.28500000000000003
+           ],
+           "off": [
+            1.1099999999999999,
+            0.8350000000000001
+           ]
+          },
+          {
+           "x": 7.6,
+           "r": [
+            0.039999999999999925,
+            0.28500000000000003
+           ],
+           "off": [
+            1.1099999999999999,
+            0.8350000000000001
+           ]
+          }
+         ],
+         "outline": [
+          [
+           -1,
+           1
+          ],
+          [
+           1,
+           1
+          ],
+          [
+           1,
+           -1
+          ],
+          [
+           -1,
+           -1
+          ]
+         ],
+         "mirror": "y",
+         "material": "glass-dark"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 7.9,
+           "r": [
+            0.039999999999999925,
+            0.31000000000000005
+           ],
+           "off": [
+            1.0899999999999999,
+            0.81
+           ]
+          },
+          {
+           "x": 9.1,
+           "r": [
+            0.039999999999999925,
+            0.31000000000000005
+           ],
+           "off": [
+            1.0899999999999999,
+            0.81
+           ]
+          }
+         ],
+         "outline": [
+          [
+           -1,
+           1
+          ],
+          [
+           1,
+           1
+          ],
+          [
+           1,
+           -1
+          ],
+          [
+           -1,
+           -1
+          ]
+         ],
+         "mirror": "y",
+         "material": "glass-dark"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.22
+          },
+          {
+           "x": 0.5,
+           "r": 0.24
+          }
+         ],
+         "at": [
+          8.5,
+          0.42,
+          1.78
+         ],
+         "mirror": "y",
+         "ends": [
+          null,
+          "dark-opening"
+         ],
+         "material": "paint-smooth",
+         "colour": "#25272a"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.17
+          },
+          {
+           "x": 0.7,
+           "r": 0.13
+          }
+         ],
+         "at": [
+          5.75,
+          0.5,
+          1.72
+         ],
+         "aim": [
+          -0.9,
+          0.4,
+          0.1
+         ],
+         "mirror": "y",
+         "ends": [
+          null,
+          "dark-opening"
+         ],
+         "material": "truss-metal",
+         "colour": "#a9abad"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.3
+          },
+          {
+           "x": 0.22,
+           "r": 0.16
+          },
+          {
+           "x": 0.62,
+           "r": 0.11
+          }
+         ],
+         "at": [
+          7.7,
+          0,
+          1.95
+         ],
+         "aim": [
+          0,
+          0,
+          1
+         ],
+         "material": "truss-metal",
+         "colour": "#a9abad"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            6.3,
+            0.7,
+            -0.1
+           ],
+           [
+            6.3,
+            1.1,
+            -0.6
+           ],
+           0.05
+          ],
+          [
+           [
+            9.7,
+            0.5,
+            -0.1
+           ],
+           [
+            9.7,
+            1.1,
+            -0.6
+           ],
+           0.05
+          ],
+          [
+           [
+            0.8,
+            0,
+            1.2
+           ],
+           [
+            0.55,
+            0,
+            0.55
+           ],
+           0.03
+          ],
+          [
+           [
+            2.4,
+            0,
+            1.2
+           ],
+           [
+            2.4,
+            0,
+            1.75
+           ],
+           0.012
+          ]
+         ],
+         "rod_m": 0.04,
+         "mirror": "y",
+         "material": "paint-aluminium",
+         "colour": "#c9cbc8"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            6.3,
+            0.9,
+            -0.35
+           ],
+           [
+            9.7,
+            0.8,
+            -0.35
+           ],
+           0.05
+          ]
+         ],
+         "rod_m": 0.05,
+         "mirror": "y",
+         "material": "paint-smooth",
+         "colour": "#25272a"
+        }
+       ],
+       "why": "ours: a small craft flown by hand"
+      },
+      "year": 2040,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "heron-wheel",
+      "name": "Heron, a wheel with its own motor",
+      "kind": "legs",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.025,
+        "unit": "t",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: what it stands on, and its strut"
+       }
+      },
+      "points": [
+       {
+        "id": "hub",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.2,
+       "radius_m": 0.26,
+       "shape_src": "ours",
+       "look": "wheel",
+       "profile": [
+        [
+         0.0,
+         0.7
+        ],
+        [
+         0.03,
+         0.95
+        ],
+        [
+         0.15,
+         1.0
+        ],
+        [
+         0.85,
+         1.0
+        ],
+        [
+         0.97,
+         0.95
+        ],
+        [
+         1.0,
+         0.7
+        ],
+        [
+         1.0,
+         0.0
+        ]
+       ]
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 0.2,
+        "radius_m": 0.26
+       },
+       "bodies": [
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.20800000000000002
+          },
+          {
+           "x": 0.04000000000000001,
+           "r": 0.26
+          },
+          {
+           "x": 0.16000000000000003,
+           "r": 0.26
+          },
+          {
+           "x": 0.2,
+           "r": 0.20800000000000002
+          }
+         ],
+         "curved": true,
+         "material": "paint-smooth",
+         "colour": "#25272a"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": -0.020000000000000004,
+           "r": 0.117
+          },
+          {
+           "x": 0.20600000000000002,
+           "r": 0.117
+          }
+         ],
+         "material": "paint-aluminium",
+         "colour": "#c9cbc8"
+        }
+       ],
+       "why": "ours: a small craft flown by hand"
+      },
+      "year": 2040,
+      "year_src": "ours: when such a thing might first be built",
+      "motion": {
+       "kind": "hinge",
+       "axis": [
+        0,
+        0,
+        1
+       ],
+       "at": [
+        0.2,
+        0,
+        0
+       ],
+       "poses": {
+        "down": 0,
+        "stowed": -180
+       }
+      }
+     },
+     {
+      "id": "heron-rotor",
+      "name": "Heron, its rotor",
+      "kind": "truss",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.22,
+        "unit": "t",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: about what blades of that size weigh"
+       },
+       "blade_m2": {
+        "v": 10.416,
+        "unit": "m2",
+        "src": "authored",
+        "mark": "authored",
+        "why": "worked out: blades times their length and width"
+       },
+       "disc_m2": {
+        "v": 120.763,
+        "unit": "m2",
+        "src": "authored",
+        "mark": "authored",
+        "why": "worked out: the circle they sweep"
+       },
+       "tip_m_s": {
+        "v": 210.0,
+        "unit": "m s-1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: as real blades of that size turn"
+       },
+       "sweep_share": {
+        "v": 0.3333333333333333,
+        "unit": "1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "worked out: a turning blade is slow at its root, so a third of the lift of one all as fast as its tip"
+       },
+       "lift_coef": {
+        "v": 0.85,
+        "unit": "1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: the most a blade like it is worked at"
+       },
+       "fly_w": {
+        "v": 1100000.0,
+        "unit": "W",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: what its motors give its blades"
+       },
+       "merit": {
+        "v": 0.72,
+        "unit": "1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: how near a perfect rotor real ones come"
+       },
+       "turns_hz": {
+        "v": 2.6,
+        "unit": "Hz",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: as fast as reads well on a screen; its true speed would seem to stand still"
+       }
+      },
+      "points": [
+       {
+        "id": "hub",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 0.35,
+       "radius_m": 6.2,
+       "span_m": 12.4,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.3,
+           "corners": [
+            [
+             -1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             0.04
+            ],
+            [
+             -1.0,
+             0.04
+            ]
+           ]
+          },
+          {
+           "at": 0.7,
+           "corners": [
+            [
+             -1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             0.04
+            ],
+            [
+             -1.0,
+             0.04
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.3,
+           "corners": [
+            [
+             -0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             1.0
+            ],
+            [
+             -0.04,
+             1.0
+            ]
+           ]
+          },
+          {
+           "at": 0.7,
+           "corners": [
+            [
+             -0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             1.0
+            ],
+            [
+             -0.04,
+             1.0
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 0.35,
+        "radius_m": 6.2
+       },
+       "bodies": [
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.105
+          },
+          {
+           "x": 0.1575,
+           "r": 0.12249999999999998,
+           "hard": true
+          },
+          {
+           "x": 0.161,
+           "r": 0.21,
+           "hard": true
+          },
+          {
+           "x": 0.27999999999999997,
+           "r": 0.21
+          },
+          {
+           "x": 0.35,
+           "r": 0.06999999999999999
+          }
+         ],
+         "material": "truss-metal",
+         "colour": "#a9abad"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            0.21,
+            0,
+            0
+           ],
+           [
+            0.21,
+            0,
+            0.4960000000000001
+           ],
+           0.025199999999999997
+          ]
+         ],
+         "rod_m": 0.025199999999999997,
+         "array": [
+          {
+           "n": 4,
+           "step_deg": 90.0
+          }
+         ],
+         "material": "truss-metal",
+         "colour": "#a9abad"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.4030000000000001,
+           "r": [
+            0.21,
+            0.0189
+           ]
+          },
+          {
+           "x": 5.58,
+           "r": [
+            0.18059999999999998,
+            0.012599999999999998
+           ]
+          }
+         ],
+         "at": [
+          0.21,
+          0,
+          0
+         ],
+         "aim": [
+          0,
+          0,
+          1
+         ],
+         "roll_deg": 80,
+         "array": [
+          {
+           "n": 4,
+           "step_deg": 90.0
+          }
+         ],
+         "material": "carbon-composite",
+         "colour": "#2c2e31"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 5.57,
+           "r": [
+            0.21,
+            0.0189
+           ]
+          },
+          {
+           "x": 6.2,
+           "r": [
+            0.18059999999999998,
+            0.012599999999999998
+           ]
+          }
+         ],
+         "at": [
+          0.21,
+          0,
+          0
+         ],
+         "aim": [
+          0,
+          0,
+          1
+         ],
+         "roll_deg": 80,
+         "array": [
+          {
+           "n": 4,
+           "step_deg": 90.0
+          }
+         ],
+         "material": "paint-smooth",
+         "colour": "#d9722c"
+        }
+       ],
+       "why": "ours: a small craft flown by hand"
+      },
+      "year": 2040,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "heron-tail-rotor",
+      "name": "Heron, its tail rotor",
+      "kind": "truss",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.02,
+        "unit": "t",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: about what blades of that size weigh"
+       },
+       "turns_hz": {
+        "v": 3.4,
+        "unit": "Hz",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: as fast as reads well on a screen; its true speed would seem to stand still"
+       }
+      },
+      "points": [
+       {
+        "id": "hub",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 0.18,
+       "radius_m": 0.95,
+       "span_m": 1.9,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.3,
+           "corners": [
+            [
+             -1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             0.04
+            ],
+            [
+             -1.0,
+             0.04
+            ]
+           ]
+          },
+          {
+           "at": 0.7,
+           "corners": [
+            [
+             -1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             0.04
+            ],
+            [
+             -1.0,
+             0.04
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.3,
+           "corners": [
+            [
+             -0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             1.0
+            ],
+            [
+             -0.04,
+             1.0
+            ]
+           ]
+          },
+          {
+           "at": 0.7,
+           "corners": [
+            [
+             -0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             1.0
+            ],
+            [
+             -0.04,
+             1.0
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 0.18,
+        "radius_m": 0.95
+       },
+       "bodies": [
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.054
+          },
+          {
+           "x": 0.081,
+           "r": 0.063,
+           "hard": true
+          },
+          {
+           "x": 0.0828,
+           "r": 0.108,
+           "hard": true
+          },
+          {
+           "x": 0.144,
+           "r": 0.108
+          },
+          {
+           "x": 0.18,
+           "r": 0.036
+          }
+         ],
+         "material": "truss-metal",
+         "colour": "#a9abad"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            0.108,
+            0,
+            0
+           ],
+           [
+            0.108,
+            0,
+            0.1728
+           ],
+           0.012
+          ]
+         ],
+         "rod_m": 0.012,
+         "array": [
+          {
+           "n": 4,
+           "step_deg": 90.0
+          }
+         ],
+         "material": "truss-metal",
+         "colour": "#a9abad"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.1404,
+           "r": [
+            0.08,
+            0.0072
+           ]
+          },
+          {
+           "x": 0.95,
+           "r": [
+            0.0688,
+            0.0048
+           ]
+          }
+         ],
+         "at": [
+          0.108,
+          0,
+          0
+         ],
+         "aim": [
+          0,
+          0,
+          1
+         ],
+         "roll_deg": 80,
+         "array": [
+          {
+           "n": 4,
+           "step_deg": 90.0
+          }
+         ],
+         "material": "carbon-composite",
+         "colour": "#2c2e31"
+        }
+       ],
+       "why": "ours: a small craft flown by hand"
+      },
+      "year": 2040,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "strekoza-hull",
+      "name": "Strekoza, its hull and tail",
+      "kind": "habitat",
+      "alone": true,
+      "figures": {
+       "mass_t": {
+        "v": 3.96,
+        "unit": "t",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       },
+       "drag_m2": {
+        "v": 4.0,
+        "unit": "m2",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: how it lies to the wind"
+       },
+       "steady_m_s": {
+        "v": 65.0,
+        "unit": "m s-1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: as fast as it holds steady"
+       },
+       "load_t": {
+        "v": 2.5,
+        "unit": "t",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: what it carries"
+       },
+       "store_j": {
+        "v": 16000000000.0,
+        "unit": "J",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: hydrogen and oxygen through fuel cells, or its own heat source"
+       },
+       "volume_m3": {
+        "v": 30.543961,
+        "unit": "m3",
+        "src": "authored",
+        "mark": "authored",
+        "why": "worked out from its outlines"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         9.4,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "w1",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         4.4,
+         1.45,
+         -0.8
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w2",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         8.0,
+         1.45,
+         -0.8
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w3",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         4.4,
+         -1.45,
+         -0.8
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       },
+       {
+        "id": "w4",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         8.0,
+         -1.45,
+         -0.8
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       },
+       {
+        "id": "rotor-low",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         5.9,
+         0,
+         2.6
+        ],
+        "facing": [
+         0,
+         0,
+         1
+        ]
+       },
+       {
+        "id": "rotor-high",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         5.9,
+         0,
+         3.75
+        ],
+        "facing": [
+         0,
+         0,
+         1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 9.4,
+       "radius_m": 1.8,
+       "span_m": 3.6,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.34043,
+           "corners": [
+            [
+             -0.55556,
+             0.82056
+            ],
+            [
+             -0.55556,
+             0.04056
+            ],
+            [
+             -0.4,
+             -0.11111
+            ],
+            [
+             0.4,
+             -0.11111
+            ],
+            [
+             0.55556,
+             0.04056
+            ],
+            [
+             0.55556,
+             0.82056
+            ],
+            [
+             0.4,
+             0.97222
+            ],
+            [
+             -0.4,
+             0.97222
+            ]
+           ]
+          },
+          {
+           "at": 0.46809,
+           "corners": [
+            [
+             -0.69444,
+             0.86889
+            ],
+            [
+             -0.69444,
+             -0.09111
+            ],
+            [
+             -0.5,
+             -0.27778
+            ],
+            [
+             0.5,
+             -0.27778
+            ],
+            [
+             0.69444,
+             -0.09111
+            ],
+            [
+             0.69444,
+             0.86889
+            ],
+            [
+             0.5,
+             1.05556
+            ],
+            [
+             -0.5,
+             1.05556
+            ]
+           ]
+          },
+          {
+           "at": 0.81915,
+           "corners": [
+            [
+             -0.69444,
+             0.86889
+            ],
+            [
+             -0.69444,
+             -0.09111
+            ],
+            [
+             -0.5,
+             -0.27778
+            ],
+            [
+             0.5,
+             -0.27778
+            ],
+            [
+             0.69444,
+             -0.09111
+            ],
+            [
+             0.69444,
+             0.86889
+            ],
+            [
+             0.5,
+             1.05556
+            ],
+            [
+             -0.5,
+             1.05556
+            ]
+           ]
+          },
+          {
+           "at": 0.92553,
+           "corners": [
+            [
+             -0.61111,
+             0.54067
+            ],
+            [
+             -0.61111,
+             -0.10733
+            ],
+            [
+             -0.44,
+             -0.23333
+            ],
+            [
+             0.44,
+             -0.23333
+            ],
+            [
+             0.61111,
+             -0.10733
+            ],
+            [
+             0.61111,
+             0.54067
+            ],
+            [
+             0.44,
+             0.66667
+            ],
+            [
+             -0.44,
+             0.66667
+            ]
+           ]
+          },
+          {
+           "at": 0.98936,
+           "corners": [
+            [
+             -0.4,
+             0.24333
+            ],
+            [
+             -0.4,
+             -0.07667
+            ],
+            [
+             -0.288,
+             -0.13889
+            ],
+            [
+             0.288,
+             -0.13889
+            ],
+            [
+             0.4,
+             -0.07667
+            ],
+            [
+             0.4,
+             0.24333
+            ],
+            [
+             0.288,
+             0.30556
+            ],
+            [
+             -0.288,
+             0.30556
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 9.4,
+        "radius_m": 1.8
+       },
+       "bodies": [
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 3.2,
+           "r": [
+            1.0,
+            0.975
+           ],
+           "off": [
+            0,
+            0.775
+           ]
+          },
+          {
+           "x": 4.4,
+           "r": [
+            1.25,
+            1.2
+           ],
+           "off": [
+            0,
+            0.7
+           ]
+          },
+          {
+           "x": 7.7,
+           "r": [
+            1.25,
+            1.2
+           ],
+           "off": [
+            0,
+            0.7
+           ]
+          },
+          {
+           "x": 8.7,
+           "r": [
+            1.1,
+            0.8099999999999999
+           ],
+           "off": [
+            0,
+            0.39
+           ]
+          },
+          {
+           "x": 9.3,
+           "r": [
+            0.72,
+            0.4
+           ],
+           "off": [
+            0,
+            0.15000000000000002
+           ]
+          }
+         ],
+         "outline": [
+          [
+           -0.72,
+           1
+          ],
+          [
+           0.72,
+           1
+          ],
+          [
+           1,
+           0.72
+          ],
+          [
+           1,
+           -0.72
+          ],
+          [
+           0.72,
+           -1
+          ],
+          [
+           -0.72,
+           -1
+          ],
+          [
+           -1,
+           -0.72
+          ],
+          [
+           -1,
+           0.72
+          ]
+         ],
+         "material": "paint-tank",
+         "colour": "#66704a"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 4.2,
+           "r": [
+            1.12,
+            0.16
+           ],
+           "off": [
+            0,
+            -0.45999999999999996
+           ]
+          },
+          {
+           "x": 7.9,
+           "r": [
+            1.12,
+            0.16
+           ],
+           "off": [
+            0,
+            -0.45999999999999996
+           ]
+          },
+          {
+           "x": 8.9,
+           "r": [
+            0.8,
+            0.15
+           ],
+           "off": [
+            0,
+            -0.35
+           ]
+          }
+         ],
+         "outline": [
+          [
+           -0.8,
+           1
+          ],
+          [
+           0.8,
+           1
+          ],
+          [
+           1,
+           0.8
+          ],
+          [
+           1,
+           -0.8
+          ],
+          [
+           0.8,
+           -1
+          ],
+          [
+           -0.8,
+           -1
+          ],
+          [
+           -1,
+           -0.8
+          ],
+          [
+           -1,
+           0.8
+          ]
+         ],
+         "material": "paint-tank",
+         "colour": "#7d97a0"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            0.5,
+            0.7,
+            1.35
+           ],
+           [
+            4.2,
+            0.8,
+            1.3
+           ],
+           0.17
+          ]
+         ],
+         "rod_m": 0.17,
+         "mirror": "y",
+         "material": "paint-tank",
+         "colour": "#66704a"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.13999999999999999
+          },
+          {
+           "x": 0.041999999999999996,
+           "r": 0.30000000000000004
+          },
+          {
+           "x": 0.13999999999999999,
+           "r": 0.4
+          },
+          {
+           "x": 2.7600000000000002,
+           "r": 0.4
+          },
+          {
+           "x": 2.8580000000000005,
+           "r": 0.30000000000000004
+          },
+          {
+           "x": 2.9000000000000004,
+           "r": 0.13999999999999999
+          }
+         ],
+         "curved": true,
+         "at": [
+          4.3,
+          0.62,
+          2.15
+         ],
+         "aim": [
+          1,
+          0,
+          0
+         ],
+         "mirror": "y",
+         "material": "paint-tank",
+         "colour": "#66704a"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.3
+          },
+          {
+           "x": 0.12,
+           "r": 0.42
+          },
+          {
+           "x": 0.4,
+           "r": 0.36
+          },
+          {
+           "x": 0.5,
+           "r": 0.1
+          }
+         ],
+         "curved": true,
+         "at": [
+          7.2,
+          0.62,
+          2.15
+         ],
+         "mirror": "y",
+         "material": "steel-bare",
+         "colour": "#80847f"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.26
+          },
+          {
+           "x": 0.5,
+           "r": 0.2
+          }
+         ],
+         "at": [
+          4.5,
+          0.85,
+          2.2
+         ],
+         "aim": [
+          -0.6,
+          0.8,
+          0.0
+         ],
+         "mirror": "y",
+         "ends": [
+          null,
+          "dark-opening"
+         ],
+         "material": "steel-bare",
+         "colour": "#80847f"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 7.75,
+           "r": [
+            1.0,
+            0.5249999999999999
+           ],
+           "off": [
+            0,
+            1.425
+           ]
+          },
+          {
+           "x": 8.74,
+           "r": [
+            0.88,
+            0.385
+           ],
+           "off": [
+            0,
+            0.885
+           ]
+          }
+         ],
+         "outline": [
+          [
+           -1,
+           1
+          ],
+          [
+           1,
+           1
+          ],
+          [
+           1,
+           -1
+          ],
+          [
+           -1,
+           -1
+          ]
+         ],
+         "material": "glass-dark"
+        }
+       ],
+       "why": "ours: a small craft flown by hand"
+      },
+      "year": 1985,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "strekoza-trim",
+      "name": "Strekoza, its glass, legs and fittings",
+      "kind": "truss",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.44,
+        "unit": "t",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         9.4,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 9.4,
+       "radius_m": 1.8,
+       "span_m": 3.6,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.92766,
+           "corners": [
+            [
+             -0.4,
+             0.05556
+            ],
+            [
+             0.4,
+             0.05556
+            ],
+            [
+             0.4,
+             0.4
+            ],
+            [
+             -0.4,
+             0.4
+            ]
+           ]
+          },
+          {
+           "at": 0.99255,
+           "corners": [
+            [
+             -0.27778,
+             0.0
+            ],
+            [
+             0.27778,
+             0.0
+            ],
+            [
+             0.27778,
+             0.21111
+            ],
+            [
+             -0.27778,
+             0.21111
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.03723,
+           "corners": [
+            [
+             -0.88889,
+             0.72222
+            ],
+            [
+             0.88889,
+             0.72222
+            ],
+            [
+             0.88889,
+             0.78889
+            ],
+            [
+             -0.88889,
+             0.78889
+            ]
+           ]
+          },
+          {
+           "at": 0.15957,
+           "corners": [
+            [
+             -0.88889,
+             0.72222
+            ],
+            [
+             0.88889,
+             0.72222
+            ],
+            [
+             0.88889,
+             0.78889
+            ],
+            [
+             -0.88889,
+             0.78889
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 9.4,
+        "radius_m": 1.8
+       },
+       "bodies": [
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 8.72,
+           "r": [
+            0.72,
+            0.31
+           ],
+           "off": [
+            0,
+            0.41
+           ]
+          },
+          {
+           "x": 9.33,
+           "r": [
+            0.5,
+            0.19
+           ],
+           "off": [
+            0,
+            0.19
+           ]
+          }
+         ],
+         "outline": [
+          [
+           -1,
+           1
+          ],
+          [
+           1,
+           1
+          ],
+          [
+           1,
+           -1
+          ],
+          [
+           -1,
+           -1
+          ]
+         ],
+         "material": "glass-dark"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            7.72,
+            0.02,
+            1.82
+           ],
+           [
+            8.8,
+            0.02,
+            1.14
+           ],
+           0.05
+          ],
+          [
+           [
+            8.78,
+            1.0,
+            0.52
+           ],
+           [
+            8.78,
+            0.0,
+            0.62
+           ],
+           0.05
+          ],
+          [
+           [
+            7.9,
+            1.06,
+            0.7
+           ],
+           [
+            8.85,
+            0.95,
+            0.5
+           ],
+           0.04
+          ]
+         ],
+         "rod_m": 0.05,
+         "mirror": "y",
+         "material": "paint-tank",
+         "colour": "#66704a"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.24
+          },
+          {
+           "x": 0.06,
+           "r": 0.22
+          }
+         ],
+         "at": [
+          4.95,
+          1.22,
+          0.85
+         ],
+         "aim": [
+          0,
+          1,
+          0
+         ],
+         "mirror": "y",
+         "array": [
+          {
+           "n": 3,
+           "step": [
+            0.95,
+            0,
+            0
+           ]
+          }
+         ],
+         "material": "glass-dark"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.4
+          },
+          {
+           "x": 0.3,
+           "r": 0.2
+          },
+          {
+           "x": 2.05,
+           "r": 0.13
+          }
+         ],
+         "at": [
+          5.9,
+          0,
+          1.85
+         ],
+         "aim": [
+          0,
+          0,
+          1
+         ],
+         "material": "steel-bare",
+         "colour": "#80847f"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            4.4,
+            0.9,
+            -0.4
+           ],
+           [
+            4.4,
+            1.45,
+            -0.75
+           ],
+           0.07
+          ],
+          [
+           [
+            8.0,
+            0.8,
+            -0.4
+           ],
+           [
+            8.0,
+            1.45,
+            -0.75
+           ],
+           0.07
+          ],
+          [
+           [
+            4.4,
+            1.1,
+            0.4
+           ],
+           [
+            4.4,
+            1.45,
+            -0.6
+           ],
+           0.05
+          ]
+         ],
+         "rod_m": 0.06,
+         "mirror": "y",
+         "material": "steel-bare",
+         "colour": "#80847f"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.35,
+           "r": [
+            1.6,
+            0.05999999999999994
+           ],
+           "off": [
+            0.0,
+            1.3599999999999999
+           ]
+          },
+          {
+           "x": 1.5,
+           "r": [
+            1.6,
+            0.05999999999999994
+           ],
+           "off": [
+            0.0,
+            1.3599999999999999
+           ]
+          }
+         ],
+         "outline": [
+          [
+           -1,
+           1
+          ],
+          [
+           1,
+           1
+          ],
+          [
+           1,
+           -1
+          ],
+          [
+           -1,
+           -1
+          ]
+         ],
+         "material": "paint-tank",
+         "colour": "#66704a"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.0,
+           "r": [
+            0.06,
+            1.0
+           ],
+           "off": [
+            0,
+            1.75
+           ]
+          },
+          {
+           "x": 1.55,
+           "r": [
+            0.07,
+            0.7000000000000001
+           ],
+           "off": [
+            0,
+            1.65
+           ]
+          }
+         ],
+         "outline": [
+          [
+           -1,
+           1
+          ],
+          [
+           1,
+           1
+          ],
+          [
+           1,
+           -1
+          ],
+          [
+           -1,
+           -1
+          ]
+         ],
+         "at": [
+          0,
+          1.6,
+          0
+         ],
+         "mirror": "y",
+         "material": "paint-tank",
+         "colour": "#66704a"
+        }
+       ],
+       "why": "ours: a small craft flown by hand"
+      },
+      "year": 1985,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "strekoza-wheel",
+      "name": "Strekoza, a wheel with its own motor",
+      "kind": "legs",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.05,
+        "unit": "t",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: what it stands on, and its strut"
+       }
+      },
+      "points": [
+       {
+        "id": "hub",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.28,
+       "radius_m": 0.34,
+       "shape_src": "ours",
+       "look": "wheel",
+       "profile": [
+        [
+         0.0,
+         0.7
+        ],
+        [
+         0.03,
+         0.95
+        ],
+        [
+         0.15,
+         1.0
+        ],
+        [
+         0.85,
+         1.0
+        ],
+        [
+         0.97,
+         0.95
+        ],
+        [
+         1.0,
+         0.7
+        ],
+        [
+         1.0,
+         0.0
+        ]
+       ]
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 0.28,
+        "radius_m": 0.34
+       },
+       "bodies": [
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.272
+          },
+          {
+           "x": 0.05600000000000001,
+           "r": 0.34
+          },
+          {
+           "x": 0.22400000000000003,
+           "r": 0.34
+          },
+          {
+           "x": 0.28,
+           "r": 0.272
+          }
+         ],
+         "curved": true,
+         "material": "paint-smooth",
+         "colour": "#25272a"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": -0.028000000000000004,
+           "r": 0.15300000000000002
+          },
+          {
+           "x": 0.28840000000000005,
+           "r": 0.15300000000000002
+          }
+         ],
+         "material": "paint-aluminium",
+         "colour": "#c9cbc8"
+        }
+       ],
+       "why": "ours: a small craft flown by hand"
+      },
+      "year": 1985,
+      "year_src": "ours: when such a thing might first be built",
+      "motion": {
+       "kind": "hinge",
+       "axis": [
+        0,
+        0,
+        1
+       ],
+       "at": [
+        0.28,
+        0,
+        0
+       ],
+       "poses": {
+        "down": 0,
+        "stowed": -180
+       }
+      }
+     },
+     {
+      "id": "strekoza-rotor-low",
+      "name": "Strekoza, its lower rotor",
+      "kind": "truss",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.36,
+        "unit": "t",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: about what blades of that size weigh"
+       },
+       "blade_m2": {
+        "v": 10.05,
+        "unit": "m2",
+        "src": "authored",
+        "mark": "authored",
+        "why": "worked out: blades times their length and width"
+       },
+       "disc_m2": {
+        "v": 141.026,
+        "unit": "m2",
+        "src": "authored",
+        "mark": "authored",
+        "why": "worked out: the circle they sweep"
+       },
+       "tip_m_s": {
+        "v": 210.0,
+        "unit": "m s-1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: as real blades of that size turn"
+       },
+       "sweep_share": {
+        "v": 0.3333333333333333,
+        "unit": "1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "worked out: a turning blade is slow at its root, so a third of the lift of one all as fast as its tip"
+       },
+       "lift_coef": {
+        "v": 0.85,
+        "unit": "1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: the most a blade like it is worked at"
+       },
+       "fly_w": {
+        "v": 1600000.0,
+        "unit": "W",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: what its motors give its blades"
+       },
+       "merit": {
+        "v": 0.72,
+        "unit": "1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: how near a perfect rotor real ones come"
+       },
+       "turns_hz": {
+        "v": 2.6,
+        "unit": "Hz",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: as fast as reads well on a screen; its true speed would seem to stand still"
+       }
+      },
+      "points": [
+       {
+        "id": "hub",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 0.42,
+       "radius_m": 6.7,
+       "span_m": 13.4,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.3,
+           "corners": [
+            [
+             -1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             0.04
+            ],
+            [
+             -1.0,
+             0.04
+            ]
+           ]
+          },
+          {
+           "at": 0.7,
+           "corners": [
+            [
+             -1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             0.04
+            ],
+            [
+             -1.0,
+             0.04
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.3,
+           "corners": [
+            [
+             -0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             1.0
+            ],
+            [
+             -0.04,
+             1.0
+            ]
+           ]
+          },
+          {
+           "at": 0.7,
+           "corners": [
+            [
+             -0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             1.0
+            ],
+            [
+             -0.04,
+             1.0
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 0.42,
+        "radius_m": 6.7
+       },
+       "bodies": [
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.126
+          },
+          {
+           "x": 0.189,
+           "r": 0.147,
+           "hard": true
+          },
+          {
+           "x": 0.1932,
+           "r": 0.252,
+           "hard": true
+          },
+          {
+           "x": 0.336,
+           "r": 0.252
+          },
+          {
+           "x": 0.42,
+           "r": 0.084
+          }
+         ],
+         "material": "truss-metal",
+         "colour": "#a9abad"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            0.252,
+            0,
+            0
+           ],
+           [
+            0.252,
+            0,
+            0.536
+           ],
+           0.03
+          ]
+         ],
+         "rod_m": 0.03,
+         "array": [
+          {
+           "n": 3,
+           "step_deg": 120.0
+          }
+         ],
+         "material": "truss-metal",
+         "colour": "#a9abad"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.43550000000000005,
+           "r": [
+            0.25,
+            0.0225
+           ]
+          },
+          {
+           "x": 6.03,
+           "r": [
+            0.215,
+            0.015
+           ]
+          }
+         ],
+         "at": [
+          0.252,
+          0,
+          0
+         ],
+         "aim": [
+          0,
+          0,
+          1
+         ],
+         "roll_deg": 80,
+         "array": [
+          {
+           "n": 3,
+           "step_deg": 120.0
+          }
+         ],
+         "material": "carbon-composite",
+         "colour": "#2c2e31"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 6.0200000000000005,
+           "r": [
+            0.25,
+            0.0225
+           ]
+          },
+          {
+           "x": 6.7,
+           "r": [
+            0.215,
+            0.015
+           ]
+          }
+         ],
+         "at": [
+          0.252,
+          0,
+          0
+         ],
+         "aim": [
+          0,
+          0,
+          1
+         ],
+         "roll_deg": 80,
+         "array": [
+          {
+           "n": 3,
+           "step_deg": 120.0
+          }
+         ],
+         "material": "paint-smooth",
+         "colour": "#d8b04a"
+        }
+       ],
+       "why": "ours: a small craft flown by hand"
+      },
+      "year": 1985,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "strekoza-rotor-high",
+      "name": "Strekoza, its upper rotor",
+      "kind": "truss",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.36,
+        "unit": "t",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: about what blades of that size weigh"
+       },
+       "blade_m2": {
+        "v": 10.05,
+        "unit": "m2",
+        "src": "authored",
+        "mark": "authored",
+        "why": "worked out: blades times their length and width"
+       },
+       "disc_m2": {
+        "v": 0.0,
+        "unit": "m2",
+        "src": "authored",
+        "mark": "authored",
+        "why": "it beats the same air as the one below"
+       },
+       "tip_m_s": {
+        "v": 210.0,
+        "unit": "m s-1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: as real blades of that size turn"
+       },
+       "sweep_share": {
+        "v": 0.3333333333333333,
+        "unit": "1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "worked out: a turning blade is slow at its root, so a third of the lift of one all as fast as its tip"
+       },
+       "lift_coef": {
+        "v": 0.85,
+        "unit": "1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: the most a blade like it is worked at"
+       },
+       "fly_w": {
+        "v": 1600000.0,
+        "unit": "W",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: what its motors give its blades"
+       },
+       "merit": {
+        "v": 0.72,
+        "unit": "1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: how near a perfect rotor real ones come"
+       },
+       "turns_hz": {
+        "v": -2.6,
+        "unit": "Hz",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: as fast as reads well on a screen; its true speed would seem to stand still"
+       }
+      },
+      "points": [
+       {
+        "id": "hub",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 0.42,
+       "radius_m": 6.7,
+       "span_m": 13.4,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.3,
+           "corners": [
+            [
+             -1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             0.04
+            ],
+            [
+             -1.0,
+             0.04
+            ]
+           ]
+          },
+          {
+           "at": 0.7,
+           "corners": [
+            [
+             -1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             0.04
+            ],
+            [
+             -1.0,
+             0.04
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.3,
+           "corners": [
+            [
+             -0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             1.0
+            ],
+            [
+             -0.04,
+             1.0
+            ]
+           ]
+          },
+          {
+           "at": 0.7,
+           "corners": [
+            [
+             -0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             1.0
+            ],
+            [
+             -0.04,
+             1.0
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 0.42,
+        "radius_m": 6.7
+       },
+       "bodies": [
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.126
+          },
+          {
+           "x": 0.189,
+           "r": 0.147,
+           "hard": true
+          },
+          {
+           "x": 0.1932,
+           "r": 0.252,
+           "hard": true
+          },
+          {
+           "x": 0.336,
+           "r": 0.252
+          },
+          {
+           "x": 0.42,
+           "r": 0.084
+          }
+         ],
+         "material": "truss-metal",
+         "colour": "#a9abad"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            0.252,
+            0,
+            0
+           ],
+           [
+            0.252,
+            0,
+            0.536
+           ],
+           0.03
+          ]
+         ],
+         "rod_m": 0.03,
+         "array": [
+          {
+           "n": 3,
+           "step_deg": 120.0
+          }
+         ],
+         "material": "truss-metal",
+         "colour": "#a9abad"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.43550000000000005,
+           "r": [
+            0.25,
+            0.0225
+           ]
+          },
+          {
+           "x": 6.03,
+           "r": [
+            0.215,
+            0.015
+           ]
+          }
+         ],
+         "at": [
+          0.252,
+          0,
+          0
+         ],
+         "aim": [
+          0,
+          0,
+          1
+         ],
+         "roll_deg": 80,
+         "array": [
+          {
+           "n": 3,
+           "step_deg": 120.0
+          }
+         ],
+         "material": "carbon-composite",
+         "colour": "#2c2e31"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 6.0200000000000005,
+           "r": [
+            0.25,
+            0.0225
+           ]
+          },
+          {
+           "x": 6.7,
+           "r": [
+            0.215,
+            0.015
+           ]
+          }
+         ],
+         "at": [
+          0.252,
+          0,
+          0
+         ],
+         "aim": [
+          0,
+          0,
+          1
+         ],
+         "roll_deg": 80,
+         "array": [
+          {
+           "n": 3,
+           "step_deg": 120.0
+          }
+         ],
+         "material": "paint-smooth",
+         "colour": "#d8b04a"
+        }
+       ],
+       "why": "ours: a small craft flown by hand"
+      },
+      "year": 1985,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "bat-body",
+      "name": "Fruit, its body and tail",
+      "kind": "truss",
+      "alone": true,
+      "figures": {
+       "mass_t": {
+        "v": 0.12,
+        "unit": "t",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       },
+       "drag_m2": {
+        "v": 0.9,
+        "unit": "m2",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: how it lies to the wind"
+       },
+       "steady_m_s": {
+        "v": 32.0,
+        "unit": "m s-1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: as fast as it holds steady"
+       },
+       "load_t": {
+        "v": 0.2,
+        "unit": "t",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: what it carries"
+       },
+       "store_j": {
+        "v": 200000000.0,
+        "unit": "J",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: hydrogen and oxygen through fuel cells, or its own heat source"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         6.4,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "w1",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         2.2,
+         0.85,
+         -0.62
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w2",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         4.8,
+         0.85,
+         -0.62
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w3",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         2.2,
+         -0.85,
+         -0.62
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       },
+       {
+        "id": "w4",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         4.8,
+         -0.85,
+         -0.62
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 6.4,
+       "radius_m": 1.0,
+       "span_m": 2.0,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.35937,
+           "corners": [
+            [
+             -0.5,
+             0.66
+            ],
+            [
+             0.5,
+             0.66
+            ],
+            [
+             0.5,
+             0.98
+            ],
+            [
+             -0.5,
+             0.98
+            ]
+           ]
+          },
+          {
+           "at": 0.57812,
+           "corners": [
+            [
+             -0.5,
+             0.66
+            ],
+            [
+             0.5,
+             0.66
+            ],
+            [
+             0.5,
+             0.98
+            ],
+            [
+             -0.5,
+             0.98
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 6.4,
+        "radius_m": 1.0
+       },
+       "bodies": [
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.9,
+           "r": [
+            0.12,
+            0.14
+           ],
+           "off": [
+            0,
+            0.42
+           ]
+          },
+          {
+           "x": 2.2,
+           "r": [
+            0.42,
+            0.46
+           ],
+           "off": [
+            0,
+            0.36
+           ]
+          },
+          {
+           "x": 3.8,
+           "r": [
+            0.62,
+            0.62
+           ],
+           "off": [
+            0,
+            0.32
+           ]
+          },
+          {
+           "x": 5.2,
+           "r": [
+            0.52,
+            0.5
+           ],
+           "off": [
+            0,
+            0.26
+           ]
+          },
+          {
+           "x": 6.1,
+           "r": [
+            0.26,
+            0.24
+           ],
+           "off": [
+            0,
+            0.12
+           ]
+          },
+          {
+           "x": 6.4,
+           "r": [
+            0.05,
+            0.05
+           ],
+           "off": [
+            0,
+            0.06
+           ]
+          }
+         ],
+         "curved": true,
+         "material": "paint-smooth",
+         "colour": "#4a4038"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 3.9,
+           "r": [
+            0.46,
+            0.34
+           ],
+           "off": [
+            0,
+            0.66
+           ]
+          },
+          {
+           "x": 4.7,
+           "r": [
+            0.48,
+            0.42
+           ],
+           "off": [
+            0,
+            0.56
+           ]
+          },
+          {
+           "x": 5.5,
+           "r": [
+            0.34,
+            0.28
+           ],
+           "off": [
+            0,
+            0.38
+           ]
+          },
+          {
+           "x": 5.9,
+           "r": [
+            0.16,
+            0.12
+           ],
+           "off": [
+            0,
+            0.24
+           ]
+          }
+         ],
+         "curved": true,
+         "material": "glass-dark"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 2.3,
+           "r": [
+            0.5,
+            0.15999999999999998
+           ],
+           "off": [
+            0.0,
+            0.8200000000000001
+           ]
+          },
+          {
+           "x": 3.7,
+           "r": [
+            0.5,
+            0.15999999999999998
+           ],
+           "off": [
+            0.0,
+            0.8200000000000001
+           ]
+          }
+         ],
+         "outline": [
+          [
+           -1,
+           1
+          ],
+          [
+           1,
+           1
+          ],
+          [
+           1,
+           -1
+          ],
+          [
+           -1,
+           -1
+          ]
+         ],
+         "material": "truss-metal",
+         "colour": "#a9abad"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            1.5,
+            0.52,
+            0.86
+           ],
+           [
+            4.7,
+            0.52,
+            0.86
+           ],
+           0.05
+          ],
+          [
+           [
+            2.4,
+            0.1,
+            0.8
+           ],
+           [
+            2.4,
+            0.52,
+            0.86
+           ],
+           0.05
+          ],
+          [
+           [
+            3.6,
+            0.1,
+            0.8
+           ],
+           [
+            3.6,
+            0.52,
+            0.86
+           ],
+           0.05
+          ],
+          [
+           [
+            4.6,
+            0.3,
+            0.5
+           ],
+           [
+            4.6,
+            0.52,
+            0.86
+           ],
+           0.04
+          ],
+          [
+           [
+            1.6,
+            0.2,
+            0.5
+           ],
+           [
+            1.6,
+            0.52,
+            0.86
+           ],
+           0.04
+          ]
+         ],
+         "rod_m": 0.05,
+         "mirror": "y",
+         "material": "paint-aluminium",
+         "colour": "#c9cbc8"
+        },
+        {
+         "family": "panel",
+         "outline": [
+          [
+           1.5,
+           0.1
+          ],
+          [
+           0.0,
+           1.05
+          ],
+          [
+           0.35,
+           0.0
+          ],
+          [
+           0.0,
+           -1.05
+          ],
+          [
+           1.5,
+           -0.1
+          ]
+         ],
+         "thick_m": 0.03,
+         "at": [
+          0,
+          0,
+          0.44
+         ],
+         "material": "paint-smooth",
+         "colour": "#c7a878"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            1.5,
+            0.05,
+            0.44
+           ],
+           [
+            0.0,
+            1.05,
+            0.45
+           ],
+           0.025
+          ],
+          [
+           [
+            1.5,
+            0,
+            0.44
+           ],
+           [
+            0.3,
+            0,
+            0.45
+           ],
+           0.025
+          ]
+         ],
+         "rod_m": 0.025,
+         "mirror": "y",
+         "material": "paint-smooth",
+         "colour": "#4a4038"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            2.4,
+            0.3,
+            0.1
+           ],
+           [
+            2.2,
+            0.85,
+            -0.62
+           ],
+           0.035
+          ],
+          [
+           [
+            4.6,
+            0.3,
+            0.0
+           ],
+           [
+            4.8,
+            0.85,
+            -0.62
+           ],
+           0.035
+          ],
+          [
+           [
+            2.2,
+            0.85,
+            -0.62
+           ],
+           [
+            4.8,
+            0.85,
+            -0.62
+           ],
+           0.025
+          ]
+         ],
+         "rod_m": 0.035,
+         "mirror": "y",
+         "material": "paint-aluminium",
+         "colour": "#c9cbc8"
+        }
+       ],
+       "why": "ours: a small craft flown by hand"
+      },
+      "year": 2090,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "bat-wing-left",
+      "name": "Fruit, its left wing",
+      "kind": "truss",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.035,
+        "unit": "t",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       },
+       "blade_m2": {
+        "v": 13.5,
+        "unit": "m2",
+        "src": "authored",
+        "mark": "authored",
+        "why": "worked out from its outline"
+       },
+       "disc_m2": {
+        "v": 63.34,
+        "unit": "m2",
+        "src": "authored",
+        "mark": "authored",
+        "why": "worked out: half the circle its two wings reach"
+       },
+       "tip_m_s": {
+        "v": 31.0,
+        "unit": "m s-1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "worked out from its beat and its reach"
+       },
+       "sweep_share": {
+        "v": 0.4,
+        "unit": "1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: a wing is still at each end of its beat and slow at its root, but broad"
+       },
+       "lift_coef": {
+        "v": 1.7,
+        "unit": "1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: a beating wing sheds a whirl that holds it up better than a still one"
+       },
+       "fly_w": {
+        "v": 55000.0,
+        "unit": "W",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: what its motor gives this wing"
+       },
+       "merit": {
+        "v": 0.6,
+        "unit": "1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: beating wastes more than turning"
+       },
+       "beats_hz": {
+        "v": 1.3,
+        "unit": "Hz",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: its true beat; the right wing's is written backwards"
+       },
+       "swing": {
+        "v": 0.6,
+        "unit": "1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: how far it swings either way, radians"
+       },
+       "hinge_y_m": {
+        "v": 0.52,
+        "unit": "m",
+        "src": "authored",
+        "mark": "authored",
+        "why": "from its drawing"
+       },
+       "hinge_z_m": {
+        "v": 0.86,
+        "unit": "m",
+        "src": "authored",
+        "mark": "authored",
+        "why": "from its drawing"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         6.4,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 5.3,
+       "radius_m": 6.35,
+       "span_m": 12.7,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.1,
+           "corners": [
+            [
+             -0.2,
+             0.0
+            ],
+            [
+             0.2,
+             0.0
+            ],
+            [
+             0.2,
+             0.05
+            ],
+            [
+             -0.2,
+             0.05
+            ]
+           ]
+          },
+          {
+           "at": 0.9,
+           "corners": [
+            [
+             -0.2,
+             0.0
+            ],
+            [
+             0.2,
+             0.0
+            ],
+            [
+             0.2,
+             0.05
+            ],
+            [
+             -0.2,
+             0.05
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 5.3,
+        "radius_m": 6.35
+       },
+       "bodies": [
+        {
+         "family": "panel",
+         "outline": [
+          [
+           5.2,
+           2.6
+          ],
+          [
+           4.9,
+           5.9
+          ],
+          [
+           4.15,
+           5.54
+          ],
+          [
+           3.0,
+           6.3
+          ]
+         ],
+         "thick_m": 0.025,
+         "at": [
+          0,
+          0,
+          0.86
+         ],
+         "material": "paint-smooth",
+         "colour": "#b98f5e"
+        },
+        {
+         "family": "panel",
+         "outline": [
+          [
+           5.2,
+           2.6
+          ],
+          [
+           3.0,
+           6.3
+          ],
+          [
+           2.596,
+           4.994
+          ],
+          [
+           1.2,
+           4.6
+          ]
+         ],
+         "thick_m": 0.025,
+         "at": [
+          0,
+          0,
+          0.86
+         ],
+         "material": "paint-smooth",
+         "colour": "#b98f5e"
+        },
+        {
+         "family": "panel",
+         "outline": [
+          [
+           5.2,
+           2.6
+          ],
+          [
+           1.2,
+           4.6
+          ],
+          [
+           1.63,
+           3.356
+          ],
+          [
+           0.7,
+           2.4
+          ]
+         ],
+         "thick_m": 0.025,
+         "at": [
+          0,
+          0,
+          0.86
+         ],
+         "material": "paint-smooth",
+         "colour": "#b98f5e"
+        },
+        {
+         "family": "panel",
+         "outline": [
+          [
+           4.6,
+           0.52
+          ],
+          [
+           5.2,
+           2.6
+          ],
+          [
+           0.7,
+           2.4
+          ],
+          [
+           1.6,
+           0.52
+          ]
+         ],
+         "thick_m": 0.025,
+         "at": [
+          0,
+          0,
+          0.86
+         ],
+         "material": "paint-smooth",
+         "colour": "#b98f5e"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            4.4,
+            0.52,
+            0.86
+           ],
+           [
+            4.9,
+            1.5,
+            0.88
+           ],
+           0.07
+          ],
+          [
+           [
+            4.9,
+            1.5,
+            0.88
+           ],
+           [
+            5.2,
+            2.6,
+            0.86
+           ],
+           0.06
+          ],
+          [
+           [
+            1.5,
+            0.52,
+            0.86
+           ],
+           [
+            4.7,
+            0.52,
+            0.86
+           ],
+           0.07
+          ],
+          [
+           [
+            1.6,
+            0.52,
+            0.86
+           ],
+           [
+            5.2,
+            2.6,
+            0.86
+           ],
+           0.035
+          ],
+          [
+           [
+            5.2,
+            2.6,
+            0.86
+           ],
+           [
+            4.9,
+            5.9,
+            0.86
+           ],
+           0.03
+          ],
+          [
+           [
+            5.2,
+            2.6,
+            0.86
+           ],
+           [
+            3.0,
+            6.3,
+            0.86
+           ],
+           0.03
+          ],
+          [
+           [
+            5.2,
+            2.6,
+            0.86
+           ],
+           [
+            1.2,
+            4.6,
+            0.86
+           ],
+           0.03
+          ],
+          [
+           [
+            5.2,
+            2.6,
+            0.86
+           ],
+           [
+            0.7,
+            2.4,
+            0.86
+           ],
+           0.03
+          ]
+         ],
+         "rod_m": 0.04,
+         "material": "paint-smooth",
+         "colour": "#3a322c"
+        }
+       ],
+       "why": "ours: a small craft flown by hand"
+      },
+      "year": 2090,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "bat-wing-right",
+      "name": "Fruit, its right wing",
+      "kind": "truss",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.035,
+        "unit": "t",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       },
+       "blade_m2": {
+        "v": 13.5,
+        "unit": "m2",
+        "src": "authored",
+        "mark": "authored",
+        "why": "worked out from its outline"
+       },
+       "disc_m2": {
+        "v": 63.34,
+        "unit": "m2",
+        "src": "authored",
+        "mark": "authored",
+        "why": "worked out: half the circle its two wings reach"
+       },
+       "tip_m_s": {
+        "v": 31.0,
+        "unit": "m s-1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "worked out from its beat and its reach"
+       },
+       "sweep_share": {
+        "v": 0.4,
+        "unit": "1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: a wing is still at each end of its beat and slow at its root, but broad"
+       },
+       "lift_coef": {
+        "v": 1.7,
+        "unit": "1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: a beating wing sheds a whirl that holds it up better than a still one"
+       },
+       "fly_w": {
+        "v": 55000.0,
+        "unit": "W",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: what its motor gives this wing"
+       },
+       "merit": {
+        "v": 0.6,
+        "unit": "1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: beating wastes more than turning"
+       },
+       "beats_hz": {
+        "v": -1.3,
+        "unit": "Hz",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: its true beat; the right wing's is written backwards"
+       },
+       "swing": {
+        "v": 0.6,
+        "unit": "1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: how far it swings either way, radians"
+       },
+       "hinge_y_m": {
+        "v": -0.52,
+        "unit": "m",
+        "src": "authored",
+        "mark": "authored",
+        "why": "from its drawing"
+       },
+       "hinge_z_m": {
+        "v": 0.86,
+        "unit": "m",
+        "src": "authored",
+        "mark": "authored",
+        "why": "from its drawing"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         6.4,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 5.3,
+       "radius_m": 6.35,
+       "span_m": 12.7,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.1,
+           "corners": [
+            [
+             -0.2,
+             0.0
+            ],
+            [
+             0.2,
+             0.0
+            ],
+            [
+             0.2,
+             0.05
+            ],
+            [
+             -0.2,
+             0.05
+            ]
+           ]
+          },
+          {
+           "at": 0.9,
+           "corners": [
+            [
+             -0.2,
+             0.0
+            ],
+            [
+             0.2,
+             0.0
+            ],
+            [
+             0.2,
+             0.05
+            ],
+            [
+             -0.2,
+             0.05
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 5.3,
+        "radius_m": 6.35
+       },
+       "bodies": [
+        {
+         "family": "panel",
+         "outline": [
+          [
+           3.0,
+           -6.3
+          ],
+          [
+           4.15,
+           -5.54
+          ],
+          [
+           4.9,
+           -5.9
+          ],
+          [
+           5.2,
+           -2.6
+          ]
+         ],
+         "thick_m": 0.025,
+         "at": [
+          0,
+          0,
+          0.86
+         ],
+         "material": "paint-smooth",
+         "colour": "#b98f5e"
+        },
+        {
+         "family": "panel",
+         "outline": [
+          [
+           1.2,
+           -4.6
+          ],
+          [
+           2.596,
+           -4.994
+          ],
+          [
+           3.0,
+           -6.3
+          ],
+          [
+           5.2,
+           -2.6
+          ]
+         ],
+         "thick_m": 0.025,
+         "at": [
+          0,
+          0,
+          0.86
+         ],
+         "material": "paint-smooth",
+         "colour": "#b98f5e"
+        },
+        {
+         "family": "panel",
+         "outline": [
+          [
+           0.7,
+           -2.4
+          ],
+          [
+           1.63,
+           -3.356
+          ],
+          [
+           1.2,
+           -4.6
+          ],
+          [
+           5.2,
+           -2.6
+          ]
+         ],
+         "thick_m": 0.025,
+         "at": [
+          0,
+          0,
+          0.86
+         ],
+         "material": "paint-smooth",
+         "colour": "#b98f5e"
+        },
+        {
+         "family": "panel",
+         "outline": [
+          [
+           1.6,
+           -0.52
+          ],
+          [
+           0.7,
+           -2.4
+          ],
+          [
+           5.2,
+           -2.6
+          ],
+          [
+           4.6,
+           -0.52
+          ]
+         ],
+         "thick_m": 0.025,
+         "at": [
+          0,
+          0,
+          0.86
+         ],
+         "material": "paint-smooth",
+         "colour": "#b98f5e"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            4.4,
+            -0.52,
+            0.86
+           ],
+           [
+            4.9,
+            -1.5,
+            0.88
+           ],
+           0.07
+          ],
+          [
+           [
+            4.9,
+            -1.5,
+            0.88
+           ],
+           [
+            5.2,
+            -2.6,
+            0.86
+           ],
+           0.06
+          ],
+          [
+           [
+            1.5,
+            -0.52,
+            0.86
+           ],
+           [
+            4.7,
+            -0.52,
+            0.86
+           ],
+           0.07
+          ],
+          [
+           [
+            1.6,
+            -0.52,
+            0.86
+           ],
+           [
+            5.2,
+            -2.6,
+            0.86
+           ],
+           0.035
+          ],
+          [
+           [
+            5.2,
+            -2.6,
+            0.86
+           ],
+           [
+            4.9,
+            -5.9,
+            0.86
+           ],
+           0.03
+          ],
+          [
+           [
+            5.2,
+            -2.6,
+            0.86
+           ],
+           [
+            3.0,
+            -6.3,
+            0.86
+           ],
+           0.03
+          ],
+          [
+           [
+            5.2,
+            -2.6,
+            0.86
+           ],
+           [
+            1.2,
+            -4.6,
+            0.86
+           ],
+           0.03
+          ],
+          [
+           [
+            5.2,
+            -2.6,
+            0.86
+           ],
+           [
+            0.7,
+            -2.4,
+            0.86
+           ],
+           0.03
+          ]
+         ],
+         "rod_m": 0.04,
+         "material": "paint-smooth",
+         "colour": "#3a322c"
+        }
+       ],
+       "why": "ours: a small craft flown by hand"
+      },
+      "year": 2090,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "bat-wheel",
+      "name": "Fruit, a wheel with its own motor",
+      "kind": "legs",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.004,
+        "unit": "t",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: what it stands on, and its strut"
+       }
+      },
+      "points": [
+       {
+        "id": "hub",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.1,
+       "radius_m": 0.09,
+       "shape_src": "ours",
+       "look": "wheel",
+       "profile": [
+        [
+         0.0,
+         0.7
+        ],
+        [
+         0.03,
+         0.95
+        ],
+        [
+         0.15,
+         1.0
+        ],
+        [
+         0.85,
+         1.0
+        ],
+        [
+         0.97,
+         0.95
+        ],
+        [
+         1.0,
+         0.7
+        ],
+        [
+         1.0,
+         0.0
+        ]
+       ]
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 0.1,
+        "radius_m": 0.09
+       },
+       "bodies": [
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.072
+          },
+          {
+           "x": 0.010000000000000002,
+           "r": 0.09
+          },
+          {
+           "x": 0.09000000000000001,
+           "r": 0.09
+          },
+          {
+           "x": 0.1,
+           "r": 0.072
+          }
+         ],
+         "material": "paint-smooth",
+         "colour": "#25272a"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": -0.010000000000000002,
+           "r": 0.036
+          },
+          {
+           "x": 0.10500000000000001,
+           "r": 0.036
+          }
+         ],
+         "material": "truss-metal",
+         "colour": "#a9abad"
+        }
+       ],
+       "why": "ours: a small craft flown by hand"
+      },
+      "year": 2090,
+      "year_src": "ours: when such a thing might first be built",
+      "motion": {
+       "kind": "hinge",
+       "axis": [
+        0,
+        0,
+        1
+       ],
+       "at": [
+        0.1,
+        0,
+        0
+       ],
+       "poses": {
+        "down": 0,
+        "stowed": -180
+       }
+      }
+     },
+     {
+      "id": "flea-pack",
+      "name": "Flea, its frame and tanks",
+      "kind": "truss",
+      "alone": true,
+      "figures": {
+       "mass_t": {
+        "v": 0.036,
+        "unit": "t",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       },
+       "jet_n": {
+        "v": 1300.0,
+        "unit": "N",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: what its rockets push with together"
+       },
+       "exhaust_m_s": {
+        "v": 2300.0,
+        "unit": "m s-1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: its fuel and oxidiser burnt in a small motor"
+       },
+       "burn_t": {
+        "v": 0.045,
+        "unit": "t",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: what its tanks hold"
+       },
+       "drag_m2": {
+        "v": 0.6,
+        "unit": "m2",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: a person standing in the wind"
+       },
+       "steady_m_s": {
+        "v": 20.0,
+        "unit": "m s-1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: as fast as one would hold it steady by hand"
+       },
+       "load_t": {
+        "v": 0.16,
+        "unit": "t",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: what it carries"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         1.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "w1",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.03,
+         0.42,
+         -0.74
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w2",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.9,
+         0.42,
+         -0.74
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w3",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.03,
+         -0.42,
+         -0.74
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       },
+       {
+        "id": "w4",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.9,
+         -0.42,
+         -0.74
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 1.0,
+       "radius_m": 0.75,
+       "span_m": 1.5,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.14,
+           "corners": [
+            [
+             -0.34667,
+             -0.69333
+            ],
+            [
+             0.34667,
+             -0.69333
+            ],
+            [
+             0.34667,
+             -0.65333
+            ],
+            [
+             -0.34667,
+             -0.65333
+            ]
+           ]
+          },
+          {
+           "at": 0.66,
+           "corners": [
+            [
+             -0.34667,
+             -0.69333
+            ],
+            [
+             0.34667,
+             -0.69333
+            ],
+            [
+             0.34667,
+             -0.65333
+            ],
+            [
+             -0.34667,
+             -0.65333
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.12,
+           "corners": [
+            [
+             -0.26667,
+             0.0
+            ],
+            [
+             0.26667,
+             0.0
+            ],
+            [
+             0.26667,
+             1.06667
+            ],
+            [
+             -0.26667,
+             1.06667
+            ]
+           ]
+          },
+          {
+           "at": 0.2,
+           "corners": [
+            [
+             -0.26667,
+             0.0
+            ],
+            [
+             0.26667,
+             0.0
+            ],
+            [
+             0.26667,
+             1.06667
+            ],
+            [
+             -0.26667,
+             1.06667
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.0,
+           "corners": [
+            [
+             -0.21333,
+             1.02
+            ],
+            [
+             0.21333,
+             1.02
+            ],
+            [
+             0.21333,
+             1.30667
+            ],
+            [
+             -0.21333,
+             1.30667
+            ]
+           ]
+          },
+          {
+           "at": 0.13,
+           "corners": [
+            [
+             -0.21333,
+             1.02
+            ],
+            [
+             0.21333,
+             1.02
+            ],
+            [
+             0.21333,
+             1.30667
+            ],
+            [
+             -0.21333,
+             1.30667
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 1.0,
+        "radius_m": 0.75
+       },
+       "bodies": [
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            0.12,
+            0.3,
+            -0.5
+           ],
+           [
+            0.12,
+            0.26,
+            0.9
+           ],
+           0.025
+          ],
+          [
+           [
+            0.12,
+            0.3,
+            -0.5
+           ],
+           [
+            0.03,
+            0.42,
+            -0.72
+           ],
+           0.022
+          ],
+          [
+           [
+            0.6,
+            0.28,
+            -0.5
+           ],
+           [
+            0.9,
+            0.42,
+            -0.72
+           ],
+           0.022
+          ],
+          [
+           [
+            0.12,
+            0.3,
+            -0.5
+           ],
+           [
+            0.62,
+            0.28,
+            -0.5
+           ],
+           0.025
+          ],
+          [
+           [
+            0.12,
+            0.27,
+            0.42
+           ],
+           [
+            0.62,
+            0.36,
+            0.38
+           ],
+           0.022
+          ],
+          [
+           [
+            0.62,
+            0.36,
+            0.38
+           ],
+           [
+            0.64,
+            0.36,
+            0.5
+           ],
+           0.02
+          ],
+          [
+           [
+            0.62,
+            -0.28,
+            -0.5
+           ],
+           [
+            0.62,
+            0.28,
+            -0.5
+           ],
+           0.022
+          ],
+          [
+           [
+            0.12,
+            -0.26,
+            0.9
+           ],
+           [
+            0.12,
+            0.26,
+            0.9
+           ],
+           0.022
+          ]
+         ],
+         "rod_m": 0.022,
+         "mirror": "y",
+         "material": "paint-aluminium",
+         "colour": "#c9cbc8"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.14,
+           "r": [
+            0.26,
+            0.015000000000000013
+           ],
+           "off": [
+            0.0,
+            -0.505
+           ]
+          },
+          {
+           "x": 0.66,
+           "r": [
+            0.26,
+            0.015000000000000013
+           ],
+           "off": [
+            0.0,
+            -0.505
+           ]
+          }
+         ],
+         "outline": [
+          [
+           -1,
+           1
+          ],
+          [
+           1,
+           1
+          ],
+          [
+           1,
+           -1
+          ],
+          [
+           -1,
+           -1
+          ]
+         ],
+         "material": "paint-smooth",
+         "colour": "#25272a"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.12,
+           "r": [
+            0.2,
+            0.4
+           ],
+           "off": [
+            0.0,
+            0.4
+           ]
+          },
+          {
+           "x": 0.2,
+           "r": [
+            0.2,
+            0.4
+           ],
+           "off": [
+            0.0,
+            0.4
+           ]
+          }
+         ],
+         "outline": [
+          [
+           -1,
+           1
+          ],
+          [
+           1,
+           1
+          ],
+          [
+           1,
+           -1
+          ],
+          [
+           -1,
+           -1
+          ]
+         ],
+         "material": "paint-smooth",
+         "colour": "#25272a"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.04
+          },
+          {
+           "x": 0.05,
+           "r": 0.13
+          },
+          {
+           "x": 0.16,
+           "r": 0.17
+          },
+          {
+           "x": 0.74,
+           "r": 0.17
+          },
+          {
+           "x": 0.85,
+           "r": 0.13
+          },
+          {
+           "x": 0.9,
+           "r": 0.04
+          }
+         ],
+         "curved": true,
+         "at": [
+          0.0,
+          0.19,
+          -0.1
+         ],
+         "aim": [
+          0,
+          0,
+          1
+         ],
+         "mirror": "y",
+         "material": "paint-smooth",
+         "colour": "#e4e2da"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.0,
+           "r": [
+            0.16,
+            0.10749999999999998
+           ],
+           "off": [
+            0.0,
+            0.8725
+           ]
+          },
+          {
+           "x": 0.13,
+           "r": [
+            0.16,
+            0.10749999999999998
+           ],
+           "off": [
+            0.0,
+            0.8725
+           ]
+          }
+         ],
+         "outline": [
+          [
+           -1,
+           1
+          ],
+          [
+           1,
+           1
+          ],
+          [
+           1,
+           -1
+          ],
+          [
+           -1,
+           -1
+          ]
+         ],
+         "material": "paint-smooth",
+         "colour": "#d9722c"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            0.1,
+            0.1,
+            0.9
+           ],
+           [
+            0.3,
+            0.62,
+            0.86
+           ],
+           0.035
+          ]
+         ],
+         "rod_m": 0.035,
+         "mirror": "y",
+         "material": "truss-metal",
+         "colour": "#a9abad"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.04
+          },
+          {
+           "x": 0.06,
+           "r": 0.045
+          },
+          {
+           "x": 0.24,
+           "r": 0.1
+          }
+         ],
+         "at": [
+          0.3,
+          0.62,
+          0.88
+         ],
+         "aim": [
+          0,
+          0,
+          -1
+         ],
+         "mirror": "y",
+         "ends": [
+          null,
+          "dark-opening"
+         ],
+         "material": "truss-metal",
+         "colour": "#a9abad"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            0.62,
+            0.36,
+            0.5
+           ],
+           [
+            0.62,
+            0.36,
+            0.56
+           ],
+           0.03
+          ]
+         ],
+         "rod_m": 0.03,
+         "mirror": "y",
+         "material": "paint-smooth",
+         "colour": "#d9722c"
+        }
+       ],
+       "why": "ours: a small craft flown by hand"
+      },
+      "year": 2050,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "flea-wheel",
+      "name": "Flea, a wheel with its own motor",
+      "kind": "legs",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.001,
+        "unit": "t",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: what it stands on, and its strut"
+       }
+      },
+      "points": [
+       {
+        "id": "hub",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.06,
+       "radius_m": 0.05,
+       "shape_src": "ours",
+       "look": "wheel",
+       "profile": [
+        [
+         0.0,
+         0.7
+        ],
+        [
+         0.03,
+         0.95
+        ],
+        [
+         0.15,
+         1.0
+        ],
+        [
+         0.85,
+         1.0
+        ],
+        [
+         0.97,
+         0.95
+        ],
+        [
+         1.0,
+         0.7
+        ],
+        [
+         1.0,
+         0.0
+        ]
+       ]
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 0.06,
+        "radius_m": 0.05
+       },
+       "bodies": [
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.04000000000000001
+          },
+          {
+           "x": 0.006,
+           "r": 0.05
+          },
+          {
+           "x": 0.054,
+           "r": 0.05
+          },
+          {
+           "x": 0.06,
+           "r": 0.04000000000000001
+          }
+         ],
+         "material": "paint-smooth",
+         "colour": "#25272a"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": -0.006,
+           "r": 0.020000000000000004
+          },
+          {
+           "x": 0.063,
+           "r": 0.020000000000000004
+          }
+         ],
+         "material": "truss-metal",
+         "colour": "#a9abad"
+        }
+       ],
+       "why": "ours: a small craft flown by hand"
+      },
+      "year": 2050,
+      "year_src": "ours: when such a thing might first be built",
+      "motion": {
+       "kind": "hinge",
+       "axis": [
+        0,
+        0,
+        1
+       ],
+       "at": [
+        0.06,
+        0,
+        0
+       ],
+       "poses": {
+        "down": 0,
+        "stowed": -180
+       }
+      }
+     },
+     {
+      "id": "bee-pack",
+      "name": "Bee, its frame and rings",
+      "kind": "truss",
+      "alone": true,
+      "figures": {
+       "mass_t": {
+        "v": 0.062,
+        "unit": "t",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       },
+       "drag_m2": {
+        "v": 0.8,
+        "unit": "m2",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: how it lies to the wind"
+       },
+       "steady_m_s": {
+        "v": 22.0,
+        "unit": "m s-1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: as fast as it holds steady"
+       },
+       "load_t": {
+        "v": 0.11,
+        "unit": "t",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: what it carries"
+       },
+       "store_j": {
+        "v": 130000000.0,
+        "unit": "J",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: hydrogen and oxygen through fuel cells, or its own heat source"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         1.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "w1",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.03,
+         0.42,
+         -0.74
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w2",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.9,
+         0.42,
+         -0.74
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w3",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.03,
+         -0.42,
+         -0.74
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       },
+       {
+        "id": "w4",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.9,
+         -0.42,
+         -0.74
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       },
+       {
+        "id": "fan-left",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.2,
+         0.68,
+         0.76
+        ],
+        "facing": [
+         0,
+         0,
+         1
+        ]
+       },
+       {
+        "id": "fan-right",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.2,
+         -0.68,
+         0.76
+        ],
+        "facing": [
+         0,
+         0,
+         1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 1.0,
+       "radius_m": 1.25,
+       "span_m": 2.5,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.14,
+           "corners": [
+            [
+             -0.208,
+             -0.416
+            ],
+            [
+             0.208,
+             -0.416
+            ],
+            [
+             0.208,
+             -0.392
+            ],
+            [
+             -0.208,
+             -0.392
+            ]
+           ]
+          },
+          {
+           "at": 0.66,
+           "corners": [
+            [
+             -0.208,
+             -0.416
+            ],
+            [
+             0.208,
+             -0.416
+            ],
+            [
+             0.208,
+             -0.392
+            ],
+            [
+             -0.208,
+             -0.392
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.12,
+           "corners": [
+            [
+             -0.16,
+             0.0
+            ],
+            [
+             0.16,
+             0.0
+            ],
+            [
+             0.16,
+             0.64
+            ],
+            [
+             -0.16,
+             0.64
+            ]
+           ]
+          },
+          {
+           "at": 0.2,
+           "corners": [
+            [
+             -0.16,
+             0.0
+            ],
+            [
+             0.16,
+             0.0
+            ],
+            [
+             0.16,
+             0.64
+            ],
+            [
+             -0.16,
+             0.64
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.0,
+           "corners": [
+            [
+             -0.192,
+             0.04
+            ],
+            [
+             0.192,
+             0.04
+            ],
+            [
+             0.192,
+             0.64
+            ],
+            [
+             -0.192,
+             0.64
+            ]
+           ]
+          },
+          {
+           "at": 0.14,
+           "corners": [
+            [
+             -0.192,
+             0.04
+            ],
+            [
+             0.192,
+             0.04
+            ],
+            [
+             0.192,
+             0.64
+            ],
+            [
+             -0.192,
+             0.64
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 1.0,
+        "radius_m": 1.25
+       },
+       "bodies": [
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            0.12,
+            0.3,
+            -0.5
+           ],
+           [
+            0.12,
+            0.26,
+            0.9
+           ],
+           0.025
+          ],
+          [
+           [
+            0.12,
+            0.3,
+            -0.5
+           ],
+           [
+            0.03,
+            0.42,
+            -0.72
+           ],
+           0.022
+          ],
+          [
+           [
+            0.6,
+            0.28,
+            -0.5
+           ],
+           [
+            0.9,
+            0.42,
+            -0.72
+           ],
+           0.022
+          ],
+          [
+           [
+            0.12,
+            0.3,
+            -0.5
+           ],
+           [
+            0.62,
+            0.28,
+            -0.5
+           ],
+           0.025
+          ],
+          [
+           [
+            0.12,
+            0.27,
+            0.42
+           ],
+           [
+            0.62,
+            0.36,
+            0.38
+           ],
+           0.022
+          ],
+          [
+           [
+            0.62,
+            0.36,
+            0.38
+           ],
+           [
+            0.64,
+            0.36,
+            0.5
+           ],
+           0.02
+          ],
+          [
+           [
+            0.62,
+            -0.28,
+            -0.5
+           ],
+           [
+            0.62,
+            0.28,
+            -0.5
+           ],
+           0.022
+          ],
+          [
+           [
+            0.12,
+            -0.26,
+            0.9
+           ],
+           [
+            0.12,
+            0.26,
+            0.9
+           ],
+           0.022
+          ]
+         ],
+         "rod_m": 0.022,
+         "mirror": "y",
+         "material": "paint-aluminium",
+         "colour": "#c9cbc8"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.14,
+           "r": [
+            0.26,
+            0.015000000000000013
+           ],
+           "off": [
+            0.0,
+            -0.505
+           ]
+          },
+          {
+           "x": 0.66,
+           "r": [
+            0.26,
+            0.015000000000000013
+           ],
+           "off": [
+            0.0,
+            -0.505
+           ]
+          }
+         ],
+         "outline": [
+          [
+           -1,
+           1
+          ],
+          [
+           1,
+           1
+          ],
+          [
+           1,
+           -1
+          ],
+          [
+           -1,
+           -1
+          ]
+         ],
+         "material": "paint-smooth",
+         "colour": "#25272a"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.12,
+           "r": [
+            0.2,
+            0.4
+           ],
+           "off": [
+            0.0,
+            0.4
+           ]
+          },
+          {
+           "x": 0.2,
+           "r": [
+            0.2,
+            0.4
+           ],
+           "off": [
+            0.0,
+            0.4
+           ]
+          }
+         ],
+         "outline": [
+          [
+           -1,
+           1
+          ],
+          [
+           1,
+           1
+          ],
+          [
+           1,
+           -1
+          ],
+          [
+           -1,
+           -1
+          ]
+         ],
+         "material": "paint-smooth",
+         "colour": "#25272a"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.5
+          },
+          {
+           "x": 0.06,
+           "r": 0.53
+          },
+          {
+           "x": 0.24,
+           "r": 0.5
+          }
+         ],
+         "ends": [
+          "open",
+          "open"
+         ],
+         "at": [
+          0.2,
+          0.68,
+          0.7
+         ],
+         "aim": [
+          0,
+          0,
+          1
+         ],
+         "mirror": "y",
+         "material": "paint-smooth",
+         "colour": "#d9a93a"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.46
+          },
+          {
+           "x": 0.24,
+           "r": 0.465
+          }
+         ],
+         "ends": [
+          "open",
+          "open"
+         ],
+         "at": [
+          0.2,
+          0.68,
+          0.7
+         ],
+         "aim": [
+          0,
+          0,
+          1
+         ],
+         "mirror": "y",
+         "material": "paint-smooth",
+         "colour": "#25272a"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            0.2,
+            0.2,
+            0.74
+           ],
+           [
+            0.2,
+            1.16,
+            0.74
+           ],
+           0.02
+          ],
+          [
+           [
+            -0.28,
+            0.68,
+            0.74
+           ],
+           [
+            0.68,
+            0.68,
+            0.74
+           ],
+           0.02
+          ],
+          [
+           [
+            0.12,
+            0.26,
+            0.4
+           ],
+           [
+            0.2,
+            0.6,
+            0.72
+           ],
+           0.025
+          ]
+         ],
+         "rod_m": 0.02,
+         "mirror": "y",
+         "material": "truss-metal",
+         "colour": "#a9abad"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.0,
+           "r": [
+            0.24,
+            0.375
+           ],
+           "off": [
+            0.0,
+            0.42500000000000004
+           ]
+          },
+          {
+           "x": 0.14,
+           "r": [
+            0.24,
+            0.375
+           ],
+           "off": [
+            0.0,
+            0.42500000000000004
+           ]
+          }
+         ],
+         "outline": [
+          [
+           -1,
+           1
+          ],
+          [
+           1,
+           1
+          ],
+          [
+           1,
+           -1
+          ],
+          [
+           -1,
+           -1
+          ]
+         ],
+         "material": "paint-smooth",
+         "colour": "#d9a93a"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.05
+          },
+          {
+           "x": 0.04,
+           "r": 0.09
+          },
+          {
+           "x": 0.4,
+           "r": 0.09
+          },
+          {
+           "x": 0.44,
+           "r": 0.05
+          }
+         ],
+         "at": [
+          0.05,
+          -0.22,
+          -0.12
+         ],
+         "aim": [
+          0,
+          1,
+          0
+         ],
+         "material": "paint-smooth",
+         "colour": "#25272a"
+        }
+       ],
+       "why": "ours: a small craft flown by hand"
+      },
+      "year": 2055,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "bee-wheel",
+      "name": "Bee, a wheel with its own motor",
+      "kind": "legs",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.001,
+        "unit": "t",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: what it stands on, and its strut"
+       }
+      },
+      "points": [
+       {
+        "id": "hub",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.06,
+       "radius_m": 0.05,
+       "shape_src": "ours",
+       "look": "wheel",
+       "profile": [
+        [
+         0.0,
+         0.7
+        ],
+        [
+         0.03,
+         0.95
+        ],
+        [
+         0.15,
+         1.0
+        ],
+        [
+         0.85,
+         1.0
+        ],
+        [
+         0.97,
+         0.95
+        ],
+        [
+         1.0,
+         0.7
+        ],
+        [
+         1.0,
+         0.0
+        ]
+       ]
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 0.06,
+        "radius_m": 0.05
+       },
+       "bodies": [
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.04000000000000001
+          },
+          {
+           "x": 0.006,
+           "r": 0.05
+          },
+          {
+           "x": 0.054,
+           "r": 0.05
+          },
+          {
+           "x": 0.06,
+           "r": 0.04000000000000001
+          }
+         ],
+         "material": "paint-smooth",
+         "colour": "#25272a"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": -0.006,
+           "r": 0.020000000000000004
+          },
+          {
+           "x": 0.063,
+           "r": 0.020000000000000004
+          }
+         ],
+         "material": "truss-metal",
+         "colour": "#a9abad"
+        }
+       ],
+       "why": "ours: a small craft flown by hand"
+      },
+      "year": 2055,
+      "year_src": "ours: when such a thing might first be built",
+      "motion": {
+       "kind": "hinge",
+       "axis": [
+        0,
+        0,
+        1
+       ],
+       "at": [
+        0.06,
+        0,
+        0
+       ],
+       "poses": {
+        "down": 0,
+        "stowed": -180
+       }
+      }
+     },
+     {
+      "id": "bee-fan-left",
+      "name": "Bee, its left fan",
+      "kind": "truss",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.004,
+        "unit": "t",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: about what blades of that size weigh"
+       },
+       "blade_m2": {
+        "v": 0.351,
+        "unit": "m2",
+        "src": "authored",
+        "mark": "authored",
+        "why": "worked out: blades times their length and width"
+       },
+       "disc_m2": {
+        "v": 0.636,
+        "unit": "m2",
+        "src": "authored",
+        "mark": "authored",
+        "why": "worked out: the circle they sweep"
+       },
+       "tip_m_s": {
+        "v": 190.0,
+        "unit": "m s-1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: as real blades of that size turn"
+       },
+       "sweep_share": {
+        "v": 0.3333333333333333,
+        "unit": "1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "worked out: a turning blade is slow at its root, so a third of the lift of one all as fast as its tip"
+       },
+       "lift_coef": {
+        "v": 0.85,
+        "unit": "1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: the most a blade like it is worked at"
+       },
+       "fly_w": {
+        "v": 55000.0,
+        "unit": "W",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: what its motors give its blades"
+       },
+       "merit": {
+        "v": 0.75,
+        "unit": "1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: how near a perfect rotor real ones come"
+       },
+       "turns_hz": {
+        "v": 2.2,
+        "unit": "Hz",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: as fast as reads well on a screen; its true speed would seem to stand still"
+       }
+      },
+      "points": [
+       {
+        "id": "hub",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 0.12,
+       "radius_m": 0.45,
+       "span_m": 0.9,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.3,
+           "corners": [
+            [
+             -1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             0.04
+            ],
+            [
+             -1.0,
+             0.04
+            ]
+           ]
+          },
+          {
+           "at": 0.7,
+           "corners": [
+            [
+             -1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             0.04
+            ],
+            [
+             -1.0,
+             0.04
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.3,
+           "corners": [
+            [
+             -0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             1.0
+            ],
+            [
+             -0.04,
+             1.0
+            ]
+           ]
+          },
+          {
+           "at": 0.7,
+           "corners": [
+            [
+             -0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             1.0
+            ],
+            [
+             -0.04,
+             1.0
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 0.12,
+        "radius_m": 0.45
+       },
+       "bodies": [
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.036
+          },
+          {
+           "x": 0.054,
+           "r": 0.041999999999999996,
+           "hard": true
+          },
+          {
+           "x": 0.0552,
+           "r": 0.072,
+           "hard": true
+          },
+          {
+           "x": 0.096,
+           "r": 0.072
+          },
+          {
+           "x": 0.12,
+           "r": 0.024
+          }
+         ],
+         "material": "truss-metal",
+         "colour": "#a9abad"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            0.072,
+            0,
+            0
+           ],
+           [
+            0.072,
+            0,
+            0.1152
+           ],
+           0.012
+          ]
+         ],
+         "rod_m": 0.012,
+         "array": [
+          {
+           "n": 6,
+           "step_deg": 60.0
+          }
+         ],
+         "material": "truss-metal",
+         "colour": "#a9abad"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.0936,
+           "r": [
+            0.065,
+            0.00585
+           ]
+          },
+          {
+           "x": 0.45,
+           "r": [
+            0.0559,
+            0.0039
+           ]
+          }
+         ],
+         "at": [
+          0.072,
+          0,
+          0
+         ],
+         "aim": [
+          0,
+          0,
+          1
+         ],
+         "roll_deg": 80,
+         "array": [
+          {
+           "n": 6,
+           "step_deg": 60.0
+          }
+         ],
+         "material": "carbon-composite",
+         "colour": "#2c2e31"
+        }
+       ],
+       "why": "ours: a small craft flown by hand"
+      },
+      "year": 2055,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "bee-fan-right",
+      "name": "Bee, its right fan",
+      "kind": "truss",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.004,
+        "unit": "t",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: about what blades of that size weigh"
+       },
+       "blade_m2": {
+        "v": 0.351,
+        "unit": "m2",
+        "src": "authored",
+        "mark": "authored",
+        "why": "worked out: blades times their length and width"
+       },
+       "disc_m2": {
+        "v": 0.636,
+        "unit": "m2",
+        "src": "authored",
+        "mark": "authored",
+        "why": "worked out: the circle they sweep"
+       },
+       "tip_m_s": {
+        "v": 190.0,
+        "unit": "m s-1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: as real blades of that size turn"
+       },
+       "sweep_share": {
+        "v": 0.3333333333333333,
+        "unit": "1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "worked out: a turning blade is slow at its root, so a third of the lift of one all as fast as its tip"
+       },
+       "lift_coef": {
+        "v": 0.85,
+        "unit": "1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: the most a blade like it is worked at"
+       },
+       "fly_w": {
+        "v": 55000.0,
+        "unit": "W",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: what its motors give its blades"
+       },
+       "merit": {
+        "v": 0.75,
+        "unit": "1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: how near a perfect rotor real ones come"
+       },
+       "turns_hz": {
+        "v": -2.2,
+        "unit": "Hz",
+        "src": "authored",
+        "mark": "authored",
+        "why": "ours: as fast as reads well on a screen; its true speed would seem to stand still"
+       }
+      },
+      "points": [
+       {
+        "id": "hub",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 0.12,
+       "radius_m": 0.45,
+       "span_m": 0.9,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.3,
+           "corners": [
+            [
+             -1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             0.04
+            ],
+            [
+             -1.0,
+             0.04
+            ]
+           ]
+          },
+          {
+           "at": 0.7,
+           "corners": [
+            [
+             -1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             0.04
+            ],
+            [
+             -1.0,
+             0.04
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.3,
+           "corners": [
+            [
+             -0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             1.0
+            ],
+            [
+             -0.04,
+             1.0
+            ]
+           ]
+          },
+          {
+           "at": 0.7,
+           "corners": [
+            [
+             -0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             1.0
+            ],
+            [
+             -0.04,
+             1.0
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 0.12,
+        "radius_m": 0.45
+       },
+       "bodies": [
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.036
+          },
+          {
+           "x": 0.054,
+           "r": 0.041999999999999996,
+           "hard": true
+          },
+          {
+           "x": 0.0552,
+           "r": 0.072,
+           "hard": true
+          },
+          {
+           "x": 0.096,
+           "r": 0.072
+          },
+          {
+           "x": 0.12,
+           "r": 0.024
+          }
+         ],
+         "material": "truss-metal",
+         "colour": "#a9abad"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            0.072,
+            0,
+            0
+           ],
+           [
+            0.072,
+            0,
+            0.1152
+           ],
+           0.012
+          ]
+         ],
+         "rod_m": 0.012,
+         "array": [
+          {
+           "n": 6,
+           "step_deg": 60.0
+          }
+         ],
+         "material": "truss-metal",
+         "colour": "#a9abad"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.0936,
+           "r": [
+            0.065,
+            0.00585
+           ]
+          },
+          {
+           "x": 0.45,
+           "r": [
+            0.0559,
+            0.0039
+           ]
+          }
+         ],
+         "at": [
+          0.072,
+          0,
+          0
+         ],
+         "aim": [
+          0,
+          0,
+          1
+         ],
+         "roll_deg": 80,
+         "array": [
+          {
+           "n": 6,
+           "step_deg": 60.0
+          }
+         ],
+         "material": "carbon-composite",
+         "colour": "#2c2e31"
+        }
+       ],
+       "why": "ours: a small craft flown by hand"
+      },
+      "year": 2055,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
       "id": "dock-float",
       "name": "Dock float",
       "kind": "truss",
@@ -87363,6 +95491,423 @@
     },
     {
      "format": "sse.design/1",
+     "id": "heron",
+     "name": "Heron helicopter",
+     "class": "vehicle",
+     "about": "The everyday helicopter of a world with air to beat. It carries eight, or their boxes, wherever there is no road yet. How well it climbs depends on the air: at home on Earth, eager where the pull is weaker, and no use at all in a vacuum.",
+     "vehicle": {
+      "moves": "flies_on_air"
+     },
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Heron helicopter",
+       "crew": 8,
+       "parts": [
+        {
+         "key": "chassis",
+         "part": "heron-hull"
+        },
+        {
+         "key": "trim",
+         "part": "heron-trim",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 11.0
+        },
+        {
+         "key": "wheel-1",
+         "part": "heron-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w1",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-2",
+         "part": "heron-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w2",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-3",
+         "part": "heron-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w3",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-4",
+         "part": "heron-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w4",
+         "sym": "wheels"
+        },
+        {
+         "key": "rotor",
+         "part": "heron-rotor",
+         "on": "chassis",
+         "place": "port",
+         "point": "rotor"
+        },
+        {
+         "key": "tail-rotor",
+         "part": "heron-tail-rotor",
+         "on": "chassis",
+         "place": "port",
+         "point": "tail-rotor"
+        },
+        {
+         "key": "lamp-1",
+         "part": "vehicle-lamp",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 0.28,
+         "ring_m": 0.3231,
+         "clock_deg": 248.199
+        },
+        {
+         "key": "lamp-2",
+         "part": "vehicle-lamp",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 0.28,
+         "ring_m": 0.3231,
+         "clock_deg": 111.801
+        }
+       ]
+      }
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "strekoza",
+     "name": "Strekoza helicopter",
+     "class": "vehicle",
+     "about": "Dragonfly, in Russian. Two rotors on one mast turn opposite ways, so it needs no tail to speak of and will sit down on a roof, a deck or a clearing its own size. Heavy, loud and happy in the cold, with room for a dozen on canvas seats.",
+     "vehicle": {
+      "moves": "flies_on_air"
+     },
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Strekoza helicopter",
+       "crew": 12,
+       "parts": [
+        {
+         "key": "chassis",
+         "part": "strekoza-hull"
+        },
+        {
+         "key": "trim",
+         "part": "strekoza-trim",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 9.4
+        },
+        {
+         "key": "wheel-1",
+         "part": "strekoza-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w1",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-2",
+         "part": "strekoza-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w2",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-3",
+         "part": "strekoza-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w3",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-4",
+         "part": "strekoza-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w4",
+         "sym": "wheels"
+        },
+        {
+         "key": "rotor-low",
+         "part": "strekoza-rotor-low",
+         "on": "chassis",
+         "place": "port",
+         "point": "rotor-low"
+        },
+        {
+         "key": "rotor-high",
+         "part": "strekoza-rotor-high",
+         "on": "chassis",
+         "place": "port",
+         "point": "rotor-high"
+        },
+        {
+         "key": "lamp-1",
+         "part": "vehicle-lamp",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 0.25,
+         "ring_m": 0.525,
+         "clock_deg": 229.635
+        },
+        {
+         "key": "lamp-2",
+         "part": "vehicle-lamp",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 0.25,
+         "ring_m": 0.525,
+         "clock_deg": 130.365
+        }
+       ]
+      }
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "bat",
+     "name": "Fruit Bat ornithopter",
+     "class": "vehicle",
+     "about": "Two seats under wings of skin on long carbon fingers. It beats them as a big bat would, a little over once a second. Thick air is what it wants: under a heavy sky with a light pull it floats up like a leaf, and on Earth it only just manages.",
+     "vehicle": {
+      "moves": "flies_on_air"
+     },
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Fruit Bat ornithopter",
+       "crew": 2,
+       "parts": [
+        {
+         "key": "chassis",
+         "part": "bat-body"
+        },
+        {
+         "key": "wing-left",
+         "part": "bat-wing-left",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 6.4
+        },
+        {
+         "key": "wing-right",
+         "part": "bat-wing-right",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 6.4
+        },
+        {
+         "key": "wheel-1",
+         "part": "bat-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w1",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-2",
+         "part": "bat-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w2",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-3",
+         "part": "bat-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w3",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-4",
+         "part": "bat-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w4",
+         "sym": "wheels"
+        },
+        {
+         "key": "lamp-1",
+         "part": "vehicle-lamp",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 0.2,
+         "ring_m": 0.1217,
+         "clock_deg": 260.538
+        },
+        {
+         "key": "lamp-2",
+         "part": "vehicle-lamp",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 0.2,
+         "ring_m": 0.1217,
+         "clock_deg": 99.462
+        }
+       ]
+      }
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "flea",
+     "name": "Flea rocket pack",
+     "class": "vehicle",
+     "about": "For one person in a suit, on a world with no air and a gentle pull. Step in, take the grips, and two small rockets lift you off the dust. On the Moon it carries fuel for several minutes; on Mars it only just gets up; on Earth it would not leave the ground.",
+     "vehicle": {
+      "moves": "flies_on_thrust"
+     },
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Flea rocket pack",
+       "crew": 1,
+       "parts": [
+        {
+         "key": "chassis",
+         "part": "flea-pack"
+        },
+        {
+         "key": "wheel-1",
+         "part": "flea-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w1",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-2",
+         "part": "flea-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w2",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-3",
+         "part": "flea-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w3",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-4",
+         "part": "flea-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w4",
+         "sym": "wheels"
+        },
+        {
+         "key": "lamp-1",
+         "part": "vehicle-lamp",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 0.89,
+         "ring_m": 0.93,
+         "clock_deg": 0.0
+        }
+       ]
+      }
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "bee",
+     "name": "Bee fan pack",
+     "class": "vehicle",
+     "about": "Two fans in yellow rings, one at each shoulder, and a step to stand on. It wants air as thick as a living world's and lasts about half an hour. You will be heard coming.",
+     "vehicle": {
+      "moves": "flies_on_air"
+     },
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Bee fan pack",
+       "crew": 1,
+       "parts": [
+        {
+         "key": "chassis",
+         "part": "bee-pack"
+        },
+        {
+         "key": "wheel-1",
+         "part": "bee-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w1",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-2",
+         "part": "bee-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w2",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-3",
+         "part": "bee-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w3",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-4",
+         "part": "bee-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w4",
+         "sym": "wheels"
+        },
+        {
+         "key": "fan-left",
+         "part": "bee-fan-left",
+         "on": "chassis",
+         "place": "port",
+         "point": "fan-left"
+        },
+        {
+         "key": "fan-right",
+         "part": "bee-fan-right",
+         "on": "chassis",
+         "place": "port",
+         "point": "fan-right"
+        },
+        {
+         "key": "lamp-1",
+         "part": "vehicle-lamp",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 0.89,
+         "ring_m": 0.93,
+         "clock_deg": 0.0
+        }
+       ]
+      }
+     }
+    },
+    {
+     "format": "sse.design/1",
      "id": "coot",
      "name": "Coot launch",
      "class": "vehicle",
@@ -87853,6 +96398,80 @@
      "size_m": [
       8.6,
       3.32
+     ]
+    },
+    {
+     "id": "heron",
+     "jobs": [
+      "fly"
+     ],
+     "look": "plain",
+     "needs": [
+      "air"
+     ],
+     "size_m": [
+      15.0,
+      12.6
+     ]
+    },
+    {
+     "id": "strekoza",
+     "jobs": [
+      "fly"
+     ],
+     "look": "soviet",
+     "needs": [
+      "air"
+     ],
+     "size_m": [
+      14.5,
+      13.6
+     ]
+    },
+    {
+     "id": "bat",
+     "jobs": [
+      "fly"
+     ],
+     "look": "any",
+     "needs": [
+      "thick"
+     ],
+     "suits": [
+      "thick"
+     ],
+     "size_m": [
+      6.6,
+      13.0
+     ]
+    },
+    {
+     "id": "flea",
+     "jobs": [
+      "hop"
+     ],
+     "look": "any",
+     "needs": [
+      "airless",
+      "light"
+     ],
+     "size_m": [
+      1.4,
+      1.6
+     ]
+    },
+    {
+     "id": "bee",
+     "jobs": [
+      "hop"
+     ],
+     "look": "any",
+     "needs": [
+      "air"
+     ],
+     "size_m": [
+      1.4,
+      2.6
      ]
     },
     {

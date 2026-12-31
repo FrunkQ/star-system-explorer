@@ -331,6 +331,8 @@ export interface SurfaceGpu {
   launchFrame(f: LaunchFrame | null): void;
   /** One of them moved (a vehicle being driven); its shadow goes with it. */
   moveBuilt: BuiltOnGround["move"];
+  /** Its rotors and wings at a moment of its flight. */
+  flyBuilt: BuiltOnGround["fly"];
   /** The lander's lamps in the site's frame (metres), so the page can light the ground from them (lights.ts). */
   landerLamps(): [number, number, number][];
   /** The lander's base, where its flame comes out (surface-lander.ts). */
@@ -1398,6 +1400,10 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     },
     moveBuilt(id, stand) {
       builtHere.move(id, stand);
+      builtN++;
+    },
+    flyBuilt(id, t_s) {
+      builtHere.fly(id, t_s);
       builtN++;
     },
     landerBase() {

@@ -4,7 +4,7 @@
 // pit or in front of a door. A base with more people has the same vehicles and more, so one that grows keeps every one it
 // had where it stands. The rules are pack data (base-ships `base_design.fleet`), and any pack brings vehicles to choose from
 // (`base_vehicles`). Pure numbers, metres east and north of the base's middle.
-import type { BaseDesignRules, BasePurpose, BaseSums, BaseVehicle, PartsPalette, RoomStyle } from "../../ui-contract/src/index.ts";
+import { constant, type BaseDesignRules, type BasePurpose, type BaseSums, type BaseVehicle, type PartsPalette, type RoomStyle } from "../../ui-contract/src/index.ts";
 import { digReach, MINE_ROOM } from "./base-digs.ts";
 import { coveredBy, type BasePlan } from "./base-plan.ts";
 import { groundReach, spotWords, yardOf, type BaseOrder, type SetDig, type SetPiece } from "./base-maker.ts";
@@ -47,6 +47,12 @@ function fleetOn(o: BaseOrder, rules: BaseDesignRules, style: RoomStyle | null, 
   if ((o.gravity_m_s2 ?? 0) >= HEAVY) words.add("heavy");
   if (t !== undefined && t < ICE_K) words.add("ice");
   if ((s.outside_pa ?? 0) > 100 && s.outside_pa! < 5000) words.add("thin");
+  // What may fly there (fudge register, GV3-words): air enough for blades, air so thick that wings do, air as rare as Mars's, a pull that small rockets beat.
+  const [air, pull] = [s.outside_pa ?? 0, o.gravity_m_s2 ?? constant("g0")];
+  if (air >= 3e4 && pull < HEAVY) words.add("air");
+  if (air >= 1.2e5 && pull < HEAVY) words.add("thick");
+  if (air >= 500 && air < 5000 && pull < 4.5) words.add("rare");
+  if (pull < 4.5) words.add("light");
   for (const w of ["any", "", "small", "settled"]) words.delete(w);
   const jobs = f.jobs.filter((j) => !j.for || j.for.includes(o.purpose)).map((j) => ({ id: j.id, each: Math.round((10 * j.people_each) / (j.more?.[o.purpose] ?? 1)) / 10, from: j.from, most: j.most, by: j.by as string, ...(j.at ? { at: j.at as string[] } : {}), ...(j.only_there ? { only_there: true } : {}) }));
   return { people_m2: o.people / floor, seed: o.seed, look: look.id, words: [...words].sort(), jobs, ...(f.after_first ? { after_first: f.after_first } : {}) };

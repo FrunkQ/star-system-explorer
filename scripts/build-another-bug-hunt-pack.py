@@ -19,13 +19,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "spaceflight"))
+import flying_vehicles  # noqa: E402
 import working_vehicles  # noqa: E402
 
 OUT = ROOT / "store-packs" / "another-bug-hunt" / "pack.json"
 # Taken in the app (BH1 log): each card is a view with its picture, so they are kept as they were taken.
 CARDS = OUT.parent / "postcards.json"
 NS = "fan.another-bug-hunt"
-VERSION = "0.2.4"
+VERSION = "0.2.6"
 
 G = 6.6743e-11
 EARTH_KG, EARTH_M = 5.9722e24, 6.371e6
@@ -497,7 +498,7 @@ TITLE = "Another Bug Hunt: Samsa and its sixth world (unofficial fan pack)"
 
 def build():
     # The colony's own transport, for jungle and river.
-    truck_parts, truck_designs = working_vehicles.of(["capybara"], lambda v, unit, why: {"v": v, "unit": unit, "src": "pack-choice", "mark": "authored", "why": why}, f"{NS}.")
+    truck_parts, truck_designs = working_vehicles.of(["capybara", *flying_vehicles.JUNGLE], lambda v, unit, why: {"v": v, "unit": unit, "src": "pack-choice", "mark": "authored", "why": why}, f"{NS}.")
     return {
         "format": "sse.pack/2", "id": NS, "version": VERSION, "kind": ["universe"], "kernel_range": "^0.1",
         "requires": [{"id": "sse.starship-parts", "range": "^0.1"}, {"id": "fan.mothership-ships", "range": "^0.1"}],
@@ -535,7 +536,7 @@ def build():
             "systems": {"samsa": samsa()},
             "palette": {"parts": [*heron_parts(), *hulk_parts(), grown_drive(), *truck_parts]},
             "designs": [heron(), turbine_halls(), radio_tower(), hulk(), *truck_designs],
-            "base_vehicles": working_vehicles.parked(["capybara"], f"{NS}."),
+            "base_vehicles": working_vehicles.parked(["capybara", *flying_vehicles.JUNGLE], f"{NS}."),
             "groups": sites(),
             "postcard_sets": [json.loads(CARDS.read_text(encoding="utf-8"))],
         }},

@@ -530,6 +530,8 @@
             {"id": "fuel", "name": "to fuel ships", "people_each": 40, "from": 10, "most": 4, "by": "fuel", "only_there": true, "more": {"gas": 2, "refinery": 2, "fuelling": 3, "port": 2}},
             {"id": "soil", "name": "to work the ground", "people_each": 40, "from": 6, "most": 2, "by": "out", "for": ["mining", "outpost", "foundry", "fuelling"]},
             {"id": "build", "name": "to build with", "people_each": 100, "from": 40, "most": 2, "by": "works", "at": ["works", "out"], "for": ["settlement", "port", "foundry", "mining", "terraforming", "refinery"]},
+            {"id": "fly", "name": "to fly where no road goes", "people_each": 60, "from": 20, "most": 2, "by": "pad", "at": ["pad", "out"], "more": {"port": 2, "science": 1.5}},
+            {"id": "hop", "name": "for one person to hop about in", "people_each": 25, "from": 6, "most": 3, "by": "door", "at": ["door", "pad"], "for": ["science", "outpost", "mining", "garrison", "surveillance", "terraforming"]},
             {"id": "boat", "name": "to go out on the sea, the lake or the river", "people_each": 15, "from": 3, "most": 3, "by": "dock", "only_there": true, "more": {"science": 1.5, "terraforming": 1.5}},
             {"id": "workboat", "name": "to work afloat", "people_each": 45, "from": 15, "most": 2, "by": "dock", "only_there": true, "more": {"port": 2, "refinery": 2, "fuelling": 1.5, "terraforming": 1.5}},
             {"id": "ferry", "name": "to carry people and loads across", "people_each": 90, "from": 40, "most": 2, "by": "dock", "only_there": true, "for": ["settlement", "port", "refinery", "foundry"], "more": {"port": 2}}

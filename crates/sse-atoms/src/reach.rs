@@ -468,6 +468,8 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.drive.wheel_grip", Reach::Follows(&[])),
     ("sse.drive.slope_and_turn", Reach::Follows(&[])),
     ("sse.drive.top_speed", Reach::Follows(&[])),
+    ("sse.fly.lift_and_hover", Reach::Follows(&[])),
+    ("sse.fly.level_flight", Reach::Follows(&[])),
 ];
 
 /// The cosmos chain's stages (DM1, galaxy histories design section 3.3).

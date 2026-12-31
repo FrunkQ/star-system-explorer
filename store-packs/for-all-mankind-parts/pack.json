@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.for-all-mankind-parts",
- "version": "0.1.9",
+ "version": "0.1.10",
  "kind": [
   "universe"
  ],
@@ -3463,6 +3463,364 @@
       },
       "form": {"format":"sse.form/1","size":{"length_m":0.5,"radius_m":0.7},"bodies":[{"family":"hull","stations":[{"x":0,"r":0.6579999999999999},{"x":0.03,"r":0.7},{"x":0.25,"r":0.7},{"x":0.47,"r":0.7},{"x":0.5,"r":0.6579999999999999}],"curved":false,"ends":["open","open"],"material":"truss-metal","colour":"#7b7e78"},{"family":"hull","stations":[{"x":0,"r":0.588},{"x":0.015,"r":0.6579999999999999,"hard":true},{"x":0.485,"r":0.6579999999999999,"hard":true},{"x":0.5,"r":0.588}],"ends":["open","open"],"material":"paint-smooth","colour":"#5c6146"},{"family":"lattice","rods":[[[0.25,0,0.098],[0.25,0.08399999999999999,0.385]],[[0.25,0.08399999999999999,0.385],[0.25,0,0.588]]],"rod_m":0.020999999999999998,"array":[{"n":10,"step_deg":36.0}],"material":"paint-smooth","colour":"#5c6146"},{"family":"hull","stations":[{"x":0,"r":0.59976},{"x":0.5,"r":0.59976}],"ends":["open","open"],"material":"paint-smooth","colour":"#5c6146"},{"family":"hull","stations":[{"x":-0.06,"r":0.13999999999999999},{"x":0.43,"r":0.119}],"material":"paint-smooth","colour":"#8a4a30"},{"family":"hull","stations":[{"x":0,"r":[0.025,0.03]},{"x":0.2741464024932664,"r":[0.025,0.03]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"at":[0.25,0,0.7],"aim":[1,0.45,-0.054],"array":[{"n":20,"step_deg":18.0}],"material":"truss-metal","colour":"#5b5e59"},{"family":"hull","stations":[{"x":0,"r":[0.025,0.03]},{"x":0.2741464024932664,"r":[0.025,0.03]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"at":[0.25,0,0.7],"aim":[-1,0.45,-0.054],"array":[{"n":20,"step_deg":18.0}],"material":"truss-metal","colour":"#5b5e59"}],"why":"ours: a base's everyday vehicle"},
       "year": 2030,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "fan.for-all-mankind-parts.grasshopper-deck",
+      "name": "Grasshopper, its deck, tanks and rocket",
+      "kind": "truss",
+      "alone": true,
+      "figures": {
+       "mass_t": {
+        "v": 0.095,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       },
+       "jet_n": {
+        "v": 2200.0,
+        "unit": "N",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: what its rockets push with together"
+       },
+       "exhaust_m_s": {
+        "v": 2900.0,
+        "unit": "m s-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: its fuel and oxidiser burnt in a small motor"
+       },
+       "burn_t": {
+        "v": 0.14,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: what its tanks hold"
+       },
+       "drag_m2": {
+        "v": 0.8,
+        "unit": "m2",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: a person standing in the wind"
+       },
+       "steady_m_s": {
+        "v": 28.0,
+        "unit": "m s-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: as fast as one would hold it steady by hand"
+       },
+       "load_t": {
+        "v": 0.2,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: what it carries"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         1.9,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "w1",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.0,
+         1.0,
+         -0.8
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w2",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         1.9,
+         1.0,
+         -0.8
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w3",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.0,
+         -1.0,
+         -0.8
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       },
+       {
+        "id": "w4",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         1.9,
+         -1.0,
+         -0.8
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 1.9,
+       "radius_m": 1.2,
+       "span_m": 2.4,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.18421,
+           "corners": [
+            [
+             -0.5,
+             -0.1
+            ],
+            [
+             0.5,
+             -0.1
+            ],
+            [
+             0.5,
+             0.0
+            ],
+            [
+             -0.5,
+             0.0
+            ]
+           ]
+          },
+          {
+           "at": 0.81579,
+           "corners": [
+            [
+             -0.5,
+             -0.1
+            ],
+            [
+             0.5,
+             -0.1
+            ],
+            [
+             0.5,
+             0.0
+            ],
+            [
+             -0.5,
+             0.0
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.18947,
+           "corners": [
+            [
+             -0.23333,
+             0.29167
+            ],
+            [
+             0.23333,
+             0.29167
+            ],
+            [
+             0.23333,
+             0.79167
+            ],
+            [
+             -0.23333,
+             0.79167
+            ]
+           ]
+          },
+          {
+           "at": 0.26316,
+           "corners": [
+            [
+             -0.23333,
+             0.29167
+            ],
+            [
+             0.23333,
+             0.29167
+            ],
+            [
+             0.23333,
+             0.79167
+            ],
+            [
+             -0.23333,
+             0.79167
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {"format":"sse.form/1","size":{"length_m":1.9,"radius_m":1.2},"bodies":[{"family":"hull","stations":[{"x":0.35,"r":[0.6,0.06],"off":[0.0,-0.06]},{"x":1.55,"r":[0.6,0.06],"off":[0.0,-0.06]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"material":"paint-aluminium","colour":"#c9cbc8"},{"family":"hull","stations":[{"x":0,"r":0.05},{"x":0.06,"r":0.18},{"x":0.2,"r":0.23},{"x":0.48,"r":0.23},{"x":0.62,"r":0.18},{"x":0.68,"r":0.05}],"curved":true,"at":[0.38,0.62,-0.02],"aim":[0,0,1],"mirror":"y","array":[{"n":2,"step":[1.14,0,0]}],"material":"film-gold","colour":"#c4a15a"},{"family":"hull","stations":[{"x":0,"r":0.09},{"x":0.1,"r":0.05},{"x":0.16,"r":0.07},{"x":0.36,"r":0.2}],"at":[0.95,0,-0.12],"aim":[0,0,-1],"ends":[null,"dark-opening"],"material":"truss-metal","colour":"#a9abad"},{"family":"lattice","rods":[[[1.5,0.45,0.0],[1.42,0.4,1.05],0.02],[[1.42,0.4,1.05],[1.42,0.0,1.05],0.02],[[1.42,0.4,1.05],[1.0,0.42,1.0],0.02],[[1.0,0.42,1.0],[0.98,0.42,1.12],0.026],[[0.5,0.45,0.0],[0.5,0.4,1.0],0.02],[[0.5,0.4,1.0],[1.0,0.42,1.0],0.02],[[0.5,0.4,1.0],[0.5,0.0,1.0],0.02]],"rod_m":0.02,"mirror":"y","material":"paint-smooth","colour":"#e6e5de"},{"family":"hull","stations":[{"x":0,"r":0.11},{"x":0.05,"r":0.11}],"at":[1.4,0,1.12],"aim":[-0.8,0,0.5],"material":"paint-smooth","colour":"#e6e5de"},{"family":"hull","stations":[{"x":0.36,"r":[0.28,0.3],"off":[0.0,0.6499999999999999]},{"x":0.5,"r":[0.28,0.3],"off":[0.0,0.6499999999999999]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"material":"paint-smooth","colour":"#e6e5de"},{"family":"lattice","rods":[[[0.45,0.5,-0.08],[0.0,1.0,-0.78],0.028],[[1.45,0.5,-0.08],[1.9,1.0,-0.78],0.028],[[0.9,0.55,-0.1],[0.0,1.0,-0.78],0.018],[[1.0,0.55,-0.1],[1.9,1.0,-0.78],0.018]],"rod_m":0.024,"mirror":"y","material":"truss-metal","colour":"#a9abad"},{"family":"hull","stations":[{"x":0,"r":0.07},{"x":0.14,"r":0.05}],"at":[0.36,0,0.62],"aim":[-1,0,0],"array":[{"n":2,"step":[0,0,-0.18]}],"material":"paint-smooth","colour":"#b8372b"}],"why":"ours: a small craft flown by hand"},
+      "year": 1975,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "fan.for-all-mankind-parts.grasshopper-wheel",
+      "name": "Grasshopper, a wheel with its own motor",
+      "kind": "legs",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.003,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: what it stands on, and its strut"
+       }
+      },
+      "points": [
+       {
+        "id": "hub",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.1,
+       "radius_m": 0.08,
+       "shape_src": "ours",
+       "look": "wheel",
+       "profile": [
+        [
+         0.0,
+         0.7
+        ],
+        [
+         0.03,
+         0.95
+        ],
+        [
+         0.15,
+         1.0
+        ],
+        [
+         0.85,
+         1.0
+        ],
+        [
+         0.97,
+         0.95
+        ],
+        [
+         1.0,
+         0.7
+        ],
+        [
+         1.0,
+         0.0
+        ]
+       ]
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {"format":"sse.form/1","size":{"length_m":0.1,"radius_m":0.08},"bodies":[{"family":"hull","stations":[{"x":0,"r":0.064},{"x":0.010000000000000002,"r":0.08},{"x":0.09000000000000001,"r":0.08},{"x":0.1,"r":0.064}],"material":"paint-smooth","colour":"#25272a"},{"family":"hull","stations":[{"x":-0.010000000000000002,"r":0.032},{"x":0.10500000000000001,"r":0.032}],"material":"truss-metal","colour":"#a9abad"}],"why":"ours: a small craft flown by hand"},
+      "year": 1975,
       "year_src": "ours: when such a thing might first be built"
      },
      {
@@ -33953,6 +34311,70 @@
        ]
       }
      }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.for-all-mankind-parts.grasshopper",
+     "name": "Grasshopper lunar flyer",
+     "class": "vehicle",
+     "about": "Stand on the deck, hold the rail, and hop to the next hill. Engineers drew flyers like this for the Moon in the late 1960s, to take one astronaut farther than a rover could and up slopes no wheel would climb. None was built. This one is our own drawing of the idea.",
+     "vehicle": {
+      "moves": "flies_on_thrust"
+     },
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Grasshopper lunar flyer",
+       "crew": 1,
+       "parts": [
+        {
+         "key": "chassis",
+         "part": "fan.for-all-mankind-parts.grasshopper-deck"
+        },
+        {
+         "key": "wheel-1",
+         "part": "fan.for-all-mankind-parts.grasshopper-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w1",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-2",
+         "part": "fan.for-all-mankind-parts.grasshopper-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w2",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-3",
+         "part": "fan.for-all-mankind-parts.grasshopper-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w3",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-4",
+         "part": "fan.for-all-mankind-parts.grasshopper-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w4",
+         "sym": "wheels"
+        },
+        {
+         "key": "lamp-1",
+         "part": "fan.for-all-mankind-parts.vehicle-lamp",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 0.38,
+         "ring_m": 0.06,
+         "clock_deg": 180.0
+        }
+       ]
+      }
+     }
     }
    ],
    "base_vehicles": [
@@ -33987,6 +34409,21 @@
      "size_m": [
       9.4,
       3.5
+     ]
+    },
+    {
+     "id": "fan.for-all-mankind-parts.grasshopper",
+     "jobs": [
+      "hop"
+     ],
+     "look": "any",
+     "needs": [
+      "airless",
+      "light"
+     ],
+     "size_m": [
+      2.4,
+      2.6
      ]
     }
    ],

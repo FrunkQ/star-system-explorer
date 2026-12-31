@@ -262,6 +262,8 @@ jobs:
       - run: node tests/ui/base-maker.e2e.mjs --screens ui-screens/base-maker
       # A drop ship brings a vehicle down, lets it go and leaves without it, a player's screen watching.
       - run: node tests/ui/drop-ship.e2e.mjs --screens ui-screens/drop-ship
+      # A helicopter flown by hand past where the ground used to end, and why one stays down on the Moon.
+      - run: node tests/ui/flying.e2e.mjs --screens ui-screens/flying
       - run: node tests/ui/base-afloat.e2e.mjs --screens ui-screens/base-afloat
       - run: node tests/ui/base-yard.e2e.mjs --screens ui-screens/base-yard
       # A base by a lake has a dock and boats afloat, and never stands in the liquid; an older base gains vehicles as it grows.

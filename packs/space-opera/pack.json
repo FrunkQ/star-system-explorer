@@ -4665,6 +4665,2772 @@
       },
       "year": 2050,
       "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "so.gannet-body",
+      "name": "Gannet, its body and tail",
+      "kind": "truss",
+      "alone": true,
+      "figures": {
+       "mass_t": {
+        "v": 0.52,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       },
+       "drag_m2": {
+        "v": 1.2,
+        "unit": "m2",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: how it lies to the wind"
+       },
+       "steady_m_s": {
+        "v": 45.0,
+        "unit": "m s-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: as fast as it holds steady"
+       },
+       "load_t": {
+        "v": 0.35,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: what it carries"
+       },
+       "store_j": {
+        "v": 1500000000.0,
+        "unit": "J",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: hydrogen and oxygen through fuel cells, or its own heat source"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         8.2,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "w1",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         2.8,
+         1.0,
+         -0.82
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w2",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         6.2,
+         1.0,
+         -0.82
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w3",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         2.8,
+         -1.0,
+         -0.82
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       },
+       {
+        "id": "w4",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         6.2,
+         -1.0,
+         -0.82
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 8.2,
+       "radius_m": 1.2,
+       "span_m": 2.4,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.29268,
+           "corners": [
+            [
+             0.36667,
+             0.35
+            ],
+            [
+             0.43333,
+             0.35
+            ],
+            [
+             0.43333,
+             0.4
+            ],
+            [
+             0.36667,
+             0.4
+            ]
+           ]
+          },
+          {
+           "at": 0.71951,
+           "corners": [
+            [
+             0.58333,
+             0.3
+            ],
+            [
+             0.75,
+             0.3
+            ],
+            [
+             0.75,
+             0.38333
+            ],
+            [
+             0.58333,
+             0.38333
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.29268,
+           "corners": [
+            [
+             -0.36667,
+             0.4
+            ],
+            [
+             -0.43333,
+             0.4
+            ],
+            [
+             -0.43333,
+             0.35
+            ],
+            [
+             -0.36667,
+             0.35
+            ]
+           ]
+          },
+          {
+           "at": 0.71951,
+           "corners": [
+            [
+             -0.58333,
+             0.38333
+            ],
+            [
+             -0.75,
+             0.38333
+            ],
+            [
+             -0.75,
+             0.3
+            ],
+            [
+             -0.58333,
+             0.3
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.0,
+           "corners": [
+            [
+             -0.025,
+             0.75
+            ],
+            [
+             0.025,
+             0.75
+            ],
+            [
+             0.025,
+             1.66667
+            ],
+            [
+             -0.025,
+             1.66667
+            ]
+           ]
+          },
+          {
+           "at": 0.12195,
+           "corners": [
+            [
+             -0.04167,
+             0.58333
+            ],
+            [
+             0.04167,
+             0.58333
+            ],
+            [
+             0.04167,
+             1.33333
+            ],
+            [
+             -0.04167,
+             1.33333
+            ]
+           ]
+          },
+          {
+           "at": 0.2439,
+           "corners": [
+            [
+             -0.03333,
+             0.58333
+            ],
+            [
+             0.03333,
+             0.58333
+            ],
+            [
+             0.03333,
+             0.75
+            ],
+            [
+             -0.03333,
+             0.75
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.31707,
+           "corners": [
+            [
+             -0.55,
+             0.83333
+            ],
+            [
+             0.55,
+             0.83333
+            ],
+            [
+             0.55,
+             1.08333
+            ],
+            [
+             -0.55,
+             1.08333
+            ]
+           ]
+          },
+          {
+           "at": 0.63415,
+           "corners": [
+            [
+             -0.55,
+             0.83333
+            ],
+            [
+             0.55,
+             0.83333
+            ],
+            [
+             0.55,
+             1.08333
+            ],
+            [
+             -0.55,
+             1.08333
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 8.2,
+        "radius_m": 1.2
+       },
+       "bodies": [
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.6,
+           "r": [
+            0.1,
+            0.12
+           ],
+           "off": [
+            0,
+            0.6
+           ]
+          },
+          {
+           "x": 2.2,
+           "r": [
+            0.5,
+            0.5
+           ],
+           "off": [
+            0,
+            0.5
+           ]
+          },
+          {
+           "x": 4.2,
+           "r": [
+            0.86,
+            0.84
+           ],
+           "off": [
+            0,
+            0.42
+           ]
+          },
+          {
+           "x": 6.2,
+           "r": [
+            0.82,
+            0.8
+           ],
+           "off": [
+            0,
+            0.4
+           ]
+          },
+          {
+           "x": 7.5,
+           "r": [
+            0.48,
+            0.46
+           ],
+           "off": [
+            0,
+            0.34
+           ]
+          },
+          {
+           "x": 8.1,
+           "r": [
+            0.1,
+            0.1
+           ],
+           "off": [
+            0,
+            0.3
+           ]
+          },
+          {
+           "x": 8.2,
+           "r": [
+            0.02,
+            0.02
+           ],
+           "off": [
+            0,
+            0.3
+           ]
+          }
+         ],
+         "curved": true,
+         "material": "paint-smooth",
+         "colour": "#efe6d0"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 4.8,
+           "r": 0.55
+          },
+          {
+           "x": 5.4,
+           "r": 0.72
+          },
+          {
+           "x": 6.0,
+           "r": 0.62
+          },
+          {
+           "x": 6.5,
+           "r": 0.3
+          }
+         ],
+         "curved": true,
+         "at": [
+          0,
+          0,
+          0.92
+         ],
+         "material": "glass-dark"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.83
+          },
+          {
+           "x": 0.12,
+           "r": 0.83
+          }
+         ],
+         "at": [
+          6.05,
+          0,
+          0.4
+         ],
+         "material": "paint-aluminium",
+         "colour": "#dcdfe1"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 2.4,
+           "r": [
+            0.04000000000000001,
+            0.03
+           ],
+           "off": [
+            0.48,
+            0.44999999999999996
+           ]
+          },
+          {
+           "x": 5.9,
+           "r": [
+            0.10000000000000003,
+            0.05000000000000002
+           ],
+           "off": [
+            0.8,
+            0.41000000000000003
+           ]
+          }
+         ],
+         "outline": [
+          [
+           -1,
+           1
+          ],
+          [
+           1,
+           1
+          ],
+          [
+           1,
+           -1
+          ],
+          [
+           -1,
+           -1
+          ]
+         ],
+         "mirror": "y",
+         "material": "paint-smooth",
+         "colour": "#d8b04a"
+        },
+        {
+         "family": "panel",
+         "outline": [
+          [
+           1.7,
+           0.1
+          ],
+          [
+           0.0,
+           1.5
+          ],
+          [
+           -0.0,
+           0.7
+          ],
+          [
+           0.9,
+           0.0
+          ],
+          [
+           0.0,
+           -0.7
+          ],
+          [
+           0.0,
+           -1.5
+          ],
+          [
+           1.7,
+           -0.1
+          ]
+         ],
+         "thick_m": 0.05,
+         "at": [
+          0,
+          0,
+          0.58
+         ],
+         "material": "paint-smooth",
+         "colour": "#2f8f8a"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.0,
+           "r": [
+            0.03,
+            0.55
+           ],
+           "off": [
+            0,
+            1.45
+           ]
+          },
+          {
+           "x": 1.0,
+           "r": [
+            0.05,
+            0.45000000000000007
+           ],
+           "off": [
+            0,
+            1.15
+           ]
+          },
+          {
+           "x": 2.0,
+           "r": [
+            0.04,
+            0.10000000000000003
+           ],
+           "off": [
+            0,
+            0.8
+           ]
+          }
+         ],
+         "outline": [
+          [
+           -1,
+           1
+          ],
+          [
+           1,
+           1
+          ],
+          [
+           1,
+           -1
+          ],
+          [
+           -1,
+           -1
+          ]
+         ],
+         "material": "paint-smooth",
+         "colour": "#2f8f8a"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 2.6,
+           "r": [
+            0.66,
+            0.15000000000000002
+           ],
+           "off": [
+            0.0,
+            1.15
+           ]
+          },
+          {
+           "x": 5.2,
+           "r": [
+            0.66,
+            0.15000000000000002
+           ],
+           "off": [
+            0.0,
+            1.15
+           ]
+          }
+         ],
+         "outline": [
+          [
+           -1,
+           1
+          ],
+          [
+           1,
+           1
+          ],
+          [
+           1,
+           -1
+          ],
+          [
+           -1,
+           -1
+          ]
+         ],
+         "material": "paint-smooth",
+         "colour": "#2f8f8a"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            1.9,
+            0.68,
+            1.16
+           ],
+           [
+            5.6,
+            0.68,
+            1.16
+           ],
+           0.06
+          ],
+          [
+           [
+            2.9,
+            0.2,
+            1.1
+           ],
+           [
+            2.9,
+            0.68,
+            1.16
+           ],
+           0.06
+          ],
+          [
+           [
+            5.0,
+            0.2,
+            1.1
+           ],
+           [
+            5.0,
+            0.68,
+            1.16
+           ],
+           0.06
+          ],
+          [
+           [
+            3.0,
+            0.4,
+            -0.1
+           ],
+           [
+            2.8,
+            1.0,
+            -0.8
+           ],
+           0.06
+          ],
+          [
+           [
+            6.0,
+            0.4,
+            -0.1
+           ],
+           [
+            6.2,
+            1.0,
+            -0.8
+           ],
+           0.06
+          ]
+         ],
+         "rod_m": 0.06,
+         "mirror": "y",
+         "material": "paint-aluminium",
+         "colour": "#dcdfe1"
+        }
+       ],
+       "why": "ours: a small craft flown by hand"
+      },
+      "year": 2150,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "so.gannet-wing-left",
+      "name": "Gannet, its left wing",
+      "kind": "truss",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.07,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       },
+       "blade_m2": {
+        "v": 16.0,
+        "unit": "m2",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "worked out from its outline"
+       },
+       "disc_m2": {
+        "v": 70.51,
+        "unit": "m2",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "worked out: half the circle its two wings reach"
+       },
+       "tip_m_s": {
+        "v": 35.0,
+        "unit": "m s-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "worked out from its beat and its reach"
+       },
+       "sweep_share": {
+        "v": 0.4,
+        "unit": "1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: a wing is still at each end of its beat and slow at its root, but broad"
+       },
+       "lift_coef": {
+        "v": 1.8,
+        "unit": "1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: a beating wing sheds a whirl that holds it up better than a still one"
+       },
+       "fly_w": {
+        "v": 200000.0,
+        "unit": "W",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: what its motor gives this wing"
+       },
+       "merit": {
+        "v": 0.6,
+        "unit": "1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: beating wastes more than turning"
+       },
+       "beats_hz": {
+        "v": 1.5,
+        "unit": "Hz",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: its true beat; the right wing's is written backwards"
+       },
+       "swing": {
+        "v": 0.55,
+        "unit": "1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: how far it swings either way, radians"
+       },
+       "hinge_y_m": {
+        "v": 0.68,
+        "unit": "m",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "from its drawing"
+       },
+       "hinge_z_m": {
+        "v": 1.16,
+        "unit": "m",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "from its drawing"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         8.2,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 5.7,
+       "radius_m": 6.7,
+       "span_m": 13.4,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.1,
+           "corners": [
+            [
+             -0.2,
+             0.0
+            ],
+            [
+             0.2,
+             0.0
+            ],
+            [
+             0.2,
+             0.05
+            ],
+            [
+             -0.2,
+             0.05
+            ]
+           ]
+          },
+          {
+           "at": 0.9,
+           "corners": [
+            [
+             -0.2,
+             0.0
+            ],
+            [
+             0.2,
+             0.0
+            ],
+            [
+             0.2,
+             0.05
+            ],
+            [
+             -0.2,
+             0.05
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 5.7,
+        "radius_m": 6.7
+       },
+       "bodies": [
+        {
+         "family": "panel",
+         "outline": [
+          [
+           4.822,
+           1.425
+          ],
+          [
+           4.014,
+           6.31
+          ],
+          [
+           4.262,
+           6.698
+          ],
+          [
+           4.608,
+           6.394
+          ],
+          [
+           5.178,
+           1.475
+          ]
+         ],
+         "thick_m": 0.03,
+         "at": [
+          0,
+          0,
+          1.16
+         ],
+         "material": "paint-smooth",
+         "colour": "#2f8f8a"
+        },
+        {
+         "family": "panel",
+         "outline": [
+          [
+           4.358,
+           1.314
+          ],
+          [
+           3.095,
+           5.624
+          ],
+          [
+           3.296,
+           6.039
+          ],
+          [
+           3.675,
+           5.778
+          ],
+          [
+           4.706,
+           1.406
+          ]
+         ],
+         "thick_m": 0.03,
+         "at": [
+          0,
+          0,
+          1.15
+         ],
+         "material": "paint-smooth",
+         "colour": "#efe6d0"
+        },
+        {
+         "family": "panel",
+         "outline": [
+          [
+           3.897,
+           1.204
+          ],
+          [
+           2.302,
+           4.907
+          ],
+          [
+           2.452,
+           5.342
+          ],
+          [
+           2.859,
+           5.127
+          ],
+          [
+           4.231,
+           1.336
+          ]
+         ],
+         "thick_m": 0.03,
+         "at": [
+          0,
+          0,
+          1.14
+         ],
+         "material": "paint-smooth",
+         "colour": "#2f8f8a"
+        },
+        {
+         "family": "panel",
+         "outline": [
+          [
+           3.438,
+           1.094
+          ],
+          [
+           1.634,
+           4.178
+          ],
+          [
+           1.732,
+           4.628
+          ],
+          [
+           2.162,
+           4.463
+          ],
+          [
+           3.754,
+           1.266
+          ]
+         ],
+         "thick_m": 0.03,
+         "at": [
+          0,
+          0,
+          1.13
+         ],
+         "material": "paint-smooth",
+         "colour": "#efe6d0"
+        },
+        {
+         "family": "panel",
+         "outline": [
+          [
+           2.981,
+           0.986
+          ],
+          [
+           1.09,
+           3.458
+          ],
+          [
+           1.134,
+           3.917
+          ],
+          [
+           1.58,
+           3.804
+          ],
+          [
+           3.275,
+           1.194
+          ]
+         ],
+         "thick_m": 0.03,
+         "at": [
+          0,
+          0,
+          1.1199999999999999
+         ],
+         "material": "paint-smooth",
+         "colour": "#2f8f8a"
+        },
+        {
+         "family": "panel",
+         "outline": [
+          [
+           2.526,
+           0.88
+          ],
+          [
+           0.664,
+           2.769
+          ],
+          [
+           0.653,
+           3.229
+          ],
+          [
+           1.11,
+           3.17
+          ],
+          [
+           2.794,
+           1.12
+          ]
+         ],
+         "thick_m": 0.03,
+         "at": [
+          0,
+          0,
+          1.1099999999999999
+         ],
+         "material": "paint-smooth",
+         "colour": "#efe6d0"
+        },
+        {
+         "family": "panel",
+         "outline": [
+          [
+           2.1,
+           0.68
+          ],
+          [
+           2.6,
+           1.7
+          ],
+          [
+           4.9,
+           3.1
+          ],
+          [
+           5.5,
+           2.6
+          ],
+          [
+           5.6,
+           0.68
+          ]
+         ],
+         "thick_m": 0.09,
+         "at": [
+          0,
+          0,
+          1.18
+         ],
+         "material": "paint-smooth",
+         "colour": "#efe6d0"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            1.9,
+            0.68,
+            1.16
+           ],
+           [
+            5.6,
+            0.68,
+            1.16
+           ],
+           0.075
+          ],
+          [
+           [
+            5.5,
+            0.7,
+            1.16
+           ],
+           [
+            5.45,
+            2.7,
+            1.16
+           ],
+           0.075
+          ],
+          [
+           [
+            5.45,
+            2.7,
+            1.16
+           ],
+           [
+            4.55,
+            6.4,
+            1.16
+           ],
+           0.05
+          ]
+         ],
+         "rod_m": 0.05,
+         "material": "paint-aluminium",
+         "colour": "#dcdfe1"
+        }
+       ],
+       "why": "ours: a small craft flown by hand"
+      },
+      "year": 2150,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "so.gannet-wing-right",
+      "name": "Gannet, its right wing",
+      "kind": "truss",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.07,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       },
+       "blade_m2": {
+        "v": 16.0,
+        "unit": "m2",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "worked out from its outline"
+       },
+       "disc_m2": {
+        "v": 70.51,
+        "unit": "m2",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "worked out: half the circle its two wings reach"
+       },
+       "tip_m_s": {
+        "v": 35.0,
+        "unit": "m s-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "worked out from its beat and its reach"
+       },
+       "sweep_share": {
+        "v": 0.4,
+        "unit": "1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: a wing is still at each end of its beat and slow at its root, but broad"
+       },
+       "lift_coef": {
+        "v": 1.8,
+        "unit": "1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: a beating wing sheds a whirl that holds it up better than a still one"
+       },
+       "fly_w": {
+        "v": 200000.0,
+        "unit": "W",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: what its motor gives this wing"
+       },
+       "merit": {
+        "v": 0.6,
+        "unit": "1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: beating wastes more than turning"
+       },
+       "beats_hz": {
+        "v": -1.5,
+        "unit": "Hz",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: its true beat; the right wing's is written backwards"
+       },
+       "swing": {
+        "v": 0.55,
+        "unit": "1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: how far it swings either way, radians"
+       },
+       "hinge_y_m": {
+        "v": -0.68,
+        "unit": "m",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "from its drawing"
+       },
+       "hinge_z_m": {
+        "v": 1.16,
+        "unit": "m",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "from its drawing"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         8.2,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 5.7,
+       "radius_m": 6.7,
+       "span_m": 13.4,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.1,
+           "corners": [
+            [
+             -0.2,
+             0.0
+            ],
+            [
+             0.2,
+             0.0
+            ],
+            [
+             0.2,
+             0.05
+            ],
+            [
+             -0.2,
+             0.05
+            ]
+           ]
+          },
+          {
+           "at": 0.9,
+           "corners": [
+            [
+             -0.2,
+             0.0
+            ],
+            [
+             0.2,
+             0.0
+            ],
+            [
+             0.2,
+             0.05
+            ],
+            [
+             -0.2,
+             0.05
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 5.7,
+        "radius_m": 6.7
+       },
+       "bodies": [
+        {
+         "family": "panel",
+         "outline": [
+          [
+           5.178,
+           -1.475
+          ],
+          [
+           4.608,
+           -6.394
+          ],
+          [
+           4.262,
+           -6.698
+          ],
+          [
+           4.014,
+           -6.31
+          ],
+          [
+           4.822,
+           -1.425
+          ]
+         ],
+         "thick_m": 0.03,
+         "at": [
+          0,
+          0,
+          1.16
+         ],
+         "material": "paint-smooth",
+         "colour": "#2f8f8a"
+        },
+        {
+         "family": "panel",
+         "outline": [
+          [
+           4.706,
+           -1.406
+          ],
+          [
+           3.675,
+           -5.778
+          ],
+          [
+           3.296,
+           -6.039
+          ],
+          [
+           3.095,
+           -5.624
+          ],
+          [
+           4.358,
+           -1.314
+          ]
+         ],
+         "thick_m": 0.03,
+         "at": [
+          0,
+          0,
+          1.15
+         ],
+         "material": "paint-smooth",
+         "colour": "#efe6d0"
+        },
+        {
+         "family": "panel",
+         "outline": [
+          [
+           4.231,
+           -1.336
+          ],
+          [
+           2.859,
+           -5.127
+          ],
+          [
+           2.452,
+           -5.342
+          ],
+          [
+           2.302,
+           -4.907
+          ],
+          [
+           3.897,
+           -1.204
+          ]
+         ],
+         "thick_m": 0.03,
+         "at": [
+          0,
+          0,
+          1.14
+         ],
+         "material": "paint-smooth",
+         "colour": "#2f8f8a"
+        },
+        {
+         "family": "panel",
+         "outline": [
+          [
+           3.754,
+           -1.266
+          ],
+          [
+           2.162,
+           -4.463
+          ],
+          [
+           1.732,
+           -4.628
+          ],
+          [
+           1.634,
+           -4.178
+          ],
+          [
+           3.438,
+           -1.094
+          ]
+         ],
+         "thick_m": 0.03,
+         "at": [
+          0,
+          0,
+          1.13
+         ],
+         "material": "paint-smooth",
+         "colour": "#efe6d0"
+        },
+        {
+         "family": "panel",
+         "outline": [
+          [
+           3.275,
+           -1.194
+          ],
+          [
+           1.58,
+           -3.804
+          ],
+          [
+           1.134,
+           -3.917
+          ],
+          [
+           1.09,
+           -3.458
+          ],
+          [
+           2.981,
+           -0.986
+          ]
+         ],
+         "thick_m": 0.03,
+         "at": [
+          0,
+          0,
+          1.1199999999999999
+         ],
+         "material": "paint-smooth",
+         "colour": "#2f8f8a"
+        },
+        {
+         "family": "panel",
+         "outline": [
+          [
+           2.794,
+           -1.12
+          ],
+          [
+           1.11,
+           -3.17
+          ],
+          [
+           0.653,
+           -3.229
+          ],
+          [
+           0.664,
+           -2.769
+          ],
+          [
+           2.526,
+           -0.88
+          ]
+         ],
+         "thick_m": 0.03,
+         "at": [
+          0,
+          0,
+          1.1099999999999999
+         ],
+         "material": "paint-smooth",
+         "colour": "#efe6d0"
+        },
+        {
+         "family": "panel",
+         "outline": [
+          [
+           5.6,
+           -0.68
+          ],
+          [
+           5.5,
+           -2.6
+          ],
+          [
+           4.9,
+           -3.1
+          ],
+          [
+           2.6,
+           -1.7
+          ],
+          [
+           2.1,
+           -0.68
+          ]
+         ],
+         "thick_m": 0.09,
+         "at": [
+          0,
+          0,
+          1.18
+         ],
+         "material": "paint-smooth",
+         "colour": "#efe6d0"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            1.9,
+            -0.68,
+            1.16
+           ],
+           [
+            5.6,
+            -0.68,
+            1.16
+           ],
+           0.075
+          ],
+          [
+           [
+            5.5,
+            -0.7,
+            1.16
+           ],
+           [
+            5.45,
+            -2.7,
+            1.16
+           ],
+           0.075
+          ],
+          [
+           [
+            5.45,
+            -2.7,
+            1.16
+           ],
+           [
+            4.55,
+            -6.4,
+            1.16
+           ],
+           0.05
+          ]
+         ],
+         "rod_m": 0.05,
+         "material": "paint-aluminium",
+         "colour": "#dcdfe1"
+        }
+       ],
+       "why": "ours: a small craft flown by hand"
+      },
+      "year": 2150,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "so.gannet-wheel",
+      "name": "Gannet, a wheel with its own motor",
+      "kind": "legs",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.01,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: what it stands on, and its strut"
+       }
+      },
+      "points": [
+       {
+        "id": "hub",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.14,
+       "radius_m": 0.17,
+       "shape_src": "ours",
+       "look": "wheel",
+       "profile": [
+        [
+         0.0,
+         0.7
+        ],
+        [
+         0.03,
+         0.95
+        ],
+        [
+         0.15,
+         1.0
+        ],
+        [
+         0.85,
+         1.0
+        ],
+        [
+         0.97,
+         0.95
+        ],
+        [
+         1.0,
+         0.7
+        ],
+        [
+         1.0,
+         0.0
+        ]
+       ]
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 0.14,
+        "radius_m": 0.17
+       },
+       "bodies": [
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.136
+          },
+          {
+           "x": 0.028000000000000004,
+           "r": 0.17
+          },
+          {
+           "x": 0.11200000000000002,
+           "r": 0.17
+          },
+          {
+           "x": 0.14,
+           "r": 0.136
+          }
+         ],
+         "curved": true,
+         "material": "paint-smooth",
+         "colour": "#25272a"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": -0.014000000000000002,
+           "r": 0.07650000000000001
+          },
+          {
+           "x": 0.14420000000000002,
+           "r": 0.07650000000000001
+          }
+         ],
+         "material": "paint-aluminium",
+         "colour": "#c9cbc8"
+        }
+       ],
+       "why": "ours: a small craft flown by hand"
+      },
+      "year": 2150,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "so.cricket-pack",
+      "name": "Cricket, its frame and rockets",
+      "kind": "truss",
+      "alone": true,
+      "figures": {
+       "mass_t": {
+        "v": 0.045,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       },
+       "jet_n": {
+        "v": 3800.0,
+        "unit": "N",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: what its rockets push with together"
+       },
+       "exhaust_m_s": {
+        "v": 3000.0,
+        "unit": "m s-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: its fuel and oxidiser burnt in a small motor"
+       },
+       "burn_t": {
+        "v": 0.07,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: what its tanks hold"
+       },
+       "drag_m2": {
+        "v": 0.6,
+        "unit": "m2",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: a person standing in the wind"
+       },
+       "steady_m_s": {
+        "v": 20.0,
+        "unit": "m s-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: as fast as one would hold it steady by hand"
+       },
+       "load_t": {
+        "v": 0.12,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: what it carries"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         1.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "w1",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.03,
+         0.42,
+         -0.74
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w2",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.9,
+         0.42,
+         -0.74
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w3",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.03,
+         -0.42,
+         -0.74
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       },
+       {
+        "id": "w4",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.9,
+         -0.42,
+         -0.74
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 1.0,
+       "radius_m": 0.75,
+       "span_m": 1.5,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.14,
+           "corners": [
+            [
+             -0.34667,
+             -0.69333
+            ],
+            [
+             0.34667,
+             -0.69333
+            ],
+            [
+             0.34667,
+             -0.65333
+            ],
+            [
+             -0.34667,
+             -0.65333
+            ]
+           ]
+          },
+          {
+           "at": 0.66,
+           "corners": [
+            [
+             -0.34667,
+             -0.69333
+            ],
+            [
+             0.34667,
+             -0.69333
+            ],
+            [
+             0.34667,
+             -0.65333
+            ],
+            [
+             -0.34667,
+             -0.65333
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.12,
+           "corners": [
+            [
+             -0.26667,
+             0.0
+            ],
+            [
+             0.26667,
+             0.0
+            ],
+            [
+             0.26667,
+             1.06667
+            ],
+            [
+             -0.26667,
+             1.06667
+            ]
+           ]
+          },
+          {
+           "at": 0.2,
+           "corners": [
+            [
+             -0.26667,
+             0.0
+            ],
+            [
+             0.26667,
+             0.0
+            ],
+            [
+             0.26667,
+             1.06667
+            ],
+            [
+             -0.26667,
+             1.06667
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.0,
+           "corners": [
+            [
+             0.24,
+             -0.4
+            ],
+            [
+             0.66667,
+             -0.4
+            ],
+            [
+             0.66667,
+             0.13333
+            ],
+            [
+             0.24,
+             0.13333
+            ]
+           ]
+          },
+          {
+           "at": 0.05,
+           "corners": [
+            [
+             0.24,
+             -0.4
+            ],
+            [
+             0.66667,
+             -0.4
+            ],
+            [
+             0.66667,
+             0.13333
+            ],
+            [
+             0.24,
+             0.13333
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.0,
+           "corners": [
+            [
+             -0.24,
+             0.13333
+            ],
+            [
+             -0.66667,
+             0.13333
+            ],
+            [
+             -0.66667,
+             -0.4
+            ],
+            [
+             -0.24,
+             -0.4
+            ]
+           ]
+          },
+          {
+           "at": 0.05,
+           "corners": [
+            [
+             -0.24,
+             0.13333
+            ],
+            [
+             -0.66667,
+             0.13333
+            ],
+            [
+             -0.66667,
+             -0.4
+            ],
+            [
+             -0.24,
+             -0.4
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 1.0,
+        "radius_m": 0.75
+       },
+       "bodies": [
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            0.12,
+            0.3,
+            -0.5
+           ],
+           [
+            0.12,
+            0.26,
+            0.9
+           ],
+           0.025
+          ],
+          [
+           [
+            0.12,
+            0.3,
+            -0.5
+           ],
+           [
+            0.03,
+            0.42,
+            -0.72
+           ],
+           0.022
+          ],
+          [
+           [
+            0.6,
+            0.28,
+            -0.5
+           ],
+           [
+            0.9,
+            0.42,
+            -0.72
+           ],
+           0.022
+          ],
+          [
+           [
+            0.12,
+            0.3,
+            -0.5
+           ],
+           [
+            0.62,
+            0.28,
+            -0.5
+           ],
+           0.025
+          ],
+          [
+           [
+            0.12,
+            0.27,
+            0.42
+           ],
+           [
+            0.62,
+            0.36,
+            0.38
+           ],
+           0.022
+          ],
+          [
+           [
+            0.62,
+            0.36,
+            0.38
+           ],
+           [
+            0.64,
+            0.36,
+            0.5
+           ],
+           0.02
+          ],
+          [
+           [
+            0.62,
+            -0.28,
+            -0.5
+           ],
+           [
+            0.62,
+            0.28,
+            -0.5
+           ],
+           0.022
+          ],
+          [
+           [
+            0.12,
+            -0.26,
+            0.9
+           ],
+           [
+            0.12,
+            0.26,
+            0.9
+           ],
+           0.022
+          ]
+         ],
+         "rod_m": 0.022,
+         "mirror": "y",
+         "material": "paint-aluminium",
+         "colour": "#dcdfe1"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.14,
+           "r": [
+            0.26,
+            0.015000000000000013
+           ],
+           "off": [
+            0.0,
+            -0.505
+           ]
+          },
+          {
+           "x": 0.66,
+           "r": [
+            0.26,
+            0.015000000000000013
+           ],
+           "off": [
+            0.0,
+            -0.505
+           ]
+          }
+         ],
+         "outline": [
+          [
+           -1,
+           1
+          ],
+          [
+           1,
+           1
+          ],
+          [
+           1,
+           -1
+          ],
+          [
+           -1,
+           -1
+          ]
+         ],
+         "material": "paint-smooth",
+         "colour": "#25272a"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.12,
+           "r": [
+            0.2,
+            0.4
+           ],
+           "off": [
+            0.0,
+            0.4
+           ]
+          },
+          {
+           "x": 0.2,
+           "r": [
+            0.2,
+            0.4
+           ],
+           "off": [
+            0.0,
+            0.4
+           ]
+          }
+         ],
+         "outline": [
+          [
+           -1,
+           1
+          ],
+          [
+           1,
+           1
+          ],
+          [
+           1,
+           -1
+          ],
+          [
+           -1,
+           -1
+          ]
+         ],
+         "material": "paint-smooth",
+         "colour": "#25272a"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.1
+          },
+          {
+           "x": 0.12,
+           "r": 0.2
+          },
+          {
+           "x": 0.6,
+           "r": 0.23
+          },
+          {
+           "x": 1.05,
+           "r": 0.12
+          },
+          {
+           "x": 1.25,
+           "r": 0.02
+          }
+         ],
+         "curved": true,
+         "at": [
+          0.0,
+          0,
+          -0.2
+         ],
+         "aim": [
+          0,
+          0,
+          1
+         ],
+         "material": "paint-smooth",
+         "colour": "#b8372b"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.14
+          },
+          {
+           "x": 0.14,
+           "r": 0.09
+          }
+         ],
+         "at": [
+          0.0,
+          0,
+          -0.32
+         ],
+         "aim": [
+          0,
+          0,
+          1
+         ],
+         "ends": [
+          "dark-opening",
+          null
+         ],
+         "material": "paint-aluminium",
+         "colour": "#dcdfe1"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.0,
+           "r": [
+            0.16,
+            0.2
+           ],
+           "off": [
+            0.33999999999999997,
+            -0.09999999999999999
+           ]
+          },
+          {
+           "x": 0.05,
+           "r": [
+            0.16,
+            0.2
+           ],
+           "off": [
+            0.33999999999999997,
+            -0.09999999999999999
+           ]
+          }
+         ],
+         "outline": [
+          [
+           -1,
+           1
+          ],
+          [
+           1,
+           1
+          ],
+          [
+           1,
+           -1
+          ],
+          [
+           -1,
+           -1
+          ]
+         ],
+         "mirror": "y",
+         "material": "paint-smooth",
+         "colour": "#d8b04a"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            0.08,
+            0.1,
+            0.66
+           ],
+           [
+            0.3,
+            0.6,
+            0.72
+           ],
+           0.04
+          ]
+         ],
+         "rod_m": 0.04,
+         "mirror": "y",
+         "material": "paint-aluminium",
+         "colour": "#dcdfe1"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.09
+          },
+          {
+           "x": 0.1,
+           "r": 0.055
+          },
+          {
+           "x": 0.2,
+           "r": 0.08
+          },
+          {
+           "x": 0.42,
+           "r": 0.09
+          },
+          {
+           "x": 0.6,
+           "r": 0.01
+          }
+         ],
+         "curved": true,
+         "at": [
+          0.3,
+          0.62,
+          0.46
+         ],
+         "aim": [
+          0,
+          0,
+          1
+         ],
+         "mirror": "y",
+         "material": "paint-aluminium",
+         "colour": "#dcdfe1"
+        }
+       ],
+       "why": "ours: a small craft flown by hand"
+      },
+      "year": 2150,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "so.cricket-wheel",
+      "name": "Cricket, a wheel with its own motor",
+      "kind": "legs",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.001,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: what it stands on, and its strut"
+       }
+      },
+      "points": [
+       {
+        "id": "hub",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.06,
+       "radius_m": 0.05,
+       "shape_src": "ours",
+       "look": "wheel",
+       "profile": [
+        [
+         0.0,
+         0.7
+        ],
+        [
+         0.03,
+         0.95
+        ],
+        [
+         0.15,
+         1.0
+        ],
+        [
+         0.85,
+         1.0
+        ],
+        [
+         0.97,
+         0.95
+        ],
+        [
+         1.0,
+         0.7
+        ],
+        [
+         1.0,
+         0.0
+        ]
+       ]
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 0.06,
+        "radius_m": 0.05
+       },
+       "bodies": [
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.04000000000000001
+          },
+          {
+           "x": 0.006,
+           "r": 0.05
+          },
+          {
+           "x": 0.054,
+           "r": 0.05
+          },
+          {
+           "x": 0.06,
+           "r": 0.04000000000000001
+          }
+         ],
+         "material": "paint-smooth",
+         "colour": "#25272a"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": -0.006,
+           "r": 0.020000000000000004
+          },
+          {
+           "x": 0.063,
+           "r": 0.020000000000000004
+          }
+         ],
+         "material": "truss-metal",
+         "colour": "#a9abad"
+        }
+       ],
+       "why": "ours: a small craft flown by hand"
+      },
+      "year": 2150,
+      "year_src": "ours: when such a thing might first be built"
      }
     ]
    },
@@ -4874,6 +7640,157 @@
        ]
       }
      }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "so.gannet",
+     "name": "Gannet ornithopter",
+     "class": "vehicle",
+     "about": "The flying machine as it was promised: a cream and chrome teardrop with alloy feathers that really do beat. It takes off from where it stands, turns heads, and gives its three passengers a ride they will remember.",
+     "vehicle": {
+      "moves": "flies_on_air"
+     },
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Gannet ornithopter",
+       "crew": 3,
+       "parts": [
+        {
+         "key": "chassis",
+         "part": "so.gannet-body"
+        },
+        {
+         "key": "wing-left",
+         "part": "so.gannet-wing-left",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 8.2
+        },
+        {
+         "key": "wing-right",
+         "part": "so.gannet-wing-right",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 8.2
+        },
+        {
+         "key": "wheel-1",
+         "part": "so.gannet-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w1",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-2",
+         "part": "so.gannet-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w2",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-3",
+         "part": "so.gannet-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w3",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-4",
+         "part": "so.gannet-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w4",
+         "sym": "wheels"
+        },
+        {
+         "key": "lamp-1",
+         "part": "so.vehicle-lamp",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 0.4,
+         "ring_m": 0.272,
+         "clock_deg": 306.027
+        },
+        {
+         "key": "lamp-2",
+         "part": "so.vehicle-lamp",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 0.4,
+         "ring_m": 0.272,
+         "clock_deg": 53.973
+        }
+       ]
+      }
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "so.cricket",
+     "name": "Cricket rocket pack",
+     "class": "vehicle",
+     "about": "A red rocket on your back with fins it does not need. It will lift you off a world as heavy as Earth, for about a minute, which is long enough to be late down for dinner. On a small moon it lasts far longer.",
+     "vehicle": {
+      "moves": "flies_on_thrust"
+     },
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Cricket rocket pack",
+       "crew": 1,
+       "parts": [
+        {
+         "key": "chassis",
+         "part": "so.cricket-pack"
+        },
+        {
+         "key": "wheel-1",
+         "part": "so.cricket-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w1",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-2",
+         "part": "so.cricket-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w2",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-3",
+         "part": "so.cricket-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w3",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-4",
+         "part": "so.cricket-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w4",
+         "sym": "wheels"
+        },
+        {
+         "key": "lamp-1",
+         "part": "so.vehicle-lamp",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 0.89,
+         "ring_m": 0.93,
+         "clock_deg": 0.0
+        }
+       ]
+      }
+     }
     }
    ],
    "base_vehicles": [
@@ -4897,6 +7814,31 @@
      "size_m": [
       9.4,
       3.5
+     ]
+    },
+    {
+     "id": "so.gannet",
+     "jobs": [
+      "fly"
+     ],
+     "look": "retro",
+     "needs": [
+      "air"
+     ],
+     "size_m": [
+      8.4,
+      13.6
+     ]
+    },
+    {
+     "id": "so.cricket",
+     "jobs": [
+      "hop"
+     ],
+     "look": "retro",
+     "size_m": [
+      1.4,
+      1.6
      ]
     }
    ]
