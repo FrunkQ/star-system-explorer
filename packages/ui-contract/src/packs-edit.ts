@@ -184,13 +184,18 @@ export async function stackPacks(session: ViewSession, ws: Workspace, added: rea
   return r;
 }
 
-/** Why a document is not a pack the stack could take, or null (schema only; the kernel checks the rest). */
-export function checkPackDoc(x: unknown, inStack: readonly string[]): string | null {
+/** The added pack a document would take the place of: the same pack at another version (store packs design 8.1). */
+export function heldVersion(doc: PackDoc, added: readonly PackDoc[]): PackDoc | null {
+  return added.find((p) => p.id === doc.id && p.version !== doc.version) ?? null;
+}
+
+/** Why a document is not a pack the stack could take, or null (schema only; the kernel checks the rest). `added` may be replaced by another version of themselves. */
+export function checkPackDoc(x: unknown, inStack: readonly string[], added: readonly PackDoc[] = []): string | null {
   const p = x as PackDoc;
   if (!p || typeof p !== "object" || Array.isArray(p)) return "not a JSON object";
   if (p.format !== PACK_FORMAT) return `not an ${PACK_FORMAT} document`;
   if (!validPackId(p.id)) return "pack id must be publisher.name";
-  if (inStack.includes(p.id)) return `${p.id} is already in the stack`;
+  if (inStack.includes(p.id) && !heldVersion(p, added)) return `${p.id}${added.some((a) => a.id === p.id) ? ` ${p.version}` : ""} is already in the stack`;
   if (!Array.isArray(p.kind) || !p.kind.length) return "pack must say what kind it is";
   if (typeof p.version !== "string" || typeof p.licence !== "string") return "pack needs version and licence";
   return null;

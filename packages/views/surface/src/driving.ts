@@ -169,7 +169,7 @@ export class Drive {
     const m = (v: number) => say(v, "length", { class: "site" }, { sig: 2 }).text;
     const pace = say(Math.abs(s.speed), "speed", { class: "site" }, { sig: 2 }).text;
     const left = Number.isFinite(f.store_j) ? `, enough aboard for about ${m(rangeLeft(s, f, this.#now))} more` : "";
-    return [`${pace}. ${s.gone_m >= 1 ? `${m(s.gone_m)} driven` : "Ready to go"}${left}.`, s.load === 0 ? "Off the ground." : s.held === "blocked" && this.#site.edgeAt(s.x, s.y) ? "The ground made here ends: get out and take off to go further." : HELD[s.held]].filter(Boolean).join(" ");
+    return [`${pace}. ${s.gone_m >= 0.1 ? `${m(s.gone_m)} driven` : "Ready to go"}${left}.`, s.load === 0 ? "Off the ground." : s.held === "blocked" && this.#site.edgeAt(s.x, s.y) ? "The ground made here ends: get out and take off to go further." : HELD[s.held]].filter(Boolean).join(" ");
   }
 }
 

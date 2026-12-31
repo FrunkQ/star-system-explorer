@@ -13,8 +13,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts" / "spaceflight"))
+import working_vehicles  # noqa: E402
+
 OUT = ROOT / "store-packs" / "starship-parts" / "pack.json"
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 # How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
 # intro and a how to use). Checked by tests/ui/store-packs.test.ts.
 INTRODUCTION = {
@@ -586,6 +589,9 @@ def carrier():
     p["points"] += [{"id": f"w{i + 1 + (4 if s < 0 else 0)}", "place": "port", "size_m": 0.8, "lines": ["power"], "at": [x, s * 0.99, -0.55], "facing": [0, s, 0]} for s in (1, -1) for i, x in enumerate((1.0, 2.5, 4.95, 6.4))]
     p["points"] += [{"id": "roof", "place": "port", "size_m": 1.0, "lines": ["power"], "at": [2.75, 0, 1.52], "facing": [0, 0, 1]}, {"id": "roof-2", "place": "port", "size_m": 1.0, "lines": ["power"], "at": [0.42, 0, 1.12], "facing": [0, 0, 1]}]
     p["alone"] = True
+    p["form"] = working_vehicles.carrier_look()
+    fittings = shaped("carrier-fittings", "Armoured carrier rails, guards and stowage", "decoration", L, R, [at((0.25, y_box(*sorted((s * 1.2, s * 1.47)), 0.1, 0.17)), (7.3, y_box(*sorted((s * 1.2, s * 1.42)), 0.1, 0.17)), tone="trim") for s in (1, -1)], "ours", mass=(0.3, "ours"))
+    fittings["form"] = working_vehicles.carrier_fittings()
     size = {"law": "fixed", "stretch": False, "widen": False, "src": "comes in one size (ours)"}
     tyre = [[0.0, 0.62], [0.02, 0.86], [0.14, 0.97], [0.3, 1.0], [0.7, 1.0], [0.86, 0.97], [0.98, 0.86], [1.0, 0.62], [1.0, 0.0]]
     wheel = {"id": "carrier-wheel", "name": "Armoured carrier wheel, with its own motor", "kind": "legs", "figures": {"mass_t": fig(0.35, "t", "ours: a solid tyre, its rim, a motor and an arm"), "drive_w": fig(5.0e4, "W", "ours: 400 kW over eight wheels, about what an eight-wheeler of today has"),
@@ -618,7 +624,9 @@ def carrier():
         q["scale"] = size
     lamp = shaped("headlamp", "Headlamp", "light", 0.12, 0.13, [turn([(0.0, circle(8, 0.8)), (0.6, circle(8, 1.0)), (1.0, circle(8, 0.96))], "trim")], "ours", mass=(0.003, "ours"), light={"flux_lm": 6000, "beam_deg": 24, "colour_k": 5000, "efficacy_lm_w": 120})
     lamp["scale"] = size
-    return [p, wheel, gun, tubes, lamp]
+    lamp["form"] = working_vehicles.lamp_look(0.12, 0.13)
+    fittings["scale"] = size
+    return [p, fittings, wheel, gun, tubes, lamp]
 
 
 def square(w, h, c=0.0, cy=0.0, cz=0.0, deg=0.0):

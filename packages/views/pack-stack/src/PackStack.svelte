@@ -7,6 +7,8 @@
 <script lang="ts">
   import {
     checkPackDoc,
+    heldVersion,
+    stackWith,
     layeringOf,
     refusedClash,
     unreadKeys,
@@ -81,20 +83,25 @@
     if (!f) return;
     try {
       const doc = JSON.parse(await f.text());
-      const bad = checkPackDoc(doc, [...info.base, ...(info.campaign ? [info.campaign] : [])].map((p) => p.id));
+      const bad = checkPackDoc(doc, [...info.base, ...(info.campaign ? [info.campaign] : [])].map((p) => p.id), info.added);
       fileError = bad;
-      if (!bad) await propose(`Add ${doc.id}`, [...info.added, doc], doc.id);
+      if (!bad) await offer(doc);
     } catch (err) {
       fileError = `Not readable as JSON: ${(err as Error).message}`;
     }
   }
+  /** Add a pack, or put it in the place of the version this campaign holds. */
+  const offer = (doc: PackDoc) => {
+    const held = heldVersion(doc, info.added);
+    return propose(held ? `Replace ${doc.id} ${held.version} with ${doc.version}` : `Add ${doc.id}`, stackWith(info.added, [doc]), doc.id);
+  };
   const samples = $derived((params.samples as string[]) ?? []);
   const sampleLabels = $derived((params.sample_labels as string[]) ?? []);
   async function addSample(url: string) {
     const doc = (await (await fetch(new URL(url, document.baseURI))).json()) as PackDoc;
-    const bad = checkPackDoc(doc, info.base.map((p) => p.id));
+    const bad = checkPackDoc(doc, info.base.map((p) => p.id), info.added);
     fileError = bad;
-    if (!bad) await propose(`Add ${doc.id}`, [...info.added, doc], doc.id);
+    if (!bad) await offer(doc);
   }
   const ROLE = { campaign: "your physics changes", added: "added here", opening: "campaign start" };
 </script>

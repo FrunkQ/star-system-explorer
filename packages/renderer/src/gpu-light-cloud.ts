@@ -18,6 +18,14 @@ import { atan, attribute, clamp, dot, exp, float, length, log, log2, max, min, m
 import type { Vec3 } from "./frames.ts";
 import { GIVEN, LEVEL } from "./soft-volumes.ts";
 
+/** How far off the picture's middle a cloud is still seen along its own line of sight, as a slope (63°): past any frame's
+ * corner, and it keeps what is level with the eye from being drawn out without end. */
+const LEAN_MOST = 2;
+/** From what size, over its distance, a cloud is seen less and less so, and from what size as from the picture's middle.
+ * Summed exactly along 60 lines of sight from inside our galaxy, no line then gives over 1% too much light; with no such
+ * limit they gave up to 2.9 times what they should, a brown haze over half the sky (30 Dec 2026). */
+const LEAN_NEAR = [0.15, 0.5] as const;
+
 /**
  * How far out each emitter is drawn, in its own widths (sigma). The Gaussian is eased to nothing there (its value at
  * the edge taken off and the rest scaled so the whole light is kept), so the square never shows. 2.5 holds 96% of a
@@ -362,16 +370,27 @@ export function makeLightClouds(): LightClouds {
       geo.setIndex([0, 1, 2, 0, 2, 3]);
       return geo;
     };
-    /** A shaped Gaussian seen on the picture: its two widths there (a pixel at least) and its turn. */
-    const seen = (rows: Packer, shape: Float32Array, pix: Node<"float">) => {
+    /**
+     * A shaped Gaussian seen on the picture: its two widths there (a pixel at least) and its turn, and `lean`, how much
+     * longer its line of sight is than the picture's middle one. It is seen along its own line of sight, not the middle
+     * one: near the edge of a wide picture the two are far apart, and a tilted disc's flat cells, flattened for the
+     * middle, all stood edge on as needles across its arms.
+     */
+    const seen = (rows: Packer, shape: Float32Array, at: Node<"vec3">, pix: Node<"float">, leans = true) => {
       rows.add("cloudDiag", shape, 3, 6, 0);
       rows.add("cloudOff", shape, 3, 6, 3);
       const dg = attribute("cloudDiag", "vec3");
       const of = attribute("cloudOff", "vec3");
-      // The covariance seen on the picture: its parts along the view's right and up (the rows of the view's turn).
-      const mv = modelViewMatrix as unknown as { [i: number]: { x: Node<"float">; y: Node<"float"> } };
-      const r = vec3(mv[0]!.x, mv[1]!.x, mv[2]!.x);
-      const u = vec3(mv[0]!.y, mv[1]!.y, mv[2]!.y);
+      // The covariance seen on the picture: its parts along the view's right and up (the rows of the view's turn), each
+      // with what a step in depth moves its place on the picture.
+      const mv = modelViewMatrix as unknown as { [i: number]: { x: Node<"float">; y: Node<"float">; z: Node<"float"> } };
+      const eye = modelViewMatrix.mul(vec4(at, 1)).xyz;
+      // A flat picture of a cloud holds while it is small for its distance: a near, wide one would be smeared over the view.
+      const near = sqrt(max(dg.x.add(dg.y).add(dg.z), float(0))).mul(uSize).div(max(length(eye), float(1e-9)));
+      const off = eye.xy.div(max(eye.z.negate(), length(eye.xy).div(LEAN_MOST)).max(float(1e-9))).mul(float(1).sub(smoothstep(float(LEAN_NEAR[0]), float(LEAN_NEAR[1]), near))).mul(leans ? 1 : 0);
+      const back = vec3(mv[0]!.z, mv[1]!.z, mv[2]!.z);
+      const r = vec3(mv[0]!.x, mv[1]!.x, mv[2]!.x).add(back.mul(off.x));
+      const u = vec3(mv[0]!.y, mv[1]!.y, mv[2]!.y).add(back.mul(off.y));
       const times = (v: Node<"vec3">) =>
         vec3(dg.x.mul(v.x).add(of.x.mul(v.y)).add(of.y.mul(v.z)), of.x.mul(v.x).add(dg.y.mul(v.y)).add(of.z.mul(v.z)), of.y.mul(v.x).add(of.z.mul(v.y)).add(dg.z.mul(v.z)));
       const a = dot(r, times(r));
@@ -381,7 +400,7 @@ export function makeLightClouds(): LightClouds {
       const spread = sqrt(a.sub(cc).mul(0.5).pow(2).add(b.mul(b)));
       const major = max(sqrt(max(half.add(spread), float(0))), pix);
       const minor = max(sqrt(max(half.sub(spread), float(0))), pix);
-      return { major, minor, turn: atan(b.mul(2), a.sub(cc)).mul(0.5) };
+      return { major, minor, turn: atan(b.mul(2), a.sub(cc)).mul(0.5), lean: sqrt(dot(off, off).add(1)) };
     };
     // The eased Gaussian over the square (1 at its middle, before the easing's lift).
     const bell = () => {
@@ -495,19 +514,19 @@ export function makeLightClouds(): LightClouds {
       }
       m.positionNode = at;
       if (shaped) {
-        const { major, minor, turn } = seen(rows, c.shape!, pix);
+        const { major, minor, turn, lean } = seen(rows, c.shape!, at, pix);
         let size = vec2(major, minor).mul(2 * CLOUD_REACH);
-        fade = fade.mul(ahead(at, major, rows, c.phase));
+        fade = fade.mul(ahead(at, major.div(lean), rows, c.phase));
         if (dark) {
           // Its share in this layer; none: the square is folded away and costs no pixels.
           const share = handed(along(at));
           fade = fade.mul(share);
         }
         if (dark || c.gives || c.slab) size = select(fade.greaterThan(0), size, vec2(0, 0));
-        // Its middle: the whole light over 2π √(det) of the seen covariance (a round one gives back rgb).
+        // Its middle: the whole light over 2π √(det) of the seen covariance across its line of sight (a round one gives back rgb).
         m.scaleNode = size;
         m.rotationNode = turn;
-        const spread = sig.mul(sig).div(major.mul(minor));
+        const spread = sig.mul(sig).div(major.mul(minor)).mul(lean);
         const own = attribute("cloudRgb", "vec3").mul(spread).mul(uScale);
         const keep = varying(spread.mul(fade).mul(min(float(1), uTop.div(max(max(own.x, own.y), max(own.z, float(1e-20)))))));
         m.colorNode = vec4(attribute("cloudRgb", "vec3").mul(bell()).mul(keep).mul(detailed(rows, c.phase, at)).mul(uScale), float(1));
@@ -538,14 +557,16 @@ export function makeLightClouds(): LightClouds {
       m.blendDstAlpha = OneFactor;
       const at = attribute("cloudAt", "vec3");
       const sig = attribute("cloudSigma", "float");
-      const { major, minor, turn } = seen(rows, dark.shape, pixAt(at));
+      // A galaxy's threaded dust is not leaned: it is looked at from among it, and its thin sheets then stood edge on as dark
+      // straight lines, like wood grain (seen in a film, 31 Dec 2026).
+      const { major, minor, turn, lean } = seen(rows, dark.shape, at, pixAt(at), !dark.grain);
       const place = max(float(0.5), along(at)).min(DUST_LAYERS - 1.5);
-      const share = handed(place).mul(kept(rows, dark.gives, uEaseDark, at)).mul(ahead(at, major, rows, dark.phase));
+      const share = handed(place).mul(kept(rows, dark.gives, uEaseDark, at)).mul(ahead(at, major.div(lean), rows, dark.phase));
       m.positionNode = at;
       m.scaleNode = select(share.greaterThan(0), vec2(major, minor).mul(2 * CLOUD_REACH), vec2(0, 0));
       m.rotationNode = turn;
       const inside = select(length(at.sub(uFadeAt)).lessThan(uFadeR), uFadeIn, float(1));
-      const keep = varying(sig.mul(sig).div(major.mul(minor)).mul(share).mul(inside).mul(dark.weight ? attribute("cloudWeight", "float") : float(1)).mul(stays(rows, c.goes?.dark, nd)));
+      const keep = varying(sig.mul(sig).div(major.mul(minor)).mul(lean).mul(share).mul(inside).mul(dark.weight ? attribute("cloudWeight", "float") : float(1)).mul(stays(rows, c.goes?.dark, nd)));
       // A cloud of light fading out takes its dust's hold on what is behind with it.
       const grain = dark.grain ? threads(dark.grain, varying(at.z), varying(major)) : detailed(rows, dark.phase, at);
       const through = exp(attribute("cloudDepth", "vec3").mul(bell()).mul(keep).mul(grain).negate());

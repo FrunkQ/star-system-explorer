@@ -20,7 +20,7 @@ stills only; For All Mankind and Starship to Mars held flights and no postcards.
 - The ground is this campaign's own, so a pack's landing comes down on the thing its set is measured from (its first, the
   pad), wherever that was put, and a set that asks for a storm is landed at with the climate's own next storm overhead
   (`stormOverhead`, up to 240 days on). With none in reach it is the card's own date.
-- Another Bug Hunt 0.2.3: "The landing drop". Its front is the film's own instrument picture over the pad. The how-to
+- Another Bug Hunt 0.2.5: "The landing drop". Its front is the film's own instrument picture over the pad. The how-to
   now says Go to Samsa, how to play the drop and how to keep a landing of your own.
 
 ## Journeys from the packs' own flights

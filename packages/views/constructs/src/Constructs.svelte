@@ -230,7 +230,7 @@
     // Its mine is dug on as it grows, clear of whatever stands round it.
     const g = await groundOf(c.address, at);
     const round = g ? await builtRound(session, { system: scene.system, body: g.world, radius_m: g.radius_m, site: { lat: g.spot.lat_deg, lon: g.spot.lon_deg }, since_present_s: sincePresent(ws.time?.view_s ?? at), choices: [] }) : [];
-    const r = await keepGrown(session, ws, { address: c.address, name: nameOf(c), world: g?.world ?? "", radius_m: g?.radius_m ?? 0, was: (factOf(c, DESIGN_FIELD) ?? null) as Json, old: blocks, build: b, palette, at_yr: secondsToYears(at), round });
+    const r = await keepGrown(session, ws, { address: c.address, name: nameOf(c), world: g?.world ?? "", radius_m: g?.radius_m ?? 0, was: (factOf(c, DESIGN_FIELD) ?? null) as Json, old: blocks, build: b, palette, at_yr: secondsToYears(at), round, ...(g?.spot.place ? { place: g.spot.place } : {}) });
     // Shown as kept at once: the record is read back a moment later.
     if (r.build && current?.address === c.address) blocks = r.build;
     blocksSaid = r.message ? { of: c.address, words: r.message } : null;

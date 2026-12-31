@@ -26,7 +26,7 @@ import { CustomBlending, DataTexture, FloatType, LinearFilter, NearestFilter, On
 import { MeshStandardNodeMaterial } from "three/webgpu";
 import { Vector4 } from "three";
 import { acos, atan, cos, exp, float, Fn, fwidth, int, length, Loop, max, mix, normalize, output, positionLocal, property, sin, sqrt, texture as textureNode, uniform, uniformArray, vec2, vec3, vec4 } from "three/tsl";
-import { cloudBody, COVER_GROUPS, COVER_OCTAVES, coverAboveTable, coverDetail, coverShare, coverSpread, coverSteepness, type CloudDecks, type CoverOps } from "./cloud-cover.ts";
+import { cloudBody, coverOffsets, COVER_GROUPS, COVER_OCTAVES, coverAboveTable, coverDetail, coverShare, coverSpread, coverSteepness, type CloudDecks, type CoverOps } from "./cloud-cover.ts";
 import { CLOUD_G } from "./weather.ts";
 import { foldPlace, foldTurners, FOLD_TURNERS, type FoldOps, type TurnersOf } from "./deck-folds.ts";
 import { simplexRead, TSL } from "./ladder-node.ts";
@@ -354,6 +354,13 @@ export function makeDeckMaterial(d: CloudDecks, air?: { shape: AirShape; shell: 
     });
   };
   setHeights(d);
+  // FE3i: both keys read the pattern where it stands now, `since_s` on from key A's date, so the banks move on with the
+  // clock and the two keys agree on where they are.
+  const placeBanks = (since_s: number) => {
+    const b = heldDecks.banks;
+    const at = b && since_s ? coverOffsets(b.seed, b.at_s, since_s) : heldDecks.offsets;
+    uOff.forEach((u, k) => at[k] && u.value.set(...at[k]!));
+  };
   return {
     material,
     cloud: { slope: pSlope, lift: pLift, tau: pTau, rough: pRough, steepest: STEEPEST_TOP, g: CLOUD_G, ...(air ? { star: (mu: N) => air.shell.starAt(pAir, mu) } : {}) },
@@ -364,11 +371,12 @@ export function makeDeckMaterial(d: CloudDecks, air?: { shape: AirShape; shell: 
       else uShare.value = 0;
       uFreq.value = a.freq;
       uRows.value = a.height;
-      a.offsets.forEach((o, k) => uOff[k]?.value.set(o[0], o[1], o[2]));
+      placeBanks(0);
     },
     time(t) {
       uSince[0]!.value = t.since_a_s;
       uSince[1]!.value = t.since_b_s;
+      placeBanks(t.since_a_s);
       laySlots(slots[0]!, keys[0]!.decks, t.since_a_s);
       laySlots(slots[1]!, t.b_share > 0 ? keys[1]!.decks : null, t.since_b_s);
       uShare.value = Math.min(1, Math.max(0, t.b_share));

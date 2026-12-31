@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.another-bug-hunt",
- "version": "0.2.3",
+ "version": "0.2.5",
  "kind": [
   "universe"
  ],
@@ -37,10 +37,10 @@
     "headline": "Another Bug Hunt: Mothership, made compatible with physics",
     "what": "A storm-soaked jungle world, a colony that has stopped answering, and the ship that brought you.",
     "how": [
-     "The quick way: on Postcards, press The landing drop. It offers to put Samsa VI colony down, waits for the storm, and flies the drop ship in.",
+     "The quick way: on Postcards, press The landing drop. It offers to put Samsa VI colony down, waits for the storm, and flies the drop ship in. To keep a landing of your own, press Take a postcard on the way down: pressing it flies that landing again.",
      "By hand: go to Samsa, right-click Samsa VI, the sixth world out, and press Land, then Find a place for Samsa VI colony: jungle beside a river whose valley holds a 60 m dam, hills and a storm on its way. Then Go to just before the storm.",
      "Press Put something here, then Samsa VI colony: the dam and its lake, the station at one end and the radio tower at the other, the pad and the base down the valley where the storm's water goes, and two ships in orbit, all in one press.",
-     "Pick a drop ship and a time of day, and press Land. To keep that landing, press Take a postcard on the way down: pressing the postcard flies it again.",
+     "Pick a drop ship and a time of day, and press Land. For jungle and rivers there is the Capybara river truck: once down, press Put something here, pick it under Ground vehicles, then press Drive. The arrow keys drive.",
      "Everything you put down starts known to you alone, the ship in the hills included. When the players should know of a place, open Ships and stations on the Edit or Play desk and press the eye beside its name; press it again to hide it. Tick Players know of it before you put the colony down and they know of all of it but the ship in the hills.",
      "To give the station or the hills caves of your own, land there, press Shape the ground and pick a tool under Under the ground: a tunnel, a room, a shaft, or a cave made wider or joined to another."
     ]
@@ -29518,6 +29518,1359 @@
       },
       "year": 2300,
       "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "fan.another-bug-hunt.vehicle-lamp",
+      "name": "Vehicle headlamp",
+      "kind": "light",
+      "alone": false,
+      "points": [
+       {
+        "id": "mount",
+        "place": "behind",
+        "size_m": 0.2,
+        "lines": [
+         "power"
+        ],
+        "at": [0, 0, 0],
+        "facing": [-1, 0, 0]
+       }
+      ],
+      "figures": {
+       "flux_lm": {
+        "v": 4000.0,
+        "unit": "lm",
+        "src": "pack-choice",
+        "mark": "authored",
+        "why": "ours: a good LED driving lamp"
+       },
+       "beam_deg": {
+        "v": 30.0,
+        "unit": "deg",
+        "src": "pack-choice",
+        "mark": "authored",
+        "why": "ours: a driving lamp's spread"
+       },
+       "efficacy_lm_w": {
+        "v": 120.0,
+        "unit": "lm W-1",
+        "src": "pack-choice",
+        "mark": "authored",
+        "why": "ours: LEDs of today"
+       }
+      },
+      "light": {
+       "flux_lm": 4000.0,
+       "beam_deg": 30.0,
+       "efficacy_lm_w": 120.0
+      },
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.16,
+       "radius_m": 0.13,
+       "profile": [
+        [0.0, 0.5],
+        [0.5, 1.0],
+        [1.0, 1.0]
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "year": 2030,
+      "year_src": "ours",
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 0.16,
+        "radius_m": 0.13
+       },
+       "bodies": [
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.0585
+          },
+          {
+           "x": 0.07200000000000001,
+           "r": 0.13
+          },
+          {
+           "x": 0.16,
+           "r": 0.13
+          }
+         ],
+         "material": "paint-smooth",
+         "colour": "#2a2c30"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.1504,
+           "r": 0.1092
+          },
+          {
+           "x": 0.16640000000000002,
+           "r": 0.1014
+          }
+         ],
+         "material": "paint-smooth",
+         "colour": "#f4f2ea"
+        }
+       ],
+       "why": "ours: a round lamp in a dark case"
+      }
+     },
+     {
+      "id": "fan.another-bug-hunt.capybara-hull",
+      "name": "Capybara, its hull and cabin",
+      "kind": "habitat",
+      "alone": true,
+      "figures": {
+       "mass_t": {
+        "v": 6.0,
+        "unit": "t",
+        "src": "pack-choice",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       },
+       "load_t": {
+        "v": 2.0,
+        "unit": "t",
+        "src": "pack-choice",
+        "mark": "authored",
+        "why": "ours: what it carries"
+       },
+       "turn_radius_m": {
+        "v": 8.0,
+        "unit": "m",
+        "src": "pack-choice",
+        "mark": "authored",
+        "why": "ours: about its own length round"
+       },
+       "store_j": {
+        "v": 6000000000.0,
+        "unit": "J",
+        "src": "pack-choice",
+        "mark": "authored",
+        "why": "ours: hydrogen and oxygen through fuel cells, or its own heat source"
+       },
+       "volume_m3": {
+        "v": 37.629384,
+        "unit": "m3",
+        "src": "pack-choice",
+        "mark": "authored",
+        "why": "worked out from its outlines"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [8.6, 0, 0],
+        "facing": [1, 0, 0]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [0, 0, 0],
+        "facing": [-1, 0, 0]
+       },
+       {
+        "id": "w1",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [1.4, 1.15, -0.35],
+        "facing": [0, 1, 0]
+       },
+       {
+        "id": "w2",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [3.1, 1.15, -0.35],
+        "facing": [0, 1, 0]
+       },
+       {
+        "id": "w3",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [5.0, 1.15, -0.35],
+        "facing": [0, 1, 0]
+       },
+       {
+        "id": "w4",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [6.7, 1.15, -0.35],
+        "facing": [0, 1, 0]
+       },
+       {
+        "id": "w5",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [1.4, -1.15, -0.35],
+        "facing": [0, -1, 0]
+       },
+       {
+        "id": "w6",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [3.1, -1.15, -0.35],
+        "facing": [0, -1, 0]
+       },
+       {
+        "id": "w7",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [5.0, -1.15, -0.35],
+        "facing": [0, -1, 0]
+       },
+       {
+        "id": "w8",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [6.7, -1.15, -0.35],
+        "facing": [0, -1, 0]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 8.6,
+       "radius_m": 1.9,
+       "span_m": 3.8,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.01163,
+           "corners": [
+            [-0.55263, 0.24737],
+            [-0.39789, -0.05263],
+            [0.39789, -0.05263],
+            [0.55263, 0.24737],
+            [0.44211, 0.44737],
+            [-0.44211, 0.44737]
+           ]
+          },
+          {
+           "at": 0.05814,
+           "corners": [
+            [-0.63158, 0.21158],
+            [-0.45474, -0.22105],
+            [0.45474, -0.22105],
+            [0.63158, 0.21158],
+            [0.50526, 0.5],
+            [-0.50526, 0.5]
+           ]
+          },
+          {
+           "at": 0.74419,
+           "corners": [
+            [-0.63158, 0.21158],
+            [-0.45474, -0.22105],
+            [0.45474, -0.22105],
+            [0.63158, 0.21158],
+            [0.50526, 0.5],
+            [-0.50526, 0.5]
+           ]
+          },
+          {
+           "at": 0.90698,
+           "corners": [
+            [-0.55263, 0.3],
+            [-0.39789, 0.0],
+            [0.39789, 0.0],
+            [0.55263, 0.3],
+            [0.44211, 0.5],
+            [-0.44211, 0.5]
+           ]
+          },
+          {
+           "at": 1.0,
+           "corners": [
+            [-0.28947, 0.38947],
+            [-0.20842, 0.26316],
+            [0.20842, 0.26316],
+            [0.28947, 0.38947],
+            [0.23158, 0.47368],
+            [-0.23158, 0.47368]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.05233,
+           "corners": [
+            [-0.56842, 0.95789],
+            [-0.56842, 0.51579],
+            [-0.47747, 0.47368],
+            [0.47747, 0.47368],
+            [0.56842, 0.51579],
+            [0.56842, 0.95789],
+            [0.47747, 1.0],
+            [-0.47747, 1.0]
+           ]
+          },
+          {
+           "at": 0.0814,
+           "corners": [
+            [-0.60526, 1.05474],
+            [-0.60526, 0.52421],
+            [-0.50842, 0.47368],
+            [0.50842, 0.47368],
+            [0.60526, 0.52421],
+            [0.60526, 1.05474],
+            [0.50842, 1.10526],
+            [-0.50842, 1.10526]
+           ]
+          },
+          {
+           "at": 0.61628,
+           "corners": [
+            [-0.60526, 1.05474],
+            [-0.60526, 0.52421],
+            [-0.50842, 0.47368],
+            [0.50842, 0.47368],
+            [0.60526, 0.52421],
+            [0.60526, 1.05474],
+            [0.50842, 1.10526],
+            [-0.50842, 1.10526]
+           ]
+          },
+          {
+           "at": 0.73837,
+           "corners": [
+            [-0.56842, 0.78842],
+            [-0.56842, 0.50105],
+            [-0.47747, 0.47368],
+            [0.47747, 0.47368],
+            [0.56842, 0.50105],
+            [0.56842, 0.78842],
+            [0.47747, 0.81579],
+            [-0.47747, 0.81579]
+           ]
+          },
+          {
+           "at": 0.80233,
+           "corners": [
+            [-0.53684, 0.52211],
+            [-0.53684, 0.47789],
+            [-0.45095, 0.47368],
+            [0.45095, 0.47368],
+            [0.53684, 0.47789],
+            [0.53684, 0.52211],
+            [0.45095, 0.52632],
+            [-0.45095, 0.52632]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 8.6,
+        "radius_m": 1.9
+       },
+       "bodies": [
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.1,
+           "r": [1.05, 0.475],
+           "off": [0, 0.375]
+          },
+          {
+           "x": 0.5,
+           "r": [1.2, 0.6849999999999999],
+           "off": [0, 0.265]
+          },
+          {
+           "x": 6.4,
+           "r": [1.2, 0.6849999999999999],
+           "off": [0, 0.265]
+          },
+          {
+           "x": 7.8,
+           "r": [1.05, 0.475],
+           "off": [0, 0.475]
+          },
+          {
+           "x": 8.6,
+           "r": [0.55, 0.2],
+           "off": [0, 0.7]
+          }
+         ],
+         "outline": [
+          [-0.8, 1],
+          [0.8, 1],
+          [1, 0.2],
+          [0.72, -1],
+          [-0.72, -1],
+          [-1, 0.2]
+         ],
+         "material": "paint-smooth",
+         "colour": "#50633f"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.45,
+           "r": [1.08, 0.49999999999999994],
+           "off": [0, 1.4]
+          },
+          {
+           "x": 0.7,
+           "r": [1.15, 0.6000000000000001],
+           "off": [0, 1.5]
+          },
+          {
+           "x": 5.3,
+           "r": [1.15, 0.6000000000000001],
+           "off": [0, 1.5]
+          },
+          {
+           "x": 6.35,
+           "r": [1.08, 0.325],
+           "off": [0, 1.225]
+          },
+          {
+           "x": 6.9,
+           "r": [1.02, 0.04999999999999999],
+           "off": [0, 0.95]
+          }
+         ],
+         "outline": [
+          [-0.84, 1],
+          [0.84, 1],
+          [1, 0.84],
+          [1, -0.84],
+          [0.84, -1],
+          [-0.84, -1],
+          [-1, -0.84],
+          [-1, 0.84]
+         ],
+         "material": "paint-smooth",
+         "colour": "#d9d2b4"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": [0.45, 0.03]
+          },
+          {
+           "x": 0.95,
+           "r": [0.43, 0.03]
+          }
+         ],
+         "outline": [
+          [-1, 1],
+          [1, 1],
+          [1, -1],
+          [-1, -1]
+         ],
+         "at": [6.36, 0.5, 1.6],
+         "aim": [-1.05, 0, 0.55],
+         "mirror": "y",
+         "material": "glass-dark"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 4.3,
+           "r": [0.03749999999999998, 0.25],
+           "off": [1.1375000000000002, 1.6]
+          },
+          {
+           "x": 5.1,
+           "r": [0.03749999999999998, 0.25],
+           "off": [1.1375000000000002, 1.6]
+          }
+         ],
+         "outline": [
+          [-1, 1],
+          [1, 1],
+          [1, -1],
+          [-1, -1]
+         ],
+         "mirror": "y",
+         "material": "glass-dark"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 1.0,
+           "r": [0.03749999999999998, 0.25],
+           "off": [1.1375000000000002, 1.6]
+          },
+          {
+           "x": 1.75,
+           "r": [0.03749999999999998, 0.25],
+           "off": [1.1375000000000002, 1.6]
+          }
+         ],
+         "outline": [
+          [-1, 1],
+          [1, 1],
+          [1, -1],
+          [-1, -1]
+         ],
+         "mirror": "y",
+         "array": [
+          {
+           "n": 3,
+           "step": [0.95, 0, 0]
+          }
+         ],
+         "material": "glass-dark"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [0.4, 1.26, 0.55],
+           [6.5, 1.26, 0.55]
+          ],
+          [
+           [6.5, 1.26, 0.55],
+           [7.9, 1.05, 0.62]
+          ],
+          [
+           [7.9, 1.05, 0.62],
+           [8.6, 0.55, 0.74]
+          ]
+         ],
+         "rod_m": 0.06,
+         "mirror": "y",
+         "material": "felt-white",
+         "colour": "#9a8a5e"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.24
+          },
+          {
+           "x": 0.1,
+           "r": 0.27
+          },
+          {
+           "x": 0.45,
+           "r": 0.27
+          }
+         ],
+         "at": [-0.12, 0.55, 0.12],
+         "mirror": "y",
+         "ends": [
+          "dark-opening",
+          null
+         ],
+         "material": "steel-bare",
+         "colour": "#9a9c9e"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [0.95, 0.8, 0.0],
+           [1.4, 1.15, -0.35],
+           0.06
+          ],
+          [
+           [1.8499999999999999, 0.8, 0.0],
+           [1.4, 1.15, -0.35],
+           0.06
+          ],
+          [
+           [1.4, 1.0299999999999998, -0.35],
+           [1.4, 1.21, -0.35],
+           0.156
+          ],
+          [
+           [2.65, 0.8, 0.0],
+           [3.1, 1.15, -0.35],
+           0.06
+          ],
+          [
+           [3.5500000000000003, 0.8, 0.0],
+           [3.1, 1.15, -0.35],
+           0.06
+          ],
+          [
+           [3.1, 1.0299999999999998, -0.35],
+           [3.1, 1.21, -0.35],
+           0.156
+          ],
+          [
+           [4.55, 0.8, 0.0],
+           [5.0, 1.15, -0.35],
+           0.06
+          ],
+          [
+           [5.45, 0.8, 0.0],
+           [5.0, 1.15, -0.35],
+           0.06
+          ],
+          [
+           [5.0, 1.0299999999999998, -0.35],
+           [5.0, 1.21, -0.35],
+           0.156
+          ],
+          [
+           [6.25, 0.8, 0.0],
+           [6.7, 1.15, -0.35],
+           0.06
+          ],
+          [
+           [7.15, 0.8, 0.0],
+           [6.7, 1.15, -0.35],
+           0.06
+          ],
+          [
+           [6.7, 1.0299999999999998, -0.35],
+           [6.7, 1.21, -0.35],
+           0.156
+          ]
+         ],
+         "rod_m": 0.06,
+         "mirror": "y",
+         "material": "paint-smooth",
+         "colour": "#2a2c30"
+        }
+       ],
+       "why": "ours: a working vehicle of this size"
+      },
+      "year": 2100,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "fan.another-bug-hunt.capybara-gear",
+      "name": "Capybara, its bars and roof",
+      "kind": "truss",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.9,
+        "unit": "t",
+        "src": "pack-choice",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [8.6, 0, 0],
+        "facing": [1, 0, 0]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [0, 0, 0],
+        "facing": [-1, 0, 0]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 8.6,
+       "radius_m": 1.9,
+       "span_m": 3.8,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.2907,
+           "corners": [
+            [-0.39474, 1.35526],
+            [-0.39474, 1.24474],
+            [-0.27632, 1.22105],
+            [0.27632, 1.22105],
+            [0.39474, 1.24474],
+            [0.39474, 1.35526],
+            [0.27632, 1.37895],
+            [-0.27632, 1.37895]
+           ]
+          },
+          {
+           "at": 0.31395,
+           "corners": [
+            [-0.44737, 1.42684],
+            [-0.44737, 1.25737],
+            [-0.31316, 1.22105],
+            [0.31316, 1.22105],
+            [0.44737, 1.25737],
+            [0.44737, 1.42684],
+            [0.31316, 1.46316],
+            [-0.31316, 1.46316]
+           ]
+          },
+          {
+           "at": 0.43023,
+           "corners": [
+            [-0.44737, 1.4],
+            [-0.44737, 1.25263],
+            [-0.31316, 1.22105],
+            [0.31316, 1.22105],
+            [0.44737, 1.25263],
+            [0.44737, 1.4],
+            [0.31316, 1.43158],
+            [-0.31316, 1.43158]
+           ]
+          },
+          {
+           "at": 0.45349,
+           "corners": [
+            [-0.39474, 1.33737],
+            [-0.39474, 1.24158],
+            [-0.27632, 1.22105],
+            [0.27632, 1.22105],
+            [0.39474, 1.24158],
+            [0.39474, 1.33737],
+            [0.27632, 1.35789],
+            [-0.27632, 1.35789]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.00698,
+           "corners": [
+            [0.22105, 0.5],
+            [0.37895, 0.5],
+            [0.37895, 0.78947],
+            [0.22105, 0.78947]
+           ]
+          },
+          {
+           "at": 0.04186,
+           "corners": [
+            [0.22105, 0.5],
+            [0.37895, 0.5],
+            [0.37895, 0.78947],
+            [0.22105, 0.78947]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.00698,
+           "corners": [
+            [-0.22105, 0.78947],
+            [-0.37895, 0.78947],
+            [-0.37895, 0.5],
+            [-0.22105, 0.5]
+           ]
+          },
+          {
+           "at": 0.04186,
+           "corners": [
+            [-0.22105, 0.78947],
+            [-0.37895, 0.78947],
+            [-0.37895, 0.5],
+            [-0.22105, 0.5]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 8.6,
+        "radius_m": 1.9
+       },
+       "bodies": [
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [8.35, 0.9, 0.7],
+           [7.3, 1.02, 1.35],
+           0.035
+          ],
+          [
+           [7.3, 1.02, 1.35],
+           [5.45, 1.05, 2.3],
+           0.035
+          ],
+          [
+           [5.45, 1.05, 2.3],
+           [0.7, 1.05, 2.3],
+           0.035
+          ],
+          [
+           [0.7, 1.05, 2.3],
+           [0.35, 1.1, 0.95],
+           0.035
+          ],
+          [
+           [4.0, 1.05, 2.3],
+           [4.0, 1.15, 2.0],
+           0.035
+          ],
+          [
+           [2.3, 1.05, 2.3],
+           [2.3, 1.15, 2.0],
+           0.035
+          ],
+          [
+           [7.3, 1.02, 1.35],
+           [6.9, 1.05, 0.95],
+           0.035
+          ]
+         ],
+         "rod_m": 0.035,
+         "mirror": "y",
+         "material": "paint-smooth",
+         "colour": "#2a2c30"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [8.35, -0.9, 0.7],
+           [8.35, 0.9, 0.7],
+           0.045
+          ],
+          [
+           [7.3, -1.02, 1.35],
+           [7.3, 1.02, 1.35]
+          ],
+          [
+           [5.45, -1.05, 2.3],
+           [5.45, 1.05, 2.3]
+          ],
+          [
+           [4.0, -1.05, 2.3],
+           [4.0, 1.05, 2.3]
+          ],
+          [
+           [2.3, -1.05, 2.3],
+           [2.3, 1.05, 2.3]
+          ],
+          [
+           [0.7, -1.05, 2.3],
+           [0.7, 1.05, 2.3]
+          ],
+          [
+           [8.35, 0.0, 0.7],
+           [7.3, 0.0, 1.35]
+          ],
+          [
+           [7.3, 0.0, 1.35],
+           [5.45, 0, 2.3],
+           0.02
+          ],
+          [
+           [0, 0, 0.2],
+           [8.6, 0, 0.2],
+           0.004
+          ]
+         ],
+         "rod_m": 0.035,
+         "material": "paint-smooth",
+         "colour": "#2a2c30"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [5.6, -1.2, 0.9],
+           [5.6, -1.2, 3.0],
+           0.09
+          ],
+          [
+           [5.6, -1.2, 3.0],
+           [5.6, -1.2, 3.18],
+           0.17
+          ]
+         ],
+         "rod_m": 0.09,
+         "material": "paint-smooth",
+         "colour": "#2a2c30"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 2.5,
+           "r": [0.75, 0.15000000000000013],
+           "off": [0, 2.4699999999999998]
+          },
+          {
+           "x": 2.7,
+           "r": [0.85, 0.22999999999999998],
+           "off": [0, 2.55]
+          },
+          {
+           "x": 3.7,
+           "r": [0.85, 0.20000000000000018],
+           "off": [0, 2.52]
+          },
+          {
+           "x": 3.9,
+           "r": [0.75, 0.13000000000000012],
+           "off": [0, 2.45]
+          }
+         ],
+         "outline": [
+          [-0.7, 1],
+          [0.7, 1],
+          [1, 0.7],
+          [1, -0.7],
+          [0.7, -1],
+          [-0.7, -1],
+          [-1, -0.7],
+          [-1, 0.7]
+         ],
+         "material": "felt-white",
+         "colour": "#6b6446"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.2
+          },
+          {
+           "x": 1.8,
+           "r": 0.2
+          }
+         ],
+         "at": [4.35, -0.9, 2.52],
+         "aim": [0, 1, 0],
+         "curved": false,
+         "material": "paint-smooth",
+         "colour": "#c8642a"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.35
+          },
+          {
+           "x": 0.04,
+           "r": 0.55
+          },
+          {
+           "x": 0.12,
+           "r": 0.62
+          },
+          {
+           "x": 0.28,
+           "r": 0.62
+          },
+          {
+           "x": 0.36,
+           "r": 0.55
+          },
+          {
+           "x": 0.4,
+           "r": 0.35
+          }
+         ],
+         "at": [1.55, 0, 2.32],
+         "aim": [0, 0, 1],
+         "curved": true,
+         "material": "paint-smooth",
+         "colour": "#26272a"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.06,
+           "r": [0.15, 0.275],
+           "off": [0.57, 1.225]
+          },
+          {
+           "x": 0.36,
+           "r": [0.15, 0.275],
+           "off": [0.57, 1.225]
+          }
+         ],
+         "outline": [
+          [-1, 1],
+          [1, 1],
+          [1, -1],
+          [-1, -1]
+         ],
+         "mirror": "y",
+         "material": "paint-smooth",
+         "colour": "#8a3a28"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": [0.15, 0.15]
+          },
+          {
+           "x": 0.3,
+           "r": [0.15, 0.15]
+          }
+         ],
+         "outline": [
+          [-1, 1],
+          [1, 1],
+          [1, -1],
+          [-1, -1]
+         ],
+         "at": [8.25, -0.4, 0.62],
+         "aim": [1, 0, 0.1],
+         "material": "paint-smooth",
+         "colour": "#2a2c30"
+        }
+       ],
+       "why": "ours: a working vehicle of this size"
+      },
+      "year": 2100,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "fan.another-bug-hunt.capybara-wheel",
+      "name": "Capybara, a wheel with its own motor",
+      "kind": "legs",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.16,
+        "unit": "t",
+        "src": "pack-choice",
+        "mark": "authored",
+        "why": "ours: a rim, its tread, a motor and an arm"
+       },
+       "drive_w": {
+        "v": 30000.0,
+        "unit": "W",
+        "src": "pack-choice",
+        "mark": "authored",
+        "why": "ours: enough for a steep slope at a crawl"
+       },
+       "geared_m_s": {
+        "v": 22.0,
+        "unit": "m s-1",
+        "src": "pack-choice",
+        "mark": "authored",
+        "why": "ours: 79 km/h at most, by its gears"
+       },
+       "efficiency": {
+        "v": 0.8,
+        "unit": "1",
+        "src": "pack-choice",
+        "mark": "authored",
+        "why": "ours: an electric motor and its gears"
+       }
+      },
+      "points": [
+       {
+        "id": "hub",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [0, 0, 0],
+        "facing": [-1, 0, 0]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.5,
+       "radius_m": 0.68,
+       "shape_src": "ours",
+       "look": "wheel",
+       "profile": [
+        [0.0, 0.7],
+        [0.03, 0.95],
+        [0.15, 1.0],
+        [0.85, 1.0],
+        [0.97, 0.95],
+        [1.0, 0.7],
+        [1.0, 0.0]
+       ]
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 0.5,
+        "radius_m": 0.68
+       },
+       "bodies": [
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.562496
+          },
+          {
+           "x": 0.03,
+           "r": 0.5984
+          },
+          {
+           "x": 0.25,
+           "r": 0.68
+          },
+          {
+           "x": 0.47,
+           "r": 0.5984
+          },
+          {
+           "x": 0.5,
+           "r": 0.562496
+          }
+         ],
+         "curved": true,
+         "ends": [
+          "open",
+          "open"
+         ],
+         "material": "paint-smooth",
+         "colour": "#26272a"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.35904
+          },
+          {
+           "x": 0.015,
+           "r": 0.562496,
+           "hard": true
+          },
+          {
+           "x": 0.485,
+           "r": 0.562496,
+           "hard": true
+          },
+          {
+           "x": 0.5,
+           "r": 0.35904
+          }
+         ],
+         "ends": [
+          "open",
+          "open"
+         ],
+         "material": "paint-smooth",
+         "colour": "#d9d2b4"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0.06,
+           "r": 0.35904
+          },
+          {
+           "x": 0.35,
+           "r": 0.3087744
+          },
+          {
+           "x": 0.45999999999999996,
+           "r": 0.272
+          },
+          {
+           "x": 0.5,
+           "r": 0.1496
+          }
+         ],
+         "material": "paint-smooth",
+         "colour": "#d9d2b4"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.030600000000000002
+          },
+          {
+           "x": 0.06,
+           "r": 0.030600000000000002
+          }
+         ],
+         "at": [0.35, 0, 0.22260480000000002],
+         "aim": [1, 0, 0],
+         "sides": 6,
+         "array": [
+          {
+           "n": 8,
+           "step_deg": 45.0
+          }
+         ],
+         "material": "paint-smooth",
+         "colour": "#50633f"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": -0.06,
+           "r": 0.136
+          },
+          {
+           "x": 0.52,
+           "r": 0.11560000000000002
+          }
+         ],
+         "material": "paint-smooth",
+         "colour": "#50633f"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": [0.045, 0.035]
+          },
+          {
+           "x": 0.2795084971874737,
+           "r": [0.045, 0.035]
+          }
+         ],
+         "outline": [
+          [-1, 1],
+          [1, 1],
+          [1, -1],
+          [-1, -1]
+         ],
+         "at": [0.25, 0, 0.68],
+         "aim": [1, 0.5, -0.072],
+         "array": [
+          {
+           "n": 16,
+           "step_deg": 22.5
+          }
+         ],
+         "material": "paint-smooth",
+         "colour": "#2d2e31"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": [0.045, 0.035]
+          },
+          {
+           "x": 0.2795084971874737,
+           "r": [0.045, 0.035]
+          }
+         ],
+         "outline": [
+          [-1, 1],
+          [1, 1],
+          [1, -1],
+          [-1, -1]
+         ],
+         "at": [0.25, 0, 0.68],
+         "aim": [-1, 0.5, -0.072],
+         "array": [
+          {
+           "n": 16,
+           "step_deg": 22.5
+          }
+         ],
+         "material": "paint-smooth",
+         "colour": "#2d2e31"
+        }
+       ],
+       "why": "ours: a working vehicle of this size"
+      },
+      "year": 2100,
+      "year_src": "ours: when such a thing might first be built"
      }
     ]
    },
@@ -30031,6 +31384,152 @@
        ]
       }
      }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.another-bug-hunt.capybara",
+     "name": "Capybara river truck",
+     "class": "vehicle",
+     "about": "Half boat, half truck, for jungle and rivers under thick wet air. Eight mud wheels, a hull that floats, bars that turn the branches over the roof, and a snorkel for the days the river comes to it.",
+     "vehicle": {
+      "moves": "rolls"
+     },
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Capybara river truck",
+       "crew": 10,
+       "parts": [
+        {
+         "key": "chassis",
+         "part": "fan.another-bug-hunt.capybara-hull"
+        },
+        {
+         "key": "gear",
+         "part": "fan.another-bug-hunt.capybara-gear",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 8.6
+        },
+        {
+         "key": "wheel-1",
+         "part": "fan.another-bug-hunt.capybara-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w1",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-2",
+         "part": "fan.another-bug-hunt.capybara-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w2",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-3",
+         "part": "fan.another-bug-hunt.capybara-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w3",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-4",
+         "part": "fan.another-bug-hunt.capybara-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w4",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-5",
+         "part": "fan.another-bug-hunt.capybara-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w5",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-6",
+         "part": "fan.another-bug-hunt.capybara-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w6",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-7",
+         "part": "fan.another-bug-hunt.capybara-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w7",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-8",
+         "part": "fan.another-bug-hunt.capybara-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w8",
+         "sym": "wheels"
+        },
+        {
+         "key": "lamp-1",
+         "part": "fan.another-bug-hunt.vehicle-lamp",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 0.55,
+         "ring_m": 1.1344,
+         "clock_deg": 326.87
+        },
+        {
+         "key": "lamp-2",
+         "part": "fan.another-bug-hunt.vehicle-lamp",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 0.55,
+         "ring_m": 1.1344,
+         "clock_deg": 33.13
+        },
+        {
+         "key": "lamp-3",
+         "part": "fan.another-bug-hunt.vehicle-lamp",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 3.05,
+         "ring_m": 2.4351,
+         "clock_deg": 345.735
+        },
+        {
+         "key": "lamp-4",
+         "part": "fan.another-bug-hunt.vehicle-lamp",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 3.05,
+         "ring_m": 2.4351,
+         "clock_deg": 14.265
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "base_vehicles": [
+    {
+     "id": "fan.another-bug-hunt.capybara",
+     "jobs": [
+      "survey"
+     ],
+     "look": "any",
+     "needs": [
+      "wet"
+     ],
+     "suits": [
+      "wet"
+     ],
+     "size_m": [8.6, 3.3]
     }
    ],
    "groups": [
