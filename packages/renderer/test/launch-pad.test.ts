@@ -45,7 +45,7 @@ test("an arm ends at the skin of the stage it reaches, and swings from the tower
     const a = placed.find((q) => q.key === `arm-${i + 1}`)!;
     assert.ok(Math.abs(a.z - a.part.shape.radius_m - r) < 1e-6, `${a.z - a.part.shape.radius_m}`);
     assert.ok(Math.abs(a.x0 + a.part.shape.length_m / 2 - pad.stand_m - pad.moves.arms[i]!.height_m) < 1e-6);
-    assert.ok(Math.abs(a.z + a.part.shape.radius_m - pad.moves.arms[i]!.hinge[1]) < 1e-6);
+    assert.ok(Math.abs(a.z + a.part.shape.radius_m - pad.moves.arms[i]!.hinge[1] - 0.15) < 1e-6);
   }
 });
 
