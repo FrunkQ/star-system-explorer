@@ -658,7 +658,7 @@ pub fn with_land(
 /// weather op read the same strips, so they keep one climate. `run` hands
 /// over the Orbit-level plate run (the store's, or one already in hand); it
 /// carries its own date, and is asked for only when needed. A world with no
-/// sea on record has the seas its regime lays as landforms at `epoch_s`
+/// sea on record has the seas its regime lays as landforms at `age_s`, seconds since it formed
 /// ([`LandformSeas`]); a dry world, or one without a surface, gets `x` back
 /// unchanged.
 #[allow(clippy::too_many_arguments)]
@@ -667,7 +667,7 @@ pub fn land_extra(
     env: &SurfaceEnvelope,
     seed: &sse_core::draw::Seed,
     oceans: f64,
-    epoch_s: f64,
+    age_s: f64,
     x: &Extra,
     run: &dyn Fn() -> std::sync::Arc<crate::plates::PlateHistory>,
     measured: Option<&crate::measured::Measured>,
@@ -676,7 +676,7 @@ pub fn land_extra(
         return x.clone();
     }
     if oceans <= 0.0 {
-        let seas = LandformSeas::of(s, env, seed, oceans, epoch_s);
+        let seas = LandformSeas::of(s, env, seed, oceans, age_s);
         return with_landform_seas(&seas, s.climate.bands as usize, x);
     }
     let h = run();
@@ -728,18 +728,13 @@ impl LandformSeas {
         env: &SurfaceEnvelope,
         seed: &sse_core::draw::Seed,
         oceans: f64,
-        epoch_s: f64,
+        age_s: f64,
     ) -> Self {
         if oceans > 0.0 || env.kind == "cloud-deck" {
             return Self::default();
         }
-        let rs = crate::regimes::regime_surface(
-            s,
-            env,
-            seed,
-            &Default::default(),
-            epoch_s / crate::GYR_S,
-        );
+        let rs =
+            crate::regimes::regime_surface(s, env, seed, &Default::default(), age_s / crate::GYR_S);
         let pools = rs.landforms.iter();
         let discs = pools
             .filter(|l| crate::atlas::pools::liquid_of(l).is_some())
