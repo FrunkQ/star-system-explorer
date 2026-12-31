@@ -295,6 +295,7 @@ fn companion_light_warms_a_world() {
         // An identical twin at the same orbit-averaged distance doubles the
         // flux: T rises by 2^(1/4).
         others.push(OtherLight {
+            star: String::new(),
             life: Box::new(sun),
             d_au: 1.0,
             brightness: 1.0,

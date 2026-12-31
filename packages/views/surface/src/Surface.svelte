@@ -33,7 +33,7 @@
   import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, landerOverhead, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow, DEFAULT_LANDERS } from "../../../ui-contract/src/index.ts";
   import { lightsSetting, padCleared, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckMeter, groundWeather, hullSeen, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, groundMarch, isPhone, levelCount, seedOf, siteFrame, localToDir, nearSea, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, shotShare, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, handAt, RESTS_S, windsDown, WINDS_DOWN_S, bellNow, heatSeen, lateBlast, flownAt, gatesAhead, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, seenAt, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow, blastOf, dustNow, stoneRoom, feetAt, nozzlesAft, scarShapes, flipUp, flipTurn, tailFeet, tailSole, caveLooks, siteCloud, COVER_ICE, inTheWay, vehicleEdge, cellsHit, groundBack } from "../../../renderer/src/index.ts";
   import { carriedStar, discRadiance, holdDisc, sunThrough, findShore, hotGlow, keepStar, keptStar, liveFace, readLiveStar, readPlaceAndStar, STAR_SETTLE_MS, starGiven, starKey, type LiveStar, type StarReader } from "../../../renderer/src/index.ts";
-  import { cavesWithin } from "../../../renderer/src/index.ts";
+  import { cavesWithin, spotClear } from "../../../renderer/src/index.ts";
   // This world at another date of its star's life (GD2).
   import { spanWords } from "../../../ui-contract/src/index.ts";
   import { glowOver, granulesShow, shellOver, FIRE_SMOKE, PLANT_FIRE_K, flamesOver, readAirThen, seaStandsAt, steamSky, withSeaAt, type AirFacts, type Flame, type ThenAir, lookOf } from "../../../renderer/src/index.ts";
@@ -1251,6 +1251,8 @@
   // and sends them with the landing; every screen builds it from the parts pack (a ship with no kept build opens as
   // parts, as the ship builder opens it) and stands it on its tail where it came down. A design is built the same way.
   let ownModel = $state<{ ship: Json; needs: Json; style: string; seed?: number; overrides?: Json; build?: Json; states?: Json; look?: Json; parts?: Json } | null>(null);
+  /** The party's ship's own model is still being read. */
+  let modelDue = $state(false);
   let mgen = 0;
   $effect(() => {
     const ph = landerPick === "party" ? partyHere : null;
@@ -1259,6 +1261,7 @@
     const g = ++mgen;
     ownModel = null;
     partyDesign = null;
+    modelDue = !!ph && !!ctx && !design;
     // A pack's own parts go with the ship, as with what is built on the ground: a seat has only the app's parts pack.
     const own = async (m: typeof ownModel, packs: readonly unknown[]) => {
       const parts = m?.build ? ((await packParts(packs))?.(m.build as unknown as BuildRecipe) ?? []) : [];
@@ -1276,7 +1279,8 @@
         if (g === mgen) partyDesign = s ? designRefOf(factOf(s, DESIGN_FIELD)) : null;
         return builtFrom(session, s, ph.nav);
       })
-      .then((m) => (g === mgen && m?.ship ? own(m as typeof ownModel, session.stack().base) : undefined));
+      .then((m) => (g === mgen && m?.ship ? own(m as typeof ownModel, session.stack().base) : undefined))
+      .finally(() => g === mgen && (modelDue = false));
   });
   // What else stands on the ground round the site (GC1): the campaign's landed constructs, read again when the campaign
   // changes; a seat draws the ones the GM's screen sent.
@@ -1391,6 +1395,8 @@
   });
   /** The picked design's own shape is still being read: nothing stands in for it meanwhile, unless its materials cannot be had. */
   const shapeDue = $derived(!!flownPick && !shipsPackLost && (!ownModel || !shipsPack));
+  /** What comes down here has a shape of its own that is not here yet. */
+  const craftDue = $derived(shapeDue || modelDue || (modelText !== "null" && !shipsPack && !shipsPackLost));
   /** It comes down belly first and stands on its feet (the lander's own word for it). */
   const bellyDown = $derived(plan?.lander["belly_down"] === true);
   /** It falls belly first and turns onto its tail as its engines light (the lander's `flip`). */
@@ -1622,7 +1628,7 @@
     }));
     const face = lampFaces(lit);
     gpu.setBuilt([...stands, ...walls], face, soil, shipsPack?.library);
-    touchedKey = "";
+    standsDrawn++;
     builtShown = stands.length;
     builtTops = topsOf(stands);
     builtAt = stands[0]?.thing.at_m.map((v) => Math.round(v)).join() ?? "";
@@ -1973,6 +1979,9 @@
   // level baked, or a coarser one as the eye walks off), so its feet stay on what is drawn.
   let touched = $state<Touchdown | null>(null);
   let touchedKey = "";
+  /** How often the things standing here have been set on the ground, and how many there were when the spot was chosen. */
+  let standsDrawn = 0;
+  let touchedThings = 0;
   /** When it came down (the page's clock), and how long its spot may still be chosen again on finer ground. */
   let downAt = 0;
   /** The same on the page's own clock: the ground sharpens however the picture's time goes. */
@@ -2007,10 +2016,14 @@
     const key = `${site.lat},${site.lon}|${landerKey}|${landerH}|${aim}`;
     // Chosen again as finer ground is baked round the aim (a skipped descent lands on coarse ground first), until the
     // walk leaves where it started or it has stood a few seconds; then kept, so it never wanders once walked to.
-    const lod = `${clip ? clip.levelAt(aim[0], aim[1]) : -1}|${keepsOff.length}`;
+    const lod = `${clip ? clip.levelAt(aim[0], aim[1]) : -1}|${keepsOff.length}|${standsDrawn}`;
     const moved = !walkFrom || walk.x !== walkFrom[0] || walk.y !== walkFrom[1];
     const settled = performance.now() - downPage > (moved ? 0 : TOUCHDOWN_SETTLE_MS);
-    if (touched && touchedKey.startsWith(key) && (marked || settled || touchedKey === `${key}|${lod}`)) return touched;
+    // A building set again on sharper ground is no reason to choose again once kept (its choice moves the eye, which
+    // changes the ground, which sets the building again: the craft hopped for ever, 30 Dec 2026); one that came late
+    // and stands on the spot is.
+    const clear = !!given || !!deckHere || spotClear(touched?.rest.at_m, landerReach, keepsOff, touchedThings);
+    if (touched && touchedKey.startsWith(key) && ((clear && (marked || settled)) || touchedKey === `${key}|${lod}`)) return touched;
     const t = touchdown(footing, landerH, landerTurn, aim, groundZ, given ? { ...TOUCHDOWN, reach_heights: 0 } : TOUCHDOWN, given || deckHere || !clip ? undefined : boulders, given || deckHere ? undefined : (x, y) => keepsOff.every((o) => Math.hypot(o.x - x, o.y - y) > o.r + landerReach));
     // A walk still where it started keeps the lander in frame when the spot is chosen again.
     if (walkFrom && touched && walk.x === walkFrom[0] && walk.y === walkFrom[1]) {
@@ -2022,6 +2035,7 @@
     // Kept by the level holding the aim (-1 while none does), so it is worked out again only when finer ground arrives:
     // a craft whose aim is unfit searches its whole reach, too much to do every frame.
     touchedKey = `${key}|${lod}`;
+    touchedThings = keepsOff.length;
     return t;
   }
   /** A floodlamp's colour temperature (a warm white LED): a picture choice, fudge register "The lander on the ground". */
@@ -2937,8 +2951,9 @@
   const padRocket = $derived(takeoff.standing && shipsPack ? (takeoff.rocket(shipsPack.palette)?.flown.length_m ?? 0) : 0);
   let builtPad = 0;
   /** How far round the craft that comes down here nothing grows, metres; with none, room for whoever stands here. A larger
-   * one than the ground was built for builds it again, never a smaller. */
-  const landerClears = $derived(clearedTo(landerReach, landerH || 1.8, false));
+   * one than the ground was built for builds it again, never a smaller: so not for a guess from its weight while its own
+   * shape is still being read, or which trees stand near it depends on what was read first. */
+  const landerClears = $derived(craftDue ? clearedTo(1, 1.8, false) : clearedTo(landerReach, landerH || 1.8, false));
   let builtLander = 0;
   /** The tier the ground was last laid for; null: with no tiles to bake from, when no tier changes it. */
   let builtTier: ClipmapTier | null = null;

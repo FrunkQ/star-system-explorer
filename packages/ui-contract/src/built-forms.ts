@@ -1,6 +1,8 @@
 // MG1: megastructures as the kernel works them out (`built_forms`, crates/sse-nav/src/forms.rs), and how one is asked
 // for, tried and put. What is kept is a construct whose design is `{form: {type, settings}}`; every figure here is the
 // kernel's.
+import { say, sayNumber } from "./figures.ts";
+import { constant } from "./sheet.ts";
 
 /** One part in metres, where it stands about its host. */
 export type FormPart =
@@ -82,6 +84,8 @@ export interface BuiltForm {
   takes: number;
   adds: number;
   host: string;
+  /** How big what it is built round is, for a picture whose viewer has not been told. */
+  host_radius_m?: number;
   label: string;
   /** Absent on one only tried. */
   address?: string;
@@ -93,12 +97,60 @@ export interface BuiltForm {
   stopped?: string;
 }
 
+/** How a star is seen from other systems, beside the star itself, when what stands round it (or what is said of it) makes them differ. */
+export interface StarAfar {
+  star: string;
+  luminosity_w: number;
+  temperature_k: number;
+  own_luminosity_w: number;
+  own_temperature_k: number;
+}
+
+/** The fact that says a star's look from afar outright, and what a cover for it is written on (kernel `afar.rs`). */
+export const SEEN_FROM_AFAR = "star.seen_from_afar";
+/** A look in words: how much light, against the Sun, and how hot. */
+export function sayLook(l: { luminosity_w: number; temperature_k: number }): string {
+  const suns = l.luminosity_w / constant("L_sun");
+  const much = Math.abs(suns - 1) < 0.005 ? "as much light as the Sun" : `${sayNumber(suns, 3)} times the Sun's light`;
+  // Under about 800 K nothing glows for the eye (the Draper point, 798 K).
+  return `${much}, ${l.temperature_k < 798 ? "all of it heat the eye can't see," : "glowing"} at ${say(l.temperature_k, "temperature").text}`;
+}
+
 /** One that stands. */
 export type FormHere = BuiltForm & {
   address: string;
   /** Its record: only what was set on it. */
   kept: FormAsk;
 };
+
+/** MG16: the ground people live on, on a structure that has any (kernel `built_ground`). */
+export interface BuiltGround {
+  /** All round a ring, a strip round the middle of a sphere, or all over a ball. */
+  lie: "ring" | "strip" | "ball";
+  /** From one edge to the other, and all the way round, metres. */
+  wide_m: number;
+  round_m: number;
+  area_m2: number;
+  /** How many times the map is laid end to end. */
+  stretches: number;
+  gravity_m_s2: number;
+  /** From its middle outward, each a share of the way to the edge. */
+  belts: { from: number; to: number; share: number; light_w_m2: number; height_m: number; t_k: number; air: number }[];
+  /** By number, `belt * 7 + use`: what each cell of the map names. */
+  zones: { use: "sea" | "city" | "industry" | "farm" | "wet" | "mid" | "dry"; share: number; t_k: number; label: string; frozen?: boolean; boiled?: boolean; trees?: number; green?: number; grows_kg_m2_s?: number }[];
+  /** Shares of its ground by what is there, most first. */
+  kinds: { label: string; share: number }[];
+  /** How many its farms feed. */
+  people: number;
+  plants: { rgb: [number, number, number]; word: string } | null;
+  /** Heavy industry on its far face, as a share of its ground. */
+  outside: number;
+  air_kg: number;
+  sea_kg: number;
+  /** What is wrong with living there, if anything. */
+  says: string[];
+  cells: { long: number; wide: number; stretch: number; belts: number };
+}
 
 /** What makes a world a chosen warmth, or why nothing can. */
 export interface WarmedTo {

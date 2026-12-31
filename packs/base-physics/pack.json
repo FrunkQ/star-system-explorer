@@ -934,6 +934,105 @@
       },
       {
         "format": "sse.flow/1",
+        "hook": "built.farm",
+        "id": "sse.base.built-farm",
+        "inputs": [
+          {
+            "kind": "built.crop_growth",
+            "name": "growth"
+          },
+          {
+            "kind": "built.farm_area",
+            "name": "area"
+          },
+          {
+            "kind": "built.crop_eaten",
+            "name": "eaten"
+          },
+          {
+            "kind": "built.food_energy",
+            "name": "food_energy"
+          },
+          {
+            "kind": "built.person_power",
+            "name": "need"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.built.people_fed",
+            "id": "fed"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "fed.people",
+            "kind": "built.people_fed"
+          }
+        ],
+        "starts": [
+          "built.worked"
+        ],
+        "tests": [
+          {
+            "expect": {
+              "built.people_fed": {
+                "tol": 0.001,
+                "unit": "one",
+                "value": 20.8929
+              }
+            },
+            "inputs": {
+              "area": {
+                "unit": "m2",
+                "value": 10000.0
+              },
+              "eaten": {
+                "unit": "one",
+                "value": 0.3
+              },
+              "food_energy": {
+                "unit": "j_kg",
+                "value": 39000000.0
+              },
+              "growth": {
+                "unit": "kg_m2_sec",
+                "value": 2.5e-8
+              },
+              "need": {
+                "unit": "w",
+                "value": 140
+              }
+            },
+            "name": "a hectare of good wheat land"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.growth",
+            "to": "fed.growth"
+          },
+          {
+            "from": "in.area",
+            "to": "fed.area"
+          },
+          {
+            "from": "in.eaten",
+            "to": "fed.eaten"
+          },
+          {
+            "from": "in.food_energy",
+            "to": "fed.food_energy"
+          },
+          {
+            "from": "in.need",
+            "to": "fed.need"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
         "hook": "built.globe",
         "id": "sse.base.built-globe",
         "inputs": [
@@ -1013,6 +1112,207 @@
           {
             "from": "in.radius",
             "to": "esc.radius"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
+        "hook": "built.ground",
+        "id": "sse.base.built-ground",
+        "inputs": [
+          {
+            "kind": "built.mean_light",
+            "name": "light"
+          },
+          {
+            "kind": "planet.bond_albedo",
+            "name": "sends_back"
+          },
+          {
+            "kind": "built.heat_below",
+            "name": "from_below"
+          },
+          {
+            "kind": "built.heat_sky",
+            "name": "from_sky"
+          },
+          {
+            "kind": "built.air_holds",
+            "name": "air_holds"
+          },
+          {
+            "kind": "station.gravity",
+            "name": "gravity"
+          },
+          {
+            "kind": "atmosphere.mean_molecular_mass",
+            "name": "mean_mass"
+          },
+          {
+            "kind": "built.air_height",
+            "name": "height"
+          },
+          {
+            "kind": "built.lapse_share",
+            "name": "wet_share"
+          },
+          {
+            "kind": "climate.air_heat_capacity",
+            "name": "air_heat"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.built.floor_warmth",
+            "id": "warm"
+          },
+          {
+            "atom": "sse.air.scale_height",
+            "id": "thins"
+          },
+          {
+            "atom": "sse.built.air_at_height",
+            "id": "up"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "up.there",
+            "kind": "built.temperature_up"
+          },
+          {
+            "from": "up.air_left",
+            "kind": "built.air_left"
+          },
+          {
+            "from": "thins.h",
+            "kind": "atmosphere.scale_height"
+          }
+        ],
+        "starts": [
+          "built.worked"
+        ],
+        "tests": [
+          {
+            "expect": {
+              "atmosphere.scale_height": {
+                "tol": 0.1,
+                "unit": "m",
+                "value": 8656.25
+              },
+              "built.air_left": {
+                "tol": 1e-9,
+                "unit": "one",
+                "value": 1
+              },
+              "built.temperature_up": {
+                "tol": 0.001,
+                "unit": "k",
+                "value": 295.7414
+              }
+            },
+            "inputs": {
+              "air_heat": {
+                "unit": "j_kg_k",
+                "value": 1005
+              },
+              "air_holds": {
+                "unit": "one",
+                "value": 0.78
+              },
+              "from_below": {
+                "unit": "w_m2",
+                "value": 0
+              },
+              "from_sky": {
+                "unit": "w_m2",
+                "value": 0
+              },
+              "gravity": {
+                "unit": "m_s2",
+                "value": 9.80665
+              },
+              "height": {
+                "unit": "m",
+                "value": 0
+              },
+              "light": {
+                "unit": "w_m2",
+                "value": 378
+              },
+              "mean_mass": {
+                "unit": "kg",
+                "value": 4.81e-26
+              },
+              "sends_back": {
+                "unit": "one",
+                "value": 0.3
+              },
+              "wet_share": {
+                "unit": "one",
+                "value": 0.66
+              }
+            },
+            "name": "a ring's floor under air like the Earth's"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.light",
+            "to": "warm.mean_light"
+          },
+          {
+            "from": "in.sends_back",
+            "to": "warm.sends_back"
+          },
+          {
+            "from": "in.from_below",
+            "to": "warm.from_below"
+          },
+          {
+            "from": "in.from_sky",
+            "to": "warm.from_sky"
+          },
+          {
+            "from": "in.air_holds",
+            "to": "warm.air_holds"
+          },
+          {
+            "from": "warm.temperature",
+            "to": "thins.temperature"
+          },
+          {
+            "from": "in.mean_mass",
+            "to": "thins.mean_mass"
+          },
+          {
+            "from": "in.gravity",
+            "to": "thins.gravity"
+          },
+          {
+            "from": "warm.temperature",
+            "to": "up.temperature"
+          },
+          {
+            "from": "in.wet_share",
+            "to": "up.wet_share"
+          },
+          {
+            "from": "in.gravity",
+            "to": "up.gravity"
+          },
+          {
+            "from": "in.height",
+            "to": "up.height"
+          },
+          {
+            "from": "in.air_heat",
+            "to": "up.air_heat"
+          },
+          {
+            "from": "thins.h",
+            "to": "up.scale_height"
           }
         ]
       },
@@ -1487,6 +1787,109 @@
           {
             "from": "in.share",
             "to": "kept.share"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
+        "hook": "built.strip",
+        "id": "sse.base.built-strip",
+        "inputs": [
+          {
+            "kind": "built.distance",
+            "name": "distance"
+          },
+          {
+            "kind": "body.mass",
+            "name": "mass"
+          },
+          {
+            "kind": "station.gravity",
+            "name": "gravity"
+          },
+          {
+            "kind": "built.air_height",
+            "name": "height"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.built.ring_pull",
+            "id": "pull"
+          },
+          {
+            "atom": "sse.built.side_reach",
+            "id": "side"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "side.half_width",
+            "kind": "built.half_width"
+          }
+        ],
+        "starts": [
+          "built.worked"
+        ],
+        "tests": [
+          {
+            "expect": {
+              "built.half_width": {
+                "tol": 2000,
+                "unit": "m",
+                "value": 50117118
+              }
+            },
+            "inputs": {
+              "distance": {
+                "unit": "m",
+                "value": 149597870700.0
+              },
+              "gravity": {
+                "unit": "m_s2",
+                "value": 9.80665
+              },
+              "height": {
+                "unit": "m",
+                "value": 8400
+              },
+              "mass": {
+                "unit": "kg",
+                "value": 1.98841e+30
+              }
+            },
+            "name": "a sphere as big as the Earth's orbit, turning for one g"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.gravity",
+            "to": "pull.gravity"
+          },
+          {
+            "from": "in.mass",
+            "to": "pull.mass"
+          },
+          {
+            "from": "in.distance",
+            "to": "pull.distance"
+          },
+          {
+            "from": "in.distance",
+            "to": "side.distance"
+          },
+          {
+            "from": "pull.outward",
+            "to": "side.outward"
+          },
+          {
+            "from": "in.gravity",
+            "to": "side.gravity"
+          },
+          {
+            "from": "in.height",
+            "to": "side.height"
           }
         ]
       },
@@ -109765,6 +110168,485 @@
             ],
             "shown": "u = 2π r / T,  f = G M / r² − (2π/T)² r,  x³ = 2 G M (T / 2π)²",
             "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "s": "constants/sigma_SB"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 0.3,
+                  "F": 0.0,
+                  "S": 378.0,
+                  "T": 295.74136092543,
+                  "U": 0.0,
+                  "e": 0.78,
+                  "tolerance": 1e-9
+                },
+                {
+                  "A": 0.3,
+                  "F": 339.0,
+                  "S": 340.0,
+                  "T": 336.74670951548507,
+                  "U": 0.0,
+                  "e": 0.78,
+                  "tolerance": 1e-9
+                },
+                {
+                  "A": 0.3,
+                  "F": 0.0,
+                  "S": 250.0,
+                  "T": 242.16184605360868,
+                  "U": 20.0,
+                  "e": 0.0,
+                  "tolerance": 1e-9
+                },
+                {
+                  "A": 0.3,
+                  "F": 0.0,
+                  "S": 0.0,
+                  "T": 0.0,
+                  "U": 0.0,
+                  "e": 0.5,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "A ring's floor faces its star squarely and lets its heat go the same way, so it needs less light than a planet does. Inside a closed shell the ground is also warmed by the glow of all the rest of the shell, so the shell has to be much bigger before anyone could live there.",
+                "science": "One layer of air, clear to the light and taking up a share e of the heat, both from the ground and from above. The ground gains S(1 - A) + U + (1 - e)F + e s Ta^4 and loses s T^4; the layer gains e(F + s T^4) and loses 2 e s Ta^4. Removing Ta gives the line above. Heat moved sideways, and heat lost by evaporation, are left out."
+              },
+              "formula": "a = min(max(A, 0), 1)\nb = min(max(e, 0), 1)\nT = (((max(S, 0) * (1 - a) + max(U, 0)) / (1 - b / 2) + max(F, 0)) / s)^(1/4)",
+              "inputs": {
+                "A": {
+                  "kind": "planet.bond_albedo",
+                  "name": "share of the light sent back",
+                  "unit": "1"
+                },
+                "F": {
+                  "kind": "built.heat_sky",
+                  "name": "heat the rest of the structure shines down on it",
+                  "unit": "W m-2"
+                },
+                "S": {
+                  "kind": "built.mean_light",
+                  "name": "light on the ground, night and day together",
+                  "unit": "W m-2"
+                },
+                "U": {
+                  "kind": "built.heat_below",
+                  "name": "heat that comes up through the ground",
+                  "unit": "W m-2"
+                },
+                "e": {
+                  "kind": "built.air_holds",
+                  "name": "share of the ground's own heat its air takes up",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "constant.sigma_SB",
+                  "name": "Stefan-Boltzmann constant",
+                  "unit": "W m-2 K-4"
+                }
+              },
+              "name": "How warm designed ground is under its own air",
+              "outputs": {
+                "T": {
+                  "kind": "built.temperature",
+                  "name": "temperature of the ground",
+                  "unit": "K"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9780511780783",
+                "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+                "where": "chapter 3: a surface under one layer of air that lets the light in and takes up a share of the heat going out"
+              }
+            },
+            "id": "sse.built.floor_warmth",
+            "inputs": [
+              {
+                "letter": "S",
+                "port": "mean_light"
+              },
+              {
+                "letter": "A",
+                "port": "sends_back"
+              },
+              {
+                "letter": "U",
+                "port": "from_below"
+              },
+              {
+                "letter": "F",
+                "port": "from_sky"
+              },
+              {
+                "letter": "e",
+                "port": "air_holds"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "T",
+                "port": "temperature"
+              }
+            ],
+            "references": [
+              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. chapter 3: one-layer greenhouse, energy balance of a surface under a partly opaque layer. https://doi.org/10.1017/CBO9780511780783"
+            ],
+            "shown": "σ T⁴ = (S (1 − A) + U) / (1 − e/2) + F",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "R": 150000000000.0,
+                  "a": 9.51,
+                  "g": 9.5,
+                  "h": 8400.0,
+                  "tolerance": 1e-9,
+                  "y": 50173202.52496308
+                },
+                {
+                  "R": 299000000000.0,
+                  "a": 12.01,
+                  "g": 12.0,
+                  "h": 5800.0,
+                  "tolerance": 1e-9,
+                  "y": 58868600.44243404
+                },
+                {
+                  "R": 1000000.0,
+                  "a": 9.8,
+                  "g": 9.8,
+                  "h": 1000000000.0,
+                  "tolerance": 1e-9,
+                  "y": 1570796.3267948965
+                },
+                {
+                  "R": 150000000000.0,
+                  "a": 0.0,
+                  "g": 0.0,
+                  "h": 8000.0,
+                  "tolerance": 1e-9,
+                  "y": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "Spin a sphere and everything runs down to its equator: air, water and people. The sides are so nearly level at first that the air spreads tens of thousands of kilometres up each one, which is still a thread on a sphere that size.",
+                "science": "In the turning frame the potential on the sphere falls by a R sin^2(x) / 2 from the equator to latitude x, a being the outward push at the equator. The star's pull is the same all over the sphere and does no work along it. Set equal to g h, the work of climbing a height h over the equator."
+              },
+              "formula": "q = if R <= 0 or a <= 0 then 0 else min(sqrt(2 * max(h, 0) * max(g, 0) / (a * R)), 1)\ny = max(R, 0) * asin(q)",
+              "inputs": {
+                "R": {
+                  "kind": "built.distance",
+                  "name": "the sphere's radius",
+                  "unit": "m"
+                },
+                "a": {
+                  "kind": "built.outward",
+                  "name": "outward push of its spin at its equator",
+                  "unit": "m s-2"
+                },
+                "g": {
+                  "kind": "station.gravity",
+                  "name": "weight on its floor there",
+                  "unit": "m s-2"
+                },
+                "h": {
+                  "kind": "built.air_height",
+                  "name": "height of air to climb through",
+                  "unit": "m"
+                }
+              },
+              "name": "How far up its sides a spun sphere's air reaches",
+              "outputs": {
+                "y": {
+                  "kind": "built.half_width",
+                  "name": "distance along its side, from the equator, to that height",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapters 4 and 8",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+                "where": "chapters 4 and 8: potential energy in a turning frame"
+              }
+            },
+            "id": "sse.built.side_reach",
+            "inputs": [
+              {
+                "letter": "R",
+                "port": "distance"
+              },
+              {
+                "letter": "a",
+                "port": "outward"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "h",
+                "port": "height"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "y",
+                "port": "half_width"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapters 4 and 8: uniform circular motion and potential energy. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+            ],
+            "shown": "y = R asin √(2 g h / (a R))",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "H": 8500.0,
+                  "T": 290.0,
+                  "Th": 261.5,
+                  "c": 1100.0,
+                  "g": 9.5,
+                  "h": 5000.0,
+                  "k": 0.66,
+                  "q": 0.5553063730019505,
+                  "tolerance": 1e-9
+                },
+                {
+                  "H": 8500.0,
+                  "T": 290.0,
+                  "Th": 290.0,
+                  "c": 1100.0,
+                  "g": 9.5,
+                  "h": 0.0,
+                  "k": 0.66,
+                  "q": 1.0,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "Climb and it gets colder and harder to breathe. Up the side of a spun sphere the walk takes half a year, but the air thins just as it does up a mountain.",
+                "science": "The dry lapse is g / c_p, 9.8 K a kilometre on the Earth; damp air cools at about two thirds of it. Pressure falls as in air at one temperature."
+              },
+              "formula": "L = if c <= 0 then 0 else min(max(k, 0), 1) * max(g, 0) / c\nTh = max(T - L * max(h, 0), 0)\nq = if H <= 0 then 0 else exp(-max(h, 0) / H)",
+              "inputs": {
+                "H": {
+                  "kind": "atmosphere.scale_height",
+                  "name": "height over which the pressure falls to a third",
+                  "unit": "m"
+                },
+                "T": {
+                  "kind": "built.temperature",
+                  "name": "temperature at the bottom",
+                  "unit": "K"
+                },
+                "c": {
+                  "kind": "climate.air_heat_capacity",
+                  "name": "heat to warm a kilogram of the air by a kelvin",
+                  "unit": "J kg-1 K-1"
+                },
+                "g": {
+                  "kind": "station.gravity",
+                  "name": "weight there",
+                  "unit": "m s-2"
+                },
+                "h": {
+                  "kind": "built.air_height",
+                  "name": "how far up",
+                  "unit": "m"
+                },
+                "k": {
+                  "kind": "built.lapse_share",
+                  "name": "how fast it cools with height, over dry air's own rate",
+                  "unit": "1"
+                }
+              },
+              "name": "How cold and thin the air is up a height",
+              "outputs": {
+                "Th": {
+                  "kind": "built.temperature_up",
+                  "name": "temperature up there",
+                  "unit": "K"
+                },
+                "q": {
+                  "kind": "built.air_left",
+                  "name": "pressure there over the pressure at the bottom",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9780511780783",
+                "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+                "where": "chapter 2: hydrostatic balance and the adiabatic lapse rate"
+              }
+            },
+            "id": "sse.built.air_at_height",
+            "inputs": [
+              {
+                "letter": "T",
+                "port": "temperature"
+              },
+              {
+                "letter": "k",
+                "port": "wet_share"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "h",
+                "port": "height"
+              },
+              {
+                "letter": "c",
+                "port": "air_heat"
+              },
+              {
+                "letter": "H",
+                "port": "scale_height"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "Th",
+                "port": "there"
+              },
+              {
+                "letter": "q",
+                "port": "air_left"
+              }
+            ],
+            "references": [
+              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. chapter 2: the dry and moist adiabats, hydrostatic balance. https://doi.org/10.1017/CBO9780511780783"
+            ],
+            "shown": "T_h = T − k g h / c,  s = e^(−h/H)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 10000.0,
+                  "N": 2.5e-8,
+                  "P": 20.89285714285714,
+                  "e": 39000000.0,
+                  "h": 0.3,
+                  "tolerance": 1e-9,
+                  "w": 140.0
+                },
+                {
+                  "A": 4e+20,
+                  "N": 3e-8,
+                  "P": 1.0028571428571428e+18,
+                  "e": 39000000.0,
+                  "h": 0.3,
+                  "tolerance": 1e-9,
+                  "w": 140.0
+                },
+                {
+                  "A": 10000.0,
+                  "N": 0.0,
+                  "P": 0.0,
+                  "e": 39000000.0,
+                  "h": 0.3,
+                  "tolerance": 1e-9,
+                  "w": 140.0
+                }
+              ],
+              "explain": {
+                "curious": "A hectare of good wheat land feeds about twenty people on bread alone. A ringworld has so much of it that the number stops meaning anything.",
+                "science": "Growth is net primary production as carbon. The share eaten takes in roots, straw, losses and feed. Food energy is per kilogram of carbon, about 39 MJ for starch."
+              },
+              "formula": "P = if w <= 0 then 0 else max(N, 0) * max(A, 0) * min(max(h, 0), 1) * max(e, 0) / w",
+              "inputs": {
+                "A": {
+                  "kind": "built.farm_area",
+                  "name": "land farmed",
+                  "unit": "m2"
+                },
+                "N": {
+                  "kind": "built.crop_growth",
+                  "name": "carbon the crop takes up",
+                  "unit": "kg m-2 s-1"
+                },
+                "e": {
+                  "kind": "built.food_energy",
+                  "name": "energy in food for each kilogram of carbon",
+                  "unit": "J kg-1"
+                },
+                "h": {
+                  "kind": "built.crop_eaten",
+                  "name": "share of what grows that is eaten",
+                  "unit": "1"
+                },
+                "w": {
+                  "kind": "built.person_power",
+                  "name": "what one person eats, as steady power",
+                  "unit": "W"
+                }
+              },
+              "name": "How many people farmland feeds",
+              "outputs": {
+                "P": {
+                  "kind": "built.people_fed",
+                  "name": "people fed",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1073/pnas.0704243104",
+                "text": "Haberl, H. et al. 2007, Quantifying and mapping the human appropriation of net primary production in earth's terrestrial ecosystems, PNAS 104, 12942",
+                "where": "growth taken as food; FAO/WHO/UNU 2004 for what a person needs"
+              }
+            },
+            "id": "sse.built.people_fed",
+            "inputs": [
+              {
+                "letter": "N",
+                "port": "growth"
+              },
+              {
+                "letter": "A",
+                "port": "area"
+              },
+              {
+                "letter": "h",
+                "port": "eaten"
+              },
+              {
+                "letter": "e",
+                "port": "food_energy"
+              },
+              {
+                "letter": "w",
+                "port": "need"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "P",
+                "port": "people"
+              }
+            ],
+            "references": [
+              "Haberl, H. et al. 2007, Quantifying and mapping the human appropriation of net primary production in earth's terrestrial ecosystems, PNAS 104, 12942. doi:10.1073/pnas.0704243104",
+              "FAO/WHO/UNU 2004, Human energy requirements, FAO Food and Nutrition Technical Report 1. https://www.fao.org/4/y5686e/y5686e00.htm"
+            ],
+            "shown": "P = N A h e / w",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.built",
@@ -116042,6 +116924,48 @@
         "range": null
       },
       {
+        "description": "height of air climbed through over built ground",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.air_height",
+        "range": null
+      },
+      {
+        "description": "share of the ground's own heat the air over it takes up",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.air_holds",
+        "range": null
+      },
+      {
+        "description": "pressure up a height over the pressure at the bottom",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.air_left",
+        "range": null
+      },
+      {
         "description": "strength over density a hanging cable needs",
         "dim": [
           2,
@@ -116081,6 +117005,34 @@
           0
         ],
         "id": "built.cover",
+        "range": null
+      },
+      {
+        "description": "share of what grows that is eaten",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.crop_eaten",
+        "range": null
+      },
+      {
+        "description": "carbon a crop takes up",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.crop_growth",
         "range": null
       },
       {
@@ -116140,6 +117092,20 @@
         "range": null
       },
       {
+        "description": "land farmed",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.farm_area",
+        "range": null
+      },
+      {
         "description": "pull felt at a level of a structure",
         "dim": [
           1,
@@ -116151,6 +117117,20 @@
           0
         ],
         "id": "built.felt",
+        "range": null
+      },
+      {
+        "description": "energy in food for each kilogram of carbon",
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.food_energy",
         "range": null
       },
       {
@@ -116179,6 +117159,62 @@
           0
         ],
         "id": "built.ground_gravity",
+        "range": null
+      },
+      {
+        "description": "distance along a spun sphere's side from its equator",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.half_width",
+        "range": null
+      },
+      {
+        "description": "heat that comes up through built ground",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.heat_below",
+        "range": null
+      },
+      {
+        "description": "heat the rest of a structure shines down on its ground",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.heat_sky",
+        "range": null
+      },
+      {
+        "description": "how fast air cools with height, over dry air's own rate",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.lapse_share",
         "range": null
       },
       {
@@ -116280,6 +117316,34 @@
         "range": null
       },
       {
+        "description": "people farmland feeds",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.people_fed",
+        "range": null
+      },
+      {
+        "description": "what one person eats, as steady power",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.person_power",
+        "range": null
+      },
+      {
         "description": "power gathered from a star",
         "dim": [
           2,
@@ -116347,6 +117411,20 @@
           0
         ],
         "id": "built.temperature",
+        "range": null
+      },
+      {
+        "description": "temperature up a height over built ground",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "built.temperature_up",
         "range": null
       },
       {
@@ -142442,6 +143520,36 @@
         "offset": 0.0,
         "scale": 1.0,
         "symbol": "Hz"
+      },
+      {
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "j_kg_k",
+        "offset": 0.0,
+        "scale": 1.0,
+        "symbol": "J/kg/K"
+      },
+      {
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "kg_m2_sec",
+        "offset": 0.0,
+        "scale": 1.0,
+        "symbol": "kg/m²/s"
       }
     ]
   },

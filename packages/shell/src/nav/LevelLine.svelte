@@ -141,9 +141,11 @@
   let lineEl = $state<HTMLElement | undefined>();
   let listEl = $state<HTMLElement | undefined>();
   let opener = $state<HTMLElement | null>(null);
+  // Going somewhere closes the list. The place is handed in new when its picture has loaded and names what it shows, with
+  // nobody gone anywhere: the list stays open then, or it shuts under a press.
+  const gone = $derived(`${railScale} ${place?.scale ?? ""} ${place?.screen ?? ""}`);
   $effect(() => {
-    // Going somewhere closes the list.
-    void place?.scale, void place?.screen, void railScale;
+    void gone;
     open = null;
   });
   $effect(() => {
