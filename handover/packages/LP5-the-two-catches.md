@@ -16,7 +16,7 @@ Alex, 31 Dec 2026: "will we see a starship takeoff and landing film for Flight 1
 - **A lander with its own shapes is drawn with them on the way down** (`formedParts` in `ground-built.ts`): nose, flaps and tiles.
   Before, the ground drew every such craft as plain drums.
 - **Players** are sent both (`LaunchShow.home`, `LandingShow.arms`); only the game master's kernel plans a hop.
-- **Starship V3** in `sse.spaceflight-parts` 0.1.9 has both, and its engines now state their impulse at sea level and in vacuum:
+- **Starship V3** in `sse.spaceflight-parts` 0.1.10 has both, and its engines now state their impulse at sea level and in vacuum:
   it could not be launched before.
 
 ## Checked
