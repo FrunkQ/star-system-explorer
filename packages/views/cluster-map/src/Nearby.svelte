@@ -22,7 +22,7 @@
   import { galaxyTypePicture } from "../../../renderer/src/galaxy-types.ts";
   import GalaxyName from "../../galaxy-chart/src/GalaxyName.svelte";
   import { wireInk, wireSvg, type WireLook } from "../../galaxy-chart/src/wire.ts";
-  import { longerWords, constant, pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, biggestNeighbours, markedNeighbours, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyLabel, type GalaxyNames, type GalaxyAftermath, galaxyDistanceWords, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, passingLight, projectNearby, readableFactor, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type GalaxyChart, type FrameMark, type FrameTime, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { longerWords, constant, pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, biggestNeighbours, markedNeighbours, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyLabel, type GalaxyNames, type GalaxyAftermath, galaxyDistanceWords, colourOutside, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, passingLight, projectNearby, readableFactor, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type GalaxyChart, type FrameMark, type FrameTime, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -171,7 +171,7 @@
   const marks = $derived(
     inReach
       .filter((g) => playT === null || !g.satellite)
-      .map((g) => ({ g, ...proj(nearbyAt(g)), r: nearbyRadius(g, S, R, scale, factor), colour: galaxyColour(g.b_v) }))
+      .map((g) => ({ g, ...proj(nearbyAt(g)), r: nearbyRadius(g, S, R, scale, factor), colour: galaxyColour(colourOutside(g)) }))
       .sort((a, b) => a.depth - b.depth || (a.g.address < b.g.address ? -1 : 1)),
   );
   // Names under HUD: the biggest first, skipping any that would sit on a name already placed.
@@ -325,7 +325,7 @@
     const key = `${g.address}${aftermath ? " marked" : ""}`;
     let u = pictures.get(key);
     if (u) return u;
-    const pic = galaxyTypePicture({ ...g, aftermath }, 48);
+    const pic = galaxyTypePicture({ ...g, b_v: colourOutside(g), aftermath }, 48);
     u = toUrl(pic.rgba, pic.width);
     pictures.set(key, u);
     if (pic.longer > 0) queueMicrotask(() => (longer = { ...longer, [g.address]: pic.longer }));
@@ -593,7 +593,9 @@
               {:else if isTrue && m.r > 2}
                 <image href={pictureOf(m.g)} x={m.x - 4 * m.r} y={m.y - 4 * m.r} width={8 * m.r} height={8 * m.r} opacity={lightOf(m.g)} style="mix-blend-mode: screen" data-type-picture data-aftermath={aftermaths[m.g.address]?.label} />
               {:else if isTrue}
-                <circle cx={m.x} cy={m.y} r={Math.max(3, 2.5 * m.r + 1)} fill={m.colour} opacity={0.22 * lightOf(m.g)} /><circle cx={m.x} cy={m.y} r={Math.max(1.1, m.r)} fill={m.colour} opacity={lightOf(m.g)} data-galaxy-light />
+                <!-- Its soft edge; not on a journey, where thousands are drawn and a crowd's discs added up to solid orange. -->
+                {#if !aim}<circle cx={m.x} cy={m.y} r={Math.max(3, 2.5 * m.r + 1)} fill={m.colour} opacity={0.22 * lightOf(m.g)} />{/if}
+                <circle cx={m.x} cy={m.y} r={Math.max(aim ? 0.7 : 1.1, m.r)} fill={m.colour} opacity={lightOf(m.g)} data-galaxy-light />
               {:else if isWire && m.r > 2.5}
                 <ellipse cx={m.x} cy={m.y} rx={m.r} ry={Math.max(1, m.r * m.g.axis_ratio)} transform="rotate({-m.g.position_angle_deg} {m.x} {m.y})" style="fill: {ink.face(0.8).fill}; fill-opacity: {ink.face(0.8).fillOpacity}; stroke: {ink.line.stroke}; stroke-width: {ink.line.strokeWidth}" data-wire-galaxy />
               {:else if isWire}

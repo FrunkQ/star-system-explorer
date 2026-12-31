@@ -8,6 +8,7 @@
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+import { view } from "./nav.mjs";
 import { TRUE } from "./true.mjs";
 
 const { screens, engines } = cli();
@@ -51,7 +52,7 @@ try {
     await shot(gm, "u4-lookahead-end");
     if (TRUE) {
       // True draws the star at the date shown: the white dwarf, then a cool giant, then today's star once thrown away.
-      const style = (n) => gm.getByRole("button", { name: n, exact: true }).click();
+      const style = (n) => view(gm, "View style", n);
       await style("True");
       const teff = async () => Number((await gm.evaluate(() => document.querySelector("[data-star-live]")?.getAttribute("data-star-teff"))) ?? 0);
       await gm.locator("[data-star-live]").waitFor({ state: "attached", timeout: 60000 });

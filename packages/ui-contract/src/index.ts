@@ -124,7 +124,7 @@ export type { ReferenceIn, ShownReference } from "./reference.ts";
 export { GmHost, PlayerReplica, SealedHost, SealedReplica, memoryRoom, broadcastHub, relayHub, gmRoomKey, multiHub, P2P_PROTOCOL } from "./p2p.ts";
 export type { Hub, Wire, Manifest, Shown, LogEntry, HostState, ReplicaStatus, PlayerRequest, OwnRequest, SealedManifest, ScreenHello } from "./p2p.ts";
 export { BoardHistory, emptyBoard, upgradeBoard, sourceOf, landing, send, lift, back, rejoin, hold, release, holdAll, releaseAll, screenHello, moveScreen, swapScreens, redirect, setSignal, resolve, signalOf, cardWords, boardWire, HOLD_KINDS, holdKind, holdText, holdGround, withGround, withWords, holdGroundFrom, holdCardFrom, freedomOf, setFreedom, drive, driveTo } from "./board.ts";
-export { CARD_SCHEMA, GLOBE_INSTRUMENT, SHIP_BUILDER_INSTRUMENT, SYSTEM_INSTRUMENT, VOYAGES_INSTRUMENT, addCard, cardRefusal, universeOf, cardName, cardReachable, cardsFrom, makeCard, moveCard, nextCardId, removeCard, renameCard, updateCard, isStamp, withStamp, STAMP_MOST_CHARS, withGmOnly, withPicture, withRouteFront, withTravel, travelFrom, routeFrom, ROUTE_MOST_BYTES, TRAVEL_MOST_BYTES } from "./bookmark.ts";
+export { CARD_SCHEMA, GLOBE_INSTRUMENT, SHIP_BUILDER_INSTRUMENT, SYSTEM_INSTRUMENT, VOYAGES_INSTRUMENT, addCard, cardRefusal, universeOf, cardName, cardReachable, cardsFrom, makeCard, moveCard, nextCardId, removeCard, renameCard, updateCard, isStamp, withStamp, STAMP_MOST_CHARS, withGmOnly, withPicture, withRouteFront, withTravel, airSeatFrom, type AirSeat, travelFrom, routeFrom, ROUTE_MOST_BYTES, TRAVEL_MOST_BYTES } from "./bookmark.ts";
 export type { Card, ViewRecord, Whereabouts, RouteRef } from "./bookmark.ts";
 // Guided walks (GW1, top-level design 3.2 and 10): steps on the real app as data, each with a caption, a gesture and "your turn".
 export { GUIDE_PHONE_W, GUIDE_SCHEMA, WALKED_PREF, checkGuide, guideShown, guideSteps, nameMatches, stepDone, walkedList, withWalked } from "./guide.ts";
@@ -334,7 +334,7 @@ export type { SheetBody, SheetRead, SheetRow, TableRead } from "./sheet-entry.ts
 export { COULD_BE, couldBeNow, recipeFor } from "./could-be.ts";
 export type { CouldBe, RecipeStep } from "./could-be.ts";
 export { skyToGalaxy, turnBy, turnThen } from "./sky-axes.ts";
-export { FREE_START, NEARBY_REACHES, REAL_FACES, STREAM_ARC_GYR, biggestNeighbours, markedNeighbours, turnOf, boundPairs, firstInfall, meetWords, pathAt, satelliteStateWords, streamArc, galaxyColour, galaxyDistanceWords, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, passingLight, projectNearby, readNearby, readableFactor, withinReach, type GroupEdge } from "./galaxies-nearby.ts";
+export { FREE_START, NEARBY_REACHES, REAL_FACES, STREAM_ARC_GYR, biggestNeighbours, markedNeighbours, turnOf, boundPairs, firstInfall, meetWords, pathAt, satelliteStateWords, streamArc, colourOutside, galaxyColour, galaxyDistanceWords, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, passingLight, projectNearby, readNearby, readableFactor, withinReach, type GroupEdge } from "./galaxies-nearby.ts";
 export type { BoundPair, NearGalaxy, NearbyRead, NearbyReach, NearbySeen, NearbyTurn, SatellitePath } from "./galaxies-nearby.ts";
 export { atlasPacks, classNamesIn, sweepAsk, sweepMarks } from "./sweep.ts";
 export { MAKEUP_FIELD, MAKEUP_PARTS, makeupEdits, makeupKinds, makeupOf, PART_WORDS, retradeMakeup } from "./makeup.ts";
@@ -376,6 +376,7 @@ export { baseOrders, findSite, readBaseSpot, sitesFor, type BaseOrderRow, type B
 export { editedAt } from "./edit.ts";
 export type { BuiltForm, BuiltGround, StarAfar, FormAsk, FormHere, FormKind, FormPart, WarmedTo, FormDock, FormReach, FormRuns } from "./built-forms.ts";
 export { ofFilm, sayLook, SEEN_FROM_AFAR } from "./built-forms.ts";
+export type { HangLineAsk, HangMoment, HangRun, HeldThere, HullShape, LetDown, LineHangs } from "./hang-line.ts";
 export type { StationFrame, StationStrengthMark, StationSums, StationSumsAsk } from "./station-sums.ts";
 // FR1: the fact table (each stored name's SI unit, shape and stability), for words and units on screen.
 export { factRow, FACTS, FACT_FAMILIES } from "../../contracts/src/generated/facts.ts";
