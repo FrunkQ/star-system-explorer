@@ -351,6 +351,8 @@ jobs:
       - run: node tests/ui/ship-states.e2e.mjs --screens ui-screens/ship-states
       # Ships attached to one another and let go (AT1), from a ship's card.
       - run: node tests/ui/attach-ships.e2e.mjs --screens ui-screens/attach-ships
+      # Doors craft go through (DK1): added in the Shipyard, opened and shut, and craft held inside where they fit.
+      - run: node tests/ui/doors.e2e.mjs --screens ui-screens/doors
       # Megastructures (MG1): put at a world by hand, worked out, drawn, set to a chain and taken back.
       - run: node tests/ui/megastructures.e2e.mjs --screens ui-screens/megastructures
       # The players see those ships in their own 3D view (P3D1), as they know them.

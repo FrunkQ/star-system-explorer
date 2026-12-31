@@ -3,7 +3,7 @@
   let it go, or the craft round the same world it can be held by and the place on each. Which way it points is here too,
   since that is how it is turned when it is held or let go. On Explore it only says how things are; Edit and Play write
   it, on the campaign's clock. It is there at once, or comes in over a time (AT3), matching a carrier that turns, and the
-  two then turn as one. Where the hulls would touch before the doors meet it says so; it never refuses.
+  two then turn as one. A carrier with a door (doors.ts) holds it inside, where its own size fits. Where the hulls would touch before the doors meet it says so; it never refuses.
 -->
 <script lang="ts" module>
   import { CraftModels } from "../../system-chart/src/crafts-here.ts";
@@ -12,11 +12,12 @@
 </script>
 
 <script lang="ts">
+  import { untrack } from "svelte";
   import DockRow from "./DockRow.svelte";
   import LineRow from "./LineRow.svelte";
   import PumpRow from "./PumpRow.svelte";
   import { sayNumber, sayText, type FormHere, type ShipNow, type StateWay, type ViewSession } from "../../../ui-contract/src/index.ts";
-  import { berthOf, dockPlaces, hangingHeading, headingId, HEADINGS, spotsAlong, steadiestWay, usualPlace, WAYS_ROUND, type DockPlace, type SpaceModel } from "../../../renderer/src/index.ts";
+  import { berthOf, dockPlaces, doorPlaces, IN_WAYS, insideOf, insidePort, type DoorPlace, type InWay, type Within, hangingHeading, headingId, HEADINGS, spotsAlong, steadiestWay, usualPlace, WAYS_ROUND, type DockPlace, type SpaceModel } from "../../../renderer/src/index.ts";
   import { comes, endsOf, secondsNow, spinHeading, turnsAlone, usualLine } from "./join.ts";
 
   let {
@@ -74,7 +75,7 @@
   let to = $state("");
   let onId = $state("");
   let byId = $state("");
-  let built = $state.raw<{ on: SpaceModel; own: SpaceModel; ons: DockPlace[]; owns: DockPlace[] } | null>(null);
+  let built = $state.raw<{ on: SpaceModel; own: SpaceModel; rooms: DoorPlace[]; within: (Within & { port: string })[]; ons: DockPlace[]; owns: DockPlace[] } | null>(null);
   let unbuilt = $state<string | null>(null);
   $effect(() => {
     if (to && !near.some((s) => s.construct === to)) to = "";
@@ -84,24 +85,33 @@
     built = null;
     unbuilt = null;
     round = null;
+    inWay = null;
     if (!b) return;
     let on = true;
-    void builds([a, b]).then((all) => {
+    // What is held by it already takes up room behind its doors.
+    const there = untrack(() => ships.filter((s) => s.held?.on === b && s.held.berth && s.held.port));
+    void builds([a, b, ...there.map((s) => s.construct)]).then((all) => {
       if (!on) return;
       const [own, carrier] = [all.get(a), all.get(b)];
       if (!own || !carrier) return void (unbuilt = named(own ? b : a));
       const [ons, owns] = [dockPlaces(carrier), dockPlaces(own)];
-      built = { on: carrier, own, ons, owns };
+      const rooms = doorPlaces(carrier);
+      const within = there.flatMap((s) => ((model) => (model ? [{ model, berth: s.held!.berth!, port: s.held!.port! }] : []))(all.get(s.construct)));
+      built = { on: carrier, own, rooms, within, ons, owns };
       byId = usualPlace(owns).id;
       // A free door, else the first free side, else the first free spot along one.
       const free = [...ons, ...spotsAlong(carrier, own, usualPlace(owns))].filter((p) => !taken(b, p.id));
-      onId = (free.find((p) => p.door_m) ?? free.find((p) => p.place === "outside") ?? free[0] ?? usualPlace(ons)).id;
+      // An open door it fits right through comes before both.
+      const room = rooms.find((p) => !p.shut && ((f) => f.fits === "in" && !f.full)(insideOf(carrier, p, own, inRoom(within, p))));
+      onId = (room ?? free.find((p) => p.door_m) ?? free.find((p) => p.place === "outside") ?? free[0] ?? usualPlace(ons)).id;
     });
     return () => (on = false);
   });
+  /** Those of what a carrier holds that stand behind one of its doors. */
+  const inRoom = (all: readonly (Within & { port: string })[], p: DoorPlace) => all.filter((w) => w.port.startsWith(`${p.id}-`));
   const taken = (on: string, id: string) => ships.some((s) => s.held?.on === on && s.held.port === id);
   const by = $derived(built?.owns.find((p) => p.id === byId));
-  const ons = $derived(built && by ? [...built.ons, ...spotsAlong(built.on, built.own, by)] : (built?.ons ?? []));
+  const ons = $derived(built && by ? [...built.rooms, ...built.ons, ...spotsAlong(built.on, built.own, by)] : (built?.ons ?? []));
   const at = $derived(ons.find((p) => p.id === onId));
   const ROUND: Record<number, string> = { 0: "As it comes", 90: "A quarter round", 180: "Half round", 270: "Three quarters round" };
   /** Which way round it is held, once chosen: until then, beside a carrier that turns, the way that puts both on one axle. */
@@ -111,7 +121,14 @@
     return built && s && turnsAlone(s, built.on, ships) ? (s.heading?.turn?.axis ?? built.on.pose?.spin?.axis) : undefined;
   });
   const wayRound = $derived(round ?? (built && at && by && axle ? steadiestWay(built.on, at, built.own, by, axle as [number, number, number]) : 0));
-  const fit = $derived(built && at && by ? berthOf(built.on, at, built.own, by, wayRound) : null);
+  /** The way round it stands behind a door, once chosen: until then, the one that fits best. */
+  let inWay = $state<InWay | null>(null);
+  const room = $derived(built?.rooms.find((p) => p.id === onId) ?? null);
+  const inside = $derived(built && room ? insideOf(built.on, room, built.own, inRoom(built.within, room), inWay) : null);
+  /** Behind the door, unless it does not go through or no room is left: then it is held outside, up against it. */
+  const goesIn = $derived(!!inside && inside.fits !== "no" && !inside.full);
+  const fit = $derived(built && at && by ? (inside && goesIn ? { berth: inside.berth, gap_m: 0 } : berthOf(built.on, at, built.own, by, wayRound)) : null);
+  const metres = (m: number) => sayText(m, "length", { class: "ship" });
 
   let busy = $state(false);
   let note = $state<string | null>(null);
@@ -139,8 +156,9 @@
       const [ends, made] = turns ? await Promise.all([endsOf(session, on, own, (m) => models.recipeOf(m), { on: at.id, held: by.id }), usualLine(session)]) : [null, null];
       const steady = hangingHeading(on.across_m);
       const come = over_s > 0 && here?.ok ? comes(here.ships, ship.construct, to, { ship: own, on }, fit.berth, over_s) : null;
+      const port = room ? insidePort(room, (id) => taken(to, id) || taken(to, `outside-${id}`)) : at.id;
       const r = await session.attachCraft({
-        address: ship.construct, on: to, place: at.place, port: at.id, own_port: by.id, system, at_s,
+        address: ship.construct, on: to, place: room && !goesIn ? "outside" : at.place, port: room && !goesIn ? `outside-${port}` : port, own_port: by.id, system, at_s,
         berth: come ? { ...fit.berth, come } : fit.berth,
         heading: (turns && holder && spinHeading(holder, on, at_s)) || { of: steady.of, x: steady.x, y: steady.y },
         ...(ends && made ? { ends, made } : {}),
@@ -228,11 +246,19 @@
             <select bind:value={onId} data-attach-at>{#each ons as p (p.id)}<option value={p.id} disabled={taken(to, p.id)}>{p.label}{taken(to, p.id) ? " (in use)" : ""}</option>{/each}</select></label></p>
           <p><label><span class="lbl">By this one's</span>
             <select bind:value={byId} data-attach-by>{#each built.owns as p (p.id)}<option value={p.id}>{p.label}</option>{/each}</select></label>
-            <label><span class="lbl">Turned</span>
-              <select value={wayRound} onchange={(e) => (round = Number(e.currentTarget.value))} data-attach-round>{#each WAYS_ROUND as w (w)}<option value={w}>{ROUND[w]}</option>{/each}</select></label>
+            {#if room && goesIn}<label><span class="lbl">Stands</span>
+              <select value={inside?.way} onchange={(e) => (inWay = e.currentTarget.value as InWay)} data-attach-in-way>{#each Object.entries(IN_WAYS) as [w, name] (w)}<option value={w}>{name}</option>{/each}</select></label>
+            {:else}<label><span class="lbl">Turned</span>
+              <select value={wayRound} onchange={(e) => (round = Number(e.currentTarget.value))} data-attach-round>{#each WAYS_ROUND as w (w)}<option value={w}>{ROUND[w]}</option>{/each}</select></label>{/if}
             <label><span class="lbl">over</span> <input type="number" min="0" step="any" value={comeMin} oninput={(e) => (come_min = Math.max(0, e.currentTarget.valueAsNumber || 0))} data-attach-min /> min</label>
             <button type="button" disabled={busy || !fit} onclick={attach} data-attach>Attach</button></p>
           {#if comeMin > 0 && far_m > 0}<p class="muted" data-attach-way>It has {sayText(far_m, "length", { class: "ship" })} to come, at {sayText(far_m / (comeMin * 60), "speed", { class: "ship" })} on the whole.</p>{/if}
+          {#if room && inside}<p class="muted" data-attach-inside={inside.full && inside.fits !== "no" ? "full" : inside.fits}>
+            {#if inside.fits === "no"}Too big for the door: it wants {metres(inside.wants_m[0])} by {metres(inside.wants_m[1])}, and the door is {metres(room.clear_m[0])} by {metres(room.clear_m[1])}. It would be held outside, against it.
+            {:else if inside.full}No room is left inside. It would be held outside, against the door.
+            {:else if inside.fits === "part"}It goes through the door and stands {metres(inside.out_m)} out of it, so the door cannot shut.
+            {:else}It fits inside. It wants {metres(inside.wants_m[0])} by {metres(inside.wants_m[1])}, and the door is {metres(room.clear_m[0])} by {metres(room.clear_m[1])}.{/if}
+            {#if room.shut && goesIn}The door is shut now. Open it from {named(to)}'s card.{/if}</p>{/if}
           {#if fit && fit.gap_m > 0.3}<p class="muted" data-attach-gap>Their hulls touch before the doors meet, so it is held {sayText(fit.gap_m, "length", { class: "ship" })} off.</p>{/if}
         {:else if unbuilt}<p class="muted">{unbuilt} has no build to measure. Give it a design first.</p>{/if}
       {/if}
