@@ -344,7 +344,9 @@
   /* What the postcard would carry: said above the pill while the pointer is on it, so the bar keeps its size. */
   .quiet .shot {
     position: absolute;
-    left: 50%;
+    /* From the pill's right edge: the pill stands at the page's own edge (UF7), and words centred on it ran past that
+       edge, where a focus could slide the whole page across after them. */
+    right: 0;
     bottom: calc(100% + 6px);
     padding: 3px 8px;
     border-radius: 4px;
@@ -353,14 +355,14 @@
     font-size: 11px;
     white-space: nowrap;
     opacity: 0;
-    transform: translate(-50%, 2px);
+    transform: translateY(2px);
     transition: opacity 160ms ease-out, transform 160ms ease-out;
     pointer-events: none;
   }
   .quiet:hover .shot,
   .quiet:focus-within .shot {
     opacity: 1;
-    transform: translate(-50%, 0);
+    transform: translateY(0);
   }
   .down .quiet .shot {
     bottom: auto;

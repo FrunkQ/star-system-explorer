@@ -24,6 +24,8 @@ export interface NearGalaxy {
   position_angle_deg: number;
   /** B-V colour index (Vega), or null when the kernel gave none. */
   b_v: number | null;
+  /** Its own colour, B - V, with none of our galaxy's dust in front: what it has seen from anywhere but home. */
+  own_b_v?: number | null;
   /** Absolute V magnitude, or null. */
   abs_v: number | null;
   /** When the light we see left it, Gyr after the Big Bang, or null. */
@@ -116,7 +118,8 @@ export function readNearby(sky: Json): NearbyRead | null {
     const d = num(g.distance_mpc);
     if (!dir || d === null || typeof g.address !== "string") continue;
     const colour = Array.isArray(g.colours) ? (g.colours as { name?: string; value?: number }[]).find((c) => c.name === "B-V") : undefined;
-    const absV = Array.isArray(g.absolute) ? (g.absolute as { band?: string; m_vega?: number }[]).find((m) => m.band === "V") : undefined;
+    const own = (band: string) => num(Array.isArray(g.absolute) ? (g.absolute as { band?: string; m_vega?: number }[]).find((m) => m.band === band)?.m_vega : null);
+    const [absB, absV] = [own("B"), own("V")];
     const orbit = (g.orbit ?? null) as { labels?: unknown } | null;
     galaxies.push({
       address: g.address,
@@ -131,7 +134,8 @@ export function readNearby(sky: Json): NearbyRead | null {
       inclination_deg: num(g.inclination_deg) ?? 0,
       position_angle_deg: num(g.position_angle_deg) ?? 0,
       b_v: num(colour?.value) ?? null,
-      abs_v: num(absV?.m_vega) ?? null,
+      own_b_v: absB === null || absV === null ? null : absB - absV,
+      abs_v: absV,
       seen_at_gyr: num(g.seen_at_gyr),
       satellite: g.satellite === true,
       orbit_words: Array.isArray(orbit?.labels) ? (orbit!.labels as unknown[]).filter((x): x is string => typeof x === "string") : [],
@@ -310,6 +314,10 @@ export const readableFactor = (reach_mpc: number): number => (reach_mpc <= 0.5 ?
 export function haloR200(mass_msun: number, home: { r200_mpc: number; mass_msun: number }): number {
   return home.r200_mpc * Math.cbrt(mass_msun / home.mass_msun);
 }
+
+/** A galaxy's B - V as this view sees it: from outside our galaxy, so without our dust. As seen from home where that is
+ * all that is told. */
+export const colourOutside = (g: Pick<NearGalaxy, "b_v" | "own_b_v">): number | null => g.own_b_v ?? g.b_v;
 
 /**
  * A galaxy's colour from its B-V index: the temperature a star of that colour would have (Ballesteros 2012, EPL 97,

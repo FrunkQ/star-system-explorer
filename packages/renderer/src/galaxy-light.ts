@@ -124,6 +124,9 @@ export const GALAXY_SHAPES = {
    * stirred right through is a fat disc, not a line. */
   young_kpc: 0.1,
   thin_kpc: 0.3,
+  /** The disc's scale length those heights go with, the Milky Way's (Bland-Hawthorn and Gerhard 2016), kpc: a smaller
+   * companion's disc is thinner in step. */
+  heights_rd_kpc: 2.6,
   thick_rd: 0.35,
   /** The thick disc of one ring: so many parts round it, and so many bells of height at each. */
   thick_parts: 14,
@@ -442,12 +445,16 @@ function normalise(w: number[]): number[] {
  * and node give the same emitters on every device. With `turned` (radians, the disc's pattern from where it is today) they
  * are laid in the disc's own turning frame, to be drawn turned by as much: its clouds then go round with its arms, and
  * the discs of two dates lie arm on arm. `coarse`: a small galaxy's cells are this many times wider and its clusters and
- * knots as many times fewer, squared.
+ * knots as many times fewer, squared. `flat`: a small galaxy's disc is this many times thinner than a great one's, and
+ * its cells all stand as high as each other: they are few and wide, so cells of many heights showed one by one, as bars
+ * across its arms.
  */
-export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: GalaxyBand = "visible", opts: { telescope?: boolean; turned?: number; coarse?: number } = {}): GalaxyLightCloud {
+export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: GalaxyBand = "visible", opts: { telescope?: boolean; turned?: number; coarse?: number; flat?: number } = {}): GalaxyLightCloud {
   const S = GALAXY_SHAPES;
   const back = opts.turned ?? 0;
   const coarse = opts.coarse ?? 1;
+  const flat = opts.flat ?? 1;
+  const even = opts.flat !== undefined;
   const chart: GalaxyChart = back ? { ...given, arms: given.arms.map((arm) => arm.map(([r, phi]): [number, number] => [r, phi - back])), bar_angle_deg: given.bar_angle_deg == null ? given.bar_angle_deg : given.bar_angle_deg - (back * 180) / Math.PI } : given;
   const rd = Math.max(chart.disc_kpc, 0.1);
   const sc: DiscScars = scarsAt(chart.assembly?.marks ?? [], chart.at_gyr, rd);
@@ -504,7 +511,7 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
     };
   };
   const slope = { young: profile(true), old: profile(false) };
-  const dust = dustOf(chart, light, band, { telescope: !!opts.telescope, coarse, rd, seed, dense, brightness: (r, phi) => brightnessAt(sc, r, phi), height: (r, phi) => heightAt(sc, r, phi), bar, rings: sc.rings });
+  const dust = dustOf(chart, light, band, { telescope: !!opts.telescope, coarse, flat, rd, seed, dense, brightness: (r, phi) => brightnessAt(sc, r, phi), height: (r, phi) => heightAt(sc, r, phi), bar, rings: sc.rings });
   // A ring's light comes from the kernel already dimmed by its dust spread evenly. The dark clouds now take light away
   // where they are, so each population is lifted, channel by channel, by what they take on average seen face on: the
   // ring's light as seen stays the kernel's, and the clouds only move it (dark in the lanes, brighter between).
@@ -568,7 +575,7 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
       const f = back > 0 ? back : 1;
       const w = own(i, l[i]!) ?? width_rd * rd * Math.cbrt(l[i]!);
       const high = 2 * lot(i, 4) - 1;
-      out.push({ x: x * f, y: y * f, z: e.z + S.young_kpc * Math.sign(high) * -Math.log(1 - 0.98 * Math.abs(high)), c: [w * w, w * w, w * w, 0, 0, 0], out: (whole * l[i]!) / sum, rgb });
+      out.push({ x: x * f, y: y * f, z: e.z + flat * S.young_kpc * Math.sign(high) * -Math.log(1 - 0.98 * Math.abs(high)), c: [w * w, w * w, w * w, 0, 0, 0], out: (whole * l[i]!) / sum, rgb });
     }
     return true;
   };
@@ -628,7 +635,7 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
           if (kn.r_kpc < r0 || kn.r_kpc >= r1) continue;
           const s = Math.min(0.25, S.knot_share * kn.size);
           knotShare += s;
-          out.push({ x: kn.r_kpc * Math.cos(kn.phi), y: kn.r_kpc * Math.sin(kn.phi), z: heightAt(sc, kn.r_kpc, kn.phi), c: discCov(kn.phi, 0.12 * rd, 0.12 * rd, S.young_kpc), out: 0, rgb });
+          out.push({ x: kn.r_kpc * Math.cos(kn.phi), y: kn.r_kpc * Math.sin(kn.phi), z: heightAt(sc, kn.r_kpc, kn.phi), c: discCov(kn.phi, 0.12 * rd, 0.12 * rd, flat * S.young_kpc), out: 0, rgb });
           out[out.length - 1]!.out = s * total;
         }
         // At most 0.6 of a ring's young light in its knots; the knots shrink together so the ring's sum is kept.
@@ -641,7 +648,7 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
       // Heights in turn, not at random: neighbours along the ring then have every height between them, and edge on no
       // column of tall ones stands up out of the disc.
       const first = keyed(seed + (young ? 81 : 82), ch.index, 0);
-      const tall = () => standing(young ? S.young_kpc : S.thin_kpc, (first + 0.6180339887 * drawn++) % 1);
+      const tall = () => standing(flat * (young ? S.young_kpc : S.thin_kpc), even ? 0.5 : (first + 0.6180339887 * drawn++) % 1);
       // The thick disc is its own people, laid apart from the thin one: one disc of the heights' mean was a fat slab that
       // hid the bulge edge on (UR3f), and thick parts strewn among the thin stood up alone as lumps. Its stars are old and
       // move every way, so it follows no arm: even wide parts round the ring, each place with the whole fall of height.
@@ -682,7 +689,7 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
         const share = S.bar_share * (1 - (rm / bar.half) ** 8) * (1 - laid);
         const tx = Math.cos(bar.angle);
         const ty = Math.sin(bar.angle);
-        for (const sgn of [1, -1]) out.push({ x: sgn * rm * tx, y: sgn * rm * ty, z: 0, c: alongCov(tx, ty, Math.max(0.6 * (r1 - r0), 0.05 * bar.half), S.bar_width * bar.half, S.thin_kpc), out: 0.5 * share * total, rgb });
+        for (const sgn of [1, -1]) out.push({ x: sgn * rm * tx, y: sgn * rm * ty, z: 0, c: alongCov(tx, ty, Math.max(0.6 * (r1 - r0), 0.05 * bar.half), S.bar_width * bar.half, flat * S.thin_kpc), out: 0.5 * share * total, rgb });
         laid += share;
       }
       const w = normalise(cells.map((q) => q.w));
@@ -926,7 +933,7 @@ export function companionDisc(seed: number, half_kpc: number, band: GalaxyBand, 
   const from = 2 * Math.PI * keyed(seed, 0, 31);
   const arms = [0, 1].map((k) => Array.from({ length: 60 }, (_, i): [number, number] => ((r) => [r * rd, from + k * Math.PI - wind * Math.log(r)])(0.5 * (DISC.arm_ends_rd / 0.5) ** (i / 59))));
   const chart = { key: `companion/${seed}`, halo: "", disc_kpc: rd, arms, arm_contrast: DISC.arms, at_gyr: 0, assembly: null } as unknown as GalaxyChart;
-  const c = galaxyLightCloud(chart, { at_s: 0, children, ...(dust ? { dust: dust.by } : {}) } as unknown as GalaxyLight, band, { telescope, coarse: DISC.coarse });
+  const c = galaxyLightCloud(chart, { at_s: 0, children, ...(dust ? { dust: dust.by } : {}) } as unknown as GalaxyLight, band, { telescope, coarse: DISC.coarse, flat: Math.min(1, rd / GALAXY_SHAPES.heights_rd_kpc) });
   const hue = new Float32Array(c.rgb.length);
   for (let i = 0; i < c.lum.length; i++) {
     const i0 = c.lum[i]! / (8 * Math.PI * Math.PI * (c.sigma[i]! * KPC_M) ** 2);
@@ -956,6 +963,7 @@ function pitchOf(chart: GalaxyChart): number {
 interface DustShape {
   telescope: boolean;
   coarse: number;
+  flat: number;
   rd: number;
   seed: number;
   dense: Crest[];
@@ -999,9 +1007,9 @@ function dustOf(chart: GalaxyChart, light: GalaxyLight, band: GalaxyBand, q: Dus
     return [(pitch * x - y) / r / l, (pitch * y + x) / r / l];
   };
   // Each cloud is long along the arms and narrow across, overlapping its neighbours.
-  const strand = (x: number, y: number, cell: number) => alongCov(...along(x, y), S.dust_long * cell, S.dust_narrow * cell, standing(S.dust_kpc, keyed(seed + 84, clouds.length, 0)));
+  const strand = (x: number, y: number, cell: number) => alongCov(...along(x, y), S.dust_long * cell, S.dust_narrow * cell, standing(q.flat * S.dust_kpc, keyed(seed + 84, clouds.length, 0)));
   /** A cloud's own height: off the disc's middle by up to its layer's, so the lane is ragged edge on. */
-  const lifted = (r: number, phi: number) => q.height(r, phi) + S.dust_kpc * (2 * keyed(seed + 85, clouds.length, 0) - 1);
+  const lifted = (r: number, phi: number) => q.height(r, phi) + q.flat * S.dust_kpc * (2 * keyed(seed + 85, clouds.length, 0) - 1);
   const steps = [-1, -0.6, -0.2, 0.2, 0.6, 1];
   const cloudy = (x: number, y: number) => {
     const [tx, ty] = along(x, y);
@@ -1033,7 +1041,7 @@ function dustOf(chart: GalaxyChart, light: GalaxyLight, band: GalaxyBand, q: Dus
       const off = S.bar_dust.out * bar.half * Math.min(1, along / (0.3 * bar.half));
       for (const s of [1, -1]) {
         const [x, y] = [s * (along * tx + off * ty), s * (along * ty - off * tx)];
-        clouds.push({ x, y, z: lifted(along, Math.atan2(y, x)), c: alongCov(tx, ty, 0.6 * (b - a), S.bar_dust.wide * bar.half, standing(S.dust_kpc, keyed(seed + 86, clouds.length, 0))), area: 0.5 * S.bar_dust.in_lanes * whole });
+        clouds.push({ x, y, z: lifted(along, Math.atan2(y, x)), c: alongCov(tx, ty, 0.6 * (b - a), S.bar_dust.wide * bar.half, standing(q.flat * S.dust_kpc, keyed(seed + 86, clouds.length, 0))), area: 0.5 * S.bar_dust.in_lanes * whole });
       }
       whole *= 1 - S.bar_dust.in_lanes;
     }
@@ -1041,7 +1049,7 @@ function dustOf(chart: GalaxyChart, light: GalaxyLight, band: GalaxyBand, q: Dus
     const share = lane.length ? Math.min(0.8, S.lane_share * chart.arm_contrast) : 0;
     const across = S.lane_width_rd * rd;
     const lw = normalise(lane.map((p) => p.heft * (0.3 + cloudy(p.x, p.y)) * q.brightness(p.r, p.phi)));
-    lane.forEach((p, i) => clouds.push({ x: p.x, y: p.y, z: lifted(p.r, p.phi), c: alongCov(p.tx, p.ty, Math.max(p.step, across), across, standing(S.dust_kpc, keyed(seed + 83, clouds.length, 0))), area: whole * share * lw[i]! }));
+    lane.forEach((p, i) => clouds.push({ x: p.x, y: p.y, z: lifted(p.r, p.phi), c: alongCov(p.tx, p.ty, Math.max(p.step, across), across, standing(q.flat * S.dust_kpc, keyed(seed + 83, clouds.length, 0))), area: whole * share * lw[i]! }));
     const cell = S.dust_cell_rd * q.coarse * rd * coarser(0.5 * (a + b), rd);
     const nr = Math.max(1, Math.round((b - a) / cell));
     const cells: { x: number; y: number; r: number; phi: number; dr: number; dphi: number; w: number }[] = [];

@@ -23,7 +23,7 @@
   import { readHullTables, type HullTables, type SpaceModel } from "../../../renderer/src/index.ts";
   import { NO_FORMS, type FormHere } from "../../system-3d/src/forms.ts";
   import { System3D, bandsFromScene, fromSmallSample, fromSystemScene, readRings, readSmallSample, type RingReader, type SmallReader, type SmallSample } from "../../system-3d/src/index.ts";
-  import { readCloudDecks, type CloudDecks, type KernelRing, type PairFlowRead, jetLights } from "../../../renderer/src/index.ts";
+  import { decksAreFor, readCloudDecks, type CloudDecks, type KernelRing, type PairFlowRead, jetLights } from "../../../renderer/src/index.ts";
   import { readShipsFile, exposureScale, type CameraMetered } from "../../../ui-contract/src/index.ts";
   import { sincePresent, clockAt, pictureFrame, pictureNow, constant as sheetConstant, groundPlace, mayScout } from "../../../ui-contract/src/index.ts";
   import { loadSystemAurorae, type AuroraPlan, type AuroraSystemReader, readUmbras, type UmbraReader, carriedStar, keepStar, keptStar, readLiveStar, readStarAges, NO_LIGHT, STAR_SETTLE_MS, starGiven, starKey, starsBehind, galaxiesBehind, adaptingWeights, skyDome, starCss, type FaceReader, type PlumeFacts, type StarReader, type TrueTexture, type GroundView } from "../../../renderer/src/index.ts";
@@ -477,10 +477,11 @@
       const c = untrack(() => ctx.workspace.clock);
       const time = untrack(() => ctx.workspace.time);
       if (!a?.clouds?.decks || !c || !time) return;
-      // Until the clock first runs, the face read at the open is the kernel's picture: no second read of the same
-      // date (the worker is shared, and an edit made meanwhile should not wait behind a cloud picture).
-      if (c.rate === 0 && !keys.size) return;
       const T = clockAt(c, pictureNow());
+      // Stopped at the date the face was read for, its clouds are the kernel's picture: no second read of the same date
+      // (the worker is shared, and an edit made meanwhile should not wait behind a cloud picture). A date typed or
+      // stepped to at rest is another day's weather (FE3i).
+      if (c.rate === 0 && !keys.size && decksAreFor(a.clouds.decks, Number(time.epoch_s) + T)) return;
       const step = c.rate > 0 ? day * 2 ** Math.max(0, Math.ceil(Math.log2((c.rate * CLOUD_KEY_WALL_S) / day))) : 0;
       const at = step ? Math.floor(T / step) * step : T;
       // Where a read lands: as far ahead as the clock runs while the last read took (a slow device reads further
