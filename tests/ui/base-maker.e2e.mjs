@@ -43,14 +43,14 @@ try {
   await gm.waitForSelector(`${surface}[data-phase='down']`);
 
   // A block picked, then pressed near the plan's corner, where nothing stands: it goes to the nearest free place.
-  const pressPlan = async (within, block) => {
+  const pressPlan = async (within, block, [x, y] = [0.12, 0.12]) => {
     await within.locator(`[data-block="${block}"]`).click();
     const plan = within.locator("[data-floor-svg]");
     const b = await plan.boundingBox();
-    await plan.click({ position: { x: b.width * 0.12, y: b.height * 0.12 } });
+    await plan.click({ position: { x: b.width * x, y: b.height * y } });
   };
 
-  // A base for twenty where the party stands: under almost no air it is one joined thing, and it says why.
+  // A base for some dozens where the party stands: under almost no air it is one joined thing, and it says why.
   await gm.locator("[data-put-here]").click();
   await gm.locator("[data-construct-make]").click();
   const maker = gm.locator("[data-base-maker]");
@@ -86,7 +86,7 @@ try {
   await maker.locator("[data-base-ground]").click();
   await gm.waitForFunction(() => Number(document.querySelector("[data-base-picture]")?.getAttribute("data-rooms")) > 0, undefined, { timeout: 60000 });
   await maker.locator("[data-base-purpose]").selectOption("outpost");
-  await maker.locator("[data-base-people]").fill("20");
+  await maker.locator("[data-base-people]").fill("40");
   await gm.waitForFunction((n) => Number(document.querySelector("[data-base-picture]")?.getAttribute("data-rooms")) < n, await rooms(), { timeout: 30000 });
 
   // An outpost digs only when it is asked to; then its pit grows with it.
@@ -107,7 +107,7 @@ try {
   const pieces = Number(await picture.getAttribute("data-pieces"));
   // It has vehicles for its people (GV5), and says which; on the ground some may have nowhere level to stand.
   const drives = Number(await picture.getAttribute("data-vehicles"));
-  assert.ok(drives === 1 || drives === 2, `${drives} vehicles for twenty people with a mine`);
+  assert.ok(drives === 1 || drives === 2, `${drives} vehicles for forty people with a mine`);
   assert.match(await maker.locator("[data-base-drives]").innerText(), /buggy.*dump truck/is);
   await maker.locator("[data-base-put]").click();
   await maker.waitFor({ state: "hidden", timeout: 60000 }).catch(async () => assert.fail(await maker.innerText()));
@@ -156,7 +156,7 @@ try {
   const now_s = Number((await kernelAsk(own, { op: "campaign_now" })).at_s) + 128;
   const driven = async (who = {}) => (await kernelAsk(own, { op: "ships_at", system: mars.replace(/\/body:.*/, ""), at_s: now_s, ...who })).ships.filter((s) => /^Ares Deep (Hare|Zayats|Swallow|Ox|Byk|Rhino|Otter|Badger|Marmot)/.test(s.name)).map((s) => `${s.name} ${JSON.stringify(s.landed ?? s.ground ?? s.at)}`).sort();
   const parked = await driven();
-  assert.ok(parked.length > 3 && parked.length <= drives, JSON.stringify(parked));
+  assert.ok(parked.length > 0 && parked.length <= drives && parked.length <= drives, JSON.stringify(parked));
   assert.deepEqual(await driven({ audience: "everyone" }), [], "nobody is told of a base's vehicles before its base");
 
   // Three bases more by its codes, one of them a corsair's: one press puts them all there, and the pirates hide on the ground.
@@ -222,8 +222,9 @@ try {
   await shot(gm, "6a-on-the-pit");
   await gm.locator("[data-base-blocks] button.quiet", { hasText: "Put it back" }).click();
   await gm.locator("[data-base-blocks] [data-floor-whole]").uncheck();
-  // Rooms enough for as many people again.
-  for (const block of ["room-lab", "room-hall-3x4", "room-hall-3x4", "room-hall-3x4"]) await pressPlan(gm.locator("[data-base-blocks]"), block);
+  // Rooms enough for half as many people again, who need a third vehicle.
+  const spots = [0.12, 0.5, 0.88].flatMap((x) => [0.12, 0.88].map((y) => [x, y]));
+  for (const [i, block] of ["room-lab", ...Array(11).fill("room-hall-3x4")].entries()) await pressPlan(gm.locator("[data-base-blocks]"), block, spots[i % spots.length]);
   await shot(gm, "6-blocks");
   await gm.locator("[data-blocks-keep]").click();
   await gm.waitForFunction(() => /It has grown, so its pit is dug on: [\d.,]+ m deep/.test(document.querySelector("[data-blocks-said]")?.textContent ?? ""), undefined, { timeout: 60000 });
