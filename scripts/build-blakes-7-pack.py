@@ -27,7 +27,7 @@ INTRODUCTION = {
     "what": "The Liberator, the London, the Scorpio, a Federation pursuit ship and Space Command. An unofficial fan pack.",
     "how": [
         "In the Shipyard, Example ships has all five. Open one to look inside, turn it and change it.",
-        "Open the postcard to stand off Space Command at midnight on 1 January 2027, with the Liberator against the sunrise.",
+        "Open the postcards: all five side by side at one scale, and midnight on 1 January 2027 from Space Command.",
         "On the Edit desk, right-click a world and Put a ship or station here: it goes into orbit.",
         "Between stars the Liberator flies by Standard by. Standard by Twelve, her safe top, is about 30,000 times light.",
         "The others fly by Time Distort, half as fast for each number: Ten for the pursuit ship, Five for the London.",
@@ -764,6 +764,23 @@ def scorpio():
     }
 
 
+SIZE_PAGE = {
+    "schema": "sse.page/1", "id": "sizes", "title": "How big are they?",
+    "blocks": [
+        {"block": "words", "words": "The programme gives no sizes that we could find, and fans disagree. These are the sizes used here."},
+        {"block": "table", "columns": ["Ship", "Size", "Where it comes from", "Fans say"], "rows": [
+            ["Liberator", "305 m long", "One of the smaller fan figures, about 1,000 ft", "197 to 900 m"],
+            ["Space Command", "114 m across", "Our guess: full weight at the rim at four turns a minute", "No size found"],
+            ["Scorpio", "60 m long", "Our pick, from the middle", "34 to 103 m"],
+            ["London", "54 m long", "Gerard Duffy's scale sheet", "20 to 55 m"],
+            ["Pursuit ship", "40 m long", "Our guess: room for a crew of three on two decks", "24 to 500 m"],
+        ]},
+        {"block": "words", "words": "To see them at one scale, open the postcard, All five, side by side."},
+        {"block": "open", "words": "Open the postcards", "opens": {"screen": "postcards"}},
+    ],
+}
+
+
 def build():
     return {
         "format": "sse.pack/2", "id": "fan.blakes-7", "version": VERSION, "kind": ["universe"], "kernel_range": "^0.1",
@@ -771,10 +788,11 @@ def build():
                    "text, music, stills or logos are copied. Not affiliated with or endorsed by any rights holder. Our own data: CC BY 4.0.",
         "provides": {"other": {
             "introduction": INTRODUCTION,
+            "pages": [SIZE_PAGE],
             "about": {
                 "label": "Blake's 7: ships and Space Command (unofficial fan pack)",
                 "title": "Blake's 7: ships and Space Command (unofficial fan pack)",
-                "text": "The Liberator, the London, the Scorpio, a Federation pursuit ship and Space Command, ready to open in the Shipyard, with the Standard by and Time Distort scales for their star drives, and a postcard from midnight at New Year 2027.",
+                "text": "The Liberator, the London, the Scorpio, a Federation pursuit ship and Space Command, ready to open in the Shipyard, with the Standard by and Time Distort scales for their star drives, a page of their sizes, and two postcards.",
                 "fictional": True,
                 "note": "Free fan content. Not built into SSE4, not featured, never sold. Built by scripts/build-blakes-7-pack.py.",
             },

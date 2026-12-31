@@ -22,7 +22,7 @@ const log = (...a) => console.log(((performance.now() / 1000) | 0) + "s", ...a);
 const PACKS = {
   "another-bug-hunt": { needs: ["starship-parts", "mothership-ships"], set: "fan.another-bug-hunt.postcards", cards: ["heron-station", "greta-base", "samsa-vi"], rest: ["radio-tower-and-dam", "landing-zone", "metamorphosis", "drop-ship", "ship-in-the-hills"] },
   "hail-mary": { needs: ["starship-parts"], set: "fan.hail-mary.postcards", cards: ["tau-ceti", "blip-a", "docked"], rest: ["adrian", "leaving", "beetle", "under-way", "coming-over", "spinning", "turning-apart", "turning-together", "parting", "beetles-away", "turned", "forty-eridani", "erid"] },
-  "blakes-7": { needs: [], set: "fan.blakes-7.postcards", cards: ["new-year-2027"], rest: null },
+  "blakes-7": { needs: [], set: "fan.blakes-7.postcards", cards: ["new-year-2027"], rest: ["side-by-side"] },
   // The History of spaceflight: a set kept for the pack's own Solar System, placed here once that is open.
   "sol-today": { needs: ["spaceflight-parts"], set: "sse.sol-today.missions", bundled: true, cards: ["voyager-2", "apollo-11"], rest: null },
 };
