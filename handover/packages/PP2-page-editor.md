@@ -37,5 +37,3 @@ Alex pressed a pack's "Read more" and could not get out: the page showed no way 
 - Trap: leave through `leaveAbout`, which goes by the browser's own Back, or a dead step stays in the history.
 - The Workshop's other screens (Packs, Physics, Symbols and so on) still have no place, so the browser's Back does nothing useful there. Left for the UI review.
 - Checked in `tests/ui/pack-pages.e2e.mjs` (each way out, on a wide screen and a phone).
-
-Mended with it (31 Dec 2026): in a window under about 1,040 px on the Play desk the place line's levels shrank to nothing, so no other level or screen could be reached (placed-secret.e2e:181, red on main too). Below 1,280 px each level now keeps 60 px and the levels scroll, with the level in view kept in sight; the lens is narrower, and below 920 px the On air chip leaves the bar (the Switchboard is on the rail). Check: place.e2e, narrow Play desk.

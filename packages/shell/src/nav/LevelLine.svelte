@@ -129,8 +129,6 @@
   // The list: one at a time, under the line and over the picture; it closes on a pick, Esc, or a press elsewhere.
   let open = $state<Level | "workshop" | null>(null);
   let lineEl = $state<HTMLElement | undefined>();
-  let levelsEl = $state<HTMLElement | undefined>();
-  let levelsW = $state(0);
   let listEl = $state<HTMLElement | undefined>();
   let opener = $state<HTMLElement | null>(null);
   $effect(() => {
@@ -315,20 +313,15 @@
     { label: "Recent", entries: recentElsewhere.map((r, j) => ({ id: `recent:${j}`, label: placeWords(r) })) },
   ]);
 
-  // A phone's line scrolls sideways, and a narrow window's levels do inside it: the level in view is brought into sight
-  // when it changes or the levels get more or less room, and only then. A scene read again at the same level leaves the line where the reader scrolled it, or a button moves from under their tap.
+  // A phone's line scrolls sideways: the level in view is brought into sight when it changes, and only then. A scene
+  // read again at the same level leaves the line where the reader scrolled it, or a button moves from under their tap.
   const levelNow = $derived(current?.level);
   $effect(() => {
     const l = levelNow;
-    void levelsW; // a window made narrower, or the Play desk's fuller bar, would leave the level in view out of sight
-    const c = lineEl?.querySelector<HTMLElement>(`.lv[data-level="${l}"]`);
-    if (!l || !c) return;
-    for (const box of [lineEl, levelsEl]) {
-      if (!box || box.scrollWidth <= box.clientWidth + 1) continue;
-      const a = c.getBoundingClientRect();
-      const b = box.getBoundingClientRect();
-      box.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
-    }
+    const nav = lineEl;
+    if (!l || !nav || nav.scrollWidth <= nav.clientWidth + 1) return;
+    const c = nav.querySelector<HTMLElement>(`.lv[data-level="${l}"]`);
+    if (c) nav.scrollLeft = Math.max(0, c.offsetLeft - (nav.clientWidth - c.offsetWidth) / 2);
   });
   // The camera marker sits under the level in view (17.3); it slides when the level changes.
   const markAt = $derived(iAt >= 0 ? iAt : null);
@@ -343,7 +336,7 @@
     <button type="button" class="bf" data-nav-back disabled={!canBack} onclick={() => back?.()} title="Back to where you were" aria-label="Back to where you were">←</button>
     <button type="button" class="bf" data-nav-forward disabled={!canForward} onclick={() => forward?.()} title="Forward again" aria-label="Forward again">→</button>
   </span>
-  <div class="levels" bind:this={levelsEl} bind:clientWidth={levelsW} style="--n: {LEVELS.length + (inWorkshop ? 1 : 0)}">
+  <div class="levels" style="--n: {LEVELS.length + (inWorkshop ? 1 : 0)}">
     <div class="cells">
       {#each cells as c (c.level)}
         <div class="lv" class:current={c.current} class:below={c.below} class:none={!c.name} data-level={c.level} data-current={c.current ? "" : undefined}>
@@ -766,23 +759,34 @@
       font-size: 9px;
     }
   }
-  /* Between a phone and a wide desk each level keeps room for a name and the levels scroll: squeezed instead, they came
-     to nothing on the Play desk below about 1,040 px, and there was no way to another level or screen (31 Dec 2026). */
-  @media (min-width: 761px) and (max-width: 1279px) {
-    .levels {
-      min-width: 80px;
-      overflow-x: auto;
-      overflow-y: hidden;
-      scrollbar-width: none;
-      /* Room for a cell's focus ring and its lift, which a scrolling box would cut. */
-      padding: 3px;
-      margin: -3px;
-    }
+  /* The level in view keeps room for its name, which opens its list: squeezed evenly with the rest it fell to nothing
+     at 1000 px on air. The other seven share what is left, and the camera's marker follows. */
+  @media (min-width: 761px) and (max-width: 1180px) {
     .cells {
-      grid-template-columns: repeat(var(--n), minmax(60px, 1fr));
+      grid-template-columns: repeat(var(--n), minmax(auto, 1fr));
     }
-    .track {
-      min-width: calc(var(--n) * 63px - 3px);
+    .lv.current {
+      box-sizing: border-box;
+      min-width: 72px;
+    }
+    .marker {
+      left: calc(var(--at) * (100% - 72px) / (var(--n) - 1) + 36px);
+    }
+  }
+  /* A small window: everything on the line draws in, so it stays clear of Find and of Out and In on Play. */
+  @media (min-width: 761px) and (max-width: 1000px) {
+    .place {
+      gap: 3px;
+    }
+    .lv-btn {
+      padding: 2px 0;
+    }
+    .bf {
+      width: 24px;
+      padding: 0;
+    }
+    .oi {
+      padding: 0 4px;
     }
   }
   @media (max-width: 760px) {

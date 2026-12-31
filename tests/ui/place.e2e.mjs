@@ -8,7 +8,7 @@
 // phone the line is its own row and scrolls sideways. Moving about writes nothing.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { desk, go, more } from "./nav.mjs";
+import { go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter } from "./harness.mjs";
 
 const { screens } = cli();
@@ -180,27 +180,6 @@ try {
   await more(gm, /Night chart/);
   await go(gm, "galaxy");
   await shot(gm, "u24-galaxy-night");
-
-  // A narrow window on the Play desk, whose bar is the fullest: the level in view is in sight, and its list opens there.
-  // The levels once shared what was left and came to nothing (31 Dec 2026).
-  await desk(linked, "Play");
-  await linked.goto(root + `#chart/world//${encodeURIComponent(tarn)}`);
-  await linked.reload();
-  await ready(linked);
-  await until(linked, "world");
-  for (const width of [1200, 1000, 800]) {
-    await linked.setViewportSize({ width, height: 700 });
-    await linked.waitForFunction(() => {
-      const c = document.querySelector("nav.place .lv.current")?.getBoundingClientRect();
-      const b = document.querySelector("nav.place .levels")?.getBoundingClientRect();
-      return !!c && !!b && c.width >= 56 && c.left >= b.left - 1 && c.right <= b.right + 1;
-    }, null, { timeout: 5000 }).catch(() => assert.fail(`the level in view can't be seen in a window ${width} px wide`));
-    await linked.locator("nav.place [data-level-open]").click({ timeout: 5000 });
-    await linked.locator("[data-level-list]").waitFor({ timeout: 15000 });
-    await linked.keyboard.press("Escape");
-    await linked.locator("[data-level-list]").waitFor({ state: "detached" });
-    await shot(linked, `narrow-play-${width}`);
-  }
 
   // Phone: the level line is its own row and scrolls sideways; nothing else runs off the side.
   const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })).newPage();

@@ -4186,7 +4186,8 @@
     .kicker {
       display: none;
     }
-    .lens select {
+    /* Named through the bar, so the plain rule further down doesn't undo it. */
+    .bar .lens select {
       max-width: 128px;
     }
   }
@@ -4206,12 +4207,6 @@
     color: var(--sse-ink);
     font-family: var(--sse-font-body);
     font-size: 13px;
-  }
-  /* A narrower desk: the lens gives its room to the place line. */
-  @media (max-width: 1279px) {
-    .lens select {
-      max-width: 104px;
-    }
   }
   .fill {
     position: absolute;
