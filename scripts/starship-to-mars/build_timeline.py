@@ -24,7 +24,7 @@ sys.path.append(str(ROOT / "scripts" / "spaceflight"))
 import starship as v3  # noqa: E402
 
 CRAFT = "fan.starship-to-mars-craft"
-VERSION = "0.1.1"
+VERSION = "0.1.4"
 SAID, OURS = "planned", "estimated"
 SRC = {SAID: "spacex-plan", OURS: "estimate"}
 
@@ -600,6 +600,18 @@ def scenarios():
     return out
 
 
+def drives():
+    """What the bases drive (WC1): worked out by scripts/base-round.mjs, by the rules the app parks a base's vehicles by."""
+    bases = {c.id: c for c in ALL}
+    for v in json.loads((Path(__file__).with_name("base-round.json")).read_text(encoding="utf-8")):
+        base = bases[v["base"]]
+        c = Craft(v["id"], v["name"], f"design:{v['design']}", f"{v['kind']} of {base.name}, there from {day_of(at(v['from'])).strip()}. That it has one, and where it is parked, is ours.")
+        c.step(v["from"], {"kind": "landed", "body": v["body"], "lat_deg": v["lat_deg"], "lon_deg": v["lon_deg"], "faces_deg": v["faces_deg"]}, OURS, "parked by the base")
+        if "wrecked" in v:
+            c.step(v["wrecked"]["from"], {**c.pieces[-1]["state"], "wrecked": v["wrecked"]["by"]}, OURS, "lost with the base")
+        SIZES[c.drawn.split(":")[-1]] = (v["size_m"][0], v["size_m"][1])
+
+
 # --- the pack ---------------------------------------------------------------------------------------------------------
 
 SIZES = {"mars-cargo-v4": (61.0, 17.3), "tanker-v4": (61.0, 17.3), "depot-v4": (61.0, 9.0), "booster-v4": (81.0, 9.0), "stack-v4": (142.0, 17.3), "mars-cargo": (52.1, 17.3), "mars-crew": (52.1, 17.3), "starship-v3": (52.1, 17.3), "tanker": (52.1, 17.3), "depot": (52.1, 9.0), "mars-ship": (52.1, 12.0), "super-heavy-v3": (72.3, 9.0), "starship-v3-stack": (124.4, 17.3), "arcadia-base": (12.0, 90.0)}
@@ -626,6 +638,7 @@ def build():
     STEP["now"] = None
     schedule()
     moon()
+    drives()
     assert len({c.id for c in ALL}) == len(ALL)
     rows, drawn, index, files = [], {}, [], {}
     for c in sorted(ALL, key=lambda c: (c.pieces[0]["from_s"], c.id)):
@@ -647,7 +660,7 @@ def build():
     f = FACTS
     pack = {
         "format": "sse.pack/2", "id": "fan.starship-to-mars", "version": VERSION, "kind": ["universe"],
-        "requires": [{"id": r, "range": "^0.1"} for r in ("sse.base-sol", "sse.spaceflight-parts", CRAFT)], "suggests": [{"id": "sse.space-centres", "range": "^0.1"}, {"id": "sse.sol-today", "range": "^0.8"}], "kernel_range": "^0.1", "licence": "CC-BY-4.0",
+        "requires": [{"id": r, "range": "^0.1.3" if r == CRAFT else "^0.1"} for r in ("sse.base-sol", "sse.spaceflight-parts", CRAFT)], "suggests": [{"id": "sse.space-centres", "range": "^0.1"}, {"id": "sse.sol-today", "range": "^0.8"}], "kernel_range": "^0.1", "licence": "CC-BY-4.0",
         "provides": {"other": {
             "about": {"label": "Starship to Mars", "title": "Starship to Mars", "fictional": False,
                       "text": "An unofficial pack: SpaceX's published plan for Mars, flown as a dated schedule on the real Solar System. Tankers fill ships in orbit and come home to go again, a fleet leaves at each close pass, and a base on Mars makes the fuel for the way back. "

@@ -1,0 +1,23 @@
+{
+ "construct": "fam-chollima-drives-6",
+ "name": "Chollima base Grasshopper",
+ "about": "Grasshopper lunar flyer of Chollima base, there from 2002 Jun  1. That it has one, and where it is parked, is ours.",
+ "gcat": "FAM-chollima-drives-6",
+ "pieces": [
+  {
+   "from_s": 76204800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:mars",
+    "lat_deg": -49.8404201,
+    "lon_deg": -43.3107194,
+    "faces_deg": 180.7
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "parked by the base"
+  }
+ ],
+ "events": []
+}

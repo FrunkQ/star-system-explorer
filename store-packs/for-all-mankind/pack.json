@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.for-all-mankind",
- "version": "0.1.3",
+ "version": "0.1.6",
  "kind": [
   "universe"
  ],
@@ -20,7 +20,7 @@
   },
   {
    "id": "fan.for-all-mankind-parts",
-   "range": "^0.1"
+   "range": "^0.1.10"
   }
  ],
  "suggests": [
@@ -41,7 +41,7 @@
     "note": "Written by scripts/for-all-mankind/build_timeline.py. A time marked authored is the show's; estimated is ours."
    },
    "introduction": {
-    "what": "Four decades of the show's space race on this campaign's Solar System: 73 launches, 104 ships, stations and bases, and who was aboard.",
+    "what": "Four decades of the show's space race on this campaign's Solar System: 73 launches, 104 ships, stations and bases, what the bases drive, and who was aboard.",
     "how": [
      "Roll call says who was in space on any day, and aboard what. Press a craft to go to it.",
      "Set the clock: Jamestown lands on 12 October 1973, Happy Valley starts on 18 February 1995, and both grow as the years pass.",

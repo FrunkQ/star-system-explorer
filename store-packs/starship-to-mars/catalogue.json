@@ -5286,6 +5286,56 @@
    "span_m": 17.3
   },
   {
+   "jcat": "STM-arcadia-base-drives-1",
+   "name": "Arcadia base Hare",
+   "launched": "2031 Aug 20",
+   "owner": "SpaceX (as planned)",
+   "state": "US",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
+   "jcat": "STM-arcadia-base-drives-2",
+   "name": "Arcadia base Hare 2",
+   "launched": "2031 Aug 20",
+   "owner": "SpaceX (as planned)",
+   "state": "US",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
+   "jcat": "STM-arcadia-base-drives-3",
+   "name": "Arcadia base Ox",
+   "launched": "2031 Aug 20",
+   "owner": "SpaceX (as planned)",
+   "state": "US",
+   "length_m": 8,
+   "diameter_m": 3.32,
+   "span_m": 3.32
+  },
+  {
+   "jcat": "STM-arcadia-base-drives-4",
+   "name": "Arcadia base Mole",
+   "launched": "2031 Aug 20",
+   "owner": "SpaceX (as planned)",
+   "state": "US",
+   "length_m": 9.2,
+   "diameter_m": 3.8,
+   "span_m": 3.8
+  },
+  {
+   "jcat": "STM-arcadia-base-drives-5",
+   "name": "Arcadia base Flea",
+   "launched": "2031 Aug 20",
+   "owner": "SpaceX (as planned)",
+   "state": "US",
+   "length_m": 1.4,
+   "diameter_m": 1.6,
+   "span_m": 1.6
+  },
+  {
    "jcat": "STM-booster-lc-39a-b",
    "name": "Super Heavy at Kennedy Space Center, pad 39A (2033)",
    "launched": "2032 Dec  1",
@@ -6114,6 +6164,96 @@
    "length_m": 52.1,
    "diameter_m": 12.0,
    "span_m": 12.0
+  },
+  {
+   "jcat": "STM-arcadia-base-drives-10",
+   "name": "Arcadia base Hare 7",
+   "launched": "2034 Feb 10",
+   "owner": "SpaceX (as planned)",
+   "state": "US",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
+   "jcat": "STM-arcadia-base-drives-11",
+   "name": "Arcadia base Ox 2",
+   "launched": "2034 Feb 10",
+   "owner": "SpaceX (as planned)",
+   "state": "US",
+   "length_m": 8,
+   "diameter_m": 3.32,
+   "span_m": 3.32
+  },
+  {
+   "jcat": "STM-arcadia-base-drives-12",
+   "name": "Arcadia base Camel",
+   "launched": "2034 Feb 10",
+   "owner": "SpaceX (as planned)",
+   "state": "US",
+   "length_m": 8.4,
+   "diameter_m": 3.32,
+   "span_m": 3.32
+  },
+  {
+   "jcat": "STM-arcadia-base-drives-13",
+   "name": "Arcadia base Crane",
+   "launched": "2034 Feb 10",
+   "owner": "SpaceX (as planned)",
+   "state": "US",
+   "length_m": 24.6,
+   "diameter_m": 24.6,
+   "span_m": 24.6
+  },
+  {
+   "jcat": "STM-arcadia-base-drives-14",
+   "name": "Arcadia base Flea 2",
+   "launched": "2034 Feb 10",
+   "owner": "SpaceX (as planned)",
+   "state": "US",
+   "length_m": 1.4,
+   "diameter_m": 1.6,
+   "span_m": 1.6
+  },
+  {
+   "jcat": "STM-arcadia-base-drives-6",
+   "name": "Arcadia base Hare 3",
+   "launched": "2034 Feb 10",
+   "owner": "SpaceX (as planned)",
+   "state": "US",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
+   "jcat": "STM-arcadia-base-drives-7",
+   "name": "Arcadia base Hare 4",
+   "launched": "2034 Feb 10",
+   "owner": "SpaceX (as planned)",
+   "state": "US",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
+   "jcat": "STM-arcadia-base-drives-8",
+   "name": "Arcadia base Hare 5",
+   "launched": "2034 Feb 10",
+   "owner": "SpaceX (as planned)",
+   "state": "US",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
+   "jcat": "STM-arcadia-base-drives-9",
+   "name": "Arcadia base Hare 6",
+   "launched": "2034 Feb 10",
+   "owner": "SpaceX (as planned)",
+   "state": "US",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
   }
  ],
  "landings": []

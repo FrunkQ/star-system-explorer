@@ -2372,6 +2372,37 @@ impl Atlas {
             .chain(self.layers.iter().flat_map(|l| l.landforms.iter()))
     }
 
+    /// What fills a landform's own basin (a hydrocarbon regime's lakes and
+    /// seas), by the data sheet's plain name: the cover says which kind.
+    fn basin_holds(l: &crate::regimes::Landform) -> Option<&'static str> {
+        match l.cover.as_deref()? {
+            "hydrocarbon" => Some("methane"),
+            "water" => Some("water"),
+            _ => None,
+        }
+    }
+
+    /// WC1: the liquid of the landform that covers a place, where the one
+    /// that covers it last is a lake or a sea.
+    pub fn basin_liquid(&self, d: [f64; 3]) -> Option<&'static str> {
+        let rk = self.radius_m / 1000.0;
+        self.all_landforms()
+            .filter(|l| l.cover.is_some() && crate::regimes::landform_height(l, d, rk).1)
+            .last()
+            .and_then(Self::basin_holds)
+    }
+
+    /// WC1: the liquid that lies on this world: its climate's sea, else what
+    /// its lake landforms hold.
+    pub fn open_liquid(&self) -> Option<String> {
+        let sea = self.layers().and_then(|l| l.climate.liquid.clone());
+        sea.or_else(|| {
+            self.all_landforms()
+                .find_map(Self::basin_holds)
+                .map(str::to_string)
+        })
+    }
+
     /// Regime landforms near a tile: those with relief at this level, and
     /// those that set cover or material (at every level).
     fn tile_landforms(&self, key: TileKey, tags: &mut Vec<String>) -> TileLandforms {

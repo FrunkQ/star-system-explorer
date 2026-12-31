@@ -221,7 +221,7 @@ export async function patchRound(k: Pick<SetReader, "surfaceTilesAt">, system: s
 }
 
 /** The region scan with nothing smaller than itself listed: only its rivers are read here, and the landforms cost most of the time. */
-const RIVERS_ONLY = { ...POI_SCAN, min_size_m: POI_SCAN.radius_m };
+export const RIVERS_ONLY = { ...POI_SCAN, min_size_m: POI_SCAN.radius_m };
 
 /** The nearest point of a flowing river within a region scan of a place, and how far off it is, m. */
 export async function nearestRiver(k: Pick<SetReader, "groundCharacter">, system: string, body: string, radius_m: number, at: GroundSpot): Promise<{ at: GroundSpot; off_m: number } | null> {

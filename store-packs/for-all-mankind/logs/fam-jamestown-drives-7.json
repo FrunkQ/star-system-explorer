@@ -1,0 +1,23 @@
+{
+ "construct": "fam-jamestown-drives-7",
+ "name": "Jamestown rover 4",
+ "about": "Lunar Roving Vehicle of Jamestown, there from 1983 Sep  1. That it has one, and where it is parked, is ours.",
+ "gcat": "FAM-jamestown-drives-7",
+ "pieces": [
+  {
+   "from_s": -515462400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth/body:moon",
+    "lat_deg": -89.7010124,
+    "lon_deg": -155.0396795,
+    "faces_deg": 178.1
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "parked by the base"
+  }
+ ],
+ "events": []
+}

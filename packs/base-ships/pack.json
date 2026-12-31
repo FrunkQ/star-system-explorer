@@ -531,7 +531,10 @@
             {"id": "soil", "name": "to work the ground", "people_each": 40, "from": 6, "most": 2, "by": "out", "for": ["mining", "outpost", "foundry", "fuelling"]},
             {"id": "build", "name": "to build with", "people_each": 100, "from": 40, "most": 2, "by": "works", "for": ["settlement", "port", "foundry", "mining", "terraforming", "refinery"]},
             {"id": "fly", "name": "to fly where no road goes", "people_each": 60, "from": 20, "most": 2, "by": "pad", "more": {"port": 2, "science": 1.5}},
-            {"id": "hop", "name": "for one person to hop about in", "people_each": 25, "from": 6, "most": 3, "by": "door", "for": ["science", "outpost", "mining", "garrison", "surveillance", "terraforming"]}
+            {"id": "hop", "name": "for one person to hop about in", "people_each": 25, "from": 6, "most": 3, "by": "door", "for": ["science", "outpost", "mining", "garrison", "surveillance", "terraforming"]},
+            {"id": "boat", "name": "to go out on the sea, the lake or the river", "people_each": 15, "from": 3, "most": 3, "by": "dock", "only_there": true, "more": {"science": 1.5, "terraforming": 1.5}},
+            {"id": "workboat", "name": "to work afloat", "people_each": 45, "from": 15, "most": 2, "by": "dock", "only_there": true, "more": {"port": 2, "refinery": 2, "fuelling": 1.5, "terraforming": 1.5}},
+            {"id": "ferry", "name": "to carry people and loads across", "people_each": 90, "from": 40, "most": 2, "by": "dock", "only_there": true, "for": ["settlement", "port", "refinery", "foundry"], "more": {"port": 2}}
           ],
           "src": "authored",
           "why": "how many of each is for the picture: a few dozen people keep about one vehicle for every six or eight of them, as Antarctic stations do (from memory, unverified)"

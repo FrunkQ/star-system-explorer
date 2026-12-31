@@ -1,0 +1,23 @@
+{
+ "construct": "fam-happy-valley-drives-10",
+ "name": "Happy Valley Giraffe",
+ "about": "Giraffe crane of Happy Valley, there from 1997 Jun  1. That it has one, and where it is parked, is ours.",
+ "gcat": "FAM-happy-valley-drives-10",
+ "pieces": [
+  {
+   "from_s": -81561600,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:mars",
+    "lat_deg": -10.074639,
+    "lon_deg": -72.2990987,
+    "faces_deg": 90.5
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "parked by the base"
+  }
+ ],
+ "events": []
+}

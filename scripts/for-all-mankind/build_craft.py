@@ -28,7 +28,7 @@ import working_vehicles  # noqa: E402
 ROOT = HERE.parent.parent
 OUT = ROOT / "store-packs" / "for-all-mankind-parts"
 NS = "fan.for-all-mankind-parts"
-VERSION = "0.1.8"
+VERSION = "0.1.10"
 # How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
 # intro and a how to use). Checked by tests/ui/store-packs.test.ts.
 INTRODUCTION = {
@@ -54,6 +54,10 @@ H2 = "hydrogen"
 
 BASE = {}
 DRESSED = {}
+
+
+# What its rooms do not say about a base's vehicles, for whoever puts it down (WC1).
+DRIVES = {"zvezda": {"look": "soviet"}, "chollima": {"look": "soviet"}, "mine-357-bravo": {"purpose": "mining"}, "korolev-outpost-one": {"purpose": "science"}}
 
 
 def base_parts():
@@ -241,7 +245,7 @@ class Build:
         name = name or self.name
         return {"format": "sse.design/1", "id": f"{NS}.{slug or self.slug}", "name": name, "class": self.cls, "about": about or self.about,
                 "made": {"build": {"format": "sse.build/1", "name": name, **({"fuels": self.fuels} if self.fuels else {}), **({"crew": crew} if crew else {}),
-                                   **({"cargo_t": self.cargo_t} if self.cargo_t else {}), "parts": self.built(day)}},
+                                   **({"cargo_t": self.cargo_t} if self.cargo_t else {}), "parts": self.built(day), **({"drives": DRIVES[self.slug]} if self.slug in DRIVES else {})}},
                 **({"states": [{"id": "turning", "name": "Turning for weight", "spin": {"felt_g": turns}, "to": [{"state": "still", "s": 1800}]},
                                {"id": "still", "name": "Held still", "to": [{"state": "turning", "s": 1800}]}]} if turns else {"states": states} if states else {}),
                 "year": year or self.year, **({"fit_out": {"crew": crew}} if crew else {})}

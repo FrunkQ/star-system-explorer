@@ -1,0 +1,23 @@
+{
+ "construct": "fam-mine-357-bravo-drives-1",
+ "name": "357/Bravo rover",
+ "about": "Lunar Roving Vehicle of 357/Bravo, there from 1983 May 21. That it has one, and where it is parked, is ours.",
+ "gcat": "FAM-mine-357-bravo-drives-1",
+ "pieces": [
+  {
+   "from_s": -524361600,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth/body:moon",
+    "lat_deg": -89.100775,
+    "lon_deg": 59.086773,
+    "faces_deg": 358.3
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "parked by the base"
+  }
+ ],
+ "events": []
+}

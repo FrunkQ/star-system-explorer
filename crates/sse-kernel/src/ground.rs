@@ -100,8 +100,8 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
         "tiles": tiles,
         "points": points,
     });
-    if let Some(l) = &world.liquid {
-        o["liquid"] = l.clone().into();
+    if let Some(l) = sv.atlas.open_liquid() {
+        o["liquid"] = l.into();
     }
     if let Some(site) = a.site {
         let radius = site.radius_m.unwrap_or(DEFAULT_RADIUS_M);

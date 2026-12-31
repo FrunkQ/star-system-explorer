@@ -1,0 +1,23 @@
+{
+ "construct": "fam-isn-mars-base-drives-11",
+ "name": "ISN Mars base Camel 3",
+ "about": "Camel crew bus of ISN Mars base, there from 2008 Sep  1. That it has one, and where it is parked, is ours.",
+ "gcat": "FAM-isn-mars-base-drives-11",
+ "pieces": [
+  {
+   "from_s": 273542400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:mars",
+    "lat_deg": -8.6998988,
+    "lon_deg": -70.2004762,
+    "faces_deg": 266.1
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "parked by the base"
+  }
+ ],
+ "events": []
+}

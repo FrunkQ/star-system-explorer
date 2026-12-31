@@ -28,3 +28,8 @@ Thread "Model Mars rovers and future vehicles", 31 Dec 2026. Alex: "Ornithopters
 ## Owed
 
 - A person in the packs: they fly empty. Ingenuity as one to fly. Wind that pushes them. Their sound. True on a real graphics card.
+
+## Joined with the docks and boats (WC1)
+
+The dated bases of For All Mankind and Starship to Mars keep hoppers too (`scripts/base-round.mjs`), so those packs go to 0.1.6 and
+0.1.4 and ask for the parts that hold them (for-all-mankind-parts 0.1.10, starship-to-mars-craft 0.1.3).

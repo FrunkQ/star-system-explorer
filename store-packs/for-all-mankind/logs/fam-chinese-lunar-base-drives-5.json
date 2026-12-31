@@ -1,0 +1,23 @@
+{
+ "construct": "fam-chinese-lunar-base-drives-5",
+ "name": "Chinese lunar base Flea",
+ "about": "Flea rocket pack of Chinese lunar base, there from 1987 Jul 15. That it has one, and where it is parked, is ours.",
+ "gcat": "FAM-chinese-lunar-base-drives-5",
+ "pieces": [
+  {
+   "from_s": -393379200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth/body:moon",
+    "lat_deg": -88.2008047,
+    "lon_deg": 14.9801571,
+    "faces_deg": 359.3
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "parked by the base"
+  }
+ ],
+ "events": []
+}

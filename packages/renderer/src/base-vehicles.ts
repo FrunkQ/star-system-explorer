@@ -10,7 +10,7 @@ import { coveredBy, type BasePlan } from "./base-plan.ts";
 import { groundReach, spotWords, yardOf, type BaseOrder, type SetDig, type SetPiece } from "./base-maker.ts";
 import { WAY_HALF_M } from "./ground-tracks.ts";
 import { floorOf } from "./mine-growth.ts";
-import type { Fleet } from "./ship-build.ts";
+import type { BuildRecipe, Fleet } from "./ship-build.ts";
 
 /** Weight above which only a vehicle made for it will do, m/s², and cold below which ice is as hard as rock, K (authored; fudge register, GV5-fleet). */
 const HEAVY = 14;
@@ -29,8 +29,11 @@ const partsOf = (palette: PartsPalette) => new Map(palette.parts.map((p) => [p.i
 
 /** What a base laid out like this has its vehicles by, to keep with its build; null where its look is one nobody has made a vehicle for. */
 export function fleetFor(o: BaseOrder, rules: BaseDesignRules, purpose: BasePurpose | undefined, style: RoomStyle | null, s: BaseSums, plan: BasePlan, palette: PartsPalette): Fleet | null {
+  return fleetOn(o, rules, style, s, floorOf(plan, partsOf(palette)));
+}
+/** The same for so many m² of rooms. */
+function fleetOn(o: BaseOrder, rules: BaseDesignRules, style: RoomStyle | null, s: BaseSums, floor: number): Fleet | null {
   const f = rules.fleet;
-  const floor = floorOf(plan, partsOf(palette));
   if (!f || !(floor > 0) || !(o.people > 0)) return null;
   // One look for the whole of it, as readily as each goes with the walls.
   const weights = f.looks.map((l) => (style ? (l.styles[style.id] ?? 0) : l === f.looks[0] ? 1 : 0));
@@ -53,6 +56,34 @@ export function fleetFor(o: BaseOrder, rules: BaseDesignRules, purpose: BasePurp
   for (const w of ["any", "", "small", "settled"]) words.delete(w);
   const jobs = f.jobs.filter((j) => !j.for || j.for.includes(o.purpose)).map((j) => ({ id: j.id, each: Math.round((10 * j.people_each) / (j.more?.[o.purpose] ?? 1)) / 10, from: j.from, most: j.most, by: j.by as string, ...(j.only_there ? { only_there: true } : {}) }));
   return { people_m2: o.people / floor, seed: o.seed, look: look.id, words: [...words].sort(), jobs };
+}
+
+/** People in a base from which it is a town and no longer an outpost, where nobody says what it is for. */
+const TOWN_FROM = 150;
+/** What the ground is like where a base stands, as far as it is known. */
+export interface FleetSpot {
+  temperature_k?: number;
+  gravity_m_s2?: number;
+  outside_pa?: number;
+  wet?: boolean;
+}
+/**
+ * The rules a base has its vehicles by where its build does not carry them: one drawn by hand, a pack's own, or one made
+ * before bases had any (WC1). Its people are its crew, else its beds; its look is its walls'. Null for what nobody lives in.
+ */
+export function fleetOfBuild(r: BuildRecipe, plan: BasePlan | null, rules: BaseDesignRules, palette: PartsPalette, spot: FleetSpot = {}): { fleet: Fleet; people: number } | null {
+  if (r.fleet && plan) return { fleet: r.fleet, people: peopleOf(r.fleet, plan, palette) };
+  const beds = rules.rooms.find((x) => x.id === "quarters");
+  const people = r.crew ?? (plan && beds ? plan.rooms.filter((x) => x.part === beds.part).length * beds.people_each : 0);
+  if (!(people > 0) || !rules.fleet) return null;
+  const styles = new Map<string, number>();
+  for (const x of plan?.rooms ?? []) if (x.style) styles.set(x.style, (styles.get(x.style) ?? 0) + 1);
+  const most = [...styles].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0];
+  const purpose = r.drives?.purpose ?? (people >= TOWN_FROM ? "settlement" : "outpost");
+  const o: BaseOrder = { name: r.name, purpose, people, seed: Math.floor(1e6 * share(r.name)), ...(spot.temperature_k !== undefined ? { temperature_k: spot.temperature_k } : {}), ...(spot.gravity_m_s2 !== undefined ? { gravity_m_s2: spot.gravity_m_s2 } : {}), wet: !!spot.wet, walkable: false };
+  const style = palette.room_styles?.find((x) => x.id === most) ?? null;
+  const fleet = fleetOn(o, rules, style, spot as BaseSums, plan ? floorOf(plan, partsOf(palette)) : 1);
+  return fleet && { fleet: r.drives?.look ? { ...fleet, look: r.drives.look } : fleet, people };
 }
 
 /** The people a plan's rooms are for, by what the base was laid out with. */
@@ -115,17 +146,20 @@ const LOOK_M = 90;
  * Park a base's vehicles. `flat` says whether a vehicle could stand and drive off at a spot (left out: anywhere); `standing` is
  * what has come to stand there that the base did not put there, with how far each reaches. One with nowhere to go is left out.
  */
-export function parkFleet(set: { plan: BasePlan; pieces: readonly SetPiece[]; digs?: readonly SetDig[] }, list: readonly FleetOne[], palette: PartsPalette, seed: number, more: { flat?: (east_m: number, north_m: number) => boolean; standing?: readonly { east_m: number; north_m: number; reach_m: number }[] } = {}): Parked[] {
-  if (!list.length || !set.plan.rooms.length) return [];
+export function parkFleet(set: { plan: BasePlan | null; pieces: readonly SetPiece[]; digs?: readonly SetDig[] }, list: readonly FleetOne[], palette: PartsPalette, seed: number, more: { flat?: (east_m: number, north_m: number) => boolean; standing?: readonly { east_m: number; north_m: number; reach_m: number }[] } = {}): Parked[] {
+  if (!list.length || (set.plan ? !set.plan.rooms.length : !set.pieces.some((p) => p.id === "base"))) return [];
   const rest = set.pieces.filter((p) => p.id !== "base");
-  const yard = yardOf(set.plan, [...rest], palette, () => 0);
+  // One not made of rooms (a slab with its works on it) is parked round as a whole.
+  const whole = set.plan ? 0 : groundReach(set.pieces.find((p) => p.id === "base")!.recipe, palette);
+  const yard = set.plan ? yardOf(set.plan, [...rest], palette, () => 0) : { doors: [], gates: [], main: undefined, reach: whole };
   const parts = partsOf(palette);
-  const root = set.plan.rooms[0]!;
-  const cell = set.plan.cell_m;
+  const root = set.plan?.rooms[0];
+  const cell = set.plan?.cell_m ?? 1;
   const reach = new Map(rest.map((p) => [p.id, groundReach(p.recipe, palette)]));
   // What it must keep off: discs, each with how far to stay from it.
   const discs: { at: P; r: number }[] = [
-    ...set.plan.rooms.filter((r) => parts.has(r.part)).flatMap((r) => coveredBy(r, parts.get(r.part)!).map(([x, y]) => ({ at: [(x + 0.5 - root.e) * cell, (y + 0.5 - root.n) * cell] as P, r: 0.72 * cell + 1 }))),
+    ...(whole ? [{ at: [0, 0] as P, r: whole + 1.5 }] : []),
+    ...(set.plan?.rooms ?? []).filter((r) => parts.has(r.part)).flatMap((r) => coveredBy(r, parts.get(r.part)!).map(([x, y]) => ({ at: [(x + 0.5 - root!.e) * cell, (y + 0.5 - root!.n) * cell] as P, r: 0.72 * cell + 1 }))),
     ...rest.filter((p) => p.id !== "dome").map((p) => ({ at: [p.east_m, p.north_m] as P, r: reach.get(p.id)! + 1.5 })),
     // A mine keeps the ground it will grow into.
     ...(set.digs ?? []).map((d) => ({ at: [d.east_m, d.north_m] as P, r: MINE_ROOM * digReach(d.digs) + 1 })),
@@ -133,7 +167,7 @@ export function parkFleet(set: { plan: BasePlan; pieces: readonly SetPiece[]; di
     // The way out of every door, and a wide one before every garage.
     ...yard.doors.flatMap((d) => [1, 5, ...(d.gate ? [10, 14] : [])].map((m) => ({ at: [d.x + m * Math.sin(d.a), d.y + m * Math.cos(d.a)] as P, r: d.gate ? 3.2 : 1.8 }))),
   ];
-  for (const w of set.plan.ways) {
+  for (const w of set.plan?.ways ?? []) {
     const half = (w.half_m ?? WAY_HALF_M[w.kind]) + 0.8;
     w.points.slice(1).forEach((b, i) => {
       const a = w.points[i]!;

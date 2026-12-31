@@ -1,0 +1,23 @@
+{
+ "construct": "fam-happy-valley-drives-13",
+ "name": "Happy Valley Camel 3",
+ "about": "Camel crew bus of Happy Valley, there from 2002 Jun  1. That it has one, and where it is parked, is ours.",
+ "gcat": "FAM-happy-valley-drives-13",
+ "pieces": [
+  {
+   "from_s": 76204800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:mars",
+    "lat_deg": -10.0742796,
+    "lon_deg": -72.2991244,
+    "faces_deg": 90.6
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "parked by the base"
+  }
+ ],
+ "events": []
+}

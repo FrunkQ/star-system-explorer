@@ -41,6 +41,7 @@ from pathlib import Path
 from base_parts_jets import JETS, UNCOOLED
 
 sys.path.append(str(Path(__file__).resolve().parent / "spaceflight"))
+import boats  # noqa: E402
 import flying_vehicles  # noqa: E402
 import styled_vehicles  # noqa: E402
 import working_vehicles  # noqa: E402
@@ -1597,6 +1598,8 @@ def vehicles():
 def build():
     kinds = sensor_kinds()
     vehicle_parts, vehicle_designs = vehicles()
+    boat_parts, boat_designs = boats.of(lambda v, unit, why: fig(v, unit, "authored", "authored", why=why))
+    vehicle_parts, vehicle_designs = vehicle_parts + boat_parts, vehicle_designs + boat_designs
     parts = real_parts() + generic_parts() + armour_parts() + open_lander_parts() + vehicle_parts + tech_parts() + sensor_parts(kinds)
     for p in parts:
         if (fold := fold_of(p)) is not None:
@@ -1632,7 +1635,7 @@ def build():
                 "sources": SOURCES,
                 "examples": EXAMPLES,
                 "designs": ground_designs() + lander_designs() + vehicle_designs,
-                "base_vehicles": working_vehicles.parked(VEHICLES),
+                "base_vehicles": working_vehicles.parked(VEHICLES) + boats.moored(),
                 "groups": GROUPS,
             }
         },

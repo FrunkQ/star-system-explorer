@@ -1,0 +1,23 @@
+{
+ "construct": "fam-isn-mars-base-drives-6",
+ "name": "ISN Mars base Ox 2",
+ "about": "Ox truck of ISN Mars base, there from 2008 Sep  1. That it has one, and where it is parked, is ours.",
+ "gcat": "FAM-isn-mars-base-drives-6",
+ "pieces": [
+  {
+   "from_s": 273542400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:mars",
+    "lat_deg": -8.7002075,
+    "lon_deg": -70.2004728,
+    "faces_deg": 87.7
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "parked by the base"
+  }
+ ],
+ "events": []
+}
