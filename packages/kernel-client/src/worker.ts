@@ -47,6 +47,32 @@ async function serve(port: Port) {
   const send = (m: FromWorker, transfer?: Transferable[]) => port.postMessage(m, transfer);
   const call = (req: Request): Response => JSON.parse(kernel!.handle(JSON.stringify(req))) as Response;
 
+  const answer = async (m: Extract<ToWorker, { kind: "call" }>, k: KernelLike) => {
+    const t0 = now();
+    const ask = () => (m.lane ? k.handle_lane(m.request) : k.handle(m.request));
+    let response = ask();
+    // L7: a request that touched a real world whose measured heights are not held yet was refused (or answered
+    // without those tiles); fetch the files it asked for and ask again. Each file is fetched once per kernel.
+    for (let tries = 0; glueRef && tries < 3; tries++) {
+      let got = 0;
+      try {
+        got = await provideWanted(glueRef, onDemand);
+      } catch (e) {
+        console.warn(`measured heights not loaded: ${String(e)}`);
+      }
+      if (!got) break;
+      response = ask();
+    }
+    if (m.lane) {
+      // OT2: the byte segments leave the kernel's memory once, as fresh buffers handed over, not copied again.
+      const lanes: ArrayBuffer[] = [];
+      for (let i = 0, n = k.lane_count(); i < n; i++) lanes.push(k.lane_take(i).buffer as ArrayBuffer);
+      send({ kind: "response", id: m.id, response, ms: now() - t0, mem: mem(), lanes }, lanes);
+      return;
+    }
+    send({ kind: "response", id: m.id, response, ms: now() - t0, mem: mem() });
+  };
+
   port.onMessage(async (raw) => {
     const m = raw as ToWorker;
     if (m.kind === "init") {
@@ -105,30 +131,12 @@ async function serve(port: Port) {
       return;
     }
     if (m.kind === "call") {
-      const t0 = now();
-      const k = kernel;
-      const ask = () => (m.lane ? k.handle_lane(m.request) : k.handle(m.request));
-      let response = ask();
-      // L7: a request that touched a real world whose measured heights are not held yet was refused (or answered
-      // without those tiles); fetch the files it asked for and ask again. Each file is fetched once per kernel.
-      for (let tries = 0; glueRef && tries < 3; tries++) {
-        let got = 0;
-        try {
-          got = await provideWanted(glueRef, onDemand);
-        } catch (e) {
-          console.warn(`measured heights not loaded: ${String(e)}`);
-        }
-        if (!got) break;
-        response = ask();
+      try {
+        await answer(m, kernel);
+      } catch (e) {
+        send({ kind: "crashed", message: String(e) });
+        throw e;
       }
-      if (m.lane) {
-        // OT2: the byte segments leave the kernel's memory once, as fresh buffers handed over, not copied again.
-        const lanes: ArrayBuffer[] = [];
-        for (let i = 0, n = k.lane_count(); i < n; i++) lanes.push(k.lane_take(i).buffer as ArrayBuffer);
-        send({ kind: "response", id: m.id, response, ms: now() - t0, mem: mem(), lanes }, lanes);
-        return;
-      }
-      send({ kind: "response", id: m.id, response, ms: now() - t0, mem: mem() });
       return;
     }
     // A long job runs in budgeted steps; between steps the worker yields to
