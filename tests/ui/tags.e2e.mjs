@@ -8,7 +8,7 @@
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { desk, go, more } from "./nav.mjs";
+import { desk, go, more, view } from "./nav.mjs";
 import { chromium, cli, collectErrors, drive, serve, shooter, startAt } from "./harness.mjs";
 
 const { screens } = cli();
@@ -121,12 +121,12 @@ try {
   assert.equal(await page.evaluate((x) => getComputedStyle(document.querySelector(`svg [data-ship="${x}"]`)).filter, ship), g2, "a ship is lit as its owner's worlds are");
   await shot(page, "5-owners-lit");
   // In 3D, on the same worlds' pins.
-  await page.getByRole("button", { name: "3D", exact: true }).first().click();
+  await view(page, "View style", "3D");
   const pin = (a) => page.evaluate((x) => { const d = document.querySelector(`.pin[data-address="${x}"] .dot`); return d && getComputedStyle(d).boxShadow; }, a);
   await page.waitForFunction((x) => { const d = document.querySelector(`.pin[data-address="${x}"] .dot`); return d && getComputedStyle(d).boxShadow !== "none"; }, w2, { timeout: 60000 });
   assert.notEqual(await pin(w1), await pin(w2));
   await shot(page, "5b-owners-lit-3d");
-  await page.getByRole("button", { name: "Chart", exact: true }).first().click();
+  await view(page, "View style", "Chart");
 
   // Your tags: named, coloured, and removed from everything.
   await go(page, "tags");
