@@ -587,7 +587,9 @@ fn climate_zones_and_extremes_read_the_worlds_own_land() {
     let land: Vec<usize> = (0..nc).filter(|&c| w.heights[c] >= 0.0).collect();
     assert!((0..nc).all(|c| (w.heights[c] >= 0.0) == (cm.code[c] > 0)));
     assert!((cm.shares().iter().sum::<f64>() - 1.0).abs() < 1e-9);
-    let lat = |c: usize| sse_core::math::asin(g.dirs[c][2].clamp(-1.0, 1.0)).to_degrees();
+    // As the climate map works it out, to the last bit.
+    let lat =
+        |c: usize| sse_core::math::asin(g.dirs[c][2].clamp(-1.0, 1.0)) * 180.0 / sse_core::math::PI;
     let dry: Vec<bool> = w.heights.iter().map(|h| *h >= 0.0).collect();
     let share = crate::rain::on_cells(&s, &cl, e.reference_radius_m, &g, &w.heights, &dry);
     let here = |c: usize| cl.water_with(&s.climate, lat(c), w.heights[c], share[c]);

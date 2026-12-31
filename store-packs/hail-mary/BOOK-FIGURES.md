@@ -34,6 +34,8 @@ Nobody has opened the book for these. They were read on 25 and 27 Dec 2026 on th
 | Beetles: 500 g, 0.93 of light speed | the same | one web summary only | **both** |
 | Beetles: 12 years home, 20 months aboard | not used: at 0.93 of light speed it is about 13 years and nearly 5 aboard | wiki, Steve Hatch | **the 20 months** |
 | Beetle's length and empty weight | half a metre, 4.6 kg: ours | none found; "a suitcase" on one site | the size |
+| The sampler goes down on 10 km of chain, the ship leaning 30 degrees on her engines, to where the Taumoeba live at about 0.02 atmospheres | the same length and lean; the sampler hangs at the heart of the pack's living layer, 0.03 bar | chapter summaries | **the lean and the length** |
+| The chain's thickness and the sampler's weight | 40 mm across and 300 kg: ours | none found | both |
 
 ## Not found anywhere we could read
 

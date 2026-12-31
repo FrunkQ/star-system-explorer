@@ -293,7 +293,14 @@ fn neighbours_and_levels_agree() {
             let (a, b) = (g(left, n - 1, j), g(left + 1, 0, j));
             if a > 0 && b > 0 {
                 both += 1;
-                assert!((a - b).abs() <= 24, "tile {left}, row {j}: {a} beside {b}");
+                // The ground may rise steeply here, as it does inside a tile: the step over the edge is held to the
+                // steps beside it, so what stands out is a seam and not a hillside.
+                let beside = |t: usize, i: usize| (g(t, i, j) - g(t, i + 1, j)).abs();
+                let slope = beside(left, n - 2).max(beside(left + 1, 0));
+                assert!(
+                    (a - b).abs() <= slope + 8,
+                    "tile {left}, row {j}: {a} beside {b}, steps beside it {slope}"
+                );
             }
         }
     }

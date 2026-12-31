@@ -28,6 +28,8 @@ export type ToWorker =
 export type FromWorker =
   | { kind: "ready"; compiled?: CompiledKernel }
   | { kind: "init_failed"; message: string }
+  /** The kernel stopped in the middle of a call (out of memory, say): that call has no answer, and it can't be trusted with another. */
+  | { kind: "crashed"; message: string }
   | { kind: "response"; id: number; response: string; ms?: number; mem?: number; lanes?: ArrayBuffer[] }
   | { kind: "progress"; id: number; done: number; total: number };
 
