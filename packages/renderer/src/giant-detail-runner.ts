@@ -6,6 +6,7 @@ import { detailGiant, type GiantFacts } from "./giant-detail.ts";
 import type { AirFlow, ColourOf } from "./true-air.ts";
 import type { TrueTexture } from "./true-look.ts";
 import { trueSurface } from "./true-look.ts";
+import { faceFrom } from "./texture-ladder.ts";
 import { mixedFace, type KeptStorm, type MixingProfile } from "./mixed-face.ts";
 import type { SurfaceTile } from "../../ui-contract/src/index.ts";
 import type { StainHue } from "./stain-look.ts";
@@ -69,6 +70,7 @@ export async function detailGiantOff(base: TrueTexture, flow: AirFlow | undefine
 export async function trueSurfaceOff(tiles: readonly SurfaceTile[], width = 128, height = 64, stains: readonly StainHue[] = []): Promise<TrueTexture | null> {
   if (!tiles.some((t) => t.key.level === 0)) return null;
   const out = await ask<TrueTexture | null>({ op: "surface", tiles, width, height, stains });
+  if (out?.faces) out.faces.faces = out.faces.faces.map((f) => f && faceFrom(f));
   return out !== undefined ? out : trueSurface(tiles, width, height, stains);
 }
 

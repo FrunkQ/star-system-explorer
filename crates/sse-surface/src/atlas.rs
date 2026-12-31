@@ -642,10 +642,20 @@ impl PlateSurface {
         let corners = match last.0 {
             Some((sq, corners)) if sq == square => corners,
             _ => {
+                // L7n: past the face's edge, the cell just over it in the same row, which is the one the face
+                // across reads there too, so both draw the same ground where they meet. Three faces meet at a
+                // corner of the cube, where no fourth cell is: all three take the same one of theirs again.
+                let over = 1.0 + 1e-6;
                 let cell = |i: f64, j: f64| {
-                    let uu = -1.0 + 2.0 * (i + 0.5) / n;
-                    let vv = -1.0 + 2.0 * (j + 0.5) / n;
-                    self.grid.cell_at(direction(f, uu, vv))
+                    let uu = (-1.0 + 2.0 * (i + 0.5) / n).clamp(-over, over);
+                    let vv = (-1.0 + 2.0 * (j + 0.5) / n).clamp(-over, over);
+                    let at = |u: f64, v: f64| self.grid.cell_at(direction(f, u, v));
+                    if uu.abs() > 1.0 && vv.abs() > 1.0 {
+                        let inside = 1.0 / over;
+                        let (iu, iv) = (uu * inside * inside, vv * inside * inside);
+                        return at(iu, iv).min(at(uu, iv)).min(at(iu, vv));
+                    }
+                    at(uu, vv)
                 };
                 let corners = [
                     cell(i0, j0),
@@ -2160,6 +2170,27 @@ impl Atlas {
         (h, p)
     }
 
+    /// L7n: whether the sea lies over a place whose finished ground stands at `h`. `p` was read before the generated
+    /// detail, the craters and the landforms were added, and those lift a shallow sea's floor out of it and dip a low
+    /// shore under it, so the finished ground draws the coast. Ground that only a pit or a valley takes below the sea,
+    /// with land round it higher than the detail stands, keeps the sea out.
+    // plumbing: compares the finished ground with the sea's level; how high each stands is the layers'
+    pub(crate) fn under_sea(
+        &self,
+        p: &crate::sketch::Point,
+        d: [f64; 3],
+        h: f64,
+        octaves: u32,
+    ) -> bool {
+        match &self.plates {
+            Some(ps) if ps.oceans => {
+                let sea = self.sea_stands_m(d, octaves);
+                h < sea && p.height_m < sea + self.fine_relief_m()
+            }
+            _ => p.liquid,
+        }
+    }
+
     /// L7m: the level the sea stands at at a direction, m from the datum, or would stand at were the ground low enough:
     /// the datum on every generated world, and on a measured one but where its map says otherwise
     /// ([`crate::measured::Measured::water_m`]).
@@ -2962,6 +2993,12 @@ impl Atlas {
                 hh[idx] = h;
                 dirs[idx] = d;
                 if i >= 0 && j >= 0 && i < s && j < s {
+                    let liquid = self.under_sea(&p, d, h, oct);
+                    if liquid != p.liquid {
+                        let [a_lo, a_hi] = self.model.def().albedo;
+                        p.albedo = if liquid { a_lo } else { a_hi };
+                        p.liquid = liquid;
+                    }
                     pts.push(p);
                 }
             }
