@@ -49,7 +49,19 @@ export interface KnownTo {
 }
 
 /** How far a reveal or hide reaches (design section 5): this thing, it and what is inside it, or a list. */
-export type KnownScope = "this" | "children" | { list: string[] };
+/** `inside` is `children`, and these as well: what the scene draws inside a thing, whose record may not say what it goes round. */
+export type KnownScope = "this" | "children" | { inside: string[] } | { list: string[] };
+
+/** Everything a scene draws inside `address`, at any depth: planets round a star, and their moons. */
+export function drawnInside(subjects: readonly { address: string; parent?: string }[], address: string): string[] {
+  const got = new Set([address]);
+  for (let more = true; more; ) {
+    more = false;
+    for (const s of subjects) if (s.parent && got.has(s.parent) && !got.has(s.address)) (got.add(s.address), (more = true));
+  }
+  got.delete(address);
+  return [...got];
+}
 
 /** One change the control asks for: a set_known without its times. */
 export interface KnownChange {

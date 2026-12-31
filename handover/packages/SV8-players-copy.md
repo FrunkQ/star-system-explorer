@@ -123,3 +123,19 @@ goes now, with the star drawn there laid over only by what they are told. And a 
 picked ("gm") and that it did not suit the star. Such facts say only what the GM did, so no audience is shown them,
 whatever a data view says (`THE_GMS_DOING` in sse-observe's scene.rs). That the GM called a value impossible goes only as
 the mark on a value they are shown.
+
+A player's screen beside the GM's in True on Alex's PC (main 967e77825), 30 Dec. A base only the GM knew of was on neither
+the player's picture nor their page, seen from orbit or stood beside, until it was revealed; then it stood there and was
+named. Two things looked different and were not faults of the copy: the players' In orbit screen (LR4) turns by itself
+and has never drawn clouds, and a player follows the GM's place on the ground a few seconds late.
+
+Found on the way: beside a building, a landed craft and the GM's view could hop between two spots for ever. Choosing the
+craft's spot moves the eye, the eye sharpens the ground, sharper ground sets the building again, and setting it again
+wiped the choice. A kept spot now stays kept unless something that came since stands on it (`spotClear`, lander-rest.ts).
+
+"And what is inside it" (30 Dec, reported by a user, Mr. Wagyu). Hiding a star with what is inside it left its planets on
+players' screens, and hiding a planet left its moons: the kernel looked only under the thing's address, and a planet's
+address is beside its star's. `set_known` with scope `children` now reaches what goes round the thing at any depth, by the
+one rule for hosts (`goes_round`, known.rs), as one change with one Undo; showing works the same way. A world added to the
+star later is as known as its system, not as its star. In the popup, picking how far it reaches after what it is set to
+now sends it; before, that second press did nothing.

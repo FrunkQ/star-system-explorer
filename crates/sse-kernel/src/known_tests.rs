@@ -492,3 +492,129 @@ fn a_cover_for_the_table_gives_way_to_a_seats_own_setting() {
     );
     assert_eq!(r["code"], "bad_field", "{r}");
 }
+
+/// Mr. Wagyu, 30 Dec 2026: a star set to GM only "and what is inside it" left
+/// its planets known. A planet's address is beside its star's, not under it.
+fn a_star_and_what_goes_round_it(k: &mut crate::Kernel, sys: &str) {
+    let r = send(
+        k,
+        serde_json::json!({"op":"scene","audience":"gm","scope":sys,"at_s":0}),
+    );
+    let facts = |s: &serde_json::Value, f: &str| {
+        s["facts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["field"] == f)
+            .and_then(|x| x["value"].as_str().map(str::to_string))
+    };
+    let host = |s: &serde_json::Value| facts(s, "orbit.host").or_else(|| facts(s, "parent"));
+    let all = r["scene"]["subjects"].as_array().unwrap().clone();
+    let name = |s: &serde_json::Value| s["address"].as_str().unwrap().to_string();
+    let round = |a: &str| -> Vec<String> {
+        all.iter()
+            .filter(|s| host(s).as_deref() == Some(a))
+            .map(name)
+            .collect()
+    };
+    let star = all.iter().map(name).max_by_key(|a| round(a).len()).unwrap();
+    let planets = round(&star);
+    assert!(!planets.is_empty(), "{star}");
+    let moons: Vec<String> = planets.iter().flat_map(|p| round(p)).collect();
+    let sent = |k: &mut crate::Kernel| {
+        send(
+            k,
+            serde_json::json!({"op":"scene","audience":T,"scope":sys,"at_s":0}),
+        )["scene"]["subjects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(name)
+            .collect::<Vec<_>>()
+    };
+    let before = sent(k);
+    let r = set(
+        k,
+        serde_json::json!({"address": star, "landmark": "gm_only", "scope": "children"}),
+    );
+    let left = sent(k);
+    for a in std::iter::once(&star).chain(&planets).chain(&moons) {
+        assert_eq!(known(k, a, None, 0)["landmark"], "gm_only", "{a}");
+        assert!(!left.contains(a), "{a} still goes to the table");
+    }
+    // One undo puts all of it back.
+    let u = send(
+        k,
+        serde_json::json!({"op":"undo_known","undo":r["undo"],"at_s":0}),
+    );
+    assert_eq!(u["type"], "known_set", "{u}");
+    assert_eq!(sent(k), before);
+    // Shown the same way, all of it is known.
+    set(
+        k,
+        serde_json::json!({"address": star, "landmark": "known", "scope": "children"}),
+    );
+    for a in planets.iter().chain(&moons) {
+        assert_eq!(known(k, a, None, 0)["landmark"], "known", "{a}");
+    }
+    // A planet's moons go with it, and its star and the other planets stay.
+    if let Some(p) = planets.iter().find(|p| !round(p).is_empty()) {
+        set(
+            k,
+            serde_json::json!({"address": p, "landmark": "gm_only", "scope": "children"}),
+        );
+        for m in round(p) {
+            assert_eq!(known(k, &m, None, 0)["landmark"], "gm_only", "{m}");
+        }
+        assert_eq!(known(k, &star, None, 0)["landmark"], "known");
+        for q in planets.iter().filter(|q| *q != p) {
+            assert_eq!(known(k, q, None, 0)["landmark"], "known", "{q}");
+        }
+    }
+}
+
+#[test]
+fn hiding_a_star_and_what_is_inside_it_hides_a_grown_systems_planets() {
+    let mut k = kernel();
+    let sys = "u:kestrel/sys:7";
+    let a = send(
+        &mut k,
+        serde_json::json!({"op":"adopt","formation":{"seed":"kestrel-7","system":sys}}),
+    );
+    assert!(a["events"].is_array(), "{:.300}", a.to_string());
+    a_star_and_what_goes_round_it(&mut k, sys);
+}
+
+#[test]
+fn hiding_a_star_and_what_is_inside_it_hides_a_saved_systems_planets() {
+    let mut k = kernel();
+    let a = send(
+        &mut k,
+        serde_json::json!({"op":"adopt","import_v3":include_str!("../../../tests/fixtures/v3/synthetic-sol.json")}),
+    );
+    assert_eq!(a["type"], "adopted", "{a}");
+    let sys = a["systems"][0].as_str().unwrap().to_string();
+    a_star_and_what_goes_round_it(&mut k, &sys);
+}
+
+/// A sample system's worlds may be recorded without what they go round: the
+/// screen, which draws them round the star, names them.
+#[test]
+fn what_the_screen_draws_inside_a_star_goes_with_it() {
+    let mut k = kernel();
+    set(
+        &mut k,
+        serde_json::json!({"address": BASE, "landmark": "known"}),
+    );
+    let star = format!("{SYS}/body:0");
+    let bare = format!("{SYS}/body:9");
+    set(
+        &mut k,
+        serde_json::json!({"address": star, "landmark": "gm_only", "scope": {"inside": [bare, BASE, TARN]}}),
+    );
+    // The base had a setting of its own, and is under a world that was named.
+    for a in [star.as_str(), bare.as_str(), TARN, BASE] {
+        assert_eq!(known(&mut k, a, None, 0)["landmark"], "gm_only", "{a}");
+    }
+    assert!(!wire(&mut k, 0).contains("Tarn"));
+}

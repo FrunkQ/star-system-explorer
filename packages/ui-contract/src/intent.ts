@@ -211,7 +211,8 @@ export function checkIntent(i: Intent): string | null {
     if (i.landmark === null && !i.field) return "only a fact's exception can be dropped; a thing always has a landmark";
     if (i.field !== undefined && !/^[a-z][a-z0-9_.-]*$/.test(i.field)) return "field must be a lower-case name";
     if (i.told && (!i.field || i.told.value === undefined || i.told.value === null)) return "what they are told instead needs a field and a value";
-    if (typeof i.scope === "object" && (!Array.isArray(i.scope.list) || !i.scope.list.length || i.scope.list.some((a) => !a.startsWith("u:")))) return "a list scope names addresses";
+    const named = typeof i.scope !== "object" ? null : "inside" in i.scope ? i.scope.inside : i.scope.list;
+    if (typeof i.scope === "object" && (!Array.isArray(named) || !named.length || named.some((a) => !a.startsWith("u:")))) return "a list scope names addresses";
     if (typeof i.scope === "string" && i.scope !== "this" && i.scope !== "children") return "scope is this, children or a list";
     if (!Number.isFinite(i.at_yr) || (i.from_yr !== undefined && !Number.isFinite(i.from_yr))) return "time must be finite";
     return null;

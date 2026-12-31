@@ -601,11 +601,11 @@ impl IntentRegistry {
                 let sc = o.get("scope").unwrap_or(&J::Null);
                 let ok = sc.is_null()
                     || matches!(sc.as_str(), Some("this" | "children"))
-                    || sc["list"]
-                        .as_array()
-                        .is_some_and(|a| a.iter().all(J::is_string));
+                    || [&sc["list"], &sc["inside"]]
+                        .iter()
+                        .any(|l| l.as_array().is_some_and(|a| a.iter().all(J::is_string)));
                 if !ok {
-                    return Err("scope must be this, children or {list: [addresses]}".into());
+                    return Err("scope must be this, children, {inside: [addresses]} or {list: [addresses]}".into());
                 }
             }
             "set_values" => {

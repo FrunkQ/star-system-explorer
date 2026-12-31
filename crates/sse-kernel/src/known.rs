@@ -21,6 +21,20 @@ fn bad(code: &str, m: impl Into<String>) -> Response {
     err(code, m)
 }
 
+/// Whether `x` goes round `centre`, straight or through what it goes round (a
+/// moon of its planet), by the one rule for hosts.
+fn goes_round(state: &sse_chronicle::State, x: &Address, centre: &Address) -> bool {
+    let mut at = x.clone();
+    for _ in 0..sse_core::body::MAX_HOSTS {
+        match sse_core::body::host_of(&at, state.facts.get(&at)) {
+            Some(h) if h == *centre => return true,
+            Some(h) => at = h,
+            None => return false,
+        }
+    }
+    false
+}
+
 impl Kernel {
     fn known_setup(&self) -> Result<sse_observe::ObserveSetup, Response> {
         self.observe.setup.clone().ok_or_else(|| {
@@ -428,12 +442,28 @@ impl Kernel {
         };
         let a = self.known_address(address)?;
         let mut targets = vec![a.clone()];
+        // `{"inside": [addresses]}` is `children` with what else the screen
+        // draws inside the thing: a sample system's worlds may be recorded
+        // without what they go round.
+        let mut drawn = Vec::new();
+        let inside = scope.and_then(|s| s.get("inside"));
+        if let Some(l) = inside.and_then(|l| l.as_array()) {
+            for x in l {
+                let s = x
+                    .as_str()
+                    .ok_or_else(|| bad("bad_scope", "inside holds addresses"))?;
+                drawn.push(self.known_address(s)?);
+            }
+        }
         match scope {
             None | Some(serde_json::Value::Null) => {}
             Some(serde_json::Value::String(s)) if s == "this" => {}
-            Some(serde_json::Value::String(s)) if s == "children" => {
-                // Everything under it that has its own setting for this
-                // audience; the rest inherit the thing's own.
+            Some(s) if s.as_str() == Some("children") || inside.is_some_and(|l| l.is_array()) => {
+                // What goes round it, at any depth, and what is in each of
+                // those. A planet's address is beside its star's, not under
+                // it (so is a moon's, beside its planet's), so each needs a
+                // setting of its own; what is under one of them by address
+                // inherits, unless it already has its own.
                 let key = match field {
                     Some(f) => sse_observe::known::except_field(audience, f),
                     None if audience == EVERYONE => "observe.view".to_string(),
@@ -443,19 +473,41 @@ impl Kernel {
                 let state = u
                     .chronicle
                     .state_at(UniverseTime::seconds(from_s.unwrap_or(at_s)));
+                let mut tops = vec![a.clone()];
+                drawn.sort();
+                for x in &drawn {
+                    if !tops.iter().any(|t| t.contains(x)) {
+                        tops.push(x.clone());
+                    }
+                }
+                for x in state.facts.keys() {
+                    if !tops.iter().any(|t| t.contains(x))
+                        && tops.iter().any(|t| goes_round(&state, x, t))
+                    {
+                        tops.push(x.clone());
+                    }
+                }
+                let has = |x: &Address, k: &str| state.get(x, k).is_some();
+                targets.extend(
+                    tops[1..]
+                        .iter()
+                        .filter(|x| field.is_none_or(|fd| has(x, fd) || has(x, &key)))
+                        .cloned(),
+                );
                 targets.extend(
                     state
                         .facts
                         .iter()
                         .filter(|(x, f)| {
-                            **x != a
-                                && a.contains(x)
-                                && (field.is_some()
-                                    || f.contains_key(&key)
-                                    || f.contains_key(&sse_observe::players_field()))
-                        })
-                        .filter(|(_, f)| {
-                            field.is_none_or(|fd| f.contains_key(fd) || f.contains_key(&key))
+                            !tops.contains(x)
+                                && tops.iter().any(|t| t.contains(x))
+                                && match field {
+                                    None => {
+                                        f.contains_key(&key)
+                                            || f.contains_key(&sse_observe::players_field())
+                                    }
+                                    Some(fd) => f.contains_key(fd) || f.contains_key(&key),
+                                }
                         })
                         .map(|(x, _)| x.clone()),
                 );
@@ -475,7 +527,7 @@ impl Kernel {
                 None => {
                     return Err(bad(
                         "bad_scope",
-                        "scope is \"this\", \"children\" or {\"list\": [addresses]}",
+                        "scope is \"this\", \"children\", {\"inside\": [addresses]} or {\"list\": [addresses]}",
                     ))
                 }
             },
