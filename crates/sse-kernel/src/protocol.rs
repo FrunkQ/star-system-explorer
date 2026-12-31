@@ -1571,6 +1571,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         sea: Option<bool>,
+        /// `want: "place"`: whether ice covers it. Ice below the datum of a
+        /// world with a sea is that sea frozen over: the weather is on the
+        /// ice, not at `height_m`, which is the sea's floor.
+        #[serde(default)]
+        #[ts(optional)]
+        ice: Option<bool>,
         /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
         #[serde(default)]
         #[ts(optional)]
