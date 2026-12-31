@@ -2479,6 +2479,9 @@
   // A campaign keeps the values Sol was entered with, so a newer catalogue (more moons, a mass measured again) does not
   // reach it by itself: the kernel counts what is new (a look at `enter_sheet`), and the GM is offered it.
   let solNews = $state<SheetEntered | null>(null);
+  // A Sol from before 26 December 2026, entered value by value at numbered addresses: no newer catalogue can be laid over
+  // it, and where facts were renamed since (7 December) its Earth has no seas. It is said, never mended (no V4 backward compatibility).
+  let solOld = $state(false);
   let solNewsQuiet = $state(false);
   let solRead = false;
   async function readSolNews() {
@@ -2486,7 +2489,10 @@
     if (!s || solRead) return;
     solRead = true;
     const [sheet, r] = await Promise.all([solSheetForViews(), s.enterSheet({ system: SOL, title: SOL_TITLE, pack: "sse.base-sol", id: "sol" })]);
-    if (!r.ok) return;
+    if (!r.ok) {
+      solOld = r.code === "not_from_a_sheet";
+      return;
+    }
     solNews = r.entered;
     if (sheet) solUnverified = new Set(unverifiedRows(sheet).map((id) => r.entered.addresses[id]!));
     ws.revision++;
@@ -3729,9 +3735,11 @@
       </div>
     </footer>
     {#if explorersNote}<p class="kept-note" role="alert" data-explorers-note>{explorersNote} <button type="button" class="linkbtn" onclick={() => (explorersNote = null)}>OK</button></p>{/if}
-    <!-- One note at a time in the same place: the kept campaign's note first, then the old-Sol one. -->
+    <!-- One note at a time in the same place: an old Sol first (its worlds look wrong), then the kept campaign's note, then
+         the catalogue's news. -->
+    {#if solOld && !solNewsQuiet}<p class="kept-note" role="alert" data-sol-old>The Solar System in this campaign is from an early version of SSE4, and its worlds may not read right today: Earth can lose its seas. A new campaign has today's. <button type="button" class="linkbtn" data-sol-old-new onclick={() => void drive("campaign")}>Save this one or start a new one…</button> · <button type="button" class="linkbtn" onclick={() => drive("sol_news", { do: "keep" })}>Keep it</button></p>{/if}
     {#if solNews && solNews.written + solNews.removed > 0 && !solNewsQuiet && !keptNote}<p class="kept-note" role="status" data-sol-news>The Solar System's catalogue has moved on since this campaign entered it: {solNews.written + solNews.removed} {solNews.written + solNews.removed === 1 ? "value is" : "values are"} new or changed. Your own edits stay as they are. <button type="button" class="linkbtn" data-sol-bring onclick={() => drive("sol_news", { do: "bring" })}>Bring it up to date</button> · <button type="button" class="linkbtn" onclick={() => drive("sol_news", { do: "keep" })}>Keep it</button></p>{/if}
-    {#if keptNote}<p class="kept-note" role="status" data-kept-note>{keptNote}{#if recovery && setAsideText()}{" "}<button type="button" class="linkbtn" data-recover-try onclick={() => restoreSetAside() && location.reload()}>Try again</button> · <button type="button" class="linkbtn" data-rescue onclick={() => void downloadRescue(setAsideText() ?? "", "sse4-set-aside-campaign.json.gz")}>Download it</button> ·{/if} <button type="button" class="linkbtn" onclick={() => (keptNote = null)}>{recovery ? "Carry on fresh" : "OK"}</button></p>{/if}
+    {#if keptNote && !(solOld && !solNewsQuiet)}<p class="kept-note" role="status" data-kept-note>{keptNote}{#if recovery && setAsideText()}{" "}<button type="button" class="linkbtn" data-recover-try onclick={() => restoreSetAside() && location.reload()}>Try again</button> · <button type="button" class="linkbtn" data-rescue onclick={() => void downloadRescue(setAsideText() ?? "", "sse4-set-aside-campaign.json.gz")}>Download it</button> ·{/if} <button type="button" class="linkbtn" onclick={() => (keptNote = null)}>{recovery ? "Carry on fresh" : "OK"}</button></p>{/if}
     {#if session && ws.party?.flight}<FlightFollower {session} {ws}/>{/if}
     <div class="status" aria-label="Session">
       {#if partShows("status-line", desk, "seat")}<span>Seat: {session.seat.label}</span>{/if}
