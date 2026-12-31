@@ -6,7 +6,7 @@
   it is green and why). Presentation only.
 -->
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import GalaxyScars from "./GalaxyScars.svelte";
   import GalaxyEdgeOn from "./GalaxyEdgeOn.svelte";
   import GalaxyTorn from "./GalaxyTorn.svelte";
@@ -15,7 +15,7 @@
   import { Galaxy3D } from "../../galaxy-3d/src/index.ts";
   import { CompositeStack, InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
   import { GALAXY_CONTROLS } from "./controls.ts";
-  import { type LevelPicture, markStrengthAt, MOTION, restMoment, TAILS, tornPaths, tornStars } from "../../../renderer/src/index.ts";
+  import { LEVEL_WIDTHS, type LevelPicture, pageHand, markStrengthAt, MOTION, restMoment, TAILS, tornPaths, tornStars } from "../../../renderer/src/index.ts";
   import { PRESENT_S, constant, type GalaxyMotion, type GalaxySpin, type GalaxyTails, spinWords, sayNumber, discNames, frameDate, partShows, pictureTime, type FrameMark, announcePlace, canNameGalaxy, cellHalo, galaxyLabel, nameGalaxy, type GalaxyNames, leadingArmWords, LEADING_ARM_SEEN, GROUP_WORDS, LAYER_WORDS, MORPHOLOGY_WORDS, NAMED_HALOES, armPath, cosmicAxis, DEFAULT_VIEW, dex, hudOn, TELESCOPE_LENS, viewOptions, editWords, toggleRemoval, commitEdit, deskTries, exposureScale, type CameraMetered, GALAXY_EDITS, discFrame, epochTicks, greenAt, logCurve, ringAt, ringShades, sci, timesSun, type GalaxyChart, type GalaxyEdit, type GalaxyMark, type Group, type Json, type RingLayer, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
 
   let { ctx, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
@@ -220,7 +220,34 @@
   });
 
   const W = 520;
-  const f = $derived(chart ? discFrame(W, W, chart) : null);
+  // The page, zoomed and slid by the wheel and the hand (UR4e): how wide it is, kpc, and what is in its middle.
+  const KPC_M = constant("pc") * 1e3;
+  const pageKpc = $derived(chart ? W / discFrame(W, W, chart).k : 0);
+  let zoomed = $state(1);
+  let slid = $state.raw<[number, number]>([0, 0]);
+  const f = $derived.by(() => {
+    if (!chart) return null;
+    const d = discFrame(W, W, chart);
+    const k = d.k * zoomed;
+    return { ...d, k, cx: d.cx - slid[0] * k, cy: d.cy + slid[1] * k };
+  });
+  let pageEl = $state<HTMLElement | undefined>();
+  const GOES_UP = LEVEL_WIDTHS.find((l) => l.level === "galaxy")!.up! * 1e3;
+  $effect(() => {
+    const [el, front] = [pageEl, ctx.picture as LevelPicture | undefined];
+    if (turned || !el || !front || !chart) return;
+    return untrack(() => {
+      const p = front.page(el, {
+        level: "galaxy",
+        frame: () => (chart?.home && chart.at_gyr >= chart.now_gyr - 1e-6 ? { home: [0, 0, 0], m_per_unit: KPC_M } : null),
+        // Its middle comes back to the galaxy's as it goes, so the galaxies round it are met about ours.
+        arrive: ({ eye, look }) => ((zoomed = pageKpc / (Math.hypot(eye[0] - look[0], eye[1] - look[1], eye[2] - look[2]) * 1e3)), (slid = [look[0] * 1e3, look[1] * 1e3])),
+        hand: pageHand({ width: () => pageKpc / zoomed, at: () => slid, put: (w, at) => ((zoomed = pageKpc / w), (slid = at)), least: () => pageKpc / 8, widest: () => Math.max(pageKpc, chart?.home ? GOES_UP * 1.1 : 0) }),
+        drawn: () => tick(),
+      });
+      return () => p.dispose();
+    });
+  });
   // The stars other galaxies lost here, on streams and shells: on the disc in its own frame, and whole beside it.
   const torn = $derived(chart?.light ? tornStars(chart.light.children ?? []) : null);
   const tornOnDisc = $derived(torn && f ? tornPaths(torn, "above", f) : null);
@@ -390,7 +417,8 @@
 
 <div class="gal" data-galaxy={chart?.halo ?? ""} data-morphology={chart?.morphology ?? ""} data-leading-seen={seenArms} bind:this={root}>
   <!-- The picture (the one frame, UF1): the disc fills the stage; everything said about it is in the card. -->
-  <div class="picture" bind:clientWidth={picW} bind:clientHeight={picH}>
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex (the page takes + and − here) -->
+  <div class="picture" class:page={!turned} tabindex={turned ? undefined : 0} bind:this={pageEl} bind:clientWidth={picW} bind:clientHeight={picH}>
     {#if failed}
       <p class="note" role="alert">Could not chart the galaxy: {failed}</p>
     {:else if chart && f}
@@ -704,6 +732,12 @@
   .picture {
     position: absolute;
     inset: 0;
+  }
+  .picture.page {
+    overflow: hidden;
+    touch-action: none;
+    cursor: grab;
+    outline-offset: -2px;
   }
   .picture > .note {
     padding: 24px 24px 24px 80px;

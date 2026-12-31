@@ -159,6 +159,12 @@ export function screenSlideCam(from: OrbitCam, dx: number, dy: number, height_px
   return { ...from, pan: [from.pan[0] - dx * k, from.pan[1] + dy * k] };
 }
 
+/** Slide a page seen from straight above, north up: it follows the hand, a pixel for a pixel. */
+export function pageSlideCam(from: OrbitCam, dx: number, dy: number, fovY: number, height_px: number): OrbitCam {
+  const k = (2 * from.dist * Math.tan(fovY / 2)) / Math.max(1, height_px);
+  return { ...from, pan: [from.pan[0] - dx * k, from.pan[1] + dy * k] };
+}
+
 /** Look around: the picture follows the hand, a pixel of drag a pixel of view (the field across the height). */
 export function lookCam(from: OrbitCam, dx: number, dy: number, fovY: number, height_px: number, vert: Vec3 = POLE): OrbitCam {
   const k = fovY / Math.max(1, height_px);
@@ -375,6 +381,8 @@ export interface CamInput {
   wheel?: boolean;
   /** How a slide moves the camera: across the frame's plane (an orbit view), or across the screen (a model). */
   slide?: "plane" | "screen";
+  /** A page seen from straight above: any drag slides it, none turns it. */
+  flat?(): boolean;
   /** Elements over the picture that scroll themselves: the wheel passes them by (it still zooms over a pin). */
   scrolls?: string;
   /** The hand may move the camera now (false while a journey or the port carries it): drag, wheel and keys pass by. */
@@ -512,7 +520,7 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     }
     // Shift, two fingers or the middle button slide.
-    from = { x: e.clientX, y: e.clientY, o: io.get(), slide: e.shiftKey || e.button === 1 || touches.size >= 2, moved: false, right: e.button === 2 };
+    from = { x: e.clientX, y: e.clientY, o: io.get(), slide: !!io.flat?.() || e.shiftKey || e.button === 1 || touches.size >= 2, moved: false, right: e.button === 2 };
     try {
       el.setPointerCapture(e.pointerId);
     } catch {
@@ -572,6 +580,7 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
       return io.set(steerByDrag(from.o, dx, dy, io.fovY(), io.height()));
     }
     if (from.o.held) return io.set(lookCam(from.o, dx, dy, io.fovY(), io.height(), vert(from.o)));
+    if (io.flat?.()) return io.set(pageSlideCam(from.o, dx, dy, io.fovY(), io.height()));
     if (from.slide || touches.size >= 2) return io.set((io.slide === "screen" ? screenSlideCam : slideCam)(from.o, dx, dy, io.height()));
     io.set(turnCam(from.o, dx, dy, io.limits()));
   };

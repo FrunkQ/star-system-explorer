@@ -234,7 +234,7 @@
   // A journey carries the camera from the galaxies nearby, where our galaxy is a few hundred kiloparsecs across the
   // picture: the port must honour that width, or the galaxy arrives several times too big and then seems to shrink
   // (GZB1). Hand zooming keeps its own limit.
-  const goesOn = $derived(!!picture && !!chart.home && isTrue && !wire && chart.at_gyr >= chart.now_gyr - 1e-6);
+  const goesOn = $derived(!!picture && !!chart.home && chart.at_gyr >= chart.now_gyr - 1e-6);
   const MAX = $derived(outer * (journey ? 2000 : multi || goesOn ? 24 : 8));
   const zoomBy = (f: number) => ((dist = zoomCam({ yaw, pitch, dist, pan }, f, { near: MIN, far: MAX }).dist), picture?.zoomed());
   const eye = $derived<Vec3>(orbitCamEye({ yaw, pitch, dist, pan, held }));
