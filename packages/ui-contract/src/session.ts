@@ -1167,6 +1167,11 @@ export class Session implements ViewSession {
     return this.#enqueue(this.#urgentCall > 0 ? 0 : 1, f);
   }
 
+  /** Run `f` before every request queued in the ordinary lane; what a person is waiting on (`urgently`) still goes first. */
+  #ahead<T>(f: () => Promise<T>): Promise<T> {
+    return this.#enqueue(1, f, true);
+  }
+
   /**
    * Run a picture read (a world's ground tiles) behind every other request: it waits until nothing else is queued,
    * then takes its turn; a request made while it runs waits for that one read only. Picture reads keep their own order.
@@ -1182,9 +1187,9 @@ export class Session implements ViewSession {
     return this.#enqueue(this.#urgentCall > 0 ? 0 : 3, f);
   }
 
-  #enqueue<T>(lane: 0 | 1 | 2 | 3, f: () => Promise<T>): Promise<T> {
+  #enqueue<T>(lane: 0 | 1 | 2 | 3, f: () => Promise<T>, front = false): Promise<T> {
     return new Promise<T>((resolve, reject) => {
-      this.#lanes[lane].push(() => {
+      this.#lanes[lane][front ? "unshift" : "push"](() => {
         Promise.resolve()
           .then(f)
           .then(resolve, reject)
@@ -1490,8 +1495,10 @@ export class Session implements ViewSession {
   }
 
   async [MAKE_COPY](whose: Whose, since?: string): Promise<{ head: string; copy: Json }> {
-    // Counted with the background's reads: no view of the GM's waits on it, and a press goes ahead of it.
-    const r = await this.#track(() => this.#serial(() => call(this.#client, { op: "audience_copy", ...whose, ...(since ? { since } : {}) } as Json)), true);
+    // Counted with the background's reads: no view of the GM's waits on it, and a press goes ahead of it. It goes ahead
+    // of the GM's own queued sums: what a screen is told waits for its copy, and in its turn behind a voyage's sums the
+    // players' header said the ship had arrived over 15 s late (31 Dec 2026).
+    const r = await this.#track(() => this.#ahead(() => call(this.#client, { op: "audience_copy", ...whose, ...(since ? { since } : {}) } as Json)), true);
     if (r.type !== "copy_made") throw new Error(String(r.message ?? JSON.stringify(r)));
     return { head: String(r.head), copy: r.copy as Json };
   }
