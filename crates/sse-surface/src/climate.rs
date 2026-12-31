@@ -142,6 +142,14 @@ fn conditions_with(
     // critical point), so water, methane or ammonia-water go the same way.
     let (sea_sub, sea_dissolved) = sea_make_up(s, b);
     let mut below = false;
+    // TS2: hollows of a world with no ocean on record are the liquid the air's own gases can be.
+    let lakes = x
+        .ocean_fraction
+        .filter(|f| *f > 0.0 && b.oceans <= 0.0 && !b.deep_envelope)
+        .and_then(|f| {
+            let p = b.pressure_bar * 1e5;
+            hollows_filled(&s.climate, &gases, t, p, f, &b.address.to_string())
+        });
     let liquid = x
         .liquid
         .clone()
@@ -168,17 +176,12 @@ fn conditions_with(
             ));
             Some(l)
         })
-        .or_else(|| {
-            // TS2: seas that are landforms are the liquid the air's own gases can be.
-            if b.oceans > 0.0 || b.deep_envelope || x.ocean_fraction.unwrap_or(0.0) <= 0.0 {
-                return None;
-            }
-            liquid_by_phase(&s.climate, &gases, t, b.pressure_bar * 1e5)
-        });
+        .or_else(|| lakes.as_ref().map(|(l, _)| l.clone()));
     // Earth's 1 ocean covers 71 % of its surface; a fuller ocean drowns more.
     let ocean_fraction = x
         .ocean_fraction
         .filter(|_| b.oceans > 0.0 || liquid.is_some())
+        .map(|f| lakes.as_ref().map_or(f, |(_, sea)| *sea))
         .unwrap_or(if liquid.is_some() {
             laws::run("sse.surface.sea_cover", &[b.oceans])
         } else {
@@ -242,7 +245,14 @@ fn conditions_with(
         internal_flux_w_m2: x.internal_flux_w_m2.unwrap_or(own_heat),
         ground_ice_kg_m2: Default::default(),
         land_by_lat: if wet {
-            x.land_by_lat.clone().unwrap_or_default()
+            let mut land = x.land_by_lat.clone().unwrap_or_default();
+            if lakes.is_some() {
+                let filled = laws::held("sse.surface.hollows_filled");
+                for l in &mut land {
+                    *l = 1.0 - laws::ask(&filled, &[1.0 - *l, 1.0]);
+                }
+            }
+            land
         } else {
             Vec::new()
         },
@@ -909,22 +919,74 @@ pub fn liquid_by_phase(
     t_k: f64,
     p_pa: f64,
 ) -> Option<String> {
-    let mut best: Option<(f64, &str)> = None;
+    lying(cs, gases, t_k, p_pa).map(|l| l.name.clone())
+}
+
+/// The numbers `sse.surface.lies_liquid` asks of a substance at `t_k`: the coldest and the warmest it is ever a
+/// liquid (helium stays one down to 0 K; one with no critical point known has no warmest), and its vapour's pressure.
+fn liquid_span(sub: &sse_climate::settings::Substance, t_k: f64) -> [f64; 3] {
+    const NO_CRITICAL_POINT_K: f64 = 1.0e9;
+    [
+        if sub.liquid_only { 0.0 } else { sub.triple_k },
+        sub.critical_k.unwrap_or(NO_CRITICAL_POINT_K),
+        sse_climate::ebm::p_sat(sub, t_k),
+    ]
+}
+
+/// The most abundant gas of the air other than water that can lie liquid.
+fn lying<'a>(
+    cs: &'a sse_climate::ClimateSettings,
+    gases: &BTreeMap<String, f64>,
+    t_k: f64,
+    p_pa: f64,
+) -> Option<&'a sse_climate::settings::Substance> {
+    let lies = laws::held("sse.surface.lies_liquid");
+    let mut best: Option<(f64, &sse_climate::settings::Substance)> = None;
     for sub in &cs.substances {
         let x = gases.get(&sub.gas).copied().unwrap_or(0.0);
-        if sub.gas == "h2o" || x <= 0.0 {
+        if sub.gas == "h2o" || x <= 0.0 || best.is_some_and(|(bx, _)| x <= bx) {
             continue;
         }
-        // A liquid-only substance (helium) stays liquid down to 0 K.
-        let lowest = if sub.liquid_only { 0.0 } else { sub.triple_k };
-        let stable = t_k >= lowest
-            && sub.critical_k.is_none_or(|c| t_k < c)
-            && sse_climate::ebm::p_sat(sub, t_k) <= p_pa;
-        if stable && best.is_none_or(|(bx, _)| x > bx) {
-            best = Some((x, sub.name.as_str()));
+        let [low, critical, vapour] = liquid_span(sub, t_k);
+        if laws::ask(&lies, &[t_k, low, critical, vapour, p_pa]) > 0.0 {
+            best = Some((x, sub));
         }
     }
-    best.map(|(_, n)| n.to_string())
+    best.map(|(_, sub)| sub)
+}
+
+/// TS2: what fills the hollows that are `share` of a world's ground, and the share of the world it covers: the flow
+/// that starts when a world's climate is worked out (shipped: `sse.base.landform-seas`), asked of the gas of the air
+/// that lies liquid there. None where none does, or where the flow does not start.
+fn hollows_filled(
+    cs: &sse_climate::ClimateSettings,
+    gases: &BTreeMap<String, f64>,
+    t_k: f64,
+    p_pa: f64,
+    share: f64,
+    thing: &str,
+) -> Option<(String, f64)> {
+    use sse_physics::starts;
+    const SEA: &str = "planet.ocean_fraction";
+    let sub = lying(cs, gases, t_k, p_pa)?;
+    let [low, critical, vapour] = liquid_span(sub, t_k);
+    let ins = BTreeMap::from(
+        [
+            ("hollow_share", share),
+            ("temperature", t_k),
+            ("air_pressure", p_pa),
+            ("lowest_liquid", low),
+            ("critical_temperature", critical),
+            ("vapour_pressure", vapour),
+        ]
+        .map(|(k, v)| (k.to_string(), v)),
+    );
+    starts::base("sse-surface.landform_seas", starts::CLIMATE_ASKED, SEA)
+        .run(&ins, &[], thing)
+        .ok()
+        .and_then(|ran| ran.published(SEA))
+        .filter(|f| *f > 0.0)
+        .map(|f| (sub.name.clone(), f))
 }
 
 #[cfg(test)]

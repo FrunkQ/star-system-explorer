@@ -8951,6 +8951,198 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.surface.lies_liquid",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "lowest_liquid",
+     "letter": "T_low"
+    },
+    {
+     "port": "critical_temperature",
+     "letter": "T_crit"
+    },
+    {
+     "port": "vapour_pressure",
+     "letter": "p_v"
+    },
+    {
+     "port": "air_pressure",
+     "letter": "p"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "lies",
+     "letter": "L"
+    }
+   ],
+   "references": [
+    "Atkins, P. and de Paula, J. 2014, Atkins' Physical Chemistry, 10th edn, Oxford University Press, chapter 4: phase boundaries, the triple point, boiling at an outside pressure and the critical point. https://global.oup.com/academic/product/atkins-physical-chemistry-9780199697403"
+   ],
+   "shown": "L = 1 where T_low ≤ T < T_crit and p_v ≤ p, else 0",
+   "equation": {
+    "name": "Whether a gas of the air can lie on the ground as a liquid",
+    "formula": "L = if T >= T_low and T < T_crit and p_v <= p then 1 else 0",
+    "inputs": {
+     "T": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "temperature of the ground"
+     },
+     "T_low": {
+      "kind": "material.lowest_liquid_temperature",
+      "unit": "K",
+      "name": "coldest this substance is ever a liquid (its triple point; 0 for helium)"
+     },
+     "T_crit": {
+      "kind": "material.critical_temperature",
+      "unit": "K",
+      "name": "warmest it is ever a liquid"
+     },
+     "p_v": {
+      "kind": "material.vapour_pressure",
+      "unit": "Pa",
+      "name": "pressure of its own vapour at that temperature"
+     },
+     "p": {
+      "kind": "atmosphere.surface_pressure",
+      "unit": "Pa",
+      "name": "pressure of the air on the ground"
+     }
+    },
+    "outputs": {
+     "L": {
+      "kind": "surface.lies_liquid",
+      "unit": "1",
+      "name": "1 where it lies as a liquid, 0 where it can't"
+     }
+    },
+    "source": {
+     "text": "Atkins, P. and de Paula, J. 2014, Atkins' Physical Chemistry, 10th edn",
+     "url": "https://global.oup.com/academic/product/atkins-physical-chemistry-9780199697403",
+     "where": "chapter 4: phase diagrams of pure substances"
+    },
+    "explain": {
+     "curious": "A lake needs ground that is not so cold that it freezes, not so warm that it boils away, and enough air on top to hold it down. On Titan that is methane; on Earth it is water.",
+     "science": "A pure liquid is stable above its triple point and below its critical point while its saturation vapour pressure is no more than the pressure on it. A mixture's lower vapour pressure is left out: Titan's methane holds dissolved nitrogen and ethane."
+    },
+    "examples": [
+     {
+      "T": 93.7,
+      "T_low": 90.69,
+      "T_crit": 190.56,
+      "p_v": 16000.0,
+      "p": 146700.0,
+      "L": 1.0
+     },
+     {
+      "T": 80.0,
+      "T_low": 90.69,
+      "T_crit": 190.56,
+      "p_v": 2000.0,
+      "p": 146700.0,
+      "L": 0.0
+     },
+     {
+      "T": 130.0,
+      "T_low": 90.69,
+      "T_crit": 190.56,
+      "p_v": 367000.0,
+      "p": 146700.0,
+      "L": 0.0
+     },
+     {
+      "T": 288.0,
+      "T_low": 63.15,
+      "T_crit": 126.19,
+      "p_v": 1000.0,
+      "p": 101325.0,
+      "L": 0.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.hollows_filled",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "hollow_share",
+     "letter": "h"
+    },
+    {
+     "port": "lies",
+     "letter": "L"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "sea_share",
+     "letter": "f"
+    }
+   ],
+   "references": [
+    "Hayes, A. G. 2016, The Lakes and Seas of Titan, Annual Review of Earth and Planetary Sciences 44, 57: the lakes and seas cover about 1 percent of Titan. doi:10.1146/annurev-earth-060115-012247"
+   ],
+   "shown": "f = h L",
+   "equation": {
+    "name": "How much of a world its lakes cover",
+    "formula": "f = clamp(h * L, 0, 1)",
+    "inputs": {
+     "h": {
+      "kind": "surface.hollow_share",
+      "unit": "1",
+      "name": "share of the ground lying in lake hollows"
+     },
+     "L": {
+      "kind": "surface.lies_liquid",
+      "unit": "1",
+      "name": "1 where a gas of the air lies liquid there, 0 where none does"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "planet.ocean_fraction",
+      "unit": "1",
+      "name": "share of the world under open liquid"
+     }
+    },
+    "source": {
+     "text": "Hayes, A. G. 2016, Annual Review of Earth and Planetary Sciences 44, 57",
+     "doi": "10.1146/annurev-earth-060115-012247",
+     "where": "the area of Titan's lakes and seas"
+    },
+    "explain": {
+     "curious": "A world with no ocean can still have lakes, each in its own hollow. The weather only needs to know how much open liquid there is to dry from.",
+     "science": "The hollows are the ground's landforms, each filled to its rim; the climate counts them as sea when a gas of the air is a liquid there. Lakes that stand part empty are left out: change h or this block for a drier world."
+    },
+    "examples": [
+     {
+      "h": 0.0106,
+      "L": 1.0,
+      "f": 0.0106
+     },
+     {
+      "h": 0.0106,
+      "L": 0.0,
+      "f": 0.0
+     },
+     {
+      "h": 1.2,
+      "L": 1.0,
+      "f": 1.0
+     }
+    ]
+   }
   }
  ]
 }
