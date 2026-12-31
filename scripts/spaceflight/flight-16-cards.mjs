@@ -145,17 +145,18 @@ if (process.argv.includes("--faces")) {
       await page.waitForSelector("[data-surface][data-rocket='leaving']", { timeout: 180000 });
       await page.waitForTimeout(12000);
     });
-    await front(1, async () => {
-      await page.waitForFunction((s) => window.sse.where().record.pose?.about === s, SHIP, { timeout: 120000 });
-      // The Earth's own face takes a while longer.
-      await page.waitForFunction(() => !/Reading surfaces/.test(document.body.innerText), null, { timeout: 240000 });
-      await page.waitForTimeout(8000);
-    });
     await front(2, async () => {
       await page.waitForSelector("[data-surface][data-phase='flying'][data-arms]", { timeout: 180000 });
       await press("[data-skip]");
       await page.waitForSelector("[data-surface][data-phase='down'][data-arms]", { timeout: 90000 });
       await page.waitForTimeout(12000);
+    });
+    // Last, since its ride's line lies over the way back to the wall.
+    await front(1, async () => {
+      await page.waitForFunction((s) => window.sse.where().record.pose?.about === s, SHIP, { timeout: 120000 });
+      // The Earth's own face takes a while longer.
+      await page.waitForFunction(() => !/Reading surfaces/.test(document.body.innerText), null, { timeout: 240000 });
+      await page.waitForTimeout(8000);
     });
   } finally {
     server.kill();
