@@ -81,6 +81,9 @@ try {
     await view(gm, "View style", "True");
     await gm.waitForFunction(() => document.querySelector("[data-camera-bar]")?.getAttribute("data-camera-bar") === "camera");
     assert.equal(await bar.getAttribute("data-bar-size"), "small");
+    // What it would take is said in from the page's edge, never past it (31 Dec 2026: the page slid 30 px after it).
+    const said = await bar.locator("[data-bar-shot]").boundingBox();
+    assert.ok(said.x >= 0 && said.x + said.width <= 1440, `the shutter's line is on the page: ${said.x} to ${said.x + said.width}`);
     await bar.locator("[data-bar-more]").click();
     assert.equal(await bar.locator('[data-dial="shutter"]').count(), 1, "the shutter dial");
     assert.equal(await bar.locator('[data-dial="comp"]').count(), 1, "the compensation dial");
