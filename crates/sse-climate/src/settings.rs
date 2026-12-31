@@ -81,6 +81,12 @@ impl Substance {
     }
 }
 
+/// The heat of vaporisation, J/kg, a saturated-liquid curve's two ends give (Clausius-Clapeyron).
+fn curve_latent(curve: &[(f64, f64)], molar_kg: f64) -> f64 {
+    let ((t0, p0), (t1, p1)) = (curve[0], curve[curve.len() - 1]);
+    R_GAS * m::ln(p1 / p0) / (1.0 / t0 - 1.0 / t1) / molar_kg
+}
+
 /// The sheet's saturated-liquid curve, (T K, p Pa) rows in rising T.
 pub fn saturated_curve(
     phases: &serde_json::Map<String, serde_json::Value>,
@@ -318,9 +324,7 @@ pub fn volatile_species(stack: &[sse_pack::PackManifest]) -> Result<Vec<Substanc
             ) else {
                 continue;
             };
-            let (t0, p0) = curve[0];
-            let (t1, p1) = curve[curve.len() - 1];
-            let latent = R_GAS * m::ln(p1 / p0) / (1.0 / t0 - 1.0 / t1) / mk;
+            let latent = curve_latent(&curve, mk);
             let dens = first_in_column(ph, "saturated_liquid", "density")
                 .ok_or_else(|| format!("substance {id}: a liquid needs its density"))?;
             let name = row
@@ -355,16 +359,24 @@ pub fn volatile_species(stack: &[sse_pack::PackManifest]) -> Result<Vec<Substanc
             });
             continue;
         }
-        let (Some(tk), Some(tp), Some(_)) = (
+        // A liquid the sheet gives by its saturated-liquid table alone (ethane, propane) stands on that: its coldest row
+        // is the triple point's pressure, and its ends give the latent heat.
+        let curve = saturated_curve(ph).filter(|_| ph.get("vapour_pressure").is_none());
+        let (Some(tk), Some(tp)) = (
             num(ph.get("triple_point_k")),
-            num(ph.get("triple_point_pa")),
-            ph.get("vapour_pressure"),
+            match &curve {
+                Some(c) => num(ph.get("triple_point_pa")).or(Some(c[0].1)),
+                None => {
+                    num(ph.get("triple_point_pa")).filter(|_| ph.contains_key("vapour_pressure"))
+                }
+            },
         ) else {
             continue;
         };
         let latent = num(ph.get("latent_vaporisation"))
             .or_else(|| num(ph.get("latent_sublimation")))
             .or_else(|| sse_reference::sublimation_latent_j_mol(ph, tk).map(|l| l / mk))
+            .or_else(|| curve.as_deref().map(|c| curve_latent(c, mk)))
             .ok_or_else(|| format!("substance {id}: no latent heat and no usable vapour curve"))?;
         let dens = num(ph.get("density_liquid"))
             .or_else(|| num(ph.get("density_solid")))
@@ -377,6 +389,8 @@ pub fn volatile_species(stack: &[sse_pack::PackManifest]) -> Result<Vec<Substanc
             .map(|a| a.iter().filter_map(|x| x.as_f64()).collect::<Vec<_>>())
             .filter(|a| a.len() == 3)
             .map(|a| [a[0], a[1], a[2]])
+            // A clear liquid's droplets scatter white (docs/fudges.md).
+            .or(curve.is_some().then_some([1.0, 1.0, 1.0]))
             .ok_or_else(|| {
                 format!("substance {id}: a volatile needs optical.condensed_colour_rgb")
             })?;

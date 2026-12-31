@@ -2084,6 +2084,11 @@ impl Layers {
         (cov, wet, dust)
     }
 
+    /// The one climate has worked out that no sea of this world is liquid.
+    fn basins_dry(&self) -> bool {
+        self.climate.world.climate.conditions.liquid.is_none()
+    }
+
     /// What lies on a place: the cover, and what the rest of [`Layers::sample`]
     /// goes on from.
     // plumbing: `sample`'s own first half, asked alone by a reader of covers.
@@ -2106,6 +2111,16 @@ impl Layers {
         };
         let grid = |g: &[u8]| (!g.is_empty()).then(|| self.grid_at_deg(g, ll));
         let wet = grid(&self.wet).unwrap_or(0.0);
+        // The ground marks a basin by its level alone. With no liquid sea in this climate it holds that sea's ice where
+        // the place is cold enough for any, else its bare floor.
+        if self.solid && COVERS[cov as usize] == "water" && self.basins_dry() {
+            let frozen = |x: &crate::climate::Sea| self.climate.t_at(lat, h) <= x.freeze_k;
+            cov = if self.sea.as_ref().is_some_and(frozen) {
+                4
+            } else {
+                0
+            };
+        }
         if self.solid && MATERIALS[material as usize] != "ice" && self.climate.water {
             // PQ15: the air's share of land sets the place's own temperature
             // between the climate's land and sea columns.

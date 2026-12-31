@@ -1244,7 +1244,17 @@ impl Importer {
                 "radiusKm" => self.quantity(a, "body.radius", v, 1e3),
                 "radiusInnerKm" => self.quantity(a, "body.radius_inner", v, 1e3),
                 "radiusOuterKm" => self.quantity(a, "body.radius_outer", v, 1e3),
-                "rotation_period_hours" => self.quantity(a, "body.rotation_period", v, 3600.0),
+                "rotation_period_hours" => {
+                    self.quantity(a, "body.rotation_period", v, 3600.0);
+                    // SSE3 marks a day its GM set (`tidalLockManual`, kept as
+                    // it is), and the days it drew itself it does not. One set
+                    // to the lock says so here, or an orbit moved since would
+                    // read as a day set free.
+                    let is = |k: &str| n.get(k).and_then(Json::as_bool) == Some(true);
+                    if is("tidalLockManual") && is("tidallyLocked") {
+                        self.set(a, "v3.tidallyLocked", Json::from(true), Evidence::Authored);
+                    }
+                }
                 "axial_tilt_deg" => self.quantity(a, "body.obliquity", v, m::PI / 180.0),
                 "obliquity_deg" => self.quantity(a, "body.obliquity", v, m::PI / 180.0),
                 "temperatureK" if is_star => self.quantity(a, "star.effective_temperature", v, 1.0),

@@ -3,7 +3,7 @@
 // against the real Solar System's numbers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boxAt, epochMeanFor, handlesFor, mirrorAngle, orbitShape, partHandle, resonances, solarDay, stabilityFor, stripDomain, trueAnomalyFrom, trueFromMean, meanFromTrueRad, wrap } from "../src/index.ts";
+import { boxAt, epochMeanFor, handlesFor, heldDaySays, mirrorAngle, orbitShape, partHandle, resonances, solarDay, stabilityFor, stripDomain, trueAnomalyFrom, trueFromMean, meanFromTrueRad, wrap } from "../src/index.ts";
 
 const orbit = handlesFor("world").find((h) => h.id === "orbit")!;
 const spin = handlesFor("world").find((h) => h.id === "spin")!;
@@ -125,4 +125,11 @@ test("pairs (ED0): Pluto and Charon are a pair, Earth and the Moon are not, Jupi
   const j = pairOf(f, "jupiter")!;
   assert.equal(j.primary, "sun");
   assert.ok(j.centre_m / 6.957e8 > 1 && j.centre_m / 6.957e8 < 1.1, "just outside the Sun");
+});
+
+test("a day set by hand says how soon tides would lock it; any other world says nothing", () => {
+  assert.equal(heldDaySays(0.0067322 * 1e9 * 365.25 * DAY, "rock"), "kept as it was set; tides would lock it to its star in about 6.7 million years");
+  assert.match(heldDaySays(2.5e9 * 365.25 * DAY, "moon")!, /to its planet in about 2\.5/);
+  assert.equal(heldDaySays(0.0067322 * 1e9 * 365.25 * DAY, "rock", { depth: "science" }), "kept as it was set; tides would lock it to its star in 6.7 Myr");
+  assert.equal(heldDaySays(undefined, "rock"), null);
 });
