@@ -563,8 +563,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const up = select(g.y.greaterThan(n - 1.5), h, at(0, 1));
       const spanX = select(g.x.lessThan(0.5).or(g.x.greaterThan(n - 1.5)), float(1), float(2));
       const spanY = select(g.y.lessThan(0.5).or(g.y.greaterThan(n - 1.5)), float(1), float(2));
-      const dhi = right.sub(left).div(spanX);
-      const dhj = up.sub(down).div(spanY);
+      const slope: N = vec2(right.sub(left).div(spanX), up.sub(down).div(spanY)).toVar();
       // The parent's ground at this node: its own node, or the mean of the two its triangle edge runs between.
       // Where Wireframe draws the parent with fewer cells, on the triangle it draws there, so no gap shows between them.
       const kp = int(max(uK.sub(1), float(0)));
@@ -595,10 +594,22 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const luv = g.mul(t7.z).add(t7.xy).add(0.5).div(uN);
       const canopy = max((texture(look, luv) as N).depth(int(0)).level(float(0)).w.negate(), float(0)).mul(smoothstep(uCarpet.x, uCarpet.y, length(xy)));
       const z: N = z0.add(canopy);
-      // The normal: the slope along the grid's two ways through the expansion's linear part, eased like the height.
+      // The slope eases to the parent's as the height does. Left at its own, taken from one side at the very rim, it was one
+      // cell of wrong slope round every level, and wet ground's shine showed that as a thin bright line (Starbase in rain,
+      // RTX 4070, 31 Dec 2026).
+      If(alpha.greaterThan(0), () => {
+        const [qx, qy] = [g.x.mul(0.5).add(t5.x), g.y.mul(0.5).add(t5.y)];
+        const [x0, y0] = [floor(qx), floor(qy)];
+        const pa = (x: number, y: number): N => hAt(kp, int(wrap(clamp(x0.add(x), float(0), float(n - 1)).add(t5.z))), int(wrap(clamp(y0.add(y), float(0), float(n - 1)).add(t5.w))));
+        // Over two of the parent's nodes, four of this level's.
+        const of = (x: number, y: number): N => vec2(pa(x + 1, y).sub(pa(x - 1, y)), pa(x, y + 1).sub(pa(x, y - 1))).div(4);
+        const [ux, uy] = [qx.sub(x0), qy.sub(y0)];
+        slope.assign(mix(slope, mix(mix(of(0, 0), of(1, 0), ux), mix(of(0, 1), of(1, 1), ux), uy), alpha));
+      });
+      // The normal: the slope along the grid's two ways through the expansion's linear part.
       const J = P(k, 1);
-      const ex = vec3(J.x, J.z, dhi);
-      const ey = vec3(J.y, J.w, dhj);
+      const ex = vec3(J.x, J.z, slope.x);
+      const ey = vec3(J.y, J.w, slope.y);
       const nrm = normalize(cross(ex, ey));
       vNormal.assign(nrm);
       vUv.assign(luv);
