@@ -34,6 +34,7 @@ use crate::giants::{
 };
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::sphere::{angle, dot, lat_lon, unit as on_sphere};
 
 const DAY_S: f64 = sse_core::sheet::DAY;
@@ -255,7 +256,7 @@ impl<'a> Carrier<'a> {
             }
         }
         for v in lists.iter_mut() {
-            v.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
+            v.order_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
         }
         let band_lat = bs
             .iter()

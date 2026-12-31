@@ -21,6 +21,7 @@ use crate::history::HistoryParams;
 use crate::ledger::EnergyLedger;
 use crate::*;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 
 /// A day in seconds (a unit; units never move).
 const DAY_S: f64 = sse_core::sheet::DAY;
@@ -155,7 +156,7 @@ pub fn speed(
         .map(|(i, _)| i)
         .collect();
     let mut kinds: Vec<&str> = open.iter().map(|&i| g.habitats[i].kind.as_str()).collect();
-    kinds.sort();
+    kinds.order();
     kinds.dedup();
     let temp = crate::history::mean_temperature(g, &open).unwrap_or(hp.reference_k);
     let pace = crate::history::opportunity_rate(hp, production, temp, kinds.len());

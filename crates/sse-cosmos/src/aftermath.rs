@@ -19,6 +19,7 @@ use crate::patch::gyr_of;
 use crate::tails::TailParams;
 use serde::Serialize;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::time::Instant as UniverseTime;
 
 /// A member lighter than this share of the host at infall leaves no mark on
@@ -172,7 +173,7 @@ fn torn(g: &Galaxy, at: UniverseTime) -> Vec<Torn> {
             blobs,
         });
     }
-    out.sort_by(|a, b| b.share.total_cmp(&a.share));
+    out.order_by(|a, b| b.share.total_cmp(&a.share));
     out
 }
 
@@ -221,7 +222,7 @@ fn tails(g: &Galaxy, tp: &TailParams, told: &[Torn], at: UniverseTime) -> Vec<To
             });
         }
     }
-    out.sort_by(|a, b| b.share.total_cmp(&a.share));
+    out.order_by(|a, b| b.share.total_cmp(&a.share));
     out
 }
 

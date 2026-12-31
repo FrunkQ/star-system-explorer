@@ -21,6 +21,7 @@ use crate::worlds::GAS;
 use serde::{Deserialize, Serialize};
 use sse_core::cbor::Value;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::predicate::{Predicate, Subject};
 use sse_core::sheet::AU;
 use sse_core::Address;
@@ -553,7 +554,7 @@ pub fn course(
         out.taken.truncate(n);
         out.star = star.clone().with_drawn(drawn, rest, at);
     }
-    out.spans.sort_by(|a, b| {
+    out.spans.order_by(|a, b| {
         a.rows[0]
             .age_s
             .total_cmp(&b.rows[0].age_s)

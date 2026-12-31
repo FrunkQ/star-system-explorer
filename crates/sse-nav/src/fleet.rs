@@ -9,6 +9,7 @@
 
 use crate::sums::{mass_ratio, run, stage_dv};
 use serde::{Deserialize, Serialize};
+use sse_core::order::Order as _;
 
 /// What a store loses to boiling over a time.
 pub const BOILED_AWAY: &str = "sse.ship.boiled_away";
@@ -265,7 +266,7 @@ struct Book {
 }
 
 fn book(s: &Stores, mut turns: Vec<(f64, f64)>) -> Book {
-    turns.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    turns.order_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
     let mut b = Book {
         least: 0.0,
         most: 0.0,
@@ -341,7 +342,7 @@ fn fill(s: &Stores, k: usize, ships: &[Leaving]) -> Result<Filled, String> {
             .enumerate()
             .flat_map(|(i, n)| (0..*n).map(move |j| (j as f64 / *n as f64, i)))
             .collect();
-        turns.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        turns.order_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         let every = (s.to_day - s.from_day) / turns.len().max(1) as f64;
         let mut at: Vec<Vec<(f64, f64)>> = drains
             .iter()
@@ -399,7 +400,7 @@ pub fn plan(fleets: &[Fleet], stores: Option<&Stores>) -> Result<FleetPlan, Stri
     if leaving.len() > MOST {
         return Err(format!("a plan sends at most {MOST} ships"));
     }
-    leaving.sort_by(|a, b| a.day.total_cmp(&b.day));
+    leaving.order_by(|a, b| a.day.total_cmp(&b.day));
     let mut out = FleetPlan {
         ships,
         poured_t: leaving.iter().map(|x| x.need_t).sum(),

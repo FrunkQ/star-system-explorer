@@ -7,6 +7,7 @@
 use crate::epoch::{Ageing, AgeingRun, DebrisSpec, PlanetSpec, SystemSpec, TimeSettings};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::{Draws, Seed, Stream};
 use sse_formation::early::Envelope;
 use sse_formation::pipeline::SystemRun;
@@ -49,7 +50,7 @@ pub fn spec_from_run(run: &SystemRun) -> SystemSpec {
         .filter(|(p, _)| run.host_index(&p.address) == 0)
         .map(|(p, w)| planet_spec(run, p, w))
         .collect();
-    planets.sort_by(|a, b| a.a_au.total_cmp(&b.a_au));
+    planets.order_by(|a, b| a.a_au.total_cmp(&b.a_au));
     let debris = run.leftovers.as_ref().and_then(|l| {
         l.clouds
             .iter()
@@ -136,7 +137,7 @@ pub fn companion_planets(run: &SystemRun) -> Vec<(usize, PlanetSpec)> {
             (k != 0).then(|| (k, planet_spec(run, p, w)))
         })
         .collect();
-    out.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.a_au.total_cmp(&b.1.a_au)));
+    out.order_by(|a, b| a.0.cmp(&b.0).then(a.1.a_au.total_cmp(&b.1.a_au)));
     out
 }
 
@@ -192,7 +193,7 @@ pub fn long_life(
         from: "ageing".into(),
     }));
     // Stable: equal dates keep formation before ageing, each in its own order.
-    story.sort_by(|a, b| a.age_myr.total_cmp(&b.age_myr));
+    story.order_by(|a, b| a.age_myr.total_cmp(&b.age_myr));
     Ok(LongLife {
         spec,
         run: aged,

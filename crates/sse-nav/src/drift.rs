@@ -7,6 +7,7 @@ use crate::kepler::{self, conic, cross, norm, scale, sub, V3};
 use crate::{Endpoint, NavSettings, NavSystem, Prefer, RouteRequest, Ship};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::quantity::consts::{AU, C, DAY, JULIAN_YEAR};
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -241,7 +242,7 @@ pub fn ways_out(
             prev = (d, tau);
         }
     }
-    enc.sort_by(|a, b| a.at_s.total_cmp(&b.at_s).then(a.body.cmp(&b.body)));
+    enc.order_by(|a, b| a.at_s.total_cmp(&b.at_s).then(a.body.cmp(&b.body)));
     enc.truncate(s.drift.encounters as usize);
 
     let usable = ship.usable_dv_m_s();
@@ -424,7 +425,7 @@ pub fn ways_out(
             why,
         });
     }
-    ways.sort_by(|a, b| {
+    ways.order_by(|a, b| {
         b.feasible
             .cmp(&a.feasible)
             .then(a.at_s.total_cmp(&b.at_s))

@@ -374,6 +374,7 @@ use sse_chronicle::{
 };
 use sse_core::cbor::Value;
 use sse_core::hash::Hasher;
+use sse_core::order::Order as _;
 use sse_core::{Address, ContentHash, Draws, Quantity, Seed, Stream};
 use sse_flow::{Context, Flow, InputValue, SourceLabel};
 use sse_pack::ResolvedStack;
@@ -1326,9 +1327,7 @@ fn natural_kg(
 /// A request that would not parse: named by the argument it got wrong when
 /// one can be found (`nav: missing field `bodies``), else serde's own words.
 fn parse_error(req: &str, e: serde_json::Error) -> Response {
-    let named = serde_json::from_str::<serde_json::Value>(req)
-        .ok()
-        .and_then(Request::arg_error);
+    let named = sse_core::json::value(req).ok().and_then(Request::arg_error);
     match named {
         Some(a) => match err(a.code, a.message) {
             Response::Error {
@@ -1414,7 +1413,7 @@ fn territory_world(
         .chain(asked.iter().cloned())
         .filter_map(|p| territory::drawn_system(&p))
         .collect();
-    systems.sort();
+    systems.order();
     systems.dedup();
     let mut positions = BTreeMap::new();
     if !systems.is_empty() {
@@ -3102,7 +3101,7 @@ impl Kernel {
                 }
             }
             found.retain(|x| inside(x.grid_pc) && want(&name(&x.kind)));
-            found.sort_by(|a, b| a.t_myr.total_cmp(&b.t_myr).then_with(|| a.id.cmp(&b.id)));
+            found.order_by(|a, b| a.t_myr.total_cmp(&b.t_myr).then_with(|| a.id.cmp(&b.id)));
             let reach = ev.env.params.grb_kpc * 1000.0;
             let mut counts: BTreeMap<String, usize> = BTreeMap::new();
             let events: Vec<serde_json::Value> = found
@@ -4154,7 +4153,7 @@ fn export_at(
             &w.system_facts,
         ));
     }
-    file.worlds.sort_by(|a, b| a.hex.cmp(&b.hex));
+    file.worlds.order_by(|a, b| a.hex.cmp(&b.hex));
     (file, skipped)
 }
 
@@ -4191,7 +4190,7 @@ fn sector_map_at(
             (hex, row)
         })
         .collect();
-    rows.sort_by(|a, b| a.0.cmp(&b.0));
+    rows.order_by(|a, b| a.0.cmp(&b.0));
     (rows.into_iter().map(|(_, r)| r).collect(), skipped)
 }
 

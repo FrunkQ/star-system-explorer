@@ -30,6 +30,7 @@ use crate::chemistry::ThermoTable;
 use serde::{Deserialize, Serialize};
 use sse_atoms::chem::R_GAS;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use std::collections::BTreeMap;
 
 /// Settings (`life_signatures.disequilibrium`).
@@ -260,7 +261,7 @@ pub fn disequilibrium(
     }
     let available: f64 = credit.values().sum();
     let mut by: Vec<(String, f64)> = credit.into_iter().collect();
-    by.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    by.order_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     let nt: f64 = n.iter().sum();
     let equilibrium = ids
         .iter()

@@ -25,6 +25,7 @@ use crate::events::{EventParams, Kind};
 use crate::galaxy::{Galaxy, Morphology};
 use crate::rings::RingParams;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::Draws;
 
 /// A galaxy's event rates at one time, per Myr.
@@ -214,7 +215,7 @@ pub fn events(
         }
         r += 1.0;
     }
-    out.sort_by(|a, b| a.t_myr.total_cmp(&b.t_myr).then_with(|| a.id.cmp(&b.id)));
+    out.order_by(|a, b| a.t_myr.total_cmp(&b.t_myr).then_with(|| a.id.cmp(&b.id)));
     out
 }
 

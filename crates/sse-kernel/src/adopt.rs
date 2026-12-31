@@ -14,6 +14,7 @@ use crate::systems;
 use sse_chronicle::{Chronicle, Event, Evidence, Publisher, UniverseTime};
 use sse_core::cbor::Value;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::quantity::consts::{AU, JULIAN_YEAR, L_SUN, R_EARTH, R_SUN};
 use sse_core::{Address, ContentHash, Seed};
 use sse_flow::SourceLabel;
@@ -1105,7 +1106,7 @@ pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemS
             })
         })
         .collect();
-    planets.sort_by(|a, b| a.a_au.total_cmp(&b.a_au));
+    planets.order_by(|a, b| a.a_au.total_cmp(&b.a_au));
     Some(SystemSpec {
         name: system.to_string(),
         system: system.to_string(),
@@ -1396,7 +1397,7 @@ pub(crate) fn run_bodies(
     );
     // In the run's own order, as formation grew them.
     let order = |b: &sse_surface::Body| run.worlds.iter().position(|w| w.address == b.address);
-    bodies.sort_by_key(order);
+    bodies.order_by_key(order);
     bodies
 }
 
@@ -2045,7 +2046,7 @@ pub(crate) fn facts_left_by(
     keep: impl Fn(&Event) -> bool,
 ) -> Facts {
     let mut sel: Vec<&Event> = ch.events().iter().filter(|e| keep(e)).collect();
-    sel.sort_by_key(|e| e.order_key());
+    sel.order_by_key(|e| e.order_key());
     let mut out: Facts = BTreeMap::new();
     for e in sel {
         for (a, fields) in &e.body.payload.set {
@@ -2076,7 +2077,7 @@ pub(crate) fn days_set(ch: &Chronicle, system: &Address) -> BTreeSet<Address> {
         set.iter()
             .any(|(a, f)| f.contains_key(DAY) && system.contains(a))
     });
-    sel.sort_by_key(|e| e.order_key());
+    sel.order_by_key(|e| e.order_key());
     let mut out = BTreeSet::new();
     for e in sel {
         let by_hand = matches!(
@@ -2549,7 +2550,7 @@ fn star_dates(
         .iter()
         .filter(|e| e.body.activated_at <= at && e.body.payload.set.contains_key(&star))
         .collect();
-    sel.sort_by_key(|e| e.order_key());
+    sel.order_by_key(|e| e.order_key());
     for e in sel {
         for (k, ..) in LIFE_FACTS {
             if !e.body.payload.set[&star].contains_key(k) {
@@ -2581,7 +2582,7 @@ fn ageing_wrote(
         .iter()
         .filter(|e| e.body.activated_at <= at)
         .collect();
-    sel.sort_by_key(|e| e.order_key());
+    sel.order_by_key(|e| e.order_key());
     let mut out = BTreeMap::new();
     for e in sel {
         let aged =
@@ -3947,7 +3948,7 @@ pub(crate) fn evidence_of(ch: &Chronicle, system: &Address, at_s: i64) -> serde_
         .iter()
         .filter(|e| e.body.activated_at <= at)
         .collect();
-    sel.sort_by_key(|e| e.order_key());
+    sel.order_by_key(|e| e.order_key());
     let mut who: BTreeMap<String, BTreeMap<String, serde_json::Value>> = BTreeMap::new();
     for e in sel {
         for (a, fields) in &e.body.payload.set {

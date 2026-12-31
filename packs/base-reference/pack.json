@@ -17354,6 +17354,165 @@
       "plain": "sulphur dioxide",
       "story": "sulphur dioxide"
      },
+     "phases": {
+      "triple_point_k": {
+       "v": 197.7,
+       "unit": "K",
+       "src": "gao2016-so2",
+       "check": "unverified",
+       "note": "NIST's WebBook lists 197.64 K"
+      },
+      "triple_point_pa": {
+       "v": 1666.14,
+       "unit": "Pa",
+       "src": "gao2016-so2",
+       "check": "unverified",
+       "note": "SSHADE lists 16.7 mbar"
+      },
+      "critical_point_k": {
+       "v": 430.64,
+       "unit": "K",
+       "src": "gao2016-so2",
+       "check": "unverified"
+      },
+      "latent_vaporisation": {
+       "v": 444300.0,
+       "unit": "J kg-1",
+       "src": "gao2016-so2",
+       "check": "unverified",
+       "at_k": 197.7
+      },
+      "density_liquid": {
+       "v": 1627.9,
+       "unit": "kg m-3",
+       "src": "gao2016-so2",
+       "check": "unverified",
+       "at_k": 197.7,
+       "note": "saturated liquid at the triple point"
+      },
+      "density_solid": {
+       "v": 1980.0,
+       "unit": "kg m-3",
+       "src": "sshade-so2",
+       "check": "unverified",
+       "at_k": 77.0
+      },
+      "vapour_pressure": {
+       "fit": "fray-schmitt-2009",
+       "coeffs": [
+        15.6,
+        -3508.0,
+        -94010.0,
+        4152000.0,
+        -69460000.0
+       ],
+       "valid_k": [
+        90.0,
+        197.7
+       ],
+       "src": "fray2009",
+       "also": [
+        "lisse2021"
+       ],
+       "note": "SO2-1; Lisse et al. print A1 as -3.5.08x10+3, read here as -3.508e3, which meets the triple point (1729 against 1666 Pa) and is about twice Wagman 1979's law at Io's 110 K. The fit's lower limit is not printed there: 90 K is taken, about Io's coldest ground, and the slope is held below it"
+      },
+      "saturated_liquid": {
+       "kind": "table",
+       "columns": [
+        "t_k",
+        "p_pa",
+        "density",
+        "viscosity",
+        "surface_tension"
+       ],
+       "units": [
+        "K",
+        "Pa",
+        "kg m-3",
+        "Pa s",
+        "N m-1"
+       ],
+       "rows": [
+        [
+         197.7,
+         1666.14,
+         1627.95,
+         0.00105059,
+         0.0415823
+        ],
+        [
+         224.13,
+         12318.7,
+         1561.36,
+         0.000730034,
+         0.0362599
+        ],
+        [
+         250.55,
+         55845.6,
+         1494.21,
+         0.000509712,
+         0.0309926
+        ],
+        [
+         276.98,
+         181433.0,
+         1424.99,
+         0.000356856,
+         0.0257816
+        ],
+        [
+         303.4,
+         465811.0,
+         1351.88,
+         0.000250107,
+         0.0206384
+        ],
+        [
+         329.83,
+         1009660.0,
+         1272.07,
+         0.000175044,
+         0.0155716
+        ],
+        [
+         356.26,
+         1931570.0,
+         1181.07,
+         0.000122036,
+         0.0106052
+        ],
+        [
+         382.68,
+         3366610.0,
+         1070.0,
+         8.44913e-05,
+         0.0057893
+        ],
+        [
+         409.11,
+         5480060.0,
+         914.009,
+         5.7836e-05,
+         0.00127603
+        ]
+       ],
+       "src": "gao2016-so2",
+       "also": [
+        "vdi-heat-atlas2010",
+        "mulero2012",
+        "coolprop"
+       ],
+       "check": "unverified",
+       "src_by_column": {
+        "p_pa": "gao2016-so2",
+        "density": "gao2016-so2",
+        "viscosity": "vdi-heat-atlas2010",
+        "surface_tension": "mulero2012"
+       },
+       "note": "liquid along its boiling curve, from just above the triple point (197.7 K) to 0.95 of the critical point (430.64 K); waves on a sea of it read density, viscosity and surface tension here"
+      }
+     },
      "optical": {
       "refractivity_589nm": {
        "v": 0.000686,
@@ -17372,6 +17531,17 @@
        ],
        "src": "fudge-register",
        "check": "authored"
+      },
+      "condensed_colour_rgb": {
+       "v": [
+        0.97,
+        0.97,
+        0.97
+       ],
+       "unit": "1",
+       "src": "fudge-register",
+       "check": "authored",
+       "note": "white: its frost is clear in the visible (mixture so2-frost)"
       },
       "visible_clear": {
        "v": true,
@@ -27756,6 +27926,12 @@
      "status": "unverified"
     },
     {
+     "id": "gao2016-so2",
+     "text": "Gao, K., Wu, J., Zhang, P. and Lemmon, E. W. 2016, J. Chem. Eng. Data 61, 2859: a Helmholtz energy equation of state for sulfur dioxide; read through CoolProp 8.1.0 (handover/packages/MP32-data/sat-liquids.csv)",
+     "status": "unverified",
+     "doi": "10.1021/acs.jced.6b00195"
+    },
+    {
      "id": "gao2017",
      "text": "Gao, P., Marley, M. S., Zahnle, K., Robinson, T. D. and Lewis, N. K. 2017, AJ 153, 139: sulfur hazes in giant exoplanet atmospheres, impacts on reflected light spectra",
      "status": "verified",
@@ -28763,6 +28939,12 @@
      "status": "authored"
     },
     {
+     "id": "sshade-so2",
+     "text": "SSHADE (GhoSST) solid database, SOLID_SO2_I: sulphur dioxide ice, phase I, orthorhombic Aba2; density 1.98 g/cm3 at 77 K, triple point 197.64 K and 16.7 mbar. Read from a search engine's excerpt of the page on 30 Dec 2026, not from the page",
+     "status": "unverified",
+     "url": "https://www.sshade.eu/data/solid/SOLID_SO2_I"
+    },
+    {
      "id": "stephan2021-ice",
      "text": "Stephan, K., Ciarniello, M., Poch, O., Schmitt, B., Haack, D. and Raponi, A. 2021, Minerals 11, 1328: VIS-NIR/SWIR spectral properties of H2O ice depending on particle size and surface temperature (CC BY). Pure ice grains (spherical ~70 um sprayed into liquid nitrogen; irregular ~300, ~680, ~1060, ~1360 um crushed and sieved from a slowly frozen slab) at 70 to 220 K under vacuum, behind sapphire windows, measured with the SHINE spectro-gonio radiometer (IPAG) at incidence 0, emergence 30, phase 30 degrees, calibrated against Spectralon (0.40 to 1.10 micron). Data: SSHADE/CSS experiment EXPERIMENT_OP_20201223_001 (Stephan, Ciarniello, Poch, Haack and Raponi 2019, doi 10.26302/SSHADE/EXPERIMENT_OP_20201223_001), spectra SPECTRUM_OP_20201223_301 (~70 um spherical, 100 K) and SPECTRUM_OP_20201223_304 (~680 um irregular, 100 K), read from SSHADE's plot files /plot/<spectrum>/1.micron.json.gz on 26 Nov 2026",
      "status": "unverified",
@@ -28866,6 +29048,13 @@
      "text": "Vandaele, A. C., Hermans, C. and Fally, S. 2009, J. Quant. Spectrosc. Radiat. Transfer 110, 2115: Fourier transform measurements of SO2 absorption cross sections, 227 to 420 nm",
      "status": "unverified",
      "doi": "10.1016/j.jqsrt.2009.05.006"
+    },
+    {
+     "id": "vdi-heat-atlas2010",
+     "text": "VDI Heat Atlas, 2nd edition 2010, Springer, part D3.1: dynamic viscosity of saturated liquids, the PPDS9 equation's coefficients; read through the open-source library chemicals 1.5.2 (handover/packages/MP32-data/sat-liquids.csv), the book not read",
+     "status": "unverified",
+     "doi": "10.1007/978-3-540-77877-6",
+     "url": "https://github.com/CalebBell/chemicals"
     },
     {
      "id": "verner1996",

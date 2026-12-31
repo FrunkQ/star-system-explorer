@@ -6,6 +6,7 @@
 use crate::protocol::Response;
 use crate::{err, nav};
 use serde_json::{json, Map, Value as J};
+use sse_core::order::Order as _;
 use sse_nav::build::{self, Alloy, ShipParts};
 use sse_nav::sums::{self, Leg, StoredPart, Stores, SumsIn};
 use std::collections::BTreeMap;
@@ -415,7 +416,7 @@ impl crate::Kernel {
                     )
                 });
         };
-        let v: J = serde_json::from_str(&r.design)
+        let v: J = sse_core::json::value(&r.design)
             .map_err(|e| err("bad_value", format!("design {id:?}: {e}")))?;
         sse_nav::design::Design::read(&v).map_err(|m| err("bad_value", m))
     }
@@ -482,7 +483,7 @@ fn sensors_of(
         .map(|b| b.id.as_str())
         .chain(vb.fields.values().map(String::as_str))
         .collect();
-    seen.sort_by_key(|b| order.iter().position(|o| o == b).unwrap_or(usize::MAX));
+    seen.order_by_key(|b| order.iter().position(|o| o == b).unwrap_or(usize::MAX));
     (out, seen)
 }
 

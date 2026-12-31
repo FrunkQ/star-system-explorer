@@ -12,6 +12,7 @@
 //! verdicts and pictures read it. Generated worlds never touch this path.
 
 use crate::atlas::face_of;
+use sse_core::order::Order as _;
 use std::collections::BTreeMap;
 
 /// The file format this decoder reads.
@@ -402,7 +403,7 @@ impl Measured {
             .last()
             .map(|l| l.slope.values().flatten().copied().collect())
             .unwrap_or_default();
-        all.sort_by(f32::total_cmp);
+        all.order_by(f32::total_cmp);
         let rough_slope = all.get(all.len() * 9 / 10).copied().unwrap_or(0.0) as f64;
         Ok(Measured {
             world: String::new(),

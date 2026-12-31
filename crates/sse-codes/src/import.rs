@@ -9,6 +9,7 @@ use crate::plan::{plan, Edit, Plan};
 use crate::{CodeSheet, Codes};
 use serde::{Deserialize, Serialize};
 use sse_core::cbor::Value;
+use sse_core::order::Order as _;
 use sse_core::{slug, Address};
 use sse_sector_io::{SectorFile, WorldLine};
 use sse_sift::Subject;
@@ -154,7 +155,7 @@ fn known_codes(sheet: &CodeSheet, group: &str) -> Vec<String> {
         .iter()
         .filter_map(|r| r.tag.strip_prefix(g.prefix.as_str()).map(str::to_string))
         .collect();
-    out.sort();
+    out.order();
     out.dedup();
     out
 }

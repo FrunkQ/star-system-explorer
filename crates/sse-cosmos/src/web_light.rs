@@ -23,6 +23,7 @@ use crate::haloes::{Halo, Haloes};
 use crate::web::{Cache, Web};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::quantity::consts::JULIAN_YEAR as YR_S;
 
 /// Pack settings (`provides.other.cosmology.web_light`).
@@ -154,7 +155,7 @@ pub fn cube_galaxies(
             address: h.address.clone(),
         });
     }
-    out.sort_by(|x, y| {
+    out.order_by(|x, y| {
         y.halo_msun.total_cmp(&x.halo_msun).then_with(|| {
             x.position
                 .iter()

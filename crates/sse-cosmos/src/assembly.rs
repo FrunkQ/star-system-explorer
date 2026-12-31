@@ -21,6 +21,7 @@ use crate::cosmology::Cosmology;
 use crate::haloes::{poisson, Halo, Merger};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::{Address, Draws, Seed, Stream};
 
 /// The tree's settings (`SkyParams` carries the satellites' processes).
@@ -382,7 +383,7 @@ pub fn mergers(
             mass: x.held * host.mass,
         });
     }
-    out.sort_by(|a, b| b.z.total_cmp(&a.z).then_with(|| a.from.cmp(&b.from)));
+    out.order_by(|a, b| b.z.total_cmp(&a.z).then_with(|| a.from.cmp(&b.from)));
     Ok(out)
 }
 
@@ -441,7 +442,7 @@ pub fn tree(
             push(key, x.mass_msun, x.z, x.mass_msun / into, i);
         }
     }
-    progenitors.sort_by(|a, b| {
+    progenitors.order_by(|a, b| {
         b.psi
             .total_cmp(&a.psi)
             .then_with(|| a.address.cmp(&b.address))

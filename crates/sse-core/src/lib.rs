@@ -13,6 +13,7 @@ pub mod hash;
 pub mod json;
 pub mod kinds;
 pub mod math;
+pub mod order;
 pub mod predicate;
 pub mod quantity;
 pub mod sheet;

@@ -21,9 +21,14 @@ and the Kestrel Reach.
 Edit this script, never the JSON.
 """
 import json
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts/spaceflight"))
+import styled_vehicles  # noqa: E402
+import working_vehicles  # noqa: E402
+
 # Unit factors for writing thresholds in both namings, read from the master
 # data sheet (packs/base-reference), never typed here (MP22).
 
@@ -328,4 +333,7 @@ SPACE_OPERA["provides"]["other"]["nav_ships"] = {
     "about": "The Reach's starships for voyages. Their drives run on the starlane rule, which is this setting's, not physics.",
     "ships": SO_SHIPS,
 }
+# The Reach's own look on wheels: teardrops, bubbles and fins.
+VEHICLE_PARTS, VEHICLES = working_vehicles.of(styled_vehicles.SPACE_OPERA, lambda v, unit, why: {"v": v, "unit": unit, "src": "pack choice", "mark": "authored", "why": why}, "so.")
+SPACE_OPERA["provides"]["other"].update(palette={"parts": VEHICLE_PARTS}, designs=VEHICLES, base_vehicles=working_vehicles.parked(styled_vehicles.SPACE_OPERA, "so."))
 write("packs/space-opera/pack.json", SPACE_OPERA)

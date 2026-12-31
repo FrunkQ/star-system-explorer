@@ -21,6 +21,7 @@
 
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 
 /// Uniform draws one call takes: 1 for the count, 4 per companion.
 pub const DRAWS: u64 = 1 + 4 * 2;
@@ -352,7 +353,7 @@ impl PairStarts {
         let mut picks: Vec<(f64, u64)> = (0..n as u64)
             .map(|j| (self.log_period(m1, u(1 + 4 * j)), j))
             .collect();
-        picks.sort_by(|a, b| a.0.total_cmp(&b.0));
+        picks.order_by(|a, b| a.0.total_cmp(&b.0));
         let mut out: Vec<Drawn> = vec![];
         let mut inner_mass = m1;
         let mut inner_apo = 0.0_f64;

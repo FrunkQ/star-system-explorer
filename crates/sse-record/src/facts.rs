@@ -26,6 +26,7 @@
 
 use serde::{Deserialize, Serialize};
 use sse_core::cbor::Value;
+use sse_core::order::Order as _;
 use sse_core::Dimension;
 use std::collections::BTreeMap;
 
@@ -297,7 +298,7 @@ impl FactTable {
     pub fn kinds(&self) -> Vec<&FactKind> {
         let mut v: Vec<&FactKind> = self.exact.values().map(|(_, k)| k).collect();
         v.extend(self.families.iter().map(|(_, _, k)| k));
-        v.sort_by(|a, b| a.id.cmp(&b.id));
+        v.order_by(|a, b| a.id.cmp(&b.id));
         v
     }
 

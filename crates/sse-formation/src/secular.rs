@@ -39,6 +39,7 @@
 use crate::laws::SecularLaws;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
@@ -572,7 +573,7 @@ impl Secular {
             .iter()
             .map(|sh| {
                 let mut idx: Vec<usize> = (0..sh.len()).collect();
-                idx.sort_by(|a, b| sh[*b].total_cmp(&sh[*a]).then(a.cmp(b)));
+                idx.order_by(|a, b| sh[*b].total_cmp(&sh[*a]).then(a.cmp(b)));
                 match idx.as_slice() {
                     [a, b, ..] if sh[*b] > 0.01 * sh[*a] => {
                         if self.g[*a] != self.g[*b] {

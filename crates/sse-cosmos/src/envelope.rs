@@ -32,6 +32,7 @@ use crate::rings::{Disc, RingState};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Stream};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::{Address, Seed};
 
 /// Pack settings (`provides.other.cosmology.envelope`).
@@ -734,7 +735,7 @@ impl GalaxyEnvelope<'_> {
                 out.push((l, gr));
             }
         }
-        out.sort_by(|x, y| x.0.sterilising_per_gyr.total_cmp(&y.0.sterilising_per_gyr));
+        out.order_by(|x, y| x.0.sterilising_per_gyr.total_cmp(&y.0.sterilising_per_gyr));
         out.truncate(n as usize);
         out
     }

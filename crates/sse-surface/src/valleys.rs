@@ -33,6 +33,7 @@ use crate::plates::Grid;
 use crate::wear::Wear;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 
 /// Pack data (`provides.other.surface.valleys`).
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
@@ -198,7 +199,7 @@ impl Valleys {
         let sea = worn.sea_level_raw_m.is_some();
         // A channel's catchment grows downstream, so the largest come first.
         let mut order: Vec<usize> = (0..nc).filter(|&c| net.bed(c)).collect();
-        order.sort_by(|&a, &b| worn.area_m2[b].total_cmp(&worn.area_m2[a]).then(a.cmp(&b)));
+        order.order_by(|&a, &b| worn.area_m2[b].total_cmp(&worn.area_m2[a]).then(a.cmp(&b)));
         let mut ends = vec![End::default(); nc];
         let mut lift = vec![0.0; nc];
         let mut reaches = vec![];
@@ -530,7 +531,7 @@ impl Valleys {
                 out.push((lerp(r.deep_m[0], r.deep_m[1], t), self.step(r, i, len, 0.0)));
             }
         }
-        out.sort_by(|a, b| b.0.total_cmp(&a.0));
+        out.order_by(|a, b| b.0.total_cmp(&a.0));
         out.into_iter().map(|x| x.1).collect()
     }
 
@@ -576,7 +577,7 @@ impl Valleys {
             }
             out.extend(best);
         }
-        out.sort_by(|a, b| a.across_m.total_cmp(&b.across_m));
+        out.order_by(|a, b| a.across_m.total_cmp(&b.across_m));
         out
     }
 

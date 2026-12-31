@@ -36,6 +36,7 @@
 use crate::habitat::HabitatGraph;
 use crate::*;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 
 /// One way of making a living (`provides.other.life_budget.metabolisms`).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -497,7 +498,7 @@ pub fn habitat_budget(
             }
         }
     }
-    missing.sort();
+    missing.order();
     missing.dedup();
     if !any_known {
         out.missing = missing;
@@ -566,7 +567,7 @@ pub(crate) fn finish(
                 out.feeding_levels = Some(0);
                 out.limited_by = "closed".into();
                 out.keep_alive_w = k.growing_w;
-                missing.sort();
+                missing.order();
                 missing.dedup();
                 out.missing = missing;
                 return out;
@@ -602,7 +603,7 @@ pub(crate) fn finish(
     if area.is_none() {
         missing.push("area_m2".into());
     }
-    missing.sort();
+    missing.order();
     missing.dedup();
     out.missing = missing;
     out

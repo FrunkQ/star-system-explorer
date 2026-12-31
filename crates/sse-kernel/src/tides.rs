@@ -25,6 +25,7 @@
 use crate::adopt::as_f64;
 use sse_core::cbor::Value;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::Address;
 use std::collections::BTreeMap;
 
@@ -172,7 +173,7 @@ pub(crate) fn tide_budgets(
                 })
             })
             .collect();
-        ms.sort_by(|x, y| x.a.total_cmp(&y.a));
+        ms.order_by(|x, y| x.a.total_cmp(&y.a));
         // Sets held in step: pairs joined, then joined through shared members.
         let mut set: Vec<usize> = (0..ms.len()).collect();
         fn root(set: &mut [usize], i: usize) -> usize {

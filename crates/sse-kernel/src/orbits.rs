@@ -22,6 +22,7 @@ use sse_chronicle::{Chronicle, Event, Publisher, UniverseTime};
 use sse_core::cbor::Value;
 use sse_core::draw::{Draws, Stream};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::{Address, Seed};
 use std::collections::BTreeMap;
 
@@ -502,7 +503,7 @@ impl<'a> Tree<'a> {
             kids.entry(o.host.clone()).or_default().push(a.clone());
         }
         for v in kids.values_mut() {
-            v.sort_by(|x, y| orbits[x].a_m.total_cmp(&orbits[y].a_m).then(x.cmp(y)));
+            v.order_by(|x, y| orbits[x].a_m.total_cmp(&orbits[y].a_m).then(x.cmp(y)));
         }
         let mut mass: BTreeMap<Address, f64> = host_mass.clone();
         for (a, o) in orbits {
@@ -1006,7 +1007,7 @@ pub fn orbits_at(
             at,
         });
     }
-    out.sort_by(|x, y| x.address.cmp(&y.address));
+    out.order_by(|x, y| x.address.cmp(&y.address));
     out
 }
 
