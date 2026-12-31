@@ -977,11 +977,12 @@
   async function readGround(level: number, half: number, nFor: (spacing_m: number) => number, keep?: (laid: SurfaceTile[], look: LivingLook | null) => void): Promise<Patch | string> {
     const sub = subject!;
     const w = world!;
+    const at = site!; // the ground may be left while it is read
     // DN1: tiles the way down already read (the near rung) are not read again, nor the floor found again.
     const nearKey = `${system}|${sub.address}`;
     let L = Math.min(level, nearFloor(nearKey) ?? level);
     for (let tries = 0; tries < 3; tries++) {
-      const keys = patchKeys(site!.lat, site!.lon, half, L, w.radius_m, tiles![0]!.samples).slice(0, 24);
+      const keys = patchKeys(at.lat, at.lon, half, L, w.radius_m, tiles![0]!.samples).slice(0, 24);
       const held = nearTiles(nearKey);
       const have = keys.map((k) => held.get(`${k.face}/${k.level}/${k.x}/${k.y}`)).filter((t): t is SurfaceTile => !!t);
       const ask = keys.filter((k) => !held.has(`${k.face}/${k.level}/${k.x}/${k.y}`));
@@ -1001,7 +1002,7 @@
       const near = await grownNear(reads!, system, sub.address, withLiquid(optics ? stainTiles(withGround(r.tiles, optics), stainsOf.get(coloursKey) ?? []) : r.tiles, liquidOf(undefined, sub.address)), growsUnder(grows));
       const laid = near.tiles;
       keep?.(laid, near.look);
-      return readPatch(laid, site!.lat, site!.lon, w.radius_m, half, nFor(laid[0]!.spacing_m), seaZ(), w.figure ? smallBodyShape(w.figure, sub.address).mean : undefined);
+      return readPatch(laid, at.lat, at.lon, w.radius_m, half, nFor(laid[0]!.spacing_m), seaZ(), w.figure ? smallBodyShape(w.figure, sub.address).mean : undefined);
     }
     return "the kernel would not give tiles at any level asked";
   }
@@ -3026,12 +3027,14 @@
     }
     if (takeoff.reach) half = Math.max(half, takeoff.reach.far_m + horizonDistance(takeoff.reach.up_m, R));
     half = Math.min(0.6 * R, half);
-    if (!(half > FAR_HALF * 1.2) || !tiles?.length) return [];
+    if (!(half > FAR_HALF * 1.2) || !tiles?.length) return (wideKept = null), [];
     const key = `${gen}|${landRun}|${grows}|${Math.round(half)}`;
     if (wideKept?.key !== key) void readWide(key, half);
-    const wide = wideKept?.patch ?? readPatch(tiles, site!.lat, site!.lon, R, half, WIDE_N, seaZ(), world!.figure ? smallBodyShape(world!.figure, subject!.address).mean : undefined);
+    return wideMeshes(wideKept?.patch ?? readPatch(tiles, site!.lat, site!.lon, R, half, WIDE_N, seaZ(), world!.figure ? smallBodyShape(world!.figure, subject!.address).mean : undefined), R);
+  }
+  function wideMeshes(wide: Patch, R: number) {
     // The diagram looks draw every cell's edge, so there its cells are four times as wide, or they run together into a band.
-    const laid = (key: string, n: number, looks: ("true" | "3d" | "wireframe")[]) => ({ looks, ...groundMesh(key, n, half, FAR_HALF, R, (x, y) => {
+    const laid = (key: string, n: number, looks: ("true" | "3d" | "wireframe")[]) => ({ looks, ...groundMesh(key, n, wide.half_m, FAR_HALF, R, (x, y) => {
       const g = patchPoint(wide, x, y);
       return Math.max(Math.abs(x), Math.abs(y)) < FAR_HALF + wide.step_m ? { ...g, z: g.z - 300 } : g;
     }) });
@@ -3047,10 +3050,10 @@
     const level = tiles![0]!.key.level + levelFor(tiles![0]!.spacing_m, (2 * half) / (WIDE_FINE_N - 1));
     if (level === tiles![0]!.key.level || patchKeys(site!.lat, site!.lon, half, level, world!.radius_m, tiles![0]!.samples).length > WIDE_TILES) return;
     const got = await readGround(level, half, () => WIDE_FINE_N);
-    // Another landing, or a part of it not read: the map stays.
-    if (wideKept?.key !== key || typeof got === "string" || got.missing || !gpu || !world) return;
+    // Another landing, the ground left meanwhile (`near`), or a part of it not read: the map stays.
+    if (wideKept?.key !== key || typeof got === "string" || got.missing || !near || !gpu || !world) return;
     wideKept.patch = got;
-    gpu.swapMeshes(wideGround(world.radius_m));
+    gpu.swapMeshes(wideMeshes(got, world.radius_m));
   }
   /** The length of the rocket stood on a pad here, metres: its pad's ground is cleared by it. */
   const padRocket = $derived(takeoff.standing && shipsPack ? (takeoff.rocket(shipsPack.palette)?.flown.length_m ?? 0) : 0);
