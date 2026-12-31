@@ -476,6 +476,13 @@ export function groundMesh(key: string, n: number, half_m: number, hole_m: numbe
 }
 
 /**
+ * `wet` where a liquid's sheet runs on past its last wet sample (`wetOnly`): a hair over the 1 of a wet sample, so True
+ * can tell the two apart where no baked ground covers what runs on (gpu-surface.ts), and all else takes it for wet.
+ * Over, not under: a sheet's own shore goes from 0 to 1, and would pass through any number between.
+ */
+export const RUNS_ON = 1.001;
+
+/**
  * Only the cells of a mesh that touch a liquid (GU2: in True the sea is its own surface over the baked ground, which
  * draws the floor beneath it; where they meet is the shore). The liquid runs level to the far side of the cells it
  * touches, so its edge is where the drawn ground rises through it and not the side of a cell. And one cell further, under
@@ -505,7 +512,7 @@ export function wetOnly<M extends { positions: Float32Array; wet: Float32Array; 
             level.set(d, [l[0] + m.positions[w * 3 + 2]!, l[1] + 1]);
           }
   }
-  for (const [d, [sum, n]] of level) ((positions[d * 3 + 2] = sum / n), (wet[d] = 1));
+  for (const [d, [sum, n]] of level) ((positions[d * 3 + 2] = sum / n), (wet[d] = RUNS_ON));
   const over = (d: number, z: number) => m.positions[d * 3 + 2]! >= z - LEVEL_TOL_M;
   const next = new Map<number, [number, number]>();
   for (let t = 0; t < m.indices.length; t += 3) {
@@ -522,7 +529,7 @@ export function wetOnly<M extends { positions: Float32Array; wet: Float32Array; 
         next.set(k, [l[0] + z, l[1] + 1]);
       }
   }
-  for (const [d, [sum, n]] of next) ((positions[d * 3 + 2] = sum / n), (wet[d] = 1));
+  for (const [d, [sum, n]] of next) ((positions[d * 3 + 2] = sum / n), (wet[d] = RUNS_ON));
   return { ...m, positions, wet, indices: new Uint32Array(keep) };
 }
 

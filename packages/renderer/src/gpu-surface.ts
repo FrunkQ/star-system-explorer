@@ -36,7 +36,7 @@ import { createFarLand, type FarLandTable } from "./gpu-far-land.ts";
 import { NO_SLOPE } from "./ground-relief.ts";
 import { skyLean } from "./ground-sky.ts";
 import type { StandingMesh } from "./gpu-standing.ts";
-import { eyeLevel } from "./surface-patch.ts";
+import { eyeLevel, RUNS_ON } from "./surface-patch.ts";
 import { createTube, TUBE_LINES, type Tube, type TubeFrame } from "./gpu-tube.ts";
 import { createWindow, type WindowFrame } from "./gpu-window.ts";
 import { createAirTables, tableUv, type AirTable } from "./air-tables.ts";
@@ -786,6 +786,10 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     // The coarse sheet gives way to the baked ground inside its square, but for a strip at the rim that hides the join.
     // (Its cells chord across valleys, so where both were drawn it stood through the baked ground in hard-edged pieces.)
     Discard(onSheet.and(outOnBaked(here).lessThan(uBaked.z.mul(SHEET_GIVES_WAY))));
+    // The near water runs on under the shore, for the baked ground to cut its edge. Past that ground's square nothing covers
+    // it, and it lay over the coarse sheet's land in a hard grey band round every lake, a cell wide (Starbase from 2 km up,
+    // RTX 4070, 31 Dec 2026). There it ends half way to the first dry sample.
+    Discard(wet.greaterThan((1 + RUNS_ON) / 2).and(uBaked.z.greaterThan(0)).and(outOnBaked(here).greaterThan(uBaked.z)));
     // The ground finer than the sheet's cells: the same picture the baked ground draws (gpu-relief.ts), with its mean
     // roughness and its mean shares of bare rock and mantle.
     const nMesh = normalize(normalWorld);

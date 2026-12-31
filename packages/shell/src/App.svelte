@@ -9,12 +9,12 @@
   import { PLACE_SCREENS } from "./documents/scales.ts";
   import FlightFollower from "./run/FlightFollower.svelte";
   import { applyEdits, applySetup, type AtomInfo, type SifterDoc, enterFacts, observeOf, type AuthoredFacts, checkScreen, deriveScene, gmSeat, redoEdit, subjectOf, systemOrder, undoEdit, type CheckedScreen, type DerivationDoc, type ScreenDoc, type SystemScene, type ViewHandle, type ViewModule, type ViewContext, type ViewSession } from "../../ui-contract/src/index.ts";
-  import { airFactsOf, airFromOptics, airRequest } from "../../renderer/src/index.ts";
+  import { airFactsOf, airFromOptics, airRequest, isPhone } from "../../renderer/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
   import { APP_VERSION, createShare, type Share } from "./share.svelte.ts";
   import SiteUpdate from "./SiteUpdate.svelte";
   import { partMissing } from "./site-update.ts";
-  import { cameFromExplorers, campaignUniverse, chooseNextUniverse, clearStored, download, downloadRescue, fileSave, fullSave, keepForReload, keepSave, offerBytes, packCameFrom, pruneKeptPacks, readStored, setAside } from "./campaign-store.ts";
+  import { cameFromExplorers, campaignUniverse, chooseNextUniverse, clearStored, download, downloadRescue, fileSave, fullSave, isLeaving, keepForReload, keepSave, offerBytes, packCameFrom, pruneKeptPacks, readStored, setAside } from "./campaign-store.ts";
   import Publish from "./publish/Publish.svelte";
   import { PublishSheet } from "./publish/publish.svelte.ts";
   import OldScreens from "./OldScreens.svelte";
@@ -48,6 +48,7 @@
   import Ride from "./journey/Ride.svelte";
   import { galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, type Pose, tableLandmarks, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, overToWorld, journeyPose, endingOn, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
   import { enterSol, packSystemAddress, packSystems, packSystemsOffered, readSol, unverifiedRows, SOL_TITLE, type SheetEntered, type SolSheet } from "../../ui-contract/src/index.ts";
+  import { aboutOf, findIndex, groundPlace, packWorlds, rootOf, standBeside, type FoundSystem, type ShipsAt } from "../../ui-contract/src/index.ts";
   import { fmtAge, formerNames, heldName, isCampaignSystem, listedTitle, typedName, namesInLayer, relabel, runFlowNow, sceneAt, sceneFromResolved, reachStart, thingsOf, draftChain, draftStarts, PAGE_BUILT, WORLD_RESOLVED, SYSTEM_FORMED, type LookedAhead, type OwnFrom, type SystemSpec } from "../../ui-contract/src/index.ts";
   import { viewOptions, describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, levelLens, levelLensKey, withLevelHud, levelHudKey, deviceHud, hudChosen, LENS_PICKED, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
   import AgentsPanel from "../../agents/src/AgentsPanel.svelte";
@@ -471,7 +472,7 @@
   /** An instrument as a record keeps it (its screen document's own id), and the screen for one: a record never keeps the shell's key. */
   const instrumentOf = (screenKey: string): string => SCREENS[screenKey]?.id ?? screenKey;
   const screenOf = (instrument: string): string | undefined => Object.keys(SCREENS).find((k) => SCREENS[k]!.id === instrument);
-  const whereabouts = (): Whereabouts => ({ scope: scene.system, now_yr: ws.now_yr, ...(ws.time ? { now_s: sincePresent(ws.time.view_s) } : {}), instrument: instrumentOf(instrumentNow()), scale: railScale, ...(place?.id ? { above: place.id } : {}), ...(place?.site && !place.site.arrive ? { site: place.site } : {}), ...(ws.view ? { view: ws.view } : {}), selected: ws.selection, pose: cameraNow(), route: routeNow() });
+  const whereabouts = (): Whereabouts => ({ scope: scene.system, now_yr: ws.now_yr, ...(ws.time ? { now_s: sincePresent(ws.time.view_s) } : {}), instrument: instrumentOf(instrumentNow()), scale: railScale, ...(place?.id ? { above: place.id } : {}), ...(place?.site && !place.site.arrive && !(instrumentNow() === "surface" && ws.airSeat) ? { site: place.site } : {}), ...(ws.view ? { view: ws.view } : {}), selected: ws.selection, pose: cameraNow(), route: routeNow(), ...(instrumentNow() === "surface" && ws.airSeat ? { aloft: ws.airSeat() } : {}) });
   /**
    * The route the view in front shows (travelogues TL2): the ship selected, over its track as the chart draws it; on
    * Voyages, the party's ship while it flies a committed flight. The shutter keeps it on the card by itself.
@@ -543,11 +544,13 @@
     }
     // A landing site (Voyages' "Land here"): the Land screen picks it up once it has read the world.
     if (to.site && world) ((ws.landing_site = { body: world, ...to.site }), (lastLanding = toldLanding = null));
+    // Watched from inside a world's air (HL1): the ground view goes down to the craft the camera is about.
+    if (to.aloft && to.pose && world) ws.airAsk = { id: to.pose.about, body: world, from: { seat: to.aloft, pose: to.pose } };
     if (typeof to.at_s === "number" && ws.time) ws.setClock!(lookAt(ws.time, fromPresent(to.at_s)));
     else if (typeof to.at_yr === "number") ws.setTime(to.at_yr);
     if (to.view) setView({ ...to.view, framed: (ws.view?.framed ?? 0) + 1 });
     // The camera, through the view's camera port (the view takes the aim when it can).
-    if (exact) ws.aim = to.pose ?? null;
+    if (exact) ws.aim = to.aloft ? null : (to.pose ?? null);
   }
   /** A place, as the record it writes: its screen (the shell's key, as a link writes it) becomes the instrument. */
   const placeRecord = (p: Place): ViewRecord => {
@@ -1072,8 +1075,13 @@
     return reachWords(SCREENS[key]?.players, { what, photo: "scope" in live ? live.photo : undefined, seenAs: lens.view_as ? lens.label : "the game master" });
   }
   let opened: unknown[] = [];
+  // A second kernel draws the worlds on a desktop with room for one (world-pictures design, question 3): never a phone,
+  // nor a browser that does not say how much memory there is (Firefox, Safari).
+  // `?kernels=2` (or 1) on the address says so outright, to try it on a phone.
+  const kernels = new URLSearchParams(location.search).get("kernels");
+  const pictureKernel = kernels ? kernels === "2" : !isPhone() && ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 0) >= 8;
   loadPacks()
-    .then((packs) => ((opened = packs), openBrowserSession({ base: document.baseURI, seat: gmSeat(), universe: base.universe, packs })))
+    .then((packs) => ((opened = packs), openBrowserSession({ base: document.baseURI, seat: gmSeat(), universe: base.universe, packs, pictureKernel })))
     .then(async (s) => {
       // U10: the campaign kept in this browser reopens first; players then join from it.
       const reopened = await reopenKept(s);
@@ -1230,8 +1238,12 @@
   }
   /** The workspace as the campaign file keeps it: the one list, so the autosave watches exactly what is saved. */
   function workspaceNow(): CampaignSave["workspace"] {
+    return { ...madeNow(), now_yr: ws.now_yr, clock: clockSaved(ws.time!) } as CampaignSave["workspace"];
+  }
+  /** All of it but where the clock stands: what someone made or chose. */
+  function madeNow() {
     void madeChanges;
-    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], ...(ws.drafts?.length ? { drafts: ws.drafts } : {}), party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(ws.old_screens ? { old_screens: ws.old_screens } : {}), ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(ws.homes?.length ? { homes: ws.homes } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade() })) as CampaignSave["workspace"];
+    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], ...(ws.drafts?.length ? { drafts: ws.drafts } : {}), party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(ws.old_screens ? { old_screens: ws.old_screens } : {}), ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(ws.homes?.length ? { homes: ws.homes } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade() }));
   }
   async function currentSave(): Promise<CampaignSave | null> {
     const s = session;
@@ -1264,32 +1276,63 @@
     });
   }
   // Autosave: after each change of state, of the stack, or of anything the workspace keeps (read through the same
-  // workspaceNow the save uses, so a field added to the save is watched too: party, unit choices, overlay anchors and
+  // madeNow the save uses, so a field added to the save is watched too: party, unit choices, overlay anchors and
   // "could quiet" were saved but not watched before 6 Dec 2026), once things settle.
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  /** A change is not kept in this browser yet (its save is due or being made). */
+  let keeping = $state(false);
+  let changes = 0;
+  // A running clock moves many times a second, so its own place is kept once it rests; a change someone made has a count
+  // of its own that the ticks cannot put off (31 Dec 2026: with the clock running nothing was kept until it stopped).
+  let clockTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastMade = "";
+  async function autosave(mine: number) {
+    const save = await currentSave();
+    if (!save) return;
+    const bad = await keepSave(save);
+    if (mine === changes) keeping = false;
+    saveProblem = bad ? `Not kept in this browser: ${bad}. Use Save campaign to download it.` : null;
+    if (!bad) (savedAt = save.saved_at), void pruneKeptPacks();
+  }
   $effect(() => {
-    void status.hash;
-    void status.stack;
+    const hash = status.hash;
+    const stack = status.stack;
     void ws.campaign_now_yr;
-    if (ws.time) void workspaceNow();
-    void seatsNow();
-    if (!session || !status.hash) return;
+    if (ws.time) void clockSaved(ws.time);
+    const made = JSON.stringify([hash, stack, madeNow(), seatsNow()]);
+    if (!session || !hash) return;
+    if (made === lastMade) {
+      clearTimeout(clockTimer);
+      clockTimer = setTimeout(() => void autosave(changes), 600);
+      return;
+    }
+    lastMade = made;
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(async () => {
-      const save = await currentSave();
-      if (!save) return;
-      const bad = await keepSave(save);
-      saveProblem = bad ? `Not kept in this browser: ${bad}. Use Save campaign to download it.` : null;
-      if (!bad) (savedAt = save.saved_at), void pruneKeptPacks();
-    }, 600);
+    const mine = ++changes;
+    keeping = true;
+    saveTimer = setTimeout(() => void autosave(mine), 600);
   });
   /** Keep the campaign now, not when things settle (SiteUpdate, before its reload). Null when kept, or when none is open. */
   async function keepNow(): Promise<string | null> {
     if (!session) return null;
     clearTimeout(saveTimer);
+    const mine = ++changes;
     const save = await currentSave();
-    return save ? keepSave(save) : "it could not be read from the engine";
+    const bad = save ? await keepSave(save) : "it could not be read from the engine";
+    // Kept, or the GM is told it is not and chooses: either way there is nothing more to warn of.
+    if (mine === changes) keeping = false;
+    return bad;
   }
+  // Closing or reloading the page before the last change is kept would lose it, so the browser asks first (31 Dec 2026).
+  // Only in that gap, only where a campaign is kept, and never when the app itself reloads into another one.
+  $effect(() => {
+    if (!keeping || session?.seat.authority !== "gm") return;
+    const ask = (e: BeforeUnloadEvent) => {
+      if (!isLeaving()) e.preventDefault();
+    };
+    addEventListener("beforeunload", ask);
+    return () => removeEventListener("beforeunload", ask);
+  });
   // "Include GM notes" (Alex 8 Dec 2026): chosen per download, off unless ticked; backups never mark it.
   let notesTravel = $state(false);
   async function saveFile(notes = false) {
@@ -1541,7 +1584,9 @@
     history.replaceState(null, "", location.pathname);
     location.reload();
   }
-  function freshSettings() {
+  async function freshSettings() {
+    // The campaign stays, its last change with it.
+    await keepNow();
     resetSettings();
     reloadClean();
   }
@@ -1903,7 +1948,7 @@
   });
   const shown = $derived(relabel(ahead && ahead.snapshots[aheadAt] ? sceneAt(timed, ahead, ahead.snapshots[aheadAt]!, aheadRunning) : timed, layerLabels));
   // TG10: the campaign's tags, for the card, Find, the lit map and Your tags; the GM's own screens only.
-  let findAsk = $state.raw<{ q: string; n: number } | null>(null);
+  let findAsk = $state.raw<{ q?: string; n: number; from?: HTMLElement | null } | null>(null);
   $effect(() => {
     const s = session;
     if (!s || s.seat.authority !== "gm") return void (ws.tags = null);
@@ -3199,6 +3244,94 @@
   const moreKey = (id: string) => keyWords(actionById(id)!.key!);
   /** FC4: a camera action from the object menu, in the system's 3D view: a flat chart turns to 3D first (suggest, never
    * refuse), and the ask waits for the view to be there to take it. */
+  // Find (FA1): everything in the campaign, read afresh each time the list opens (two light asks), the last one shown meanwhile.
+  let found = $state.raw<FoundSystem[] | null>(null);
+  let finding = $state(false);
+  let findFrom: HTMLElement | null = null;
+  /** Where every craft of the campaign is now: any system with orbits can say, and one a GM drew by hand may have none. */
+  async function craftNow(s: ViewSession, systems: string[]): Promise<{ ships: ShipsAt; ships_of: string } | null> {
+    const at_s = sincePresent(shownSecond ?? ws.time!.now_s);
+    for (const system of new Set(systems)) {
+      const r = await s.shipsAt?.({ at_s, system });
+      if (r?.ok) return { ships: r.ships, ships_of: system };
+    }
+    return null;
+  }
+  $effect(() => {
+    if (finding) untrack(() => void readFound());
+  });
+  async function readFound(): Promise<FoundSystem[] | null> {
+    const s = session;
+    if (!s) return null;
+    const at = scene.system;
+    const [all, ships] = await Promise.all([s.scene(rootOf(base.system)), craftNow(s, [at, ...adoptedSystems.map((x) => x.system)])]);
+    if (!all.ok || s !== session) return found;
+    const added = stackParts().added;
+    const packs = packSystems(added).filter((p) => packOffers.some((o) => o.id === p.id));
+    const list = findIndex({
+      scene: all.scene,
+      systems: [{ system: base.system, title: ownTitle }, ...adoptedSystems],
+      drawn: { [base.system]: base.subjects, [at]: scene.subjects },
+      ...(ships ?? {}),
+    });
+    return (found = [...list, ...packs.map((p) => packWorlds(p, aboutOf(added.find((d) => d.id === p.pack)!).title ?? p.pack))]);
+  }
+  /** Wait for the chart to stand on a system with its craft read; false when the GM has gone somewhere else meanwhile. */
+  async function standsOn(system: string): Promise<boolean> {
+    for (let i = 0; i < 300; i++) {
+      if (scene.system === system && shipsFeed.now) return true;
+      if ((viewing?.system ?? base.system) !== system) return false;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return scene.system === system;
+  }
+  /** Go straight to anything in the campaign (FA1), wherever it is: `goPlace` for a world, the camera for what flies, the ground beside what stands on it. */
+  async function goToThing(id: string): Promise<string | void> {
+    const list = found ?? (await readFound());
+    const it = (list ?? []).flatMap((f) => f.items).find((i) => i.id === id) ?? (await readFound())?.flatMap((f) => f.items).find((i) => i.id === id);
+    if (!it) return "There is nothing by that address in this campaign";
+    const s = session!;
+    const place = (system: string) => (system === base.system ? "" : system);
+    if (it.at === "pack") {
+      const [sys, row] = it.id.split("|") as [string, string];
+      const p = packSystems(stackParts().added).find((x) => x.id === sys);
+      if (!p) return `No pack in this campaign carries a system called ${sys}`;
+      const address = packSystemAddress(base.universe.id, sys);
+      await openPackSystem(sys);
+      if (!adoptedSystems.some((x) => x.system === address)) return whatNote ?? `Could not open ${p.title}`;
+      const r = await s.enterSheet({ system: address, title: p.title, pack: p.pack, id: p.id, sheet: p.sheet, evidence: "authored", apply: false });
+      const world = r.ok ? r.entered.addresses[row] : undefined;
+      if (!world) return;
+      return p.sheet.bodies.some((b) => b.id === row) ? goPlace({ scale: "world", system: address, world }) : frameThere(address, world);
+    }
+    if (it.at === "world") return goPlace({ scale: "world", system: place(it.system), world: it.id });
+    if (it.at === "ground") {
+      // Where it stands is asked now, of its own system: it may have been moved since the list was read.
+      const now = await s.shipsAt?.({ at_s: sincePresent(shownSecond ?? ws.time!.now_s), system: it.system });
+      const craft = now?.ok ? now.ships.ships.find((x) => x.construct === it.id) : undefined;
+      const world = craft?.with ?? it.parent;
+      const facts = await s.scene(world ?? it.system);
+      const of = (a: string, field: string) => (facts.ok ? facts.scene.subjects.find((x) => x.address === a)?.facts.find((f) => f.field === field)?.value : undefined);
+      const [lat, lon] = [of(it.id, "place.lat"), of(it.id, "place.lon")];
+      const spot = craft?.ground ?? (typeof lat === "number" && typeof lon === "number" ? { lat_deg: (lat * 180) / Math.PI, lon_deg: (lon * 180) / Math.PI } : null);
+      if (!world) return `${it.label} is on no world this campaign holds`;
+      const r_m = of(world, "body.radius");
+      if (!spot || typeof r_m !== "number") return goPlace({ scale: "world", system: place(it.system), world });
+      const at = standBeside(spot.lat_deg, spot.lon_deg, r_m);
+      return goPlace(groundPlace(place(it.system), world, at.lat_deg, at.lon_deg, at.arrive));
+    }
+    if (!it.system) return void (await cameraAction(it.id, "frame"));
+    return frameThere(place(it.system), it.id);
+  }
+  /** Its system on the chart, with it selected and framed. */
+  async function frameThere(system: string, address: string): Promise<string | void> {
+    const why = goPlace({ scale: "system", system, screen: "system" });
+    if (why) return why;
+    if (!(await standsOn(system || base.system))) return;
+    // A craft in the air floats in it, and one beside its world is drawn there; a belt or a craft under way, on the chart.
+    if (shipsFeed.now?.ships.some((x) => x.construct === address)) return void (await seeCraft(address));
+    pickBody(address);
+  }
   /** See a craft where it is (UR8): beside its world in True, or in the air it floats in. */
   async function seeCraft(construct: string) {
     const air = shipsFeed.now?.ships.find((x) => x.construct === construct && x.aloft && x.with);
@@ -3311,7 +3444,11 @@
     focus: (what) => (what === "ruler" ? document.querySelector<HTMLElement>("[role=slider]") : document.querySelector<HTMLElement>(".area-chart [role=button][aria-pressed=true], .area-chart [role=button]"))?.focus(),
     lookAtDate,
     planAhead,
-    openFind: (query) => (query === undefined ? document.querySelector<HTMLElement>(".place [data-picker-chip]")?.click() : void (findAsk = { q: query, n: ++frameAsks })),
+    openFind: (query) => {
+      findAsk = { ...(query === undefined ? {} : { q: query }), n: ++frameAsks, from: findFrom };
+      findFrom = null;
+    },
+    goToThing,
     lightTags: (l) => {
       if (l && !ws.tags) return "The campaign's tags are not read yet";
       ws.litTags = l;
@@ -3562,7 +3699,7 @@
 {#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} nameOf={(id) => shipsFeed.heldName(id)} onpick={() => { rideSays = ""; void drive("postcard_picture", { front: "here" }); return rideSays; }} onclose={() => (riding = null)} />{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
 {#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} {intros} onabout={(pack) => void drive("about_pack", { pack })} onopen={fromStart} onsystem={(id) => ((startOpen = false), void drive("pack_system", { id }))} onfresh={() => void drive("fresh")} />{/if}
-<div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-framed={framed ? "" : undefined} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-revision={ws.revision} data-scene-revision={sceneRevision} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
+<div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-framed={framed ? "" : undefined} data-filled={filled ? "" : undefined} data-peek={filled && (peek || finding) ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-revision={ws.revision} data-scene-revision={sceneRevision} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
   {#if filled}
     <!-- The top edge: the pointer there brings the bar back over the picture. -->
     <div class="fill-edge" aria-hidden="true" onpointerenter={() => (peek = true)}></div>
@@ -3611,6 +3748,10 @@
       litTags={ws.litTags ?? null}
       onlighttags={(l) => void drive("light_tags", l ?? {})}
       {findAsk}
+      {found}
+      ownSystem={base.system}
+      bind:finding
+      onfound={(id) => void drive("go_to_thing", { id })}
     />
     <!-- The system's subtitle belongs to the system; above it the line itself says where. -->
     {#if railScale === "system" || railScale === "world" || railScale === "workshop"}<div class="kicker" class:gone={kickerW < 140} bind:clientWidth={kickerW} title="{scene.subtitle} · {ageWords(ws.now_yr, starsOf(scene))}">{scene.subtitle} · {ageWords(ws.now_yr, starsOf(scene))}</div>{/if}
@@ -3716,6 +3857,7 @@
         {railTucked}
         {tuckRail}
         goPostcards={() => void drive("screen", { screen: "postcards" })}
+        goFind={(from) => { findFrom = from; void drive("find"); }}
       >
         {#snippet extraTools()}<Bookmarks list={ws.bookmarks ?? []} scope={scene.system} mark={markHere} where={whereabouts} go={(b) => void drive("go", { to: b })} onchange={(next) => (ws.bookmarks = next)} postcard={async (b) => { const r = await drive("postcard", { id: b.id }); return r.status === "refused" ? r.why : null; }} />{/snippet}
       </Stage>
@@ -3766,7 +3908,7 @@
     <div class="status" aria-label="Session">
       {#if partShows("status-line", desk, "seat")}<span>Seat: {session.seat.label}</span>{/if}
       <span class="kept">
-        <span data-kept={savedAt ?? ""} title={saveProblem ?? "The campaign is kept in this browser after every change"}>{saveProblem ? "Not kept" : savedWords}</span>
+        <span data-kept={savedAt ?? ""} data-keeping={keeping ? "" : undefined} title={saveProblem ?? "The campaign is kept in this browser after every change"}>{saveProblem ? "Not kept" : savedWords}</span>
       </span>
       {#if share}
         <TableStatus

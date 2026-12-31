@@ -17,6 +17,11 @@ Thread "Let users add and manage tags". Alex, 30 Dec 2026: Mr. Wagyu "has a good
 - Removing a tag clears it from every thing in one Undo, then marks it `gone`; Undo brings it back onto the things.
 - An automatic tag is one record in the campaign's own pack (`campaign.yours`, `tag_rules`); its declaration is written from it (`own-tag-rules.ts`), so one Undo takes back both. A rule there may read facts, states, classes and a pack's tags, not a tag typed in this campaign: the kernel refuses a pack naming a tag no pack declares.
 
+## Told to one role (TG10b)
+- With roles at the table, the tag's slip has "Or by role": a press tells that role alone, or keeps it from them when everyone knows. It is the same word a fact has (`set_known` with field `tag.<id>`, kept as `observe.except.<role>.tag.<id>`), so the players' copy, Undo and "Known to" treat it alike. `tags_in` gives it as `told`.
+- A word to one role beats what everyone knows, and leaves no marker for those kept from it. "Only you", "Everyone" and "As the pack says" take every such word back first.
+- A role that does not know of the thing sees no tag on it; the slip says they will see it once they do.
+
 ## Traps
 - An edit's field must be plain lower case (`intent.ts`): a tag id with a capital is refused at the door, not when it is made.
 - `observe.tag_tier.*` in the fact table did not match a tag with a dot in it, so who knows a grouped tag could not be set. Now `**`.
@@ -29,6 +34,5 @@ Thread "Let users add and manage tags". Alex, 30 Dec 2026: Mr. Wagyu "has a good
 - `tests/ui/tags.e2e.mjs` (the whole of it on the real Solar System), `packages/ui-contract/test/tags.test.ts`, `tags_tests.rs`, and the contract area `tags`.
 
 ## Not done
-- Who knows is "only you" or "everyone" (or as the pack says). One role at a time waits for PR 1513's "known to" by role.
 - A player's copy of a tag they know names its group's id.
 - A tag typed in a what-if goes to the what-if; the list reads the main line, so it shows once the what-if is kept.

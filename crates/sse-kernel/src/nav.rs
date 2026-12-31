@@ -462,7 +462,7 @@ fn air_of(ss: &sse_surface::SurfaceSettings, b: &sse_surface::Body) -> Option<ss
             ground: !giant,
         });
     }
-    let a = sse_surface::cover::Air::guess(&ss.cover, &env, b.pressure_bar, b.oceans > 0.0);
+    let a = sse_surface::cover::Air::of(ss, &env, b, None);
     Some(sse_nav::entry::Air {
         pressure_pa: a.pressure_bar * 1.0e5,
         temperature_k: a.t_surface_k,
