@@ -22,6 +22,27 @@ const shot = async (page, n) => {
   if (screens) (mkdirSync(screens, { recursive: true }), await page.locator(".globe").first().screenshot({ path: `${screens}/${n}.png` }));
 };
 
+/** How much of a strip of the ground's lower half is the bare page: 1 with nothing drawn there. */
+const bare = async (page) => {
+  const box = await page.locator("[data-ground]").boundingBox();
+  const png = await page.screenshot({ clip: { x: box.x + box.width * 0.1, y: box.y + box.height * 0.55, width: box.width * 0.85, height: box.height * 0.15 }, animations: "disabled" });
+  return page.evaluate(async (b64) => {
+    let on = document.querySelector("[data-ground]");
+    while (on && /^(transparent|rgba\(.*, 0\))$/.test(getComputedStyle(on).backgroundColor)) on = on.parentElement;
+    const page = getComputedStyle(on ?? document.body).backgroundColor.match(/[\d.]+/g).slice(0, 3).map(Number);
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = Object.assign(document.createElement("canvas"), { width: img.width, height: img.height });
+    const g = c.getContext("2d");
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, img.width, img.height).data;
+    let same = 0;
+    for (let i = 0; i < d.length; i += 4) if (page.every((v, k) => Math.abs(v - d[i + k]) <= 4)) same++;
+    return same / (d.length / 4);
+  }, png.toString("base64"));
+};
+
 try {
   for (const [vp, viewport] of [["desk", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
     const browser = pinClock(await chromium.launch());
@@ -96,6 +117,11 @@ try {
       await gm.waitForSelector("[data-surface][data-phase='down']", { timeout: 30000 });
       await view(gm, "View style", "True");
       await gm.waitForSelector("[data-surface][data-look='true']");
+      // The ground is there while True's shaders are built, and not only the words about it: it was an empty page for 19 s
+      // in WebGL2, and this test passed (RTX 4070, 30 Dec 2026).
+      let empty = 1;
+      for (const until = Date.now() + 5000; (empty = await bare(gm)) > 0.5 && Date.now() < until; ) await gm.waitForTimeout(250);
+      assert.ok(empty <= 0.5, `the ground is drawn within 5 s of asking for True: ${Math.round(100 * empty)}% of it is the bare page`);
       let darkest = { at: 0, exposure: 0 };
       for (let h = -12; h <= 12; h += 2) {
         await gm.locator("[data-hour]").fill(String(h));
@@ -121,6 +147,8 @@ try {
         await gm.keyboard.down("ArrowLeft");
         await gm.waitForTimeout(1120);
         await gm.keyboard.up("ArrowLeft");
+        const left = await bare(gm);
+        assert.ok(left <= 0.5, `the ground is drawn at each heading: ${Math.round(100 * left)}% of it is the bare page at ${k}`);
       }
     }
 

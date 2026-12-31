@@ -7,14 +7,32 @@ use crate::protocol::args;
 use crate::protocol::Response;
 use crate::{err, latest_hash, Kernel};
 use sse_chronicle::{Publisher, UniverseTime};
+use sse_core::cbor::Value;
 use sse_core::{Address, ContentHash};
-use sse_observe::known::{exceptions, KnownChange, Landmark};
+use sse_observe::known::{covers, exceptions, KnownChange, Landmark};
 use sse_observe::scene::{Scene, GM};
 use sse_observe::EVERYONE;
 use std::collections::{BTreeMap, BTreeSet};
 
+/// What a thing is built to.
+const PLAN: &str = "construct.design";
+
 fn bad(code: &str, m: impl Into<String>) -> Response {
     err(code, m)
+}
+
+/// Whether `x` goes round `centre`, straight or through what it goes round (a
+/// moon of its planet), by the one rule for hosts.
+fn goes_round(state: &sse_chronicle::State, x: &Address, centre: &Address) -> bool {
+    let mut at = x.clone();
+    for _ in 0..sse_core::body::MAX_HOSTS {
+        match sse_core::body::host_of(&at, state.facts.get(&at)) {
+            Some(h) if h == *centre => return true,
+            Some(h) => at = h,
+            None => return false,
+        }
+    }
+    false
 }
 
 impl Kernel {
@@ -76,6 +94,47 @@ impl Kernel {
             }
         }
         Ok(out)
+    }
+
+    /// Leaves out of a system's facts the things `audience` may not hear of,
+    /// and the plans of those they know no plan of. Says if anything went.
+    pub(crate) fn leave_untold(
+        &mut self,
+        audience: &str,
+        system: &Address,
+        at_s: Option<i64>,
+        facts: &mut BTreeMap<Address, BTreeMap<String, Value>>,
+    ) -> Result<bool, Response> {
+        if audience == GM {
+            return Ok(false);
+        }
+        let told = self.known_scene(audience, system, at_s.unwrap_or(i64::MAX))?;
+        let shown: BTreeMap<&Address, Option<&Value>> = told
+            .subjects
+            .iter()
+            .map(|s| {
+                let plan = s.facts.iter().find(|f| f.field == PLAN);
+                (&s.address, plan.and_then(|f| f.value.as_ref()))
+            })
+            .collect();
+        let mut kept = false;
+        facts.retain(|a, r| match shown.get(a) {
+            Some(plan) => {
+                if r.get(PLAN) != *plan {
+                    kept = true;
+                    r.remove(PLAN);
+                    r.extend(plan.map(|v| (PLAN.to_string(), v.clone())));
+                }
+                true
+            }
+            // What nobody has a word for is no secret: only what is built is.
+            None => {
+                let built = r.contains_key(PLAN);
+                kept |= built;
+                !built
+            }
+        });
+        Ok(kept)
     }
 
     fn in_scene(&mut self, audience: &str, a: &Address, at_s: i64) -> Result<bool, Response> {
@@ -244,6 +303,7 @@ impl Kernel {
                 (Some(_), None) => Landmark::HeardOf,
             };
             let ex = exceptions(&state, &a, &aud);
+            let covers = covers(&state, &a, &aud);
             let landmark = match field {
                 None => thing,
                 Some(f) => match (ex.get(f), sub) {
@@ -270,6 +330,29 @@ impl Kernel {
                 })
                 .map(|e| e.body.activated_at.s)
                 .min();
+            // A cover that waits on a thing they have since heard of is over.
+            let mut cover = Vec::new();
+            for (f, (set_for, c)) in covers {
+                if let Some(t) = &c.until {
+                    if self.in_scene(&aud, t, at_s)? {
+                        continue;
+                    }
+                }
+                let told = match &c.told {
+                    sse_core::cbor::Value::Text(t) => t.clone(),
+                    v => serde_json::to_string(v).expect("facts are plain data"),
+                };
+                let mut row = serde_json::json!({
+                    "field": f,
+                    "told": told,
+                    "value": c.told,
+                    "set_for": set_for,
+                });
+                if let Some(t) = &c.until {
+                    row["until"] = t.to_string().into();
+                }
+                cover.push(row);
+            }
             let mut row = serde_json::json!({
                 "audience": aud,
                 "label": label,
@@ -278,7 +361,7 @@ impl Kernel {
                 "landmark": landmark.id(),
                 "top": rung == marks.known,
                 "exceptions": ex.iter().map(|(f, l)| serde_json::json!({"field": f, "landmark": l.id()})).collect::<Vec<_>>(),
-                "cover": [],
+                "cover": cover,
                 "withheld": withheld,
             });
             if let Some(p) = pending {
@@ -303,6 +386,7 @@ impl Kernel {
             landmark,
             field,
             scope,
+            told,
             from_s,
             at_s,
         }: args::SetKnown,
@@ -336,14 +420,50 @@ impl Kernel {
                 ));
             }
         }
+        let told = match told {
+            None => None,
+            Some(_) if field.is_none() => {
+                return Err(bad(
+                    "bad_field",
+                    "what they are told instead needs the field it is told for",
+                ))
+            }
+            Some(t) => {
+                let value = crate::json_to_value(&t.value).map_err(|e| bad("bad_told", e))?;
+                if value == sse_core::cbor::Value::Null {
+                    return Err(bad("bad_told", "say what they are told"));
+                }
+                let until = match &t.until {
+                    Some(u) => Some(self.known_address(u)?),
+                    None => None,
+                };
+                Some(sse_observe::Cover { told: value, until })
+            }
+        };
         let a = self.known_address(address)?;
         let mut targets = vec![a.clone()];
+        // `{"inside": [addresses]}` is `children` with what else the screen
+        // draws inside the thing: a sample system's worlds may be recorded
+        // without what they go round.
+        let mut drawn = Vec::new();
+        let inside = scope.and_then(|s| s.get("inside"));
+        if let Some(l) = inside.and_then(|l| l.as_array()) {
+            for x in l {
+                let s = x
+                    .as_str()
+                    .ok_or_else(|| bad("bad_scope", "inside holds addresses"))?;
+                drawn.push(self.known_address(s)?);
+            }
+        }
         match scope {
             None | Some(serde_json::Value::Null) => {}
             Some(serde_json::Value::String(s)) if s == "this" => {}
-            Some(serde_json::Value::String(s)) if s == "children" => {
-                // Everything under it that has its own setting for this
-                // audience; the rest inherit the thing's own.
+            Some(s) if s.as_str() == Some("children") || inside.is_some_and(|l| l.is_array()) => {
+                // What goes round it, at any depth, and what is in each of
+                // those. A planet's address is beside its star's, not under
+                // it (so is a moon's, beside its planet's), so each needs a
+                // setting of its own; what is under one of them by address
+                // inherits, unless it already has its own.
                 let key = match field {
                     Some(f) => sse_observe::known::except_field(audience, f),
                     None if audience == EVERYONE => "observe.view".to_string(),
@@ -353,19 +473,41 @@ impl Kernel {
                 let state = u
                     .chronicle
                     .state_at(UniverseTime::seconds(from_s.unwrap_or(at_s)));
+                let mut tops = vec![a.clone()];
+                drawn.sort();
+                for x in &drawn {
+                    if !tops.iter().any(|t| t.contains(x)) {
+                        tops.push(x.clone());
+                    }
+                }
+                for x in state.facts.keys() {
+                    if !tops.iter().any(|t| t.contains(x))
+                        && tops.iter().any(|t| goes_round(&state, x, t))
+                    {
+                        tops.push(x.clone());
+                    }
+                }
+                let has = |x: &Address, k: &str| state.get(x, k).is_some();
+                targets.extend(
+                    tops[1..]
+                        .iter()
+                        .filter(|x| field.is_none_or(|fd| has(x, fd) || has(x, &key)))
+                        .cloned(),
+                );
                 targets.extend(
                     state
                         .facts
                         .iter()
                         .filter(|(x, f)| {
-                            **x != a
-                                && a.contains(x)
-                                && (field.is_some()
-                                    || f.contains_key(&key)
-                                    || f.contains_key(&sse_observe::players_field()))
-                        })
-                        .filter(|(_, f)| {
-                            field.is_none_or(|fd| f.contains_key(fd) || f.contains_key(&key))
+                            !tops.contains(x)
+                                && tops.iter().any(|t| t.contains(x))
+                                && match field {
+                                    None => {
+                                        f.contains_key(&key)
+                                            || f.contains_key(&sse_observe::players_field())
+                                    }
+                                    Some(fd) => f.contains_key(fd) || f.contains_key(&key),
+                                }
                         })
                         .map(|(x, _)| x.clone()),
                 );
@@ -385,7 +527,7 @@ impl Kernel {
                 None => {
                     return Err(bad(
                         "bad_scope",
-                        "scope is \"this\", \"children\" or {\"list\": [addresses]}",
+                        "scope is \"this\", \"children\", {\"inside\": [addresses]} or {\"list\": [addresses]}",
                     ))
                 }
             },
@@ -396,6 +538,7 @@ impl Kernel {
                 address,
                 field: field.map(str::to_string),
                 to,
+                told: told.clone(),
             })
             .collect();
         let marks = setup.landmarks();

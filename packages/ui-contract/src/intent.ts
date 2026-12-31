@@ -86,7 +86,7 @@ export type Intent =
   /** Put back exactly what one set_known changed (SV1 undo_known), by the id its reply gave, as one dated event.
    * `at_s` (whole seconds, as text), when given, is the exact time and wins over `at_yr`. */
   | { kind: "undo_known"; undo: string; at_yr: number; at_s?: string }
-  | { kind: "set_known"; address: string; audience: string; landmark: import("./known.ts").Landmark | null; field?: string; scope: import("./known.ts").KnownScope; from_yr?: number; at_yr: number; at_s?: string };
+  | { kind: "set_known"; address: string; audience: string; landmark: import("./known.ts").Landmark | null; field?: string; told?: import("./known.ts").KnownChange["told"]; scope: import("./known.ts").KnownScope; from_yr?: number; at_yr: number; at_s?: string };
 
 export type IntentKind = Intent["kind"];
 
@@ -210,7 +210,9 @@ export function checkIntent(i: Intent): string | null {
     if (i.landmark !== null && !["gm_only", "heard_of", "known"].includes(i.landmark)) return "landmark is gm_only, heard_of or known";
     if (i.landmark === null && !i.field) return "only a fact's exception can be dropped; a thing always has a landmark";
     if (i.field !== undefined && !/^[a-z][a-z0-9_.-]*$/.test(i.field)) return "field must be a lower-case name";
-    if (typeof i.scope === "object" && (!Array.isArray(i.scope.list) || !i.scope.list.length || i.scope.list.some((a) => !a.startsWith("u:")))) return "a list scope names addresses";
+    if (i.told && (!i.field || i.told.value === undefined || i.told.value === null)) return "what they are told instead needs a field and a value";
+    const named = typeof i.scope !== "object" ? null : "inside" in i.scope ? i.scope.inside : i.scope.list;
+    if (typeof i.scope === "object" && (!Array.isArray(named) || !named.length || named.some((a) => !a.startsWith("u:")))) return "a list scope names addresses";
     if (typeof i.scope === "string" && i.scope !== "this" && i.scope !== "children") return "scope is this, children or a list";
     if (!Number.isFinite(i.at_yr) || (i.from_yr !== undefined && !Number.isFinite(i.from_yr))) return "time must be finite";
     return null;

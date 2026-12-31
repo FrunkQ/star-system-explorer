@@ -11,8 +11,8 @@
   size not known) is refused by the port and the screen keeps its own framing, saying why.
 
   Where the page has the system from its own kernel (PlayerContext `picture`), this part mounts the very piece the GM's
-  chart does (SystemPicture): every world where it is at the campaign's date, the ships this audience knows of, and
-  True. A page with no kernel (a sealed screen) keeps the plain picture below, and says which lens the GM sent.
+  chart does (SystemPicture): every world where it is at the campaign's date, the ships and the megastructures this
+  audience knows of, and True. A page with no kernel (a sealed screen) keeps the plain picture below, and says which lens the GM sent.
 
   In the one frame (UF5) the player may choose their own view with the frame's chips where the dial gives them that
   (Adjust and above); it stands until the GM sends another, and the frame prints the words.
@@ -22,6 +22,7 @@
   import { subjectName, viewOptions, type PlayerContext, type PlayerScene, type ViewChoice, type ViewControlsSpec, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { SEAT_SYSTEM_CONTROLS, SYSTEM_CHART_CONTROLS } from "../../system-chart/src/controls.ts";
   import SystemPicture from "../../system-chart/src/SystemPicture.svelte";
+  import { FormsFeed } from "../../system-chart/src/forms-feed.svelte.ts";
   import System3D from "./System3D.svelte";
   import { fromPlayerScene } from "./bodies.ts";
 
@@ -54,6 +55,9 @@
   const shownView = $derived(viewed?.shown ?? null);
   // A lens other than the eye's: only True draws it.
   const lensNote = $derived(noTrue && viewed && viewed.lensOn && viewed.lens.mode !== "symbols" && viewed.lens.mode !== "eye" ? `Sent seen through ${viewed.lens.name}; this screen draws what the eye sees.` : "");
+
+  // MG1: the megastructures this audience has been shown.
+  const built = new FormsFeed(() => picture && { ctx: picture.ctx, system: picture.scene.system, ground: shownView?.style === "true" });
 
   // The picture's own workspace carries this screen's view and selection.
   $effect(() => {
@@ -116,7 +120,7 @@
 
 <div class="p3d" data-sent-pose={sent?.pose ? (poseNote ? "refused" : "taken") : ""} data-sent-lens={viewed?.lens.id ?? ""} {...marks}>
   {#if picture}
-    <SystemPicture ctx={picture.ctx} scene={picture.scene} faces={picture.faces} shipsHere={picture.ctx.ships?.() ?? null} names={ctx.params.labels !== false} onport={(p) => (port = p)} bind:marks />
+    <SystemPicture ctx={picture.ctx} scene={picture.scene} forms={built.laid} faces={picture.faces} shipsHere={picture.ctx.ships?.() ?? null} names={ctx.params.labels !== false} onport={(p) => (port = p)} bind:marks />
   {:else}
   <System3D
     {bodies}

@@ -324,6 +324,90 @@ pub struct StarSystem {
     /// record and laid on where a star is read. Never stored.
     #[serde(skip)]
     pub drawn: Option<Arc<Vec<DrawnAt>>>,
+    /// What stands between its stars and a distant eye, laid on like `drawn`.
+    /// Never stored, and never read by anything near the star: `Stars::at` is
+    /// the star itself, `Stars::from_afar` what is seen of it.
+    #[serde(skip)]
+    pub afar: Option<Arc<Vec<Afar>>>,
+}
+
+/// How one star of a system looks from other systems.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct Afar {
+    /// 0 its own star, 1 the first of `companions`, and so on.
+    pub star: usize,
+    /// What stands round it, nearest first.
+    pub veils: Vec<Veil>,
+    /// Its look as somebody set it, whole or in part, over what is worked out.
+    pub said_lsun: Option<f64>,
+    pub said_k: Option<f64>,
+}
+
+/// A structure all round a star: some light goes no further, some comes back
+/// out as its own heat.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Veil {
+    /// Share of the light reaching it that it keeps.
+    pub takes: f64,
+    /// Heat it lets out, over the light reaching it.
+    pub glows: f64,
+    /// How warm it runs, K, with `at_lsun` reaching it.
+    pub glow_k: f64,
+    pub at_lsun: f64,
+}
+
+/// One light of a system: how much, and how hot what gives it is.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Shine {
+    pub lsun: f64,
+    pub teff_k: f64,
+}
+
+impl Afar {
+    /// What is seen of one star's light, the brightest first.
+    // plumbing: shares of the light from the structure's own flow; the same
+    // surface giving out more runs hotter as the fourth root (sigma T^4).
+    fn seen(&self, own: Shine) -> Vec<Shine> {
+        let mut out = vec![own];
+        for v in &self.veils {
+            let reaches: f64 = out.iter().map(|x| x.lsun).sum();
+            for x in &mut out {
+                x.lsun *= 1.0 - v.takes;
+            }
+            let hotter = m::pow(reaches / v.at_lsun, 0.25);
+            out.push(Shine {
+                lsun: reaches * v.glows,
+                teff_k: v.glow_k * hotter,
+            });
+        }
+        out.retain(|x| x.lsun > 0.0 && x.teff_k > 0.0);
+        out.sort_by(|a, b| b.lsun.total_cmp(&a.lsun));
+        if self.said_lsun.is_none() && self.said_k.is_none() {
+            return out;
+        }
+        let whole = one_light(&out);
+        vec![Shine {
+            lsun: self.said_lsun.unwrap_or(whole.lsun),
+            teff_k: self.said_k.unwrap_or(whole.teff_k),
+        }]
+    }
+}
+
+impl Afar {
+    /// The same as one light.
+    pub fn look(&self, own: Shine) -> Shine {
+        one_light(&self.seen(own))
+    }
+}
+
+/// Several lights as one figure each: all the light there is, and how hot
+/// what gives most of it is.
+fn one_light(of: &[Shine]) -> Shine {
+    let most = of.iter().max_by(|a, b| a.lsun.total_cmp(&b.lsun));
+    Shine {
+        lsun: of.iter().map(|x| x.lsun).sum(),
+        teff_k: most.map_or(0.0, |x| x.teff_k),
+    }
 }
 
 /// A star something draws gas from, at one date.
@@ -356,6 +440,10 @@ impl StarSystem {
             a.older_s + (b.older_s - a.older_s) * u,
         ))
     }
+}
+
+fn afar_of(s: &StarSystem, star: usize) -> Option<&Afar> {
+    s.afar.as_ref()?.iter().find(|a| a.star == star)
 }
 
 /// Where a halo star was born (GH4): the galaxy it came from, and what is
@@ -1148,6 +1236,7 @@ impl<'a> Stars<'a> {
             pinned: false,
             born_in: None,
             drawn: None,
+            afar: None,
         })
     }
 
@@ -1290,6 +1379,50 @@ impl<'a> Stars<'a> {
             xyz_pc: s.orbit.xyz(t),
             state: self.params.state_at_feh(mass, age, s.feh),
         }
+    }
+
+    /// What a distant eye has of the system's own star, for a date its state
+    /// is known at: the star, or what is let out by whatever stands round it.
+    pub fn from_afar(&self, s: &StarSystem, own: &StarState) -> StarState {
+        let Some(a) = afar_of(s, 0) else {
+            return own.clone();
+        };
+        let x = a.look(Shine {
+            lsun: own.luminosity_lsun,
+            teff_k: own.teff_k,
+        });
+        StarState {
+            luminosity_lsun: x.lsun,
+            teff_k: x.teff_k,
+            ..own.clone()
+        }
+    }
+
+    /// Every light of the system a distant eye has at a date, its stars in
+    /// order.
+    pub fn lights_afar(&self, s: &StarSystem, t_myr: f64) -> Vec<Shine> {
+        let age = t_myr / 1000.0 - s.birth_gyr;
+        let mut out = vec![];
+        for i in 0..=s.companions.len() {
+            let x = match i {
+                // What an engine has drawn from it is off its light too.
+                0 if s.drawn.is_some() => self.at(s, t_myr).state,
+                0 => self.params.state(s.mass_msun, age),
+                _ => self.params.state(s.companions[i - 1].mass_msun, age),
+            };
+            let own = Shine {
+                lsun: x.luminosity_lsun,
+                teff_k: x.teff_k,
+            };
+            if !(own.teff_k > 0.0 && own.lsun > 0.0) {
+                continue;
+            }
+            match afar_of(s, i) {
+                Some(a) => out.extend(a.seen(own)),
+                None => out.push(own),
+            }
+        }
+        out
     }
 
     /// What the formation suite inherits (G0's `SystemBirth`).

@@ -7,7 +7,7 @@
 import "./chart-first.mjs";
 import { TRUE } from "./true.mjs";
 import assert from "node:assert/strict";
-import { desk, go, view } from "./nav.mjs";
+import { desk, go, kernelAsk, view } from "./nav.mjs";
 import { chromium, cli, collectErrors, drive, serve, settled, shooter, startAt } from "./harness.mjs";
 
 const { screens } = cli();
@@ -77,6 +77,18 @@ try {
   await edit.locator("[data-construct-where]").selectOption({ index: 0 });
   await edit.locator("[data-construct-mega]").click();
   await edit.locator('[data-form-kind="ringworld"]').click();
+  // Its ground: a map, what is on it and who it feeds; laid out for farms, it feeds more.
+  const people = () => edit.locator("[data-form-ground-figures]").innerText();
+  await edit.locator("[data-form-ground-map]").waitFor({ timeout: 30000 });
+  assert.match(await edit.locator("[data-form-ground-kinds]").innerText(), /Sea 35%.*farmland/);
+  const mixed = await people();
+  assert.match(mixed, /Feeds\s+[\d.]+ billion billion people/);
+  await edit.locator('[data-form-setting="varied"]').fill("0%");
+  await edit.locator('[data-form-setting="varied"]').press("Enter");
+  await gm.waitForFunction((was) => document.querySelector("[data-form-ground-figures]")?.innerText !== was, mixed, { timeout: 30000 });
+  assert.match(await people(), /Feeds\s+[\d.]+ billion billion people/);
+  await edit.locator('[data-form-setting="varied"]').fill("50%");
+  await edit.locator('[data-form-setting="varied"]').press("Enter");
   await figures.getByText("Turns once in").waitFor({ timeout: 30000 });
   await edit.locator("[data-form-name]").fill("The Long Shore");
   await edit.locator("[data-form-put]").click();
@@ -139,7 +151,7 @@ try {
     await shot(gm, "8-hull-near");
   }
 
-  // Placed, only the game master knows of it; one press on its eye and the table does too.
+  // A closed shell round the Sun: how the star looks from other systems, and another look the table is told.
   await go(gm, "system-edit");
   await edit.locator("[data-strip-construct]").click();
   await edit.locator("[data-construct-where]").selectOption({ index: 0 });
@@ -154,11 +166,74 @@ try {
   const shell = gm.locator("[data-chart-form]", { hasText: "Night Shell" });
   await shell.waitFor({ timeout: 30000 });
   await drive(gm, "select", { address: await shell.getAttribute("data-chart-form") });
-  const card = gm.locator("[data-form-card]");
-  await card.locator('[data-known="gm_only"]').waitFor({ timeout: 30000 });
-  await shot(gm, "9-who-knows");
-  await card.locator('[data-known="gm_only"] [data-known-eye]').click();
-  await card.locator('[data-known="known"]').waitFor({ timeout: 30000 });
+  const afar = gm.locator("[data-from-afar]");
+  await afar.waitFor({ timeout: 30000 });
+  assert.match(await afar.locator("[data-afar-true]").innerText(), /heat the eye can't see/);
+  assert.match(await afar.locator("[data-afar-told]").innerText(), /an ordinary star, until they know of Night Shell/);
+  // A player at the table, whose own machine works from the copy it was sent (their sky: afar_tests.rs).
+  await desk(gm, "Play");
+  await go(gm, "switchboard");
+  await gm.locator("[data-go-on-air]").click();
+  const link = await gm.locator("[data-switchboard] [data-players-link]").getAttribute("data-players-link");
+  const player = await gm.context().newPage();
+  /** @type {import("playwright").Worker[]} */
+  const theirs = [];
+  const LATER = 4.4e17; // past the date in play, on the one time axis from the Big Bang
+  player.on("worker", (w) => theirs.push(w));
+  await player.goto(link + "&name=Mira");
+  await player.waitForSelector("footer[data-link='live'][data-state-hash]:not([data-state-hash=''])", { timeout: 60000 });
+  /** What the player's own copy says the Sun looks like from afar, once `is` holds of it: nothing, unless they are told a look. */
+  const theirSun = async (/** @type {string} */ what, /** @type {(look: any) => boolean} */ is) => {
+    let r;
+    for (let i = 0; i < 40; i++) {
+      r = await kernelAsk(theirs, { op: "scene", audience: "everyone", scope: root, at_s: LATER });
+      const star = r.scene?.subjects.find((/** @type {any} */ x) => x.facts.some((/** @type {any} */ f) => f.field === "star.luminosity"));
+      const look = star?.facts.find((/** @type {any} */ f) => f.field === "star.seen_from_afar")?.value;
+      if (star && is(look)) return;
+      await player.waitForTimeout(1000);
+    }
+    assert.fail(`${what}: ${JSON.stringify(r).slice(0, 1500)}`);
+  };
+  await theirSun("nothing said of a star that only the game master sees dimmed", (l) => !l);
+  await desk(gm, "Edit");
+  await go(gm, "system");
+  await drive(gm, "select", { address: await shell.getAttribute("data-chart-form") });
+  await afar.waitFor({ timeout: 30000 });
+  await afar.locator("[data-afar-begin]").click();
+  await afar.locator("[data-afar-light]").fill("0.02");
+  await afar.locator("[data-afar-heat]").fill("3000 K");
+  assert.match(await afar.locator("[data-afar-note]").innerText(), /could tell its look was changed/);
+  await shot(gm, "9-appear-as");
+  await afar.locator("[data-afar-tell]").click();
+  await afar.locator("[data-afar-stop]").waitFor({ timeout: 30000 }).catch(async () => assert.fail(await afar.innerText()));
+  assert.match(await afar.locator("[data-afar-told]").innerText(), /0\.02 times the Sun's light, glowing at .*until they know of Night Shell/);
+  await shot(gm, "10-appears-as");
+  await theirSun("they are told the cover", (l) => l?.temperature_k === 3000 && Math.abs(l.luminosity_w / 3.828e26 - 0.02) < 1e-4);
+  assert.ok(!(await player.content()).includes("Night Shell"), "nothing on their page says why");
+  await afar.locator("[data-afar-stop]").click();
+  await afar.locator("[data-afar-stop]").waitFor({ state: "hidden", timeout: 30000 });
+  assert.match(await afar.locator("[data-afar-told]").innerText(), /an ordinary star/);
+  await theirSun("the cover taken off", (l) => !l);
+  // Placed, only the game master knows of it; one press on its eye and the table sees the star as it is.
+  await gm.locator('[data-form-card] [data-known="gm_only"] [data-known-eye]').click();
+  await afar.locator("[data-afar-told]", { hasText: "as it really looks" }).waitFor({ timeout: 30000 }).catch(async () => assert.fail(await afar.innerText()));
+  // The table is on this system: the shell is drawn on a player's own screen, and the ringworld nobody has told them of is not.
+  await player.locator("[data-chart-form]", { hasText: "Night Shell" }).waitFor({ timeout: 60000 }).catch(async () => {
+    await shot(player, "11-player-failed");
+    assert.fail(`nothing built on the player's chart: ${(await player.locator("body").innerText()).slice(0, 1500)}`);
+  });
+  assert.equal(await player.locator("[data-chart-form]").count(), 1, "only what they were shown");
+  assert.ok(!(await player.content()).includes("The Long Shore"), "nor a word of the other");
+  await shot(player, "11-player");
+  // And in the 3D picture, sent to them.
+  await view(gm, "View style", "3D");
+  await gm.locator("[data-send-view]").click();
+  await player.locator(".s3d [data-form]", { hasText: "Night Shell" }).waitFor({ timeout: 60000 }).catch(async () => {
+    await shot(player, "12-player-failed");
+    assert.fail("nothing built in the player's 3D picture");
+  });
+  assert.equal(await player.locator(".s3d [data-form]").count(), 1, "only what they were shown, in 3D too");
+  await shot(player, "12-player-3d");
   assert.deepEqual(errors, []);
   console.log("megastructures: put, worked out, held to and drawn");
 

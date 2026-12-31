@@ -3,10 +3,11 @@
   that worked it all out, each a press from its page in the block editor. The figures are all the kernel's.
 -->
 <script lang="ts">
-  import type { BuiltForm, Workspace } from "../../../ui-contract/src/index.ts";
+  import type { BuiltForm, ViewSession, Workspace } from "../../../ui-contract/src/index.ts";
+  import GroundPlan from "./GroundPlan.svelte";
   import { sayDock, sayForm, sayReach } from "./put-form.ts";
 
-  let { form, workspace, thing }: { form: BuiltForm; workspace: Workspace; thing?: string } = $props();
+  let { session, form, workspace, thing }: { session: ViewSession; form: BuiltForm; workspace: Workspace; thing?: string } = $props();
 
   const ground = $derived(form.docks?.find((d) => d.then === "ground")?.at_m ?? 0);
   const reach = $derived(sayReach(form));
@@ -18,6 +19,7 @@
 {#if form.stopped}<p class="why" data-form-stopped>{form.stopped}</p>{/if}
 <dl data-form-figures>{#each sayForm(form) as f}<dt>{f.name}</dt><dd>{f.words}</dd>{/each}</dl>
 {#each form.problems ?? [] as p}<p class="why" data-form-problem>{p}</p>{/each}
+<GroundPlan {session} {workspace} {form} {thing} />
 {#if reach.length}
   <details open={reach.length < 4}>
     <summary>What it does to {reach.length === 1 ? reach[0]!.name : `${reach.length} worlds`}</summary>
