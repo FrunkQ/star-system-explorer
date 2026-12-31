@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { builtModel, builtPoint, chooseFleet, dockAt, draughtOf, everyPart, fleetOfBuild, findDock, floatHullOf, groundReach, layRound, planOfBuild, floats, isDock, liquidOfRivers, makeBase, parkFleet, peopleOf, placeBuild, standBuilt, waterside, watersideStands, type BuildRecipe, type LiquidAt, type MadeBase, type Wet } from "../src/index.ts";
+import { builtModel, builtPoint, chooseFleet, dockAt, draughtOf, everyPart, fleetOfBuild, findDock, floatHullOf, groundReach, layRound, planOfBuild, floats, isDock, liquidOfRivers, makeBase, parkFleet, peopleOf, placeBuild, standBuilt, shoreside, shoresideStands, type BuildRecipe, type LiquidAt, type MadeBase, type Wet } from "../src/index.ts";
 import { baseVehicles, type BaseDesignRules, type BaseSums, type PartsPalette } from "../../ui-contract/src/index.ts";
 
 const pack = (p: string) => JSON.parse(readFileSync(new URL(`../../../${p}/pack.json`, import.meta.url), "utf8"));
@@ -65,10 +65,10 @@ test("a base by a sea has a dock that reaches deep enough, a track to it, and it
     for (const density of [WATER, METHANE]) {
       const m = await base(people, purpose);
       const wet = sea(-170, 0.08, density);
-      const w = waterside(m, list(m), palette, wet, hull)!;
+      const w = shoreside(m, list(m), palette, wet, hull)!;
       const said = `${people} at ${purpose}, ${density}`;
       assert.ok(w?.dock && isDock(w.dock.recipe), said);
-      assert.deepEqual(waterside(m, list(m), palette, wet, hull), w);
+      assert.deepEqual(shoreside(m, list(m), palette, wet, hull), w);
       assert.ok(Math.abs(w.dock!.shore[1] + 170) < 3 && Math.abs(w.dock!.faces_deg - 180) < 20, said);
       assert.ok(w.ways.length && w.ways.at(-1)!.points.some((p) => Math.hypot(p[0] - w.dock!.shore[0], p[1] - w.dock!.shore[1]) < 1), said);
       assert.equal(w.boats.length, list(m).filter((v) => v.job.by === "dock").length, said);
@@ -79,14 +79,14 @@ test("a base by a sea has a dock that reaches deep enough, a track to it, and it
       }
       // What is parked after keeps off it, and no boat is parked on land.
       const f = m.pieces[0]!.recipe.fleet!;
-      const on = parkFleet(m, list(m), palette, f.seed, { standing: watersideStands(w) });
+      const on = parkFleet(m, list(m), palette, f.seed, { standing: shoresideStands(w) });
       assert.ok(on.length && on.every((v) => v.job.by !== "dock"), said);
     }
 });
 
 test("there is no dock where there is nothing to float on, it is out of reach, or it is too shallow or too light", async () => {
   const m = await base(60);
-  const side = (at: LiquidAt, density = WATER) => waterside(m, list(m), palette, { at, density }, hull);
+  const side = (at: LiquidAt, density = WATER) => shoreside(m, list(m), palette, { at, density }, hull);
   assert.equal(side(() => null), null);
   assert.equal(side(sea(-2000).at), null);
   assert.equal(side(sea(-170, 0.002).at), null);
@@ -97,11 +97,11 @@ test("more people have every boat fewer had, where it lies, and a base with a do
   const m = await base(120, "port");
   const wet = sea(-170);
   let had: string[] = [];
-  const first = waterside(m, list(m, 100), palette, wet, hull)!;
+  const first = shoreside(m, list(m, 100), palette, wet, hull)!;
   const dock = dockAt(first.dock!.recipe, palette, first.dock!.east_m, first.dock!.north_m, first.dock!.faces_deg);
   assert.ok(Math.hypot(dock.shore[0] - first.dock!.shore[0], dock.shore[1] - first.dock!.shore[1]) < 0.3 && dock.length_m === first.dock!.length_m && dock.half_m === first.dock!.half_m);
   for (const people of [4, 20, 60, 200]) {
-    const w = waterside(m, list(m, people), palette, wet, hull, { had: dock });
+    const w = shoreside(m, list(m, people), palette, wet, hull, { had: dock });
     assert.ok(w && !w.dock);
     const now = w.boats.map((b) => `${b.id} ${b.vehicle.id}`);
     assert.ok(had.every((b) => now.includes(b)), `${people}`);
@@ -109,7 +109,7 @@ test("more people have every boat fewer had, where it lies, and a base with a do
   }
   assert.ok(had.length >= 5);
   const lying = first.boats.map((b) => ({ east_m: b.east_m, north_m: b.north_m, reach_m: b.vehicle.size_m[0] / 2 }));
-  const more = waterside(m, list(m, 200).slice(-1), palette, wet, hull, { had: dock, standing: lying })!;
+  const more = shoreside(m, list(m, 200).slice(-1), palette, wet, hull, { had: dock, standing: lying })!;
   assert.ok(more.boats.every((b) => lying.every((l) => Math.hypot(b.east_m - l.east_m, b.north_m - l.north_m) > b.vehicle.size_m[1])));
 });
 
@@ -121,7 +121,7 @@ test("a flowing river is somewhere to moor, and the dock leaves most of it open;
   const wet = liquidOfRivers(river("flowing"), at, R);
   assert.deepEqual([wet(0, -180)!.level_m, wet(0, -180)!.depth_m, wet(0, -90)], [50, 4, null]);
   const m = await base(60);
-  const w = waterside(m, list(m), palette, { at: wet, density: WATER }, hull)!;
+  const w = shoreside(m, list(m), palette, { at: wet, density: WATER }, hull)!;
   assert.ok(w.dock && w.boats.length);
   assert.ok(w.dock.length_m <= 0.45 * 120);
   for (const b of w.boats) for (const [x, y] of corners(b)) assert.ok(wet(x, y), b.id);

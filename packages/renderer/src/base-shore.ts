@@ -1,4 +1,4 @@
-// A base by water (WC1; Alex, 31 Dec 2026: "watercraft I guess and docks... we need to extend colonies to recognise
+// A base by a liquid, whichever it is (WC1; Alex, 31 Dec 2026: "watercraft I guess and docks... we need to extend colonies to recognise
 // water"). What lies near a base is read from the kernel's own ground: a sea or a lake of any liquid, or a flowing river,
 // with where its top stands and how deep it is. From that a dock is laid out from the shore to where a boat floats, a
 // track is run to it, and the base's boats are moored along it. Everything here floats: how deep a hull sits is its mass
@@ -244,8 +244,8 @@ export function moorBoats(dock: Dock, boats: readonly Boat[], wet: Wet, there: r
   return got;
 }
 
-/** What a base has at the water: its dock, the track to it, and its boats. */
-export interface Waterside {
+/** What a base has at the shore: its dock, the track to it, and its boats. */
+export interface Shoreside {
   /** Absent where it has one already. */
   dock?: Dock;
   ways: BuiltWay[];
@@ -256,7 +256,7 @@ export interface Waterside {
  * A base's dock and boats, where a shore is near enough and its boats float on what is there. `list`: the vehicles it has
  * the people for (`chooseFleet`); only those kept `by` a dock are looked at. `had`: the dock it has. `hull`: a design's hull.
  */
-export function waterside(set: { plan: BasePlan | null; pieces: readonly SetPiece[]; digs?: readonly SetDig[] }, list: readonly FleetOne[], palette: PartsPalette, wet: Wet, hull: (design: string) => Hull | null, more: { had?: Dock; standing?: readonly { east_m: number; north_m: number; reach_m: number }[] } = {}): Waterside | null {
+export function shoreside(set: { plan: BasePlan | null; pieces: readonly SetPiece[]; digs?: readonly SetDig[] }, list: readonly FleetOne[], palette: PartsPalette, wet: Wet, hull: (design: string) => Hull | null, more: { had?: Dock; standing?: readonly { east_m: number; north_m: number; reach_m: number }[] } = {}): Shoreside | null {
   const boats = list.filter((v) => v.job.by === "dock").flatMap((one): Boat[] => {
     const h = hull(one.vehicle.id);
     return h && floats(h, wet.density) ? [{ one, hull: h }] : [];
@@ -289,12 +289,12 @@ export function waterside(set: { plan: BasePlan | null; pieces: readonly SetPiec
 }
 
 /** The ground a dock and its boats take, as discs for whatever is parked after them to keep off. */
-export function watersideStands(w: Waterside): { east_m: number; north_m: number; reach_m: number }[] {
+export function shoresideStands(w: Shoreside): { east_m: number; north_m: number; reach_m: number }[] {
   const d = w.dock;
   return d ? [{ east_m: d.shore[0], north_m: d.shore[1], reach_m: 8 }, { east_m: d.east_m, north_m: d.north_m, reach_m: d.length_m / 2 }] : [];
 }
 
-/** How far off a shore a base looks for one when it is meant to be by the water, m, and how far back from it its middle goes. */
+/** How far off a shore a base looks for one when it is meant to be by one, m, and how far back from it its middle goes. */
 const LOOK_M = 9000;
 const BACK_M = 150;
 /** The shore of a lake or a sea on the line from a dry spot to its middle, and as far back from it as a base stands: by
@@ -321,8 +321,8 @@ export async function shoreward(k: Pick<SetReader, "surfaceTilesAt">, system: st
   return (await wet(back)) === false ? at(back) : null;
 }
 
-/** Dry ground by the shore nearest a spot, for a base that wants to be by the water; null where there is none near. */
-export async function besideWater(k: Pick<SetReader, "groundCharacter" | "surfaceTilesAt"> & MatterReader, system: string, body: string, radius_m: number, spot: GroundSpot): Promise<GroundSpot | null> {
+/** Dry ground by the shore nearest a spot, for a base that wants to be by a liquid; null where there is none near. */
+export async function besideLiquid(k: Pick<SetReader, "groundCharacter" | "surfaceTilesAt"> & MatterReader, system: string, body: string, radius_m: number, spot: GroundSpot): Promise<GroundSpot | null> {
   const wet = await readWet(k, system, body, radius_m, spot, LOOK_M);
   if (!wet) return null;
   let best: { r: number; x: number; y: number } | null = null;

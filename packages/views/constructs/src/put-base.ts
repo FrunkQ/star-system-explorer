@@ -1,6 +1,6 @@
 // A base and everything that stands by it, put on a world as one change (BM1): the base maker and the Base yard both put
 // theirs down here. Every piece is built from its own recipe, so it can be changed on its card after.
-import { besideWater, shoreward, buildOfPlan, chooseFleet, deepOf, digReach, dockAt, flatRound, fleetOfBuild, fleetSpot, grownBy, grownMine, groundReach, isDock, layRound, levelNear, minedFor, movedBy, peopleOf, planOfBuild, readBaseRules, readMotors, roundToPut, shortName, waterWords, wetRound, type BasePlan, type BuildRecipe, type Dig, type Fleet, type SetDig, type SetPiece, type WorkedAt } from "../../../renderer/src/index.ts";
+import { besideLiquid, shoreward, buildOfPlan, chooseFleet, deepOf, digReach, dockAt, flatRound, fleetOfBuild, fleetSpot, grownBy, grownMine, groundReach, isDock, layRound, levelNear, minedFor, movedBy, peopleOf, planOfBuild, readBaseRules, readMotors, roundToPut, shortName, afloatWords, wetRound, type BasePlan, type BuildRecipe, type Dig, type Fleet, type SetDig, type SetPiece, type WorkedAt } from "../../../renderer/src/index.ts";
 import { commitGroundwork, DESIGN_FIELD, findSite, type BaseSite, nextGroundworkId, PRESENT_S, putConstructs, say, secondsNotAfter, sincePresent, spotBeside, systemOfPlace, type AdoptedFrom, type ConstructPlace, type Groundwork, type GroundworkDraft, type GroundSpot, type LandingBuilt, type Json, type MadeFrom, type PartsPalette, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
 
 type World = ConstructPlace & { around: "world" };
@@ -52,17 +52,17 @@ async function clockNow(session: ViewSession, workspace: Workspace): Promise<big
 
 /** How far a base may go for level ground, m: still in sight of where it was asked for, and a short walk. */
 const LEVEL_WITHIN_M = 800;
-/** The same for one put down to be by the water. */
+/** The same for one put down to be by a liquid. */
 const LEVEL_BY_SHORE_M = 150;
 /** Kinds of place that are liquid, or that a river runs in: what goes there wants its shore. */
-const WATER = /sea|lake|lacus|sinus|river|flumen|ocean|bay|lagoon/;
+const LIQUID = /sea|lake|lacus|sinus|river|flumen|ocean|bay|lagoon/;
 /** A good spot for a base by a point that suits it (`findSite`), and by the shore itself where the point is a sea, a lake or a river. */
 export async function findBaseSite(session: ViewSession, world: { address: string; radius_m: number; label: string }, kinds: readonly string[] | undefined, seed: number, taken: readonly { lat_deg: number; lon_deg: number }[] = []): Promise<BaseSite & { shore?: true }> {
   const site = await findSite(session, world, kinds, seed, taken);
   const system = systemOfPlace(world.address);
-  if (!system || !site.by || !WATER.test(site.by.kind)) return site;
+  if (!system || !site.by || !LIQUID.test(site.by.kind)) return site;
   const at = [session, system, world.address, world.radius_m, site.spot] as const;
-  const spot = (/^river/.test(site.by.kind) ? null : await shoreward(...at, site.by).catch(() => null)) ?? (await besideWater(...at).catch(() => null));
+  const spot = (/^river/.test(site.by.kind) ? null : await shoreward(...at, site.by).catch(() => null)) ?? (await besideLiquid(...at).catch(() => null));
   return spot ? { ...site, spot, shore: true } : site;
 }
 const WINDS = ["east", "north-east", "north", "north-west", "west", "south-west", "south", "south-east"];
@@ -91,7 +91,7 @@ export async function putBase(session: ViewSession, workspace: Workspace, o: { l
       const round = layRound({ plan, pieces: o.pieces, ...(o.digs ? { digs: o.digs } : {}) }, chooseFleet(f.fleet, f.people, motors.offered), motors, f.fleet.seed, { wet, ...(flat ? { flat } : {}) });
       came = roundToPut(motors, o.label, o.world, middle, round);
       ways = round.ways;
-      afloat = waterWords(round, wet);
+      afloat = afloatWords(round, wet);
     }
   }
   const set = o.pieces.map((p, i): { from: MadeFrom | AdoptedFrom; name: string; at: ConstructPlace } => {
@@ -232,7 +232,7 @@ async function moreVehicles(session: ViewSession, workspace: Workspace, o: Param
   const r = await putConstructs(session, workspace, { name: `${label}'s vehicles`, set: set.map((s) => ({ ...s, at: { ...s.at, ground: { ...(s.at as World).ground!, ...(o.place ? { place: o.place } : {}) } } as ConstructPlace })), since_present_s: await putAt(session, workspace), known_with: o.address, joined: true, one_place: true });
   const names = parked.map((v) => motors.designs.get(v.vehicle.id)?.name).filter((x) => x !== undefined);
   const count = (n: string) => names.filter((x) => x === n).length;
-  return r.ok ? `It has more to drive: ${[...new Set(names)].map((n) => (count(n) > 1 ? `${n} (${count(n)})` : n)).join(", ")}.${round.dock ? ` It has ${waterWords(round, wet)}.` : ""}` : `Not all its new vehicles were put there: ${r.message}.`;
+  return r.ok ? `It has more to drive: ${[...new Set(names)].map((n) => (count(n) > 1 ? `${n} (${count(n)})` : n)).join(", ")}.${round.dock ? ` It has ${afloatWords(round, wet)}.` : ""}` : `Not all its new vehicles were put there: ${r.message}.`;
 }
 /** How far something reaches whose shape is not read here (a landed ship), m. */
 const LANDED_REACH_M = 40;

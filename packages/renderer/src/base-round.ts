@@ -5,7 +5,7 @@ import { baseVehicles, packDesigns, readBaseSpot, readPartsFile, readShipsFile, 
 import { everyPart } from "./assembly.ts";
 import { groundReach, type SetDig, type SetPiece } from "./base-maker.ts";
 import { planOfBuild, type BasePlan } from "./base-plan.ts";
-import { readWet, SHORE_WITHIN_M, waterside, watersideStands, type Dock, type Wet } from "./base-shore.ts";
+import { readWet, SHORE_WITHIN_M, shoreside, shoresideStands, type Dock, type Wet } from "./base-shore.ts";
 import { chooseFleet, fleetOfBuild, parkFleet, peopleOf, type FleetOne, type FleetSpot, type Parked } from "./base-vehicles.ts";
 import { floatHullOf, type Hull } from "./floating.ts";
 import { Library, readLooks } from "./materials/library.ts";
@@ -99,16 +99,16 @@ export interface Round {
   dock?: Dock;
   ways: BuiltWay[];
 }
-/** Lay them out: the water first, so that nothing is parked in the way of its dock. */
+/** Lay them out: the dock first, so that nothing is parked in the way of its dock. */
 export function layRound(set: { plan: BasePlan | null; pieces: readonly SetPiece[]; digs?: readonly SetDig[] }, list: readonly FleetOne[], motors: Pick<Motors, "designs" | "palette">, seed: number, o: { flat?: (east_m: number, north_m: number) => boolean; wet?: Wet | null; standing?: readonly Standing[]; had?: Dock } = {}): Round {
   const hull = (id: string): Hull | null => {
     const build = (motors.designs.get(id)?.made as { build?: BuildRecipe } | undefined)?.build;
     return build ? floatHullOf(placeBuild(build, motors.palette).placed) : null;
   };
   const standing = o.standing ?? [];
-  const w = o.wet ? waterside(set, list, motors.palette, o.wet, hull, { standing, ...(o.had ? { had: o.had } : {}) }) : null;
+  const w = o.wet ? shoreside(set, list, motors.palette, o.wet, hull, { standing, ...(o.had ? { had: o.had } : {}) }) : null;
   const plan = set.plan && w?.ways.length ? { ...set.plan, ways: [...set.plan.ways, ...w.ways] } : set.plan;
-  const land = parkFleet({ ...set, plan }, list, motors.palette, seed, { ...(o.flat ? { flat: o.flat } : {}), standing: [...standing, ...(w ? watersideStands(w) : [])] });
+  const land = parkFleet({ ...set, plan }, list, motors.palette, seed, { ...(o.flat ? { flat: o.flat } : {}), standing: [...standing, ...(w ? shoresideStands(w) : [])] });
   return { parked: [...land, ...(w?.boats ?? [])], ...(w?.dock ? { dock: w.dock } : {}), ways: w?.ways ?? [] };
 }
 type Put = { from: MadeFrom; name: string; at: ConstructPlace };
@@ -121,8 +121,8 @@ export function roundToPut(motors: Motors, label: string, world: World, middle: 
     ...vehiclesToPut(motors, label, world, middle, round.parked, had),
   ];
 }
-/** In words, what it has at the water; "" where that is nothing. */
-export function waterWords(round: Round, wet: Wet | null): string {
+/** In words, what it has at the shore; "" where that is nothing. */
+export function afloatWords(round: Round, wet: Wet | null): string {
   const boats = round.parked.filter((v) => v.job.by === "dock").length;
   return boats && wet ? `${boats === 1 ? "a boat" : `${sayCount(boats)} boats`}${round.dock ? ` and a dock` : ""} on the ${wet.name ?? "shore"}` : "";
 }
