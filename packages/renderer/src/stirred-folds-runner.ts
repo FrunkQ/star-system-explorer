@@ -14,6 +14,7 @@ import { Folds, type FoldTable } from "./stirred-folds.ts";
 import { facePlaces, foldOnGpu } from "./stirred-folds-gpu.ts";
 import { foldsPicture } from "./giant-picture-gpu.ts";
 import type { TrueTexture } from "./true-look.ts";
+import { handFree, paced } from "./stir-pace.ts";
 
 const KEPT = 32;
 /** The processor's picture width where there is no GPU to fold on (design 12.6: the canvas tier at 256). */
@@ -65,7 +66,7 @@ export function foldFace(key: string, face: TrueTexture, table: CarryTable, mixe
     const r = await renderer();
     let tex: TrueTexture;
     let where: "gpu" | "processor";
-    const made = r ? await foldOnGpu(r, folds, facePlaces(face.width, face.height), face.width, face.height).then((read) => foldsPicture(r, folds, face, mixed ?? null, read)).catch(() => null) : null;
+    const made = r ? await paced(() => foldOnGpu(r, folds, facePlaces(face.width, face.height), face.width, face.height, { between: handFree }).then((read) => foldsPicture(r, folds, face, mixed ?? null, read))).catch(() => null) : null;
     if (made) {
       tex = made;
       where = "gpu";

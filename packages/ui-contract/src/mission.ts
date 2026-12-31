@@ -15,7 +15,7 @@ export interface MissionFact {
 
 export interface Mission {
   facts: MissionFact[];
-  /** The craft's GCAT catalogue id (its row's `jcat`), which names its Shipyard model; absent when no row matched. */
+  /** What names its Shipyard model: its GCAT catalogue id from its row or its log, or its own name where a flight's log has none. */
   jcat?: string;
   /** The log's own sentence about the craft, when it has one. */
   about?: string;
@@ -57,6 +57,7 @@ export function missionOf(read: HeldRead, construct: string): Mission | null {
   const craft = (Array.isArray(crafts?.craft) ? crafts.craft : []).map(obj).find((c) => c?.id === construct) ?? null;
   if (!row && !craft && !log) return null;
 
+  const model = text(row?.jcat) ?? gcat ?? (log ? construct : null);
   const facts: MissionFact[] = [];
   const add = (label: string, v: string | null) => v && facts.push({ label, text: v });
   add("Launched", text(row?.launched));
@@ -78,7 +79,7 @@ export function missionOf(read: HeldRead, construct: string): Mission | null {
   const link = src ? { href: src, label: "Its source record" } : wiki && /^Q\d+$/.test(wiki) ? { href: `https://www.wikidata.org/wiki/${wiki}`, label: "More on Wikidata" } : undefined;
   return {
     facts,
-    ...(text(row?.jcat) ? { jcat: text(row?.jcat)! } : {}),
+    ...(model ? { jcat: model } : {}),
     ...(text(log?.about) ? { about: text(log?.about)! } : {}),
     ...(link ? { link } : {}),
     ...(row && text(catalogue?.credit) ? { credit: text(catalogue?.credit)! } : {}),

@@ -567,7 +567,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
         const per = deckRepeats(d);
         uPer.value = per;
         const w1 = (v: number, k: number) => -v * f.time_s * k - Math.floor(-v * f.time_s * k);
-        uDrift.value.set(...deckDrift(w!.wind, f.time_s, per));
+        uDrift.value.set(...deckDrift(w!.wind, f.time_s, per, w!.from));
         const wide = per * TOPS_BROADER;
         const [wx, wy] = w!.wind;
         uBroad.value.set(wide, ...deckDrift([wx * ASKEW[0] - wy * ASKEW[1], wx * ASKEW[1] + wy * ASKEW[0]], f.time_s, wide));

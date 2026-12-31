@@ -9,6 +9,7 @@
 
 import { ClampToEdgeWrapping, Color, DataTexture, FloatType, Mesh, MeshBasicNodeMaterial, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, RenderTarget, RGBAFormat, RGFormat, RedFormat, Scene, type WebGPURenderer } from "three/webgpu";
 import { Continue, Fn, If, Loop, abs, clamp, cross, dot, exp, float, floor, int, ivec2, length, max, min, screenCoordinate, select, texture, textureLoad, uniform, vec2, vec3, vec4 } from "three/tsl";
+import { nextRows } from "./stir-pace.ts";
 import { slope5, smooth5 } from "./gpu-curves.ts";
 import { constant } from "../../ui-contract/src/index.ts";
 import { REACH_R } from "./stirred-carry.ts";
@@ -275,11 +276,17 @@ export function facePlaces(width: number, height: number): Float32Array {
   return out;
 }
 
+/** `bandPx`: the most pixels one draw may hold. `between`: waited on before each band (stir-pace.ts). */
+export interface FoldOptions {
+  bandPx?: number;
+  between?: () => Promise<unknown>;
+}
+
 /**
  * Every place given (`width` × `height`, lat and lon in degrees, row by row), folded back on the GPU to each of the
  * folds' read ages: one draw an age. Returns per age a Float32Array of RGBA per place (lat, lon, 1 inside a storm, 1).
  */
-export function foldOnGpu(renderer: WebGPURenderer, folds: Folds, places: Float32Array, width: number, height: number, opts: { bandPx?: number } = {}): Promise<Float32Array[]> {
+export function foldOnGpu(renderer: WebGPURenderer, folds: Folds, places: Float32Array, width: number, height: number, opts: FoldOptions = {}): Promise<Float32Array[]> {
   let p = programs.get(renderer);
   if (!p) programs.set(renderer, (p = { program: foldsProgram(), last: Promise.resolve() }));
   const { program } = p;
@@ -288,7 +295,7 @@ export function foldOnGpu(renderer: WebGPURenderer, folds: Folds, places: Float3
   return run;
 }
 
-async function foldWith(program: ReturnType<typeof foldsProgram>, renderer: WebGPURenderer, folds: Folds, places: Float32Array, width: number, height: number, opts: { bandPx?: number }): Promise<Float32Array[]> {
+async function foldWith(program: ReturnType<typeof foldsProgram>, renderer: WebGPURenderer, folds: Folds, places: Float32Array, width: number, height: number, opts: FoldOptions): Promise<Float32Array[]> {
   const pk = folds.pack();
   // Lat, lon, and the drift of the storm holding the place (NO_STORM outside every storm).
   const four = new Float32Array(width * height * 4);
@@ -320,7 +327,9 @@ async function foldWith(program: ReturnType<typeof foldsProgram>, renderer: WebG
   try {
     // An age is drawn in bands of rows, each waited on, so no one draw holds the device long enough to be lost (a
     // software device's watchdog takes the whole context with it).
-    const rows = Math.max(1, Math.floor((opts.bandPx ?? 65536) / width));
+    // Bands are sized by how long the last one held the card, so the page's own frames come between them (PRESS3).
+    const most = Math.max(1, Math.floor((opts.bandPx ?? 65536) / width));
+    let rows = Math.max(1, most >> 2);
     for (let k = 0; k < folds.ages.length; k++) {
       tables.age(k);
       renderer.setRenderTarget(rt);
@@ -329,11 +338,16 @@ async function foldWith(program: ReturnType<typeof foldsProgram>, renderer: WebG
       renderer.setClearColor(0x000000, 0);
       renderer.clear(true, false, false);
       rt.scissorTest = true;
-      for (let y = 0; y < height; y += rows) {
-        rt.scissor.set(0, y, width, Math.min(rows, height - y));
+      for (let y = 0; y < height; ) {
+        await opts.between?.();
+        const t0 = performance.now();
+        const n = Math.min(rows, height - y);
+        rt.scissor.set(0, y, width, n);
         rt.viewport.set(0, 0, width, height);
         renderer.render(scene, cam);
         await renderer.readRenderTargetPixelsAsync(rt, 0, y, 1, 1);
+        y += n;
+        if (n === rows) rows = nextRows(rows, performance.now() - t0, most);
       }
       rt.scissorTest = false;
       let px = (await renderer.readRenderTargetPixelsAsync(rt, 0, 0, width, height)) as Float32Array;

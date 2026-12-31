@@ -37,6 +37,9 @@ export function flameBright(exhaust: Exhaust, thrust: number, star: Daylight | n
   return (share * thrust * (Number.isFinite(g.ratio) ? g.ratio : y)) / Math.PI;
 }
 
+/** How long a flame takes to die before its stage is let go, seconds. */
+const DIES_S = 0.8;
+
 /** One flame: where each jet leaves, across its middle, and how it runs. Lengths in metres, from the nozzles' mouths. */
 export interface RocketFlame {
   /** Each jet's middle, [east, north] of the build's axis (its y and z), and its mouth's radius. */
@@ -57,7 +60,10 @@ export const MOST_JETS = 9;
 
 /** The flame at a moment, or null when nothing burns. */
 export function flameAt(p: AscentPlan, jets: readonly RocketJet[], s: AscentSample): RocketFlame | null {
-  if (!(s.engines > 0) || !(s.thrust > 0)) return null;
+  // The figures between two samples run on past an engine's stop: it is out by the time its stage is let go.
+  const goes = p.ascent.dropped.find((d) => d.stage === s.stage)?.t_s ?? Infinity;
+  const thrust = s.thrust * Math.min(1, Math.max(0, (goes - s.t_s) / DIES_S));
+  if (!(s.engines > 0) || !(thrust > 0)) return null;
   const on = burningAt(p, s);
   const mine = jets.filter((j) => on.includes(j.stage));
   if (!mine.length) return null;
@@ -79,8 +85,9 @@ export function flameAt(p: AscentPlan, jets: readonly RocketJet[], s: AscentSamp
     open: Math.max(0.05, Math.min(2.5, Math.tan((Math.min(68, s.jet_deg) * Math.PI) / 180))),
     wide_m: wide + reach * 0.35,
     length_m: length,
-    thick: exhaust === "sooty" ? 2.6 : 0.8,
-    thrust: s.thrust,
+    // Less burnt is less soot: as it dies it thins to nothing, or it stands there dark once it no longer glows.
+    thick: (exhaust === "sooty" ? 2.6 : 0.8) * Math.min(1, thrust),
+    thrust,
   };
 }
 

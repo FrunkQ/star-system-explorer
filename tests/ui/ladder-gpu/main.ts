@@ -8,6 +8,7 @@ import { ladderAt, ladderLayer, resolveLayer, rungs, type NoiseKind, type Resolv
 
 import { composeFaces, composePatch, faceDirection, reliefNormal, sampleFaces, samplePatch, texelAngle, tilesNear } from "../../../packages/renderer/src/texture-ladder.ts";
 import { createTextureBaker, facesToDraw, stackNodes } from "../../../packages/renderer/src/texture-ladder-gpu.ts";
+import { dropLayer, layFaces } from "../../../packages/renderer/src/lay-faces-gpu.ts";
 import { cubeTexture, floor, normalize, sRGBTransferEOTF, uniform } from "three/tsl";
 import { DirectionalLight, PerspectiveCamera, SphereGeometry, Vector3 } from "three";
 import { ringLookNode } from "../../../packages/renderer/src/ring-look-gpu.ts";
@@ -62,10 +63,17 @@ const normalize3 = (v: [number, number, number]): [number, number, number] => {
 };
 
 (async () => {
-  const out: Out = {};
+  const out: Out & { lay?: Record<string, number> } = {};
   try {
     const r = new WebGPURenderer({ canvas: document.getElementById("c") as HTMLCanvasElement, forceWebGL: location.search.includes("gl") });
     await r.init();
+    // The longest shader given to WebGL while tiles are laid: Direct3D takes seconds over a long one, and holds every page still meanwhile.
+    let longest = 0;
+    const gl = (r.backend as unknown as { gl?: WebGL2RenderingContext }).gl;
+    if (gl) {
+      const give = gl.shaderSource.bind(gl);
+      gl.shaderSource = (sh, source) => (longest = Math.max(longest, source.length), give(sh, source));
+    }
     out.backend = (r.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "webgpu" : "webgl2";
     const W = 64;
     const X = 2e7;
@@ -278,6 +286,44 @@ const normalize3 = (v: [number, number, number]): [number, number, number] => {
         out.kept = { remade, both: both === big.bytes + small.bytes, after: other.bytes === small.bytes };
         out.part = { partErr, moved, kept: part.colour === kept[0] && part.normal === kept[1], drawn: facesToDraw({ faces: [1, 2, 3, 4, 5, 6], radius_m: R }, { faces: [9, 2, 3, 4, 5, 6], radius_m: R }) };
         other.dispose();
+      }
+      // DL12: tiles of three levels laid into the atlas, every kind of edge among them, against `lay` texel by texel.
+      // A rough edge's winner can turn on the last figure, so a few texels there may take the other side of it.
+      {
+        const kinds = (face: number, level: number, x: number, y: number, s = 32): SurfaceTile => {
+          const t = { ...fakeTiles()[face]!, key: { face, level, x, y }, samples: s, hash: `k${face}${level}${x}${y}` };
+          const k = Array.from({ length: s * s }, (_, q) => Math.floor(((q % s) * 7 + Math.floor(q / s) * 5 + level * 3) / 23) + ((q * 31) % 11 === 0 ? 1 : 0));
+          return { ...t, elevation_dm: k.map((q, o) => (q % 9) * 9000 - 30000 + (o % 13) * 700), cover: k.map((q) => (q % 3 ? 0 : 1 + ((q / 3) % 4))), material: k.map((q) => q % 5), albedo: k.map((q) => 200 + (q % 7) * 80) };
+        };
+        const tiles = [0, 1, 2, 3, 4].map((f) => kinds(f, 0, 0, 0)).concat([kinds(0, 1, 1, 0), kinds(0, 2, 0, 3), kinds(2, 1, 0, 1), kinds(3, 1, 0, 0), kinds(5, 1, 1, 1)]);
+        const c = composeFaces(tiles);
+        // One face with no tiles of its own, only a picture, as a worn world's.
+        c.faces[4] = { n: c.faces[4]!.n, rgba: c.faces[4]!.rgba, height_m: c.faces[4]!.height_m, wet: c.faces[4]!.wet, level: 0 };
+        const before = longest;
+        longest = 0;
+        // Its materials made anew, so their shaders are given again and can be measured.
+        dropLayer(r);
+        const a = layFaces(r, c);
+        const laid = longest;
+        longest = Math.max(before, laid);
+        const read = async (rt: RenderTarget) => (await r.readRenderTargetPixelsAsync(rt, 0, 0, 3 * a.m, 2 * a.m)) as Uint8Array;
+        const [rgb, high] = [await read(a.colour), await read(a.height)];
+        const got = { texels: 0, edges: 0, colour: 0, off: 0, wet: 0, height_m: 0, span_m: a.span };
+        c.faces.forEach((f, face) => {
+          for (let y = 0; y < f!.n; y++) for (let x = 0; x < f!.n; x++) {
+            const row = Math.floor(face / 3) * a.m + y;
+            const o = ((flip ? row : 2 * a.m - 1 - row) * 3 * a.m + (face % 3) * a.m + x) * 4;
+            const k = y * f!.n + x;
+            const d = Math.max(...[0, 1, 2].map((ch) => Math.abs(rgb[o + ch]! - f!.rgba[k * 4 + ch]!)));
+            got.texels++;
+            if (d > 1) got.edges++;
+            else ((got.colour = Math.max(got.colour, d)), (got.off += d));
+            if (rgb[o + 3] !== f!.rgba[k * 4 + 3]) got.wet++;
+            got.height_m = Math.max(got.height_m, Math.abs(((high[o]! * 65536 + high[o + 1]! * 256 + high[o + 2]!) / (2 ** 24 - 1)) * a.span + a.low - f!.height_m[k]!));
+          }
+        });
+        a.dispose();
+        out.lay = { ...got, longest: laid };
       }
       baker.dispose();
 

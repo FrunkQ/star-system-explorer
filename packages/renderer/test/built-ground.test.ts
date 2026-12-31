@@ -40,3 +40,20 @@ test("a sheet is gone to on its lit face, a cable at its foot on the day side", 
   const cable = formMiddle({ ...f, parts: [{ shape: "cable", id: "c", lon_deg: 45, from_m: 10, to_m: 100, balance_m: 60, width_m: 1, taper: 1 }] } as never)!;
   assert.ok(dot(cable.from!, [1, 0, 0]) > 0 && Math.abs(dot(cable.from!, cable.at)) < 1e-9);
 });
+
+test("a spun sphere is gone to inside, on its strip, and a Birch planet no nearer than its map can bear", () => {
+  const f = { per_m: 1, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], rel: [0, 0, 0], star: [1, 0, 0], t_s: 0 };
+  const shell = (made: string) => ({ shape: "shell", id: "s", radius_m: 1e6, cover: 1, turn_s: 0, made });
+  const strip = formMiddle({ ...f, parts: [shell("plate")], floor: { lie: "strip", wide_m: 300 } } as never)!;
+  // On the equator, and on the flat plate itself: a plate stands farther in than the strip is wide.
+  assert.equal(strip.at[2], 0);
+  const far = Math.hypot(...strip.at);
+  assert.ok(far < 1e6 - 300 && far > 0.98e6, String(far));
+  assert.deepEqual([strip.r, strip.solid], [150, false]);
+  const up = strip.at.map((x) => x * (1 - 200 / far)) as [number, number, number];
+  assert.ok(Math.abs(strip.gap(up) - 200) < 1e-6);
+  // With no strip it is a ball seen from outside.
+  assert.equal(formMiddle({ ...f, parts: [shell("plate")] } as never)!.solid, true);
+  const top = formMiddle({ ...f, parts: [shell("ground")], floor: { lie: "top", wide_m: 3e6 } } as never)!;
+  assert.ok(top.solid && top.near! > 1.1);
+});

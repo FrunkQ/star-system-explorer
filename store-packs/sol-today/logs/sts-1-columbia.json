@@ -2,6 +2,7 @@
  "construct": "sts-1-columbia",
  "name": "STS-1 Columbia (OV-102)",
  "about": "The first Space Shuttle flight, 12 to 14 April 1981, from pad 39A to Rogers Dry Lake. The two solid boosters and the external tank become their own constructs when they separate. Burn times and delta-v are the press kit's pre-flight plan; the launch time is from memory and the landing is NSSDCA's flown duration.",
+ "gcat": "S12399",
  "pieces": [
   {
    "from_s": -593395145,
