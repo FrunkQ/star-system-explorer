@@ -962,6 +962,8 @@ export class Session implements ViewSession {
    * would have seen on one kernel. Undefined: one kernel answers everything.
    */
   #pictures: KernelClient | undefined;
+  /** Rejects if the picture kernel stops in the middle of an ask, which then never has an answer of its own. */
+  #lost: Promise<never> | undefined;
   /** Writes begun on the first kernel, waiting their turn on the picture kernel, and those asked but not yet begun. */
   readonly #follows: Array<() => Promise<unknown>> = [];
   #owed = 0;
@@ -1089,6 +1091,8 @@ export class Session implements ViewSession {
     s.#opening = structuredClone(packs) as PackDoc[];
     s.#stackHash = hash;
     s.#pictures = pictures?.();
+    s.#lost = s.#pictures && new Promise<never>((_, reject) => (s.#pictures!.onCrash = (why) => reject(new Error(why))));
+    s.#lost?.catch(() => {});
     if (s.#pictures) for (const o of opening) s.#follow(o.request, Promise.resolve(o.answer));
     return s;
   }
@@ -1229,21 +1233,44 @@ export class Session implements ViewSession {
     if (!kernel) return;
     this.#follows.push(async () => {
       const said = (r: Raw) => JSON.stringify([r.type, r.code, r.event_id, r.branch, r.state_hash, r.stack_hash, r.head]);
-      const [a, b] = await Promise.allSettled([answer, call(kernel, request)]);
+      const [a, b] = await Promise.allSettled([answer, Promise.race([call(kernel, request), this.#lost!])]);
       if (a.status === b.status && (a.status === "rejected" || said(a.value) === said((b as typeof a).value))) return;
-      console.error(`the picture kernel answered ${String((request as { op?: unknown }).op)} differently: one kernel answers from here on`);
-      this.#pictures = undefined;
-      this.#follows.length = 0;
+      this.#oneKernel(b.status === "rejected" ? `stopped (${String(b.reason)})` : `answered ${String((request as { op?: unknown }).op)} differently`);
     });
     this.#pump();
+  }
+
+  /** Give up the picture kernel, saying why, and give its memory back: the first answers everything from here on, as it would alone. */
+  #oneKernel(why: string): void {
+    if (!this.#pictures) return;
+    console.error(`the picture kernel ${why}: one kernel answers from here on`);
+    this.#pictures.stop?.();
+    this.#pictures = undefined;
+    this.#follows.length = 0;
+  }
+
+  /** A read on the picture kernel; if that stops in the middle of it, the first kernel is asked instead, next among its pictures. */
+  #orFirst<T>(kernel: KernelClient, lane: 0 | 1 | 2 | 3, f: (kernel: KernelClient) => Promise<T>): Promise<T> {
+    if (kernel === this.#client) return f(kernel);
+    return Promise.race([f(kernel).then((v) => [v] as const), this.#lost!.catch((e) => String(e))]).then((r) => {
+      if (typeof r !== "string") return r[0];
+      this.#oneKernel(`stopped (${r})`);
+      return this.#enqueue(lane, f, true);
+    });
   }
 
   #enqueue<T>(lane: 0 | 1 | 2 | 3, f: (kernel: KernelClient) => Promise<T>, front = false): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       this.#lanes[lane][front ? "unshift" : "push"]((kernel) =>
         Promise.resolve(kernel)
-          .then(f)
-          .then(resolve, reject)
+          .then((k) => {
+            const r = this.#orFirst(k, lane, f);
+            r.then(resolve, reject);
+            return (k === this.#client ? r : Promise.race([r, this.#lost!])).then(
+              () => {},
+              () => {},
+            );
+          })
           .finally(() => {
             if (lane < 3) this.#aboveDone = performance.now();
           }),

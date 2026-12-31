@@ -36,3 +36,14 @@ Apple M1 Pro (10 cores), 16 GB, macOS, Chromium on the real graphics card, other
 | App open with the Solar System | 3.4, 3.6, 3.3 s | 4.3, 3.4, 3.5 s |
 | Kernel memory at the end | 293, 326, 293 MB | 619, 630, 660 MB |
 | Typical (median) edit | 44, 119, 77 ms | 79, 86, 106 ms |
+
+## Joined to main, 31 Dec 2026
+Changed on the way in:
+- **If the picture kernel stops** (runs out of memory, say), the app falls back to one kernel. Before, the worker never answered, so worlds stopped drawing for good and nothing said why. The worker now tells the page (`crashed`, `KernelClient.onCrash`); the session asks the first kernel for what was left, ends the worker and says so in the console. `picture-kernel.test.ts` (stopped in a read, and in a write) and `kernel-client/test/crash.test.ts`. A first kernel that stops is as before.
+- **`?kernels=2` on the address** starts the picture kernel on any device, and `?kernels=1` keeps one, to try it on a phone. Without it the rule is unchanged: desktops that report 8 GB.
+- The performance readout's memory is that of every kernel on the page, not of whichever answered last.
+- A player's copy still goes ahead of the queue (`#ahead`, new on main).
+
+Checked again here: 120 test files with the picture kernel forced on, no write answered differently (7 fail, all counting reads on the first kernel; one more was cut off at its close, once, and passed 25 times after). A stand-in pair of kernels under 13,000 random asks: every write in one order, no read missing a write asked before it, nothing stuck; the same run goes red with the wait for writes taken out.
+
+Cloud machine (4 cores, software drawing), the Solar System open for 50 s, one run each: what a press would wait, median 159 to 4 ms and longest 4.2 to 1.2 s; kernel memory 436 to 624 MB.

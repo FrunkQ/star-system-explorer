@@ -19,7 +19,7 @@ async function sol(two: boolean) {
   const k = nodeKernel();
   const asked: [string[], string[]] = [[], []];
   /** Set, a picture read waits for it before it reaches the kernel. */
-  const gate = { held: undefined as Promise<void> | undefined, answer: undefined as ((req: string) => string | undefined) | undefined };
+  const gate = { held: undefined as Promise<void> | undefined, answer: undefined as ((req: string) => string | Promise<string> | undefined) | undefined };
   const listen = (client: KernelClient, i: 0 | 1) => {
     const raw = client.callRaw.bind(client);
     client.callRaw = async (req, lanes) => {
@@ -30,7 +30,8 @@ async function sol(two: boolean) {
     };
     return client;
   };
-  const s = await Session.open(listen(k.client, 0), gmSeat(), { id: "kestrel", seed: "k" }, packs, undefined, two ? () => listen(k.scratch(), 1) : undefined);
+  let second: KernelClient | undefined;
+  const s = await Session.open(listen(k.client, 0), gmSeat(), { id: "kestrel", seed: "k" }, packs, undefined, two ? () => (second = listen(k.scratch(), 1)) : undefined);
   const a = await s.adopt({ import_v3: text("tests/fixtures/v3/synthetic-sol.json") });
   assert.ok(a.ok);
   const system = a.result.systems[0]!;
@@ -38,7 +39,7 @@ async function sol(two: boolean) {
   assert.ok(r.ok);
   const earth = sceneFromResolved(r.result).subjects.find((b) => b.label === "Earth")!.address;
   const edit = (value: number) => s.send({ kind: "set_value", address: earth, field: "body.mass", value, at_yr: 0 });
-  return { k, s, asked, gate, system, earth, edit };
+  return { k, s, asked, gate, system, earth, edit, pictures: () => second! };
 }
 
 /** A world's ground as one hash of every byte (a failed comparison of the tiles themselves would print them all). */
@@ -86,3 +87,25 @@ test("a picture kernel that answers a write differently is asked nothing more", 
     await k.close();
   }
 });
+
+for (const [when, op] of [["while it draws a world", '"tiles"'], ["in the middle of a write", '"send_intent"']] as const)
+  test(`a picture kernel that stops ${when} leaves nothing unanswered: the first kernel draws the world`, async (t) => {
+    const { k, s, asked, gate, system, earth, edit, pictures } = await sol(true);
+    try {
+      const said = t.mock.method(console, "error", () => {});
+      let stopped = 0;
+      pictures().stop = () => void stopped++;
+      // As the worker leaves it: the call is never answered, and the page is told the kernel stopped.
+      gate.answer = (req) => (req.includes(op) ? (pictures().onCrash!("out of memory"), new Promise<string>(() => {})) : undefined);
+      const [ground, done] = await Promise.all([s.surfaceTiles(system, earth), edit(5.5e24)]);
+      assert.ok(ground.ok);
+      assert.equal(done.status, "applied");
+      assert.ok((await s.surfaceTiles(system, earth)).ok);
+      assert.ok(asked[0].includes("ground"), "the first kernel draws the world");
+      assert.equal(said.mock.callCount(), 1);
+      assert.match(String(said.mock.calls[0]!.arguments[0]), /stopped .*out of memory/);
+      assert.equal(stopped, 1, "its memory is given back");
+    } finally {
+      await k.close();
+    }
+  });

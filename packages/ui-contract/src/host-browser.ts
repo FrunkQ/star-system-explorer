@@ -11,7 +11,12 @@ export async function openBrowserSession(opts: { base: string; seat: Seat; unive
   let first: KernelClient | undefined;
   const kernel = () => {
     const worker = new Worker(new URL("kernel/worker.js", opts.base), { type: "module" });
-    return new KernelClient(browserPort(worker), { jsUrl: new URL("kernel/sse_wasm.js", opts.base).href, compiled: first?.compiled });
+    const client = new KernelClient(browserPort(worker), { jsUrl: new URL("kernel/sse_wasm.js", opts.base).href, compiled: first?.compiled });
+    client.stop = () => {
+      worker.terminate();
+      client.gone();
+    };
+    return client;
   };
   // Start-up stamps for the performance readout (PF1): ms since the page began, read outside the kernel.
   const client = (first = kernel());
