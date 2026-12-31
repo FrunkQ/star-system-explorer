@@ -1,6 +1,6 @@
 // Driving a vehicle about a site (GV2): what it can do here, asked of the kernel for the ground under its wheels, and
 // its motion between those limits, stepped by the ground's own frames (renderer drive.ts has the sums).
-import { say, type GroundShape, type Json, type LandingBuilt } from "../../../ui-contract/src/index.ts";
+import { say, spanWords, type GroundShape, type Json, type LandingBuilt } from "../../../ui-contract/src/index.ts";
 import { canFly, driveFigures, flyFigures, flyLimits, flyTimeLeft, groundedWords, startFly, stepFly, driveLimits, keepPath, rangeLeft, readWheelGround, rutsShape, startDrive, stepDrive, trackShapes, underWheels, wheelRow, wheelStand, type BuiltStand, type BuiltThing, type DriveFigures, type DriveKeys, type FlyFigures, type FlyKeys, type FlyLimits, type FlyState, type DriveLimits, type DriveReader, type DriveState, type PlacedPart, type TrackPoint } from "../../../renderer/src/index.ts";
 
 export interface DriveSite {
@@ -182,9 +182,6 @@ export class Drive {
   }
 }
 
-/** How long it can still fly, as one says it. */
-export const spanWords = (s: number): string => (s < 90 ? `${Math.round(s / 5) * 5} seconds` : s < 7200 ? `${Math.round(s / 60)} minutes` : s < 172800 ? `${Math.round(s / 3600)} hours` : `${Math.round(s / 86400)} days`);
-
 /** What a screen needs of whatever is driven or flown. */
 export type Ride = Drive | Flight;
 
@@ -298,7 +295,7 @@ export class Flight {
     const m = (v: number) => say(v, "length", { class: "site" }, { sig: 2 }).text;
     if (!canFly(l)) return this.why;
     const left = flyTimeLeft(s, f, l);
-    const time = Number.isFinite(left) ? ` Enough left for about ${spanWords(left)}.` : "";
+    const time = Number.isFinite(left) ? ` Enough left for about ${spanWords(left < 90 ? 5 * Math.round(left / 5) : left)}.` : "";
     if (!s.aloft) return `Ready to fly: hold Up to leave the ground.${time}`;
     const pace = say(Math.abs(s.speed), "speed", { class: "site" }, { sig: 2 }).text;
     const why = s.held === "blocked" && this.#site.edgeAt(s.x, s.y) ? "The ground ahead is still being made." : s.held === "empty" ? "Its store is almost spent: it is coming down." : HELD[s.held];

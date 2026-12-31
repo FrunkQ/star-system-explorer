@@ -31,11 +31,11 @@
   import { designRefOf, facesHere, landingReadings, landingSpells, spellOn, whyFace, type FaceSpell, type LandingFace, type MoodReader } from "../../../ui-contract/src/index.ts";
   import { CALM, facePlaces, FacePlay, faceWorn, poseOf, type FaceWear, type LanderFace, type PoseData } from "../../../renderer/src/index.ts";
   import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, landerOverhead, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow, DEFAULT_LANDERS } from "../../../ui-contract/src/index.ts";
-  import { columnsHit, columnsOf, farthestFrom, madeRound, mustSlow, airDensity, nextMiddle, onPatch, together, lightsSetting, padCleared, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckMeter, groundWeather, hullSeen, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, groundMarch, isPhone, levelCount, seedOf, siteFrame, localToDir, nearSea, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, shotShare, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, handAt, RESTS_S, windsDown, WINDS_DOWN_S, bellNow, heatSeen, lateBlast, flownAt, gatesAhead, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, seenAt, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow, blastOf, dustNow, stoneRoom, feetAt, nozzlesAft, scarShapes, flipUp, flipTurn, tailFeet, tailSole, caveLooks, siteCloud, COVER_ICE, inTheWay, vehicleEdge, cellsHit, groundBack } from "../../../renderer/src/index.ts";
+  import { columnsHit, columnsOf, farthestFrom, madeRound, mustSlow, airDensity, nextMiddle, stainTilesSteps, withGroundSteps, onPatch, together, lightsSetting, padCleared, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckMeter, groundWeather, hullSeen, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, groundMarch, isPhone, levelCount, seedOf, siteFrame, localToDir, nearSea, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, shotShare, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, handAt, RESTS_S, windsDown, WINDS_DOWN_S, bellNow, heatSeen, lateBlast, flownAt, gatesAhead, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, seenAt, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow, blastOf, dustNow, stoneRoom, feetAt, nozzlesAft, scarShapes, flipUp, flipTurn, tailFeet, tailSole, caveLooks, siteCloud, COVER_ICE, inTheWay, vehicleEdge, cellsHit, groundBack } from "../../../renderer/src/index.ts";
   import { carriedStar, discRadiance, holdDisc, sunThrough, findShore, hotGlow, keepStar, keptStar, liveFace, readLiveStar, readPlaceAndStar, STAR_SETTLE_MS, starGiven, starKey, type LiveStar, type StarReader } from "../../../renderer/src/index.ts";
   import { cavesWithin, spotClear } from "../../../renderer/src/index.ts";
   // This world at another date of its star's life (GD2).
-  import { spanWords } from "../../../ui-contract/src/index.ts";
+  import { drain, inSlices, spanWords } from "../../../ui-contract/src/index.ts";
   import { glowOver, granulesShow, slingRoom, shellOver, FIRE_SMOKE, hazeUnder, PLANT_FIRE_K, flamesOver, readAirThen, seaStandsAt, steamSky, withSeaAt, type AirFacts, type Flame, type ThenAir, lookOf } from "../../../renderer/src/index.ts";
   import { dateWords, growsKey, growsUnder, worldAtDate, type SceneSubject, type WorldAtDate } from "../../../ui-contract/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
@@ -957,7 +957,7 @@
     try {
       // The landforms round the site, and round the ground's middle where that has gone further on.
       const got = await characterOf(sub, latLonAt(0, 0), keys, () => ask === groundCharAsk);
-      const more = got && (middle[0] || middle[1]) ? await characterOf(sub, latLonAt(...middle), [], () => ask === groundCharAsk) : null;
+      const more = got && site && world && (middle[0] || middle[1]) ? await characterOf(sub, latLonAt(...middle), [], () => ask === groundCharAsk) : null;
       if (!got || ask !== groundCharAsk) return;
       groundChar = more ? { ...got, landforms: together(got.landforms, more.landforms), stamped: together(got.stamped, more.stamped), rivers: together(got.rivers, more.rivers) } : got;
       // The baked ground is made again from it on the next frame.
@@ -1007,6 +1007,7 @@
     if (!still()) return true;
     if (typeof n === "string" || n.level !== laying.level || n.missing) return false;
     const beyond = Math.max(Math.abs(to[0]), Math.abs(to[1])) + WALK_HALF + 600 > laying.half_m ? await readGround(laying.level, NEAR_HALF, () => laying.n, undefined, to) : null;
+    if (!still()) return true;
     if (typeof beyond === "string") return false;
     let char = groundChar;
     if (char && reads?.groundCharacter) {
@@ -1027,7 +1028,7 @@
     clipTiles = got.tiles;
     if (got.look) clipLiving = got.look;
     groundChar = builtChar = char;
-    layAhead();
+    await layAhead();
     noMore = null;
     groundStage?.invalidate();
     return true;
@@ -1035,7 +1036,7 @@
   /** The site's own landforms and rivers, once the ground has gone further on. */
   let siteChar: GroundChar | null = null;
   /** Lays what was read further on under the ground that is drawn (`buildMeshes`). */
-  let layAhead: (() => void) | null = null;
+  let layAhead: (() => Promise<void>) | null = null;
   /** The ground over ±half about the site at a level (or the kernel's floor, when it names a coarser one), on a grid of `nFor(spacing)` points a side. */
   /** Where the sea stands at the date shown, m from today's level (ground-then.ts): minus infinity once it is gone. */
   let seaKept: { of: SurfaceTile[]; key: string; m: number } | null = null;
@@ -1048,6 +1049,8 @@
   async function readGround(level: number, half: number, nFor: (spacing_m: number) => number, keep?: (laid: SurfaceTile[], look: LivingLook | null) => void, about: [number, number] = [0, 0]): Promise<Patch | string> {
     const sub = subject!;
     const w = world!;
+    // One may leave the ground while it is read.
+    const at = site!;
     // DN1: tiles the way down already read (the near rung) are not read again, nor the floor found again.
     const nearKey = `${system}|${sub.address}`;
     let L = Math.min(level, nearFloor(nearKey) ?? level);
@@ -1070,10 +1073,10 @@
       // The finer ground in the globe's own colours (the sheet's measured rows, then what stains it, TRUE4), and stood on
       // the lump (RW16a).
       const optics = opticsOf.get(coloursKey);
-      const near = await grownNear(reads!, system, sub.address, withLiquid(optics ? stainTiles(withGround(r.tiles, optics), stainsOf.get(coloursKey) ?? []) : r.tiles, liquidOf(undefined, sub.address)), growsUnder(grows));
+      const near = await grownNear(reads!, system, sub.address, withLiquid(optics ? await inSlices(stainTilesSteps(await inSlices(withGroundSteps(r.tiles, optics)), stainsOf.get(coloursKey) ?? [])) : r.tiles, liquidOf(undefined, sub.address)), growsUnder(grows));
       const laid = near.tiles;
       keep?.(laid, near.look);
-      return readPatch(laid, site!.lat, site!.lon, w.radius_m, half, nFor(laid[0]!.spacing_m), seaZ(), w.figure ? smallBodyShape(w.figure, sub.address).mean : undefined, about);
+      return readPatch(laid, at.lat, at.lon, w.radius_m, half, nFor(laid[0]!.spacing_m), seaZ(), w.figure ? smallBodyShape(w.figure, sub.address).mean : undefined, about);
     }
     return "the kernel would not give tiles at any level asked";
   }
@@ -3332,7 +3335,7 @@
     // The far ground leaves a hole where the baked ground's coarsest level always covers it, wherever the eye walks.
     const covered = clip ? ((n - 1) / 2) * nr.spacing_m - WALK_HALF : 0;
     /** What is laid again when the ground goes further on: the coarser ground, open where the baked ground is, and what lies on it. */
-    const layCoarse = () => {
+    function* layCoarse(again = false): Generator<void, Parameters<NonNullable<typeof gpu>["swapMeshes"]>[0], void> {
       const [cx, cy] = middle;
       // The rivers' water over their carved channels (GU3c's rivers), drawn where the baked ground is.
       const riversDrawn = groundChar?.rivers.length ? riverMesh(riversHere(), local, R, world!.gravity_m_s2 ?? plan?.gravity_m_s2 ?? 9.8, liquidOf(undefined, subject!.address) ?? undefined) : null;
@@ -3382,31 +3385,38 @@
       // baked ground), the middle ground, the far ground; each coarser one leaves a hole where the finer always covers.
       const innerHole = (q: Patch) => (clip ? Math.max(0, covered - 2 * q.step_m) : NEAR_HALF - 2 * q.step_m);
       const open = { hole_about: middle };
-      return [
-        { ...groundMesh("far", nf.n, nf.half_m, nm ? nm.half_m - 2 * nf.step_m : innerHole(nf), R, sunk(nf), 0, undefined, nm ? {} : open), sheet: nf.step_m },
-        ...(nm ? [{ ...groundMesh("mid", nm.n, nm.half_m, innerHole(nm), R, sunk(nm), 1, undefined, open), sheet: nm.step_m }] : []),
-        // As far as the baked ground lies with the walker at the edge of the ground that can be walked.
-        ...(clip ? [{ ...nearSea(nr, nc, bakedHalf + WALK_HALF, R, { about: middle, at: patchAt }), looks: ["true", "wireframe"] as ("true" | "wireframe")[] }] : []),
-        ...(clip && riversDrawn ? [{ ...riversDrawn, looks: ["true", "wireframe"] as ("true" | "wireframe")[] }] : []),
-        ...(ahead ? [{ ...groundMesh("ahead", ahead.n, ahead.half_m, 0, R, (x, y) => patchPoint(patchAt(x, y), x, y), nm ? 2 : 1, undefined, { about: middle }), looks: (clip ? ["3d"] : ["true", "3d", "wireframe"]) as ("true" | "3d" | "wireframe")[] }] : []),
-      ];
-    };
+      const out: Parameters<NonNullable<typeof gpu>["swapMeshes"]>[0] = [];
+      // Under a middle ground the far ground's hole never moves.
+      if (!again || !nm) out.push({ ...groundMesh("far", nf.n, nf.half_m, nm ? nm.half_m - 2 * nf.step_m : innerHole(nf), R, sunk(nf), 0, undefined, nm ? {} : open), sheet: nf.step_m });
+      yield;
+      if (nm) out.push({ ...groundMesh("mid", nm.n, nm.half_m, innerHole(nm), R, sunk(nm), 1, undefined, open), sheet: nm.step_m });
+      yield;
+      // As far as the baked ground lies with the walker at the edge of the ground that can be walked.
+      if (clip) out.push({ ...nearSea(nr, nc, bakedHalf + WALK_HALF, R, { about: middle, at: patchAt }), looks: ["true", "wireframe"] });
+      if (clip && riversDrawn) out.push({ ...riversDrawn, looks: ["true", "wireframe"] });
+      yield;
+      if (ahead) out.push({ ...groundMesh("ahead", ahead.n, ahead.half_m, 0, R, (x, y) => patchPoint(patchAt(x, y), x, y), nm ? 2 : 1, undefined, { about: middle }), looks: clip ? ["3d"] : ["true", "3d", "wireframe"] });
+      return out;
+    }
     const bakedHalf = clip ? ((n - 1) / 2) * nr.spacing_m : 0;
     gpu.setLand(farLandTable((x, y) => groundHeightAt(Math.abs(x) < nr.half_m && Math.abs(y) < nr.half_m ? nr : nm && Math.abs(x) < nm.half_m && Math.abs(y) < nm.half_m ? nm : nf, x, y), [nf.half_m, nm ? nm.half_m : nf.half_m / 4, nr.half_m], R));
     const nearMesh = groundMesh("near", nr.n, nr.half_m, 0, R, (x, y) => patchPoint(nr, x, y), nm ? 2 : 1);
     gpu.setMeshes([
       ...wideGround(R),
-      ...layCoarse(),
+      ...drain(layCoarse()),
       clip ? { ...nearMesh, looks: ["3d"] } : nearMesh,
       // True draws the caves in the ground's own material (above); the other looks keep the mesh here.
       ...solids.map((sd) => ({ ...sd.mesh, looks: ["wireframe"] as ("true" | "wireframe")[] })),
     ]);
-    layAhead = () => {
-      if (!clip || !gpu) return;
+    layAhead = async () => {
+      const mine = clip;
+      // The page keeps drawing while the coarser ground is laid out; then all of it changes at once.
+      const coarse = await inSlices(layCoarse(true));
+      if (!clip || clip !== mine || !gpu) return;
       clip.feed({ tiles: clipTiles, middle, ...(clipLiving ? { living: clipLiving } : {}), ...(groundChar ? { character: groundChar.tiles, landforms: groundChar.landforms.filter((f) => !standsAsRock(f)), stamped: groundChar.stamped, rivers: riversHere() } : {}) });
       standing = rocksStanding();
       layCaves?.(true);
-      gpu.swapMeshes(layCoarse());
+      gpu.swapMeshes(coarse);
     };
     ((workedDrawn = []), (workedOut = ""), (lakesDrawn = new Map()));
     bedsBuilt = bedsKey;

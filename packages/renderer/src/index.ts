@@ -38,7 +38,7 @@ export { airLuts, airShapeOf, AIR_LUT_REFS, type AirLuts, type AirShape } from "
 export { adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, discRadiance, holdDisc, sunThrough, groundAir, hazeAt, grainPhase, GROUND_AIR_REFS, type GroundAir, type ViewSample } from "./ground-air.ts";
 export { AUTO_DIM_FLOOR, AUTO_RANGE, CAMERA_REFS, centreWeight, meterLuminance, type MeterLook } from "./camera.ts";
 // VP3 part 5: bare ground in its measured colour (data sheet reflectance rows, kernel SW1 maturity), ground-optics.ts.
-export { bandsOf, groundReflectance, groundRowsOf, readGroundOptics, reflectanceAt, withGround, GROUND_BANDS_NM, GROUND_ROWS, type GroundOptics, type GroundRowNames, type MatterReader, type ReflectanceTable } from "./ground-optics.ts";
+export { bandsOf, groundReflectance, groundRowsOf, readGroundOptics, reflectanceAt, withGround, withGroundSteps, GROUND_BANDS_NM, GROUND_ROWS, type GroundOptics, type GroundRowNames, type MatterReader, type ReflectanceTable } from "./ground-optics.ts";
 // A sea coloured by its own liquid's optics from the kernel (Alex 6 Dec, "Liquid may not be blue!"), liquid-optics.ts.
 export { liquidOf, liquidSeaOptics, withLiquid } from "./liquid-optics.ts";
 // TA6: a world flattened by its spin (Darwin-Radau flow), true-shape.ts.
@@ -288,7 +288,7 @@ export { CROWN_SHADE, grown, grownNear, kindRgb, kindWeight, MOIST_SPAN, plantsO
 export type { LivingReader } from "./living-look.ts";
 export { findSetting } from "./find-ground.ts";
 export { putSet, type PutSet } from "./put-set.ts";
-export { readStains, stainFacts, stainHue, stainNote, stainPrepared, stainTiles, STAIN_GRAIN_UM } from "./stain-look.ts";
+export { readStains, stainFacts, stainHue, stainNote, stainPrepared, stainTiles, stainTilesSteps, STAIN_GRAIN_UM } from "./stain-look.ts";
 export type { StainFact, StainHue, StainReader } from "./stain-look.ts";
 // Small bodies' own shapes in True (SB3, small-body.ts).
 export { figureRadius, meanRadius, smallBodyColour, smallBodyMesh, smallBodyShape } from "./small-body.ts";
