@@ -2,18 +2,22 @@
 // on to go to that point in time"). A pack's cards name the universe and the system they were taken in; here each is
 // read as this campaign's own, its system said how to open where that has never been done, and what the card shows that
 // the campaign does not hold yet is found, so the page can offer to put it there first. Nothing is written unasked.
-import { addressSlug, layShips, missingWords, packGroups, packSystems, poisFromPlaces, PRESENCE, reroot, spotBeside, universeOf, type Card, type DesignGroup, type Json, type PackDoc, type Postcard, type PointOfInterest, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
-import { putSet } from "../../../renderer/src/index.ts";
+import { addressSlug, layShips, missingWords, packDesigns, packGroups, packSystems, poisFromPlaces, PRESENCE, readPartsFile, reroot, sincePresent, spotBeside, universeOf, type Card, kindOfDesign, type DesignGroup, type Json, type PackDoc, type Postcard, type PointOfInterest, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
+import { buildShape, everyPart, putSet, type BuildRecipe } from "../../../renderer/src/index.ts";
 
 export const DESIGN = "construct.design";
 /** The design on the Shipyard's stage that a pose looks at ("design:id#state"), if it looks at one. */
 export const yardDesign = (about: string): string | null => /^design:([^#]+)/.exec(about)?.[1] ?? null;
 
+const SAMPLE_SOL = "/sys:@sn-sol";
+
 /** How to open a card's system: the app's own, or one a pack carries. */
 export type Opens = { command: "sol" } | { command: "starter" | "pack_system"; id: string };
 
 /** A card's record read in the campaign `universe`: a card of another universe's Sol or pack system is of this one's. */
-export function cardHere(b: Card, universe: string, stack: readonly PackDoc[], starters: readonly string[]): Card {
+export function cardHere(card: Card, universe: string, stack: readonly PackDoc[], starters: readonly string[]): Card {
+  // The base set was made in the sample campaign, whose Sol had an id of its own.
+  const b = card.scope.endsWith(SAMPLE_SOL) ? (JSON.parse(JSON.stringify(card).replaceAll(`${SAMPLE_SOL}/body:@`, "/sys:sol/body:").replaceAll(SAMPLE_SOL, "/sys:sol")) as Card) : card;
   const from = universeOf(b.scope);
   return from === universe || !howToOpen(b.scope, stack, starters) ? b : reroot(b, from, universe);
 }
@@ -22,7 +26,7 @@ export function cardHere(b: Card, universe: string, stack: readonly PackDoc[], s
 export function howToOpen(scope: string, stack: readonly PackDoc[], starters: readonly string[]): Opens | null {
   const key = /^u:[^/]+\/sys:([^/]+)$/.exec(scope)?.[1];
   if (!key) return null;
-  if (key === "sol") return { command: "sol" };
+  if (key === "sol" || scope.endsWith(SAMPLE_SOL)) return { command: "sol" };
   const same = (id: string) => id.replace(/_/g, "-") === key;
   const own = packSystems(stack).find((s) => same(s.id));
   if (own) return { command: "pack_system", id: own.id };
@@ -75,16 +79,39 @@ const metres = (a: { lat_deg: number; lon_deg: number }, b: { lat_deg: number; l
 /** How far back from a thing the camera comes to a stop, and how high, for each metre it is wide; what one with no width of its own is taken for, m. */
 const BACK = 2.4;
 const HIGH = 1;
+/** A tall thing counts as this share of its height across, so its top is in the picture. */
+const TALL = 0.75;
 const WIDE_M = 25;
 /** Something this far off is another part of the place, not a lamp beside it, m. */
 const APART_M = 200;
 
+/** How big a thing of a set is, and which way it faces where it stands, for standing back from it. */
+interface Seen {
+  across_m: number;
+  tall_m: number;
+  faces_deg?: number | undefined;
+}
+
+async function seenAs(session: ViewSession, system: string, thing: DesignGroup["things"][number], at_s: bigint | null): Promise<Seen | null> {
+  const stack = session.stack().base;
+  const file = await readPartsFile();
+  const d = [...packDesigns(stack).map((x) => x.design), ...(file?.designs ?? [])].find((x) => x.id === thing.design);
+  if (!file || !d || !("build" in d.made)) return null;
+  const { length_m, across_m } = buildShape(d.made.build as BuildRecipe, everyPart(file.palette, stack));
+  // What is built on the ground stands on its end; a ship lies along it.
+  const stands = kindOfDesign(d.class ?? "ship") === "site";
+  const there = thing.peaks && at_s !== null ? await session.shipsAt?.({ at_s: sincePresent(at_s), system }) : null;
+  const ship = there?.ok ? there.ships.ships.find((x) => x.ground && x.name.endsWith(` ${thing.name}`)) : undefined;
+  return { across_m: Math.max(length_m, across_m), tall_m: (stands ? length_m : across_m) * (1 - (thing.buried ?? 0)), faces_deg: ship?.ground?.faces_deg };
+}
+
 /**
  * A card taken on the ground opens there, not on the map to choose a site from. It keeps no camera (its picture was
  * filmed), so it comes to a stop over the ground beside the thing it is named for, looking at it from the side the rest
- * of the set is on, wherever on this campaign's own ground that went down.
+ * of the set is on, wherever on this campaign's own ground that went down. One that hides among crags is looked at from
+ * the side they leave open, the way it faces.
  */
-function overThe(b: Card, places: readonly PointOfInterest[], p: Postcard, group: DesignGroup | undefined, R: number): Card {
+function overThe(b: Card, places: readonly PointOfInterest[], p: Postcard, group: DesignGroup | undefined, R: number, seen: Seen | null): Card {
   if (!b.site || b.site.arrive) return b;
   const thing = group && namedFor(p, group);
   const placeOf = (t: { name: string }) => places.find((q) => q.name?.endsWith(` ${t.name}`));
@@ -92,12 +119,15 @@ function overThe(b: Card, places: readonly PointOfInterest[], p: Postcard, group
   if (!group || !thing || !at) return { ...b, site: { ...b.site, arrive: { height_m: 1.7 } } };
   const others = group.things.flatMap((t) => placeOf(t) ?? []).filter((q) => metres(at, q, R) > APART_M);
   const side = others.sort((x, y) => metres(at, x, R) - metres(at, y, R))[0] ?? { lat_deg: at.lat_deg - 0.01, lon_deg: at.lon_deg };
-  const [e, n] = [(side.lon_deg - at.lon_deg) * Math.cos(at.lat_deg * D), side.lat_deg - at.lat_deg];
+  const open = thing.peaks && seen?.faces_deg !== undefined ? seen.faces_deg * D : null;
+  const [e, n] = open === null ? [(side.lon_deg - at.lon_deg) * Math.cos(at.lat_deg * D), side.lat_deg - at.lat_deg] : [Math.sin(open), Math.cos(open)];
   const far = Math.hypot(e, n) || 1;
-  const wide = thing.level_m ?? WIDE_M;
+  const wide = Math.max(thing.level_m ?? WIDE_M, (seen?.across_m ?? 0) / 2, (seen?.tall_m ?? 0) * TALL);
   const eye = spotBeside({ lat_deg: at.lat_deg, lon_deg: at.lon_deg }, R, (e / far) * wide * BACK, (n / far) * wide * BACK);
   const heading_deg = Math.round(((Math.atan2(-e, -n) / D) + 360) % 360);
-  return { ...b, site: { ...b.site, lat_deg: eye.lat_deg, lon_deg: eye.lon_deg, arrive: { height_m: Math.round(wide * HIGH), heading_deg, pitch_deg: -Math.round(Math.atan2(HIGH, BACK) / D) } } };
+  // At its middle, not its foot: a tower is as tall as it is far.
+  const down = wide * HIGH - (seen?.tall_m ?? 0) / 2;
+  return { ...b, site: { ...b.site, lat_deg: eye.lat_deg, lon_deg: eye.lon_deg, arrive: { height_m: Math.round(wide * HIGH), heading_deg, pitch_deg: -Math.round(Math.atan2(down, wide * BACK) / D) } } };
 }
 
 export interface Arrival {
@@ -110,7 +140,7 @@ export interface Arrival {
 const radiusOf = (facts: Facts, world: string) => (typeof facts[world]?.["body.radius"] === "number" ? (facts[world]!["body.radius"] as number) : 6.4e6);
 
 /** Where a card goes in this campaign, and what of it is missing. Its system is open (in the campaign) by now. */
-export async function arrival(session: ViewSession, p: Postcard, b: Card, pack: string | null): Promise<Arrival> {
+export async function arrival(session: ViewSession, p: Postcard, b: Card, pack: string | null, at_s: bigint | null = null): Promise<Arrival> {
   const r = await session.resolvedSystem(b.scope);
   if (!r.ok) return { to: b, lacks: null };
   const facts = r.result.facts as Facts;
@@ -122,7 +152,8 @@ export async function arrival(session: ViewSession, p: Postcard, b: Card, pack: 
   const places = poisFromPlaces(facts, world);
   // The pack's own set of things for a world's ground, where none of it has been put down on this one.
   const group = packGroups(session.stack().base).find((g) => g.pack === pack && g.group.setting?.length)?.group;
-  const at = overThe(to, places, p, group, radiusOf(facts, world));
+  const thing = group && namedFor(p, group);
+  const at = overThe(to, places, p, group, radiusOf(facts, world), thing ? await seenAs(session, to.scope, thing, at_s) : null);
   const down = !group || group.things.some((t) => places.some((q) => q.name?.endsWith(` ${t.name}`)));
   return { to: at, lacks: down ? null : { what: "set", group } };
 }
@@ -143,7 +174,7 @@ export async function putThere(session: ViewSession, ws: Workspace, p: Postcard,
       taken: poisFromPlaces(facts, world).map((q) => q.id.replace(/^@/, "")),
     });
     if (!done.ok) return done;
-    return { ok: true, to: (await arrival(session, p, b, pack)).to, note: null };
+    return { ok: true, to: (await arrival(session, p, b, pack, at_s)).to, note: null };
   }
   const w = p.world as Extract<Postcard["world"], { how: "clip" }>;
   const from = w.origin?.universe.id;

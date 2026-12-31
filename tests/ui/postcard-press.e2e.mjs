@@ -42,6 +42,8 @@ try {
     const doc = JSON.parse(readFileSync(`store-packs/${pack}/pack.json`, "utf8"));
     const cards = doc.provides.other.postcard_sets[0].cards;
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    // Ground in True holds a software GPU for tens of seconds at a time.
+    page.setDefaultTimeout(90000);
     const errors = collectErrors(page);
     await startAt(page, server.base);
     await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 60000 });

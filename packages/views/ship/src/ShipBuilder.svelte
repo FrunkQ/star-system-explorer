@@ -220,6 +220,7 @@
   let partSources = $state<Record<string, string>>({});
 
   // Open the ship as parts once the palette is here (convert on open); a saved build wins.
+  let asked: { ship: DesignShip; was: string | null } | null = null;
   $effect(() => {
     const s = ship;
     if (!s || !pack || !palette || saved) return;
@@ -230,7 +231,10 @@
     // The old generator's layout needs the ship's needs, which are the kernel's (ship_sums).
     // Whatever is opened while the kernel answers (a pack's craft, an example, a rocket: pressed in the first moments)
     // stays: before 30 Dec 2026 this answer replaced it with the catalogue ship, and the press looked dead.
-    const was = untrack(() => opened);
+    // What was open is read when this ship is first asked for: the palette can grow meanwhile and bring us here again.
+    if (asked?.ship !== s) asked = { ship: s, was: untrack(() => opened) };
+    const was = asked.was;
+    if (untrack(() => opened) !== was) return;
     void ctx.session.shipSums({ ship: $state.snapshot(s) }).then((r) => {
       if (!r.ok || ship !== s || untrack(() => opened) !== was) return;
       const style = Object.keys(styles)[0]!;
