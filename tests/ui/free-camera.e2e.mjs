@@ -126,13 +126,13 @@ try {
   await view.locator("[data-zoom-chip]").click();
 
   // FC4: the camera's menu on empty space: Look here turns the head; Reset puts the camera back.
-  await view.click({ button: "right", position: { x: 40, y: Math.round(box.height * 0.5) } });
+  await view.click({ button: "right", position: { x: 110, y: Math.round(box.height * 0.5) } });
   const camMenu = view.locator("[data-camera-menu]");
   await camMenu.waitFor({ timeout: 5000 });
   await shot(gm, "fc4-camera-menu");
   await camMenu.locator("[data-camera-action='look-here']").click();
   assert.equal(await cam.getAttribute("data-camera-move"), "look");
-  await view.click({ button: "right", position: { x: 40, y: Math.round(box.height * 0.5) } });
+  await view.click({ button: "right", position: { x: 110, y: Math.round(box.height * 0.5) } });
   await camMenu.locator("[data-camera-action='reset']").click();
   assert.equal(await cam.getAttribute("data-camera-move"), "orbit");
   assert.equal(await num("data-dist"), 26);
@@ -170,7 +170,7 @@ try {
   await settled();
   await view.locator(`[data-body='${VAULT}']`).click();
   await settled();
-  await view.click({ button: "right", position: { x: 40, y: Math.round(box.height * 0.5) } });
+  await view.click({ button: "right", position: { x: 110, y: Math.round(box.height * 0.5) } });
   await camMenu.locator("[data-camera-action='frame-these']").click();
   const framer = view.locator("[data-frame-these]");
   await framer.waitFor();
@@ -192,7 +192,7 @@ try {
   let followed = null;
   for (let i = 0; i < 8 && !followed; i++) {
     await gm.keyboard.press("]");
-    await view.click({ button: "right", position: { x: 40, y: Math.round(box.height * 0.5) } });
+    await view.click({ button: "right", position: { x: 110, y: Math.round(box.height * 0.5) } });
     await camMenu.waitFor();
     if (await camMenu.locator("[data-camera-action='follow']").count()) {
       await camMenu.locator("[data-camera-action='follow']").click();
@@ -267,7 +267,7 @@ try {
     await gm.waitForFunction(() => document.querySelector("[data-frame-chips]")?.getAttribute("data-show-sky") === "on");
 
     // FC3b: a card's Lens, HUD and Sky are changed on the card, its camera fixed; Keep as a new postcard makes a second.
-    await view.click({ button: "right", position: { x: 40, y: Math.round(box.height * 0.5) } });
+    await view.click({ button: "right", position: { x: 110, y: Math.round(box.height * 0.5) } });
     await camMenu.locator("[data-camera-action='postcard']").click();
     const card = gm.locator("[data-postcard]");
     await card.waitFor({ timeout: 20000 });

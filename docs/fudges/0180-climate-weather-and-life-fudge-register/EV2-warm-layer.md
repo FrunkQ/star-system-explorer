@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `sea_by_place.rs`, `sse.ocean.warm_layer_slope`, `sse.ocean.cold_water_share` (EV2) | The warm layer starts at the stirred depth at the coast the wind blows from and thickens downwind; the cold share of rising water falls by e for each further stirred depth; the liquid swells as sea water does (as OC3-liquid-expansion); the stirred depth is the same all year | The real layer’s depth follows the whole sea’s wind and heat, not one row. The match with real seas in the tropics goes from none to 0.3 | A warm layer solved by place, with each liquid’s own swelling and winter’s deeper stirring | Open |

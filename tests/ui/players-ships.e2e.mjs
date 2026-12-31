@@ -103,6 +103,24 @@ try {
   };
   for (const p of [crew, phone]) await sees(p, ["Ferry, in orbit around Earth"], "the ship the table knows, and only that");
   assert.doesNotMatch(await crew.locator("body").innerText(), /Lurker/);
+  // Find on a player's screen (FA1) lists what the table knows and nothing else, from the rail and from the bar.
+  await crew.locator("[data-rail-fixed]").getByRole("button", { name: "Find anything you know of here" }).click();
+  const finds = crew.locator("[data-picker-pop]");
+  assert.equal((await finds.locator('[data-picker-kind="Ships and stations"] .n').innerText()).trim(), "1", "one ship is known, and one is counted");
+  await finds.locator("[data-picker-find]").fill("e");
+  assert.match(await finds.innerText(), /Ferry/);
+  await finds.locator("[data-picker-find]").fill("lurk");
+  assert.match(await finds.innerText(), /Nothing here by that name/, "a ship the table has not been told of cannot be found");
+  await finds.locator("[data-picker-find]").fill("ferr");
+  await shot(crew, "1-desk-find");
+  await finds.locator("[data-pick]").first().click();
+  await finds.waitFor({ state: "detached" });
+  await crew.locator(`.s3d .ship-pin[aria-pressed="true"][data-ship="${ferry}"]`).waitFor({ timeout: 5000 });
+  assert.match(await crew.locator("[data-view='sse.view.card']").innerText(), /Ferry/);
+  await phone.locator("[data-picker-chip]").click();
+  await phone.locator("[data-picker-pop] [data-pick]").first().waitFor();
+  await shot(phone, "1-phone-find");
+  await phone.keyboard.press("Escape");
   await shot(gm, "1-gm");
   await shot(crew, "1-desk");
   await shot(phone, "1-phone");

@@ -2290,6 +2290,30 @@ SS1: the one set of ship sums. Give `ship` (a stock id or a record) or `build` (
 | `states` | list of State | optional | YD19: named states given beside a `build` that is not kept yet, each summed as a design's are. |
 | `state` | text | optional | YD19: the state it is in: the sums are of the build as it stands there, with what it let go gone. |
 
+## `hang_line`
+
+HL1: a ship held low over a world on her engines, leaning the way she flies, with a line let down into its air: the speed her lean goes with, how the line lies and how hard it pulls, what stirs the air there, and with `run_s` that many seconds of how they shake (moments of rock, jolt and pull, and the line's shapes).
+
+- light, reads; needs seat; settling
+- Answers: `line_hangs`
+- Edge: a string of weights stepped through run_s; without it a few blocks
+
+| argument | type | | what |
+|---|---|---|---|
+| `world` | text | required | The world whose air it is let down into: its address, or a weather fixture's name. |
+| `lat` | number | optional |  |
+| `sun_height_deg` | number (degrees) | optional | How high its star stands; absent, as at noon in mid year. |
+| `end_bar` | number | optional | The pressure the line's end hangs at; absent, the middle of the world's deepest living layer. |
+| `design` | text | required | The ship, a kept or a pack's design, and the state she is in. |
+| `state` | text | optional |  |
+| `aboard` | Aboard | optional | What she has aboard now. |
+| `at_s` | date (universe seconds) | optional |  |
+| `hull` | HullShape | required | Her length and width, and where the line is made fast: ahead of her centre of mass, and out from it. |
+| `line` | Line | required |  |
+| `lean_deg` | number (degrees) | required | How far she leans from upright, the way she flies. |
+| `run_s` | number (seconds) | optional |  |
+| `draw` | integer | optional | Which of many equally likely runs. |
+
 ## `station_sums`
 
 SS2: the one set of station sums. Ask once with the record's figures for what a shape is sized from (`volume_m3`, `spin_min_radius_m`, `power_w`, `solar_m2`, `radiator_m2`, `mass_kg`), then again with the `frame` the shape drew (`{spin_radius_m?, height_m?, pyramid?, reach_m, size_m}`) for its `spin`, `strength` (a megastructure when present), `escape_m_s` and `docks`. Every figure is its block's.

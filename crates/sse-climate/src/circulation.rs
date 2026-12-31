@@ -53,6 +53,10 @@ pub struct Circulation {
     /// the prevailing wind's strength.
     #[serde(default = "one")]
     pub surface_k: f64,
+    /// EV2: the share of its pattern wind each cell keeps near the ground,
+    /// equator to pole (`sea_air::held_by_ground`); all of it where empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ground_hold: Vec<f64>,
     /// Tropopause height used, m.
     pub tropopause_m: f64,
     /// The process strengths (W7b) the layout and winds read.
@@ -181,10 +185,12 @@ pub fn circulation(cs: &ClimateSettings, c: &Conditions) -> Circulation {
         spin_sign,
         wind_m_s: wind,
         surface_k: 1.0,
+        ground_hold: vec![],
         tropopause_m: h,
         why: why.into_iter().chain(st.why.iter().cloned()).collect(),
         strengths: st,
     };
+    out.ground_hold = crate::sea_air::held_by_ground(cs, c, &out);
     out.surface_k = crate::wind::surface_scale(cs, c, &out);
     out
 }
@@ -194,7 +200,17 @@ impl Circulation {
     /// the rising cells, westerlies in the eddy-driven ones (sign alternates
     /// cell by cell), all reversed on a backward-spinning world.
     pub fn prevailing_wind(&self, lat_deg: f64) -> f64 {
-        self.surface_k * self.pattern_wind(lat_deg)
+        self.surface_k * self.ground_pattern(lat_deg)
+    }
+
+    /// The pattern wind as the ground lets it blow (EV2): what blows aloft
+    /// is the pattern wind itself, and that is what carries air from place
+    /// to place.
+    pub fn ground_pattern(&self, lat_deg: f64) -> f64 {
+        let a = lat_deg.abs().min(90.0);
+        let cell = self.edges_deg.iter().skip(1).position(|e| a <= *e);
+        let hold = cell.and_then(|i| self.ground_hold.get(i)).copied();
+        hold.unwrap_or(1.0) * self.pattern_wind(lat_deg)
     }
 
     /// Where in the year's belts a latitude stands in a season whose air rises at `rises` (degrees): the trade winds'

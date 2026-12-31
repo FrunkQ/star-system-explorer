@@ -276,6 +276,16 @@ test("a set that is all in orbit goes up as it says, spaced along the orbit, and
   assert.equal(orbitSet([{ height_km: 1000, east_m: 0 }, { east_m: 0 }], at), null, "one thing on the ground, and the set goes to the ground");
 });
 
+test("the same set goes round a star too, at the distance asked for, and keeps its metres", () => {
+  const at = { around: "star" as const, system: "u:t/sys:a", a_au: 0.7, angle_deg: 200 };
+  const up = orbitSet([{ height_km: 1500, east_m: 0 }, { height_km: 1500, east_m: 450 }], at)!;
+  const deg = up.map((p) => (parkPiece(p, 0) as unknown as { state: { elements: { mean_longitude_deg: number; a_m: number } } }).state.elements);
+  assert.ok(deg.every((e) => near(e.a_m, 0.7 * constant("au"))));
+  const apart = ((deg[1]!.mean_longitude_deg - deg[0]!.mean_longitude_deg) * Math.PI * deg[0]!.a_m) / 180;
+  assert.ok(Math.abs(apart - 450) < 0.1, `${apart} m`);
+  assert.equal(orbitSet([{ east_m: 0 }], at), null);
+});
+
 test("a pack's own sets of designs are read by id, a later pack's winning, and an empty one is left out", async () => {
   const { packGroups } = await import("../src/ship-design.ts");
   const p = (id: string, groups: unknown) => ({ id, provides: { other: { groups } } });

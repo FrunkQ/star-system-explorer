@@ -1,7 +1,7 @@
 // TG10: what the screens make of the kernel's one read of the tags.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { findWords, groupAsk, knownWords, litChoices, litMarks, litSystems, matchesQuery, newTagId, offers, saidOf, sameTag, tagColour, tagCounts, tagLabel, tagsAsPack, tagsWithin, typeTag, removeTag, ruleWords, tagWhyWords, type TagsRead } from "../src/index.ts";
+import { tagRoles, tellRole, setTagKnown, findWords, groupAsk, knownWords, litChoices, litMarks, litSystems, matchesQuery, newTagId, offers, saidOf, sameTag, tagColour, tagCounts, tagLabel, tagsAsPack, tagsWithin, typeTag, removeTag, ruleWords, tagWhyWords, type TagsRead } from "../src/index.ts";
 import { withYours } from "../src/making.ts";
 import type { OwnRule } from "../src/own-tag-rules.ts";
 import type { PackDoc } from "../src/physics.ts";
@@ -120,4 +120,25 @@ test("an automatic tag and its declaration are kept and taken back together, and
   assert.deepEqual(p.provides.other.tags.tags.map((t) => t.id), ["owner.Red", "owner.Blue", "plain", "climate.Cold"], "a tag taken off the list and a pack's own stay behind");
   assert.deepEqual(p.provides.other.tags.groups.map((g) => g.id), ["owner", "climate"]);
   assert.ok(p.provides.other.tags.tags.every((t) => t.pack === undefined));
+});
+
+test("one role is told of a tag, or kept from it; telling everyone or no one takes such words back", async () => {
+  const a = `${S}/body:a`;
+  const sent: Record<string, unknown>[] = [];
+  const row = (audience: string, label: string, landmark: string) => ({ audience, label, landmark, rung: "", rung_label: "", top: false, exceptions: [], cover: [] });
+  const s = {
+    seat: { authority: "gm" },
+    knownTo: async (_: string, field: string) => (assert.equal(field, "tag.owner.Red"), { ok: true, value: { address: a, at_s: 0, audiences: [row("everyone", "The table", "gm_only"), row("nav", "Navigator", "known"), row("gun", "Gunner", "gm_only")] } }),
+    send: async (i: Record<string, unknown>) => (sent.push(i), { status: "applied", event_id: "1", state_hash: "", affected: [] }),
+  } as unknown as Parameters<typeof tagRoles>[0];
+  const ws = {} as Parameters<typeof tagRoles>[1];
+  const on = { tag: "owner.Red", by: "gm" as const, tier: "secret", told: { nav: true } };
+  const [nav, gun] = await tagRoles(s, ws, a, on);
+  assert.deepEqual([nav, gun], [{ audience: "nav", label: "Navigator", sees: true, told: true }, { audience: "gun", label: "Gunner", sees: false }]);
+  assert.equal(await tellRole(s, ws, a, on, gun!), null);
+  assert.equal(await tellRole(s, ws, a, on, nav!), null);
+  assert.deepEqual(sent.map((i) => [i.kind, i.audience, i.field, i.landmark]), [["set_known", "gun", "tag.owner.Red", "known"], ["set_known", "nav", "tag.owner.Red", null]]);
+  sent.length = 0;
+  await setTagKnown(s, ws, read, a, on, "all").catch(() => null);
+  assert.deepEqual([sent[0]!.kind, sent[0]!.audience, sent[0]!.landmark], ["set_known", "nav", null]);
 });
