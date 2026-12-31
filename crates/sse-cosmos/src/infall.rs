@@ -197,7 +197,7 @@ struct Slice {
 /// The host's potential through time.
 #[derive(Clone, Debug)]
 pub struct Host {
-    slices: Vec<Slice>,
+    slices: std::sync::Arc<Vec<Slice>>,
     l0: f64,
     dl: f64,
     n: usize,
@@ -207,6 +207,9 @@ pub struct Host {
     g: f64,
     /// Which way its disc leans through time (AM3).
     pub axis: crate::axis::Axis,
+    /// Where some of its companions' orbits are known, what the others must
+    /// add up to with them (GH7).
+    pub given: Option<crate::axis::Given>,
 }
 
 /// What one step reads off the host at a radius.
@@ -270,13 +273,14 @@ impl Host {
             }
         }
         Host {
-            slices,
+            slices: slices.into(),
             l0,
             dl,
             n,
             radii: (0..n).map(|i| m::exp(l0 + dl * i as f64)).collect(),
             g,
             axis: Default::default(),
+            given: None,
         }
     }
 
@@ -646,7 +650,7 @@ fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
 
 /// Where a rising law reaches the share `u` of the way from `lo` to `hi`.
 // plumbing: finds the place by halving.
-fn where_share(below: impl Fn(f64) -> f64, lo: f64, hi: f64, u: f64) -> f64 {
+pub(crate) fn where_share(below: impl Fn(f64) -> f64, lo: f64, hi: f64, u: f64) -> f64 {
     let (a, b) = (below(lo), below(hi));
     let (mut lo, mut hi) = (lo, hi);
     for _ in 0..40 {
@@ -898,6 +902,12 @@ impl Fate {
     /// When it reaches the middle, if it does.
     pub fn merges(&self) -> Option<f64> {
         self.merged_gyr
+    }
+
+    /// Where it ends up and how it moves, if it never reached the middle.
+    pub fn motion(&self) -> Option<Motion> {
+        let there = (self.pos_kpc, self.vel_kpc_gyr);
+        self.merges().is_none().then_some(there)
     }
 
     /// The same fall seen from a turned frame.
@@ -1159,6 +1169,19 @@ impl Pass {
     }
 }
 
+impl Body {
+    /// When it starts, from where and how fast.
+    pub fn starts(&self) -> (f64, Motion) {
+        (self.t_infall_gyr, (self.pos_kpc, self.vel_kpc_gyr))
+    }
+
+    /// The same body starting from another place at another speed.
+    pub fn starting(mut self, (x, v): Motion) -> Body {
+        (self.pos_kpc, self.vel_kpc_gyr) = (x, v);
+        self
+    }
+}
+
 /// Where a disc is at its brightest for its size: an exponential disc's own
 /// circular speed peaks 2.2 scale lengths out (Freeman 1970).
 const BRIGHT_SCALES: f64 = 2.2;
@@ -1166,7 +1189,8 @@ const BRIGHT_SCALES: f64 = 2.2;
 /// The step a body takes, from its own orbit near closest approach in the
 /// host at infall (cut 2): a function of the body alone.
 pub fn step_for(host: &Host, b: &Body, op: &OrbitParams) -> f64 {
-    step_from(host, b.t_infall_gyr, (b.pos_kpc, b.vel_kpc_gyr), op)
+    let (t, motion) = b.starts();
+    step_from(host, t, motion, op)
 }
 
 fn step_from(host: &Host, t: f64, (x0, v0): Motion, op: &OrbitParams) -> f64 {
@@ -1207,9 +1231,7 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
     let drag = DragTable::new();
     let g = host.g();
     let dt = step_for(host, b, op);
-    let mut x = b.pos_kpc;
-    let mut v = b.vel_kpc_gyr;
-    let mut t = b.t_infall_gyr;
+    let (mut t, (mut x, mut v)) = b.starts();
     let m0 = b.mass_msun;
     // Its stars lie in an exponential disc of the galaxy's own scale, the rest
     // of it in its halo. Deep in, the stars hold themselves together.

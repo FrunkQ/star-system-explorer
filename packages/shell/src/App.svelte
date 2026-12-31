@@ -17,6 +17,7 @@
   import { cameFromExplorers, campaignUniverse, chooseNextUniverse, clearStored, download, downloadRescue, fileSave, fullSave, keepForReload, keepSave, offerBytes, packCameFrom, pruneKeptPacks, readStored, setAside } from "./campaign-store.ts";
   import Publish from "./publish/Publish.svelte";
   import { PublishSheet } from "./publish/publish.svelte.ts";
+  import OldScreens from "./OldScreens.svelte";
   import YourData from "./YourData.svelte";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, latestProblem, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { SAMPLE_UNIVERSE, mintUniverse, reroot, listAssets, keepAsset, assetId, type Asset, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
@@ -74,9 +75,9 @@
   import { ATLAS_CONTROLS } from "../../views/atlas/src/controls.ts";
   import { partsOf } from "../../ui-contract/src/index.ts";
   import { dataViewEntries, dataViewTarget, lookEntries, screenTarget, styleTarget, symbologyTarget } from "../../agents/src/orac-looks.ts";
-  import { orbitScene, voicesFromSystem, cardReachable, cardRefusal, cardsFrom, layoutsFrom, makeCard, playbookFrom, sendOf, reachWords, PHOTO_MOST_CHARS, access, type SentPhoto, type Card, type ViewRecord, type Whereabouts } from "../../ui-contract/src/index.ts";
+  import { orbitScene, voicesFromSystem, cardReachable, cardRefusal, cardsFrom, layoutsFrom, oldScreensArgs, readOldScreens, makeCard, playbookFrom, sendOf, reachWords, PHOTO_MOST_CHARS, access, type SentPhoto, type Card, type ViewRecord, type Whereabouts } from "../../ui-contract/src/index.ts";
   import { anchorOf, skyCalendar, universeSecondOf, yearsToSeconds, epochSecond, seenSecond, tableClock } from "../../ui-contract/src/index.ts";
-  import { compareScenes, dropWhatIf, keepWhatIf, openWhatIf } from "../../ui-contract/src/index.ts";
+  import { compareScenes, dropWhatIf, keepWhatIf, onWhatIf, openWhatIf } from "../../ui-contract/src/index.ts";
   import { readStarFacts, withStarFacts, type StarFacts } from "../../ui-contract/src/index.ts";
   import { AU_M, placeBodies as placePasted, withdrawBodies, copyClip, missingPacks, placeClip, primaryOf, readClip, clipWords, type Clip } from "../../ui-contract/src/index.ts";
   import { EVERYONE, allLenses, tableLenses, checkLens, defaultLens, hasTool, lensAudience, type Lens, type Vocab } from "../../ui-contract/src/index.ts";
@@ -86,7 +87,7 @@
   import { watchObjectMenu } from "./object-menu.ts";
   import { themeCss, THEMES } from "../../skins/chart-room/src/index.ts";
   import { ALL_THEMES } from "../../skins/player/src/index.ts";
-  import { CampaignClock, Segmented, TimeBar, ToolButton, ViewControls, ageClock, ageWords, dateWords, defaultCalendar, defaultCalendarAt, fromPackCalendar, pictureNotes, readDate, setNotesAlways, starsOf } from "../../chart-grammar/src/index.ts";
+  import { CampaignClock, oldScreens, Segmented, TimeBar, ToolButton, ViewControls, ageClock, ageWords, dateWords, defaultCalendar, defaultCalendarAt, fromPackCalendar, pictureNotes, readDate, setNotesAlways, starsOf } from "../../chart-grammar/src/index.ts";
   import LevelLine from "./nav/LevelLine.svelte";
   import Stage from "./chart/Stage.svelte";
   import { develop, expose, photograph } from "./run/photograph.ts";
@@ -247,11 +248,14 @@
   });
   /** The place in view, as the table would be shown it: on the Land screen, with the landing the GM is flying. */
   let lastLanding = $state.raw<Json | null>(null);
+  /** The last landing of the campaign's own world, the only kind a player's screen is sent: one on a what-if stays here (ED17). */
+  let toldLanding = $state.raw<Json | null>(null);
+  const landingToTell = () => (!ws.branch || (toldLanding as { body?: string } | null)?.body === ws.selection ? toldLanding : null);
   const LAND_SCREEN = "players.land.screen.json";
   // A send made on the Land screen before its first landing arrived waits for it, then goes again with it.
   let landingAwaited = false;
   const here = (): Shown => {
-    landingAwaited = ws.screen === "surface" && !lastLanding;
+    landingAwaited = ws.screen === "surface" && !landingToTell();
     return hereNow();
   };
   /** Where the GM is, as a send would carry it, with nothing set aside: what the bar and the Switchboard compare and say. */
@@ -259,7 +263,8 @@
     // A send is the postcard (PV1): where the GM is and how they are looking, whole; the live date follows the campaign's now.
     const star = primaryOf(scene)?.address;
     const rec = { ...sendOf(whereabouts()), ...(star ? { star } : {}) };
-    if (ws.screen === "surface" && lastLanding) return { ...rec, title: landingTitle(lastLanding, selName), screen: LAND_SCREEN, landing: lastLanding };
+    const landing = landingToTell();
+    if (ws.screen === "surface" && landing) return { ...rec, title: landingTitle(landing, selName), screen: LAND_SCREEN, landing };
     // A world's own screen (not Land): the table is shown it in orbit, turning below (LR4).
     const world = orbitWorld;
     const air = world && orbitAir?.key === `${scene.system}|${world.address}` && orbitAir.air ? { air: orbitAir.air } : {};
@@ -278,7 +283,8 @@
   const stillHere = (key: string) => SCREENS[key]?.players?.seat === "still";
   const stageEl = () => document.querySelector<HTMLElement>("main.stage .area-chart");
   function keepPhoto(picture: string | null, key: string, rec: ViewRecord) {
-    if (!picture || picture.length > PHOTO_MOST_CHARS) return;
+    // A photograph goes to players, so none is kept of what is only being tried (ED17).
+    if (!picture || picture.length > PHOTO_MOST_CHARS || ws.branch) return;
     const doc = SCREENS[key];
     const what = rail.flatMap((g) => g.lines).find((l) => l.screen === key)?.label ?? doc?.label ?? "view";
     const t = new Date();
@@ -320,6 +326,7 @@
       const el = stageEl();
       if (!el) return;
       const rec = { ...recNow(), instrument: instrumentOf(was) };
+      if (ws.branch) return;
       const shot = expose(el);
       void develop(shot).then((pic) => keepPhoto(pic, was, rec));
     });
@@ -503,7 +510,7 @@
       if (railScale === "world" && key === "system" && !(exact && to.pose)) void inSpace();
     }
     // A landing site (Voyages' "Land here"): the Land screen picks it up once it has read the world.
-    if (to.site && world) ((ws.landing_site = { body: world, ...to.site }), (lastLanding = null));
+    if (to.site && world) ((ws.landing_site = { body: world, ...to.site }), (lastLanding = toldLanding = null));
     if (typeof to.at_s === "number" && ws.time) ws.setClock!(lookAt(ws.time, fromPresent(to.at_s)));
     else if (typeof to.at_yr === "number") ws.setTime(to.at_yr);
     if (to.view) setView({ ...to.view, framed: (ws.view?.framed ?? 0) + 1 });
@@ -909,6 +916,12 @@
     const l = $state.snapshot(ws.layouts ?? []) as unknown as Json[];
     if (share) share.host.setState({ layouts: l });
   });
+  // How the campaign's old screens look (tube.ts): kept with it, drawn here, and sent to every players' screen.
+  $effect(() => {
+    const o = readOldScreens($state.snapshot(ws.old_screens));
+    oldScreens.now = o;
+    share?.setOldScreens(o);
+  });
   // The table for the Switchboard (PB2): the share, with the live view as its first source.
   $effect(() => {
     ws.table = share && session
@@ -1042,6 +1055,7 @@
     ws.bookmarks = cardsFrom(rawMarks);
     ws.playbook = playbookFrom(save.workspace.playbook ?? u.playbook);
     ws.layouts = layoutsFrom(rawLayouts);
+    ws.old_screens = save.workspace.old_screens ? readOldScreens(save.workspace.old_screens) : undefined;
     const idOf = (x: unknown) => (x && typeof x === "object" ? (x as { id?: unknown }).id : undefined);
     const markIds = new Set<unknown>(ws.bookmarks.map((b) => b.id));
     const layoutIds = new Set<unknown>(ws.layouts.map((l) => l.id));
@@ -1087,7 +1101,7 @@
   /** The workspace as the campaign file keeps it: the one list, so the autosave watches exactly what is saved. */
   function workspaceNow(): CampaignSave["workspace"] {
     void madeChanges;
-    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], ...(ws.drafts?.length ? { drafts: ws.drafts } : {}), party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(ws.homes?.length ? { homes: ws.homes } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade() })) as CampaignSave["workspace"];
+    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], ...(ws.drafts?.length ? { drafts: ws.drafts } : {}), party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(ws.old_screens ? { old_screens: ws.old_screens } : {}), ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(ws.homes?.length ? { homes: ws.homes } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade() })) as CampaignSave["workspace"];
   }
   async function currentSave(): Promise<CampaignSave | null> {
     const s = session;
@@ -1179,7 +1193,7 @@
     drawPostcard: async (id) => {
       const b = (ws.bookmarks ?? []).find((x) => x.id === id);
       if (!b || !session || !isPostcard(b)) return "That postcard is not in this campaign any more";
-      const r = await drawStill(viewContext(), scene, envelope(b as Card & { at_yr: number }, { how: "here" }, { id: b.id, name: b.name }), 1200);
+      const r = await drawStill({ ...viewContext(), session }, scene, envelope(b as Card & { at_yr: number }, { how: "here" }, { id: b.id, name: b.name }), 1200);
       return r.ok ? r.photo.canvas : r.why;
     },
     takePostcard: () => {
@@ -1532,6 +1546,8 @@
     ws.players_online = share?.state.players ?? 0;
     ws.sendLanding = (show) => {
       lastLanding = show;
+      if (ws.branch) return;
+      toldLanding = show;
       const sh = share?.state.shown;
       if (landingAwaited && share && ws.screen === "surface" && sh && "scope" in sh && sh.scope === scene.system && !sh.landing) return void share.show(here());
       landingAwaited = false;
@@ -1713,7 +1729,7 @@
     const input = () => noteInput();
     for (const e of ["pointerdown", "keydown", "wheel"]) addEventListener(e, input, { passive: true });
     const subjects = untrack(() => scene.subjects);
-    untrack(() => void warmWorlds({ session: s }, system, subjects, { stopped: () => stop, mayRead: () => mayReadAhead(), pause: (ms) => new Promise((r) => setTimeout(r, ms)), selected: () => ws.selection, count: warmN, building: (a) => (a ? (document.documentElement.dataset.warming = a) : delete document.documentElement.dataset.warming) }));
+    untrack(() => void warmWorlds({ get session() { return onWhatIf(s, ws.branch?.id); } }, system, subjects, { stopped: () => stop, mayRead: () => mayReadAhead(), pause: (ms) => new Promise((r) => setTimeout(r, ms)), selected: () => ws.selection, count: warmN, building: (a) => (a ? (document.documentElement.dataset.warming = a) : delete document.documentElement.dataset.warming) }));
     return () => {
       stop = true;
       for (const e of ["pointerdown", "keydown", "wheel"]) removeEventListener(e, input);
@@ -3174,6 +3190,7 @@
     shareOpen: () => void (share && window.open(share.start(here()), "_blank", "noopener")),
     undo,
     whatIf,
+    oldScreens: (change) => void (ws.old_screens = readOldScreens({ ...readOldScreens($state.snapshot(ws.old_screens)), ...change })),
     copy: copyBody,
     cut: cutBody,
     paste: pasteFromMenu,
@@ -3279,7 +3296,7 @@
 
   /** The context every view is mounted with (and a postcard's still is drawn with). */
   function viewContext(params: Record<string, Json> = {}): ViewContext {
-    return { session: session!, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), goBeside: (c) => void seeCraft(c), putOnGround: (g) => void drive("add_construct", { at: g.world, lat: g.lat_deg, lon: g.lon_deg }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), making: { desk: making, run: async (c, a) => { const r = await drive(c, a); return r.status === "done" ? undefined : r.why; } }, openScenario: (scenario) => void drive("scenario_open", { scenario }), setScenario: (figure, value) => void drive("scenario_set", { figure, value }), resetScenario: (figure) => void drive("scenario_reset", figure ? { figure } : {}), flyScenario: async (on) => { const r = await drive(on ? "scenario_fly" : "scenario_unfly"); return r.status === "done" ? undefined : r.why; }, toEdit: () => void drive("desk", { desk: "build" }), pages: { screens: PAGE_SCREENS, open: (a) => fromStart(a) }, startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(oracHost ? { askOrac: (r: string) => void drive("agents", { orac: r }) } : {}), openHelp: (page) => void drive("help", { page }), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
+    return { get session() { return onWhatIf(session!, ws.branch?.id); }, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), goBeside: (c) => void seeCraft(c), putOnGround: (g) => void drive("add_construct", { at: g.world, lat: g.lat_deg, lon: g.lon_deg }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), making: { desk: making, run: async (c, a) => { const r = await drive(c, a); return r.status === "done" ? undefined : r.why; } }, openScenario: (scenario) => void drive("scenario_open", { scenario }), setScenario: (figure, value) => void drive("scenario_set", { figure, value }), resetScenario: (figure) => void drive("scenario_reset", figure ? { figure } : {}), flyScenario: async (on) => { const r = await drive(on ? "scenario_fly" : "scenario_unfly"); return r.status === "done" ? undefined : r.why; }, toEdit: () => void drive("desk", { desk: "build" }), pages: { screens: PAGE_SCREENS, open: (a) => fromStart(a) }, startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(oracHost ? { askOrac: (r: string) => void drive("agents", { orac: r }) } : {}), openHelp: (page) => void drive("help", { page }), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
   }
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
     const h = m.module.mount(node, viewContext(m.params), shown);
@@ -3735,6 +3752,7 @@
       {/if}
     </div>
   {/if}
+  <OldScreens value={oldScreens.now} onchange={(c) => void drive("old_screens", oldScreensArgs(c))} />
   <h3>New campaign</h3>
   <p class="hint" data-universe>This campaign's universe is {ROOT}{universe.id === SAMPLE_UNIVERSE.id ? ", the sample" : ""}, made from the seed “{universe.seed}”. The same seed always makes the same universe.</p>
   {#if confirmFresh}

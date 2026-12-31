@@ -17,7 +17,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import forms_flown  # noqa: E402
 import starship  # noqa: E402
-from form_kit import BLACK, RED, WHITE, around, band, bell, flag, form, hull, rods  # noqa: E402
+from form_kit import BLACK, ORBITER_WINGS, RED, WHITE, around, band, bell, flag, form, hull, rods  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 BUILDS = os.path.join(ROOT, "store-packs/spaceflight-parts/builds")
@@ -408,6 +408,9 @@ def saturn(d):
         for s in r["stack"]:
             if s.get("stage") in BELLS:
                 s["engines"] = BELLS[s["stage"]]
+            for x in s.get("extras", []):
+                if x["part"] == "lv-orbiter-wing":
+                    x.update(ORBITER_WINGS[x["key"] == "wing-l"])
         on = STANDS_ON.get(r["id"])
         if on and not any(s.get("stage") == on for s in r["stack"]):
             i = next(i for i, s in enumerate(r["stack"]) if s.get("stage") == "lv-stage-saturn-s-ivb")

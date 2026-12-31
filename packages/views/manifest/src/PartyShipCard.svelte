@@ -110,7 +110,7 @@
   .gauge { display: contents; }
   .bar-track { display: block; height: 10px; border: 1px solid var(--sse-rule); background: var(--sse-ground); }
   .bar-fill { display: block; height: 100%; background: var(--sse-ink); }
-  .bar-track.low .bar-fill { background: var(--sse-alert, var(--sse-accent)); }
+  .bar-track.low .bar-fill { background: var(--sse-alert); }
   .small { font-size: 12px; margin: 0; }
   .muted { color: var(--sse-ink-muted); }
   .mono { font-family: var(--sse-font-mono, monospace); font-size: 12px; }

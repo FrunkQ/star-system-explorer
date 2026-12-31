@@ -961,6 +961,7 @@ impl Kernel {
             bands,
             nside,
             part,
+            strands_apart,
         }: args::SkyGlow,
     ) -> Result<Response, Response> {
         let u = self.universe()?;
@@ -977,6 +978,7 @@ impl Kernel {
                     bands: bands.unwrap_or_default(),
                     nside: nside.unwrap_or(32),
                     part,
+                    strands_apart: strands_apart.unwrap_or(false),
                 },
             )
         })?;

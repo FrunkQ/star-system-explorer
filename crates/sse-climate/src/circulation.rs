@@ -197,6 +197,20 @@ impl Circulation {
         self.surface_k * self.pattern_wind(lat_deg)
     }
 
+    /// Where in the year's belts a latitude stands in a season whose air rises at `rises` (degrees): the trade winds'
+    /// belts stretch and shrink to meet at the rising air.
+    // plumbing: moves a latitude along its circulation cell.
+    pub fn under(&self, rises: f64, lat_deg: f64) -> f64 {
+        let edge = self.hadley_edge_deg;
+        if rises.abs() >= edge || lat_deg.abs() >= edge {
+            lat_deg
+        } else if lat_deg > rises {
+            (lat_deg - rises) / (edge - rises) * edge
+        } else {
+            (lat_deg - rises) / (edge + rises) * edge
+        }
+    }
+
     /// The circulation's own wind pattern at a latitude, before the ground's
     /// drag holds it down: the eddy wind across each cell, peaking at its
     /// middle (the storm track, where the eddies' momentum lands, in an

@@ -203,12 +203,12 @@
   }
   .differs {
     border-style: dashed;
-    border-color: var(--sse-alert, var(--sse-accent));
-    color: var(--sse-alert, var(--sse-accent));
+    border-color: var(--sse-alert);
+    color: var(--sse-alert);
     font-family: var(--sse-font-mono);
   }
   tr.disagree > * {
-    background: color-mix(in srgb, var(--sse-alert, var(--sse-accent)) 10%, transparent);
+    background: color-mix(in srgb, var(--sse-alert) 10%, transparent);
   }
   tr.k-unclassified .sym {
     color: var(--sse-ink-muted);

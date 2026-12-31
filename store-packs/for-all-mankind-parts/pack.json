@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.for-all-mankind-parts",
- "version": "0.1.4",
+ "version": "0.1.5",
  "kind": [
   "universe"
  ],
@@ -710,7 +710,7 @@
       },
       "year": 1983,
       "year_src": "the show's timeline",
-      "form": {"format":"sse.form/1","size":{"length_m":18.0,"radius_m":0.5},"bodies":[{"family":"hull","stations":[{"x":-0.5,"r":[9.0,0.55],"off":[-9.0,0]},{"x":0.6,"r":[7.74,0.522],"off":[-7.74,0]},{"x":2.4,"r":[5.76,0.44],"off":[-5.76,0]},{"x":9.7,"r":[1.89,0.154],"off":[-2.43,0]},{"x":10.0,"r":[1.26,0.033],"off":[-2.34,0]}],"aim":[0,1,0],"material":"felt-white","colour":"#d6d5cd"}],"details":[{"kind":"band","on":0,"from":-10.0,"to":20.0,"clock":[90,270],"material":"ceramic-tiles"},{"kind":"band","on":0,"from":-10.0,"to":20.0,"clock":[263,279],"material":"paint-smooth","colour":"#5e6062"},{"kind":"rib","on":0,"from":1.2,"to":9.2,"high_m":0.02,"wide_m":0.05,"n":3,"clock":[60,88]}],"why":"ours; the show's own design is not copied","flat":true}
+      "form": {"format":"sse.form/1","size":{"length_m":18.0,"radius_m":0.5},"bodies":[{"family":"hull","stations":[{"x":-1.6,"r":[9.0,0.55],"off":[-9.0,0]},{"x":0.6,"r":[7.74,0.522],"off":[-7.74,0]},{"x":2.4,"r":[5.76,0.44],"off":[-5.76,0]},{"x":9.7,"r":[1.89,0.154],"off":[-2.43,0]},{"x":10.0,"r":[1.26,0.033],"off":[-2.34,0]}],"aim":[0,1,0],"material":"felt-white","colour":"#d6d5cd"}],"details":[{"kind":"band","on":0,"from":-10.0,"to":20.0,"clock":[90,270],"material":"ceramic-tiles"},{"kind":"band","on":0,"from":-10.0,"to":20.0,"clock":[263,279],"material":"paint-smooth","colour":"#5e6062"},{"kind":"rib","on":0,"from":1.2,"to":9.2,"high_m":0.02,"wide_m":0.05,"n":3,"clock":[60,88]}],"why":"ours; the show's own design is not copied","flat":true}
      },
      {
       "id": "fan.for-all-mankind-parts.wheel-hub",
@@ -2735,7 +2735,7 @@
       },
       "year": 1983,
       "year_src": "the show's timeline",
-      "form": {"format":"sse.form/1","size":{"length_m":23.49,"radius_m":0.581},"bodies":[{"family":"hull","stations":[{"x":-0.581,"r":[11.745,0.639],"off":[-11.745,0]},{"x":0.697,"r":[10.101,0.607],"off":[-10.101,0]},{"x":2.789,"r":[7.517,0.511],"off":[-7.517,0]},{"x":11.271,"r":[2.466,0.179],"off":[-3.171,0]},{"x":11.62,"r":[1.644,0.038],"off":[-3.054,0]}],"aim":[0,1,0],"material":"felt-white","colour":"#d6d5cd"}],"details":[{"kind":"band","on":0,"from":-11.62,"to":23.24,"clock":[90,270],"material":"ceramic-tiles"},{"kind":"band","on":0,"from":-11.62,"to":23.24,"clock":[263,279],"material":"paint-smooth","colour":"#5e6062"},{"kind":"rib","on":0,"from":1.394,"to":10.69,"high_m":0.02,"wide_m":0.05,"n":3,"clock":[60,88]}],"why":"ours; the show's own design is not copied","flat":true}
+      "form": {"format":"sse.form/1","size":{"length_m":23.49,"radius_m":0.581},"bodies":[{"family":"hull","stations":[{"x":-1.859,"r":[11.745,0.639],"off":[-11.745,0]},{"x":0.697,"r":[10.101,0.607],"off":[-10.101,0]},{"x":2.789,"r":[7.517,0.511],"off":[-7.517,0]},{"x":11.271,"r":[2.466,0.179],"off":[-3.171,0]},{"x":11.62,"r":[1.644,0.038],"off":[-3.054,0]}],"aim":[0,1,0],"material":"felt-white","colour":"#d6d5cd"}],"details":[{"kind":"band","on":0,"from":-11.62,"to":23.24,"clock":[90,270],"material":"ceramic-tiles"},{"kind":"band","on":0,"from":-11.62,"to":23.24,"clock":[263,279],"material":"paint-smooth","colour":"#5e6062"},{"kind":"rib","on":0,"from":1.394,"to":10.69,"high_m":0.02,"wide_m":0.05,"n":3,"clock":[60,88]}],"why":"ours; the show's own design is not copied","flat":true}
      },
      {
       "id": "fan.for-all-mankind-parts.pathfinder-shuttle-fin",
@@ -3491,7 +3491,7 @@
       },
       "year": 1983,
       "year_src": "the show's timeline",
-      "form": {"format":"sse.form/1","size":{"length_m":30.65,"radius_m":0.758},"bodies":[{"family":"hull","stations":[{"x":-0.758,"r":[15.325,0.834],"off":[-15.325,0]},{"x":0.91,"r":[13.179,0.792],"off":[-13.179,0]},{"x":3.638,"r":[9.808,0.667],"off":[-9.808,0]},{"x":14.705,"r":[3.218,0.233],"off":[-4.138,0]},{"x":15.16,"r":[2.146,0.05],"off":[-3.984,0]}],"aim":[0,1,0],"material":"felt-white","colour":"#d6d5cd"}],"details":[{"kind":"band","on":0,"from":-15.16,"to":30.32,"clock":[90,270],"material":"ceramic-tiles"},{"kind":"band","on":0,"from":-15.16,"to":30.32,"clock":[263,279],"material":"paint-smooth","colour":"#5e6062"},{"kind":"rib","on":0,"from":1.819,"to":13.947,"high_m":0.02,"wide_m":0.05,"n":3,"clock":[60,88]}],"why":"ours; the show's own design is not copied","flat":true}
+      "form": {"format":"sse.form/1","size":{"length_m":30.65,"radius_m":0.758},"bodies":[{"family":"hull","stations":[{"x":-2.426,"r":[15.325,0.834],"off":[-15.325,0]},{"x":0.91,"r":[13.179,0.792],"off":[-13.179,0]},{"x":3.638,"r":[9.808,0.667],"off":[-9.808,0]},{"x":14.705,"r":[3.218,0.233],"off":[-4.138,0]},{"x":15.16,"r":[2.146,0.05],"off":[-3.984,0]}],"aim":[0,1,0],"material":"felt-white","colour":"#d6d5cd"}],"details":[{"kind":"band","on":0,"from":-15.16,"to":30.32,"clock":[90,270],"material":"ceramic-tiles"},{"kind":"band","on":0,"from":-15.16,"to":30.32,"clock":[263,279],"material":"paint-smooth","colour":"#5e6062"},{"kind":"rib","on":0,"from":1.819,"to":13.947,"high_m":0.02,"wide_m":0.05,"n":3,"clock":[60,88]}],"why":"ours; the show's own design is not copied","flat":true}
      },
      {
       "id": "fan.for-all-mankind-parts.third-generation-shuttle-fin",
@@ -4038,7 +4038,7 @@
       },
       "year": 1983,
       "year_src": "the show's timeline",
-      "form": {"format":"sse.form/1","size":{"length_m":10.0,"radius_m":0.32},"bodies":[{"family":"hull","stations":[{"x":-0.32,"r":[5.0,0.352],"off":[-5.0,0]},{"x":0.384,"r":[4.3,0.334],"off":[-4.3,0]},{"x":1.536,"r":[3.2,0.282],"off":[-3.2,0]},{"x":6.208,"r":[1.05,0.099],"off":[-1.35,0]},{"x":6.4,"r":[0.7,0.021],"off":[-1.3,0]}],"aim":[0,1,0],"material":"paint-smooth","colour":"#dcdbd5"}],"details":[{"kind":"band","on":0,"from":-6.4,"to":12.8,"clock":[90,270],"material":"ceramic-tiles"},{"kind":"band","on":0,"from":-6.4,"to":12.8,"clock":[263,279],"material":"paint-smooth","colour":"#33506e"},{"kind":"rib","on":0,"from":0.768,"to":5.888,"high_m":0.02,"wide_m":0.05,"n":3,"clock":[60,88]}],"why":"ours; the show's own design is not copied","flat":true}
+      "form": {"format":"sse.form/1","size":{"length_m":10.0,"radius_m":0.32},"bodies":[{"family":"hull","stations":[{"x":-1.024,"r":[5.0,0.352],"off":[-5.0,0]},{"x":0.384,"r":[4.3,0.334],"off":[-4.3,0]},{"x":1.536,"r":[3.2,0.282],"off":[-3.2,0]},{"x":6.208,"r":[1.05,0.099],"off":[-1.35,0]},{"x":6.4,"r":[0.7,0.021],"off":[-1.3,0]}],"aim":[0,1,0],"material":"paint-smooth","colour":"#dcdbd5"}],"details":[{"kind":"band","on":0,"from":-6.4,"to":12.8,"clock":[90,270],"material":"ceramic-tiles"},{"kind":"band","on":0,"from":-6.4,"to":12.8,"clock":[263,279],"material":"paint-smooth","colour":"#33506e"},{"kind":"rib","on":0,"from":0.768,"to":5.888,"high_m":0.02,"wide_m":0.05,"n":3,"clock":[60,88]}],"why":"ours; the show's own design is not copied","flat":true}
      },
      {
       "id": "fan.for-all-mankind-parts.polaris-spaceplane-fin",
@@ -19351,7 +19351,9 @@
          "place": "hull",
          "length_m": 23.49,
          "radius_m": 0.581,
-         "clock_deg": 90,
+         "clock_deg": 130.797,
+         "out_m": 0.8701,
+         "turn_deg": -40.797,
          "along": 0.3,
          "sym": "wing"
         },
@@ -19362,7 +19364,9 @@
          "place": "hull",
          "length_m": 23.49,
          "radius_m": 0.581,
-         "clock_deg": 270,
+         "clock_deg": 229.203,
+         "out_m": 0.8701,
+         "turn_deg": 40.797,
          "along": 0.3,
          "sym": "wing"
         },
@@ -19476,7 +19480,9 @@
          "place": "hull",
          "length_m": 30.65,
          "radius_m": 0.758,
-         "clock_deg": 90,
+         "clock_deg": 130.753,
+         "out_m": 1.108,
+         "turn_deg": -40.753,
          "along": 0.3,
          "sym": "wing"
         },
@@ -19487,7 +19493,9 @@
          "place": "hull",
          "length_m": 30.65,
          "radius_m": 0.758,
-         "clock_deg": 270,
+         "clock_deg": 229.247,
+         "out_m": 1.108,
+         "turn_deg": 40.753,
          "along": 0.3,
          "sym": "wing"
         },
@@ -19589,7 +19597,9 @@
          "place": "hull",
          "length_m": 10.0,
          "radius_m": 0.32,
-         "clock_deg": 90,
+         "clock_deg": 131.575,
+         "out_m": 0.3725,
+         "turn_deg": -41.575,
          "along": 0.35,
          "sym": "wing"
         },
@@ -19611,7 +19621,9 @@
          "place": "hull",
          "length_m": 10.0,
          "radius_m": 0.32,
-         "clock_deg": 270,
+         "clock_deg": 228.425,
+         "out_m": 0.3725,
+         "turn_deg": 41.575,
          "along": 0.35,
          "sym": "wing"
         },
@@ -29826,28 +29838,32 @@
         {
          "key": "s2-wing-r",
          "part": "lv-orbiter-wing",
+         "along": 0.3,
+         "clock_deg": 126.587,
+         "out_m": 0.493,
+         "turn_deg": -36.587,
          "on": "s2",
          "place": "hull",
-         "along": 0.3,
-         "clock_deg": 90,
          "mass_in": "s2"
         },
         {
          "key": "s2-wing-l",
          "part": "lv-orbiter-wing",
+         "along": 0.3,
+         "clock_deg": 233.413,
+         "out_m": 0.493,
+         "turn_deg": 36.587,
          "on": "s2",
          "place": "hull",
-         "along": 0.3,
-         "clock_deg": 270,
          "mass_in": "s2"
         },
         {
          "key": "s2-fin",
          "part": "lv-orbiter-fin",
-         "on": "s2",
-         "place": "hull",
          "along": 0.12,
          "clock_deg": 0,
+         "on": "s2",
+         "place": "hull",
          "mass_in": "s2"
         },
         {
@@ -30046,8 +30062,10 @@
          "on": "load-ov",
          "place": "hull",
          "along": 0.3,
-         "clock_deg": 90,
-         "sym": "load-wings"
+         "sym": "load-wings",
+         "clock_deg": 126.587,
+         "out_m": 0.493,
+         "turn_deg": -36.587
         },
         {
          "key": "load-p3",
@@ -30055,8 +30073,10 @@
          "on": "load-ov",
          "place": "hull",
          "along": 0.3,
-         "clock_deg": 270,
-         "sym": "load-wings"
+         "sym": "load-wings",
+         "clock_deg": 233.413,
+         "out_m": 0.493,
+         "turn_deg": 36.587
         },
         {
          "key": "load-p4",

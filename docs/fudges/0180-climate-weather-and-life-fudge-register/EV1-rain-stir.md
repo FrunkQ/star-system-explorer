@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `sse.climate.rising_air_wind`, `rain_stir` 1 (EV1) | The wind rain clouds raise near the sea is the whole of the speed their heat gives the air, over a whole belt | First tried at 0.4, the gusts measured inside a 100 km square (Redelsperger et al. 2000): the equator's sea then blew at 2.9 m/s and was too dry. A belt's mean holds no tropical weather of its own, so the whole speed is counted: 5.6 m/s, measured 5.2 to 5.5 (ERA5, 2001 to 2010), which is a check and not an input | Tropical waves and the winds along the equator between warm and cool seas (sea temperature by place) | Open |

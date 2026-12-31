@@ -38,6 +38,13 @@ try {
   assert.equal(await player.getAttribute("data-journey-opened"), "0", "only the web is reading at first");
   assert.match(await page.locator("[data-journey-go]").innerText(), /Getting ready/);
   assert.match(await page.locator("[data-journey-wait]").innerText(), /^Getting the way down ready: about \d+ seconds, 0 of 2 levels\.$/);
+  // V9w8: the box is never left empty. Words stand where the strands are coming, nothing is ringed there yet, and the
+  // strands are drawn before the galaxies on them are read (the slow part, 10 to 20 s).
+  assert.match(await page.locator("[data-journey-drawing]").innerText(), /strands of the cosmic web/);
+  assert.equal(await page.locator("[data-journey-mark]").count(), 0, "no ring round an empty place");
+  await page.waitForSelector("[data-journey-layer=web]:not([data-ready]) [data-web-3d][data-galaxies='0'][data-lens=dark-matter], [data-journey-layer=web]:not([data-ready]) [data-web-3d][data-galaxies='0'][data-tier=canvas]", { timeout: 60000 });
+  await page.locator("[data-journey-drawing]").waitFor({ state: "detached", timeout: 60000 });
+  await page.locator("[data-journey-mark]").waitFor({ state: "attached", timeout: 10000 });
   await page.waitForSelector("[data-journey-layer=web][data-ready]", { timeout: 120000 });
   await page.waitForFunction(() => document.querySelector("[data-journey-player]")?.getAttribute("data-journey-opened") === "0 1");
   assert.equal(await page.locator("[data-journey-step=web]").getAttribute("data-ready"), "", "the place line inks in the web");
@@ -49,21 +56,23 @@ try {
   assert.ok(await page.locator("[data-journey-caption]").isVisible());
   assert.ok(await page.locator("[data-web-3d][data-journey]").isVisible(), "the web cube's own view, aimed by the journey");
   await shot(page, "1-web");
-  // The web's stop offers the matter that shaped it, and goes back to its light.
+  // The web's stop opens on the matter that shaped it (V9w8), and offers its light.
   const webLens = page.locator("[data-journey-web-lens]");
-  assert.equal(await webLens.getAttribute("data-journey-web-lens"), "light");
-  await webLens.getByText("Dark matter").click();
-  await page.waitForSelector("[data-journey-web-lens=ready]", { timeout: 120000 });
-  if ((await page.locator("[data-journey-layer=web] [data-web-3d]").getAttribute("data-tier")) === "gpu") await page.waitForSelector("[data-journey-layer=web] [data-lens=dark-matter]");
-  await shot(page, "1-web-dark-matter");
+  assert.equal(await webLens.getAttribute("data-journey-web-lens"), "ready");
+  const gpu = (await page.locator("[data-journey-layer=web] [data-web-3d]").getAttribute("data-tier")) === "gpu";
+  if (gpu) assert.ok(Number(await page.locator("[data-journey-layer=web] [data-lens=dark-matter]").getAttribute("data-strand-haloes")) > 1000, "the haloes are on the strands");
   await webLens.getByText("Light", { exact: true }).click();
   await page.waitForSelector("[data-journey-layer=web] [data-web-3d]:not([data-lens])");
+  await shot(page, "1-web-light");
+  await webLens.getByText("Dark matter").click();
+  if (gpu) await page.waitForSelector("[data-journey-layer=web] [data-lens=dark-matter]");
 
   await page.keyboard.press("Space");
   assert.equal(await player.getAttribute("data-journey-early"), null, "waited for the warm-up: not early");
   // While moving: the width line counts down in light years and powers of ten.
   await page.waitForFunction(() => Number(document.querySelector("[data-journey-player]")?.getAttribute("data-journey-t")) > 0.3);
   assert.match(await page.locator("[data-journey-width]").innerText(), /light years across · [\d.]+ × 10/);
+  if (gpu) assert.equal(await page.locator("[data-journey-layer=web] [data-web-3d]").getAttribute("data-lens"), "dark-matter", "it travels on by the strands it rested on");
   // The seam blends (it is not a cut): at some moment the galaxies nearby are partly faded in over the web.
   await page.waitForFunction(() => {
     const o = Number(document.querySelector("[data-journey-layer=cluster]")?.style.opacity ?? 0);
@@ -97,6 +106,9 @@ try {
   await page.waitForSelector("[data-journey-layer=web][data-ready]", { timeout: 5000, state: "attached" });
   await page.waitForSelector("[data-journey-layer=cluster][data-ready]", { timeout: 60000, state: "attached" });
   assert.match(await page.locator("[data-journey-go]").innerText(), /Zoom in/);
+
+  // This one's part is done: left open it would go on drawing the web beside the pages below.
+  await page.close();
 
   // Gone early, on a fresh visit: the web is in, the galaxies nearby are not. The journey travels the web and holds
   // before the seam until the galaxies nearby's coarse picture is in (the same galaxies without their light, GZ15b),

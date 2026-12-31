@@ -37,7 +37,7 @@ export function kitTexture(data: Float32Array, width: number, height: number): D
 }
 
 /** One texel by index. The texture is data, so three.js's flip check is left out (as stirred-gpu.ts does). */
-const load = (tex: DataTexture, x: N, y: N): N => {
+export const load = (tex: DataTexture, x: N, y: N): N => {
   const node = textureLoad(tex, ivec2(int(x), int(y)));
   (node as unknown as { setupUV: (b: unknown, uv: N) => N }).setupUV = (_b, uv) => uv;
   return node;
@@ -129,7 +129,7 @@ export function fadeNode(a: N, b: N, weight: N): N {
 }
 
 /** A material whose output is the numbers given, untouched by colour, blending or alpha. */
-function raw(): MeshBasicNodeMaterial {
+export function raw(): MeshBasicNodeMaterial {
   const m = new MeshBasicNodeMaterial();
   m.blending = NoBlending;
   m.depthTest = false;
@@ -178,6 +178,18 @@ export async function drawKit(renderer: WebGPURenderer, held: Float32Array, widt
       return fadeNode(load(heldTex, p.x, p.y), load(other, p.x, p.y), wgt);
     })();
   }
+  try {
+    return await drawFloats(renderer, m, width, height);
+  } finally {
+    m.dispose();
+    heldTex.dispose();
+    tableTex.dispose();
+    for (const x of extra) x.dispose();
+  }
+}
+
+/** Draw a `raw` material once into a float picture and read it back (RGBA floats, rows as the shader counts them). */
+export async function drawFloats(renderer: WebGPURenderer, m: MeshBasicNodeMaterial, width: number, height: number): Promise<Float32Array> {
   const target = new RenderTarget(width, height, { type: FloatType, format: RGBAFormat, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false });
   const scene = new Scene();
   const quad = new Mesh(new PlaneGeometry(2, 2), m);
@@ -197,12 +209,8 @@ export async function drawKit(renderer: WebGPURenderer, held: Float32Array, widt
     return out;
   } finally {
     renderer.setRenderTarget(was);
-    m.dispose();
     quad.geometry.dispose();
     target.dispose();
-    heldTex.dispose();
-    tableTex.dispose();
-    for (const x of extra) x.dispose();
   }
 }
 
