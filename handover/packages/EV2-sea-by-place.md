@@ -91,6 +91,13 @@ Earth's bare land is 30 per cent mantled, was 49. The drawing keeps a copy of th
 The copy is measured again: wetness 0.38 (was 0.35), mantle 0.30 (was 0.5). It is still Earth's mean for every living
 world; a world's own mean on its record would end that. The check's limit is unchanged.
 
+## Adrian's check reads its whole face
+
+Adrian's air (91 per cent carbon dioxide) was counted as Earth's by its pressure; now its gases weigh it. How much green
+Taumoeba it holds is the pack's own and does not move, but the day's weather does, and brown gaps lie in the middle of the
+globe today. The browser check read a square half the globe's height (green over red 1.16, limit 1.2); it now reads the
+largest square inside the globe (1.25), with the same limit. Alex said yes on a card, 31 Dec 2026 12:08 UTC.
+
 ## Stored answers
 
 Recorded once, on top of the coast and seam mends (PR 1538). Only Earth, Mars and Titan move; no star, system or galaxy does.
