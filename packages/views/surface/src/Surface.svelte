@@ -3027,13 +3027,30 @@
     if (takeoff.reach) half = Math.max(half, takeoff.reach.far_m + horizonDistance(takeoff.reach.up_m, R));
     half = Math.min(0.6 * R, half);
     if (!(half > FAR_HALF * 1.2) || !tiles?.length) return [];
-    const wide = readPatch(tiles, site!.lat, site!.lon, R, half, 193, seaZ(), world!.figure ? smallBodyShape(world!.figure, subject!.address).mean : undefined);
+    const key = `${gen}|${landRun}|${grows}|${Math.round(half)}`;
+    if (wideKept?.key !== key) void readWide(key, half);
+    const wide = wideKept?.patch ?? readPatch(tiles, site!.lat, site!.lon, R, half, WIDE_N, seaZ(), world!.figure ? smallBodyShape(world!.figure, subject!.address).mean : undefined);
     // The diagram looks draw every cell's edge, so there its cells are four times as wide, or they run together into a band.
     const laid = (key: string, n: number, looks: ("true" | "3d" | "wireframe")[]) => ({ looks, ...groundMesh(key, n, half, FAR_HALF, R, (x, y) => {
       const g = patchPoint(wide, x, y);
       return Math.max(Math.abs(x), Math.abs(y)) < FAR_HALF + wide.step_m ? { ...g, z: g.z - 300 } : g;
     }) });
     return [{ ...laid("wide", wide.n, ["true", "3d"]), sheet: wide.step_m }, laid("wide-lines", 49, ["wireframe"])];
+  }
+  /**
+   * That ground read finer, behind the picture and put in the place of the world's map. The map has a
+   * sample every 40 km on Earth: from 90 km up its coasts ran in long straight edges, and the Bahamas were one flat green
+   * triangle (the takeoff film, RTX 4070, 31 Dec 2026).
+   */
+  async function readWide(key: string, half: number) {
+    wideKept = { key, patch: null };
+    const level = tiles![0]!.key.level + levelFor(tiles![0]!.spacing_m, (2 * half) / (WIDE_FINE_N - 1));
+    if (level === tiles![0]!.key.level || patchKeys(site!.lat, site!.lon, half, level, world!.radius_m, tiles![0]!.samples).length > WIDE_TILES) return;
+    const got = await readGround(level, half, () => WIDE_FINE_N);
+    // Another landing, or a part of it not read: the map stays.
+    if (wideKept?.key !== key || typeof got === "string" || got.missing || !gpu || !world) return;
+    wideKept.patch = got;
+    gpu.swapMeshes(wideGround(world.radius_m));
   }
   /** The length of the rocket stood on a pad here, metres: its pad's ground is cleared by it. */
   const padRocket = $derived(takeoff.standing && shipsPack ? (takeoff.rocket(shipsPack.palette)?.flown.length_m ?? 0) : 0);
@@ -3045,6 +3062,12 @@
   let builtLander = 0;
   /** The tier the ground was last laid for; null: with no tiles to bake from, when no tier changes it. */
   let builtTier: ClipmapTier | null = null;
+  /** The ground out to the horizon as `readWide` read it, and what it was read for; no patch while it is read, or where it could not be. */
+  let wideKept: { key: string; patch: Patch | null } | null = null;
+  /** Its points a side, from the world's map and read finer, and the most tiles that may take. */
+  const WIDE_N = 193;
+  const WIDE_FINE_N = 385;
+  const WIDE_TILES = 16;
   /** Whether the ground was laid as wide as the flight down sees (`wideGround`). */
   let builtFlown = false;
   /** How many times the ground was laid since this landing began, for tests: each is a pause. */
