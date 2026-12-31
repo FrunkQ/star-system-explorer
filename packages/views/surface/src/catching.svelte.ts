@@ -3,11 +3,14 @@
 // as high as that; this holds the pad, says where the craft hangs, and swings the arms shut as it arrives. A seat's is
 // what the game master's screen sent.
 import { packDesigns, type CatchShow, type LandingDeck, type Part, type PartsPalette, type ShipDesign } from "../../../ui-contract/src/index.ts";
-import { catchStands, hangsAt, launchScene, padFor, padWatch, stagedRocket, type BuildRecipe, type LaunchPad, type LaunchScene, type StagedRocket } from "../../../renderer/src/index.ts";
+import { catchStands, hangsAt, launchScene, padFor, stagedRocket, type BuildRecipe, type LaunchPad, type LaunchScene, type StagedRocket } from "../../../renderer/src/index.ts";
 import { packParts } from "./held-here.ts";
 import { layPad, padLook, type TakeoffGround } from "./takeoff.svelte.ts";
 
 type Held = { pad: LaunchPad; rocket: StagedRocket; hang_m: number; deck: LandingDeck };
+
+/** West-south-west of the pad: the gap between the craft and its tower is seen, and no mast stands before it. No launch's cloud is there to keep clear of. */
+const WATCH = [-0.92, -0.39] as const;
 
 export class Catching {
   /** Whether a craft that can be caught is; the game master's switch. */
@@ -57,13 +60,12 @@ export class Catching {
   get base_z(): number | null {
     return this.show && this.scene ? this.scene.end_z : null;
   }
-  /** Where to watch from: how far out, clear of the cloud the pad leads away. */
+  /** Where to watch from. */
   watch(p: PartsPalette | undefined): [number, number] | null {
     const h = this.held(p);
     if (!h) return null;
-    const far = Math.max(2.1 * h.rocket.flown.length_m, 1.7 * h.pad.radius_m);
-    const [x, y] = padWatch(h.pad.flame);
-    return [x * far, y * far];
+    const far = Math.max(1.5 * h.rocket.flown.length_m, 1.3 * h.pad.radius_m);
+    return [WATCH[0] * far, WATCH[1] * far];
   }
   /** Set the scene for this frame. `held_s`: when the arms have it, on the same clock as `t_s`. */
   draw(g: TakeoffGround, held_s: number, t_s: number) {

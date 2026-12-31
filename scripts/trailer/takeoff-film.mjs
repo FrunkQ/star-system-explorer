@@ -142,11 +142,12 @@ try {
   }
 
   // The picture alone, in a window of the film's size.
-  await page.evaluate(() => {
-    document.querySelector("[data-info-panel] button.close")?.click();
+  await page.evaluate((shut) => {
+    // Landing again is pressed on that panel.
+    if (shut) document.querySelector("[data-info-panel] button.close")?.click();
     for (let e = document.querySelector("[data-surface] .picture")?.parentElement; e; e = e.parentElement)
       for (const [k, v] of [["contain", "none"], ["container-type", "normal"], ["transform", "none"], ["filter", "none"], ["backdrop-filter", "none"], ["will-change", "auto"], ["overflow", "visible"]]) e.style.setProperty(k, v, "important");
-  });
+  }, !craft);
   await page.addStyleTag({
     content: `html,body{background:#000!important} body *{visibility:hidden!important}
       ${S} .picture{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;z-index:9999!important}
@@ -188,6 +189,8 @@ try {
     }
     await skyLaid();
     await page.waitForSelector(`${S}[${craft ? "data-phase" : "data-rocket"}='${going}']`, { state: "attached", timeout: 120000 });
+    // Its card has done its part, and takes room from the picture.
+    if (craft) await page.evaluate(() => document.querySelector("[data-info-panel] button.close")?.click());
     await press(`[${of.view}="${camera}"]`);
   };
 

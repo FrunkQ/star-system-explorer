@@ -283,7 +283,7 @@ export interface TakeoffPlace {
 }
 
 /** Where the pad is watched from: south-west of it, and out of the way its cloud is led, which hides all in it. */
-export const padWatch = (ways?: TakeoffPlace["ways"]): [number, number] => (ways?.some(([e]) => Math.abs(e) > 0.7) ? [-0.28, -0.96] : [-0.8, -0.6]);
+export const padWatch = (ways?: TakeoffPlace["ways"]): [number, number] => (ways?.some(([e]) => Math.abs(e) > 0.7) ? [-0.42, -0.91] : [-0.8, -0.6]);
 
 /** How long the camera takes to go over from the whole rocket to what is left of it, seconds. */
 const GOES_OVER_S = 6;
