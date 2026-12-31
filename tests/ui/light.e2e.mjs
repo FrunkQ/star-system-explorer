@@ -36,7 +36,7 @@ try {
     await gm.waitForTimeout(1200);
     const hash = () => gm.locator("[data-state-hash]").getAttribute("data-state-hash");
     const control = gm.locator(".ruler-side .light");
-    const vc = gm.locator("[data-view-controls]").first();
+    const vc = gm.locator("[data-frame-chips]").first();
     const starMark = () => gm.locator(`.area-chart .body[data-address="${STAR}"] [data-mark]`).first().getAttribute("data-mark");
     const lensGroup = () => gm.locator("[data-sensor-box]").getByRole("group", { name: "Lens", exact: true });
     // The chart: its own colours, no Lens in the Show fold, no legend chip.
@@ -49,8 +49,8 @@ try {
     const h0 = await hash();
     if (TRUE) {
       // True: the Lens is there.
-      await vc.getByRole("group", { name: "View style" }).getByRole("button", { name: "True" }).click();
-      await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-style") === "true");
+      await view(gm, "View style", "True");
+      await gm.waitForFunction(() => document.querySelector("[data-frame-chips]")?.getAttribute("data-style") === "true");
       // A press on a band, pressed again until the lens is the one asked for (LN1: the lit band steps through its lenses).
       const lens = async (r) => {
         for (let i = 0; i < 8 && (await vc.getAttribute("data-view-lens")) !== r.id; i++) {
@@ -105,14 +105,14 @@ try {
 
       // Kept on this device across a reload, and back with True after the chart.
       await lens({ id: "mid-ir", band: "infrared" });
-      await vc.getByRole("group", { name: "View style" }).getByRole("button", { name: "Chart" }).click();
-      await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-view-lens") === "symbols");
+      await view(gm, "View style", "Chart");
+      await gm.waitForFunction(() => document.querySelector("[data-frame-chips]")?.getAttribute("data-view-lens") === "symbols");
       assert.equal(await starMark(), before, "the chart's marks are the symbology exactly");
       assert.equal(await control.count(), 0, "no legend chip on the chart");
       await gm.reload();
       await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
-      await vc.getByRole("group", { name: "View style" }).getByRole("button", { name: "True" }).click();
-      await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-view-lens") === "mid-ir");
+      await view(gm, "View style", "True");
+      await gm.waitForFunction(() => document.querySelector("[data-frame-chips]")?.getAttribute("data-view-lens") === "mid-ir");
       assert.equal(await control.getAttribute("data-light"), "mid-ir");
     }
 

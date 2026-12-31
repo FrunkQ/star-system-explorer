@@ -6,6 +6,7 @@
 import type { ListedSystem, SystemResolved } from "./make.ts";
 import { listedTitle, sceneFromResolved } from "./make.ts";
 import type { SceneSubject } from "./scene.ts";
+import { starFactsFrom } from "./star-marks.ts";
 import { systemSummary, type SystemSummary } from "./system-summary.ts";
 
 export interface MapPoint {
@@ -25,6 +26,8 @@ export interface CampaignSystem {
   unit: string | null;
   subjects: SceneSubject[];
   summary: SystemSummary;
+  /** Its stars' own light where the record has it: what a picture of the system from afar shows. */
+  lights?: { luminosity_lsun: number; teff_k: number }[];
 }
 
 /** A point from a fact value: {x, y, z} or [x, y, z]; z defaults to 0; anything else is no place. */
@@ -60,6 +63,12 @@ export function campaignSystem(r: SystemResolved, title?: string, source?: strin
     unit: mapUnit(r),
     subjects: scene.subjects,
     summary: systemSummary(scene.subjects),
+    lights: scene.subjects.flatMap((s) => {
+      if (s.kind !== "star") return [];
+      const l = starFactsFrom(r.facts[s.address], undefined).numbers.luminosity_lsun;
+      const t = Number(r.facts[s.address]?.["star.effective_temperature"]);
+      return l !== undefined && l > 0 && t > 0 ? [{ luminosity_lsun: l, teff_k: t }] : [];
+    }),
   };
 }
 

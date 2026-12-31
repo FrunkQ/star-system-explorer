@@ -8,15 +8,20 @@
   Wireframe), with a depth stretch, square, hex or Traveller grids, the galaxy's own stars round a centre system (the
   kernel's `local_stars`), and on the GM's Edit desk SSE3's hand tools: move a system, set its depth, link two systems
   (the record's `set_link`), take a link away, and centre the map on a system.
+  GZ18: the level is the one frame's, like every other: the map fills the picture and everything said or set about it is
+  in the card over its right side. True draws the neighbourhood as light, with the Grand Zoom's own stars (LocalSky).
 -->
 <script lang="ts">
   import { untrack } from "svelte";
+  import { InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
+  import type { NearStar } from "../../../renderer/src/index.ts";
   import { NamesHere } from "../../reference/src/index.ts";
   import { YOUR_SYSTEMS_CONTROLS } from "./controls.ts";
   import HomeCell from "./HomeCell.svelte";
   import PlaceSystem from "./PlaceSystem.svelte";
   import { StarEngines } from "../../star-engines/src/index.ts";
-  import LocalMap, { type MapStar, type MapSystem } from "./LocalMap.svelte";
+  import LocalMap, { type MapSky, type MapStar, type MapSystem } from "./LocalMap.svelte";
+  import { constant, exposureScale, longerWords, type CameraMetered, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { assetId, keepAsset, listAssets, removeAsset, reviseAsset } from "../../../ui-contract/src/index.ts";
   import { LOCAL_REACHES_PC, MAP_FADES, MAP_FADE_WORDS, MAP_GRIDS, MAP_GRID_WORDS, PARSEC_GRIDS, MAP_TURNS, bearingTo, mapDistance, parsecInUnit, readLocalStars, sayNumber, starOnMap, systemShort, type LocalStar, type LocalStars, type MapFade, type MapGrid, type ViewStyle } from "../../../ui-contract/src/index.ts";
   import { pathsOnMap, type StarEnginesRead } from "../../../ui-contract/src/index.ts";
@@ -25,7 +30,7 @@
   import { AREA_REACH_DEFAULT, areasFromHoldings, assignSlots, overlaySpecsOf, placeOnMap, reachInMapUnits, type AreaItem, type Holding, type ViewOverlay } from "../../../ui-contract/src/index.ts";
   import { DEFAULT_VIEW, gridLines, tableLandmarks, hudLayerOn, systemRoutes, viewOptions, type RecordLink, layoutSystems, placeHash, readCampaignSystems, mapScaleBar, summaryWords, systemSummary, type CampaignSystem, type Json, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
 
-  let { ctx, scene }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
+  let { ctx, scene, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
 
   let listed = $state<CampaignSystem[] | null>(null);
   // The system whose names are open below its row (the names gallery block: read, and on Edit set the scheme).
@@ -129,7 +134,8 @@
     ctx.adopted?.([{ system, title }], note, hash);
   }
   function onkey(e: KeyboardEvent) {
-    if (e.key === "Escape" && (placing || linking)) (arm(null), (linking = null));
+    // Heard before the level's own Esc, which goes up one.
+    if (e.key === "Escape" && (placing || linking)) (e.stopPropagation(), arm(null), (linking = null));
   }
   const routes = $derived(systemRoutes(links, all.map((x) => x.system)));
   // A lone system (or an empty map the GM is about to place on) is drawn in a frame at least this many units across.
@@ -191,9 +197,10 @@
   function rest(e: PointerEvent, x: CampaignSystem) {
     if (e.pointerType !== "mouse" && e.pointerType !== "") return;
     const host = (e.currentTarget as Element).closest(".ys")?.getBoundingClientRect();
-    const r = (e.currentTarget as Element).getBoundingClientRect();
+    // Under the star itself, not its name beside it.
+    const r = ((e.currentTarget as Element).querySelector("circle") ?? (e.currentTarget as Element)).getBoundingClientRect();
     if (!host) return;
-    peek = { system: x.system, x: r.left + r.width / 2 - host.left, y: r.bottom - host.top };
+    peek = { system: x.system, x: Math.max(90, Math.min(host.width - 90, r.left + r.width / 2 - host.left)), y: r.bottom - host.top };
   }
   const leave = (x: CampaignSystem) => peek?.system === x.system && (peek = null);
 
@@ -276,8 +283,92 @@
     return out;
   });
   const mapSystems = $derived<MapSystem[]>(
-    (placed.length ? placed : centre && fieldStars.length ? [centre] : []).map((x) => ({ system: x.system, title: x.title, position: x.position!, pen: penFor(x), life: x.summary.life.length > 0, stars: x.summary.stars, href: link(x) })),
+    (placed.length ? placed : centre && fieldStars.length ? [centre] : []).map((x) => ({ system: x.system, title: x.title, position: x.position!, pen: penFor(x), life: x.summary.life.length > 0, stars: x.summary.stars, href: link(x), unnamed: penFor(x) === "pencil" && x !== centre })),
   );
+
+  // ── GZ18: True, the neighbourhood as light ──
+
+  const perPc = $derived(hexSize ?? 1);
+  const placeOf = (p: MapPoint): [number, number, number] => {
+    const c = centre?.position ?? { x: 0, y: 0, z: 0 };
+    return [(p.x - c.x) / perPc, (p.y - c.y) / perPc, (p.z - c.z) / perPc];
+  };
+  // Every star here at its own place: the galaxy's, and each campaign system by its own stars where its record has
+  // them, else the star the galaxy has for it. A system the GM is hiding keeps its light: a star is hard to hide.
+  const near = $derived.by<NearStar[]>(() => {
+    const slot = new Map((local?.stars ?? []).flatMap((s) => (s.system ? [[s.system, s] as const] : s.centre && centre ? [[centre.system, s] as const] : [])));
+    return [
+      ...mapSystems.map((m) => {
+        const own = all.find((x) => x.system === m.system)?.lights ?? [];
+        const s = slot.get(m.system);
+        return { id: m.system, at_pc: placeOf(m.position), stars: own.length ? own : s ? [s] : [] };
+      }),
+      ...fieldStars.map((f) => ({ id: f.star.address, at_pc: placeOf(f.at), stars: [f.star] })),
+    ];
+  });
+  const known = $derived(new Set([...(local?.stars ?? []).map((s) => s.address), ...all.map((x) => x.system)]));
+  let metered = $state.raw<CameraMetered | null>(null);
+  let times = $state(1);
+  let light = $state(false);
+  const sky = $derived<MapSky | null>(
+    style === "true" && centre?.position
+      ? {
+          session: ctx.session,
+          centre: centre.system,
+          at: centre.position,
+          near,
+          known,
+          camera: shown.camera,
+          skyLight: shown.skyLight,
+          on: shown.sky !== false,
+          onmetered: (m) => ((metered = m), (ctx.workspace.metered = m)),
+          ontimes: (t) => (times = t),
+          onport: (p) => onport?.(p),
+        }
+      : null,
+  );
+
+  /** Pushed on past either end of the picture: into a system, or out to the galaxy, as the Grand Zoom goes. */
+  function cross(way: "in" | "out", system: string | null) {
+    const x = system ? all.find((s) => s.system === system) : null;
+    if (way === "in" && x) location.hash = link(x);
+    else if (way === "out") location.hash = "#chart/galaxy";
+  }
+
+  // ── The one frame ──
+
+  let cardOpen = $state(!onPhone());
+  let cardW = $state(0);
+  let unitsPerPx = $state(0);
+  $effect(() => {
+    if (star || enginesOpen) untrack(() => (cardOpen = true));
+  });
+  const frameWords = $derived.by(() => {
+    if (!listed) return "Reading the campaign's systems.";
+    if (!centre) return "No system here yet.";
+    const what = `${mapSystems.length === 1 ? "1 system" : `${mapSystems.length} systems`} of this campaign${fieldStars.length ? ` among ${sayNumber(fieldStars.length, 3)} of the galaxy's own stars` : ""}, round ${centre.title}`;
+    if (style !== "true") return `${what}.`;
+    return `${what}${localProblem ? "" : ", each star at its true place"}${light && times > 1.5 ? `. These near stars are exposed ${longerWords(times)} than the sky behind them` : ""}.`;
+  });
+  $effect(() => {
+    const u = unitsPerPx;
+    ctx.workspace.frame = {
+      words: frameWords,
+      refining: !listed,
+      m_per_px: hexSize && u > 0 && mapSystems.length + fieldStars.length > 0 ? (constant("pc") * u) / hexSize : null,
+      time: null,
+      campaignClock: true,
+      home: () => {
+        arm(null);
+        linking = null;
+        cardOpen = !onPhone();
+      },
+    };
+  });
+  $effect(() => () => {
+    ctx.workspace.frame = null;
+    ctx.workspace.metered = null;
+  });
 
   // The engines on the centre system's star, and where they take it: both paths go on the map while the panel is open.
   let enginesOpen = $state(false);
@@ -400,20 +491,79 @@
   const bearingFromCentre = (x: CampaignSystem) => (centre?.position && x.position && x !== centre ? bearingTo(centre.position, x.position).bearing_deg : null);
 </script>
 
-<svelte:window onkeydown={onkey} />
+<svelte:window onkeydowncapture={onkey} />
 <div class="ys" data-your-systems={listed ? all.length : "reading"}>
-  <header class="head">
-    <h2>Your systems</h2>
+  <!-- The picture (the one frame): the map, edge to edge; everything said or set about it is in the card. -->
+  <div class="picture">
+    {#if placed.length || canPlace || fieldStars.length || mapSystems.length}
+      <LocalMap
+        systems={mapSystems}
+        {routes}
+        stars={fieldStars}
+        {style}
+        {turn}
+        stretch={prefs.stretch}
+        grid={shownGrid}
+        compassCentre={centre?.position ?? null}
+        fade={MAP_FADES.includes(prefs.fade) ? prefs.fade : "view"}
+        {hexSize}
+        names={hudLayerOn(YOUR_SYSTEMS_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW, hud, "labels")}
+        showGrid={hudLayerOn(YOUR_SYSTEMS_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW, hud, "grid") && mapSystems.length + fieldStars.length > 1}
+        wire={wireLook}
+        unitWords={unitWords}
+        armed={placing ? { what: "place", say: ghostSay } : linking ? { what: "link", from: all.find((x) => x.system === linking!.from)?.position ?? undefined, say: ghostSay } : null}
+        flatDistances={prefs.flatDistances}
+        picture={mapPicture}
+        chosen={star?.address ?? null}
+        paths={enginePaths}
+        {wholePaths}
+        {sky}
+        free={shown.seen === "free"}
+        reframe={shown.framed}
+        covered={cardOpen ? cardW : 0}
+        onturned={() => ctx.workspace.turned?.()}
+        oncross={cross}
+        onscale={(u) => (unitsPerPx = u)}
+        onlight={(on) => (light = on)}
+        onpoint={(p) => void drop(p)}
+        onsystem={linkTo}
+        onstar={(s) => ((star = s), (growNote = null))}
+        onrest={(e, sys) => { const x = all.find((y) => y.system === sys); if (x) rest(e, x); }}
+        onleave={(sys) => { const x = all.find((y) => y.system === sys); if (x) leave(x); }}
+      >
+        {#snippet under(at: (p: readonly number[]) => { x: number; y: number }, scale: number)}
+          {#if areaOverlays.length}<Overlays overlays={areaOverlays} {at} {scale} {lift} />{/if}
+        {/snippet}
+      </LocalMap>
+    {/if}
+    {#if placing || linking}
+      <div class="armed-note" data-chart-overlay>
+      {#if placing}<span class="hint" role="status" data-place-armed>Press on the map where {placing.what === "new" ? "the new system" : placing.title} should go. Esc puts it away.</span>{/if}
+      {#if linking}<span class="hint" role="status" data-link-armed>Press the system to link {linking.title} to, on the map or in the list. Esc puts it away.</span>{/if}
+      </div>
+    {/if}
+  </div>
+
+  <div class="card-at" bind:clientWidth={cardW}>
+  <InfoPanel kind="Local stars" name={centre ? `Round ${centre.title}` : "Your systems"} open={cardOpen} onopen={(o) => (cardOpen = o)}>
     <p class="lede" data-lede>
       {#if !listed}Reading the campaign's systems…{:else if !all.length}This campaign holds no systems yet. Make one, or open a V3 save.{:else}{all.length} {all.length === 1 ? "system" : "systems"} in this campaign{placed.length ? `, ${placed.length} placed by ${placed.length === 1 ? "its" : "their"} own map` : ""}. Rest on one to see what it holds; press it to open it.{/if}
     </p>
-  </header>
+      {#if star}
+        <div class="starcard" data-field-card={star.address}>
+          <b>{systemShort(star.address)}</b>
+          <span>{sayNumber(star.distance_pc, 3)} pc from {centre?.title ?? "the centre"} · {star.phase || "a star"}, {sayNumber(star.mass_msun, 2)} M☉{star.companions ? ` with ${star.companions} companion${star.companions > 1 ? "s" : ""}` : ""}{star.teff_k ? ` · ${Math.round(star.teff_k)} K` : ""}</span>
+          <span>Moving at {sayNumber(Math.hypot(...star.v_kms), 2)} km/s against {centre?.title ?? "the centre"}, {star.radial_kms < 0 ? "closing" : "opening"} at {sayNumber(Math.abs(star.radial_kms), 2)} km/s.</span>
+          {#if ctx.session.seat.authority === "gm"}<button type="button" class="door" onclick={() => star && void growStar(star)} data-grow-field={star.address}>Grow a system here</button>{/if}
+          <button type="button" class="door" onclick={() => (star = null)}>Put it away</button>
+          {#if growNote}<span class="hint" data-grow-note>{growNote}</span>{/if}
+        </div>
+      {/if}
+
   {#if failed}<p class="note" role="alert">Could not list the campaign's systems: {failed}</p>{/if}
   {#if canPlace && listed}
     <div class="placebar">
       <button type="button" class="go" aria-pressed={placing?.what === "new"} onclick={() => arm(placing?.what === "new" ? null : { what: "new" })} data-place-system>Place a system…</button>
-      {#if placing}<span class="hint" role="status" data-place-armed>Press on the map where {placing.what === "new" ? "the new system" : placing.title} should go. Esc puts it away.</span>{/if}
-      {#if linking}<span class="hint" role="status" data-link-armed>Press the system to link {linking.title} to, on the map or in the list. Esc puts it away.</span>{/if}
       {#if placedNote}<span class="hint" role="status" data-placed-note>{placedNote.text}{#if placedNote.system} <a href={placeHash({ scale: "system", system: placedNote.system })} data-placed-open>Open it ›</a>{/if}</span>{/if}
       {#if linkNote}<span class="hint" role="status" data-link-note>{linkNote}</span>{/if}
     </div>
@@ -439,6 +589,7 @@
     {/if}
   {/if}
 
+
   {#if listed && (placed.length || canPlace || loneCentre)}
     <div class="mapbar" data-map-bar>
       <label>Overlay
@@ -453,7 +604,7 @@
           </select>
         </label>
       {/if}
-      {#if style === "3d" || style === "true" || style === "wireframe" || placed.some((x) => x.position && x.position.z !== 0)}
+      {#if !light && (style === "3d" || style === "true" || style === "wireframe" || placed.some((x) => x.position && x.position.z !== 0))}
         <label>Heights
           <select value={String(prefs.stretch)} onchange={(e) => setPref("stretch", Number((e.currentTarget as HTMLSelectElement).value))} data-map-stretch>
             {#each [1, 2, 5, 10] as k (k)}<option value={String(k)}>{k === 1 ? "as they are" : `stretched ${k}×`}</option>{/each}
@@ -473,7 +624,7 @@
         {#if enginePaths}<label><input type="checkbox" bind:checked={wholePaths} data-map-whole-paths /> Fit its whole path</label>{/if}
       {/if}
       <label><input type="checkbox" checked={prefs.flatDistances} onchange={(e) => setPref("flatDistances", (e.currentTarget as HTMLInputElement).checked)} data-map-flat /> Distances leave height out</label>
-      <button type="button" class="door" aria-pressed={listView} onclick={() => (listView = !listView)} data-map-list>{listView ? "Map" : "List"}</button>
+      <button type="button" class="door" aria-pressed={listView} onclick={() => (listView = !listView)} data-map-list>List {listView ? "‹" : "›"}</button>
       {#if ctx.session.seat.authority === "gm"}<button type="button" class="door" aria-expanded={pictureOpen} onclick={() => (pictureOpen = !pictureOpen)} data-map-picture-door>Picture behind {pictureOpen ? "‹" : "›"}</button>{/if}
       {#if pictureOpen}
         <div class="picturebar" data-picture-bar>
@@ -494,8 +645,13 @@
     </div>
   {/if}
 
-  <div class="split">
+    {#if enginesOpen && centre}
+      <div class="engines">
+        {#key centre.system}<StarEngines session={ctx.session} workspace={ctx.workspace} system={centre.system} canEdit={canPlace} name={(a) => (a.startsWith(`${centre.system}/`) ? (centre.subjects.find((s) => s.address === a)?.label ?? systemShort(a)) : systemShort(a))} onread={(r) => (engineRead = r)} />{/key}
+      </div>
+    {/if}
     {#if listView && placed.length}
+      <div class="wide">
       <table class="list" data-system-list>
         <thead><tr><th>System</th><th>Holds</th><th>Place ({unitWords})</th><th>From {centre?.title ?? "the centre"}</th></tr></thead>
         <tbody>
@@ -506,47 +662,9 @@
           {/each}
         </tbody>
       </table>
-    {:else if placed.length || canPlace || fieldStars.length}
-      <LocalMap
-        systems={mapSystems}
-        {routes}
-        stars={fieldStars}
-        {style}
-        {turn}
-        stretch={prefs.stretch}
-        grid={shownGrid}
-        compassCentre={centre?.position ?? null}
-        fade={MAP_FADES.includes(prefs.fade) ? prefs.fade : "view"}
-        {hexSize}
-        names={hudLayerOn(YOUR_SYSTEMS_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW, hud, "labels")}
-        showGrid={hudLayerOn(YOUR_SYSTEMS_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW, hud, "grid") && mapSystems.length + fieldStars.length > 1}
-        wire={wireLook}
-        unitWords={unitWords}
-        armed={placing ? { what: "place", say: ghostSay } : linking ? { what: "link", from: all.find((x) => x.system === linking!.from)?.position ?? undefined, say: ghostSay } : null}
-        flatDistances={prefs.flatDistances}
-        picture={mapPicture}
-        chosen={star?.address ?? null}
-        paths={enginePaths}
-        {wholePaths}
-        onpoint={(p) => void drop(p)}
-        onsystem={linkTo}
-        onstar={(s) => ((star = s), (growNote = null))}
-        onrest={(e, sys) => { const x = all.find((y) => y.system === sys); if (x) rest(e, x); }}
-        onleave={(sys) => { const x = all.find((y) => y.system === sys); if (x) leave(x); }}
-      >
-        {#snippet under(at: (p: readonly number[]) => { x: number; y: number }, scale: number)}
-          {#if areaOverlays.length}<Overlays overlays={areaOverlays} {at} {scale} {lift} />{/if}
-        {/snippet}
-      </LocalMap>
-    {/if}
-
-    {#if enginesOpen && centre}
-      <div class="engines">
-        {#key centre.system}<StarEngines session={ctx.session} workspace={ctx.workspace} system={centre.system} canEdit={canPlace} name={(a) => (a.startsWith(`${centre.system}/`) ? (centre.subjects.find((s) => s.address === a)?.label ?? systemShort(a)) : systemShort(a))} onread={(r) => (engineRead = r)} />{/key}
       </div>
     {/if}
-
-    <aside class="unplaced">
+    <div class="unplaced">
       {#snippet row(x: CampaignSystem)}
         <li>
           <a href={link(x)} data-system={x.system} onpointerenter={(e) => rest(e, x)} onpointerleave={() => leave(x)}>
@@ -607,18 +725,17 @@
           {/each}
         </ul>
       {/if}
-      {#if star}
-        <div class="starcard" data-field-card={star.address}>
-          <b>{systemShort(star.address)}</b>
-          <span>{sayNumber(star.distance_pc, 3)} pc from {centre?.title ?? "the centre"} · {star.phase || "a star"}, {sayNumber(star.mass_msun, 2)} M☉{star.companions ? ` with ${star.companions} companion${star.companions > 1 ? "s" : ""}` : ""}{star.teff_k ? ` · ${Math.round(star.teff_k)} K` : ""}</span>
-          <span>Moving at {sayNumber(Math.hypot(...star.v_kms), 2)} km/s against {centre?.title ?? "the centre"}, {star.radial_kms < 0 ? "closing" : "opening"} at {sayNumber(Math.abs(star.radial_kms), 2)} km/s.</span>
-          {#if ctx.session.seat.authority === "gm"}<button type="button" class="door" onclick={() => star && void growStar(star)} data-grow-field={star.address}>Grow a system here</button>{/if}
-          <button type="button" class="door" onclick={() => (star = null)}>Put it away</button>
-          {#if growNote}<span class="hint" data-grow-note>{growNote}</span>{/if}
-        </div>
-      {/if}
       <HomeCell session={ctx.session} campaign={all.map((x) => x.system)} cangrow={ctx.session.seat.authority === "gm"} ongrown={(system, title, note, hash) => ctx.adopted?.([{ system, title }], note, hash)} />
-    </aside>
+    </div>
+    <p class="hint">
+      {#if style === "true"}Drag to turn it, shift-drag to slide, wheel to fly to the star under your pointer, and on into a system or out to the galaxy; double-click to put it back. {light ? "Every star is where it is in the galaxy, with its own light and colour; the sky behind is the one seen from here. " : ""}
+      {:else if style === "3d" || style === "wireframe"}Turned in 3D{prefs.stretch !== 1 ? `, heights stretched ${prefs.stretch} times (distances are not)` : ""}; drag to turn, shift-drag to slide, wheel to zoom, double-click to put it back.
+      {:else}Seen from above, x across, y up; a stalk drops to the plane from a system above or below it. Wheel to zoom, double-click to put it back.{/if}
+      {#if fieldStars.length}The galaxy's own stars are laid round the map with x toward the galaxy's centre.{/if}
+      {#if shownGrid === "traveller"}Traveller hexes are a parsec across, 0101 at the map's origin.{/if}
+      {#if prefs.flatDistances}Distances leave height out.{/if}
+    </p>
+  </InfoPanel>
   </div>
 
   {#if peeked && peek}
@@ -634,19 +751,40 @@
 </div>
 
 <style>
-  .ys {
-    position: relative;
+  .ys,
+  .picture {
+    position: absolute;
+    inset: 0;
     color: var(--sse-ink);
     font-size: 13px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    max-width: 1180px;
-    padding-top: 10px;
   }
-  .head h2 {
-    margin: 0;
-    font-family: var(--sse-title-font);
+  .armed-note {
+    position: absolute;
+    left: 50%;
+    top: 14px;
+    transform: translateX(-50%);
+    padding: 6px 12px;
+    background: var(--sse-panel-ground);
+    border: var(--sse-frame-width) solid var(--sse-frame-line);
+    pointer-events: none;
+  }
+  /* The card keeps its own column, so its width is known to the picture; the press goes through to the map beside it. */
+  .card-at {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(384px, 100vw);
+    pointer-events: none;
+  }
+  @media (max-width: 760px) {
+    .card-at {
+      width: 100%;
+    }
+  }
+  .wide {
+    overflow-x: auto;
+    margin: 8px 0;
   }
   .lede {
     margin: 4px 0 0;
@@ -655,29 +793,20 @@
   .note {
     color: var(--sse-accent);
   }
-  .split {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16px;
-    align-items: flex-start;
-  }
-  /* Beside the map, so both paths are in sight while the engine is set; under it on a narrow screen. */
   .engines {
-    flex: 1 1 340px;
-    max-width: 460px;
-    min-width: 0;
+    margin: 8px 0;
   }
   .hint {
     color: var(--sse-ink-muted);
     font-size: 12px;
   }
   .unplaced {
-    flex: 1 1 260px;
-    max-width: 420px;
+    margin-top: 10px;
   }
   .mapbar,
   .picturebar,
   .linkform {
+    margin: 8px 0;
     display: flex;
     flex-wrap: wrap;
     gap: 10px 14px;
@@ -689,7 +818,6 @@
     padding: 6px 10px;
   }
   .list {
-    flex: 1 1 420px;
     border-collapse: collapse;
     font-size: 12px;
   }
@@ -808,13 +936,8 @@
   .peek .mark {
     font-style: italic;
   }
-  @media (max-width: 600px) {
-    .unplaced {
-      flex-basis: 100%;
-      max-width: none;
-    }
-  }
   .placebar {
+    margin: 10px 0;
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
