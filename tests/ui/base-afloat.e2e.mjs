@@ -125,6 +125,14 @@ try {
     await gm.waitForTimeout(1000);
     await shot(gm, `5-held-${seat}`);
   }
+  // Down the line, fast: from beside her, through the air between, to beside its end.
+  await gm.locator("[data-held-chart] polyline").waitFor();
+  const stationNow = () => gm.locator("[data-godown]").getAttribute("data-station").then(Number);
+  await gm.locator("[data-held-ride]").click();
+  const top = await stationNow();
+  await gm.locator("[data-held-eye]").waitFor();
+  await gm.waitForFunction((p) => +document.querySelector("[data-godown]").dataset.station > 1.5 * p, top, { timeout: 60000 });
+  await gm.locator('[data-godown]:not([data-riding]) [data-held-seat="end"][aria-pressed="true"]').waitFor({ timeout: 90000 });
   // She rocks: what the picture leans her by changes as it runs.
   const lean = () => gm.locator("[data-godown-canvas]").getAttribute("data-held-rock");
   const was = await lean();

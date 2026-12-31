@@ -24,7 +24,7 @@ sys.path.append(str(ROOT / "scripts" / "spaceflight"))
 import starship as v3  # noqa: E402
 
 CRAFT = "fan.starship-to-mars-craft"
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 SAID, OURS = "planned", "estimated"
 SRC = {SAID: "spacex-plan", OURS: "estimate"}
 
@@ -657,7 +657,7 @@ def build():
             "introduction": {
                 "what": f"From the first pouring of propellant between two ships, announced for early 2027, to a crew home from Mars in September 2033: {len(launches)} launches, {f['2028']['ships'] + f['2031']['ships'] + f['2033']['ships'] + f['2033-crew']['ships']} ships to Mars and one base.",
                 "how": ["Mission scenarios adds the plan up: launches, tankers, fuel and dates, step by step.",
-                        "Roll call says who is in space on any day, and aboard what. Press a craft to go to it.",
+                        "Roll call says who is in space on any day, and aboard what. Press a craft to go to it. Postcards has four of the flights to ride, under Journeys.",
                         f"One ship with 100 t for Mars needs about {outbound('ship', 3.61)[0]:.0f} t of propellant in orbit: six tanker flights, not a full tank of 1,600 t.",
                         f"January 2033: the first ship comes home on {f['home']['ship_t']:.0f} t of propellant made from Mars's air and ice.",
                         f"April 2033: nineteen of the announced bigger Starship carry 200 t each on {f['2033']['tanker_flights']} tanker flights. That it flies by then is our guess.",
@@ -665,6 +665,7 @@ def build():
                 "opens": {"screen": "scenarios"}},
             "notice": {"text": NOTICE}, "credits": CREDITS,
             "dates": {"count_from": "present", "about": "Every date in this pack is whole seconds from J2000.0 (2000 January 1, 12:00); the universe's present is J2000.0."},
+            "postcard_sets": [json.loads((OUT / "postcards.json").read_text(encoding="utf-8"))],
             "crews": "crews.json", "calendar": calendar,
             "scenarios": scenarios(),
             # Its second page on About this pack (sse.page/1, track PP): each plan's answer and headline figures,
@@ -687,7 +688,7 @@ def build():
 
 def main():
     files = build()
-    held = {p.relative_to(OUT).as_posix() for p in OUT.rglob("*.json")} if OUT.exists() else set()
+    held = {p.relative_to(OUT).as_posix() for p in OUT.rglob("*.json")} - {"postcards.json"} if OUT.exists() else set()
     if "--facts" in sys.argv:
         print(json.dumps(FACTS, indent=1))
     if "--check" in sys.argv:

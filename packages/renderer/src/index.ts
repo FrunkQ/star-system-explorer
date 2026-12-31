@@ -232,7 +232,7 @@ export { TOWN, digsOf, isSized, linkWords, linksOf, loadsOf, makeBase, powerWord
 export { routeWays, type Blocked, type WayAsked } from "./base-ways.ts";
 export { CANS_MOST, makeOrbital, type MadeOrbital, type OrbitOrder } from "./base-orbit.ts";
 export { airHull, partsLetDown, letsDown, type HeldParts } from "./let-down.ts";
-export { HeldMotion, heldAxes, smoothLine, thrown, toEast, type HeldNow } from "./held-picture.ts";
+export { HeldMotion, heldAxes, rideDown, smoothLine, thrown, toEast, type HeldNow } from "./held-picture.ts";
 export { drawGlares, drawHung, drawLine, LOOK_DOWN, standOff, type Hung, type SeenLamp } from "./afloat-picture.ts";
 export { deepOf, digReach, movedBy, pitOf, tipOf, type Dig } from "./base-digs.ts";
 export { chooseFleet, fleetFor, parkFleet, peopleOf, type FleetOne, type Parked } from "./base-vehicles.ts";
@@ -292,7 +292,7 @@ export { grainAlbedo, indexTableOf, layerReflectance, mixAlbedo, seenColour, GRA
 export type { GrainShare, IndexTable } from "./sheet-optics.ts";
 export { CROWN_SHADE, grown, grownNear, kindRgb, kindWeight, MOIST_SPAN, plantsOver, plantsRgba, readLiving, standRgb, withLiving } from "./living-look.ts";
 export type { LivingReader } from "./living-look.ts";
-export { findSetting } from "./find-ground.ts";
+export { findSetting, stormOverhead } from "./find-ground.ts";
 export { putSet, type PutSet } from "./put-set.ts";
 export { readStains, stainFacts, stainHue, stainNote, stainPrepared, stainTiles, STAIN_GRAIN_UM } from "./stain-look.ts";
 export type { StainFact, StainHue, StainReader } from "./stain-look.ts";
@@ -363,3 +363,4 @@ export { hullOf, usualFeatures, type Hull, type HullShape } from "./hull-sheets.
 export { HullTiles, type HullPort } from "./hull-tiles.ts";
 export { linear255 } from "./srgb.ts";
 export { nameInk, nameLines, type NameInk } from "./name-paint.ts";
+export { drawWisps, wispsAbout, type Wisp } from "./wisps.ts";

@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import type { AtlasPage, Block, FactRow } from "../../../ui-contract/src/index.ts";
+  import { PLATE_W, platePlan, type AtlasPage, type Block, type FactRow } from "../../../ui-contract/src/index.ts";
 
   let {
     page,
@@ -35,15 +35,6 @@
   const head = $derived(page.blocks.find((b): b is Extract<Block, { type: "letterhead" }> => b.type === "letterhead"));
   const margins = $derived(page.blocks.filter((b): b is Extract<Block, { type: "margin" }> => b.type === "margin"));
   const body = $derived(page.blocks.filter((b) => b.type !== "title" && b.type !== "plate" && b.type !== "letterhead" && b.type !== "margin"));
-
-  // The plate's schematic: the subject's children on one line, in book order, each a link to its page.
-  const PLATE_W = 300;
-  function plateDots(n: number): number[] {
-    if (n <= 1) return [PLATE_W / 2];
-    const left = 70;
-    const span = PLATE_W - left - 24;
-    return Array.from({ length: n }, (_, i) => left + (span * i) / (n - 1));
-  }
 </script>
 
 <article class="atlas-page" data-atlas-page aria-labelledby="atlas-title-{page.number}">
@@ -162,14 +153,18 @@
     </div>
     {#if plates.length || margins.length}<div class="side">
     {#each plates as p (p.key)}
+      <!-- The subject's children on one line, in book order, each a link to its page; many run down the page (plate.ts). -->
+      {@const plan = platePlan(p.names)}
       <figure class="plate" data-deliver-item aria-label={p.title}>
-        <svg viewBox="0 0 {PLATE_W} 120" role="img" aria-label="{p.title}: {p.names.join(', ')}">
-          <line x1="20" y1="56" x2={PLATE_W - 12} y2="56" class="axis" />
-          <circle cx="24" cy="56" r="14" class="star" />
-          {#each plateDots(p.addresses.length) as x, i (p.addresses[i])}
+        <svg viewBox="0 0 {PLATE_W} {plan.height}" role="img" aria-label="{p.title}: {p.names.join(', ')}" data-plate={plan.down ? "down" : "across"}>
+          {#if plan.down}<line x1={plan.star.x} y1={plan.star.y} x2={plan.star.x} y2={plan.height - 6} class="axis" />
+          {:else}<line x1="20" y1={plan.star.y} x2={PLATE_W - 12} y2={plan.star.y} class="axis" />{/if}
+          <circle cx={plan.star.x} cy={plan.star.y} r="14" class="star" />
+          {#each plan.marks as m, i (p.addresses[i])}
             <g class="dot" role="link" tabindex="0" aria-label={p.names[i]} onclick={() => onlink(p.addresses[i]!)} onkeydown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onlink(p.addresses[i]!))}>
-              <circle cx={x} cy="56" r="6" />
-              <text x={x} y="84" text-anchor="middle">{p.names[i]}</text>
+              {#if m.text !== p.names[i]}<title>{p.names[i]}</title>{/if}
+              <circle cx={m.x} cy={m.y} r={plan.down ? 5 : 6} />
+              <text x={m.tx} y={m.ty} text-anchor={plan.down ? "start" : "middle"}>{m.text}</text>
             </g>
           {/each}
         </svg>

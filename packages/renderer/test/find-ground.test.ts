@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { thickestWoods, type LivingRead, type LivingTile } from "../../ui-contract/src/index.ts";
-import { findSetting, stormOver, stormPaths, type SettingReader } from "../src/find-ground.ts";
+import { findSetting, stormOverhead, stormOver, stormPaths, type SettingReader } from "../src/find-ground.ts";
 import { faceDirection } from "../src/texture-ladder.ts";
 import type { LivingReader } from "../src/living-look.ts";
 
@@ -58,6 +58,15 @@ test("a storm is on a place once its middle is near, not when its edge brushes b
   assert.equal(over([storm(600, 50, 0)], 12), null);
   // Of two, the tight hard one, though the wide weak one is there sooner.
   assert.ok(over([storm(3500, 40, 0, 0), storm(600, 50, 0)])!.worst_in_days > 11);
+});
+
+test("when the storm is right over a place is counted from the date asked, and is null where none comes", async () => {
+  const spot = { lat_deg: second.lat, lon_deg: second.lon };
+  const days = await stormOverhead(setting([storm(600, 50, 0)], () => 0), where, spot);
+  assert.ok(days !== null && Math.abs(days - 12) < 0.2, String(days));
+  const later = await stormOverhead(setting([storm(600, 50, 0)], () => 0), { ...where, day: 4 }, spot);
+  assert.ok(later !== null && Math.abs(later - 8) < 0.2, String(later));
+  assert.equal(await stormOverhead(setting([], () => 0), where, spot), null);
 });
 
 test("a set that wants a storm goes where the kernel's own rain is heaviest, not to the tallest woods", async () => {

@@ -53,7 +53,12 @@ test("a spun sphere is gone to inside, on its strip, and a Birch planet no neare
   assert.ok(far < 1e6 - 300 && far > 0.98e6, String(far));
   assert.deepEqual([strip.r, strip.solid], [150, false]);
   const up = strip.at.map((x) => x * (1 - 200 / far)) as [number, number, number];
-  assert.ok(Math.abs(strip.gap(up) - 200) < 1e-6);
+  // Its plate leans a little from the star's way, so the height over it is a touch less.
+  assert.ok(strip.gap(up) > 190 && strip.gap(up) <= 200 + 1e-6, String(strip.gap(up)));
+  // Along the strip from low over it, with the middle overhead: the eye is inside, and nearer the star than the ground is.
+  assert.ok(Math.abs(strip.from![2]) < 1e-9 && strip.up!.reduce((n, x, i) => n + x * strip.at[i]!, 0) < -0.98 * far);
+  const eye = strip.at.map((x, i) => x + 500 * strip.from![i]!) as [number, number, number];
+  assert.ok(strip.gap(eye) > 100 && strip.gap(eye) < 200, String(strip.gap(eye)));
   // With no strip it is a ball seen from outside.
   assert.equal(formMiddle({ ...f, parts: [shell("plate")] } as never)!.solid, true);
   const top = formMiddle({ ...f, parts: [shell("ground")], floor: { lie: "top", wide_m: 3e6 } } as never)!;

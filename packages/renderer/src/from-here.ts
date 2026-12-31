@@ -405,6 +405,8 @@ export interface InsideView {
   /** Angular radius of the star's disc, radians. */
   sun_radius: number;
   exposure: "as-lit" | "long";
+  /** How far east and north the eye has gone from where the billows are laid out from, m (HL1's ride down a line). */
+  at?: readonly [number, number];
 }
 
 /** How far a deck thins between its billows as seen from inside it (drawn detail, fudge register FH9). */
@@ -449,6 +451,7 @@ export function drawInside(fh: FromHere, table: SkyTable, view: InsideView, w: n
   const z0 = l.z_m;
   const nearUp = nearestDeck(fh, z0, 1);
   const nearDown = nearestDeck(fh, z0, -1);
+  const [ox, oy] = view.at ?? [0, 0];
   const enc = (v: number) => shown(v, exposure);
   const sample = (arr: Float32Array, e: number, a: number, k: number) => {
     const e0 = Math.max(0, Math.min(TABLE_E - 1, Math.floor(e)));
@@ -482,12 +485,12 @@ export function drawInside(fh: FromHere, table: SkyTable, view: InsideView, w: n
         const d = fh.decks[di]!;
         if (near.inside) {
           // Inside a deck: its mean cover all round, thinner here and there where what lies beyond it shows through.
-          c = d.cover * (1 - THINS * billow(dx * 4 + dz * 3.1 + di * 31.7, dy * 4 - dz * 2.7 - di * 11.3));
+          c = d.cover * (1 - THINS * billow(dx * 4 + dz * 3.1 + di * 31.7 + ox / (d.top_z_m - d.base_z_m + 1), dy * 4 - dz * 2.7 - di * 11.3 + oy / (d.top_z_m - d.base_z_m + 1)));
         } else {
           // Billows the size of the deck's own thickness, where the line of sight meets its face.
           const reach = Math.abs(near.z - z0) / Math.max(Math.abs(dz), LEAST_SINE);
           const size = Math.max(200, (d.top_z_m - d.base_z_m) * 1.5);
-          const b = billow((dx * reach) / size + di * 31.7, (dy * reach) / size - di * 11.3);
+          const b = billow((dx * reach + ox) / size + di * 31.7, (dy * reach + oy) / size - di * 11.3);
           const edge = 0.12;
           c = Math.min(1, Math.max(0, (b - (1 - d.cover) + edge) / (2 * edge)));
         }
