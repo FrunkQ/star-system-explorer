@@ -1673,7 +1673,7 @@
   let builtAt = $state("");
   const clearList: { x: number; y: number; r: number }[] = [];
   /** Where no trees stand: round all of that, and round the craft that comes down here. */
-  const woodsList: { x: number; y: number; r: number; low?: number }[] = [];
+  const woodsList: { x: number; y: number; r: number; low?: number; kept?: boolean }[] = [];
   /** The yards and tracks worn round what stands here (ground-tracks.ts). */
   const wornHere = $derived(wornGround(things.filter((t) => (t.model.slab || t.model.legs) && !t.model.field && !t.wrecked).map((t) => ({ at_m: t.at_m, radius_m: t.model.slab?.radius_m ?? t.model.legs!.radius_m, ...(t.model.ground && !t.model.slab ? { ground: t.model.ground.map((g) => { const [x, y] = onTheGround(t, g.at); return { x, y, r: g.r }; }) } : {}), doors: t.model.doors.map((d) => onTheGround(t, d)), ways: t.model.ways }))));
   /** The top of a slab under a point, metres; NaN off every slab. */
@@ -3106,7 +3106,7 @@
     builtLander = landerClears;
     builtReach = takeoff.reach;
     clearList.splice(0, clearList.length, ...things.flatMap(covers), ...(padRocket ? [{ x: 0, y: 0, r: 1.3 * padRocket }] : []));
-    woodsList.splice(0, woodsList.length, ...things.flatMap(clearing), ...(padRocket ? [{ x: 0, y: 0, r: padCleared(padRocket) }] : []), { x: 0, y: 0, r: landerClears, low: landerClears });
+    woodsList.splice(0, woodsList.length, ...things.flatMap(clearing), ...(padRocket ? [{ x: 0, y: 0, r: padCleared(padRocket), kept: true }] : []), { x: 0, y: 0, r: landerClears, low: landerClears });
     built = true;
     builtChar = groundChar;
     builtPending = charPending;
