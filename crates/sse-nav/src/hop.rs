@@ -1448,6 +1448,7 @@ fn with<R>(
     };
     let rocket = Rocket::default();
     let flight = Flight {
+        wet: None,
         p: r.ascent,
         s: &site,
         v: &rocket,
