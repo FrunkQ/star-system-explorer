@@ -30,3 +30,6 @@ already made, `scripts/trailer/speed-mark.py SPANS.json IN.mp4 OUT.mp4` lays the
 ## Checks
 
 `speed-mark.test.ts`, `p2p.test.ts`, `takeoff.e2e.mjs` (on both screens, and turned off).
+
+Found on the way: packing a postcard to send (`postcards/pack.ts`) asked the kernel a dozen things, each behind the
+page's own reads: 9 to 13 s in software drawing, past 30 s online. It now goes first (`urgently`): 0.8 to 2 s.
