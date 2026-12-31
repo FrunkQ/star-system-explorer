@@ -1137,3 +1137,39 @@ fn a_site_under_a_lake_is_under_its_liquid() {
     println!("lake sites {lakes}, under liquid {wet}");
     assert!(lakes > 10 && wet * 10 >= lakes * 9, "{wet} of {lakes}");
 }
+
+/// A world whose gases are known is weighed by them, not by what its pressure suggests: 0.9 bar of carbon dioxide was
+/// taken for Earth's air, 29 g a mole, and thinned a third too slowly with height.
+#[test]
+fn stated_gases_weigh_the_air() {
+    let s = settings();
+    let mut b = fixtures()
+        .into_iter()
+        .find(|f| f.body.label == "Earth")
+        .unwrap()
+        .body;
+    let x = sse_climate::Extra::default();
+    let read = |b: &crate::Body, x: &sse_climate::Extra| {
+        let e = crate::envelope(&s, b);
+        let (c, _) = crate::climate::conditions(&s, b, &e, x);
+        let air = Air::of(&s, &e, b, x.gases.as_ref());
+        assert_eq!(c.mean_molar_kg, air.molar_kg);
+        air
+    };
+    let guessed = read(&b, &x);
+    assert!((guessed.molar_kg - 0.02896).abs() < 1e-4, "{guessed:?}");
+    let mix: std::collections::BTreeMap<String, f64> =
+        [("co2".to_string(), 0.91), ("n2".to_string(), 0.09)].into();
+    // Whether the caller says so or the world's own record does.
+    let told = sse_climate::Extra {
+        gases: Some(mix.clone()),
+        ..Default::default()
+    };
+    let by_caller = read(&b, &told);
+    b.air = mix;
+    for air in [by_caller, read(&b, &x)] {
+        assert!((air.molar_kg - 0.04257).abs() < 2e-5, "{air:?}");
+        assert!((800.0..900.0).contains(&air.cp_j_kg_k), "{air:?}");
+        assert_eq!(air.gas, "CO2");
+    }
+}
