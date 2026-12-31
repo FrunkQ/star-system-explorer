@@ -69,9 +69,11 @@ export function flameAt(p: AscentPlan, jets: readonly RocketJet[], s: AscentSamp
   if (!mine.length) return null;
   const by = [...mine].sort((a, b) => Math.atan2(a.at[2], a.at[1]) - Math.atan2(b.at[2], b.at[1]) || a.r_m - b.r_m);
   // Engines shut on the way (a centre engine early) go from the middle out.
-  const lit = [...by].sort((a, b) => Math.hypot(b.at[1], b.at[2]) - Math.hypot(a.at[1], a.at[2])).slice(0, Math.max(1, Math.min(by.length, s.engines)));
+  // One ring's engines are as far out as each other to a millimetre, so they keep their order round it.
+  const out = (j: RocketJet) => Math.round(1000 * Math.hypot(j.at[1], j.at[2]));
+  const lit = [...by].sort((a, b) => out(b) - out(a)).slice(0, Math.max(1, Math.min(by.length, s.engines)));
   const every = lit.length > MOST_JETS ? lit.length / MOST_JETS : 1;
-  const kept = Array.from({ length: Math.min(MOST_JETS, lit.length) }, (_, i) => lit[Math.floor(i * every)]!);
+  const kept = Array.from({ length: Math.min(MOST_JETS, lit.length) }, (_, i) => lit[Math.floor((i + 0.5) * every)]!);
   const r = lit[0]!.r_m;
   const reach = Math.max(...lit.map((j) => Math.hypot(j.at[1], j.at[2]) + j.r_m));
   const exhaust = exhaustOf(p.rocket.stages[on[0]!]!);

@@ -196,7 +196,8 @@ try {
 
   await settled();
   await hold();
-  log("before", JSON.stringify(await picture(join(out, "still-stands.jpg"))));
+  // A craft stands beside its open card until it sets off, so its picture is not the film's size yet.
+  if (!craft) log("before", JSON.stringify(await picture(join(out, "still-stands.jpg"))));
   if (stills.length) {
     await launch("film");
     await put(of.pace, 0);
