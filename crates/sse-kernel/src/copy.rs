@@ -32,6 +32,7 @@ use sse_chronicle::{
     UniverseTime,
 };
 use sse_core::cbor::Value;
+use sse_core::order::Order as _;
 use sse_core::{Address, ContentHash};
 use sse_observe::scene::{Scene, SceneFact, SceneNote, SceneSubject, GM};
 use sse_record::groundworks as works;
@@ -355,7 +356,7 @@ impl Gathered {
         self.0.push((body.activated_at, order, body));
     }
     fn placed(mut self) -> Vec<(u32, EventBody)> {
-        self.0.sort_by_key(|(t, o, _)| (*t, *o));
+        self.0.order_by_key(|(t, o, _)| (*t, *o));
         let mut out = Vec::with_capacity(self.0.len());
         let mut last: BTreeMap<(UniverseTime, Option<Address>), (u64, u32)> = BTreeMap::new();
         for (t, o, body) in self.0 {
@@ -620,7 +621,7 @@ impl Kernel {
             (&u.record, &record, &mut records, true),
         ] {
             let mut order: Vec<&Event> = ch.events().iter().collect();
-            order.sort_by_key(|e| e.order_key());
+            order.order_by_key(|e| e.order_key());
             // What each thing they know of was, fact by fact.
             let mut lives: BTreeMap<(&Address, &str), Line> = BTreeMap::new();
             let mut born_grown: BTreeSet<&Address> = BTreeSet::new();
@@ -1207,7 +1208,7 @@ impl Kernel {
         knows: &Knows,
     ) -> Vec<sse_record::flights::FlightDraft> {
         use sse_record::flights::{Entry, FlightDraft};
-        let Ok(mut body) = serde_json::from_str::<serde_json::Value>(&e.body) else {
+        let Ok(mut body) = sse_core::json::value(&e.body) else {
             return vec![];
         };
         // Who wrote it, from what and why are the GM's own words.
@@ -1437,7 +1438,7 @@ impl Kernel {
             }
         }
         let line = |mut all: Vec<((UniverseTime, u32, ContentHash), EventBody)>| {
-            all.sort_by_key(|x| x.0);
+            all.order_by_key(|x| x.0);
             let mut ch = Chronicle::new();
             for (_, mut b) in all {
                 b.recognised_at = ch.next_stamp();
@@ -1644,7 +1645,7 @@ fn seats_among_the_stars(
     let mut made: BTreeMap<(&Address, &str), &Value> = BTreeMap::new();
     let mut grew: BTreeSet<&Address> = BTreeSet::new();
     let mut order: Vec<&Event> = u.chronicle.events().iter().collect();
-    order.sort_by_key(|e| e.order_key());
+    order.order_by_key(|e| e.order_key());
     for e in order.into_iter().filter(|e| grown(e)) {
         for (a, facts) in &e.body.payload.set {
             grew.insert(a);

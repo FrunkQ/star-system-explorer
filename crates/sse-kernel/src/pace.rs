@@ -21,6 +21,7 @@ use crate::err;
 use crate::protocol::Response;
 use serde::Deserialize;
 use serde_json::{json, Value as J};
+use sse_core::order::Order as _;
 use std::collections::BTreeMap;
 
 /// The settings key the declarations live under, each pack's
@@ -325,7 +326,7 @@ pub(crate) fn ladder() -> Result<Response, Response> {
             Err(e) => rungs.push((None, d.id.clone(), base(None, None, Some(e)))),
         }
     }
-    rungs.sort_by(|a, b| match (a.0, b.0) {
+    rungs.order_by(|a, b| match (a.0, b.0) {
         (Some(x), Some(y)) => x.total_cmp(&y).then_with(|| a.1.cmp(&b.1)),
         (Some(_), None) => std::cmp::Ordering::Less,
         (None, Some(_)) => std::cmp::Ordering::Greater,

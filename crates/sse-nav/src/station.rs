@@ -13,6 +13,7 @@
 
 use crate::sums::{self, run};
 use serde::{Deserialize, Serialize};
+use sse_core::order::Order as _;
 use std::collections::BTreeMap;
 
 /// The smallest radius a spun hull can give a gravity at a bearable spin.
@@ -225,7 +226,7 @@ pub struct StationSums {
 /// built rung carries it) or not, and then the first rung that does.
 pub(crate) fn verdict(what: &str, need: f64, limits: &StationLimits) -> Option<Strength> {
     let mut ladder = limits.strength.clone();
-    ladder.sort_by(|a, b| a.v.total_cmp(&b.v));
+    ladder.order_by(|a, b| a.v.total_cmp(&b.v));
     let ordinary = ladder.iter().find(|m| m.mark == "built")?.clone();
     if need <= ordinary.v {
         return None;

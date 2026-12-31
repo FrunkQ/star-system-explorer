@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use sse_chronicle::{Event, EventBody, Evidence, Payload, Publisher, SessionStamp, UniverseTime};
 use sse_core::cbor::Value;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::{Address, ContentHash, Seed};
 use std::collections::BTreeMap;
 
@@ -189,7 +190,7 @@ pub fn slice_times(stars: &[Star], now: f64, horizon: f64, disc_end: f64) -> Vec
     if now <= horizon {
         t.push(now);
     }
-    t.sort_by(f64::total_cmp);
+    t.order_by(f64::total_cmp);
     t.dedup();
     t
 }
@@ -351,7 +352,7 @@ pub fn with_disc(manifest: Manifest, inh: Inheritance, stars: Vec<Star>) -> Form
                 cands.push((t, inner));
             }
         }
-        cands.sort_by(|x, y| x.0.total_cmp(&y.0));
+        cands.order_by(|x, y| x.0.total_cmp(&y.0));
         if let Some((t, donor)) = cands.first() {
             events.push(ev(
                     *t,
@@ -361,7 +362,7 @@ pub fn with_disc(manifest: Manifest, inh: Inheritance, stars: Vec<Star>) -> Form
                 ));
         }
     }
-    events.sort_by(|x, y| {
+    events.order_by(|x, y| {
         x.t_myr
             .total_cmp(&y.t_myr)
             .then(x.subject.to_string().cmp(&y.subject.to_string()))
@@ -433,7 +434,7 @@ pub fn with_disc(manifest: Manifest, inh: Inheritance, stars: Vec<Star>) -> Form
             format!("that disc clears after {:.1} Myr", d.disc.t_disperse),
         ));
     }
-    events.sort_by(|x, y| {
+    events.order_by(|x, y| {
         x.t_myr
             .total_cmp(&y.t_myr)
             .then(x.subject.to_string().cmp(&y.subject.to_string()))

@@ -28,6 +28,7 @@ use crate::tails::{add, dot};
 use crate::turning::Way;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::{Address, Draws, Stream};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -320,7 +321,7 @@ fn turns_about(
     fell: impl Iterator<Item = (f64, [f64; 3])>,
 ) -> Vec<(f64, [f64; 3])> {
     let mut fell: Vec<_> = fell.collect();
-    fell.sort_by(|a, b| a.0.total_cmp(&b.0));
+    fell.order_by(|a, b| a.0.total_cmp(&b.0));
     let mut fell = fell.into_iter().peekable();
     let (mut hot, mut disc, mut had) = ([0.0; 3], [0.0; 3], 0.0);
     let mut out = vec![];
@@ -668,7 +669,7 @@ pub fn arrivals(c: &Cosmology, members: &[Member]) -> Vec<Arrival> {
             });
         }
     }
-    out.sort_by(|a, b| a.date().total_cmp(&b.date()));
+    out.order_by(|a, b| a.date().total_cmp(&b.date()));
     out
 }
 
@@ -1142,7 +1143,7 @@ pub(crate) fn fed_by(
             share: x.share,
             gas: x.msun * c.p.omega_b / c.p.omega_m,
         }));
-        arr.sort_by(|a, b| a.date().total_cmp(&b.date()));
+        arr.order_by(|a, b| a.date().total_cmp(&b.date()));
         arr
     };
     let grow = |arr: &[Arrival], turns: Option<&dyn Fn(f64) -> f64>| {

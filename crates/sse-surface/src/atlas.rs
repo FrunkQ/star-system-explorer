@@ -21,6 +21,7 @@ use crate::{SurfaceEnvelope, SurfaceSettings};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::sphere::{angle, cap_cos, from_lat_lon, lat_lon, slope_deg, unit};
 use sse_core::{Address, ContentHash};
 
@@ -2558,7 +2559,7 @@ impl Atlas {
                 }
             }
             tf.rays
-                .sort_by(|a, b| a.formed_myr.total_cmp(&b.formed_myr));
+                .order_by(|a, b| a.formed_myr.total_cmp(&b.formed_myr));
         }
         for sh in &f.shields {
             if 2.0 * sh.radius_km >= min

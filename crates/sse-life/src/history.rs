@@ -28,6 +28,7 @@ use crate::budget::{self, BudgetParams, WorldBudget};
 use crate::habitat::HabitatGraph;
 use crate::*;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::{Draws, Seed, Stream};
 use std::collections::BTreeSet;
 
@@ -175,7 +176,7 @@ fn met_defs(gm: &GradientModel) -> Vec<MetDef> {
             oxic,
         });
     }
-    v.sort_by(|a, b| a.id.cmp(&b.id));
+    v.order_by(|a, b| a.id.cmp(&b.id));
     v.dedup_by(|a, b| a.id == b.id);
     v
 }
@@ -484,7 +485,7 @@ pub fn history_model(
     let mut cache: BTreeMap<String, WorldBudget> = BTreeMap::new();
     let mut next_cat = 0;
     let mut cats = w.catastrophes.clone();
-    cats.sort_by(|a, b| a.at_myr.total_cmp(&b.at_myr));
+    cats.order_by(|a, b| a.at_myr.total_cmp(&b.at_myr));
     let steps = m::ceil(w.end_myr / hp.step_myr) as u64;
     let every = m::round(hp.history_every_myr / hp.step_myr).max(1.0) as u64;
     let start = w.epochs.first().map_or(0.0, |e| e.from_myr);
@@ -881,7 +882,7 @@ pub fn history_model(
                 },
             );
             let mut distinct: Vec<&str> = kinds.clone();
-            distinct.sort();
+            distinct.order();
             distinct.dedup();
             let temp = mean_temperature(g, &open).unwrap_or(hp.reference_k);
             let d_opp = opportunity_rate(hp, production, temp, distinct.len()) * dt;

@@ -38,6 +38,7 @@ use crate::regimes::Landform;
 use crate::{Range, SurfaceEnvelope, SurfaceSettings};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
+use sse_core::order::Order as _;
 use sse_core::{math as m, sphere};
 use std::collections::BTreeMap;
 
@@ -1429,7 +1430,7 @@ fn place_by_rule(
             score += 1e-6 * d.unit(c as u64 + 1_000_000 * ki as u64);
             scored.push((score, c, why));
         }
-        scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        scored.order_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         let mut placed: Vec<[f64; 3]> = vec![];
         for (score, c, why) in scored {
             if placed.len() as u32 >= want {

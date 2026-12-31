@@ -14,6 +14,7 @@
 
 use crate::{err, Response};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::quantity::consts::L_SUN;
 use sse_cosmos::cosmology::{Cosmology, MPC_M};
 use sse_cosmos::galaxy::{Galaxy, GalaxyState};
@@ -275,7 +276,7 @@ pub(crate) fn galaxies_seen(
     let (sats, sat_walk) = satellites_seen(c, hs, gp, st, sky, &ssp, host, &ask)?;
     out.extend(sats);
     // Brightest first; ties by address.
-    out.sort_by(|a, b| {
+    out.order_by(|a, b| {
         a.0.total_cmp(&b.0)
             .then_with(|| a.1["address"].as_str().cmp(&b.1["address"].as_str()))
     });
@@ -323,7 +324,7 @@ fn group_edge(
             )
         })
         .collect();
-    others.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.2.cmp(b.2)));
+    others.order_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.2.cmp(b.2)));
     let mut mass = home_halo_msun;
     let mut r = radius_mpc(mass)?;
     let mut n = 0;

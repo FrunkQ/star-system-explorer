@@ -10,6 +10,7 @@ pub use event::{
     kinds, Event, EventBody, EventError, Evidence, Payload, Publisher, SessionStamp, UniverseTime,
 };
 pub use manifest::{PackRef, RunManifest};
+use sse_core::order::Order as _;
 
 use serde::{Deserialize, Serialize};
 use sse_core::cbor::Value;
@@ -69,7 +70,7 @@ pub fn fold<'a>(events: impl IntoIterator<Item = &'a Event>, at: UniverseTime) -
         .into_iter()
         .filter(|e| e.body.activated_at <= at)
         .collect();
-    sel.sort_by_key(|e| e.order_key());
+    sel.order_by_key(|e| e.order_key());
     let mut s = State::default();
     for e in sel {
         s.apply(e);
@@ -243,7 +244,7 @@ impl Chronicle {
                     .filter(|e| e.body.activated_at <= at),
             )
             .collect();
-        sel.sort_by_key(|e| e.order_key());
+        sel.order_by_key(|e| e.order_key());
         // Events at exactly cp.at from the tail sort after the checkpointed ones
         // (their stamps are later), so applying them on top is the same fold.
         let mut s = cp.state.clone();

@@ -24,6 +24,7 @@ use crate::protocol::{args, Response};
 use crate::{err, Kernel};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value as J};
+use sse_core::order::Order as _;
 use sse_flow::boxes::BoxDoc;
 use sse_pack::keys::{self, Rule};
 use sse_pack::PackManifest;
@@ -907,7 +908,7 @@ impl Kernel {
                 });
             }
         }
-        out.sort_by(|a, b| a.id.cmp(&b.id));
+        out.order_by(|a, b| a.id.cmp(&b.id));
         out
     }
 
@@ -1008,7 +1009,7 @@ impl Kernel {
                 .map(|r| (score(&r), r))
                 .filter(|(n, _)| *n > 0)
                 .collect();
-            scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.id.cmp(&b.1.id)));
+            scored.order_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.id.cmp(&b.1.id)));
             rows = scored.into_iter().map(|(_, r)| r).collect();
         }
         // A family asked for is listed whole; a search gives its best.

@@ -17,6 +17,7 @@ use crate::err;
 use crate::protocol::Response;
 use serde::{Deserialize, Serialize};
 use sse_chronicle::Chronicle;
+use sse_core::order::Order as _;
 use sse_core::Address;
 use sse_formation::pipeline::SystemRun;
 use sse_surface::composition::{compose, Composition, Level, Reservoirs, Sheet};
@@ -425,7 +426,7 @@ pub(crate) fn read(
                 v
             })
             .collect();
-        labels.sort();
+        labels.order();
         out.push(serde_json::json!({
             "body": b.address.to_string(),
             "label": b.label,

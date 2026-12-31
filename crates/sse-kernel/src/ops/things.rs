@@ -3,6 +3,7 @@
 
 use crate::protocol::args;
 use crate::*;
+use sse_core::order::Order as _;
 
 impl Kernel {
     /// `enter_sheet`: a catalogued system's sheet as facts, in one event;
@@ -44,7 +45,7 @@ impl Kernel {
         // Who holds each value now: the sheet (entered before), or the table.
         let mut held: BTreeMap<(&Address, &str), (Option<&Value>, bool)> = BTreeMap::new();
         let mut events: Vec<&sse_chronicle::Event> = u.chronicle.events().iter().collect();
-        events.sort_by_key(|e| e.order_key());
+        events.order_by_key(|e| e.order_key());
         for e in events {
             let ours = sheets::sheet_of(e).is_some();
             let gone = e.body.payload.unset.iter();

@@ -18,6 +18,7 @@ use crate::leftovers::{self, Leftovers};
 use crate::multiple::HostDisc;
 use crate::violent::{self, Upheaval};
 use serde::{Deserialize, Serialize};
+use sse_core::order::Order as _;
 use sse_core::{Address, Seed};
 use sse_physics::starts::{self, Started};
 use std::collections::BTreeMap;
@@ -423,7 +424,7 @@ pub fn heat_and_events(
             heat.push(hh);
         }
     }
-    events.sort_by(|a, b| a.t_myr.total_cmp(&b.t_myr));
+    events.order_by(|a, b| a.t_myr.total_cmp(&b.t_myr));
     (heat, events)
 }
 

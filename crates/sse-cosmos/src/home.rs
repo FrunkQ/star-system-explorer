@@ -20,6 +20,7 @@
 use crate::haloes::{Halo, Haloes};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 
 /// What the universe's home should be like (`provides.other.cosmology.home`).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -170,7 +171,7 @@ pub fn shell(d: i64) -> Vec<[i64; 3]> {
             }
         }
     }
-    out.sort_by_key(|c| (c[0] * c[0] + c[1] * c[1] + c[2] * c[2], *c));
+    out.order_by_key(|c| (c[0] * c[0] + c[1] * c[1] + c[2] * c[2], *c));
     out
 }
 

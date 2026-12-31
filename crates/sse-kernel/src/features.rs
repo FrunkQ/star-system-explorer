@@ -14,6 +14,7 @@ use crate::ground::Names;
 use crate::protocol::Response;
 use crate::survey::Kept;
 use sse_core::cbor::Value;
+use sse_core::order::Order as _;
 use sse_core::Address;
 use sse_resolve::{Level, Life, Thing};
 use sse_surface::ground::GroundWorld;
@@ -259,7 +260,7 @@ impl World<'_> {
                 }
             }
         }
-        out.sort_by(|a, b| {
+        out.order_by(|a, b| {
             size_of(b)
                 .total_cmp(&size_of(a))
                 .then_with(|| a.address.cmp(&b.address))

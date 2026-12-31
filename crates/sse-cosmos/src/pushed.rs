@@ -17,6 +17,7 @@
 use crate::stars::Orbit;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::sheet::PC;
 use std::sync::{Arc, Mutex};
 
@@ -190,7 +191,7 @@ impl Pushed {
             .iter()
             .flat_map(|p| p.rows.iter().map(|r| r.0))
             .collect();
-        edges.sort_by(f64::total_cmp);
+        edges.order_by(f64::total_cmp);
         edges.dedup();
         let Some(&t) = edges.first() else {
             return Ok(None);

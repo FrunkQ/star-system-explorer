@@ -17,6 +17,7 @@ use crate::laws::UpheavalLaws;
 use crate::pipeline::{self, Block, SystemRun};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::Address;
 
 /// A world the GM or an import fixed.
@@ -86,7 +87,7 @@ fn score(mass: f64, a: f64, pin: &WorldPin) -> f64 {
 /// best remaining world. Returns (total score, per pin the world index or None).
 fn assign(protos: &[Protoplanet], gas: &[f64], pins: &[WorldPin]) -> (f64, Vec<Option<usize>>) {
     let mut order: Vec<usize> = (0..pins.len()).collect();
-    order.sort_by(|&x, &y| {
+    order.order_by(|&x, &y| {
         pins[y]
             .mass_earth
             .total_cmp(&pins[x].mass_earth)
@@ -259,7 +260,7 @@ pub fn solve(
         .map(|(p, _)| p)
         .collect();
     let mut protos = protos;
-    protos.sort_by(|x, y| x.a_au.total_cmp(&y.a_au));
+    protos.order_by(|x, y| x.a_au.total_cmp(&y.a_au));
     // Early life and heat again for the final set.
     let host = &run.history.stars[0].life;
     let worlds = protos.iter().map(|p| early_life(p, &fits, host)).collect();

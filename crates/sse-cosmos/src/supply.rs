@@ -18,6 +18,7 @@ use crate::infall::concentration_dm14;
 use crate::web::{sym3_eigenvalues, Cache, Web};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 
 /// The mass line's grid in ln(1 + z): from far in the future to z = 20.
 const U0: f64 = -3.0;
@@ -185,7 +186,7 @@ impl Supply {
     ) -> [f64; 3] {
         let s0 = c.sigma_m(mass);
         let mut tide = sym3_eigenvalues(web.tide_smoothed(cache, start, s0 * s0));
-        tide.sort_by(|a, b| b.total_cmp(a));
+        tide.order_by(|a, b| b.total_cmp(a));
         tide
     }
 

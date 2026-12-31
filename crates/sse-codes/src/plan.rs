@@ -10,6 +10,7 @@
 use crate::{pins, typical_world, CodeSheet, Codes, SegmentPins};
 use serde::{Deserialize, Serialize};
 use sse_core::cbor::Value;
+use sse_core::order::Order as _;
 use sse_core::Address;
 use sse_formation::history::Manifest;
 use sse_formation::pins::{Pins, WorldPin};
@@ -415,7 +416,7 @@ pub fn plan(
         impossible: false,
         reason: None,
     });
-    edits.sort_by(|a, b| a.field.cmp(&b.field));
+    edits.order_by(|a, b| a.field.cmp(&b.field));
     Ok(Plan {
         mix: mix.map(|m| m.id),
         line: line.join(" "),
@@ -579,7 +580,7 @@ pub fn sound(
     }
     let involved: Vec<String> = {
         let mut v: Vec<String> = obj.iter().flat_map(|o| o.segments.clone()).collect();
-        v.sort();
+        v.order();
         v.dedup();
         v
     };
