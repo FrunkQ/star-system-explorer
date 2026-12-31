@@ -26,6 +26,9 @@ test("a pad is a deck: rated, clear, and level over a hillside on a foundation t
   assert.ok(m.deck && m.slab, "it has a deck and a slab");
   assert.equal(m.deck.rated_kg, 250000);
   assert.ok(m.deck.radius_m > 10 && m.deck.radius_m < 13, `${m.deck.radius_m} m`);
+  // The drives' soot is shaded on it, in its middle: no cut shape lies on the pad for it.
+  assert.equal(m.soot?.length, 1, "burnt once");
+  assert.ok(Math.abs(m.soot![0]!.top_m - m.slab.top_m) < 0.1 && Math.hypot(...m.soot![0]!.at) < 1e-6, `${m.soot![0]!.top_m} against ${m.slab.top_m} m`);
   const s = standBuilt(thing(m), hill);
   assert.deepEqual(s.axes[0], [0, 0, 1], "upright, whatever the slope");
   const stern = builtPoint(s, [m.bounds[0][0], 0, 0]);

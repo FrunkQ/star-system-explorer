@@ -7,7 +7,7 @@
 <script lang="ts">
   import type { RideSample, TubeInks } from "../../../ui-contract/src/index.ts";
   import { drawn, ontoGlass, say, sayNumber } from "../../../ui-contract/src/index.ts";
-  import { diamondsAhead, flashOn, landingFigures, onTape, pastHorizon, siteRing, tapeMarks, upAt, type Alarm, type LandingCraft, type LandingFigures } from "../../../renderer/src/index.ts";
+  import { diamondsAhead, flashOn, landingFigures, SKIN_HOT_K, skinAt, onTape, pastHorizon, siteRing, tapeMarks, upAt, type Alarm, type LandingCraft, type LandingFigures } from "../../../renderer/src/index.ts";
 
   type V3 = [number, number, number];
   type Pt = [number, number];
@@ -187,6 +187,17 @@
     { id: "hull", says: "HULL", v: f.hull, bad: f.hull > 0.75, limit: true },
   ]);
 
+  /** How hot the hull is, while the air heats it: a strip from the nose to the stern, each part as full as it is near its limit. */
+  const limit_k = $derived(Number.isFinite(craft.heat_limit) ? skinAt(craft.heat_limit) : null);
+  const heatOf = (k: number) => say(k, "temperature", { what: "surface" }, { sig: 3 }).text;
+  const hull = $derived.by(() => {
+    if (narrow || !(f.skin_k[0]! > SKIN_HOT_K)) return null;
+    const [W, H] = [54 * u, 3 * u];
+    const n = f.skin_k.length;
+    const cells = f.skin_k.map((k, i) => ({ k, x: (W * i) / n, wide: W / n - (i < n - 1 ? 0.8 * u : 0), full: limit_k ? Math.min(1, k / limit_k) : 0 }));
+    return { X: 0.568 * w - W / 2, Y: h - edge.y - 1.5 * u - 1.5 * fs - H, W, H, cells, bad: f.heat > 0.75 };
+  });
+
   /** The whole way down from the side, both ways by equal ratios. */
   const side = $derived.by(() => {
     const [W, H] = [30 * u, 13 * u];
@@ -209,7 +220,7 @@
   {#snippet word(x: number, y: number, says: string, cls = "", anchor: "start" | "middle" | "end" = "start", size: number | null = null)}
     <text class={cls} transform={stand(x, y)} text-anchor={anchor} style:font-size={size ? `${size}px` : undefined}>{says}</text>
   {/snippet}
-  {#each rungs as r (r.deg)}
+  {#each rungs.filter((r) => !(figures && hull && r.ends[1]![1] > hull.Y - 2.6 * fs)) as r (r.deg)}
     <path class="thin" d={draw([r.ends[0]!, r.ends[1]!]) + draw([r.ends[2]!, r.ends[3]!])} stroke-dasharray={r.deg < 0 ? `${1.2 * u} ${0.8 * u}` : undefined} data-rung={r.deg} />
     {#if r.deg}{@render word(r.ends[3]![0] + 0.8 * u, r.ends[3]![1] + 0.3 * fs, `${Math.abs(r.deg)}°`, "small dim")}{/if}
   {/each}
@@ -310,6 +321,19 @@
         </g>
       {/if}
     {/each}
+
+    {#if hull}
+      <g data-hull-heat class:red={hull.bad}>
+        {@render word(hull.X, hull.Y - 1.5 * fs, "HULL SKIN")}
+        {@render word(hull.X + hull.W, hull.Y - 1.3 * fs, `${hull.bad ? "▲ " : ""}${heatOf(hull.cells[0]!.k)}`, "figure", "end", 1.9 * fs)}
+        {#each hull.cells as c, i (i)}
+          <path class="thin" d={box(hull.X + c.x, hull.Y - 0.5 * fs, c.wide, hull.H)} />
+          <path class="solid" d={box(hull.X + c.x, hull.Y - 0.5 * fs, c.wide * c.full, hull.H)} />
+          {@render word(hull.X + c.x, hull.Y + hull.H + 0.6 * fs, hull.cells.length > 1 ? `${["NOSE", "MID", "STERN"][i]} ${heatOf(c.k).replace(/\s*[^\d\s]+$/, "")}` : "", "small dim")}
+        {/each}
+        {#if limit_k}{@render word(hull.X + hull.W, hull.Y + hull.H + 1.7 * fs, `LIMIT ${heatOf(limit_k)}`, "small dim", "end")}{/if}
+      </g>
+    {/if}
 
     {#if !narrow}
       {@const [ex, ey] = [side.X + side.W, side.Y + side.H]}

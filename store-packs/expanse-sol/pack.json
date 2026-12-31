@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.expanse-sol",
- "version": "0.2.1",
+ "version": "0.2.2",
  "kind": [
   "universe"
  ],
@@ -26,7 +26,7 @@
     "text": "The Expanse version of our Solar System just after Eros falls into Venus, where a typical Expanse RPG campaign starts: the stations, cities and yards of Earth, Mars, the Belt and the outer moons, the powers that run them, the trade lanes between them, and every named ship from the RPG books, the novels and the TV series, each with its source and a line for fans.",
     "fictional": true,
     "start": "2351-03-01",
-    "note": "Free fan content (Alex, 8 Dec 2026). Not built into SSE4, not featured, never sold. Built by scripts/build-expanse-pack.py; plan in project file sse4/designs/SSE4-expanse-pack-plan.md."
+    "note": "Free fan content. Not built into SSE4, not featured, never sold. Built by scripts/build-expanse-pack.py."
    },
    "notice": {
     "text": "Unofficial fan content about The Expanse. Not affiliated with or endorsed by the authors, Green Ronin Publishing or the TV series' makers."

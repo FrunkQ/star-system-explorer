@@ -5,7 +5,8 @@
 // positions in the site's frame in metres, seconds of the flight; nothing here draws.
 import type { DescentPlan, DescentSample, RideSample } from "../../ui-contract/src/index.ts";
 import { GREEN_TUBE, landingReadings } from "../../ui-contract/src/index.ts";
-import { rideAt, telemetryAt, upAt, type FilmView, type FlownPoint } from "./landing-film.ts";
+import { bellyShare } from "./surface-lander.ts";
+import { craftLight, rideAt, telemetryAt, upAt, type FilmView, type FlownPoint } from "./landing-film.ts";
 import type { Patch } from "./surface-patch.ts";
 
 type V3 = [number, number, number];
@@ -144,6 +145,8 @@ export interface LandingFigures {
   fuel: number | null;
   /** Shares of the craft's own limits, 1 at the limit. */
   heat: number;
+  /** How hot its skin is where the air heats it, K: at the nose, half way back and at the stern (one figure for a craft that falls on its base). */
+  skin_k: number[];
   g: number;
   felt_g: number;
   hull: number;
@@ -206,12 +209,17 @@ export function landingFigures(c: LandingCraft, ride: readonly RideSample[] | un
     thrust: c.engine ? s.thrust : null,
     fuel: c.engine ? fuel : null,
     heat: s.heat_w_cm2 / c.heat_limit,
+    skin_k: (c.plan.lander["belly_down"] === true ? [0, 0.5, 1] : [0]).map((back) => skinAt(s.heat_w_cm2) * bellyShare(back)),
     g: s.decel_g / c.g_limit,
     felt_g: s.decel_g,
     hull: felt.load,
     stop_m: stop,
   };
 }
+/** What a skin settles at under a heating, W/cm², glowing it all away. */
+export const skinAt = (heat_w_cm2: number): number => craftLight(heat_w_cm2, 0, null).face_k;
+/** Its skin is worth a place on the screen from here, K: hotter than any day's sun could make it. */
+export const SKIN_HOT_K = 600;
 /** Before its engines light, whether it can still stop is asked only when the ground is this many seconds of falling away. */
 const STOP_LOOK_S = 8;
 /** A burn at full push all the way down needs just the height it has: only clearly more than that is a danger. */

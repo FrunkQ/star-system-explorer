@@ -91,6 +91,7 @@ pub fn body_class(k: &str) -> Class {
         | "classes"
         | "stellarType"
         | "autoClassify"
+        | "tidalLockManual"
         | "figureSources" => Authored,
         // primary physical inputs kept raw until P4 maps them
         "makeup"

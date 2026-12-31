@@ -443,7 +443,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
   splashes.frustumCulled = false;
   group.add(splashes);
   const all = new Group();
-  const flash = createFlash();
+  const flash = createFlash(straight);
   all.add(group, flash.mesh);
   group.visible = false;
 
