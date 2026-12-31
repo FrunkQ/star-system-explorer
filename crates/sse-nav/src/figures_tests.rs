@@ -280,7 +280,11 @@ fn starship_from_its_parts_is_the_starship_its_pack_states() {
         said.flip.as_ref().unwrap().area_m2,
         0.05,
     );
-    assert!(l.steered && l.flip.is_some());
+    assert!(l.steered);
+    // SpaceX's flights take about five seconds from lighting to upright (watched on the webcasts, unverified).
+    let turn_s = l.flip.as_ref().unwrap().s;
+    println!("{turn_s} s {:?}", b.figures.end_over_end(0.0));
+    assert!((3.0..8.0).contains(&turn_s), "{turn_s} s");
 }
 
 /// Air as thick as Venus's stops an engine made for thinner air from pushing at all, and the answer says so.

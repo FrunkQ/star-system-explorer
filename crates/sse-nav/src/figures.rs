@@ -60,8 +60,8 @@ pub struct Legs {
 pub struct LandingRules {
     /// Lift for each unit of drag of a hull held belly first.
     pub belly_l_over_d: f64,
-    /// How long the turn from belly to tail takes, s.
-    pub turn_s: f64,
+    /// How far an engine swivels in its mount where its part does not say, degrees.
+    pub swivel_deg: f64,
     /// The fastest a craft may come down on its own blunt shield, m/s.
     pub base_touchdown_m_s: f64,
 }
@@ -121,6 +121,19 @@ pub struct Push {
     /// In the air at sea level, where their parts say it differs.
     pub sea_thrust_n: f64,
     pub sea_exhaust_m_s: f64,
+    /// Of those that swivel: how far, degrees, and where they push from, m from the stern.
+    pub swivel_deg: f64,
+    pub swivel_at_m: f64,
+}
+
+/// One part's weight, for how hard the craft is to turn end over end.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Lump {
+    pub hull_kg: f64,
+    pub held_kg: f64,
+    /// Its middle from the stern, m.
+    pub x_m: f64,
+    pub gyration_m: f64,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize)]
@@ -139,6 +152,8 @@ pub struct Figures {
     /// The middle of its mass from its stern, tanks full and empty.
     pub middle_full_m: V3,
     pub middle_dry_m: V3,
+    #[serde(skip)]
+    pub lumps: Vec<Lump>,
     /// What it shows the air end on, and belly on.
     pub front_m2: f64,
     pub belly_m2: f64,
@@ -587,11 +602,24 @@ fn count(parts: &[&Placed], lo: V3, hi: V3) -> Option<Grid> {
     g.lo[0].is_finite().then_some(g)
 }
 
-fn push(engines: &[&(Placed, [f64; 4])]) -> Push {
+// plumbing: the engines' mean swivel and place, each counted by its push
+fn push(engines: &[&(Placed, [f64; 4])], stern_m: f64, usual_deg: f64) -> Push {
     let sum = |t: usize, v: usize| crate::sums::blend(engines.iter().map(|(_, e)| (e[t], e[v])));
     let (thrust_n, exhaust_m_s) = sum(0, 1);
     let (sea_thrust_n, sea_exhaust_m_s) = sum(2, 3);
+    let (mut f, mut deg, mut at) = (0.0, 0.0, 0.0);
+    for (q, e) in engines {
+        let own = q.part.figures.get("swivel_deg").map_or(usual_deg, |v| v.v);
+        if own > 0.0 {
+            f += e[0];
+            deg += e[0] * own;
+            at += e[0] * (q.c[0] - stern_m);
+        }
+    }
+    let f = f.max(1e-9);
     Push {
+        swivel_deg: deg / f,
+        swivel_at_m: at / f,
         n: engines.len() as u32,
         thrust_n,
         exhaust_m_s,
@@ -812,10 +840,23 @@ pub fn figures(
             .collect(),
         middle_full_m: middle(1.0),
         middle_dry_m: middle(0.0),
+        lumps: bodies
+            .iter()
+            .map(|b| {
+                let [gyration_m] =
+                    crate::sums::run("sse.ship.solid_gyration", &[b.length_m, b.radius_m]);
+                Lump {
+                    hull_kg: b.hull_kg,
+                    held_kg: b.held_kg,
+                    x_m: b.at_m[0],
+                    gyration_m,
+                }
+            })
+            .collect(),
         front_m2: g.front_m2,
         belly_m2: g.belly_m2,
-        astern: push(&aft),
-        down: push(&under),
+        astern: push(&aft, g.lo[0], rules.landing.swivel_deg),
+        down: push(&under, g.lo[0], rules.landing.swivel_deg),
         stands,
         legs: [legs.1, legs.0, legs.2]
             .into_iter()
@@ -837,6 +878,28 @@ pub fn figures(
         unknown,
         not_counted,
     })
+}
+
+impl Figures {
+    /// The middle of its mass from its stern, and how hard it is to turn end over end, with this share of its tanks full.
+    // plumbing: parts joined two by two, each pair by its block; what is aboard is taken to stay where its tank is
+    pub fn end_over_end(&self, share: f64) -> (f64, f64) {
+        let (mut kg, mut x, mut inertia) = (0.0, 0.0, 0.0);
+        for b in &self.lumps {
+            let own = b.hull_kg + share * b.held_kg;
+            if own <= 0.0 {
+                continue;
+            }
+            let round = if kg > 0.0 { m::sqrt(inertia / kg) } else { 0.0 };
+            [inertia] = crate::sums::run(
+                crate::pair::PAIR_INERTIA,
+                &[kg, own, (b.x_m - x).abs(), round, b.gyration_m],
+            );
+            x = (kg * x + own * b.x_m) / (kg + own);
+            kg += own;
+        }
+        (x, inertia)
+    }
 }
 
 #[cfg(test)]

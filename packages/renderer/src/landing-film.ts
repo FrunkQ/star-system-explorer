@@ -447,8 +447,12 @@ export function craftUp(velocity: V3, up: V3, lift_to_drag = 0): V3 {
   return norm([up[0] + (back[0] - up[0]) * w, up[1] + (back[1] - up[1]) * w, up[2] + (back[2] - up[2]) * w]);
 }
 
-/** How far a craft that falls belly first has turned onto its tail: 0 on its belly, 1 upright. The turn is over as its engines light. */
-export const flipTurn = (t_s: number, lit_s: number | null, turn_s: number): number => (lit_s === null ? 0 : smooth(lit_s - Math.max(0.1, turn_s), lit_s, t_s));
+/** How far a craft that falls belly first has turned onto its tail: 0 on its belly, 1 upright. Its engines light and swing it: the same steady push one way, then the other, as the kernel flies (`sse.flight.turned_so_far`). */
+export const flipTurn = (t_s: number, lit_s: number | null, turn_s: number): number => {
+  if (lit_s === null || t_s <= lit_s) return 0;
+  const x = Math.min(1, (t_s - lit_s) / Math.max(0.1, turn_s));
+  return x < 0.5 ? 2 * x * x : 1 - 2 * (1 - x) * (1 - x);
+};
 
 /**
  * The same for a craft that falls on its belly and lands on its tail (a lander's `flip`): on its belly its length lies

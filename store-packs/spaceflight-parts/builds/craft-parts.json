@@ -41726,6 +41726,13 @@
      "mark": "cited",
      "why": "327 s at sea level; SpaceX has not published the figure for this engine",
      "check": "unverified"
+    },
+    "swivel_deg": {
+     "v": 15,
+     "unit": "deg",
+     "src": "ours",
+     "mark": "authored",
+     "why": "about 15 degrees, as SpaceX has said of the engine; from memory, unverified"
     }
    },
    "points": [
@@ -41903,6 +41910,13 @@
      "mark": "cited",
      "why": "380 s with no air round it; SpaceX has not published the figure for this engine",
      "check": "unverified"
+    },
+    "swivel_deg": {
+     "v": 0,
+     "unit": "deg",
+     "src": "ours",
+     "mark": "authored",
+     "why": "fixed in its mount"
     }
    },
    "points": [

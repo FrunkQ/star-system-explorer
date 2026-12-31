@@ -211,6 +211,7 @@ def engine(pid, name, radius, figures, why):
 def parts():
     push, g = SEA_N, 9.80665e-3
     speed = lambda isp, where: fig(isp * g, "km s-1", WIKI, f"{isp} s {where}; SpaceX has not published the figure for this engine", check="unverified")
+    swivel = lambda deg, why: fig(deg, "deg", "ours", why, "authored")
     out = [
         (steel(body("starship-v3-hull", "Starship V3 hull and tanks", BODY_L, SHIP_LINE, {
             "dry_t": fig(DRY, "t", GCAT, "GCAT's weight for the third ship with its tanks empty; it varies by ship, and SpaceX has not published one"),
@@ -227,10 +228,10 @@ def parts():
           "scale": FIXED, "credit": "authored", **FLEW}, hot_stage),
         (engine("raptor-3-sea", "Raptor 3, sea level", 0.65, {
             "thrust_n": fig(push * 350 / 327, "N", SPACEX, "its sea-level push, raised as its exhaust speeds up with no air round it", "derived"),
-            "exhaust_km_s": speed(350, "with no air round it"), "thrust_sea_n": fig(push, "N", SPACEX, "250 tonnes of push at sea level"), "exhaust_sea_km_s": speed(327, "at sea level")},
+            "exhaust_km_s": speed(350, "with no air round it"), "thrust_sea_n": fig(push, "N", SPACEX, "250 tonnes of push at sea level"), "exhaust_sea_km_s": speed(327, "at sea level"), "swivel_deg": swivel(15, "about 15 degrees, as SpaceX has said of the engine; from memory, unverified")},
             "the bell below its mount; its mouth 1.3 m across, as Wikipedia lists the engine"), lambda: raptor(0.65)),
         (engine("raptor-3-vacuum", "Raptor 3, vacuum", 1.15, {
-            "thrust_n": fig(VACUUM_N, "N", SPACEX, "what is left of the ship's published 1,600 tonnes of push once its three other engines are taken off; GCAT lists 255 tonnes", "derived"), "exhaust_km_s": speed(380, "with no air round it")},
+            "thrust_n": fig(VACUUM_N, "N", SPACEX, "what is left of the ship's published 1,600 tonnes of push once its three other engines are taken off; GCAT lists 255 tonnes", "derived"), "exhaust_km_s": speed(380, "with no air round it"), "swivel_deg": swivel(0, "fixed in its mount")},
             "the bell below its mount; its mouth 2.3 m across is estimated, as no width is published"), lambda: raptor(1.15)),
     ]
     return [{**p, "form": shape()} for p, shape in out]

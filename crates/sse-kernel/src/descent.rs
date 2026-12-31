@@ -175,11 +175,15 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
     } else {
         0.0
     };
-    let held = a.deck.is_some_and(|k| k.catches);
     // Nothing built there to stand on, and open liquid: a craft comes down on that, on its own hull.
     let liquid = match a.deck {
         None => crate::afloat::liquid_here(&sv, &rep),
         Some(_) => None,
+    };
+    // A tower's arms, or a liquid to a craft whose hull is given: it needs nothing to stand on.
+    let held = match a.deck {
+        Some(k) => k.catches,
+        None => a.splash.is_some() && liquid.is_some(),
     };
     let judged = a.lander.parts.as_ref().map(|(c, rules)| {
         comes_down(
@@ -198,6 +202,13 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
     });
     let (mut can, lander, entry, out) = match (&a.lander.given, judged) {
         (Some(l), judged) => {
+            // Stated figures, but how long its turn takes is worked out where its parts say.
+            let mut l = l.clone();
+            let own = judged.as_ref().and_then(|j| j.1.flip.as_ref());
+            if let (Some(f), Some(own)) = (l.flip.as_mut(), own) {
+                f.s = own.s;
+            }
+            let l = &l;
             let (e, out) = match way {
                 Way::Said(e) => {
                     let out = plan_down(&d.run, &w, l, &e);
