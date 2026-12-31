@@ -9,8 +9,10 @@ up, 12 tiles or so), on a grid twice as fine, and puts that one mesh in the map'
 Nothing waits for it. A part that can't be read leaves the map as it was. Only flights, takeoffs and high peaks see so far.
 
 Seen: the film's own view at 94 km before and after, in software drawing at the simplest quality (project files,
-`sse4/handover-screens/L7q-screens/`). The triangle is an island with shallows round it. No test holds this. Not timed:
-reading the tiles, and laying the finer mesh (one piece of work on the page).
+`sse4/handover-screens/L7q-screens/`). The triangle is an island with shallows round it. No test holds this. It is
+asked for 2 s after the ground is laid (`WIDE_AFTER_MS`), so a landing skipped to the ground asks for none of it. On one
+processor core (Mars, `starship-to-mars.e2e`): its points 0.10 s, its mesh 0.14 s, handing it over 0.12 s, apart.
+Reading the tiles is the kernel's work and was not timed.
 
 ## Also here: two faults over Starbase from 2 km up, at full sharpness
 

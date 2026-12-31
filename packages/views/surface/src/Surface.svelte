@@ -3049,9 +3049,16 @@
     wideKept = { key, patch: null };
     const level = tiles![0]!.key.level + levelFor(tiles![0]!.spacing_m, (2 * half) / (WIDE_FINE_N - 1));
     if (level === tiles![0]!.key.level || patchKeys(site!.lat, site!.lon, half, level, world!.radius_m, tiles![0]!.samples).length > WIDE_TILES) return;
+    // Another landing, or the ground left meanwhile (`near`): the map stays.
+    const wanted = () => wideKept?.key === key && !!near && !!gpu && !!world;
+    // Not at once: the flight's own ground comes first, and a flight skipped to the ground asks for none of this.
+    await new Promise((r) => setTimeout(r, WIDE_AFTER_MS));
+    if (!wanted()) return;
     const got = await readGround(level, half, () => WIDE_FINE_N);
-    // Another landing, the ground left meanwhile (`near`), or a part of it not read: the map stays.
-    if (wideKept?.key !== key || typeof got === "string" || got.missing || !near || !gpu || !world) return;
+    if (typeof got === "string" || got.missing) return;
+    // Its points and its mesh are two pieces of work: the page draws and hears a press between them.
+    await new Promise((r) => setTimeout(r));
+    if (!wanted() || !wideKept || !gpu || !world) return;
     wideKept.patch = got;
     gpu.swapMeshes(wideMeshes(got, world.radius_m));
   }
@@ -3071,6 +3078,8 @@
   const WIDE_N = 193;
   const WIDE_FINE_N = 385;
   const WIDE_TILES = 16;
+  /** How long after the ground is laid the finer reading is asked for, ms. */
+  const WIDE_AFTER_MS = 2000;
   /** Whether the ground was laid as wide as the flight down sees (`wideGround`). */
   let builtFlown = false;
   /** How many times the ground was laid since this landing began, for tests: each is a pause. */
