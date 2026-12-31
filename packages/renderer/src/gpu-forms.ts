@@ -65,7 +65,7 @@ const PLOTS = 5;
 
 /** One structure's own materials and what drives them, and its surfaces while nothing about them changes. */
 function kit() {
-  const n = { count: uniform(0), share: uniform(0), edge: uniform(0.01), zero: uniform(0), star: uniform(new Vector3(0, 0, 1)), emit: uniform(-1), eye: uniform(new Vector3()), glow: uniform(new Vector3()), paint: uniform(new Vector3()), lamps: uniform(new Vector3()), dressed: uniform(0), floor: uniform(0), stretches: uniform(1), half: uniform(0), lit: uniform(0), lamplight: uniform(0), round: uniform(60), long: uniform(1), wide: uniform(1), clouds: uniform(0), toward: uniform(new Vector2(1, 0)), phase: uniform(0), plots: uniform(1), plot0: uniform(0), plotPart: uniform(0) };
+  const n = { count: uniform(0), share: uniform(0), edge: uniform(0.01), zero: uniform(0), star: uniform(new Vector3(0, 0, 1)), emit: uniform(-1), eye: uniform(new Vector3()), glow: uniform(new Vector3()), paint: uniform(new Vector3()), lamps: uniform(new Vector3()), dressed: uniform(0), floor: uniform(0), stretches: uniform(1), half: uniform(0), lit: uniform(0), lamplight: uniform(0), round: uniform(60), long: uniform(1), wide: uniform(1), clouds: uniform(0), toward: uniform(new Vector2(1, 0)), phase: uniform(0), plots: uniform(1), plot0: uniform(0), plotPart: uniform(0), along: uniform(0) };
   // How squarely the star falls on it, from the side it is on.
   const inside = dot(normalLocal, n.eye.sub(positionLocal)).greaterThan(0);
   const face = normalLocal.mul(select(inside, float(1), float(-1)));
@@ -93,18 +93,21 @@ function kit() {
   const plan = groundTexture(null);
   // A cell of the plan is far bigger than a cove, so from near its edges are broken up: every place asks for a spot a
   // little off its own (by noise at `world`, in cells), and crosses from one cell to the next quickly.
-  const on = (along: Node<"float">, across: Node<"float">, world: Node<"vec3">) => {
+  const breakUp = (world: Node<"vec3">, octaves = 5) => {
+    const push = (at: number) => mx_fractal_noise_float(world.mul(0.23).add(at), octaves, 2.1, 0.6).mul(2.2).add(mx_fractal_noise_float(world.mul(0.04).add(at), 2, 2.1, 0.6).mul(6));
+    return vec2(push(3.1), push(41.7));
+  };
+  const on = (along: Node<"float">, across: Node<"float">, push: Node<"vec2">) => {
     const cell = vec2(along.mul(n.long), across.mul(n.wide));
     const far = clamp(max(fwidth(cell.x), fwidth(cell.y)).mul(1.5), 0, 1).oneMinus();
-    const push = (at: number) => mx_fractal_noise_float(world.mul(0.23).add(at), 5, 2.1, 0.6).mul(2.2).add(mx_fractal_noise_float(world.mul(0.04).add(at), 2, 2.1, 0.6).mul(6));
-    const c = cell.add(vec2(push(3.1), push(41.7)).mul(far)).sub(0.5);
+    const c = cell.add(push.mul(far)).sub(0.5);
     const part = fract(c);
     const at = floor(c).add(mix(part, smoothstep(0.2, 0.8, part), far)).add(0.5);
     return texture(plan, vec2(at.x.div(n.long), clamp(at.y, 0.5, n.wide.sub(0.5)).div(n.wide)));
   };
     const round = vec3(sin(u.mul(TAU).add(Math.PI / 2)).mul(LONG), sin(u.mul(TAU)).mul(LONG), v.mul(2.4));
-  const around = on(u.mul(n.stretches), v, round.mul(n.wide.div(2.4)));
-  const cloudy = (at: Node<"vec3">) => smoothstep(0.05, 0.45, mx_fractal_noise_float(at, 5, 2.2, 0.55)).mul(0.8).mul(n.clouds);
+  const around = on(u.mul(n.stretches), v, breakUp(round.mul(n.wide.div(2.4))));
+  const cloudy = (at: Node<"vec3">) => smoothstep(0.05, 0.45, mx_fractal_noise_float(at, 7, 2.2, 0.55)).mul(0.8).mul(n.clouds);
   const white = rgb("#f2f4f6");
   const cloud = cloudy(round.mul(vec3(1.3, 1.3, 1.9)).add(77));
   // On a sphere the same plan is found by the way out from its middle.
@@ -113,16 +116,19 @@ function kit() {
   // numbers a graphics card keeps. `phase` is how far into its stretch the eye's own place is.
   const off = atan(way.y.mul(n.toward.x).sub(way.x.mul(n.toward.y)), way.x.mul(n.toward.x).add(way.y.mul(n.toward.y))).div(TAU);
   const lat = asin(clamp(way.z, -1, 1));
-  const strip = on(off.mul(n.stretches).add(n.phase), lat.div(n.half.max(1e-9)).mul(0.5).add(0.5), way.div(n.half.max(1e-9)).mul(n.wide.div(2)));
+  // A place on the strip in half its widths: along it and across.
+  const here = vec3(off.mul(TAU).div(n.half.max(1e-9)).add(n.along), lat.div(n.half.max(1e-9)), 0);
+  const strip = on(off.mul(n.stretches).add(n.phase), lat.div(n.half.max(1e-9)).mul(0.5).add(0.5), breakUp(here.mul(n.wide.div(2))));
   const inside_m = lat.div(n.half.max(1e-9));
-  const stripCloud = cloudy(vec3(way.x, way.y, way.z).div(n.half.max(1e-9)).mul(vec3(1.3, 1.3, 1.9)).add(77));
+  const stripCloud = cloudy(here.mul(vec3(1.3, 1.9, 1)).add(77));
   // All over a ball the plan is laid in six pieces, one to a side of a cube, so it is squeezed together nowhere. Each
   // piece ends along a ragged line, as land does. A quarter of the way round is half the plan's own width.
   const ragged = (at: number) => mx_fractal_noise_float(way.mul(3).add(at), 6, 2.1, 0.6).mul(0.16);
   const side = vec3(abs(way.x).add(ragged(5)), abs(way.y).add(ragged(23)), abs(way.z).add(ragged(61)));
   const share = n.wide.div(n.long);
+  const broken = breakUp(way.mul(n.wide.div(Math.PI)), 8);
   const piece = (out: Node<"float">, a: Node<"float">, b: Node<"float">, k: number) =>
-    on(atan(a, abs(out)).div(Math.PI).mul(share).add(select(out.greaterThan(0), float(k / 6), float((k + 3) / 6))).add(1), atan(b, abs(out)).div(Math.PI).add(0.5), way.mul(n.wide.div(Math.PI)));
+    on(atan(a, abs(out)).div(Math.PI).mul(share).add(select(out.greaterThan(0), float(k / 6), float((k + 3) / 6))).add(1), atan(b, abs(out)).div(Math.PI).add(0.5), broken);
   const [px, py, pz] = [piece(way.x, way.y, way.z, 0), piece(way.y, way.z, way.x, 1), piece(way.z, way.x, way.y, 2)];
   const first = select(side.x.greaterThan(max(side.y, side.z)), float(1), float(0));
   const ball = mix(mix(vec3(pz.xyz), vec3(py.xyz), select(side.y.greaterThan(side.z), float(1), float(0))), vec3(px.xyz), first);
@@ -141,6 +147,16 @@ function kit() {
   const shed = any(6, 2).mul(0.5).add(0.5);
   const collectors = mix(rgb("#16233f"), rgb("#39486a"), u.mul(u));
   const walls = mix(collectors, mix(rgb("#4a4a4c"), mix(collectors.mul(any(1, 3).mul(0.5).add(0.75)), rgb("#77746e").mul(shed), works), road), near);
+  // Stretched film is never quite flat: each panel leans its own way and sags, so it catches the star here and there.
+  const sheen = (cell: Node<"float">) => {
+    const turn = cell.mul(TAU);
+    const sag = vec2(fract(uv().x.mul(6)).sub(0.5), cell.sub(0.5)).mul(0.25);
+    const lean = normalize(normalize(face).add(vec3(sin(turn), sin(turn.add(2)), sin(turn.add(4))).mul(0.12)).add(vec3(sag.x, sag.y, sag.x.negate())));
+    const to = normalize(n.star.sub(positionLocal));
+    const half = normalize(to.add(normalize(n.eye.sub(positionLocal))));
+    const hit = clamp(dot(lean, half), 0, 1);
+    return hit.pow(24).mul(0.35).add(hit.pow(220).mul(0.9)).mul(select(falls.greaterThan(0), float(1), float(0)));
+  };
   const mats: Record<FormMesh["what"], MeshBasicNodeMaterial> = {
     // Its floor faces the star; the outside of it is bare hull that no star lights.
     band: mat(select(inside, mix(vec3(around.xyz), white, cloud).mul(falls).mul(night).add(streets.mul(around.w).mul(float(1).sub(night)).mul(cloud.oneMinus())), vec3(hull).mul(0.02))),
@@ -162,11 +178,12 @@ function kit() {
       // Film on a frame: rings and ribs, a few hundredths of the light scattered to the side.
       const ribs = smoothstep(0.46, 0.49, abs(fract(v.mul(24)).sub(0.5))).max(smoothstep(0.44, 0.48, abs(fract(u.mul(6)).sub(0.5))));
       const cell = fract(sin(floor(u.mul(6)).mul(12.99).add(floor(v.mul(24)).mul(78.2))).mul(43758.5));
-      return rgb("#dfe7ee").mul(mix(cell.mul(0.18).add(0.5), float(0.2), ribs)).mul(falls);
+      return rgb("#dfe7ee").mul(mix(cell.mul(0.18).add(0.42), float(0.2), ribs).mul(falls).add(sheen(cell).mul(ribs.oneMinus())));
     })()),
     shade: mat((() => {
       const ribs = smoothstep(0.46, 0.49, abs(fract(v.mul(12)).sub(0.5))).max(smoothstep(0.44, 0.48, abs(fract(u.mul(6)).sub(0.5))));
-      return rgb("#c8b27a").mul(mix(float(0.7), float(0.3), ribs)).mul(falls);
+      const cell = fract(sin(floor(u.mul(6)).mul(12.99).add(floor(v.mul(12)).mul(78.2))).mul(43758.5));
+      return rgb("#c8b27a").mul(mix(cell.mul(0.12).add(0.55), float(0.3), ribs).mul(falls).add(sheen(cell).mul(0.6).mul(ribs.oneMinus())));
     })()),
   };
   // Its outside is a hull of its own, a hand's breadth off.
@@ -229,6 +246,8 @@ export function createForms(): FormsLayer {
         k.n.toward.value.set(Math.cos(round), Math.sin(round));
         k.n.phase.value = ((round / TAU + 0.5) * (f.floor?.stretches ?? 1)) % 1;
         k.n.plots.value = Math.round((TAU * PLOTS) / Math.max(k.n.half.value, 1e-6));
+        // As far round as the eye is, in half widths of the strip, over and over: noise is read by it, and needs small numbers.
+        k.n.along.value = (((round / TAU + 0.5) * TAU) / Math.max(k.n.half.value, 1e-6)) % 1024;
         const plot = (round / TAU + 0.5) * k.n.plots.value;
         k.n.plot0.value = Math.floor(plot);
         k.n.plotPart.value = plot - Math.floor(plot);
