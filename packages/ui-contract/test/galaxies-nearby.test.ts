@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { biggestNeighbours, colourOutside, galaxyColour, haloR200, lightTravelWords, markedNeighbours, nearbyAt, nearbyRadius, nearbyScaleBar, passingLight, projectNearby, readNearby, readableFactor, withinReach } from "../src/galaxies-nearby.ts";
+import { biggestNeighbours, colourOutside, galaxyColour, haloR200, lightTravelWords, markedNeighbours, nearbyAt, nearbyRadius, nearbyScaleBar, catalogueEdge, projectNearby, readNearby, readableFactor, withinReach } from "../src/galaxies-nearby.ts";
 import type { Json } from "../src/json.ts";
 
 // The shape of the kernel's `sky_from_here` with galaxies and no stars (fields cut to what the view reads).
@@ -198,11 +198,9 @@ test("GE7: the widest disc galaxies without a real face are asked for their coll
   assert.equal(markedNeighbours(gs, 12, (x) => x.half_light_kpc, 0, 1).length, 1);
 });
 
-test("galaxies passed on a journey: the bright stand out, and the catalogue's edge is no wall", () => {
-  const at = (abs_v: number | null, distance_mpc: number) => passingLight({ abs_v, distance_mpc }, 12);
-  assert.equal(at(-21, 1), 1, "a bright neighbour is drawn whole");
-  assert.ok(at(-13, 1) < 0.25, "a dwarf is faint");
-  assert.ok(at(-21, 11.5) < 0.05, "nearly gone just inside the edge");
-  assert.equal(at(-21, 12), 0);
-  for (let d = 0.5; d <= 12; d += 0.5) assert.ok(at(-18, d) <= at(-18, d - 0.5), `never brighter farther out, at ${d} Mpc`);
+test("galaxies passed on a journey: the catalogue's edge is no wall", () => {
+  assert.equal(catalogueEdge(1, 12), 1, "a neighbour is drawn whole");
+  assert.ok(catalogueEdge(11.5, 12) < 0.05, "nearly gone just inside the edge");
+  assert.equal(catalogueEdge(12, 12), 0);
+  for (let d = 0.5; d <= 12; d += 0.5) assert.ok(catalogueEdge(d, 12) <= catalogueEdge(d - 0.5, 12), `never brighter farther out, at ${d} Mpc`);
 });

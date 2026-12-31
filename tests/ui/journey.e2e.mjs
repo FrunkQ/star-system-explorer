@@ -5,8 +5,8 @@
 // web kept behind past the catalogue's reach), and it ends on the galaxies nearby. Back up returns to the start;
 // Escape leaves. More > "Grand Zoom" opens it too.
 // Warming up (FL5): the levels read one at a time, the web first; Go says "Getting ready…" with the time left until
-// every level is in; a press before that goes early and, with no coarse picture of the galaxies nearby yet, holds
-// before the seam; a journey for film (film=1) never shows a coarse picture.
+// every level is in; a press before that goes early, and a level still being read comes up in the picture once it is
+// in; a journey for film (film=1) holds before the seam instead, and never shows a coarse picture.
 // The Grand Zoom (More, on the Solar System): our galaxy on its camera port, closing in on the system's star cell when
 // it has one, then a fade onto the chart room behind, which was on the system all along.
 import "./chart-first.mjs";
@@ -110,16 +110,17 @@ try {
   // This one's part is done: left open it would go on drawing the web beside the pages below.
   await page.close();
 
-  // Gone early, on a fresh visit: the web is in, the galaxies nearby are not. The journey travels the web and holds
-  // before the seam until the galaxies nearby's coarse picture is in (the same galaxies without their light, GZ15b),
-  // travels on it, and settles onto the lit picture once at rest. For film it never shows the coarse picture.
+  // Gone early, on a fresh visit: the web is in, the galaxies nearby are not. No picture waits for the kernel (UR4a, 31 Dec
+  // 2026): the journey goes on past the seam with the web in front and a line saying what is still being read, the
+  // galaxies nearby come up in it as soon as their coarse picture is in (the same galaxies without their light, GZ15b),
+  // and settle onto the lit picture. For film it holds before the seam instead, and never shows the coarse picture.
   for (const film of [false, true]) {
     const p2 = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
     collectErrors(p2, errors);
     // The galaxies nearby are made late on purpose: from the page's start, the kernel's answers to their two reads (the
     // coarse one, without their light, then the lit one) each wait until this test lets that one go; every other
     // answer, the web's own included, goes through as it comes. Nothing is left to the clock: held only from the
-    // moment the web was seen to be in, a quick coarse answer slipped through first and the journey never held; and
+    // moment the web was seen to be in, a quick coarse answer slipped through first and nothing was late; and
     // with both let go together, the lit picture could be in before a slow page drew its next frame, so the journey
     // rightly travelled on the lit one and never showed the coarse one (red on main 22 Dec 2026).
     await p2.addInitScript(() => {
@@ -167,10 +168,17 @@ try {
     await p2.keyboard.press("Space");
     const pl = p2.locator("[data-journey-player]");
     assert.equal(await pl.getAttribute("data-journey-early"), film ? null : "", film ? "film never goes early" : "went early");
-    await p2.waitForFunction(() => document.querySelector("[data-journey-player]")?.getAttribute("data-journey-waiting") === "1", null, { timeout: 60000 });
-    assert.equal(await p2.locator("[data-journey-layer=cluster][data-picture]").count(), 0, "held before the seam: the galaxies nearby not shown");
     const held = (read) => p2.waitForFunction((r) => window.__late.held.some((h) => h.read === r), read, { timeout: 120000 });
     await held("coarse");
+    if (film) await p2.waitForFunction(() => document.querySelector("[data-journey-player]")?.getAttribute("data-journey-waiting") === "1", null, { timeout: 60000 });
+    else {
+      await p2.waitForFunction(() => document.querySelector("[data-journey-player]")?.getAttribute("data-journey-rung") === "cluster", null, { timeout: 60000 });
+      assert.notEqual(await pl.getAttribute("data-journey-waiting"), "1", "the journey goes on past a level still being read");
+      assert.match(await p2.locator("[data-journey-reading]").innerText(), /galaxies nearby/i, "and says what is still being read");
+      const web = p2.locator("[data-journey-layer=web]");
+      assert.ok((await web.isVisible()) && Number(await web.evaluate((e) => e.style.opacity)) > 0.99, "with the web in the picture, whole");
+    }
+    assert.equal(await p2.locator("[data-journey-layer=cluster][data-picture]").count(), 0, "the galaxies nearby not shown before they are read");
     await p2.evaluate(() => window.__release("coarse"));
     if (film) {
       // The coarse picture is in (the lit read is only asked for after it): the film still holds before the seam.
@@ -181,6 +189,7 @@ try {
     } else {
       // Only the coarse picture is in: the journey travels on it and arrives on it, then settles once the lit one comes.
       await p2.waitForSelector("[data-journey-done]", { timeout: 180000 });
+      await p2.waitForSelector("[data-journey-layer=cluster][data-picture]", { timeout: 120000, state: "attached" });
       assert.equal(await p2.locator("[data-journey-layer=cluster]").getAttribute("data-picture"), "coarse", "arrived on the coarse picture");
       assert.ok(Number(await p2.locator("[data-nearby]").getAttribute("data-nearby")) > 0, "the coarse picture holds the galaxies");
       await shot(p2, "4-coarse");

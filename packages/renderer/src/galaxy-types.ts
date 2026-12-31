@@ -13,7 +13,7 @@
 // how blue a galaxy of a given star formation looks. The galaxy being looked at is drawn from the kernel's own light
 // (galaxy-light.ts); these rates serve only galaxies whose chart has not been read (UR4 moves them onto kernel rows).
 import type { FarTorn, GalaxyMark } from "../../ui-contract/src/index.ts";
-import { cloudNoise, GALAXY_SHAPES } from "./galaxy-light.ts";
+import { cloudNoise, GALAXY_SHAPES, seedOf } from "./galaxy-light.ts";
 import { brightnessAt, ringsAt, scarsAt, SCAR_SHAPES, type DiscScars } from "./galaxy-marks.ts";
 import { LONGEST } from "./multi-exposure.ts";
 import { starRgb, tempFromBV } from "./sky.ts";
@@ -79,12 +79,6 @@ function sersicTotal(n: 1 | 4): number {
   const gamma = n === 1 ? 1 : 5040; // Gamma(2) and Gamma(8)
   return 2 * Math.PI * n * Math.exp(b) * Math.pow(b, -2 * n) * gamma;
 }
-
-const seedOf = (key: string) => {
-  let v = 2166136261;
-  for (const ch of key) v = Math.imul(v ^ ch.charCodeAt(0), 16777619);
-  return v >>> 0;
-};
 
 /** A colour temperature from the kernel's B-V (Ballesteros 2012, by the sky's one copy, `tempFromBV`); unknown reads as the Sun's 0.65. */
 export function bvTemperature(b_v: number | null): number {
