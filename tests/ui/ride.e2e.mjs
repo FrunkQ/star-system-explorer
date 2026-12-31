@@ -11,7 +11,7 @@ import "./chart-first.mjs";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import assert from "node:assert/strict";
-import { go, pinClock } from "./nav.mjs";
+import { go, pinClock, view } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter } from "./harness.mjs";
 
 const PACK = "store-packs/sol-today";
@@ -52,7 +52,7 @@ try {
   await v2.waitFor({ state: "attached", timeout: 60000 });
   await v2.dispatchEvent("pointerdown");
   await page.locator('.area-chart [data-track="voyager-2"] path').first().waitFor({ state: "attached", timeout: 30000 });
-  await page.getByRole("button", { name: "3D", exact: true }).first().click();
+  await view(page, "View style", "3D");
   await page.locator("[aria-roledescription='3D chart']").waitFor({ timeout: 30000 });
   // The wall opens on the card once Chart 3D has a camera to keep (before that the shutter says it has none).
   let walled = false;

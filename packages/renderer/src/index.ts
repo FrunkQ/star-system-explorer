@@ -309,6 +309,7 @@ export { CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, CLOSE_REACH, STAR_CLOSE_SHARE, closeM
 export { startFinish, type Finish, type FinishFrame } from "./finish.ts";
 export { GLARE_FLOOR_DEG, glareLadder, glareShare, glareTotal, rungScale, type GlareRung } from "./finish-glare.ts";
 export { adaptingWeights, galaxiesBehind, LONG_STARS, longGain, seenLights, skyLight, starsBehind, starTint, type SeenLight } from "./stars-behind.ts";
+export { localField, localLight, nearExposure, skyGainOf, NEAR_CLIP, type LocalField, type LocalLight, type NearStar } from "./local-stars.ts";
 export { readWayStars, wayClouds, wayExposure, wayGasScale, targetLight, wayLeast, wayMeter, wayPlace, wayPointers, wayStars, WAY_EYES_PC, WAY_LIMIT, WAY_NEAR_PC, type SeenFromPlace, type WayFrame, type WayNamed, type WayPlace, type WayPointer, type WayStars, type WayTarget } from "./way-stars.ts";
 export { DOME_LONG_WHITE, DOME_SKY_FLOOR, DOME_WIDTH, cameraDome, domeDir, domeFor, domeGain, domeSample, longDome, nebulaVeil, skyDome, texelSr, type NebulaVeil, type SkyDome } from "./sky-dome.ts";
 export type { GpuStars } from "./gpu.ts";

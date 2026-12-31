@@ -36,7 +36,7 @@ try {
     const view = gm.locator(S3D);
     await gm.waitForFunction(([s, m]) => document.querySelector(s)?.getAttribute("data-frame") === m, [S3D, MOON], { timeout: 30000 });
     assert.match(decodeURIComponent(await gm.evaluate(() => location.hash)), new RegExp(`^#chart/world/.*/${MOON}~system$`), "the place is the moon's In space");
-    assert.equal(await gm.getByRole("button", { name: "True", exact: true }).getAttribute("aria-pressed"), "true", "In space is a picture: True");
+    assert.equal(await gm.locator("[data-frame-chips]").getAttribute("data-style"), "true", "In space is a picture: True");
     await gm.waitForFunction((s) => /(^| )Tarn:\d/.test(document.querySelector(s)?.getAttribute("data-rest") ?? ""), S3D, { timeout: 30000 });
     const rest = await view.getAttribute("data-rest");
     const px = Number(/(?:^| )Tarn:([\d.]+)/.exec(rest)[1]);
