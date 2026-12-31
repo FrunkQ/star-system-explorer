@@ -491,6 +491,30 @@ rough?: { from_m: number; to_m: number; turbulence: number }[],
  */
 blast?: { exit_width_m: number; engines?: number; engine_ring_m?: number; nozzle_height_m: number; feet?: { count: number; width_m: number; give_m: number } }, 
 /**
+ * FL1: the hull that meets the liquid, where the site is a sea, a lake or a river, and how far
+ * it hangs from upright: the answer then has `splash` (how hard it is stopped, whether it floats,
+ * which way up, and how it bobs until it lies still) and a verdict of splashed-down, sinks or
+ * broken-by-the-splash. Left out: a site under a liquid is no place to land.
+ */
+splash?: { hull: Record<string, unknown>; lean_deg?: number }, 
+/**
+ * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+ */
+branch?: string, } | { "op": "float_craft", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, hull: Record<string, unknown>, lat_deg: number, lon_deg: number, 
+/**
+ * How far it leans from upright: 0 on its foot, 90 level with its deck up, 180 on its nose
+ * (default the firmest way it can rest).
+ */
+lean_deg?: number, 
+/**
+ * How fast it comes down on the liquid, m/s.
+ */
+speed_m_s?: number, 
+/**
+ * The waves going by, and how far each one's way is from the hull's own heading, degrees.
+ */
+waves?: { wavelength_m: number; amplitude_m: number; period_s: number; along_deg?: number }[], 
+/**
  * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
  */
 branch?: string, } | { "op": "plan_ascent", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, rocket: unknown, lat_deg: number, lon_deg: number, 
@@ -507,6 +531,12 @@ orbit_m?: number,
  * Height of the pad's table above the ground, m.
  */
 pad_height_m?: number, 
+/**
+ * FL2: it stands in the liquid at the place in place of a pad, on ballast if it needs it to
+ * stay upright, lets the ballast go and lights its engines under the surface. The answer then
+ * has `afloat`.
+ */
+afloat?: boolean, 
 /**
  * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
  */

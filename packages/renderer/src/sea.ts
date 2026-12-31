@@ -180,6 +180,28 @@ export function trainsToDraw(o: SeaOptics, fallback: TrainDraw[]): { trains: Tra
   };
 }
 
+/** Where water is too shallow for its waves they stand no higher than this share of its depth (fudge register, FL3). */
+export const SHOAL = 0.4;
+
+/**
+ * How far waves lift the surface at a place and time, m, and its slope east and north: the sum the shader draws, for
+ * whatever floats on it to ride. `share` is how much of a wave so long is drawn there (all of it when left out).
+ */
+export function swellAt(trains: readonly TrainDraw[], x: number, y: number, t_s: number, depth_m = Infinity, share: (wavelength_m: number) => number = () => 1): { rise_m: number; east: number; north: number } {
+  let [rise, east, north, most] = [0, 0, 0, 0];
+  for (const t of trains) {
+    if (!(t.a > 0 && t.k > 0)) continue;
+    const s = share((2 * Math.PI) / t.k);
+    const [dx, dy] = [Math.cos(t.dir), Math.sin(t.dir)];
+    const at = t.k * (x * dx + y * dy) - t.w * t_s + t.phase;
+    most += t.a;
+    rise += s * t.a * Math.sin(at);
+    ((east += s * t.a * t.k * Math.cos(at) * dx), (north += s * t.a * t.k * Math.cos(at) * dy));
+  }
+  const low = most > 0 ? Math.min(1, (SHOAL * depth_m) / most) : 0;
+  return { rise_m: low * rise, east: low * east, north: low * north };
+}
+
 /** Froth as the shader draws it: the share of the surface white, its reflectance and the streaks' heading (rad). */
 export function frothToDraw(o: SeaOptics, wind_dir_rad: number): { cover: number; albedo: number; dir: number } | null {
   if (o.whitecap_fraction === undefined || o.foam_albedo === undefined) return null;

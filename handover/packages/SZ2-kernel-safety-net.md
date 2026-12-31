@@ -22,8 +22,7 @@ Thread "Shrink the engine file", row 6 of the size review of 27 Dec 2026 (projec
    once they are done: 77 and 76 s before, 65 s after, in Chromium on 4 cores. On 28 Dec WebKit ran past the job's
    180 s on a slow runner (170 s on main on another). The limit is unchanged.
 
-The 25 MiB check stands as it was. A kernel over it would now work from the bucket, but shipping one is Alex's decision:
-the build would then have to leave it out of `dist/`, and a failed upload would have to stop the deploy.
+A kernel over 25 MiB is served from the bucket alone since SZ6 (Alex, 31 Dec 2026).
 
 ## Checked
 

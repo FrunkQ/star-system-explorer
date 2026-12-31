@@ -35,6 +35,8 @@ export interface HeldNow {
   /** Where the line is made fast now. */
   at: V3;
   line: V3[];
+  /** Which way what hangs on its end is turned: from its middle to where it is made fast. */
+  end_way: V3;
   jolt_g: number;
   /** How hard she is pushed along herself now, over what she is in steady flight: what her hull bears goes with it. */
   bears: number;
@@ -43,14 +45,41 @@ export interface HeldNow {
   t_s: number;
 }
 
-/** Between shapes told apart in time, smoothly. */
+/** A smooth way through four places, `t` of the way from the second to the third. */
+const between4 = (p: Readonly<V3>, a: Readonly<V3>, b: Readonly<V3>, q: Readonly<V3>, t: number): V3 =>
+  [0, 1, 2].map((k) => {
+    const [m0, m1] = [(b[k]! - p[k]!) / 2, (q[k]! - a[k]!) / 2];
+    return (2 * t ** 3 - 3 * t ** 2 + 1) * a[k]! + (t ** 3 - 2 * t ** 2 + t) * m0 + (-2 * t ** 3 + 3 * t ** 2) * b[k]! + (t ** 3 - t ** 2) * m1;
+  }) as V3;
+
+const unit = (a: Readonly<V3>): V3 => {
+  const n = Math.hypot(...a) || 1;
+  return [a[0] / n, a[1] / n, a[2] / n];
+};
+/** Turned from one way to another, `k` of the way round. */
+function turned(a: Readonly<V3>, b: Readonly<V3>, k: number): V3 {
+  const w = Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])));
+  const s = Math.sin(w);
+  if (s < 1e-4) return k < 0.5 ? [...a] : [...b];
+  const [p, q] = [Math.sin((1 - k) * w) / s, Math.sin(k * w) / s];
+  return unit([p * a[0] + q * b[0], p * a[1] + q * b[1], p * a[2] + q * b[2]]);
+}
+
+/** Between shapes told apart in time: each weight keeps its speed through every shape, never stopping at one. */
 function shapeAt(run: HangRun, t: number): V3[] {
   const x = Math.min(run.shapes.length - 1, Math.max(0, t / run.shape_step_s));
   const i = Math.min(run.shapes.length - 1, Math.floor(x));
-  const [a, b] = [run.shapes[i]!, run.shapes[Math.min(run.shapes.length - 1, i + 1)]!];
-  const k = x - i;
-  return a.map((p, j) => lerp3(p, b[j]!, k * k * (3 - 2 * k)));
+  const s = (j: number) => run.shapes[Math.max(0, Math.min(run.shapes.length - 1, j))]!;
+  const [o, a, b, c] = [s(i - 1), s(i), s(i + 1), s(i + 2)];
+  const t1 = x - i;
+  return a.map((_, j) => between4(o[j]!, a[j]!, b[j]!, c[j]!, t1));
 }
+
+/** Hanging straight: along the line's last length. */
+const hangs = (line: readonly Readonly<V3>[]): V3 => {
+  const [a, b] = [line[line.length - 2]!, line[line.length - 1]!];
+  return unit([a[0] - b[0], a[1] - b[1], a[2] - b[2]]);
+};
 
 export class HeldMotion {
   readonly #h: LineHangs;
@@ -80,6 +109,7 @@ export class HeldMotion {
       left: lerp(a.rock_deg[1], b.rock_deg[1], k) * rad,
       at: lerp3(this.#thrown[i]!, this.#thrown[i + 1]!, k),
       line: shapeAt(run, t),
+      end_way: turned(a.end_way, b.end_way, k),
       jolt_g: lerp(Math.hypot(...a.jolt_g), Math.hypot(...b.jolt_g), k),
       bears: 1 + lerp(this.#along(a.jolt_g), this.#along(b.jolt_g), k) / (this.#h.ship.felt_g || 1),
       pull_n: lerp(a.pull_n, b.pull_n, k),
@@ -89,7 +119,7 @@ export class HeldMotion {
 
   /** At `t` seconds of the picture's clock; null: flying steadily, nothing shaking her. */
   at(t: number | null): HeldNow {
-    const steady: HeldNow = { lean: (this.#h.ship.lean_deg * Math.PI) / 180, left: 0, at: [0, 0, 0], line: this.#h.line.shape_m, jolt_g: 0, bears: 1, pull_n: this.#h.line.pull_n, t_s: 0 };
+    const steady: HeldNow = { lean: (this.#h.ship.lean_deg * Math.PI) / 180, left: 0, at: [0, 0, 0], line: this.#h.line.shape_m, end_way: hangs(this.#h.line.shape_m), jolt_g: 0, bears: 1, pull_n: this.#h.line.pull_n, t_s: 0 };
     if (t === null || !this.#run) return steady;
     const u = ((t % this.loop_s) + this.loop_s) % this.loop_s;
     const a = this.#one(this.#run, u);
@@ -98,7 +128,7 @@ export class HeldMotion {
     const z = this.#one(this.#run, u + this.loop_s);
     const k = u / JOIN_S;
     const e = k * k * (3 - 2 * k);
-    return { lean: lerp(z.lean, a.lean, e), left: lerp(z.left, a.left, e), at: lerp3(z.at, a.at, e), line: a.line.map((p, j) => lerp3(z.line[j]!, p, e)), jolt_g: lerp(z.jolt_g, a.jolt_g, e), bears: lerp(z.bears, a.bears, e), pull_n: lerp(z.pull_n, a.pull_n, e), t_s: u };
+    return { lean: lerp(z.lean, a.lean, e), left: lerp(z.left, a.left, e), at: lerp3(z.at, a.at, e), line: a.line.map((p, j) => lerp3(z.line[j]!, p, e)), end_way: turned(z.end_way, a.end_way, e), jolt_g: lerp(z.jolt_g, a.jolt_g, e), bears: lerp(z.bears, a.bears, e), pull_n: lerp(z.pull_n, a.pull_n, e), t_s: u };
   }
 }
 
@@ -138,13 +168,48 @@ export function smoothLine(line: readonly Readonly<V3>[], per: number): V3[] {
     for (let j = 0; j < per; j++) {
       const t = j / per;
       out.push(
-        [0, 1, 2].map((k) => {
-          const [m0, m1] = [(b[k]! - p[k]!) / 2, (q[k]! - a[k]!) / 2];
-          return (2 * t ** 3 - 3 * t ** 2 + 1) * a[k]! + (t ** 3 - 2 * t ** 2 + t) * m0 + (-2 * t ** 3 + 3 * t ** 2) * b[k]! + (t ** 3 - t ** 2) * m1;
-        }) as V3,
+        between4(p, a, b, q, t),
       );
     }
   }
   out.push([...line[n - 1]!] as V3);
   return out;
+}
+
+/** How far down the line the eye looks ahead on a ride down it, m; and over how much of it its own way is evened out: more the faster it goes, m each way, still and at its fastest. */
+const AHEAD_M = 260;
+const EVENED_M = [40, 160] as const;
+const ease = (x: number) => {
+  const k = Math.max(0, Math.min(1, x));
+  return k * k * k * (k * (6 * k - 15) + 10);
+};
+
+/**
+ * A ride down the line, `u` from 0 (at `from`, looking `looks`) to 1 (at `to` beside its end, looking `ends`): where
+ * the eye is and which way it looks, in her own directions, along the line as it lies at this moment. `along`: how
+ * much of the line is behind it.
+ */
+export function rideDown(line: readonly Readonly<V3>[], u: number, from: V3, looks: V3, to: V3, ends: V3): { eye: V3; look: V3; along: number } {
+  const n = line.length - 1;
+  const piece = Math.hypot(...line[1]!.map((v, k) => v - line[0]![k]!)) || 1;
+  const s = ease(u) * n;
+  const at = (x: number): V3 => {
+    const q = Math.max(0, Math.min(n, x));
+    const i = Math.min(n - 1, Math.floor(q));
+    return lerp3(line[i]!, line[i + 1]!, q - i);
+  };
+  const fast = Math.min(1, 16 * (u * (1 - u)) ** 2);
+  const even = (x: number, wide = lerp(EVENED_M[0], EVENED_M[1], fast)): V3 => {
+    const w = wide / piece;
+    const sum: V3 = [0, 0, 0];
+    for (let j = -4; j <= 4; j++) at(x + (j / 4) * w).forEach((v, k) => (sum[k] = sum[k]! + v / 9));
+    return sum;
+  };
+  const [off, on] = [ease(u / 0.3), ease((u - 0.75) / 0.25)];
+  // Over the line and a little to one side, so it runs away under the eye.
+  const over = even(s).map((v, k) => v + [0, -1.2, 3.2][k]!) as V3;
+  const eye = lerp3(lerp3(from, over, off), to, on);
+  const ahead = even(s + AHEAD_M / piece, EVENED_M[1]);
+  const down = unit(ahead.map((v, k) => v - over[k]!) as V3);
+  return { eye, look: turned(turned(unit(looks), down, off), unit(ends), on), along: s / n };
 }

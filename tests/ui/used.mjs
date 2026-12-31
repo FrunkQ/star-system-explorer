@@ -16,8 +16,8 @@ if (dir && process.argv[1]?.endsWith(".e2e.mjs")) {
   /** @type {Map<object, { take: () => Promise<void>, timer: NodeJS.Timeout }>} */
   const watched = new Map();
 
-  // The profiler by itself, asking only whether each function ran. Playwright's own coverage also turns the debugger on
-  // and counts blocks, and under it the app did not finish starting inside the tests' waits.
+  // The profiler by itself, asking only whether each function ran: Playwright's own coverage also turns the debugger on
+  // and counts blocks, which this does not need.
   const watch = async (page) => {
     if (watched.has(page)) return;
     const own = { take: async () => {}, timer: undefined };
