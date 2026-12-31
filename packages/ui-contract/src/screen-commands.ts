@@ -156,6 +156,8 @@ export interface ScreenSeat {
   openBookmarks(): void;
   /** Take a postcard of the view; "stay" keeps the view in front (the shutter), "wall" opens the wall on the card. */
   takePostcard(then?: "stay" | "wall"): void;
+  /** The answer to a postcard that shows what the campaign does not hold yet. */
+  postcardLacks(answer: (typeof LACKS_ANSWERS)[number]): void | Promise<void>;
   /** Make a bookmark a postcard; why it cannot be one yet, or null. */
   postcard(id: string): string | null;
   // The object's own: a link to it, and showing it to the players.
@@ -237,6 +239,8 @@ const address = (name: string, words: string, more: Partial<ArgSpec> = {}): ArgS
 const text = (name: string, words: string, more: Partial<ArgSpec> = {}): ArgSpec => ({ name, kind: "text", words, ...more });
 /** What follows taking a postcard (take_postcard's `then`). */
 export const TAKE_THEN = ["wall", "stay"] as const;
+/** What may be done about what a postcard shows and the campaign lacks (postcard_lacks). */
+export const LACKS_ANSWERS = ["put", "without", "stay"] as const;
 const pick = (name: string, kind: readonly string[], words: string, more: Partial<ArgSpec> = {}): ArgSpec => ({ name, kind, words, ...more });
 const str = (a: CommandArgs, k: string) => a[k] as string;
 const opt = (a: CommandArgs, k: string) => (a[k] === undefined ? undefined : (a[k] as string));
@@ -573,6 +577,12 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
     words: "Take a postcard: this view, its camera, lens and date, kept on a card. The camera bar's shutter stays on the view; the rest open the wall on the new card.",
     args: [pick("then", TAKE_THEN, "After taking it: open the wall on the card, or stay on the view (the shutter); left out: the wall.", { optional: true })],
     run: (s, a) => s.takePostcard(a.then === "stay" ? "stay" : "wall"),
+  },
+  {
+    id: "postcard_lacks",
+    words: "Answer a postcard that shows ships or places the campaign does not have yet: put them there and go (one Undo takes them away), go without them, or stay here.",
+    args: [pick("answer", LACKS_ANSWERS, "What to do.")],
+    run: (s, a) => s.postcardLacks(a.answer as (typeof LACKS_ANSWERS)[number]),
   },
   { id: "postcard", words: "Open a postcard on the wall (a postcard that follows now gets its date fixed).", args: [text("id", "The postcard's id.")], run: (s, a) => s.postcard(str(a, "id")) },
 ];

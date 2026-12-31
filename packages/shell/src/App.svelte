@@ -3273,6 +3273,7 @@
     typeAdd: () => (ws.adding?.what === "construct" ? showConstruct(constructPlaceAt(null, freeOrbit(addOrbitsRoundStar))) : showAdd()),
     go,
     openBookmarks: () => document.querySelector<HTMLElement>("[data-bookmarks] > button")?.click(),
+    postcardLacks: (answer) => (answer === "stay" ? lackDialog?.close() : answerLack(answer === "put")),
     takePostcard: (then = "wall") => {
       const b = postcardHere();
       ws.bookmarks = addCard(ws.bookmarks ?? [], b);
@@ -3763,7 +3764,7 @@
     <h2 id="lack-title">{w.title}</h2>
     <p>{w.words}</p>
     {#if lackWhy}<p role="alert">{lackWhy}</p>{/if}
-    <p class="row"><button type="button" data-lacks-put disabled={putting} onclick={() => answerLack(true)}>{putting ? "Putting it there…" : w.put}</button> <button type="button" data-lacks-go disabled={putting} onclick={() => answerLack(false)}>Go without it</button> <button type="button" disabled={putting} onclick={() => lackDialog?.close()}>Stay here</button></p>
+    <p class="row"><button type="button" data-lacks-put disabled={putting} onclick={() => void drive("postcard_lacks", { answer: "put" })}>{putting ? "Putting it there…" : w.put}</button> <button type="button" data-lacks-go disabled={putting} onclick={() => void drive("postcard_lacks", { answer: "without" })}>Go without it</button> <button type="button" disabled={putting} onclick={() => void drive("postcard_lacks", { answer: "stay" })}>Stay here</button></p>
   {/if}
 </dialog>
 <dialog bind:this={campaignDialog} class="help seats-dialog" aria-label="Campaign">
