@@ -1,7 +1,7 @@
 // Where a giant's stirred still is built and kept (track WS, package WS5; design 11A).
 //
 // One GPU of its own, off screen, made on first use, so building a still never takes the view's renderer from a frame;
-// one still is built at a time. The work on the processor (filing the table, composing the still) runs in a worker
+// one still is built at a time. The work on the processor (filing the table, halving the face) runs in a worker
 // where the page has one. Each finished still is kept in memory only (never in a file, Alex 27 Nov), by world, date
 // and size, the oldest let go past a few dozen.
 
@@ -12,7 +12,8 @@ import type { TrueTexture } from "./true-look.ts";
 import type { CarryTable } from "./stirred-carry.ts";
 import { carryOnGpu } from "./stirred-gpu.ts";
 import { packCarry, type PackedCarry } from "./stirred-pack.ts";
-import { composeStill, placesFor } from "./stirred-still.ts";
+import { stillPicture } from "./giant-picture-gpu.ts";
+import { levelSheet, placesFor } from "./stirred-still.ts";
 import { deviceSlow, handFreeOrGiveUp, paced, SlowDevice } from "./stir-pace.ts";
 import type { StirAnswer, StirWork } from "./stirred-worker.ts";
 
@@ -55,17 +56,15 @@ function theWorker(): Worker | null {
   return worker;
 }
 /** One piece of processor work, in the worker where there is one, else here. */
-async function work(q: StirWork, move: Transferable[] = []): Promise<StirAnswer> {
+async function work(q: StirWork): Promise<StirAnswer> {
   const w = theWorker();
   if (!w) {
-    if (q.op === "pack") return { id: 0, packed: packCarry(q.table) };
-    if (q.op === "compose") return { id: 0, still: composeStill(q.face, q.table, q.read, { mixed: q.mixed, path: q.path }) };
-    return { id: 0, error: "folds are composed by stirred-folds-runner.ts" };
+    return q.op === "pack" ? { id: 0, packed: packCarry(q.table) } : { id: 0, sheet: levelSheet(q.face) };
   }
   const id = ++asked;
   return new Promise((done) => {
     waiting.set(id, done);
-    w.postMessage({ ...q, id }, move);
+    w.postMessage({ ...q, id });
   });
 }
 
@@ -121,11 +120,12 @@ export function stirFace(key: string, face: TrueTexture, table: CarryTable, mixe
       shifts.sort((x, y) => x - y);
       const median = shifts[shifts.length >> 1] ?? 90;
       if (broken > 0 || median > MOST_SHIFT_DEG) throw new Error(`the GPU's carrying looks broken: ${broken} places unreadable, the younger cloud's median shift ${r1(median)}° (at most ${MOST_SHIFT_DEG}°)`);
-      const made = await work({ op: "compose", face, table, read, mixed }, [read.buffer]);
-      if (!made.still) throw new Error(made.error ?? "the still could not be composed");
-      kept.set(key, made.still);
+      const { sheet, error } = await work({ op: "levels", face });
+      if (!sheet) throw new Error(error ?? "the face's levels could not be made");
+      const still = await stillPicture(r, face, table, read, sheet, mixed);
+      kept.set(key, still);
       while (kept.size > KEPT) kept.delete(kept.keys().next().value!);
-      return made.still;
+      return still;
     } catch (e) {
       if (e instanceof SlowDevice) {
         console.info(`stirred still ${key} given up: ${e.message}; giants keep their folds`);
