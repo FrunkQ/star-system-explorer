@@ -121,6 +121,33 @@ pub fn round(kind: u8, r: f64, h: f64) -> f64 {
     }
 }
 
+/// Half widths out to which a pool's liquid can lie, and to which it shapes
+/// the ground (a round landform's own reach).
+pub const POOL_SHORE: f64 = 1.3;
+pub const POOL_REACH: f64 = 1.6;
+
+/// How far a pool's bowl lies from its level at `r` half widths from its
+/// middle, metres: `depth_m` under it in the middle, up through it at 1.
+pub fn bowl(r: f64, depth_m: f64) -> f64 {
+    let r = r.min(POOL_SHORE);
+    depth_m * (r * r - 1.0)
+}
+
+/// The ground under and round a pool, metres from the pool's level: its bowl
+/// in the middle, the land as it was (`land_m`) at its reach, and between
+/// them a bank whose own rise and fall draws the shore. Ground under the
+/// level runs out before `POOL_SHORE`, so the liquid is held all round.
+// code block: sse.landform.shore_profile
+pub fn shore(r: f64, bowl_m: f64, land_m: f64) -> f64 {
+    let land = smooth(0.8, POOL_REACH, r);
+    let h = bowl_m + (land_m - bowl_m) * land;
+    if h < 0.0 {
+        h * (1.0 - smooth(1.1, 1.25, r) + smooth(1.35, POOL_REACH, r))
+    } else {
+        h
+    }
+}
+
 pub(crate) fn smooth(a: f64, b: f64, x: f64) -> f64 {
     let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
@@ -229,6 +256,11 @@ const MCG: (&str, &str) = (
     "10.1029/93JE03093",
 );
 
+const HAYES: (&str, &str) = (
+    "Hayes, A. G. 2016, Annual Review of Earth and Planetary Sciences 44, 57: the lakes and seas of Titan.",
+    "10.1146/annurev-earth-060115-012247",
+);
+
 const VAS: (&str, &str) = (
     "Vasavada, A. R. and Showman, A. P. 2005, Reports on Progress in Physics 68, 1935: Jovian atmospheric dynamics, an update after Galileo and Cassini.",
     "https://ui.adsabs.harvard.edu/abs/2005RPPh...68.1935V",
@@ -310,11 +342,30 @@ pub fn profiles() -> Vec<Stage> {
             MCG,
             [
                 "Venus has rings hundreds of kilometres wide, where hot rock pushed the crust up and let it sag back in the middle.",
-                "A quartic dome, or for a corona a raised ring round a sunken middle. Dune fields and tar seas change the ground's cover, not its height.",
+                "A quartic dome, or for a corona a raised ring round a sunken middle. Dune fields change the ground's cover, not its height; seas and lakes have a block of their own.",
             ],
             |v, _| {
                 let [kind, r, h] = taken(v);
                 gives(round(kind as u8, r, h))
+            },
+        ),
+        stage(
+            "sse.landform.shore_profile",
+            "sse_surface::profiles::shore",
+            &[
+                ("distance", "landform.half_widths_out", n),
+                ("depth", "landform.pool_depth", metre),
+                ("land", "landform.land_over_pool", metre),
+            ],
+            ("height", "landform.height_over_pool", metre),
+            HAYES,
+            [
+                "Titan is the only other world we know with seas you could sail, filled with liquid methane. Like any sea, each has one level, and its shore is wherever the ground crosses it.",
+                "A parabolic bowl under the pool's level blended into the land round it. The level is the lowest ground on the rim, where the liquid would run out; Titan's seas follow a surface of equal gravity as Earth's do (Hayes et al. 2017, 10.1002/2017GL075468). A drawn shape held to a depth and a level, not a model of how the basin was dissolved or cut.",
+            ],
+            |v, _| {
+                let [r, depth, land] = taken(v);
+                gives(shore(r, bowl(r, depth), land))
             },
         ),
         stage(
@@ -388,6 +439,9 @@ pub const PORT_SAYS: &[(&str, &str)] = &[
     ("landform.half_widths_past_end", "how far past the landform's end, in half widths (0 beside it)"),
     ("landform.half_widths_out", "how far from the landform's centre, in half widths"),
     ("landform.crest_height", "how high the landform's crest stands (below zero for a trough)"),
+    ("landform.pool_depth", "how deep the sea or lake is in its middle"),
+    ("landform.land_over_pool", "how far the land here would stand over the sea's or lake's level without it (below zero for lower)"),
+    ("landform.height_over_pool", "how far the ground here stands over the sea's or lake's level (below zero under it)"),
     ("landform.small_shape", "which small shape, counted from 0: cone, shield, dome, bowl, pit, step, ridge, flat top, tower, trench, channel, fan, mound, ring"),
     ("landform.half_sizes_along", "how far along the way the landform faces, in half sizes"),
     ("landform.half_sizes_across", "how far across the way the landform faces, in half sizes"),
