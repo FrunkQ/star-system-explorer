@@ -179,6 +179,7 @@ fn times(a: &Axes, b: &Axes) -> Axes {
 fn plus(a: V3, b: V3) -> V3 {
     core::array::from_fn(|i| a[i] + b[i])
 }
+// plumbing: a way round a circle as across and up (geometry)
 fn clock(deg: f64) -> (f64, f64) {
     let a = deg.to_radians();
     (m::sin(a), m::cos(a))
@@ -298,6 +299,7 @@ fn layout(r: &Recipe, palette: &Palette) -> Vec<Placed> {
 
 impl Placed {
     /// How far any of it is from its middle.
+    // plumbing: the corner of a box furthest from its middle (geometry)
     fn reach(&self) -> f64 {
         let s = &self.part.shape;
         let wide = match &s.solids {

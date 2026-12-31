@@ -71,18 +71,19 @@ impl Verdict {
 }
 
 /// The craft as the descent flies it, with this much propellant aboard.
-// plumbing: which of its own figures goes in which place, and a mix of two rows by how thick the air is
+// plumbing: which of its own figures goes in which place, and a disc's area and radius (geometry); its push in the
+// air is a block's, and as it burns no faster there its exhaust slows with it
 pub fn lander(
     f: &Figures,
     rules: &AbilityRules,
     s: &EntrySettings,
     ship: &Ship,
     propellant_kg: f64,
-    thick: f64,
+    air: Air,
 ) -> Lander {
     // With no air to fall through there is nothing to lie across: it comes down on its engines all the way.
-    let belly = thick > 0.0 && lies_down(f) || f.stands == Stands::BellyFeet;
-    let shielded = f.shield.is_some() && thick > 0.0;
+    let belly = air.felt && lies_down(f) || f.stands == Stands::BellyFeet;
+    let shielded = f.shield.is_some() && air.felt;
     let (area_m2, cd) = match (&f.shield, belly) {
         (Some(_), true) => (f.belly_m2, rules.cd.shield),
         (Some(h), false) => (
@@ -94,10 +95,10 @@ pub fn lander(
         (None, false) => (f.front_m2, rules.cd.open),
     };
     let on = lands_on(f);
-    let mix = |sea: f64, vac: f64| vac + (sea - vac) * thick.clamp(0.0, 1.0);
-    let engine = (on.thrust_n > 0.0 && propellant_kg > 0.0).then(|| Engine {
-        thrust_n: mix(on.sea_thrust_n, on.thrust_n),
-        isp_s: mix(on.sea_exhaust_m_s, on.exhaust_m_s) / G0,
+    let push = push_in(&on, air.pressure_pa);
+    let engine = (push > 0.0 && propellant_kg > 0.0).then(|| Engine {
+        thrust_n: push,
+        isp_s: on.exhaust_m_s * (push / on.thrust_n) / G0,
         propellant_kg,
         vacuum_thrust_n: Some(on.thrust_n),
         vacuum_isp_s: Some(on.exhaust_m_s / G0),
@@ -147,6 +148,23 @@ pub fn lander(
         }),
         sets_down_on: None,
     }
+}
+
+/// The air at the ground there.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Air {
+    /// Thick enough to slow a craft at all.
+    pub felt: bool,
+    pub pressure_pa: f64,
+}
+
+/// How hard these engines push in air at this pressure, N: nothing where it is too thick for them.
+fn push_in(on: &Push, pressure_pa: f64) -> f64 {
+    let [f] = crate::sums::run(
+        "sse.launch.thrust_in_air",
+        &[on.thrust_n, on.sea_thrust_n, pressure_pa],
+    );
+    f
 }
 
 /// It meets the air belly first.
@@ -199,18 +217,18 @@ pub fn comes_down(
     d: &DescentPack,
     w: &World,
     way: &Way,
+    // The air's pressure at the ground, Pa.
+    pressure_pa: f64,
     // Something there takes hold of it (a tower's arms): it needs nothing of its own to stand on.
     held: bool,
 ) -> (Verdict, Lander, EntryState, Descent) {
     let (f, ship) = (&craft.figures, &craft.ship);
-    let rho = (w.air)(w.ground_m).0;
-    let thick = if rho > d.run.top_density {
-        rho / SEA_AIR_KG_M3
-    } else {
-        0.0
+    let air = Air {
+        felt: (w.air)(w.ground_m).0 > d.run.top_density,
+        pressure_pa,
     };
     let fly = |kg: f64| {
-        let v = lander(f, rules, s, ship, kg, thick);
+        let v = lander(f, rules, s, ship, kg, air);
         let (e, out) = match way {
             Way::Said(e) => (e.clone(), plan_down(&d.run, w, &v, e)),
             Way::FromOrbit(e) => plan_from_orbit(&d.run, w, &v, e.clone()),
@@ -224,7 +242,9 @@ pub fn comes_down(
     };
     let g = w.gravity_m_s2;
     let on = lands_on(f);
-    let burns = on.thrust_n > 0.0 && f.propellant_kg > 0.0;
+    let push = push_in(&on, pressure_pa);
+    let burns = push > 0.0 && f.propellant_kg > 0.0;
+    let smothered = on.thrust_n > 0.0 && push <= 0.0;
     let mut best: Option<(usize, f64, Lander, EntryState, Descent)> = None;
     for share in LOADS {
         let kg = share * f.propellant_kg;
@@ -234,7 +254,7 @@ pub fn comes_down(
         if !burns && !last && share < 1.0 {
             continue;
         }
-        if burns && !last && on.thrust_n <= (f.dry_kg + kg) * g {
+        if burns && !last && push <= (f.dry_kg + kg) * g {
             continue;
         }
         let (bad, v, e, out) = fly(kg);
@@ -274,7 +294,7 @@ pub fn comes_down(
         _ => Can::No,
     };
     let mut fails = if sure && bad > 0 {
-        why_not(f, &v, &out, w, burns)
+        why_not(f, &v, &out, w, burns, smothered)
     } else {
         vec![]
     };
@@ -320,11 +340,15 @@ pub fn comes_down(
     )
 }
 
-/// Air at which an engine's sea level figures are read, kg/m³ (ICAO standard atmosphere, 1993).
-const SEA_AIR_KG_M3: f64 = 1.225;
-
 /// Why a way down ended badly.
-fn why_not(f: &Figures, v: &Lander, out: &Descent, w: &World, burns: bool) -> Vec<Fails> {
+fn why_not(
+    f: &Figures,
+    v: &Lander,
+    out: &Descent,
+    w: &World,
+    burns: bool,
+    smothered: bool,
+) -> Vec<Fails> {
     let o = &out.outcome;
     let mut fails = vec![];
     let mut add = |asks, why: String| fails.push(Fails { asks, why });
@@ -357,6 +381,11 @@ fn why_not(f: &Figures, v: &Lander, out: &Descent, w: &World, burns: bool) -> Ve
         let push = v.engine.as_ref().map_or(0.0, |e| e.thrust_n);
         let why = if o.result == "still-descending" {
             "nothing brings it down out of orbit".into()
+        } else if smothered {
+            format!(
+                "the air is too thick for its engines to push at all, and it would hit the ground at {:.0} m/s",
+                o.touchdown_m_s
+            )
         } else if !burns {
             format!(
                 "it has no engines that can hold it up, and would hit the ground at {:.0} m/s",

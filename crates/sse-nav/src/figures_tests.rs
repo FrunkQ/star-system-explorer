@@ -93,18 +93,19 @@ fn built(parts: &ShipParts, id: &str) -> Option<Craft> {
     })
 }
 
-/// name, radius m, gravity, air at the ground kg/m³, its scale height m, Sutton and Graves' k.
-const WORLDS: [(&str, f64, f64, f64, f64, f64); 4] = [
-    ("Moon", 1.7374e6, 1.62, 0.0, 1.0, 1.75e-4),
-    ("Mars", 3.3895e6, 3.72, 0.02, 11_100.0, 1.9027e-4),
-    ("Earth", 6.371e6, 9.81, 1.225, 8_500.0, 1.7415e-4),
-    ("Titan", 2.575e6, 1.352, 5.4, 21_000.0, 1.7e-4),
+/// name, radius m, gravity, air at the ground kg/m³, its scale height m, Sutton and Graves' k, pressure at the ground Pa.
+type At = (&'static str, f64, f64, f64, f64, f64, f64);
+const WORLDS: [At; 4] = [
+    ("Moon", 1.7374e6, 1.62, 0.0, 1.0, 1.75e-4, 0.0),
+    ("Mars", 3.3895e6, 3.72, 0.02, 11_100.0, 1.9027e-4, 610.0),
+    ("Earth", 6.371e6, 9.81, 1.225, 8_500.0, 1.7415e-4, 101_325.0),
+    ("Titan", 2.575e6, 1.352, 5.4, 21_000.0, 1.7e-4, 146_700.0),
 ];
 
 fn down(
     parts: &ShipParts,
     b: &Craft,
-    w: (&str, f64, f64, f64, f64, f64),
+    w: At,
 ) -> (
     crate::landing::Verdict,
     crate::descent::Lander,
@@ -123,7 +124,7 @@ fn down(
     let d: DescentPack = serde_json::from_value(find(&nav, "descent").unwrap().clone()).unwrap();
     let s: crate::entry::EntrySettings =
         serde_json::from_value(find(&nav, "entry").unwrap().clone()).unwrap();
-    let (name, radius_m, g, rho, h, k) = w;
+    let (name, radius_m, g, rho, h, k, p) = w;
     let air = move |z: f64| (rho * m::exp(-z / h), 300.0);
     let top = if rho > 0.0 {
         h * m::ln(rho / d.run.top_density)
@@ -145,7 +146,7 @@ fn down(
         flight_path_deg: if rho > 0.0 { d.entry_fpa_deg } else { 0.0 },
     };
     let rules = parts.rules.abilities.as_ref().unwrap();
-    let (v, l, _, o) = comes_down(b, rules, &s, &d, &world, &Way::FromOrbit(e), false);
+    let (v, l, _, o) = comes_down(b, rules, &s, &d, &world, &Way::FromOrbit(e), p, false);
     (v, l, o)
 }
 
@@ -262,4 +263,16 @@ fn starship_from_its_parts_is_the_starship_its_pack_states() {
         0.05,
     );
     assert!(l.steered && l.flip.is_some());
+}
+
+/// Air as thick as Venus's stops an engine made for thinner air from pushing at all, and the answer says so.
+#[test]
+fn thick_air_smothers_an_engine() {
+    let parts = every_pack();
+    let b = built(&parts, "fan.starship-to-mars-craft.mars-crew").unwrap();
+    let venus = ("Venus", 6.0518e6, 8.87, 65.0, 15_900.0, 1.9e-4, 9.2e6);
+    let (v, l, _) = down(&parts, &b, venus);
+    assert!(l.engine.is_none(), "{:?}", l.engine);
+    assert_eq!(v.can, Can::No);
+    assert!(v.words.contains("too thick for its engines"), "{}", v.words);
 }

@@ -168,12 +168,17 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
             })
         }
     };
+    let pressure_pa = if has_air {
+        air.profile(&cover, g, ground_m).1 * 1.0e5
+    } else {
+        0.0
+    };
     let held = a.deck.is_some_and(|k| k.catches);
     let judged = a
         .lander
         .parts
         .as_ref()
-        .map(|(c, rules)| comes_down(c, rules, &nav.entry, d, &w, &way, held));
+        .map(|(c, rules)| comes_down(c, rules, &nav.entry, d, &w, &way, pressure_pa, held));
     let (can, lander, entry, out) = match (&a.lander.given, judged) {
         (Some(l), judged) => {
             let (e, out) = match way {
