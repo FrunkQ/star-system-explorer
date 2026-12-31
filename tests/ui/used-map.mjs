@@ -1,6 +1,8 @@
 // One list out of what `used.mjs` wrote: node tests/ui/used-map.mjs <dir with the tests' files> <built site> <out.json>
-// The site must be the one the tests ran on, built with SSE_SOURCEMAP=1. Out: { commit, files, tests }, where `files` is
-// every source file with a function in the built site and `tests` gives each test that passed the places of its files there.
+// The site must be the one the tests ran on, built with SSE_SOURCEMAP=1, and in the folder it was built in, since its
+// source maps name the sources from there (31 Dec 2026: from another folder it listed no test, and passed). Out:
+// { commit, files, tests }, where `files` is every source file with a function in the built site and `tests` gives each
+// test that passed the places of its files there.
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join, relative, resolve } from "node:path";
@@ -50,3 +52,7 @@ for (const name of readdirSync(from).filter((f) => f.endsWith(".json"))) {
 const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
 writeFileSync(out, JSON.stringify({ commit, files: list, tests }));
 console.log(`${Object.keys(tests).length} tests, ${list.length} source files`);
+if (!Object.keys(tests).length) {
+  console.error("no test could be matched to a source file: is the site in the folder it was built in?");
+  process.exit(1);
+}

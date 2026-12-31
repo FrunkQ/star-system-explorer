@@ -36,7 +36,7 @@ export function solidPieces(at: SolidAt, system: SystemKind, label: string): Pie
   const nozzle = at.engine ? nozzleOf(solids) : null;
   const out: Piece[] = [];
   for (const b of solids ?? []) {
-    const skin = b.smooth ? skinOf(b.stations, L, R) : null;
+    const skin = b.smooth ? skinOf(b.stations, L, R) : b.round ? b.stations.map((s) => s.corners.map((c) => roundAt(c, b.round!))) : null;
     for (let i = 1; i < b.stations.length; i++) {
       const [f, g] = [b.stations[i - 1]!, b.stations[i]!];
       const own = (c: readonly [number, number][]) => c.map(([y, z]): [number, number] => [y * R, z * R]);
@@ -47,6 +47,14 @@ export function solidPieces(at: SolidAt, system: SystemKind, label: string): Pie
     }
   }
   return out;
+}
+
+/** The way a round wall faces at a corner: out from its middle on the outside, in on the inside. */
+function roundAt([y, z]: readonly [number, number], { at, r }: NonNullable<PartSolid["round"]>): [number, number, number] {
+  const [a, b] = [y - at[0], z - at[1]];
+  const l = Math.hypot(a, b) || 1;
+  const way = l > r ? 1 / l : -1 / l;
+  return [0, a * way, b * way];
 }
 
 /** The way a rounded skin faces at each corner of each outline: across the run of the outlines either side of it. */

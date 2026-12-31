@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { drawnInside, heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, ownRowsOf, ownValues, setValues, say, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, knownAt, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
+  import { constant, sayNumber, drawnInside, heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, ownRowsOf, ownValues, setValues, say, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, knownAt, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
   import PlayerCard from "../../player-stack/src/PlayerCard.svelte";
   import { Card, CardField, KnownTo, NameField, Stamp, ageWords, opensFrom, starsOf } from "../../../chart-grammar/src/index.ts";
   import { parseFact } from "./parse.ts";
@@ -49,6 +49,11 @@
   const formHost = $derived(formNow ? scene.subjects.find((x) => x.address === formNow.host) : undefined);
   /** One chosen that is between the stars, with no place in this system. */
   const farShip = $derived(subject || shipNow ? null : (ctx.ships?.()?.now.elsewhere.find((x) => x.construct === ws.selection && x.near) ?? null));
+  /** How fast one between the stars goes, against light; one faster than light says so in its own words. */
+  const farSpeed = $derived.by(() => {
+    const of = farShip?.v_km_s && farShip.kind === "between_stars" && !farShip.words.includes(",") ? (Math.hypot(...farShip.v_km_s) * 1000) / constant("c") : 0;
+    return of >= 0.001 ? `, at ${sayNumber(of * 100, 3, { decimals: 1 })}% of light's speed` : "";
+  });
   /** UR8: see it where it is, beside the world it circles. */
   const beside = $derived((shipNow?.near || shipNow?.aloft) && ctx.goBeside ? () => ctx.goBeside!(shipNow!.construct) : undefined);
   // The world it is over is the next thing seen: its quick face is read while this card is open, as a world's own card
@@ -392,7 +397,7 @@
   {:else if farShip}
     <Card title={farShip.name || farShip.construct}>
       <div data-ship-card={farShip.construct}>
-        <p class="prose">{farShip.words[0]?.toUpperCase()}{farShip.words.slice(1)}.</p>
+        <p class="prose">{farShip.words[0]?.toUpperCase()}{farShip.words.slice(1)}{farSpeed}.</p>
         {#if ctx.goBeside}<p><button type="button" class="names-open" onclick={() => ctx.goBeside!(farShip.construct)} data-go-beside>See it out there ›</button></p>{/if}
       </div>
     </Card>
