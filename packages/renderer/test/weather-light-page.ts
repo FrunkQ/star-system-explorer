@@ -2,7 +2,7 @@
 // gpu-flash.ts), each read back as numbers, light 1 standing for a surface as bright as the day lights it.
 import { FloatType, LatheGeometry, Mesh, OrthographicCamera, PerspectiveCamera, PlaneGeometry, RenderTarget, Scene, Vector2, Vector3, type Object3D } from "three";
 import { MeshBasicNodeMaterial, WebGPURenderer, type Node } from "three/webgpu";
-import { cos, exp, float, sin, uniform, uv, vec3, vec4 } from "three/tsl";
+import { cos, exp, Fn, float, sin, uniform, uv, vec3, vec4 } from "three/tsl";
 import { flashesBetween, type FlashAsk } from "../../ui-contract/src/index.ts";
 import { createAirTables } from "../src/air-tables.ts";
 import { createFlash } from "../src/gpu-flash.ts";
@@ -19,7 +19,7 @@ const DAY = Math.PI; // a white surface under it is 1
 /** How bright air is that nothing shows through. */
 const HAZE = 0.4;
 
-export async function run(): Promise<{ backend: string; edge: number[]; lamp: { over: number; under: number; clear: number }; far: { below: number; horizon: number }; air: number; strike: { darkest: number; brightest: number; inCloud: number; inRain: number }; rain: { share: number; widest: number } }> {
+export async function run(): Promise<{ backend: string; edge: number[]; lamp: { over: number; under: number; clear: number }; far: { below: number; horizon: number }; written: number; air: number; strike: { darkest: number; brightest: number; inCloud: number; inRain: number }; rain: { share: number; widest: number } }> {
   const r = new WebGPURenderer({ canvas: document.createElement("canvas"), logarithmicDepthBuffer: true });
   await r.init();
   const out = new RenderTarget(N, N, { type: FloatType });
@@ -73,6 +73,16 @@ export async function run(): Promise<{ backend: string; edge: number[]; lamp: { 
   };
   const far = { below: await deckThrough(Math.PI / 2), horizon: await deckThrough(0.0577) };
 
+  // How many times a surface's colour is written out in the shader that sees it through the weather: a number nothing else has, counted in the text.
+  let written = 0;
+  const gl = (r.backend as { gl?: WebGL2RenderingContext }).gl;
+  if (gl) {
+    const own = gl.shaderSource.bind(gl);
+    gl.shaderSource = (shader, text) => ((written = Math.max(written, text.split("1234.5").length - 1)), own(shader, text));
+    await read([page(Fn(() => vec4(weather.through(vec3(sin(uv().x.mul(1234.5))), vec3(1, 0, 0), float(1e4)), 1))() as Node<"vec4">)], flat);
+    gl.shaderSource = own;
+  }
+
   // A strike before a sky brighter than what it has lit so far: a moment after it begins, most of it is still dark.
   const ask: FlashAsk = { key: "weather-light", rate_m2_s: 1e-9, reach_m: 8000, cloud_m: 2000, widest_m: 6000 };
   const f = flashesBetween(ask, 0, 1e5)[0]!;
@@ -123,5 +133,5 @@ export async function run(): Promise<{ backend: string; edge: number[]; lamp: { 
   const backend = (r.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "webgpu" : "webgl2";
   r.dispose();
   const strip = Array.from({ length: N }, (_, y) => edge[y * N]!);
-  return { backend, edge: strip, lamp, far, air, strike: { darkest: sky.reduce((a, b) => Math.min(a, b), 9), brightest: sky.reduce((a, b) => Math.max(a, b), 0), inCloud, inRain }, rain: { share: lit / BIG ** 2, widest } };
+  return { backend, edge: strip, lamp, far, written, air, strike: { darkest: sky.reduce((a, b) => Math.min(a, b), 9), brightest: sky.reduce((a, b) => Math.max(a, b), 0), inCloud, inRain }, rain: { share: lit / BIG ** 2, widest } };
 }

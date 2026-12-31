@@ -13,10 +13,11 @@ use sse_nav::forms::{self, Asked, Built, Form, FormRules, FormType, Host, Shape}
 use sse_nav::station::StationLimits;
 use sse_physics::starts::ById;
 use sse_surface::built::BuiltLight;
+use sse_surface::OtherLight;
 
-type Row = BTreeMap<String, Value>;
+pub(crate) type Row = BTreeMap<String, Value>;
 
-fn num(r: &Row, k: &str) -> f64 {
+pub(crate) fn num(r: &Row, k: &str) -> f64 {
     r.get(k)
         .and_then(as_f64)
         .filter(|x| x.is_finite())
@@ -44,7 +45,7 @@ pub(crate) fn form_of(r: &Row) -> Option<Form> {
 
 /// The facts of what a form stands by, and of what that goes round: what its
 /// conditions may read.
-fn known(h: Host, a: &Address, facts: &Facts) -> Host {
+pub(crate) fn known(h: Host, a: &Address, facts: &Facts) -> Host {
     let me = facts.get(a);
     let parent = sse_core::body::host_of(a, me).and_then(|p| facts.get(&p));
     // What is worked out of it already stands over what was written.
@@ -73,7 +74,7 @@ fn sheet_host(name: String, r_m: f64, r: &Row, round_kg: f64, star: (f64, f64)) 
 }
 
 /// A star read as a host.
-fn star_host(a: &Address, r: &Row) -> Host {
+pub(crate) fn star_host(a: &Address, r: &Row) -> Host {
     let radius_m = num(r, "body.radius");
     let l_w = num(r, "star.luminosity");
     let l_w = if l_w > 0.0 {
@@ -111,6 +112,7 @@ fn light_on(b: &Built, at: InLight, star: &Host, label: String, by: String) -> O
     let mut l = BuiltLight {
         label,
         by,
+        of: None,
         takes: b.takes,
         adds: b.adds,
         glows: 0.0,
@@ -139,6 +141,60 @@ fn light_on(b: &Built, at: InLight, star: &Host, label: String, by: String) -> O
         }
     }
     (l.takes > 0.0 || l.adds > 0.0 || l.glows > 0.0).then_some(l)
+}
+
+/// What a form round the star `of` (none: the world's own) does to each star's
+/// light on one world. A shell stands in the way of every star that is on the
+/// other side of it, not only the one it is built round.
+// plumbing: which side of a shell each star is on, from the distances the climate already keeps
+fn round_star(
+    b: &Built,
+    star: &Host,
+    of: Option<usize>,
+    own: InLight,
+    others: &[OtherLight],
+    (label, by): (&str, &str),
+) -> Vec<BuiltLight> {
+    let au = sse_core::sheet::AU;
+    // How far the world is from a star, and that star from its own.
+    let far = |k: Option<usize>| k.map_or(own.star_m, |i| others[i].d_au * au);
+    let out = |k: Option<usize>| {
+        k.map_or(0.0, |i| {
+            let d = others[i].d_au * au;
+            sse_core::math::sqrt((d * d - own.star_m * own.star_m).max(0.0))
+        })
+    };
+    let at = InLight {
+        star_m: far(of),
+        ..own
+    };
+    let one = light_on(b, at, star, label.into(), by.into()).map(|l| BuiltLight { of, ..l });
+    let mut v: Vec<BuiltLight> = one.into_iter().collect();
+    let Some(shell) = &b.around else { return v };
+    let inside = at.star_m <= shell.at_m;
+    for k in std::iter::once(None).chain((0..others.len()).map(Some)) {
+        // Pairs nest, so two stars are as far apart as the wider of their ways.
+        if k != of && (out(k).max(out(of)) < shell.at_m) != inside && shell.takes > 0.0 {
+            v.push(BuiltLight {
+                label: label.into(),
+                by: by.into(),
+                of: k,
+                takes: shell.takes,
+                ..BuiltLight::default()
+            });
+        }
+    }
+    v
+}
+
+/// Which of a world's stars `at` is: its own (`Some(None)`), one of its other
+/// lights, or none of them.
+fn which_star(at: &Address, own: Option<&Address>, others: &[OtherLight]) -> Option<Option<usize>> {
+    if own == Some(at) {
+        return Some(None);
+    }
+    let name = at.to_string();
+    others.iter().position(|o| o.star == name).map(Some)
 }
 
 /// The star a thing's light comes from: the nearest above it that is one.
@@ -178,6 +234,7 @@ pub(crate) fn lights_on(
     facts: &Facts,
     r_m: f64,
     star: (f64, f64),
+    others: &[OtherLight],
     now_s: Option<i64>,
 ) -> Vec<BuiltLight> {
     let mut out = vec![];
@@ -187,7 +244,8 @@ pub(crate) fn lights_on(
         let at = sse_core::body::host_of(x, Some(r));
         let sun = over.get_or_insert_with(|| star_over(a, facts)).clone();
         let here = at.as_ref() == Some(a);
-        if !here && (sun.is_none() || at != sun) {
+        let of = at.and_then(|at| which_star(&at, sun.as_ref(), others));
+        if !here && of.is_none() {
             continue;
         }
         let p = sse_physics::read::<ShipParts>();
@@ -209,8 +267,8 @@ pub(crate) fn lights_on(
             let round = facts.get(host).map_or(0.0, |r| num(r, "body.mass"));
             known(sheet_host(name_of(a, me), r_m, me, round, star), a, facts)
         } else {
-            let s = sun.as_ref().expect("checked above");
-            known(star_host(s, &facts[s]), s, facts)
+            let s = sse_core::body::host_of(x, Some(r)).expect("checked above");
+            known(star_host(&s, &facts[&s]), &s, facts)
         };
         let thing = x.to_string();
         let b = forms::build(
@@ -228,13 +286,17 @@ pub(crate) fn lights_on(
             star_m: star.1,
             tilt: sun.as_ref().map_or(0.0, |s| tilt_of(a, s, facts)),
         };
-        out.extend(light_on(&b, lit, &h, name_of(x, r), thing));
+        let name = name_of(x, r);
+        match of {
+            Some(of) if !here => out.extend(round_star(&b, &h, of, lit, others, (&name, &thing))),
+            _ => out.extend(light_on(&b, lit, &h, name, thing)),
+        }
     }
     out
 }
 
 /// What stands at `a`, read as a host for any kind of form.
-fn host_at(w: &Worlds, a: &Address, seed: &Seed) -> Option<Host> {
+pub(crate) fn host_at(w: &Worlds, a: &Address, seed: &Seed) -> Option<Host> {
     let r = w.facts.get(a)?;
     let au = sse_core::sheet::AU;
     if sse_core::body::is_star(r) {
@@ -301,7 +363,7 @@ fn warmth_with(
     sse_surface::t_surface_at(s, &b, b.now())
 }
 
-fn no_forms() -> Response {
+pub(crate) fn no_forms() -> Response {
     err(
         "no_form_rules",
         "the packs in force give no built_forms (base-ships) or strength figures (base-tech)",
@@ -335,11 +397,17 @@ impl Page<'_> {
         let mut v = serde_json::to_value(&b).ok()?;
         v["host"] = at.to_string().into();
         v["label"] = label.clone().into();
+        // A screen whose card doesn't say how big that is draws from this.
+        if let Some(r) = self.w.facts.get(at).map(|r| num(r, "body.radius")) {
+            v["host_radius_m"] = r.into();
+        }
         let mut worlds = vec![];
         for x in &self.w.bodies {
             let star = star_over(&x.address, &self.w.facts);
             let here = &x.address == at;
-            if !here && (star.as_ref() != Some(at) || !t.moves_starlight()) {
+            let stars = adopt::others_of(&x.climate);
+            let of = which_star(at, star.as_ref(), stars);
+            if !here && (of.is_none() || !t.moves_starlight()) {
                 continue;
             }
             let lit = InLight {
@@ -352,14 +420,20 @@ impl Page<'_> {
                     .as_ref()
                     .map_or(0.0, |s| tilt_of(&x.address, s, &self.w.facts)),
             };
-            let Some(l) = light_on(&b, lit, &h, label.clone(), thing.to_string()) else {
-                continue;
+            let does = match of {
+                Some(of) if !here => round_star(&b, &h, of, lit, stars, (&label, thing)),
+                _ => light_on(&b, lit, &h, label.clone(), thing.into())
+                    .into_iter()
+                    .collect(),
             };
+            if does.is_empty() {
+                continue;
+            }
             let mut others = x.built.clone();
             others.retain(|o| thing.is_empty() || o.by != thing);
             let without = warmth_with(&self.s, x, others.clone());
-            let (takes, adds, glows) = (l.takes, l.adds, l.glows);
-            others.push(l);
+            let [takes, adds, glows] = sse_surface::built::of_all_light(x, &does);
+            others.extend(does);
             worlds.push(serde_json::json!({
                 "address": x.address.to_string(), "label": x.label,
                 "takes": takes, "adds": adds, "glows": glows,
@@ -403,11 +477,37 @@ pub(crate) fn docks_in(
 
 impl Kernel {
     /// A system's worlds at a date, for the forms in it.
-    fn worlds_for_forms(&mut self, system: &str, at_s: Option<i64>) -> Result<Worlds, Response> {
+    pub(crate) fn worlds_for_forms(
+        &mut self,
+        system: &str,
+        at_s: Option<i64>,
+    ) -> Result<Worlds, Response> {
         let s = sse_surface::settings();
         let u = self.universe()?;
         let a = in_universe(&u.root, system)?;
         adopt::worlds_at(&u.chronicle, &u.seed, &a, at_s, u.runs.get(system), &s)
+    }
+
+    /// The same as `audience` (absent: the GM) is told of them, and whether
+    /// anything built was left out. Only the GM tries one out.
+    pub(crate) fn forms_told(
+        &mut self,
+        system: &str,
+        audience: Option<String>,
+        at_s: Option<i64>,
+        tries: bool,
+    ) -> Result<(Worlds, bool), Response> {
+        let who = audience.unwrap_or_else(|| "gm".into());
+        if tries && who != "gm" {
+            return Err(err(
+                "not_permitted",
+                "only the game master may try a structure out",
+            ));
+        }
+        let mut w = self.worlds_for_forms(system, at_s)?;
+        let a = in_universe(&self.universe()?.root, system)?;
+        let kept = self.leave_untold(&who, &a, at_s, &mut w.facts)?;
+        Ok((w, kept))
     }
 
     #[cfg(test)]
@@ -419,13 +519,14 @@ impl Kernel {
         &mut self,
         args::BuiltForms {
             system,
+            audience,
             at_s,
             try_at,
             try_form,
             instead_of,
         }: args::BuiltForms,
     ) -> Result<Response, Response> {
-        let w = self.worlds_for_forms(&system, at_s)?;
+        let (w, kept) = self.forms_told(&system, audience, at_s, try_form.is_some())?;
         let seed = self.universe()?.seed;
         let p = sse_physics::read::<ShipParts>();
         let (Some(rules), Some(limits)) = (&p.forms, &p.limits) else {
@@ -475,7 +576,19 @@ impl Kernel {
             }
             _ => None,
         };
-        Ok(Response::BuiltFormsAre { forms: out, tried })
+        let u = self.universe()?;
+        let a = in_universe(&u.root, &system)?;
+        let state = u
+            .chronicle
+            .state_at(UniverseTime::seconds(at_s.unwrap_or(i64::MAX)));
+        Ok(Response::BuiltFormsAre {
+            forms: out,
+            tried,
+            // To say how a star looks from afar would say what is kept back.
+            afar: (!kept)
+                .then(|| crate::afar::said_of(&state, &w.facts, &a))
+                .flatten(),
+        })
     }
 
     pub(crate) fn warm_to(

@@ -1,3 +1,3 @@
 | # | Where | Instead of the physics | Why | Real physics to replace it | Status |
 |---|---|---|---|---|---|
-| MG1-plain-ground | `packages/renderer/src/gpu-forms.ts` | The floor of a ringworld and the ground of a Birch planet are plain colour with noise, lit by day and night | There is no surface model for a ground that is not a ball | The ground's own shape as an input to the surface and climate code (megastructures design 10.10) | Open |
+| MG1-plain-ground | `packages/renderer/src/gpu-forms.ts` | The floor of a ringworld and the ground of a Birch planet were plain colour with noise, lit by day and night | There is no surface model for a ground that is not a ball | The ground's own shape as an input to the surface and climate code (megastructures design 10.10) | Closed by MG16 (30 Dec 2026): the ground is a plan the kernel makes, its warmth from its light and its cover from the life laws. What is left is in the MG16 rows |
