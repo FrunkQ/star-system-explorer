@@ -139,6 +139,15 @@ export function steamSky(steam_pa: number, sea_left: number, pressure_bar: numbe
   return { deck, falls: null, wind: [4, 2] };
 }
 
+/**
+ * Today's dust and haze under the steam: the cloud's rain washes it out of the air as the cloud closes the sky, so it goes
+ * with the clear sky that is left (fudge register, GD2-steam-sky). In hundredths, as the sky's tables are made again at each.
+ */
+export function hazeUnder<H extends { tau: number }>(haze: H | null, cover: number): H | null {
+  const left = Math.round((1 - cover) * 100) / 100;
+  return !haze || left <= 0 ? null : left >= 1 ? haze : { ...haze, tau: haze.tau * left };
+}
+
 // ------------------------------------------------------------------------------------------------ the fire
 
 /**

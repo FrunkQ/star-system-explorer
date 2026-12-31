@@ -1,0 +1,99 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.built-farm",
+  "version": "0.1.0",
+  "hook": "built.farm",
+  "starts": [
+    "built.worked"
+  ],
+  "inputs": [
+    {
+      "name": "growth",
+      "kind": "built.crop_growth"
+    },
+    {
+      "name": "area",
+      "kind": "built.farm_area"
+    },
+    {
+      "name": "eaten",
+      "kind": "built.crop_eaten"
+    },
+    {
+      "name": "food_energy",
+      "kind": "built.food_energy"
+    },
+    {
+      "name": "need",
+      "kind": "built.person_power"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "fed",
+      "atom": "sse.built.people_fed"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.growth",
+      "to": "fed.growth"
+    },
+    {
+      "from": "in.area",
+      "to": "fed.area"
+    },
+    {
+      "from": "in.eaten",
+      "to": "fed.eaten"
+    },
+    {
+      "from": "in.food_energy",
+      "to": "fed.food_energy"
+    },
+    {
+      "from": "in.need",
+      "to": "fed.need"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "built.people_fed",
+      "from": "fed.people"
+    }
+  ],
+  "tests": [
+    {
+      "name": "a hectare of good wheat land",
+      "inputs": {
+        "growth": {
+          "value": 2.5e-08,
+          "unit": "kg_m2_sec"
+        },
+        "area": {
+          "value": 10000.0,
+          "unit": "m2"
+        },
+        "eaten": {
+          "value": 0.3,
+          "unit": "one"
+        },
+        "food_energy": {
+          "value": 39000000.0,
+          "unit": "j_kg"
+        },
+        "need": {
+          "value": 140,
+          "unit": "w"
+        }
+      },
+      "expect": {
+        "built.people_fed": {
+          "value": 20.8929,
+          "unit": "one",
+          "tol": 0.001
+        }
+      }
+    }
+  ]
+}

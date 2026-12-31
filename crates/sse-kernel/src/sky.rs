@@ -170,16 +170,13 @@ fn from_lb(ax: &[[f64; 3]; 3], l_deg: f64, b_deg: f64) -> [f64; 3] {
     v
 }
 
-/// The components of a system that shine: (temperature K, radius m).
+/// The lights of a system a distant eye has: (temperature K, radius m).
 fn shining(st: &Stars, s: &StarSystem, t_myr: f64) -> Vec<(f64, f64)> {
-    let age = t_myr / 1000.0 - s.birth_gyr;
-    std::iter::once(s.mass_msun)
-        .chain(s.companions.iter().map(|c| c.mass_msun))
-        .map(|mass| st.params.state(mass, age))
-        .filter(|x| x.teff_k > 0.0 && x.luminosity_lsun > 0.0)
+    st.lights_afar(s, t_myr)
+        .into_iter()
         .map(|x| {
             let t2 = x.teff_k * x.teff_k;
-            let l = x.luminosity_lsun * L_SUN;
+            let l = x.lsun * L_SUN;
             let r = m::sqrt(l / (4.0 * m::PI * sse_light::SIGMA * t2 * t2));
             (x.teff_k, r)
         })
@@ -307,7 +304,7 @@ pub(crate) fn sky_from_here(
         .filter(|_| ask.stars)
         .filter(|p| ask.part.is_none_or(|o| st.octant_of(p.cell, centre) == o))
     {
-        let l = st.at(p, t).state.luminosity_lsun;
+        let l = st.from_afar(p, &st.at(p, t).state).luminosity_lsun;
         found.push((p.clone(), st.params.class_of(l)));
     }
 
@@ -368,6 +365,7 @@ pub(crate) fn sky_from_here(
         if lim > ask.limit_mag {
             continue;
         }
+        let seen = st.from_afar(s, &at.state);
         let ph = photometry_of(fl, &sight, &bands);
         let (l, b) = lb(&ax, dir);
         stars.push((
@@ -382,8 +380,8 @@ pub(crate) fn sky_from_here(
                 "b_deg": b,
                 "dir": along(&ax, dir),
                 "a_v": a_v,
-                "teff_k": at.state.teff_k,
-                "luminosity_lsun": at.state.luminosity_lsun,
+                "teff_k": seen.teff_k,
+                "luminosity_lsun": seen.luminosity_lsun,
                 "phase": at.state.phase,
                 "double": !s.companions.is_empty(),
                 "components": parts

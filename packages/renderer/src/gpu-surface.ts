@@ -29,6 +29,8 @@ import type { FacePose } from "./faces/face-look.ts";
 import { createBuilt, type BuiltOnGround } from "./ground-built.ts";
 import type { PlantsDrawn } from "./gpu-plants.ts";
 import { createGroundGpu, KIT_ANISOTROPY, MID_VARY, type GroundGpu, type GroundMarch } from "./gpu-ground.ts";
+import { sunReflectOf } from "./gpu-reflect.ts";
+import { MATT } from "./ground-materials.ts";
 import { coverTint, createRelief, groundCover } from "./gpu-relief.ts";
 import { createFarLand, type FarLandTable } from "./gpu-far-land.ts";
 import { NO_SLOPE } from "./ground-relief.ts";
@@ -347,7 +349,8 @@ export interface SurfaceGpu {
   /** Draw on the stage's renderer, already sized `f.width` by `f.height`. */
   /**
    * Draw a frame. True's shaders are built in the background (stage/builds.ts), so no tab waits on them: "held" leaves
-   * the last picture on the canvas until the first True picture is whole, and while a piece of the ground is not ready;
+   * the last picture on the canvas until the first True picture is whole, and while a piece of the ground is not ready
+   * (with none there yet, plain ground stands in: "part");
    * "part" leaves out only what else is new.
    */
   draw(f: SurfaceFrame): "drawn" | "part" | "held";
@@ -375,6 +378,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   // Whether True has been drawn whole once here: until then the canvas keeps the picture before it. After that it keeps
   // it only while a piece of the ground itself is not ready (a hole to look through); a rock or the lander may come late.
   let trueWhole = false;
+  // The canvas's size when a picture was last drawn on it; another size has cleared it, and none has been drawn yet.
+  let picturedAt = "";
+  const canvasSize = () => `${renderer.domElement.width}x${renderer.domElement.height}`;
   const scene = new Scene();
   // Everything fixed to the site's axes: turned as one when the eye is far from the site (surface-patch.ts `eyeLevel`).
   const site = new Group();
@@ -746,6 +752,10 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   // Its mean grain: bare rock's colour over the ground's, less 1, and the slope at a metre; its Hurst exponent and share mantled.
   const uGrain = uniform(new Vector4(0, 0, 0, NO_SLOPE));
   const uGrainH = uniform(new Vector2(0.8, 0));
+  /** How its structures give back the sun as a whole (`reflectanceTable`'s rows; matt until the ground is baked). */
+  const uShineP = uniform(new Vector4(...MATT.slice(0, 4)));
+  const uShineQ = uniform(new Vector4(...MATT.slice(4)));
+  const sunReflect = sunReflectOf(uSun);
   const uGrit = uniform(0); // and its stones and clods, as the tangent of their roughness angle
   /** How far a point of the site (m) lies from the middle of the baked ground's square along its longer way, in its nodes. */
   const outOnBaked = (at: Node<"vec2">) => {
@@ -780,7 +790,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const px = relief.pixel();
     const rough = relief.at(here, vec3(1, 0, 0), vec3(0, 1, 0), px, uGrain.w, uGrainH.x, uGrit);
     const lies = max(float(1).div(float(1).add(dot(nMesh.xy, nMesh.xy).div(max(nMesh.z.mul(nMesh.z), float(1e-3))).mul(3))), float(0.35));
-    const onIt = select(onSheet, float(1), float(0));
+    const onIt = select(uSheet.greaterThan(0).and(wet.lessThanEqual(0.5)), float(1), float(0)); // to the very shore, where the water begins
     const n = normalize(nMesh.sub(vec3(rough.slope.x, rough.slope.y, 0).mul(lies).mul(onIt)));
     const mantled = groundCover(uGrainH.y, rough.rank, float(0.2), px.foot);
     const alb = corner("albedo", "vec3").mul(max(vec3(1, 1, 1).add(coverTint(uGrain.xyz, uGrainH.y, mantled).add(rough.rank.sub(0.5).mul(2 * MID_VARY)).mul(onIt)), vec3(0.05)));
@@ -797,7 +807,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const outOfCut = float(1).sub(smoothstep(cave.y, cave.y.add(max(float(0.3), cave.y.mul(0.02))), abs(reach))).mul(select(uSun.z.greaterThan(0), float(1), float(0)));
     const sunShare = select(isCave, select(caveSide.z.greaterThan(1.5), float(0), outOfCut), float(1));
     const scattered = select(isCave, alb.mul(uSunRgb.mul(sunT(at)).mul(max(uSun.z, float(0)))).mul(cave.w), vec3(0, 0, 0));
-    const land = weather.wetted(alb).mul(sunLight.mul(sunShare).add(skyLight.mul(select(isCave, cave.w, float(1)))).add(lampLight).add(scattered)).div(Math.PI).add(weather.sheen(n, at).mul(select(isCave, float(0), float(1)))).add(uGlow);
+    // The sun off open ground by the baked ground's own law, or its square stands out where the eye looks along the ground.
+    const sunAlb = select(onIt.greaterThan(0.5), sunReflect(uShineP, uShineQ, alb, n, at), alb);
+    const land = weather.wetted(sunAlb).mul(sunLight.mul(sunShare)).add(weather.wetted(alb).mul(skyLight.mul(select(isCave, cave.w, float(1))).add(lampLight).add(scattered))).div(Math.PI).add(weather.sheen(n, at).mul(select(isCave, float(0), float(1)))).add(uGlow);
     // The sea: wave slopes on the water's normal, the sky mirrored in it by Fresnel's law and the sun's glint.
     const site = vec2(positionWorld.x.add(uEyeXY.x), positionWorld.y.add(uEyeXY.y));
     let sx: Node<"float"> = float(0);
@@ -1016,8 +1028,13 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     return float(FLAT_LIT_AMBIENT).add(float(1 - FLAT_LIT_AMBIENT).mul(max(dot(out, uSun), float(0))));
   });
   const flatShade = shadeOf(false);
+  // What stands on an empty canvas while True's shaders are built: the ground's own colour, darker with the sun down.
+  const plainNode = Fn(() => {
+    const day = clamp(uSun.z.mul(4).add(0.4), float(0.12), float(1));
+    return vec4(attribute("albedo", "vec3").mul(2).mul(flatShade()).mul(day), 1);
+  })();
   // One set of materials per layer: a finer ring is pulled toward the eye where it overlaps a coarser one.
-  const layers = new Map<number, { true: MeshBasicNodeMaterial; chart: MeshBasicNodeMaterial; wire: MeshBasicNodeMaterial; line: LineBasicNodeMaterial; lineAdd: LineBasicNodeMaterial; fill: MeshBasicNodeMaterial; fillLit: MeshBasicNodeMaterial }>();
+  const layers = new Map<number, { true: MeshBasicNodeMaterial; plain: MeshBasicNodeMaterial; chart: MeshBasicNodeMaterial; wire: MeshBasicNodeMaterial; line: LineBasicNodeMaterial; lineAdd: LineBasicNodeMaterial; fill: MeshBasicNodeMaterial; fillLit: MeshBasicNodeMaterial }>();
   const matsFor = (layer: number) => {
     let e = layers.get(layer);
     if (!e) {
@@ -1044,12 +1061,37 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       const fillLit = make(givesWay(vec4(litGround(true), 1), SHEET_GIVES_WAY), false, true);
       // Faces a hair behind their own lines, on top of the layer's own pull toward the eye.
       for (const m of [fill, fillLit]) ((m.polygonOffset = true), (m.polygonOffsetFactor = (m.polygonOffsetFactor || 0) + 1), (m.polygonOffsetUnits = (m.polygonOffsetUnits || 0) + 2));
-      e = { true: make(trueNode, false, true), chart: make(chartNode), wire: make(wireNode, true), line: line(false), lineAdd: line(true), fill, fillLit };
+      e = { true: make(trueNode, false, true), plain: make(plainNode), chart: make(chartNode), wire: make(wireNode, true), line: line(false), lineAdd: line(true), fill, fillLit };
       layers.set(layer, e);
     }
     return e;
   };
-  const allMats = () => [skyMat, ...[...layers.values()].flatMap((e) => [e.true, e.chart, e.wire, e.line, e.lineAdd, e.fill, e.fillLit])];
+  const plainSky = new Color();
+  /**
+   * Plain ground on a canvas with nothing on it: no last picture to keep, and in WebGL2 True's shaders were 19 s in the
+   * building over an empty page (RTX 4070, 30 Dec 2026). The tiles' own ground, which every look has, in a small shader.
+   */
+  const drawPlain = (f: SurfaceFrame) => {
+    const day = Math.min(1, Math.max(0.03, f.sun[2] * 4 + 0.4));
+    const shown: Object3D[] = [];
+    for (const x of [...scene.children, ...site.children]) if (x !== site && x.visible) ((x.visible = false), shown.push(x));
+    const worn = order.filter((s) => !s.looks || s.looks.includes("3d")).map((s) => {
+      const m = meshes.get(s.key)!;
+      const was = m.material;
+      m.material = matsFor(s.layer).plain;
+      m.visible = true;
+      return { m, was };
+    });
+    // The sky one colour: the sunlight its air takes out of a straight look up, so none where there is no air.
+    const air = f.tau.map((t, c) => (1 - Math.exp(-t)) * f.sunRgb[c]!);
+    const most = Math.max(...air);
+    renderer.setClearColor(plainSky.setRGB(...(air.map((v) => (most > 1e-3 ? (0.5 * day * v) / most : 0)) as [number, number, number]), LinearSRGBColorSpace), 1);
+    renderer.render(scene, camera);
+    for (const { m, was } of worn) ((m.material = was), (m.visible = false));
+    for (const x of shown) x.visible = true;
+    return worn.length > 0;
+  };
+  const allMats = () => [skyMat, ...[...layers.values()].flatMap((e) => [e.true, e.plain, e.chart, e.wire, e.line, e.lineAdd, e.fill, e.fillLit])];
 
   // The sun's shadows from what stands on the ground (LT2, gpu-shadow.ts): the rocks and the lander cast onto the
   // ground, the rocks and the lander; sunlight bounced once off the ground lights what faces it (cliffs, a rock's flank,
@@ -1101,7 +1143,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     glow: (radiance) => vec4(shines(radiance), 1),
     seen: () => weather.straight(normalize(positionWorld), length(positionWorld)),
     // A lamp's own face hides what is behind it, so what the weather between sends back shows over it.
-    lamp: (radiance) => vec4(weather.through(vec3(0, 0, 0), normalize(positionWorld), length(positionWorld)).mul(uExp).add(shines(radiance)), 1),
+    // In a function of its own, or what the weather keeps for both sides of its choice is written into each (gpu-weather.ts `through`).
+    lamp: (radiance) => Fn(() => vec4(weather.through(vec3(0, 0, 0), normalize(positionWorld), length(positionWorld)).mul(uExp).add(shines(radiance)), 1))(),
     ink: vec4(vec3(uInk), 1),
     // A drawing's own shade: the less a face looks up, the more ink in it.
     paper: vec4(mix(vec3(uPaper), vec3(uInk), float(1).sub(clamp(normalize(normalWorld).z, 0, 1)).mul(0.22)), 1),
@@ -1376,6 +1419,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       groundLast = null;
       uBaked.value.z = -1;
       uGrain.value.w = NO_SLOPE;
+      uShineP.value.fromArray(MATT);
+      uShineQ.value.fromArray(MATT, 4);
       bakedKey = "";
       if (!c || same) return;
       ground = createGroundGpu(c.s.n, c.levels.length, groundLight, march, backend === "webgpu" ? KIT_ANISOTROPY : 1, relief, farLand);
@@ -1717,6 +1762,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
           uGrain.value.set(...g.contrast, g.log2_slope);
           uGrainH.value.set(g.hurst, g.over);
           uGrit.value = g.grit;
+          uShineP.value.fromArray(g.numbers);
+          uShineQ.value.fromArray(g.numbers, 4);
         }
       }
       // The sun's shadow picture, drawn again only when the eye, the sun or the casters moved (True only).
@@ -1736,10 +1783,13 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       };
       if (!isTrue && f.tube) (tube ??= createTube(renderer)).render(scene, camera, f.tube);
       else if (!isTrue) renderer.render(scene, camera);
-      else if (!(finish ??= startFinish(renderer)).render(scene, camera, { exposure: 1, pixel_deg: (pxAngle * 180) / Math.PI, late, ...(f.quality ?? {}) })) return "held";
-      else if (missing) return "part";
-      else trueWhole = true;
-      return "drawn";
+      else if (!(finish ??= startFinish(renderer)).render(scene, camera, { exposure: 1, pixel_deg: (pxAngle * 180) / Math.PI, late, ...(f.quality ?? {}) })) {
+        // Asked for again as the shaders come, so what stands in follows the eye. Nothing of it is kept as a picture.
+        if (picturedAt === canvasSize() || !drawPlain(f)) return "held";
+        return "part";
+      } else if (!missing) trueWhole = true;
+      picturedAt = canvasSize();
+      return missing ? "part" : "drawn";
     },
     dispose() {
       finish?.dispose();
