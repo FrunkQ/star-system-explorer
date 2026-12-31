@@ -100,6 +100,8 @@ pub const FAMILIES: &[&str] = &[
     "starpath",
     // A wheeled vehicle on any world's ground (GV2).
     "drive",
+    // How anything floats, in any liquid (FL1).
+    "float",
 ];
 
 /// The base pack's formulas, by family, as the built-in base pack carries

@@ -12,7 +12,7 @@
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
-  import { AUTO_DIM_FLOOR, basis, createStage, cubeEdges, mixCss, orbitOfPose, poseOfOrbit, SPACE_CSS, SPACE_MARK_CSS, starCss, webThreads, webGlow, webLights, webMarks, webParcelLevels, webLightCloud, webGlowMeter, WEB_GLOW, webLensLight, sliceDepth, lifeLayer, strandCloud, strandMeter, WEB_LIFE, WEB_STRANDS, longTimeWords, WEB_DARK_GLOW, WEB_LEVEL_INK, WEB_LIGHT_K, zoomCam, type GpuDots, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WebKind, type WebLens } from "../../../renderer/src/index.ts";
+  import { AUTO_DIM_FLOOR, basis, createStage, cubeEdges, mixCss, orbitOfPose, poseOfOrbit, SPACE_CSS, SPACE_MARK_CSS, starCss, webThreads, webGlow, webLights, webMarks, webParcelLevels, webLightCloud, webGlowMeter, WEB_GLOW, webLensLight, sliceDepth, lifeLayer, strandCloud, strandMeter, WEB_LIFE, WEB_STRANDS, longTimeWords, WEB_DARK_GLOW, WEB_LEVEL_INK, WEB_LIGHT_K, zoomCam, type GpuDots, type LightCloud, type OrbitCam, type SharedSeat, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WebKind, type WebLens } from "../../../renderer/src/index.ts";
   import { adaptedKey, constant, HUMAN_EYE, meteredAt, SEEN_ELEVATION, WEB_CUBE_FOV, sayNumber, webId, type SeenFrom, type CameraMetered, type ViewPort, type WireLook, type WebCube, type WebGalaxies, type WebStrands } from "../../../ui-contract/src/index.ts";
 
   let {
@@ -42,6 +42,8 @@
     route = null,
     onpick,
     ondrawn,
+    shared = null,
+    fov = WEB_CUBE_FOV,
   }: {
     cube: WebCube;
     /** The cube's galaxies (True's light), once they are read. */
@@ -99,6 +101,10 @@
     onpick?: (address: string | null) => void;
     /** The first picture is on the screen (its shaders built, or drawn on the canvas). */
     ondrawn?: () => void;
+    /** Its place in a picture shared with other levels (renderer stage/shared.ts), in place of a canvas of its own. */
+    shared?: SharedSeat | null;
+    /** The field of view across the height, radians. */
+    fov?: number;
   } = $props();
 
   const isTrue = $derived(look === "true");
@@ -179,7 +185,7 @@
   // What the journey travels to: the light round it is the level below's to take over (`inner`).
   const innerAt = $derived<Vec3>(aim?.about ? [aim.about[0] - centre[0], aim.about[1] - centre[1], aim.about[2] - centre[2]] : lookAt);
   const eye = $derived<Vec3>(aim ? [aim.eye[0] - centre[0], aim.eye[1] - centre[1], aim.eye[2] - centre[2]] : [lookAt[0] + dist * Math.cos(pitch) * Math.cos(yaw), lookAt[1] + dist * Math.cos(pitch) * Math.sin(yaw), dist * Math.sin(pitch)]);
-  const FOV = WEB_CUBE_FOV;
+  const FOV = $derived(fov);
   const rel = (p: readonly [number, number, number]): Vec3 => [Math.fround(p[0] - eye[0]), Math.fround(p[1] - eye[1]), Math.fround(p[2] - eye[2])];
 
   // A slow turn so the depth reads, until the viewer takes hold (or asks for less motion): the stage runs on while it
@@ -204,12 +210,12 @@
   let reason = $state("");
   // The one world stage (renderer stage/stage.ts): its GPU, or the same layers projected by hand on the 2D canvas.
   $effect(() => {
-    const el = canvas?.parentElement;
-    if (!canvas || !canvas2d || !el || !host) return;
+    const seat = untrack(() => shared);
+    const el = seat ? host : canvas?.parentElement;
+    if (!el || !host || (!seat && (!canvas || !canvas2d))) return;
     const st = createStage({
       host: el,
-      canvas,
-      canvas2d,
+      ...(seat ? { shared: seat } : { canvas: canvas!, canvas2d: canvas2d! }),
       size: () => ({ width: w, height: h }),
       pixelRatio: "rest",
       backend: untrack(() => tier) === "canvas" ? "canvas2d" : "auto",
@@ -527,6 +533,7 @@
 <div
   class="w3d"
   class:true-look={isTrue}
+  class:shared={!!shared}
   bind:this={host}
   role="application"
   aria-roledescription="3D cosmic web"
@@ -554,8 +561,10 @@
   data-journey-inner={innerCount}
 >
   <div class="stage" bind:clientWidth={w} bind:clientHeight={h}>
-    <canvas bind:this={canvas} class="gpu" class:off={using !== "gpu"} aria-hidden="true"></canvas>
-    <canvas bind:this={canvas2d} class="c2d" class:off={using !== "canvas"} aria-hidden="true"></canvas>
+    {#if !shared}
+      <canvas bind:this={canvas} class="gpu" class:off={using !== "gpu"} aria-hidden="true"></canvas>
+      <canvas bind:this={canvas2d} class="c2d" class:off={using !== "canvas"} aria-hidden="true"></canvas>
+    {/if}
     {#if way}<svg class="way" aria-hidden="true" data-web-route={route?.length}><path d={way} /></svg>{/if}
     {#each rings as r (r.id)}<span class="ring" class:home={r.id === "home"} data-web-ring={r.id} style:left="{r.x}px" style:top="{r.y}px">{#if r.id === "home"}<em>Home</em>{/if}</span>{/each}
     {#if !aim}<div class="zoom" role="group" aria-label="Zoom and turn">
@@ -593,6 +602,14 @@
     min-height: 0;
     border: 0;
     cursor: default;
+  }
+  /* Its light is in the shared picture behind it. */
+  .w3d.shared {
+    background: none;
+    pointer-events: none;
+  }
+  .w3d.shared .stage {
+    aspect-ratio: auto;
   }
   .w3d:focus-visible {
     box-shadow: inset 0 0 0 2px var(--sse-accent);

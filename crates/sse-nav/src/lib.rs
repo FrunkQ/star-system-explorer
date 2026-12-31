@@ -32,6 +32,7 @@ pub mod entry;
 pub mod fleet;
 pub mod flightlog;
 pub mod flightplan;
+pub mod float;
 pub mod forms;
 pub mod ftl;
 pub mod ground;
@@ -104,6 +105,8 @@ pub struct NavSettings {
     pub ascent: ascent::AscentPack,
     /// What a jet and feet do to open ground (LB1).
     pub blast: blast::BlastPack,
+    /// How a hull floats, in any liquid (FL1).
+    pub float: float::FloatPack,
     /// A landed craft's hop to another place on its world (HP1).
     pub hop: hop::HopPack,
     /// A ship at a world: aerocapture, entry, landing and take-off.
@@ -1039,6 +1042,8 @@ mod entry_tests;
 mod fleet_tests;
 #[cfg(test)]
 mod flightlog_tests;
+#[cfg(test)]
+mod float_tests;
 #[cfg(test)]
 mod ftl_tests;
 #[cfg(test)]

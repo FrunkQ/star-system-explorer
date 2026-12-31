@@ -75,7 +75,8 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import Web3D from "../../../views/foam-map/src/Web3D.svelte";
-  import { sayNumber, webEye, WEB_CUBE_FOV, type JourneyCamera, type Vec3, type ViewSession, type WebCube, type WebGalaxies } from "../../../ui-contract/src/index.ts";
+  import type { SharedSeat } from "../../../renderer/src/index.ts";
+  import { sayNumber, webEye, type JourneyCamera, type Vec3, type ViewSession, type WebCube, type WebGalaxies } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -87,9 +88,17 @@
     matter = false,
     onmatter,
     ondrawn,
+    onplaces,
+    eye_fov,
+    fov,
+    shared,
   }: {
     session: ViewSession;
     cam: JourneyCamera | null;
+    /** The journey's one picture, the field of view the eye's distance is measured by and the picture's own, radians. */
+    shared: SharedSeat;
+    eye_fov: number;
+    fov: number;
     onready?: (r: { ok: boolean; note: string }) => void;
     /** Past the seam to the galaxies nearby: their reach, and how much of the light within it is still the web's. */
     inner?: { radius_mpc: number; alpha: number } | null;
@@ -102,6 +111,8 @@
     onmatter?: (is: "reading" | "ready" | "none") => void;
     /** The web's first picture is on the screen. */
     ondrawn?: () => void;
+    /** Where the web has the galaxies about home, Mpc from home there, by address. */
+    onplaces?: (at: ReadonlyMap<string, Vec3>) => void;
   } = $props();
 
   let cube = $state.raw<WebCube | null>(null);
@@ -111,6 +122,16 @@
   /** It flies in along the strands: they are what is drawn, whichever lens is asked for. */
   let flies = $state(false);
   let target = $state<Vec3 | null>(null);
+  /** Past the reach of the catalogue below by the most the cube's step moves a galaxy. */
+  const ABOUT_MPC = 30;
+  function places(gs: Galaxies, o: Vec3) {
+    const at = new Map<string, Vec3>();
+    for (const g of gs.galaxies) {
+      const p: Vec3 = [g.position[0] - o[0], g.position[1] - o[1], g.position[2] - o[2]];
+      if (g.address && Math.hypot(...p) < ABOUT_MPC) at.set(g.address, p);
+    }
+    untrack(() => onplaces)?.(at);
+  }
   $effect(() => {
     untrack(() => onmatter)?.("reading");
     const first = (d: Drawable) => {
@@ -128,6 +149,7 @@
       if (r.strands && r.route) {
         haloes = r.galaxies;
         target = r.route.at(-1)!;
+        places(r.galaxies, target);
         untrack(() => onway)?.(r.route);
         return onready?.({ ok: true, note: "flies in along the strands" });
       }
@@ -137,17 +159,18 @@
       const found = homeInCube(r.galaxies.galaxies, r.home);
       const p = r.home.position_mpc;
       target = found ? found.position : [p[0], p[1], p[2]];
+      places(r.galaxies, target);
       onready?.({ ok: true, note: found ? `home moved ${sayNumber(found.moved_mpc, 2)} Mpc by the cube's step` : "home is under the cube's light floor: aimed at its catalogue place" });
     });
   });
   const drawn = $derived(flies || matter ? strands : null);
   const aim = $derived.by(() => {
     if (!cam || !target) return null;
-    const { eye, target: at } = webEye(cam, target, WEB_CUBE_FOV);
+    const { eye, target: at } = webEye(cam, target, eye_fov);
     return { eye, target: at, about: target, ...(cam.slice ? { slice: cam.slice } : {}) };
   });
 </script>
 
 {#if cube}
-  <Web3D {cube} {galaxies} strands={drawn} strandHaloes={drawn ? haloes : null} {ondrawn} look="true" hud={false} {inner} aim={aim ?? { eye: [target?.[0] ?? 0, target?.[1] ?? 0, (target?.[2] ?? 0) + 300], target: target ?? [0, 0, 0] }} />
+  <Web3D {shared} {fov} {cube} {galaxies} strands={drawn} strandHaloes={drawn ? haloes : null} {ondrawn} look="true" hud={false} {inner} aim={aim ?? { eye: [target?.[0] ?? 0, target?.[1] ?? 0, (target?.[2] ?? 0) + 300], target: target ?? [0, 0, 0] }} />
 {/if}

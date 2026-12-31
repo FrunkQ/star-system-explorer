@@ -286,6 +286,18 @@
      "exhaust_gamma": 1.2,
      "exit_least": 0.25
     },
+    "float": {
+     "slices": 60,
+     "lean_step_deg": 4.0,
+     "flattest_deg": 3.0,
+     "damping": 0.12,
+     "rocks_with_it": 0.6,
+     "firm": 0.03,
+     "face_drag": 0.2,
+     "skin_drag": 0.002,
+     "ballast_hangs": 0.5,
+     "settle_bobs": 6.0
+    },
     "blast": {
      "fine_grain_m": 1e-06,
      "rings": 48,
