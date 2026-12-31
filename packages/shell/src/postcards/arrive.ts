@@ -63,12 +63,12 @@ function shipsHere(p: Postcard, b: Card, facts: Facts, pack: string | null): { a
   return put ? { about: put } : null;
 }
 
-/** The record with its camera and selection moved from the ship it named to the one put down here. */
+/** The record with its camera, its selection and the flight it rides moved from the ship it named to the one put down here. */
 export function aboutShip(b: Card, ship: string | null): Card {
   if (!ship) return b;
   const was = b.pose?.about ?? b.selected;
   const move = (a: string | null | undefined) => (a === was ? ship : a);
-  return { ...b, selected: move(b.selected) ?? null, ...(b.pose ? { pose: { ...b.pose, about: move(b.pose.about)! } } : {}) } as Card;
+  return { ...b, selected: move(b.selected) ?? null, ...(b.route ? { route: { ...b.route, ship: move(b.route.ship)! } } : {}), ...(b.pose ? { pose: { ...b.pose, about: move(b.pose.about)! } } : {}) } as Card;
 }
 
 const D = Math.PI / 180;

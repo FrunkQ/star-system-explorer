@@ -202,6 +202,8 @@ export interface Workspace {
    * entering a system): views hold their heavy kernel reads (True faces, the sky) until it clears. Set by the shell.
    */
   held?: boolean;
+  /** A ride is carrying the date along (TL9): the sky fills in at its rests, so each date's ships are read at once. */
+  rides?: boolean;
   /** Layouts the GM made (PB13): players' screen documents with `mine.` ids, kept with the campaign. */
   layouts?: import("./screen.ts").ScreenDoc[];
   /** How the campaign's old screens look (tube.ts), kept with the campaign and sent to players' screens. */
