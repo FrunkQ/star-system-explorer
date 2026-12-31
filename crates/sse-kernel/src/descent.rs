@@ -110,7 +110,8 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
     });
     let cover = sse_surface::settings().cover.clone();
     let g = sv.envelope.gravity_m_s2;
-    let ground_m = rep.height_m + a.deck.map_or(0.0, |k| k.height_m);
+    // Over a sea the craft meets its surface, or its ice: never the air worked out down at its floor.
+    let ground_m = rep.surface_m + a.deck.map_or(0.0, |k| k.height_m);
     let radius = sv.atlas.radius_m;
     let air = &layers.air;
     let molar = air.molar_kg.max(1e-4);
@@ -143,7 +144,7 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         Some(e) => (e.clone(), plan_down(&d.run, &w, &lander, e)),
         None => {
             // The top of the air, else a low orbit over the site.
-            let mut z = rep.height_m.max(0.0);
+            let mut z = rep.surface_m.max(0.0);
             if has_air {
                 while z < TOP_SEARCH_M && air_fn(z).0 > d.run.top_density {
                     z += 1000.0;
@@ -161,7 +162,7 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         }
     };
     let landed = matches!(out.outcome.result.as_str(), "landed");
-    let (rho_g, a_g) = air_fn(rep.height_m);
+    let (rho_g, a_g) = air_fn(rep.surface_m);
     let site_h = |kind: &str, lv: &str, why: String| Hazard {
         kind: kind.into(),
         level: lv.into(),

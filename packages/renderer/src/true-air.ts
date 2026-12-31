@@ -1298,9 +1298,11 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
     look.stirred = (async () => {
       const key = `${system}|${body}|${at_s ?? "now"}|${width ?? "-"}`;
       const { keptStill, stirFace } = await import("./stirred-runner.ts");
+      const { deviceSlow } = await import("./stir-pace.ts");
       const have = keptStill(key);
       if (have) return have;
       await before;
+      if (deviceSlow()) return null;
       const ct = await k.weather({ want: "carry", system, body, ...(at_s !== undefined ? { at_s } : {}), day });
       if (!ct.ok) return null;
       const src = await detailGiantOff(giant.tex, giant.flow, detail, colours, { deep: gg?.deep ?? null, tint: gg?.tint ?? null, source: true, ...(width ? { width } : {}) });

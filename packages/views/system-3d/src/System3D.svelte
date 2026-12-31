@@ -469,7 +469,7 @@
   // FC5: Follow (design 4.4): the camera keeps a body framed as the clock runs; null when it follows nothing.
   let following = $state<string | null>(null);
   const closeUp = $derived(isTrue && centreR > 0 && pan[0] === 0 && pan[1] === 0 && !lookingAround && !visitAt);
-  const MIN = $derived(visitedForm ? visitR * (visitedForm.from ? 0.05 : HULL_NEAR) : visitAt ? visitR * VISIT_NEAR : closeUp ? closeMin(centreR, centreBody?.radius_m, centreStar) : realScale ? 0.3 : 4);
+  const MIN = $derived(visitedForm ? visitR * (visitedForm.near ?? (visitedForm.from ? 0.05 : HULL_NEAR)) : visitAt ? visitR * VISIT_NEAR : closeUp ? closeMin(centreR, centreBody?.radius_m, centreStar) : realScale ? 0.3 : 4);
   const MAX = $derived(visitAt ? visitR * VISIT_FAR : 60);
   let w = $state(0);
   let h = $state(0);
@@ -1857,7 +1857,8 @@
   function formPlace(f: FormHere, b: Body3D, eye: { rel: Vec3; light: Vec3; pixel: number } | null): FormPlace | null {
     const radius_m = b.radius_m || f.host_radius_m;
     if (!lay || !radius_m) return null;
-    const l = eye?.light ?? [0, 0, 1];
+    // A sheet stands by where its star is, so the camera has to go by the same star as the picture.
+    const l = eye?.light ?? (lay.centre.parent === null ? undefined : lightFor().from) ?? [0, 0, 1];
     const d = Math.hypot(...l) || 1;
     const host = {
       rel: eye?.rel ?? ([0, 0, 0] as Vec3),

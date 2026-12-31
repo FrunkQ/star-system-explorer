@@ -18,7 +18,7 @@ ground first, with standing on it and weather in 4.1.
   that stands or one only tried.
 - **On screen.** The map and its figures on a structure's card and beside its sliders (`GroundPlan.svelte`); the same picture on the structure
   in True, cities lit on a ringworld's night side.
-- **Frame in True** goes to a ringworld where it is noon (it could arrive in the dark), to a swarm, to a mirror or shade on its lit face, and
+- **Frame in True** goes to a ringworld where it is noon (it could arrive in the dark), to a swarm, to a mirror or shade on its lit face, to the strip inside a spun sphere, and
   to an elevator at its foot.
 
 ## Checks
@@ -37,3 +37,15 @@ ground first, with standing on it and weather in 4.1.
 The ledger of typed constants (`scripts/audit-matter.py`) refused figures typed by hand. The air pressure and the heat to warm air in the ground rules now read the master sheet (`constants/atm`, `mixtures/dry-air`: 1,004 J/kg/K, was 1,005), and `built_forms` is read against the sheet in force, so an edited sheet reaches it. The worked examples of two blocks use other worlds' gravity. Run that audit with the other five before a push.
 
 The block table (`handover/packages/block-contracts.txt`, `cargo test -p sse-physics` with `SSE_BLESS=1`) and the start-point and reach sweeps in sse-kernel each need every new block, flow and op named: run them with a new one.
+
+## Looked at in True (31 Dec 2026)
+
+Every kind framed in True on software drawing (`sse4/handover-screens/MG16-screens/true-*.png` in project files). Mended:
+
+- **Frame on a mirror or a shade showed only black.** The camera worked out where the sheet stands with no star given, so it went to a place off
+  the wrong side. It now goes by the star the picture is lit by (`formPlace` in System3D.svelte).
+- **A spun Dyson sphere was framed from outside**, all dark. Frame goes inside, to its strip. The sphere is drawn in flat plates, which stand
+  millions of km inside the ball they make, so the place is on a plate (`onItsPlates`).
+- **A Birch planet let the camera into its clouds.** It stops where the map still bears looking at (`near`).
+
+A Birch planet round the Sun at its first size is bare rock at 2,567 °C; its card says so and names the distance where it would be mild.

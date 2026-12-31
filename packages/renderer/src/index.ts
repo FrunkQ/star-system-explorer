@@ -78,6 +78,7 @@ export { betweenCams, bindCam, camAxes, DRAG_SLOP_PX, FLY_KEYS, WALK_KEYS, WALK_
 export type { GpuDraw } from "./gpu.ts";
 // R3: the still tier, "take photograph", and photographs kept on this device.
 export { photograph, stillSide } from "./photograph.ts";
+export { photographCraft, type CraftPhotoAsk } from "./photograph-craft.ts";
 export { halton } from "./still.ts";
 export type { Photo, PhotoOptions } from "./photograph.ts";
 export { keepPhoto, listPhotos, removePhoto } from "./media.ts";
@@ -281,6 +282,7 @@ export type { GrainShare, IndexTable } from "./sheet-optics.ts";
 export { CROWN_SHADE, grown, grownNear, kindRgb, kindWeight, MOIST_SPAN, plantsOver, plantsRgba, readLiving, standRgb, withLiving } from "./living-look.ts";
 export type { LivingReader } from "./living-look.ts";
 export { findSetting } from "./find-ground.ts";
+export { putSet, type PutSet } from "./put-set.ts";
 export { readStains, stainFacts, stainHue, stainNote, stainPrepared, stainTiles, STAIN_GRAIN_UM } from "./stain-look.ts";
 export type { StainFact, StainHue, StainReader } from "./stain-look.ts";
 // Small bodies' own shapes in True (SB3, small-body.ts).

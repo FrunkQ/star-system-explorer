@@ -14,7 +14,7 @@ Read with: `SSE4-postcards-design.md` (the card, the world's three cases), `SSE4
 
 ## 1. The short answer
 
-1. **Not a special type.** A travelogue is an ordinary postcard with one extra, optional part: how to travel. It saves, links, drops, sends and reopens like any other card. Take the part off and the card is the still it ends on.
+1. **Not a special type.** A travelogue is an ordinary postcard with one extra, optional part: how to travel. It saves, links, drops, sends and reopens like any other card. Take the part off and the card is the still it ends on. **Changed 31 Dec 2026 (Alex, 00:31):** on a journey along a route the maker can pick any picture from it, which becomes the card's front and where a press on it arrives; with none picked its front is the whole route (`handover/packages/PC10-press-a-postcard.md`).
 2. **Most of it already exists and is already agreed.** The Grand Zoom's instructions are a small record today (`sse.approach/1`: where it starts, stops, HUD, words, pace). The accepted Grand Zoom design already says a postcard may carry one ("Arrive by zooming in", GZ10, not started). This note finishes that thought and adds routes to it.
 3. **Two small additions make the whole thing.** The card says *what* route it shows (a pointer to a ship's flight). The travel part gains "along the route" beside "zoom in from". One record, one player, the same stops, HUD, words and pace dials for both.
 4. **The route's facts live once, in the ship's flight log.** The card points at the log. From the user's seat the routing is "inside the card" (its back lists the legs, burns, dates and sources, and its front draws the track), but nothing is copied while the card is in its campaign or in the pack that owns the log.

@@ -137,6 +137,17 @@ try {
     await gm.locator(".s3d [data-form]", { hasText: "The Long Shore" }).click();
     await gm.locator("[data-form-card] [data-form-change]").waitFor({ timeout: 30000 });
     if (style !== "true") continue;
+    // The mirror itself: gone to by Frame, it is in the middle of the picture. (The camera once went by another star's place.)
+    await seen("Mars mirror", body("mars"), "5b-mirror-from-mars");
+    const mirror = gm.locator(".s3d [data-form]", { hasText: "Mars mirror" });
+    const film = await mirror.getAttribute("data-form");
+    for (const what of /** @type {const} */ (["select", "frame"])) await drive(gm, what, { address: film });
+    await gm.locator(`[data-visiting="${film}"]`).waitFor({ timeout: 30000 });
+    await settled(gm, "proper", { timeout: 90000 }).catch((e) => console.log(e.message));
+    await mirror.waitFor({ timeout: 30000 });
+    const [pin, scene] = [await mirror.boundingBox(), await gm.locator(".s3d").first().boundingBox()];
+    assert.ok(pin && scene && Math.abs(pin.x + pin.width / 2 - (scene.x + scene.width / 2)) < scene.width / 3, JSON.stringify([pin, scene]));
+    await shot(gm, "5c-mirror");
     // Its hull: gone to by Frame, and nearer by the wheel.
     await seen("Bastion", body("earth"), "6-station");
     const station = await gm.locator(".s3d [data-form]", { hasText: "Bastion" }).getAttribute("data-form");

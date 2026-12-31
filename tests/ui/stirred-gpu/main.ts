@@ -103,6 +103,10 @@ function withHorizon(t: CarryTable): CarryTable {
       // First another giant's table on the same renderer: the shader is kept between stills and refilled, so anything
       // left over from Saturn would put Neptune's cells in the wrong places below.
       const saturn = (fixture as unknown as { saturn: { table: CarryTable } }).saturn.table;
+      // And one given up part way, as a slow device does (stir-pace.ts): it stops when told, and leaves the shader good.
+      let turns = 0;
+      const gaveUp = await carryOnGpu(r, packCarry(saturn), places, n, n, { budgetMs: 8, between: async () => (++turns >= 3 ? Promise.reject(new Error("enough")) : false) }).then(() => "finished", (e) => String((e as Error).message));
+      if (gaveUp !== "enough" || turns !== 3) throw new Error(`a still told to stop at its third batch: ${gaveUp}, after ${turns}`);
       await carryOnGpu(r, packCarry(saturn), places, n, n, { budgetMs: 8 });
     }
     const t0 = performance.now();

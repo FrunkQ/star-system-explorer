@@ -9,7 +9,7 @@
   import { DEFAULT_VIEW, GLOBE_INSTRUMENT, frontView, type PostcardView } from "../../../ui-contract/src/index.ts";
   import { COMPOSITE, COMPOSITE_WORD, choiceBand, chosenLens, creditWords, goesWith, packsNeeded, sayNumber, someNames, SCALE_WORDS, VIEW_BAND_WORDS, VIEW_STYLE_WORDS, STAMP_SIDE, postcardPng, stampOf, type Postcard, type SystemScene, type ViewBand, type ViewChoice, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { dateWords, ageClock, dateFrom, defaultCalendar, fromPackCalendar, starsOf } from "../../../chart-grammar/src/index.ts";
-  import { DIAL_CHOICES, DIAL_WORDS, RIDE_STOP_WORDS, ZOOM_DIALS, flightEvents, TRAVELOGUE_WORD, arriveByOf, arriveWords, dialsOf, fromPresent, isTravelogue, routeEvents, stopCaption, travelFor, travelLine, withAlong, withDial, zoomFroms, type Approach, type ArriveBy, type RideEvent, type TravelDials } from "../../../ui-contract/src/index.ts";
+  import { ridesRoute, DIAL_CHOICES, DIAL_WORDS, RIDE_STOP_WORDS, ZOOM_DIALS, flightEvents, TRAVELOGUE_WORD, arriveByOf, arriveWords, dialsOf, fromPresent, isTravelogue, routeEvents, stopCaption, travelFor, travelLine, withAlong, withDial, zoomFroms, type Approach, type ArriveBy, type RideEvent, type TravelDials } from "../../../ui-contract/src/index.ts";
   import { drawStill, stillBlocker } from "./still.ts";
   import { PICTURE_SIZES, pictureSize, setPictureSize, sizeNow } from "./picture-size.svelte.ts";
   import Send from "./Send.svelte";
@@ -35,6 +35,7 @@
     shared = false,
     onkeepnew,
     ontravel,
+    onrouteback,
     ongmonly,
     others = [],
   }: {
@@ -67,6 +68,8 @@
     onkeepnew?: (view: PostcardView) => void;
     /** TL4: the card's way of arriving changed in its Arrive by row (null: a cut). Absent: the row is read-only. */
     ontravel?: (travel: Approach | null) => void;
+    /** The whole route on the front again, on a card showing a picture picked along it. */
+    onrouteback?: () => void;
     /** Hidden from the store and players, or not; only a campaign's own card can be changed. */
     ongmonly?: (on: boolean) => void;
     /** The other cards a journey may start from ("From another card"), by id and name. */
@@ -376,6 +379,13 @@
           {/if}
           <span class="line" data-postcard-arrive-line>{travelLine(card.bookmark, nameOf)}.</span>
         </dd>
+        {#if b.route && ridesRoute(b) && !visiting}
+          <dt>Front</dt>
+          <dd data-postcard-front={b.picked ? "picked" : "route"}>
+            {#if b.picked}A picture picked along the route; a press opens there.{#if onrouteback}{" "}<button type="button" class="ctl" data-postcard-route-front onclick={onrouteback}>Show the whole route</button>{/if}
+            {:else}The whole route. To use a picture from along it, play the journey and press Use as its picture.{/if}
+          </dd>
+        {/if}
         {#if b.route}
           <dt>Route</dt>
           <dd data-postcard-route={b.route.ship}>

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { bareGroundK, groundUnder, latLonOf, latLonWords, outsideFigures, placeOnGlobe, placeWeatherForPlayers, placeWeatherOf, stormAt, stormCard, viewToWorld, waitWords, weatherWords, type PlaceWeather, type StormMark } from "../src/index.ts";
+import { bareGroundK, groundUnder, latLonOf, latLonWords, outsideFigures, placeOnGlobe, placeWeatherForPlayers, placeWeatherOf, readPlaceWeather, stormAt, stormCard, viewToWorld, waitWords, weatherWords, type PlaceWeather, type StormMark } from "../src/index.ts";
 
 const golden = readFileSync(new URL("../../../tests/golden/areas/place-weather.jsonl", import.meta.url), "utf8").trim().split("\n").map((l) => JSON.parse(l) as { world: string; data: unknown });
 const at = (i: number): PlaceWeather => placeWeatherOf(golden[i]!.data)!;
@@ -172,7 +172,16 @@ test("the ground under a press comes from the world's own tiles", () => {
   const tile = { key: { face: 0, level: 0, x: 0, y: 0 }, samples: 1, elevation_dm: [12_340], cover: [0] };
   assert.deepEqual(groundUnder([tile as never], 0, 0), { height_m: 1234, sea: false });
   assert.deepEqual(groundUnder([{ ...tile, elevation_dm: [-40_000], cover: [1] } as never], 0, 0), { height_m: -4000, sea: true });
+  // Ice is named: over a sea it stands on, the kernel must not read the air down at the floor (WX0c).
+  assert.deepEqual(groundUnder([{ ...tile, elevation_dm: [-8_717_626], cover: [4] } as never], 0, 0), { height_m: -871_762.6, sea: false, ice: true });
   assert.equal(groundUnder([], 0, 0), null);
+});
+
+test("the ice over a press reaches the kernel", async () => {
+  const asked: unknown[] = [];
+  const reads = { weather: async (a: unknown) => (asked.push(a), { ok: false as const, message: "" }) };
+  await readPlaceWeather(reads, { system: "s", body: "b", lat: 1, lon: 2, day: 3, ground: { height_m: -4000, sea: false, ice: true } });
+  assert.deepEqual(asked, [{ want: "place", system: "s", body: "b", lat: 1, lon: 2, day: 3, height_m: -4000, sea: false, ice: true }]);
 });
 
 test("a pressed storm says its size, winds and way, and is where its track has it", () => {

@@ -401,6 +401,45 @@ fn a_track_inks_what_is_flown_pencils_what_is_ahead_and_joins_words() {
 }
 
 #[test]
+fn a_cruise_that_ends_in_an_entry_told_in_words_is_still_drawn() {
+    let sys = sol();
+    let leave = window(&sys);
+    let arrive = leave + 259 * D;
+    let (s, _) =
+        planned("Earth", "Mars", "lambert", leave, arrive, 0.0).solved(&sys, Some(1.1), None);
+    let tr = s.track(&sys, leave, arrive, arrive, 24);
+    let cruise = tr
+        .runs
+        .iter()
+        .max_by_key(|r| r.to_s - r.from_s)
+        .unwrap()
+        .clone();
+    // The same flight, its place at the very end told in words only (Curiosity's entry, guided and under a parachute).
+    let mut w = s.clone();
+    let i = w
+        .pieces
+        .iter()
+        .position(|p| p.from_s == cruise.from_s)
+        .unwrap();
+    w.pieces.truncate(i + 1);
+    w.pieces[i].to_s = None;
+    w.pieces.push(
+        serde_json::from_value(json!({ "from_s": cruise.to_s, "to_s": cruise.to_s + 431, "state": { "kind": "course", "course": { "kind": "planned", "course": "entry, parachute and sky crane" } }, "mark": "estimated" })).unwrap(),
+    );
+    let tr = w.track(&sys, leave, cruise.to_s, cruise.to_s, 24);
+    let run = tr
+        .runs
+        .iter()
+        .find(|r| r.from_s == cruise.from_s)
+        .expect("the cruise is drawn");
+    assert!(
+        run.recorded && run.points.len() == 24,
+        "{} points",
+        run.points.len()
+    );
+}
+
+#[test]
 fn another_copy_of_the_system_is_read_by_its_keys() {
     let sys = sol();
     let l = Lenient { inner: &sys };

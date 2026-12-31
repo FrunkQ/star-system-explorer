@@ -101,6 +101,17 @@ try {
   await chip.waitFor();
   assert.equal(await gm.locator("[data-on-air]").count(), 1, "one chip, in the top bar");
   await shot(gm, "bookmarks-run-bar");
+  // In a small window the level in view keeps its name, which opens its list: on air it was squeezed to nothing (the red
+  // "element is not visible" of placed-secret.e2e). The line stays clear of Find beside it.
+  const size = gm.viewportSize();
+  for (const width of [1180, 1000, 901, 900, 800, 765]) {
+    await gm.setViewportSize({ width, height: 700 });
+    const name = await gm.locator("nav.place [data-level-open]").first().boundingBox();
+    assert.ok(name && name.width >= 20, `at ${width} px the place's name is ${name?.width} px wide`);
+    const [end, find] = [await gm.locator("nav.place .lv").last().boundingBox(), await gm.locator("nav.place .goto").boundingBox()];
+    assert.ok(end && find && end.x + end.width <= find.x + 1, `at ${width} px the line runs under Find`);
+  }
+  if (size) await gm.setViewportSize(size);
   await chip.click();
   await gm.locator("[data-switchboard]").waitFor();
   await go(gm, "system");

@@ -151,6 +151,7 @@ impl Kernel {
             light_t_k,
             height_m,
             sea,
+            ice,
             ..
         }: args::Weather,
     ) -> Result<Response, Response> {
@@ -185,6 +186,9 @@ impl Kernel {
             }
             (None, None, None) => None,
         };
+        let frozen_sea = ice == Some(true)
+            && height_m.is_some_and(|h| h < 0.0)
+            && raisers.as_ref().is_some_and(|(b, _)| b.oceans > 0.0);
         let mut read = weather::weather(weather::Ask {
             want,
             world,
@@ -206,8 +210,9 @@ impl Kernel {
             light_t_k,
             ground: (height_m.is_some() || sea.is_some()).then(|| sse_weather::place::Ground {
                 height_m: height_m.unwrap_or(0.0),
-                sea: sea.unwrap_or(false),
+                sea: sea.unwrap_or(false) || frozen_sea,
             }),
+            frozen_sea,
             atlas: self.observe.atlas.clone(),
             dose_sv_s: space.as_ref().and_then(|(_, _, s)| s.dose_sv_s),
             map,
