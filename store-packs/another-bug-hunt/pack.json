@@ -35166,7 +35166,7 @@
       {
        "schema": "sse.postcard/1",
        "id": "fan.another-bug-hunt.card-greta-base-close",
-       "name": "Greta Base, room by room",
+       "name": "Greta Base up close",
        "caption": "The base as it was built, drawn from its plan: command under its cupola, quarters, mess hall and, at the front, the garage. Its door is shut, with a Comoco Sawtooth inside; the game master can open it. Put down \"Samsa VI colony\" to see it on your own Samsa VI.",
        "bookmark": {
         "schema": "sse.bookmark/2",
@@ -35187,7 +35187,7 @@
         },
         "selected": "u:kestrel/sys:samsa/body:5",
         "id": "greta-base-close",
-        "name": "Greta Base, room by room"
+        "name": "Greta Base up close"
        },
        "world": {
         "how": "clip",
