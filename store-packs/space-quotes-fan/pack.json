@@ -1,7 +1,7 @@
 {
   "format": "sse.pack/2",
   "id": "fan.space-quotes",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "kind": [
     "presentation"
   ],
@@ -11,9 +11,9 @@
     "other": {
       "about": {
         "label": "Space quotes from films, songs, games and books (unofficial)",
-        "text": "Lines from films, songs, games and fiction about space, each with who said it, for held screens. Free, unofficial and kept out of the base app (postcards design, question 7, accepted by Alex 25 Nov 2026).",
+        "text": "Lines from films, songs, games and fiction about space, each with who said it, for held screens. Free and unofficial: a pack to add, not part of the app.",
         "fictional": true,
-        "note": "Track PC, package PC7. From SSE3's space-quotes.txt. Published on Explorers, not built into SSE4."
+        "note": "From SSE3's space-quotes.txt. Published on Explorers, not built into SSE4."
       },
       "introduction": {
         "what": "Fifty-one short lines about space from films, songs, games and books, each credited to who said it. An unofficial fan pack.",
