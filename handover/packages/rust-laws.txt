@@ -616,11 +616,12 @@ crates/sse-kernel/src/slot.rs plumbing 1 grew 2026-12-30: SV8, a slot star pinne
 crates/sse-kernel/src/star_engines.rs plumbing 2 grew 2026-12-28: what a kept course left of a star over what it had, and the course and path said in a screen's units; the laws are blocks
 crates/sse-kernel/src/survey.rs plumbing 1
 crates/sse-life/src/cover.rs plumbing 1 grew 2026-12-30: MG16, grams of carbon a year told in kilograms a second for the flow built.farm
-crates/sse-nav/src/ascent.rs plumbing 6 grew 2026-12-28: how fast a place on a turning ball goes, the way through its air and over its ground as a stage is let go (geometry), a round face's width, reading between table rows, and the search over trial climbs; every law of the climb is a block (sse.launch.*)
+crates/sse-nav/src/ascent.rs plumbing 8 grew 2026-12-28: how fast a place on a turning ball goes, the way through its air and over its ground as a stage is let go (geometry), a round face's width, reading between table rows, and the search over trial climbs; every law of the climb is a block (sse.launch.*); 2026-12-31: a stacked rocket's outline and the middle of its mass, and the search now shared by a start from the ground and one from a liquid
 crates/sse-nav/src/blast.rs plumbing 1 grew 2026-12-28: rings of ground added up over the last of the way down, and the one round dish that holds what they lost; every law of the blast is a block (sse.blast.*)
 crates/sse-nav/src/breakup.rs plumbing 1 grew 2026-12-27: DS1, the push at which the load block reaches the strength block's answer, the block turned round
 crates/sse-nav/src/build.rs plumbing 1
 crates/sse-nav/src/descent.rs plumbing 3 grew 2026-12-27: how a craft rides rough air: a round face's width, the band it is in, units; its laws are four sse.flight blocks. The way in from orbit: the angle of an ellipse
+crates/sse-nav/src/float.rs plumbing 16 grew 2026-12-31: a leaning hull cut in slices and summed (geometry), searches by halves for how deep it sits and how much ballast it needs, masses taken together, and stepping the blocks' forces in time; every law of floating is a block (sse.float.*)
 crates/sse-nav/src/docks.rs plumbing 3 grew 2026-12-28: MG1, where a structure's docks stand: a direction square to a pole, a point placed round an axis, and carried round it at a steady rate; the speeds it leaves with and where it goes are blocks
 crates/sse-nav/src/flightlog.rs plumbing 1 grew 2026-12-28: reads a kept drive between two of its points (ground vehicles)
 crates/sse-nav/src/flightplan.rs plumbing 1 grew 2026-12-28: `steady_burn`, the push and the two burns' lengths of a leg from rest to rest, moved word for word out of `star_progress`

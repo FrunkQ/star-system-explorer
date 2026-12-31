@@ -216,8 +216,9 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
                 ),
             )),
             (None, Some(s), Some(q)) if reached => {
-                let s = crate::afloat::splash(s, &lander, down_kg, &q, out.outcome.touchdown_m_s)
-                    .map_err(bad)?;
+                let s =
+                    crate::afloat::come_down(s, &lander, down_kg, &q, out.outcome.touchdown_m_s)
+                        .map_err(bad)?;
                 // Nothing here stands on the ground under it.
                 hz = s.hazards.clone();
                 splash = Some(s);

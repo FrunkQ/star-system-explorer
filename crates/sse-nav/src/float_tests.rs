@@ -40,7 +40,8 @@ pub(crate) fn capsule() -> Hull {
     let deep = r - (r * r - 1.955_f64 * 1.955).sqrt();
     let mut s: Vec<Station> = (0..=12)
         .map(|i| {
-            let x = deep * (f64::from(i) / 12.0).powi(2);
+            let f = f64::from(i) / 12.0;
+            let x = deep * f * f;
             at(x, 2.0 * (2.0 * r * x - x * x).max(0.0).sqrt())
         })
         .collect();
@@ -105,7 +106,6 @@ fn a_block_that_floats_on_water_sinks_in_methane_and_gravity_only_slows_the_bob(
 #[test]
 fn a_capsule_rests_either_way_up_as_apollos_did() {
     let a = afloat(&settings().float, &capsule(), &sea()).unwrap();
-    println!("{a:#?}");
     let ways: Vec<&str> = a.rests.iter().map(|r| r.way.as_str()).collect();
     // Stable one, on its shield, and stable two, hanging nose down.
     assert_eq!(ways, ["upright", "leaning-nose-down"]);
@@ -116,7 +116,6 @@ fn the_liquid_hits_a_flat_capsule_harder_than_a_hanging_one() {
     let p = &settings().float;
     let f = |lean: f64, q: &Liquid| hit(p, &capsule(), q, lean, 9.5).unwrap();
     let (flat, hung) = (f(0.0, &sea()), f(27.5, &sea()));
-    println!("{flat:?}\n{hung:?}\n{:?}", f(0.0, &methane()));
     // von Karman's own answer for this shield: 19 g; tests of the real one flat on read tens of g.
     assert!((13.0..40.0).contains(&flat.peak_g));
     assert!(hung.peak_g < 0.8 * flat.peak_g);
@@ -136,7 +135,6 @@ fn sea_dragon_falls_over_without_ballast_and_stands_with_it() {
         .unwrap()
         .expect("some ballast does it");
     let stood = afloat(p, &h.with(b.wet_kg, b.at_m), &sea()).unwrap();
-    println!("{b:?} {:#?}", stood.rests);
     let r = stood.from(0.0).unwrap();
     assert_eq!(r.way, "upright");
     // The study's picture: the second stage clear of the water, the first mostly in it.
@@ -151,12 +149,6 @@ fn it_settles_where_it_rests() {
     let r = a.from(20.0).unwrap();
     let t = settle(p, &h, &sea(), r, 20.0, 8.0).unwrap();
     let (first, last) = (t[0], t[t.len() - 1]);
-    println!(
-        "{} rows, low {:.2}, end {last:?} rest {:.2}",
-        t.len(),
-        t.iter().map(|x| x.mass_over_m).fold(9.0, f64::min),
-        r.mass_over_m
-    );
     assert!(first.mass_over_m > 0.0);
     assert!(
         (last.mass_over_m - r.mass_over_m).abs() < 0.1,
@@ -200,7 +192,6 @@ fn a_boat_keeps_its_deck_up_and_a_long_hull_hardly_feels_short_waves() {
         ..Default::default()
     };
     let a = afloat(p, &boat, &sea()).unwrap();
-    println!("{:#?}", a.rests);
     let r = a.from(90.0).unwrap();
     assert!((r.lean_deg - 90.0).abs() < 1.0);
     // Mass over density and the surface it covers, as the boats' own sum has it.
@@ -220,7 +211,6 @@ fn a_boat_keeps_its_deck_up_and_a_long_hull_hardly_feels_short_waves() {
         period_s: 11.3,
     };
     let x = rides(p, &boat, r, &[(short, 0.0), (long, 0.0)]).unwrap();
-    println!("{x:?}");
     assert!(x[0].rise_m.abs() < 0.03);
     assert!((x[1].rise_m - 1.0).abs() < 0.15);
 }
@@ -312,25 +302,12 @@ mod launch {
             mouth_m,
             float: &s.float,
         };
-        let t = std::time::Instant::now();
         let up = ascend_from(&s.ascent, &site(), Some(&wet), &v, None).unwrap();
-        println!(
-            "{b:?} mouth {mouth_m:.1} {:#?} {:?}",
-            up.outcome,
-            t.elapsed()
-        );
-        for e in &up.events {
-            println!("{:.1} {} {}", e.t, e.kind, e.text);
-        }
         assert_eq!(up.outcome.result, "orbit", "{:?}", up.outcome.why);
         // Some seconds under, as the study's readers put it at about five.
         let out = up.outcome.left_liquid_s.unwrap();
         assert!((3.0..8.0).contains(&out), "{out}");
         let dry = ascend(&s.ascent, &site(), &v, None).unwrap();
-        println!(
-            "from a pad: {:.0} kg in orbit",
-            dry.outcome.mass_in_orbit_kg
-        );
         assert!(dry.outcome.result == "orbit");
     }
 

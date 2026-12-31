@@ -108,7 +108,7 @@ pub(crate) struct Down {
     pub answer: serde_json::Value,
 }
 
-pub(crate) fn splash(
+pub(crate) fn come_down(
     s: &Splash,
     v: &Lander,
     left_kg: f64,

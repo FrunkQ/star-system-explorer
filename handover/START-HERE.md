@@ -264,6 +264,7 @@ package log. Track letters (AT, XO, GZ and the rest) are for code and logs only,
 | `status/making-by-hand.md` | MK: one way to make and edit things by hand: drafts, parts, fields, save |
 | `status/space-centres.md` | LS: the real launch sites as a pack, launch pads for bases, finer ground patches |
 | `status/landing-blast.md` | LB: the ground a landing blasts, and the dust it raises |
+| `status/floating.md` | FL: how craft float, splash down and launch in any liquid |
 | `status/hoppers.md` | HP: a landed craft hops to another place on its world |
 | `status/east-west-climate.md` | East-west climate |
 | `status/climate-zones.md` | Climate zones and extremes |
