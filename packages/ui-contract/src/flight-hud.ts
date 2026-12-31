@@ -68,7 +68,76 @@ export interface FlightFiguresRead {
   target?: { id: string; name: string };
   light?: LightDelay;
   voyage?: { from_s: number; to_s: number | null };
+  /** Every burn of the voyage in order (RG2): `in_s` is under zero once it has begun, `share` how much of it is done. */
+  burns?: FlightBurn[];
+  /** Between the stars (RG2): there are no `figures`, and these stand for them. */
+  star?: StarLeg;
+  /** In orbit round a world (RG2): how high over its ground and how fast against it. */
+  round?: { id: string; name: string; radius_m: number; height_m: number; speed_m_s: number };
   notes: string[];
+}
+
+export interface FlightBurn {
+  name: string;
+  kind: string;
+  in_s: number;
+  /** None where the size of the burn is not known. */
+  length_s: number | null;
+  dv_m_s: number | null;
+  share: number;
+}
+
+/** A leg between the stars as its own crew reads it (kernel `sse_nav` star_course). Seconds are home's unless they say aboard. */
+export interface StarLeg {
+  from: { id: string; name: string } | null;
+  to: { id: string; name: string } | null;
+  means?: string;
+  /** How long word takes from here to where it left, and to where it is going. */
+  word_back_s?: number;
+  word_ahead_s?: number;
+  fuel?: { left_t: number; at_start_t: number; at_end_t: number };
+  course?: {
+    from_s: number;
+    to_s: number;
+    whole_m: number;
+    /** Missing for a jump, which has no place between its ends. */
+    gone_m?: number;
+    speed_m_s?: number;
+    of_light?: number;
+    times_light?: number;
+    aboard_s?: number;
+    aboard_whole_s?: number;
+    /** Seconds aboard in each second at home, now. */
+    aboard_rate?: number;
+    stretches: { kind: "push" | "coast" | "brake"; from_s: number; to_s: number; push_m_s2: number; /** The crew's own clock as it begins. */ aboard_s: number }[];
+  };
+}
+
+/** All the ship's own display draws of a flight (RG2): the craft, its figures, its path, and the worlds it passes. */
+export interface ShipOnDisplay {
+  craft: string;
+  read: FlightFiguresRead;
+  track?: import("./ships.ts").Track;
+  /** Each world this audience knows: where it is now and the ring it moves on, metres from the star. */
+  worlds: { id: string; name: string; at: [number, number, number]; ring: [number, number, number][] }[];
+  star: string;
+}
+
+/**
+ * A flight's figures as the people aboard may read them: a place their charts don't hold keeps its name back, and is
+ * "uncharted" until they know it.
+ */
+export function chartedOnly(f: FlightFiguresRead, known: (address: string) => boolean): FlightFiguresRead {
+  const name = <T extends { id: string; name: string }>(x: T): T => (known(x.id) ? x : { ...x, name: "Uncharted" });
+  const out: FlightFiguresRead = { ...f, notes: [] };
+  if (f.target) out.target = name(f.target);
+  if (f.round) out.round = name(f.round);
+  if (f.star) out.star = { ...f.star, from: f.star.from && name(f.star.from), to: f.star.to && name(f.star.to) };
+  if (f.light && !known(f.light.to)) delete out.light;
+  // The kernel's own sentences name places too.
+  const hidden = [f.target, f.round, f.star?.from, f.star?.to].some((x) => x && !known(x.id)) || (!!f.light && !known(f.light.to));
+  if (hidden) out.words = "";
+  return out;
 }
 
 const pad = (n: number) => String(Math.floor(n)).padStart(2, "0");

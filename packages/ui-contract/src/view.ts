@@ -370,6 +370,8 @@ export interface PlayerContext {
   landing?(): import("./landing.ts").LandingShow | null;
   /** Where this screen sees a landing from, when that is its own and not the game master's; null to go with the game master. */
   landing_view?: { get(): string | null; set?(v: string | null): void };
+  /** The party's ship as its own display reads it (RG2): this seat's own kernel at the campaign's date. Null while it is read, or with no ship. */
+  flight?(): import("./flight-hud.ts").ShipOnDisplay | null;
   /**
    * The system this screen is at, set out for the picture the game master's chart draws (system-chart SystemPicture):
    * what this seat's own kernel answers for its own audience, at the campaign's date. Null while it is being read.

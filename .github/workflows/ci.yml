@@ -363,7 +363,7 @@ jobs:
             tests: bug-hunt for-all-mankind landing-table listen mag pack-systems page-turn party picker place-notes place playbook power reference replay run-through view-controls
             expected: "object-menu|Build object selector and menus"
           - group: 3
-            tests: rename route scenarios sector ships-with-faces starship-to-mars start stations steer stirred-folds story surface surface-map switchboard system-edit table voyage weather-card window
+            tests: rename route scenarios sector ship-display ships-with-faces starship-to-mars start stations steer stirred-folds story surface surface-map switchboard system-edit table voyage weather-card window
             expected: ""
     env: { SSE_TRUE: "off" }
     steps:
