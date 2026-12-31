@@ -3238,6 +3238,293 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.ocean.warm_layer_slope",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "westward_stress",
+     "letter": "w"
+    },
+    {
+     "port": "liquid_density",
+     "letter": "r"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "warmer",
+     "letter": "D"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "layer_slope",
+     "letter": "s"
+    }
+   ],
+   "params": [
+    {
+     "param": "expansion",
+     "letter": "a",
+     "default": 0.00017,
+     "range": [
+      1e-06,
+      0.01
+     ],
+     "description": "how much the liquid swells per kelvin"
+    }
+   ],
+   "references": [
+    "Zebiak, S. E. and Cane, M. A. 1987, A model El Niño-Southern Oscillation, Monthly Weather Review 115, 2262: top water under the wind with its own drag, and the colder water that rises where it parts. doi:10.1175/1520-0493(1987)115<2262:AMENO>2.0.CO;2"
+   ],
+   "positive": [
+    {
+     "port": "liquid_density",
+     "says": "the liquid's density"
+    },
+    {
+     "port": "gravity",
+     "says": "gravity"
+    },
+    {
+     "port": "warmer",
+     "says": "warmth over the deep"
+    }
+   ],
+   "shown": "d(h²)/dx = 2 τ / (ρ g α ΔT)",
+   "equation": {
+    "name": "How the wind piles warm water up on one side of a sea",
+    "formula": "s = 2 * max(w, 0) / (r * g * a * D)",
+    "inputs": {
+     "w": {
+      "kind": "ocean.wind_stress",
+      "unit": "N m-2",
+      "name": "the wind's push on the sea toward the west"
+     },
+     "r": {
+      "kind": "ocean.water_density",
+      "unit": "kg m-3",
+      "name": "density of the sea's liquid"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the world's surface gravity"
+     },
+     "D": {
+      "kind": "ocean.warmth_over_deep",
+      "unit": "K",
+      "name": "how much warmer the top water is than the water under it"
+     },
+     "a": {
+      "kind": "model.liquid_expansion",
+      "unit": "K-1",
+      "name": "how much the liquid swells per kelvin"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "ocean.warm_layer_slope",
+      "unit": "m",
+      "name": "how fast the square of the warm layer's depth grows toward the west, per metre"
+     }
+    },
+    "source": {
+     "text": "Zebiak, S. E. and Cane, M. A. 1987, Monthly Weather Review 115, 2262",
+     "doi": "10.1175/1520-0493(1987)115<2262:AMENO>2.0.CO;2",
+     "where": "the depth of the warm layer against the wind"
+    },
+    "explain": {
+     "curious": "The trade winds push the Pacific's warm water toward Asia. Off Peru the cold is only just below the surface.",
+     "science": "A warm layer of depth h over colder water has a weight g α ΔT per unit of its own; tilted, it pushes back on the wind, and h ∂h/∂x (g α ΔT) = τ/ρ along the row. The layer starts at the depth the storms stir at the coast the wind blows from, so there the cold is near the top."
+    },
+    "examples": [
+     {
+      "w": 0.05,
+      "r": 1000.0,
+      "g": 10.0,
+      "D": 10.0,
+      "a": 0.00017,
+      "s": 0.0058823529411764705
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.ocean.cold_water_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "layer_slope",
+     "letter": "s"
+    },
+    {
+     "port": "from_coast",
+     "letter": "x"
+    },
+    {
+     "port": "stirred_depth",
+     "letter": "h"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "cold_share",
+     "letter": "c"
+    }
+   ],
+   "references": [
+    "Zebiak, S. E. and Cane, M. A. 1987, A model El Niño-Southern Oscillation, Monthly Weather Review 115, 2262: top water under the wind with its own drag, and the colder water that rises where it parts. doi:10.1175/1520-0493(1987)115<2262:AMENO>2.0.CO;2"
+   ],
+   "positive": [
+    {
+     "port": "stirred_depth",
+     "says": "the stirred depth"
+    }
+   ],
+   "shown": "H = √(h² + s x),  c = exp(−(H − h)/h)",
+   "equation": {
+    "name": "How cold the water is that rises",
+    "formula": "H = sqrt(h * h + s * max(x, 0))\nc = exp(-(H - h) / h)",
+    "inputs": {
+     "s": {
+      "kind": "ocean.warm_layer_slope",
+      "unit": "m",
+      "name": "how fast the square of the warm layer's depth grows, per metre"
+     },
+     "x": {
+      "kind": "ocean.distance_from_coast",
+      "unit": "m",
+      "name": "distance from the coast the warm water is blown from"
+     },
+     "h": {
+      "kind": "ocean.stirred_depth",
+      "unit": "m",
+      "name": "depth the wind stirs, where rising water is drawn from"
+     }
+    },
+    "outputs": {
+     "c": {
+      "kind": "ocean.cold_water_share",
+      "unit": "1",
+      "name": "share of the rising water that is the cold water below"
+     }
+    },
+    "source": {
+     "text": "Zebiak, S. E. and Cane, M. A. 1987, Monthly Weather Review 115, 2262",
+     "doi": "10.1175/1520-0493(1987)115<2262:AMENO>2.0.CO;2",
+     "where": "the warmth of the water drawn up against the depth of the warm layer"
+    },
+    "explain": {
+     "curious": "Where the warm layer is thin, rising water is cold and full of food. Where it is deep, more warm water comes up.",
+     "science": "Water rises from just under the stirred layer. Where the warm layer is no deeper than that, it is the cold water; each further depth of the stirred layer cuts the cold's share by e."
+    },
+    "examples": [
+     {
+      "s": 0.005,
+      "x": 5000000.0,
+      "h": 50.0,
+      "c": 0.09860583995692926
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.ocean.air_warmth_followed",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "air_heat_capacity",
+     "letter": "c"
+    },
+    {
+     "port": "latent_heat",
+     "letter": "L"
+    },
+    {
+     "port": "saturation_slope",
+     "letter": "q"
+    },
+    {
+     "port": "humidity",
+     "letter": "h"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "followed",
+     "letter": "s"
+    }
+   ],
+   "references": [
+    "Haney, R. L. 1971, Journal of Physical Oceanography 1, 241: surface thermal boundary condition for ocean circulation models. doi:10.1175/1520-0485(1971)001<0241:STBCFO>2.0.CO;2",
+    "Fairall, C. W. et al. 1996, Journal of Geophysical Research 101, 3747: bulk parameterization of air-sea fluxes. doi:10.1029/95JC03205"
+   ],
+   "positive": [
+    {
+     "port": "air_heat_capacity",
+     "says": "the air's heat capacity"
+    }
+   ],
+   "shown": "s = (c_p + h L dq/dT) / (c_p + L dq/dT)",
+   "equation": {
+    "name": "How far a sea follows the air over it",
+    "formula": "s = (c + h * L * q) / (c + L * q)",
+    "inputs": {
+     "c": {
+      "kind": "layer.specific_heat",
+      "unit": "J kg-1 K-1",
+      "name": "the air's heat capacity per kilogram"
+     },
+     "L": {
+      "kind": "material.latent_heat",
+      "unit": "J kg-1",
+      "name": "the liquid's latent heat of evaporation"
+     },
+     "q": {
+      "kind": "ocean.saturation_slope",
+      "unit": "K-1",
+      "name": "how fast the air's saturated water share rises per kelvin of sea"
+     },
+     "h": {
+      "kind": "surface.air_humidity",
+      "unit": "1",
+      "name": "how full of vapour the air over the sea is"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "ocean.air_warmth_followed",
+      "unit": "1",
+      "name": "share of the air's own warmth that the sea takes on"
+     }
+    },
+    "source": {
+     "text": "Fairall, C. W. et al. 1996, Journal of Geophysical Research 101, 3747",
+     "doi": "10.1029/95JC03205",
+     "where": "the bulk fluxes of heat and of vapour, each against the air's own"
+    },
+    "explain": {
+     "curious": "Warm air never quite warms a sea to match it: air that is not full of vapour keeps on drying the sea, and that cools it.",
+     "science": "The sea gives the air heat by touch, c_p (T − a), and by vapour, L (q(T) − h q(a)), for air at a fixed humidity h. So the sea settles a little below the air's warmth. What it loses that way leaves with the vapour and is let go aloft where it rains, over the whole belt. Full air (h = 1) or a cold sea that hardly evaporates follows the air all the way."
+    },
+    "examples": [
+     {
+      "c": 1000.0,
+      "L": 2500000.0,
+      "q": 0.0009,
+      "h": 0.8,
+      "s": 0.8615384615384616
+     }
+    ]
+   }
   }
  ]
 }
