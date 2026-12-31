@@ -1,7 +1,7 @@
 {
   "format": "sse.pack/2",
   "id": "sse.sol-today",
-  "version": "0.8.4",
+  "version": "0.8.5",
   "kind": [
     "universe"
   ],
@@ -29,7 +29,7 @@
         "label": "History of spaceflight",
         "text": "Real spaceflight from 1957 to now: every orbital launch, every station, every craft that left Earth orbit and every landing on another world, with a flight log for every craft that left Earth orbit (full detail for the showcase missions). Real craft are assembled from their real parts.",
         "fictional": false,
-        "note": "Track RS (handover/design/SSE4-real-spaceflight-feasibility.md). Published on Explorers, not built into SSE4; it requires the built-in Solar System (sse.base-sol), which every build carries; the onboarding tour uses it to teach loading a pack."
+        "note": "Published on Explorers, not built into SSE4; it requires the built-in Solar System (sse.base-sol), which every build carries; the onboarding tour uses it to teach loading a pack."
       },
       "introduction": {
         "what": "Real spaceflight from Sputnik to now on this campaign's Solar System: every orbital launch, every station, everyone who has flown, and a flight log for every craft that left Earth orbit. Ten showcase missions each have a postcard that flies the whole mission.",
@@ -193,7 +193,7 @@
       },
       "dates": {
         "count_from": "present",
-        "about": "Every date in this pack (flight logs, crews, memorials, the calendar's start) is whole seconds from J2000.0 TT (2000 January 1, 12:00 TT), negative before it. In a universe whose home is the real Sol, the universe's present is defined as J2000.0 TT (SSE4 time design ruling 12A.1), so these are seconds from the present: SSE4 adds its present_s to read them on its one time axis, and the pack never types a universe date."
+        "about": "Every date in this pack (flight logs, crews, memorials, the calendar's start) is whole seconds from J2000.0 TT (2000 January 1, 12:00 TT), negative before it. In a universe whose home is the real Sol, the universe's present is defined as J2000.0 TT, so these are seconds from the present: SSE4 adds its present_s to read them on its one time axis, and the pack never types a universe date."
       },
       "credits": [
         "Catalogue data from GCAT: General Catalog of Artificial Space Objects, Jonathan C. McDowell, https://planet4589.org/space/gcat/ , CC BY 4.0. Rearranged and filtered; values unchanged.",

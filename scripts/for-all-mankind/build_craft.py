@@ -23,7 +23,7 @@ from form_kit import low_wing  # noqa: E402  (forms_fam puts its folder on the p
 ROOT = HERE.parent.parent
 OUT = ROOT / "store-packs" / "for-all-mankind-parts"
 NS = "fan.for-all-mankind-parts"
-VERSION = "0.1.5"
+VERSION = "0.1.6"
 # How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
 # intro and a how to use). Checked by tests/ui/store-packs.test.ts.
 INTRODUCTION = {
@@ -82,6 +82,8 @@ def dress(b):
                 one = f"{pid}-{n}"
             name = f"{b.name.split(' (')[0].split(',')[0]}: {look.replace('-', ' ')}" if look in LOOKS.get(b.slug, {}) else f"{base['name']}, {L:g} m"
             DRESSED[same] = {**base, "id": one, "name": name, "form": form}
+            if "scale" in base:  # a base part's own design reference stays out of a published pack
+                DRESSED[same]["scale"] = {**base["scale"], "src": re.sub(r" \(ruling [^)]*\)", "", base["scale"]["src"])}
         worn = lambda r: {k: v for k, v in {**r, "part": DRESSED[same]["id"]}.items() if k != "paint"}  # noqa: E731
         b.rows[i] = (day, worn(row))
         b.moves[key] = [(d, worn(r)) for d, r in b.moves.get(key, [])]
