@@ -1,4 +1,4 @@
-# FL1 and FL2: floating in any liquid, and leaving from it
+# FL1 to FL3: floating in any liquid, leaving from it, and waves with real height
 
 Alex, 31 Dec 2026: "we need a general pupose system that can be applied to ANY ship", "waves, sea Dragon takeoff may be
 fun! On water worlds likley used a lot more", and "we say "water" but we mean "liquid" - stay general".
@@ -22,6 +22,10 @@ fun! On water worlds likley used a lot more", and "we say "water" but we mean "l
 - **`plan_ascent` takes `afloat`** (FL2): the rocket stands in the liquid, on ballast where it needs it, lets go, and
   lights with its engines under the surface. The liquid's lift, drag and pressure on the nozzle are felt until it is out.
   A rocket too weak to leave `stays-afloat`. Heights count the engines' mouths, below zero while under.
+
+- **Waves with real height** (FL3): in True the liquid's surface near the site rises and falls with the world's own wave
+  trains, the ones that already set its light. It is the same sheet cut finer, so the shore is where it was
+  (`swellSea`). `swellAt` gives the same height and slope at any spot, for whatever floats there to ride.
 
 ## Against real craft
 
@@ -47,5 +51,8 @@ its first source yet.
 
 ## Next
 
-The page: a rocket drawn standing in the liquid and leaving it, spray, waves with real height, splashdowns, barges, and
-boats and docks on this one mechanism.
+The page: a rocket drawn standing in the liquid and leaving it, spray, splashdowns, barges, and boats and docks on this
+one mechanism, riding the drawn waves, with a few ready examples. A ship's outline comes from its parts
+(`crates/sse-nav/src/figures.rs`, "Land and launch any ship anywhere").
+
+To look at on the PC in True: waves near the site, the join 1.2 km out, a shore with waves on it, and the frame rate.

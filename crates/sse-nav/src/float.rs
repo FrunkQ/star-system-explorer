@@ -139,7 +139,7 @@ pub struct Hit {
     pub peak_g: f64,
     /// How deep it has gone in at the worst moment, m, and when, s.
     pub at_m: f64,
-    pub at_s: f64,
+    pub after_s: f64,
     /// The liquid's push over what is wet at that moment, Pa.
     pub push_pa: f64,
 }
@@ -887,7 +887,7 @@ pub fn hit(
         if g > out.peak_g {
             out.peak_g = g;
             out.at_m = mid;
-            out.at_s = t;
+            out.after_s = t;
             out.push_pa = slowing * h.mass_kg / area.max(1e-6);
         }
         before = (d, now, added);

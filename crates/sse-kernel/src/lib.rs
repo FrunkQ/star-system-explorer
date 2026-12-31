@@ -1131,7 +1131,7 @@ pub fn error_kind(code: &str) -> &'static str {
         | "grown_from_star" | "is_a_copy" | "copy_behind" | "copy_differs" => "conflict",
         "not_started_here" | "not_enough" | "rules" | "capture_apart" | "voyage_too_far"
         | "program_limit" | "not_permitted" | "cannot_fly" | "cannot_hold" | "too_many_tiles"
-        | "nothing_to_fix" | "out_of_range" => "refused",
+        | "nothing_to_fix" | "out_of_range" | "cannot_float" | "too_shallow" => "refused",
         "physics" | "eval" | "chronicle" | "record" | "look_ahead" | "internal" => "failed",
         // A pack catalogue that breaks its own rules (sse-catalogue's codes).
         c if c.starts_with("bad_") || c.starts_with("catalogue_") => "bad_argument",

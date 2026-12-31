@@ -553,6 +553,122 @@ export function nearSea(near: Patch, coarse: Patch, reach_m: number, radius_m: n
   return wetOnly(groundMesh("sea", near.n + 2 * more, near.half_m + more * near.step_m, 0, radius_m, (x, y) => patchPoint(inNear(x, y) ? near : coarse, x, y), 1));
 }
 
+/** Where the near water is cut fine enough to stand in waves: its middle, how far out, and its least cell, m. */
+export interface Swell {
+  x: number;
+  y: number;
+  reach_m: number;
+  cell_m: number;
+}
+
+/** The parts one of the water's own cells is cut into each way, by how many cells out from the middle it lies. */
+const CUTS = [
+  [4, 16],
+  [8, 8],
+  [16, 4],
+  [32, 2],
+] as const;
+/** The cut water's reach, in cells of the water it is cut from. */
+const CUT_REACH = CUTS[CUTS.length - 1]![0];
+
+/** How wide the cut water's cells are at `far` m from its middle, never less than they are (`CUTS`). */
+export const swellCell = (s: Swell, far: number) => Math.max(s.cell_m, far / 32);
+
+/**
+ * How much of a wave the cut water can carry: all of one eight cells long, none of one four cells long, and none at
+ * the rim, where it joins the level water round it.
+ */
+export function swellShare(s: Swell, x: number, y: number, wavelength_m: number): number {
+  const far = Math.max(Math.abs(x - s.x), Math.abs(y - s.y));
+  const step = (a: number, b: number, v: number) => {
+    const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  return step(4, 8, wavelength_m / swellCell(s, far)) * (1 - step(0.7, 0.97, far / s.reach_m));
+}
+
+/**
+ * The near water in two pieces: the water within reach of a middle cut fine, to rise and fall in waves, and the rest as
+ * it was. True draws the two; every other look draws the water level and whole, so `rest` keeps all its cells, the ones
+ * left to the fine piece last (`true_count`). The fine piece is the same surface to the last corner, only cut into smaller cells, so its shore is the same.
+ * Its cells line up right across, so no crack opens between one size and the next.
+ */
+export function swellSea(sea: ReturnType<typeof nearSea>, step_m: number, x = 0, y = 0): { rest: ReturnType<typeof nearSea> & { true_count?: number }; near: (ReturnType<typeof nearSea> & { swell: Swell }) | null } {
+  const n = sea.grid ?? 0;
+  const half = ((n - 1) / 2) * step_m;
+  const [ci, cj] = [Math.round((x + half) / step_m), Math.round((y + half) / step_m)];
+  const lines = (c: number) => {
+    const at: number[] = [];
+    for (let k = -CUT_REACH; k < CUT_REACH; k++) {
+      const i = c + k;
+      if (i < 0 || i >= n - 1) continue;
+      const out = k < 0 ? -k : k + 1;
+      const parts = CUTS.find(([to]) => out <= to)![1];
+      for (let p = 0; p < parts; p++) at.push(i + p / parts);
+      if (k === CUT_REACH - 1 || i === n - 2) at.push(i + 1);
+    }
+    return at;
+  };
+  // Which half of each cell the water lies on: 1 the lower left, 2 the upper right.
+  const lies = new Uint8Array(n * n);
+  const rest: number[] = [];
+  const under: number[] = [];
+  const inside = (i: number, c: number) => i >= c - CUT_REACH && i < c + CUT_REACH;
+  let any = false;
+  for (let t = 0; t < sea.indices.length; t += 3) {
+    const [a, b, c] = [sea.indices[t]!, sea.indices[t + 1]!, sea.indices[t + 2]!];
+    // (a, a + 1, a + n) or (a + 1, a + n + 1, a + n).
+    const lower = b === a + 1;
+    const cell = lower ? a : a - 1;
+    if (inside(cell % n, ci) && inside(Math.floor(cell / n), cj)) ((lies[cell] = lies[cell]! | (lower ? 1 : 2)), (any = true), under.push(a, b, c));
+    else rest.push(a, b, c);
+  }
+  if (!any) return { rest: sea, near: null };
+  const [us, vs] = [lines(ci), lines(cj)];
+  const [w, h] = [us.length, vs.length];
+  const N = w * h;
+  const made = { positions: new Float32Array(N * 3), albedo: new Float32Array(N * 3), chart: new Float32Array(N * 3), kernel_z: new Float32Array(N), wet: new Float32Array(N), depth: new Float32Array(N), floor: new Float32Array(N) };
+  const fields = [["positions", 3], ["albedo", 3], ["chart", 3], ["kernel_z", 1], ["wet", 1], ["depth", 1], ["floor", 1]] as const;
+  const cellOf = (u: number) => Math.min(n - 2, Math.floor(u));
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      const [ui, vj] = [cellOf(us[i]!), cellOf(vs[j]!)];
+      // A corner on a line belongs to the cells either side of it: one with water on it says how it lies.
+      let cell = vj * n + ui;
+      for (const [di, dj] of [[0, 0], [-1, 0], [0, -1], [-1, -1]] as const) {
+        const [a, b] = [ui + di, vj + dj];
+        if (a < 0 || b < 0 || us[i]! > a + 1 || vs[j]! > b + 1) continue;
+        if (lies[b * n + a]) {
+          cell = b * n + a;
+          break;
+        }
+      }
+      const fu = us[i]! - (cell % n);
+      const fv = vs[j]! - Math.floor(cell / n);
+      const lower = lies[cell] === 3 || !lies[cell] ? fu + fv <= 1 : lies[cell] === 1;
+      const parts: [number, number][] = lower
+        ? [[cell, 1 - fu - fv], [cell + 1, fu], [cell + n, fv]]
+        : [[cell + n + 1, fu + fv - 1], [cell + 1, 1 - fv], [cell + n, 1 - fu]];
+      const k = j * w + i;
+      for (const [name, size] of fields)
+        for (let c = 0; c < size; c++) made[name][k * size + c] = parts.reduce((s, [from, share]) => s + share * sea[name][from * size + c]!, 0);
+    }
+  const idx: number[] = [];
+  for (let j = 0; j < h - 1; j++)
+    for (let i = 0; i < w - 1; i++) {
+      const cell = cellOf(vs[j]!) * n + cellOf(us[i]!);
+      const fu = (us[i]! + us[i + 1]!) / 2 - (cell % n);
+      const fv = (vs[j]! + vs[j + 1]!) / 2 - Math.floor(cell / n);
+      const on = lies[cell]!;
+      if (!on || (on === 1 && fu + fv > 1 + 1e-9) || (on === 2 && fu + fv < 1 - 1e-9)) continue;
+      const a = j * w + i;
+      idx.push(a, a + 1, a + w, a + 1, a + w + 1, a + w);
+    }
+  const { grid: _, ...flat } = sea;
+  const swell = { x: ci * step_m - half, y: cj * step_m - half, reach_m: CUT_REACH * step_m, cell_m: step_m / CUTS[0][1] };
+  return { rest: { ...sea, indices: Uint32Array.from(rest.concat(under)), true_count: rest.length }, near: { ...flat, ...made, key: "swell", indices: new Uint32Array(idx), swell } as ReturnType<typeof nearSea> & { swell: Swell } };
+}
+
 /**
  * How much light the ground of a patch sends back up, red, green, blue: the mean over it of what each point is drawn
  * as, liquid and plants included. In steps of a fiftieth, so a patch read again a little finer is the same ground.
