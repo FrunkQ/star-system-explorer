@@ -651,6 +651,7 @@ pub fn with_land(
 /// sea on record has the seas its regime lays as landforms at `epoch_gyr`
 /// ([`LandformSeas`]); a dry world, or one without a surface, gets `x` back
 /// unchanged.
+#[allow(clippy::too_many_arguments)]
 pub fn land_extra(
     s: &SurfaceSettings,
     env: &SurfaceEnvelope,
