@@ -27,7 +27,7 @@ export function letsDown(state: Pick<ShipState, "mounts"> | null | undefined): {
 }
 
 /** Her model in a state with one mount let out, and what is let out, each on its own; null where the state lets nothing out. */
-export function letDown(build: BuildRecipe, palette: PartsPalette, state: ShipState | null): HeldParts | null {
+export function partsLetDown(build: BuildRecipe, palette: PartsPalette, state: ShipState | null): HeldParts | null {
   const placed = placeBuild(build, palette).placed;
   const key = letsDown(state)?.key;
   const q = placed.find((x) => x.key === key);

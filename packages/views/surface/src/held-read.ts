@@ -1,7 +1,7 @@
 // A craft held in a world's air (HL1), read from the kernel and measured from its build: for the view beside her, and for
 // the front of a card taken there, which is drawn from the same reads.
 import { sayNumber, fromPresent, readPartsFile, shipChoices, stackPalette, weatherDay, type AirSeat, type LineHangs, type PartsPalette, type Pose, type ViewSession } from "../../../ui-contract/src/index.ts";
-import { HeldMotion, letDown, readFromHere, skyTable, sunDirection, type BuildRecipe } from "../../../renderer/src/index.ts";
+import { HeldMotion, partsLetDown, readFromHere, skyTable, sunDirection, type BuildRecipe } from "../../../renderer/src/index.ts";
 import { afloatIn, type Afloat } from "./built-here.ts";
 import { heldEye, paintHeld, type HeldThing } from "./held-view.ts";
 
@@ -17,7 +17,7 @@ export async function readHeld(session: ViewSession, body: string, x: Afloat, su
   const h = x.held!;
   const r = await session.hangLine({ world: body, lat: x.lat_deg, sun_height_deg: sun_deg, end_bar: h.end_bar, design: h.design, ...(h.state ? { state: h.state } : {}), ...(h.propellant_t !== undefined ? { aboard: { propellant_t: h.propellant_t } } : {}), hull: h.hull, line: h.line, lean_deg: h.lean_deg, run_s: RUN_S });
   if (!r.ok) return r.message;
-  const parts = palette && x.model?.build ? letDown(x.model.build as unknown as BuildRecipe, palette, h.stands) : null;
+  const parts = palette && x.model?.build ? partsLetDown(x.model.build as unknown as BuildRecipe, palette, h.stands) : null;
   return { hangs: r.hang, thing: parts ? { ...parts, heading_deg: h.heading_deg ?? 0, line: h.line, motion: new HeldMotion(r.hang) } : null };
 }
 

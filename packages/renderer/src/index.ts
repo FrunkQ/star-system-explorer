@@ -225,7 +225,7 @@ export { cellsOf, coveredBy, fits, joinsOf, planOfBuild, quarter, buildOfPlan, r
 export { TOWN, digsOf, isSized, linkWords, linksOf, loadsOf, makeBase, powerWords, shipsFuelled, storeWords, programme, groundReach, ROOMS_MOST, styleFor, waresOf, whyWords, withPiece, withPower, type BaseOrder, type Drawn, type MadeBase, type SetDig, type SetPiece } from "./base-maker.ts";
 export { routeWays, type Blocked, type WayAsked } from "./base-ways.ts";
 export { CANS_MOST, makeOrbital, type MadeOrbital, type OrbitOrder } from "./base-orbit.ts";
-export { airHull, letDown, letsDown, type HeldParts } from "./let-down.ts";
+export { airHull, partsLetDown, letsDown, type HeldParts } from "./let-down.ts";
 export { HeldMotion, heldAxes, smoothLine, thrown, toEast, type HeldNow } from "./held-picture.ts";
 export { drawGlares, drawHung, drawLine, LOOK_DOWN, standOff, type Hung, type SeenLamp } from "./afloat-picture.ts";
 export { deepOf, digReach, movedBy, pitOf, tipOf, type Dig } from "./base-digs.ts";

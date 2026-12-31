@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stackPalette, type LineHangs, type ShipState } from "../../ui-contract/src/index.ts";
 import { heldAxes, HeldMotion, smoothLine, thrown, toEast, type V3 } from "../src/held-picture.ts";
-import { letDown, letsDown } from "../src/let-down.ts";
+import { partsLetDown, letsDown } from "../src/let-down.ts";
 import type { BuildRecipe } from "../src/ship-build.ts";
 
 const text = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.url), "utf8");
@@ -52,7 +52,7 @@ test("only what a state lets a kilometre or more down is let down, and it leaves
   const state = mary.states.find((s: ShipState) => s.id === "sampling") as ShipState;
   assert.deepEqual(letsDown(state), { key: "sampler", length_m: 10000 });
   const palette = stackPalette(JSON.parse(text("packs/base-parts/pack.json")).provides.other.palette, [{ id: "fan.hail-mary", provides: { other } }] as never);
-  const h = letDown(mary.made.build as BuildRecipe, palette, state)!;
+  const h = partsLetDown(mary.made.build as BuildRecipe, palette, state)!;
   const size = (b: [V3, V3]) => Math.max(...b[1].map((v, k) => v - b[0][k]!));
   assert.ok(size(h.end!.bounds as never) < 2, "the sampler alone");
   assert.ok(Math.abs(size(h.ship.bounds as never) - 47) < 3, `${size(h.ship.bounds as never)} m`);

@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import { constant, DESIGN_FIELD, designById, designRefOf, factOf, readPartsFile, sayNumber, sayText, stackPalette, worldRadiusM, type HeldThere, type LineHangs, type PlayerSubject, type SceneSubject, type ShipNow, type ShipState, type ViewSession } from "../../../ui-contract/src/index.ts";
-  import { airHull, letDown, letsDown, type BuildRecipe } from "../../../renderer/src/index.ts";
+  import { airHull, partsLetDown, letsDown, type BuildRecipe } from "../../../renderer/src/index.ts";
   import { cablesOf, secondsNow, USUAL_CABLE, type Cable } from "./join.ts";
 
   let { session, system, construct, ship, standing, subjects }: { session: ViewSession; system: string; construct: PlayerSubject; ship: ShipNow; /** The state it stands in. */ standing: string | null; subjects: readonly SceneSubject[] } = $props();
@@ -58,7 +58,7 @@
   async function held(m: NonNullable<typeof made>, length_m: number, design: string, at: SceneSubject): Promise<string> {
     const [file, sums, now] = await Promise.all([readPartsFile(), session.shipSums({ design, ...(stands ? { state: stands.id } : {}) }), session.campaignNow()]);
     const palette = file ? stackPalette(file.palette, session.stack().base) : null;
-    const parts = palette ? letDown(m.build, palette, stands) : null;
+    const parts = palette ? partsLetDown(m.build, palette, stands) : null;
     const cable = cables.find((c) => c.id === of);
     if (!now.ok) return now.message;
     if (!sums.ok) return sums.message;
