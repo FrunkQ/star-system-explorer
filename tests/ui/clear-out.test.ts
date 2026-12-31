@@ -2,8 +2,9 @@
 // that the report cannot delete.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -189,13 +190,14 @@ test("nothing in the Worker can delete from the bucket", () => {
   assert.equal(typeof removable, "function");
 });
 
-test("a build stores its list first, and the list names every file it uploads", () => {
+/** Runs scripts/keep-kernel.mjs as Cloudflare's build does, with a stand-in for npx that keeps a folder as the bucket. */
+function keepKernel({ kernel = "w", branch = "main", broken = "" } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "keep-kernel-"));
   const dist = join(dir, "dist");
-  const wasm = `${"ab".repeat(32)}`;
+  const hash = createHash("sha256").update(kernel).digest("hex");
   for (const [f, body] of Object.entries({
-    "kernel/builtin/index.json": JSON.stringify({ kernel: { sha256: wasm, wasm: `wasm/${wasm}.wasm`, glue: `wasm/${wasm}.js` } }),
-    [`kernel/wasm/${wasm}.wasm`]: "w", [`kernel/wasm/${wasm}.js`]: "j",
+    "kernel/builtin/index.json": JSON.stringify({ kernel: { sha256: hash, wasm: `wasm/${hash}.wasm`, glue: `wasm/${hash}.js` } }),
+    [`kernel/wasm/${hash}.wasm`]: kernel, [`kernel/wasm/${hash}.js`]: "j",
     "kernel/builtin/files/00b3f735a1b2a548-venus-L1.srg": "v",
     "assets/app-12345678.js": "a", "assets/app-12345678.css": "c", "assets/font-12345678.woff2": "f",
     "build.json": JSON.stringify({ channel: "beta", commit: sha(7), tag: null }),
@@ -203,17 +205,82 @@ test("a build stores its list first, and the list names every file it uploads", 
     mkdirSync(join(dist, f, ".."), { recursive: true });
     writeFileSync(join(dist, f), body);
   }
-  // A stand-in for npx that writes down what it was asked to put, and a list's text.
   const log = join(dir, "log");
-  writeFileSync(join(dir, "npx"), `#!/bin/sh\necho "$5" >> "${log}"\ncase "$5" in */builds/*) cp "$7" "${dir}/list";; esac\n`);
+  writeFileSync(log, "");
+  // wrangler r2 object <put|get> <bucket>/<key> --file <file> …
+  writeFileSync(join(dir, "npx"), `#!/bin/sh
+f="${dir}/r2/$5"
+echo "$4 \${5#sse4-kernels/}" >> "${log}"
+${broken}
+if [ "$4" = put ]; then mkdir -p "$(dirname "$f")" && cp "$7" "$f"; else cp "$f" "$7"; fi
+`);
   chmodSync(join(dir, "npx"), 0o755);
   const root = fileURLToPath(new URL("../..", import.meta.url));
-  execFileSync(process.execPath, ["scripts/keep-kernel.mjs", dist], { cwd: root, env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, WORKERS_CI: "1", WORKERS_CI_BRANCH: "main" } });
-  const [first, ...rest] = readFileSync(log, "utf8").trim().split("\n").map((l) => l.replace("sse4-kernels/", ""));
-  assert.match(first!, new RegExp(`^builds/beta/\\d{8}T\\d{9}Z-${sha(7)}\\.json$`));
+  const ran = spawnSync(process.execPath, ["scripts/keep-kernel.mjs", dist], { cwd: root, encoding: "utf8", env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, WORKERS_CI: "1", WORKERS_CI_BRANCH: branch } });
+  const asked = readFileSync(log, "utf8").trim().split("\n").filter(Boolean);
+  const bucket = join(dir, "r2/sse4-kernels");
+  return { ...ran, hash, asked, bucket, inSite: existsSync(join(dist, `kernel/wasm/${hash}.wasm`)), glueInSite: existsSync(join(dist, `kernel/wasm/${hash}.js`)) };
+}
+const listOf = (r: { bucket: string; asked: string[] }) =>
+  JSON.parse(readFileSync(join(r.bucket, r.asked.find((a) => a.startsWith("put builds/"))!.slice(4)), "utf8"));
+
+test("a build stores its list first, and the list names every file it uploads", () => {
+  const r = keepKernel();
+  assert.equal(r.status, 0, r.stderr);
+  const [first, ...rest] = r.asked;
+  assert.match(first!, new RegExp(`^put builds/beta/\\d{8}T\\d{9}Z-${sha(7)}\\.json$`));
   assert.equal(rest.length, 5);
-  const list = JSON.parse(readFileSync(join(dir, "list"), "utf8"));
-  assert.deepEqual([...list.files].sort(), rest.sort());
+  const list = listOf(r);
+  assert.deepEqual(list.files.map((f: string) => `put ${f}`).sort(), rest.sort());
   assert.ok(list.files.includes("builtin/00b3f735a1b2a548-venus-L1.srg"));
   assert.equal(list.commit, sha(7));
+  assert.ok(r.inSite, "a kernel that fits stays a site file");
+});
+
+const TOO_BIG = "k".repeat(25 * 1024 * 1024 + 1);
+
+test("a kernel over Cloudflare's limit leaves the site only once the bucket is seen to hold it whole", () => {
+  assert.ok(keepKernel({ kernel: TOO_BIG.slice(1) }).inSite, "25 MiB exactly still fits");
+  const r = keepKernel({ kernel: TOO_BIG });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.asked.slice(0, 2), [`put ${r.hash}.wasm`, `get ${r.hash}.wasm`]);
+  assert.equal(r.asked.filter((a) => a.includes(".wasm")).length, 2, "and is not uploaded twice");
+  assert.equal(r.inSite, false);
+  assert.ok(r.glueInSite, "its glue is small and stays");
+  assert.ok(listOf(r).files.includes(`${r.hash}.wasm`), "the clear-out must know this build needs it");
+});
+
+test("if it does not get there, the build fails and the kernel stays where it was", () => {
+  for (const [broken, why] of [
+    ["exit 1", /did not get there/],
+    ['if [ "$4" = put ]; then exit 0; else echo short > "$7"; exit 0; fi', /came back as/],
+  ] as const) {
+    const r = keepKernel({ kernel: TOO_BIG, broken });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, why);
+    assert.ok(r.inSite);
+    assert.equal(r.asked.filter((a) => a.startsWith("put")).length, 3, "tried three times, and nothing else uploaded");
+  }
+  // One bad try is not the end of it.
+  const once = keepKernel({ kernel: TOO_BIG, broken: 'if [ ! -f "$0.tried" ]; then touch "$0.tried"; exit 1; fi' });
+  assert.equal(once.status, 0, once.stderr);
+  assert.equal(once.inSite, false);
+});
+
+test("a preview over the limit puts its kernel in the bucket too, and nothing else", () => {
+  const r = keepKernel({ kernel: TOO_BIG, branch: "some-branch" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.asked, [`put ${r.hash}.wasm`, `get ${r.hash}.wasm`]);
+  assert.equal(r.inSite, false);
+  assert.deepEqual(keepKernel({ branch: "some-branch" }).asked, []);
+});
+
+test("the size check lets the kernel alone past the limit", () => {
+  const f = join(mkdtempSync(join(tmpdir(), "size-")), "x.wasm");
+  writeFileSync(f, TOO_BIG);
+  const root = fileURLToPath(new URL("../..", import.meta.url));
+  const check = (...what: string[]) => spawnSync("bash", ["scripts/check-kernel-size.sh", f, ...what], { cwd: root, encoding: "utf8" });
+  assert.equal(check().status, 0);
+  assert.match(check().stdout, /::warning.*from the bucket/);
+  assert.equal(check("device check").status, 1);
 });
