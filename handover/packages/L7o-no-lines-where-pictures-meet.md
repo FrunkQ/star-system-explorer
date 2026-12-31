@@ -24,3 +24,9 @@ step by about 70 m there between face 1 and its neighbours, at every level read.
 the plate heights are read between (`corners_near`, atlas.rs) are each face's own, and do not agree across an edge.
 Mending it moves stored heights, so it is not done here. The faint straight folds seen in low sun are the same squares:
 heights run straight between plate cells, about 300 km apart.
+
+**31 Dec: the bake's shader.** Reading over a face's rim wrote the reading out for three faces at each of the four places
+a slope is taken from: 31,600 characters became 77,600, then 87,000 with DL12. WebGL2 on the PC's card held a fresh page
+about a third of a second longer before its first ground. Both are loops now (`surfaceRead`, and the slope in `makeKit`):
+11,000 characters, the same cubes. `ladder-gpu.e2e.mjs` holds the longest shader of a first bake to 45,000 (87,047 on
+the old code).
