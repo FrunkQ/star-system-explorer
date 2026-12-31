@@ -64,7 +64,9 @@ export async function packForSending(ctx: ViewContext, scene: SystemScene, b: Ca
   const there = b.at_s !== undefined && ctx.session.shipsAt ? await ctx.session.shipsAt({ at_s: b.at_s, system: scene.system }) : null;
   const ship = there?.ok ? there.ships.ships.find((x) => x.construct === asked) : undefined;
   // Beside one between the stars, the system it was taken from goes, and the craft beside each other out there.
-  const about = !ship && there?.ok && besideable(there.ships, asked) ? primary.address : (ship?.near?.with ?? ship?.with ?? asked);
+  const by = ship?.near?.with ?? ship?.with;
+  // Clear of every world, what it goes round is the star: the log says "star", or the system.
+  const about = (!ship && there?.ok && besideable(there.ships, asked)) || by === "star" || by === scene.system ? primary.address : (by ?? asked);
   const tree = subtree(scene, primary.address);
   const copied = copyClip(scene, primary.address, { packs: opts.packs, credit: [...opts.credit] });
   if (!copied) return "This system could not be copied.";

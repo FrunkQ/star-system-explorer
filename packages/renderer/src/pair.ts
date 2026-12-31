@@ -77,7 +77,7 @@ export interface LineEnd {
  * hold shared among them by their size. `door` is where the line is made fast, in the build's frame, and `out` the way
  * it leaves; the spread is taken about any line square to it, the mean of the two ways round.
  */
-export function lineEnd(m: SpaceModel, totals: ShipTotals, door: Readonly<V3>, out: Readonly<V3>): LineEnd {
+export function lineEnd(m: Pick<SpaceModel, "placed" | "centre_m" | "radius_m" | "pose">, totals: ShipTotals, door: Readonly<V3>, out: Readonly<V3>): LineEnd {
   const fuel = Object.entries(totals.held_kg ?? {});
   const room = (q: (typeof m.placed)[number]) => (q.part.kind === "tank" || q.part.kind === "store" ? (q.part.figures?.volume_m3?.v ?? 0) : 0);
   const rooms = m.placed.reduce((n, q) => n + room(q), 0);

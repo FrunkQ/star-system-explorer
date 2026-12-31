@@ -10,12 +10,18 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { builtModel, createStage, drawGlares, drawHung, nameInk, type NameInk, type SeenLamp, LOOK_DOWN, standOff, readFromHere, skyTable, drawInside, type Stage, type StageFrame, levelAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type OrbitCam, type SkyTable, type BuildRecipe, type BuiltModel } from "../../../renderer/src/index.ts";
-  import { pictureNow, readPartsFile, say, sayNumber, shipChoices, type PartsPalette, type ViewSession, stackPalette } from "../../../ui-contract/src/index.ts";
+  import { pictureNow, readPartsFile, say, sayNumber, shipChoices, type PartsPalette, type LineHangs, type ViewSession, stackPalette } from "../../../ui-contract/src/index.ts";
   import { afloatIn, type Afloat } from "./built-here.ts";
+  import { heldEye, paintHeld, type HeldAir, type HeldSeat, type HeldThing } from "./held-view.ts";
+  import { AIR_FOV, heldPose, poseLook, readHeld, sunHeight } from "./held-read.ts";
+  import HeldPanel from "./HeldPanel.svelte";
+  import { hearHere } from "../../../sound/src/here.ts";
+  import { landerHull } from "../../../sound/src/lander-hull.ts";
+  import type { AirSeat, Pose, SoundAir } from "../../../ui-contract/src/index.ts";
 
   // `depth`: the one HUD's Depth element (design 21.5, UF4), the station's pressure, temperature and height from the one
   // bar level over the picture, by its own tick.
-  let { session, system, body, label, day, since_present_s, first, sunRadius = 0.001, depth = true, startAt = null, flashing = false, onground }: { session: ViewSession; system: string; body: string; label: string; day: number; /** The same moment on the flight logs' axis, for what floats there. */ since_present_s?: number; first?: unknown; sunRadius?: number; depth?: boolean; /** The clock runs, so lamps that flash do; else they burn steady. */ flashing?: boolean; /** UR8: something afloat to start beside. */ startAt?: string | null; /** Back to the ground, on a world that has one. */ onground?: () => void } = $props();
+  let { session, system, body, label, day, since_present_s, first, sunRadius = 0.001, depth = true, startAt = null, startFrom = null, onseat, flashing = false, onground }: { session: ViewSession; system: string; body: string; label: string; day: number; /** The same moment on the flight logs' axis, for what floats there. */ since_present_s?: number; first?: unknown; sunRadius?: number; depth?: boolean; /** The clock runs, so lamps that flash do; else they burn steady. */ flashing?: boolean; /** UR8: something afloat to start beside. */ startAt?: string | null; /** And how a card watched it. */ startFrom?: { seat: AirSeat; pose: Pose } | null; /** Told how a held craft is watched, for a card; null when none is. */ onseat?: (at: { pose: Pose; seat: () => AirSeat } | null) => void; /** Back to the ground, on a world that has one. */ onground?: () => void } = $props();
 
   let fh = $state<FromHere | null>(null);
   let failed = $state<string | null>(null);
@@ -91,12 +97,15 @@
     if (!names.has(m)) names.set(m, nameInk(l.host, l.name, l.on));
     return names.get(m)!;
   }
+
   function goBeside(x: Afloat) {
     beside = x.id;
+    seat = "beside";
+    turnedTo = null;
     yaw = 0;
     pitch = 0.06 - LOOK_DOWN;
     // A low star: it lights one side, and the clouds under it stand out.
-    hour = -60;
+    hour = x.held ? -40 : -60;
     lat = Math.max(-80, Math.min(80, Math.round(x.lat_deg)));
     readLat = lat;
     flyTo(x.p_bar);
@@ -158,6 +167,86 @@
   const sun = $derived(sunDirection(readLat, hour, 0));
   const mu0 = $derived(Math.max(0, sun[2]));
 
+  // ── A craft held there on her engines, with a line let down (HL1) ─
+  let seat = $state<HeldSeat>("beside");
+  const held = $derived(besideOne?.held ? besideOne : null);
+  let hangs = $state.raw<LineHangs | null>(null);
+  let hangsWhy = $state<string | null>(null);
+  let things = $state.raw<HeldThing | null>(null);
+  let heldGen = 0;
+  const high = $derived(sunHeight(sun));
+  $effect(() => {
+    const [x, h] = [held, high];
+    const g = ++heldGen;
+    if (!x) return void ((hangs = null), (things = null), (hangsWhy = null));
+    // The slider sweeps through heights: the one it rests on is asked for.
+    const wait = setTimeout(async () => {
+      const r = await readHeld(session, body, x, h, palette);
+      if (g !== heldGen) return;
+      if (typeof r === "string") return void ((hangsWhy = r), (hangs = null), (things = null));
+      hangsWhy = null;
+      hangs = r.hangs;
+      things = r.thing;
+    }, hangs ? 250 : 0);
+    return () => clearTimeout(wait);
+  });
+  function sit(to: HeldSeat) {
+    seat = to;
+    if (!held) return;
+    if (things) ({ yaw, pitch } = heldEye(things, to));
+    flyTo(to === "end" ? held.held!.end_bar : held.p_bar);
+  }
+  // Once she is worked out the eye turns to her.
+  let turnedTo: string | null = null;
+  $effect(() => {
+    if (!things || !held || turnedTo === held.id) return;
+    turnedTo = held.id;
+    untrack(() => {
+      const from = held?.id === startAt ? startFrom : null;
+      if (from) (sit(from.seat.seat), (hour = from.seat.hour_deg), ({ yaw, pitch } = poseLook(from.pose)), (exposure = from.pose.exposure.mode === "long" ? "long" : "as-lit"));
+      else ({ yaw, pitch } = heldEye(things!, seat));
+    });
+  });
+  // Told to the page, so a card taken here keeps it.
+  $effect(() => {
+    const [x, t] = [held, things];
+    const at = x && t && !flying ? { pose: heldPose(x.id, t, seat, yaw, pitch, exposure === "long"), seat: () => ({ seat, hour_deg: hour, t_s: shaking ? clockS() % t.motion.loop_s : 0 }) } : null;
+    untrack(() => onseat?.(at));
+  });
+  $effect(() => () => onseat?.(null));
+  const shaking = $derived(!!things && !reduced && !!hangs?.run);
+  const clockS = (): number => ((began ||= performance.now()), (performance.now() - began) / 1000);
+  // What it sounds like aboard her: the thin air going by, and her hull as the jolts load it.
+  let groundAir = $state.raw<SoundAir | null>(null);
+  $effect(() => {
+    const x = held;
+    groundAir = null;
+    if (!x) return;
+    let on = true;
+    void session.weather({ want: "sound", system, body, lat: x.lat_deg, lon: 0, day }).then((r) => on && (groundAir = r.ok ? ((r.data as { air?: SoundAir }).air ?? null) : null));
+    return () => (on = false);
+  });
+  $effect(() => {
+    const [air, x, h, t] = [groundAir, held, hangs, things];
+    if (!air || !x || !h || !t) return;
+    const moves = shaking;
+    hearHere({
+      key: `${x.id}/held`,
+      air,
+      falls: null,
+      lightning: null,
+      hull: landerHull({ name: x.name, mass_kg: h.ship.mass_t * 1000, area_m2: (Math.PI / 4) * x.held!.hull.width_m ** 2 }),
+      now: () => {
+        const time_s = clockS();
+        return { time_s, speed_m_s: h.ship.speed_m_s, thinner: h.ship.density_kg_m3 / air.density_kg_m3, under_cloud: false, load: h.ship.hull_load * (moves ? t.motion.at(time_s).bears : 1) };
+      },
+    });
+    return () => hearHere(null);
+  });
+  let heldAir: HeldAir | null = null;
+  let heldLayer: HTMLCanvasElement | null = null;
+  let began = 0;
+
   // ── Drawing ───────────────────────────────────────────────────────────────────────────────
   // The picture is the world stage's plain picture (step D): a per-pixel march on the processor, at 640 by 360 (320
   // by 180 while flying, so the flight keeps pace; twice as fine beside something that floats, for its edges, once the view is still), drawn by the stage when something changes and every frame while
@@ -184,10 +273,21 @@
     if (!fh || station === null) return;
     if (!table || table.p_bar !== station || table.mu0 !== mu0) table = skyTable(fh, station, mu0);
     if (lampsOnly && still?.width === f.width && still.height === f.height && !flying) return void flash(g, f.height);
+    if (things && held && !flying) {
+      const t = shaking ? clockS() : null;
+      const now = things.motion.at(t);
+      const drawn = paintHeld(g, { fh, table, mu0, view: { yaw, pitch, fov: FOV, sun, sun_radius: sunRadius, exposure }, station, x: things, seat, now, air: heldAir, layer: (heldLayer ??= document.createElement("canvas")) }, f.width, f.height);
+      heldAir = drawn.air;
+      canvas!.dataset.afloatPixels = String(drawn.pixels);
+      canvas!.dataset.heldRock = String(Math.round((now.lean * 180e3) / Math.PI) / 1e3);
+      still = null;
+      lampsSeen = [];
+      return;
+    }
     const img = g.createImageData(f.width, f.height);
     const view = { yaw, pitch, fov: FOV, sun, sun_radius: sunRadius, exposure };
     drawInside(fh, table, view, f.width, f.height, img.data);
-    const model = besideOne ? modelOf(besideOne) : null;
+    const model = besideOne && !besideOne.held ? modelOf(besideOne) : null;
     if (besideOne && model) {
       // Its middle rides at its level: seen from over or under it while the eye is on its way.
       const [e, n, foot] = standOff(model);
@@ -208,8 +308,8 @@
       host: viewEl,
       canvas2d: canvas,
       backend: "canvas2d",
-      pixelRatio: (w) => (flying ? 320 : besideOne && !turning ? 1280 : 640) / Math.max(1, w),
-      animate: () => flying,
+      pixelRatio: (w) => (flying ? 320 : besideOne && !turning ? (shaking ? 960 : 1280) : 640) / Math.max(1, w),
+      animate: () => flying || shaking,
       paintPlain: paint,
       // The one camera controller on the canvas: looking about from where the line hangs is the controller's look
       // around (the picture follows the hand, the field across the height), its arrows too; no zoom, so the wheel stays
@@ -232,7 +332,7 @@
     };
   });
   $effect(() => {
-    void [fh, station, mu0, exposure, sun, flying, besideOne, turning, flashing];
+    void [fh, station, mu0, exposure, sun, flying, besideOne, turning, flashing, things, seat];
     lampsOnly = false;
     untrack(() => stage)?.invalidate();
   });
@@ -248,7 +348,7 @@
   });
   // The look about as the one controller sees it (renderer stage/control.ts): the eye held where the line hangs, the
   // head turned (its yaw the other way round from this view's, which turns clockwise), the march's field.
-  const FOV = 1.15;
+  const FOV = AIR_FOV;
   const camNow = (): OrbitCam => ({ yaw: 0, pitch: 0, dist: 1, pan: [0, 0], held: { eye: [0, 0, 0], head: { yaw: -yaw, pitch } }, fov: FOV });
   function camTake(o: OrbitCam) {
     if (!o.held) return;
@@ -361,9 +461,10 @@
       <label>Time of day <input type="range" min="-180" max="180" step="5" bind:value={hour} data-godown-hour /> {Math.abs(hour) < 3 ? "noon" : `${sayNumber(Math.abs(hour) / 15, 2)} h ${hour < 0 ? "before" : "after"} noon`}</label>
       <label>Latitude <input type="range" min="-80" max="80" step="5" bind:value={lat} onchange={() => (readLat = lat)} data-godown-lat /> {lat}°</label>
     </div>
+    {#if held}<HeldPanel name={held.name} {hangs} why={hangsWhy} {seat} sit={sit} />{/if}
     <p class="quiet ends">{fh.ends_why}.</p>
     {#if afloat.length}
-      <p class="quiet floats" data-godown-afloat>Afloat here: {#each afloat as x, i (x.id)}{i ? ", " : ""}<button type="button" class="link" aria-pressed={x.id === beside} onclick={() => goBeside(x)}>{x.name}</button> at {fmtP(x.p_bar)} bar{/each}.</p>
+      <p class="quiet floats" data-godown-afloat>In the air here: {#each afloat as x, i (x.id)}{i ? ", " : ""}<button type="button" class="link" aria-pressed={x.id === beside} onclick={() => goBeside(x)}>{x.name}</button> at {fmtP(x.p_bar)} bar{/each}.</p>
     {/if}
     {#if fh.said.length}
       <details class="said"><summary>What the kernel stood in for</summary><ul>{#each fh.said as s}<li>{s}</li>{/each}</ul></details>
