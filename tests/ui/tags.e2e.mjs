@@ -189,8 +189,32 @@ try {
   await systems();
   await page.waitForFunction(() => getComputedStyle(document.querySelector("svg [data-system] > :not(text, .stalk)") ?? document.body).filter.includes("drop-shadow"), null, { timeout: 30000 });
   await shot(page, "8-systems-lit");
+
+  // With a role at the table, a tag can be told to that role alone; "Only you" takes every such word back.
+  await go(page, "switchboard");
+  await page.locator("[data-go-on-air]").click();
+  await page.locator("[data-add-role]").click();
+  await page.locator("[data-role-name]").fill("Navigator");
+  await page.locator("[data-role-card='new'] form").evaluate((f) => f.requestSubmit());
+  await page.locator("[data-role-layout-chip]", { hasText: /./ }).nth(1).waitFor({ timeout: 30000 });
+  await go(page, "system");
+  await desk(page, "Edit");
+  await page.locator('svg .body[aria-label^="Tarn"] .hit').first().click();
+  const blue = tags.locator('[data-by="gm"]', { hasText: "Blue Fleet" });
+  await blue.click();
+  const role = page.locator("[data-tag-role]", { hasText: "Navigator" });
+  await role.waitFor({ timeout: 30000 });
+  assert.equal(await role.getAttribute("aria-pressed"), "false");
+  await role.click();
+  await tags.locator('[data-tag-role][aria-pressed="true"]').waitFor({ timeout: 30000 });
+  assert.match(await blue.innerText(), /Blue Fleet\s*some players/);
+  assert.equal(await page.locator('[data-tag-known="gm"]').getAttribute("aria-pressed"), "false");
+  await shot(page, "9-one-role");
+  await page.locator('[data-tag-known="gm"]').click();
+  await tags.locator('[data-tag-role][aria-pressed="false"]').waitFor({ timeout: 30000 });
+  assert.match(await blue.innerText(), /Blue Fleet\s*only you/);
   assert.deepEqual(errors, []);
-  console.log("tags e2e: a tag typed, told and taken off; a pack's label with why, held off and put back; found by #; a group lit in each tag's colour; renamed, coloured and removed in Your tags; an automatic tag made and undone; saved as a pack");
+  console.log("tags e2e: a tag typed, told to everyone or to one role, and taken off; a pack's label with why, held off and put back; found by #; a group lit in each tag's colour; renamed, coloured and removed in Your tags; an automatic tag made and undone; saved as a pack");
 } catch (e) {
   failed = true;
   console.error(e);
