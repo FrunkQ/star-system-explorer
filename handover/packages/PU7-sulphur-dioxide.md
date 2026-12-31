@@ -41,3 +41,10 @@ A V3 Earth with a sulphur dioxide sea: boiled away at 1.5 AU (264 K; boils at 25
 - The boiling line is Clausius-Clapeyron from the triple point, as for every liquid without a boundary table: 259 K at one bar, where
   the equation of state gives 263 K.
 - Hydrogen cyanide, sulphur and magma seas still have no phase rows.
+
+## Also here: the level line in a small window
+
+This package's first online run went red in `placed-secret.e2e` ("element is not visible"), as two others had. Measured:
+on the Play desk while on air, the level in view's name was 3.6 px wide in a 1000 px window and 0 at 900, so its list
+could not be opened. It now keeps 72 px between 761 and 1180 px and the line draws in below 1000; the on-air chip leaves
+the bar under 900 px (the Switchboard is on the rail). The check is in `bookmarks.e2e`, red on the old page.

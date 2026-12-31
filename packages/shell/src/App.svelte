@@ -4143,7 +4143,8 @@
     .kicker {
       display: none;
     }
-    .lens select {
+    /* Named through the bar, so the plain rule further down doesn't undo it. */
+    .bar .lens select {
       max-width: 128px;
     }
   }
