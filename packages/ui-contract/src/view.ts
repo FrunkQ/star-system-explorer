@@ -282,6 +282,9 @@ export interface ViewContext {
   workspace: Workspace;
   params: Record<string, Json>;
   mark(subject: SceneSubject): Mark;
+  /** The one picture behind the levels (renderer `LevelPicture`), which a view that has it draws into in place of a canvas
+   * of its own. Absent: a still, a page with several views. */
+  picture?: object;
   /** The symbols in force, their legend and (on the symbols screen) the choice of grammar. */
   symbology?: import("./symbology.ts").SymbologyHost;
   /** Style documents (H8.9) this shell knows, the device tier they are checked for, and a way to keep an edited one. */
