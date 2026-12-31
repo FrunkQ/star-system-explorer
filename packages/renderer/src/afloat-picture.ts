@@ -84,7 +84,7 @@ export function drawGlares(g: CanvasRenderingContext2D, lamps: readonly SeenLamp
 }
 
 /** The light at a station, for what is drawn over its air. */
-function lightAt(fh: FromHere, p_bar: number, mu0: number, view: Pick<InsideView, "exposure">) {
+export function lightAt(fh: FromHere, p_bar: number, mu0: number, view: Pick<InsideView, "exposure">) {
   const l = levelAt(fh, p_bar);
   const day = Math.max(0, mu0);
   const sum = (light: Rgb, glow: Rgb) => light.map((x, k) => (x - glow[k]!) * day + glow[k]!) as Rgb;
