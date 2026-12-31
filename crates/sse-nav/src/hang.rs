@@ -44,6 +44,8 @@ pub struct HangSettings {
     pub hull_drag: f64,
     /// How far the line stretches before it parts, a share of its length.
     pub stretch_at_break: f64,
+    /// Damping of the whole line's slowest stretch, a share of what would stop it dead.
+    pub stretch_damping: f64,
     /// Speed of the gusts along each direction, over the speed rising air has.
     pub stir: f64,
     /// Weights the line is followed as.
@@ -380,6 +382,7 @@ impl Tones {
         Tones { waves }
     }
     /// At `t`, and `turns_up`: how far up or down the place is, in seconds of the wind's passing.
+    // plumbing: adds up the waves at a moment; their shares are laid out above.
     fn at(&self, t: f64, up_s: f64) -> V3 {
         let mut out = [0.0; 3];
         for (f, a, ph, k) in &self.waves {
@@ -394,8 +397,6 @@ impl Tones {
 
 /// How often the gusts on the line are read again, s.
 const GUST_STEP_S: f64 = 0.1;
-/// Share of a swing back that each joint of the line takes out of a stretch.
-const JOINT_DAMPING: f64 = 0.05;
 /// Moments and shapes are told this far apart, s.
 const TOLD_S: f64 = 0.05;
 const SHAPES_S: f64 = 0.5;
@@ -423,7 +424,10 @@ pub fn shaken(
     let stiff = parts_at(l) / s.stretch_at_break / ds;
     let quick = m::sqrt(stiff / kg);
     let dt = (0.6 / quick).min(0.01);
-    let slow = 2.0 * JOINT_DAMPING * m::sqrt(stiff * kg);
+    // How fast a length's stretching dies: its stuff loses the stated share of the whole line's slowest stretch, so
+    // it does not depend on how many lengths the line is followed as.
+    let slowest = m::PI / 2.0 * quick / n as f64;
+    let slow = 2.0 * s.stretch_damping / slowest * stiff;
     let mut x = st.line_m.clone();
     let mut v = vec![[0.0; 3]; n + 1];
     let mass = |i: usize| {
@@ -543,9 +547,8 @@ pub fn shaken(
             let d = sub(x[k + 1], x[k]);
             let long = norm(d).max(1e-9);
             let e = scale(d, 1.0 / long);
-            let opens = dot(sub(v[k + 1], v[k]), e);
             // A line pulls and cannot push.
-            let pulls = (stiff * (long - ds) + slow * opens).max(0.0);
+            let pulls = (stiff * (long - ds)).max(0.0);
             force[k] = add(force[k], scale(e, pulls));
             force[k + 1] = sub(force[k + 1], scale(e, pulls));
             // The air on this length, half met at each of its ends.
@@ -563,11 +566,34 @@ pub fn shaken(
         let w = sub(add(still, on_line[n]), v[n]);
         force[n] = add(force[n], scale(w, on_end * norm(w)));
         // What is left on its made-fast end is what pulls on her.
-        let pull = force[0];
+        let mut pull = force[0];
         // The first half of the settling lets the line find its own stretch, held still.
         let held = if i < settle / 2 { 1.0 - dt } else { 1.0 };
         for k in 1..=n {
             v[k] = scale(add(v[k], scale(force[k], dt / mass(k))), held);
+        }
+        // What its stuff takes out of a stretch, length by length, each pair of weights sharing it: from her end down
+        // and then from its end up, so neither way is favoured. Her end is held by her.
+        for back in [false, true] {
+            for j in 0..n {
+                let k = if back { n - 1 - j } else { j };
+                let d = sub(x[k + 1], x[k]);
+                let long = norm(d);
+                if long <= ds {
+                    continue;
+                }
+                let e = scale(d, 1.0 / long);
+                let (a, b) = (if k == 0 { 0.0 } else { 1.0 / mass(k) }, 1.0 / mass(k + 1));
+                let opens = dot(sub(v[k + 1], v[k]), e);
+                let takes = opens * (1.0 - m::exp(-0.5 * slow * dt * (a + b))) / (a + b);
+                v[k] = add(v[k], scale(e, takes * a));
+                v[k + 1] = sub(v[k + 1], scale(e, takes * b));
+                if k == 0 {
+                    pull = add(pull, scale(e, takes / dt));
+                }
+            }
+        }
+        for k in 1..=n {
             x[k] = add(x[k], scale(v[k], dt));
         }
         // The line's pull beyond its steady one, made fast ahead of her middle.
@@ -597,7 +623,9 @@ pub fn shaken(
             continue;
         }
         if (i - settle) % shaped < told && out.shapes.len() * shaped <= i - settle {
-            out.shapes.push(x.clone());
+            // Told to the centimetre.
+            let cm = |a: &V3| a.map(|q| m::round(q * 100.0) / 100.0);
+            out.shapes.push(x.iter().map(cm).collect());
         }
         // A gust along her way changes the push that holds her back, by twice its share of her speed.
         let slows = 2.0 * s.hull_drag * gust[0] * jolt_1 / r.lift_slope.max(1e-9);

@@ -345,8 +345,9 @@
       "line_rub": 0.01,
       "hull_drag": 1.2,
       "stretch_at_break": 0.05,
+      "stretch_damping": 0.05,
       "stir": 0.6,
-      "pieces": 40,
+      "pieces": 160,
       "tones": 16,
       "settle_s": 40.0
      },

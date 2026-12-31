@@ -2,7 +2,7 @@
 
 use crate::descent::RideSettings;
 use crate::hang::*;
-use crate::kepler::norm;
+use crate::kepler::{norm, V3};
 use sse_core::math as m;
 
 fn settings() -> (HangSettings, RideSettings) {
@@ -110,4 +110,32 @@ fn in_still_air_only_her_wake_shakes_her_and_gusts_shake_her_more() {
     assert!(rough.pull_most_n - rough.pull_least_n > 1000.0);
     // The same key shakes her the same way.
     assert_eq!(rough, go(12.0));
+}
+
+#[test]
+fn a_heavy_lines_free_end_stays_put_in_still_air() {
+    // Followed as too few lengths its end grew a swing of its own, tens of degrees wide, with nothing to drive it.
+    let (s, r) = settings();
+    let (h, l) = (
+        hull(),
+        Line {
+            radius_m: 0.02,
+            ..line()
+        },
+    );
+    let st = steady(&s, &h, &l, G, &air, 30.0).unwrap();
+    let still = Rough {
+        gust_m_s: 0.0,
+        key: 7,
+    };
+    let run = shaken(&s, &r, &h, &l, G, &air, &st, still, 40.0);
+    let last = |line: &[V3]| {
+        let d = crate::kepler::sub(line[line.len() - 1], line[line.len() - 2]);
+        m::atan2(d[0].abs(), -d[2]).to_degrees()
+    };
+    let of = last(&st.line_m);
+    for shape in &run.shapes {
+        let now = last(shape);
+        assert!((now - of).abs() < 5.0, "{now} {of}");
+    }
 }

@@ -644,7 +644,39 @@ states?: unknown[],
  * YD19: the state it is in: the sums are of the build as it stands
  * there, with what it let go gone.
  */
-state?: string, } | { "op": "station_sums", population: number, living?: string, gravity_g?: number, power_w?: number, mass_kg?: number, 
+state?: string, } | { "op": "hang_line", 
+/**
+ * The world whose air it is let down into: its address, or a weather fixture's name.
+ */
+world: string, lat?: number, 
+/**
+ * How high its star stands; absent, as at noon in mid year.
+ */
+sun_height_deg?: number, 
+/**
+ * The pressure the line's end hangs at; absent, the middle of the world's deepest living layer.
+ */
+end_bar?: number, 
+/**
+ * The ship, a kept or a pack's design, and the state she is in.
+ */
+design: string, state?: string, 
+/**
+ * What she has aboard now.
+ */
+aboard?: { crew?: number, cargo_t?: number, propellant_t?: number, fuel_shares?: Record<string, number> }, at_s?: bigint, 
+/**
+ * Her length and width, and where the line is made fast: ahead of her centre of mass, and out from it.
+ */
+hull: { length_m: number, width_m: number, fast_at_m?: [number, number] }, line: { length_m: number, radius_m: number, density_kg_m3: number, strength_j_kg: number, end_mass_kg: number, end_radius_m?: number }, 
+/**
+ * How far she leans from upright, the way she flies.
+ */
+lean_deg: number, run_s?: number, 
+/**
+ * Which of many equally likely runs.
+ */
+draw?: number, } | { "op": "station_sums", population: number, living?: string, gravity_g?: number, power_w?: number, mass_kg?: number, 
 /**
  * A port (shipyard, dock, refined fuel): the rules' bonus berths.
  */

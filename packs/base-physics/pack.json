@@ -121555,6 +121555,76 @@
         "range": null
       },
       {
+        "description": "push of air square on a line, over the air's own push on its width",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.line_drag",
+        "range": null
+      },
+      {
+        "description": "push of the air on each metre of a line",
+        "dim": [
+          0,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.line_push",
+        "range": null
+      },
+      {
+        "description": "rub of air along a line, over the air's own push on its skin",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.line_rub",
+        "range": null
+      },
+      {
+        "description": "how squarely the air meets a line, 1 for square on",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.line_slant",
+        "range": null
+      },
+      {
+        "description": "how thick a line is",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.line_width",
+        "range": null
+      },
+      {
         "description": "how far off a ship would be if it only drifted",
         "dim": [
           1,

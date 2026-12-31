@@ -109,6 +109,8 @@ function piecesTogether(logs: ReadonlyMap<string, readonly Json[]>, at_s: number
 
 /** A craft that may go on a card: at a world, or between the stars. */
 type OnCard = Pick<ShipNow, "construct" | "name" | "held">;
+/** Clear of every world and taken beside another craft, those this near it are what the picture has in it, metres. */
+const BESIDE_M = 1e6;
 type Reads = Pick<ViewSession, "shipsAt" | "resolvedSystem" | "flightLog">;
 
 /**
@@ -127,7 +129,11 @@ export async function shipsForCard(session: Reads, o: { system: string; at_s: nu
   const far = now.ships.elsewhere.find((s) => s.construct === o.first && s.near)?.near?.with;
   const out = far === undefined ? [] : now.ships.elsewhere.filter((s) => s.source === "record" && s.near?.with === far);
   const by = new Map<string, OnCard>([...now.ships.ships, ...out].map((s) => [s.construct, s]));
-  let own: OnCard[] = far !== undefined ? out : now.ships.ships.filter((s) => s.source === "record" && s.near && o.worlds.has(s.near.with ?? s.with ?? ""));
+  // Round the star, where no world is: the log says "star", or the system, for one put there by hand.
+  const clear = (s: ShipNow) => ["star", o.system].includes(s.near?.with ?? s.with ?? "");
+  const shot = now.ships.ships.find((s) => s.construct === o.first && s.near && clear(s));
+  const byShot = (s: ShipNow) => !!shot && clear(s) && Math.hypot(...s.r_m.map((x, k) => x - shot.r_m[k]!)) < BESIDE_M;
+  let own: OnCard[] = far !== undefined ? out : now.ships.ships.filter((s) => s.source === "record" && (s.near || s.aloft) && (o.worlds.has(s.near?.with ?? s.with ?? "") || byShot(s)));
   // As the players know it: the craft they are shown, by the names they are given.
   const called = new Map<string, string>();
   if (o.hides) {
@@ -159,7 +165,7 @@ export async function shipsForCard(session: Reads, o: { system: string; at_s: nu
   const rs = await session.resolvedSystem(o.system, fromPresent(o.at_s));
   if (!rs.ok) return `The ships there could not be read: ${rs.message}`;
   const names = new Map(picked.map((s, i) => [s.construct, `@ship:${i}`]));
-  const all = new Map([...o.worlds, ...names]);
+  const all = new Map([[o.system, "star"], ...o.worlds, ...names]);
   const list: ShipOnCard[] = [];
   const logs = new Map<string, Json[]>();
   for (const s of picked) {

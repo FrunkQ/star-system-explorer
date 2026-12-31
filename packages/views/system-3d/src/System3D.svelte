@@ -396,7 +396,8 @@
   const perM = $derived(centreBody?.radius_m && centreR > 0 ? centreR / centreBody.radius_m : 0);
   // One clear of every world is placed by its star (TV12), which the log knows only as that.
   // A flight's log names its worlds by their names or their addresses, and what it is clear of them all beside is the star.
-  const worldOf = (w: string) => (w === "star" ? root : bodies.some((b) => b.id === w) ? w : bodies.find((b) => b.name === w)?.id) || w;
+  // One put in orbit round the star by hand names the system it is in.
+  const worldOf = (w: string) => (w === "star" || root.startsWith(`${w}/`) ? root : bodies.some((b) => b.id === w) ? w : bodies.find((b) => b.name === w)?.id) || w;
   const craftsRead = $derived(craftsGiven.some((c) => worldOf(c.with) !== c.with) ? craftsGiven.map((c) => ({ ...c, with: worldOf(c.with) })) : craftsGiven);
   const crafts = $derived(craftsRead.length ? standing(craftsAt_s === undefined || !clock ? craftsRead : craftsRead.map((c) => carried(c, pictureT - craftsAt_s, clock.rate > 0)), turned_s, clock?.rate ?? 0) : craftsRead);
   // The craft visited, once its build is here, and where it is.

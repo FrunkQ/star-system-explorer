@@ -604,6 +604,7 @@ crates/sse-kernel/src/dams.rs plumbing 3 grew 2026-12-27: a direction as a latit
 crates/sse-kernel/src/features.rs plumbing 3
 crates/sse-kernel/src/galaxy_light.rs plumbing 10
 crates/sse-kernel/src/galaxy_spin.rs plumbing 1 grew 2026-12-27: reads the kept books and runs their flow; the laws are blocks
+crates/sse-kernel/src/hang_line.rs plumbing 1 grew 2026-12-31: HL1, a world, its air and a design gathered for the blocks
 crates/sse-kernel/src/hop.rs plumbing 1 grew 2026-12-28: the flown path held against the height map, a comparison of two heights
 crates/sse-kernel/src/living.rs plumbing 1
 crates/sse-kernel/src/nav.rs plumbing 1 grew 2026-12-28: MG1, a world's turn timed by counting turns of its own drawn axes between two dates
@@ -620,6 +621,7 @@ crates/sse-nav/src/docks.rs plumbing 3 grew 2026-12-28: MG1, where a structure's
 crates/sse-nav/src/flightlog.rs plumbing 1 grew 2026-12-28: reads a kept drive between two of its points (ground vehicles)
 crates/sse-nav/src/flightplan.rs plumbing 1 grew 2026-12-28: `steady_burn`, the push and the two burns' lengths of a leg from rest to rest, moved word for word out of `star_progress`
 crates/sse-nav/src/forms.rs plumbing 8 grew 2026-12-28: MG1, megastructures: a block's share averaged over a disc and round an orbit, areas and spacings of the parts drawn, a square root turning a block's answer round for where a setting starts, a number rounded, a direction told in other axes; every effect is a block in a sse.base.built-* flow
+crates/sse-nav/src/hang.rs plumbing 8 grew 2026-12-31: HL1, a line's weight and the blocks' pushes added up along it, a speed halved down to, waves of a measured spectrum laid out and summed, weights on springs stepped
 crates/sse-nav/src/hop.rs plumbing 20 grew 2026-12-28: a hop runs the climb's and the landing's blocks one after the other; what is left is the way between two places on a turning ball (geometry), the searches for the aim and the load, the crew's plan for the braking, and reading between a kept path's lines; and for a stage that lands on lots of engines, the heights its stops end at, the search for the last height to light at, and how many of a lot are lit; and the searches for a load and a distance that bring it back too, over two flights one after the other; and a bound on where those searches begin; and the search for a trip that takes a set time
 crates/sse-nav/src/pair.rs plumbing 3 grew 2026-12-27: turning a way about a line, and where two doors and a taut line put two craft (geometry); the momentum, the rate and the pull are blocks
 crates/sse-nav/src/star_burns.rs plumbing 2 grew 2026-12-27: a speed written as a share of light's or as way covered per second aboard, there and back; the burns are blocks

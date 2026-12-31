@@ -4542,7 +4542,7 @@
   {:else if !subject || subject.kind === "star"}
     <p class="quiet">Choose a world to land on.</p>
   {:else if inside}
-    <div class="godown-at"><GoDown session={ctx!.session} system={inside.system} body={inside.body} label={inside.label} day={inside.day} since_present_s={goneDownAt} first={inside.first} depth={el("depth")} startAt={inside.at ?? null} flashing={!stopped()} onground={inside.at ? () => (ctx!.workspace.airAsk = null) : undefined} /></div>
+    <div class="godown-at"><GoDown session={ctx!.session} system={inside.system} body={inside.body} label={inside.label} day={inside.day} since_present_s={goneDownAt} first={inside.first} depth={el("depth")} startAt={inside.at ?? null} startFrom={ctx!.workspace.airAsk?.from ?? null} onseat={(at) => ((ctx!.workspace.camera = at?.pose ?? null), (ctx!.workspace.airSeat = at?.seat ?? null))} flashing={!stopped()} onground={inside.at ? () => (ctx!.workspace.airAsk = null) : undefined} /></div>
   {:else if failed}
     <p class="quiet" data-surface-failed>{failed}</p>
   {:else if arriving}

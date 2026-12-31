@@ -52,6 +52,25 @@ export interface ViewRecord {
   /** Which flight it shows (travelogues TL1): part of what the view is, so a still card of a flight chart draws the
    * same track with no travel part at all. A pointer into the kernel's flight log, never solved numbers. */
   route?: RouteRef;
+  /** Watched from inside a world's air (HL1): the pose's craft is held there. */
+  aloft?: AirSeat;
+}
+
+/** How a craft held in a world's air is watched (HL1). Its camera is the pose, about the craft, in directions east, north and up. */
+export interface AirSeat {
+  /** Beside her, on her hull, or beside what hangs on her line. */
+  seat: "beside" | "aboard" | "end";
+  /** The star's hour angle, degrees: nothing at noon. */
+  hour_deg: number;
+  /** Seconds into her shaking. */
+  t_s: number;
+}
+/** One read leniently: null when it is not one. */
+export function airSeatFrom(raw: unknown): AirSeat | null {
+  const o = (raw ?? {}) as Partial<AirSeat>;
+  if (o.seat !== "beside" && o.seat !== "aboard" && o.seat !== "end") return null;
+  if (!Number.isFinite(o.hour_deg) || Math.abs(o.hour_deg!) > 180 || !Number.isFinite(o.t_s) || o.t_s! < 0) return null;
+  return { seat: o.seat, hour_deg: o.hour_deg!, t_s: o.t_s! };
 }
 
 /** A ship's flight as a view shows it (travelogues design section 3): the ship and the stretch of its log, in seconds
@@ -143,6 +162,7 @@ export interface Whereabouts {
   /** The route the view in front shows (TL2): the ship selected and the dates of its track as drawn. The shutter keeps
    * it on the card by itself. */
   route?: RouteRef | null;
+  aloft?: AirSeat | null;
 }
 
 const ID = /^b(\d+)$/;
@@ -182,6 +202,7 @@ export function makeCard(list: readonly Card[], at: Whereabouts, what: string, i
     selected: at.selected,
     ...(at.pose && poseFrom(at.pose) ? { pose: poseFrom(at.pose)! } : {}),
     ...(at.route && routeFrom(at.route) ? { route: routeFrom(at.route)! } : {}),
+    ...(at.aloft && airSeatFrom(at.aloft) ? { aloft: airSeatFrom(at.aloft)! } : {}),
   };
 }
 
@@ -288,6 +309,8 @@ export function cardsFrom(raw: unknown): Card[] {
     if (travel) out[out.length - 1]!.travel = travel;
     const route = o.route === undefined ? null : routeFrom(o.route);
     if (route) out[out.length - 1]!.route = route;
+    const aloft = o.aloft === undefined ? null : airSeatFrom(o.aloft);
+    if (aloft) out[out.length - 1]!.aloft = aloft;
     if (o.gm_only === true) out[out.length - 1]!.gm_only = true;
   }
   return out;

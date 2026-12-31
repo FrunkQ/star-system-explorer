@@ -1100,7 +1100,7 @@ pub fn error_kind(code: &str) -> &'static str {
         "already_adopted" | "already_imported" | "already_made" | "not_from_a_sheet" | "taken"
         | "grown_from_star" | "is_a_copy" | "copy_behind" | "copy_differs" => "conflict",
         "not_started_here" | "not_enough" | "rules" | "capture_apart" | "voyage_too_far"
-        | "program_limit" | "not_permitted" | "cannot_fly" | "too_many_tiles"
+        | "program_limit" | "not_permitted" | "cannot_fly" | "cannot_hold" | "too_many_tiles"
         | "nothing_to_fix" | "out_of_range" => "refused",
         "physics" | "eval" | "chronicle" | "record" | "look_ahead" | "internal" => "failed",
         // A pack catalogue that breaks its own rules (sse-catalogue's codes).

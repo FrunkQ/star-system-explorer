@@ -172,7 +172,9 @@ export function parkPiece(place: ConstructPlace, at_s: number, wrecked?: string)
   if (place.around === "world" && place.aloft) return { from_s: at_s, mark: "authored", why, state: { kind: "aloft", body: place.world, epoch_s: at_s, ...place.aloft } };
   const around = place.around === "world" ? place.world : place.system;
   const a_m = place.around === "world" ? place.radius_m + place.height_km * 1000 : place.a_au * constant("au");
-  return { from_s: at_s, mark: "authored", why, state: { kind: "orbit", around, elements: { a_m, e: 0, mean_longitude_deg: Math.round(place.angle_deg * 1e6) / 1e6, epoch_s: at_s } } };
+  // A millionth of a degree is a hand's width round a small moon and kilometres round a star, where two ships may stand metres apart.
+  const fine = place.around === "world" ? 1e6 : 1e12;
+  return { from_s: at_s, mark: "authored", why, state: { kind: "orbit", around, elements: { a_m, e: 0, mean_longitude_deg: Math.round(place.angle_deg * fine) / fine, epoch_s: at_s } } };
 }
 
 /** Where it went, in words: "round the star at 1.2 AU", "400 km above Mars", "on the ground of Europa". */
@@ -194,10 +196,12 @@ export function spotBeside(at: GroundSpot, radius_m: number, east_m: number, nor
 }
 
 /** Where each of a set goes when all of it is in orbit: its own height, and so far ahead of `at` along the orbit. Null when any of it stands on the ground. */
-export function orbitSet(things: readonly { height_km?: number; east_m: number }[], at: Extract<ConstructPlace, { around: "world" }>): Extract<ConstructPlace, { around: "world" }>[] | null {
+export function orbitSet<P extends ConstructPlace>(things: readonly { height_km?: number; east_m: number }[], at: P): P[] | null {
   if (!things.length || things.some((t) => t.height_km === undefined)) return null;
+  // Round a star the set's heights over a world say nothing: all of it keeps the distance asked for.
+  if (at.around === "star") return things.map((t) => ({ ...at, angle_deg: at.angle_deg + (t.east_m / (at.a_au * constant("au"))) * (180 / Math.PI) }));
   const { ground: _ground, aloft: _aloft, ...world } = at;
-  return things.map((t) => ({ ...world, height_km: t.height_km!, angle_deg: at.angle_deg + (t.east_m / (at.radius_m + t.height_km! * 1000)) * (180 / Math.PI) }));
+  return things.map((t) => ({ ...(world as P), height_km: t.height_km!, angle_deg: at.angle_deg + (t.east_m / (at.radius_m + t.height_km! * 1000)) * (180 / Math.PI) }));
 }
 
 /** A number from 0 up to 1 kept by its key: the same key gives the same draw on every device (FNV-1a, mixed once more). */

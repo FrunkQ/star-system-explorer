@@ -1,6 +1,6 @@
 // What stands on the ground round a landing site (GC1): the campaign's landed constructs near it, each with what its
 // model is rebuilt from, so the game master's screen and every seat draw the same things. Reads only.
-import { buildOf, designById, designOf, designRefOf, DESIGN_FIELD, factOf, flownAs, navShipOf, shipRecordOf, stackPalette, tableOf, type BuiltFrom, type LandingBuilt, type Json, type NavShip, type Part, type PlayerSubject, type ShipChoice, type ViewSession } from "../../../ui-contract/src/index.ts";
+import { buildOf, designById, designOf, designRefOf, DESIGN_FIELD, factOf, flownAs, navShipOf, shipRecordOf, stackPalette, tableOf, type BuiltFrom, type HeldThere, type LandingBuilt, type Json, type NavShip, type Part, type PlayerSubject, type ShipChoice, type ShipState, type ViewSession } from "../../../ui-contract/src/index.ts";
 import { heldBuilds, lookOf } from "../../../renderer/src/index.ts";
 
 /** How far off things are drawn, and the most of them: nearest first. */
@@ -87,6 +87,8 @@ export interface Afloat {
   z_m: number;
   lat_deg: number;
   model: BuiltFrom | null;
+  /** It does not float: held there on its engines with a line let down (HL1), by the design it is flown as. */
+  held?: HeldThere & { design: string; stands: ShipState | null };
 }
 
 /** The campaign's constructs afloat in a world's air, highest first (BM4). */
@@ -99,7 +101,8 @@ export async function afloatIn(session: ViewSession, a: { system: string; body: 
   return Promise.all(
     here.map(async ({ s, at }) => {
       const c = subjects.find((x) => x.address === s.construct);
-      return { id: s.construct, name: s.name, p_bar: at.p_bar, z_m: at.z_m, lat_deg: at.lat_deg, model: await builtFrom(session, c, c ? navShipOf(factOf(c, "construct.nav_ship"), a.choices) : null) };
+      const design = c && at.held ? designRefOf(factOf(c, DESIGN_FIELD)) : undefined;
+      return { ...(at.held && design ? { held: { ...at.held, design, stands: ((await designById(session as Parameters<typeof designById>[0], design))?.design.states ?? []).find((q) => q.id === at.held!.state) ?? null } } : {}), id: s.construct, name: s.name, p_bar: at.p_bar, z_m: at.z_m, lat_deg: at.lat_deg, model: await builtFrom(session, c, c ? navShipOf(factOf(c, "construct.nav_ship"), a.choices) : null) };
     }),
   );
 }
