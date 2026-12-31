@@ -13996,6 +13996,312 @@
             ],
             "shown": "e = ρ E (q_s − h q_a)",
             "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "H": 8000.0,
+                  "P": 0.08850082648867634,
+                  "R": 6000000.0,
+                  "a": 0.6,
+                  "b": 1.1,
+                  "p": 0.12,
+                  "q": 0.05,
+                  "v": 10.0
+                }
+              ],
+              "explain": {
+                "curious": "Storms do more than stir. They carry spin out of the trade winds and into the westerlies, and that is what keeps both blowing.",
+                "science": "Storms carry eastward momentum u′v′ into the belt they grow in, from both sides. The column of air holds ρH kilograms over each square metre, so what crosses a belt's edges, spread over its width with the arm and area cos² φ, is the stress ρP the ground must take out over the year. The factor π/2 turns the belt's mean into its middle, for a wind shaped like half a sine. A wider belt, or one with little air, is pushed less."
+              },
+              "formula": "m = (a + b) / 2\nP = pi / 2 * v * v * H * (p * cos(a) * cos(a) + q * cos(b) * cos(b)) / (R * (b - a) * cos(m) * cos(m))",
+              "inputs": {
+                "H": {
+                  "kind": "atmosphere.scale_height",
+                  "name": "the air's scale height",
+                  "unit": "m"
+                },
+                "R": {
+                  "kind": "ocean.world_radius",
+                  "name": "the world's radius",
+                  "unit": "m"
+                },
+                "a": {
+                  "kind": "ocean.latitude_angle",
+                  "name": "the belt's edge nearer the equator, radians",
+                  "unit": "1"
+                },
+                "b": {
+                  "kind": "ocean.latitude_angle",
+                  "name": "its edge nearer the pole, radians",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "climate.eddy_flux_share",
+                  "name": "momentum storms carry across the low edge, over their wind squared",
+                  "unit": "1"
+                },
+                "q": {
+                  "kind": "climate.eddy_flux_share",
+                  "name": "the same across the high edge",
+                  "unit": "1"
+                },
+                "v": {
+                  "kind": "climate.eddy_wind_speed",
+                  "name": "the storms' own wind",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How hard storms push the wind along near the ground",
+              "outputs": {
+                "P": {
+                  "kind": "climate.wind_push",
+                  "name": "push on the belt's air at its middle, over the air's density at the ground",
+                  "unit": "m2 s-2"
+                }
+              },
+              "source": {
+                "text": "Peixoto, J. P. and Oort, A. H. 1992, Physics of Climate",
+                "url": "https://link.springer.com/book/9780883187128",
+                "where": "chapter 11, the angular momentum balance of a belt of air: what storms bring in across its edges, the ground takes out"
+              }
+            },
+            "id": "sse.climate.eddy_push",
+            "inputs": [
+              {
+                "letter": "v",
+                "port": "eddy_wind"
+              },
+              {
+                "letter": "H",
+                "port": "scale_height"
+              },
+              {
+                "letter": "R",
+                "port": "world_radius"
+              },
+              {
+                "letter": "a",
+                "port": "low_edge"
+              },
+              {
+                "letter": "b",
+                "port": "high_edge"
+              },
+              {
+                "letter": "p",
+                "port": "low_share"
+              },
+              {
+                "letter": "q",
+                "port": "high_share"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "P",
+                "port": "wind_push"
+              }
+            ],
+            "positive": [
+              {
+                "port": "world_radius",
+                "says": "radius"
+              }
+            ],
+            "references": [
+              "Peixoto, J. P. and Oort, A. H. 1992, Physics of Climate, American Institute of Physics, chapter 11: storms carry the air's spin into the westerlies and the ground takes it out. ISBN 978-0-88318-712-8, https://link.springer.com/book/9780883187128",
+              "Schneider, T. and Walker, C. C. 2008, Scaling laws and regime transitions of macroturbulence in dry atmospheres, Journal of the Atmospheric Sciences 65, 2153. doi:10.1175/2007JAS2616.1"
+            ],
+            "shown": "P = (π/2) v² H (p cos² a + q cos² b) / (R (b − a) cos² m),  m = (a + b)/2",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "C": 0.0018,
+                  "P": 0.12,
+                  "g": 5.0,
+                  "u": 6.797060483104401
+                },
+                {
+                  "C": 0.0034,
+                  "P": 0.05,
+                  "g": 0.0,
+                  "u": 3.8348249442368525
+                }
+              ],
+              "explain": {
+                "curious": "Gusts make the ground grip harder, so a stormy belt needs more push to keep its steady wind.",
+                "science": "The ground's drag on the steady wind goes as that wind times the whole wind's speed, storms counted. Solved for the steady wind it is one root, with no trial and error. Smooth seas let the wind run faster than rough land."
+              },
+              "formula": "f = P / C\nu = sqrt(sqrt(g * g * g * g + f * f) - g * g)",
+              "inputs": {
+                "C": {
+                  "kind": "ocean.drag_coefficient",
+                  "name": "the ground's drag coefficient",
+                  "unit": "1"
+                },
+                "P": {
+                  "kind": "climate.wind_push",
+                  "name": "push on the air over its density at the ground",
+                  "unit": "m2 s-2"
+                },
+                "g": {
+                  "kind": "climate.storm_spread",
+                  "name": "spread of each part of the storms' wind there",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How fast a steady wind blows for a given push",
+              "outputs": {
+                "u": {
+                  "kind": "climate.steady_wind",
+                  "name": "steady wind near the ground",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "text": "Garratt, J. R. 1992, The Atmospheric Boundary Layer",
+                "url": "https://www.cambridge.org/9780521380522",
+                "where": "the bulk drag law, with the wind's speed the root mean square of its steady and storm parts"
+              }
+            },
+            "id": "sse.climate.wind_against_drag",
+            "inputs": [
+              {
+                "letter": "P",
+                "port": "wind_push"
+              },
+              {
+                "letter": "C",
+                "port": "drag_coefficient"
+              },
+              {
+                "letter": "g",
+                "port": "storm_spread"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "u",
+                "port": "steady_wind"
+              }
+            ],
+            "positive": [
+              {
+                "port": "drag_coefficient",
+                "says": "drag coefficient"
+              }
+            ],
+            "references": [
+              "Peixoto, J. P. and Oort, A. H. 1992, Physics of Climate, American Institute of Physics, chapter 11: storms carry the air's spin into the westerlies and the ground takes it out. ISBN 978-0-88318-712-8, https://link.springer.com/book/9780883187128",
+              "Garratt, J. R. 1992, The Atmospheric Boundary Layer, Cambridge University Press: the drag of the ground on the wind. ISBN 978-0-521-38052-2, https://www.cambridge.org/9780521380522"
+            ],
+            "shown": "P = C u √(u² + 2g²),  u² = √(g⁴ + (P/C)²) − g²",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "O": 0.00007,
+                  "l": 1103.7436461891498,
+                  "p": 0.5,
+                  "r": 5e-6,
+                  "t": 14816.5609775456
+                },
+                {
+                  "O": 0.00007,
+                  "l": 199999.99999999997,
+                  "p": 0.0,
+                  "r": 5e-6,
+                  "t": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "Push the sea north and it slides east. On a spinning world, whatever moves is turned aside.",
+                "science": "A layer of air or water with drag r and turning f settles where the push equals both: r u − f v = X, r v + f u = Y. Far from the equator it runs at right angles to the push, as Ekman's drift and the wind round a low both do; at the equator, with no turning, it runs straight down it. One law for the air near the ground and for the sea's top water."
+              },
+              "formula": "f = 2 * O * sin(p)\nd = f * f + r * r\nl = r / d\nt = f / d",
+              "inputs": {
+                "O": {
+                  "kind": "body.spin_rate",
+                  "name": "how fast the world turns, radians a second",
+                  "unit": "s-1"
+                },
+                "p": {
+                  "kind": "ocean.latitude_angle",
+                  "name": "latitude, radians",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "climate.drag_rate",
+                  "name": "how fast drag alone would stop the layer",
+                  "unit": "s-1"
+                }
+              },
+              "name": "How a spinning world turns what is pushed",
+              "outputs": {
+                "l": {
+                  "kind": "climate.push_time",
+                  "name": "speed gained along a push, per unit push",
+                  "unit": "s"
+                },
+                "t": {
+                  "kind": "climate.push_time",
+                  "name": "speed gained to the right of it (to the left on a backward spin)",
+                  "unit": "s"
+                }
+              },
+              "source": {
+                "doi": "10.1175/1520-0493(1987)115<2262:AMENO>2.0.CO;2",
+                "text": "Zebiak, S. E. and Cane, M. A. 1987, Monthly Weather Review 115, 2262",
+                "where": "the top water under a wind with its own drag; Ekman 1905 without it"
+              }
+            },
+            "id": "sse.climate.turning_push",
+            "inputs": [
+              {
+                "letter": "O",
+                "port": "spin_rate"
+              },
+              {
+                "letter": "p",
+                "port": "latitude"
+              },
+              {
+                "letter": "r",
+                "port": "drag_rate"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "l",
+                "port": "along"
+              },
+              {
+                "letter": "t",
+                "port": "turned"
+              }
+            ],
+            "positive": [
+              {
+                "port": "drag_rate",
+                "says": "drag"
+              }
+            ],
+            "references": [
+              "Ekman, V. W. 1905, Arkiv for Matematik, Astronomi och Fysik 2(11), 1: on the influence of the Earth's rotation on ocean currents; the wind-driven transport is at right angles to the stress, tau / (rho f) per metre.",
+              "Zebiak, S. E. and Cane, M. A. 1987, A model El Niño-Southern Oscillation, Monthly Weather Review 115, 2262: top water under the wind with its own drag, and the colder water that rises where it parts. doi:10.1175/1520-0493(1987)115<2262:AMENO>2.0.CO;2"
+            ],
+            "shown": "f = 2Ω sin φ,  along = r/(f² + r²),  turned = f/(f² + r²)",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.climate",
@@ -26879,6 +27185,293 @@
             ],
             "shown": "u* = √C_D U, z₀ = 0.11 ν/u* + α u*²/g, z_q = 0.62 ν/u*, C_D = (κ / ln(z/z₀))², E = κ² U / (ln(z/z₀) ln(z/z_q))",
             "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 10.0,
+                  "a": 0.00017,
+                  "g": 10.0,
+                  "r": 1000.0,
+                  "s": 0.0058823529411764705,
+                  "w": 0.05
+                }
+              ],
+              "explain": {
+                "curious": "The trade winds push the Pacific's warm water toward Asia. Off Peru the cold is only just below the surface.",
+                "science": "A warm layer of depth h over colder water has a weight g α ΔT per unit of its own; tilted, it pushes back on the wind, and h ∂h/∂x (g α ΔT) = τ/ρ along the row. The layer starts at the depth the storms stir at the coast the wind blows from, so there the cold is near the top."
+              },
+              "formula": "s = 2 * max(w, 0) / (r * g * a * D)",
+              "inputs": {
+                "D": {
+                  "kind": "ocean.warmth_over_deep",
+                  "name": "how much warmer the top water is than the water under it",
+                  "unit": "K"
+                },
+                "a": {
+                  "kind": "model.liquid_expansion",
+                  "name": "how much the liquid swells per kelvin",
+                  "unit": "K-1"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "the world's surface gravity",
+                  "unit": "m s-2"
+                },
+                "r": {
+                  "kind": "ocean.water_density",
+                  "name": "density of the sea's liquid",
+                  "unit": "kg m-3"
+                },
+                "w": {
+                  "kind": "ocean.wind_stress",
+                  "name": "the wind's push on the sea toward the west",
+                  "unit": "N m-2"
+                }
+              },
+              "name": "How the wind piles warm water up on one side of a sea",
+              "outputs": {
+                "s": {
+                  "kind": "ocean.warm_layer_slope",
+                  "name": "how fast the square of the warm layer's depth grows toward the west, per metre",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1175/1520-0493(1987)115<2262:AMENO>2.0.CO;2",
+                "text": "Zebiak, S. E. and Cane, M. A. 1987, Monthly Weather Review 115, 2262",
+                "where": "the depth of the warm layer against the wind"
+              }
+            },
+            "id": "sse.ocean.warm_layer_slope",
+            "inputs": [
+              {
+                "letter": "w",
+                "port": "westward_stress"
+              },
+              {
+                "letter": "r",
+                "port": "liquid_density"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "D",
+                "port": "warmer"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "s",
+                "port": "layer_slope"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.00017,
+                "description": "how much the liquid swells per kelvin",
+                "letter": "a",
+                "param": "expansion",
+                "range": [
+                  1e-6,
+                  0.01
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "liquid_density",
+                "says": "the liquid's density"
+              },
+              {
+                "port": "gravity",
+                "says": "gravity"
+              },
+              {
+                "port": "warmer",
+                "says": "warmth over the deep"
+              }
+            ],
+            "references": [
+              "Zebiak, S. E. and Cane, M. A. 1987, A model El Niño-Southern Oscillation, Monthly Weather Review 115, 2262: top water under the wind with its own drag, and the colder water that rises where it parts. doi:10.1175/1520-0493(1987)115<2262:AMENO>2.0.CO;2"
+            ],
+            "shown": "d(h²)/dx = 2 τ / (ρ g α ΔT)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "c": 0.09860583995692926,
+                  "h": 50.0,
+                  "s": 0.005,
+                  "x": 5000000.0
+                }
+              ],
+              "explain": {
+                "curious": "Where the warm layer is thin, rising water is cold and full of food. Where it is deep, more warm water comes up.",
+                "science": "Water rises from just under the stirred layer. Where the warm layer is no deeper than that, it is the cold water; each further depth of the stirred layer cuts the cold's share by e."
+              },
+              "formula": "H = sqrt(h * h + s * max(x, 0))\nc = exp(-(H - h) / h)",
+              "inputs": {
+                "h": {
+                  "kind": "ocean.stirred_depth",
+                  "name": "depth the wind stirs, where rising water is drawn from",
+                  "unit": "m"
+                },
+                "s": {
+                  "kind": "ocean.warm_layer_slope",
+                  "name": "how fast the square of the warm layer's depth grows, per metre",
+                  "unit": "m"
+                },
+                "x": {
+                  "kind": "ocean.distance_from_coast",
+                  "name": "distance from the coast the warm water is blown from",
+                  "unit": "m"
+                }
+              },
+              "name": "How cold the water is that rises",
+              "outputs": {
+                "c": {
+                  "kind": "ocean.cold_water_share",
+                  "name": "share of the rising water that is the cold water below",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1175/1520-0493(1987)115<2262:AMENO>2.0.CO;2",
+                "text": "Zebiak, S. E. and Cane, M. A. 1987, Monthly Weather Review 115, 2262",
+                "where": "the warmth of the water drawn up against the depth of the warm layer"
+              }
+            },
+            "id": "sse.ocean.cold_water_share",
+            "inputs": [
+              {
+                "letter": "s",
+                "port": "layer_slope"
+              },
+              {
+                "letter": "x",
+                "port": "from_coast"
+              },
+              {
+                "letter": "h",
+                "port": "stirred_depth"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "c",
+                "port": "cold_share"
+              }
+            ],
+            "positive": [
+              {
+                "port": "stirred_depth",
+                "says": "the stirred depth"
+              }
+            ],
+            "references": [
+              "Zebiak, S. E. and Cane, M. A. 1987, A model El Niño-Southern Oscillation, Monthly Weather Review 115, 2262: top water under the wind with its own drag, and the colder water that rises where it parts. doi:10.1175/1520-0493(1987)115<2262:AMENO>2.0.CO;2"
+            ],
+            "shown": "H = √(h² + s x),  c = exp(−(H − h)/h)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 2500000.0,
+                  "c": 1000.0,
+                  "h": 0.8,
+                  "q": 0.0009,
+                  "s": 0.8615384615384616
+                }
+              ],
+              "explain": {
+                "curious": "Warm air never quite warms a sea to match it: air that is not full of vapour keeps on drying the sea, and that cools it.",
+                "science": "The sea gives the air heat by touch, c_p (T − a), and by vapour, L (q(T) − h q(a)), for air at a fixed humidity h. So the sea settles a little below the air's warmth. What it loses that way leaves with the vapour and is let go aloft where it rains, over the whole belt. Full air (h = 1) or a cold sea that hardly evaporates follows the air all the way."
+              },
+              "formula": "s = (c + h * L * q) / (c + L * q)",
+              "inputs": {
+                "L": {
+                  "kind": "material.latent_heat",
+                  "name": "the liquid's latent heat of evaporation",
+                  "unit": "J kg-1"
+                },
+                "c": {
+                  "kind": "layer.specific_heat",
+                  "name": "the air's heat capacity per kilogram",
+                  "unit": "J kg-1 K-1"
+                },
+                "h": {
+                  "kind": "surface.air_humidity",
+                  "name": "how full of vapour the air over the sea is",
+                  "unit": "1"
+                },
+                "q": {
+                  "kind": "ocean.saturation_slope",
+                  "name": "how fast the air's saturated water share rises per kelvin of sea",
+                  "unit": "K-1"
+                }
+              },
+              "name": "How far a sea follows the air over it",
+              "outputs": {
+                "s": {
+                  "kind": "ocean.air_warmth_followed",
+                  "name": "share of the air's own warmth that the sea takes on",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1029/95JC03205",
+                "text": "Fairall, C. W. et al. 1996, Journal of Geophysical Research 101, 3747",
+                "where": "the bulk fluxes of heat and of vapour, each against the air's own"
+              }
+            },
+            "id": "sse.ocean.air_warmth_followed",
+            "inputs": [
+              {
+                "letter": "c",
+                "port": "air_heat_capacity"
+              },
+              {
+                "letter": "L",
+                "port": "latent_heat"
+              },
+              {
+                "letter": "q",
+                "port": "saturation_slope"
+              },
+              {
+                "letter": "h",
+                "port": "humidity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "s",
+                "port": "followed"
+              }
+            ],
+            "positive": [
+              {
+                "port": "air_heat_capacity",
+                "says": "the air's heat capacity"
+              }
+            ],
+            "references": [
+              "Haney, R. L. 1971, Journal of Physical Oceanography 1, 241: surface thermal boundary condition for ocean circulation models. doi:10.1175/1520-0485(1971)001<0241:STBCFO>2.0.CO;2",
+              "Fairall, C. W. et al. 1996, Journal of Geophysical Research 101, 3747: bulk parameterization of air-sea fluxes. doi:10.1029/95JC03205"
+            ],
+            "shown": "s = (c_p + h L dq/dT) / (c_p + L dq/dT)",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.ocean",
@@ -37023,6 +37616,86 @@
               "Shepard, M. K. et al. 2001, Journal of Geophysical Research 106, 32777: the roughness of natural terrain, a planetary and remote sensing perspective. doi:10.1029/2000JE001429"
             ],
             "shown": "h = s C (λ/C)^H, level above C",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "B": 2.0,
+                  "C": 10000000.0,
+                  "s": 0.04,
+                  "t": 200000.0
+                }
+              ],
+              "explain": {
+                "curious": "Air carried far from home slowly forgets its warmth, even if nothing beneath it asks for it.",
+                "science": "The ground gives the air its warmth in a time τ, at C/τ watts per kelvin; space takes B. On Earth it is a few hundredths. In thin air it is larger, so a warm patch there does not warm its neighbours."
+              },
+              "formula": "s = B * t / C",
+              "inputs": {
+                "B": {
+                  "kind": "climate.heat_loss_slope",
+                  "name": "heat lost to space for each kelvin of warming",
+                  "unit": "W m-2 K-1"
+                },
+                "C": {
+                  "kind": "climate.air_column_heat",
+                  "name": "heat a column of the air holds per kelvin",
+                  "unit": "J m-2 K-1"
+                },
+                "t": {
+                  "kind": "climate.air_remade_time",
+                  "name": "time the ground takes to remake the air over it",
+                  "unit": "s"
+                }
+              },
+              "name": "How much of its warmth moving air loses to space",
+              "outputs": {
+                "s": {
+                  "kind": "climate.air_lost_share",
+                  "name": "warmth the air loses to space against what it takes from the ground",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1175/1520-0469(1975)032<2033:TOEBCM>2.0.CO;2",
+                "text": "North, G. R. 1975, Journal of the Atmospheric Sciences 32, 2033",
+                "where": "the linear loss of heat to space, A + B T"
+              }
+            },
+            "id": "sse.surface.air_lost_to_space",
+            "inputs": [
+              {
+                "letter": "B",
+                "port": "heat_loss_slope"
+              },
+              {
+                "letter": "t",
+                "port": "remade"
+              },
+              {
+                "letter": "C",
+                "port": "air_heat"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "s",
+                "port": "lost_share"
+              }
+            ],
+            "positive": [
+              {
+                "port": "air_heat",
+                "says": "the air's heat"
+              }
+            ],
+            "references": [
+              "North, G. R. 1975, Theory of energy-balance climate models, Journal of the Atmospheric Sciences 32, 2033. doi:10.1175/1520-0469(1975)032<2033:TOEBCM>2.0.CO;2"
+            ],
+            "shown": "s = B τ / C",
             "version": "1.0.0"
           }
         ],
@@ -117722,6 +118395,20 @@
         "range": null
       },
       {
+        "description": "heat a column of air holds per kelvin (J/m²/K)",
+        "dim": [
+          0,
+          1,
+          -2,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "climate.air_column_heat",
+        "range": null
+      },
+      {
         "description": "heat a kilogram of the air holds per kelvin (J/kg/K)",
         "dim": [
           2,
@@ -117733,6 +118420,34 @@
           0
         ],
         "id": "climate.air_heat_capacity",
+        "range": null
+      },
+      {
+        "description": "warmth moving air loses to space against what it takes from the ground",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.air_lost_share",
+        "range": null
+      },
+      {
+        "description": "time the ground takes to remake the air over it (s)",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.air_remade_time",
         "range": null
       },
       {
@@ -117946,6 +118661,20 @@
         "range": null
       },
       {
+        "description": "how fast drag alone would stop a moving layer (1/s)",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.drag_rate",
+        "range": null
+      },
+      {
         "description": "the ground's drag time (s)",
         "dim": [
           0,
@@ -117985,6 +118714,20 @@
           0
         ],
         "id": "climate.easterly_share",
+        "range": null
+      },
+      {
+        "description": "momentum storms carry across the edge of a wind belt, over the square of their wind",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.eddy_flux_share",
         "range": null
       },
       {
@@ -118097,6 +118840,20 @@
           0
         ],
         "id": "climate.heat_capacity",
+        "range": null
+      },
+      {
+        "description": "heat lost to space for each kelvin of warming (W/m²/K)",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "climate.heat_loss_slope",
         "range": null
       },
       {
@@ -118422,6 +119179,20 @@
         "range": null
       },
       {
+        "description": "speed a layer gains for a steady push on it (m/s per m/s², s)",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.push_time",
+        "range": null
+      },
+      {
         "description": "outgoing heat per kelvin of surface temperature",
         "dim": [
           0,
@@ -118660,6 +119431,34 @@
         "range": null
       },
       {
+        "description": "steady wind near the ground, storms left out (m/s)",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.steady_wind",
+        "range": null
+      },
+      {
+        "description": "spread of each part of the storms' wind near the ground (m/s)",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.storm_spread",
+        "range": null
+      },
+      {
         "description": "super-rotation's strength, 0 to 1",
         "dim": [
           0,
@@ -118895,6 +119694,20 @@
           0
         ],
         "id": "climate.wave_time",
+        "range": null
+      },
+      {
+        "description": "push on a belt's air along the ground, over the air's density there (m²/s²)",
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.wind_push",
         "range": null
       },
       {
@@ -131210,6 +132023,20 @@
         "range": null
       },
       {
+        "description": "share of the air's own warmth that a sea takes on, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ocean.air_warmth_followed",
+        "range": null
+      },
+      {
         "description": "mean of the wind's speed times its eastward part, over the wind's spread",
         "dim": [
           2,
@@ -131406,6 +132233,20 @@
         "range": null
       },
       {
+        "description": "share of rising water that is the cold water below, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ocean.cold_water_share",
+        "range": null
+      },
+      {
         "description": "share of a gyre's transport that carries the surface's temperature",
         "dim": [
           0,
@@ -131417,6 +132258,20 @@
           0
         ],
         "id": "ocean.contrast_share",
+        "range": null
+      },
+      {
+        "description": "distance from the coast warm water is blown from (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ocean.distance_from_coast",
         "range": null
       },
       {
@@ -131868,6 +132723,20 @@
         "range": null
       },
       {
+        "description": "depth of a sea the wind stirs (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ocean.stirred_depth",
+        "range": null
+      },
+      {
         "description": "the sea's sulfate against today's",
         "dim": [
           0,
@@ -131907,6 +132776,34 @@
           0
         ],
         "id": "ocean.transport_west",
+        "range": null
+      },
+      {
+        "description": "how fast the square of a sea's warm layer's depth grows along it (m² per m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ocean.warm_layer_slope",
+        "range": null
+      },
+      {
+        "description": "how much warmer a sea's top water is than the water under it (K)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "ocean.warmth_over_deep",
         "range": null
       },
       {

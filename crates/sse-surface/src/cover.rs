@@ -225,6 +225,30 @@ impl Air {
         }
     }
 
+    /// A world's air: weighed by its own gases (`gases`, else what its record holds), and guessed from its pressure and
+    /// warmth only where nothing says what it is made of.
+    pub fn of(
+        s: &crate::SurfaceSettings,
+        env: &SurfaceEnvelope,
+        b: &crate::Body,
+        gases: Option<&std::collections::BTreeMap<String, f64>>,
+    ) -> Air {
+        let mut air = Air::guess(&s.cover, env, b.pressure_bar, b.oceans > 0.0);
+        let mix = gases.filter(|g| !g.is_empty()).unwrap_or(&b.air);
+        let Some(kg) = sse_climate::air_heat::mix_molar_kg(&s.climate, mix) else {
+            return air;
+        };
+        air.molar_kg = kg;
+        air.cp_j_kg_k = sse_climate::air_heat::mix_cp_molar(&s.climate, mix, air.t_surface_k) / kg;
+        // Its name is the listed air's nearest to it in weight, which stands for it where only a name is read.
+        let off = |g: &&Gas| (g.molar_kg - kg).abs();
+        let near = s.cover.gases.iter().filter(|g| g.giant == air.giant);
+        if let Some(g) = near.min_by(|a, b| off(a).total_cmp(&off(b))) {
+            air.gas = g.gas.clone();
+        }
+        air
+    }
+
     /// Lapse rate, K per km: g / c_p, times the moist fraction on wet worlds.
     pub fn lapse_k_km(&self, s: &CoverSettings, g: f64) -> f64 {
         if self.pressure_bar < s.lapse_min_bar {
@@ -1105,7 +1129,7 @@ pub fn layers(
             }
         }
     }
-    // PQ15, SE1: how much of each cell's air has come over land. The band's prevailing 10 m wind carries it and
+    // PQ15, SE1: how much of each cell's air has come over land. The band's wind aloft carries it and
     // storms stir it every way, until the ground beneath remakes it (`air_mass`; McKinnon et al. 2013).
     let kc = &inp.climate.climate;
     let mut air_land = vec![];
@@ -1114,7 +1138,7 @@ pub fn layers(
         let stir = sse_climate::ebm::air_stirring(&s.climate, &kc.conditions);
         let reach: Vec<(f64, f64)> = (0..nlat)
             .map(|i| {
-                let (east, _) = kc.wind10_at(-90.0 + (i as f64 + 0.5) * step);
+                let east = kc.circulation.pattern_wind(-90.0 + (i as f64 + 0.5) * step);
                 sse_physics::run("sse.surface.air_mass_reach", &[east, stir])
                     .map_or((0.0, 0.0), |v| (v[0], v[1]))
             })

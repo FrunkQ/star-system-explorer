@@ -52,7 +52,7 @@ pub fn sea_field(
     step_deg: f64,
     rk_km: f64,
 ) -> Vec<i16> {
-    let (Some(g), Some(oc)) = (&kc.ocean, cs.ocean.as_ref()) else {
+    let Some(g) = &kc.ocean else {
         return vec![];
     };
     let nc = nlat * nlon;
@@ -76,11 +76,9 @@ pub fn sea_field(
     // RB2: the laws are blocks, held for the loops; the grid, the fluxes'
     // bookkeeping and the solve are plumbing.
     let held = |id: &str| sse_physics::law(id).ok();
-    let (Some(gyre), Some(over), Some(exch), Some(eddy)) = (
+    let (Some(gyre), Some(over)) = (
         held("sse.ocean.gyre_transport_west"),
         held("sse.ocean.overturning_transport_west"),
-        held("sse.ocean.sea_air_exchange_flow"),
-        held("sse.ocean.eddy_exchange_flow"),
     ) else {
         return vec![];
     };
@@ -272,120 +270,26 @@ pub fn sea_field(
     // freezing point at the coldest.
     let floor =
         sse_climate::ebm::sea_freezing(cs, &kc.conditions).map_or(f64::NEG_INFINITY, |f| f.t_k);
-    let cv = g.heat_j_m3_k;
-    let (k_eddy, h_eddy) = (oc.eddy_diffusivity_m2_s, oc.eddy_depth_m);
-    // Each sea cell's balance, worked out once (it does not change with the
-    // season): its terms in the order they are summed, `usize::MAX` standing
-    // for the band's water, and the sum of what leaves it.
-    let mut cells: Vec<(usize, usize, f64)> = vec![];
-    let mut terms: Vec<(f64, usize)> = vec![];
-    let mut first: Vec<usize> = vec![0];
-    const BAND: usize = usize::MAX;
-    for i in 0..nlat {
-        let la = lat_of(i);
-        let dx = dx_of(la);
-        let lam = g.at(&g.lambda_w_m2_k, la);
-        let flow = |w: f64, l: f64| eddy.run1(&[k_eddy, h_eddy, w, l]).unwrap_or(0.0);
-        let dz = flow(dy, dx);
-        let dm = |la_e: f64| flow(dx_of(la_e), dy);
-        for j in 0..nlon {
-            let c = i * nlon + j;
-            if !liq[c] {
-                continue;
-            }
-            let (e, w) = (i * nlon + (j + 1) % nlon, i * nlon + (j + nlon - 1) % nlon);
-            let mut den = 0.0;
-            // Air: each place's own ice is read from this field
-            // afterwards, so the balance stays linear: one answer,
-            // however it is solved.
-            let rel = exch.run1(&[lam, dx, dy, cv]).unwrap_or(0.0);
-            terms.push((rel, BAND));
-            den += rel;
-            // Advection, upwind: from the west if positive, from the east if
-            // feast[c] < 0.
-            for (f, q) in [(feast[w], w), (-feast[c], e)] {
-                if f > 0.0 {
-                    terms.push((f, q));
-                    den += 0.0;
-                } else {
-                    den += -f;
-                }
-            }
-            if i > 0 {
-                let f = fnorth[c - nlon];
-                if f > 0.0 {
-                    terms.push((f, c - nlon));
-                } else {
-                    den += -f;
-                }
-            }
-            if i + 1 < nlat {
-                let f = -fnorth[c];
-                if f > 0.0 {
-                    terms.push((f, c + nlon));
-                } else {
-                    den += -f;
-                }
-            }
-            if vert[c] > 0.0 {
-                terms.push((vert[c], BAND));
-            } else {
-                den += -vert[c];
-            }
-            // Eddies.
-            for q in [e, w] {
-                if liq[q] {
-                    terms.push((dz, q));
-                    den += dz;
-                }
-            }
-            if i > 0 && liq[c - nlon] {
-                let d = dm(la - 0.5 * step_deg);
-                terms.push((d, c - nlon));
-                den += d;
-            }
-            if i + 1 < nlat && liq[c + nlon] {
-                let d = dm(la + 0.5 * step_deg);
-                terms.push((d, c + nlon));
-                den += d;
-            }
-            cells.push((c, i, den));
-            first.push(terms.len());
-        }
-    }
+    let grid = crate::sea_by_place::Grid {
+        nlat,
+        nlon,
+        tall_m: dy,
+        liquid: liq,
+    };
+    let flow = crate::sea_by_place::Flow {
+        north: fnorth,
+        east: feast,
+        up: vert,
+    };
+    let Some(places) = crate::sea_by_place::temperatures(cs, kc, &grid, &flow, floor) else {
+        return vec![];
+    };
     let ns = kc.seasons.len();
     let mut out = vec![0i16; ns * nc];
-    let mut t = vec![0.0; nc];
-    for (si, sea) in kc.seasons.iter().enumerate() {
+    for (si, (sea, t)) in kc.seasons.iter().zip(&places).enumerate() {
         let band: Vec<f64> = (0..nlat)
             .map(|i| kc.lerp(&sea.t_sea_k, lat_of(i)).max(floor))
             .collect();
-        if si == 0 {
-            for c in 0..nc {
-                t[c] = band[c / nlon];
-            }
-        }
-        // Sweeps until no place moves by 0.02 K: each season starts from the
-        // last one's field, so a few dozen sweeps usually do (the answer at
-        // 0.0005 K agrees to 0.1 K on real-heights Earth).
-        for sweep in 0..400 {
-            let mut change: f64 = 0.0;
-            let fwd = sweep % 2 == 0;
-            for kk in 0..cells.len() {
-                let k = if fwd { kk } else { cells.len() - 1 - kk };
-                let (c, i, den) = cells[k];
-                let mut num = 0.0;
-                for &(w, q) in &terms[first[k]..first[k + 1]] {
-                    num += w * if q == usize::MAX { band[i] } else { t[q] };
-                }
-                let new = if den > 0.0 { num / den } else { band[i] };
-                change = change.max((new - t[c]).abs());
-                t[c] = new;
-            }
-            if change < 0.02 {
-                break;
-            }
-        }
         for (i, bi) in band.iter().enumerate() {
             let row = i * nlon..(i + 1) * nlon;
             let (mut s, mut k) = (0.0, 0.0);
