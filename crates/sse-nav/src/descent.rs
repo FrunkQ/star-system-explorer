@@ -208,6 +208,8 @@ pub struct DescentPack {
     pub entry_fpa_deg: f64,
     /// How rough air rocks a craft.
     pub ride: RideSettings,
+    /// How a line let down into the air hangs and shakes the ship (HL1).
+    pub hang: crate::hang::HangSettings,
     pub landers: std::collections::BTreeMap<String, Lander>,
 }
 

@@ -821,6 +821,38 @@ fn only_the_campaign_s_date_and_the_tags_they_are_told_of_go() {
     );
 }
 
+/// TG10b: a tag told to one role is in that role's copy, and no other copy has
+/// a word of it, or of its being kept back.
+#[test]
+fn a_tag_told_to_one_role_is_in_no_other_copy() {
+    let mut k = kernel();
+    for who in ["navigator", "gunner"] {
+        set(
+            &mut k,
+            json!({"address": TARN, "audience": who, "landmark": "known"}),
+        );
+    }
+    done(
+        &mut k,
+        json!({"op": "set_authored", "edit": {"address": TARN, "field": "tag.owner.quisling",
+            "value": true, "occurred_at_s": 0}}),
+        "authored",
+    );
+    for (who, to) in [("navigator", "known"), ("gunner", "gm_only")] {
+        set(
+            &mut k,
+            json!({"address": TARN, "audience": who, "field": "tag.owner.quisling",
+                "landmark": to}),
+        );
+    }
+    let mut has = |who: &str| {
+        let r = made(&mut k, json!({"audience": who}));
+        readable(&r["copy"]).contains("quisling")
+    };
+    assert!(has("navigator"));
+    assert!(!has("gunner") && !has("everyone"));
+}
+
 /// What the GM says grows on a world is seen by those standing on it, and is
 /// no word of theirs before. Anything else they set there stays as it was.
 #[test]

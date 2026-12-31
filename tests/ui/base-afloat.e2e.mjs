@@ -1,9 +1,10 @@
 // Bases afloat (BM4) in a real browser, against the built shell (scripts/build-shell.sh first).
 // Usage: node tests/ui/base-afloat.e2e.mjs [--screens <dir>]. At Saturn the game master lays out a gas station held up in its
-// air, takes it deeper, gives it another look, puts it there, and finds it from inside the air.
+// air, takes it deeper, gives it another look, puts it there, and finds it from inside the air. Then a ship with a line to let
+// down is held over a world by the form on her card, seen from her three places, and kept on a postcard (HL1).
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { go, more } from "./nav.mjs";
+import { desk, go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens } = cli();
@@ -84,6 +85,56 @@ try {
   await shot(gm, "4-venus");
   await gm.locator("[data-godown-ground]").click();
   await gm.locator("[data-godown]").waitFor({ state: "detached", timeout: 60000 });
+
+  // The Hail Mary over her own world: the sampler let down, and she is held there and shaken.
+  await more(gm, "Campaign…");
+  const packs = gm.getByRole("dialog", { name: "Campaign" });
+  await packs.getByLabel("File", { exact: true }).setInputFiles("store-packs/hail-mary/pack.json");
+  await packs.locator("[data-pack-check]").waitFor({ timeout: 120000 });
+  await packs.getByRole("button", { name: "Add it to this campaign" }).click();
+  await packs.getByText(/^Added\./).waitFor({ timeout: 120000 });
+  await packs.getByRole("button", { name: "Close", exact: true }).click();
+  await go(gm, "system");
+  await more(gm, "Make a system");
+  await gm.getByRole("dialog", { name: "Make a system" }).locator('[data-pack-system="tau_ceti"]').click();
+  await gm.locator('.area-chart .body[aria-label^="Adrian"]').first().waitFor({ timeout: 60000 });
+  // On the Edit desk a state is simply set; elsewhere the chain takes its two hours to run out.
+  await desk(gm, "Edit");
+  const adrian = `${decodeURIComponent(gm.url()).match(/u:[^/]+\/sys:[\w@-]+/)?.[0]}/body:adrian`;
+  assert.equal((await drive("add_construct", { at: adrian })).status, "done");
+  const form = gm.locator("[data-add-construct]");
+  await form.locator('[data-construct-design="fan.hail-mary.hail-mary"]').click({ timeout: 60000 });
+  await form.locator("[data-construct-add]").click();
+  await form.waitFor({ state: "hidden", timeout: 60000 });
+  await drive("select", { address: `${adrian}/ship:1` });
+  assert.equal(await gm.locator("[data-hold]").count(), 0, "with nothing let down there is nothing to hold");
+  await gm.locator('[data-craft-state] [data-to-state="sampling"]').click({ timeout: 60000 });
+  const hold = gm.locator("[data-hold]");
+  await hold.locator("summary").click({ timeout: 60000 });
+  await hold.locator("[data-hold-go]").click();
+  assert.match(await gm.locator("[data-hold-note]").innerText({ timeout: 60000 }), /^Held at 0\.00\d+ bar, the line's end at 0\.03 bar/);
+  // Until her card has read where she is now, the same button still says "See it in orbit", and goes there.
+  await gm.locator("[data-go-beside]", { hasText: "See it in the air" }).click({ timeout: 60000 });
+  const told = gm.locator("[data-held] dl");
+  await told.waitFor({ timeout: 120000 });
+  assert.match(await told.innerText(), /leaning 30°[^]*jolts up to 0\.\d+ g/);
+  const landed = () => gm.waitForFunction(() => !document.querySelector("[data-godown]")?.hasAttribute("data-flying"), undefined, { timeout: 60000 });
+  for (const seat of ["aboard", "end"]) {
+    await gm.locator(`[data-held-seat="${seat}"]`).click();
+    await landed();
+    await gm.waitForTimeout(1000);
+    await shot(gm, `5-held-${seat}`);
+  }
+  // She rocks: what the picture leans her by changes as it runs.
+  const lean = () => gm.locator("[data-godown-canvas]").getAttribute("data-held-rock");
+  const was = await lean();
+  await gm.waitForFunction((w) => document.querySelector("[data-godown-canvas]")?.getAttribute("data-held-rock") !== w, was, { timeout: 30000 });
+  // The postcard is of that seat, and Go there comes back to it.
+  assert.equal((await drive("take_postcard", {})).status, "done");
+  const card = gm.locator("[data-postcard]").first();
+  await card.locator("[data-postcard-drawn]").waitFor({ timeout: 120000 }).catch(async () => assert.fail(await card.innerText()));
+  await card.locator("[data-postcard-go]").click({ timeout: 30000 });
+  await gm.locator('[data-held-seat="end"][aria-pressed="true"]').waitFor({ timeout: 90000 });
 
   assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
   await browser.close();

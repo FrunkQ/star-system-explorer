@@ -763,6 +763,12 @@ pub struct Circulation {
     /// equilibrium temperature, and tropopause depth in scale heights.
     pub delta_h: f64,
     pub tropopause_scale_heights: f64,
+    /// EV2: eastward momentum the storms bring into the westerlies across
+    /// their edge nearer the equator and nearer the pole, over the square of
+    /// the eddy wind.
+    pub momentum_from_low_edge: f64,
+    pub momentum_from_high_edge: f64,
+    pub momentum_source: String,
     /// The regime label: the first rule whose conditions all hold.
     pub rules: Vec<RegimeRule>,
     pub regimes: BTreeMap<String, String>,
@@ -831,6 +837,9 @@ pub struct ClimateSettings {
     /// ([`crate::air_heat::gas_heat`]); a climate pack does not list its own.
     #[serde(default)]
     pub gas_cp: std::collections::BTreeMap<String, crate::air_heat::GasCp>,
+    /// Every gas's molar mass, kg/mol, filled the same way ([`crate::air_heat::gas_weight`]).
+    #[serde(default)]
+    pub gas_molar: std::collections::BTreeMap<String, f64>,
     pub references: Vec<Reference>,
 }
 
@@ -889,6 +898,7 @@ impl ClimateSettings {
         s.substances = species;
         s.solutions = sheet(stack)?.solutions()?;
         s.gas_cp = crate::air_heat::gas_heat(stack)?;
+        s.gas_molar = crate::air_heat::gas_weight(stack)?;
         if s.substances.is_empty() {
             return Err(
                 "climate needs at least one substance with a vapour curve on the master data sheet"

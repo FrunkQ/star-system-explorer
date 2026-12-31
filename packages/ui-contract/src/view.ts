@@ -171,7 +171,9 @@ export interface Workspace {
   zoomAsk?: { mm: number; n: number } | null;
   /** UR8: something afloat in a world's air to be seen from beside it there: the ground view goes down into the air to
    * it, on a world with ground too. Null or absent: the ground. */
-  airAsk?: { id: string; body: string } | null;
+  airAsk?: { id: string; body: string; /** From a card: where to watch it from and which way. */ from?: { seat: import("./bookmark.ts").AirSeat; pose: import("./pose.ts").Pose } } | null;
+  /** How the ground view watches a craft held in the air now (HL1), kept current by it for a card, with `camera`. */
+  airSeat?: (() => import("./bookmark.ts").AirSeat) | null;
   /** The sensor panel asks the Workshop's Sensors maker (CB3) to open on a new blend started from a lens (`from`), or on
    * a blend of the viewer's own to edit; each ask is new (`n`). Null or absent: the maker opens on its own list. */
   blendAsk?: { from: string; edit: boolean; n: number } | null;

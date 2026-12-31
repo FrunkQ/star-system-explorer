@@ -4663,6 +4663,63 @@ pub enum Request {
         #[ts(optional)]
         state: Option<String>,
     },
+    /// HL1: a ship held low over a world on her engines, leaning the way she
+    /// flies, with a line let down into its air: the speed her lean goes
+    /// with, how the line lies and how hard it pulls, what stirs the air
+    /// there, and with `run_s` that many seconds of
+    /// how they shake (moments of rock, jolt and pull, and the line's shapes).
+    #[op(
+        light,
+        reads,
+        answers = "line_hangs",
+        edge = "a string of weights stepped through run_s; without it a few blocks"
+    )]
+    HangLine {
+        /// The world whose air it is let down into: its address, or a weather fixture's name.
+        world: String,
+        #[serde(default)]
+        #[ts(optional)]
+        lat: Option<f64>,
+        /// How high its star stands; absent, as at noon in mid year.
+        #[serde(default)]
+        #[ts(optional)]
+        sun_height_deg: Option<f64>,
+        /// The pressure the line's end hangs at; absent, the middle of the world's deepest living layer.
+        #[serde(default)]
+        #[ts(optional)]
+        end_bar: Option<f64>,
+        /// The ship, a kept or a pack's design, and the state she is in.
+        design: String,
+        #[serde(default)]
+        #[ts(optional)]
+        state: Option<String>,
+        /// What she has aboard now.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ crew?: number, cargo_t?: number, propellant_t?: number, fuel_shares?: Record<string, number> }"
+        )]
+        aboard: Option<sse_nav::design::Aboard>,
+        #[serde(default)]
+        #[ts(optional)]
+        at_s: Option<i64>,
+        /// Her length and width, and where the line is made fast: ahead of her centre of mass, and out from it.
+        #[ts(type = "{ length_m: number, width_m: number, fast_at_m?: [number, number] }")]
+        hull: sse_nav::hang::HullShape,
+        #[ts(
+            type = "{ length_m: number, radius_m: number, density_kg_m3: number, strength_j_kg: number, end_mass_kg: number, end_radius_m?: number }"
+        )]
+        line: sse_nav::hang::Line,
+        /// How far she leans from upright, the way she flies.
+        lean_deg: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        run_s: Option<f64>,
+        /// Which of many equally likely runs.
+        #[serde(default)]
+        #[ts(optional)]
+        draw: Option<u32>,
+    },
     /// SS2: the one set of station sums. Ask once with the record's figures
     /// for what a shape is sized from (`volume_m3`, `spin_min_radius_m`,
     /// `power_w`, `solar_m2`, `radiator_m2`, `mass_kg`), then again with the
@@ -8840,6 +8897,11 @@ pub enum Response {
     ShipSumsAre {
         #[ts(type = "unknown")]
         sums: serde_json::Value,
+    },
+    /// `hang_line`: `{ship, line, end, air, run?}`.
+    LineHangs {
+        #[ts(type = "unknown")]
+        hang: serde_json::Value,
     },
     /// `station_sums`: the station's figures (sse-nav `StationSums`).
     StationSumsAre {
