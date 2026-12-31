@@ -23,6 +23,7 @@
 
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_field::Belts;
 use sse_flow::{Atom, Reference};
 use sse_reference::Reference as Sheet;
@@ -935,7 +936,7 @@ pub fn hazard_map(ask: &Ask, sheet: &Sheet) -> Result<HazardMap, String> {
             distance_m: x,
         });
     }
-    marks.sort_by(|a, c| a.distance_m.total_cmp(&c.distance_m));
+    marks.order_by(|a, c| a.distance_m.total_cmp(&c.distance_m));
     let mut moons = vec![];
     if let Some(bl) = &ask.belts {
         for o in &bl.orbits {
@@ -1082,7 +1083,7 @@ pub fn solar_system_ask(
     sheet: &Sheet,
 ) -> Result<Ask, String> {
     let id = id.strip_prefix("sol/").unwrap_or(id);
-    let v: serde_json::Value = serde_json::from_str(sse_builtin::text("packs/base-sol/pack.json"))
+    let v: serde_json::Value = sse_core::json::value(sse_builtin::text("packs/base-sol/pack.json"))
         .map_err(|e| format!("base-sol: {e}"))?;
     let b = v["provides"]["other"]["systems"]["sol"]["bodies"]
         .as_array()

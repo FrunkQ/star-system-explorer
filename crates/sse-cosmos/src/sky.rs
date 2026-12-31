@@ -19,6 +19,7 @@ use crate::patch::KMS_PC_MYR;
 use crate::stars::{StarSystem, Stars};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::{Draws, Stream};
 
 /// The sky draw's settings (`provides.other.cosmology.sky`).
@@ -225,7 +226,7 @@ impl Stars<'_> {
                     }
                 }
             }
-            cuts.sort_by(f64::total_cmp);
+            cuts.order_by(f64::total_cmp);
             let mut run: Option<([i64; 3], f64)> = None;
             let (mut s0, mut i) = (0.0, 0);
             for s1 in cuts {

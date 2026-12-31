@@ -32,6 +32,7 @@ use crate::{SurfaceEnvelope, SurfaceSettings};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::sphere;
 use std::collections::BTreeMap;
 
@@ -1045,7 +1046,7 @@ impl CraterField {
                 out.push(self.cell_of(listed_km, k, v));
             }
         }
-        out.sort();
+        out.order();
         out.dedup();
         out
     }
@@ -1386,7 +1387,7 @@ pub fn impacts(
             .collect();
         let mut order: Vec<usize> = (0..f.plains.len()).collect();
         let laid: Vec<f64> = f.plains.iter().map(|p| p.formed_myr).collect();
-        order.sort_by(|a, b| laid[*a].total_cmp(&laid[*b]));
+        order.order_by(|a, b| laid[*a].total_cmp(&laid[*b]));
         let reach_max = is.volcanism.flood_reach_max.max(1.0);
         let tries = is.volcanism.vent_tries.clamp(1, 16) as u64;
         for i in order {
@@ -1585,7 +1586,7 @@ impl Features {
                 out.push((s.from_myr, format!("{}: {}", s.id, s.cause)));
             }
         }
-        out.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        out.order_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         let mut lines: Vec<String> = out.into_iter().map(|x| x.1).collect();
         match self.surface_from_myr {
             Some(t) => lines.push(format!(

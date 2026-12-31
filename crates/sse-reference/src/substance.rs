@@ -22,6 +22,7 @@ use crate::{num, Reference, R_GAS};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as J};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use std::collections::BTreeMap;
 
 /// One solute in one solvent: a `mixtures` row with a `solution` block.
@@ -307,7 +308,7 @@ fn boundary_points(curve: &J, ph: &Map<String, J>) -> Vec<(f64, f64)> {
         .into_iter()
         .map(|(lp, t)| (m::pow(10.0, lp), t))
         .collect();
-    pts.sort_by(|a, b| a.0.total_cmp(&b.0));
+    pts.order_by(|a, b| a.0.total_cmp(&b.0));
     pts
 }
 

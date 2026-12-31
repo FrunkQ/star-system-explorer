@@ -16,6 +16,7 @@
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Stream};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::quantity::consts::*;
 use sse_core::time::Instant;
 use sse_core::{Address, Seed};
@@ -826,7 +827,7 @@ pub fn flares(
             "{unsited} flares came when no active region was alive (a quiet spell): placed anywhere in the active belt."
         ));
     }
-    out.flares.sort_by_key(|f| f.at);
+    out.flares.order_by_key(|f| f.at);
     for (n, f) in out.flares.iter_mut().enumerate() {
         f.address = format!("{}/flare:{}", a.address, n);
         f.light.address = f.address.clone();

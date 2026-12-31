@@ -13,6 +13,7 @@ use crate::forms::{form_of, known, star_host};
 use crate::star_engines::rows_of;
 use sse_chronicle::State;
 use sse_core::cbor::Value;
+use sse_core::order::Order as _;
 use sse_core::quantity::consts::L_SUN;
 use sse_core::Address;
 use sse_cosmos::stars::{Afar, Shine, Veil};
@@ -85,7 +86,7 @@ fn round(state: &State, system: &Address, star: &Address, row: &Row) -> Vec<Veil
             out.push((a.at_m, v));
         }
     }
-    out.sort_by(|a, b| a.0.total_cmp(&b.0));
+    out.order_by(|a, b| a.0.total_cmp(&b.0));
     out.into_iter().map(|x| x.1).collect()
 }
 

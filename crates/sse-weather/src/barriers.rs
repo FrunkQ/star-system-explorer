@@ -17,6 +17,7 @@ use crate::eddies::Eddy;
 use crate::giants::{spin_sign, zonal_vorticity, zonal_wind, GiantLayout, GiantSettings, DEG};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 
 /// How far an eddy's winds reach, in its radii (the carrying's `REACH_R`).
 const REACH_R: f64 = 3.0;
@@ -142,7 +143,7 @@ pub fn eddy_holds(cores: &[JetCore], e: &Eddy, a_m: f64) -> Vec<EddyHold> {
         .map(|(i, k)| ((k.lat_deg - e.lat_deg).abs(), i))
         .filter(|(d, i)| *d < reach_deg + 2.0 * cores[*i].width_deg)
         .collect();
-    near.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
+    near.order_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
     near.into_iter()
         .take(MOST_HOLDS)
         .filter_map(|(_, i)| {
@@ -204,7 +205,7 @@ pub fn storm_holds(
         })
         .filter(|(d, i, _)| *d < reach_deg + 2.0 * cores[*i].width_deg)
         .collect();
-    near.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
+    near.order_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
     near.into_iter()
         .take(MOST_HOLDS)
         .filter_map(|(_, i, at)| {

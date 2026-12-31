@@ -26,6 +26,7 @@ use crate::ground::{GroundWorld, RiverSettings};
 use crate::laws;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::sphere::{
     cross, dot, fine_angle as angle, from_lat_lon as dir, lat_lon, slope_deg, unit,
 };
@@ -315,7 +316,7 @@ pub fn at_site(world: &GroundWorld, lat_deg: f64, lon_deg: f64, radius_m: f64) -
         segs.push((end as u32, net.steps_to_end(c, end), c));
     }
     // Upstream first within a stem; stems by id.
-    segs.sort_by(|x, y| x.0.cmp(&y.0).then(y.1.cmp(&x.1)));
+    segs.order_by(|x, y| x.0.cmp(&y.0).then(y.1.cmp(&x.1)));
     let liquid = world.liquid.clone();
     let freeze_k = liquid.as_deref().and_then(|l| {
         world

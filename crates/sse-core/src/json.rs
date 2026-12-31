@@ -9,10 +9,22 @@ use serde::de::DeserializeOwned;
 
 /// `T` read from JSON text through a parsed value.
 pub fn from_text<T: DeserializeOwned>(s: &str) -> Result<T, serde_json::Error> {
-    serde_json::from_value(serde_json::from_str::<serde_json::Value>(s)?)
+    serde_json::from_value(value(s)?)
 }
 
 /// `T` read from JSON bytes through a parsed value.
 pub fn from_bytes<T: DeserializeOwned>(b: &[u8]) -> Result<T, serde_json::Error> {
-    serde_json::from_value(serde_json::from_slice::<serde_json::Value>(b)?)
+    serde_json::from_value(value_of_bytes(b)?)
+}
+
+/// JSON text as a value. Not generic, so the text reader is compiled once and not again in every crate that asks.
+#[inline(never)]
+pub fn value(s: &str) -> Result<serde_json::Value, serde_json::Error> {
+    serde_json::from_str(s)
+}
+
+/// JSON bytes as a value, by one copy as `value` is.
+#[inline(never)]
+pub fn value_of_bytes(b: &[u8]) -> Result<serde_json::Value, serde_json::Error> {
+    serde_json::from_slice(b)
 }

@@ -28,6 +28,7 @@ use crate::sketch::SketchModel;
 use crate::{SurfaceEnvelope, SurfaceSettings};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::Seed;
+use sse_core::order::Order as _;
 use sse_core::{math as m, sphere};
 use std::collections::BTreeSet;
 
@@ -230,7 +231,7 @@ fn route(g: &Grid, nb: &[[usize; 4]], h: &[f64], sea: Option<f64>, eps: f64) -> 
         rank[*c] = i;
     }
     let mut asc: Vec<usize> = (0..nc).collect();
-    asc.sort_by(|&a, &b| filled[a].total_cmp(&filled[b]).then(rank[a].cmp(&rank[b])));
+    asc.order_by(|&a, &b| filled[a].total_cmp(&filled[b]).then(rank[a].cmp(&rank[b])));
     Net {
         filled,
         receiver,

@@ -9,6 +9,7 @@ use crate::signatures::Signatures;
 use crate::RelationKind;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use std::collections::BTreeMap;
 
 /// Settings (`provides.other.life_sift`).
@@ -148,7 +149,7 @@ pub fn epochs(h: &LifeHistory, now_myr: f64, p: &SiftParams) -> Vec<NamedEpoch> 
             _ => {}
         }
     }
-    cuts.sort_by(|a, b| a.0.total_cmp(&b.0));
+    cuts.order_by(|a, b| a.0.total_cmp(&b.0));
     let total = now_myr.max(1.0);
     let max_div = h
         .points

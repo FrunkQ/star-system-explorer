@@ -14,6 +14,7 @@ use sse_chronicle::{
     Chronicle, Event, EventBody, EventError, Evidence, Payload, Publisher, State, UniverseTime,
 };
 use sse_core::cbor::Value;
+use sse_core::order::Order as _;
 use sse_core::{Address, ContentHash};
 use std::collections::BTreeMap;
 
@@ -367,7 +368,7 @@ fn keep_facts(
             }
             let mut by = old.kept_by.clone();
             by.push(reason);
-            by.sort();
+            by.order();
             return Some(BTreeMap::from([(
                 fact::KEPT_BY.to_string(),
                 kept_value(&by),
@@ -378,7 +379,7 @@ fn keep_facts(
     let mut by = before.map(|o| o.kept_by).unwrap_or_default();
     by.extend(t.kept_by.iter().copied());
     by.push(reason);
-    by.sort();
+    by.order();
     by.dedup();
     t.kept_by = by;
     Some(t.to_facts())

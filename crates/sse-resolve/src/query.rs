@@ -13,6 +13,7 @@ use crate::resolve::{children, resolve, ChildRef};
 use serde::{Deserialize, Serialize};
 use sse_chronicle::{Chronicle, Event, EventBody, Evidence, Payload, Publisher, UniverseTime};
 use sse_core::cbor::Value;
+use sse_core::order::Order as _;
 use sse_core::{Address, ContentHash, Seed};
 use std::collections::BTreeMap;
 
@@ -272,7 +273,7 @@ pub fn outcome_first(
     max_results: usize,
 ) -> QueryOutcome {
     let mut order: Vec<&Envelope> = clouds.iter().collect();
-    order.sort_by(|a, b| a.address.cmp(&b.address));
+    order.order_by(|a, b| a.address.cmp(&b.address));
     let per = 1 + wish.criteria.len() as u64;
     let mut work = 0u64;
     let mut scored = Vec::new();
@@ -301,7 +302,7 @@ pub fn outcome_first(
         });
     }
     let rank = |v: &mut Vec<Candidate>| {
-        v.sort_by(|a, b| {
+        v.order_by(|a, b| {
             b.expected_matches
                 .total_cmp(&a.expected_matches)
                 .then(b.probability.total_cmp(&a.probability))

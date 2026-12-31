@@ -37,6 +37,7 @@ use crate::events::{Events, GalaxyEvent, Kind};
 use crate::layers::laplace_share;
 use sse_core::draw::{Draws, Stream};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use std::collections::BTreeMap;
 
 /// A box in the co-rotating event grid (pc, x y z) and a span of galaxy time
@@ -140,7 +141,7 @@ fn round_share(r: f64, lo: [f64; 3], hi: [f64; 3]) -> f64 {
             cuts.extend([m::atan2(side, along), m::atan2(side, -along)]);
         }
     }
-    cuts.sort_by(f64::total_cmp);
+    cuts.order_by(f64::total_cmp);
     let inside = |w: &&[f64]| {
         let mid = 0.5 * (w[0] + w[1]);
         let (x, y) = (r * m::cos(mid), r * m::sin(mid));

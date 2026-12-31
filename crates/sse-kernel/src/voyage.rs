@@ -6,6 +6,7 @@
 
 use crate::err;
 use crate::protocol::Response;
+use sse_core::order::Order as _;
 use sse_cosmos::stars::Stars;
 use sse_nav::links::{Link, LinkEnd, Links};
 use sse_nav::voyage::{self, Goal, Minimise, Options, VoyageSystem};
@@ -62,7 +63,7 @@ pub(crate) fn nav_part(v: &serde_json::Value) -> Result<NavPart, String> {
 pub(crate) fn link_json(l: &sse_record::links::LinkRecord) -> serde_json::Value {
     let mut v = serde_json::to_value(l).expect("plain");
     if let Some(n) = &l.nav {
-        v["nav"] = serde_json::from_str(n).unwrap_or(serde_json::Value::Null);
+        v["nav"] = sse_core::json::value(n).unwrap_or(serde_json::Value::Null);
     }
     v
 }
@@ -77,7 +78,7 @@ pub(crate) fn links_for(
     let mut links = vec![];
     for l in records {
         let part = match &l.nav {
-            Some(n) => serde_json::from_str::<serde_json::Value>(n)
+            Some(n) => sse_core::json::value(n)
                 .ok()
                 .and_then(|v| nav_part(&v).ok())
                 .unwrap_or_default(),
@@ -417,9 +418,9 @@ pub(crate) fn plan_voyage(
                 (d <= r).then_some((d, i))
             })
             .collect();
-        rows.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        rows.order_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         rows.truncate(400);
-        rows.sort_by_key(|r| r.1);
+        rows.order_by_key(|r| r.1);
         rows.iter()
             .map(|&(_, i)| {
                 let s = &systems[i];

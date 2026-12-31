@@ -26,6 +26,7 @@ use crate::{field, kinds, RecordError, GM_WRITER};
 use serde::{Deserialize, Serialize};
 use sse_chronicle::{Chronicle, Event, EventBody, Evidence, Payload, Publisher, UniverseTime};
 use sse_core::cbor::Value;
+use sse_core::order::Order as _;
 use sse_core::{Address, ContentHash};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -472,7 +473,7 @@ fn last_made_for(ch: &Chronicle, a: &Address) -> Option<String> {
         .iter()
         .filter(|e| e.body.kind == kinds::GROUNDWORK && e.body.subject.first() == Some(a))
         .collect();
-    forms.sort_by_key(|e| e.order_key());
+    forms.order_by_key(|e| e.order_key());
     forms
         .iter()
         .rev()
@@ -554,7 +555,7 @@ pub fn history<'a>(
         .into_iter()
         .filter(|e| e.body.kind == kinds::GROUNDWORK && e.body.activated_at <= at)
         .collect();
-    sel.sort_by_key(|e| e.order_key());
+    sel.order_by_key(|e| e.order_key());
     // By address: its place in the order, and every form it had.
     let mut order: Vec<Vec<GroundworkRecord>> = vec![];
     let mut place: BTreeMap<Address, usize> = BTreeMap::new();

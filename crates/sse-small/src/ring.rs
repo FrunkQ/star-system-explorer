@@ -31,6 +31,7 @@ use crate::Makeup;
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Stream};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::{Address, Seed};
 use sse_reference::Reference;
 
@@ -598,7 +599,7 @@ pub fn structure(
         .filter(|z| z.outer_m > z.inner_m && z.inner_m > 0.0)
         .cloned()
         .collect();
-    zin.sort_by(|a, b| a.inner_m.total_cmp(&b.inner_m));
+    zin.order_by(|a, b| a.inner_m.total_cmp(&b.inner_m));
     let (inner, outer) = if zin.is_empty() {
         (ring.inner_m, ring.outer_m)
     } else {
@@ -727,7 +728,7 @@ pub fn structure(
         let g = &s.generated;
         let n = g.zones_min + d.below(vbase ^ 1, (g.zones_max - g.zones_min + 1).max(1));
         let mut cuts: Vec<f64> = (1..n).map(|i| d.unit(vbase ^ (16 + i))).collect();
-        cuts.sort_by(f64::total_cmp);
+        cuts.order_by(f64::total_cmp);
         let mut edges = vec![inner];
         edges.extend(cuts.iter().map(|c| inner + c * (outer - inner)));
         edges.push(outer);
@@ -867,7 +868,7 @@ pub fn structure(
             });
         }
     }
-    marks.sort_by(|a, b| a.r_m.total_cmp(&b.r_m));
+    marks.order_by(|a, b| a.r_m.total_cmp(&b.r_m));
 
     // Cut the marks into the zones: an edge ends the zone holding it, a gap splits the ring round its moon.
     for k in &marks {
@@ -928,7 +929,7 @@ pub fn structure(
         }
     }
     zones.retain(|z| z.outer_m > z.inner_m);
-    zones.sort_by(|a, b| a.inner_m.total_cmp(&b.inner_m));
+    zones.order_by(|a, b| a.inner_m.total_cmp(&b.inner_m));
     let waves: Vec<&Mark> = marks.iter().filter(|k| k.kind == "wave").collect();
     if let Some(w) = waves.iter().max_by(|a, b| a.depth.total_cmp(&b.depth)) {
         why.push(format!(

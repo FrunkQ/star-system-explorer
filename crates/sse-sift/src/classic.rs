@@ -22,6 +22,7 @@ use crate::classify::{bound_axis, Atlas, AxisFit, Bound, ClassFit, ClassKind, La
 use crate::predicate::{as_num, Subject};
 use serde::{Deserialize, Serialize};
 use sse_core::cbor::Value;
+use sse_core::order::Order as _;
 
 /// SSE 3's own answer for one body, beside the SSE4 label it maps to.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -170,12 +171,12 @@ pub fn label(atlas: &Atlas, sc: &Scheme, s: &Subject) -> Label {
         .filter(|x| x.score > 0.0)
         .collect();
     // Stable sorts, as JavaScript's: ties keep pack order.
-    scored.sort_by(|a, b| b.score.total_cmp(&a.score));
+    scored.order_by(|a, b| b.score.total_cmp(&a.score));
     let mut bases: Vec<&Scored> = scored
         .iter()
         .filter(|x| x.class.kind == ClassKind::Base)
         .collect();
-    bases.sort_by(|a, b| b.clean.cmp(&a.clean).then(b.score.total_cmp(&a.score)));
+    bases.order_by(|a, b| b.clean.cmp(&a.clean).then(b.score.total_cmp(&a.score)));
 
     let mut classes: Vec<String> = Vec::new();
     if let Some(b) = bases.first() {

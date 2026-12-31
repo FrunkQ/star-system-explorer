@@ -36,6 +36,7 @@ use crate::{SurfaceEnvelope, SurfaceSettings};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::sphere::{self, cross, unit};
 use std::collections::BTreeMap;
 
@@ -626,7 +627,7 @@ pub fn regime_surface(
         let mut ts: Vec<f64> = (0..n)
             .map(|i| clock.date("heat", ztot, d.unit(8_001 + i)))
             .collect();
-        ts.sort_by(|a, b| a.total_cmp(b));
+        ts.order_by(|a, b| a.total_cmp(b));
         for t in ts {
             out.overturns.push(Overturn {
                 t_myr: t,
@@ -884,7 +885,7 @@ impl RegimeSurface {
             .filter(|l| landform_height(l, v, radius_km).1)
             .map(|l| (l.formed_myr, format!("{}: {}", l.id, l.cause)))
             .collect();
-        hits.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        hits.order_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         let mut out: Vec<String> = hits.into_iter().map(|x| x.1).collect();
         if let Some(c) = &self.clouds {
             out.push(c.cause.clone());

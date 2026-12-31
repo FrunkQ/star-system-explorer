@@ -11,6 +11,7 @@
 
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 
 use crate::G0;
 
@@ -1048,7 +1049,7 @@ fn fly(
     if w.surface_wind_m_s > 0.0 {
         why.push(format!("surface wind {:.0} m/s", w.surface_wind_m_s));
     }
-    events.sort_by(|a, b| a.t_s.total_cmp(&b.t_s));
+    events.order_by(|a, b| a.t_s.total_cmp(&b.t_s));
     Descent {
         outcome: DescentOutcome {
             result,

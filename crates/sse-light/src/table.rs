@@ -5,6 +5,7 @@
 use crate::Reference;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_pack::PackManifest;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -442,7 +443,7 @@ pub fn bands_from_sheet(sheet: &sse_reference::Reference) -> Result<Vec<Band>, S
     if out.is_empty() {
         return Err("the sheet has no light bands (Bands table, RK10)".into());
     }
-    out.sort_by(|a, b| a.from_m.total_cmp(&b.from_m));
+    out.order_by(|a, b| a.from_m.total_cmp(&b.from_m));
     Ok(out)
 }
 

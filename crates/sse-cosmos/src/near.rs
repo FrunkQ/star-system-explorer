@@ -14,6 +14,7 @@ use crate::cosmology::Cosmology;
 use crate::haloes::{Halo, Neighbour, Swallowed};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::sheet::PC;
 
 /// A halo's end as a galaxy of its own.
@@ -121,7 +122,7 @@ pub(crate) fn join(c: &Cosmology, reach_mpc: f64, haloes: &mut [Halo], at: &[[f6
     let now_s = c.date_at(1.0);
     let rate_now = c.p.h0 * laws.hubble;
     let mut order: Vec<usize> = (0..haloes.len()).collect();
-    order.sort_by(|a, b| {
+    order.order_by(|a, b| {
         let (a, b) = (&haloes[*a], &haloes[*b]);
         b.mass
             .total_cmp(&a.mass)

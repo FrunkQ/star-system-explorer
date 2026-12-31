@@ -14,6 +14,7 @@
 
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_physics::Law;
 
 use crate::descent::{level, Hazard};
@@ -1327,7 +1328,7 @@ impl Flight<'_> {
         o.mass_in_orbit_kg = mass;
         out.telemetry = tel;
         out.dropped = dropped;
-        out.events.sort_by(|a, b| a.t.total_cmp(&b.t));
+        out.events.order_by(|a, b| a.t.total_cmp(&b.t));
         out
     }
 }
