@@ -1683,7 +1683,7 @@
       const r = t.model.slab?.radius_m ?? t.model.legs?.radius_m ?? 0;
       return (r ? [[0, 0], [r, 0], [0, r], [-r, 0], [0, -r]] : [[0, 0]]).map(([dx, dy]) => Math.round(20 * bareGroundAt(t.at_m[0] + dx!, t.at_m[1] + dy!).z)).join("/");
     };
-    const key = `${hung ? "aboard|" : ""}${damsHere.map((d) => `${d.id}:${d.dam.crest_m}:${d.dam.water === "break"}:${clip ? clip.levelAt(...d.line[d.line.length >> 1]!) : -1}`)}|${builtText.length}|${things.length}|${lit}|${things.map((t) => `${t.id}:${clip ? clip.levelAt(...t.at_m) : -1}:${under(t)}`)}|${lightParts["floodlight"] ? 1 : 0}|${soil?.map((v) => Math.round(1e3 * v)) ?? ""}|${things.map((t) => (t.model.wheels ? Math.round(t.driven_m / 100) : ""))}|${raining ? 1 : 0}`;
+    const key = `${hung ? "aboard|" : ""}${damsHere.map((d) => `${d.id}:${d.dam.crest_m}:${d.dam.water === "break"}:${clip ? clip.levelAt(...d.line[d.line.length >> 1]!) : -1}`)}|${builtText.length}|${things.length}|${lit}|${things.map((t) => `${t.id}:${clip ? clip.levelAt(...t.at_m) : -1}:${under(t)}`)}|${lightParts["floodlight"] ? 1 : 0}|${soil?.map((v) => Math.round(1e3 * v)) ?? ""}|${things.map((t) => (t.model.wheels ? Math.round(t.driven_m / 100) : ""))}|${raining && things.some((t) => t.model.wheels) ? 1 : 0}`;
     if (key === standsKey) return;
     standsKey = key;
     const half = near.half_m * 0.98;
