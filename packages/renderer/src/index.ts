@@ -147,6 +147,7 @@ export { movingHits, type MovingHit } from "./moving-hits.ts";
 export type { Budget, BuildPlace, BuildRecipe, BuildTotals, BuiltPart, BuiltWay, FreePoint, PlacedPart } from "./ship-build.ts";
 export { beatAt, indoorLights, lightsSetting, partLamps, runningLights, SIMPLE_LIGHTS, type ShipLamp } from "./running-lights.ts";
 export { windowed } from "./hull-windows.ts";
+export { litRooms, ROOM_NITS } from "./lit-rooms.ts";
 export { asDesigned, lookOf, assemblyAt, assemblySteps, craftModel, dayOf, dressed, everyPart, heldBuilds, packDesigns } from "./assembly.ts";
 export type { Assembly, AssemblyElement, CraftDesign, Placement as AssemblyPlacement } from "./assembly.ts";
 export { engineRing, rocketLine, rocketRecipe } from "./rockets.ts";

@@ -197,9 +197,9 @@ export function roomPieces(at: RoomAt, all: readonly RoomAt[], system: SystemKin
   const out: Piece[] = [];
   const own = { system, label, part: at.key, member: at.key };
   const toned = (tone?: RoomTone) => (tone ? { tone, ...(style?.tones?.[tone] ? { hue: style.tones[tone] } : {}) } : {});
-  const prism = (x0: number, x1: number, foot: P2[], head: P2[], tone?: RoomTone) => {
+  const prism = (x0: number, x1: number, foot: P2[], head: P2[], tone?: RoomTone, pane = false) => {
     const rel = (o: P2[]) => o.map(([y, z]) => [y - at.y, z - at.z] as P2);
-    out.push({ ...own, shape: "body", x0, x1, r0: Math.min(w, h), r1: Math.min(w, h), y: at.y, z: at.z, sides: 4, prism: { foot: rel(foot), head: rel(head) }, ...toned(tone) });
+    out.push({ ...own, shape: "body", x0, x1, r0: Math.min(w, h), r1: Math.min(w, h), y: at.y, z: at.z, sides: 4, prism: { foot: rel(foot), head: rel(head) }, ...toned(tone), ...(pane ? { pane } : {}) });
   };
   // What its masses, or a wreck or a heap in its place, need of it.
   const massRoom = (foot: number): MassRoom => ({ key: at.key, shape: s, y: at.y, z: at.z, turn_deg: at.turn_deg, o: me.o, free: (i, t) => !joins[i]!.some((j) => t > j.from - NEAR && t < j.to + NEAR), door: doorOf(at), foot, own, toned });
@@ -359,13 +359,13 @@ export function roomPieces(at: RoomAt, all: readonly RoomAt[], system: SystemKin
     const many = Math.max(1, Math.round(l / cell));
     const along = (t: number, off: number): P2 => [a[0] + u[0] * t + u[1] * off, a[1] + u[1] * t - u[0] * off];
     const open = (t: number) => !joins[i]!.some((j) => t > j.from - NEAR && t < j.to + NEAR);
-    const pane = (t: number, half: number, x0: number, x1: number, tone: RoomTone) => {
+    const pane = (t: number, half: number, x0: number, x1: number, tone: RoomTone, window = false) => {
       const at_h = (x: number) => {
         const d = inAt(x);
         const q = [along(t - half, WINDOW.proud - d), along(t - half, -0.1 - d), along(t + half, -0.1 - d), along(t + half, WINDOW.proud - d)].reverse() as P2[];
         return areaOf(q) > 0 ? q : q.reverse();
       };
-      prism(x0, x1, at_h(x0), at_h(x1), tone);
+      prism(x0, x1, at_h(x0), at_h(x1), tone, window);
     };
     // The door is in the wall its span starts from (the outline's first edge).
     if (doorway) {
@@ -394,7 +394,7 @@ export function roomPieces(at: RoomAt, all: readonly RoomAt[], system: SystemKin
       }
       if (!open(mid) || doorway || s.opening === "blind" || !look.window || s.roof === "glass") continue;
       const g = look.window;
-      pane(mid, Math.min(g.half, 0.32 * cell), lo + g.lo * tall, lo + g.hi * tall, "glow" in g && g.glow ? "light" : "dark");
+      pane(mid, Math.min(g.half, 0.32 * cell), lo + g.lo * tall, lo + g.hi * tall, "glow" in g && g.glow ? "light" : "dark", true);
     }
   }
   // Round a curve, a post about every cell.
