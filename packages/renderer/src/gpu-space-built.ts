@@ -12,6 +12,7 @@ import { lights, positionWorld, uniform } from "three/tsl";
 import { CALM, type FacePose } from "./faces/face-look.ts";
 import { hullFace, type HullFace } from "./faces/gpu-face.ts";
 import { partShapes, type ShapePiece } from "./builder-shapes.ts";
+import { hullWindows, windowPieces } from "./hull-windows.ts";
 import { lampGlares, type LampGlares } from "./lamp-glare.ts";
 import { dressFor, wornBy, type Coat, type Dress } from "./dress.ts";
 import { Library } from "./materials/library.ts";
@@ -172,8 +173,9 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
     // One mesh to a material: a big works is hundreds of parts in a dozen paints.
     const by = new Map<string, { of: Pick<ShapePiece, "finish" | "material" | "colour">; paint: string | undefined; section?: number | undefined; coat: Coat | null; geoms: BufferGeometry[] }>();
     const { moved, cables } = model.pose ?? { moved: new Map<string, Matrix4>(), cables: [] };
+    const windows = model.windows ? windowPieces(hullWindows(model.placed)) : null;
     for (const q of model.placed)
-      for (const p of partShapes(q, formOf(q.part) ? FORM_SEGMENTS : sidesFor(SEGMENTS, q.part.shape.radius_m))) {
+      for (const p of [...partShapes(q, formOf(q.part) ? FORM_SEGMENTS : sidesFor(SEGMENTS, q.part.shape.radius_m)), ...(windows?.get(q.key) ?? [])]) {
         const paint = p.finish === "hull" || p.finish === "tanks" || p.finish === "rock" ? model.paints[q.key] : undefined;
         const section = model.pose?.turnsWith.get(q.key);
         const plain = p.geometry.index ? p.geometry.toNonIndexed() : p.geometry;
@@ -285,7 +287,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         const k = shares[i] ?? null;
         if (k === null) continue;
         let h = held.get(t.id);
-        const key = `${t.model.key}|${t.heat?.star_k ?? ""}|${t.heat?.grey ? "grey" : ""}`;
+        const key = `${t.model.key}|${t.heat?.star_k ?? ""}|${t.heat?.grey ? "grey" : ""}|${t.model.windows ? "windows" : ""}`;
         if (h && h.key !== key) (drop(h), (h = undefined));
         if (!h) held.set(t.id, (h = make(t.model, key, t.heat ?? null)));
         if (t.heat) h.heat?.set(t.heat, t.burn ?? 0);
@@ -303,6 +305,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         h.group.matrix.copy(stand);
         h.group.matrixWorldNeedsUpdate = true;
         h.per_m.value = per;
+        h.maker.setLights(t.model.indoor ?? 0);
         const pose = t.model.pose;
         const round = t.broken ? t.broken.pieces : pose?.sections.length ? sectionTurns(pose, (x) => steadyTurns(x, t.turned_s)) : [];
         for (const [n, x] of h.sections) if (round[n]) x.matrix.copy(round[n]!), (x.matrixWorldNeedsUpdate = true);

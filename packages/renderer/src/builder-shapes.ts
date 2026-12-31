@@ -141,7 +141,7 @@ function byFacet(g: BufferGeometry): BufferGeometry {
 }
 
 /** How wide the rooms behind windows are, m: `rooms_m` of the pack's "window-lit". A pane no wider than so many of them looks into one. */
-const ROOM_M = 1.8;
+export const ROOM_M = 1.8;
 const ONE_ROOM = 2.5;
 
 /**
@@ -232,13 +232,13 @@ function flatEnds(g: LatheGeometry): void {
   for (const [k, list, n] of [["position", pos, 3], ["normal", nrm, 3], ["uv", uv, 2]] as const) g.setAttribute(k, new BufferAttribute(new Float32Array(list), n));
 }
 
-/** Each part's own stretch of the plating: two of one kind on a ship are not panelled alike. */
-function ownPanels(g: BufferGeometry, key: string): void {
+/** Each part's own stretch of the plating: two of one kind on a ship are not panelled alike. A pane's goes by whole rooms (`step`), or it would look into the corner of four. */
+function ownPanels(g: BufferGeometry, key: string, step = 0): void {
   let h = 2166136261;
   for (const ch of key) h = Math.imul(h ^ ch.codePointAt(0)!, 16777619) >>> 0;
   const uv = g.getAttribute("uv") as BufferAttribute | undefined;
   if (!uv) return;
-  const [u, v] = [(h % 97) * 1.37, ((h >>> 9) % 97) * 1.13];
+  const [u, v] = step ? [(h % 97) * step, ((h >>> 9) % 97) * step] : [(h % 97) * 1.37, ((h >>> 9) % 97) * 1.13];
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) + u, uv.getY(i) + v);
 }
 
@@ -714,7 +714,7 @@ export function partShapes(q: PlacedPart, seg: number, o: { cut?: boolean } = {}
     if (over) p.geometry.applyMatrix4(over);
     if (turn) p.geometry.applyMatrix4(turn);
     p.geometry.translate(c[0], c[1], c[2]);
-    ownPanels(p.geometry, q.key);
+    ownPanels(p.geometry, q.key, p.finish === "window" ? ROOM_M : 0);
   }
   return pieces;
 }
