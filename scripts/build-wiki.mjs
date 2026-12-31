@@ -73,6 +73,29 @@ const pack = (/** @type {string} */ folder) => {
     p.credits?.length ? `## Credits\n\n${list(p.credits.map((/** @type {any} */ c) => (typeof c === "string" ? c : c.text)))}` : ""].filter(Boolean).join("\n\n");
 };
 
+/** Every liquid a sea can be made of, read off its measured boiling curve. */
+const liquids = () => {
+  const { substances } = JSON.parse(readFileSync(new URL("../packs/base-reference/pack.json", import.meta.url), "utf8")).provides.reference;
+  const c = (/** @type {number} */ k) => `${said(Math.round(k - 273.15))} °C`.replace("-", "−");
+  const rows = substances.filter((/** @type {any} */ s) => s.phases?.saturated_liquid).map((/** @type {any} */ s) => {
+    const curve = s.phases.saturated_liquid.rows; // t_k, p_pa, density, viscosity, surface tension
+    /** Where it boils under a pressure: a straight line in log p against 1/T between two rows. */
+    const boils = (/** @type {number} */ p) => {
+      if (p < curve[0][1]) return "never liquid";
+      const i = curve.findIndex((/** @type {number[]} */ r) => r[1] >= p);
+      if (i < 0) return "no boiling point";
+      const [a, b] = [curve[Math.max(i - 1, 0)], curve[Math.max(i, 1)]];
+      const f = Math.log(p / a[1]) / Math.log(b[1] / a[1]);
+      return c(1 / (1 / a[0] + f * (1 / b[0] - 1 / a[0])));
+    };
+    const top = s.phases.critical_point_k?.v ?? curve[curve.length - 1][0] / 0.95;
+    return { cold: curve[0][0], row: [`**${s.names.plain[0].toUpperCase()}${s.names.plain.slice(1)}**`, c(curve[0][0]), boils(1e5), boils(1e6), c(top), `${said(Math.round(curve[0][2]))} kg/m³`, `${said(Number((curve[0][1] / 1e5).toPrecision(2)))} bar`] };
+  });
+  rows.sort((/** @type {any} */ a, /** @type {any} */ b) => b.cold - a.cold);
+  return table(["Liquid", "Coldest it stays liquid", "Boils under 1 bar of air", "Boils under 10 bar", "No liquid above", "Weight when coldest", "Least air it needs"], rows.map((/** @type {any} */ r) => r.row));
+};
+made.liquids = liquids;
+
 let filled = 0;
 for (const file of readdirSync(dir).filter((f) => f.endsWith(".md"))) {
   const was = readFileSync(join(dir, file), "utf8");
