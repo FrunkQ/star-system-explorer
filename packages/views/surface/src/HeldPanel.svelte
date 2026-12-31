@@ -37,7 +37,7 @@
   {:else}
     {#if chart}
       <svg viewBox="{chart.left} {chart.top} {chart.w} {chart.h}" role="img" aria-label="The whole line from the side as it lies now, across and down to one scale" data-held-chart>
-        {#each decks as d (d.name)}
+        {#each decks as d, i (i)}
           <rect x={chart.left} width={chart.w} y={-d.from_m} height={d.from_m - d.to_m} class="deck" />
           <text x={chart.left + 0.01 * chart.w} y={Math.min(-d.from_m, chart.top + 0.97 * chart.h) + 0.05 * chart.h} font-size={0.05 * chart.h}>{d.name}</text>
         {/each}
