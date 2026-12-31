@@ -21,6 +21,8 @@ export interface ShapePiece {
   /** What a form says this piece is made of: a library material, a colour over it. Without one it takes its finish. */
   material?: string;
   colour?: string;
+  /** Its glass, dark until there are lights on behind it (hull-windows.ts `lookedInto`). */
+  pane?: boolean;
 }
 
 const V2 = (r: number, x: number) => new Vector2(Math.max(r, 1e-4), x);
@@ -250,7 +252,7 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
   const out: ShapePiece[] = [];
   // A part with a form is drawn as it says; cut open, a cabin is still the plain can with its deck.
   const form = cut && q.part.kind === "habitat" ? null : formOf(q.part);
-  if (form) return formPieces(form, s, seg).map(({ geometry, material, colour }) => ({ geometry, finish: "hull", ...(material ? { material } : {}), ...(colour ? { colour } : {}) }));
+  if (form) return formPieces(form, s, seg).map(({ geometry, material, colour, pane }) => ({ geometry, finish: "hull", ...(pane ? { pane } : {}), ...(material ? { material } : {}), ...(colour ? { colour } : {}) }));
   const add = (geometry: BufferGeometry, finish: Finish) => out.push({ geometry: finish === "window" ? paneUVs(geometry) : metreUVs(geometry), finish });
   const domed = (dome: number, finish: Finish) => {
     const d = Math.min(R * 0.9, L * 0.45, dome);

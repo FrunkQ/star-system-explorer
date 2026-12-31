@@ -2,11 +2,14 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { Vector3 } from "three";
 import { packDesigns } from "../src/assembly.ts";
 import { partShapes, ROOM_M } from "../src/builder-shapes.ts";
-import { hullWindows, windowed, windowPieces } from "../src/hull-windows.ts";
+import { inBay, litBays, stripOf } from "../src/bay-light.ts";
+import { hullWindows, lookedInto, windowed, windowPieces } from "../src/hull-windows.ts";
 import { indoorLights, lightsSetting, partLamps, roomsLit, runningLights } from "../src/running-lights.ts";
-import { placeBuild, type BuildRecipe } from "../src/ship-build.ts";
+import { partToBuild, placeBuild, type BuildRecipe } from "../src/ship-build.ts";
+import { builtModel } from "../src/ground-built.ts";
 import { brokenModel } from "../src/space-broken.ts";
 import { spaceModel } from "../src/space-built.ts";
 import { stackPalette } from "../../ui-contract/src/index.ts";
@@ -45,8 +48,43 @@ test("the ship whose makers cannot see has no lamp and no window", () => {
   assert.ok(placed.every((q) => partShapes(q, 12).every((p) => p.finish !== "window")));
 });
 
-test("a real craft is given no windows it did not have", () => {
-  for (const d of designs) if ((d.build as BuildRecipe).looks?.livery?.fittings === false) assert.ok(!windowed(d.build as BuildRecipe), d.id);
+test("a real craft is given no windows it did not have, and is dark until somebody lights it", () => {
+  const real = designs.map((d) => d.build as BuildRecipe).filter((b) => b.looks?.livery?.fittings === false);
+  assert.ok(real.length > 10);
+  for (const b of real) assert.ok(!windowed(b) && !windowed({ ...b, running_lights: 1 }), b.name);
+  for (const b of real.filter((b) => b.running_lights === undefined || b.running_lights === 0)) assert.equal(indoorLights(b), 0, b.name);
+  // The glass its maker gave it looks into rooms once there are lights on.
+  const hotel = placeBuild(build(".polaris-hotel"), palette).placed;
+  const lit = hotel.flatMap((q) => lookedInto(partShapes(q, 12)).filter((p) => p.finish === "window"));
+  assert.ok(lit.length > 0 && lit.every((p) => p.geometry.attributes["tangent"] && !p.material));
+});
+
+test("on the ground a ship and a base have the same lit windows, and a wreck and a dark ship none", () => {
+  const ship = builtModel(build(".metamorphosis"), palette)!;
+  assert.ok(ship.rooms!.panes.length > 1000);
+  assert.equal(ship.rooms!.uvs.length, 2 * ship.rooms!.panes.length);
+  assert.equal(builtModel({ ...build(".metamorphosis"), running_lights: 0 }, palette)!.rooms, undefined);
+  // A room of a base: each window its own, all facing out of a wall.
+  const base = { format: "sse.build/1", name: "B", parts: [{ key: "a", part: "room-hall-3x3" }] } as unknown as BuildRecipe;
+  const r = builtModel(base, palette)!.rooms!;
+  assert.ok(r.panes.length >= 6 && r.panes.every((p) => p === 1));
+  for (let i = 0; i < r.normals.length; i += 3) assert.ok(Math.abs(r.normals[i]!) < 0.7);
+  const cells = new Set(Array.from(r.panes, (_, i) => Math.floor(r.uvs[2 * i]! / ROOM_M)));
+  assert.equal(cells.size, r.keys.length, "a room to a window");
+});
+
+test("the room behind an open door is lit, along a strip that is inside it", () => {
+  const { placed } = placeBuild(build("gannet"), palette);
+  const [bay] = litBays(placed);
+  assert.ok(bay);
+  const strip = stripOf(bay.room);
+  for (const x of [strip.from, strip.to]) assert.ok(inBay(bay.room, new Vector3(x, strip.y, strip.z)));
+  assert.ok(!inBay(bay.room, new Vector3(bay.room.to_m + 1, 0, 0)));
+  // Its metres are the build's: a point in the part is where partToBuild puts it.
+  const q = placed.find((x) => x.key === bay.key)!;
+  const p = new Vector3(3, 1, -1).applyMatrix4(bay.to);
+  partToBuild(q, [3, 1, -1]).forEach((v, i) => assert.ok(Math.abs(v - p.getComponent(i)) < 1e-6));
+  assert.equal(litBays(placed.map((x) => ({ ...x, built: { ...x.built, unlit: true } }))).length, 0);
 });
 
 test("every pane faces out from its own part, and looks into the middle of a room of its own", () => {

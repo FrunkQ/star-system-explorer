@@ -443,7 +443,14 @@ pub struct BuiltPart {
     pub fuel: Option<String>,
     #[serde(default)]
     pub drive: Option<StatedDrive>,
+    /// A door craft can go through (renderer doors.ts): its size and place are
+    /// the picture's; here it is what a state may open or shut.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub door: Option<serde_json::Value>,
 }
+
+/// How a door stands in a state.
+pub const DOOR_POSES: &[&str] = &["open", "shut"];
 
 /// A build recipe (`sse.build/1`), as much of it as the sums read.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]

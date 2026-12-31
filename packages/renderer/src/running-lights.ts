@@ -69,9 +69,11 @@ export const lightsSetting = (recipe: Pick<BuildRecipe, "running_lights">, place
 
 /**
  * How lit a craft is inside, 0 (dark) to 1 (every room): its lights' one setting drives its rooms as well (Alex, 31 Dec
- * 2026: "all ships have indoor lights also linked to # lights"). One that says nothing is lit as usual, engines or none.
+ * 2026: "all ships have indoor lights also linked to # lights"). One that says nothing is lit as usual, engines or none; a
+ * real craft, drawn with what it had and no more, is dark until somebody lights it.
  */
-export const indoorLights = (recipe: Pick<BuildRecipe, "running_lights">): number => Math.max(0, Math.min(1, recipe.running_lights ?? SIMPLE_LIGHTS));
+export const indoorLights = (recipe: Pick<BuildRecipe, "running_lights" | "looks">): number =>
+  Math.max(0, Math.min(1, recipe.running_lights ?? (recipe.looks?.livery?.fittings === false ? 0 : SIMPLE_LIGHTS)));
 
 /** The share of its rooms with a light on, at a setting: none at 0, most in the middle, all at 1. */
 export const roomsLit = (setting: number): number => 1 - (1 - Math.max(0, Math.min(1, setting))) ** 2.65;

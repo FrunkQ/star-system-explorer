@@ -5,7 +5,7 @@ import { BufferAttribute, BufferGeometry, Mesh, Vector3 } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { attribute, select, uniform, vec3 } from "three/tsl";
 import { partShapes, ROOM_M } from "./builder-shapes.ts";
-import { hullWindows, windowed, windowPieces } from "./hull-windows.ts";
+import { hullWindows, lookedInto, windowed, windowPieces } from "./hull-windows.ts";
 import { roomBehind } from "./materials/rooms.ts";
 import { formOf } from "./part-form.ts";
 import { isRoom } from "./room-pieces.ts";
@@ -41,7 +41,8 @@ export interface LitRooms {
 /** What is lit from inside of a build on the ground; null for one with no lights, or no windows. `pieces`: what a
  * base's walls are drawn from. `o.whole`: the build these parts are some of. `o.on`: the floor a part is on. */
 export function litRooms(recipe: BuildRecipe, placed: readonly PlacedPart[], pieces: readonly Piece[] = [], o: { whole?: readonly PlacedPart[]; on?: ((key: string) => number) | null } = {}): LitRooms | null {
-  if (!windowed(recipe)) return null;
+  const indoor = indoorLights(recipe);
+  if (!(indoor > 0)) return null;
   const to = { p: [] as number[], n: [] as number[], uv: [] as number[], t: [] as number[], on: [] as number[] };
   const keys: LitRooms["keys"] = [];
   const add = (key: string, g: BufferGeometry, pane: boolean, proud = 0) => {
@@ -61,11 +62,11 @@ export function litRooms(recipe: BuildRecipe, placed: readonly PlacedPart[], pie
   };
   const dark = new Set(placed.filter((q) => q.built.unlit).map((q) => q.key));
   const here = new Set(placed.map((q) => q.key));
-  for (const [key, list] of windowPieces(hullWindows(o.whole ?? placed).filter((w) => here.has(w.key)))) for (const s of list) add(key, s.geometry, s.finish === "window");
+  if (windowed(recipe)) for (const [key, list] of windowPieces(hullWindows(o.whole ?? placed).filter((w) => here.has(w.key)))) for (const s of list) add(key, s.geometry, s.finish === "window");
   // A cockpit's glass and a can's own ports, in what somebody rides in.
   for (const q of placed) {
-    if (dark.has(q.key) || !["habitat", "pod"].includes(q.part.kind) || isRoom(q.part.shape) || formOf(q.part)) continue;
-    for (const s of partShapes(q, 28)) if (s.finish === "window" && s.geometry.attributes["tangent"]) add(q.key, s.geometry, true, PROUD_M);
+    if (dark.has(q.key) || isRoom(q.part.shape) || !(formOf(q.part) || ["habitat", "pod"].includes(q.part.kind))) continue;
+    for (const s of lookedInto(partShapes(q, 28))) if (s.finish === "window" && s.geometry.attributes["tangent"]) add(q.key, s.geometry, true, PROUD_M);
       else s.geometry.dispose();
   }
   // A base's rooms: the outer face of each window in their walls, a room to each.
@@ -77,7 +78,7 @@ export function litRooms(recipe: BuildRecipe, placed: readonly PlacedPart[], pie
   if (!to.on.length) return null;
   const f = (v: number[]) => new Float32Array(v);
   const of = o.on ? Uint16Array.from(keys.flatMap((k) => new Array<number>(k.to - k.from).fill(o.on!(k.key)))) : null;
-  return { ...(of ? { of } : {}), positions: f(to.p), normals: f(to.n), uvs: f(to.uv), tangents: f(to.t), panes: f(to.on), keys, indoor: indoorLights(recipe) };
+  return { ...(of ? { of } : {}), positions: f(to.p), normals: f(to.n), uvs: f(to.uv), tangents: f(to.t), panes: f(to.on), keys, indoor };
 }
 
 /** The two broad faces of a window's thin block, a hair proud of it, measured along the wall and up it. */

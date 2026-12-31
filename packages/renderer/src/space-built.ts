@@ -79,7 +79,7 @@ export function spaceModel(recipe: BuildRecipe, palette: PartsPalette, skin: Ski
     ...(recipe.looks?.face ? { face: recipe.looks.face } : {}),
     key: JSON.stringify([recipe.name, recipe.parts, recipe.looks ?? null, stand?.state ?? null, stand?.turns ?? null]),
     placed,
-    paints: Object.fromEntries(recipe.parts.flatMap((p) => (p.paint ? [[p.key, p.paint]] : []))),
+    paints: Object.fromEntries(placed.flatMap((q) => (q.built.paint ? [[q.key, q.built.paint]] : []))),
     skin,
     looks: [...looks, ...(recipe.looks ? [recipe.looks] : [])],
     lamps: [...partLamps(placed), ...runningLights(placed, lightsSetting(recipe, placed))],

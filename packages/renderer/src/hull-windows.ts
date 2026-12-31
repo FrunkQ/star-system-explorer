@@ -4,7 +4,7 @@
 // take a pane. What is behind them is rooms.ts; how many of those are lit is the running lights' one setting.
 import { Box3, BufferAttribute, BufferGeometry, Matrix3, Matrix4, Vector3 } from "three";
 import { keyedShare } from "../../ui-contract/src/index.ts";
-import { nameCarrier, partShapes, ROOM_M, type ShapePiece } from "./builder-shapes.ts";
+import { nameCarrier, paneUVs, partShapes, ROOM_M, type ShapePiece } from "./builder-shapes.ts";
 import { formOf } from "./part-form.ts";
 import { indoorLights } from "./running-lights.ts";
 import type { BuildRecipe, PlacedPart } from "./ship-build.ts";
@@ -144,6 +144,9 @@ export function hullWindows(placed: readonly PlacedPart[]): HullWindow[] {
   for (const b of body) b.g.dispose();
   return out;
 }
+
+/** A part's pieces with the lights on: a form's dark glass, which its maker gave it, looks into rooms as any window does. */
+export const lookedInto = (pieces: readonly ShapePiece[]): ShapePiece[] => pieces.map((p) => (p.pane ? { geometry: paneUVs(p.geometry), finish: "window" } : p));
 
 /** An outline with its corners cut, from the middle. */
 const outline = (w: number, h: number): [number, number][] => {

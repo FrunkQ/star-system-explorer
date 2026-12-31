@@ -17,7 +17,8 @@ import { swept, type ShipFrame, type ShipPose } from "./ship-states.ts";
 import { dressFor, finishOf, type Coat, type Dress, wornBy } from "./dress.ts";
 import { hotSide, scorchOn } from "./livery-marks.ts";
 import { lampGlares } from "./lamp-glare.ts";
-import { hullWindows, windowPieces } from "./hull-windows.ts";
+import { bayLight, litBays, type Bay, type BayLight } from "./bay-light.ts";
+import { hullWindows, lookedInto, windowPieces } from "./hull-windows.ts";
 import { partLamps, runningLights, SIMPLE_LIGHTS, type ShipLamp } from "./running-lights.ts";
 import { namePaint } from "./name-paint.ts";
 import type { Cover } from "./belly-lander.ts";
@@ -203,6 +204,9 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
   const packLooks = o.looks ?? [];
   let maker = materialMaker(new Library(...packLooks), { backend, white: 2.4 / Math.PI });
   let looksKey = "";
+  /** The rooms behind its doors, and their light (bay-light.ts). */
+  let bays: BayLight | null = null;
+  let inRooms: { b: Bay; lit: number }[] = [];
   let face: HullFace | null = null;
   let feels: FacePose | null = null;
   const finishMaterial = (f: Finish, paint: string | undefined) => finishOf(maker, skin, f, paint);
@@ -483,6 +487,10 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
     spheres.set(pose, s);
     return s;
   }
+  /** The light behind each open door, where its part is now. */
+  function lightRooms(): void {
+    inRooms.forEach(({ b, lit: k }, i) => bays?.set(i, standing ? standing.at(b.key).multiply(b.to) : b.to, k, 2.4 / Math.PI));
+  }
   /** Put every part where the pose has it, string the cables, frame the camera, and redraw the room once settled. */
   function place(): void {
     const f = standing;
@@ -494,6 +502,7 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
       d.o.matrixWorldNeedsUpdate = true;
       d.o.visible = !d.hidden && !f?.pose.gone.has(d.key);
     }
+    lightRooms();
     const strung = f?.pose.cables ?? [];
     while (cables.length > strung.length) ship.remove(cables.pop()!);
     strung.forEach((c, i) => {
@@ -551,20 +560,25 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
       disposeAll();
       for (const m of mine.splice(0)) maker.release(m);
       // A build's own looks (a texturized finish) join the library; a new set of them makes a new maker.
-      const key = JSON.stringify(s.looks ?? null);
+      const isGhost = (key: string) => !!s.ghost && (key === s.ghost || key.startsWith(`${s.ghost}-`));
+      const indoor = s.indoor ?? SIMPLE_LIGHTS;
+      const rooms = indoor > 0 && !s.wire && s.placed ? litBays(s.placed.filter((q) => !isGhost(q.key))) : [];
+      const key = JSON.stringify([s.looks ?? null, rooms.map((b) => b.room)]);
       if (key !== looksKey) {
         maker.dispose();
-        maker = materialMaker(new Library(...packLooks, s.looks), { backend, white: 2.4 / Math.PI });
+        bays = rooms.length ? bayLight(rooms.map((b) => b.room)) : null;
+        maker = materialMaker(new Library(...packLooks, s.looks), { backend, white: 2.4 / Math.PI, ...(bays ? { extraLight: bays.falls } : {}) });
         looksKey = key;
       }
-      maker.setLights(s.indoor ?? SIMPLE_LIGHTS);
+      maker.setLights(indoor);
+      inRooms = rooms.map((b) => ({ b, lit: indoor }));
+      lightRooms();
       ship = new Group();
       scene.add(ship);
       parts = [];
       drawn = [];
       spheres = new WeakMap();
       const sel = new Set(s.selected ?? []);
-      const isGhost = (key: string) => !!s.ghost && (key === s.ghost || key.startsWith(`${s.ghost}-`));
       const wireLook: WireLook | null = s.wire === true ? "lines" : s.wire ? s.wire : null;
       const livery = s.looks?.livery;
       const worn: Dress | null = s.placed?.length ? dressFor(maker, { name: s.name ?? "", placed: s.placed.filter((q) => !isGhost(q.key)), livery }) : null;
@@ -618,7 +632,7 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
         // Not on a hull cut open or drawn in lines, nor on a part only being tried.
         const panes = s.windows && !s.cut && !wireLook ? windowPieces(hullWindows(s.ghost ? s.placed.filter((q) => !isGhost(q.key)) : s.placed)) : null;
         for (const q of s.placed)
-          for (const p of [...partShapes(q, o.segments, { cut: s.cut === true }), ...(panes?.get(q.key) ?? [])])
+          for (const p of [...(indoor > 0 && !s.cut && !wireLook && !q.built.unlit ? lookedInto(partShapes(q, o.segments, { cut: s.cut === true })) : partShapes(q, o.segments, { cut: s.cut === true })), ...(panes?.get(q.key) ?? [])])
             addMesh(q.key, p.geometry, wornBy(maker, skin, p, s.paints?.[q.key]), (p.material ? null : worn?.coat(p.geometry, p.finish, s.paints?.[q.key])) ?? null, q === host && !p.material && (p.finish === "hull" || p.finish === "tanks") ? letter : null);
       } else {
         const keys = [...new Set(s.layout.pieces.map((p) => p.member ?? ""))];
