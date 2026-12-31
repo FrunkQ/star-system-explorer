@@ -23,6 +23,7 @@ The picture kernel (the page's own 410 requests replayed on a native build that 
 - `texture-ladder.ts`: a composite keeps its tiles as laid (`LaidTile`, 8 bytes a sample), never the kernel's.
 - `finer-tiles.ts`: a finer tile is swapped for its laid self once the picture has it. A world is warmed only while a quarter of the
   budget stays free, so nothing is warmed only to be given up.
+- Past the page's whole budget only worlds warmed ahead give up finer tiles. Worlds on screen would be read again at once.
 - `true-store.ts`: finer tiles are laid once on faces that are shared.
 - `picture-memory.ts`: one budget, now set by device (448 MB with 8 GB or more, else 256 MB). The kernel's ground is counted once
   however many stores hold it (`groundHeldBy`), and the oldest world's goes first. What is drawn (`true`) is counted, never dropped.

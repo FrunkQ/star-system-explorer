@@ -341,8 +341,9 @@ async function pump(): Promise<void> {
       if (Array.isArray(laid) && kept.get(key) === m) for (const t of laid as readonly LaidTile[]) if (m.has(tileKey(t.key))) m.set(tileKey(t.key), t);
       if (kept.get(key) === m) cache.keep({ key, bytes: held(), warm: live.px === 0, level: null });
     }
-    // Past the budget: worlds warmed ahead go first, then the least recently seen.
-    const past = Math.max(cache.bytes - FINER_BUDGET_BYTES, overPictureBudget() ? picturesKept().total - pictureBudget() : 0);
+    // Past the budget: worlds warmed ahead go first, then the least recently seen. Past the page's own budget only what
+    // was warmed ahead goes: a world on screen would be read again at once, and given up again, without end.
+    const past = Math.max(cache.bytes - FINER_BUDGET_BYTES, overPictureBudget() ? Math.min(cache.warmBytes, picturesKept().total - pictureBudget()) : 0);
     if (past > 0)
       for (const gone of cache.shed(past, 0)) {
         if (gone === key) cache.keep({ key, bytes: held(), warm: live.px === 0, level: null });
