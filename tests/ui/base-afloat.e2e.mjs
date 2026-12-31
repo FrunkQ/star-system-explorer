@@ -113,7 +113,8 @@ try {
   await hold.locator("summary").click({ timeout: 60000 });
   await hold.locator("[data-hold-go]").click();
   assert.match(await gm.locator("[data-hold-note]").innerText({ timeout: 60000 }), /^Held at 0\.00\d+ bar, the line's end at 0\.03 bar/);
-  await gm.locator("[data-go-beside]").click({ timeout: 60000 });
+  // Until her card has read where she is now, the same button still says "See it in orbit", and goes there.
+  await gm.locator("[data-go-beside]", { hasText: "See it in the air" }).click({ timeout: 60000 });
   const told = gm.locator("[data-held] dl");
   await told.waitFor({ timeout: 120000 });
   assert.match(await told.innerText(), /leaning 30°[^]*jolts up to 0\.\d+ g/);
