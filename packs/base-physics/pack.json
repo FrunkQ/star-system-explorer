@@ -114117,6 +114117,1248 @@
         ],
         "family": "drive",
         "format": "sse.formulas/1"
+      },
+      {
+        "about": "Physics blocks whose maths is a formula: how anything floats, bobs, falls into and leaves a liquid (track FL). The liquid's density is the data sheet's, the gravity the world's and the hull the craft's own; crates/sse-nav/src/float.rs runs the blocks slice by slice.",
+        "atoms": [
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 39.269908169872416,
+                  "M": -83.33333333333331,
+                  "W": 10.0,
+                  "a": 5.0,
+                  "b": 5.0,
+                  "q": 0.0,
+                  "s": 0.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "A": 25.27407804285415,
+                  "M": -8.660254037844384,
+                  "W": 8.660254037844386,
+                  "a": 5.0,
+                  "b": 2.0,
+                  "q": 0.0,
+                  "s": 1.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "A": 30.0,
+                  "M": -15.0,
+                  "W": 10.0,
+                  "a": 5.0,
+                  "b": 2.0,
+                  "q": 1.0,
+                  "s": 1.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "A": 0.0,
+                  "M": 0.0,
+                  "W": 0.0,
+                  "a": 5.0,
+                  "b": 2.0,
+                  "q": 1.0,
+                  "s": -3.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "A": 50.26548245743669,
+                  "M": 0.0,
+                  "W": 0.0,
+                  "a": 4.0,
+                  "b": 4.0,
+                  "q": 0.0,
+                  "s": 9.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Cut a floating hull like a loaf. Each slice has a wet part below the surface, and the wet parts together are what the liquid holds up.",
+                "science": "The area of an ellipse, or of a box, below a straight line, and its first moment about the slice's middle. A hull is the sum of its slices; the slice's own tilt against the surface is taken up by the slices' heights."
+              },
+              "formula": "x = clamp(s / b, 0 - 1, 1)\nr = sqrt(1 - x * x)\nC = a * b * (atan2(r, 0 - x) + x * r)\nN = 0 - 2 / 3 * a * b * b * r * r * r\nA = C + q * (2 * a * b * (1 + x) - C)\nM = N + q * (0 - a * b * b * (1 - x * x) - N)\nW = 2 * a * r + q * ((if x * x < 1 then 2 * a else 0) - 2 * a * r)",
+              "inputs": {
+                "a": {
+                  "kind": "float.half_width",
+                  "name": "half the slice's width along the surface",
+                  "unit": "m"
+                },
+                "b": {
+                  "kind": "float.half_depth",
+                  "name": "half the slice's depth, across the surface",
+                  "unit": "m"
+                },
+                "q": {
+                  "kind": "float.squareness",
+                  "name": "0 for a round slice, 1 for a square one",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "float.surface_above",
+                  "name": "how far the surface is above the slice's middle",
+                  "unit": "m"
+                }
+              },
+              "name": "How much of a slice of a hull is under the liquid",
+              "outputs": {
+                "A": {
+                  "kind": "float.area_under",
+                  "name": "area of the slice that is under",
+                  "unit": "m2"
+                },
+                "M": {
+                  "kind": "float.area_moment",
+                  "name": "that area times how far its middle is above the slice's own",
+                  "unit": "m3"
+                },
+                "W": {
+                  "kind": "float.surface_width",
+                  "name": "width of the slice at the surface",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "text": "Newman 1977, Marine Hydrodynamics",
+                "url": "https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/",
+                "where": "chapter 6"
+              }
+            },
+            "id": "sse.float.slice_under",
+            "inputs": [
+              {
+                "letter": "a",
+                "port": "half_width"
+              },
+              {
+                "letter": "b",
+                "port": "half_depth"
+              },
+              {
+                "letter": "s",
+                "port": "surface_above_middle"
+              },
+              {
+                "letter": "q",
+                "port": "squareness"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "A",
+                "port": "area_under"
+              },
+              {
+                "letter": "M",
+                "port": "area_moment"
+              },
+              {
+                "letter": "W",
+                "port": "width_at_surface"
+              }
+            ],
+            "references": [
+              "Newman, J. N. 1977, Marine Hydrodynamics, MIT Press, chapters 4 and 6: added mass, hydrostatics and the motions of a floating body in waves. https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/"
+            ],
+            "shown": "A = ab(arccos(−x) + x√(1−x²)), x = s/b",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 49000.0,
+                  "N": 9800.0,
+                  "V": 5.0,
+                  "g": 9.8,
+                  "m": 4000.0,
+                  "p": 1000.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "F": 3037.5,
+                  "N": -2362.5,
+                  "V": 5.0,
+                  "g": 1.35,
+                  "m": 4000.0,
+                  "p": 450.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "A thing floats when it has pushed aside its own weight of liquid. Gravity pulls on both, so a boat sits just as deep on a small moon as on a heavy world. Only what the liquid weighs matters: in Titan's light methane everything sits deeper.",
+                "science": "Archimedes' principle: the pressure of a still liquid over the wetted hull sums to the weight of the liquid displaced. The air's own lift is left out; it is under a thousandth of this in air like ours."
+              },
+              "formula": "F = p * V * g\nN = (p * V - m) * g",
+              "inputs": {
+                "V": {
+                  "kind": "float.volume_under",
+                  "name": "volume of the hull under the surface",
+                  "unit": "m3"
+                },
+                "g": {
+                  "kind": "float.gravity",
+                  "name": "pull of the world's gravity",
+                  "unit": "m s-2"
+                },
+                "m": {
+                  "kind": "float.mass",
+                  "name": "mass of all that floats",
+                  "unit": "kg"
+                },
+                "p": {
+                  "kind": "float.liquid_density",
+                  "name": "density of the liquid",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "What the liquid holds up",
+              "outputs": {
+                "F": {
+                  "kind": "float.lift",
+                  "name": "push of the liquid upward",
+                  "unit": "N"
+                },
+                "N": {
+                  "kind": "float.net_lift",
+                  "name": "that push less the weight; below zero it sinks deeper",
+                  "unit": "N"
+                }
+              },
+              "source": {
+                "text": "Newman 1977, Marine Hydrodynamics",
+                "url": "https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/",
+                "where": "chapter 6"
+              }
+            },
+            "id": "sse.float.held_up",
+            "inputs": [
+              {
+                "letter": "p",
+                "port": "liquid_density"
+              },
+              {
+                "letter": "V",
+                "port": "volume_under"
+              },
+              {
+                "letter": "m",
+                "port": "mass"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "F",
+                "port": "lift"
+              },
+              {
+                "letter": "N",
+                "port": "net_lift"
+              }
+            ],
+            "references": [
+              "Newman, J. N. 1977, Marine Hydrodynamics, MIT Press, chapters 4 and 6: added mass, hydrostatics and the motions of a floating body in waves. https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/"
+            ],
+            "shown": "F = ρ g V",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "B": -1.5,
+                  "I": 490.0,
+                  "V": 125.0,
+                  "h": 2.42,
+                  "tolerance": 1e-6
+                },
+                {
+                  "B": -28.0,
+                  "I": 13700.0,
+                  "V": 17700.0,
+                  "h": -27.225988700564972,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "A wide raft always rights itself. A tall rocket does so only if its weight hangs below the middle of its wet part, so a rocket that must float upright needs something heavy at its foot.",
+                "science": "The metacentric height for small leans. For large leans the kernel sums the slices at each angle instead."
+              },
+              "formula": "h = I / V + B",
+              "inputs": {
+                "B": {
+                  "kind": "float.lift_above_weight",
+                  "name": "how far the middle of the wet part is above the middle of the mass",
+                  "unit": "m"
+                },
+                "I": {
+                  "kind": "float.second_moment",
+                  "name": "how widely the hull spreads along the surface: each bit of area times its distance from the middle squared",
+                  "unit": "m4"
+                },
+                "V": {
+                  "kind": "float.volume_under",
+                  "name": "volume of the hull under the surface",
+                  "unit": "m3"
+                }
+              },
+              "name": "Whether a floating thing stands up again when it leans",
+              "outputs": {
+                "h": {
+                  "kind": "float.metacentre",
+                  "name": "height of its metacentre above the middle of its mass; below zero it falls over",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "text": "Newman 1977, Marine Hydrodynamics",
+                "url": "https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/",
+                "where": "chapter 6"
+              }
+            },
+            "id": "sse.float.stands_up",
+            "inputs": [
+              {
+                "letter": "I",
+                "port": "surface_second_moment"
+              },
+              {
+                "letter": "V",
+                "port": "volume_under"
+              },
+              {
+                "letter": "B",
+                "port": "lift_above_weight"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "h",
+                "port": "metacentre"
+              }
+            ],
+            "references": [
+              "Newman, J. N. 1977, Marine Hydrodynamics, MIT Press, chapters 4 and 6: added mass, hydrostatics and the motions of a floating body in waves. https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/"
+            ],
+            "shown": "GM = I/V + (KB − KG)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 12.566370614359172,
+                  "M": 10674.025816954101,
+                  "a": 2.0,
+                  "p": 1000.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "A": 30.0,
+                  "M": 13277.114363355415,
+                  "a": 6.0,
+                  "p": 450.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Push a plate down into water and some of the water has to go with it. The hull feels that as extra mass, which is why boats bob slowly and why belly flops hurt.",
+                "science": "Half of Lamb's added mass for a flat elliptical disc moving face on, since only its lower side is wet; (4/3) ρ a³ for a round one. The elliptic integral is Newman and Raju's fit, within 0.1%. The surface's own give is left out, which holds for quick motions."
+              },
+              "formula": "b = A / (pi * a)\nk = min(1, b / a)\nM = 2 / 3 * p * A * b / sqrt(1 + c * k ^ w)",
+              "inputs": {
+                "A": {
+                  "kind": "float.surface_area",
+                  "name": "area the hull covers at the surface",
+                  "unit": "m2"
+                },
+                "a": {
+                  "kind": "float.half_length",
+                  "name": "half the longer way across that area",
+                  "unit": "m"
+                },
+                "c": {
+                  "kind": "model.ellipse_scale",
+                  "name": "scale of the fit to the ellipse's integral",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "float.liquid_density",
+                  "name": "density of the liquid",
+                  "unit": "kg m-3"
+                },
+                "w": {
+                  "kind": "model.ellipse_power",
+                  "name": "power of the fit to the ellipse's integral",
+                  "unit": "1"
+                }
+              },
+              "name": "How much liquid has to move with a hull",
+              "outputs": {
+                "M": {
+                  "kind": "float.added_mass",
+                  "name": "mass of liquid that moves with the hull",
+                  "unit": "kg"
+                }
+              },
+              "source": {
+                "text": "Lamb 1932, Hydrodynamics",
+                "url": "https://archive.org/details/hydrodynamics00lamb",
+                "where": "articles 102 to 114"
+              }
+            },
+            "id": "sse.float.moves_with_it",
+            "inputs": [
+              {
+                "letter": "p",
+                "port": "liquid_density"
+              },
+              {
+                "letter": "A",
+                "port": "surface_area"
+              },
+              {
+                "letter": "a",
+                "port": "half_length"
+              }
+            ],
+            "models": {
+              "c": {
+                "grade": "fitted",
+                "source": "Newman, J. C. and Raju, I. S. 1981, Engineering Fracture Mechanics 15, 185: a close fit to the complete elliptic integral of the second kind, 1 + 1.464 (b/a)^1.65 for its square. doi:10.1016/0013-7944(81)90116-8",
+                "value": 1.464
+              },
+              "w": {
+                "grade": "fitted",
+                "source": "Newman, J. C. and Raju, I. S. 1981, Engineering Fracture Mechanics 15, 185: a close fit to the complete elliptic integral of the second kind, 1 + 1.464 (b/a)^1.65 for its square. doi:10.1016/0013-7944(81)90116-8",
+                "value": 1.65
+              }
+            },
+            "outputs": [
+              {
+                "letter": "M",
+                "port": "added_mass"
+              }
+            ],
+            "references": [
+              "Lamb, H. 1932, Hydrodynamics, 6th edition, Cambridge University Press, articles 102 to 114: the mass of liquid that moves with a disc and an ellipsoid. https://archive.org/details/hydrodynamics00lamb",
+              "Newman, J. C. and Raju, I. S. 1981, Engineering Fracture Mechanics 15, 185: a close fit to the complete elliptic integral of the second kind, 1 + 1.464 (b/a)^1.65 for its square. doi:10.1016/0013-7944(81)90116-8"
+            ],
+            "shown": "M = ⅔ ρ A b/E(k), b = A/πa",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 12.0,
+                  "M": 10700.0,
+                  "T": 2.295757615802179,
+                  "g": 9.8,
+                  "m": 5000.0,
+                  "p": 1000.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "A": 12.0,
+                  "M": 4800.0,
+                  "T": 7.284993054412604,
+                  "g": 1.35,
+                  "m": 5000.0,
+                  "p": 450.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Push a float down and let go, and it bobs at its own pace. A flat raft bobs quickly, a tall spar slowly. On a world with weak gravity everything bobs in slow motion.",
+                "science": "A mass on the spring that Archimedes makes: pushed down a metre, a hull gains ρ g A of lift."
+              },
+              "formula": "T = 2 * pi * sqrt((m + M) / (p * g * A))",
+              "inputs": {
+                "A": {
+                  "kind": "float.surface_area",
+                  "name": "area the hull covers at the surface",
+                  "unit": "m2"
+                },
+                "M": {
+                  "kind": "float.added_mass",
+                  "name": "mass of liquid that moves with it",
+                  "unit": "kg"
+                },
+                "g": {
+                  "kind": "float.gravity",
+                  "name": "pull of the world's gravity",
+                  "unit": "m s-2"
+                },
+                "m": {
+                  "kind": "float.mass",
+                  "name": "mass of all that floats",
+                  "unit": "kg"
+                },
+                "p": {
+                  "kind": "float.liquid_density",
+                  "name": "density of the liquid",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "How long one bob takes",
+              "outputs": {
+                "T": {
+                  "kind": "float.bob_period",
+                  "name": "time for one bob up and down",
+                  "unit": "s"
+                }
+              },
+              "source": {
+                "text": "Newman 1977, Marine Hydrodynamics",
+                "url": "https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/",
+                "where": "chapter 6"
+              }
+            },
+            "id": "sse.float.bob_time",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "mass"
+              },
+              {
+                "letter": "M",
+                "port": "added_mass"
+              },
+              {
+                "letter": "p",
+                "port": "liquid_density"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "A",
+                "port": "surface_area"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "T",
+                "port": "bob_period"
+              }
+            ],
+            "references": [
+              "Newman, J. N. 1977, Marine Hydrodynamics, MIT Press, chapters 4 and 6: added mass, hydrostatics and the motions of a floating body in waves. https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/"
+            ],
+            "shown": "T = 2π √((m + M)/(ρ g A))",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "T": 3.01063488473174,
+                  "g": 9.8,
+                  "h": 1.2,
+                  "j": 0.2,
+                  "k": 1.5,
+                  "tolerance": 1e-6
+                },
+                {
+                  "T": 60.58785831923172,
+                  "g": 9.8,
+                  "h": 4.0,
+                  "j": 0.8,
+                  "k": 45.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "A stiff, wide boat snaps upright. A tall one with its weight high up leans slowly and comes back slowly.",
+                "science": "A pendulum of the hull's own turning mass on the righting moment m g GM sin θ, for small leans."
+              },
+              "formula": "T = 2 * pi * k * sqrt((1 + j) / (g * h))",
+              "inputs": {
+                "g": {
+                  "kind": "float.gravity",
+                  "name": "pull of the world's gravity",
+                  "unit": "m s-2"
+                },
+                "h": {
+                  "kind": "float.metacentre",
+                  "name": "height of its metacentre above the middle of its mass",
+                  "unit": "m"
+                },
+                "j": {
+                  "kind": "float.added_share",
+                  "name": "liquid that rocks with it, over its own share",
+                  "unit": "1"
+                },
+                "k": {
+                  "kind": "float.spread",
+                  "name": "how far its mass is spread from its middle (radius of gyration)",
+                  "unit": "m"
+                }
+              },
+              "name": "How long one rock takes",
+              "outputs": {
+                "T": {
+                  "kind": "float.rock_period",
+                  "name": "time for one rock over and back",
+                  "unit": "s"
+                }
+              },
+              "source": {
+                "text": "Newman 1977, Marine Hydrodynamics",
+                "url": "https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/",
+                "where": "chapter 6"
+              }
+            },
+            "id": "sse.float.rock_time",
+            "inputs": [
+              {
+                "letter": "k",
+                "port": "spread"
+              },
+              {
+                "letter": "h",
+                "port": "metacentre"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "j",
+                "port": "added_share"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "T",
+                "port": "rock_period"
+              }
+            ],
+            "references": [
+              "Newman, J. N. 1977, Marine Hydrodynamics, MIT Press, chapters 4 and 6: added mass, hydrostatics and the motions of a floating body in waves. https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/"
+            ],
+            "shown": "T = 2π k √((1 + j)/(g GM))",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 1.0720757287272495,
+                  "B": 1.206874164933935,
+                  "D": 1.0,
+                  "H": 3.0,
+                  "L": 100.0,
+                  "P": 8.0,
+                  "R": 4.0,
+                  "Y": 0.1728045937921887,
+                  "Z": 0.260602391747341,
+                  "l": 5.0,
+                  "tolerance": 1e-6,
+                  "z": 0.2
+                },
+                {
+                  "A": 6.985219059935627e-6,
+                  "B": 6.564130371266501e-7,
+                  "D": 40.0,
+                  "H": 14.0,
+                  "L": 30.0,
+                  "P": 4.4,
+                  "R": 60.0,
+                  "Y": 3.0719590429033787,
+                  "Z": 3.126847755054124,
+                  "l": 23.0,
+                  "tolerance": 1e-6,
+                  "z": 0.1
+                },
+                {
+                  "A": 0.047729915688399425,
+                  "B": 0.0004084581289754196,
+                  "D": 1.0,
+                  "H": 5.0,
+                  "L": 20.0,
+                  "P": 3.6,
+                  "R": 6.0,
+                  "Y": 2.6026401449318914,
+                  "Z": 2.782821983319221,
+                  "l": 90.0,
+                  "tolerance": 1e-6,
+                  "z": 0.2
+                }
+              ],
+              "explain": {
+                "curious": "A cork follows every wave. A long ship spans several and hardly notices. A deep, narrow float reaches down to still liquid, so it stays put while the waves run past it, unless they come at its own pace.",
+                "science": "One regular wave on a damped oscillator. The push is the undisturbed wave's own pressure at the hull's foot, e^(−kD), averaged along its length (Froude and Krylov); the hull's bending of the wave is left out, so a hull wider than about a fifth of the wavelength is only roughly right. A sea is the sum over its wave trains. A negative share is one that moves against the wave."
+              },
+              "formula": "k = 2 * pi / L\nx = max(1 / 20, k * l / 2)\ns = sin(x)\ne = exp(0 - k * D)\nu = H / P\nv = R / P\nc = 1 - u * u\nd = 1 - v * v\nA = e * s / x / sqrt(c * c + 4 * z * z * u * u)\nY = atan2(2 * z * u, c)\nB = 3 * e * (s - x * cos(x)) / (x * x * x) / sqrt(d * d + 4 * z * z * v * v)\nZ = atan2(2 * z * v, d)",
+              "inputs": {
+                "D": {
+                  "kind": "float.depth_under",
+                  "name": "how deep the hull sits",
+                  "unit": "m"
+                },
+                "H": {
+                  "kind": "float.bob_period",
+                  "name": "time of the hull's own bob",
+                  "unit": "s"
+                },
+                "L": {
+                  "kind": "float.wave_length",
+                  "name": "from one crest to the next",
+                  "unit": "m"
+                },
+                "P": {
+                  "kind": "float.wave_period",
+                  "name": "time from one crest to the next",
+                  "unit": "s"
+                },
+                "R": {
+                  "kind": "float.rock_period",
+                  "name": "time of the hull's own rock",
+                  "unit": "s"
+                },
+                "l": {
+                  "kind": "float.hull_length",
+                  "name": "the hull's length along the way the wave goes",
+                  "unit": "m"
+                },
+                "z": {
+                  "kind": "float.damping",
+                  "name": "how quickly the hull's own bobbing dies away, 1 for no swing at all",
+                  "unit": "1"
+                }
+              },
+              "name": "How a wave lifts and tips what floats on it",
+              "outputs": {
+                "A": {
+                  "kind": "float.rise_share",
+                  "name": "how far it rises, over the wave's own height",
+                  "unit": "1"
+                },
+                "B": {
+                  "kind": "float.lean_share",
+                  "name": "how far it leans, over the wave's own slope",
+                  "unit": "1"
+                },
+                "Y": {
+                  "kind": "float.rise_lag",
+                  "name": "how late it rises, radians of the wave",
+                  "unit": "1"
+                },
+                "Z": {
+                  "kind": "float.lean_lag",
+                  "name": "how late it leans, radians of the wave",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Newman 1977, Marine Hydrodynamics",
+                "url": "https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/",
+                "where": "chapter 6"
+              }
+            },
+            "id": "sse.float.rides_wave",
+            "inputs": [
+              {
+                "letter": "L",
+                "port": "wave_length"
+              },
+              {
+                "letter": "D",
+                "port": "depth_under"
+              },
+              {
+                "letter": "l",
+                "port": "hull_length"
+              },
+              {
+                "letter": "P",
+                "port": "wave_period"
+              },
+              {
+                "letter": "H",
+                "port": "bob_period"
+              },
+              {
+                "letter": "R",
+                "port": "rock_period"
+              },
+              {
+                "letter": "z",
+                "port": "damping"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "A",
+                "port": "rise_share"
+              },
+              {
+                "letter": "Y",
+                "port": "rise_lag"
+              },
+              {
+                "letter": "B",
+                "port": "lean_share"
+              },
+              {
+                "letter": "Z",
+                "port": "lean_lag"
+              }
+            ],
+            "references": [
+              "Newman, J. N. 1977, Marine Hydrodynamics, MIT Press, chapters 4 and 6: added mass, hydrostatics and the motions of a floating body in waves. https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/"
+            ],
+            "shown": "A = e^(−kD) (sin x/x)/√((1−r²)² + (2ζr)²), x = kl/2, r = T_bob/T_wave",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 625.0,
+                  "a": 187.62096021947875,
+                  "d": 14800.0,
+                  "m": 5000.0,
+                  "tolerance": 1e-6,
+                  "v": 9.5,
+                  "w": 8.444444444444445
+                },
+                {
+                  "M": 280.0,
+                  "a": 101.16479066230487,
+                  "d": 6600.0,
+                  "m": 5000.0,
+                  "tolerance": 1e-6,
+                  "v": 9.5,
+                  "w": 8.996212121212121
+                }
+              ],
+              "explain": {
+                "curious": "Hit a liquid fast and it cannot get out of the way in time. A flat face stops almost at once; a curved or tilted one slips in and is let down gently. Heavy liquids hit harder than light ones.",
+                "science": "The craft's momentum is shared with the liquid that moves with it: m v = (m + M) w, so the slowing is w² M′/(m + M). It holds for the first instants, before gravity, lift and drag matter. The rise of the liquid round the hull, which makes the hit quicker, and the air caught under a flat face, which softens it, are left out."
+              },
+              "formula": "t = m + M\nw = v * m / t\na = v * v * m * m * d / (t * t * t)",
+              "inputs": {
+                "M": {
+                  "kind": "float.added_mass",
+                  "name": "mass of liquid moving with it by now",
+                  "unit": "kg"
+                },
+                "d": {
+                  "kind": "float.added_mass_growth",
+                  "name": "how much more joins for each metre deeper",
+                  "unit": "kg m-1"
+                },
+                "m": {
+                  "kind": "float.mass",
+                  "name": "mass of what falls in",
+                  "unit": "kg"
+                },
+                "v": {
+                  "kind": "float.arrival_speed",
+                  "name": "how fast it meets the surface",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How hard the liquid hits what falls into it",
+              "outputs": {
+                "a": {
+                  "kind": "float.slowing",
+                  "name": "how hard it is slowed",
+                  "unit": "m s-2"
+                },
+                "w": {
+                  "kind": "float.speed_left",
+                  "name": "how fast it still goes",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "text": "von Karman 1929, NACA Technical Note 321",
+                "url": "https://ntrs.nasa.gov/citations/19930081174",
+                "where": "the momentum of the float and the liquid moving with it"
+              }
+            },
+            "id": "sse.float.meets_liquid",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "mass"
+              },
+              {
+                "letter": "v",
+                "port": "arrival_speed"
+              },
+              {
+                "letter": "M",
+                "port": "added_mass"
+              },
+              {
+                "letter": "d",
+                "port": "added_mass_growth"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "w",
+                "port": "speed_left"
+              },
+              {
+                "letter": "a",
+                "port": "slowing"
+              }
+            ],
+            "references": [
+              "von Karman, T. 1929, The impact on seaplane floats during landing, NACA Technical Note 321: the momentum a float hands to the liquid it meets. https://ntrs.nasa.gov/citations/19930081174"
+            ],
+            "shown": "a = v² m² M′/(m + M)³",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 400.0,
+                  "D": 1150000.0,
+                  "S": 6000.0,
+                  "c": 0.2,
+                  "f": 0.002,
+                  "p": 1000.0,
+                  "tolerance": 1e-6,
+                  "v": 5.0
+                }
+              ],
+              "explain": {
+                "curious": "Water is 800 times as dense as air, so even a slow rocket feels it. Leaving it is like shedding a heavy coat.",
+                "science": "Pressure drag on the frontal area with friction on the wetted sides."
+              },
+              "formula": "D = p * v * v / 2 * (c * A + f * S)",
+              "inputs": {
+                "A": {
+                  "kind": "float.face_area",
+                  "name": "area of the hull seen from ahead",
+                  "unit": "m2"
+                },
+                "S": {
+                  "kind": "float.side_area",
+                  "name": "area of the wet sides",
+                  "unit": "m2"
+                },
+                "c": {
+                  "kind": "float.face_drag",
+                  "name": "drag of its face and wake",
+                  "unit": "1"
+                },
+                "f": {
+                  "kind": "float.skin_drag",
+                  "name": "drag of the liquid rubbing its sides",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "float.liquid_density",
+                  "name": "density of the liquid",
+                  "unit": "kg m-3"
+                },
+                "v": {
+                  "kind": "float.arrival_speed",
+                  "name": "how fast it goes",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How the liquid holds back a hull going through it",
+              "outputs": {
+                "D": {
+                  "kind": "float.drag",
+                  "name": "force holding it back",
+                  "unit": "N"
+                }
+              },
+              "source": {
+                "text": "Hoerner 1965, Fluid-Dynamic Drag",
+                "url": "https://archive.org/details/FluidDynamicDragHoerner1965",
+                "where": "chapters 2 and 3"
+              }
+            },
+            "id": "sse.float.drag_in_liquid",
+            "inputs": [
+              {
+                "letter": "p",
+                "port": "liquid_density"
+              },
+              {
+                "letter": "v",
+                "port": "speed"
+              },
+              {
+                "letter": "A",
+                "port": "face_area"
+              },
+              {
+                "letter": "S",
+                "port": "side_area"
+              },
+              {
+                "letter": "c",
+                "port": "face_drag"
+              },
+              {
+                "letter": "f",
+                "port": "skin_drag"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "D",
+                "port": "drag"
+              }
+            ],
+            "references": [
+              "Hoerner, S. F. 1965, Fluid-Dynamic Drag, published by the author, chapters 2 and 3: skin friction, and the drag of blunt bodies along the flow. https://archive.org/details/FluidDynamicDragHoerner1965"
+            ],
+            "shown": "D = ½ ρ v² (c A + f S)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "P": 492000.0,
+                  "a": 100000.0,
+                  "d": 40.0,
+                  "g": 9.8,
+                  "p": 1000.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "P": 171300.0,
+                  "a": 147000.0,
+                  "d": 40.0,
+                  "g": 1.35,
+                  "p": 450.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Every ten metres down in the sea adds about one more atmosphere. A rocket lit down there has to push its flame out against all of it, so it starts weaker than it would on a pad.",
+                "science": "A still liquid of one density. The jet's own bubble soon lowers the pressure at the nozzle, so this is the most it can be."
+              },
+              "formula": "P = a + p * g * d",
+              "inputs": {
+                "a": {
+                  "kind": "float.air_pressure",
+                  "name": "pressure of the air on the surface",
+                  "unit": "Pa"
+                },
+                "d": {
+                  "kind": "float.depth",
+                  "name": "depth below the surface",
+                  "unit": "m"
+                },
+                "g": {
+                  "kind": "float.gravity",
+                  "name": "pull of the world's gravity",
+                  "unit": "m s-2"
+                },
+                "p": {
+                  "kind": "float.liquid_density",
+                  "name": "density of the liquid",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "How hard the liquid presses at a depth",
+              "outputs": {
+                "P": {
+                  "kind": "float.pressure",
+                  "name": "pressure at that depth",
+                  "unit": "Pa"
+                }
+              },
+              "source": {
+                "text": "Newman 1977, Marine Hydrodynamics",
+                "url": "https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/",
+                "where": "chapter 6"
+              }
+            },
+            "id": "sse.float.pressure_below",
+            "inputs": [
+              {
+                "letter": "p",
+                "port": "liquid_density"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "d",
+                "port": "depth"
+              },
+              {
+                "letter": "a",
+                "port": "air_pressure"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "P",
+                "port": "pressure"
+              }
+            ],
+            "references": [
+              "Newman, J. N. 1977, Marine Hydrodynamics, MIT Press, chapters 4 and 6: added mass, hydrostatics and the motions of a floating body in waves. https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/"
+            ],
+            "shown": "p = p_air + ρ g d",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 1000000.0,
+                  "F": 350000000.0,
+                  "M": 2000000.0,
+                  "P": 27.25,
+                  "V": 18000.0,
+                  "g": 9.8,
+                  "m": 18000000.0,
+                  "p": 1000.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "D": 0.0,
+                  "F": 350000000.0,
+                  "M": 0.0,
+                  "P": 19.444444444444443,
+                  "V": 0.0,
+                  "g": 9.8,
+                  "m": 18000000.0,
+                  "p": 1000.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "A rocket lit while it floats has no pad to hold it down: the liquid already carries its whole weight, so the first breath of thrust starts it upward. The help fades as it climbs out.",
+                "science": "Thrust, lift, weight and drag on the rocket and the liquid that moves with it, written as the push that would give the same motion in the open. The liquid thrown back by the jet, and the jet's lift on the hull through it, are left out."
+              },
+              "formula": "P = g + (F + (p * V - m) * g - D) / (m + M)",
+              "inputs": {
+                "D": {
+                  "kind": "float.drag",
+                  "name": "force holding it back",
+                  "unit": "N"
+                },
+                "F": {
+                  "kind": "float.thrust",
+                  "name": "thrust of its engines",
+                  "unit": "N"
+                },
+                "M": {
+                  "kind": "float.added_mass",
+                  "name": "mass of liquid that moves with the hull",
+                  "unit": "kg"
+                },
+                "V": {
+                  "kind": "float.volume_under",
+                  "name": "volume of the hull under the surface",
+                  "unit": "m3"
+                },
+                "g": {
+                  "kind": "float.gravity",
+                  "name": "pull of the world's gravity",
+                  "unit": "m s-2"
+                },
+                "m": {
+                  "kind": "float.mass",
+                  "name": "mass of all that floats",
+                  "unit": "kg"
+                },
+                "p": {
+                  "kind": "float.liquid_density",
+                  "name": "density of the liquid",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "How hard a rocket is pushed while it is still in the liquid",
+              "outputs": {
+                "P": {
+                  "kind": "float.push",
+                  "name": "push it feels, as if there were no liquid round it",
+                  "unit": "m s-2"
+                }
+              },
+              "source": {
+                "text": "Newman 1977, Marine Hydrodynamics",
+                "url": "https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/",
+                "where": "chapter 6"
+              }
+            },
+            "id": "sse.float.push_in_liquid",
+            "inputs": [
+              {
+                "letter": "F",
+                "port": "thrust"
+              },
+              {
+                "letter": "p",
+                "port": "liquid_density"
+              },
+              {
+                "letter": "V",
+                "port": "volume_under"
+              },
+              {
+                "letter": "m",
+                "port": "mass"
+              },
+              {
+                "letter": "M",
+                "port": "added_mass"
+              },
+              {
+                "letter": "D",
+                "port": "drag"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "P",
+                "port": "push"
+              }
+            ],
+            "references": [
+              "Newman, J. N. 1977, Marine Hydrodynamics, MIT Press, chapters 4 and 6: added mass, hydrostatics and the motions of a floating body in waves. https://mitpress.mit.edu/9780262534826/marine-hydrodynamics/",
+              "Lamb, H. 1932, Hydrodynamics, 6th edition, Cambridge University Press, articles 102 to 114: the mass of liquid that moves with a disc and an ellipsoid. https://archive.org/details/hydrodynamics00lamb"
+            ],
+            "shown": "P = g + (F + ρ g V − m g − D)/(m + M)",
+            "version": "1.0.0"
+          }
+        ],
+        "family": "float",
+        "format": "sse.formulas/1"
       }
     ],
     "quantity_kinds": [
@@ -122938,6 +124180,650 @@
           0
         ],
         "id": "flight.way",
+        "range": null
+      },
+      {
+        "description": "mass of liquid that moves with the hull",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.added_mass",
+        "range": null
+      },
+      {
+        "description": "how much more joins for each metre deeper",
+        "dim": [
+          -1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.added_mass_growth",
+        "range": null
+      },
+      {
+        "description": "liquid that rocks with it, over its own share",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.added_share",
+        "range": null
+      },
+      {
+        "description": "pressure of the air on the surface",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.air_pressure",
+        "range": null
+      },
+      {
+        "description": "that area times how far its middle is above the slice's own",
+        "dim": [
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.area_moment",
+        "range": null
+      },
+      {
+        "description": "area of the slice that is under",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.area_under",
+        "range": null
+      },
+      {
+        "description": "how fast it meets the surface",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.arrival_speed",
+        "range": null
+      },
+      {
+        "description": "time for one bob up and down",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.bob_period",
+        "range": null
+      },
+      {
+        "description": "how quickly the hull's own bobbing dies away, 1 for no swing at all",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.damping",
+        "range": null
+      },
+      {
+        "description": "depth below the surface",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.depth",
+        "range": null
+      },
+      {
+        "description": "how deep the hull sits",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.depth_under",
+        "range": null
+      },
+      {
+        "description": "force holding it back",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.drag",
+        "range": null
+      },
+      {
+        "description": "area of the hull seen from ahead",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.face_area",
+        "range": null
+      },
+      {
+        "description": "drag of its face and wake",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.face_drag",
+        "range": null
+      },
+      {
+        "description": "pull of the world's gravity",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.gravity",
+        "range": null
+      },
+      {
+        "description": "half the slice's depth, across the surface",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.half_depth",
+        "range": null
+      },
+      {
+        "description": "half the longer way across that area",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.half_length",
+        "range": null
+      },
+      {
+        "description": "half the slice's width along the surface",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.half_width",
+        "range": null
+      },
+      {
+        "description": "the hull's length along the way the wave goes",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.hull_length",
+        "range": null
+      },
+      {
+        "description": "how late it leans, radians of the wave",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.lean_lag",
+        "range": null
+      },
+      {
+        "description": "how far it leans, over the wave's own slope",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.lean_share",
+        "range": null
+      },
+      {
+        "description": "push of the liquid upward",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.lift",
+        "range": null
+      },
+      {
+        "description": "how far the middle of the wet part is above the middle of the mass",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.lift_above_weight",
+        "range": null
+      },
+      {
+        "description": "density of the liquid",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.liquid_density",
+        "range": null
+      },
+      {
+        "description": "mass of all that floats",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.mass",
+        "range": null
+      },
+      {
+        "description": "height of its metacentre above the middle of its mass; below zero it falls over",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.metacentre",
+        "range": null
+      },
+      {
+        "description": "that push less the weight; below zero it sinks deeper",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.net_lift",
+        "range": null
+      },
+      {
+        "description": "pressure at that depth",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.pressure",
+        "range": null
+      },
+      {
+        "description": "push it feels, as if there were no liquid round it",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.push",
+        "range": null
+      },
+      {
+        "description": "how late it rises, radians of the wave",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.rise_lag",
+        "range": null
+      },
+      {
+        "description": "how far it rises, over the wave's own height",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.rise_share",
+        "range": null
+      },
+      {
+        "description": "time for one rock over and back",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.rock_period",
+        "range": null
+      },
+      {
+        "description": "how widely the hull spreads along the surface: each bit of area times its distance from the middle squared",
+        "dim": [
+          4,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.second_moment",
+        "range": null
+      },
+      {
+        "description": "area of the wet sides",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.side_area",
+        "range": null
+      },
+      {
+        "description": "drag of the liquid rubbing its sides",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.skin_drag",
+        "range": null
+      },
+      {
+        "description": "how hard it is slowed",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.slowing",
+        "range": null
+      },
+      {
+        "description": "how fast it still goes",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.speed_left",
+        "range": null
+      },
+      {
+        "description": "how far its mass is spread from its middle (radius of gyration)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.spread",
+        "range": null
+      },
+      {
+        "description": "0 for a round slice, 1 for a square one",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.squareness",
+        "range": null
+      },
+      {
+        "description": "how far the surface is above the slice's middle",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.surface_above",
+        "range": null
+      },
+      {
+        "description": "area the hull covers at the surface",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.surface_area",
+        "range": null
+      },
+      {
+        "description": "width of the slice at the surface",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.surface_width",
+        "range": null
+      },
+      {
+        "description": "thrust of its engines",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.thrust",
+        "range": null
+      },
+      {
+        "description": "volume of the hull under the surface",
+        "dim": [
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.volume_under",
+        "range": null
+      },
+      {
+        "description": "from one crest to the next",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.wave_length",
+        "range": null
+      },
+      {
+        "description": "time from one crest to the next",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "float.wave_period",
         "range": null
       },
       {

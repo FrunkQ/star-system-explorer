@@ -13,6 +13,9 @@ mod adopt_v3_record_tests;
 mod afar;
 #[cfg(test)]
 mod afar_tests;
+mod afloat;
+#[cfg(test)]
+mod afloat_tests;
 #[cfg(test)]
 mod aged_pairs_tests;
 mod ascent;
