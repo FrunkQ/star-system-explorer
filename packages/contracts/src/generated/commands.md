@@ -634,6 +634,7 @@ Weather from the rule-based weather block (weather track): `want` is `climate`, 
 | `light_t_k` | number (kelvin) | optional | The light's black-body temperature for `colour`, K; default the Sun's. |
 | `height_m` | number (metres) | optional | `want: "place"`: the height pressed on above the datum, m, and whether it is under the sea. Neither given: the band's own mix. |
 | `sea` | true or false | optional |  |
+| `ice` | true or false | optional | `want: "place"`: whether ice covers it. Ice below the datum of a world with a sea is that sea frozen over: the weather is on the ice, not at `height_m`, which is the sea's floor. |
 | `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
 ## `read_light`
@@ -3510,6 +3511,36 @@ The campaign's own tag declarations (TG1), in the shape of a pack's `provides.ot
 - light, reads; needs seat; settling
 - Answers: `campaign_tags_listed`
 - Edge: reads the campaign's own tag declarations from the record
+
+## `tags_in`
+
+TG10: every tag on every thing at or under `scope` (all of the universe without one), as the last word on it: what put it there (a pack's rule with the facts it read, or the GM), what the GM holds off, who knows it, and every tag the stack or the campaign declares, with its label, group and colour. GM only.
+
+- light, reads; needs gm; settling
+- Answers: `tags_read`
+- Edge: linear in things x tag rules within the scope
+
+| argument | type | | what |
+|---|---|---|---|
+| `scope` | address | optional |  |
+
+## `edit_tag`
+
+TG10: name, describe, colour or group one of the campaign's own tags; what is left out stays as it is. `group` is a group's id, and with `group_label` a new one is made (an empty id takes the tag out of its group). `gone` takes the tag off the list of tags on offer: a thing still carrying it keeps it. A pack's own tag is the pack's to change.
+
+- trivial, writes (shared); touches record; needs gm; settling
+- Answers: `tag_edited`
+- Edge: one or two record events
+
+| argument | type | | what |
+|---|---|---|---|
+| `id` | text | required |  |
+| `label` | text | optional |  |
+| `about` | text | optional |  |
+| `colour` | text | optional |  |
+| `group` | text | optional |  |
+| `group_label` | text | optional |  |
+| `gone` | true or false | optional |  |
 
 ## `read_matter`
 

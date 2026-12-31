@@ -562,7 +562,14 @@
   const wornLook = $derived(kitLook ?? (isOldScreen(picked) ? oldScreenLook(picked, oldScreens.now) : null));
   const themeDoc = $derived(wornLook?.doc ?? picked);
   const vocabId = $derived(themeDoc.vocab && VOCABS[themeDoc.vocab] ? themeDoc.vocab : screenDoc && screenDoc.vocab in VOCABS ? screenDoc.vocab : "plain");
-  const vocab = $derived(VOCABS[vocabId]!);
+  // Tags by the words their pack or the game master gave them (TG10), read again with each scene that brings a new one.
+  let tagWords = $state.raw<Record<string, string>>({});
+  const tagKey = $derived([...new Set(scene?.subjects.flatMap((x) => x.tags) ?? [])].sort().join(" "));
+  $effect(() => {
+    void scene;
+    if (tagKey) void session?.tagWords?.().then((w) => JSON.stringify(w) !== JSON.stringify(tagWords) && (tagWords = w));
+  });
+  const vocab = $derived({ ...VOCABS[vocabId]!, tags: { ...tagWords, ...VOCABS[vocabId]!.tags } });
   // Symbols are the player's choice, apart from the theme; the theme says what it can carry.
   const savedSym = loadPref("player-symbology");
   let symbology = $state(SHIPPED.some((d) => d.id === savedSym) ? savedSym! : SHIPPED[0]!.id);

@@ -573,6 +573,8 @@ pub mod triple_point_k {
     pub const N2: f64 = 63.14;
     /// ar (nist-webbook).
     pub const AR: f64 = 83.81;
+    /// so2 (gao2016-so2).
+    pub const SO2: f64 = 197.7;
     /// co (nist-webbook).
     pub const CO: f64 = 68.13;
     /// h2s (nist-webbook).
@@ -601,6 +603,8 @@ pub mod triple_point_pa {
     pub const N2: f64 = 12520.0;
     /// ar (nist-webbook).
     pub const AR: f64 = 68900.0;
+    /// so2 (gao2016-so2).
+    pub const SO2: f64 = 1666.14;
     /// co (nist-webbook).
     pub const CO: f64 = 15370.0;
     /// h2s (nist-webbook).
@@ -625,6 +629,8 @@ pub mod density_solid {
     pub const N2: f64 = 1027.0;
     /// ar (fudge-register).
     pub const AR: f64 = 1616.0;
+    /// so2 (sshade-so2).
+    pub const SO2: f64 = 1980.0;
     /// co (fudge-register).
     pub const CO: f64 = 929.0;
     /// h2s (fudge-register).
@@ -655,6 +661,8 @@ pub mod density_liquid {
     pub const D2: f64 = 163.5;
     /// he3 (fudge-register).
     pub const HE3: f64 = 59.0;
+    /// so2 (gao2016-so2).
+    pub const SO2: f64 = 1627.9;
     /// n2h4 (marshall-deans2013).
     pub const N2H4: f64 = 1004.0;
     /// mmh (nrc-aegl2000).
@@ -693,6 +701,8 @@ pub mod latent_vaporisation {
     pub const CH4: f64 = 531000.0;
     /// n2 (nist-webbook).
     pub const N2: f64 = 200000.0;
+    /// so2 (gao2016-so2).
+    pub const SO2: f64 = 444300.0;
     /// h2s (nist-webbook).
     pub const H2S: f64 = 572166.3096740119;
     /// h2so4 (nist-janaf-gases).

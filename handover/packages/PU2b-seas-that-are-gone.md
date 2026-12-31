@@ -47,7 +47,7 @@ known turn that is not once an orbit or held in a resonance, because the day on 
 
 ## Open
 
-- Sulphur dioxide seas import but the sheet has no phase rows for SO2, so they are never liquid. Hydrogen cyanide,
+- Sulphur dioxide seas came next (PU7). Hydrogen cyanide,
   molten sulphur and rock are still left out with a warning (PU5).
 - No control in the app picks a sea's liquid.
 - Seen once with made worlds, cause not proven: several planets on exactly the same orbit stopped a system's read

@@ -1,7 +1,8 @@
 {
  "construct": "jwst",
  "name": "James Webb Space Telescope",
- "about": "JWST from Kourou to its halo orbit about Sun-Earth L2. The Ariane 5 upper stage splits off 27 minutes after launch; the first course correction, about 12 hours later, is the only big burn. Near L2 the log keeps Horizons' osculating orbit about the Sun every few months, which Earth's pull moves between samples (the big-burns fudge). Still flying.",
+ "about": "JWST from Kourou to its halo orbit about Sun-Earth L2. The Ariane 5 upper stage splits off 27 minutes after launch; the first course correction, about 12 hours later, is the only big burn. The month out to L2 is worked out under the Earth's and the Sun's pulls together, through the places Horizons gives. Near L2 the log keeps Horizons' osculating orbit about the Sun every few months, which Earth's pull moves between samples (the big-burns fudge). Still flying.",
+ "gcat": "D01093",
  "pieces": [
   {
    "from_s": 691114869,
@@ -57,21 +58,399 @@
    "from_s": 693753900,
    "state": {
     "kind": "orbit",
-    "around": "u:sol/sys:sun",
+    "around": "u:sol/sys:sun/body:earth",
     "elements": {
-     "a_m": 151462164996.1866,
-     "e": 0.03197485655283722,
-     "i_deg": 0.4796141536022854,
-     "node_deg": 267.2746929128154,
-     "peri_deg": 151.8503266101078,
-     "m0_deg": 0.0,
-     "epoch_s": 690809731
+     "a_m": 668835041.8,
+     "e": 0.990954458,
+     "i_deg": 23.762237,
+     "node_deg": 171.152943,
+     "peri_deg": 108.18532,
+     "m0_deg": 2.983841,
+     "epoch_s": 693753900
     }
    },
-   "mark": "recorded",
+   "mark": "estimated",
    "src": "jpl-horizons",
    "writer": "pack",
-   "why": "after MCC-1a, about the Sun (Horizons, 2022-01-01)",
+   "why": "on the way to L2, pulled by the Earth and the Sun, through Horizons' places for 26 December, 1 January and 1 February",
+   "to_s": 693926700
+  },
+  {
+   "from_s": 693926700,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 632156936.5,
+     "e": 0.990340002,
+     "i_deg": 23.807722,
+     "node_deg": 169.804207,
+     "peri_deg": 109.389368,
+     "m0_deg": 15.709966,
+     "epoch_s": 693926700
+    }
+   },
+   "mark": "estimated",
+   "src": "jpl-horizons",
+   "writer": "pack",
+   "why": "on the way to L2, pulled by the Earth and the Sun, through Horizons' places for 26 December, 1 January and 1 February",
+   "to_s": 694099500
+  },
+  {
+   "from_s": 694099500,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 635656409.5,
+     "e": 0.990182213,
+     "i_deg": 24.098118,
+     "node_deg": 166.180584,
+     "peri_deg": 112.828519,
+     "m0_deg": 27.898613,
+     "epoch_s": 694099500
+    }
+   },
+   "mark": "estimated",
+   "src": "jpl-horizons",
+   "writer": "pack",
+   "why": "on the way to L2, pulled by the Earth and the Sun, through Horizons' places for 26 December, 1 January and 1 February",
+   "to_s": 694267200
+  },
+  {
+   "from_s": 694267200,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 626517478.2,
+     "e": 0.98559136,
+     "i_deg": 25.901712,
+     "node_deg": 154.785646,
+     "peri_deg": 124.551934,
+     "m0_deg": 41.256883,
+     "epoch_s": 694267200
+    }
+   },
+   "mark": "estimated",
+   "src": "jpl-horizons",
+   "writer": "pack",
+   "why": "on the way to L2, pulled by the Earth and the Sun, through Horizons' places for 26 December, 1 January and 1 February",
+   "to_s": 694440000
+  },
+  {
+   "from_s": 694440000,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 635748382.3,
+     "e": 0.984969024,
+     "i_deg": 27.178926,
+     "node_deg": 149.646178,
+     "peri_deg": 129.466716,
+     "m0_deg": 52.498937,
+     "epoch_s": 694440000
+    }
+   },
+   "mark": "estimated",
+   "src": "jpl-horizons",
+   "writer": "pack",
+   "why": "on the way to L2, pulled by the Earth and the Sun, through Horizons' places for 26 December, 1 January and 1 February",
+   "to_s": 694612800
+  },
+  {
+   "from_s": 694612800,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 645690594.8,
+     "e": 0.98396381,
+     "i_deg": 28.927736,
+     "node_deg": 144.340124,
+     "peri_deg": 134.5446,
+     "m0_deg": 63.019719,
+     "epoch_s": 694612800
+    }
+   },
+   "mark": "estimated",
+   "src": "jpl-horizons",
+   "writer": "pack",
+   "why": "on the way to L2, pulled by the Earth and the Sun, through Horizons' places for 26 December, 1 January and 1 February",
+   "to_s": 694785600
+  },
+  {
+   "from_s": 694785600,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 655973675.7,
+     "e": 0.982465716,
+     "i_deg": 31.02431,
+     "node_deg": 139.439695,
+     "peri_deg": 139.259694,
+     "m0_deg": 72.851473,
+     "epoch_s": 694785600
+    }
+   },
+   "mark": "estimated",
+   "src": "jpl-horizons",
+   "writer": "pack",
+   "why": "on the way to L2, pulled by the Earth and the Sun, through Horizons' places for 26 December, 1 January and 1 February",
+   "to_s": 694958400
+  },
+  {
+   "from_s": 694958400,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 666402167.5,
+     "e": 0.980366866,
+     "i_deg": 33.275971,
+     "node_deg": 135.27029,
+     "peri_deg": 143.32832,
+     "m0_deg": 82.034892,
+     "epoch_s": 694958400
+    }
+   },
+   "mark": "estimated",
+   "src": "jpl-horizons",
+   "writer": "pack",
+   "why": "on the way to L2, pulled by the Earth and the Sun, through Horizons' places for 26 December, 1 January and 1 February",
+   "to_s": 695131200
+  },
+  {
+   "from_s": 695131200,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 676862953.6,
+     "e": 0.977562428,
+     "i_deg": 35.481917,
+     "node_deg": 131.928787,
+     "peri_deg": 146.684411,
+     "m0_deg": 90.614859,
+     "epoch_s": 695131200
+    }
+   },
+   "mark": "estimated",
+   "src": "jpl-horizons",
+   "writer": "pack",
+   "why": "on the way to L2, pulled by the Earth and the Sun, through Horizons' places for 26 December, 1 January and 1 February",
+   "to_s": 695304000
+  },
+  {
+   "from_s": 695304000,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 687288844.1,
+     "e": 0.973951564,
+     "i_deg": 37.481291,
+     "node_deg": 129.369249,
+     "peri_deg": 149.390986,
+     "m0_deg": 98.637905,
+     "epoch_s": 695304000
+    }
+   },
+   "mark": "estimated",
+   "src": "jpl-horizons",
+   "writer": "pack",
+   "why": "on the way to L2, pulled by the Earth and the Sun, through Horizons' places for 26 December, 1 January and 1 February",
+   "to_s": 695476800
+  },
+  {
+   "from_s": 695476800,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 697641768.2,
+     "e": 0.969438049,
+     "i_deg": 39.172748,
+     "node_deg": 127.483327,
+     "peri_deg": 151.560475,
+     "m0_deg": 106.150564,
+     "epoch_s": 695476800
+    }
+   },
+   "mark": "estimated",
+   "src": "jpl-horizons",
+   "writer": "pack",
+   "why": "on the way to L2, pulled by the Earth and the Sun, through Horizons' places for 26 December, 1 January and 1 February",
+   "to_s": 695649600
+  },
+  {
+   "from_s": 695649600,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 707903998.5,
+     "e": 0.963930633,
+     "i_deg": 40.510828,
+     "node_deg": 126.1497,
+     "peri_deg": 153.308274,
+     "m0_deg": 113.198256,
+     "epoch_s": 695649600
+    }
+   },
+   "mark": "estimated",
+   "src": "jpl-horizons",
+   "writer": "pack",
+   "why": "on the way to L2, pulled by the Earth and the Sun, through Horizons' places for 26 December, 1 January and 1 February",
+   "to_s": 695822400
+  },
+  {
+   "from_s": 695822400,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 718073058.7,
+     "e": 0.957343318,
+     "i_deg": 41.491525,
+     "node_deg": 125.25704,
+     "peri_deg": 154.733476,
+     "m0_deg": 119.824512,
+     "epoch_s": 695822400
+    }
+   },
+   "mark": "estimated",
+   "src": "jpl-horizons",
+   "writer": "pack",
+   "why": "on the way to L2, pulled by the Earth and the Sun, through Horizons' places for 26 December, 1 January and 1 February",
+   "to_s": 695995200
+  },
+  {
+   "from_s": 695995200,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 728158460.0,
+     "e": 0.949595657,
+     "i_deg": 42.136561,
+     "node_deg": 124.711538,
+     "peri_deg": 155.914576,
+     "m0_deg": 126.070438,
+     "epoch_s": 695995200
+    }
+   },
+   "mark": "estimated",
+   "src": "jpl-horizons",
+   "writer": "pack",
+   "why": "on the way to L2, pulled by the Earth and the Sun, through Horizons' places for 26 December, 1 January and 1 February",
+   "to_s": 696168000
+  },
+  {
+   "from_s": 696168000,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 738179407.5,
+     "e": 0.940613187,
+     "i_deg": 42.480857,
+     "node_deg": 124.437245,
+     "peri_deg": 156.911461,
+     "m0_deg": 131.974353,
+     "epoch_s": 696168000
+    }
+   },
+   "mark": "estimated",
+   "src": "jpl-horizons",
+   "writer": "pack",
+   "why": "on the way to L2, pulled by the Earth and the Sun, through Horizons' places for 26 December, 1 January and 1 February",
+   "to_s": 696340800
+  },
+  {
+   "from_s": 696340800,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 748163047.3,
+     "e": 0.930328005,
+     "i_deg": 42.5641,
+     "node_deg": 124.373737,
+     "peri_deg": 157.769161,
+     "m0_deg": 137.571544,
+     "epoch_s": 696340800
+    }
+   },
+   "mark": "estimated",
+   "src": "jpl-horizons",
+   "writer": "pack",
+   "why": "on the way to L2, pulled by the Earth and the Sun, through Horizons' places for 26 December, 1 January and 1 February",
+   "to_s": 696513600
+  },
+  {
+   "from_s": 696513600,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 758143034.2,
+     "e": 0.91867951,
+     "i_deg": 42.425745,
+     "node_deg": 124.473184,
+     "peri_deg": 158.521508,
+     "m0_deg": 142.894142,
+     "epoch_s": 696513600
+    }
+   },
+   "mark": "estimated",
+   "src": "jpl-horizons",
+   "writer": "pack",
+   "why": "on the way to L2, pulled by the Earth and the Sun, through Horizons' places for 26 December, 1 January and 1 February",
+   "to_s": 696686400
+  },
+  {
+   "from_s": 696686400,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 768158302.3,
+     "e": 0.905615273,
+     "i_deg": 42.10239,
+     "node_deg": 124.697627,
+     "peri_deg": 159.194108,
+     "m0_deg": 147.971055,
+     "epoch_s": 696686400
+    }
+   },
+   "mark": "estimated",
+   "src": "jpl-horizons",
+   "writer": "pack",
+   "why": "on the way to L2, pulled by the Earth and the Sun, through Horizons' places for 26 December, 1 January and 1 February",
+   "to_s": 696859200
+  },
+  {
+   "from_s": 696859200,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 778251973.3,
+     "e": 0.891091999,
+     "i_deg": 41.626653,
+     "node_deg": 125.016727,
+     "peri_deg": 159.806581,
+     "m0_deg": 152.827987,
+     "epoch_s": 696859200
+    }
+   },
+   "mark": "estimated",
+   "src": "jpl-horizons",
+   "writer": "pack",
+   "why": "on the way to L2, pulled by the Earth and the Sun, through Horizons' places for 26 December, 1 January and 1 February",
    "to_s": 696945600
   },
   {
@@ -355,6 +734,16 @@
    "dv_m_s": 20.0,
    "engine": "jwst-sct",
    "why": "MCC-1a: Horizons' Earth-relative elements before (2021-Dec-26 00:50) and after (2021-Dec-26 02:00), compared at the midpoint"
+  },
+  {
+   "at_s": 696322869,
+   "kind": "burn",
+   "mark": "estimated",
+   "src": "jpl-horizons",
+   "writer": "pack",
+   "dv_m_s": 1.6,
+   "engine": "jwst-sct",
+   "why": "MCC-2, about five minutes: into its halo orbit about L2 (time and size from memory)"
   }
  ]
 }

@@ -5,6 +5,8 @@
 // sample campaign rather than "Carry on". A campaign that entered the Solar System keeps the fingerprint of the sheet it
 // came from; one kept from another sheet says so, with Start fresh beside it.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import { more } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, pinDate, serve, shooter } from "./harness.mjs";
 import { TRUE } from "./true.mjs";
@@ -142,6 +144,32 @@ try {
     await sample.waitFor({ timeout: 30000 }).catch(() => {});
     assert.ok(await sample.isVisible(), "no campaign to carry on");
     assert.equal((await store())["sse4.agents.key.test"], undefined, "keys forgotten too");
+
+    // A campaign whose Solar System was entered before 26 December 2026 stands at numbered addresses, and its Earth has
+    // no seas in today's app (Alex, 31 Dec 2026: "earth looks er..."). No catalogue can be laid over it: it is said, with
+    // the way to save it or start a new one. The kept campaign is the real one the app of 6 December made.
+    const old = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const oldPage = await old.newPage();
+    collectErrors(oldPage, errors);
+    await old.route("**/no-app-here", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>No app here</title>" }));
+    await oldPage.goto(base + "no-app-here");
+    await oldPage.evaluate((t) => localStorage.setItem("sse4.campaign", t), gunzipSync(readFileSync("tests/fixtures/campaigns/sol-by-number-2026-12-06.json.gz")).toString());
+    await oldPage.goto(base + solPlace);
+    await oldPage.locator("[data-sol-old]").waitFor({ timeout: 120000 });
+    assert.match(await oldPage.locator("[data-sol-old]").innerText(), /early version of SSE4/);
+    assert.equal(await oldPage.locator("[data-sol-news]").count(), 0, "today's catalogue is not offered over it");
+    await shot(oldPage, "press3-sol-old");
+    await oldPage.locator("[data-sol-old-new]").click();
+    const campaign = oldPage.getByRole("dialog", { name: "Campaign", exact: true });
+    await campaign.getByRole("button", { name: "New campaign…" }).click();
+    await Promise.all([oldPage.waitForNavigation({ timeout: 120000 }), campaign.getByRole("button", { name: /as shipped/ }).click()]);
+    // The Solar System opened there is today's: each world at its own name, with nothing to say about it.
+    await oldPage.goto(base);
+    await oldPage.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 120000 });
+    await oldPage.locator('[data-door="sol"]').click();
+    await oldPage.locator('[data-address$="/body:earth"], [data-body$="/body:earth"]').first().waitFor({ state: "attached", timeout: 120000 });
+    assert.equal(await oldPage.locator("[data-sol-old]").count(), 0, "a new campaign's Solar System is today's");
+    await old.close();
 
     assert.deepEqual(errors, []);
     await browser.close();

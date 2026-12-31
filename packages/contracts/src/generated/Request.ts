@@ -231,6 +231,12 @@ light_t_k?: number,
  */
 height_m?: number, sea?: boolean, 
 /**
+ * `want: "place"`: whether ice covers it. Ice below the datum of a
+ * world with a sea is that sea frozen over: the weather is on the
+ * ice, not at `height_m`, which is the sea's floor.
+ */
+ice?: boolean, 
+/**
  * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
  */
 branch?: string, } | { "op": "read_light", fixture?: string, bodies?: unknown[], } | { "op": "bake", table: string, subject?: unknown, tier?: string, values?: boolean, } | { "op": "read_light_paths", fixture?: string, bodies?: unknown[], table?: boolean, } | { "op": "detect", targets: unknown[], sensors: unknown[], radar?: unknown, 
@@ -1047,7 +1053,7 @@ evidence?: string, apply?: boolean, } | { "op": "make_thing", address: string, l
  * does until they are shown it; or the address of a thing already
  * there, and it is as known as that. Left out, as what it is under.
  */
-known?: string, } | { "op": "campaign_tags" } | { "op": "read_matter", table?: string, id?: string, } | { "op": "phase_at", substance: string, p_pa: number, t_k: number, } | { "op": "read_reach", constant: string, value?: number, } | { "op": "dressing", scope: string, at_s?: bigint, } | { "op": "adopt_dressing", candidate: string, name?: string, 
+known?: string, } | { "op": "campaign_tags" } | { "op": "tags_in", scope?: string, } | { "op": "edit_tag", id: string, label?: string, about?: string, colour?: string, group?: string, group_label?: string, gone?: boolean, } | { "op": "read_matter", table?: string, id?: string, } | { "op": "phase_at", substance: string, p_pa: number, t_k: number, } | { "op": "read_reach", constant: string, value?: number, } | { "op": "dressing", scope: string, at_s?: bigint, } | { "op": "adopt_dressing", candidate: string, name?: string, 
 /**
  * Who knows of it from its first moment: `gm_only`, and no player
  * does until they are shown it; or the address of a thing already

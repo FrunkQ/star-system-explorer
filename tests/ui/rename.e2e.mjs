@@ -56,11 +56,13 @@ try {
   await gm.locator("[data-strip-body]", { hasText: "Thistle" }).waitFor({ timeout: 30000 });
   await type(gm.locator("[data-system-edit] aside [data-name-of] input"), "Homeward");
   await title("Homeward");
+  const renamed = await gm.evaluate(() => Date.now());
   if (process.env.SHOTS) await gm.screenshot({ path: `${process.env.SHOTS}/system-edit.png` });
 
   await go(gm, "system");
   await body("Thistle").waitFor({ timeout: 30000 });
-  await gm.waitForTimeout(1500);
+  // Reloaded once the campaign has been kept since that last name: a slow machine takes longer than any fixed wait.
+  await gm.waitForFunction((t) => Date.parse(document.querySelector("[data-kept]")?.dataset.kept ?? "") >= t, renamed, { timeout: 60000 });
   await gm.reload();
   await body("Barsoom").waitFor({ timeout: 60000 });
   await body("Thistle").waitFor({ timeout: 30000 });

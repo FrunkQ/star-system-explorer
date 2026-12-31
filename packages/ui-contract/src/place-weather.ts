@@ -182,12 +182,22 @@ export function placeOnGlobe(lat: number, lon: number, seen_lon: number, seen_la
   return { x: c * Math.sin(dl), y: c0 * s - s0 * c * Math.cos(dl) };
 }
 
-/** The ground under a place on the world's level-0 tiles: how high it stands and whether it is under a sea. Null without tiles there. */
-export function groundUnder(globe: Globe, lat: number, lon: number): { height_m: number; sea: boolean } | null {
+/**
+ * The ground under a place: how high it stands, whether it is under a sea and whether ice covers it. Under a sea, open
+ * or frozen, the height is the sea's floor; the kernel puts the air at the sea's top.
+ */
+export interface GroundUnder {
+  height_m: number;
+  sea: boolean;
+  ice?: boolean;
+}
+
+/** What `GroundUnder` says of a place on the world's level-0 tiles. Null without tiles there. */
+export function groundUnder(globe: Globe, lat: number, lon: number): GroundUnder | null {
   const s = sampleAt(globe, dirOf(lat, lon));
   if (!s) return null;
   const cover = COVERS[s.tile.cover[s.i]!];
-  return { height_m: s.tile.elevation_dm[s.i]! / 10, sea: cover === "water" || cover === "hydrocarbon" };
+  return { height_m: s.tile.elevation_dm[s.i]! / 10, sea: cover === "water" || cover === "hydrocarbon", ...(cover === "ice" ? { ice: true } : {}) };
 }
 
 /** What asking needs of a session. */
@@ -198,10 +208,10 @@ export interface PlaceWeatherReads {
 /** The weather at a place on a day, or why there is none. `ground` null: a world with no ground, or none read yet. */
 export async function readPlaceWeather(
   reads: PlaceWeatherReads,
-  at: { system: string; body: string; lat: number; lon: number; day: number; ground: { height_m: number; sea: boolean } | null },
+  at: { system: string; body: string; lat: number; lon: number; day: number; ground: GroundUnder | null },
 ): Promise<{ ok: true; weather: PlaceWeather } | { ok: false; message: string }> {
   const { system, body, lat, lon, day, ground } = at;
-  const r = await reads.weather({ want: "place", system, body, lat, lon, day, ...(ground ? { height_m: ground.height_m, sea: ground.sea } : {}) });
+  const r = await reads.weather({ want: "place", system, body, lat, lon, day, ...(ground ? { height_m: ground.height_m, sea: ground.sea, ...(ground.ice ? { ice: true } : {}) } : {}) });
   if (!r.ok) return r;
   const weather = placeWeatherOf(r.data);
   return weather ? { ok: true, weather } : { ok: false, message: "the kernel's answer could not be read" };
