@@ -2,13 +2,14 @@
 // where that world was on the day, named and dated, and the craft itself in the foreground. Any card with a `route` can
 // have one: a pack's mission, a campaign's ship. Every place is the kernel's (`flight_track`, `ships_at`, `orbits_at`), in
 // true proportion; worlds are drawn larger than they are, or none would be seen. Presentation only.
-import { fromPresent, missionOf, readPartsFile, readShipsFile, heldFiles, skyStore, placedAt, epochSecond, motionsFrom, periodsFrom, MOTION_STEP_S, type Json, type SceneSubject, type SystemScene, type ViewContext, constant } from "../../../ui-contract/src/index.ts";
+import { fromPresent, missionOf, readPartsFile, readShipsFile, heldFiles, skyStore, placedAt, epochSecond, motionsFrom, periodsFrom, MOTION_STEP_S, type Json, type SceneSubject, type SystemScene, type Track, type ViewContext, constant } from "../../../ui-contract/src/index.ts";
 import { craftModel, everyPart, paintSpaceBehind, photographCraft, readLooks, spaceModel, type SkinSpec } from "../../../renderer/src/index.ts";
 import { photographView } from "../../../views/system-chart/src/index.ts";
 import { readTrueWorld } from "../../../views/body/src/true-store.ts";
 import { heldRoll } from "../rollcall/feed.ts";
 import { DAY_S } from "../../../chart-grammar/src/index.ts";
-import { frameRoute, orbitPath, type Box, type RouteCamera, type V3 } from "./route-frame.ts";
+import { readNear, type LogPiece, type NearRoute } from "./route-near.ts";
+import { ballSeen, frameRoute, orbitPath, roundTo, type Box, type RouteCamera, type V3 } from "./route-frame.ts";
 
 const AU = constant("au");
 const R_EARTH = constant("R_earth_mean");
@@ -24,7 +25,7 @@ const CRAFT_ROOM = 1.45;
 const SKY_WAIT_MS = 30000;
 const BRIGHT_MAG = 5;
 /** Longest to wait for its worlds' faces. */
-const FACES_WAIT_MS = 60000;
+const FACES_WAIT_MS = 180000;
 
 export interface RouteAsk {
   ctx: ViewContext;
@@ -42,7 +43,11 @@ export interface RoutePhoto {
 
 interface Stop {
   body: SceneSubject;
+  /** A world the flight's log names and this map has not got (Dawn's Vesta): a dot and its name. */
+  unmapped?: true;
   at_s: number;
+  /** What is written under its name, where the month it was there is not enough. */
+  days?: string;
   /** Where the world was then, from the star. */
   at: V3;
 }
@@ -70,6 +75,13 @@ const dayWords = (at_s: number) => {
   const d = new Date(J2000_MS + at_s * 1000);
   return `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 };
+/** The days a short flight was somewhere: "16 Jul 1969", "19 to 22 Jul 1969". */
+const daysWords = (from_s: number, to_s: number) => {
+  const [a, b] = [from_s, to_s].map((t) => new Date(J2000_MS + t * 1000)) as [Date, Date];
+  const [day, month] = [(d: Date) => d.getUTCDate(), (d: Date) => MONTHS[d.getUTCMonth()]!];
+  if (a.toDateString() === b.toDateString()) return `${day(b)} ${month(b)} ${b.getUTCFullYear()}`;
+  return `${day(a)}${month(a) === month(b) ? "" : ` ${month(a)}`} to ${day(b)} ${month(b)} ${b.getUTCFullYear()}`;
+};
 
 /** The flight's log from a pack of this campaign, when it is a pack's craft; the campaign's own the kernel has already. */
 async function packLog(ctx: ViewContext, ship: string): Promise<Json | null> {
@@ -79,15 +91,20 @@ async function packLog(ctx: ViewContext, ship: string): Promise<Json | null> {
   return row && roll ? await roll.read(`logs/${row.path}`) : null;
 }
 
-/** The route's legs and the worlds it calls at, all from the kernel. */
-async function readRoute(o: RouteAsk): Promise<{ legs: Leg[]; stops: Stop[]; name: string } | string> {
-  const { ctx, scene, route } = o;
-  const s = ctx.session;
+async function readTrack(o: RouteAsk): Promise<Track | string> {
+  const { scene, route } = o;
+  const s = o.ctx.session;
   if (!s.flightTrack || !s.shipsAt) return "This seat cannot read a flight's route.";
   const [from_s, to_s] = [route.from_s, route.to_s];
   const t = await s.flightTrack({ construct: route.ship, at_s: to_s ?? 0, ...(from_s !== undefined ? { from_s } : {}), ...(to_s !== undefined ? { to_s } : {}), all: true, points: TRACK_POINTS, system: scene.system });
-  if (!t.ok) return `Its route could not be read: ${t.message}`;
-  const track = t.track;
+  return t.ok ? t.track : `Its route could not be read: ${t.message}`;
+}
+
+/** The route's legs and the worlds it calls at, all from the kernel. */
+async function readRoute(o: RouteAsk, track: Track, pieces: readonly LogPiece[] | undefined): Promise<{ legs: Leg[]; stops: Stop[] } | string> {
+  const { ctx, scene, route } = o;
+  const s = ctx.session;
+  const [from_s, to_s] = [route.from_s, route.to_s];
   const [a, b] = [from_s ?? track.from_s, to_s ?? track.to_s];
   const legs: Leg[] = track.runs.filter((r) => r.recorded && r.points.length > 1).map((r) => ({ from_s: r.from_s, to_s: r.to_s, points: r.points.map((p) => p.r_m) }));
   // Where the kernel draws no track (round a world), its places are asked one by one.
@@ -103,7 +120,7 @@ async function readRoute(o: RouteAsk): Promise<{ legs: Leg[]; stops: Stop[]; nam
     const got: { t: number; r: V3 }[] = [];
     for (let i = 0; i <= n; i++) {
       const t = Math.round(x + ((y - x) * i) / n);
-      const r = await s.shipsAt({ at_s: t, system: scene.system });
+      const r = await s.shipsAt!({ at_s: t, system: scene.system });
       const me = r.ok ? r.ships.ships.find((q) => q.construct === route.ship) : undefined;
       if (me) got.push({ t, r: me.r_m });
     }
@@ -117,7 +134,15 @@ async function readRoute(o: RouteAsk): Promise<{ legs: Leg[]; stops: Stop[]; nam
   const stops: Stop[] = [];
   // A leg read place by place starts and ends between places: its date is the log's own event nearest to that end.
   const dated = (at_s: number, slack: number) => track.marks.filter((m) => Math.abs(m.at_s - at_s) <= slack).sort((x, y) => Math.abs(x.at_s - at_s) - Math.abs(y.at_s - at_s))[0]?.at_s ?? at_s;
+  // Where the log only takes a new reading of the same way round the star, a world that happens to be near is not
+  // called at (Dawn a year behind Ceres), unless something is logged there.
+  const roundStar = (p: LogPiece | undefined) => p?.state.kind === "orbit" && !/\/body:/.test(p.state.around ?? "");
+  const readingOnly = (at_s: number, slack: number) => {
+    const next = pieces?.findIndex((p) => Math.abs(p.from_s - at_s) <= Math.max(60, slack)) ?? -1;
+    return next > 0 && roundStar(pieces![next]) && roundStar(pieces![next - 1]) && !track.marks.some((m) => Math.abs(m.at_s - at_s) <= Math.max(DAY_S, slack));
+  };
   const beside = async (end_s: number, slack: number, r: V3) => {
+    if (readingOnly(end_s, slack)) return;
     const at_s = dated(end_s, slack);
     const got = await s.orbitsAt(scene.system, [fromPresent(end_s), fromPresent(at_s)]);
     if (!got.ok) return;
@@ -136,29 +161,45 @@ async function readRoute(o: RouteAsk): Promise<{ legs: Leg[]; stops: Stop[]; nam
     await beside(l.from_s, slack, l.points[0]!);
     await beside(l.to_s, slack, l.points.at(-1)!);
   }
-  return { legs, stops, name: track.name };
+  // A stay at a world this map has not got has no place of its own: it went round the star with that world from where
+  // it came to where it left, so the way between is drawn at a steady turn, and the world named where it came.
+  const joins: Leg[] = [];
+  for (const [i, l] of legs.entries()) {
+    const next = legs[i + 1];
+    if (!next || next.from_s - l.to_s < DAY_S) continue;
+    const stay = pieces?.find((p) => p.state.around && p.from_s < next.from_s && (p.to_s ?? Infinity) > l.to_s)?.state.around;
+    const id = stay && /\/body:([^/]+)$/.exec(stay)?.[1];
+    if (!id || worlds.some((w) => w.address.endsWith(`/body:${id}`))) continue;
+    joins.push({ from_s: l.to_s, to_s: next.from_s, points: roundTo(l.points.at(-1)!, next.points[0]!) });
+    stops.push({ body: { address: stay, label: id[0]!.toUpperCase() + id.slice(1), kind: "body", facts: [] } as unknown as SceneSubject, unmapped: true, at_s: l.to_s, at: l.points.at(-1)! });
+  }
+  legs.push(...joins);
+  legs.sort((x, y) => x.from_s - y.from_s);
+  stops.sort((x, y) => x.at_s - y.at_s);
+  return { legs, stops };
 }
 
 /** Each world's own face, read before it is drawn, or a slow device draws its plain stand-in. */
 async function readFaces(o: RouteAsk, stops: readonly Stop[]): Promise<void> {
-  const all = Promise.all([...new Set(stops.map((q) => q.body))].map((b) => readTrueWorld(o.ctx, o.scene.system, b.address, b.label).catch(() => undefined)));
+  const all = Promise.all([...new Set(stops.filter((q) => !q.unmapped).map((q) => q.body))].map((b) => readTrueWorld(o.ctx, o.scene.system, b.address, b.label).catch(() => undefined)));
   await Promise.race([all, new Promise((r) => setTimeout(r, FACES_WAIT_MS))]);
 }
 
 /** One world as True draws it, cut out: from the map's own side, turned towards its star where that side is dark. */
-async function worldCut(o: RouteAsk, stop: Stop, back: V3, px: number): Promise<{ canvas: HTMLCanvasElement; /** The world's own radius over half the cut's side. */ share: number }> {
+async function worldCut(o: RouteAsk, stop: Stop, back: V3, px: number, near?: { eye_m: number; sine: number }): Promise<{ canvas: HTMLCanvasElement; /** The world's own radius over half the cut's side. */ share: number }> {
   const { ctx, scene } = o;
   const R = radiusOf(stop.body);
   const ring = Math.max(0, ...scene.subjects.filter((q) => q.ring && q.parent === stop.body.address && (q.ring.tau ?? 0) > 0.05).map((q) => q.ring!.outer_m));
   const reach = Math.max(R, ring);
   const sun = unit([-stop.at[0], -stop.at[1], -stop.at[2]]);
   let eye = back;
-  for (let i = 0; i < 12 && dot(eye, sun) < 0.45; i++) eye = unit([eye[0] + sun[0] * 0.25, eye[1] + sun[1] * 0.25, eye[2] + sun[2] * 0.25]);
-  const fov = 20;
-  const share = (0.92 * R) / reach;
-  const eye_m = reach / 0.92 / Math.tan((fov * Math.PI) / 360);
+  for (let i = 0; i < 12 && !near && dot(eye, sun) < 0.45; i++) eye = unit([eye[0] + sun[0] * 0.25, eye[1] + sun[1] * 0.25, eye[2] + sun[2] * 0.25]);
+  // One the route goes round is seen from the map's own eye, its horizon where the map has it.
+  const fov = near ? (Math.atan(Math.tan(Math.asin(near.sine)) / 0.92) * 360) / Math.PI : 20;
+  const share = near ? 0.92 : (0.92 * R) / reach;
+  const eye_m = near ? near.eye_m : reach / 0.92 / Math.tan((fov * Math.PI) / 360);
   const up: V3 = Math.abs(eye[2]) > 0.95 ? [0, 1, 0] : [0, 0, 1];
-  const shot = await photographView({ ctx, scene, ships: { at_s: stop.at_s, ships: [], elsewhere: [], gathered: [], held_elsewhere: 0, notes: [] }, at_s: stop.at_s, pose: { about: stop.body.address, eye_dir: eye, eye_m, up, fov_deg: fov, exposure: { mode: "long", ev: 0 }, keep: [0, 0, 1, 1] }, view: { style: "true", hud: false, sky: false } as never, width: px, height: px, budget_ms: 20000, quiet_ms: 700, frames: 3 });
+  const shot = await photographView({ ctx, scene, ships: { at_s: stop.at_s, ships: [], elsewhere: [], gathered: [], held_elsewhere: 0, notes: [] }, at_s: stop.at_s, pose: { about: stop.body.address, eye_dir: eye, eye_m, up, fov_deg: fov, exposure: { mode: "long", ev: 0 }, keep: [0, 0, 1, 1] }, view: { style: "true", hud: false, sky: false } as never, width: px, height: px, budget_ms: 20000, quiet_ms: near ? 2500 : 700, frames: 3, faces_as_read: !near });
   const g = shot.canvas.getContext("2d")!;
   const img = g.getImageData(0, 0, px, px);
   const d = img.data;
@@ -184,7 +225,8 @@ async function craftCut(o: RouteAsk, px: number, sun: V3): Promise<HTMLCanvasEle
     const held = heldFiles(p);
     jcat = (held && missionOf((f) => held(f) as Json | null, o.route.ship)?.jcat) || jcat;
   }
-  const made = jcat ? craftModel(packs, jcat) : null;
+  // What the flight itself is drawn as, or its craft in the catalogue.
+  const made = craftModel(packs, o.route.ship) ?? (jcat ? craftModel(packs, jcat) : null);
   const [ships, file] = await Promise.all([readShipsFile(), readPartsFile()]);
   const styles = (ships?.ship_styles ?? {}) as Record<string, { skin: SkinSpec }>;
   const style = styles.spine ?? Object.values(styles)[0];
@@ -213,9 +255,26 @@ export async function photographRoute(o: RouteAsk): Promise<RoutePhoto | string>
   const log = await packLog(ctx, o.route.ship);
   const route = log ? { ...o.route, ship: `${o.route.ship}~${HELD_AS}` } : o.route;
   if (log) await s.holdFlights?.({ source: HELD_AS, system: scene.system, logs: [{ ...(log as Record<string, Json>), construct: route.ship }], count_from: "present" });
+  const out = document.createElement("canvas");
+  out.width = w;
+  out.height = h;
+  const g = out.getContext("2d")!;
   try {
     o.onProgress?.("Reading the route…");
-    const read = await readRoute({ ...o, route });
+    const track = await readTrack({ ...o, route });
+    if (typeof track === "string") return track;
+    const done = (note: string) => {
+      const ms = performance.now() - t0;
+      return { canvas: out, ms, note: `${track.name}'s route ${note}, ${w} by ${h} px (${Math.round(ms / 100) / 10} s).` };
+    };
+    const pieces = (log as { pieces?: LogPiece[] } | null)?.pieces;
+    const near = pieces ? await readNear(s, scene, pieces, route.ship, track, route.from_s ?? track.from_s, route.to_s ?? track.to_s) : null;
+    if (near) {
+      const events = ((log as { events?: { at_s: number; kind: string }[] }).events ?? []).filter((e) => e.at_s >= (route.from_s ?? -Infinity) && e.at_s <= (route.to_s ?? Infinity));
+      await paintNear(o, near, events, g);
+      return done("in true proportion");
+    }
+    const read = await readRoute({ ...o, route }, track, pieces);
     if (typeof read === "string") return read;
     const { legs, stops } = read;
     await readFaces(o, stops);
@@ -226,10 +285,6 @@ export async function photographRoute(o: RouteAsk): Promise<RoutePhoto | string>
     const orbits = await readOrbits(o, stops);
     const scenes = new Map<Stop, SystemScene>();
     for (const q of stops) scenes.set(q, await placedAt(s, scene, fromPresent(q.at_s), epochSecond(ctx.workspace)));
-    const out = document.createElement("canvas");
-    out.width = w;
-    out.height = h;
-    const g = out.getContext("2d")!;
     await paintSky(g, ctx, scene.system, camera, w, h);
     const sun = camera.put([0, 0, 0]);
     paintSun(g, sun, u);
@@ -247,7 +302,7 @@ export async function photographRoute(o: RouteAsk): Promise<RoutePhoto | string>
     const cuts = new Map<SceneSubject, Awaited<ReturnType<typeof worldCut>>>();
     for (const [i, stop] of stops.entries()) {
       const r = sizes[i]!;
-      if (r < u * 0.014) paintDot(g, at[i]!, u * 0.009);
+      if (stop.unmapped || r < u * 0.014) paintDot(g, at[i]!, u * 0.009);
       else {
         // A world met twice is drawn once.
         const cut = cuts.get(stop.body) ?? (await worldCut({ ...o, scene: scenes.get(stop)! }, stop, camera.back, 384));
@@ -256,24 +311,170 @@ export async function photographRoute(o: RouteAsk): Promise<RoutePhoto | string>
         g.drawImage(cut.canvas, at[i]!.x - half, at[i]!.y - half, half * 2, half * 2);
       }
     }
-    o.onProgress?.("Drawing the craft…");
-    const [cx, cy] = [craft.x + craft.w / 2, craft.y + craft.h / 2];
-    const to = unit([sun.x - cx, cy - sun.y, u * 0.55]);
-    const cut = await craftCut(o, Math.round(craft.w * 2.2), to);
-    if (cut) {
-      g.save();
-      g.shadowColor = "rgba(0,0,0,.75)";
-      g.shadowBlur = u * 0.03;
-      const side = craft.w * CRAFT_ROOM;
-      g.drawImage(cut, cx - side / 2, cy - side / 2, side, side);
-      g.restore();
-    }
+    await paintCraft(o, g, craft, sun, u);
     paintNames(g, stops, at, sizes, craft, path.map((p) => camera.put(p)), u, w, h);
-    const ms = performance.now() - t0;
-    return { canvas: out, ms, note: `${read.name}'s route in true proportion, its worlds drawn larger than they are, ${w} by ${h} px (${Math.round(ms / 100) / 10} s).` };
+    return done("in true proportion, its worlds drawn larger than they are");
   } finally {
     if (log) await s.holdFlights?.({ source: HELD_AS, system: scene.system, logs: [] });
   }
+}
+
+/** The part of a cut that is plainly drawn on: a boom faded away beyond it doesn't count. */
+function inkOf(c: HTMLCanvasElement): Box {
+  const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+  let [x0, x1, y0, y1] = [c.width, 0, c.height, 0];
+  for (let y = 0; y < c.height; y += 2)
+    for (let x = 0; x < c.width; x += 2)
+      if (d[(y * c.width + x) * 4 + 3]! > 110) [x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)];
+  return x1 > x0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : { x: 0, y: 0, w: c.width, h: c.height };
+}
+
+/** The craft in the corner kept for it, lit from where the sun is on the map. */
+async function paintCraft(o: RouteAsk, g: CanvasRenderingContext2D, craft: Box, sun: { x: number; y: number } | V3, u: number) {
+  o.onProgress?.("Drawing the craft…");
+  const [cx, cy] = [craft.x + craft.w / 2, craft.y + craft.h / 2];
+  let from: V3;
+  if (Array.isArray(sun)) from = sun;
+  else {
+    const away = Math.hypot(sun.x - cx, sun.y - cy);
+    const k = Math.min(1, (u * 1.2) / (away || 1));
+    from = [(sun.x - cx) * k, (cy - sun.y) * k, u * 0.55];
+  }
+  const cut = await craftCut(o, Math.round(craft.w * 2.2), unit(from));
+  if (!cut) return;
+  g.save();
+  g.shadowColor = "rgba(0,0,0,.75)";
+  g.shadowBlur = u * 0.03;
+  // As large as its corner lets it be, and never over the picture's edge.
+  const seen = inkOf(cut);
+  const k_in = Math.min((craft.w * CRAFT_ROOM * 1.7) / cut.width, craft.w / Math.max(seen.w, seen.h));
+  const side = cut.width * k_in;
+  const keep = (at: number, from: number, size: number, whole: number) => Math.min(Math.max(at, u * 0.02 - from), whole - u * 0.02 - size - from);
+  g.drawImage(cut, keep(cx - side / 2, seen.x * k_in, seen.w * k_in, o.width), keep(cy - side / 2, seen.y * k_in, seen.h * k_in, o.height), side, side);
+  g.restore();
+}
+
+/** What an event of the log is called on the picture. */
+const SAID: Record<string, string> = { launch: "Launched", landing: "Landed", join: "Docked" };
+/** A world this much of the picture across is the ground of it: seen as it is, with the route before and behind it. */
+const LARGE = 0.1;
+
+/** Legs that carry on where the one before left off, as one line. */
+function joined(legs: readonly Leg[], within: number): Leg[] {
+  const out: Leg[] = [];
+  for (const l of legs) {
+    const before = out.at(-1);
+    const [a, b] = [before?.points.at(-1), l.points[0]!];
+    if (before && a && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < within) out[out.length - 1] = { ...before, to_s: l.to_s, points: [...before.points, ...l.points] };
+    else out.push(l);
+  }
+  return out;
+}
+
+/** A flight round one world: to its moon and back, or round and round it. */
+async function paintNear(o: RouteAsk, flown: NearRoute, events: readonly { at_s: number; kind: string }[], g: CanvasRenderingContext2D) {
+  const { ctx, scene, width: w, height: h } = o;
+  const u = Math.min(w, h);
+  const s = ctx.session;
+  const R = radiusOf(flown.home);
+  const near = { ...flown, legs: joined(flown.legs, Math.max(...flown.legs.flatMap((l) => l.points.map(len))) * 0.01) };
+  const sunward = unit([-near.home_at[0], -near.home_at[1], -near.home_at[2]]);
+  const path = near.legs.flatMap((l) => l.points);
+  const reach = Math.max(...path.map(len));
+  const large = R / reach > LARGE;
+  const { camera, craft } = frameRoute([...path, ...near.rings.flat()].filter((_, i) => i % 3 === 0), near.stops.map((q) => q.at), { width: w, height: h }, { radius: R, sun: sunward });
+  const homeStop: Stop = { body: near.home, at_s: near.day_s, at: near.home_at };
+  await readFaces(o, [homeStop, ...near.stops.map((q) => ({ body: q.body!, at_s: q.from_s, at: near.home_at }))]);
+  const at_day = await placedAt(s, scene, fromPresent(near.day_s), epochSecond(ctx.workspace));
+  await paintSky(g, ctx, scene.system, camera, w, h);
+  const ball = ballSeen(camera.eye, [0, 0, 0], R);
+  const middle = camera.put([0, 0, 0]);
+  const eye_m = len(camera.eye);
+  // The ball's edge is where the eye's lines touch it, a little wider than the ball.
+  const edge = (camera.per_m * R) / Math.sqrt(1 - ball.sine * ball.sine) / middle.far;
+  g.strokeStyle = "rgba(150,180,220,.4)";
+  g.lineWidth = u * 0.0018;
+  for (const m of near.stops) {
+    const ring = await moonPath(o, m);
+    if (ring) (line(g, ring, camera), g.stroke());
+  }
+  // The craft is lit from the same side as the world behind it, and never from behind.
+  const sun: V3 = [dot(camera.right, sunward) * 0.8, dot(camera.up, sunward) * 0.8, Math.max(0.75, dot(camera.back, sunward))];
+  o.onProgress?.("Drawing the worlds…");
+  if (large) {
+    g.strokeStyle = "rgba(255,210,122,.4)";
+    for (const ring of near.rings) (line(g, ring, camera), g.stroke());
+    // Round and round it: thinner, so each turn is seen.
+    const thick = near.legs.length > 3 ? 0.6 : 1;
+    paintRoute(g, near.legs, camera, u, thick);
+    const cut = await worldCut({ ...o, scene: at_day }, homeStop, camera.back, Math.min(1024, Math.ceil((2 * edge) / 0.92)), { eye_m, sine: ball.sine });
+    const half = edge / cut.share;
+    g.drawImage(cut.canvas, middle.x - half, middle.y - half, half * 2, half * 2);
+    // What is on this side of it is drawn again over it.
+    const front = near.legs.flatMap((l) => inSight(l, ball.hides));
+    paintRoute(g, front, camera, u, thick);
+    await paintCraft(o, g, craft, sun, u);
+    const marks = events.flatMap((e) => (SAID[e.kind] ? [{ name: e.kind === "launch" && events.some((q) => q.kind === "landing" && q.at_s < e.at_s) ? "Took off" : SAID[e.kind]!, at_s: e.at_s, ends: e.kind !== "launch" }] : []));
+    if (marks.length === 1) marks.push({ name: "In orbit", at_s: near.legs.at(-1)!.to_s, ends: true });
+    const named: { stop: Stop; p: { x: number; y: number } }[] = [];
+    for (const m of marks) {
+      const l = [...near.legs].sort((a, b) => Math.abs((m.ends ? a.to_s : a.from_s) - m.at_s) - Math.abs((m.ends ? b.to_s : b.from_s) - m.at_s))[0]!;
+      const seen = (m.ends ? [...l.points].reverse() : l.points).find((p) => !ball.hides(p));
+      if (seen) named.push({ stop: { body: { ...near.home, label: m.name }, at_s: m.at_s, at: seen, days: daysWords(m.at_s, m.at_s) }, p: camera.put(seen) });
+    }
+    for (const q of named) paintDot(g, q.p, u * 0.008);
+    paintNames(g, named.map((q) => q.stop), named.map((q) => q.p), named.map(() => u * 0.008), craft, path.map((p) => camera.put(p)), u, w, h);
+    return;
+  }
+  paintRoute(g, near.legs, camera, u);
+  const last = near.legs.at(-1)!.to_s;
+  const stops: Stop[] = [{ ...homeStop, at: [0, 0, 0], days: daysWords(near.day_s, len(near.legs.at(-1)!.points.at(-1)!) < reach / 4 ? last : near.day_s) }, ...near.stops.map((q) => ({ body: q.body!, at_s: q.from_s, at: q.at, days: q.to_s > q.from_s ? daysWords(q.from_s, q.to_s) : "" }))];
+  const at = stops.map((q) => camera.put(q.at));
+  const sizes = stops.map((q) => Math.max(u * 0.02, radiusOf(q.body) * camera.per_m, u * 0.055 * Math.sqrt(Math.min(1, radiusOf(q.body) / R))));
+  for (const [i, q] of stops.entries()) {
+    // Its place about the star is the home world's, near enough for which side of it is lit.
+    const then = i ? await placedAt(s, scene, fromPresent(q.at_s), epochSecond(ctx.workspace)) : at_day;
+    const cut = await worldCut({ ...o, scene: then }, { ...q, at: near.home_at }, camera.back, 384);
+    const half = sizes[i]! / cut.share;
+    g.drawImage(cut.canvas, at[i]!.x - half, at[i]!.y - half, half * 2, half * 2);
+  }
+  await paintCraft(o, g, craft, sun, u);
+  // A route that ends away from every world has come to where it was going.
+  const end = path.at(-1)!;
+  if (stops.every((q) => Math.hypot(end[0] - q.at[0], end[1] - q.at[1], end[2] - q.at[2]) > reach * 0.15)) {
+    stops.push({ body: { ...near.home, label: "Arrived" }, at_s: last, at: end, days: daysWords(last, last) });
+    at.push(camera.put(end));
+    sizes.push(u * 0.008);
+    paintDot(g, at.at(-1)!, u * 0.008);
+  }
+  paintNames(g, stops, at, sizes, craft, path.map((p) => camera.put(p)), u, w, h);
+}
+
+/** The parts of a leg that nothing stands before. */
+function inSight(l: Leg, hidden: (p: V3) => boolean): Leg[] {
+  const out: Leg[] = [];
+  let now: V3[] = [];
+  const cut = () => (now.length > 1 && out.push({ ...l, points: now }), (now = []));
+  for (let i = 1; i < l.points.length; i++) {
+    const [a, b] = [l.points[i - 1]!, l.points[i]!];
+    for (let k = i === 1 ? 0 : 1; k <= 8; k++) {
+      const p = [0, 1, 2].map((j) => a[j]! + ((b[j]! - a[j]!) * k) / 8) as V3;
+      if (hidden(p)) cut();
+      else now.push(p);
+    }
+  }
+  cut();
+  return out;
+}
+
+/** The path a moon goes round its planet on, about the day it is shown. */
+async function moonPath(o: RouteAsk, q: NearRoute["stops"][number]): Promise<V3[] | null> {
+  const at = fromPresent(q.from_s);
+  const r = await o.ctx.session.orbitsAt(o.scene.system, [at, at - BigInt(MOTION_STEP_S)]);
+  if (!r.ok || !q.body) return null;
+  const v = motionsFrom(r.bodies).get(q.body.address);
+  const lap = periodsFrom(r.bodies).get(q.body.address);
+  return v && lap ? orbitPath(q.at, v, lap) : null;
 }
 
 async function paintSky(g: CanvasRenderingContext2D, ctx: ViewContext, system: string, c: RouteCamera, w: number, h: number) {
@@ -332,14 +533,14 @@ function line(g: CanvasRenderingContext2D, points: readonly V3[], c: RouteCamera
   });
 }
 
-function paintRoute(g: CanvasRenderingContext2D, legs: readonly Leg[], c: RouteCamera, u: number) {
+function paintRoute(g: CanvasRenderingContext2D, legs: readonly Leg[], c: RouteCamera, u: number, thick = 1) {
   g.save();
   g.lineJoin = g.lineCap = "round";
   for (const [wide, ink] of [[0.016, "rgba(255,180,70,.16)"], [0.008, "rgba(255,190,90,.35)"], [0.0038, INK]] as const)
     for (const l of legs) {
       line(g, l.points, c);
       g.strokeStyle = ink;
-      g.lineWidth = u * wide;
+      g.lineWidth = u * wide * thick;
       g.stroke();
     }
   // Which way it went: an arrowhead in the middle of each long leg.
@@ -381,7 +582,7 @@ function paintNames(g: CanvasRenderingContext2D, stops: readonly Stop[], at: rea
   for (const [i, q] of stops.entries()) {
     g.font = `600 ${big}px system-ui, sans-serif`;
     const name = q.body.label;
-    const day = dayWords(q.at_s);
+    const day = q.days ?? dayWords(q.at_s);
     const wide = Math.max(g.measureText(name).width, (g.font = `400 ${small}px system-ui, sans-serif`, g.measureText(day).width));
     const tall = big * 1.1 + small * 1.15;
     const p = at[i]!;
@@ -392,7 +593,7 @@ function paintNames(g: CanvasRenderingContext2D, stops: readonly Stop[], at: rea
         const k = sizes[i]! + u * off;
         const box: Box = { x: p.x + dx * (k + wide / 2) - wide / 2, y: p.y + dy * (k + tall / 2) - tall / 2, w: wide, h: tall };
         const edge = Math.max(0, u * 0.02 - box.x) + Math.max(0, u * 0.02 - box.y) + Math.max(0, box.x + wide - w + u * 0.02) + Math.max(0, box.y + tall - h + u * 0.02);
-        const cost = taken.reduce((t, b) => t + over(box, b), 0) / (wide * tall) + route.filter((r) => r.x > box.x - u * 0.008 && r.x < box.x + wide + u * 0.008 && r.y > box.y && r.y < box.y + tall).length * 0.04 + (edge / u) * 20 + off * 3 + (dy < -0.4 ? 0.02 : 0);
+        const cost = taken.reduce((t, b) => t + over(box, b), 0) / (wide * tall) * 4 + route.filter((r) => r.x > box.x - u * 0.008 && r.x < box.x + wide + u * 0.008 && r.y > box.y && r.y < box.y + tall).length * 0.04 + (edge / u) * 20 + off * 3 + (dy < -0.4 ? 0.02 : 0);
         if (!best || cost < best.cost) best = { cost, box, off };
       }
     const { box, off } = best!;
@@ -400,9 +601,11 @@ function paintNames(g: CanvasRenderingContext2D, stops: readonly Stop[], at: rea
     if (off > 0.02) {
       g.strokeStyle = "rgba(255,255,255,.55)";
       g.lineWidth = u * 0.0016;
+      const [ex, ey] = [Math.max(box.x, Math.min(box.x + wide, p.x)), Math.max(box.y, Math.min(box.y + tall, p.y))];
+      const from = Math.min(1, sizes[i]! / (Math.hypot(ex - p.x, ey - p.y) || 1));
       g.beginPath();
-      g.moveTo(p.x, p.y);
-      g.lineTo(Math.max(box.x, Math.min(box.x + wide, p.x)), Math.max(box.y, Math.min(box.y + tall, p.y)));
+      g.moveTo(p.x + (ex - p.x) * from, p.y + (ey - p.y) * from);
+      g.lineTo(ex, ey);
       g.stroke();
     }
     g.fillStyle = "#fff";

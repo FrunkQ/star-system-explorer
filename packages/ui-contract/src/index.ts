@@ -124,7 +124,7 @@ export type { ReferenceIn, ShownReference } from "./reference.ts";
 export { GmHost, PlayerReplica, SealedHost, SealedReplica, memoryRoom, broadcastHub, relayHub, gmRoomKey, multiHub, P2P_PROTOCOL } from "./p2p.ts";
 export type { Hub, Wire, Manifest, Shown, LogEntry, HostState, ReplicaStatus, PlayerRequest, OwnRequest, SealedManifest, ScreenHello } from "./p2p.ts";
 export { BoardHistory, emptyBoard, upgradeBoard, sourceOf, landing, send, lift, back, rejoin, hold, release, holdAll, releaseAll, screenHello, moveScreen, swapScreens, redirect, setSignal, resolve, signalOf, cardWords, boardWire, HOLD_KINDS, holdKind, holdText, holdGround, withGround, withWords, holdGroundFrom, holdCardFrom, freedomOf, setFreedom, drive, driveTo } from "./board.ts";
-export { CARD_SCHEMA, GLOBE_INSTRUMENT, SHIP_BUILDER_INSTRUMENT, SYSTEM_INSTRUMENT, VOYAGES_INSTRUMENT, addCard, cardRefusal, universeOf, cardName, cardReachable, cardsFrom, makeCard, moveCard, nextCardId, removeCard, renameCard, updateCard, isStamp, withStamp, STAMP_MOST_CHARS, withGmOnly, withTravel, travelFrom, routeFrom, ROUTE_MOST_BYTES, TRAVEL_MOST_BYTES } from "./bookmark.ts";
+export { CARD_SCHEMA, GLOBE_INSTRUMENT, SHIP_BUILDER_INSTRUMENT, SYSTEM_INSTRUMENT, VOYAGES_INSTRUMENT, addCard, cardRefusal, universeOf, cardName, cardReachable, cardsFrom, makeCard, moveCard, nextCardId, removeCard, renameCard, updateCard, isStamp, withStamp, STAMP_MOST_CHARS, withGmOnly, withPicture, withRouteFront, withTravel, travelFrom, routeFrom, ROUTE_MOST_BYTES, TRAVEL_MOST_BYTES } from "./bookmark.ts";
 export type { Card, ViewRecord, Whereabouts, RouteRef } from "./bookmark.ts";
 // Guided walks (GW1, top-level design 3.2 and 10): steps on the real app as data, each with a caption, a gesture and "your turn".
 export { GUIDE_PHONE_W, GUIDE_SCHEMA, WALKED_PREF, checkGuide, guideShown, guideSteps, nameMatches, stepDone, walkedList, withWalked } from "./guide.ts";
@@ -142,7 +142,7 @@ export * from "./view-port.ts";
 export * from "./door-settled.ts";
 export { GROUND_TURN_MS, campaignGrounds, outsideGround, groundCandidates, pickGround, groundTurns } from "./grounds.ts";
 export type { GroundCandidate, GroundSet } from "./grounds.ts";
-export { keepStamp, stampFor, stampOf } from "./postcard-stamps.ts";
+export { dropStamp, keepStamp, stampFor, stampOf } from "./postcard-stamps.ts";
 export { POSTCARD_SET_SCHEMA, laterThan, placeSet, postcardSetsOn, setPack } from "./postcard-sets.ts";
 export type { PostcardSet, SetHere } from "./postcard-sets.ts";
 export { CAPTION_MAX, FLIGHT_CLIP_MOST_BYTES, flightClipFrom, clipAsSystem, goesInOrigin, ORIGIN_NEVER, DEFAULT_MESSAGE, FROM_MAX, MESSAGE_EXPIRED, MESSAGE_MAX, NAME_MAX, POSTCARD_FILE_SUFFIX, POSTCARD_LINK_KEY, POSTCARD_MAX, POSTCARD_PNG_KEY, POSTCARD_SCHEMA, POSTCARD_SITE, STAMP_SIDE, MIX_LINES, STILL_INSTRUMENTS, checkMessage, mixFrom, checkPostcard, clipThroughSeat, envelope, fixDate, forShop, frontView, goesWith, isPostcard, looksLikePostcard, makeMessage, packsNeeded, postcardBlocker, postcardFile, postcardHere, postcardId, postcardLink, postcardOfPng, postcardPng, postcardText, readPostcard, shopRefusal, withMessage } from "./postcard.ts";

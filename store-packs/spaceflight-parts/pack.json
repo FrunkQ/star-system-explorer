@@ -3315,10 +3315,118 @@
     },
     {
      "format": "sse.design/1",
+     "id": "juno",
+     "name": "Juno",
+     "class": "probe",
+     "about": "A six-sided bus spinning twice a minute, its dish on top, with three wings of solar cells about 20 m across: the farthest from the Sun any craft had run on sunlight. One wing ends in the magnetometers' frame.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Juno",
+       "parts": [
+        {
+         "key": "body",
+         "part": "juno-body"
+        },
+        {
+         "key": "wings",
+         "part": "juno-wings",
+         "on": "body",
+         "place": "front",
+         "sink_m": 3.5
+        },
+        {
+         "key": "dish",
+         "part": "juno-dish",
+         "on": "body",
+         "place": "front"
+        },
+        {
+         "key": "engine",
+         "part": "sf-engine",
+         "on": "body",
+         "place": "behind",
+         "length_m": 0.45,
+         "radius_m": 0.2
+        }
+       ],
+       "structure_t": 1.593,
+       "crew": 0
+      }
+     },
+     "year": 2011
+    },
+    {
+     "format": "sse.design/1",
+     "id": "dawn",
+     "name": "Dawn",
+     "class": "probe",
+     "about": "A box between two wings of solar cells, 19.7 m from tip to tip, that feed its three ion engines. It went round Vesta, left, and went round Ceres. It has no main engine: the ion engines push very gently, for years on end.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Dawn",
+       "parts": [
+        {
+         "key": "body",
+         "part": "dawn-body"
+        },
+        {
+         "key": "wings",
+         "part": "dawn-wings",
+         "on": "body",
+         "place": "front",
+         "sink_m": 1.77
+        }
+       ],
+       "structure_t": 0.747,
+       "crew": 0
+      }
+     },
+     "year": 2007
+    },
+    {
+     "format": "sse.design/1",
+     "id": "webb",
+     "name": "James Webb Space Telescope",
+     "class": "probe",
+     "about": "As it works: eighteen gold mirrors 6.5 m across standing on the cold side of a five-layer sunshield the size of a tennis court, the bus and its solar cells on the warm side. It has no main engine: small thrusters keep it on station.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "James Webb Space Telescope",
+       "parts": [
+        {
+         "key": "mirror",
+         "part": "webb-mirror"
+        },
+        {
+         "key": "shield",
+         "part": "webb-shield",
+         "on": "mirror",
+         "place": "front",
+         "sink_m": 3.0
+        },
+        {
+         "key": "bus",
+         "part": "webb-bus",
+         "on": "mirror",
+         "place": "front",
+         "sink_m": 3.0
+        }
+       ],
+       "structure_t": 5.861,
+       "crew": 0
+      }
+     },
+     "year": 2021
+    },
+    {
+     "format": "sse.design/1",
      "id": "curiosity",
      "name": "Curiosity",
      "class": "probe",
-     "about": "The car-sized rover as it drives: six wheels, the camera mast up, the arm folded in front and the nuclear generator behind. It has no engine of its own: a sky crane set it down.",
+     "about": "The car-sized rover as it drives: six wheels, the camera mast up, the arm folded in front and the nuclear generator behind. It has no main engine: a sky crane set it down, and motors in its wheels drive it.",
      "made": {
       "build": {
        "format": "sse.build/1",
@@ -11259,52 +11367,6 @@
     },
     {
      "format": "sse.design/1",
-     "id": "craft-d00864",
-     "name": "Dawn",
-     "class": "probe",
-     "about": "Built from the catalogue's shape, \"Box + 2 Pan\", at its length, width and span.",
-     "made": {
-      "build": {
-       "format": "sse.build/1",
-       "name": "Dawn",
-       "parts": [
-        {
-         "key": "body",
-         "part": "sf-box",
-         "length_m": 1.8,
-         "radius_m": 0.65
-        },
-        {
-         "key": "p2",
-         "part": "sf-panel-flat",
-         "on": "body",
-         "place": "hull",
-         "along": 0.5,
-         "clock_deg": 90.0,
-         "length_m": 1.08,
-         "radius_m": 0.46,
-         "sym": "arrays1"
-        },
-        {
-         "key": "p3",
-         "part": "sf-panel-flat",
-         "on": "body",
-         "place": "hull",
-         "along": 0.5,
-         "clock_deg": 270.0,
-         "length_m": 1.08,
-         "radius_m": 0.46,
-         "sym": "arrays1"
-        }
-       ],
-       "structure_t": 0.747,
-       "crew": 0
-      }
-     },
-     "year": 2007
-    },
-    {
-     "format": "sse.design/1",
      "id": "craft-d00868",
      "name": "THEMIS B",
      "class": "probe",
@@ -11824,63 +11886,6 @@
         }
        ],
        "structure_t": 3.16,
-       "crew": 0
-      }
-     },
-     "year": 2011
-    },
-    {
-     "format": "sse.design/1",
-     "id": "craft-d00906",
-     "name": "Juno",
-     "class": "probe",
-     "about": "Built from the catalogue's shape, \"Box + 3 Pan\", at its length, width and span.",
-     "made": {
-      "build": {
-       "format": "sse.build/1",
-       "name": "Juno",
-       "parts": [
-        {
-         "key": "body",
-         "part": "sf-box",
-         "length_m": 3.5,
-         "radius_m": 1.75
-        },
-        {
-         "key": "p2",
-         "part": "sf-panel-flat",
-         "on": "body",
-         "place": "hull",
-         "along": 0.5,
-         "clock_deg": 0.0,
-         "length_m": 2.1,
-         "radius_m": 0.4625,
-         "sym": "arrays1"
-        },
-        {
-         "key": "p3",
-         "part": "sf-panel-flat",
-         "on": "body",
-         "place": "hull",
-         "along": 0.5,
-         "clock_deg": 120.0,
-         "length_m": 2.1,
-         "radius_m": 0.4625,
-         "sym": "arrays1"
-        },
-        {
-         "key": "p4",
-         "part": "sf-panel-flat",
-         "on": "body",
-         "place": "hull",
-         "along": 0.5,
-         "clock_deg": 240.0,
-         "length_m": 2.1,
-         "radius_m": 0.4625,
-         "sym": "arrays1"
-        }
-       ],
-       "structure_t": 1.593,
        "crew": 0
       }
      },
@@ -13919,60 +13924,6 @@
         }
        ],
        "structure_t": 0.014,
-       "crew": 0
-      }
-     },
-     "year": 2021
-    },
-    {
-     "format": "sse.design/1",
-     "id": "craft-d01093",
-     "name": "JWST",
-     "class": "probe",
-     "about": "Built from the catalogue's shape, \"Box+dish+panels\", at its length, width and span.",
-     "made": {
-      "build": {
-       "format": "sse.build/1",
-       "name": "JWST",
-       "parts": [
-        {
-         "key": "body",
-         "part": "sf-box",
-         "length_m": 8,
-         "radius_m": 2.25
-        },
-        {
-         "key": "p2",
-         "part": "sf-dish",
-         "on": "body",
-         "place": "front",
-         "radius_m": 2.7,
-         "length_m": 0.5625
-        },
-        {
-         "key": "p3",
-         "part": "sf-panel-flat",
-         "on": "body",
-         "place": "hull",
-         "along": 0.5,
-         "clock_deg": 90.0,
-         "length_m": 4.8,
-         "radius_m": 0.4175,
-         "sym": "arrays2"
-        },
-        {
-         "key": "p4",
-         "part": "sf-panel-flat",
-         "on": "body",
-         "place": "hull",
-         "along": 0.5,
-         "clock_deg": 270.0,
-         "length_m": 4.8,
-         "radius_m": 0.4175,
-         "sym": "arrays2"
-        }
-       ],
-       "structure_t": 5.861,
        "crew": 0
       }
      },

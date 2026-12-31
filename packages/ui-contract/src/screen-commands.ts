@@ -158,6 +158,8 @@ export interface ScreenSeat {
   takePostcard(then?: "stay" | "wall"): void;
   /** The answer to a postcard that shows what the campaign does not hold yet. */
   postcardLacks(answer: (typeof LACKS_ANSWERS)[number]): void | Promise<void>;
+  /** What is on the front of a card of a route: the view in front, picked on its ride, or the whole route again. */
+  postcardPicture(front: (typeof FRONTS)[number], id?: string): Ran;
   /** Make a bookmark a postcard; why it cannot be one yet, or null. */
   postcard(id: string): string | null;
   // The object's own: a link to it, and showing it to the players.
@@ -239,6 +241,8 @@ const address = (name: string, words: string, more: Partial<ArgSpec> = {}): ArgS
 const text = (name: string, words: string, more: Partial<ArgSpec> = {}): ArgSpec => ({ name, kind: "text", words, ...more });
 /** What follows taking a postcard (take_postcard's `then`). */
 export const TAKE_THEN = ["wall", "stay"] as const;
+/** What a card of a route may have on its front (postcard_picture). */
+export const FRONTS = ["here", "route"] as const;
 /** What may be done about what a postcard shows and the campaign lacks (postcard_lacks). */
 export const LACKS_ANSWERS = ["put", "without", "stay"] as const;
 const pick = (name: string, kind: readonly string[], words: string, more: Partial<ArgSpec> = {}): ArgSpec => ({ name, kind, words, ...more });
@@ -583,6 +587,12 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
     words: "Answer a postcard that shows ships or places the campaign does not have yet: put them there and go (one Undo takes them away), go without them, or stay here.",
     args: [pick("answer", LACKS_ANSWERS, "What to do.")],
     run: (s, a) => s.postcardLacks(a.answer as (typeof LACKS_ANSWERS)[number]),
+  },
+  {
+    id: "postcard_picture",
+    words: "What a postcard of a route has on its front: the view in front, while its route is being ridden (it is also where the postcard then opens), or the whole route again.",
+    args: [pick("front", FRONTS, "The view in front now, or the whole route."), text("id", "Which postcard shows its whole route again; left out, the one being ridden.", { optional: true })],
+    run: (s, a) => s.postcardPicture(a.front as (typeof FRONTS)[number], typeof a.id === "string" ? a.id : undefined),
   },
   { id: "postcard", words: "Open a postcard on the wall (a postcard that follows now gets its date fixed).", args: [text("id", "The postcard's id.")], run: (s, a) => s.postcard(str(a, "id")) },
 ];
