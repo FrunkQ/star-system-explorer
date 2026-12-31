@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { coverContrast, GRIT_M, gritSlope, NO_SLOPE, relief, RELIEF_SIZE, slopeAt, slopeAtMetre, SLOPE_RANGE, STEEPEST } from "../src/ground-relief.ts";
+import { MATT, reflectanceTable } from "../src/ground-materials.ts";
 import { GroundClipmap, type ClipmapSetup } from "../src/ground-clipmap.ts";
 import { createFarLand, FAR_LAND_N, farLandTable, landShadow } from "../src/gpu-far-land.ts";
 import { skyLean } from "../src/ground-sky.ts";
@@ -209,4 +210,20 @@ test("a rock hides its own bump in the ground, and its broken faces are flat how
     }
     if (s < 8) assert.ok(sharp / faces > 0.3, `shape ${s}: ${sharp} of ${faces} triangles on flat faces`);
   });
+});
+
+test("the coarser ground round the baked square gives back the sun as the square does", () => {
+  // Dry ground in one structure: the mean is that structure's own two rows, or the square's edge shows (30 Dec 2026).
+  const c = clipOf({});
+  const g = c.meanGrain();
+  const [own, second, wb, w] = [0, 1, 2, 3].map((i) => c.recipe0[i]!) as [number, number, number, number];
+  const top = c.recipe1[0]!;
+  const t = reflectanceTable();
+  for (let r = 0; r < 8; r++) {
+    const here = (t[own * 12 + r]! * (1 - wb / 510) + t[second * 12 + r]! * (wb / 510)) * (1 - w / 255) + t[top * 12 + r]! * (w / 255);
+    assert.ok(Math.abs(g.numbers[r]! - here) < 0.35 * Math.max(0.1, Math.abs(here)), `row ${r}: ${g.numbers[r]} for ${here}`);
+  }
+  assert.ok(g.numbers[2]! > 0.1, "some of it scatters as dust does");
+  // Matt, for ground not baked yet: no more and no less than its reflectance.
+  assert.deepEqual([MATT[0], MATT[2], MATT[3], MATT[4], MATT[6]], [0, 0, 0, 1, 1]);
 });

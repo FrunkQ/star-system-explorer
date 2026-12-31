@@ -16,7 +16,8 @@ Usage:
 
 `globe_dir` holds `<world>-L*.srg`, the globe files the patch hangs from (decoded here, so the parents are exactly
 the kernel's). `area_m` is the area's outer radius; tiles are packed wherever they meet it. `name` tells
-one patch's files from another's (default `detail`); `shore` keeps every place on its own side of sea level.
+one patch's files from another's (default `detail`); `shore` keeps every place on its own side of sea level,
+and takes a survey's waves off the open sea (`waves_off`).
 Needs numpy, scipy and rasterio (scratch tooling only; nothing here runs in the app).
 """
 import glob
@@ -94,8 +95,8 @@ class Mercator:
         from scipy.ndimage import map_coordinates, uniform_filter
         ground_px = self.t.a * np.cos(np.radians(np.mean(la)))  # the pixel's size on the ground here
         k = max(1, int(round(spacing_m / ground_px)))
-        if k not in self.cache:
-            self.cache[k] = uniform_filter(self.a, size=k, mode="nearest") if k > 1 else self.a
+        if k not in self.cache:  # one level's at a time: a coast's mosaic is a gigabyte
+            self.cache = {k: uniform_filter(self.a, size=k, mode="nearest") if k > 1 else self.a}
         row, col = self.xy(la, lo)
         h, w = self.a.shape
         inside = (row >= k / 2) & (row <= h - 1 - k / 2) & (col >= k / 2) & (col <= w - 1 - k / 2)
@@ -150,6 +151,43 @@ def tile_meets(face, level, tx, ty, centre, cos_r):
     return bool((np.tensordot(centre, d, 1) >= cos_r).any())
 
 
+# plumbing: how `waves_off` tells the sea's surface from a shore, metres of height and pixels of the source (17 m).
+BED_M, SURFACE_M, OPEN_PX, REACH_PX = -1.5, 0.5, 12, 60
+
+
+def waves_off(a):
+    """A coast's heights with the sea's own surface taken off the open sea, and how many pixels that was.
+
+    A laser survey flies on past the beach and measures the waves there: patches within a few tenths of a metre of sea
+    level, with a cliff of metres down to the sea bed round and through them. Rounded to whole metres they stood as land
+    (a spit 1.2 km long off Boca Chica, a saw edge all along Cape Canaveral). The open sea is deep water wider than any
+    channel; what lies near sea level within reach of it, with no beach between, is its surface. The bed there runs from
+    the nearest measured bed up to the shore. Lagoons and marshes behind the beach are not reached.
+    """
+    from scipy import ndimage as nd
+    deep = a <= BED_M
+    core, _ = nd.label(nd.distance_transform_edt(deep) > OPEN_PX)
+    size = np.bincount(core.ravel())
+    size[0] = 0
+    if not size.any():
+        return a, 0
+    sea = deep & (nd.distance_transform_edt(core != size.argmax()) <= OPEN_PX + 1)
+    del core
+    near = np.abs(a) < SURFACE_M
+    waves = near & nd.binary_dilation(sea, mask=near | deep, iterations=REACH_PX, structure=np.ones((3, 3)))
+    if not waves.any():
+        return a, 0
+    rows, cols = (np.where(waves.any(axis=k))[0] for k in (1, 0))
+    box = tuple(slice(max(0, v[0] - 2 * REACH_PX), v[-1] + 2 * REACH_PX) for v in (rows, cols))
+    part, w, d = a[box], waves[box], deep[box]
+    to_bed, at = nd.distance_transform_edt(~d, return_indices=True)
+    bed = part[tuple(at)]
+    to_shore = nd.distance_transform_edt(w | d)
+    out = a.copy()
+    out[box] = np.where(w, bed * to_shore / (to_shore + to_bed), part)
+    return out, int(waves.sum())
+
+
 def shored(h):
     """Heights beside a sea rounded away from its level, so a whole-metre step neither drowns a marsh nor fills a lagoon."""
     return np.where(h < 0, np.minimum(np.round(h), -1), np.maximum(np.round(h), 1))
@@ -175,6 +213,9 @@ def build(world, globe_dir, radius_m, last, lat, lon, area_m, tiles_dir, out, na
                     if tile_meets(f, level, cx, cy, centre, cos_r):
                         want[level].add((f, cx, cy))
     src = Mercator(tiles_dir) if os.path.isdir(tiles_dir) else Cylindrical(tiles_dir, radius_m, lat, lon, area_m)
+    if shore:
+        src.a, taken = waves_off(src.a)
+        print(f"sea surface taken off the open sea: {taken} pixels", file=sys.stderr)
     os.makedirs(out, exist_ok=True)
     sums, names = [], []
     for level in range(top + 1, last + 1):

@@ -694,6 +694,9 @@ export function reflectanceTable(): Float32Array {
   return t;
 }
 
+/** The first two rows of that table for a matt surface: no surge, dust, gloss or roughness. */
+export const MATT: readonly number[] = [0, 1, 0, 0, 1, 0, 1, 0];
+
 /**
  * Hapke's macroscopic roughness (Hapke 1984, Icarus 59, 41; Hapke 2012 eqs. 12.46 to 12.55): ground rough at scales
  * finer than drawn, its facets tilted at mean angle θ̄ (`tan_theta` = tan θ̄), seen at incidence cos μ0 and emergence
