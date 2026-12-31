@@ -9,7 +9,7 @@
   import { PLACE_SCREENS } from "./documents/scales.ts";
   import FlightFollower from "./run/FlightFollower.svelte";
   import { applyEdits, applySetup, type AtomInfo, type SifterDoc, enterFacts, observeOf, type AuthoredFacts, checkScreen, deriveScene, gmSeat, redoEdit, subjectOf, systemOrder, undoEdit, type CheckedScreen, type DerivationDoc, type ScreenDoc, type SystemScene, type ViewHandle, type ViewModule, type ViewContext, type ViewSession } from "../../ui-contract/src/index.ts";
-  import { airFactsOf, airFromOptics, airRequest } from "../../renderer/src/index.ts";
+  import { airFactsOf, airFromOptics, airRequest, isPhone } from "../../renderer/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
   import { APP_VERSION, createShare, type Share } from "./share.svelte.ts";
   import SiteUpdate from "./SiteUpdate.svelte";
@@ -1069,8 +1069,11 @@
     return reachWords(SCREENS[key]?.players, { what, photo: "scope" in live ? live.photo : undefined, seenAs: lens.view_as ? lens.label : "the game master" });
   }
   let opened: unknown[] = [];
+  // A second kernel draws the worlds on a desktop with room for one (world-pictures design, question 3): never a phone,
+  // nor a browser that does not say how much memory there is (Firefox, Safari).
+  const pictureKernel = !isPhone() && ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 0) >= 8;
   loadPacks()
-    .then((packs) => ((opened = packs), openBrowserSession({ base: document.baseURI, seat: gmSeat(), universe: base.universe, packs })))
+    .then((packs) => ((opened = packs), openBrowserSession({ base: document.baseURI, seat: gmSeat(), universe: base.universe, packs, pictureKernel })))
     .then(async (s) => {
       // U10: the campaign kept in this browser reopens first; players then join from it.
       const reopened = await reopenKept(s);
