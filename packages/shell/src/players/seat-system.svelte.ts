@@ -3,7 +3,7 @@
 // ship is (ships-feed). All of it is read from this screen's own kernel, which answers for this seat's own audience, so
 // nothing the audience has not been shown is here to be drawn. The game master's machine sends one small fact, the
 // campaign's date and how fast it runs, and each screen works out the rest.
-import { systemFromPlayer, clockTold, epochSecond, seenSecond, sincePresent, markerFor, subjectOf, type PlayerContext, type PlayerScene, type SystemScene, type TableClock, type ViewContext, type ViewSession } from "../../../ui-contract/src/index.ts";
+import { systemFromPlayer, clockTold, epochSecond, seenSecond, sincePresent, markerFor, subjectOf, type PlayerContext, type PlayerScene, type ShipsAt, type SystemScene, type TableClock, type ViewContext, type ViewSession } from "../../../ui-contract/src/index.ts";
 import { createWorkspace } from "../workspace.svelte.ts";
 import { OrbitsFeed } from "../chart/orbits-feed.svelte.ts";
 import { ShipsFeed } from "../chart/ships-feed.svelte.ts";
@@ -35,6 +35,11 @@ export class SeatSystem {
   /** What the part draws; null while the screen is nowhere a system can be drawn, or its scene is still being read. */
   get picture(): ReturnType<NonNullable<PlayerContext["picture"]>> {
     return this.#ctx && this.#placed ? { ctx: this.#ctx, scene: this.#placed, faces: this.faces, light: this.light } : null;
+  }
+
+  /** Where every craft this audience knows of is now, for the list Find opens (FA1). */
+  get craft(): ShipsAt | null {
+    return this.#ships.now;
   }
 
   /** The screen's scene and the campaign's date, whenever either changes. */
