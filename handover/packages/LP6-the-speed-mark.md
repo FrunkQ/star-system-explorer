@@ -1,4 +1,4 @@
-# LP5: films say how fast they run
+# LP6: films say how fast they run
 
 Alex, 31 Dec 2026: "maybe when we do fast froward we should have a x2 etc in the corner", then "add that to all films with
 speed up sequences (GM can tunr off)", and "ensure they are tools available for reuse".
