@@ -18,11 +18,14 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts" / "spaceflight"))
+import working_vehicles  # noqa: E402
+
 OUT = ROOT / "store-packs" / "another-bug-hunt" / "pack.json"
 # Taken in the app (BH1 log): each card is a view with its picture, so they are kept as they were taken.
 CARDS = OUT.parent / "postcards.json"
 NS = "fan.another-bug-hunt"
-VERSION = "0.2.2"
+VERSION = "0.2.4"
 
 G = 6.6743e-11
 EARTH_KG, EARTH_M = 5.9722e24, 6.371e6
@@ -493,6 +496,8 @@ TITLE = "Another Bug Hunt: Samsa and its sixth world (unofficial fan pack)"
 
 
 def build():
+    # The colony's own transport, for jungle and river.
+    truck_parts, truck_designs = working_vehicles.of(["capybara"], lambda v, unit, why: {"v": v, "unit": unit, "src": "pack-choice", "mark": "authored", "why": why}, f"{NS}.")
     return {
         "format": "sse.pack/2", "id": NS, "version": VERSION, "kind": ["universe"], "kernel_range": "^0.1",
         "requires": [{"id": "sse.starship-parts", "range": "^0.1"}, {"id": "fan.mothership-ships", "range": "^0.1"}],
@@ -521,15 +526,16 @@ def build():
                     "Make a system, From your packs: press Samsa. Samsa VI is the sixth world out.",
                     "Right-click Samsa VI and press Land, then Find a place for Samsa VI colony: jungle beside a river whose valley holds a 60 m dam, hills and a storm on its way. Then Go to just before the storm.",
                     "Press Put something here, then Samsa VI colony: the dam and its lake, the station at one end and the radio tower at the other, the pad and the base down the valley where the storm's water goes, and two ships in orbit, all in one press.",
-                    "Pick a drop ship and a time of day, and press Land.",
+                    "Pick a drop ship and a time of day, and press Land. For jungle and rivers there is the Capybara river truck: once down, press Put something here, pick it under Ground vehicles, then press Drive. The arrow keys drive.",
                     "Everything you put down starts known to you alone, the ship in the hills included. When the players should know of a place, open Ships and stations on the Edit or Play desk and press the eye beside its name; press it again to hide it. "
                     "Tick Players know of it before you put the colony down and they know of all of it but the ship in the hills.",
                     "To give the station or the hills caves of your own, land there, press Shape the ground and pick a tool under Under the ground: a tunnel, a room, a shaft, or a cave made wider or joined to another.",
                 ],
             },
             "systems": {"samsa": samsa()},
-            "palette": {"parts": [*heron_parts(), *hulk_parts(), grown_drive()]},
-            "designs": [heron(), turbine_halls(), radio_tower(), hulk()],
+            "palette": {"parts": [*heron_parts(), *hulk_parts(), grown_drive(), *truck_parts]},
+            "designs": [heron(), turbine_halls(), radio_tower(), hulk(), *truck_designs],
+            "base_vehicles": working_vehicles.parked(["capybara"], f"{NS}."),
             "groups": sites(),
             "postcard_sets": [json.loads(CARDS.read_text(encoding="utf-8"))],
         }},

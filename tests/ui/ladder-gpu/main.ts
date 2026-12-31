@@ -15,7 +15,7 @@ import { ringLookNode } from "../../../packages/renderer/src/ring-look-gpu.ts";
 import { ringLook } from "../../../packages/renderer/src/rings.ts";
 import type { SurfaceTile } from "../../../packages/ui-contract/src/index.ts";
 
-type Out = { ring?: { levels: number; brightest: number }; backend?: string; rungs?: number; results?: Record<string, { maxErr: number; maxVal: number }>; bake?: { colourErr: number; normalErr: number; tiltMax: number; lit: number; dark: number }; part?: { partErr: number; moved: number; kept: boolean; drawn: unknown }; kept?: { remade: number; both: boolean; after: boolean }; patch?: { colourErr: number; weightErr: number; normalErr: number; tiltMax: number; texels: number; rim: { colourErr: number; between: number } }; error?: string };
+type Out = { ring?: { levels: number; brightest: number }; backend?: string; rungs?: number; results?: Record<string, { maxErr: number; maxVal: number }>; bake?: { colourErr: number; normalErr: number; tiltMax: number; lit: number; dark: number; longest: number }; part?: { partErr: number; moved: number; kept: boolean; drawn: unknown }; kept?: { remade: number; both: boolean; after: boolean }; patch?: { colourErr: number; weightErr: number; normalErr: number; tiltMax: number; texels: number; rim: { colourErr: number; between: number } }; error?: string };
 
 /** Made-up deep tiles (level 6, 64 samples) round a point: rolling hills a few hundred metres high. */
 function deepTiles(toward: [number, number, number]): SurfaceTile[] {
@@ -163,7 +163,11 @@ const normalize3 = (v: [number, number, number]): [number, number, number] => {
       const size = 128;
       const R = 6.4e6;
       const baker = createTextureBaker(r);
+      const before = longest;
+      longest = 0;
       const b = baker.get("test", comp, size, R);
+      const baked = longest;
+      longest = Math.max(before, baked);
       const H = 32;
       const dirs: [number, number, number][] = [];
       for (let j = 0; j < H; j++) for (let i = 0; i < 2 * H; i++) {
@@ -230,7 +234,7 @@ const normalize3 = (v: [number, number, number]): [number, number, number] => {
           else dark++;
         }
       }
-      out.bake = { colourErr, normalErr, tiltMax, lit, dark };
+      out.bake = { colourErr, normalErr, tiltMax, lit, dark, longest: baked };
       // Finer ground on one face, then on another at the same fineness: the first changes the atlas (all drawn again),
       // the second only that face and its neighbours' rims. Either way the world keeps its two cubes, and they hold
       // what a bake from nothing holds: every direction near and far from the seams, sharp and in a small copy.

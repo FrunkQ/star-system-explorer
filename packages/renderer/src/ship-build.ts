@@ -125,6 +125,19 @@ export interface BuildRecipe {
   /** Rock its mine has given for each square metre of its rooms, m: its pit is dug on by that much when rooms are added
    * (mine-growth.ts). Read by no sum. */
   mined_m?: number;
+  /** What says which vehicles a base keeps, so more come as it grows (base-vehicles.ts). Read by no sum. */
+  fleet?: Fleet;
+}
+
+/** A base's vehicles, as rules kept with its build: the jobs it has them for, and what chose them. */
+export interface Fleet {
+  /** People for each square metre its rooms cover. */
+  people_m2: number;
+  seed: number;
+  look: string;
+  /** The words of its spot that its vehicles answer to. */
+  words: string[];
+  jobs: { id: string; each: number; from: number; most: number; by: string; only_there?: boolean }[];
 }
 
 /** A way over the ground: trodden by feet, rutted by wheels, or made (graded and rolled, or laid). */

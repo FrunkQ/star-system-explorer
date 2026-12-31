@@ -6,7 +6,7 @@
 //
 // The profiles are the Sersic laws of galaxy-types.ts as sums of Gaussians (Emsellem, Monnet and Bacon 1994, A&A 285,
 // 723), fitted here to each law weighted by its light out to 6 (exponential) and 10 (n = 4) half-light radii.
-import { constant, nearbyAt, type NearGalaxy } from "../../ui-contract/src/index.ts";
+import { colourOutside, constant, nearbyAt, type NearGalaxy } from "../../ui-contract/src/index.ts";
 import type { Vec3 } from "./frames.ts";
 import { seedOf } from "./galaxy-light.ts";
 import { bvTemperature, GALAXY_LIGHT, GALAXY_TYPES, youngShare } from "./galaxy-types.ts";
@@ -168,7 +168,7 @@ export function farGalaxies(gs: readonly NearGalaxy[], o: { size?: number; keep?
     bright += l * meanCd(l, re);
     const lm = l * SUN_LM * size * size * (o.keep?.(g) ?? 1);
     const ax = farAxes(g);
-    const old = lampRgb(bvTemperature(g.b_v));
+    const old = lampRgb(bvTemperature(colourOutside(g)));
     const m = middle[k]!;
     const R = re * size;
     for (const b of laid[k]!) {

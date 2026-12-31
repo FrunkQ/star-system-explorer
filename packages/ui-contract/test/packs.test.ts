@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { Session } from "../src/session.ts";
 import { gmSeat, tableSeat } from "../src/seat.ts";
 import { deriveScene, type DerivationDoc } from "../src/derivation.ts";
-import { checkPackDoc, packSummary, percentWords, previewStack, reportWords, sourceLink, stackPacks, unitWords } from "../src/packs-edit.ts";
+import { checkPackDoc, heldVersion, packSummary, percentWords, previewStack, reportWords, sourceLink, stackPacks, unitWords } from "../src/packs-edit.ts";
 import { adoptDraft, confirmDeparture, draftParam, tryDraft } from "../src/changes.ts";
 import type { PackDoc } from "../src/physics.ts";
 import type { SystemScene } from "../src/scene.ts";
@@ -121,4 +121,13 @@ test("a paper's pack shows its sources, fudges and reproduction before it is add
   } finally {
     await k.close();
   }
+});
+
+test("another version of a pack the campaign added may take its place; the same version, or one beneath, may not", () => {
+  const pack = (version: string, id = "acme.yards") => ({ format: "sse.pack/2", id, version, kind: ["universe"], licence: "CC0-1.0" }) as never as PackDoc;
+  const ids = ["sse.base-physics", "acme.yards"];
+  assert.equal(heldVersion(pack("0.1.1"), [pack("0.1.0")])?.version, "0.1.0");
+  assert.equal(checkPackDoc(pack("0.1.1"), ids, [pack("0.1.0")]), null);
+  assert.match(checkPackDoc(pack("0.1.0"), ids, [pack("0.1.0")])!, /^acme\.yards 0\.1\.0 is already/);
+  assert.match(checkPackDoc(pack("9.0.0", "sse.base-physics"), ids, [pack("0.1.0")])!, /already in the stack/);
 });

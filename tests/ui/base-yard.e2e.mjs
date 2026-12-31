@@ -89,7 +89,8 @@ try {
   await yard.locator("[data-yard-note]", { hasText: /Rust Hollow stands/ }).waitFor({ timeout: 90000 }).catch(async () => assert.fail(await yard.innerText()));
   await shot(gm, "4-put");
   await go(gm, "system");
-  await gm.waitForFunction((n) => Number(document.querySelector(".area-chart [data-ships]")?.getAttribute("data-ships")) === n, keptPieces, { timeout: 30000 });
+  // Its pieces, and the few vehicles thirty people keep (GV5).
+  await gm.waitForFunction((n) => ((ships) => ships > n && ships <= n + 12)(Number(document.querySelector(".area-chart [data-ships]")?.getAttribute("data-ships"))), keptPieces, { timeout: 30000 });
 
   assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
   await gm.setViewportSize({ width: 390, height: 844 });

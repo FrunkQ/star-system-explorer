@@ -105,9 +105,13 @@ try {
   await shot(gm, "2-by-hand");
   await maker.locator("[data-base-name]").fill("Ares Deep");
   const pieces = Number(await picture.getAttribute("data-pieces"));
+  // It has vehicles for its people (GV5), and says which; on the ground some may have nowhere level to stand.
+  const drives = Number(await picture.getAttribute("data-vehicles"));
+  assert.ok(drives > 3, `${drives} vehicles for twenty people with a mine`);
+  assert.match(await maker.locator("[data-base-drives]").innerText(), /buggy.*dump truck/is);
   await maker.locator("[data-base-put]").click();
   await maker.waitFor({ state: "hidden", timeout: 60000 }).catch(async () => assert.fail(await maker.innerText()));
-  await gm.waitForSelector(`${surface}[data-built='${pieces}']`, { timeout: 60000 }).catch(async () => (await shot(gm, "failed"), assert.fail(`${pieces} should stand here, not ${await gm.locator(surface).getAttribute("data-built")}; ${errors.join("; ")}`)));
+  await gm.waitForFunction(([n, m]) => ((b) => b > n && b <= n + m)(Number(document.querySelector("[data-surface]")?.getAttribute("data-built"))), [pieces, drives], { timeout: 60000 }).catch(async () => (await shot(gm, "failed"), assert.fail(`${pieces} and up to ${drives} vehicles should stand here, not ${await gm.locator(surface).getAttribute("data-built")}; ${errors.join("; ")}`)));
   await shot(gm, "3-standing");
   // In the Chart what stands there is an outline with its name.
   const style = async (name) => {
@@ -147,6 +151,13 @@ try {
   await maker.waitFor({ state: "hidden", timeout: 60000 }).catch(async () => assert.fail(await maker.innerText()));
   const called = await kernelAsk(own, { op: "dressing", scope: mars });
   assert.ok(!called.candidates.some((c) => c.template === "downport"), "a downport put down is not asked for again");
+
+  // What stands there under the mine's name that has wheels, and where: for the game master, or for the players.
+  const now_s = Number((await kernelAsk(own, { op: "campaign_now" })).at_s) + 128;
+  const driven = async (who = {}) => (await kernelAsk(own, { op: "ships_at", system: mars.replace(/\/body:.*/, ""), at_s: now_s, ...who })).ships.filter((s) => /^Ares Deep (Hare|Zayats|Swallow|Ox|Byk|Rhino|Otter|Badger|Marmot)/.test(s.name)).map((s) => `${s.name} ${JSON.stringify(s.landed ?? s.ground ?? s.at)}`).sort();
+  const parked = await driven();
+  assert.ok(parked.length > 3 && parked.length <= drives, JSON.stringify(parked));
+  assert.deepEqual(await driven({ audience: "everyone" }), [], "nobody is told of a base's vehicles before its base");
 
   // Three bases more by its codes, one of them a corsair's: one press puts them all there, and the pirates hide on the ground.
   for (const b of ["C", "S", "M"]) assert.equal((await kernelAsk(own, { op: "set_authored", edit: { address: mars, field: `traveller.bases.${b}`, value: true, occurred_at_s: 0 } })).type, "authored");
@@ -211,7 +222,8 @@ try {
   await shot(gm, "6a-on-the-pit");
   await gm.locator("[data-base-blocks] button.quiet", { hasText: "Put it back" }).click();
   await gm.locator("[data-base-blocks] [data-floor-whole]").uncheck();
-  await pressPlan(gm.locator("[data-base-blocks]"), "room-lab");
+  // Rooms enough for as many people again.
+  for (const block of ["room-lab", "room-hall-3x4", "room-hall-3x4", "room-hall-3x4"]) await pressPlan(gm.locator("[data-base-blocks]"), block);
   await shot(gm, "6-blocks");
   await gm.locator("[data-blocks-keep]").click();
   await gm.waitForFunction(() => /It has grown, so its pit is dug on: [\d.,]+ m deep/.test(document.querySelector("[data-blocks-said]")?.textContent ?? ""), undefined, { timeout: 60000 });
@@ -221,12 +233,18 @@ try {
   assert.ok(deep(grown) > deep(first), `${deep(grown)} m, was ${deep(first)}`);
   assert.ok(grown.every((g) => g.made_for === first[0].made_for && /^Ares Deep/.test(g.name)), JSON.stringify(grown));
   assert.deepEqual((await kernelAsk(own, { op: "groundworks_on", world: mars, audience: "everyone" })).groundworks, []);
+  // More people have more to drive (GV5): what stood there stands where it did, and the new ones are as secret as the base.
+  const larger = await driven();
+  assert.ok(larger.length > parked.length && parked.every((v) => larger.includes(v)), JSON.stringify([parked, larger]));
+  assert.match(await gm.locator("[data-blocks-said]").innerText(), /It has more to drive: /);
+  assert.deepEqual(await driven({ audience: "everyone" }), []);
   await shot(gm, "7-dug-on");
   assert.notEqual(await plan.locator("[data-room]").count(), parts);
   await gm.keyboard.press("Control+z");
   const ground = (gs) => JSON.stringify(gs.map((g) => [g.id, g.kind, g.name, g.made_for, g.shape]));
   for (let i = 0; i < 60 && ground(await dug()) !== ground(first); i++) await gm.waitForTimeout(250);
   assert.equal(ground(await dug()), ground(first), "one Undo takes it all back");
+  assert.deepEqual(await driven(), parked, "and its new vehicles with it");
   await gm.waitForFunction((n) => document.querySelectorAll("[data-base-blocks] [data-floor-svg] [data-room]").length === n, parts, { timeout: 30000 });
 
   assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);

@@ -22,7 +22,7 @@
   import { galaxyTypePicture } from "../../../renderer/src/galaxy-types.ts";
   import GalaxyName from "../../galaxy-chart/src/GalaxyName.svelte";
   import { wireInk, wireSvg, type WireLook } from "../../galaxy-chart/src/wire.ts";
-  import { longerWords, constant, pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, biggestNeighbours, markedNeighbours, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyLabel, type GalaxyNames, type GalaxyAftermath, galaxyDistanceWords, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, projectNearby, readableFactor, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type GalaxyChart, type FrameMark, type FrameTime, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { longerWords, constant, pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, biggestNeighbours, markedNeighbours, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyLabel, type GalaxyNames, type GalaxyAftermath, galaxyDistanceWords, colourOutside, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, projectNearby, readableFactor, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type GalaxyChart, type FrameMark, type FrameTime, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -125,7 +125,7 @@
   const marks = $derived(
     inReach
       .filter((g) => playT === null || !g.satellite)
-      .map((g) => ({ g, ...proj(nearbyAt(g)), r: nearbyRadius(g, S, R, scale, factor), colour: galaxyColour(g.b_v) }))
+      .map((g) => ({ g, ...proj(nearbyAt(g)), r: nearbyRadius(g, S, R, scale, factor), colour: galaxyColour(colourOutside(g)) }))
       .sort((a, b) => a.depth - b.depth || (a.g.address < b.g.address ? -1 : 1)),
   );
   // Names under HUD: the biggest first, skipping any that would sit on a name already placed.
@@ -278,7 +278,7 @@
     const key = `${g.address}${aftermath ? " marked" : ""}`;
     let u = pictures.get(key);
     if (u) return u;
-    const pic = galaxyTypePicture({ ...g, aftermath }, 48);
+    const pic = galaxyTypePicture({ ...g, b_v: colourOutside(g), aftermath }, 48);
     u = toUrl(pic.rgba, pic.width);
     pictures.set(key, u);
     if (pic.longer > 0) queueMicrotask(() => (longer = { ...longer, [g.address]: pic.longer }));
