@@ -10,7 +10,7 @@
 <script lang="ts">
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
-  import { AUTO_DIM_FLOOR, TELESCOPE, besideHeavy, camAxes, cloudMeter, columnLight, createStage, dustOrder, faintLight, galaxyLightCloud, galaxyLightCloudOff, LONG_CLIP, GALAXY_CLOUDS, galaxyLightWords, heightAt, makeDissolve, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, movingGalaxy, takenFrom, turnedAt, turnedBy, wayClouds, wayExposure, wayGasScale, wayLeast, wayMeter, wayPointers, targetLight, type WayFrame, type WayNamed, wholeDwarfs, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WayStars } from "../../../renderer/src/index.ts";
+  import { AUTO_DIM_FLOOR, TELESCOPE, besideHeavy, camAxes, cloudMeter, columnLight, createStage, dustOrder, faintLight, galaxyLightCloud, galaxyLightCloudOff, LONG_CLIP, GALAXY_CLOUDS, galaxyLightWords, heightAt, makeDissolve, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, movingGalaxy, takenFrom, turnedAt, turnedBy, wayClouds, wayExposure, wayGasScale, wayLeast, wayMeter, wayPointers, targetLight, type WayFrame, type WayNamed, wholeDwarfs, type GalaxyBand, type LightCloud, type OrbitCam, type SharedSeat, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WayStars } from "../../../renderer/src/index.ts";
   import { GALAXY_TRUE } from "../../../renderer/src/recipes.ts";
   import { adaptedKey, constant, discEdge, discNames, HUMAN_EYE, SUBJECT, longerWords, meteredAt, pictureFrame, pictureNow, pictureTime, sayNumber, SEEN_ELEVATION, type CameraMetered, type FaintExposure, type GalaxyChart, type GalaxyMotion, type GalaxyTails, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
 
@@ -45,6 +45,7 @@
     onmetered,
     onway,
     named = [],
+    shared = null,
   }: {
     chart: GalaxyChart;
     /** "3d": the chart's diagram turned in 3D; "true": the galaxy in light. */
@@ -105,6 +106,8 @@
     onway?: (f: WayFrame) => void;
     /** The stars it may point at, by name. */
     named?: readonly WayNamed[];
+    /** Its place in a picture shared with other levels (renderer stage/shared.ts), in place of a canvas of its own. */
+    shared?: SharedSeat | null;
   } = $props();
   const sunOn = $derived(sunPath ?? hud);
   const edgeOn = $derived(edges ?? hud);
@@ -262,12 +265,12 @@
   // The one world stage (renderer stage/stage.ts): its GPU or, with none (or the canvas tier chosen), the face-on
   // picture tilted on the 2D canvas below.
   $effect(() => {
-    const el = canvas?.parentElement;
-    if (!canvas || !canvas2d || !el || !host) return;
+    const seat = untrack(() => shared);
+    const el = seat ? host : canvas?.parentElement;
+    if (!el || !host || (!seat && (!canvas || !canvas2d))) return;
     const st = createStage({
       host: el,
-      canvas,
-      canvas2d,
+      ...(seat ? { shared: seat } : { canvas: canvas!, canvas2d: canvas2d! }),
       size: () => ({ width: w, height: h }),
       pixelRatio: "rest",
       backend: untrack(() => tier) === "canvas" ? "canvas2d" : "auto",
@@ -679,6 +682,7 @@
 <div
   class="g3d"
   class:true-look={isTrue}
+  class:shared={!!shared}
   bind:this={host}
   role="application"
   aria-roledescription="3D galaxy"
@@ -698,8 +702,10 @@
   data-journey={journey ? "" : undefined}
 >
   <div class="stage" bind:clientWidth={w} bind:clientHeight={h}>
-    <canvas bind:this={canvas} class="gpu" class:off={using !== "gpu"} aria-hidden="true"></canvas>
-    <canvas bind:this={canvas2d} class="c2d" class:off={using !== "canvas"} aria-hidden="true"></canvas>
+    {#if !shared}
+      <canvas bind:this={canvas} class="gpu" class:off={using !== "gpu"} aria-hidden="true"></canvas>
+      <canvas bind:this={canvas2d} class="c2d" class:off={using !== "canvas"} aria-hidden="true"></canvas>
+    {/if}
     {#each labels as n (n.id)}<span class="name" data-galaxy-name={n.id} style:left="{n.x}px" style:top="{n.y}px">{n.name}</span>{/each}
     {#if !journey}
       <div class="zoom" role="group" aria-label="Zoom">
@@ -738,6 +744,11 @@
   .g3d[data-journey] .stage {
     min-height: 0;
     cursor: default;
+  }
+  /* Its light is in the shared picture behind it. */
+  .g3d.shared {
+    background: none;
+    pointer-events: none;
   }
   .g3d:focus-visible {
     box-shadow: inset 0 0 0 2px var(--sse-accent);

@@ -479,6 +479,7 @@ impl Kernel {
             deck,
             rough,
             blast,
+            splash,
             ..
         }: args::PlanDescent,
     ) -> Result<Response, Response> {
@@ -499,9 +500,33 @@ impl Kernel {
             works: &works,
             rough: rough.as_deref(),
             blast: blast.as_ref(),
+            splash: splash.as_ref(),
         };
         let descent = descent::plan_descent(ask(self.world_from(&w)))?;
         Ok(Response::DescentPlanned { descent })
+    }
+
+    pub(crate) fn float_craft(&mut self, a: args::FloatCraft) -> Result<Response, Response> {
+        self.on_line(a.branch.clone(), |k| k.float_craft_here(a))
+    }
+
+    fn float_craft_here(&mut self, a: args::FloatCraft) -> Result<Response, Response> {
+        let w = self.world_ask(a.fixture, a.system, a.body, a.at_s)?;
+        let hidden = self.works_hidden(&w)?;
+        let works = |radius_m: f64| self.works_laid_on(&w, &hidden, radius_m, true);
+        let float = crate::afloat::float_craft(crate::afloat::Ask {
+            from: self.world_from(&w),
+            options: a.options.as_ref(),
+            quick: a.quick.unwrap_or(false),
+            hull: &a.hull,
+            lat_deg: a.lat_deg,
+            lon_deg: a.lon_deg,
+            lean_deg: a.lean_deg,
+            speed_m_s: a.speed_m_s,
+            waves: a.waves.as_deref().unwrap_or(&[]),
+            works: &works,
+        })?;
+        Ok(Response::CraftFloated { float })
     }
 
     pub(crate) fn plan_ascent(&mut self, a: args::PlanAscent) -> Result<Response, Response> {
@@ -523,6 +548,7 @@ impl Kernel {
             heading_deg,
             orbit_m,
             pad_height_m,
+            afloat,
             ..
         }: args::PlanAscent,
     ) -> Result<Response, Response> {
@@ -539,6 +565,7 @@ impl Kernel {
             heading_deg: heading_deg.unwrap_or(90.0),
             orbit_m,
             pad_height_m: pad_height_m.unwrap_or(0.0),
+            afloat: afloat.unwrap_or(false),
             works: &works,
         })?;
         Ok(Response::AscentPlanned { ascent })

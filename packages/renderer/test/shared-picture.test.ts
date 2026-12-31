@@ -1,0 +1,66 @@
+// UR4: several levels in one picture, and the galaxies nearby in 3D by quick type.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { sharedFinish, togetherAs } from "../src/stage/shared.ts";
+import { farAxes, farGalaxies, farLight, farLonger, farParts, movedGalaxies } from "../src/galaxies-far.ts";
+import type { NearGalaxy } from "../../ui-contract/src/index.ts";
+
+const galaxy = (more: Partial<NearGalaxy> = {}): NearGalaxy => ({ address: "u:k/cell:0.0.-1/halo:1", morphology: "disc", halo_mass_msun: 1e12, stellar_mass_msun: 4e10, sfr_msun_yr: 2, distance_mpc: 4, dir: [0.6, 0.64, 0.48], half_light_kpc: 4, axis_ratio: 0.5, inclination_deg: 60, position_angle_deg: 30, b_v: 0.7, abs_v: -21, seen_at_gyr: 13.7, satellite: false, orbit_words: [], ...more });
+const cloud = (key: string) => ({ key, at: new Float32Array(3), sigma: new Float32Array(1), rgb: new Float32Array(3), origin: [0, 0, 0] as [number, number, number], scale: 2, pixel_sr: 1e-6 });
+const part = (key: string, light: number, more = {}) => ({ light, scene: { look: "true" as const, items: [], rings: [], ground: "#000", lightClouds: [cloud(key)], ...more }, camera: { forward: [1, 0, 0] as [number, number, number], up: [0, 0, 1] as [number, number, number], fovY: key === "front" ? 0.5 : 0.9 } });
+
+test("levels in one picture: their light is added by their shares, through the front one's camera", () => {
+  const got = togetherAs([part("back", 0.25), part("front", 0.75, { finish: { exposure: 3 } }), part("coming", 0)])!;
+  assert.deepEqual(got.scene.lightClouds!.map((c) => [c.key, c.alpha, c.scale]), [["coming", 0, 2], ["front", 0.75, 6], ["back", 0.25, 2]]);
+  assert.equal(got.camera.fovY, 0.5, "one not yet up never takes the camera");
+  assert.equal(got.scene.finish!.exposure, 1, "each level's own exposure is in its light, never told twice");
+  assert.equal(togetherAs([]), null);
+});
+
+test("the finish goes from one level's to the next's with no jump", () => {
+  const at = (b: number) => sharedFinish([{ light: 1 - b, finish: { exposure: 1, stretch: 20 } }, { light: b, finish: { exposure: 1, stretch: 5 } }])!.stretch!;
+  assert.ok(Math.abs(at(0) - 20) < 1e-9 && Math.abs(at(1) - 5) < 1e-9);
+  for (let b = 0.05; b <= 1; b += 0.05) assert.ok(at(b) < at(b - 0.05) && at(b) > at(b - 0.05) * 0.7, `at ${b}`);
+});
+
+test("a galaxy by quick type keeps its light, whatever its type and however it is turned", () => {
+  for (const morphology of ["disc", "barred", "elliptical", "lenticular", "irregular", "dwarf", "one not known"]) {
+    const g = galaxy({ morphology });
+    assert.ok(Math.abs(farParts(g).reduce((s, b) => s + b.share, 0) - 1) < 1e-3, morphology);
+    const f = farGalaxies([g]);
+    let lumens = 0;
+    // The green of a colour is not its light, so the check is of the whole against one known: 8 pi^2 sigma^2 L.
+    for (let i = 0; i < f.sigma.length; i++) lumens += 8 * Math.PI ** 2 * (f.sigma[i]! * 3.0857e22) ** 2 * (0.2126 * f.rgb[3 * i]! + 0.7152 * f.rgb[3 * i + 1]! + 0.0722 * f.rgb[3 * i + 2]!);
+    const sun = 3.828e26 * 93;
+    assert.ok(Math.abs(Math.log10(lumens / (farLight(g) * sun))) < 0.1, `${morphology}: ${lumens / sun} suns of ${farLight(g)}`);
+    // Its emitters keep their volume, turned.
+    for (let i = 0; i < f.sigma.length; i++) {
+      const [a, b, c, d, e, h] = f.shape.subarray(6 * i, 6 * i + 6) as unknown as number[];
+      const det = a! * (b! * c! - h! * h!) - d! * (d! * c! - h! * e!) + e! * (d! * h! - b! * e!);
+      assert.ok(Math.abs(Math.sqrt(det) / f.sigma[i]! ** 3 - 1) < 0.02, `${morphology} part ${i}`);
+    }
+  }
+});
+
+test("it lies on the sky as the kernel says: tipped by its inclination, long along its position angle", () => {
+  for (const [i, pa] of [[0, 0], [60, 30], [90, 120]] as const) {
+    const g = galaxy({ inclination_deg: i, position_angle_deg: pa });
+    const { long, across, pole } = farAxes(g);
+    const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+    assert.ok(Math.abs(Math.abs(dot(pole, g.dir)) - Math.cos((i * Math.PI) / 180)) < 1e-9);
+    assert.ok(Math.abs(dot(long, g.dir)) < 1e-9 && Math.abs(dot(long, across)) < 1e-9 && Math.abs(dot(long, pole)) < 1e-9);
+    // North up: the long axis leans from it by the position angle.
+    const north = [0, 0, 1].map((z, q) => z - g.dir[2] * g.dir[q]!);
+    assert.ok(Math.abs(dot(long, north) / Math.hypot(...north) - Math.cos((pa * Math.PI) / 180)) < 1e-9);
+  }
+});
+
+test("a galaxy goes from its place in the web to its own, whole; and one that is a point is exposed longer", () => {
+  const f = farGalaxies([galaxy(), galaxy({ address: "b", distance_mpc: 7 })]);
+  const by = (i: number) => (i === 0 ? ([1, -2, 0.5] as [number, number, number]) : null);
+  assert.deepEqual(movedGalaxies(f, by, 0), f.at);
+  const half = movedGalaxies(f, by, 0.5);
+  for (let i = 0; i < f.of.length; i++) for (let q = 0; q < 3; q++) assert.ok(Math.abs(half[3 * i + q]! - f.at[3 * i + q]! - (f.of[i] === 0 ? [0.5, -1, 0.25][q]! : 0)) < 1e-6);
+  assert.equal(farLonger(0), 1);
+  assert.ok(farLonger(1e-2) > farLonger(1e-3));
+});

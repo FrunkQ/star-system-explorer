@@ -52,6 +52,8 @@ export interface HangMoment {
   rock_deg: [number, number];
   jolt_g: V3;
   pull_n: number;
+  /** Which way what hangs on the line's end is turned: from its middle to where it is made fast. */
+  end_way: V3;
 }
 
 /** Places are x the way she flies, y to her left, z up, from where the line is made fast, metres. */
