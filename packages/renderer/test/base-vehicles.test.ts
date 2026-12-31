@@ -108,7 +108,7 @@ test("a mine has dump trucks by its pit, a fuel station tankers by its tanks, an
   assert.ok(!park(await make({ people: 40, style: "prefab" }, MOON)).some((v) => v.job.id === "dig"));
 });
 
-test("the first stands half in an open garage, to one side of its gate, and by the door where the gate is shut", async () => {
+test("the first stands right inside a garage, whether its gate is up or down, and outside one that cannot open", async () => {
   const m = await make({ people: 60, style: "prefab" }, MOON);
   const f = m.pieces[0]!.recipe.fleet!;
   const garages = m.plan.rooms.filter((r) => r.part === "room-garage");
@@ -117,8 +117,13 @@ test("the first stands half in an open garage, to one side of its gate, and by t
   const inside = (vs: readonly Parked[]) => vs.filter((v) => garages.some((g) => Math.max(Math.abs((g.e - root.e) * m.plan.cell_m - v.east_m), Math.abs((g.n - root.n) * m.plan.cell_m - v.north_m)) < 5.5));
   const vs = park(m);
   assert.deepEqual(inside(vs).map((v) => v.id), ["vehicle-crew-1"]);
-  const shut = { ...m, plan: { ...m.plan, rooms: m.plan.rooms.map((r) => ({ ...r, shut: true })) } };
-  const by = parkFleet(shut, chooseFleet(f, 60, base, shut), palette, f.seed);
+  // All of it behind the gate and in front of the wall behind.
+  const g = garages.find((r) => Math.hypot((r.e - root.e) * m.plan.cell_m - vs[0]!.east_m, (r.n - root.n) * m.plan.cell_m - vs[0]!.north_m) < 5)!;
+  const off = Math.hypot((g.e - root.e) * m.plan.cell_m - vs[0]!.east_m, (g.n - root.n) * m.plan.cell_m - vs[0]!.north_m);
+  assert.ok(off + vs[0]!.vehicle.size_m[0] / 2 <= 1.5 * m.plan.cell_m, `${off} m from its middle`);
+  const as = (r: object) => { const x = { ...m, plan: { ...m.plan, rooms: m.plan.rooms.map((q) => ({ ...q, ...r })) } }; return parkFleet(x, chooseFleet(f, 60, base, x), palette, f.seed); };
+  assert.deepEqual(as({ gate_up: true }), vs);
+  const by = as({ cover_m: 2 });
   assert.equal(by.length, vs.length);
   assert.equal(inside(by).length, 0);
   // No two are kept in one place.
@@ -130,7 +135,7 @@ test("a garage has room in it when its gate is up, and none when it is shut", ()
   for (const style of [undefined, ...palette.room_styles!.filter((s) => !s.masses)]) {
     const at = { key: "g", shape, x0: 0, y: 0, z: 0, turn_deg: 0, upper: false, ...(style ? { style } : {}) };
     // Whether something of it fills the middle of the gate, a metre in, at a height.
-    const filled = (shut: boolean, x: number, z = -4.4) => roomPieces({ ...at, shut }, [at], "crew", "").some((p) => p.prism && p.x0 < x && p.x1 > x && ((o) => o.every(([a, b], i) => { const [c, d] = o[(i + 1) % o.length]!; return (c - a) * (z - b) - (d - b) * (0 - a) >= 0; }))(p.prism.foot));
+    const filled = (shut: boolean, x: number, z = -4.4) => roomPieces({ ...at, gate_up: !shut }, [at], "crew", "").some((p) => p.prism && p.x0 < x && p.x1 > x && ((o) => o.every(([a, b], i) => { const [c, d] = o[(i + 1) % o.length]!; return (c - a) * (z - b) - (d - b) * (0 - a) >= 0; }))(p.prism.foot));
     const said = style?.id ?? "plain";
     for (const x of [0.3, 1, 2]) assert.ok(!filled(false, x), `${said}: open at ${x} m`);
     assert.ok(filled(true, 1.5) && [4.55, 4, 3.6].some((z) => filled(false, 1.5, z)), `${said}: shut, and a wall behind`);

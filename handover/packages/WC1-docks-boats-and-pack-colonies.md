@@ -33,17 +33,18 @@ used for, where should it be ... they wont bring more than they need"; "have one
 - **How many**: one, and one more for every 40 people, on land; the same for every 80 afloat (`base_design.fleet.after_first`). So 1 or 2 up to
   59 people, 6 for 200. First comes something to get about in, then one for what is there to be worked (a pit, a fuel store), then each
   job as more people call for it (`chooseFleet`). A build kept before this keeps the rule it was made by.
-- **Where**: a job has a list of places (`at`), likeliest first, and no two vehicles take one place while another is free. The first is backed half into a
-  garage; long trips start from out on the ground; loads by the works, the pad or the fuel.
+- **Where**: a job has a list of places (`at`), likeliest first, and no two vehicles take one place while another is free. The first is backed right into a
+  garage, which is shut (Alex, 19:10: "have the garage closed. it is thhere still... they can  get it from opening the door"; 19:12: "on this one anyway. gms can choose"); long trips start from out on the ground; loads by the works, the pad or the fuel.
 - **Which**: on a wet world with the Mothership ships in the campaign, the Comoco Sawtooth comes first (mothership-ships 0.1.4).
-- **A garage stands open** (`room-pieces.ts` `gateOf`), on the ground and not on legs, with room in it; `shut` on the room closes it, and the floor plan has
-  the button. `shut` is meant for any part with a door: the thread "Add doors craft can dock inside" builds the general tool on it.
+- **A garage opens** (`room-pieces.ts` `gateOf`): it stands on the ground and not on legs, shut until `gate_up` on the room opens it, and then has room in it with the
+  vehicle there. The floor plan has the button. The general door for any part is `door` (DK1); this gate is to be pointed at it.
 - **A dock has its stores at its foot**: a store and a tank, or the one there is room for, with hard ground from there to the dock.
 - The dated packs' bases were laid out again by the same rules: Happy Valley 13 vehicles for its hundreds, most others one or two.
 
 ## Not done
 
 - Greta Base's picture up close in the garage is the small software picture, not the ground view.
+- The Sawtooth's two whip aerials stand a little higher than a garage's roof and show through it.
 - Boats are not driven. Nobody walks on a dock. Waves and tides do not move them.
 - The dam's lake at Heron Station is made with the station, so no dock is put on it in the same press.
 

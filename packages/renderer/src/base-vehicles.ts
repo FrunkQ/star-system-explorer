@@ -149,6 +149,8 @@ const ROW = 6;
 const LOOK_M = 90;
 /** How far a door's spot is outside its wall (base-maker.ts), m. */
 const DOOR_OUT_M = 3;
+/** How far behind its gate one in a garage stands, m. */
+const NOSE_IN_M = 0.5;
 
 /**
  * Park a base's vehicles. `flat` says whether a vehicle could stand and drive off at a spot (left out: anywhere); `standing` is
@@ -193,10 +195,10 @@ export function parkFleet(set: { plan: BasePlan | null; pieces: readonly SetPiec
     return discs.every((d) => Math.hypot(d.at[0] - b.at[0], d.at[1] - b.at[1]) > d.r + long || offBox(b, d.at) > d.r) && parked.every((q) => !meets(b, q, GAP_M)) && (more.flat?.(b.at[0], b.at[1]) ?? true);
   };
   // Where each job's vehicles are parked: a spot at the edge of a thing, the way their noses point and the way their row runs.
-  type Bay = { at: P; nose: number; row: P; /** Half the gate of a garage, where one stands half in, less the room at its side. */ inside?: number };
-  /** Whether one can stand half in a garage: only what has come to stand in its gate keeps it out. */
-  const open = (b: Box, front: P) => parked.every((q) => !meets(b, q, GAP_M)) && (more.standing ?? []).every((x) => offBox(b, [x.east_m, x.north_m]) > x.reach_m) && lanes.every((d) => offBox(b, d.at) > Math.min(1, d.half - 0.4)) && (more.flat?.(front[0], front[1]) ?? true);
-  const main = yard.main ?? { x: 0, y: -yard.reach, a: Math.PI, gate: false, open: false, half_m: 0 };
+  type Bay = { at: P; nose: number; row: P; /** A garage one stands in: half its gate less the room at its side, and how long a thing it holds. */ inside?: { half: number; deep: number } };
+  /** Whether one can stand in a garage: only what has come to stand in its gate keeps it out. */
+  const holds = (b: Box, front: P) => parked.every((q) => !meets(b, q, GAP_M)) && (more.standing ?? []).every((x) => offBox(b, [x.east_m, x.north_m]) > x.reach_m) && lanes.every((d) => offBox(b, d.at) > Math.min(1, d.half - 0.4)) && (more.flat?.(front[0], front[1]) ?? true);
+  const main = yard.main ?? { x: 0, y: -yard.reach, a: Math.PI, gate: false, open: false, half_m: 0, deep_m: 0 };
   const deg = (a: number) => (a * 180) / Math.PI;
   /** Beside a door, nose out, the row running away from it. */
   const beside = (d: { x: number; y: number; a: number }, off: number, side: 1 | -1): Bay => {
@@ -214,7 +216,7 @@ export function parkFleet(set: { plan: BasePlan | null; pieces: readonly SetPiec
   const named = (re: RegExp) => rest.filter((p) => re.test(p.id));
   const bays: Record<string, Bay[]> = {
     door: yard.doors.filter((d) => !d.gate).map((d, i) => beside(d, 4.5, i % 2 ? -1 : 1)),
-    garage: yard.gates.filter((d) => d.open).map((d) => ({ at: [d.x, d.y] as P, nose: deg(d.a), row: [Math.cos(d.a), -Math.sin(d.a)] as P, inside: d.half_m - 0.3 })),
+    garage: yard.gates.filter((d) => d.open).map((d) => ({ at: [d.x, d.y] as P, nose: deg(d.a), row: [Math.cos(d.a), -Math.sin(d.a)] as P, inside: { half: d.half_m - 0.3, deep: d.deep_m } })),
     gate: yard.gates.map((d, i) => beside(d, 7, i % 2 ? 1 : -1)),
     pad: named(PARKS_BY.pad!).map((p) => by(p, reach.get(p.id)! + 6, false)),
     fuel: [...named(/^fuel-\d+$/), ...(named(/^fuel-\d+$/).length ? [] : named(/^ware-/))].map((p) => by(p, reach.get(p.id)!, true)),
@@ -243,9 +245,10 @@ export function parkFleet(set: { plan: BasePlan | null; pieces: readonly SetPiec
       aim(b);
       const ahead = facing(b.nose);
       if (b.inside) {
-        // Backed in, to one side of the gate, so that another can pass it.
-        const side = Math.min(half_w + 1.2, b.inside - half_w);
-        if (side > 0 && !taken.get(b)) got = [side, -side].map((s): P => [b.at[0] - DOOR_OUT_M * ahead[0] + s * b.row[0], b.at[1] - DOOR_OUT_M * ahead[1] + s * b.row[1]]).find((p) => open(box(p), b.at)) ?? null;
+        // Backed right in, nose to the gate: it goes down in front of it.
+        const back = DOOR_OUT_M + NOSE_IN_M + half_l;
+        const p: P = [b.at[0] - back * ahead[0], b.at[1] - back * ahead[1]];
+        if (half_w < b.inside.half && NOSE_IN_M + 2 * half_l < b.inside.deep && !taken.get(b) && holds(box(p), b.at)) got = p;
       } else {
         const at = (i: number, j: number): P => [b.at[0] + b.row[0] * i * (2 * half_w + 2) + ahead[0] * (half_l + j * (2 * half_l + 4)), b.at[1] + b.row[1] * i * (2 * half_w + 2) + ahead[1] * (half_l + j * (2 * half_l + 4))];
         // Nose along a thing, its row steps away from it; else the row runs beside the door.

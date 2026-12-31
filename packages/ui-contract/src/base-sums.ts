@@ -214,7 +214,7 @@ export interface BaseDesignRules {
   fleet?: BaseFleetRules;
 }
 
-/** Where a base parks a vehicle: by a door, half in a garage or beside its gate, by a landing pad, by its fuel, its pit or its works, out on the ground, or on the liquid beside it (base-shore.ts). */
+/** Where a base parks a vehicle: by a door, in a garage or beside its gate, by a landing pad, by its fuel, its pit or its works, out on the ground, or on the liquid beside it (base-shore.ts). */
 export type FleetPlace = "door" | "garage" | "gate" | "pad" | "fuel" | "pit" | "works" | "out" | "dock";
 /** A job a base has vehicles for (base-ships `base_design.fleet`): one for every so many people once there are `from`, up to `most`. */
 export interface FleetJob {

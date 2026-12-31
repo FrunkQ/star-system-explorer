@@ -25,8 +25,8 @@ export interface RoomAt {
   /** The way it is built (missing: the plain prefab), and the soil heaped over it, m. */
   style?: RoomStyle;
   cover_m?: number;
-  /** Its gate is shut. A garage stands open unless it is. */
-  shut?: boolean;
+  /** Its gate is up. A garage is shut unless it is. */
+  gate_up?: boolean;
   /** A small asteroid: whose lump it is. */
   rock?: RockShape;
 }
@@ -43,7 +43,7 @@ const PLATE = { gap: 0.16, thick: 0.05 } as const;
 const WINDOW = { half: 0.85, lo: 0.52, hi: 0.76, proud: 0.03 } as const;
 const DOOR = { half: 0.75, lo: 0.06, hi: 0.72 } as const;
 const GATE_HALF_CELLS = 0.92;
-/** An open garage: the wall behind it, the frame round its gate and its lamp, m. */
+/** A garage: the wall behind it, the frame round its gate and its lamp, m. */
 const GARAGE = { back_m: 0.9, frame_m: 0.22, lamp_m: 0.12 } as const;
 const ARC = 10;
 /** Steps round half a tank: a drum many metres across is looked at from its foot, where ten flats would show. */
@@ -257,7 +257,7 @@ export function roomPieces(at: RoomAt, all: readonly RoomAt[], system: SystemKin
     : [[lo, SILL, "trim"], [lo + SILL, 0], [hi - CHAMFER, 0], [hi, CHAMFER]];
   // A garage that stands open is walls round the ground it stands on: every course of them is cut away behind the gate.
   const lintel = Math.min(lo + 0.8 * tall, rings.at(-1)![0] - 0.1);
-  const gate = garageOpens(at) ? gateOf(at, me.o, narrow * Math.max(0, ...rings.filter((r) => r[0] < lintel).map((r) => r[1]))) : null;
+  const gate = at.gate_up && garageOpens(at) ? gateOf(at, me.o, narrow * Math.max(0, ...rings.filter((r) => r[0] < lintel).map((r) => r[1]))) : null;
   const head = gate ? lintel : 0;
   const course = (x0: number, x1: number, foot: P2[], top: P2[], tone?: RoomTone) => {
     if (!gate || x0 >= head) return void prism(x0, x1, foot, top, tone);
@@ -441,12 +441,14 @@ function isDoorWall(at: RoomAt, a: P2, b: P2): boolean {
   return off(a) < NEAR && off(b) < NEAR;
 }
 
-/** Whether a room is a garage with its gate up: not one shut, under soil, or grown and not built. */
-export const garageOpens = (at: Pick<RoomAt, "shape" | "shut" | "cover_m" | "style" | "upper">): boolean => at.shape.opening === "gate" && !at.shut && !at.upper && !((at.cover_m ?? 0) > 0) && !at.style?.masses;
+/** Whether a room is a garage whose gate can go up, with room inside: not one under soil, or grown and not built. */
+export const garageOpens = (at: Pick<RoomAt, "shape" | "cover_m" | "style" | "upper">): boolean => at.shape.opening === "gate" && !at.upper && !((at.cover_m ?? 0) > 0) && !at.style?.masses;
 
 const FAR = 100;
 /** Half the way through a garage's gate, m, its corners cut as its style has them. */
 export const gateHalf = (s: Part["shape"], style?: RoomStyle): number => GATE_HALF_CELLS * (s.radius_m - (style?.corner?.cut_m ?? 0));
+/** How long a thing may be to stand inside a garage with its gate down, m. */
+export const garageDeep = (s: Part["shape"], style?: RoomStyle): number => (s.span_m ?? 2 * s.radius_m) - GARAGE.back_m - Math.max(0, ...(style?.wall ?? []).map((w) => w[1]));
 /** An open garage in plan: the ground its walls are kept to (each side of the gate, and behind), the frame round the gate, and the lamp over it. */
 function gateOf(at: RoomAt, o: readonly P2[], lean_m: number) {
   // The wall its gate is in, less what its corners take.
@@ -582,7 +584,7 @@ export function roomSkirt(at: RoomAt, all: readonly RoomAt[]): { o: P2[]; soil: 
   const covered = (at.cover_m ?? 0) > 0;
   // One on legs has a platform only where the legs would be long ones.
   if (!covered && at.shape.roof !== "tank" && at.shape.opening !== "gate" && (at.style?.legs ?? true)) return { o: insetBy(laidOf(at).o, laidOf(at).o.map(() => -0.5)), soil: false, legs: true };
-  const foot = roomPieces({ ...at, shut: true, shape: { ...at.shape, roof: undefined } } as RoomAt, all, "crew", "").filter((p) => p.prism && Math.abs(p.x0 - at.x0) < 1e-6)[0];
+  const foot = roomPieces({ ...at, gate_up: false, shape: { ...at.shape, roof: undefined } } as RoomAt, all, "crew", "").filter((p) => p.prism && Math.abs(p.x0 - at.x0) < 1e-6)[0];
   return foot ? { o: foot.prism!.foot.map(([y, z]) => [y + at.y, z + at.z]), soil: covered } : null;
 }
 

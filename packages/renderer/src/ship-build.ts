@@ -80,8 +80,8 @@ export interface BuiltPart {
   cover_m?: number;
   /** A room: what its first wall carries, over what its part says (a store given a door of its own). */
   opening?: "door" | "gate" | "blind";
-  /** Its door is shut, on a part that has one that opens (a garage's gate); it stands open otherwise. */
-  shut?: boolean;
+  /** A garage's gate is up; it is down otherwise. */
+  gate_up?: boolean;
   /** A landing marking: the number painted in its ring, for a place with more than one pad. */
   number?: number;
   /** A drive whose figures its part does not give yet (a tech advance's): the push and exhaust speed stated by the
@@ -572,7 +572,7 @@ function panelTable(q: PlacedPart, system: SystemKind, label: string): Piece[] {
 }
 
 /** A placed room as its pieces are laid out; one standing on another part has no legs. */
-export const roomAt = (q: PlacedPart): RoomAt => ({ key: q.key, shape: q.part.shape, x0: q.x0, y: q.y, z: q.z, turn_deg: q.built.turn_deg ?? 0, upper: q.built.on !== undefined && q.built.place === "front", ...(q.style ? { style: q.style } : {}), ...(q.built.cover_m ? { cover_m: q.built.cover_m } : {}), ...(q.built.shut ? { shut: true } : {}), ...(q.built.rock ? { rock: q.built.rock } : {}) });
+export const roomAt = (q: PlacedPart): RoomAt => ({ key: q.key, shape: q.part.shape, x0: q.x0, y: q.y, z: q.z, turn_deg: q.built.turn_deg ?? 0, upper: q.built.on !== undefined && q.built.place === "front", ...(q.style ? { style: q.style } : {}), ...(q.built.cover_m ? { cover_m: q.built.cover_m } : {}), ...(q.built.gate_up ? { gate_up: true } : {}), ...(q.built.rock ? { rock: q.built.rock } : {}) });
 
 export function buildPieces(placed: readonly PlacedPart[]): Piece[] {
   const out: Piece[] = [];

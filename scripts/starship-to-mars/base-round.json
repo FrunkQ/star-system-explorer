@@ -1,4 +1,4 @@
 [
- {"base":"stm-arcadia-base","id":"arcadia-base-drives-1","name":"Arcadia base Hare","kind":"Hare open buggy","design":"hare","size_m":[4.4,2.68],"from":"2031-08-20","body":"u:sol/sys:sun/body:mars","lat_deg":39.2006984,"lon_deg":-162.4992315,"faces_deg":180},
+ {"base":"stm-arcadia-base","id":"arcadia-base-drives-1","name":"Arcadia base Hare","kind":"Hare open buggy","design":"hare","size_m":[4.4,2.68],"from":"2031-08-20","body":"u:sol/sys:sun/body:mars","lat_deg":39.200744,"lon_deg":-162.4991771,"faces_deg":180},
  {"base":"stm-arcadia-base","id":"arcadia-base-drives-2","name":"Arcadia base Hare 2","kind":"Hare open buggy","design":"hare","size_m":[4.4,2.68],"from":"2034-02-10","body":"u:sol/sys:sun/body:mars","lat_deg":39.2017208,"lon_deg":-162.5045347,"faces_deg":228.6}
 ]
