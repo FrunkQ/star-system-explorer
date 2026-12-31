@@ -1,6 +1,6 @@
 // What stands on the ground round a landing site (GC1): the campaign's landed constructs near it, each with what its
 // model is rebuilt from, so the game master's screen and every seat draw the same things. Reads only.
-import { buildOf, designById, designOf, designRefOf, DESIGN_FIELD, factOf, flownAs, navShipOf, shipRecordOf, stackPalette, tableOf, type BuiltFrom, type HeldThere, type LandingBuilt, type Json, type NavShip, type Part, type PlayerSubject, type ShipChoice, type ShipState, type ViewSession } from "../../../ui-contract/src/index.ts";
+import { buildOf, designById, designOf, designRefOf, DESIGN_FIELD, factOf, flownAs, navShipOf, shipRecordOf, stackPalette, tableOf, type BuiltFrom, type LandingBuilt, type Json, type NavShip, type Part, type PlayerSubject, type ShipChoice, type ViewSession } from "../../../ui-contract/src/index.ts";
 import { heldBuilds, lookOf } from "../../../renderer/src/index.ts";
 
 /** How far off things are drawn, and the most of them: nearest first. */
@@ -78,6 +78,8 @@ export async function whoLanded(session: Pick<ViewSession, "knownTo">, party: st
   }
   return alike[0];
 }
+
+import type { HeldThere, ShipState } from "../../../ui-contract/src/index.ts";
 
 /** Something afloat in a world's air, and what its model is rebuilt from (none: it has a level, and no picture). */
 export interface Afloat {
