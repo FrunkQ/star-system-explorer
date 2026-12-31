@@ -117,6 +117,26 @@ test("laid each corner its own way, the pattern keeps the share of sky and never
   assert.ok(deckAt(wind[0] * t * per + du, wind[1] * t * per + dv) > 0.98);
 });
 
+test("a dry place in a part-covered sky stands under cloud on as many days as its share says, and under rain always", () => {
+  const cloud = { kind: "stratocumulus", of: "water", cover: 0.35, base_m: 470, top_m: 2000, optical_depth: 12 };
+  const on = (day: number, over: Partial<PlaceWeather["now"]> = {}, lat_deg = 28.6084) => groundWeather({ ...place({ clouds: [cloud], ...over }), lat_deg, lon_deg: -80.6043, day }, 0)!;
+  const days = Array.from({ length: 600 }, (_, d) => cloudOverhead(on(d)));
+  assert.ok(Math.abs(days.reduce((a, b) => a + b, 0) / days.length - 0.35) < 0.04, "the share of the sky, day by day");
+  assert.ok(days.filter((c) => c < 0.1).length > 50 && days.filter((c) => c > 0.8).length > 20, "some days clear over it, some covered");
+  assert.deepEqual(on(12.2), on(12.9), "one sky all day");
+  assert.deepEqual(on(12), on(12, {}, 28.61), "and the same a street away");
+  const wet = on(12, { falls: rain });
+  assert.equal(wet.from, undefined, "rain falls from the cloud over it");
+  // The same where the orbit view's picture gives the share round the site.
+  const patch: CloudPatch = { n: 4, reach_m: 2e6, data: Float32Array.from({ length: 32 }, (_, k) => (k % 2 ? 12 : 0.35)) };
+  const laid = Array.from({ length: 600 }, (_, day) => cloudOverhead(groundWeather({ ...place({ clouds: [cloud] }), lat_deg: 28.6, lon_deg: -80.6, day }, 0, patch)));
+  assert.ok(Math.abs(laid.reduce((a, b) => a + b, 0) / laid.length - 0.35) < 0.04 && laid.filter((c) => c < 0.1).length > 50, "under a picture too");
+  // The light on the ground is read where the cloud is drawn.
+  const [per, w] = [1 / (14 * 1530), on(12)];
+  const [du, dv] = deckDrift(w.wind, 0, per, w.from);
+  assert.ok(Math.abs(du - w.from![0]) < 1e-9 && Math.abs(dv - w.from![1]) < 1e-9);
+});
+
 test("the drops fall and drift at their own speed, wrapping in their box", () => {
   const wind: [number, number] = [3, 0];
   const step = 0.01;
@@ -249,6 +269,8 @@ test("OB4: the meter reads the shade a cloud lays on the ground, so ground under
   /** How bright grey ground at the eye's feet is drawn, and the share of the clear sky's light on it: `off` metres north of the site. */
   const drawn = (cover: number, depth: number, off: number, reads = true) => {
     const w = groundWeather(place({ cloud_cover: cover, clouds: cover ? [{ kind: "cumulus", of: "water", cover, base_m: 900, top_m: 2300, optical_depth: depth }] : [] }), 0);
+    // A day it stands under the pattern's thickest lump.
+    if (w) w.from = [0, 0];
     const m = deckMeter(air, w, sun, 2, 0);
     const opened = deckExposure(w);
     const share = w ? 1 - cover * (1 - airUnderDeck(air, w.deck!, 0).ground[1]) : 1;
@@ -258,7 +280,7 @@ test("OB4: the meter reads the shade a cloud lays on the ground, so ground under
     return { L: (k * 0.18 * light) / Math.PI, light: light / (sun[2]! * T[1]! + E[1]!) };
   };
   const clear = drawn(0, 0, 0);
-  // The site stands under a lump whenever there is one: none of the sun, and the sky's light.
+  // Under a lump: none of the sun, and the sky's light.
   const shadow = 0.6322 / 0.7748 * 900; // where the shadow of the lump over the site falls, north of it
   const under = drawn(0.4, 6, shadow);
   assert.ok(under.light < 0.5, `in the shade: ${under.light} of the clear light`);

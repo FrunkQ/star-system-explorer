@@ -52,9 +52,11 @@
   ground nothing changes to speak of.
 - A flame going out thins as it dims, and is out by the parting: at its old thickness it stood there as a dark shadow (the
   second 4K film, 30 Dec 2026).
-- The third film was stopped (30 Dec 2026): white all the way up. The deck's pattern starts at a lump, so a site stands under
-  cloud on every day with any cloud at all (mended apart from this, with the far cloud's new laying). The film's day is
-  5 March 2027 (`--from-day 99`).
+- The third film was stopped (30 Dec 2026): white all the way up. The deck's pattern starts at a lump, so every site stood
+  under cloud on every day with any cloud at all. A dry site now stands at a place in the pattern picked by the day and the
+  site (`standsAt` in `ground-weather.ts`), under cloud as often as the share says; where rain falls it stays under the lump.
+  The weather card says what stands overhead. The film's day is 5 March 2027 (`--from-day 99`): open over the pad and along
+  the whole look of the camera 3.5 km off.
 - Seen through cloud the flame was a dark streak: it hid all behind it, the cloud in front too. It hides as much as is seen
   of it (`seen` in the paint). The picture fell from 4K to 1080p in stills taken with the picture's time running: the film
   script now holds it for every picture, and on a card stops at once if a picture is not the size asked for.
