@@ -90,7 +90,7 @@
     const to = { kind: "aloft", body: at.address, lat_deg: lat, lon_deg: 0, epoch_s: at_s, p_bar: h.ship.p_bar, z_m: h.ship.z_m, drift_deg_day: ((east * constant("day")) / (worldRadiusM(at) * Math.cos((lat * Math.PI) / 180))) * (180 / Math.PI), held: there };
     const w = await session.changeFlight!({ construct: construct.address, change: "move", when_s: at_s, at_s, to: JSON.parse(JSON.stringify(to)), system });
     if (!w.ok) return w.message;
-    const can = !h.ship.can ? " Her engines cannot hold that." : h.line.share > 1 ? ` The line would part: it bears ${sayNumber(h.line.share, 2)} times what it can.` : h.ship.hull_load > 1 ? " Her hull would not bear it." : "";
+    const can = !h.ship.can ? " Her engines cannot hold that." : h.line.share > 1 ? ` The line would break: the pull is ${sayNumber(h.line.share, 2)} times what it can take.` : h.ship.hull_load > 1 ? " Her hull would not bear it." : "";
     return `Held at ${sayNumber(h.ship.p_bar, 2)} bar, the line's end at ${sayNumber(h.end.p_bar, 2)} bar.${can}`;
   }
 </script>

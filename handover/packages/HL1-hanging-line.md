@@ -63,7 +63,7 @@ in examples".
 - `gannet` (base-parts): the drop ship with an air probe on five kilometres of line. The same `hang_line` holds it at Titan
   (5 m/s, 0.13 g, calm) and Jupiter (93 m/s, 2.7 g, gusts of 1.3 m/s, just past her engines at a lean of 15 degrees with a
   10 mm line). Any part of any craft can be let down so, by a state in the Shipyard.
-- The air is stirred by the world's own heat too, where it cools going up as fast as rising air does (`within_w_m2`). What
+- The air is stirred by the world's own heat too, where it cools going up as fast as rising air does. What
   sunlight adds below the clouds of a giant is left out, so its gusts are a floor.
 - Stand-ins: `HL1-tow`.
 

@@ -173,15 +173,17 @@
   const words = $derived.by(() => {
     if (!flown) return [];
     const { run: r, ship: a, load: b } = flown.tow;
-    const over = (x: typeof a) => (x.g_limit && x.felt_most_g > x.g_limit ? `, over the ${sayNumber(x.g_limit, 2)} g it is built for` : "");
-    const out = [`The line, ${sayNumber(flown.thick_mm, 3)} mm thick, takes up with ${force(r.pull_most_n)}, ${sayNumber((100 * r.pull_most_n) / r.parts_at_n, 2)}% of what parts it: ${sayNumber(a.felt_most_g, 2)} g aboard ${ship.name || "her"}${over(a)}, and ${sayNumber(b.felt_most_g, 2)} g for ${flown.name}.`];
-    if (r.parted_s !== null) return [`The line, ${sayNumber(flown.thick_mm, 3)} mm thick, parts at ${time(r.parted_s)}, and ${flown.name} is left behind.`];
-    out.push(`As that dies down it pulls ${force(r.steady_n)}.`);
-    if (r.met_s !== null) out.push(`The engines stop at ${time(flown.burn_s)}, the line goes slack, and ${flown.name} comes on and runs into her at ${sayNumber(r.met_m_s!, 2)} m/s, ${time(r.met_s)} from the start.`);
+    const she = ship.name || "her";
+    const thick = flown.thick_mm >= 1000 ? `${sayNumber(flown.thick_mm / 1000, 2)} m` : `${sayNumber(flown.thick_mm, 2)} mm`;
+    const over = (x: typeof a) => (x.g_limit && x.felt_most_g > x.g_limit ? `, more than the ${sayNumber(x.g_limit, 2)} g it is built for` : "");
+    const jerk = `The jerk is ${sayNumber(a.felt_most_g, 2)} g aboard ${she}${over(a)}, and ${sayNumber(b.felt_most_g, 2)} g on ${flown.name}${over(b)}.`;
+    if (r.parted_s !== null) return [`The line is ${thick} thick. It breaks ${time(r.parted_s)} in, at ${force(r.parts_at_n)}, and ${flown.name} is left behind.`, jerk];
+    const out = [`The line is ${thick} thick. It jerks tight at ${force(r.pull_most_n)}, and holds: it would break at ${force(r.parts_at_n)}.`, jerk, `After that the pull settles toward ${force(r.steady_n)}.`];
+    if (r.met_s !== null) out.push(`The engines stop at ${time(flown.burn_s)} and the line goes slack. ${flown.name} keeps coming, and hits ${she} at ${sayNumber(r.met_m_s!, 2)} m/s, ${time(r.met_s)} from the start.`);
     else {
       const end = r.moments.at(-1)!;
-      const comes = end.closing_m_s > 0.005 ? `${flown.name} comes on after her at ${sayNumber(end.closing_m_s, 2)} m/s, and would reach her ${time(end.t_s + end.apart_m / end.closing_m_s)} from the start` : "they keep their distance in the time followed";
-      out.push(`The engines stop at ${time(flown.burn_s)}, ${r.loose_s === null ? "" : "the line goes slack, "}and ${comes}.`);
+      const comes = end.closing_m_s > 0.005 ? `${flown.name} keeps coming at ${sayNumber(end.closing_m_s, 2)} m/s, and would reach ${she} ${time(end.t_s + end.apart_m / end.closing_m_s)} from the start` : "They stay apart for as long as this was followed";
+      out.push(`The engines stop at ${time(flown.burn_s)}${r.loose_s === null ? "" : " and the line goes slack"}. ${comes}.`);
     }
     return out;
   });
@@ -228,7 +230,7 @@
       </p>
       <p class="muted" data-tow-now>{time(t_s)}{playing && fast > 1 ? `, shown ${fast} times as fast` : ""}: {force(now.m.pull_n)} on her, {sayText(now.m.apart_m, "length", { class: "construct" })} apart, {Math.abs(now.m.closing_m_s) < 0.005 ? "keeping pace" : `${now.m.closing_m_s > 0 ? "closing" : "opening"} at ${sayNumber(Math.abs(now.m.closing_m_s), 2)} m/s`}</p>
       {#each words as w, i (i)}<p data-tow-said>{w}</p>{/each}
-      <p class="muted">A trial only: nothing is changed. What her exhaust does to the line and to what is behind it is left out.</p>
+      <p class="muted">A trial only: nothing is changed. It leaves out what her exhaust would do to the line and to what she tows.</p>
     {/if}
   </details>
 {/if}

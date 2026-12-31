@@ -114,7 +114,7 @@ try {
   await tow.locator("[data-tow-mass]").fill("20000");
   await tow.locator("[data-tow-go]").click();
   await tow.locator("[data-tow-picture]").waitFor({ timeout: 60000 }).catch(async () => assert.fail(await tow.innerText()));
-  assert.match(await tow.innerText(), /The line, [\d.]+ mm thick, takes up with[^]*As that dies down it pulls[^]*comes on and runs into her/);
+  assert.match(await tow.innerText(), /The line is [\d.,]+ m?m thick\. It jerks tight at[^]*and holds[^]*the pull settles toward[^]*keeps coming, and hits Hail Mary/);
   const towed = await tow.locator("[data-tow-now]").innerText();
   await gm.waitForFunction((w) => document.querySelector("[data-tow-now]")?.textContent !== w, towed, { timeout: 30000 });
   await shot(gm, "4b-tow");
@@ -127,8 +127,8 @@ try {
   await tow.locator("summary").first().click({ timeout: 60000 });
   await tow.locator("[data-tow-to]").selectOption({ label: "Blip-A" }, { timeout: 60000 });
   await tow.locator("[data-tow-go]").click();
-  await tow.locator("[data-tow-said]", { hasText: "for Blip-A" }).waitFor({ timeout: 60000 }).catch(async () => assert.fail(await tow.innerText()));
-  assert.match(await tow.innerText(), /Blip-A comes on and runs into her/);
+  await tow.locator("[data-tow-said]", { hasText: "on Blip-A" }).waitFor({ timeout: 60000 }).catch(async () => assert.fail(await tow.innerText()));
+  assert.match(await tow.innerText(), /Blip-A keeps coming, and hits Hail Mary/);
   await tow.locator("[data-tow-said]").last().scrollIntoViewIfNeeded();
   await shot(gm, "4c-tow-a-ship");
   await gm.locator('[data-craft-state] [data-to-state="sampling"]').click({ timeout: 60000 });

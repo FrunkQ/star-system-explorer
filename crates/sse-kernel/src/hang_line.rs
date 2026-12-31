@@ -427,7 +427,7 @@ impl Kernel {
                     "molar_kg": c.mean_molar_kg, "wind_m_s": level.wind_m_s,
                 },
                 "air": {
-                    "living": living, "keeps_w_m2": kept, "within_w_m2": within_w, "sun_height_deg": sun,
+                    "living": living, "keeps_w_m2": kept, "sun_height_deg": sun,
                     "rising_m_s": rising, "gust_m_s": gust, "sound_m_s": sound,
                 },
                 "run": run,
