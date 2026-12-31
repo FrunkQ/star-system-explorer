@@ -16,6 +16,9 @@ Constraints on other tracks, even before anything is built (design section 10): 
 | WF1, WF2 Wireframe looks (Lines, Vector, Flat, Flat lit) as one universal choice | accepted; WF1 can start now, needs a renderer owner |
 | MG1 SSE3's eleven and a sunshade, their physics chains, docks, saves | built, thread "Bring SSE3's megastructures into SSE4"; log `packages/MG1.md` |
 | Stellar engines that move their star; hulls and ports up close | being built by their own threads on MG1 |
+| MG16 planned ground on ringworlds, spun spheres and Birch planets | built, same thread; log `packages/MG16-planned-ground.md`. Standing on it is MG14, 4.1 |
+| SV5 what players are told instead; a placed structure is the GM's alone | built; log `packages/SV5-told-instead.md` |
+| MG1b how such a star looks from other systems, and "appears as" | built; log `packages/MG1b-star-from-afar.md` |
 | MG2 to MG13 | accepted; what MG1 did not cover, late stage 5 as the build plan places megastructures |
 | MG7b star lifting, MG14 inside-out ground, MG15 ruins | accepted for 4.1 |
 

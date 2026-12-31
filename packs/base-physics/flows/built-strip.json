@@ -1,0 +1,103 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.built-strip",
+  "version": "0.1.0",
+  "hook": "built.strip",
+  "starts": [
+    "built.worked"
+  ],
+  "inputs": [
+    {
+      "name": "distance",
+      "kind": "built.distance"
+    },
+    {
+      "name": "mass",
+      "kind": "body.mass"
+    },
+    {
+      "name": "gravity",
+      "kind": "station.gravity"
+    },
+    {
+      "name": "height",
+      "kind": "built.air_height"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "pull",
+      "atom": "sse.built.ring_pull"
+    },
+    {
+      "id": "side",
+      "atom": "sse.built.side_reach"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.gravity",
+      "to": "pull.gravity"
+    },
+    {
+      "from": "in.mass",
+      "to": "pull.mass"
+    },
+    {
+      "from": "in.distance",
+      "to": "pull.distance"
+    },
+    {
+      "from": "in.distance",
+      "to": "side.distance"
+    },
+    {
+      "from": "pull.outward",
+      "to": "side.outward"
+    },
+    {
+      "from": "in.gravity",
+      "to": "side.gravity"
+    },
+    {
+      "from": "in.height",
+      "to": "side.height"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "built.half_width",
+      "from": "side.half_width"
+    }
+  ],
+  "tests": [
+    {
+      "name": "a sphere as big as the Earth's orbit, turning for one g",
+      "inputs": {
+        "distance": {
+          "value": 149597870700.0,
+          "unit": "m"
+        },
+        "mass": {
+          "value": 1.98841e+30,
+          "unit": "kg"
+        },
+        "gravity": {
+          "value": 9.80665,
+          "unit": "m_s2"
+        },
+        "height": {
+          "value": 8400,
+          "unit": "m"
+        }
+      },
+      "expect": {
+        "built.half_width": {
+          "value": 50117118,
+          "unit": "m",
+          "tol": 2000
+        }
+      }
+    }
+  ]
+}

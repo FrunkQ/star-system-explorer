@@ -346,6 +346,15 @@ export function touchdown(f: LanderFooting, h_m: number, heading_deg: number, ai
 }
 
 /**
+ * Whether a chosen spot may be kept as the things standing here change: nothing stands within `reach_m` of it, or no
+ * thing came or went since it was chosen among `then` of them (so a spot that was the best to be had is not chosen again
+ * every frame).
+ */
+export function spotClear(at: readonly number[] | undefined, reach_m: number, things: readonly { x: number; y: number; r: number }[], then: number): boolean {
+  return things.length === then || !at || things.every((o) => Math.hypot(o.x - at[0]!, o.y - at[1]!) > o.r + reach_m);
+}
+
+/**
  * A touchdown with the craft settled afresh at its spot (the drawn ground there sharpened or coarsened): the same choice
  * of spot, judged on how it rests now.
  */

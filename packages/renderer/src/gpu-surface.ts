@@ -349,7 +349,8 @@ export interface SurfaceGpu {
   /** Draw on the stage's renderer, already sized `f.width` by `f.height`. */
   /**
    * Draw a frame. True's shaders are built in the background (stage/builds.ts), so no tab waits on them: "held" leaves
-   * the last picture on the canvas until the first True picture is whole, and while a piece of the ground is not ready;
+   * the last picture on the canvas until the first True picture is whole, and while a piece of the ground is not ready
+   * (with none there yet, plain ground stands in: "part");
    * "part" leaves out only what else is new.
    */
   draw(f: SurfaceFrame): "drawn" | "part" | "held";
@@ -377,6 +378,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   // Whether True has been drawn whole once here: until then the canvas keeps the picture before it. After that it keeps
   // it only while a piece of the ground itself is not ready (a hole to look through); a rock or the lander may come late.
   let trueWhole = false;
+  // The canvas's size when a picture was last drawn on it; another size has cleared it, and none has been drawn yet.
+  let picturedAt = "";
+  const canvasSize = () => `${renderer.domElement.width}x${renderer.domElement.height}`;
   const scene = new Scene();
   // Everything fixed to the site's axes: turned as one when the eye is far from the site (surface-patch.ts `eyeLevel`).
   const site = new Group();
@@ -1014,8 +1018,13 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     return float(FLAT_LIT_AMBIENT).add(float(1 - FLAT_LIT_AMBIENT).mul(max(dot(out, uSun), float(0))));
   });
   const flatShade = shadeOf(false);
+  // What stands on an empty canvas while True's shaders are built: the ground's own colour, darker with the sun down.
+  const plainNode = Fn(() => {
+    const day = clamp(uSun.z.mul(4).add(0.4), float(0.12), float(1));
+    return vec4(attribute("albedo", "vec3").mul(2).mul(flatShade()).mul(day), 1);
+  })();
   // One set of materials per layer: a finer ring is pulled toward the eye where it overlaps a coarser one.
-  const layers = new Map<number, { true: MeshBasicNodeMaterial; chart: MeshBasicNodeMaterial; wire: MeshBasicNodeMaterial; line: LineBasicNodeMaterial; lineAdd: LineBasicNodeMaterial; fill: MeshBasicNodeMaterial; fillLit: MeshBasicNodeMaterial }>();
+  const layers = new Map<number, { true: MeshBasicNodeMaterial; plain: MeshBasicNodeMaterial; chart: MeshBasicNodeMaterial; wire: MeshBasicNodeMaterial; line: LineBasicNodeMaterial; lineAdd: LineBasicNodeMaterial; fill: MeshBasicNodeMaterial; fillLit: MeshBasicNodeMaterial }>();
   const matsFor = (layer: number) => {
     let e = layers.get(layer);
     if (!e) {
@@ -1042,12 +1051,37 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       const fillLit = make(givesWay(vec4(litGround(true), 1), SHEET_GIVES_WAY), false, true);
       // Faces a hair behind their own lines, on top of the layer's own pull toward the eye.
       for (const m of [fill, fillLit]) ((m.polygonOffset = true), (m.polygonOffsetFactor = (m.polygonOffsetFactor || 0) + 1), (m.polygonOffsetUnits = (m.polygonOffsetUnits || 0) + 2));
-      e = { true: make(trueNode, false, true), chart: make(chartNode), wire: make(wireNode, true), line: line(false), lineAdd: line(true), fill, fillLit };
+      e = { true: make(trueNode, false, true), plain: make(plainNode), chart: make(chartNode), wire: make(wireNode, true), line: line(false), lineAdd: line(true), fill, fillLit };
       layers.set(layer, e);
     }
     return e;
   };
-  const allMats = () => [skyMat, ...[...layers.values()].flatMap((e) => [e.true, e.chart, e.wire, e.line, e.lineAdd, e.fill, e.fillLit])];
+  const plainSky = new Color();
+  /**
+   * Plain ground on a canvas with nothing on it: no last picture to keep, and in WebGL2 True's shaders were 19 s in the
+   * building over an empty page (RTX 4070, 30 Dec 2026). The tiles' own ground, which every look has, in a small shader.
+   */
+  const drawPlain = (f: SurfaceFrame) => {
+    const day = Math.min(1, Math.max(0.03, f.sun[2] * 4 + 0.4));
+    const shown: Object3D[] = [];
+    for (const x of [...scene.children, ...site.children]) if (x !== site && x.visible) ((x.visible = false), shown.push(x));
+    const worn = order.filter((s) => !s.looks || s.looks.includes("3d")).map((s) => {
+      const m = meshes.get(s.key)!;
+      const was = m.material;
+      m.material = matsFor(s.layer).plain;
+      m.visible = true;
+      return { m, was };
+    });
+    // The sky one colour: the sunlight its air takes out of a straight look up, so none where there is no air.
+    const air = f.tau.map((t, c) => (1 - Math.exp(-t)) * f.sunRgb[c]!);
+    const most = Math.max(...air);
+    renderer.setClearColor(plainSky.setRGB(...(air.map((v) => (most > 1e-3 ? (0.5 * day * v) / most : 0)) as [number, number, number]), LinearSRGBColorSpace), 1);
+    renderer.render(scene, camera);
+    for (const { m, was } of worn) ((m.material = was), (m.visible = false));
+    for (const x of shown) x.visible = true;
+    return worn.length > 0;
+  };
+  const allMats = () => [skyMat, ...[...layers.values()].flatMap((e) => [e.true, e.plain, e.chart, e.wire, e.line, e.lineAdd, e.fill, e.fillLit])];
 
   // The sun's shadows from what stands on the ground (LT2, gpu-shadow.ts): the rocks and the lander cast onto the
   // ground, the rocks and the lander; sunlight bounced once off the ground lights what faces it (cliffs, a rock's flank,
@@ -1738,10 +1772,13 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       };
       if (!isTrue && f.tube) (tube ??= createTube(renderer)).render(scene, camera, f.tube);
       else if (!isTrue) renderer.render(scene, camera);
-      else if (!(finish ??= startFinish(renderer)).render(scene, camera, { exposure: 1, pixel_deg: (pxAngle * 180) / Math.PI, late, ...(f.quality ?? {}) })) return "held";
-      else if (missing) return "part";
-      else trueWhole = true;
-      return "drawn";
+      else if (!(finish ??= startFinish(renderer)).render(scene, camera, { exposure: 1, pixel_deg: (pxAngle * 180) / Math.PI, late, ...(f.quality ?? {}) })) {
+        // Asked for again as the shaders come, so what stands in follows the eye. Nothing of it is kept as a picture.
+        if (picturedAt === canvasSize() || !drawPlain(f)) return "held";
+        return "part";
+      } else if (!missing) trueWhole = true;
+      picturedAt = canvasSize();
+      return missing ? "part" : "drawn";
     },
     dispose() {
       finish?.dispose();

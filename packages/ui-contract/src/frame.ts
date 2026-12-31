@@ -67,6 +67,9 @@ export interface FrameFill {
   campaignClock?: boolean;
   /** The picture is a way down being flown: what was last done (a base put there) no longer sits over its figures. */
   flying?: boolean;
+  /** The tool rail's Measure, where the level has one (System's flat chart): whether it is out, and its press. Absent:
+   * Measure is quiet here. */
+  measure?: { on: boolean; press(): void };
   /** The tool rail's Home: ring home and level the view. Absent: Home is quiet here. */
   home?: () => void;
   /** The world in view has no ground to stand on, so its last level is the Depths, entered at the cloud tops (one render

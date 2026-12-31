@@ -138,9 +138,13 @@ try {
   await pick(gm, "scale:cluster");
   await until(gm, "cluster");
   // The galaxies nearby name their cell and list its galaxies in their list; picking one charts it.
-  await gm.waitForFunction(() => /\S/.test(document.querySelector("nav.place h1.title")?.textContent ?? "") && document.querySelector("nav.place h1.title")?.textContent?.trim() !== "Galaxies nearby", null, { timeout: 30000 });
+  // Opened at once, the list stays open as its picture loads and names the place.
   await line.locator("[data-level-open]").click();
   const nearby = gm.locator('[data-level-list="nearby"]');
+  await nearby.waitFor();
+  await gm.waitForFunction(() => /\S/.test(document.querySelector("nav.place h1.title")?.textContent ?? "") && document.querySelector("nav.place h1.title")?.textContent?.trim() !== "Galaxies nearby", null, { timeout: 30000 });
+  await gm.waitForTimeout(500);
+  assert.ok(await nearby.isVisible(), "the list shut by itself when the picture behind it had loaded");
   const kids = nearby.locator('[data-level-thing^="child:"]');
   await kids.first().waitFor({ timeout: 30000 });
   assert.match(await nearby.locator("h2").first().textContent(), /^In Milky Way neighbourhood/);

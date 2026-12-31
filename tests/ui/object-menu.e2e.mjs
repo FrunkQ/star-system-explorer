@@ -8,7 +8,7 @@
 // Opening and closing menus writes nothing.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { desk, more } from "./nav.mjs";
+import { desk, more, view } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter } from "./harness.mjs";
 
 const { screens } = cli();
@@ -146,7 +146,7 @@ try {
   await gm.goto(root + "#chart");
   await ready(gm);
   // System 3D: a right-click on a body's pin, or on the canvas beside it, opens the same menu; the view does not fly.
-  await gm.getByRole("button", { name: "3D", exact: true }).click();
+  await view(gm, "View style", "3D");
   const s3d = gm.locator("[aria-roledescription='3D chart']");
   await s3d.waitFor();
   const pin = s3d.locator(`[data-body="${address}"]`);
@@ -162,7 +162,7 @@ try {
   assert.equal(await s3d.getAttribute("data-frame"), frame0, "a right-click never flies");
   await shot(gm, "menu-system-3d");
   await gm.keyboard.press("Escape");
-  await gm.getByRole("button", { name: "3D", exact: true }).locator("xpath=..").getByRole("button", { name: "Chart", exact: true }).click();
+  await view(gm, "View style", "Chart");
 
   await gm.locator(`.body[data-address="${address}"]`).click({ button: "right" });
   await menu.waitFor();
