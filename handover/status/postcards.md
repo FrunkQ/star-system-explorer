@@ -16,5 +16,6 @@ PC1, PC3 and PC4 part 1 are built and on main (PR 509, merged 25 Nov 10:21 UTC; 
 | PC7 the quote set | queued; for the Atlas thread. Quote rights answered yes: real scientists' and astronauts' words in the base app, film, song and game quotes in the free fan pack | |
 | PC8 Explorers: shelf with an always-free selection, stamps, the link page, private sends with a message (sender sets its life, a year at most), Discord webhook, "Offer for the shipped set" | no owner and not started, on purpose: waiting for an Explorers owner thread and Alex's own yes on storage | |
 | PC9 a saved picture carries its postcard (PNG text chunk) and reopens its view when dropped back | done 11 Dec (Alex's yes 11 Dec 00:39); thread "Save postcards that reopen their view" | `packages/PC9.md` |
+| PC10 press a postcard's picture and you are there (its system opened, its ships offered first); a mission's card shows its route | press and route pictures done 31 Dec; the History set waits for Alex's yes to three samples; travelogue face and arrival pick to come: `packages/PC10-press-a-postcard.md` |
 
 Seams agreed by message on 25 Nov with the Run desk, renderer, Atlas and trailer threads: design note section 14.
