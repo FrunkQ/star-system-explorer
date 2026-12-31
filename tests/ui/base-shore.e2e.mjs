@@ -4,7 +4,7 @@
 // no level shore yet, so there it has vehicles alone.)
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { go, kernelAsk, more } from "./nav.mjs";
+import { desk, go, kernelAsk, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens } = cli();
@@ -60,6 +60,38 @@ try {
     await gm.evaluate(([y, x, a, b]) => (location.hash = `#chart/world/${encodeURIComponent(a)}/${encodeURIComponent(b)}~surface?site=${y.toFixed(5)},${x.toFixed(5)}&time=midday&over=14`), [...eye, system, address]);
     await gm.waitForFunction((n) => Number(document.querySelector("[data-surface]")?.getAttribute("data-built")) >= n, 1 + boats.length + drives.length, { timeout: 90000 }).catch(async () => (await shot(gm, "failed"), assert.fail(`built: ${await gm.locator("[data-surface]").getAttribute("data-built")}`)));
     await shot(gm, `${name.toLowerCase().replace(/ /g, "-")}-from-the-water`);
+  }
+  // A base drawn by hand in a pack, with no vehicles written in it (as those kept before bases had any): put down it has some, and
+  // with rooms for more people it gets more, while those that stood there stay.
+  if (!ONLY || ONLY === "mars") {
+    assert.equal((await drive("add_construct", { at: `${system}/body:mars` })).status, "done");
+    const form = gm.locator("[data-add-construct]");
+    await form.locator('[data-construct-design="modular-base"]').click({ timeout: 60000 });
+    await form.locator("[data-construct-ground]").check();
+    await form.locator("[data-construct-name]").fill("Old Camp");
+    await form.locator("[data-construct-add]").click();
+    await form.waitFor({ state: "hidden", timeout: 60000 }).catch(async () => assert.fail(await form.innerText()));
+    const camp = async () => (await kernelAsk(own, { op: "ships_at", system, at_s: Number((await kernelAsk(own, { op: "campaign_now" })).at_s) + 128 })).ships.filter((x) => x.name.startsWith("Old Camp ")).map((x) => `${x.name} ${JSON.stringify(x.landed ?? x.ground ?? x.at)}`).sort();
+    const stood = await camp();
+    console.log(`  Old Camp: ${stood.length} vehicles`);
+    assert.ok(stood.length > 3, stood.join());
+    await go(gm, "constructs");
+    await gm.locator("[data-construct]", { has: gm.locator("b", { hasText: /^Old Camp$/ }) }).click();
+    await desk(gm, "Edit");
+    await gm.locator("[data-blocks-toggle]").click({ timeout: 30000 });
+    const blocks = gm.locator("[data-base-blocks]");
+    for (const block of ["room-hall-3x4", "room-hall-3x4", "room-hall-3x4"]) {
+      await blocks.locator(`[data-block="${block}"]`).click();
+      const plan = blocks.locator("[data-floor-svg]");
+      const b = await plan.boundingBox();
+      await plan.click({ position: { x: b.width * 0.12, y: b.height * 0.12 } });
+    }
+    await gm.locator("[data-blocks-keep]").click();
+    await gm.waitForFunction(() => /more to drive/.test(document.querySelector("[data-blocks-said]")?.textContent ?? ""), undefined, { timeout: 60000 }).catch(async () => assert.fail(await blocks.innerText()));
+    const now = await camp();
+    console.log(`  and with more rooms ${now.length}`);
+    assert.ok(now.length > stood.length && stood.every((v) => now.includes(v)), JSON.stringify([stood, now]));
+    await shot(gm, "old-camp-grown");
   }
   assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
   await browser.close();

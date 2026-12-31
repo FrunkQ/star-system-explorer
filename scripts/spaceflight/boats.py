@@ -250,7 +250,7 @@ def dock_part(pid):
     base = [
         box(0.1, L - 0.1, -R + 0.15, R - 0.15, -DOCK_KEEL, top - 0.12, **paint("#5f666b", "paint-tank")),
         box(0.02, 0.44, -R, R, top - 0.12, top, array=[step(n, L / n)], **PLANK),
-        box(0.0, L, R - 0.16, R + 0.04, top - 0.3, top + 0.03, mirror="y", **TIMBER),
+        box(0.0, L, R - 0.17, R + 0.04, top - 0.3, top + 0.03, mirror="y", **TIMBER),
     ]
     if pid == "dock-float":
         return form(L, R, [*base, piles([4.0], R + 0.14),

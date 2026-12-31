@@ -173,7 +173,9 @@ fn goldilocks_is_what_the_kernel_says() {
 #[test]
 fn every_craft_has_its_model() {
     let mut have = vec![];
+    // The bases' plain vehicles (WC1) are of the parts every campaign opens with.
     for dir in [
+        "packs/base-parts",
         "store-packs/spaceflight-parts",
         "store-packs/for-all-mankind-parts",
     ] {
