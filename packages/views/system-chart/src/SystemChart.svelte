@@ -474,7 +474,7 @@
     if (pressing) return void (measureHeld = true);
     const el = chartEl;
     const stage = el?.closest(".stage");
-    const card = stage?.querySelector(".area-card [data-chart-overlay]");
+    const card = stage?.querySelector(".area-card:not([hidden])[data-chart-overlay]");
     const pic = el?.getBoundingClientRect();
     let next = pic && card ? coverOf(pic, card.getBoundingClientRect()) : null;
     // The camera bar floats over the picture's foot (CB1): the worlds are framed above it, as beside the card.
@@ -577,6 +577,35 @@
   let marks = $state<Record<string, string | number | undefined>>({});
   const dims = $derived(shownView.style === "3d" || shownView.style === "true" || shownView.style === "wireframe" ? "3d" : "2d");
   // Measure (V14): pick two bodies; the chart draws the line and says how far apart they are now.
+  // The one frame's places (UF7): the words line says what this picture is; the scale bar measures at the world the camera
+  // is about, at Real scale only (Readable draws worlds large and close, and the flat chart's scale is a log one).
+  const pictured = $derived.by(() => {
+    const what = `${scene.title}${frame && framed ? `, round ${framed.label}` : ""}`;
+    if (dims !== "3d") return `${what}: a chart seen from above, distances on a log scale.`;
+    return shownView.scale === "real" ? `${what}: sizes and distances as they are.` : `${what}: worlds drawn larger and closer together than they are, so you can see them all.`;
+  });
+  // Only the chart that fills the stage speaks for the frame: a place picker's little one is a guest on the same workspace.
+  let onStage = $state(false);
+  $effect(() => {
+    onStage = !!chartEl?.closest("[data-framed] .area-chart");
+  });
+  $effect(() => {
+    if (!onStage) return;
+    const c = ctx.workspace.camera;
+    const m_per_px = dims === "3d" && shownView.scale === "real" && c && h > 0 ? (2 * c.eye_m * Math.tan((c.fov_deg * Math.PI) / 360)) / h : null;
+    const fill = {
+      words: pictured,
+      m_per_px,
+      time: null,
+      campaignClock: true,
+      home: () => (zoom = Number(params.zoom)),
+      ...(dims !== "3d" ? { measure: { on: measuring, press: toggleMeasure } } : {}),
+    };
+    untrack(() => (ctx.workspace.frame = fill));
+  });
+  $effect(() => {
+    if (onStage) return () => void (ctx.workspace.frame = null);
+  });
   let measuring = $state(false);
   let picks = $state<string[]>([]);
   function measurePick(s: SceneSubject) {
@@ -841,7 +870,7 @@
         <button type="button" aria-label="Zoom in" onclick={() => zoomBy(1.25)}>+</button>
         <button type="button" aria-label="Zoom out" onclick={() => zoomBy(0.8)}>−</button>
         <button type="button" aria-label={frame ? "Fit the moons" : "Fit the system"} onclick={() => (zoom = Number(params.zoom))}>Fit</button>
-        <button type="button" aria-pressed={measuring} onclick={toggleMeasure} title="Measure the distance between two bodies">Measure</button>
+        {#if !onStage}<button type="button" aria-pressed={measuring} onclick={toggleMeasure} title="Measure the distance between two bodies">Measure</button>{/if}
       </div>
     {/if}
   </ChartGround>
@@ -919,8 +948,7 @@
     position: absolute;
     left: 92px;
     right: 16px;
-    /* Below the shell's view controls (interface style rule 12), which sit at the top of the stage. */
-    top: calc(var(--viewbar-h, 68px) + 16px);
+    top: 16px;
     flex-wrap: wrap;
     display: flex;
     align-items: center;
@@ -1215,7 +1243,8 @@
   }
   @media (max-width: 760px) {
     .frame {
-      left: 16px;
+      /* Beside the tools' tab. */
+      left: 70px;
       top: 12px;
     }
     .frame span {

@@ -114,7 +114,7 @@ if (process.argv.includes("--check")) {
 
 // The browser only to make the set: --check needs none.
 await import("../tests/ui/chart-first.mjs");
-const { go, more, pinClock } = await import("../tests/ui/nav.mjs");
+const { go, more, pinClock, view } = await import("../tests/ui/nav.mjs");
 const { chromium, serve, startAt } = await import("../tests/ui/harness.mjs");
 const server = await serve();
 const base = server.base;
@@ -211,7 +211,7 @@ try {
         await page.locator(`.area-chart [data-track="${m.construct}"] path`).first().waitFor({ state: "attached", timeout: 30000 });
       } else console.log(`${m.name}: not on the chart at ${day}; kept the chart's framing`);
     }
-    await page.getByRole("button", { name: "3D", exact: true }).first().click();
+    await view(page, "View style", "3D");
     await page.locator("[aria-roledescription='3D chart']").waitFor({ timeout: 30000 });
     // The shutter, then Send and Save file: the card as it would travel, its stamp drawn by the wall from its camera.
     async function shoot() {
