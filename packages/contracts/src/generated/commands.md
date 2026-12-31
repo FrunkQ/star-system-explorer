@@ -466,7 +466,7 @@ SV1: what each audience knows of `address` at `at_s` (absent: now): per audience
 
 ## `set_known`
 
-SV1: set what `audience` knows: a thing's landmark (`landmark` null takes its own grant back) or, with `field`, one field's exception (null drops it). `scope` is `this` (the default), `children` (the thing and everything under it that has its own setting) or `{list: [addresses]}`. `from_s` is when the news reaches them (later waits on the campaign clock; earlier: known since). ONE `observe.grant` event, so one undo. GM only.
+SV1: set what `audience` knows: a thing's landmark (`landmark` null takes its own grant back) or, with `field`, one field's exception (null drops it). `scope` is `this` (the default), `children` (the thing and everything under it that has its own setting) or `{list: [addresses]}`. `from_s` is when the news reaches them (later waits on the campaign clock; earlier: known since). `told` with a `field` is a cover story (SV5): they are told its `value` in place of the true one, unmarked, until the field is next set or, with `until`, they hear of the thing at that address. What the table (`everyone`) is told, every seat with no setting of its own is told. ONE `observe.grant` event, so one undo. GM only.
 
 - trivial, writes (shared); touches known, record; needs gm; settling
 - Answers: `known_set`
@@ -479,6 +479,7 @@ SV1: set what `audience` knows: a thing's landmark (`landmark` null takes its ow
 | `landmark` | text | optional |  |
 | `field` | text | optional |  |
 | `scope` | any JSON | optional |  |
+| `told` | ToldInstead | optional |  |
 | `from_s` | date (universe seconds) | optional |  |
 | `at_s` | date (universe seconds) | required |  |
 
@@ -2334,19 +2335,37 @@ SS2: the one set of station sums. Ask once with the record's figures for what a 
 
 ## `built_forms`
 
-MG1: the megastructures of a system, worked out: each one's parts in metres where they stand, its figures, what it needs to hold together, what stands in its way and what it does to its world's warmth. With `try_at` and `try_form` one that is not built yet is worked out too, and nothing is kept.
+MG1: the megastructures of a system, worked out: each one's parts in metres where they stand, its figures, what it needs to hold together, what stands in its way and what it does to its world's warmth. With `try_at` and `try_form` one that is not built yet is worked out too, and nothing is kept. An `audience` (absent: the GM) is given what it has been told of, and tries nothing.
 
-- light, reads; needs gm; settling
+- light, reads; needs seat; settling
 - Answers: `built_forms_are`
 - Edge: a few blocks per structure
 
 | argument | type | | what |
 |---|---|---|---|
 | `system` | address | required |  |
+| `audience` | text | optional |  |
 | `at_s` | date (universe seconds) | optional |  |
 | `try_at` | text | optional | The star or world to try one at. |
 | `try_form` | Form | optional | The one to try: its kind and the figures set. |
 | `instead_of` | text | optional | The structure standing there that the one tried takes the place of. |
+
+## `built_ground`
+
+MG16: the ground people live on, on a structure that has any: a ringworld's floor, the strip round a spun Dyson sphere, the top of a Birch planet. For one that stands (`address`) or one tried (`try_at` with `try_form`), it gives how it lies, each belt's climate, what grows where, how many people its farms feed, and a map of one stretch of it, which is repeated all the way round. An `audience` (absent: the GM) is given what it has been told of, and tries nothing.
+
+- light, reads; needs seat; settling
+- Answers: `built_ground_is`
+- Edge: a map of 131,072 cells laid out
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | required |  |
+| `audience` | text | optional |  |
+| `at_s` | date (universe seconds) | optional |  |
+| `address` | address | optional | The structure whose ground is wanted. |
+| `try_at` | text | optional | The star to try one at. |
+| `try_form` | Form | optional | The one to try: its kind and the figures set. |
 
 ## `warm_to`
 

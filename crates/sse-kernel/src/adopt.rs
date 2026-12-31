@@ -1716,6 +1716,7 @@ pub(crate) fn bodies_from_facts(
                                 let a = a_star / AU;
                                 let life = line(o.row)?;
                                 Some(sse_surface::OtherLight {
+                                    star: o.address.to_string(),
                                     brightness: brightness(&o.address, &life),
                                     life: Box::new(life),
                                     d_au: m::sqrt(a_c * a_c + a * a),
@@ -1755,7 +1756,15 @@ pub(crate) fn bodies_from_facts(
             // IC2: filled once every world of the system is read (`worlds_at`).
             perihelion_ls_deg: None,
             shade: shade_of(a, &host, around_star, facts),
-            built: crate::forms::lights_on(a, &host, facts, radius, (r_sun, a_star), now_s),
+            built: crate::forms::lights_on(
+                a,
+                &host,
+                facts,
+                radius,
+                (r_sun, a_star),
+                others_of(&climate),
+                now_s,
+            ),
             bond_albedo: measured_albedo,
             // TC1: a typed makeup's share that is not gas; the star's metals from its record.
             heavy_share: {
@@ -4124,6 +4133,14 @@ pub(crate) fn drawn_tilt_deg(seed: &Seed, address: &Address) -> f64 {
     let d = sse_core::draw::Draws::new(*seed, address.clone(), stream);
     let u = d.unit(0).clamp(0.0, 1.0 - f64::EPSILON);
     (TILT_SPREAD_DEG * m::sqrt(-2.0 * m::ln(1.0 - u))).min(90.0)
+}
+
+/// The stars besides its own that light a world.
+pub(crate) fn others_of(c: &sse_surface::Climate) -> &[sse_surface::OtherLight] {
+    match c {
+        sse_surface::Climate::Star { others, .. } => others,
+        sse_surface::Climate::Fixed { .. } => &[],
+    }
 }
 
 #[cfg(test)]

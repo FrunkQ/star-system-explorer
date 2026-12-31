@@ -105,7 +105,18 @@
   let btn = $state<HTMLButtonElement | null>(null);
   let root = $state<HTMLElement | null>(null);
   let scope = $state<"this" | "children">("this");
+  /** What was chosen since the popup opened, for one who picks how far it reaches afterwards. */
+  let chosen: { audience: string; l: KnownLandmark } | null = null;
+  $effect(() => {
+    if (open) chosen = null;
+  });
+  function reach(to: "this" | "children") {
+    const wider = to === "children" && scope === "this";
+    scope = to;
+    if (wider && chosen) choose(chosen.audience, chosen.l);
+  }
   function choose(audience: string, l: KnownLandmark) {
+    chosen = { audience, l };
     shown = audience === table?.audience ? l : shown;
     void send({ audience, landmark: l, ...(field ? { field } : {}), scope });
   }
@@ -187,8 +198,8 @@
       {#if !field && children}
         <div class="also" role="radiogroup" aria-label="How far it reaches">
           <span class="k">Also</span>
-          <button type="button" role="radio" class="step" aria-checked={scope === "this"} onclick={() => (scope = "this")}>Just this</button>
-          <button type="button" role="radio" class="step" aria-checked={scope === "children"} data-known-scope="children" onclick={() => (scope = "children")}>And what is inside it</button>
+          <button type="button" role="radio" class="step" aria-checked={scope === "this"} onclick={() => reach("this")}>Just this</button>
+          <button type="button" role="radio" class="step" aria-checked={scope === "children"} data-known-scope="children" onclick={() => reach("children")}>And what is inside it</button>
         </div>
       {/if}
     </div>

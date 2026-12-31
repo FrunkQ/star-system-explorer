@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Session } from "../src/session.ts";
+import { MAKE_COPY, Session } from "../src/session.ts";
 import { gmSeat } from "../src/seat.ts";
 import { resolveWith } from "../src/reach.ts";
 import { sceneFromResolved } from "../src/make.ts";
@@ -186,6 +186,40 @@ test("a neighbour's face read ahead waits behind a screen's own ask", async () =
     for (const c of charts) assert.ok(c.ok, JSON.stringify(c).slice(0, 300));
     assert.equal(sent.indexOf("state_hash"), 1, `the screen's ask goes straight after the read already running: ${sent.join(", ")}`);
     assert.equal(sent.filter((o) => o === "scene_node").length, 2, `each face reads its light: ${sent.join(", ")}`);
+  } finally {
+    await k.close();
+  }
+});
+
+test("a player's copy goes ahead of the GM's queued sums, and behind what the GM is waiting on", async () => {
+  const k = nodeKernel();
+  try {
+    const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
+    const a = await s.adopt({ import_v3: text("tests/fixtures/v3/synthetic-sol.json") });
+    assert.ok(a.ok);
+    const sys = a.result.systems[0]!;
+    const sent: (number | string)[] = [];
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    let holding = true;
+    const raw = k.client.callRaw.bind(k.client);
+    k.client.callRaw = async (req: string) => {
+      const q = JSON.parse(req) as { op: string; at_s?: number };
+      if (q.op === "audience_copy") sent.push("copy");
+      if (q.op === "resolved_system" && q.at_s) {
+        sent.push(q.at_s);
+        if (q.at_s === 1e6 && holding) ((holding = false), await held);
+      }
+      return raw(req);
+    };
+    const sums = [1e6, 2e6, 3e6].map((t) => s.resolvedSystem(sys, t));
+    await new Promise((r) => setTimeout(r, 30));
+    const copy = s[MAKE_COPY]({ audience: "everyone" });
+    const press = s.urgently((v) => v.resolvedSystem(sys, 5e6));
+    await new Promise((r) => setTimeout(r, 30));
+    release();
+    await Promise.all([copy, press, ...sums]);
+    assert.deepEqual(sent, [1e6, 5e6, "copy", 2e6, 3e6]);
   } finally {
     await k.close();
   }

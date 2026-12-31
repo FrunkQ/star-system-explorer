@@ -10,6 +10,9 @@ mod adopt;
 mod adopt_bary_tests;
 #[cfg(test)]
 mod adopt_v3_record_tests;
+mod afar;
+#[cfg(test)]
+mod afar_tests;
 #[cfg(test)]
 mod aged_pairs_tests;
 mod ascent;
@@ -43,6 +46,11 @@ mod break_tests;
 #[cfg(test)]
 mod budget_tests;
 mod budgets;
+mod built_ground;
+#[cfg(test)]
+mod built_ground_tests;
+#[cfg(test)]
+mod built_pairs_tests;
 mod caller;
 mod catalogue;
 #[cfg(test)]
