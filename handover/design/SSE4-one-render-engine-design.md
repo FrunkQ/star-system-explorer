@@ -583,6 +583,8 @@ Alex: "We need space to put things - the rail should be fixed and familiar most 
 
 This corrects 17.9. The tool rail is shown by default at every level and desk, in the same place, with the same fixed group at the top in the same order (Measure, Home, Postcards). Contextual items appear beneath the fixed group, never among it: Show players in Play and Edit, Edit's tools in Edit, and any tool a level or a GM screen brings (its `rail` entry lands here). An item that makes no sense at a level is absent from the contextual group; the fixed group never changes. The user can still tuck the rail away for a clear view, and it stays tucked until they bring it back. The rail is the frame's place to put things: a new tool goes in the rail's contextual group before anything is added on the picture or to the top and bottom lines.
 
+Added 31 Dec (FA1): Find is the fourth and last of the fixed group, on every level, every desk and on players' screens from the "look" stop up. Alex asked for SSE3's "find any planet or any construct from the rail at the side anywhere".
+
 ## 18. Alex's rulings of 19 Dec 09:23 and 09:25: three kinds of view, Chart flips pages, galaxies that show their history
 
 His words (project chat, cmsg_01GfHXPYo5jriztTyorb19BHKyMXJtYyZX93ripXzYQaAW and cmsg_01GfHXPYo5jriztTyorb19BHKqe3td8t3VihohNFQWp9dV):
