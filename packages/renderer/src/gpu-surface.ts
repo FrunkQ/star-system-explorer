@@ -1096,7 +1096,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       })(),
     glow: (radiance) => vec4(shines(radiance), 1),
     // A lamp's own face hides what is behind it, so what the weather between sends back shows over it.
-    lamp: (radiance) => vec4(weather.through(vec3(0, 0, 0), normalize(positionWorld), length(positionWorld)).mul(uExp).add(shines(radiance)), 1),
+    // In a function of its own, or what the weather keeps for both sides of its choice is written into each (gpu-weather.ts `through`).
+    lamp: (radiance) => Fn(() => vec4(weather.through(vec3(0, 0, 0), normalize(positionWorld), length(positionWorld)).mul(uExp).add(shines(radiance)), 1))(),
     ink: vec4(vec3(uInk), 1),
     // A drawing's own shade: the less a face looks up, the more ink in it.
     paper: vec4(mix(vec3(uPaper), vec3(uInk), float(1).sub(clamp(normalize(normalWorld).z, 0, 1)).mul(0.22)), 1),

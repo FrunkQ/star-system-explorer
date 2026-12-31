@@ -58,3 +58,12 @@ That also saves six powers a read. The rest of the cost: the reads were by slope
 than at a level; each corner's slide was worked out afresh and is now one texel of the same picture (blue and alpha); and
 the tops, three of a look's four laid patterns, are worked out only for an eye over the deck's foot that can make them
 out. In software drawing the picture is the same to a third of a level in 255.
+
+Seen on the RTX 4070 (31 Dec, 46f26ace9): the square edges are gone, the weave stays gone. The graphics card's time at 4K is
+14.8 ms from above (10.9 before any of this, 18.7 with the first mend) and 13.5 in two film views (10.6 and 9.9 before), so
+whole frames stay under the 16.7 ms of 60 a second. At 1920 x 1200 there is next to no extra.
+
+The lamps' own faces wrote the weather's sums out twice; they are now built inside a function of their own, as the ground is.
+
+Left: through one hole by the ship's nose a straight upright edge shows, about 35 pixels tall. The cloud's pattern has no
+step there (`deckAt` read across every line of its grid: no step larger than elsewhere), so it is likely the ground's own.
