@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.for-all-mankind-parts",
- "version": "0.1.7",
+ "version": "0.1.9",
  "kind": [
   "universe"
  ],
@@ -28773,7 +28773,10 @@
          "clock_deg": 258.690068,
          "out_m": 14.75647
         }
-       ]
+       ],
+       "drives": {
+        "look": "soviet"
+       }
       }
      },
      "year": 1974,
@@ -28918,7 +28921,10 @@
          "cover_m": 1.5,
          "paint": "#8A8E8D"
         }
-       ]
+       ],
+       "drives": {
+        "look": "soviet"
+       }
       }
      },
      "year": 1983,
@@ -29021,7 +29027,10 @@
          "clock_deg": 56.309932,
          "out_m": 9.079985
         }
-       ]
+       ],
+       "drives": {
+        "purpose": "mining"
+       }
       }
      },
      "year": 1983,
@@ -30256,7 +30265,10 @@
          "cover_m": 1.0,
          "paint": "#8A8E8D"
         }
-       ]
+       ],
+       "drives": {
+        "look": "soviet"
+       }
       }
      },
      "year": 2003,
@@ -30510,7 +30522,10 @@
          "out_m": 25.18714,
          "paint": "#B8792E"
         }
-       ]
+       ],
+       "drives": {
+        "purpose": "science"
+       }
       }
      },
      "year": 2011,

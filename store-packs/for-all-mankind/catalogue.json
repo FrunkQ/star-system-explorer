@@ -1145,6 +1145,16 @@
    "span_m": 9.8
   },
   {
+   "jcat": "FAM-jamestown-drives-1",
+   "name": "Jamestown rover",
+   "launched": "1974 Feb  1",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 3.2,
+   "diameter_m": 2.2,
+   "span_m": 2.2
+  },
+  {
    "jcat": "FAM-rocket-apollo-22-1974-jul-15",
    "name": "Saturn V for Apollo 22",
    "launched": "1974 Jul 15",
@@ -1193,6 +1203,16 @@
    "length_m": 13.8,
    "diameter_m": 109,
    "span_m": 109
+  },
+  {
+   "jcat": "FAM-zvezda-drives-1",
+   "name": "Zvezda Zayats",
+   "launched": "1974 Aug 15",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
   },
   {
    "jcat": "FAM-rocket-apollo-24-1974-dec-24",
@@ -1303,6 +1323,86 @@
    "length_m": 147,
    "diameter_m": 23,
    "span_m": 23
+  },
+  {
+   "jcat": "FAM-jamestown-drives-2",
+   "name": "Jamestown rover 2",
+   "launched": "1978 Jun  1",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 3.2,
+   "diameter_m": 2.2,
+   "span_m": 2.2
+  },
+  {
+   "jcat": "FAM-jamestown-drives-3",
+   "name": "Jamestown Ox",
+   "launched": "1978 Jun  1",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 8,
+   "diameter_m": 3.32,
+   "span_m": 3.32
+  },
+  {
+   "jcat": "FAM-jamestown-drives-4",
+   "name": "Jamestown Badger",
+   "launched": "1978 Jun  1",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 9,
+   "diameter_m": 3.6,
+   "span_m": 3.6
+  },
+  {
+   "jcat": "FAM-zvezda-drives-2",
+   "name": "Zvezda Zayats 2",
+   "launched": "1980 Oct  7",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
+   "jcat": "FAM-zvezda-drives-3",
+   "name": "Zvezda Zayats 3",
+   "launched": "1980 Oct  7",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
+   "jcat": "FAM-zvezda-drives-4",
+   "name": "Zvezda Zayats 4",
+   "launched": "1980 Oct  7",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
+   "jcat": "FAM-zvezda-drives-5",
+   "name": "Zvezda Byk",
+   "launched": "1980 Oct  7",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 8,
+   "diameter_m": 3.32,
+   "span_m": 3.32
+  },
+  {
+   "jcat": "FAM-zvezda-drives-6",
+   "name": "Zvezda Badger",
+   "launched": "1980 Oct  7",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 9,
+   "diameter_m": 3.6,
+   "span_m": 3.6
   },
   {
    "jcat": "FAM-enterprise",
@@ -1495,6 +1595,16 @@
    "span_m": 73.2
   },
   {
+   "jcat": "FAM-mine-357-bravo-drives-1",
+   "name": "357/Bravo rover",
+   "launched": "1983 May 21",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 3.2,
+   "diameter_m": 2.2,
+   "span_m": 2.2
+  },
+  {
    "jcat": "FAM-rocket-discovery-1983-jun-23",
    "name": "Space Shuttle for Discovery",
    "launched": "1983 Jun 23",
@@ -1573,6 +1683,46 @@
    "length_m": 49.5,
    "diameter_m": 35.4,
    "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-jamestown-drives-5",
+   "name": "Jamestown rover 3",
+   "launched": "1983 Sep  1",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 3.2,
+   "diameter_m": 2.2,
+   "span_m": 2.2
+  },
+  {
+   "jcat": "FAM-jamestown-drives-6",
+   "name": "Jamestown rover 4",
+   "launched": "1983 Sep  1",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 3.2,
+   "diameter_m": 2.2,
+   "span_m": 2.2
+  },
+  {
+   "jcat": "FAM-jamestown-drives-7",
+   "name": "Jamestown rover 5",
+   "launched": "1983 Sep  1",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 3.2,
+   "diameter_m": 2.2,
+   "span_m": 2.2
+  },
+  {
+   "jcat": "FAM-jamestown-drives-8",
+   "name": "Jamestown Camel",
+   "launched": "1983 Sep  1",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 8.4,
+   "diameter_m": 3.32,
+   "span_m": 3.32
   },
   {
    "jcat": "FAM-rocket-buran-1983-sep-17",
@@ -1705,6 +1855,46 @@
    "span_m": 94.3
   },
   {
+   "jcat": "FAM-chinese-lunar-base-drives-1",
+   "name": "Chinese lunar base Swallow",
+   "launched": "1987 Jul 15",
+   "owner": "China",
+   "state": "CN",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
+   "jcat": "FAM-chinese-lunar-base-drives-2",
+   "name": "Chinese lunar base Swallow 2",
+   "launched": "1987 Jul 15",
+   "owner": "China",
+   "state": "CN",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
+   "jcat": "FAM-chinese-lunar-base-drives-3",
+   "name": "Chinese lunar base Ox",
+   "launched": "1987 Jul 15",
+   "owner": "China",
+   "state": "CN",
+   "length_m": 8,
+   "diameter_m": 3.32,
+   "span_m": 3.32
+  },
+  {
+   "jcat": "FAM-chinese-lunar-base-drives-4",
+   "name": "Chinese lunar base Badger",
+   "launched": "1987 Jul 15",
+   "owner": "China",
+   "state": "CN",
+   "length_m": 9,
+   "diameter_m": 3.6,
+   "span_m": 3.6
+  },
+  {
    "jcat": "FAM-paine-telescope",
    "name": "Thomas Paine Space Telescope",
    "launched": "1988 Apr 10",
@@ -1713,6 +1903,26 @@
    "length_m": 13.2,
    "diameter_m": 23.6,
    "span_m": 23.6
+  },
+  {
+   "jcat": "FAM-zvezda-drives-7",
+   "name": "Zvezda Zayats 5",
+   "launched": "1988 Jun  1",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
+   "jcat": "FAM-zvezda-drives-8",
+   "name": "Zvezda Verblyud",
+   "launched": "1988 Jun  1",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 8.4,
+   "diameter_m": 3.32,
+   "span_m": 3.32
   },
   {
    "jcat": "FAM-polaris-plane-2",
@@ -1773,6 +1983,46 @@
    "length_m": 49.5,
    "diameter_m": 35.4,
    "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-jamestown-drives-10",
+   "name": "Jamestown Ox 2",
+   "launched": "1992 Jun  1",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 8,
+   "diameter_m": 3.32,
+   "span_m": 3.32
+  },
+  {
+   "jcat": "FAM-jamestown-drives-11",
+   "name": "Jamestown Camel 2",
+   "launched": "1992 Jun  1",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 8.4,
+   "diameter_m": 3.32,
+   "span_m": 3.32
+  },
+  {
+   "jcat": "FAM-jamestown-drives-12",
+   "name": "Jamestown Giraffe",
+   "launched": "1992 Jun  1",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 9.4,
+   "diameter_m": 3.5,
+   "span_m": 3.5
+  },
+  {
+   "jcat": "FAM-jamestown-drives-9",
+   "name": "Jamestown Hare",
+   "launched": "1992 Jun  1",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
   },
   {
    "jcat": "FAM-rocket-columbia-1992-jun-15",
@@ -1935,6 +2185,26 @@
    "span_m": 277.9
   },
   {
+   "jcat": "FAM-happy-valley-drives-1",
+   "name": "Happy Valley Hare",
+   "launched": "1995 Feb 18",
+   "owner": "NASA, then the Mars alliance",
+   "state": "US",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
+   "jcat": "FAM-happy-valley-drives-2",
+   "name": "Happy Valley Hare 2",
+   "launched": "1995 Feb 18",
+   "owner": "NASA, then the Mars alliance",
+   "state": "US",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
    "jcat": "FAM-helios-mars-base",
    "name": "Helios Mars base",
    "launched": "1995 Feb 20",
@@ -1943,6 +2213,46 @@
    "length_m": 18,
    "diameter_m": 78.8,
    "span_m": 78.8
+  },
+  {
+   "jcat": "FAM-helios-mars-base-drives-1",
+   "name": "Helios Mars base Hare",
+   "launched": "1995 Feb 20",
+   "owner": "Helios Aerospace",
+   "state": "US",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
+   "jcat": "FAM-helios-mars-base-drives-2",
+   "name": "Helios Mars base Hare 2",
+   "launched": "1995 Feb 20",
+   "owner": "Helios Aerospace",
+   "state": "US",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
+   "jcat": "FAM-helios-mars-base-drives-3",
+   "name": "Helios Mars base Ox",
+   "launched": "1995 Feb 20",
+   "owner": "Helios Aerospace",
+   "state": "US",
+   "length_m": 8,
+   "diameter_m": 3.32,
+   "span_m": 3.32
+  },
+  {
+   "jcat": "FAM-helios-mars-base-drives-4",
+   "name": "Helios Mars base Badger",
+   "launched": "1995 Feb 20",
+   "owner": "Helios Aerospace",
+   "state": "US",
+   "length_m": 9,
+   "diameter_m": 3.6,
+   "span_m": 3.6
   },
   {
    "jcat": "FAM-sea-dragon-46",
@@ -2065,6 +2375,86 @@
    "span_m": 39.5
   },
   {
+   "jcat": "FAM-happy-valley-drives-10",
+   "name": "Happy Valley Giraffe",
+   "launched": "1997 Jun  1",
+   "owner": "NASA, then the Mars alliance",
+   "state": "US",
+   "length_m": 9.4,
+   "diameter_m": 3.5,
+   "span_m": 3.5
+  },
+  {
+   "jcat": "FAM-happy-valley-drives-3",
+   "name": "Happy Valley Hare 3",
+   "launched": "1997 Jun  1",
+   "owner": "NASA, then the Mars alliance",
+   "state": "US",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
+   "jcat": "FAM-happy-valley-drives-4",
+   "name": "Happy Valley Hare 4",
+   "launched": "1997 Jun  1",
+   "owner": "NASA, then the Mars alliance",
+   "state": "US",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
+   "jcat": "FAM-happy-valley-drives-5",
+   "name": "Happy Valley Hare 5",
+   "launched": "1997 Jun  1",
+   "owner": "NASA, then the Mars alliance",
+   "state": "US",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
+   "jcat": "FAM-happy-valley-drives-6",
+   "name": "Happy Valley Ox",
+   "launched": "1997 Jun  1",
+   "owner": "NASA, then the Mars alliance",
+   "state": "US",
+   "length_m": 8,
+   "diameter_m": 3.32,
+   "span_m": 3.32
+  },
+  {
+   "jcat": "FAM-happy-valley-drives-7",
+   "name": "Happy Valley Ox 2",
+   "launched": "1997 Jun  1",
+   "owner": "NASA, then the Mars alliance",
+   "state": "US",
+   "length_m": 8,
+   "diameter_m": 3.32,
+   "span_m": 3.32
+  },
+  {
+   "jcat": "FAM-happy-valley-drives-8",
+   "name": "Happy Valley Camel",
+   "launched": "1997 Jun  1",
+   "owner": "NASA, then the Mars alliance",
+   "state": "US",
+   "length_m": 8.4,
+   "diameter_m": 3.32,
+   "span_m": 3.32
+  },
+  {
+   "jcat": "FAM-happy-valley-drives-9",
+   "name": "Happy Valley Camel 2",
+   "launched": "1997 Jun  1",
+   "owner": "NASA, then the Mars alliance",
+   "state": "US",
+   "length_m": 8.4,
+   "diameter_m": 3.32,
+   "span_m": 3.32
+  },
+  {
    "jcat": "FAM-sojourner-3",
    "name": "Sojourner 3",
    "launched": "1998 Dec 20",
@@ -2093,6 +2483,96 @@
    "length_m": 9.3,
    "diameter_m": 106.1,
    "span_m": 106.1
+  },
+  {
+   "jcat": "FAM-chollima-drives-1",
+   "name": "Chollima base Zayats",
+   "launched": "2002 Jun  1",
+   "owner": "North Korea",
+   "state": "KP",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
+   "jcat": "FAM-chollima-drives-2",
+   "name": "Chollima base Zayats 2",
+   "launched": "2002 Jun  1",
+   "owner": "North Korea",
+   "state": "KP",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
+   "jcat": "FAM-chollima-drives-3",
+   "name": "Chollima base Zayats 3",
+   "launched": "2002 Jun  1",
+   "owner": "North Korea",
+   "state": "KP",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
+   "jcat": "FAM-chollima-drives-4",
+   "name": "Chollima base Byk",
+   "launched": "2002 Jun  1",
+   "owner": "North Korea",
+   "state": "KP",
+   "length_m": 8,
+   "diameter_m": 3.32,
+   "span_m": 3.32
+  },
+  {
+   "jcat": "FAM-chollima-drives-5",
+   "name": "Chollima base Badger",
+   "launched": "2002 Jun  1",
+   "owner": "North Korea",
+   "state": "KP",
+   "length_m": 9,
+   "diameter_m": 3.6,
+   "span_m": 3.6
+  },
+  {
+   "jcat": "FAM-happy-valley-drives-11",
+   "name": "Happy Valley Ox 3",
+   "launched": "2002 Jun  1",
+   "owner": "NASA, then the Mars alliance",
+   "state": "US",
+   "length_m": 8,
+   "diameter_m": 3.32,
+   "span_m": 3.32
+  },
+  {
+   "jcat": "FAM-happy-valley-drives-12",
+   "name": "Happy Valley Ox 4",
+   "launched": "2002 Jun  1",
+   "owner": "NASA, then the Mars alliance",
+   "state": "US",
+   "length_m": 8,
+   "diameter_m": 3.32,
+   "span_m": 3.32
+  },
+  {
+   "jcat": "FAM-happy-valley-drives-13",
+   "name": "Happy Valley Camel 3",
+   "launched": "2002 Jun  1",
+   "owner": "NASA, then the Mars alliance",
+   "state": "US",
+   "length_m": 8.4,
+   "diameter_m": 3.32,
+   "span_m": 3.32
+  },
+  {
+   "jcat": "FAM-happy-valley-drives-14",
+   "name": "Happy Valley Giraffe 2",
+   "launched": "2002 Jun  1",
+   "owner": "NASA, then the Mars alliance",
+   "state": "US",
+   "length_m": 9.4,
+   "diameter_m": 3.5,
+   "span_m": 3.5
   },
   {
    "jcat": "FAM-hopper-1",
@@ -2205,6 +2685,136 @@
    "span_m": 157.2
   },
   {
+   "jcat": "FAM-isn-mars-base-drives-1",
+   "name": "ISN Mars base Hare",
+   "launched": "2008 Sep  1",
+   "owner": "Independent Spacefaring Nations",
+   "state": "ISN",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
+   "jcat": "FAM-isn-mars-base-drives-10",
+   "name": "ISN Mars base Camel 2",
+   "launched": "2008 Sep  1",
+   "owner": "Independent Spacefaring Nations",
+   "state": "ISN",
+   "length_m": 8.4,
+   "diameter_m": 3.32,
+   "span_m": 3.32
+  },
+  {
+   "jcat": "FAM-isn-mars-base-drives-11",
+   "name": "ISN Mars base Camel 3",
+   "launched": "2008 Sep  1",
+   "owner": "Independent Spacefaring Nations",
+   "state": "ISN",
+   "length_m": 8.4,
+   "diameter_m": 3.32,
+   "span_m": 3.32
+  },
+  {
+   "jcat": "FAM-isn-mars-base-drives-12",
+   "name": "ISN Mars base Giraffe",
+   "launched": "2008 Sep  1",
+   "owner": "Independent Spacefaring Nations",
+   "state": "ISN",
+   "length_m": 9.4,
+   "diameter_m": 3.5,
+   "span_m": 3.5
+  },
+  {
+   "jcat": "FAM-isn-mars-base-drives-13",
+   "name": "ISN Mars base Giraffe 2",
+   "launched": "2008 Sep  1",
+   "owner": "Independent Spacefaring Nations",
+   "state": "ISN",
+   "length_m": 9.4,
+   "diameter_m": 3.5,
+   "span_m": 3.5
+  },
+  {
+   "jcat": "FAM-isn-mars-base-drives-2",
+   "name": "ISN Mars base Hare 2",
+   "launched": "2008 Sep  1",
+   "owner": "Independent Spacefaring Nations",
+   "state": "ISN",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
+   "jcat": "FAM-isn-mars-base-drives-3",
+   "name": "ISN Mars base Hare 3",
+   "launched": "2008 Sep  1",
+   "owner": "Independent Spacefaring Nations",
+   "state": "ISN",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
+   "jcat": "FAM-isn-mars-base-drives-4",
+   "name": "ISN Mars base Hare 4",
+   "launched": "2008 Sep  1",
+   "owner": "Independent Spacefaring Nations",
+   "state": "ISN",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
+   "jcat": "FAM-isn-mars-base-drives-5",
+   "name": "ISN Mars base Ox",
+   "launched": "2008 Sep  1",
+   "owner": "Independent Spacefaring Nations",
+   "state": "ISN",
+   "length_m": 8,
+   "diameter_m": 3.32,
+   "span_m": 3.32
+  },
+  {
+   "jcat": "FAM-isn-mars-base-drives-6",
+   "name": "ISN Mars base Ox 2",
+   "launched": "2008 Sep  1",
+   "owner": "Independent Spacefaring Nations",
+   "state": "ISN",
+   "length_m": 8,
+   "diameter_m": 3.32,
+   "span_m": 3.32
+  },
+  {
+   "jcat": "FAM-isn-mars-base-drives-7",
+   "name": "ISN Mars base Ox 3",
+   "launched": "2008 Sep  1",
+   "owner": "Independent Spacefaring Nations",
+   "state": "ISN",
+   "length_m": 8,
+   "diameter_m": 3.32,
+   "span_m": 3.32
+  },
+  {
+   "jcat": "FAM-isn-mars-base-drives-8",
+   "name": "ISN Mars base Ox 4",
+   "launched": "2008 Sep  1",
+   "owner": "Independent Spacefaring Nations",
+   "state": "ISN",
+   "length_m": 8,
+   "diameter_m": 3.32,
+   "span_m": 3.32
+  },
+  {
+   "jcat": "FAM-isn-mars-base-drives-9",
+   "name": "ISN Mars base Camel",
+   "launched": "2008 Sep  1",
+   "owner": "Independent Spacefaring Nations",
+   "state": "ISN",
+   "length_m": 8.4,
+   "diameter_m": 3.32,
+   "span_m": 3.32
+  },
+  {
    "jcat": "FAM-mars-space-elevator",
    "name": "Mars space elevator works",
    "launched": "2008 Oct  1",
@@ -2223,6 +2833,26 @@
    "length_m": 24,
    "diameter_m": 86.7,
    "span_m": 86.7
+  },
+  {
+   "jcat": "FAM-korolev-outpost-one-drives-1",
+   "name": "Korolev Outpost One Hare",
+   "launched": "2010 Jun  1",
+   "owner": "Helios Aerospace",
+   "state": "US",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
+  },
+  {
+   "jcat": "FAM-korolev-outpost-one-drives-2",
+   "name": "Korolev Outpost One Hare 2",
+   "launched": "2010 Jun  1",
+   "owner": "Helios Aerospace",
+   "state": "US",
+   "length_m": 4.4,
+   "diameter_m": 2.68,
+   "span_m": 2.68
   },
   {
    "jcat": "FAM-landing-shuttle-1",

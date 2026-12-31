@@ -1,0 +1,23 @@
+{
+ "construct": "fam-zvezda-drives-8",
+ "name": "Zvezda Verblyud",
+ "about": "Verblyud crew bus of Zvezda, there from 1988 Jun  1. That it has one, and where it is parked, is ours.",
+ "gcat": "FAM-zvezda-drives-8",
+ "pieces": [
+  {
+   "from_s": -365558400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth/body:moon",
+    "lat_deg": -89.6791228,
+    "lon_deg": -61.8033735,
+    "faces_deg": 91.2
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "parked by the base"
+  }
+ ],
+ "events": []
+}

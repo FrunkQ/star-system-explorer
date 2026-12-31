@@ -145,8 +145,13 @@ pub fn site_over(
         a.lake_over(here, own)
     }
     .filter(|level| h0 < *level);
+    // A lake that is a landform (Titan's seas) has no level of its own yet: it
+    // is drawn at the datum, or on its bed where that stands higher.
+    let basin = a.basin_liquid(here).map(|name| (name, h0.max(0.0)));
     // A sea frozen over has no liquid to name, and is still what a craft comes down on.
-    let surface_m = if own < sea && !a.has_sea() {
+    let surface_m = if let Some((_, level)) = basin {
+        level
+    } else if own < sea && !a.has_sea() {
         h0
     } else {
         liquid_level.unwrap_or(h0)
@@ -155,6 +160,7 @@ pub fn site_over(
         let name = a.layers()?.climate.liquid.clone()?;
         Some((name, level))
     });
+    let liquid = basin.map(|(n, level)| (n.to_string(), level)).or(liquid);
     let mut why = vec![format!(
         "read at atlas level {level} ({:.0} m samples) across {:.0} m",
         spacing, lim.site_radius_m

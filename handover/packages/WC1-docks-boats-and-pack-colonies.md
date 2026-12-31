@@ -1,0 +1,31 @@
+# WC1: docks, boats, and vehicles for every pack's colonies
+
+Thread "Give pack colonies the new vehicles", 31 Dec 2026. Alex: "we got a whole load of new vehicles too? get the coordinator to redraw all
+pack based colonies - so vehicles spawn"; "and watercraft I guess and docks... we need to extend colonies to recognise water." Flyers are the
+vehicles thread's.
+
+## Done
+
+- **A base knows the liquid by it** (`packages/renderer/src/base-shore.ts`): seas and lakes from the kernel's own ground, flowing rivers from
+  its courses, of whatever the world has, with where the top stands, how deep it is and what it weighs. A dock runs out from the nearest
+  good shore to where its boats float, a track is laid to it, and boats lie along it and at anchor off its head. None where there is
+  nothing to float on, it is out of reach, too shallow, or too light a liquid to hold the boat up.
+- **What floats, floats** (`floating.ts`): mass over the liquid's density and the surface the hull covers. The same boat sits a little over
+  twice as deep on methane as on water. Aground where it is shallower than that; on the bed where the liquid has gone.
+- **Seven boats and three dock parts** in base parts (`scripts/spaceflight/boats.py`): launches Coot, Tern (retro), Utka (Soviet);
+  workboats Beaver, Bobr (Soviet); ferries Hippo, Cygnet (retro). Three new jobs in `base_design.fleet`. Their power and top
+  speed are part figures already, for when they are driven.
+- **A base meant for the water goes to it**: where a purpose chose a sea, a lake or a river, the base stands 150 m back from its shore.
+- **One way round a base** (`base-round.ts`), used by the base maker, the Base yard, "Put something here", a pack's set of things and a
+  postcard of one. So the colonies of Another Bug Hunt, For All Mankind parts, base parts and Traveller have vehicles, and docks where
+  there is a shore, whenever they are put down, with no change to those packs' layouts.
+- **A base that carries no fleet of its own** (drawn by hand, a pack's, or made before GV5) has one worked out from its crew or beds, its
+  walls and its spot (`fleetOfBuild`). Growing one now brings its vehicles; those that stand by it already are counted first. A build may
+  say `drives: {purpose, look}` where its rooms do not (Zvezda's are Soviet).
+- **The dated packs**: `scripts/base-round.mjs` parks each base's vehicles by the same rules, clear of the base as it will be at its largest and
+  of every ship that lands there, and the two timelines write each its own log. Before 1990 Jamestown drives the real lunar rover.
+
+## Not done
+
+- Boats are not driven. Nobody walks on a dock. Waves and tides do not move them.
+- The dam's lake at Heron Station is made with the station, so no dock is put on it in the same press.

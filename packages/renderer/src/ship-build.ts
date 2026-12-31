@@ -127,6 +127,8 @@ export interface BuildRecipe {
   mined_m?: number;
   /** What says which vehicles a base keeps, so more come as it grows (base-vehicles.ts). Read by no sum. */
   fleet?: Fleet;
+  /** For a base that carries no `fleet` yet: what it is for and the look of what it drives, where its rooms do not say. */
+  drives?: { purpose?: string; look?: string };
 }
 
 /** A base's vehicles, as rules kept with its build: the jobs it has them for, and what chose them. */
