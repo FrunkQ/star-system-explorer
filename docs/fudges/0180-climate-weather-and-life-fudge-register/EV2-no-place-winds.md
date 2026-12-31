@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `sea_by_place.rs` (EV2): the winds of a place | Every place in a belt has the belt’s own wind. Winds that warm land and warm sea raise themselves are left out | Tried (Lindzen and Nigam 1987): it brought the cold water off Peru and Namibia and a monsoon wind over India, but wind and sea then fed each other year after year and never settled. So the cold eastern sides of seas come out far too mild: Peru 0.4 K under its belt, really 5.4; Namibia 0.2, really 4.3; California level with it, really 4.7 under | Standing highs and lows by place, from the air’s own balance (Gill 1980; Rodwell and Hoskins 2001) | Open |

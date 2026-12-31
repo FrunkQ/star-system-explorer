@@ -7,7 +7,7 @@
     onclick,
     keyhint,
     disabled = false,
-  }: { label: string; icon: string; pressed?: boolean; onclick?: () => void; keyhint?: string; disabled?: boolean } = $props();
+  }: { label: string; icon: string; pressed?: boolean; onclick?: (e: MouseEvent) => void; keyhint?: string; disabled?: boolean } = $props();
 </script>
 
 <button

@@ -174,7 +174,7 @@ fn conditions_with(
     } else {
         0.0
     });
-    let air = Air::guess(&s.cover, env, b.pressure_bar, b.oceans > 0.0);
+    let air = Air::of(s, env, b, x.gases.as_ref());
     // CS1: the world's own Bond albedo (measured or typed) before any
     // estimate; formation's worlds carry one in their climate.
     let albedo = x
@@ -700,7 +700,7 @@ pub fn world_climate(
     epoch_myr: f64,
 ) -> WorldClimate {
     let (c, assumed) = conditions(s, b, env, x);
-    let air = Air::guess(&s.cover, env, b.pressure_bar, b.oceans > 0.0);
+    let air = Air::of(s, env, b, x.gases.as_ref());
     WorldClimate {
         climate: sse_climate::orbit(&s.climate, &c, epoch_myr),
         lapse_k_km: air.lapse_k_km(&s.cover, env.gravity_m_s2.max(1e-6)),

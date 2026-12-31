@@ -3,6 +3,8 @@
 // chart uses (make.ts `sceneFromResolved`), so both screens draw from the same words. Nothing is worked out for a fact
 // that is not there: a world whose distance is not known is named and never placed, and one whose place on its orbit
 // is not known says its phase is only spread.
+import { kindOf } from "./address.ts";
+import { PLACED_KINDS } from "./constructs.ts";
 import { subjectName, type PlayerFact, type PlayerScene, type PlayerSubject } from "./player-scene.ts";
 import type { Json } from "./json.ts";
 import type { SceneSubject, SystemScene } from "./scene.ts";
@@ -25,7 +27,9 @@ export function systemKnown(scene: PlayerScene): SystemResolved {
   return { type: "system_resolved", system: scene.scope, source: "facts", facts, surfaces: [], tiles: [], refused: [] };
 }
 
-const isCraft = (address: string) => /\/(construct|craft):[^/]*$/.test(address);
+const isCraft = (address: string) => /\/(construct|craft):[^/]*$/.test(address) || PLACED_KINDS.includes(kindOf(address));
+/** What a thing whose place is not known is, read from its address: a moon is under its world, a pack's belts and rings are regions. */
+const unplacedKind = (address: string): SceneSubject["kind"] => (/\/(region|belt):[^/]*$/.test(address) ? "belt" : /\/body:[^/]*\/body:[^/]*$/.test(address) ? "moon" : "planet");
 /** A belt or the comets' cloud, which a name given to it brings into the scene: never a world out of its place. */
 const isCloud = (address: string) => /\/cloud:[^/]*$/.test(address);
 const isSystem = (scope: string) => /\/sys:[^/]*$/.test(scope);
@@ -50,7 +54,7 @@ export function systemFromPlayer(scene: PlayerScene): SystemScene | null {
   for (const s of scene.subjects) {
     if (s.address === scene.scope || have.has(s.address) || isCraft(s.address) || isCloud(s.address)) continue;
     const up = s.address.slice(0, s.address.lastIndexOf("/"));
-    subjects.push({ address: s.address, kind: "planet", label: subjectName(s), parent: have.has(up) ? up : star, unplaced: true, facts: [], stamps: [], tags: [] });
+    subjects.push({ address: s.address, kind: unplacedKind(s.address), label: subjectName(s), parent: have.has(up) ? up : star, unplaced: true, facts: [], stamps: [], tags: [] });
   }
   return { ...read, subjects };
 }

@@ -79,6 +79,8 @@ export async function whoLanded(session: Pick<ViewSession, "knownTo">, party: st
   return alike[0];
 }
 
+import type { HeldThere, ShipState } from "../../../ui-contract/src/index.ts";
+
 /** Something afloat in a world's air, and what its model is rebuilt from (none: it has a level, and no picture). */
 export interface Afloat {
   id: string;
@@ -87,6 +89,8 @@ export interface Afloat {
   z_m: number;
   lat_deg: number;
   model: BuiltFrom | null;
+  /** It does not float: held there on its engines with a line let down (HL1), by the design it is flown as. */
+  held?: HeldThere & { design: string; stands: ShipState | null };
 }
 
 /** The campaign's constructs afloat in a world's air, highest first (BM4). */
@@ -99,7 +103,8 @@ export async function afloatIn(session: ViewSession, a: { system: string; body: 
   return Promise.all(
     here.map(async ({ s, at }) => {
       const c = subjects.find((x) => x.address === s.construct);
-      return { id: s.construct, name: s.name, p_bar: at.p_bar, z_m: at.z_m, lat_deg: at.lat_deg, model: await builtFrom(session, c, c ? navShipOf(factOf(c, "construct.nav_ship"), a.choices) : null) };
+      const design = c && at.held ? designRefOf(factOf(c, DESIGN_FIELD)) : undefined;
+      return { ...(at.held && design ? { held: { ...at.held, design, stands: ((await designById(session as Parameters<typeof designById>[0], design))?.design.states ?? []).find((q) => q.id === at.held!.state) ?? null } } : {}), id: s.construct, name: s.name, p_bar: at.p_bar, z_m: at.z_m, lat_deg: at.lat_deg, model: await builtFrom(session, c, c ? navShipOf(factOf(c, "construct.nav_ship"), a.choices) : null) };
     }),
   );
 }

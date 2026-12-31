@@ -4,12 +4,12 @@
       "aerosols": [
         {
           "colour": [
-            0.16000000000000003,
-            0.15000000000000002,
+            0.16,
+            0.15,
             0.14
           ],
           "kind": "ash",
-          "optical_depth": 20.00001619718342
+          "optical_depth": 20.00000029996412
         },
         {
           "colour": [
@@ -18,15 +18,15 @@
             0.93
           ],
           "kind": "spray",
-          "optical_depth": 0.04351114601781186
+          "optical_depth": 0.012500737078764599
         }
       ],
       "lat": 15.1,
       "lon": 120.3,
       "out": {
         "acid_rain": false,
-        "ash_fall_mm": 74.46450762928586,
-        "ground_darkening": 0.9999996595173019
+        "ash_fall_mm": 114.84437088247627,
+        "ground_darkening": 0.9999999998941369
       }
     },
     {
@@ -38,15 +38,15 @@
             0.93
           ],
           "kind": "spray",
-          "optical_depth": 0.04351114601781186
+          "optical_depth": 0.012500737078764599
         }
       ],
       "lat": 15.1,
       "lon": 125.0,
       "out": {
         "acid_rain": false,
-        "ash_fall_mm": 0.000034095988978491716,
-        "ground_darkening": 6.819174545036333e-6
+        "ash_fall_mm": 8.616878723280899e-7,
+        "ground_darkening": 1.723375596673904e-7
       }
     },
     {
@@ -58,7 +58,7 @@
             0.14
           ],
           "kind": "ash",
-          "optical_depth": 3.3458522635403978
+          "optical_depth": 2.89522637256514
         },
         {
           "colour": [
@@ -67,15 +67,15 @@
             0.93
           ],
           "kind": "spray",
-          "optical_depth": 0.09069768961462912
+          "optical_depth": 0.03896220985554064
         }
       ],
       "lat": 45.0,
       "lon": 14.0,
       "out": {
         "acid_rain": false,
-        "ash_fall_mm": 7.465147292420313,
-        "ground_darkening": 0.7753090684153682
+        "ash_fall_mm": 10.4483800452385,
+        "ground_darkening": 0.8762727841771955
       }
     },
     {
@@ -116,7 +116,7 @@
             0.93
           ],
           "kind": "spray",
-          "optical_depth": 0.044927951392094385
+          "optical_depth": 0.013407321464530114
         }
       ],
       "lat": 19.4,
