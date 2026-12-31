@@ -15,6 +15,7 @@ use crate::{field, kinds, RecordError};
 use serde::{Deserialize, Serialize};
 use sse_chronicle::{Chronicle, Event, EventBody, Evidence, Payload, Publisher, UniverseTime};
 use sse_core::cbor::Value;
+use sse_core::order::Order as _;
 use sse_core::{Address, ContentHash};
 use std::collections::BTreeMap;
 
@@ -83,7 +84,7 @@ pub fn keep_design(
         return Err(bad("no writer".into()));
     }
     if !d.withdraw {
-        serde_json::from_str::<serde_json::Value>(&d.design)
+        sse_core::json::value(&d.design)
             .map_err(|e| bad(format!("the design is not JSON: {e}")))?;
     }
     let mut m = BTreeMap::new();
@@ -154,7 +155,7 @@ pub fn history<'a>(
         .into_iter()
         .filter(|e| e.body.kind == kinds::DESIGN && e.body.activated_at <= at)
         .collect();
-    sel.sort_by_key(|e| e.order_key());
+    sel.order_by_key(|e| e.order_key());
     let mut out: Vec<DesignRecord> = vec![];
     let mut live: BTreeMap<Address, usize> = BTreeMap::new();
     for e in sel {

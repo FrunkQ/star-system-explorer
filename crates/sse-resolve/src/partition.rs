@@ -9,6 +9,7 @@
 use crate::dist::Sample;
 use crate::envelope::{CountSpec, Envelope, PartitionSpec, Weights};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::{Draws, Seed, Stream};
 use std::collections::BTreeMap;
 
@@ -206,7 +207,7 @@ fn apportion(amount: u64, w: &[u64]) -> Vec<u64> {
     let given: u128 = base.iter().map(|x| *x as u128).sum();
     let left = (a - given) as usize;
     // Largest remainder first; ties go to the lower index.
-    rems.sort_by(|x, y| y.0.cmp(&x.0).then(x.1.cmp(&y.1)));
+    rems.order_by(|x, y| y.0.cmp(&x.0).then(x.1.cmp(&y.1)));
     for (_, i) in rems.iter().take(left) {
         base[*i] += 1;
     }

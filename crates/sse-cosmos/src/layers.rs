@@ -14,6 +14,7 @@
 use crate::envelope::{GalaxyEnvelope, Place};
 use crate::infall::GYR;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -60,7 +61,7 @@ pub(crate) fn age_edges(oldest: f64, n: usize) -> Vec<f64> {
     let step = |k: usize| first * m::pow(oldest / first, k as f64 / (n - 1) as f64);
     let mut out: Vec<f64> = (0..n).map(step).collect();
     out.extend(AGES_S.iter().filter(|a| **a < oldest));
-    out.sort_by(f64::total_cmp);
+    out.order_by(f64::total_cmp);
     out.dedup();
     out
 }

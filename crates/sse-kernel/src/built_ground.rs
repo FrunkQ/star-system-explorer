@@ -8,6 +8,7 @@ use crate::forms::{form_of, host_at, no_forms, num, Row};
 use crate::protocol::{args, Response};
 use crate::{err, Kernel};
 use serde_json::{json, Value as J};
+use sse_core::order::Order as _;
 use sse_life::cover::{CoverInput, CoverParams};
 use sse_life::pigments::{rank, GroundLight, PigmentParams};
 use sse_nav::build::ShipParts;
@@ -100,7 +101,7 @@ fn lived(g: &Ground, r: &GroundRules, h: &Host, teff_k: f64) -> Result<J, String
         }
     }
     let mut kinds: Vec<(String, f64)> = kinds.into_iter().filter(|k| k.1 > 0.0).collect();
-    kinds.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    kinds.order_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     Ok(json!({
         "zones": zones,
         "kinds": kinds.iter().map(|(k, s)| json!({"label": k, "share": s})).collect::<Vec<_>>(),

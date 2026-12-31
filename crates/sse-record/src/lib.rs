@@ -21,6 +21,7 @@ use sse_chronicle::{
     Chronicle, ChronicleError, Event, EventBody, Evidence, Payload, Publisher, UniverseTime,
 };
 use sse_core::cbor::Value;
+use sse_core::order::Order as _;
 use sse_core::{Address, ContentHash};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -373,7 +374,7 @@ pub fn notes_at<'a>(events: impl IntoIterator<Item = &'a Event>, at: UniverseTim
         .into_iter()
         .filter(|e| e.body.kind == kinds::NOTE && e.body.activated_at <= at)
         .collect();
-    sel.sort_by_key(|e| e.order_key());
+    sel.order_by_key(|e| e.order_key());
     let all: Vec<Note> = sel.into_iter().filter_map(note_of).collect();
     let gone: BTreeSet<&str> = all.iter().filter_map(|n| n.supersedes.as_deref()).collect();
     all.iter()
@@ -716,7 +717,7 @@ pub fn kept_at(ch: &Chronicle, reg: &Registry, a: &Address, at: UniverseTime) ->
         .iter()
         .filter(|e| e.body.kind == kinds::SET && e.body.activated_at <= at)
         .collect();
-    sel.sort_by_key(|e| e.order_key());
+    sel.order_by_key(|e| e.order_key());
     let mut hist: BTreeMap<String, Vec<KeptChange>> = BTreeMap::new();
     for e in sel {
         let Some(Value::Map(d)) = &e.body.payload.data else {

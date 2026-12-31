@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use sse_chronicle::{Chronicle, Event, EventBody, Evidence, Payload, Publisher, UniverseTime};
 use sse_core::cbor::Value;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::Address;
 use std::collections::BTreeMap;
 
@@ -177,7 +178,7 @@ pub fn epochs(c: &Cosmology, ep: &EpochParams) -> Vec<Epoch> {
     }
     v.push(e("dark_era", "Dark era", bh_end, None, true, format!(
         "the largest black holes ({:.0e} solar masses) evaporate by Hawking radiation; photons, leptons and dark energy remain", ep.largest_black_hole)));
-    v.sort_by(|a, b| a.log10_yr.total_cmp(&b.log10_yr));
+    v.order_by(|a, b| a.log10_yr.total_cmp(&b.log10_yr));
     v
 }
 

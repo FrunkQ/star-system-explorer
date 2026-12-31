@@ -24,6 +24,7 @@ use crate::envelope::{GalaxyEnvelope, GreenParams, Place};
 use crate::layers::{laplace_share, weigh_births, ByAge};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::{Address, Draws, Seed, Stream};
 use std::sync::Arc;
 
@@ -381,7 +382,7 @@ impl Afar {
             });
         }
         out.retain(|x| x.lsun > 0.0 && x.teff_k > 0.0);
-        out.sort_by(|a, b| b.lsun.total_cmp(&a.lsun));
+        out.order_by(|a, b| b.lsun.total_cmp(&a.lsun));
         if self.said_lsun.is_none() && self.said_k.is_none() {
             return out;
         }
@@ -1315,7 +1316,7 @@ impl<'a> Stars<'a> {
         let mut out: Vec<StarSystem> = here.into_iter().cloned().collect();
         out.extend(fill);
         out.extend(remains);
-        out.sort_by(|a, b| a.address.cmp(&b.address));
+        out.order_by(|a, b| a.address.cmp(&b.address));
         out
     }
 

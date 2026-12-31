@@ -199,8 +199,7 @@ impl PackManifest {
         // One reader for the manifest (spring clean, 19 Dec 2026): a syntax fault names its line and column, a wrong
         // field names the field. A second reading from the text, kept only to put a line number on a wrong field,
         // compiled a whole second manifest reader into the kernel.
-        let v = serde_json::from_str::<serde_json::Value>(s)
-            .map_err(|e| format!("pack manifest: {e}"))?;
+        let v = sse_core::json::value(s).map_err(|e| format!("pack manifest: {e}"))?;
         Self::from_value(&v).map_err(|e| format!("pack manifest: {e}"))
     }
     /// A pack as a client sent it (the kernel's `load_stack` and the ops

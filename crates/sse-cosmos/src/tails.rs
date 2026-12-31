@@ -25,6 +25,7 @@ use crate::infall::{between, Fate, Host, Motion, OrbitParams, Pass, GYR, SURVIVE
 use crate::remains::{Blob, Component, Satellite};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::{Address, Draws, Seed, Stream};
 use std::sync::Arc;
 
@@ -774,7 +775,7 @@ pub fn meetings(g: &Galaxy, tp: &TailParams, at: Option<f64>) -> Vec<Meeting> {
         .collect();
     let hosts = out.iter().flat_map(|mt| &mt.sheets).filter(|s| !s.arriving);
     let mut hosts: Vec<_> = hosts.map(|s| (s.thrown_msun(), s.from, s.to())).collect();
-    hosts.sort_by(|a, b| b.0.total_cmp(&a.0));
+    hosts.order_by(|a, b| b.0.total_cmp(&a.0));
     let mut kept: Vec<(f64, f64, f64)> = vec![];
     for h in hosts {
         if kept.iter().all(|k| h.2 <= k.1 || h.1 >= k.2) {

@@ -14,6 +14,7 @@
 use serde::{Deserialize, Serialize};
 use sse_core::draw::mix64;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 
 /// Cells along a stretch and across the ground.
 pub const LONG: usize = 1024;
@@ -327,7 +328,7 @@ impl Ground {
                 .filter(|c| used[*c].is_none())
                 .map(|c| (score(c), c))
                 .collect();
-            free.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            free.order_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
             let mut got = 0.0;
             for (_, c) in free {
                 let h = holds[c / n];

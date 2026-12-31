@@ -11,6 +11,7 @@ use crate::formations::{self, FormationSettings, Terrain};
 use crate::giants::{self, GiantSettings};
 use crate::settings::WeatherSettings;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::sphere;
 use sse_surface::atlas::{direction, TileKey};
 
@@ -208,7 +209,7 @@ impl RuleBlock {
                 out.push(s);
             }
         }
-        out.sort_by(|a, b| a.id.cmp(&b.id));
+        out.order_by(|a, b| a.id.cmp(&b.id));
         out
     }
 

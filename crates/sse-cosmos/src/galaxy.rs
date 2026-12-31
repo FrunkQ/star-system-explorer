@@ -31,6 +31,7 @@ use crate::cosmology::{Cosmology, YEAR_S};
 use crate::haloes::Halo;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 
 /// G in kpc (km/s)^2 per solar mass.
 pub const G_KPC: f64 = sse_core::sheet::GM_SUN / (1e3 * sse_core::sheet::PC) / 1e6;
@@ -387,7 +388,7 @@ pub fn mergers_with(halo: &Halo, edits: &[Edit]) -> Vec<(f64, f64)> {
             mergers.push((*t_gyr, *ratio));
         }
     }
-    mergers.sort_by(|a, b| a.0.total_cmp(&b.0));
+    mergers.order_by(|a, b| a.0.total_cmp(&b.0));
     mergers
 }
 
@@ -619,7 +620,7 @@ pub(crate) fn grow(
                 _ => None,
             })
             .collect();
-        inked.sort_by(|a, b| a.0.total_cmp(&b.0));
+        inked.order_by(|a, b| a.0.total_cmp(&b.0));
         inked
     } else {
         mergers_with(halo, edits)
@@ -649,7 +650,7 @@ pub(crate) fn grow(
             _ => None,
         })
         .collect();
-    bursts.sort_by(|a, b| a.0.total_cmp(&b.0));
+    bursts.order_by(|a, b| a.0.total_cmp(&b.0));
     let mut next_burst = 0;
     let quiet = |t: f64| {
         edits.iter().any(
@@ -1073,7 +1074,7 @@ pub fn record(
     use sse_chronicle::{Event, EventBody, Evidence, Payload, Publisher, UniverseTime};
     use sse_core::cbor::Value;
     let mut eps = g.active_nuclei.clone();
-    eps.sort_by(|a, b| a.0.total_cmp(&b.0));
+    eps.order_by(|a, b| a.0.total_cmp(&b.0));
     let mut ids = vec![];
     for (t, gained) in eps {
         let at = UniverseTime::seconds(m::round(t * 1.0e9 * YEAR_S) as i64);

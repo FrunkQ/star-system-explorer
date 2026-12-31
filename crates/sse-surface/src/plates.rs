@@ -30,6 +30,7 @@ use crate::sketch::dot;
 use crate::{SurfaceEnvelope, SurfaceSettings};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
+use sse_core::order::Order as _;
 use sse_core::Address;
 use sse_core::{math as m, sphere};
 use std::collections::BTreeMap;
@@ -600,7 +601,7 @@ fn initial_cells(
         })
         .collect();
     let mut order: Vec<usize> = (0..nc).collect();
-    order.sort_by(|&a, &b| score[b].total_cmp(&score[a]).then(a.cmp(&b)));
+    order.order_by(|&a, &b| score[b].total_cmp(&score[a]).then(a.cmp(&b)));
     let ncont = m::round(p.initial_continent_fraction * nc as f64) as usize;
     let mut is_cont = vec![false; nc];
     for &c in order.iter().take(ncont) {
@@ -793,7 +794,7 @@ fn drift(
             (*id, *cn as f64 / *n as f64, age / ocean)
         })
         .collect();
-    ranked.sort_by(|a, b| {
+    ranked.order_by(|a, b| {
         b.1.total_cmp(&a.1)
             .then(a.2.total_cmp(&b.2))
             .then(a.0.cmp(&b.0))

@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use sse_chronicle::{Chronicle, State, UniverseTime};
 use sse_core::cbor::Value;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::{Address, ContentHash};
 use sse_resolve::query::{criterion_probability, Criterion};
 use sse_resolve::Envelope;
@@ -317,7 +318,7 @@ pub fn sift(sifters: &[Sifter], w: &World, scope: &Address) -> Vec<Hit> {
             }
         }
     }
-    hits.sort_by(|x, y| {
+    hits.order_by(|x, y| {
         y.significance
             .score
             .total_cmp(&x.significance.score)

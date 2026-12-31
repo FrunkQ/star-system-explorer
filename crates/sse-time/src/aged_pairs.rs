@@ -17,6 +17,7 @@
 use crate::epoch::TimeSettings;
 use crate::pair::{age_node, Node, PairLine, SideRow};
 use serde::{Deserialize, Serialize};
+use sse_core::order::Order as _;
 use sse_core::Seed;
 use sse_formation::pipeline::SystemRun;
 use std::collections::BTreeMap;
@@ -71,7 +72,7 @@ pub fn aged_stars(run: &SystemRun, settings: &TimeSettings) -> Result<Option<Age
     if order.iter().any(|k| a_of(*k).is_none()) {
         return Ok(None);
     }
-    order.sort_by(|x, y| a_of(*x).unwrap_or(0.0).total_cmp(&a_of(*y).unwrap_or(0.0)));
+    order.order_by(|x, y| a_of(*x).unwrap_or(0.0).total_cmp(&a_of(*y).unwrap_or(0.0)));
     let star = |k: usize| Node::Star {
         address: stars[k].address.to_string(),
         mass_msun: stars[k].life.initial_mass,
@@ -207,6 +208,6 @@ fn all_events(line: &PairLine) -> Vec<&crate::epoch::TimeEvent> {
     for l in &line.inner {
         v.extend(all_events(l));
     }
-    v.sort_by(|a, b| a.age_myr.total_cmp(&b.age_myr));
+    v.order_by(|a, b| a.age_myr.total_cmp(&b.age_myr));
     v
 }

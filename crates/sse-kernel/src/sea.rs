@@ -8,6 +8,7 @@
 use sse_climate::forcing::MoonPull;
 use sse_climate::{Climate, ClimateSettings, Conditions};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::sheet;
 
 /// Run one block with its settings in force (ER2).
@@ -107,7 +108,7 @@ fn tide_json(c: &Conditions, body: &sse_surface::Body, rs: &[Raiser]) -> serde_j
             Some((r.name.clone(), h, t))
         })
         .collect();
-    list.sort_by(|a, b| b.1.total_cmp(&a.1));
+    list.order_by(|a, b| b.1.total_cmp(&a.1));
     // Spring: every tide together; neap: the largest against the rest.
     let moving: Vec<f64> = list.iter().filter(|x| x.2.is_some()).map(|x| x.1).collect();
     let spring: f64 = moving.iter().sum();

@@ -24,6 +24,7 @@ use crate::colour::run;
 use crate::Reference;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 
 /// A list of numbers with its unit beside it, as the sheet writes arrays.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -686,7 +687,7 @@ pub fn pass(
         light_out.push(run("sse.gas.transmission", &[*i, *t, x])?[0]);
     }
     let optical_depth: Vec<f64> = tau.iter().map(|t| t * x).collect();
-    reads.sort_by(|a, b| b.peak_optical_depth.total_cmp(&a.peak_optical_depth));
+    reads.order_by(|a, b| b.peak_optical_depth.total_cmp(&a.peak_optical_depth));
     if let Some(r) = reads.first().filter(|r| r.peak_optical_depth > 0.0) {
         why.push(format!(
             "Strongest absorber: {} ({}, {}), optical depth {:.3} at {:.0} nm, which leaves {:.1} % of the light there",

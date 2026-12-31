@@ -11,6 +11,7 @@ use crate::{field, kinds, RecordError};
 use serde::{Deserialize, Serialize};
 use sse_chronicle::{Chronicle, Event, EventBody, Evidence, Payload, Publisher, UniverseTime};
 use sse_core::cbor::Value;
+use sse_core::order::Order as _;
 use sse_core::{Address, ContentHash};
 use std::collections::BTreeMap;
 
@@ -139,7 +140,7 @@ pub fn tech_of<'a>(
         .filter(|e| e.body.kind == kinds::TECH && e.body.activated_at <= at)
         .filter(|e| e.body.subject.first().is_some_and(|s| s.contains(holder)))
         .collect();
-    sel.sort_by_key(|e| e.order_key());
+    sel.order_by_key(|e| e.order_key());
     // Each holder's own state, folded in time order.
     let mut own: BTreeMap<Address, TechOf> = BTreeMap::new();
     for e in sel {

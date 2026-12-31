@@ -2,6 +2,7 @@
 
 use crate::protocol::args;
 use crate::*;
+use sse_core::order::Order as _;
 
 /// Facts said as the fact table describes them, with its units.
 pub(crate) struct FactWords(pub std::sync::Arc<sse_record::facts::FactTable>);
@@ -421,7 +422,7 @@ impl Kernel {
         let want: Option<std::collections::BTreeSet<&str>> =
             ids.as_ref().map(|v| v.iter().map(String::as_str).collect());
         let mut decls: Vec<&sse_flow::AtomDecl> = self.atoms.decls().collect();
-        decls.sort_by(|a, b| a.id.cmp(&b.id));
+        decls.order_by(|a, b| a.id.cmp(&b.id));
         for d in decls {
             if want.as_ref().is_some_and(|w| !w.contains(d.id.as_str())) {
                 continue;

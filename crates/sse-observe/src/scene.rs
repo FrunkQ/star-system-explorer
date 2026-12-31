@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use sse_chronicle::{Chronicle, Evidence, State};
 use sse_core::cbor::Value;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::{Address, ContentHash};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -277,7 +278,7 @@ fn subject(inp: &SceneInput, a: &Address, v: &DataView, audience: &str) -> Optio
     if !told.is_empty() {
         real += told.len();
         facts.extend(told.iter().map(|(f, c)| say(f, c)));
-        facts.sort_by(|x, y| x.field.cmp(&y.field));
+        facts.order_by(|x, y| x.field.cmp(&y.field));
     }
     // Tags: the one redaction point (TG5). A tag sits at a tier exactly as a
     // fact does: its declared tier, or this object's own override.
