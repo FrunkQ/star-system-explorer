@@ -84,6 +84,7 @@ pub fn lander(
 ) -> Lander {
     // With no air to fall through there is nothing to lie across: it comes down on its engines all the way.
     let belly = air.felt && lies_down(f) || f.stands == Stands::BellyFeet;
+    let wings = wings(f, rules).filter(|_| air.felt);
     let shielded = f.shield.is_some() && air.felt;
     let (area_m2, cd) = match (&f.shield, belly) {
         (Some(_), true) => (f.belly_m2, rules.cd.shield),
@@ -94,6 +95,18 @@ pub fn lander(
         ),
         (None, true) => (f.belly_m2, rules.cd.open),
         (None, false) => (f.front_m2, rules.cd.open),
+    };
+    // Wings are leant back into the wind, belly to it.
+    let (area_m2, cd, lift_to_drag) = match &wings {
+        Some(k) => {
+            let [cd, lift] = crate::sums::run(
+                "sse.flight.belly_first",
+                &[k.entry_nose_up_deg.to_radians()],
+            );
+            (f.belly_m2, cd, lift)
+        }
+        None if belly && shielded => (area_m2, cd, rules.landing.belly_l_over_d),
+        None => (area_m2, cd, 0.0),
     };
     let on = lands_on(f);
     let push = push_in(&on, air.pressure_pa);
@@ -131,26 +144,46 @@ pub fn lander(
             brief_g(s, 60.0, ship.g_limit)
         },
         touchdown_m_s: match f.stands {
-            Stands::TailLegs | Stands::BellyFeet | Stands::Wheels => rules.legs.max_touchdown_m_s,
+            Stands::Wheels => f
+                .wheels
+                .and_then(|x| x.sink_m_s)
+                .unwrap_or(rules.legs.max_touchdown_m_s),
+            Stands::TailLegs | Stands::BellyFeet => rules.legs.max_touchdown_m_s,
             Stands::Base => rules.landing.base_touchdown_m_s,
             Stands::Nothing => s.no_gear_touchdown_m_s,
         },
-        lift_to_drag: if belly && shielded {
-            rules.landing.belly_l_over_d
-        } else {
-            0.0
-        },
+        lift_to_drag,
         bank_deg: 0.0,
-        steered: belly && shielded,
+        steered: belly && shielded || wings.is_some(),
         jettison_kg: 0.0,
-        belly_down: belly && !turns,
+        belly_down: belly && !turns || wings.is_some(),
         flip: turns.then_some(Flip {
             s: turn_time(f, &on, propellant_kg, gravity_m_s2),
             area_m2: f.front_m2,
             cd: rules.cd.open,
         }),
         sets_down_on: None,
+        wings,
     }
+}
+
+/// Its wings as the glide flies them, where it has wheels to land them on.
+// plumbing: its own figures put in the places the glide reads, and its end-on face by a drag coefficient
+fn wings(f: &Figures, rules: &AbilityRules) -> Option<crate::glide::Wings> {
+    let (s, r, k) = (f.wings?, f.wheels?, &rules.wing);
+    Some(crate::glide::Wings {
+        area_m2: s.area_m2,
+        span_m: s.span_m,
+        body_drag_m2: f.front_m2 * rules.cd.skin,
+        cl_max: k.cl_max,
+        span_efficiency: k.span_efficiency,
+        spare_speed: k.spare_speed,
+        flare_lift: k.flare_lift,
+        entry_nose_up_deg: k.entry_nose_up_deg,
+        brakes: k.brakes,
+        brakes_after_s: k.brakes_after_s,
+        wheels_speed_m_s: r.speed_m_s.unwrap_or(k.wheels_speed_m_s),
+    })
 }
 
 /// The air at the ground there.
@@ -313,7 +346,9 @@ pub fn comes_down(
             why: "its engines push along it and it stands on its belly: they cannot hold it up as it sets down".into(),
         });
     }
-    let sure = f.unknown.is_empty();
+    // On wings and wheels it lands with its engines off: what they could do changes nothing.
+    let glides = f.wings.is_some() && f.wheels.is_some();
+    let sure = f.unknown.len() == if glides { f.unknown_push } else { 0 };
     let mut fails = if sure && bad > 0 {
         why_not(f, &v, &out, w, burns, smothered)
     } else {
@@ -390,7 +425,7 @@ pub fn comes_down(
 /// What could bring it down that its parts do not say, or that no way down here flies yet.
 fn untold(f: &Figures, pushes: bool, felt: bool, burnt: bool) -> Vec<String> {
     let mut out = vec![];
-    if f.shape_only {
+    if f.shape_only && (f.wings.is_none() || f.wheels.is_none()) {
         let may: Vec<&str> = [
             (felt && f.shield.is_none(), "a heat shield"),
             (felt, "parachutes"),
@@ -409,8 +444,10 @@ fn untold(f: &Figures, pushes: bool, felt: bool, burnt: bool) -> Vec<String> {
             "its pack gives only its shape and its total weight, not whether it has {may}"
         ));
     }
-    if felt && (f.wing_m2 > 0.0 || f.flies) {
-        out.push("flying down on wings or blades is not worked out yet".into());
+    if felt && f.flies {
+        out.push("flying down on wings or blades of its own is not worked out yet".into());
+    } else if felt && f.wings.is_some() && f.wheels.is_none() {
+        out.push("it has wings to glide in on, but nothing says whether it has wheels".into());
     }
     if felt && f.capsule && !f.shape_only && !burnt {
         out.push(
@@ -456,7 +493,15 @@ fn why_not(
             ),
         );
     }
-    if o.touchdown_m_s > v.touchdown_m_s || o.result == "still-descending" {
+    if let Some(r) = o.roll.as_ref().filter(|r| r.speed_m_s > r.wheels_speed_m_s) {
+        add(
+            Asks::SlowsDown,
+            format!(
+                "its wings hold it up here only above {:.0} m/s, so it would touch at {:.0} m/s, and its wheels take {:.0}",
+                r.slowest_m_s, r.speed_m_s, r.wheels_speed_m_s
+            ),
+        );
+    } else if o.touchdown_m_s > v.touchdown_m_s || o.result == "still-descending" {
         let weight = v.mass_kg * w.gravity_m_s2;
         let push = v.engine.as_ref().map_or(0.0, |e| e.thrust_n);
         let why = if f.drives && !burns && !smothered {

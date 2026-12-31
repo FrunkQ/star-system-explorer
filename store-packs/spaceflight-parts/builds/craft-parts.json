@@ -29371,6 +29371,27 @@
      "src": "geometry",
      "mark": "derived",
      "why": "its profile turned about its axis"
+    },
+    "belly_heat_w_m2": {
+     "v": 500000.0,
+     "unit": "W/m2",
+     "src": "nasa-shuttle-tps",
+     "mark": "estimated",
+     "why": "tiles and carbon-carbon: the tiled row of the ship builder's own rules, unverified"
+    },
+    "wheels_sink_m_s": {
+     "v": 2.93,
+     "unit": "m/s",
+     "src": "https://ibiblio.org/apollo/Shuttle/",
+     "mark": "cited",
+     "why": "Shuttle Crew Operations Manual OI-25 4.3: no more than 9.6 ft/s at main gear touchdown, up to 211,000 lb"
+    },
+    "wheels_speed_m_s": {
+     "v": 115.7,
+     "unit": "m/s",
+     "src": "https://ibiblio.org/apollo/Shuttle/",
+     "mark": "cited",
+     "why": "Shuttle Crew Operations Manual OI-25 2.14: main gear tires are rated at 225 knots maximum ground speed"
     }
    },
    "points": [
@@ -30032,6 +30053,27 @@
      "src": "geometry",
      "mark": "derived",
      "why": "its profile turned about its axis"
+    },
+    "belly_heat_w_m2": {
+     "v": 500000.0,
+     "unit": "W/m2",
+     "src": "nasa-shuttle-tps",
+     "mark": "estimated",
+     "why": "tiles and carbon-carbon: the tiled row of the ship builder's own rules, unverified"
+    },
+    "wheels_sink_m_s": {
+     "v": 2.93,
+     "unit": "m/s",
+     "src": "https://ibiblio.org/apollo/Shuttle/",
+     "mark": "cited",
+     "why": "Shuttle Crew Operations Manual OI-25 4.3: no more than 9.6 ft/s at main gear touchdown, up to 211,000 lb"
+    },
+    "wheels_speed_m_s": {
+     "v": 115.7,
+     "unit": "m/s",
+     "src": "https://ibiblio.org/apollo/Shuttle/",
+     "mark": "cited",
+     "why": "Shuttle Crew Operations Manual OI-25 2.14: main gear tires are rated at 225 knots maximum ground speed"
     }
    },
    "points": [

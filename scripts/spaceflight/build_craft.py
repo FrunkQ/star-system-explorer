@@ -121,6 +121,21 @@ def crew_part(id_, name, L, R, profile=None, year=None, sides=None, why=EST, kin
                 figures=figs, alone=True, scale={"law": "volume", "stretch": True, "widen": True, "with_volume": ["volume_m3"] if figs else [], "src": "geometry"})
 
 
+SCOM = "Shuttle Crew Operations Manual OI-25"
+SCOM_URL = "https://ibiblio.org/apollo/Shuttle/"
+
+
+def comes_home(p):
+    """An orbiter's own tiles and its folded wheels, on its fuselage: what its way down reads (LA3)."""
+    rows = {
+        "belly_heat_w_m2": (500000.0, "W/m2", "nasa-shuttle-tps", "tiles and carbon-carbon: the tiled row of the ship builder's own rules, unverified"),
+        "wheels_sink_m_s": (2.93, "m/s", SCOM_URL, SCOM + " 4.3: no more than 9.6 ft/s at main gear touchdown, up to 211,000 lb"),
+        "wheels_speed_m_s": (115.7, "m/s", SCOM_URL, SCOM + " 2.14: main gear tires are rated at 225 knots maximum ground speed"),
+    }
+    p["figures"].update({k: {"v": v, "unit": u, "src": src, "mark": "estimated" if "unverified" in why else "cited", "why": why} for k, (v, u, src, why) in rows.items()})
+    return p
+
+
 SPHERE = [[0, 0.0], [0.05, 0.44], [0.15, 0.71], [0.3, 0.92], [0.5, 1.0], [0.7, 0.92], [0.85, 0.71], [0.95, 0.44], [1, 0.0]]
 GENERIC = [
     # Bodies (kind shell: an outer body whose inside no part says; nothing sums from it).
@@ -253,8 +268,8 @@ FAM_PARTS = [
                                          for i, a in enumerate(math.radians(d) for d in (45, 135, 225, 315))]),
     part("docking-module", "Mir docking module", "node", "lathe", 4.7, 1.45, year=1995, look="port", points=[q for q in body_points(4.7, 1.45, True) if q["id"] in ("front", "behind")]),
     part("lifting-body", "small lifting body", "shell", "lathe", 3.86, 0.6, profile=[[0, 1], [0.7, 0.8], [1, 0.2]], year=1982),
-    crew_part("orbiter", "winged orbiter fuselage", 34.0, 2.745, [[0, 0.95], [0.08, 1], [0.8, 1], [0.92, 0.78], [1, 0.3]], 1981, why=ORBITER),
-    crew_part("buran-fuselage", "Buran's fuselage", 34.0, 2.745, [[0, 0.95], [0.08, 1], [0.8, 1], [0.92, 0.78], [1, 0.3]], 1988, why=ORBITER),
+    comes_home(crew_part("orbiter", "winged orbiter fuselage", 34.0, 2.745, [[0, 0.95], [0.08, 1], [0.8, 1], [0.92, 0.78], [1, 0.3]], 1981, why=ORBITER)),
+    comes_home(crew_part("buran-fuselage", "Buran's fuselage", 34.0, 2.745, [[0, 0.95], [0.08, 1], [0.8, 1], [0.92, 0.78], [1, 0.3]], 1988, why=ORBITER)),
     # Voyager: a ten-sided bus with its arms, and the dish it sits behind (photo-voyager).
     part("voyager-bus", "Voyager's bus and booms", "shell", "lathe", 0.47, 0.9, sides=10, year=1977),
     # Cassini: its tanks and electronics in one tall stack under the dish, Huygens on its side (photo-cassini).

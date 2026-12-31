@@ -222,12 +222,78 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         source: "site".into(),
         why,
     };
+    // One that rolls to a stop needs the ground level all along it: it comes in from the west and stops at the site.
+    let strip = out
+        .outcome
+        .roll
+        .as_ref()
+        .filter(|r| r.distance_m > 0.0)
+        .map(|r| {
+            let half = 0.5 * r.distance_m;
+            let round = radius * m::cos(a.lat_deg.to_radians()).max(1e-3);
+            let limits = SiteLimits {
+                slope_limit_deg: d.roll_slope_limit_deg,
+                site_radius_m: half.max(d.site_radius_m),
+                ..limits
+            };
+            let over = site_over(
+                &sv.atlas,
+                a.lat_deg,
+                a.lon_deg - (half / round).to_degrees(),
+                &limits,
+                &|d, h| works.over(d, h),
+            );
+            (r.distance_m, over)
+        });
     let mut hz = match a.deck {
         // The deck's own flatness and strength stand in for the ground's.
-        Some(k) => k.hazards(
-            (lander.mass_kg - out.outcome.propellant_used_kg).max(0.0),
-            g,
-        ),
+        Some(k) => {
+            let kg = (lander.mass_kg - out.outcome.propellant_used_kg).max(0.0);
+            let mut all = k.hazards(kg, g);
+            if let Some((rolls, _)) = strip.as_ref().filter(|_| !k.catches) {
+                all.push(site_h(
+                    "length",
+                    level(*rolls, 2.0 * k.radius_m),
+                    format!(
+                        "it rolls {:.0} m before it stops, {} is {:.0} m across",
+                        rolls,
+                        k.name,
+                        2.0 * k.radius_m
+                    ),
+                ));
+            }
+            all
+        }
+        None if strip.is_some() => strip
+            .iter()
+            .flat_map(|(rolls, over)| {
+                let km = rolls / 1000.0;
+                [
+                    site_h(
+                        "slope",
+                        level(over.slope_deg, d.roll_slope_limit_deg),
+                        format!(
+                            "{:.1}° along the {km:.1} km it rolls, limit {:.0}°",
+                            over.slope_deg, d.roll_slope_limit_deg
+                        ),
+                    ),
+                    site_h(
+                        "roughness",
+                        level(over.roughness_m, d.roughness_limit_m),
+                        format!(
+                            "{:.1} m about the mean ground along the {km:.1} km it rolls, limit {:.0} m{}",
+                            over.roughness_m,
+                            d.roughness_limit_m,
+                            if over.roughness_m > d.roughness_limit_m {
+                                ": it needs a runway laid level there"
+                            } else {
+                                ""
+                            }
+                        ),
+                    ),
+                ]
+            })
+            .collect(),
         None => vec![
             site_h(
                 "slope",
@@ -283,6 +349,7 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
     }
     let good = match a.deck {
         Some(_) => hz.iter().all(|h| h.level != "danger"),
+        None if strip.is_some() => hz.iter().all(|h| h.level != "danger"),
         None => rep.ok,
     };
     let verdict = match (landed, good) {

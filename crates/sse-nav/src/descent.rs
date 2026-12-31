@@ -105,6 +105,9 @@ pub struct Lander {
     /// main engines all the way down. The mark they leave does (`HighEngines::burning`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sets_down_on: Option<HighEngines>,
+    /// Wings to glide in on and wheels to roll out on (LA3): a runway landing. Absent: it does not glide.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wings: Option<crate::glide::Wings>,
 }
 /// A ring of landing engines standing out round a craft, all pushing it up.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -201,6 +204,8 @@ pub struct DescentPack {
     /// Site hazards.
     pub slope_limit_deg: f64,
     pub roughness_limit_m: f64,
+    /// The steepest ground a craft may roll out over on its wheels, degrees.
+    pub roll_slope_limit_deg: f64,
     /// Site radius looked at, m.
     pub site_radius_m: f64,
     /// Default flight-path angle at the top of the air, degrees (a deorbit
@@ -303,7 +308,7 @@ pub fn hazards(v: &Lander, o: &DescentOutcome) -> Vec<Hazard> {
         source: "descent".into(),
         why,
     };
-    vec![
+    let mut all = vec![
         h(
             "heating",
             o.peak_heat_w_cm2,
@@ -331,7 +336,19 @@ pub fn hazards(v: &Lander, o: &DescentOutcome) -> Vec<Hazard> {
                 o.touchdown_m_s, v.touchdown_m_s
             ),
         ),
-    ]
+    ];
+    if let Some(r) = &o.roll {
+        all.push(h(
+            "rolling",
+            r.speed_m_s,
+            r.wheels_speed_m_s,
+            format!(
+                "touches at {:.0} m/s over the ground, its wheels take {:.0}",
+                r.speed_m_s, r.wheels_speed_m_s
+            ),
+        ));
+    }
+    all
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -352,6 +369,9 @@ pub struct Telemetry {
     pub heat_w_cm2: f64,
     pub phase: String,
     pub thrust: f64,
+    /// How far a winged craft's nose is above the wind it meets.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nose_up_deg: Option<f64>,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -372,6 +392,9 @@ pub struct DescentOutcome {
     pub method: String,
     pub needs_engines: bool,
     pub why: Vec<String>,
+    /// It came down on wings and wheels: `touchdown_m_s` is then how fast it sank.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roll: Option<crate::glide::Roll>,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -716,8 +739,51 @@ fn fly(
     let (cd_a_belly, rn) = (v.cd * v.area_m2, v.nose_radius_m.max(0.01));
     // On its engines a craft that has turned onto its tail meets the air with that.
     let cd_a_tail = v.flip.as_ref().map_or(cd_a_belly, |f| f.cd * f.area_m2);
+    let mut glided = None;
     for _ in 0..s.max_steps {
         let (rho, a_snd) = (w.air)(h.max(ground));
+        if let Some(k) = v
+            .wings
+            .as_ref()
+            .filter(|k| !burning && crate::glide::takes_over(k, w, mass, speed, a_snd))
+        {
+            let from = crate::glide::State {
+                t_s: t,
+                h_m: h,
+                speed_m_s: speed,
+                gamma,
+                x_m: x,
+            };
+            let mut d = crate::glide::bring_in(s, w, k, mass, v.touchdown_m_s, from);
+            (t, h, x) = (d.at.t_s, d.at.h_m, d.at.x_m);
+            speed = d.sink_m_s;
+            peak_g = peak_g.max(d.peak_g);
+            events.append(&mut d.events);
+            tel.append(&mut d.telemetry);
+            let r = &d.roll;
+            if h <= ground {
+                result = if r.speed_m_s > r.wheels_speed_m_s || speed > 3.0 * v.touchdown_m_s {
+                    "crash"
+                } else if speed > v.touchdown_m_s {
+                    "hard-landing"
+                } else {
+                    "landed"
+                }
+                .into();
+                if result == "crash" {
+                    events.push(DescentEvent {
+                        t_s: t,
+                        kind: "touchdown".into(),
+                        text: format!(
+                            "it meets the ground at {:.0} m/s, {:.1} m/s of it downward: crash",
+                            r.speed_m_s, speed
+                        ),
+                    });
+                }
+            }
+            glided = Some(d.roll);
+            break;
+        }
         let mach = speed / a_snd.max(1e-6);
         let qdyn = 0.5 * rho * speed * speed;
         // Its engines swing it onto its tail first, pushing along it as it turns and no harder than it weighs.
@@ -984,6 +1050,11 @@ fn fly(
                 }
                 .into(),
                 thrust: thrust / v.engine.as_ref().map(|e| e.thrust_n).unwrap_or(1.0),
+                nose_up_deg: v
+                    .wings
+                    .as_ref()
+                    .filter(|_| !burning)
+                    .map(|k| k.entry_nose_up_deg),
             });
             next_tel += s.telemetry_s;
         }
@@ -1046,10 +1117,12 @@ fn fly(
     });
     let air_terminal =
         (rho_g > 0.0).then(|| m::sqrt(2.0 * v.mass_kg * w.gravity_m_s2 / (rho_g * cd_a_belly)));
-    let needs_engines = chute_terminal
-        .or(air_terminal)
-        .is_none_or(|vt| vt > v.touchdown_m_s);
+    let needs_engines = glided.is_none()
+        && chute_terminal
+            .or(air_terminal)
+            .is_none_or(|vt| vt > v.touchdown_m_s);
     let method = match (chute_open, burning || fuel < fuel0) {
+        _ if glided.is_some() => "glide",
         (true, true) => "chute-and-engines",
         (true, false) => "chute",
         (false, true) => "engines",
@@ -1057,6 +1130,12 @@ fn fly(
     };
     let mut why = vec![];
     match (chute_terminal, rho_g > 0.0) {
+        _ if glided.is_some() => why.extend(glided.iter().map(|r| {
+            format!(
+                "its wings hold it up down to {:.0} m/s here; it comes in at {:.0} m/s, {:.0}° below level, and touches at {:.0} m/s",
+                r.slowest_m_s, r.approach_m_s, r.approach_deg, r.speed_m_s
+            )
+        })),
         (Some(vt), _) => why.push(format!(
             "under the parachute alone it would reach the ground at {:.1} m/s (safe is {:.0})",
             vt, v.touchdown_m_s
@@ -1094,6 +1173,7 @@ fn fly(
             method: method.into(),
             needs_engines,
             why,
+            roll: glided,
         },
         events,
         telemetry: tel,

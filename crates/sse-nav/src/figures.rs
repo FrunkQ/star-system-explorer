@@ -27,6 +27,8 @@ const SQUARE: Axes = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
 const END_FOR_END: Axes = [[-1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, 1.0]];
 
 /// Parts with no weight that take up less of the craft than this are left out of the count, and said so.
+const NO_PUSH: &str = "no push for";
+const NO_LOAD: &str = "how much propellant it holds";
 const SMALL_SHARE: f64 = 0.02;
 
 /// base-ships `ship_design.abilities`, as much of it as a landing reads.
@@ -37,6 +39,19 @@ pub struct AbilityRules {
     pub cd: Drag,
     pub legs: Legs,
     pub landing: LandingRules,
+    pub wing: WingRules,
+}
+/// How wings are flown where the craft's parts do not say (LA3).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct WingRules {
+    pub cl_max: f64,
+    pub span_efficiency: f64,
+    pub entry_nose_up_deg: f64,
+    pub spare_speed: f64,
+    pub flare_lift: f64,
+    pub brakes: f64,
+    pub brakes_after_s: f64,
+    pub wheels_speed_m_s: f64,
 }
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct ShieldRow {
@@ -76,6 +91,21 @@ pub struct Slice {
     /// What is shut in there, and what any part takes up, m².
     pub closed_m2: f64,
     pub outside_m2: f64,
+}
+
+/// A craft's level wings.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize)]
+pub struct Span {
+    /// Tip to tip, m.
+    pub span_m: f64,
+    /// With the part of the body between them, m².
+    pub area_m2: f64,
+}
+/// What its landing wheels bear, m/s.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize)]
+pub struct Rolls {
+    pub sink_m_s: Option<f64>,
+    pub speed_m_s: Option<f64>,
 }
 
 /// What it stands on.
@@ -167,8 +197,12 @@ pub struct Figures {
     /// The heat its bare hull takes, where its largest part says, W/m².
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hull_heat_w_m2: Option<f64>,
-    /// Wings, one face of each, m².
-    pub wing_m2: f64,
+    /// Its level wings: a fin holds nothing up.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wings: Option<Span>,
+    /// Wheels it lands on, folded away or not: the sink and the speed they bear.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wheels: Option<Rolls>,
     /// Its weight is given for the whole craft and not by its parts: they are its shape, and what is not among them may
     /// still be aboard.
     pub shape_only: bool,
@@ -182,6 +216,9 @@ pub struct Figures {
     /// What no part gives.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub unknown: Vec<String>,
+    /// How many of those are only about its engines and what they burn.
+    #[serde(skip)]
+    pub unknown_push: usize,
     /// Small gaps the answer is given in spite of.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub not_counted: Vec<String>,
@@ -629,6 +666,37 @@ fn size(q: &Placed) -> f64 {
     s.length_m * s.radius_m * s.radius_m
 }
 
+/// The level wings among these parts: none, or at least one each side.
+// plumbing: tips' distances, and flat plates' areas from their chords and spans, with the body's strip between their
+// roots (geometry); a wing that states its own share of the lifting area is taken at its word
+fn wings(placed: &[Placed]) -> Option<Span> {
+    let (mut left, mut right, mut area_m2) = (0.0f64, 0.0f64, 0.0);
+    for q in placed
+        .iter()
+        .filter(|q| q.part.kind == "wing" && flat(&q.part))
+    {
+        let (sn, cs) = clock(q.roll);
+        let out = turned(&q.a, [0.0, sn, cs]);
+        // More up than out: a fin.
+        if out[1].abs() < out[2].abs() {
+            continue;
+        }
+        let (s, span) = (&q.part.shape, q.span());
+        let tip = q.c[1] + out[1] * span;
+        left = left.max(tip);
+        right = right.max(-tip);
+        let own = q.part.figures.get("lift_area_m2").map(|f| f.v);
+        area_m2 += own.unwrap_or_else(|| {
+            let mean = s.length_m * (1.0 + s.taper.unwrap_or(1.0)) / 2.0;
+            mean * span * out[1].abs() + s.length_m * q.c[1].abs()
+        });
+    }
+    (left > 0.0 && right > 0.0 && area_m2 > 0.0).then_some(Span {
+        span_m: left + right,
+        area_m2,
+    })
+}
+
 /// The figures of a build. None: no part of it is in any pack loaded.
 // plumbing: parts sorted by which way they face, and lengths compared; every law is a block's
 pub fn figures(
@@ -675,10 +743,26 @@ pub fn figures(
     // Its engines, by which way they push when it lands.
     let mut engines: Vec<(Placed, [f64; 4])> = vec![];
     let mut legs = (0, 0, 0);
-    let mut wing_m2 = 0.0;
     let mut faces: Vec<HeatFace> = vec![];
+    let mut wheels = None;
     for q in &placed {
         let fig = |k: &str| q.part.figures.get(k).map(|f| f.v);
+        // A hull that carries its own tiles and its own wheels, folded away until it lands.
+        if let Some(limit) = fig("belly_heat_w_m2") {
+            faces.push(HeatFace {
+                part: q.part.name.clone(),
+                face: Face::Belly,
+                nose_radius_m: q.part.shape.radius_m,
+                max_heat_flux_w_m2: limit,
+                taken_as: None,
+            });
+        }
+        if fig("wheels_sink_m_s").or(fig("wheels_speed_m_s")).is_some() {
+            wheels = Some(Rolls {
+                sink_m_s: fig("wheels_sink_m_s"),
+                speed_m_s: fig("wheels_speed_m_s"),
+            });
+        }
         match q.part.kind.as_str() {
             "legs" if q.part.shape.look.as_deref() == Some("wheel") || fig("drive_w").is_some() => {
                 legs.2 += 1
@@ -686,7 +770,6 @@ pub fn figures(
             // Held from above, it stands under the belly; held from its side, it stands by the stern.
             "legs" if q.part.points.first().is_some_and(|p| p.facing[2] > 0.5) => legs.1 += 1,
             "legs" => legs.0 += 1,
-            "wing" => wing_m2 += fig("area_m2").unwrap_or(0.0) / 2.0,
             "shield" => {
                 let rad = q.part.shape.radius_m;
                 let disc = q.part.shape.solids.is_none() && q.part.shape.length_m < rad;
@@ -738,17 +821,21 @@ pub fn figures(
                         },
                         e,
                     )),
-                    None => unknown.push(format!("no push for {}", q.part.name)),
+                    None => unknown.push(format!("{NO_PUSH} {}", q.part.name)),
                 }
             }
             _ => {}
         }
     }
     if !engines.is_empty() && t.propellant_t <= 0.0 {
-        unknown.push("how much propellant it holds".into());
+        unknown.push(NO_LOAD.into());
     }
     unknown.sort();
     unknown.dedup();
+    let unknown_push = unknown
+        .iter()
+        .filter(|u| u.starts_with(NO_PUSH) || *u == NO_LOAD)
+        .count();
     let swings = |p: &Part| {
         p.motion
             .as_ref()
@@ -770,6 +857,7 @@ pub fn figures(
         (_, n, _) if n >= 3 => Stands::BellyFeet,
         (n, _, _) if n >= 3 => Stands::TailLegs,
         (_, _, n) if n >= 3 => Stands::Wheels,
+        _ if wheels.is_some() => Stands::Wheels,
         // A set of legs in one part.
         (n, _, _) if n > 0 => Stands::TailLegs,
         _ if !tail_engines && shield.as_ref().is_some_and(|s| s.face != Face::Belly) => {
@@ -841,13 +929,15 @@ pub fn figures(
             .max_by(|a, b| size(a).total_cmp(&size(b)))
             .and_then(|q| q.part.figures.get("max_heat_flux_w_m2"))
             .map(|f| f.v),
-        wing_m2,
+        wings: wings(&placed),
+        wheels,
         shape_only: r.structure_t.is_some_and(|t| t > 0.0),
         capsule,
         drives: legs.2 >= 3,
         flies: false,
         parts_missing,
         unknown,
+        unknown_push,
         not_counted,
     })
 }

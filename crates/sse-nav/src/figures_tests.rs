@@ -231,7 +231,12 @@ fn any_craft_on_any_world_gets_a_plain_answer() {
             let at = format!("{id} on {}: {}", w.0, v.words);
             assert!(!v.words.contains("NaN") && !v.words.contains("inf"), "{at}");
             match v.can {
-                Can::Yes => assert!(v.fails.is_empty() && f.unknown.is_empty(), "{at}"),
+                // On its wings it lands with its engines off: what they burn need not be known.
+                Can::Yes => assert!(
+                    v.fails.is_empty()
+                        && (f.unknown.is_empty() || f.wings.is_some() && f.wheels.is_some()),
+                    "{at}"
+                ),
                 Can::No => assert!(!v.fails.is_empty(), "{at}"),
                 Can::Unknown => assert!(v.fails.is_empty() && v.words.contains("not"), "{at}"),
             }
@@ -255,7 +260,10 @@ fn any_craft_on_any_world_gets_a_plain_answer() {
     }
     // A capsule is not told it cannot come down through air because no part is a parachute yet.
     assert_eq!(can("apollo-cm")[2], Can::Unknown);
-    assert_eq!(can("space-shuttle-orbiter")[2], Can::Unknown);
+    // Wings and wheels bring the orbiters home through any air thick enough.
+    for id in ["space-shuttle-orbiter", "buran-orbiter"] {
+        assert_eq!(can(id), [Can::No, Can::No, Can::Yes, Can::Yes], "{id}");
+    }
 }
 
 /// A craft with no legs comes down where a tower takes hold of it, and the parts agree with the maker's own figures.
@@ -383,4 +391,52 @@ fn nothing_that_really_landed_is_told_it_cannot() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// The Space Shuttle comes home to a runway from what its parts say (LA3). Its crews' manual (OI-25) has it touch at 195
+/// to 205 knots (100 to 105 m/s) and at 3 ft/s, on tyres good to 225 knots, and Buran touched at 280 to 360 km/h (78 to
+/// 100 m/s). None of that but the tyres is told to the sums.
+#[test]
+fn the_shuttle_glides_home_to_a_runway() {
+    let parts = every_pack();
+    for (id, kg, touches) in [
+        ("space-shuttle-orbiter", 95_000.0, 88.0..108.0),
+        ("buran-orbiter", 82_000.0, 78.0..100.0),
+    ] {
+        let mut b = built(&parts, id).unwrap();
+        // As heavy as it came home.
+        b.figures.dry_kg = kg;
+        let [moon, mars, earth, titan] = WORLDS.map(|w| down(&parts, &b, w));
+        println!(
+            "{id} {:?}\n{:?}\n{:?}\n{:?}",
+            b.figures.wings, earth.2.outcome, mars.0, titan.0
+        );
+        for e in &earth.2.events {
+            println!("  {:.0} {}", e.t_s, e.text);
+        }
+        assert_eq!(earth.0.can, Can::Yes, "{id}: {}", earth.0.words);
+        let o = &earth.2.outcome;
+        let r = o.roll.as_ref().expect("it rolls");
+        assert!(touches.contains(&r.speed_m_s), "{id}: {r:?}");
+        assert!((0.3..2.0).contains(&o.touchdown_m_s), "{id}: {o:?}");
+        assert!((1_200.0..3_500.0).contains(&r.distance_m), "{id}: {r:?}");
+        assert!((10.0..22.0).contains(&r.approach_deg), "{id}: {r:?}");
+        assert!(o.peak_g < 3.0, "{id}: {o:?}");
+        let last = earth.2.telemetry.last().unwrap();
+        assert!(last.phase == "roll" && last.speed_m_s < 0.01, "{last:?}");
+        // Mars's air is too thin for these wings, and with none there is nothing to glide on. Titan's is thick.
+        assert_eq!(mars.0.can, Can::No, "{id}: {}", mars.0.words);
+        assert!(
+            mars.0.words.contains("wings hold it up"),
+            "{}",
+            mars.0.words
+        );
+        assert_eq!(moon.0.can, Can::No, "{id}: {}", moon.0.words);
+        assert_eq!(titan.0.can, Can::Yes, "{id}: {}", titan.0.words);
+        assert!(titan.2.outcome.roll.as_ref().unwrap().speed_m_s < 30.0);
+        // With its wheels not told, it is not known: with its wings gone, it falls.
+        let mut c = b.clone();
+        (c.figures.wheels, c.figures.stands) = (None, Stands::Nothing);
+        assert_eq!(down(&parts, &c, WORLDS[2]).0.can, Can::Unknown);
+    }
 }

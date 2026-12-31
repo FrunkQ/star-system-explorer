@@ -36,6 +36,7 @@ pub mod flightplan;
 pub mod float;
 pub mod forms;
 pub mod ftl;
+pub mod glide;
 pub mod ground;
 pub mod hang;
 pub mod hazards;
