@@ -19,6 +19,7 @@
 // Fudge register: "Where in a cell its cloud lies".
 import { octaveKeep, simplex, NUM, type Ops, type V3 } from "./ladder-noise.ts";
 import { RUNG_FADE } from "./ladder.ts";
+import { constant } from "../../ui-contract/src/index.ts";
 import type { FlowTable } from "./stirred-carry.ts";
 
 /** Octaves of one weather cell and smaller: each half the size of the last, the smallest a sixteenth of a cell. */
@@ -265,14 +266,36 @@ export function coverAboveTable(n = 256): Uint8Array {
 export const coverFrequency = (spacing_rad: number) => 1 / Math.max(1e-6, spacing_rad);
 
 /**
- * Each layer's offset into the pattern, so the layers (and different worlds and days) lie on different parts of it.
- * Kept within the hash's period, so no large number ever reaches the GPU.
+ * FE3i: how far the pattern moves on through its own space in a day, weather cells: a bank is under another part of the
+ * sky the next day, and a minute later it has hardly moved. By 1.5 cells the share of sky under cloud at a place says
+ * next to nothing of the day before's (the test holds it), so over the days a place has the share its weather gives it.
+ * A drawing's rate, not a fact: fudge register, "Where in a cell its cloud lies".
  */
-export function coverOffsets(seed: string): V3<number>[] {
+export const BANK_CELLS_DAY = 1.5;
+/** The part of the pattern the offsets keep to, lattice cells: its middle and how far each side. */
+const OFFSET_MID = 130;
+const OFFSET_REACH = 90;
+/** The axes' periods, one to the other, so a layer never comes back along the way it went. */
+const OFFSET_RATES = [0.83, 1, 1.15] as const;
+
+/**
+ * Each layer's offset into the pattern, so the layers (and different worlds and days) lie on different parts of it.
+ * A smooth function of the date (`at_s`, absolute seconds, and `since_s` on from it, kept apart because a date since the
+ * Big Bang holds no single seconds): the same world and moment always give the same banks, and they move on without a
+ * jump as the clock runs. Each axis swings to and fro, so the offsets stay within the hash's period and no large
+ * number ever reaches the GPU.
+ */
+export function coverOffsets(seed: string, at_s = 0, since_s = 0): V3<number>[] {
   let h = 2166136261;
   for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619) >>> 0;
   const next = () => ((h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0), (h % 100000) / 100000);
-  return Array.from({ length: COVER_LAYERS }, () => [40 + 180 * next(), 40 + 180 * next(), 40 + 180 * next()] as V3<number>);
+  // The three swings' mean speed (root mean square) is BANK_CELLS_DAY.
+  const spin = (BANK_CELLS_DAY * Math.SQRT2) / (OFFSET_REACH * Math.hypot(...OFFSET_RATES)) / (2 * Math.PI) / constant("day");
+  const swing = (rate: number) => {
+    const turns = next() + ((at_s * spin * rate) % 1) + since_s * spin * rate;
+    return OFFSET_MID + OFFSET_REACH * Math.sin(2 * Math.PI * turns);
+  };
+  return Array.from({ length: COVER_LAYERS }, () => OFFSET_RATES.map(swing) as V3<number>);
 }
 
 // The pattern's distribution, measured once on the processor at a fixed spread of points (deterministic): sorted values.
@@ -332,7 +355,10 @@ export interface CloudDecks {
   height: number;
   layers: Uint8Array[];
   freq: number;
+  /** Each layer's offset into the pattern at the picture's own date. */
   offsets: V3<number>[];
+  /** FE3i: what the offsets came from (`coverOffsets`), so the banks can be moved on from that date as the clock runs. Absent: they stay. */
+  banks?: { seed: string; at_s: number };
   /**
    * PQ-CL2: each deck's eastward wind along each row, m/s, RGBA rows (R the low deck, G the middle, B the high), row 0
    * at the south: the zonal jets the GPU carries the decks along between kernel pictures. RC3: the kernel's flow's own
@@ -349,3 +375,9 @@ export interface CloudDecks {
   /** The picture's clock time this picture is the kernel's for, seconds since the campaign's epoch (absent: the open's). */
   at_s?: number;
 }
+
+/** FE3i: how far from their own date a world's decks still stand for the date shown, seconds: a face's date is taken to the whole hour. */
+const SAME_DATE_S = 3600;
+
+/** FE3i: whether decks are the weather's picture for the date `at_s` (absolute seconds); undated ones always are. */
+export const decksAreFor = (d: CloudDecks, at_s: number): boolean => !d.banks || Math.abs(d.banks.at_s - at_s) <= SAME_DATE_S;
