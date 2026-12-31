@@ -807,6 +807,36 @@
       font-size: 9px;
     }
   }
+  /* The level in view keeps room for its name, which opens its list: squeezed evenly with the rest it fell to nothing
+     at 1000 px on air. The other seven share what is left, and the camera's marker follows. */
+  @media (min-width: 761px) and (max-width: 1180px) {
+    .cells {
+      grid-template-columns: repeat(var(--n), minmax(auto, 1fr));
+    }
+    .lv.current {
+      box-sizing: border-box;
+      min-width: 72px;
+    }
+    .marker {
+      left: calc(var(--at) * (100% - 72px) / (var(--n) - 1) + 36px);
+    }
+  }
+  /* A small window: everything on the line draws in, so it stays clear of Find and of Out and In on Play. */
+  @media (min-width: 761px) and (max-width: 1000px) {
+    .place {
+      gap: 3px;
+    }
+    .lv-btn {
+      padding: 2px 0;
+    }
+    .bf {
+      width: 24px;
+      padding: 0;
+    }
+    .oi {
+      padding: 0 4px;
+    }
+  }
   @media (max-width: 760px) {
     .place {
       flex-wrap: nowrap;

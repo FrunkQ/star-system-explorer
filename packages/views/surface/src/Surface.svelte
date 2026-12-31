@@ -36,7 +36,7 @@
   import { cavesWithin, spotClear } from "../../../renderer/src/index.ts";
   // This world at another date of its star's life (GD2).
   import { spanWords } from "../../../ui-contract/src/index.ts";
-  import { glowOver, granulesShow, shellOver, FIRE_SMOKE, PLANT_FIRE_K, flamesOver, readAirThen, seaStandsAt, steamSky, withSeaAt, type AirFacts, type Flame, type ThenAir, lookOf } from "../../../renderer/src/index.ts";
+  import { glowOver, granulesShow, shellOver, FIRE_SMOKE, hazeUnder, PLANT_FIRE_K, flamesOver, readAirThen, seaStandsAt, steamSky, withSeaAt, type AirFacts, type Flame, type ThenAir, lookOf } from "../../../renderer/src/index.ts";
   import { dateWords, growsKey, growsUnder, worldAtDate, type SceneSubject, type WorldAtDate } from "../../../ui-contract/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { cloudOverhead } from "../../../renderer/src/index.ts";
@@ -693,9 +693,12 @@
   });
   /** GD2: the sky under the steam of a sea that boils (ground-then.ts), over today's weather. */
   const steamOver = (site_z: number) => (then && then.steam_pa > 0 ? steamSky(then.steam_pa, then.sea_left, world?.pressure_bar ?? 0, world?.gravity_m_s2 ?? 9.8, site_z) : null);
-  const steamHere = $derived((steamOver(0)?.deck?.cover ?? 0) > 0.5);
+  const steamCover = $derived(steamOver(0)?.deck?.cover ?? 0);
+  const steamHere = $derived(steamCover > 0.5);
   // ── The cloud the world was drawn with from orbit, laid out round the site (FE3, ground-cloud-patch.ts) ─────────
   let cloudPatch = $state.raw<CloudPatch | null>(null);
+  /** Its picture is being read and laid: the sky drawn meanwhile is the site's own, and may change when it comes. */
+  let patchLaying = $state(false);
   let patchGen = 0;
   $effect(() => {
     const s = site;
@@ -706,12 +709,16 @@
     const w = siteWeather;
     const g = ++patchGen;
     cloudPatch = null;
-    if (watching || !s || !sub || !R || !w || dry || steamHere || look !== "true") return;
+    patchLaying = false;
+    if (watching || siteSkyFilmed || !s || !sub || !R || !w || dry || steamHere || look !== "true") return;
     const [at_s, epoch_s] = untrack(() => [seenSecond(ctx!.workspace), epochSecond(ctx!.workspace)]);
+    patchLaying = true;
     void readCloudDecks(ctx!.session as unknown as Parameters<typeof readCloudDecks>[0], sys, sub.address, Number(at_s), Number(at_s - epoch_s)).then(async (decks) => {
       if (g !== patchGen || !decks) return;
       const p = await readCloudPatch(decks, s, R, siteCloud(w, decks));
       if (g === patchGen) cloudPatch = p;
+    }).finally(() => {
+      if (g === patchGen) patchLaying = false;
     });
   });
   // With the sea gone nothing falls and no cloud forms; under steam the sky is the steam's.
@@ -817,7 +824,7 @@
   const airNow = $derived.by<GroundAir | null>(() => {
     if (!world) return null;
     const a = world.air;
-    const haze = thenAir?.burning ? FIRE_SMOKE : steamHere || dry ? null : hazeNow;
+    const haze = thenAir?.burning ? FIRE_SMOKE : dry ? null : hazeUnder(hazeNow, steamCover);
     const shape = a ? { ...airShapeOf(a, world.radius_m), ...(haze ? { haze } : {}), ...(groundLit ? { ground: groundLit } : {}) } : null;
     const key = JSON.stringify([world.radius_m, shape]);
     if (airKept?.key !== key) airKept = { key, air: groundAir(shape, world.radius_m) };
@@ -1137,12 +1144,17 @@
   let starFilmed = $state<number | null>(null);
   /** And the event `sse-film-clock`: the second the waves, the cloud, the rain and the flames stand at, in place of the running clock. */
   let clockFilmed = $state<number | null>(null);
+  /** And `sse-film-sky` ("site"): the sky from the site's own weather alone, without the orbit view's picture, whose banks lie over the same places every day. */
+  let siteSkyFilmed = $state(false);
   $effect(() => {
     const star = (e: Event) => (starFilmed = Number((e as CustomEvent<number>).detail));
     const clock = (e: Event) => (clockFilmed = Number((e as CustomEvent<number>).detail));
+    const sky = (e: Event) => (siteSkyFilmed = (e as CustomEvent<string>).detail === "site");
+    host?.addEventListener("sse-film-sky", sky);
     host?.addEventListener("sse-film-star", star);
     host?.addEventListener("sse-film-clock", clock);
     return () => {
+      host?.removeEventListener("sse-film-sky", sky);
       host?.removeEventListener("sse-film-star", star);
       host?.removeEventListener("sse-film-clock", clock);
     };
@@ -2945,7 +2957,7 @@
       const g = patchPoint(wide, x, y);
       return Math.max(Math.abs(x), Math.abs(y)) < FAR_HALF + wide.step_m ? { ...g, z: g.z - 300 } : g;
     }) });
-    return [laid("wide", wide.n, ["true", "3d"]), laid("wide-lines", 49, ["wireframe"])];
+    return [{ ...laid("wide", wide.n, ["true", "3d"]), sheet: wide.step_m }, laid("wide-lines", 49, ["wireframe"])];
   }
   /** The length of the rocket stood on a pad here, metres: its pad's ground is cleared by it. */
   const padRocket = $derived(takeoff.standing && shipsPack ? (takeoff.rocket(shipsPack.palette)?.flown.length_m ?? 0) : 0);
@@ -4550,7 +4562,7 @@
   </p>
 {/snippet}
 
-<section class="surface" class:framed bind:this={host} data-surface data-ground-laid={groundLaid} data-ground-laying={(groundLevels > 0 && !groundStill) || undefined} data-true-sky={siteStars ? (skyWhole ? "whole" : "filling") : undefined} data-face={faceShown || undefined} data-shot={phase === "flying" ? shotOn.id : takeoff.flying ? takeoff.shot.id : undefined} data-film-now={filmNow ?? ascentNow} data-rocket={takeoff.standing ? (takeoff.flying ? "leaving" : takeoff.gone ? "gone" : takeoff.plan ? "ready" : "standing") : undefined} data-rocket-drawn={takeoff.drawn ? "yes" : undefined} data-then={then ? dateKey : undefined} data-star-rate={starLive ? starRate : undefined} data-then-read={then ? kFor : undefined} data-then-sea={then ? then.sea_left : undefined} data-then-k={then_k ? Math.round(then_k) : undefined} data-place={site ? `${site.lat},${site.lon},${Math.round(headingNow)}` : undefined} data-dam-water={Object.values(damsKept).map((d) => d.water ?? "held").join() || undefined} data-ruts={drawnWorks.filter((w) => w.ruts_m !== undefined).length || undefined} data-dams={Object.keys(damsKept).length || undefined} data-land-whole={pictureWhole ? "whole" : "part"} data-watching={watching || undefined} data-phase={phase} data-look={look} data-cloud-from={cloudPatch ? "orbit" : skyHere?.deck ? "site" : undefined} data-growth={growthRead || undefined} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-still={(phase === "down" && groundStill) || undefined} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-ground-rocks={groundRocks || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-nebulae={siteDome && keptSky?.nebulae ? keptSky.nebulae.n : undefined} data-exposure={Math.round(seenExposure)} data-lamps-drawn={lampsDrawn || undefined} data-lander-drawn={landerShown || undefined} data-lander-rest={restMark || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined} data-cave-near={caveNear ? `${caveNear.o.kind}|${Math.round((caveNear.o.ax + caveNear.o.bx) / 2)},${Math.round((caveNear.o.ay + caveNear.o.by) / 2)}|${Math.round(caveNear.o.width_m)}` : undefined} data-cave-openings={openings.length || undefined}  data-cave-solids={solids.length || undefined}  data-below={below || undefined} data-built={builtShown || undefined} data-built-at={builtAt || undefined} data-built-lit={builtLitShown || undefined} data-deck={deckHere?.deck.name}>
+<section class="surface" class:framed bind:this={host} data-surface data-ground-laid={groundLaid} data-ground-laying={(groundLevels > 0 && !groundStill) || undefined} data-true-sky={siteStars ? (skyWhole ? "whole" : "filling") : undefined} data-face={faceShown || undefined} data-shot={phase === "flying" ? shotOn.id : takeoff.flying ? takeoff.shot.id : undefined} data-film-now={filmNow ?? ascentNow} data-rocket={takeoff.standing ? (takeoff.flying ? "leaving" : takeoff.gone ? "gone" : takeoff.plan ? "ready" : "standing") : undefined} data-rocket-drawn={takeoff.drawn ? "yes" : undefined} data-then={then ? dateKey : undefined} data-star-rate={starLive ? starRate : undefined} data-then-read={then ? kFor : undefined} data-then-sea={then ? then.sea_left : undefined} data-then-k={then_k ? Math.round(then_k) : undefined} data-place={site ? `${site.lat},${site.lon},${Math.round(headingNow)}` : undefined} data-dam-water={Object.values(damsKept).map((d) => d.water ?? "held").join() || undefined} data-ruts={drawnWorks.filter((w) => w.ruts_m !== undefined).length || undefined} data-dams={Object.keys(damsKept).length || undefined} data-land-whole={pictureWhole ? "whole" : "part"} data-watching={watching || undefined} data-phase={phase} data-look={look} data-cloud-from={cloudPatch ? "orbit" : patchLaying ? "laying" : skyHere?.deck ? "site" : undefined} data-growth={growthRead || undefined} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-still={(phase === "down" && groundStill) || undefined} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-ground-rocks={groundRocks || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-nebulae={siteDome && keptSky?.nebulae ? keptSky.nebulae.n : undefined} data-exposure={Math.round(seenExposure)} data-lamps-drawn={lampsDrawn || undefined} data-lander-drawn={landerShown || undefined} data-lander-rest={restMark || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined} data-cave-near={caveNear ? `${caveNear.o.kind}|${Math.round((caveNear.o.ax + caveNear.o.bx) / 2)},${Math.round((caveNear.o.ay + caveNear.o.by) / 2)}|${Math.round(caveNear.o.width_m)}` : undefined} data-cave-openings={openings.length || undefined}  data-cave-solids={solids.length || undefined}  data-below={below || undefined} data-built={builtShown || undefined} data-built-at={builtAt || undefined} data-built-lit={builtLitShown || undefined} data-deck={deckHere?.deck.name}>
   <div class="picture" bind:clientWidth={picW} bind:clientHeight={picH}>
   {#if watching && !show}
     <p class="quiet" data-surface-waiting>Waiting for the game master to send a landing.</p>

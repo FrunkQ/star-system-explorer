@@ -60,6 +60,9 @@ try {
     const patchOk = p.texels > 2000 && p.colourErr <= 0.004 && p.weightErr <= 0.004 && p.normalErr <= 0.004 && p.tiltMax > 0.01;
     console.log(`${patchOk ? "ok" : "FAIL"} ${label} stack level: ${p.texels} texels, colour within ${p.colourErr.toFixed(4)}, weight within ${p.weightErr.toFixed(4)}, normal within ${p.normalErr.toFixed(4)} (largest true tilt ${(p.tiltMax * 180 / Math.PI).toFixed(2)}°)`);
     if (!patchOk) failed = true;
+    const rimOk = p.rim.between > 100 && p.rim.colourErr <= 0.01;
+    console.log(`${rimOk ? "ok" : "FAIL"} ${label} where the ground read ends: ${p.rim.between} pixels part way, colour within ${p.rim.colourErr.toFixed(4)} of the ground's`);
+    if (!rimOk) failed = true;
   }
 } finally {
   server.kill();

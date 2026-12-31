@@ -68,8 +68,8 @@
       "packs/base-sol/ground/earth-canaveral-L9.srg"
      ],
      "spacing_m": 17,
-     "made_from": "The coast of Florida round Merritt Island (LS1): AWS Terrain Tiles zoom 13 GeoTIFF (Mapzen joerd), 484 tiles over 81.07-80.15 W, 28.13-28.95 N; the land is the US Geological Survey's 3D Elevation Program (Brevard coast laser survey of 2007 and its neighbours, public domain), the sea floor NOAA ETOPO1. Packed by scripts/build-real-detail.py earth packs/base-sol/ground 6371000 9 28.54 -80.61 42000 <tiles> <out> canaveral shore, levels 2 to 9 (76 m). Every place is kept on its own side of sea level when rounded to whole metres.",
-     "sums": [-100873327, -45589977, -5702335, -22429077, 123771, 520022, -6333502, -14903515],
+     "made_from": "The coast of Florida round Merritt Island (LS1): AWS Terrain Tiles zoom 13 GeoTIFF (Mapzen joerd), 484 tiles over 81.07-80.15 W, 28.13-28.95 N; the land is the US Geological Survey's 3D Elevation Program (Brevard coast laser survey of 2007 and its neighbours, public domain), the sea floor NOAA ETOPO1, and the waves the laser measured off the beach are taken off (waves_off). Packed by scripts/build-real-detail.py earth packs/base-sol/ground 6371000 9 28.54 -80.61 42000 <tiles> <out> canaveral shore, levels 2 to 9 (76 m). Every place is kept on its own side of sea level when rounded to whole metres.",
+     "sums": [-100873336, -45589979, -5702354, -22429112, 123652, 519525, -6335617, -14912546],
      "area": {"lat_deg": 28.54, "lon_deg": -80.61, "inner_m": 30000, "outer_m": 42000, "radius_m": 6371000}
     },
     {
@@ -85,8 +85,8 @@
       "packs/base-sol/ground/earth-starbase-L9.srg"
      ],
      "spacing_m": 17,
-     "made_from": "The coast of Texas round Boca Chica (LS1): AWS Terrain Tiles zoom 13 GeoTIFF (Mapzen joerd), 484 tiles over 97.62-96.69 W, 25.58-26.41 N; the land is the US Geological Survey's 3D Elevation Program (Cameron County laser survey of 2006 and its neighbours, public domain) and NASA SRTM south of the river, the sea floor NOAA ETOPO1. Packed by scripts/build-real-detail.py earth packs/base-sol/ground 6371000 9 25.9966 -97.1562 42000 <tiles> <out> starbase shore, levels 2 to 9 (76 m).",
-     "sums": [36645528, -35733217, 9132387, -12810350, -33631322, -13354926, -8369057, -26084950],
+     "made_from": "The coast of Texas round Boca Chica (LS1): AWS Terrain Tiles zoom 13 GeoTIFF (Mapzen joerd), 484 tiles over 97.62-96.69 W, 25.58-26.41 N; the land is the US Geological Survey's 3D Elevation Program (Cameron County laser survey of 2006 and its neighbours, public domain) and NASA SRTM south of the river, the sea floor NOAA ETOPO1, and the waves the laser measured off the beach are taken off (waves_off). Packed by scripts/build-real-detail.py earth packs/base-sol/ground 6371000 9 25.9966 -97.1562 42000 <tiles> <out> starbase shore, levels 2 to 9 (76 m).",
+     "sums": [36645528, -35733217, 9132385, -12810361, -33631365, -13355079, -8369724, -26087734],
      "area": {"lat_deg": 25.9966, "lon_deg": -97.1562, "inner_m": 30000, "outer_m": 42000, "radius_m": 6371000}
     }
    ]
