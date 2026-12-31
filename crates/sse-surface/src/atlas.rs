@@ -2381,21 +2381,23 @@ impl Atlas {
     /// What fills a landform's own basin (a hydrocarbon regime's lakes and
     /// seas), by the data sheet's plain name: the cover says which kind.
     fn basin_holds(l: &crate::regimes::Landform) -> Option<&'static str> {
-        match l.cover.as_deref()? {
+        Self::liquid_in(l.cover.as_deref()?)
+    }
+
+    /// The liquid a cover is, by its name on the sheet.
+    fn liquid_in(cover: &str) -> Option<&'static str> {
+        match cover {
             "hydrocarbon" => Some("methane"),
             "water" => Some("water"),
             _ => None,
         }
     }
 
-    /// WC1: the liquid of the landform that covers a place, where the one
-    /// that covers it last is a lake or a sea.
-    pub fn basin_liquid(&self, d: [f64; 3]) -> Option<&'static str> {
-        let rk = self.radius_m / 1000.0;
-        self.all_landforms()
-            .filter(|l| l.cover.is_some() && crate::regimes::landform_height(l, d, rk).1)
-            .last()
-            .and_then(Self::basin_holds)
+    /// WC1: the liquid of the lake or sea that is a landform over a place
+    /// whose ground stands at `h`, and the level it stands at.
+    pub fn basin_liquid(&self, d: [f64; 3], h: f64) -> Option<(&'static str, f64)> {
+        let (c, level) = pools::over(self.pools.iter(), d, self.radius_m / 1000.0, h)?;
+        Some((Self::liquid_in(COVERS.get(c as usize)?)?, level))
     }
 
     /// WC1: the liquid that lies on this world: its climate's sea, else what

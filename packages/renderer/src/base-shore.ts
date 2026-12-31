@@ -163,7 +163,7 @@ export function findDock(at: LiquidAt, palette: PartsPalette, o: { from: readonl
       if (deep(o.from[0] + m * u[0], o.from[1] + m * u[1]) > 0) wet = m;
       else dry = m;
     }
-    // As deep as that at its very edge, it stands over the land beside it like a wall (Titan's seas have no level yet).
+    // As deep as that at its very edge, it is a cliff's foot: no way down to a dock.
     if (deep(o.from[0] + wet * u[0], o.from[1] + wet * u[1]) > BANK_MOST_M) continue;
     const shore: [number, number] = [o.from[0] + dry * u[0], o.from[1] + dry * u[1]];
     if (!o.clear(...shore)) continue;
@@ -338,7 +338,7 @@ const LOOK_M = 9000;
 const BACK_M = 150;
 /** The shore of a lake or a sea on the line from a dry spot to its middle, and as far back from it as a base stands: by
  * halves, so a sea as wide as a country is a dozen reads. Null where its middle is dry, the spot is not, or nothing can be read. */
-export async function shoreward(k: Pick<SetReader, "surfaceTilesAt">, system: string, body: string, radius_m: number, spot: GroundSpot, middle: GroundSpot): Promise<GroundSpot | null> {
+export async function shoreward(k: Pick<SetReader, "surfaceTilesAt">, system: string, body: string, radius_m: number, spot: GroundSpot, middle: GroundSpot, isDry: IsDry = anywhere): Promise<GroundSpot | null> {
   const turn = ((((middle.lon_deg - spot.lon_deg + 180) % 360) + 360) % 360) - 180;
   const at = (t: number): GroundSpot => ({ lat_deg: spot.lat_deg + (middle.lat_deg - spot.lat_deg) * t, lon_deg: spot.lon_deg + turn * t });
   const wet = async (t: number) => {
@@ -356,12 +356,26 @@ export async function shoreward(k: Pick<SetReader, "surfaceTilesAt">, system: st
     if (w) in_ = t;
     else dry = t;
   }
-  const back = dry - BACK_M / far;
-  return (await wet(back)) === false ? at(back) : null;
+  return dryBack(k, system, body, radius_m, isDry, (m) => (m < dry * far ? at(dry - m / far) : null));
+}
+
+/** Whether a landing would come down dry at a spot. It reads the ground a little more broadly than it is drawn, which on flat land moves a shore by hundreds of metres. */
+export type IsDry = (at: GroundSpot) => Promise<boolean>;
+const anywhere: IsDry = async () => true;
+
+/** Back from a shore to where a base's own ground is dry, as drawn and as landed on, by `back`: farther where the land is so flat that the liquid lies in pools behind it. */
+async function dryBack(k: Pick<SetReader, "surfaceTilesAt">, system: string, body: string, radius_m: number, dry: IsDry, back: (m: number) => GroundSpot | null): Promise<GroundSpot | null> {
+  for (let m = BACK_M; m <= LOOK_M; m *= 2) {
+    const s = back(m);
+    const p = s && (await patchRound(k, system, body, s, radius_m, BACK_M / 2, 7));
+    if (!p) return null;
+    if (!p.cover.some((c) => isSea(c)) && (await dry(s))) return s;
+  }
+  return null;
 }
 
 /** Dry ground by the shore nearest a spot, for a base that wants to be by a liquid; null where there is none near. */
-export async function besideLiquid(k: Pick<SetReader, "groundCharacter" | "surfaceTilesAt"> & MatterReader, system: string, body: string, radius_m: number, spot: GroundSpot): Promise<GroundSpot | null> {
+export async function besideLiquid(k: Pick<SetReader, "groundCharacter" | "surfaceTilesAt"> & MatterReader, system: string, body: string, radius_m: number, spot: GroundSpot, dry: IsDry = anywhere): Promise<GroundSpot | null> {
   const wet = await readWet(k, system, body, radius_m, spot, LOOK_M);
   if (!wet) return null;
   let best: { r: number; x: number; y: number } | null = null;
@@ -370,11 +384,12 @@ export async function besideLiquid(k: Pick<SetReader, "groundCharacter" | "surfa
     const u = [Math.sin((a * Math.PI) / 48), Math.cos((a * Math.PI) / 48)] as const;
     for (let r = 0; r < (best?.r ?? LOOK_M); r += step) if ((wet.at(r * u[0], r * u[1])?.depth_m ?? 0) > 1) {
       // Back from it the way it was come upon.
-      best = { r, x: (r - BACK_M) * u[0], y: (r - BACK_M) * u[1] };
+      best = { r, x: u[0], y: u[1] };
       break;
     }
   }
   // Nearer than that already, it backs off; in it, or with more of it behind, there is no shore here.
-  if (!best || best.r === 0 || wet.at(best.x, best.y)) return null;
-  return spotBeside(spot, radius_m, best.x, best.y);
+  if (!best || best.r === 0) return null;
+  const { r, x, y } = best;
+  return dryBack(k, system, body, radius_m, dry, (m) => (wet.at((r - m) * x, (r - m) * y) ? null : spotBeside(spot, radius_m, (r - m) * x, (r - m) * y)));
 }

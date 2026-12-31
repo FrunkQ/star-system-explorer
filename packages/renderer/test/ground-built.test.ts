@@ -219,10 +219,10 @@ test("a base looks for level ground near: a shelf on a hillside, not the slope, 
   const n = 81;
   const half_m = 900;
   const step_m = (2 * half_m) / (n - 1);
-  const patch = (h: (x: number, y: number) => number, sea = (_x: number) => false): Patch => {
+  const patch = (h: (x: number, y: number) => number, sea = (_x: number) => false, liquid = 1): Patch => {
     const at = (k: number): [number, number] => [-half_m + (k % n) * step_m, -half_m + Math.floor(k / n) * step_m];
     const height_m = Float32Array.from({ length: n * n }, (_, k) => h(...at(k)));
-    return { n, half_m, step_m, height_m, floor_m: height_m, cover: Uint8Array.from({ length: n * n }, (_, k) => (sea(at(k)[0]) ? 1 : 0)) } as unknown as Patch;
+    return { n, half_m, step_m, height_m, floor_m: height_m, cover: Uint8Array.from({ length: n * n }, (_, k) => (sea(at(k)[0]) ? liquid : 0)) } as unknown as Patch;
   };
   // A hillside that levels off from 300 m to the east.
   const hillside = (x: number) => 0.5 * Math.min(x, 300);
@@ -231,7 +231,8 @@ test("a base looks for level ground near: a shelf on a hillside, not the slope, 
   assert.ok(b.x > 300 && b.x < 460, `${b.x} m`);
   assert.deepEqual(levellest(patch(() => 5), 800, 60), { x: 0, y: 0, slope: 0, was: 0 });
   assert.ok(Math.hypot(...((q) => [q.x - 360, q.y])(levellest(patch(hillside), 800, 60, { x: 360, y: 0, r_m: 100 }))) >= 100);
-  assert.ok(levellest(patch(hillside, (x) => x > 250), 800, 60).x <= 250);
+  // Water, molten rock and methane alike.
+  for (const liquid of [1, 2, 3]) assert.ok(levellest(patch(hillside, (x) => x > 250, liquid), 800, 60).x <= 250);
 });
 
 const cells = (list: [string, number, number, string, number?][], rest: BuildRecipe["parts"] = []): BuildRecipe =>

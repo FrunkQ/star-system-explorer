@@ -15,7 +15,7 @@ vehicles thread's.
 - **Seven boats and three dock parts** in base parts (`scripts/spaceflight/boats.py`): launches Coot, Tern (retro), Utka (Soviet);
   workboats Beaver, Bobr (Soviet); ferries Hippo, Cygnet (retro). Three new jobs in `base_design.fleet`. Their power and top
   speed are part figures already, for when they are driven.
-- **A base meant for the water goes to it**: where a purpose chose a sea, a lake or a river, the base stands 150 m back from its shore.
+- **A base meant for the water goes to it**: where a purpose chose a sea, a lake or a river, the base stands 150 m back from its shore. On land so flat that the liquid lies in pools behind the shore it goes back farther, until its own ground is dry both as drawn and as a landing reads it: beside Titan's Lake Quenybe the bed falls about a metre in 1.6 km, so a decimetre of relief moves the shore by hundreds of metres. No dock of up to 72 m reaches a boat's depth there, so none is built.
 - **One way round a base** (`base-round.ts`), used by the base maker, the Base yard, "Put something here", a pack's set of things and a
   postcard of one. So the colonies of Another Bug Hunt, For All Mankind parts, base parts and Traveller have vehicles, and docks where
   there is a shore, whenever they are put down, with no change to those packs' layouts.
@@ -47,4 +47,4 @@ used for, where should it be ... they wont bring more than they need"; "have one
 - Boats are not driven. Nobody walks on a dock. Waves and tides do not move them.
 - The dam's lake at Heron Station is made with the station, so no dock is put on it in the same press.
 
-- Reference answers: `tests/golden/areas/ground.jsonl`, one line: Titan's ground now names its liquid, methane. Its seas are landforms, so its climate has no sea to take the name from. A landing or a base in one is told so. Their level shores are the thread "Give Titan's seas level shores".
+- Reference answers: `tests/golden/areas/ground.jsonl`, one line: Titan's ground now names its liquid, methane. Its seas are landforms, so its climate has no sea to take the name from. A landing or a base in one is told so. Since TS1 each stands at its own level, and a landing or a base reads that level (`Atlas::basin_liquid`).

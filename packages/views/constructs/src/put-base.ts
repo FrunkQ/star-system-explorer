@@ -62,7 +62,11 @@ export async function findBaseSite(session: ViewSession, world: { address: strin
   const system = systemOfPlace(world.address);
   if (!system || !site.by || !LIQUID.test(site.by.kind)) return site;
   const at = [session, system, world.address, world.radius_m, site.spot] as const;
-  const spot = (/^river/.test(site.by.kind) ? null : await shoreward(...at, site.by).catch(() => null)) ?? (await besideLiquid(...at).catch(() => null));
+  const dry = async (s: GroundSpot) => {
+    const j = await session.planDescent({ system, body: world.address, lat_deg: s.lat_deg, lon_deg: s.lon_deg, lander: "capsule" });
+    return j.ok && !j.plan.site.under_liquid;
+  };
+  const spot = (/^river/.test(site.by.kind) ? null : await shoreward(...at, site.by, dry).catch(() => null)) ?? (await besideLiquid(...at, dry).catch(() => null));
   return spot ? { ...site, spot, shore: true } : site;
 }
 const WINDS = ["east", "north-east", "north", "north-west", "west", "south-west", "south", "south-east"];
