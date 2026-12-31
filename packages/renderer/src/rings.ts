@@ -235,6 +235,23 @@ function hg(g: number, alpha: number): number {
   return (1 - g * g) / Math.pow(1 + g * g - 2 * g * c, 1.5);
 }
 
+/** What `ringLook` takes from the angles, the same at every pixel: the cosines, whether the lit face is seen, and how the large grains and the dust scatter. */
+export function ringAngles(p: RingPhase, n: readonly number[], toLight: readonly number[], toEye: readonly number[]): { mu0: number; mu: number; lit: boolean; back: number; fwd: number } {
+  const len = (v: readonly number[]) => Math.hypot(v[0]!, v[1]!, v[2]!) || 1;
+  const dot = (a: readonly number[], b: readonly number[]) => (a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!) / (len(a) * len(b));
+  const l = dot(n, toLight);
+  const e = dot(n, toEye);
+  const mu0 = Math.max(1e-3, Math.abs(l));
+  const mu = Math.max(1e-3, Math.abs(e));
+  const lit = Math.sign(l) === Math.sign(e);
+  const alpha = Math.acos(Math.max(-1, Math.min(1, dot(toLight, toEye))));
+  const h = Math.tan((p.surge_width_deg * Math.PI) / 360);
+  const surge = 1 + p.surge_b0 / (1 + Math.tan(alpha / 2) / Math.max(1e-6, h));
+  const back = (hg(p.back_g, alpha) * surge) / hg(p.back_g, 0);
+  const fwd = hg(p.forward_g, alpha) / hg(p.back_g, 0);
+  return { mu0, mu, lit, back, fwd };
+}
+
 /**
  * How bright a ring is per pixel for light from `toLight` seen from `toEye` (`n` its normal): a thin layer of particles
  * scattering once (Chandrasekhar 1960; Cuzzi et al. 1984).
@@ -246,22 +263,10 @@ function hg(g: number, alpha: number): number {
  * ϖP/4 is normalised so a thick ring at zero phase, without the surge, has I/F equal to its grains' colour (fudge
  * SB-ring-phase-scale). The pixels are premultiplied: the colour is I/F itself over RING_LOOK_SCALE (so a dusty ring too
  * faint to hide anything still shines) and alpha the background it hides along the slant, 1 − e^(−τ/μ). Writes into
- * `out` when given.
+ * `out` when given. The GPU draws it (ring-look-gpu.ts); this is the sum it is held to.
  */
 export function ringLook(d: RingLookData, n: readonly number[], toLight: readonly number[], toEye: readonly number[], out?: Uint8Array | Uint8ClampedArray): Uint8Array | Uint8ClampedArray {
-  const len = (v: readonly number[]) => Math.hypot(v[0]!, v[1]!, v[2]!) || 1;
-  const dot = (a: readonly number[], b: readonly number[]) => (a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!) / (len(a) * len(b));
-  const l = dot(n, toLight);
-  const e = dot(n, toEye);
-  const mu0 = Math.max(1e-3, Math.abs(l));
-  const mu = Math.max(1e-3, Math.abs(e));
-  const lit = Math.sign(l) === Math.sign(e);
-  const alpha = Math.acos(Math.max(-1, Math.min(1, dot(toLight, toEye))));
-  const p = d.phase;
-  const h = Math.tan((p.surge_width_deg * Math.PI) / 360);
-  const surge = 1 + p.surge_b0 / (1 + Math.tan(alpha / 2) / Math.max(1e-6, h));
-  const back = (hg(p.back_g, alpha) * surge) / hg(p.back_g, 0);
-  const fwd = hg(p.forward_g, alpha) / hg(p.back_g, 0);
+  const { mu0, mu, lit, back, fwd } = ringAngles(d.phase, n, toLight, toEye);
   const N = d.tau.length;
   const o = out ?? new Uint8ClampedArray(N * 4);
   for (let i = 0; i < N; i++) {

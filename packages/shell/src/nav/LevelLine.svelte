@@ -20,6 +20,8 @@
     subjects,
     selection,
     adoptedSystems,
+    offered = [],
+    onoffered,
     viewing,
     notes,
     recentElsewhere,
@@ -54,6 +56,9 @@
     subjects: readonly SceneSubject[];
     selection: string | null;
     adoptedSystems: readonly { system: string; title: string }[];
+    /** The systems the campaign's packs carry that nobody has opened yet, and the press that opens one. */
+    offered?: readonly { id: string; title: string }[];
+    onoffered?: (id: string) => void;
     viewing: { system: string } | null;
     /** What each view above a system says it is and holds (sse:place). */
     notes: Partial<Record<PlaceScale, PlaceNote>>;
@@ -166,7 +171,16 @@
   // What is in a level: the things one level down (17.1, "what is in it").
   const sys = $derived(viewing?.system ?? "");
   const systems = $derived([{ id: "", label: baseTitle }, ...adoptedSystems.map((a) => ({ id: a.system, label: a.title }))]);
-  type Thing = { id: string; label: string; on?: boolean; go: () => void };
+  const packRows = $derived(onoffered ? { head: "From your packs", rows: offered.map((o): Thing => ({ id: `pack:${o.id}`, label: o.title, small: "not opened yet", go: () => onoffered(o.id) })) } : { head: "", rows: [] });
+  /** The switch beside the system's name: one of the campaign's systems, or one a pack still offers. */
+  function pickSystem(from: HTMLSelectElement) {
+    const v = from.value;
+    if (!v.startsWith("pack:")) return switchSystem(v);
+    // It goes in first, which can take a moment or be refused: until then the switch says the system in view.
+    from.value = sys;
+    onoffered?.(v.slice(5));
+  }
+  type Thing = { id: string; label: string; small?: string; on?: boolean; go: () => void };
   function thingsIn(level: Level): { head: string; rows: Thing[] }[] {
     return thingsOf(level).filter((g) => g.rows.length);
   }
@@ -182,9 +196,9 @@
       case "nearby":
         return [{ head: notes.cluster ? `In ${notes.cluster.name}` : "Below", rows: child("cluster", "galaxy") }];
       case "galaxy":
-        return [{ head: "In this galaxy", rows: [{ id: "level:local", label: LEVEL_WORDS.local, go: () => { const c = cells.find((x) => x.level === "local"); if (c?.place) goPlace(c.place); } }, ...sysRows] }];
+        return [{ head: "In this galaxy", rows: [{ id: "level:local", label: LEVEL_WORDS.local, go: () => { const c = cells.find((x) => x.level === "local"); if (c?.place) goPlace(c.place); } }, ...sysRows] }, packRows];
       case "local":
-        return [{ head: "Systems in this campaign", rows: sysRows }];
+        return [{ head: "Systems in this campaign", rows: sysRows }, packRows];
       case "system":
         return [{ head: `Worlds of ${title}`, rows: bodyRows(insideOf(subjects, null)) }];
       case "world": {
@@ -331,12 +345,13 @@
             <h1 class="title" data-place={LEVEL_SCALE[c.level]} data-level={c.level}>
               <button type="button" class="name" aria-expanded={open === c.level} aria-haspopup="true" data-level-open={c.level} data-crumb={c.level === "world" && chosen ? chosen.address : undefined} onclick={(e) => press(c, e.currentTarget)} title="What is in {c.name ?? c.word}, and the ways of looking at it">{c.name ?? c.word}</button>
             </h1>
-            {#if c.level === "system" && adoptedSystems.length}
+            {#if c.level === "system" && (adoptedSystems.length || (onoffered && offered.length))}
               <label class="sys-switch" title="Switch to another system in this campaign">
                 <span class="caret" aria-hidden="true">▾</span>
-                <select aria-label="System on the chart" value={sys} onchange={(e) => switchSystem(e.currentTarget.value)} data-viewing={sys}>
+                <select aria-label="System on the chart" value={sys} onchange={(e) => pickSystem(e.currentTarget)} data-viewing={sys}>
                   <option value="">{baseTitle}</option>
                   {#each adoptedSystems as a (a.system)}<option value={a.system}>{a.title}</option>{/each}
+                  {#if onoffered && offered.length}<optgroup label="From your packs">{#each offered as o (o.id)}<option value="pack:{o.id}">{o.title}</option>{/each}</optgroup>{/if}
                 </select>
               </label>
             {/if}
@@ -418,7 +433,7 @@
         {#each listThings as g, gi (gi)}
           <h2>{g.head || "In it"}</h2>
           <div class="grp things" role="group" aria-label={g.head || "In it"}>
-            {#each g.rows as t (t.id)}<button type="button" class="row thing" class:on={t.on} data-level-thing={t.id} onclick={then(t.go)}>{t.label}</button>{/each}
+            {#each g.rows as t (t.id)}<button type="button" class="row thing" class:on={t.on} data-level-thing={t.id} onclick={then(t.go)}>{t.label}{#if t.small} <small>{t.small}</small>{/if}</button>{/each}
           </div>
         {/each}
         {#if listWays.length}
