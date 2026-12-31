@@ -55,7 +55,7 @@ try {
     assert.match(await ys.locator("[data-lede]").innerText(), /systems in this campaign, 2 placed by their own map/);
     const sol = ys.locator("svg a.sys", { hasText: "Sol" }).first();
     assert.equal(await ys.locator("svg a.sys").count(), 2, "the sample and its twin sit on the map where their save puts them");
-    assert.ok((await ys.locator("[data-grid] line").count()) >= 4, "a grid under HUD");
+    assert.ok((await ys.locator("[data-grid]").evaluate((g) => Number(g.getAttribute("data-grid-lines")) + Number(g.getAttribute("data-grid-thick")))) >= 4, "a grid under HUD");
     assert.equal(await ys.locator("svg .stalk").count(), 1, "the twin above the plane has its stalk");
     const joins = await ys.locator("svg a.sys:has(.stalk)").evaluate((a) => Math.abs(Number(a.querySelector(".stalk").getAttribute("y2")) - Number(a.querySelector(".star").getAttribute("cy"))));
     assert.ok(joins < 0.01, `the stalk runs from the map up to the system (${joins})`);

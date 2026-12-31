@@ -109,6 +109,17 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
         );
         assert_eq!(r["type"], "built_forms_are", "{r}");
     }
+    // MG16: the ground inside a ring, and up the sides of a spun sphere.
+    for form in [
+        json!({"type": "ringworld"}),
+        json!({"type": "dyson-sphere", "settings": {"gravity_g": 1.0}}),
+    ] {
+        let r = ask(
+            &mut k,
+            json!({"op": "built_ground", "system": sys, "try_at": &star, "try_form": form}),
+        );
+        assert!(r["ground"].is_object(), "{r}");
+    }
     // AM1: a galaxy's books of turning.
     let r = ask(&mut k, json!({"op": "galaxy_spin", "address": "home"}));
     assert_eq!(r["type"], "galaxy_spin_read", "{r}");
@@ -156,18 +167,21 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
 fn every_kernel_start_point_runs_the_flows_that_declare_it() {
     let packs = packs();
     let want = declared(&packs);
-    // Absolute: the twenty-one flows the kernel runs itself, by name.
+    // Absolute: the twenty-four flows the kernel runs itself, by name.
     let pair = |a: &str, b: &str| (a.to_string(), format!("sse.{b}"));
     assert_eq!(
         want,
         BTreeSet::from([
             pair("built.worked", "base.built-cable"),
             pair("built.worked", "base.built-collector"),
+            pair("built.worked", "base.built-farm"),
             pair("built.worked", "base.built-globe"),
+            pair("built.worked", "base.built-ground"),
             pair("built.worked", "base.built-level"),
             pair("built.worked", "base.built-mirror"),
             pair("built.worked", "base.built-ring"),
             pair("built.worked", "base.built-shade"),
+            pair("built.worked", "base.built-strip"),
             pair("built.worked", "base.jet-engine"),
             pair("built.worked", "base.mirror-engine"),
             pair("built.worked", "base.star-push"),

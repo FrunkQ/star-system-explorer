@@ -568,6 +568,15 @@ export function listedTitle(x: ListedSystem): string {
   const tail = lastOf(x.system);
   return x.source === "formation" && tail.startsWith("sys:@") ? `Seed "${tail.slice(5).replace(/-/g, " ")}"` : tail;
 }
+/** Whether a listed system goes on the campaign's lists of systems when it is reopened. One grown or imported does. One
+ * known only by its facts does when it stands on its own under the universe's root with a name, as a catalogue's or a
+ * pack's system does once entered (the Solar System, Samsa); a star drawn in the galaxy that somebody noted a fact on
+ * (`…/halo:…/cell:…/sys:…`) does not. */
+export function isCampaignSystem(x: Pick<ListedSystem, "system" | "source" | "name">, universe: string): boolean {
+  if (x.source !== "facts") return true;
+  const root = `u:${universe}/`;
+  return !!x.name && x.system.startsWith(`${root}sys:`) && !x.system.slice(root.length).includes("/");
+}
 /** `resolved_system`'s answer: the system as the universe now holds it. */
 /** Where a fact came from, as `resolved_system` says it. */
 export interface FactEvidence {

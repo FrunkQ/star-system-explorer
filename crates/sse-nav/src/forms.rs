@@ -16,6 +16,7 @@
 //! told when to run like any other chain. What is Rust here is geometry.
 //! A structure's own `runs` says when it does anything at all.
 
+use crate::ground::{self, Belt, Ground, GroundRules, Lie, BELTS, STRETCH};
 use crate::station::{StationLimits, Strength};
 use crate::sums::run;
 use serde::{Deserialize, Serialize};
@@ -44,6 +45,9 @@ pub const STRIP_OVERLAP: &str = "sse.shade.strip_overlap";
 pub struct FormRules {
     #[serde(default)]
     pub about: String,
+    /// How ground people live on is made, where a kind has any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ground: Option<GroundRules>,
     pub types: Vec<FormType>,
 }
 
@@ -1037,6 +1041,38 @@ fn panels(out: &mut Built, w: &Work) {
     }
 }
 
+/// How long a rigid sphere takes to turn for the weight wanted at its middle,
+/// s, and what holding that together asks for, as a ring there would need.
+fn spun_for(out: &mut Built, w: &Work, r: f64, g: f64) -> f64 {
+    let [hz, need] = chain(
+        out,
+        w.h,
+        w.at,
+        "sse-nav.built-ring",
+        ["station.spin_rate", "station.strength_need"],
+        &[
+            ("gravity", g),
+            ("mass", w.h.mass_kg()),
+            ("distance", r),
+            ("load", w.fixed("load_over_shell", 0.0)),
+            ("safety", w.fixed("safety", 1.0)),
+            ("noon", 0.0),
+            ("night_share", 0.0),
+        ],
+    );
+    if let Some(need) = need {
+        out.figures.insert("strength_need_j_kg", need);
+        out.strength = crate::station::verdict("hoop", need, w.limits);
+    }
+    match hz {
+        Some(hz) if hz > 0.0 => {
+            out.figures.insert("turn_s", 1.0 / hz);
+            1.0 / hz
+        }
+        _ => 0.0,
+    }
+}
+
 /// Collectors round a star: the light they take from everything beyond them,
 /// the power in it, and the heat they must give back.
 fn shell(out: &mut Built, w: &Work, made: &'static str) {
@@ -1047,8 +1083,11 @@ fn shell(out: &mut Built, w: &Work, made: &'static str) {
         return;
     }
     let cover = w.get("cover", 1.0).clamp(0.0, 1.0);
+    let spun = w.get("gravity_g", 0.0).max(0.0) * g0();
     let turn = if made == "swarm" {
         run::<1>(PERIOD, &[r, h.mass_kg()])[0]
+    } else if spun > 0.0 {
+        spun_for(out, w, r, spun)
     } else {
         0.0
     };
@@ -1182,6 +1221,214 @@ fn own_pull(out: &mut Built, w: &Work, mass: f64, r: f64) {
     if let Some(v) = esc {
         out.figures.insert("escape_m_s", v);
     }
+}
+
+/// The ground people live on, for a kind that has any: which way it lies, and
+/// its climate belt by belt. `b` is the structure it is on, worked out.
+// plumbing: belts of equal width set out, each worked by the flow `built.ground`; areas and weights of what lies on them
+pub fn ground_of(b: &mut Built, r: &GroundRules, h: &Host, at: &Asked) -> Option<Ground> {
+    let set = |k: &str, or: f64| get(&b.settings, k, or);
+    let sea = b.settings.get("sea_share").copied()?;
+    let (varied, natural) = (set("varied", 0.5), set("natural", 0.5));
+    let (off, roll) = (set("industry_out", 0.0), set("roll", 1.0));
+    let lamps = set("lamps_w_m2", 0.0).max(0.0);
+    let spun = set("gravity_g", 0.0).max(0.0) * g0();
+    let pi = sse_core::math::PI;
+    let noon = |r_m: f64| h.luminosity_w / (4.0 * pi * r_m * r_m);
+    // What the shell's own glow sends its inner face: a quarter of what it
+    // would give the disc of a world inside.
+    let inside = b.around.as_ref().map_or(0.0, |a| a.inside_w_m2 / 4.0);
+    let (lie, r_m, wide_m, g, light, below, sky) = b.parts.iter().find_map(|p| match p {
+        Shape::Band {
+            radius_m,
+            width_m,
+            gravity_m_s2,
+            ..
+        } => {
+            let light = b.figures.get("mean_w_m2").copied().unwrap_or(0.0);
+            Some((
+                Lie::Ring,
+                *radius_m,
+                *width_m,
+                *gravity_m_s2,
+                light,
+                0.0,
+                0.0,
+            ))
+        }
+        Shape::Shell {
+            radius_m,
+            made: "ground",
+            ..
+        } => {
+            let g = b.figures.get("gravity_m_s2").copied().unwrap_or(0.0);
+            Some((
+                Lie::Ball,
+                *radius_m,
+                pi * radius_m,
+                g,
+                lamps,
+                noon(*radius_m),
+                0.0,
+            ))
+        }
+        Shape::Shell {
+            radius_m,
+            made: "plates",
+            ..
+        } if spun > 0.0 => Some((
+            Lie::Strip,
+            *radius_m,
+            0.0,
+            spun,
+            noon(*radius_m),
+            0.0,
+            inside,
+        )),
+        _ => None,
+    })?;
+    if g <= 0.0 || r_m <= 0.0 {
+        return None;
+    }
+    let mut climate = |light: f64, height: f64| {
+        chain(
+            b,
+            h,
+            at,
+            "sse-nav.built-ground",
+            [
+                "built.temperature_up",
+                "built.air_left",
+                "atmosphere.scale_height",
+            ],
+            &[
+                ("light", light),
+                ("sends_back", r.sends_back),
+                ("from_below", below),
+                ("from_sky", sky),
+                ("air_holds", r.air_holds),
+                ("gravity", g),
+                ("mean_mass", r.air_molecule_kg),
+                ("height", height),
+                ("wet_share", r.lapse_share),
+                ("air_heat", r.air_heat),
+            ],
+        )
+    };
+    let [_, _, thins] = climate(light, 0.0);
+    let thins_m = thins?;
+    // A strip runs up each side to where the air is too thin to live in.
+    let top = if lie == Lie::Strip {
+        thins_m * sse_core::math::ln(1.0 / r.lives_to.clamp(0.01, 1.0))
+    } else {
+        0.0
+    };
+    let mut belts = vec![];
+    for i in 0..BELTS {
+        let (from, to) = (i as f64 / BELTS as f64, (i + 1) as f64 / BELTS as f64);
+        let mid = (from + to) / 2.0;
+        // The sides rise as the square of the way out. A strip's belts differ
+        // by height; elsewhere the light is laid out dimmer toward the edges.
+        let height_m = top * mid * mid;
+        let dim = if lie == Lie::Strip {
+            0.0
+        } else {
+            r.edge_dim * varied.clamp(0.0, 1.0) * mid * mid
+        };
+        let light_w_m2 = light * (1.0 - dim);
+        let [t, air, _] = climate(light_w_m2, height_m);
+        belts.push(Belt {
+            from,
+            to,
+            share: ground::belt_share(lie, from, to),
+            light_w_m2,
+            height_m,
+            t_k: t?,
+            air: air?,
+        });
+    }
+    let wide_m = if lie == Lie::Strip {
+        let [half] = chain(
+            b,
+            h,
+            at,
+            "sse-nav.built-strip",
+            ["built.half_width"],
+            &[
+                ("distance", r_m),
+                ("mass", h.mass_kg()),
+                ("gravity", g),
+                ("height", top),
+            ],
+        );
+        2.0 * half?
+    } else {
+        wide_m
+    };
+    let round_m = 2.0 * pi * r_m;
+    let area_m2 = if lie == Lie::Ball {
+        4.0 * pi * r_m * r_m
+    } else {
+        round_m * wide_m
+    };
+    let (shares, outside) = ground::shares(r, sea, varied, off);
+    let air: f64 = belts.iter().map(|x| x.share * x.air).sum();
+    Some(Ground {
+        lie,
+        wide_m,
+        round_m,
+        area_m2,
+        stretches: if lie == Lie::Ball {
+            1.0
+        } else {
+            (round_m / (STRETCH as f64 * wide_m)).round().max(1.0)
+        },
+        gravity_m_s2: g,
+        says: says(&belts, lie, r_m, below),
+        belts,
+        natural,
+        outside,
+        roll: roll.max(0.0) as u64,
+        thins_m,
+        air_kg: r.air_pa / g * area_m2 * air,
+        sea_kg: shares[0] * area_m2 * r.sea_deep_m * 1000.0,
+        shares,
+    })
+}
+
+/// A distance to two figures or so, as it is said.
+fn au_words(x: f64) -> String {
+    if x < 0.1 {
+        format!("{x:.3}")
+    } else if x < 10.0 {
+        format!("{x:.1}")
+    } else {
+        format!("{x:.0}")
+    }
+}
+
+/// Ground too hot or too cold to live on, and where it would be better.
+// plumbing: the block's warmth goes as the root of the distance; this turns it round to name one
+fn says(belts: &[Belt], lie: Lie, r_m: f64, below: f64) -> Vec<String> {
+    let t = belts.iter().map(|b| b.share * b.t_k).sum::<f64>();
+    if (263.0..=308.0).contains(&t) {
+        return vec![];
+    }
+    let c = (t - sse_core::sheet::T0C).round();
+    let what = if t > 288.0 { "hot" } else { "cold" };
+    let au = r_m * (t / 288.0) * (t / 288.0) / sse_core::sheet::AU;
+    let au = au_words(au);
+    let mend = if lie == Lie::Ball && t > 288.0 && below > belts[0].light_w_m2 {
+        format!("What it is built round heats it from below. It would be mild at about {} AU, or round a black hole.", au)
+    } else if lie == Lie::Ball {
+        let more = if t > 288.0 { "less" } else { "more" };
+        format!("It wants {more} light from its lamps.")
+    } else {
+        format!("It would be mild at about {} AU.", au)
+    };
+    vec![format!(
+        "Its ground is at {c} °C on average, too {what} for most life. {mend}"
+    )]
 }
 
 /// A hull the size of a moon.
@@ -1486,8 +1733,9 @@ mod tests {
     fn the_shipped_forms_read() {
         let p: serde_json::Value =
             serde_json::from_str(sse_builtin::text("packs/base-ships/pack.json")).unwrap();
-        let r: super::FormRules =
-            serde_json::from_value(p["provides"]["other"]["built_forms"].clone()).unwrap();
+        let mut j = p["provides"]["other"]["built_forms"].clone();
+        sse_reference::refs::resolve_refs(&mut j, &sse_reference::Reference::base()).unwrap();
+        let r: super::FormRules = serde_json::from_value(j).unwrap();
         assert_eq!(r.types.len(), 12);
         for t in &r.types {
             for s in &t.settings {

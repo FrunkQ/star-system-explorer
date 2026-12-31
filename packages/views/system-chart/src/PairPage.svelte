@@ -88,7 +88,7 @@
     position: absolute;
     left: 92px;
     right: 16px;
-    top: calc(var(--viewbar-h, 68px) + 16px);
+    top: 16px;
     display: flex;
     flex-wrap: wrap;
     align-items: center;

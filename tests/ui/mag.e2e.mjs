@@ -93,7 +93,7 @@ try {
       // Mag at system scale (V10e): the same Band on the system chart in 3D draws every world's field round it, from
       // the same facts; the note says how many worlds have one. Real draws them at their true size.
       await go(gm, "system");
-      await gm.getByRole("button", { name: "3D", exact: true }).click();
+      await view(gm, "View style", "3D");
       await magBand(gm);
       await gm.locator("[aria-roledescription='3D chart'] [data-chart-notes-open]").click();
       const note = gm.locator("[aria-roledescription='3D chart'] [data-true-band='mag']");
@@ -102,8 +102,8 @@ try {
       assert.match(await note.innerText(), /worlds' magnetic fields from the kernel's facts/);
       await shot(gm, "v10e-system-mag-3d-night-desk");
       if (TRUE) {
-        await gm.getByRole("button", { name: "True", exact: true }).click();
-        await gm.getByRole("group", { name: "Scale" }).getByRole("button", { name: "Real" }).click();
+        await view(gm, "View style", "True");
+        await view(gm, "Scale", "Real");
         await gm.waitForFunction(() => /true size/.test(document.querySelector("[data-true-band='mag']")?.textContent ?? ""), null, { timeout: 20000 });
         await shot(gm, "v10e-system-mag-true-real-night-desk");
       }

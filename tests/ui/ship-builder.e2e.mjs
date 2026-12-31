@@ -6,7 +6,7 @@
 // the kernel; Example ships opens a blank build that a part starts. Phone width fits. Nothing is written.
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { desk as chooseDesk, go, more } from "./nav.mjs";
+import { desk as chooseDesk, go, more, view } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve } from "./harness.mjs";
 import { trueOnly } from "./true.mjs";
 
@@ -36,10 +36,8 @@ try {
     await gm.waitForTimeout(500);
     // The system opens in True (first visit, alpha); software drawing of True starves the page in headless Chromium,
     // so the system is put on its Chart before going to the Workshop.
-    const chart = gm.getByRole("button", { name: "Chart", exact: true }).first();
-    await chart.waitFor({ timeout: 20000 });
-    await chart.click();
-    await gm.waitForFunction(() => [...document.querySelectorAll("button")].some((x) => x.textContent?.trim() === "Chart" && x.getAttribute("aria-pressed") === "true"), null, { timeout: 20000 });
+    await view(gm, "View style", "Chart");
+    await gm.waitForFunction(() => document.querySelector("[data-frame-chips]")?.getAttribute("data-style") === "chart", null, { timeout: 20000 });
     await gm.waitForTimeout(500);
     await chooseDesk(gm, "Edit");
     await go(gm, "ship-builder");

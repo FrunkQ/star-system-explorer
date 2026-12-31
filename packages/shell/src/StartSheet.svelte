@@ -55,6 +55,7 @@
     intros = [],
     onopen,
     onabout,
+    onsystem,
     onfresh,
   }: {
     doc: StartLinesDoc & { atlas: AtlasEntry[] };
@@ -72,6 +73,8 @@
     onopen: (a: StartAction) => void;
     /** Open a pack's own pages ("About this pack", track PP). Absent: no "Read more". */
     onabout?: (pack: string) => void;
+    /** Go to a star system a pack brings, entering it the first time. Absent: no such button. */
+    onsystem?: (id: string) => void;
     /** Start fresh (alpha aid, Alex 27 Nov: "just during alpha - at beta we can calm down"). */
     onfresh?: () => void;
   } = $props();
@@ -160,6 +163,7 @@
             <p class="acts">
               <!-- A pack with postcards starts on them (Alex, 15 Dec 2026); its walk is beside them. -->
               {#if p.opens && p.postcards}<button type="button" class="go" disabled={!ready} onclick={() => open(p.opens!)} data-pack-open={p.pack} data-pack-postcards={p.postcards}>{p.postcards === 1 ? "See its postcard" : `See its ${p.postcards} postcards`} ›</button>{/if}
+              {#if onsystem}{#each p.systems as s (s.id)}<button type="button" class="go" class:alt={!!p.postcards} disabled={!ready} onclick={() => onsystem(s.id)} data-pack-go-system={s.id}>Go to {s.title} ›</button>{/each}{/if}
               {#if p.walk}<button type="button" class="go" class:alt={!!p.postcards} disabled={!ready} onclick={() => open({ walk: p.walk!.id })} data-pack-walk={p.walk.id}>{walked.includes(p.walk.id) ? "Walk me through it again" : "Show me how"} ›</button>{/if}
               {#if p.opens && !p.postcards}<button type="button" class="linkbtn" disabled={!ready} onclick={() => open(p.opens!)} data-pack-open={p.pack}>Open it ›</button>{/if}
               {#if onabout}<button type="button" class="linkbtn" disabled={!ready} onclick={() => onabout(p.pack)} data-pack-about={p.pack}>Read more ›</button>{/if}

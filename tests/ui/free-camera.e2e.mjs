@@ -24,7 +24,7 @@ try {
   collectErrors(gm, errors);
   await startAt(gm, base);
   await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
-  await gm.getByRole("button", { name: "3D", exact: true }).click();
+  await pick(gm, "View style", "3D");
   const view = gm.locator(S3D);
   await view.waitFor();
   await gm.waitForFunction((s) => document.querySelector(s)?.getAttribute("data-tier"), S3D, { timeout: 20000 });
@@ -251,20 +251,20 @@ try {
   await settled();
 
   // Sky (Alex, 4 Dec): beside the HUD in the camera bar's HUD box (CB1), in True; not offered in 3D.
-  const vc = gm.locator("[data-view-controls]").first();
+  const vc = gm.locator("[data-frame-chips]").first();
   const hudBox = await cameraBox(gm, "hud");
   const skyGroup = hudBox.getByRole("group", { name: "Sky", exact: true });
   assert.equal(await skyGroup.count(), 0, "no Sky switch outside True");
   await gm.keyboard.press("Escape");
   if (TRUE) {
-    await gm.getByRole("group", { name: "View style" }).getByRole("button", { name: "True", exact: true }).click();
+    await pick(gm, "View style", "True");
     assert.equal(await vc.getAttribute("data-show-sky"), "on");
     await pick(gm, "Sky", "Off");
-    await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-show-sky") === "off");
+    await gm.waitForFunction(() => document.querySelector("[data-frame-chips]")?.getAttribute("data-show-sky") === "off");
     await gm.waitForFunction((s) => /Sky off/.test(document.querySelector(`${s} .note`)?.textContent ?? ""), S3D, { timeout: 15000 });
     await shot(gm, "fc3-sky-off");
     await pick(gm, "Sky", "On");
-    await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-show-sky") === "on");
+    await gm.waitForFunction(() => document.querySelector("[data-frame-chips]")?.getAttribute("data-show-sky") === "on");
 
     // FC3b: a card's Lens, HUD and Sky are changed on the card, its camera fixed; Keep as a new postcard makes a second.
     await view.click({ button: "right", position: { x: 40, y: Math.round(box.height * 0.5) } });
