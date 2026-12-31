@@ -15,7 +15,7 @@ import { lineRgb } from "./line-colour.ts";
 import { lightsSetting, runningLights } from "./running-lights.ts";
 import { BufferAttribute, BufferGeometry, DoubleSide, Group, Matrix4, Mesh, SphereGeometry, Vector3, LineSegments } from "three";
 import { MeshBasicNodeMaterial, type Node, LineBasicNodeMaterial } from "three/webgpu";
-import { attribute, distance, float, select, uniform, vec2, vec3 } from "three/tsl";
+import { attribute, distance, float, max, mix, mx_noise_float, positionGeometry, select, smoothstep, uniform, vec2, vec3 } from "three/tsl";
 import { keyedShare, type PartsPalette } from "../../ui-contract/src/index.ts";
 import { discsOver } from "./ground-tracks.ts";
 import { chunkLevels, floorsOf, liftOf, type Floors } from "./ground-levels.ts";
@@ -89,6 +89,8 @@ export interface BuiltModel {
   skirts?: { o: [number, number][]; soil: boolean; legs?: boolean; hollow?: boolean; on?: number }[];
   /** More than one level: its chunks and the ramps between them, the floor each corner of the mesh is on and each foot. */
   floors?: { plan: Floors; of: Uint16Array; feet: { at: [number, number]; on: number }[]; posts: { at: [number, number]; on: number }[] };
+  /** Landing pads burnt by the drives that come down on them: each one's top above the stern, its middle (y, z) and its radius. */
+  soot?: { top_m: number; at: [number, number]; r_m: number }[];
   /** It is only rows of panels: nothing is trodden round it. */
   field?: boolean;
   /** It is a ship standing on its own legs: where they stand, (y, z). */
@@ -221,7 +223,10 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
   const formed = new Set(forms.map((q) => q.key));
   // Radiators are stowed on a craft with a drive (as the lander's are); a plant's cooling panels stay out.
   const flies = placed.some((q) => q.part.kind === "engine");
-  const pieces = buildPieces(placed).filter((p) => SURFACE_OF[p.system] && !(flies && p.system === "radiators"));
+  const all = buildPieces(placed).filter((p) => SURFACE_OF[p.system] && !(flies && p.system === "radiators"));
+  // A burnt pad's soot is shaded on what it lies on, not laid over it as cut shapes.
+  const pieces = all.filter((p) => p.soot_m === undefined);
+  const soot = [...new Map(all.flatMap((p) => (p.soot_m === undefined ? [] : [[p.part ?? "", { top_m: p.x0, at: [p.y, p.z] as [number, number], r_m: p.soot_m }] as const]))).values()];
   if (!pieces.length) return null;
   const mesh = shipMesh({ pieces }, { segments, panel_m: 1 });
   const paint = new Map(placed.map((q) => [q.key, paintOf(q.built.paint)]));
@@ -313,6 +318,7 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
     ...(plan ? { floors: { plan, of: Uint16Array.from(of), posts, feet: [...posts, ...skirts.flatMap((k) => pointsOver(k.o, !k.legs).map((at) => ({ at, on: k.on ?? 0 })))] } } : {}),
     ...(tables.length && !rooms.length ? { field: true } : {}),
     ...(deck ? { deck } : {}),
+    ...(soot.length ? { soot } : {}),
     ...(table ? { table } : {}),
     // One riding a launcher's side, or with boosters on its own, still points up.
     ...(placed.some((q) => q.part.kind === "wing") && !placed.some((q) => q.part.kind === "stage" && q.built.place === "hull") ? { winged: true } : {}),
@@ -832,6 +838,29 @@ export function outline(p: { mesh: Mesh; line?: LineSegments }, ink: LineBasicNo
   if (p.line) p.line.visible = on;
 }
 
+/** Soot's own reflectance, and the most of a pad's middle it covers: authored for the picture (fudge register, "Built things on the ground"). */
+const SOOT_IS = 0.012;
+const SOOT_MOST = 0.88;
+/**
+ * How much soot lies on a point of a pad, 0 to 1: thick where the drives come down, thrown outward in streaks that thin
+ * to nothing before the rim, blotched as it was laid by many landings. By where the point is on the pad, so it lies on
+ * plates, seams and paint alike.
+ */
+function sootOn(s: NonNullable<BuiltModel["soot"]>[number]): Node<"float"> {
+  const q = positionGeometry.yz.sub(vec2(...s.at)).div(float(s.r_m)) as Node<"vec2">;
+  const r = q.length();
+  const way = q.div(max(r, float(1e-3)));
+  const ray = mx_noise_float(vec3(way.x.mul(5), way.y.mul(5), r.mul(0.8)) as Node<"vec3">);
+  const fine = mx_noise_float(vec3(way.x.mul(17), way.y.mul(17), r.mul(2.5).add(7)) as Node<"vec3">);
+  const blot = mx_noise_float(vec3(q.x.mul(6), q.y.mul(6), float(3)) as Node<"vec3">);
+  // The streaks start a little way out: in the middle every one of them runs together.
+  const out = r.add(ray.mul(0.34).add(fine.mul(0.14)).mul(smoothstep(float(0.05), float(0.4), r))).add(blot.mul(0.05));
+  const lies = float(1).sub(smoothstep(float(0.05), float(0.95), out));
+  // Only its top: not the slab's sides, nor what stands on it.
+  const near = float(1).sub(smoothstep(float(0.05), float(0.08), positionGeometry.x.sub(float(s.top_m)).abs()));
+  return lies.mul(lies).mul(near).mul(SOOT_MOST) as Node<"float">;
+}
+
 export function createBuilt(paint: LanderPaint): BuiltOnGround {
   const group = new Group();
   const uLamp = uniform(new Vector3(0, 0, 0));
@@ -850,6 +879,16 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
     const m = new MeshBasicNodeMaterial({ side: DoubleSide });
     m.colorNode = paint.lit(walled(albedo).mul(s) as Node<"vec3">);
     return m;
+  };
+  /** A pad's own material: the walls' own, darkened where the drives that come down on it have burnt it. One for each design. */
+  const sootMats = new Map<BuiltModel, MeshBasicNodeMaterial>();
+  const sooted = (m: BuiltModel) => {
+    const had = sootMats.get(m);
+    if (had) return had;
+    const mat = new MeshBasicNodeMaterial({ side: DoubleSide });
+    mat.colorNode = paint.lit(m.soot!.reduce((c, s) => mix(c, vec3(SOOT_IS), sootOn(s)) as Node<"vec3">, walled(albedo)));
+    sootMats.set(m, mat);
+    return mat;
   };
   /** A formed part's material, lit as the ground is; `s` is a wreck's scorching. Made once for each. */
   const formedMats = new Map<string, MeshBasicNodeMaterial>();
@@ -978,6 +1017,8 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
         burnt.dispose();
         for (const m of formedMats.values()) m.dispose();
         formedMats.clear();
+        for (const m of sootMats.values()) m.dispose();
+        sootMats.clear();
         [whole, burnt] = [uShade(1), uShade(SCORCHED)];
       }
       uSoil.value.set(...(soil ?? TONES.soil));
@@ -996,7 +1037,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
         const g = own ?? geomOf(thing.model);
         const root = new Group();
         turnTo(root, stand.axes);
-        if (thing.model.indices.length) put(root, g.body, thing.wrecked ? burnt : whole);
+        if (thing.model.indices.length) put(root, g.body, thing.wrecked ? burnt : thing.model.soot ? sooted(thing.model) : whole);
         g.formed.forEach((f, i) => put(root, f, formedMat(thing.model.formed![i]!.material, thing.wrecked ? SCORCHED : 1)));
         const clear = thing.model.glass;
         if (clear && paint.glass && !thing.wrecked) {
@@ -1040,6 +1081,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
       }
       const used = new Set(things.map((t) => t.thing.model));
       for (const [m, g] of geoms) if (!used.has(m)) ([g.body, g.foot, ...g.formed].forEach((b) => b && (disposeWireEdges(b), b.dispose())), geoms.delete(m));
+      for (const [m, mat] of sootMats) if (!used.has(m)) (mat.dispose(), sootMats.delete(m));
     },
     move(id, stand) {
       for (const a of at) if (a.id === id) ((a.origin = stand.origin), turnTo(a.root, stand.axes));
@@ -1068,7 +1110,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
     },
     dispose() {
       for (const g of geoms.values()) for (const x of [g.body, g.foot, ...g.formed]) if (x) (disposeWireEdges(x), x.dispose());
-      for (const m of [...formedMats.values(), whole, burnt, footing, pane, lampMat, ink, paper, inkLine, ...[...beats.values()].map((b) => b.mat)]) m.dispose();
+      for (const m of [...formedMats.values(), ...sootMats.values(), whole, burnt, footing, pane, lampMat, ink, paper, inkLine, ...[...beats.values()].map((b) => b.mat)]) m.dispose();
       ball.dispose();
       wires.dispose();
     },

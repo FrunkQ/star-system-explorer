@@ -172,3 +172,29 @@ Of the first moving cut: "the screen looks frozen as teh ship appears from the c
 - The ground shot on the RTX 4070 (30 Dec, 1f3186f3b, 14 to 18 s at 1080p) is clean of errors and does what Alex asked, but it cut away at the touch. The ground's camera now stays on her four seconds (`RESTS_S`) while the engines wind down, and her last two metres slow to the touch (they went at one steady 2.2 m/s). `data-film-now` says `down_s` in those seconds; the film script counts its tail from there.
 - A pad's paint and burn marks stood 13 cm high as plates; they are skins a few millimetres apart now (`Piece.thick_m`). The Dunlin's plain grey box was its hold's locker drawn as bare frame; it is plated and painted with the hull.
 - Figures that run on the ship's screen keep their decimals (38.0 between 38.1 and 37.9), so their text stays put.
+- A pad's soot was four cut star shapes laid on it; Alex saw them stand on the pad (30 Dec). `builtModel` leaves them out now (`Piece.soot_m`) and the pad's own material is darkened where the drives come down (`sootOn`, `ground-built.ts`), so it lies on plates, seams and paint alike. The Shipyard still draws the shapes.
+- The ship's screen said ENTRY down to the last burn, as the kernel's phase does. It says DESCENT once the air no longer heats her (`legOf`).
+- The page plays its film in `flight_s` (60 s unless its link says otherwise), and the shots' own seconds are shares of that; the film script reckoned with 57, so `--from-u` with `--storm-at` put the lightning 2 s out and the report's `film_s` ran early. It reckons with 60 now.
+- The Dunlin's belly tiles end in the same plane as its blunt nose, and the two flickered in the first glow shot. Tiles lap the hull's ends by 2 cm (`TILE_LIP`, `ship-build.ts`).
+
+## Her instruments in the fire, and hot bells (Alex, 30 Dec 2026)
+
+Of the final film: "An inside view of the intrumenets dueing that sequence to show teh hull temp would be nice too", and "maybe have teh enginesglowinbg red hot at the end?"
+
+- A shot "gauges" (the ship's screen, 4 s) stands between the window's view of the fire and the hottest moment, which is still seen from outside. The shots round it gave up its seconds, so nothing from the later screen shot on has moved.
+- The ship's screen shows the hull's skin while it is over 600 K: at the nose, half way and at the stern, against the limit its tiles are stated to take. It is the kernel's heating glowed away (`skinAt`) and the belly's own fall from nose to stern (`bellyShare`), the two the hull's glow is drawn from.
+- Bells glow while they burn and cool by their own light once the flame is out (`bellNow`, fudge row F-TV13-bells): about 1,250 K at the touch, 1,000 K a quarter of a minute later. `data-film-now` says `bell_k` and `shot`.
+- The film's storm can be started anywhere: a stretch with three bolts within 5 km on the way down (`--storm-at 20800.5`) lets their thunder arrive before the film ends.
+- `film.json` says `alert` on each picture the ship's screen is in red alert, for the sound.
+- The hull panel's small labels ran into each other at 4K; they leave out the unit, which the large figure has.
+- What is counted from a touchdown (the bells' cooling) is counted by the picture's time. By the page's, a storm started hours on made the bells cold at once. The campaign's running clock is read the same way, so a film can step it.
+- A craft told a heading in orbit keeps its roof side while its engines burn (`standing`, `crafts.ts`): it snapped upside down when they lit, seen while trying out a burn out of orbit for the film's opening.
+
+## What the 4K take of the whole landing showed (30 Dec 2026, RTX 4070)
+
+- The glowing air's streaks jumped from picture to picture in the hottest shot instead of streaming. They ran by the flight's second, and that shot flies nearly nine seconds in one: the pattern moved a whole repeat a picture. They run by the picture's second now, as rain does, the engines' flames too.
+- A strike 17 km off stood as a sharp little hook in the window while she was inside thick cloud. A strike's channel now comes through cloud and rain as a lamp does (`straight`, `gpu-weather.ts`), and only its light fills the cloud. `weather-light.e2e.mjs` asks both: lost in thick cloud, dimmed and not lost through 5 km of rain.
+
+## Words for a burn out of orbit (30 Dec 2026)
+
+A craft that leaves its orbit with one burn against its motion, and falls to the air on the arc that leaves it, can be logged today as two pieces (`orbit`, then a `coast` round the same world, meeting at the burn). The burn is timed and pointed rightly; only the words were wrong: "falling past Earth for a slingshot". An arc still held by the world now reads "falling from orbit towards Earth". `flying_burn_tests.rs` flies one.

@@ -6,23 +6,34 @@ on:
   pull_request:
   workflow_dispatch:
   # Nightly full run of every job on main, to catch anything the PR skips miss (Alex, 21 Nov: "test periodically").
+  # Every run on main is a full run too; this one has its own place, so merges can't push it out of the queue.
   schedule:
     - cron: '17 3 * * *'
 
-# A newer push to the same pull request cancels the older run. Runs on main are never cancelled.
+# A newer push to the same pull request cancels the older run. A run on main is never cancelled once it has started; of
+# those still waiting, GitHub keeps only the newest, which holds every merge before it.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event.pull_request.number || (github.event_name == 'schedule' && 'nightly') || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# "yes" puts every pull request back on the full set, Windows included. Alex, 30 Dec 2026: "we are in alpha - downtime
+# does not matter much at this stage - after beta - back to full test suite".
+env: { FULL_PULL_REQUESTS: "no" }
 
 jobs:
   # Which parts a pull request touches. On main, nightly and manual runs everything runs.
-  #   docs only (docs/, handover/, any .md): no jobs beyond this one
-  #   UI only (packages/, tests/ui/, package files): wasm and ui, no three-OS Rust matrix
-  #   anything else (crates, packs, goldens, scripts, workflows ...): every job
+  # The rule is scripts/ci-areas.py (Alex, 30 Dec 2026: "for most a localised check"):
+  #   docs only (docs/, handover/, any .md): no jobs beyond this one and the ledgers
+  #   nothing the Rust tests read (packages/, tests/ui/, a new test line here, other scripts): the kernel, wasm and ui
+  #     jobs, and the one Rust ledger that counts files under packages/
+  #   anything else, and any path the rule does not know: every job
   changes:
     runs-on: ubuntu-latest
+    permissions: { contents: read, actions: read }
     outputs:
       rust: ${{ steps.f.outputs.rust }}
+      dates: ${{ steps.f.outputs.dates }}
+      systems: ${{ steps.f.outputs.systems }}
       web: ${{ steps.f.outputs.web }}
     steps:
       - uses: actions/checkout@v4
@@ -30,22 +41,31 @@ jobs:
       - id: f
         shell: bash
         run: |
+          python3 scripts/test-ci-areas.py
+          all='rust=true\ndates=false\nweb=true\n'
           if [ "${{ github.event_name }}" != "pull_request" ]; then
-            echo "rust=true" >> "$GITHUB_OUTPUT"; echo "web=true" >> "$GITHUB_OUTPUT"; exit 0
+            printf "$all"'systems=["ubuntu-latest","macos-latest","windows-latest"]\n' >> "$GITHUB_OUTPUT"; exit 0
           fi
-          files=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}")
-          echo "$files"
-          rust=false; web=false
-          while IFS= read -r f; do
-            [ -z "$f" ] && continue
-            case "$f" in
-              docs/*|handover/*|*.md) ;;
-              packages/*|tests/ui/*|package.json|package-lock.json|tsconfig*.json) web=true ;;
-              *) rust=true; web=true ;;
-            esac
-          done <<< "$files"
-          echo "rust=$rust" >> "$GITHUB_OUTPUT"; echo "web=$web" >> "$GITHUB_OUTPUT"
-          echo "rust=$rust web=$web"
+          if [ "$FULL_PULL_REQUESTS" = "yes" ]; then
+            printf "$all"'systems=["ubuntu-latest","windows-latest"]\n' >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo 'systems=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
+          python3 scripts/ci-areas.py "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}" > areas.txt
+          cat areas.txt; cat areas.txt >> "$GITHUB_OUTPUT"
+      # TRIAL ONLY: which browser tests the change could affect, by what each used in the last nightly recording. Printed,
+      # not acted on: every test still runs (tests/ui/pick.mjs; Alex, 30 Dec 2026).
+      - name: browser tests a picker would have run (trial, nothing is skipped)
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          id=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=used-map&per_page=20" --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main")][0].id // empty')
+          [ -n "$id" ] || { echo "nothing recorded yet"; exit 0; }
+          gh api "repos/${{ github.repository }}/actions/artifacts/$id/zip" > "$RUNNER_TEMP/used-map.zip"
+          unzip -q "$RUNNER_TEMP/used-map.zip" -d "$RUNNER_TEMP/used-map"
+          # When the Rust job is not needed, what changed in this file is a browser test's own line, which adds nothing.
+          skip='^$'; [ "${{ steps.f.outputs.rust }}" = "true" ] || skip='^\.github/workflows/ci\.yml$'
+          git diff --name-only --no-renames "${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}" | { grep -v "$skip" || true; } | node tests/ui/pick.mjs "$RUNNER_TEMP/used-map/used-map.json"
       # A golden change must raise the generator epoch (Alex 7 Dec 2026, launch review question 9).
       - name: golden moves raise the generator epoch
         if: github.event_name == 'pull_request'
@@ -102,10 +122,11 @@ jobs:
       fail-fast: false
       matrix:
         # x86-64 Linux, arm64 macOS, x86-64 Windows: native golden hashes must agree.
+        # Pull requests run Linux only (Alex, 30 Dec 2026, "Yes, both steps"): Windows was the last job to finish in half
+        # the runs, and in about 230 runs where both finished it failed no test that Linux passed. It runs on main.
         # macOS runs on main (every merge, nightly, manual), not on pull requests (Alex, 1 Dec 19:56 UTC: "Run the Mac
-        # check after merge"), because GitHub's macOS runners often never arrived. A red macOS run on main is fixed at once
-        # by whoever merged last (handover/START-HERE.md).
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest","windows-latest"]' || '["ubuntu-latest","macos-latest","windows-latest"]') }}
+        # check after merge"), because GitHub's macOS runners often never arrived. Who mends a red main: the red-main job.
+        os: ${{ fromJSON(needs.changes.outputs.systems) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -134,6 +155,19 @@ jobs:
       - if: matrix.os == 'ubuntu-latest'
         name: the Solar System catalogue build (RW7) on its invented fixture
         run: python3 scripts/test-build-sol-catalogues.py --sse target/release/sse
+
+  # The TP1 ledger (dates kept as doubles may only shrink) is a Rust test that counts files under packages/, so a pull
+  # request that skips the Rust job still runs that one test.
+  dates:
+    name: dates as doubles (may only shrink)
+    needs: changes
+    if: needs.changes.outputs.dates == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p sse-core --test float_dates
 
   # The kernel, built once per run and handed to every job below that tests it (Alex, 27 Dec 2026, size review question
   # 5; it was built six times). The size check runs here, on both files: the kernel players get, and the device check's
@@ -403,3 +437,63 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "ui-more-screens-${{ matrix.group }}", path: ui-screens, if-no-files-found: ignore }
+
+  # The recording the picker's trial reads (tests/ui/used.mjs): every browser test once in Chromium, noting which source
+  # files it used. Nightly on main only, and a test that fails here is only left out of the list; the jobs above judge it.
+  used:
+    name: record what each browser test uses (${{ matrix.share }})
+    needs: [changes, kernel]
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { share: [1, 2, 3, 4] }
+    env: { SSE_TRUE: "off" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { name: kernel }
+      - run: SSE_SOURCEMAP=1 scripts/build-shell.sh --prebuilt
+      - run: npm install --no-save playwright@1.63.0 && (for i in 1 2 3; do npx playwright install --with-deps chromium && exit 0; echo "browser install failed (try $i), retrying"; sudo apt-get update || true; sleep 45; done; exit 1)
+      - run: SSE_USED="$RUNNER_TEMP/used" NODE_OPTIONS="--import ./tests/ui/used.mjs" node tests/ui/run-all.mjs --share ${{ matrix.share }}/4 || echo "::notice::some tests failed while recording and are left out"
+      - uses: actions/upload-artifact@v4
+        with: { name: "used-${{ matrix.share }}", path: "${{ runner.temp }}/used", retention-days: 3 }
+      # Every share builds the same site; one keeps it, for the map.
+      - if: matrix.share == 1
+        uses: actions/upload-artifact@v4
+        with: { name: used-site, path: packages/shell/dist/assets, retention-days: 1 }
+
+  used-map:
+    name: one list of what the browser tests use
+    needs: used
+    if: ${{ !cancelled() && needs.used.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { name: used-site, path: site/assets }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "used-[0-9]", path: used, merge-multiple: true }
+      - run: node tests/ui/used-map.mjs used site used-map.json
+      - uses: actions/upload-artifact@v4
+        with: { name: used-map, path: used-map.json, retention-days: 30 }
+
+  # A full run on main went red: name the merges since the last green one, so the thread whose merge it was mends it, or
+  # takes it back out (handover/START-HERE.md, "Localised checks").
+  red-main:
+    name: who merged since main was last green
+    needs: [changes, ledgers, rust, kernel, wasm, ui, ui-two, ui-more]
+    if: failure() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: { contents: read, actions: read, pull-requests: read }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: python3 scripts/red-main.py "${{ github.repository }}" "${{ github.run_id }}" "${{ github.sha }}" | tee -a "$GITHUB_STEP_SUMMARY"

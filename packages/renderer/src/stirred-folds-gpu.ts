@@ -1,7 +1,7 @@
 // A giant's folds on the GPU (track JB, package JB6; design handover/design/SSE4-jet-barriers-design.md section 12):
 // the same sum as stirred-folds.ts `Folds.place`, one draw per read age, each giving a place per pixel. Nothing is
 // stepped, so one draw does all of an age and the device is never held for long; the places are read back and the
-// picture laid from them as the processor version lays it (`composeFolds`).
+// picture laid from them as the processor version lays it (giant-picture-gpu.ts `foldsPicture`).
 //
 // The traps of stirred-gpu.ts hold here too, and are met the same way: textures are read inline, never inside a shader
 // function of its own (three r187 on WebGL names them wrongly there); sine, cosine and the arc tangent are written out
@@ -13,7 +13,6 @@ import { slope5, smooth5 } from "./gpu-curves.ts";
 import { constant } from "../../ui-contract/src/index.ts";
 import { REACH_R } from "./stirred-carry.ts";
 import { MOST_HOLDS, TURNER_TEXELS, type FoldPack, type Folds } from "./stirred-folds.ts";
-import type { TrueTexture } from "./true-look.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -235,7 +234,7 @@ function foldsProgram() {
         plo.assign(wrapLon(qlo.sub(rate.mul(s))));
       });
       // Inside a storm, read in the storm's own frame on the table's date (stirred-folds.ts `place`).
-      return vec4(pla, select(held, wrapLon(plo.add(rate.mul(age_s))), plo), 0, 1);
+      return vec4(pla, select(held, wrapLon(plo.add(rate.mul(age_s))), plo), select(held, float(1), float(0)), 1);
     })();
     return m;
   };
@@ -278,7 +277,7 @@ export function facePlaces(width: number, height: number): Float32Array {
 
 /**
  * Every place given (`width` × `height`, lat and lon in degrees, row by row), folded back on the GPU to each of the
- * folds' read ages: one draw an age. Returns per age a Float32Array of RGBA per place (lat, lon, 0, 1).
+ * folds' read ages: one draw an age. Returns per age a Float32Array of RGBA per place (lat, lon, 1 inside a storm, 1).
  */
 export function foldOnGpu(renderer: WebGPURenderer, folds: Folds, places: Float32Array, width: number, height: number, opts: { bandPx?: number } = {}): Promise<Float32Array[]> {
   let p = programs.get(renderer);
@@ -368,9 +367,4 @@ async function foldWith(program: ReturnType<typeof foldsProgram>, renderer: WebG
     placeTex.dispose();
     tables.dispose();
   }
-}
-
-/** The picture from the places of each age: Σ w_k face(place_k) + old share × mixed face at the oldest place. */
-export function composeFolds(folds: Folds, face: TrueTexture, mixed: TrueTexture | null, places: Float32Array[], width: number, height: number): TrueTexture {
-  return folds.drawFrom((k, i) => [places[k]![i * 4]!, places[k]![i * 4 + 1]!], face, mixed, width, height);
 }
