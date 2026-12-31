@@ -249,7 +249,13 @@ pub fn jets(r: &Recipe, parts: &ShipParts) -> Vec<crate::jets::Jet> {
 impl sse_physics::Settings for ShipParts {
     const KEY: &'static str = "palette";
     fn from_stack(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
-        let layers: Vec<BTreeMap<String, Value>> = stack.iter().map(layer_of).collect();
+        let mut layers: Vec<BTreeMap<String, Value>> = stack.iter().map(layer_of).collect();
+        // Figures the big things take from the sheet, from the one in force.
+        for f in layers.iter_mut().filter_map(|l| l.get_mut("built_forms")) {
+            if sse_reference::refs::has_refs(f) {
+                sse_reference::refs::resolve_refs(f, &sse_reference::refs::sheet_of(stack))?;
+            }
+        }
         for (m, l) in stack.iter().zip(&layers) {
             check(l).map_err(|e| format!("{}: {e}", m.id))?;
         }

@@ -313,6 +313,7 @@
        "designs",
        "ship_sums",
        "built_forms",
+       "built_ground",
        "warm_to",
        "set_tech",
        "tech_of",

@@ -1,6 +1,6 @@
 // MG1: a megastructure put, changed and spoken of. It is a construct whose design is `{form: {type, settings}}`, made
 // under what it stands by; it has no flight log, because where it hangs is worked out from what it is.
-import { constant, editedAt, ofFilm, readFigure, say, sayNumber, yearsToSeconds, PLACED_IS_KNOWN, PRESENCE, type BuiltForm, type FigureKind, type FormAsk, type FormDock, type FormHere, type FormKind, type Json, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
+import { constant, editedAt, ofFilm, readFigure, say, sayNumber, yearsToSeconds, PLACED_IS_KNOWN, PRESENCE, type BuiltForm, type BuiltGround, type FigureKind, type FormAsk, type FormDock, type FormHere, type FormKind, type Json, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
 import { plainJson } from "./put-base.ts";
 
 type Put = { ok: true; address: string } | { ok: false; message: string };
@@ -36,7 +36,7 @@ type Setting = FormKind["settings"][number];
 /** Settings in units the figures already say. */
 const KIND: Record<string, FigureKind> = { m: "length", kg: "mass", "m/s": "speed" };
 /** How a setting in these is shown: what one of ours is in theirs, and theirs. */
-const SHOWN: Record<string, { one: number; words: string }> = { "kg/s": { one: 1e-3, words: "tonnes a second" }, "kg/m2": { one: 1e-3, words: "tonnes a square metre" } };
+const SHOWN: Record<string, { one: number; words: string }> = { "kg/s": { one: 1e-3, words: "tonnes a second" }, "kg/m2": { one: 1e-3, words: "tonnes a square metre" }, "W/m2": { one: 1, words: "W/m²" } };
 
 /** A setting as every screen says a figure. */
 export function saySetting(s: Setting, v: number): string {
@@ -127,3 +127,26 @@ export function sayDock(d: FormDock, ground_m: number): { name: string; words: s
   const weight = g < 0.0005 ? "weightless" : `${sayNumber(g, 2)} g${d.felt_m_s2 < 0 ? " outward" : ""}`;
   return { name: d.name, words: [d.then === "ground" ? "" : up(d.at_m), d.along_m_s > 0 ? say(d.along_m_s, "speed").text : "", weight, sayDoor(d.door_m), THEN[d.then](d, up)].filter(Boolean).join(", ") };
 }
+
+const pct = (x: number) => (x > 0 && x < 0.005 ? "under 1%" : `${sayNumber(x * 100, 2)}%`);
+/** So many people, in words: past a million million the noughts say nothing. */
+export function sayPeople(n: number): string {
+  for (const [one, words] of [[1e18, "billion billion"], [1e15, "million billion"], [1e12, "thousand billion"], [1e9, "billion"], [1e6, "million"]] as const) if (n >= one) return `${sayNumber(n / one, 2)} ${words}`;
+  return sayNumber(n, 2);
+}
+/** The ground on one in a line each (MG16). */
+export function sayGround(g: BuiltGround): { name: string; words: string }[] {
+  const t = (k: number) => say(k, "temperature").text;
+  const [mid, edge] = [g.belts[0]!, g.belts[g.belts.length - 1]!];
+  const warm = t(mid.t_k) === t(edge.t_k) ? t(mid.t_k) : `${t(mid.t_k)} along its middle, ${t(edge.t_k)} at its ${g.lie === "ball" ? "poles" : "edges"}`;
+  return [
+    ...(g.lie === "strip" ? [{ name: "Ground to live on", words: `a strip ${say(g.wide_m, "length").text} wide, up each side to where the air is half as thick` }] : []),
+    { name: "How warm", words: warm },
+    ...(g.people >= 1 ? [{ name: "Feeds", words: `${sayPeople(g.people)} people from its farms` }] : []),
+    { name: "Its air and seas", words: `${say(g.air_kg, "mass").text} of air, ${say(g.sea_kg, "mass").text} of water` },
+    ...(g.plants && g.people >= 1 ? [{ name: "Plants", words: g.plants.word }] : []),
+    ...(g.outside > 0 ? [{ name: "Outside", words: `industry on its far face, as big as ${pct(g.outside)} of its ground` }] : []),
+  ];
+}
+/** What is on it, most first. */
+export const sayKinds = (g: BuiltGround): string => `${g.kinds.map((k) => `${k.label} ${pct(k.share)}`).join(", ")}.`.replace(/^./, (c) => c.toUpperCase());

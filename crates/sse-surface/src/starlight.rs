@@ -140,18 +140,13 @@ pub fn starlight_w_m2(b: &Body, t_gyr: f64) -> Option<f64> {
     direct_w_m2(b, t_gyr).map(|f| crate::built::arriving_w_m2(b, t_gyr, f))
 }
 
-/// The stars' own light at `b`, W/m², with nothing built in the way or
-/// added: each star's own luminosity `at` that age (thousand
-/// million years), through the light door
-/// (LD1) with the law in force (`sse.climate.insolation`).
-pub fn direct_w_m2(b: &Body, at: f64) -> Option<f64> {
+/// The stars that light `b` `at` that age (thousand million years), its own
+/// first, each with its own luminosity then.
+fn stars_at(b: &Body, at: f64) -> Option<Vec<sse_light_door::Source<'static>>> {
     let l_sun = sse_physics::constant_or_base("L_sun")?;
     // Nothing in force: no block to run, so say so rather than guess.
     block("sse.climate.insolation", &[l_sun, AU])?;
     let star = |l_lsun: f64, d_au: f64| sse_light_door::Source::new(l_lsun * l_sun, d_au * AU);
-    let door = |sources: &[sse_light_door::Source]| {
-        sse_light_door::Door::open().whole_w_m2(sources, &law_in_force)
-    };
     match &b.climate {
         Climate::Star {
             life,
@@ -172,7 +167,7 @@ pub fn direct_w_m2(b: &Body, at: f64) -> Option<f64> {
                     o.d_au,
                 ));
             }
-            Some(door(&sources))
+            Some(sources)
         }
         Climate::Fixed { then: Some(an), .. } => {
             let fits = Fits::new(an.z);
@@ -187,8 +182,31 @@ pub fn direct_w_m2(b: &Body, at: f64) -> Option<f64> {
                 Some(l) => l,
                 None => now,
             };
-            Some(door(&[star(l, star_place(b)?.d_au)]))
+            Some(vec![star(l, star_place(b)?.d_au)])
         }
         Climate::Fixed { then: None, .. } => None,
     }
+}
+
+/// The light through an open door with the law in force (LD1,
+/// `sse.climate.insolation`), W/m².
+fn open_w_m2(sources: &[sse_light_door::Source]) -> f64 {
+    sse_light_door::Door::open().whole_w_m2(sources, &law_in_force)
+}
+
+/// The stars' own light at `b`, W/m², with nothing built in the way or
+/// added: each star's own luminosity `at` that age (thousand
+/// million years), through the light door
+/// (LD1) with the law in force (`sse.climate.insolation`).
+pub fn direct_w_m2(b: &Body, at: f64) -> Option<f64> {
+    stars_at(b, at).map(|s| open_w_m2(&s))
+}
+
+/// The same star by star, W/m²: its own first, then its others in order.
+pub fn each_w_m2(b: &Body, at: f64) -> Option<Vec<f64>> {
+    stars_at(b, at).map(|s| {
+        s.iter()
+            .map(|x| open_w_m2(std::slice::from_ref(x)))
+            .collect()
+    })
 }
