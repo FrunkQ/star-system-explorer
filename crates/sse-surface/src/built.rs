@@ -21,7 +21,11 @@ pub struct BuiltLight {
     /// Its address; empty for one only tried.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub by: String,
-    /// Share of the star's light on the world that it takes, 0 to 1.
+    /// Which of the world's stars it is about: none, its own; else that place
+    /// in its other lights ([`crate::Climate::Star`]'s `others`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub of: Option<usize>,
+    /// Share of that star's light on the world that it takes, 0 to 1.
     #[serde(default, skip_serializing_if = "zero")]
     pub takes: f64,
     /// Light it sends onto the world, over the star's own light there.
@@ -40,6 +44,30 @@ fn zero(x: &f64) -> bool {
     *x == 0.0
 }
 
+/// How much of the stars' light on a world is each one's `at` that age: its
+/// own star's first, then its other lights in their order.
+fn shares(b: &Body, at: f64) -> Vec<f64> {
+    let each = crate::starlight::each_w_m2(b, at).unwrap_or_default();
+    let all: f64 = each.iter().sum();
+    if each.len() < 2 || all <= 0.0 {
+        return vec![1.0];
+    }
+    each.iter().map(|x| x / all).collect()
+}
+
+/// What some of these take, add and glow, as shares of all the starlight on
+/// the world now.
+pub fn of_all_light(b: &Body, built: &[BuiltLight]) -> [f64; 3] {
+    let shares = shares(b, b.now());
+    built.iter().fold([0.0; 3], |[t, a, g], x| {
+        let s = shares
+            .get(x.of.map_or(0, |i| i + 1))
+            .copied()
+            .unwrap_or(0.0);
+        [t + s * x.takes, a + s * x.adds, g + s * x.glows]
+    })
+}
+
 /// How the light falling on a world changes `at` its age (thousand million
 /// years) with what is built
 /// there: `direct_w_m2` in, what arrives out.
@@ -47,11 +75,15 @@ pub fn arriving_w_m2(b: &Body, at: f64, direct_w_m2: f64) -> f64 {
     if b.built.is_empty() || at < b.now() {
         return direct_w_m2;
     }
+    let shares = shares(b, at);
+    let names: Vec<String> = (0..shares.len()).map(|i| i.to_string()).collect();
     let mut door = Door::open();
     for x in &b.built {
+        let k = x.of.map_or(0, |i| i + 1);
+        let Some(share) = shares.get(k) else { continue };
         if x.takes > 0.0 {
             door = door.with_between(Between {
-                source: None,
+                source: Some(names[k].clone()),
                 band: Band::ALL,
                 transmission: (1.0 - x.takes).max(0.0),
                 why: x.label.clone(),
@@ -61,14 +93,16 @@ pub fn arriving_w_m2(b: &Body, at: f64, direct_w_m2: f64) -> f64 {
             if over > 0.0 {
                 door = door.with_added(Added {
                     band,
-                    w_m2: over * direct_w_m2,
+                    w_m2: over * share * direct_w_m2,
                     why: x.label.clone(),
                 });
             }
         }
     }
     // The stars' light is already spread to the world: it goes through as it is.
-    let here = [sse_light_door::Source::new(direct_w_m2, 1.0)];
+    let here: Vec<_> = (shares.iter().zip(&names))
+        .map(|(s, n)| sse_light_door::Source::named(n, s * direct_w_m2, 1.0))
+        .collect();
     door.whole_w_m2(&here, &|l, _| Some(l))
 }
 
@@ -100,13 +134,16 @@ pub fn parts_w_m2(b: &Body) -> Vec<sse_climate::BuiltFlux> {
     };
     // What each takes is of the light the ones before it let through, as the
     // door runs them, so the parts add up to the change.
-    let mut left = direct;
+    let each: Vec<f64> = (shares(b, b.now()).iter()).map(|s| s * direct).collect();
+    let mut left = each.clone();
     b.built
         .iter()
+        .filter(|x| x.of.map_or(0, |i| i + 1) < each.len())
         .map(|x| {
-            let kept = left * (1.0 - x.takes).max(0.0);
-            let w_m2 = (x.adds + x.glows) * direct - (left - kept);
-            left = kept;
+            let k = x.of.map_or(0, |i| i + 1);
+            let kept = left[k] * (1.0 - x.takes).max(0.0);
+            let w_m2 = (x.adds + x.glows) * each[k] - (left[k] - kept);
+            left[k] = kept;
             sse_climate::BuiltFlux {
                 label: x.label.clone(),
                 w_m2,

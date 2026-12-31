@@ -19,6 +19,7 @@ import type { SkyCone } from "./SkyCone";
 import type { StartFact } from "./StartFact";
 import type { SurfaceTile } from "./SurfaceTile";
 import type { TileRequest } from "./TileRequest";
+import type { ToldInstead } from "./ToldInstead";
 import type { TryEngine } from "./TryEngine";
 
 export type Request = { "op": "hello" } | { "op": "load_stack", packs: unknown[], } | { "op": "pack_fingerprint", packs?: unknown[], } | { "op": "plan_push", 
@@ -157,7 +158,7 @@ at_s?: bigint, } | { "op": "draw", address: string, stream: string, counter: num
  * A draft `provides.other.observe` setup to build with instead of
  * the stack's (a preview before Apply). Nothing is recorded.
  */
-observe?: unknown, } | { "op": "atoms", ids?: Array<string>, } | { "op": "scan_toggle", address: string, audience: string, at_s: bigint, } | { "op": "grant", address: string, audience: string, view?: string, default?: boolean, at_s: bigint, } | { "op": "known_to", address: string, field?: string, roles?: Array<RoleAudience>, at_s?: bigint, } | { "op": "set_known", address: string, audience: string, landmark: string | null, field?: string, scope?: unknown, from_s?: bigint, at_s: bigint, } | { "op": "undo_known", undo: string, at_s: bigint, } | { "op": "known_in", bounds: string, at_s?: bigint, } | { "op": "look_ahead", system: unknown, target_myr: number, settings?: unknown, } | { "op": "set_system_age", system: string, age_myr: number, composition?: string, } | { "op": "commit_look_ahead", branch: string, accept?: string, 
+observe?: unknown, } | { "op": "atoms", ids?: Array<string>, } | { "op": "scan_toggle", address: string, audience: string, at_s: bigint, } | { "op": "grant", address: string, audience: string, view?: string, default?: boolean, at_s: bigint, } | { "op": "known_to", address: string, field?: string, roles?: Array<RoleAudience>, at_s?: bigint, } | { "op": "set_known", address: string, audience: string, landmark: string | null, field?: string, scope?: unknown, told?: ToldInstead, from_s?: bigint, at_s: bigint, } | { "op": "undo_known", undo: string, at_s: bigint, } | { "op": "known_in", bounds: string, at_s?: bigint, } | { "op": "look_ahead", system: unknown, target_myr: number, settings?: unknown, } | { "op": "set_system_age", system: string, age_myr: number, composition?: string, } | { "op": "commit_look_ahead", branch: string, accept?: string, 
 /**
  * For `system_age`: `follow` (default) or `keep`, as `set_system_age`.
  */
@@ -654,7 +655,7 @@ state?: string, } | { "op": "station_sums", population: number, living?: string,
 /**
  * A port (shipyard, dock, refined fuel): the rules' bonus berths.
  */
-port?: boolean, berths?: number, flux_w_m2?: number, frame?: { spin_radius_m?: number, height_m?: number, pyramid?: boolean, reach_m: number, size_m: number }, } | { "op": "built_forms", system: string, at_s?: bigint, 
+port?: boolean, berths?: number, flux_w_m2?: number, frame?: { spin_radius_m?: number, height_m?: number, pyramid?: boolean, reach_m: number, size_m: number }, } | { "op": "built_forms", system: string, audience?: string, at_s?: bigint, 
 /**
  * The star or world to try one at.
  */
@@ -666,7 +667,19 @@ try_form?: { type: string, settings?: Record<string, number> },
 /**
  * The structure standing there that the one tried takes the place of.
  */
-instead_of?: string, } | { "op": "warm_to", world: string, 
+instead_of?: string, } | { "op": "built_ground", system: string, audience?: string, at_s?: bigint, 
+/**
+ * The structure whose ground is wanted.
+ */
+address?: string, 
+/**
+ * The star to try one at.
+ */
+try_at?: string, 
+/**
+ * The one to try: its kind and the figures set.
+ */
+try_form?: { type: string, settings?: Record<string, number> }, } | { "op": "warm_to", world: string, 
 /**
  * The mean surface temperature wanted, K.
  */

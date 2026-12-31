@@ -328,6 +328,13 @@ fn every_screen_kind_becomes_its_kernel_request() {
         ));
     }
     let r = |i: J| to_request(&i, "gm", 0).unwrap();
+    let mut cover = json!({"kind": "set_known", "address": "u:k/sys:1/star:1", "audience": "everyone", "landmark": "known",
+        "field": "star.seen_from_afar", "told": {"value": {"luminosity_w": 1e25}, "until": "u:k/sys:1/construct:1"},
+        "scope": "this", "at_yr": 4.6e9});
+    assert_eq!(reg.check(&cover).map(|_| ()), Ok(()));
+    assert_eq!(r(cover.clone())["told"], cover["told"]);
+    cover.as_object_mut().unwrap().remove("field");
+    assert!(reg.check(&cover).unwrap_err().contains("field"));
     let rename = json!({"kind": "rename", "address": "u:k/sys:1/body:3", "layer": "local_vesh", "text": " Zakqu ", "at_yr": 4.6e9});
     assert_eq!(reg.check(&rename).map(|_| ()), Ok(()));
     assert_eq!(r(rename.clone())["text"], "Zakqu");

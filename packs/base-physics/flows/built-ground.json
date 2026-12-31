@@ -1,0 +1,201 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.built-ground",
+  "version": "0.1.0",
+  "hook": "built.ground",
+  "starts": [
+    "built.worked"
+  ],
+  "inputs": [
+    {
+      "name": "light",
+      "kind": "built.mean_light"
+    },
+    {
+      "name": "sends_back",
+      "kind": "planet.bond_albedo"
+    },
+    {
+      "name": "from_below",
+      "kind": "built.heat_below"
+    },
+    {
+      "name": "from_sky",
+      "kind": "built.heat_sky"
+    },
+    {
+      "name": "air_holds",
+      "kind": "built.air_holds"
+    },
+    {
+      "name": "gravity",
+      "kind": "station.gravity"
+    },
+    {
+      "name": "mean_mass",
+      "kind": "atmosphere.mean_molecular_mass"
+    },
+    {
+      "name": "height",
+      "kind": "built.air_height"
+    },
+    {
+      "name": "wet_share",
+      "kind": "built.lapse_share"
+    },
+    {
+      "name": "air_heat",
+      "kind": "climate.air_heat_capacity"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "warm",
+      "atom": "sse.built.floor_warmth"
+    },
+    {
+      "id": "thins",
+      "atom": "sse.air.scale_height"
+    },
+    {
+      "id": "up",
+      "atom": "sse.built.air_at_height"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.light",
+      "to": "warm.mean_light"
+    },
+    {
+      "from": "in.sends_back",
+      "to": "warm.sends_back"
+    },
+    {
+      "from": "in.from_below",
+      "to": "warm.from_below"
+    },
+    {
+      "from": "in.from_sky",
+      "to": "warm.from_sky"
+    },
+    {
+      "from": "in.air_holds",
+      "to": "warm.air_holds"
+    },
+    {
+      "from": "warm.temperature",
+      "to": "thins.temperature"
+    },
+    {
+      "from": "in.mean_mass",
+      "to": "thins.mean_mass"
+    },
+    {
+      "from": "in.gravity",
+      "to": "thins.gravity"
+    },
+    {
+      "from": "warm.temperature",
+      "to": "up.temperature"
+    },
+    {
+      "from": "in.wet_share",
+      "to": "up.wet_share"
+    },
+    {
+      "from": "in.gravity",
+      "to": "up.gravity"
+    },
+    {
+      "from": "in.height",
+      "to": "up.height"
+    },
+    {
+      "from": "in.air_heat",
+      "to": "up.air_heat"
+    },
+    {
+      "from": "thins.h",
+      "to": "up.scale_height"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "built.temperature_up",
+      "from": "up.there"
+    },
+    {
+      "kind": "built.air_left",
+      "from": "up.air_left"
+    },
+    {
+      "kind": "atmosphere.scale_height",
+      "from": "thins.h"
+    }
+  ],
+  "tests": [
+    {
+      "name": "a ring's floor under air like the Earth's",
+      "inputs": {
+        "light": {
+          "value": 378,
+          "unit": "w_m2"
+        },
+        "sends_back": {
+          "value": 0.3,
+          "unit": "one"
+        },
+        "from_below": {
+          "value": 0,
+          "unit": "w_m2"
+        },
+        "from_sky": {
+          "value": 0,
+          "unit": "w_m2"
+        },
+        "air_holds": {
+          "value": 0.78,
+          "unit": "one"
+        },
+        "gravity": {
+          "value": 9.80665,
+          "unit": "m_s2"
+        },
+        "mean_mass": {
+          "value": 4.81e-26,
+          "unit": "kg"
+        },
+        "height": {
+          "value": 0,
+          "unit": "m"
+        },
+        "wet_share": {
+          "value": 0.66,
+          "unit": "one"
+        },
+        "air_heat": {
+          "value": 1005,
+          "unit": "j_kg_k"
+        }
+      },
+      "expect": {
+        "built.temperature_up": {
+          "value": 295.7414,
+          "unit": "k",
+          "tol": 0.001
+        },
+        "built.air_left": {
+          "value": 1,
+          "unit": "one",
+          "tol": 1e-09
+        },
+        "atmosphere.scale_height": {
+          "value": 8656.25,
+          "unit": "m",
+          "tol": 0.1
+        }
+      }
+    }
+  ]
+}
