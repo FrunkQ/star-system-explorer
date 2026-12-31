@@ -4,7 +4,7 @@ use super::*;
 use crate::build::{layer_of, totals, Sheet, ShipParts};
 use crate::descent::{DescentPack, EntryState, World};
 use crate::design::Made;
-use crate::landing::{comes_down, Can, Craft, Way};
+use crate::landing::{comes_down, Can, Craft, There, Way};
 use crate::sums::StoredPart;
 use std::path::{Path, PathBuf};
 
@@ -146,7 +146,18 @@ fn down(
         flight_path_deg: if rho > 0.0 { d.entry_fpa_deg } else { 0.0 },
     };
     let rules = parts.rules.abilities.as_ref().unwrap();
-    let (v, l, _, o) = comes_down(b, rules, &s, &d, &world, &Way::FromOrbit(e), p, false);
+    let (v, l, _, o) = comes_down(
+        b,
+        rules,
+        &s,
+        &d,
+        &world,
+        &Way::FromOrbit(e),
+        There {
+            pressure_pa: p,
+            held: false,
+        },
+    );
     (v, l, o)
 }
 

@@ -12,7 +12,7 @@ use sse_nav::descent::{
     World,
 };
 use sse_nav::figures::AbilityRules;
-use sse_nav::landing::{comes_down, Can, Craft, Way};
+use sse_nav::landing::{comes_down, Can, Craft, There, Way};
 use sse_surface::site::{site_over, SiteLimits};
 
 /// Gas constant, J/(mol K).
@@ -174,11 +174,17 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         0.0
     };
     let held = a.deck.is_some_and(|k| k.catches);
-    let judged = a
-        .lander
-        .parts
-        .as_ref()
-        .map(|(c, rules)| comes_down(c, rules, &nav.entry, d, &w, &way, pressure_pa, held));
+    let judged = a.lander.parts.as_ref().map(|(c, rules)| {
+        comes_down(
+            c,
+            rules,
+            &nav.entry,
+            d,
+            &w,
+            &way,
+            There { pressure_pa, held },
+        )
+    });
     let (can, lander, entry, out) = match (&a.lander.given, judged) {
         (Some(l), judged) => {
             let (e, out) = match way {

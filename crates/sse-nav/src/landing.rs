@@ -208,6 +208,15 @@ pub enum Way {
     FromOrbit(EntryState),
 }
 
+/// What it meets at the place itself.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct There {
+    /// The air's pressure at the ground, Pa.
+    pub pressure_pa: f64,
+    /// Something there takes hold of it (a tower's arms): it needs nothing of its own to stand on.
+    pub held: bool,
+}
+
 /// Fly it down with each load in turn, and say whether it can land.
 // plumbing: trials in order and figures against limits; every law is a block's
 pub fn comes_down(
@@ -217,12 +226,10 @@ pub fn comes_down(
     d: &DescentPack,
     w: &World,
     way: &Way,
-    // The air's pressure at the ground, Pa.
-    pressure_pa: f64,
-    // Something there takes hold of it (a tower's arms): it needs nothing of its own to stand on.
-    held: bool,
+    there: There,
 ) -> (Verdict, Lander, EntryState, Descent) {
     let (f, ship) = (&craft.figures, &craft.ship);
+    let There { pressure_pa, held } = there;
     let air = Air {
         felt: (w.air)(w.ground_m).0 > d.run.top_density,
         pressure_pa,
