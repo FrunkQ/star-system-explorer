@@ -51,19 +51,25 @@ export const galaxyChart: ViewModule = {
 export const yourSystems: ViewModule = {
   id: "sse.view.your-systems",
   version: "0.1.0",
-  tiers: ["text", "canvas"],
+  tiers: ["text", "canvas", "gpu-basic", "gpu-high"],
   controls: YOUR_SYSTEMS_CONTROLS,
+  // The one frame (GZ18): the map fills the stage, the card is the info panel, the clock is the campaign's.
+  frame: true,
   inputs: [{ event_kinds: [] }],
   params: [],
   intents: [],
   mount(el, ctx, scene) {
-    const props = $state({ ctx, scene, params: ctx.params });
+    // True's camera port, handed up while its picture is drawn.
+    const ph = portHost();
+    const props = $state({ ctx, scene, params: ctx.params, onport: ph.attach });
     const c = mount(YourSystems, { target: el, props });
     return {
+      port: ph.port,
       update(s) {
         props.scene = s;
       },
       dispose() {
+        ph.attach(null);
         void unmount(c);
       },
     };

@@ -50,6 +50,9 @@ async function onTheGround(page) {
  * `ctx.mark("handover")`, where the caller gives one, marks the hand-over on its timeline. */
 async function comeDown(page, ctx, row = {}, body = "body:earth") {
   const t0 = Date.now();
+  // The one frame (UF7): the style is a value chip under the picture; pressing it opens its options in a tray.
+  const chip = page.locator('[data-frame-chips] [data-frame-chip="View style"]').first();
+  if (await chip.count().catch(() => 0)) await chip.click({ timeout: 5000 }).catch(() => {});
   const group = page.locator("[data-view-controls]").getByRole("group", { name: "View style" }).first();
   const tb = group.getByRole("button", { name: /^True(\b|$)/ }).first();
   if (await tb.count().catch(() => 0)) await tb.click({ timeout: 5000 }).catch(() => {});

@@ -32,7 +32,7 @@ try {
       collectErrors(gm, errors, "gm");
       await startAt(gm, base);
       await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
-      await gm.getByRole("button", { name: "3D", exact: true }).click();
+      await pick(gm, "View style", "3D");
       const view = gm.locator("[aria-roledescription='3D chart']");
       await view.waitFor();
       await gm.waitForFunction(() => document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-tier"), null, { timeout: 20000 });
@@ -99,7 +99,7 @@ try {
         // True (V10a), one press from the chart: the same frame against space with the star in its own colour. The test
         // drive's worlds have no surface atlas, so they are drawn plain and the note says why; the canvas tier says True
         // needs a GPU.
-        await gm.getByRole("button", { name: "True", exact: true }).click();
+        await pick(gm, "View style", "True");
         // True's notes (the star, the clock, the bands) are read where they live: behind About this picture.
         await about.click();
         await view.locator(".note.open").waitFor();
@@ -147,7 +147,7 @@ try {
             await pick(gm, "Lens", b);
             await gm.waitForFunction((x) => document.querySelector("[aria-roledescription='3D chart'] [data-true-band]")?.getAttribute("data-true-band") === x, id, { timeout: 20000 });
           }
-          assert.equal(await gm.locator("[data-view-controls]").first().getAttribute("data-lens-step"), "whole-body", "the controls say Radio is drawn whole-body");
+          assert.equal(await gm.locator("[data-frame-chips]").first().getAttribute("data-lens-step"), "whole-body", "the controls say Radio is drawn whole-body");
           await shot(gm, `ln2-gm-true-radio-${mode}`);
           await shot(gm, `v10d-gm-true-infrared-${mode}`);
           // The camera (9 Dec 2026): compensation a stop up and back, True's alone like the Lens; auto's shutter from the meter.
@@ -161,10 +161,10 @@ try {
             for (let k = 0; k < Math.abs(i - at); k++) await gm.keyboard.press(i > at ? "ArrowRight" : "ArrowLeft");
           };
           await dial("comp", 21);
-          await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-ev") === "1");
-          assert.equal(await gm.locator("[data-view-controls]").first().getAttribute("data-camera"), "auto");
+          await gm.waitForFunction(() => document.querySelector("[data-frame-chips]")?.getAttribute("data-ev") === "1");
+          assert.equal(await gm.locator("[data-frame-chips]").first().getAttribute("data-camera"), "auto");
           await dial("comp", 18);
-          await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-ev") === "0");
+          await gm.waitForFunction(() => document.querySelector("[data-frame-chips]")?.getAttribute("data-ev") === "0");
           await pick(gm, "Lens", "Visible");
           await gm.waitForFunction(() => !document.querySelector("[aria-roledescription='3D chart'] [data-true-band]"));
         }
@@ -174,7 +174,7 @@ try {
       // names alone (Alex, 22 Dec 2026), and Names and lines brings the orbit lines.
       assert.equal(await view.getAttribute("data-hud"), "on");
       if (!TRUE) await about.click();
-      await gm.getByRole("group", { name: "Scale" }).getByRole("button", { name: "Real" }).click();
+      await pick(gm, "Scale", "Real");
       await gm.waitForFunction(() => document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-scale") === "real");
       assert.match(await view.locator(".note").innerText(), /Real scale/);
       await about.click();
@@ -222,7 +222,7 @@ try {
         }
       }
       assert.ok(clicked >= 3, `bodies clicked: ${clicked}`);
-      await gm.getByRole("group", { name: "Scale" }).getByRole("button", { name: "Readable" }).click();
+      await pick(gm, "Scale", "Readable");
       // Close-up (Alex, 25 Nov): in True the camera comes down to a grazing orbit over a world (Readable draws it 0.55
       // across), and the HUD's switch leaves the camera where it is.
       if (TRUE && tier === "gpu") {
@@ -256,8 +256,8 @@ try {
         await pick(gm, "HUD", "Names and lines"); // the bookmark brought back its view too, made with the HUD off
         await view.locator(".crumb button, button").filter({ hasText: /^‹ / }).first().click();
       }
-      await gm.getByRole("button", { name: "3D", exact: true }).click();
-      await gm.getByRole("group", { name: "View style" }).getByRole("button", { name: "Chart", exact: true }).click();
+      await pick(gm, "View style", "3D");
+      await pick(gm, "View style", "Chart");
       // HUD on the flat chart too (one set of controls, Alex 23 Nov): off leaves the bodies and belts without the
       // scale rings, orbit lines and names; on brings them back.
       const flat = gm.locator("svg[aria-label^='System chart of']");
@@ -281,7 +281,7 @@ try {
         collectErrors(ph, errors, "phone");
         await startAt(ph, base);
         await ph.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
-        await ph.getByRole("button", { name: "3D", exact: true }).click();
+        await pick(ph, "View style", "3D");
         const pv3 = ph.locator("[aria-roledescription='3D chart']");
         await pv3.locator("[data-body]").first().waitFor({ timeout: 20000 });
         const pe = await pv3.locator(".note").evaluate((n) => [getComputedStyle(n).display, getComputedStyle(n).pointerEvents]);

@@ -7,6 +7,7 @@ export const systemChart: ViewModule = {
   id: "sse.view.system-chart",
   version: "0.1.0",
   tiers: ["canvas"],
+  frame: true,
   // Chart is the flat log chart, seen from above; 3D turns (rule 12).
   controls: SYSTEM_CHART_CONTROLS,
   inputs: [{ event_kinds: ["authored.set"] }],
