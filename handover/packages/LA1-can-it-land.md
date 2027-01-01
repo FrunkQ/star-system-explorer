@@ -15,6 +15,10 @@ One answer for any craft on any world. A design says only what it is made of; th
 - **Op `plan_descent`** takes `{design: id}` or `{build, year?}` as its `lander` and adds `can_land` and `figures`. A design
   that states its own landing figures still flies on them, and its parts say whether it can. A deck with `catches` (a
   tower's arms) holds what has no legs.
+- What is said is what is flown (1 Jan 2027). Of 14 craft with stated figures on four worlds, 14 answers disagreed with the
+  flight beside them ("can land on the Moon" and a crash at 930 m/s). Now: thick air takes from stated engines what it takes
+  from the parts' own; a yes is flown on the load it was judged with when the stated one does not come down; and where the
+  stated figures land, parts that find fault in the air say nothing. Test `what_it_says_is_what_it_flies`.
 - **Land screen**: every design is offered, landers first, with the answer in words above the flight.
 - **Examples**: the page "Can it land?" of the Mars craft pack: one lands, one burns, one needs a tower.
 

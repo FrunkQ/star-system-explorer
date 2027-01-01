@@ -37,6 +37,7 @@
   import { roundTo } from "../../../ui-contract/src/index.ts";
   import { draughtOf, eased, isSea, kernelHullOf, lies, ridden, trainsOf, type Ridden, wavesFor } from "../../../renderer/src/index.ts";
   import { siteLaunchOf, type SiteLaunch } from "../../../ui-contract/src/index.ts";
+  import { auroraAlong } from "../../../renderer/src/index.ts";
   import { carriedStar, discRadiance, holdDisc, sunThrough, findShore, hotGlow, keepStar, keptStar, liveFace, readLiveStar, readPlaceAndStar, STAR_SETTLE_MS, starGiven, starKey, type LiveStar, type StarReader } from "../../../renderer/src/index.ts";
   import { cavesWithin, spotClear } from "../../../renderer/src/index.ts";
   // This world at another date of its star's life (GD2).
@@ -50,7 +51,7 @@
   import { BESIDE_M, besideSpot, stepNearer, putAhead, heldList, heldPins, heldPlaces, heldRound, packParts, type HeldPlace, heldAcross } from "./held-here.ts";
   import { PAD_LOOKS, dirtOf, onTheGround, standToWatch, bellyMean, Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, formedParts, lampPoint, builtWay, clearedTo, clearing, covers, flashAt, standThings, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing, standOnDeck } from "../../../renderer/src/index.ts";
   import { between, driveEye, Flight, takeControls, type Ride, drovePiece, standOf, toldDrive, tracksFor, type DrivePose } from "./driving.ts";
-  import { stackPalette, epochSecond, lookAtSecond, packDesigns, packGroups, seenSecond, weatherDay, PRESENT_S, readPartsFile, shipChoices, sincePresent, type DesignGroup, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign, roughAir, type RoughAir, type RideSample } from "../../../ui-contract/src/index.ts";
+  import { stackPalette, epochSecond, lookAtSecond, packDesigns, packGroups, seenFromPresent, seenSecond, weatherDay, PRESENT_S, readPartsFile, shipChoices, sincePresent, type DesignGroup, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign, roughAir, type RoughAir, type RideSample } from "../../../ui-contract/src/index.ts";
   import GoDown from "./GoDown.svelte";
   import { NO_SPEED, speedShown } from "../../../ui-contract/src/index.ts";
   import SurfaceMap, { paintWorld } from "./SurfaceMap.svelte";
@@ -325,9 +326,18 @@
       setFound = [];
       // The aurora over the site (VP-AU7): the same plan as the Body globe's, from read_field and this air.
       auroraPlan = null;
-      void loadAurora(ctx!.session, sys, sub, { radius_m: radius, scale_height_m: air?.scale_height_m, composition: af?.composition }).then((v) => {
-        if (g === gen) auroraPlan = v?.plan ?? null;
-      });
+      let asking = false;
+      auroraAsked = () => {
+        if (asking) return;
+        asking = true;
+        void loadAurora(ctx!.session, sys, sub, { radius_m: radius, scale_height_m: air?.scale_height_m, composition: af?.composition }, auroraDay()).then((v) => {
+          asking = false;
+          if (g !== gen) return;
+          auroraPlan = v?.plan ?? null;
+          if (v) auroraHolds = v.holds;
+        });
+      };
+      auroraAsked();
       const lm: Landmark[] = marks.get(key) ?? (await ctx!.session.surfaceLandmarks(sys, sub.address).then((r) => (r.ok ? r.landmarks : [])));
       if (g !== gen) return;
       marks.set(key, lm);
@@ -3822,11 +3832,26 @@
     // The cloud over the view, and the shade it lays on the ground, as they are drawn.
     const deck = deckMeter(ga, skyHere, sun, eye[2]!, stars, glow, time_s);
     const shade = deck ? { sun: (l: ViewSample) => deck.ground.sun(eye[0]! + l.d[0]! * l.hit!.dist_m, eye[1]! + l.d[1]! * l.hit!.dist_m, l.hit!.z_m), sky: deck.ground.sky } : undefined;
-    return seen(adaptedExposureView(ga, 6, sun, eye[2]!, looks, lux, lampAt, stars, pools, glowAt, skyLightAlong(lux), deck?.seen, glow * opened, shade));
+    // The aurora overhead is light the meter reads too: its even mean, as a meter averages (AU3).
+    const night = skyLightAlong(lux);
+    const au = auroraPlan?.layers.length && lux > 0 ? auroraSky(auroraPlan, world!.radius_m, { lat_deg: site!.lat, lon_deg: site!.lon }, "camera", lux, 1) : null;
+    const even = au?.layers.map(({ curtains: _c, ...l }) => l);
+    const from = [0, 0, 1 + Math.max(0, eye[2]!) / world!.radius_m];
+    const behind = au && even ? (d: readonly number[]) => night(d) + (d[2]! > 0 ? auroraAlong(even, au.axis, sun, from, d, 6)[1] : 0) : night;
+    return seen(adaptedExposureView(ga, 6, sun, eye[2]!, looks, lux, lampAt, stars, pools, glowAt, behind, deck?.seen, glow * opened, shade));
   };
   // The aurora's plan for this world (aurora.ts), and its words as last drawn. Long exposure, the default in every True
   // view (Alex, 24 Nov), until VP1's shared Exposure control carries the choice here.
   let auroraPlan = $state.raw<AuroraPlan | null>(null);
+  /** The days past the present the plan holds for: a storm from the star comes and goes with the date (AU3). */
+  let auroraHolds = $state.raw<[number, number]>([0, 0]);
+  const auroraDay = (): number => seenFromPresent(ctx!.workspace) / DAY_S;
+  let auroraAsked: (() => void) | null = null;
+  $effect(() => {
+    const day = ctx ? auroraDay() : 0;
+    const [from, to] = auroraHolds;
+    if (auroraPlan && auroraAsked && (day < from || day >= to)) untrack(() => auroraAsked!());
+  });
   let auroraSays = $state("");
   const wrapDeg = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
   const sunHour = $derived(watching ? (show?.hour_deg ?? hour) : clock ? wrapDeg(clock.hour_deg + shift * 15) : hour);
@@ -4614,7 +4639,7 @@
   /** The aurora for this frame: its plan at the site at its true brightness under the frame's exposure (the camera's
    * long shutter brings it out), and its words kept for the note. */
   function skyAurora(p: AuroraPlan, host_lsun: number, orbit_m: number) {
-    const a = auroraSky(p, world!.radius_m, { lat_deg: site!.lat, lon_deg: site!.lon }, "eye", sunLux(host_lsun, orbit_m, world!.star_k), seenExposure);
+    const a = auroraSky(p, world!.radius_m, { lat_deg: site!.lat, lon_deg: site!.lon }, shown.camera.mode === "eye" ? "eye" : "camera", sunLux(host_lsun, orbit_m, world!.star_k), seenExposure);
     const words = a ? `${p.note} ${a.says}` : "";
     if (words !== auroraSays) auroraSays = words;
     return a;

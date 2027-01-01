@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| F-AU6. Renderer `aurora-curtains.ts` and `gpu-aurora-march.ts` | The folds, bright stretches and rays of the curtains are a few waves fixed for every world and date: where a given fold lies means nothing, and nothing moves. They keep the oval's light to within a tenth. Each line's light by height is a Chapman layer through the kernel's median height and depth. From inside the aurora a craft in front of it is not masked | their real shapes are turbulence in the currents along the field; only the light, place, height, width and count are physics | drift and folding speeds from the field and the wind's push, so they dance with the clock | visual only |

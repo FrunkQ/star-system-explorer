@@ -36,30 +36,36 @@ fn a_design_that_states_its_landing_figures_flies_on_them() {
     assert!(r["descent"]["can_land"].is_null());
 }
 
-/// The spaceflight parts as the page loads them.
-fn spaceflight() -> J {
-    let mut p = pack("store-packs/spaceflight-parts/pack.json");
+/// Put the files a pack names inside it, as its download does.
+fn hold(p: &mut J, id: &str) {
     let o = p["provides"]["other"].as_object_mut().unwrap();
-    let held: serde_json::Map<String, J> = o["builds"]["parts"]
-        .as_array()
-        .unwrap()
-        .iter()
+    let held: serde_json::Map<String, J> = o
+        .get("builds")
+        .and_then(|b| b["parts"].as_array())
+        .into_iter()
+        .flatten()
         .map(|f| f.as_str().unwrap().to_string())
         .map(|f| {
-            let v = pack(&format!("store-packs/spaceflight-parts/{f}"));
+            let v = pack(&format!("store-packs/{id}/{f}"));
             (f, v)
         })
         .collect();
     o.insert("contents".into(), held.into());
+}
+
+/// The spaceflight pack in force, and the pack itself.
+fn with_spaceflight(k: &mut crate::Kernel) -> J {
+    let mut p = pack("store-packs/spaceflight-parts/pack.json");
+    hold(&mut p, "spaceflight-parts");
+    let r = send(k, json!({"op":"load_stack","packs":[p]}));
+    assert_eq!(r["type"], "stack_loaded", "{r}");
     p
 }
 
 #[test]
 fn a_ship_with_no_legs_lands_only_in_arms() {
     let mut k = crate::Kernel::new();
-    let p = spaceflight();
-    let r = send(&mut k, json!({"op":"load_stack","packs":[p.clone()]}));
-    assert_eq!(r["type"], "stack_loaded", "{r}");
+    let p = with_spaceflight(&mut k);
     let ship = json!({"design":"starship-v3"});
     let mut build = p["provides"]["other"]["designs"]
         .as_array()
@@ -98,8 +104,7 @@ fn a_ship_with_no_legs_lands_only_in_arms() {
 #[test]
 fn craft_come_down_on_the_sea_on_their_own_hulls() {
     let mut k = crate::Kernel::new();
-    let r = send(&mut k, json!({"op":"load_stack","packs":[spaceflight()]}));
-    assert_eq!(r["type"], "stack_loaded", "{r}");
+    with_spaceflight(&mut k);
     let mut on = |lander: J, deck: Option<J>| {
         let mut q = json!({"op":"plan_descent","fixture":"Earth","quick":true,"lander":lander,"lat_deg":10.0,"lon_deg":-150.0});
         if let Some(d) = deck {
@@ -134,4 +139,52 @@ fn craft_come_down_on_the_sea_on_their_own_hulls() {
     let aboard = on(json!({"design":"starship-v3"}), Some(barge));
     assert!(aboard["splash"].is_null());
     assert_eq!(aboard["can_land"]["can"], "no");
+}
+
+/// A yes beside a crash, or a no beside a soft landing, teaches nothing: what is said is what is flown.
+#[test]
+fn what_it_says_is_what_it_flies() {
+    let mut k = crate::Kernel::new();
+    let mut packs = vec![];
+    for id in [
+        "spaceflight-parts",
+        "starship-parts",
+        "starship-to-mars-craft",
+    ] {
+        let mut p = pack(&format!("store-packs/{id}/pack.json"));
+        hold(&mut p, id);
+        packs.push(p);
+    }
+    let base = pack("packs/base-parts/pack.json");
+    let r = send(&mut k, json!({"op":"load_stack","packs":packs}));
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    let (mut asked, mut wrong) = (0, vec![]);
+    for d in packs
+        .iter()
+        .chain([&base])
+        .flat_map(|p| p["provides"]["other"]["designs"].as_array().unwrap())
+        .filter(|d| !d["lander"].is_null())
+    {
+        for on in ["Moon", "Mars", "Venus"] {
+            let r = down(&mut k, on, json!({"design":d["id"]}), None);
+            let v = &r["descent"];
+            let well = v["descent"]["outcome"]["result"] == "landed";
+            let fails_in_air = v["can_land"]["fails"].as_array().is_some_and(|f| {
+                f.iter()
+                    .any(|x| x["asks"] == "lives_through_the_air" || x["asks"] == "slows_down")
+            });
+            if v["can_land"]["can"] == "yes" && !well || fails_in_air && v["verdict"] == "landed" {
+                wrong.push(format!(
+                    "{} on {on}: {} but {} at {} m/s",
+                    d["id"],
+                    v["can_land"]["words"],
+                    v["verdict"],
+                    v["descent"]["outcome"]["touchdown_m_s"]
+                ));
+            }
+            asked += 1;
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert_eq!(asked, 42);
 }

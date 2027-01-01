@@ -60,6 +60,8 @@ pub struct SolField {
     pub name: String,
     pub field: MeasuredField,
     pub wind_field: WindField,
+    /// What was read, so a storm's wind can be put on it and read again.
+    pub body: Body,
     pub read: FieldRead,
 }
 
@@ -95,7 +97,7 @@ pub struct SolarSystem;
 
 impl sse_kept::Stage for SolarSystem {
     const ID: &'static str = "field.solar_system";
-    const VERSION: u32 = 1;
+    const VERSION: u32 = 2;
     type Ask<'a> = (&'a Settings, f64);
     type Out = Result<SolFields, String>;
     const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out =
@@ -218,6 +220,7 @@ pub fn solar_system(set: &Settings, proton_mass_kg: f64) -> Result<Vec<SolField>
                 .map_err(|e| format!("sol-field upper air for {id}: {e}"))?,
             rings_outer_m: num(ex, &["rings_outer_m"]).unwrap_or(0.0),
             gm_m3_s2: num(sb, &["values", "body.mass", "v"]).unwrap_or(0.0) * crate::constant("G"),
+            calm_wind: None,
             radial_diffusion_d0_per_s: num(ex, &["radial_diffusion_d0_per_s"]).unwrap_or(0.0),
             polarity: pol,
         };
@@ -261,6 +264,7 @@ pub fn solar_system(set: &Settings, proton_mass_kg: f64) -> Result<Vec<SolField>
                     "the solar wind is ECSS's mean at 1 au, thinned as the inverse square of distance; its own field is Parker's spiral in the ecliptic from Ulysses' radial field, in an away sector, and does not yet feed the read (no Bz)".into(),
                 ],
             },
+            body,
             read,
         });
     }
