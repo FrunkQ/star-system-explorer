@@ -1,0 +1,41 @@
+# PQ19d: Olympus Mons and Valles Marineris from space
+
+1 Jan 2027. Thread "Fix speckled clouds and flat land from space". On the RTX 4070 in True the highlights cards of
+Olympus Mons and Valles Marineris read as dark stains with blocky edges and no relief.
+
+## Cause
+
+Mars's real height map has the slopes (Olympus Mons 7° on one tenth of its ground, 21° at most; the canyon 15° on its
+walls) and the globe's light draws them. Two other things spoilt the picture.
+
+1. **The haze was laid twice and hid too much**: `FE3k-the-ground-through-its-haze.md`.
+2. **The dust was worked out in squares.** Where the night's drainage winds sweep the ground clear (PQ19c) was held on
+   a 2° grid, 118 km a square on Mars, and every sample read between its corners.
+
+## Changed
+
+- **PQ19d, `cover.rs`.** `DustWinds` keeps what the winds lift by latitude, height, drainage and the way it runs. A
+  sample reads it with its own height and drainage (`mantle_at`). `Drainage` reads the slope over three widths, 237,
+  59 and 15 km on Mars, worked out for each world from how far the night's air runs. Air let go down a slope is at
+  full speed U once it has come down U/N, so a canyon wall sets its own wind going within a few kilometres and a
+  shield's flank needs hundreds. The strongest counts.
+- A locked world's endless night gave the drainage an infinite turn, whose sine is no number, so it read as no wind.
+  It is now a very long night.
+- The grid's sand sums are read off one curve a height, not run for each cell.
+
+## Checked
+
+- Mars's swept share of bare ground: 18.7% (17% at IC3), by band 90S-55S-30S-0-30N-55N-90N 0.80 0.23 0.17 0.15 0.08
+  0.19. Its swept ground reflects 0.100, its mantled ground 0.296.
+- Tests hold the table's lifting to the sum it is read off, within a tenth on average where it decides between dust and
+  bare rock, on every world the surface tests build.
+- Pictures of both cards before and after, headless.
+- Time, one run each in Node on the built engine: Mars's six first ground tiles 5.7 s against 4.7 s before, Earth's 4.1 s
+  against 3.8 s.
+- Stored answers: core line 161, areas ground 5 and 14, landforms 7 and 13, `surface-cover`. Only dust and what reads it.
+
+## Left
+
+- Not yet seen on the PC.
+- Real Mars is darkest in Syrtis Major and Acidalia, which need the winds that cross the equator
+  (`pq19-band-winds-only`).

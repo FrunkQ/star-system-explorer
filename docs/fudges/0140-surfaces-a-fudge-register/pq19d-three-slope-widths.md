@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `cover.rs` `Drainage` (PQ19d; how fast cold night air runs down a place's slopes) | The slope round a place is read over three widths (the widest, a quarter and a sixteenth of it) and the strongest wind any of them gives is taken, each as fast as air let go down that drop swings (full speed after U/N of fall) | The whole path of the air down the ground above a place would have to be followed for every sample | A drainage flow followed down the real ground, gathering in valleys and running on past the foot of a slope | stand-in |

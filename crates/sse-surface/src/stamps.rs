@@ -626,7 +626,9 @@ impl<'a> Run<'a> {
         );
         let (cover, wet, dust) = match (a.layers.as_ref(), ctx.tl.as_ref()) {
             (Some(ly), Some(tl)) => {
-                let (c, w, du) = ly.land_at(tl, d, h0, g.cover);
+                let (c, w, du) = ly.land_at(tl, d, h0, g.cover, || {
+                    a.mantle_at(d, &mut Default::default())
+                });
                 (c, Some(w), du)
             }
             _ => (g.cover, None, None),

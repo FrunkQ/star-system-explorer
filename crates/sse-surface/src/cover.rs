@@ -772,11 +772,10 @@ pub struct Layers {
     /// on a world with no air or no ground.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dust: Vec<u8>,
-    /// L5: each cell's dust lifting over the land's mean (the mantle's `r`,
-    /// block `sse.surface.dust_mantle`), so a place whose wind a crater
-    /// shelters or scours (`streaks.rs`) works its own mantle out.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub dust_lift: Vec<f32>,
+    /// PQ19d: what the winds lift by latitude, height and slope, for the
+    /// mantle between the grid's cells.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dust_winds: Option<DustWinds>,
     /// PQ6b: bare rock's 550 nm reflectance under air, by material index
     /// (`ice_ground::under_air_optics`, from base-surface `ground`): what
     /// the wind sweeps bare of its dust mantle is unweathered rock.
@@ -799,38 +798,185 @@ fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     ]
 }
 
-/// PQ19c: a cell's regional slope on the layers' grid, from central
-/// differences of its neighbours' heights (a sea's surface counts as flat
-/// at its cell's own height): the slope's sine and the unit vector
-/// (east, north) pointing straight downhill. `cell_m` is a cell's
-/// north-south width, `cos_lat` shrinks its east-west one; longitude wraps,
-/// and the poles take a one-sided difference.
-#[allow(clippy::too_many_arguments)]
-// plumbing: the slope of a grid by its neighbours, geometry.
-fn slope_at(
-    hgt: &[f64],
-    liq: &[bool],
-    nlat: usize,
-    nlon: usize,
-    i: usize,
-    j: usize,
-    cell_m: f64,
-    cos_lat: f64,
+/// PQ19c, PQ19d: the ground's slope round a place over `reach` radians,
+/// from four heights half of it away (the sea's surface counts as level with
+/// the place): the slope's sine and the unit vector (east, north) pointing
+/// straight downhill. `ground` gives a direction's height and whether liquid
+/// stands there, `h` the place's own.
+// plumbing: the slope of four heights, geometry.
+fn slope_round(
+    ground: &mut dyn FnMut([f64; 3]) -> (f64, bool),
+    v: [f64; 3],
+    h: f64,
+    reach: f64,
+    radius_m: f64,
 ) -> (f64, f64, f64) {
-    let k = i * nlon + j;
-    let h = |q: usize| if liq[q] { hgt[k] } else { hgt[q] };
-    let (n, s) = (i.min(nlat - 2) + 1, i.max(1) - 1);
-    let dy = (n - s) as f64 * cell_m;
-    let gy = (h(n * nlon + j) - h(s * nlon + j)) / dy.max(1e-9);
-    let (e, wst) = ((j + 1) % nlon, (j + nlon - 1) % nlon);
-    let dx = 2.0 * cell_m * cos_lat.max(1e-3);
-    let gx = (h(i * nlon + e) - h(i * nlon + wst)) / dx;
+    let w = m::sqrt(v[0] * v[0] + v[1] * v[1]);
+    let e = if w > 1e-9 {
+        [-v[1] / w, v[0] / w, 0.0]
+    } else {
+        [0.0, 1.0, 0.0]
+    };
+    let n = cross(v, e);
+    let (c, s) = (m::cos(reach / 2.0), m::sin(reach / 2.0));
+    let mut at = |t: [f64; 3], by: f64| {
+        let (z, wet) = ground([0, 1, 2].map(|q| v[q] * c + t[q] * by));
+        if wet {
+            h
+        } else {
+            z
+        }
+    };
+    let d = (reach * radius_m).max(1e-9);
+    let gx = (at(e, s) - at(e, -s)) / d;
+    let gy = (at(n, s) - at(n, -s)) / d;
     let t2 = gx * gx + gy * gy;
     if t2 <= 0.0 {
         return (0.0, 0.0, 0.0);
     }
     let t = m::sqrt(t2);
     (m::sqrt(t2 / (1.0 + t2)), -gx / t, -gy / t)
+}
+
+/// PQ19d: the night's drainage over the whole world, as far as it does not
+/// hang on the place: what [`Drainage::at`] tells of one is its share.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Drainage {
+    /// The widest a slope is taken over, radians.
+    pub reach: f64,
+    brunt_s: f64,
+    night_s: f64,
+    g: f64,
+    /// A full-speed start, off the block, to take shares of.
+    full: f64,
+    /// By row of the grid, from the south: how far down the air must come to
+    /// reach its full speed, m.
+    drop_m: Vec<f64>,
+}
+
+/// The drainage down a slope a kelvin of cooling sets going in air at 200 K: any temperature will do where only the
+/// start from rest is read off it.
+fn unit_drain(g: f64, brunt_s: f64, sin_a: f64, night_s: f64) -> f64 {
+    let of = [1.0, 200.0, g, brunt_s, sin_a, night_s];
+    sse_physics::run("sse.climate.slope_wind", &of).map_or(0.0, |o| o[0])
+}
+
+/// The widths a slope is taken over, as shares of the widest.
+const SLOPE_WIDTHS: [f64; 3] = [1.0, 0.25, 0.0625];
+
+impl Drainage {
+    /// The narrowest a slope is taken over, radians.
+    pub fn narrowest(&self) -> f64 {
+        self.reach * SLOPE_WIDTHS[SLOPE_WIDTHS.len() - 1]
+    }
+
+    /// The night's drainage at a place as a share of its full speed, and the
+    /// east part of the way it runs. Air let go down a slope swings at
+    /// N sin α (Fedorovich and Shapiro 2009): it is at full speed U once it has
+    /// come down U / N, and before that, at a drop d, at U √(1 − (1 − dN/U)²).
+    /// So a tall steep wall sets its own wind going within its few kilometres
+    /// and a gentle flank needs hundreds: the place has the strongest its
+    /// slopes of any width give it, each started for the night's length too
+    /// (block `sse.climate.slope_wind`).
+    fn at(
+        &self,
+        ground: &mut dyn FnMut(f64, [f64; 3]) -> (f64, bool),
+        v: [f64; 3],
+        lat_deg: f64,
+        h: f64,
+        radius_m: f64,
+    ) -> (f64, f64) {
+        let n = self.drop_m.len();
+        let row = ((lat_deg + 90.0) / 180.0 * n as f64 - 0.5).clamp(0.0, (n - 1) as f64);
+        let i = (row as usize).min(n.max(2) - 2);
+        let next = self.drop_m[(i + 1).min(n - 1)];
+        let drop = self.drop_m[i] + (next - self.drop_m[i]) * (row - i as f64);
+        let (mut share, mut east) = (0.0, 0.0);
+        if drop <= 0.0 {
+            return (share, east);
+        }
+        for w in SLOPE_WIDTHS {
+            let reach = self.reach * w;
+            let wide = reach * radius_m;
+            let (sin_a, down_e, _) = slope_round(&mut |p| ground(wide, p), v, h, reach, radius_m);
+            let q = (sin_a * wide / drop).min(1.0);
+            let fallen = m::sqrt(1.0 - (1.0 - q) * (1.0 - q));
+            // The start takes nothing from a slope that would not win anyway.
+            if fallen > share && self.full > 0.0 {
+                let started = unit_drain(self.g, self.brunt_s, sin_a, self.night_s) / self.full;
+                let of = fallen * started.clamp(0.0, 1.0);
+                if of > share {
+                    (share, east) = (of, down_e);
+                }
+            }
+        }
+        (share, east)
+    }
+}
+
+/// PQ19d: how much dust a place's winds lift, over the land's mean, by what
+/// decides it: the latitude, the height (the air's density), the night's
+/// drainage (its share of full speed) and which way that runs. Read off the
+/// same sum the grid is worked out with, so a place between the grid's cells is
+/// worked out from its own ground: on the 2° grid alone a shield's flank was a
+/// few squares 120 km across on Mars, and drew as them from space.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct DustWinds {
+    pub drainage: Drainage,
+    /// Latitudes, rows from the south at the grid's own.
+    rows: usize,
+    /// Heights, m, evenly from the land's lowest to its highest.
+    low_m: f64,
+    high_m: f64,
+    /// ln(lifting over the mean + [`LIFT_LEAST`]) by row, height, drainage (evenly
+    /// from none to full) and its way (evenly from west to east).
+    lift: Vec<f32>,
+}
+
+/// Heights in [`DustWinds`], drainages, and ways they may run.
+const DUST_HEIGHTS: usize = 12;
+const DUST_DRAINS: usize = 10;
+const DUST_WAYS: usize = 5;
+/// Winds the sand laws are asked at for one height's whole run of drainages.
+const GUST_CURVE: usize = 24;
+/// Lifting too slow to tell from none: a mantle lies over it whole.
+const LIFT_LEAST: f64 = 1e-3;
+
+impl DustWinds {
+    /// The lifting over the land's mean at a latitude (degrees), a height, a
+    /// drainage's share and the east part of its way.
+    // plumbing: reads the table between its entries.
+    fn at(&self, lat_deg: f64, h: f64, share: f64, east: f64) -> f64 {
+        let along = |x: f64, n: usize| {
+            let x = x.clamp(0.0, (n - 1) as f64);
+            let i = (x as usize).min(n.max(2) - 2);
+            (i, x - i as f64)
+        };
+        let row = (lat_deg + 90.0) / 180.0 * self.rows as f64 - 0.5;
+        let z = (h - self.low_m) / (self.high_m - self.low_m).max(1.0);
+        let on = [
+            along(row, self.rows),
+            along(z * (DUST_HEIGHTS - 1) as f64, DUST_HEIGHTS),
+            along(share * (DUST_DRAINS - 1) as f64, DUST_DRAINS),
+            along((east + 1.0) / 2.0 * (DUST_WAYS - 1) as f64, DUST_WAYS),
+        ];
+        let mut sum = 0.0;
+        for q in 0..16 {
+            let (mut w, mut k) = (1.0, 0);
+            for (b, n) in [self.rows, DUST_HEIGHTS, DUST_DRAINS, DUST_WAYS]
+                .into_iter()
+                .enumerate()
+            {
+                let up = q >> b & 1;
+                w *= if up == 1 { on[b].1 } else { 1.0 - on[b].1 };
+                k = k * n + (on[b].0 + up).min(n - 1);
+            }
+            if w > 0.0 {
+                sum += w * self.lift[k] as f64;
+            }
+        }
+        (m::exp(sum) - LIFT_LEAST).max(0.0)
+    }
 }
 
 /// PQ19: the share of each cell's bare ground a dust mantle covers, 0 to
@@ -857,6 +1003,10 @@ fn slope_at(
 /// So steep regional slopes and the sunniest, lowest-inertia ground are
 /// swept, and the pattern within a band follows the ground's shape, not
 /// its height alone.
+///
+/// PQ19d: the slope is the ground's own over the widths the night's air drains
+/// (`Drainage`; `ground`, asked for a width, gives the heights), and the winds
+/// are kept (`DustWinds`) so a sample between the cells is worked out from its own ground.
 #[allow(clippy::too_many_arguments)]
 fn dust_mantle_grid(
     s: &SurfaceSettings,
@@ -871,11 +1021,12 @@ fn dust_mantle_grid(
     radius_m: f64,
     epoch_myr: f64,
     solid: bool,
-) -> (Vec<u8>, Vec<f32>) {
+    ground: &mut dyn FnMut(f64, [f64; 3]) -> (f64, bool),
+) -> (Vec<u8>, Option<DustWinds>) {
     use sse_climate::saltation as salt;
     let c = &kc.conditions;
     if !solid || !c.solid_surface || c.pressure_bar <= 0.0 || c.mean_molar_kg <= 0.0 {
-        return (vec![], vec![]);
+        return (vec![], None);
     }
     let ss = &s.climate.saltation;
     let step = 180.0 / nlat as f64;
@@ -911,120 +1062,272 @@ fn dust_mantle_grid(
     let day_share = cs.wind10.convective_day_share.clamp(0.0, 1.0);
     let brunt = kc.circulation.strengths.brunt_s;
     // The night: half the solar day (a locked world's dark side never ends).
+    // plumbing: any night this long has long had its drainage at full speed.
     let night_s = if c.star_locked {
-        f64::INFINITY
+        1e9
     } else {
         0.5 * c.solar_day_hours() * 3600.0
     };
-    let cell_m = (step * m::PI / 180.0) * radius_m.max(1.0);
-    let mut lift = vec![0.0; nlat * nlon];
-    let (mut sum, mut area) = (0.0, 0.0);
     // The sand laws held once for the whole map (RB2b: they run per cell).
     let laws = salt::Laws::take();
-    for i in 0..nlat {
-        let la = -90.0 + (i as f64 + 0.5) * step;
-        let zonals: Vec<f64> = winds.iter().map(|w| kc.lerp(w, la)).collect();
-        let means: Vec<f64> = zonals
-            .iter()
-            .map(|u| salt::mean_wind_with(ss, kc, la, *u))
-            .collect();
-        // Per season: the thermals' spread by day and the ground's swing
-        // below the air by night, at this latitude.
-        let lerp_day = |d: &[sse_climate::wind::Daytime],
-                        f: fn(&sse_climate::wind::Daytime) -> f64| {
-            let v: Vec<f64> = d.iter().map(f).collect();
-            if v.len() == kc.lat_deg.len() {
-                kc.lerp(&v, la)
-            } else {
-                0.0
+    // What each row of the grid has in common: its winds, its days and nights.
+    struct Row {
+        la: f64,
+        w: f64,
+        zonals: Vec<f64>,
+        means: Vec<f64>,
+        thermals: Vec<f64>,
+        swings: Vec<f64>,
+        loft: f64,
+        t0: f64,
+        rho0: f64,
+        scale_m: f64,
+    }
+    let rows: Vec<Row> = (0..nlat)
+        .map(|i| {
+            let la = -90.0 + (i as f64 + 0.5) * step;
+            let zonals: Vec<f64> = winds.iter().map(|w| kc.lerp(w, la)).collect();
+            let means: Vec<f64> = zonals
+                .iter()
+                .map(|u| salt::mean_wind_with(ss, kc, la, *u))
+                .collect();
+            // Per season: the thermals' spread by day and the ground's swing
+            // below the air by night, at this latitude.
+            let lerp_day = |d: &[sse_climate::wind::Daytime],
+                            f: fn(&sse_climate::wind::Daytime) -> f64| {
+                let v: Vec<f64> = d.iter().map(f).collect();
+                if v.len() == kc.lat_deg.len() {
+                    kc.lerp(&v, la)
+                } else {
+                    0.0
+                }
+            };
+            let t0 = kc.t_at(la);
+            Row {
+                la,
+                w: m::cos(la.to_radians()),
+                thermals: days
+                    .iter()
+                    .map(|d| kappa3 * lerp_day(d, |x| x.w_star_m_s))
+                    .collect(),
+                swings: days.iter().map(|d| lerp_day(d, |x| x.swing_k)).collect(),
+                zonals,
+                means,
+                loft: salt::lofting(ss, kc, la),
+                t0,
+                rho0: salt::air_density(kc, t0),
+                // Pressure falls by the scale height R T / (M g) with height.
+                scale_m: R_GAS * t0.max(1.0) / (c.mean_molar_kg * g),
             }
+        })
+        .collect();
+    // Night drainage per kelvin of the ground's swing (Prandtl), at full speed.
+    let drain = |t: f64| {
+        let of = [1.0, t, g, brunt, 1.0, night_s];
+        sse_physics::run("sse.climate.slope_wind", &of).map_or(0.0, |o| o[0].max(0.0))
+    };
+    // A place's strippings a second at a height, under these shares of
+    // the full drainage and the east part of each one's way.
+    let lifts = |r: &Row, h: f64, drains: &[(f64, f64)]| -> Vec<f64> {
+        let t = cl.t_at(r.la.to_radians(), h).max(1.0);
+        let rho = r.rho0 * (r.t0 / t) * m::exp(-h / r.scale_m);
+        let gr = salt::grain_for(ss, t);
+        // Winds that start sand moving or, where subliming ice lofts
+        // it, every wind that keeps it moving.
+        // The thresholds are the place's own; only the wind changes.
+        let mu = salt::viscosity_with(&laws, ss, &c.gases, c.mean_molar_kg, t);
+        let sa = salt::saltation_with(&laws, ss, rho, mu, g, gr, r.means[0], r.loft);
+        let strip = |u: f64| {
+            let ini = salt::above_with(&laws, ss, sa.fluid_wind_m_s, u);
+            let sus = salt::above_with(&laws, ss, sa.impact_wind_m_s, u);
+            ini.max(sa.lofting * sus)
         };
-        let thermals: Vec<f64> = days
-            .iter()
-            .map(|d| kappa3 * lerp_day(d, |x| x.w_star_m_s))
+        let full = drain(t);
+        // PQ19d: many drainages ask the same thresholds of winds all along one
+        // range, so the sand laws run at a few of them and the rest are read
+        // between, as ln strip against 1/u² (nearly straight: gusts spread as a
+        // Weibull law). One place alone asks the laws themselves.
+        // plumbing: the same laws read off their own curve.
+        let curve: Vec<(f64, f64)> = if drains.len() < GUST_CURVE {
+            vec![]
+        } else {
+            let (u, sl) = (r.means.iter().enumerate()).fold((0.0f64, 0.0f64), |(a, b), (q, u)| {
+                let th = r.thermals.get(q).copied().unwrap_or(0.0);
+                (
+                    a.max(m::sqrt(u * u + th * th)),
+                    b.max(full * r.swings.get(q).copied().unwrap_or(0.0)),
+                )
+            });
+            let most = (u + sl).max(1e-6);
+            (1..=GUST_CURVE)
+                .map(|k| {
+                    let u = most * k as f64 / GUST_CURVE as f64;
+                    (1.0 / (u * u), m::ln(strip(u).max(1e-300)))
+                })
+                .collect()
+        };
+        let strip = |u: f64| {
+            let (Some(slow), Some(fast)) = (curve.first(), curve.last()) else {
+                return strip(u);
+            };
+            let x = (1.0 / (u * u).max(1e-30)).max(fast.0);
+            if x >= slow.0 {
+                return strip(u);
+            }
+            let k = curve.partition_point(|p| p.0 > x).clamp(1, curve.len() - 1);
+            let (a, b) = (curve[k - 1], curve[k]);
+            m::exp(a.1 + (b.1 - a.1) * (x - a.0) / (b.0 - a.0))
+        };
+        let by_day: Vec<f64> = (r.means.iter().enumerate())
+            .map(|(q, u)| {
+                let th = r.thermals.get(q).copied().unwrap_or(0.0);
+                strip(m::sqrt(u * u + th * th))
+            })
             .collect();
-        let swings: Vec<f64> = days.iter().map(|d| lerp_day(d, |x| x.swing_k)).collect();
-        let loft = salt::lofting(ss, kc, la);
-        let t0 = kc.t_at(la);
-        let rho0 = salt::air_density(kc, t0);
-        // Pressure falls by the scale height R T / (M g) with height.
-        let scale_m = R_GAS * t0.max(1.0) / (c.mean_molar_kg * g);
-        let w = m::cos(la.to_radians());
+        drains
+            .iter()
+            .map(|&(share, down_e)| {
+                let per_k = full * share;
+                let sum: f64 = (r.means.iter().enumerate())
+                    .map(|(q, u)| {
+                        let sl = per_k * r.swings.get(q).copied().unwrap_or(0.0);
+                        // The drainage blows downhill; the band's wind, a share
+                        // ts of the season's zonal wind, blows east (or west):
+                        // |V + s|² = M² + 2 ts u s e_east + s².
+                        let zonal = ss.ten_metre_share * r.zonals.get(q).copied().unwrap_or(0.0);
+                        let night = strip(m::sqrt(
+                            (u * u + 2.0 * zonal * sl * down_e + sl * sl).max(0.0),
+                        ));
+                        (day_share * by_day[q] + (1.0 - day_share) * night) * per_s
+                    })
+                    .sum();
+                sum / r.means.len() as f64
+            })
+            .collect()
+    };
+    // PQ19d: the widest slope that counts is as long as the night's air runs at
+    // full speed in the night over π, when a slope just steep enough to set it
+    // going brings it there (N sin α t = π); never more than two of the grid's
+    // cells, nor less than sixteen kilometres (the narrowest is one).
+    // plumbing: the world's own mean over its latitudes.
+    let fulls: Vec<f64> = (rows.iter())
+        .map(|r| {
+            let swing = r.swings.iter().sum::<f64>() / r.swings.len().max(1) as f64;
+            drain(r.t0.max(1.0)) * swing.max(0.0)
+        })
+        .collect();
+    let whole: f64 = rows.iter().map(|r| r.w).sum();
+    let mean_m_s = rows.iter().zip(&fulls).map(|(r, u)| r.w * u).sum::<f64>() / whole.max(1e-9);
+    let radius_m = radius_m.max(1.0);
+    let drainage = Drainage {
+        reach: (mean_m_s * night_s / m::PI / radius_m)
+            .max(16_000.0 / radius_m)
+            .min(2.0 * step.to_radians()),
+        brunt_s: brunt,
+        night_s,
+        g,
+        full: unit_drain(g, brunt, 1.0, night_s),
+        drop_m: (fulls.iter())
+            .map(|u| if brunt > 0.0 { u / brunt } else { 0.0 })
+            .collect(),
+    };
+    let narrow_m = drainage.narrowest() * radius_m;
+    // Each land cell's height and drainage: what its lifting hangs on beside its row.
+    let (mut low_m, mut high_m) = (f64::INFINITY, f64::NEG_INFINITY);
+    let mut places: Vec<(usize, usize, f64, (f64, f64))> = vec![];
+    for (i, r) in rows.iter().enumerate() {
         for j in 0..nlon {
             let k = i * nlon + j;
             if liq[k] {
                 continue;
             }
-            let h = hgt[k];
-            let t = cl.t_at(la.to_radians(), h).max(1.0);
-            let rho = rho0 * (t0 / t) * m::exp(-h / scale_m);
-            let gr = salt::grain_for(ss, t);
-            // Winds that start sand moving or, where subliming ice lofts
-            // it, every wind that keeps it moving.
-            // The thresholds are the cell's own; only the wind changes.
-            let mu = salt::viscosity_with(&laws, ss, &c.gases, c.mean_molar_kg, t);
-            let sa = salt::saltation_with(&laws, ss, rho, mu, g, gr, means[0], loft);
-            // The cell's regional slope, from its neighbours' heights.
-            let (sin_a, down_e, _) = slope_at(hgt, liq, nlat, nlon, i, j, cell_m, w);
-            // Night drainage per kelvin of the ground's swing (Prandtl).
-            let per_k = if sin_a > 0.0 {
-                sse_physics::run(
-                    "sse.climate.slope_wind",
-                    &[1.0, t, g, brunt, sin_a, night_s],
-                )
-                .map(|o| o[0])
-                .unwrap_or(0.0)
-                .max(0.0)
-            } else {
-                0.0
+            let v = sphere::from_lat_lon(r.la, -180.0 + (j as f64 + 0.5) * step);
+            let h = match ground(narrow_m, v) {
+                (_, true) => hgt[k],
+                (h, _) => h,
             };
-            let strip = |u: f64| {
-                let ini = salt::above_with(&laws, ss, sa.fluid_wind_m_s, u);
-                let sus = salt::above_with(&laws, ss, sa.impact_wind_m_s, u);
-                ini.max(sa.lofting * sus)
-            };
-            let n = means
-                .iter()
-                .enumerate()
-                .map(|(q, u)| {
-                    let th = thermals.get(q).copied().unwrap_or(0.0);
-                    let sl = per_k * swings.get(q).copied().unwrap_or(0.0);
-                    let day = strip(m::sqrt(u * u + th * th));
-                    // The drainage blows downhill; the band's wind, a share
-                    // ts of the season's zonal wind, blows east (or west):
-                    // |V + s|² = M² + 2 ts u s e_east + s².
-                    let zonal = ss.ten_metre_share * zonals.get(q).copied().unwrap_or(0.0);
-                    let night = strip(m::sqrt(
-                        (u * u + 2.0 * zonal * sl * down_e + sl * sl).max(0.0),
-                    ));
-                    (day_share * day + (1.0 - day_share) * night) * per_s
-                })
-                .sum::<f64>()
-                / means.len() as f64;
-            lift[k] = n;
-            sum += w * n;
-            area += w;
+            (low_m, high_m) = (low_m.min(h), high_m.max(h));
+            places.push((i, k, h, drainage.at(ground, v, r.la, h, radius_m)));
         }
     }
+    let mut out = vec![255u8; nlat * nlon];
+    if places.is_empty() {
+        return (out, None);
+    }
+    let drains: Vec<(f64, f64)> = (0..DUST_DRAINS)
+        .flat_map(|x| {
+            let share = x as f64 / (DUST_DRAINS - 1) as f64;
+            (0..DUST_WAYS).map(move |e| (share, 2.0 * e as f64 / (DUST_WAYS - 1) as f64 - 1.0))
+        })
+        .collect();
+    let mut table = Vec::with_capacity(nlat * DUST_HEIGHTS * drains.len());
+    for r in &rows {
+        for z in 0..DUST_HEIGHTS {
+            let h = low_m + (high_m - low_m) * z as f64 / (DUST_HEIGHTS - 1) as f64;
+            table.extend(lifts(r, h, &drains));
+        }
+    }
+    let most = table.iter().copied().fold(0.0, f64::max);
+    if most <= 0.0 {
+        return (out, None);
+    }
+    let over = |scale: f64| -> Vec<f32> {
+        (table.iter())
+            .map(|x| m::ln(x / scale + LIFT_LEAST) as f32)
+            .collect()
+    };
+    let mut winds = DustWinds {
+        drainage,
+        rows: nlat,
+        low_m,
+        high_m,
+        lift: over(most),
+    };
     // The fallout is even over the land and what falls was lifted there, so
     // a cell lifts its rate over the mean rate times the fallout. (Dust that
     // falls into a sea is taken as made good by new dust from the land.)
-    let mean = if area > 0.0 { sum / area } else { 0.0 };
-    let mut out = vec![255u8; nlat * nlon];
-    let mut ratio = vec![0f32; nlat * nlon];
-    for k in 0..nlat * nlon {
-        if liq[k] {
-            continue;
-        }
-        let r = if mean > 0.0 { lift[k] / mean } else { 0.0 };
-        ratio[k] = r as f32;
-        let cover = sse_physics::run("sse.surface.dust_mantle", &[r, open_s])
-            .map(|o| o[1])
-            .unwrap_or(1.0);
-        let cover = cover * (1.0 - wet[k] as f64 / 255.0);
-        out[k] = m::round(cover.clamp(0.0, 1.0) * 255.0) as u8;
+    let (mut sum, mut area) = (0.0, 0.0);
+    for &(i, _, h, (share, east)) in &places {
+        sum += rows[i].w * most * winds.at(rows[i].la, h, share, east);
+        area += rows[i].w;
     }
-    (out, ratio)
+    let mean = if area > 0.0 { sum / area } else { 0.0 };
+    if mean <= 0.0 {
+        return (out, None);
+    }
+    winds.lift = over(mean);
+    let cover = |lift: f64| {
+        sse_physics::run("sse.surface.dust_mantle", &[lift, open_s])
+            .map_or(1.0, |o| o[1].clamp(0.0, 1.0))
+    };
+    let mut off = (0.0, 0.0);
+    for (q, &(i, k, h, (share, east))) in places.iter().enumerate() {
+        let d = cover(winds.at(rows[i].la, h, share, east));
+        out[k] = m::round(d * (1.0 - wet[k] as f64 / 255.0) * 255.0) as u8;
+        // The tests hold the table to the sum it was read off, where the
+        // lifting is near what decides between dust and bare rock.
+        if cfg!(test) && q % 50 == 0 {
+            let of = winds.at(rows[i].la, h, share, east);
+            let own = lifts(&rows[i], h, &[(share, east)])[0] / mean;
+            if (0.1..10.0).contains(&own) {
+                off = (off.0 + m::ln(of / own).abs(), off.1 + 1.0);
+            }
+        }
+    }
+    debug_assert!(
+        off.0 <= 0.1 * off.1,
+        "the lifting's table is off by {}",
+        off.0 / off.1
+    );
+    if cfg!(test) {
+        eprintln!(
+            "PQ19d: widest slope {:.0} km, lifting off by {:.3} over {}",
+            winds.drainage.reach * radius_m / 1e3,
+            off.0 / off.1,
+            off.1
+        );
+    }
+    (out, Some(winds))
 }
 
 /// Build S7's layers for an atlas. The atlas supplies heights, liquid and
@@ -1173,7 +1476,8 @@ pub fn layers(
     }
     // PQ19: the dust mantle on each cell's bare ground, from the climate's own
     // winds (block `sse.surface.dust_mantle`).
-    let (dust, dust_lift) = dust_mantle_grid(
+    let mut ground = crate::atlas::GroundOver::default();
+    let (dust, dust_winds) = dust_mantle_grid(
         s,
         kc,
         &cl,
@@ -1186,6 +1490,7 @@ pub fn layers(
         env.reference_radius_m,
         epoch,
         solid,
+        &mut |over_m, v| ground.at(atlas, over_m, v),
     );
     let snow = sse_climate::water::snow_rules(&s.climate, kc).filter(|_| solid);
     // PQ15: the air's frost (W8) by season and band, as a depth.
@@ -1353,7 +1658,7 @@ pub fn layers(
         cover_share,
         cover_top_m,
         dust,
-        dust_lift,
+        dust_winds,
         rock: crate::ice_ground::under_air_optics(&s.ground),
     };
     // Built layer by rule.
@@ -1863,8 +2168,6 @@ pub(crate) struct Lies {
     snow: f64,
     ice_albedo: f64,
     wet: f64,
-    /// Latitude and longitude, degrees.
-    ll: (f64, f64),
 }
 
 impl Layers {
@@ -1889,41 +2192,62 @@ impl Layers {
         self.grid_at(&self.wet, v)
     }
 
-    /// PQ19: share of bare ground under a dust mantle at a direction, 0 to
-    /// 1, or None where no mantle is worked out (no air or no ground).
-    pub fn dust_at(&self, v: [f64; 3]) -> Option<f64> {
+    /// PQ19: the grid's share of bare ground under a dust mantle at a
+    /// direction, for words about the country round it.
+    fn dust_at(&self, v: [f64; 3]) -> Option<f64> {
         (!self.dust.is_empty()).then(|| self.grid_at(&self.dust, v))
     }
 
-    /// L5: the air's dust lifting at a direction over the land's mean, or
-    /// None where it is not worked out.
-    pub fn dust_lift_at(&self, v: [f64; 3]) -> Option<f64> {
-        (self.dust_lift.len() == self.dust.len() && !self.dust.is_empty())
-            .then(|| self.grid_lerp(v, |k| self.dust_lift[k] as f64))
+    /// PQ19: share of bare ground under a dust mantle at a direction, 0 to
+    /// 1, or None where no mantle is worked out (no air or no ground), and the
+    /// air's dust lifting there over the land's mean (L5). PQ19d: worked out
+    /// from the place's own height and slope (`ground` gives heights over a
+    /// width), not read between the grid's cells.
+    pub(crate) fn mantle_at(
+        &self,
+        v: [f64; 3],
+        radius_m: f64,
+        ground: &mut dyn FnMut(f64, [f64; 3]) -> (f64, bool),
+    ) -> Option<(f64, f64)> {
+        if self.dust.is_empty() {
+            return None;
+        }
+        let Some(w) = &self.dust_winds else {
+            // No wind lifts dust anywhere: the grid says it all.
+            return Some((self.grid_at(&self.dust, v), 0.0));
+        };
+        let lat = sphere::lat_lon(v).0;
+        let h = ground(w.drainage.narrowest() * radius_m, v).0;
+        let (share, east) = w.drainage.at(ground, v, lat, h, radius_m);
+        let lift = w.at(lat, h, share, east);
+        Some((self.mantle_under(lift) * (1.0 - self.wetness(v)), lift))
     }
 
-    /// L5: the dust mantle at a direction under the wind `marks` the craters
-    /// round it make: the grid's mantle moved by what the changed wind's
+    /// The share of bare ground a mantle keeps where the air lifts dust at
+    /// this rate over the land's mean.
+    fn mantle_under(&self, lift: f64) -> f64 {
+        let open_s = self.epoch_myr.max(0.0) * crate::creep::MYR_S;
+        sse_physics::run("sse.surface.dust_mantle", &[lift, open_s])
+            .map_or(1.0, |o| o[1].clamp(0.0, 1.0))
+    }
+
+    /// L5: a place's dust mantle (and lifting) under the wind `marks` the
+    /// craters round it make: moved by what the changed wind's
     /// lifting (as its cube, the saltation flux's power of the wind; White
     /// 1979) does to the mantle block's answer, so with no marks it is the
-    /// grid's own.
-    pub fn dust_marked(&self, v: [f64; 3], marks: crate::streaks::WindMarks) -> Option<f64> {
-        let d = self.dust_at(v)?;
-        if marks.wind == 1.0 {
-            return Some(d);
+    /// place's own.
+    pub fn dust_marked(
+        &self,
+        v: [f64; 3],
+        (d, lift): (f64, f64),
+        marks: crate::streaks::WindMarks,
+    ) -> f64 {
+        if marks.wind == 1.0 || self.dust_winds.is_none() {
+            return d;
         }
-        let Some(r) = self.dust_lift_at(v) else {
-            return Some(d);
-        };
-        let open_s = self.epoch_myr.max(0.0) * crate::creep::MYR_S;
-        let cover = |r: f64| {
-            sse_physics::run("sse.surface.dust_mantle", &[r, open_s])
-                .map(|o| o[1])
-                .unwrap_or(1.0)
-        };
         let w = marks.wind.max(0.0);
-        let shift = cover(r * w * w * w) - cover(r);
-        Some((d + shift * (1.0 - self.wetness(v))).clamp(0.0, 1.0))
+        let shift = self.mantle_under(lift * w * w * w) - self.mantle_under(lift);
+        (d + shift * (1.0 - self.wetness(v))).clamp(0.0, 1.0)
     }
 
     /// PQ15: share of the air at a direction that has come over land, 0 to
@@ -2097,6 +2421,7 @@ impl Layers {
         v: [f64; 3],
         h: f64,
         cover: u8,
+        mantle: impl FnOnce() -> Option<(f64, f64)>,
     ) -> (u8, f64, Option<f64>) {
         let wet = self.wetness(v);
         let mut cov = cover;
@@ -2106,7 +2431,7 @@ impl Layers {
             }
         }
         let dust = if COVERS[cover as usize] == "none" && COVERS[cov as usize] == "none" {
-            self.dust_at(v)
+            mantle().map(|x| x.0)
         } else {
             None
         };
@@ -2216,7 +2541,6 @@ impl Layers {
             snow,
             ice_albedo,
             wet,
-            ll,
         }
     }
 
@@ -2235,16 +2559,15 @@ impl Layers {
         rk: f64,
         year_phase: Option<f64>,
         marks: crate::streaks::WindMarks,
+        mantle: &mut dyn FnMut() -> Option<(f64, f64)>,
     ) -> SampleLayer {
         let Lies {
             cover: cov,
             mut snow,
             ice_albedo,
             wet,
-            ll,
         } = self.lies(t, near, v, h, (material, cover), year_phase);
         debug_assert!(t.flood_caps.iter().all(|c| c.rk == rk));
-        let grid = |g: &[u8]| (!g.is_empty()).then(|| self.grid_at_deg(g, ll));
         let (blocks, gi, gj) = near;
         let mut deposit = 0u8;
         for &k in blocks.deposits.at(gi, gj) {
@@ -2280,13 +2603,9 @@ impl Layers {
         let mut sand_share = 0.0;
         let mut albedo = albedo;
         if COVERS[cover as usize] == "none" && matches!(COVERS[cov as usize], "none" | "ice") {
-            if let Some(d) = grid(&self.dust) {
+            if let Some((d, lift)) = mantle() {
                 // L5: a crater's lee or flank moves the mantle (streaks.rs).
-                let d = if marks.wind == 1.0 {
-                    d
-                } else {
-                    self.dust_marked(v, marks).unwrap_or(d)
-                };
+                let d = self.dust_marked(v, (d, lift), marks);
                 dust = d;
                 let go = crate::ice_ground::ground_optics();
                 let rock = self
@@ -2307,7 +2626,6 @@ impl Layers {
                 // grains are the ground's own rock, kept clean of dust by
                 // their own hopping, so they lie dark over the mantle.
                 if marks.floor > 0.0 {
-                    let lift = self.dust_lift_at(v).unwrap_or(0.0);
                     let sand = streaks.sand_share(marks.floor, lift);
                     if sand > 0.0 {
                         let r = rock.unwrap_or(go.basalt);
@@ -2593,7 +2911,13 @@ mod slope_wind_tests {
         }
         let liq = vec![false; nlat * nlon];
         let wet = vec![0u8; nlat * nlon];
-        let dust = dust_mantle_grid(
+        let cone = |v: [f64; 3]| {
+            let (la, lo) = sphere::lat_lon(v);
+            let (dy, dx) = (la - lat0, lo * m::cos(la.to_radians()));
+            let d = m::sqrt(dy * dy + dx * dx);
+            (top * (1.0 - d / r0).max(0.0), false)
+        };
+        let (dust, law) = dust_mantle_grid(
             &s,
             &w.climate,
             &cl,
@@ -2606,8 +2930,8 @@ mod slope_wind_tests {
             e.reference_radius_m,
             4000.0,
             true,
-        )
-        .0;
+            &mut |_, v| cone(v),
+        );
         assert_eq!(dust.len(), nlat * nlon);
         // Flanks (the cone's middle third by distance) against the plain in
         // the same rows.
@@ -2633,23 +2957,20 @@ mod slope_wind_tests {
         eprintln!("PQ19c cone: mantle cover on flanks {fl:.2}, on the plain {pl:.2} ({nf} and {np} cells)");
         assert!(nf > 10.0 && np > 100.0);
         assert!(fl < 0.3, "the cone's flanks keep a mantle: {fl}");
+        assert!(law.is_some(), "winds lift dust");
     }
 
-    /// The slope's sine and its downhill direction from the grid.
+    /// The slope's sine and its downhill direction from the heights round a place.
     #[test]
     fn slope_points_downhill() {
-        let (nlat, nlon) = (4, 8);
-        // Height rises eastward by 1 km a cell 100 km wide at the equator.
-        let mut hgt = vec![0.0; nlat * nlon];
-        for i in 0..nlat {
-            for j in 0..nlon {
-                hgt[i * nlon + j] = 1000.0 * j as f64;
-            }
-        }
-        let liq = vec![false; nlat * nlon];
-        let (s, e, n) = slope_at(&hgt, &liq, nlat, nlon, 1, 3, 100_000.0, 1.0);
+        // Height rises eastward by 1 km in 100 at the equator, on a round world of 3,000 km.
+        let r = 3.0e6;
         let t = 0.01;
-        assert!((s - t / m::sqrt(1.0 + t * t)).abs() < 1e-12, "{s}");
-        assert!((e + 1.0).abs() < 1e-12 && n.abs() < 1e-12, "{e} {n}");
+        let mut ground = |v: [f64; 3]| (sphere::lat_lon(v).1.to_radians() * r * t, false);
+        let v = sphere::from_lat_lon(0.0, 20.0);
+        let h = ground(v).0;
+        let (s, e, n) = slope_round(&mut ground, v, h, 1e-2, r);
+        assert!((s - t / m::sqrt(1.0 + t * t)).abs() < 1e-6, "{s}");
+        assert!((e + 1.0).abs() < 1e-9 && n.abs() < 1e-6, "{e} {n}");
     }
 }

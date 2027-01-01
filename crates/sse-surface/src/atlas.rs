@@ -340,6 +340,121 @@ struct TileGround {
     lake_dm: Vec<u32>,
 }
 
+/// PQ19d: reads the ground's height with no more shape than a slope taken over a width sees, and whether liquid stands
+/// there: the map of that fineness on a measured world, else the octaves that wide. Each width's are looked up once.
+#[derive(Default)]
+pub(crate) struct GroundOver {
+    last: PlateCorners,
+    widths: Vec<(f64, u32, u8)>,
+}
+
+impl GroundOver {
+    // plumbing: picks the map or the octaves a width needs.
+    pub(crate) fn at(&mut self, a: &Atlas, over_m: f64, d: [f64; 3]) -> (f64, bool) {
+        let of = self.widths.iter().find(|w| w.0 == over_m).copied();
+        let (_, octaves, level) = of.unwrap_or_else(|| {
+            let o = a.octaves_for(over_m / 2.0);
+            let level = a
+                .measured
+                .as_ref()
+                .map_or(0, |mw| a.measured_level_to(mw, mw.top(), o));
+            self.widths.push((over_m, o, level));
+            (over_m, o, level)
+        });
+        match &a.measured {
+            Some(mw) => {
+                let h = mw.height(d, level);
+                (h, a.has_sea() && h < mw.water_m(d, level))
+            }
+            None => {
+                let (h, p) = a.height_near(d, octaves, &mut self.last);
+                (h, p.liquid)
+            }
+        }
+    }
+}
+
+/// PQ19d: a tile's dust mantle and lifting, worked out at nodes half a slope's narrowest width apart (a sample each
+/// on a coarse tile) and read between them: a slope taken over kilometres does not change from one metre to the next.
+struct MantleNodes {
+    key: TileKey,
+    /// Samples a side, and between nodes.
+    s: i64,
+    step: i64,
+    /// The first node's place in steps along the face, and nodes a side.
+    from: [i64; 2],
+    n: usize,
+    ground: GroundOver,
+    /// Each node once asked for.
+    at: Vec<Option<(f64, f64)>>,
+}
+
+/// Nodes to the narrowest width a slope is taken over.
+const MANTLE_NODES: f64 = 2.0;
+
+impl MantleNodes {
+    // plumbing: a grid of nodes shared by every tile of a level, so neighbours meet.
+    fn of(a: &Atlas, key: TileKey, s: i64) -> Self {
+        let winds = a.layers.as_ref().and_then(|l| l.dust_winds.as_ref());
+        let wide = winds.map_or(0.0, |w| w.drainage.narrowest() * a.radius_m) / MANTLE_NODES;
+        let spacing = a.radius_m * (m::PI / 2.0) / (s as f64 * (1u64 << key.level) as f64);
+        let step = (m::floor(wide / spacing).min(1e9) as i64).max(1);
+        let n = if step == 1 { s } else { s / step + 3 } as usize;
+        MantleNodes {
+            key,
+            s,
+            step,
+            from: [key.x, key.y].map(|k| (k as i64 * s).div_euclid(step)),
+            n,
+            ground: GroundOver::default(),
+            at: vec![None; if winds.is_some() { n * n } else { 0 }],
+        }
+    }
+
+    fn node(&mut self, a: &Atlas, i: usize, j: usize) -> Option<(f64, f64)> {
+        let k = j * self.n + i;
+        if self.at[k].is_none() {
+            let total = self.s as f64 * (1u64 << self.key.level) as f64;
+            // A sample's own middle where every sample is a node.
+            let half = if self.step == 1 { 0.5 } else { 0.0 };
+            let along = |from: i64, i: usize| {
+                -1.0 + 2.0 * (((from + i as i64) * self.step) as f64 + half) / total
+            };
+            let v = direction(
+                self.key.face,
+                along(self.from[0], i),
+                along(self.from[1], j),
+            );
+            self.at[k] = a.mantle_at(v, &mut self.ground);
+        }
+        self.at[k]
+    }
+
+    /// The mantle and lifting at a sample of the tile.
+    fn at(&mut self, a: &Atlas, i: i64, j: i64) -> Option<(f64, f64)> {
+        if self.at.is_empty() {
+            return a.mantle_at(a.sample_dir(self.key, self.s, i, j), &mut self.ground);
+        }
+        if self.step == 1 {
+            return self.node(a, i as usize, j as usize);
+        }
+        let place = |k: u32, i: i64, from: i64| {
+            let x = ((k as i64 * self.s + i) as f64 + 0.5) / self.step as f64 - from as f64;
+            (x as usize, x - m::floor(x))
+        };
+        let (i, fi) = place(self.key.x, i, self.from[0]);
+        let (j, fj) = place(self.key.y, j, self.from[1]);
+        let (mut d, mut lift) = (0.0, 0.0);
+        for q in 0..4 {
+            let (p, r) = (q & 1, q >> 1);
+            let w = [1.0 - fi, fi][p] * [1.0 - fj, fj][r];
+            let x = self.node(a, i + p, j + r)?;
+            (d, lift) = (d + w * x.0, lift + w * x.1);
+        }
+        Some((d, lift))
+    }
+}
+
 /// GA2: tile features by tile key (see `Atlas::feature_cache`).
 #[derive(Default)]
 struct FeatureCache(std::collections::BTreeMap<TileKey, std::sync::Arc<TileFeatures>>);
@@ -1938,6 +2053,14 @@ impl Atlas {
         self.radius_m * (m::PI / 2.0) / (self.settings.tile_samples as f64 * (1u64 << level) as f64)
     }
 
+    /// The direction of a tile's sample, `s` a side.
+    // plumbing: a tile's own steps.
+    fn sample_dir(&self, key: TileKey, s: i64, i: i64, j: i64) -> [f64; 3] {
+        let total = s as f64 * (1u64 << key.level) as f64;
+        let along = |o: u32, i: i64| -1.0 + 2.0 * ((o as i64 * s + i) as f64 + 0.5) / total;
+        direction(key.face, along(key.x, i), along(key.y, j))
+    }
+
     /// The coarsest level whose spacing is at or below `floor_m`.
     pub fn level_for(&self, floor_m: f64) -> u8 {
         let mut l = 0u8;
@@ -2049,6 +2172,15 @@ impl Atlas {
             k += 1;
         }
         self.height(d, k).0
+    }
+
+    /// PQ19d: the dust mantle's share of the bare ground at a direction and the air's lifting there over the land's
+    /// mean ([`crate::cover::Layers::mantle_at`]), from this atlas's own ground.
+    pub(crate) fn mantle_at(&self, d: [f64; 3], ground: &mut GroundOver) -> Option<(f64, f64)> {
+        let ly = self.layers.as_ref()?;
+        ly.mantle_at(d, self.radius_m, &mut |over_m, v| {
+            ground.at(self, over_m, v)
+        })
     }
 
     /// Height at a direction carrying `octaves` detail octaves, metres.
@@ -2549,7 +2681,7 @@ impl Atlas {
             // L5: the craters whose lees and floors reach the tile, where the
             // air lifts dust (a lee reaches past the bowl, so these are
             // gathered on their own reach).
-            if !ly.dust_lift.is_empty() {
+            if !ly.dust.is_empty() {
                 let listed = self.impacts.as_ref().map(|ip| &ip.features.craters);
                 let span = crate::streaks::reach_diameters();
                 for c in listed.into_iter().flatten().chain(&ly.craters) {
@@ -2659,10 +2791,7 @@ impl Atlas {
         // Small craters: every band this level carries, from the cells that
         // hold the tile's samples and their neighbours.
         let bands = if small { self.bands_at(level) } else { 0 };
-        let marks = self
-            .layers
-            .as_ref()
-            .is_some_and(|ly| !ly.dust_lift.is_empty());
+        let marks = self.layers.as_ref().is_some_and(|ly| !ly.dust.is_empty());
         let s = self.settings.tile_samples as i64;
         for k in 0..bands {
             let (_, hi) = ip.field.band(f.listed_d_km, k);
@@ -3368,6 +3497,7 @@ impl Atlas {
         let mut lag_last: Option<([u64; 4], f64)> = None;
         let mut wx_last: Option<(u64, f64)> = None;
         let mut wf_last: Option<(u64, [f64; 3])> = None;
+        let mut mantle = MantleNodes::of(self, key, s);
         for j in 0..s as usize {
             for i in 0..s as usize {
                 let k = j * s as usize + i;
@@ -3391,6 +3521,7 @@ impl Atlas {
                         rk,
                         year_phase,
                         marks,
+                        &mut || mantle.at(self, i as i64, j as i64),
                     );
                     *cov = sl.cover;
                     // Lying snow or frost is laid over the ground once the
