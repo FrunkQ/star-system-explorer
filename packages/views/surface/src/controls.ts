@@ -4,10 +4,10 @@ const AIDS_LATER = "The Aids are drawn in the scene's own light: they come with 
 
 /**
  * The Ground level in the one frame (UF4; surfaces design 4.1, one render engine design 18.9, 18.10, 19.3, 21.5).
- * Choosing where to land is always on the world's map. On the way down and on the ground, Chart draws the ground as a
- * diagram (the chart's colours, shaded, with contour lines; the contour map itself comes with UR7), True is the ground
- * in its own light under its own sky, Wireframe the kernel's mesh itself. Chart is laid in space (`chartTurns`): no
- * 3D entry, a choice kept as 3D is Chart. Down at eye height the view is your own, so it is always Free. The ground is
+ * Choosing where to land is always on the world's map. On the ground Chart 2D is a contour map that fills the picture
+ * (CF1, SurfaceMap.svelte) and Chart 3D the ground as a diagram (the chart's colours, shaded, with contour lines); on the
+ * way down both are the diagram. True is the ground
+ * in its own light under its own sky, Wireframe the kernel's mesh itself. Down at eye height the view is your own, so it is always Free. The ground is
  * always drawn at its true size.
  *
  * HUD, one tick over every style: Names (landmarks near enough, with their range and bearing), Grid and scale rings (the
@@ -18,15 +18,15 @@ const AIDS_LATER = "The Aids are drawn in the scene's own light: they come with 
  * where it is or what it waits for.
  */
 export const SURFACE_CONTROLS: ViewControlsSpec = {
-  styles: { chart: true, true: true, wireframe: true },
-  chartTurns: true,
+  styles: { chart: true, "3d": true, true: true, wireframe: true },
+  flat: true,
   wireDetail: true,
   seen: { free: true, above: "On the ground the view is your own: drag to look about", tilted: "On the ground the view is your own: drag to look about", edge: "On the ground the view is your own: drag to look about" },
   scale: { real: true, readable: "The ground is always drawn at its true size" },
   hud: true,
   hudDraws: ["names", "scale", "trajectory", "horizon", "landing", "outside", "depth"],
   hudWhy: {
-    places: "Your places here are marked on the map on the ground (Map)",
+    places: "Your places here are marked on the ground's Chart 2D",
     unsurveyed: "Unsurveyed ground is not marked on the ground yet",
     tracks: "Craft in flight are drawn In space until craft join the one stage (UR8); the lander's own descent is under Landing",
     flight: "The followed craft's figures are drawn In space until craft join the one stage (UR8); the lander's are under Landing",

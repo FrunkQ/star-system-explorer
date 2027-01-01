@@ -1,4 +1,4 @@
-<!-- The standard view controls (interface style rule 12): View style (Chart, 3D, True, Wireframe), Seen from (Above,
+<!-- The standard view controls (interface style rule 12): View style (Chart 2D or 3D, True, Wireframe), Seen from (Above,
      Tilted, Edge-on, Free) and Scale (Readable, Real), the same words in the same order on every diagram, for every
      seat. Options a view or this device cannot do stay in place, quiet, with the reason as their title. Free shows how
      it is worked.
@@ -53,10 +53,10 @@
     <CameraBar {spec} {choice} {onchange} {metered} {limits} {seat} opens="down" />
   </div>
 {:else}
-<div class="vc" class:compact data-view-controls data-style={o.shown.style} data-wire={o.shown.wire} data-seen={o.shown.seen} data-scale={o.shown.scale} data-hud={o.shown.hud ? "on" : "off"} data-show-sky={o.shown.sky ? "on" : "off"} data-band={o.composite ? COMPOSITE : o.shown.band} data-view-lens={o.lens.id} data-lens-band={lensBand(o.lens)} data-lens-step={o.step ?? ""} data-exposure={o.shown.exposure} data-ev={o.shown.ev} data-camera={o.shown.camera.mode} data-relief={o.shown.relief} data-layers={o.layers.map((l) => l.band).join(" ")}>
+<div class="vc" class:compact data-view-controls data-style={o.shown.style} data-chart-face={o.chartFace ?? ""} data-wire={o.shown.wire} data-seen={o.shown.seen} data-scale={o.shown.scale} data-hud={o.shown.hud ? "on" : "off"} data-show-sky={o.shown.sky ? "on" : "off"} data-band={o.composite ? COMPOSITE : o.shown.band} data-view-lens={o.lens.id} data-lens-band={lensBand(o.lens)} data-lens-step={o.step ?? ""} data-exposure={o.shown.exposure} data-ev={o.shown.ev} data-camera={o.shown.camera.mode} data-relief={o.shown.relief} data-layers={o.layers.map((l) => l.band).join(" ")}>
   {#if !only || only === "style"}<div class="field">
     <span class="k" aria-hidden="true">View style</span>
-    <Segmented label="View style" value={o.shown.style} options={o.styles} onchange={(s: ViewStyle) => onchange(pickStyle(choice, s, o.shown.style, spec))} />
+    <Segmented label="View style" value={o.styleEntry} options={o.styles} onchange={(s: ViewStyle) => onchange(pickStyle(choice, s, o.shown.style, spec))} />
     {#if o.shown.wireDetail !== undefined && o.shown.style === "wireframe"}
       <label class="detail"><span>Detail</span>
         <input type="range" min="0" max={WIRE_DETAILS.length - 1} step="1" value={o.shown.wireDetail} aria-valuetext={WIRE_DETAILS[o.shown.wireDetail]!.says} data-wire-detail oninput={(e) => onchange({ ...choice, wireDetail: Number(e.currentTarget.value) })} />
