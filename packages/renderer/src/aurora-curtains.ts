@@ -89,12 +89,13 @@ export const STRETCHES: readonly { k: number; a: number; dir: readonly [number, 
 ];
 /** Rays, by wave number over one curtain's width; each wave is itself drawn out and bunched up (`SWAY`), so no two gaps match. */
 export const RAYS: readonly { k: number; a: number; dir: readonly [number, number, number] }[] = [
-  { k: 1.9, a: 0.4, dir: [-0.55, 0.68, 0.48] },
-  { k: 5.3, a: 0.45, dir: [0.62, -0.74, 0.26] },
+  { k: 2.3, a: 0.22, dir: [0.31, 0.84, 0.44] },
+  { k: 3.7, a: 0.3, dir: [-0.55, 0.68, 0.48] },
+  { k: 6.1, a: 0.5, dir: [0.62, -0.74, 0.26] },
   { k: 12.1, a: 0.35, dir: [0.81, 0.53, -0.25] },
 ];
 /** How far a ray wanders, radians of its own wave, and over how many of its waves. */
-export const SWAY = { by: 2.2, over: 4.3 };
+export const SWAY = { by: 2.8, over: 2.7 };
 /** Curtains' places across the oval: spread over this share of its width, each wandering by this share. */
 export const SPREAD = 0.85;
 export const WANDER = 0.1;

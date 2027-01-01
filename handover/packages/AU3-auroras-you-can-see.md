@@ -31,8 +31,16 @@ Nothing goes by name. A world with a field, air and a star's wind has them in it
 - Looked at in Chromium (WebGL2, software): Earth from orbit calm and in the storm of 4 August 2026, from the ground at 57 N 98 W, and Jupiter. Pictures: project files `sse4/handover-screens/AU3-screens/`.
 
 ## Not done
-- Not yet looked at on a real graphics card or timed there.
 - Curtains sway on the view's clock but do not break up in a substorm.
 - Sol's star throws few ejections at Earth (one in the 3.7 years looked through), for only flares of 1e24 J and more are listed. Real minor storms come from weaker ones.
 
 Golden: `contract.jsonl` moves in one answer, `read_field`, whose wind-driven ovals gain `curtains`; no other number in it changes. Reach files added for the three blocks.
+
+## On the RTX 4070 (1 Jan 2027)
+Main at 977744ed in Chrome on WebGPU. Curtains and rays show from the ground and from orbit, with no shader errors. From the ground a frame took about 15 ms facing the aurora and 16 ms facing away; from orbit the card took about 7 ms over it and 6.5 ms over the day side. Different scenery each time, so the aurora's own cost is only known to be small.
+
+Two faults showed, both mended after:
+- A fine diagonal hatch in the brightest glow from the ground. The finest rays stand about 12 km apart and a look cuts across them in steps nearly as long. Each ray is now averaged over the step taken across it, in its own direction; a look along the field keeps every ray.
+- Even beads along some curtains from orbit, the same with five times the steps, so a fault of the shape: one ray wave stood out alone. Four waves that wander more take the place of three (fudge F-AU6).
+
+Neither has a test: both are judgements of a picture drawn on the card.

@@ -72,6 +72,7 @@ export function makeAuroraMarch(steps = MARCH_STEPS): AuroraMarch {
     const sum = vec3(0, 0, 0).toVar();
     // A grain in place of the bands even steps would leave: steady while things move, turned for each look at rest.
     const grain = fract(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))).mul(52.9829189).add(uTurn)).toVar();
+    const stood = vec3(0, 0, 0).toVar();
     const was = O.map(() => float(-1).toVar());
     Loop({ start: 0, end: topD.greaterThan(0).select(steps * 2, 0).toInt(), type: "int", condition: "<" }, ({ i }: { i: Node<"int"> }) => {
       const fi = float(i);
@@ -96,6 +97,9 @@ export function makeAuroraMarch(steps = MARCH_STEPS): AuroraMarch {
           const f = qp.add(vec3(uAxis).mul(sgn.mul(sqrt(max(float(1).sub(dot(qp, qp)), 0))))).toVar();
           const cosPhi = dot(qp, uMid).div(max(length(qp), 1e-6)).toVar();
           const px = seen(s).toVar();
+          // How far over the ground since the last step: none at the first, and none where the look runs along the field.
+          const gone = select(first.lessThan(0.5).or(dot(stood, stood).lessThan(0.5)), vec3(0, 0, 0), f.sub(stood)).toVar();
+          stood.assign(f);
           O.forEach((o, k) => {
             If(o.on.greaterThan(0.5), () => {
               const glow = float(1).toVar();
@@ -119,7 +123,11 @@ export function makeAuroraMarch(steps = MARCH_STEPS): AuroraMarch {
                   for (const w of RAYS) {
                     const kr = float(w.k).div(o.curtain);
                     const ks = kr.mul(px);
-                    rays = rays.mul(float(1).add(exp(ks.mul(ks).mul(-0.5)).mul(w.a).mul(sin(dot(f, vec3(...w.dir)).mul(kr).add(sin(dot(f, vec3(...STRETCHES[0]!.dir)).mul(kr.div(SWAY.over))).mul(SWAY.by))))));
+                    const bend = kr.div(SWAY.over);
+                    const swings = dot(f, vec3(...STRETCHES[0]!.dir)).mul(bend);
+                    // A ray's mean over the step across it: a wave's, over a stretch of x radians, falls as exp(-x²/24).
+                    const across = dot(gone, vec3(...w.dir)).mul(kr).add(dot(gone, vec3(...STRETCHES[0]!.dir)).mul(bend).mul(cos(swings)).mul(SWAY.by));
+                    rays = rays.mul(float(1).add(exp(ks.mul(ks).mul(-0.5).sub(across.mul(across).div(24))).mul(w.a).mul(sin(dot(f, vec3(...w.dir)).mul(kr).add(sin(swings).mul(SWAY.by))))));
                   }
                   const ribbons = float(0).toVar();
                   for (let j = 0; j < CURTAINS_MAX; j++) {
