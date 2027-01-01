@@ -65,7 +65,7 @@
   import { commitEdit, deskTries, PLANT_FACTS, PLANT_GROWTHS, PLANT_SHAPES, plantShapesOf } from "../../../ui-contract/src/index.ts";
   import { caveNear as caveAt, HOLLOW_START, HOLLOW_TOOLS, hollowMade, hollowSays, hollowShape, isHollowTool, type CaveLine, type HollowTool } from "../../../ui-contract/src/index.ts";
   import HollowLines from "./HollowLines.svelte";
-  import { LANDING_MARK, WHEEL_TRACKS, scarSays, type GroundShape, type LandingScar, bowed, dugFor, floodPlaces, toldDams, madeGround, oneWork, spotBeside, commitGroundwork, commitGroundworks, damSays, damShape, damThrough, lakeSide, type Dam, type DamWater, GROUND_TOOLS, nextGroundworkId, rockSays, secondsNotAfter, newestOnly, spotSays, toolShape, type GroundTool, type Groundwork, type GroundworkDraft } from "../../../ui-contract/src/index.ts";
+  import { LANDING_MARK, WHEEL_TRACKS, roundTo, scarSays, type GroundShape, type LandingScar, bowed, dugFor, floodPlaces, toldDams, madeGround, oneWork, spotBeside, commitGroundwork, commitGroundworks, damSays, damShape, damThrough, lakeSide, type Dam, type DamWater, GROUND_TOOLS, nextGroundworkId, rockSays, secondsNotAfter, newestOnly, spotSays, toolShape, type GroundTool, type Groundwork, type GroundworkDraft } from "../../../ui-contract/src/index.ts";
   import GroundSpot from "./GroundSpot.svelte";
   import GroundTools from "./GroundTools.svelte";
   import { runOn, Takeoff } from "./takeoff.svelte.ts";
@@ -3661,7 +3661,7 @@
       light.set([x.light[0] * w, x.light[1] * w, x.light[2] * w], i * 3);
     });
     // Their light is told against the home star's here, which a date changes a million times over.
-    return { key: `${skyRead.system}|${list.length}|${site.lat}|${site.lon}|${sunHour}|${sunDecl}|${world.host_lsun}|${world.orbit_m}|${fade.version}|${near.map((x) => `${x.id}${x.dir.map((v) => v.toFixed(5))}${x.light[1].toPrecision(3)}`)}`, dirs, light };
+    return { key: `${skyRead.system}|${list.length}|${site.lat}|${site.lon}|${sunHour}|${sunDecl}|${world.host_lsun}|${world.orbit_m}|${fade.version}|${near.map((x) => `${x.id}${x.dir.map((v) => Math.round(v * 1e5))}${roundTo(x.light[1], 3)}`)}`, dirs, light };
   });
   // The band, the galaxies and the nebulae over the site (the same dome as every True view's), turned as the stars are.
   // Its radiance is π times its share of the Sun's light a steradian; the ground's units take the home star's light as 1.
@@ -3883,7 +3883,7 @@
       look,
       ...(plantsKey !== "|" ? { plants: plantsKey } : {}),
       ...(!watching && look === "true" ? { sky: others.forPlayers() } : {}),
-      world: { ...worldNow!, ...(then ? {} : { sun_radius: Number(sunSine.toPrecision(4)) }), air: worldNow!.air ? { ...worldNow!.air, unknown_gases: [...worldNow!.air.unknown_gases] } : null },
+      world: { ...worldNow!, ...(then ? {} : { sun_radius: roundTo(sunSine, 4) }), air: worldNow!.air ? { ...worldNow!.air, unknown_gases: [...worldNow!.air.unknown_gases] } : null },
       ...(then ? { then, then_air: thenAir } : {}),
       ...(ownModel ? { ship_model: ownModel } : {}),
       ...(ownFace ? { face: ownFace } : {}),
@@ -5026,7 +5026,7 @@
   {/if}
   {#if tiles}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-    <div class="stage" bind:this={groundEl} class:hidden={!grounded} style:background={screenGlass > 0 ? SHIP_SCREEN.rim : undefined} style:right={framed ? `${cardRoom}px` : undefined} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={groundDown} onpointerup={groundUp} onkeydown={groundKey} onkeyup={(e) => (e.key === " " && (braking = false), (" cC".includes(e.key) || e.key.startsWith("Page")) && lift(0))} onwheel={hoverWheel} data-ground data-sky-pressed={skyHit?.kind} data-sky-worlds={others.worlds.map((b) => `${b.name}:${b.dir[2] > 0 ? "up" : "down"}:${others.stills.get(b.id)?.width ?? 0}`).join(",") || undefined} data-star-left={others.eclipse ? others.eclipse.light[1].toPrecision(3) : undefined}>
+    <div class="stage" bind:this={groundEl} class:hidden={!grounded} style:background={screenGlass > 0 ? SHIP_SCREEN.rim : undefined} style:right={framed ? `${cardRoom}px` : undefined} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={groundDown} onpointerup={groundUp} onkeydown={groundKey} onkeyup={(e) => (e.key === " " && (braking = false), (" cC".includes(e.key) || e.key.startsWith("Page")) && lift(0))} onwheel={hoverWheel} data-ground data-sky-pressed={skyHit?.kind} data-sky-worlds={others.worlds.map((b) => `${b.name}:${b.dir[2] > 0 ? "up" : "down"}:${others.stills.get(b.id)?.width ?? 0}`).join(",") || undefined} data-star-left={others.eclipse ? roundTo(others.eclipse.light[1], 3) : undefined}>
       <!-- The picture and what is drawn on it, bent together by the ship's screen's glass. Nothing in it is pressed on the way down. -->
       <div class="tube" class:crt={screenGlass > 0 && using === "canvas"} use:curvedGlass={{ strength: using === "canvas" ? screenGlass : 0 }}>
       <canvas bind:this={canvas} class:hidden={using === "canvas"} data-quality={quality || undefined}></canvas>

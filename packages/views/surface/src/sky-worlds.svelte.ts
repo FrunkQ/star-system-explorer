@@ -5,7 +5,7 @@
 // a world not read yet is a ball of its plain colour, and light is left alone until the eclipse's answer is in.
 import { untrack } from "svelte";
 import { linearCss, drawWorldStill, eclipseAsk, eclipseLight, linear255, MOST_WORLDS, poleOf, readUmbras, shadeFor, starTint, STILL_LIGHT, stillSize, turned, turnedBack, umbraKey, WORLD_PICTURE_PX, worldsOverSite, type DrawnWorld, type EclipseLight, type EclipseRead, type SiteSky, type SiteTurn, type SiteWorld, type TrueTexture, type UmbraReader, type WorldStill } from "../../../renderer/src/index.ts";
-import { readShape, type GroundSky, type SceneSubject, type SmallShape, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+import { readShape, roundTo, type GroundSky, type SceneSubject, type SmallShape, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
 import { onTrue, readRoughWorld, readTrueWorld, trueAirs, trueRough, trueRoughAirs, trueSurfaces } from "../../body/src/true-store.ts";
 import { fromSystemScene, placedBodies, type Body3D } from "../../system-3d/src/bodies.ts";
 
@@ -173,7 +173,7 @@ export class SkyWorlds {
       if (!near.length || !me || !star?.radius_m) return;
       // Three figures: a moon's distance drifting along its orbit does not ask again.
       const pairs = near.flatMap((w) => {
-        const d = Number(Math.hypot(...w.at_m).toPrecision(3));
+        const d = roundTo(Math.hypot(...w.at_m), 3);
         return [{ caster: w.id, receiver: s.world, distance_m: d }, { caster: s.world, receiver: w.id, distance_m: d }];
       });
       const key = `${scene.system}|${JSON.stringify(pairs)}`;
@@ -265,7 +265,7 @@ export class SkyWorlds {
     const sys = this.#scene()?.system ?? "";
     const face = this.#face(sys, w.id);
     const air = trueAirs.get(`${sys}|${w.id}`) ?? trueRoughAirs.get(`${sys}|${w.id}`);
-    const key = [w.id, stillSize(2 * w.half * px, 1), see(to_star), frame ? see(frame[0]) + ";" + see(frame[2]) : "", shade ? JSON.stringify(shade, (_, x) => (typeof x === "number" ? Number(x.toPrecision(2)) : x)) : "", numbered(face), numbered(air), this.#shapes.has(w.id) ? "f" : "", w.albedo.map((x) => x.toFixed(2)).join()].join("|");
+    const key = [w.id, stillSize(2 * w.half * px, 1), see(to_star), frame ? see(frame[0]) + ";" + see(frame[2]) : "", shade ? JSON.stringify(shade, (_, x) => (typeof x === "number" ? roundTo(x, 2) : x)) : "", numbered(face), numbered(air), this.#shapes.has(w.id) ? "f" : "", w.albedo.map((x) => Math.round(x * 100)).join()].join("|");
     return { key, ...(frame ? { frame } : {}), shade, dir, to_star };
   }
 
@@ -376,7 +376,7 @@ export class SkyWorlds {
     const worlds = this.worlds.filter((w) => !w.star && w.half >= TOLD_HALF && w.dir[2] > -0.1).sort((a, b) => b.half - a.half).slice(0, MOST_WORLDS);
     const e = this.#read;
     if (!worlds.length && !e) return null;
-    const n = (v: number) => Number(v.toPrecision(5));
+    const n = (v: number) => roundTo(v, 5);
     const v3 = (v: readonly number[]) => v.map(n) as V3;
     return {
       worlds: worlds.map((w) => ({ dir: v3(w.dir), half: n(w.half), to_star: v3(w.to_star), sunlit: n(w.sunlit), albedo: v3(w.albedo) })),
