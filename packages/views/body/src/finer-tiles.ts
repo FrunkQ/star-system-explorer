@@ -105,9 +105,11 @@ async function grounded(session: FinerReader, system: string, body: string, read
 
 // ------------------------------------------------------------------ how deep, on this device
 
-/** Times of the first worlds' seen side at level 1, ms (this visit only). */
+/** The time of the second world's seen side at level 1, ms (this visit only). */
 export const finerTimes = new BuildTimes();
-let timed = 0;
+/** The first world timed, whose reads carry start-up work: its time is not kept, and no later read of it is the second world's. */
+let firstTimed: string | null = null;
+let timed = false;
 /** Level 1 of the side in view slower than this (ms, the second world's, so start-up work is not counted) stops live views at level 1. */
 export const SLOW_MS = 6000;
 /** Slower than this, live views keep level 0 (Alex: "even they can be skipped if it's going to take 10+ secs"). */
@@ -144,9 +146,9 @@ export function readLevel(level: number, px: number): number {
   return Math.min(level, FINER_MAX_LEVEL, px > 0 ? depth.level : WARM_LEVEL);
 }
 
-/** The measured time that counts: the second world's, once two have been timed (the first carries start-up work). */
+/** The measured time that counts: the second world's, alone, once it is in. */
 export function measuredGround(): number | null {
-  return timed >= 2 ? finerTimes.estimate("ground.level1", 0).ms : null;
+  return timed ? finerTimes.estimate("ground.level1", 0).ms : null;
 }
 
 // ------------------------------------------------------------------ the one reader
@@ -292,7 +294,7 @@ async function pump(): Promise<void> {
       jobs.delete(key);
       continue;
     }
-    if (todo[0]!.level === 1 && j.started === undefined) j.started = now;
+    if (todo[0]!.level === 1 && j.started === undefined && !timed && key !== firstTimed) j.started = now;
     const r = await j.session.surfaceTilesAt(j.system, j.body, todo);
     if (!r.ok) {
       jobs.delete(key);
@@ -309,9 +311,10 @@ async function pump(): Promise<void> {
     cache.keep({ key, bytes, warm: live.px === 0, level: null });
     // The side in view at level 1 done: time it (the first two worlds set the depth on Auto).
     if (live.started !== undefined && todo[0]!.level === 1 && !nextTiles(key, 1, live.toward, false).length) {
-      if (timed < 2) {
+      if (firstTimed === null) firstTimed = key;
+      else if (!timed && key !== firstTimed) {
         finerTimes.record("ground.level1", performance.now() - live.started);
-        timed++;
+        timed = true;
       }
       live.started = undefined;
     }
@@ -337,7 +340,8 @@ export function resetFiner(): void {
   refused.clear();
   jobs.clear();
   keptSystem = "";
-  timed = 0;
+  timed = false;
+  firstTimed = null;
   lastInput = -Infinity;
   depth = groundDepth("auto", null);
   host = { hot: false, data_saver: false, memory_over: false, asked: false };

@@ -90,3 +90,13 @@ Alex asked whether the ring needed walls. It has them, 1,600 km high, but that i
   about 0.15 of the star's light: half its view is floor, and land, sea and cloud send back about a third), and goes dark with the floor at night.
 - One cell of the plan is wider than this view, so country and small lakes in it are made up from noise, faded out from far off. The card's plan does
   not hold them. No air is drawn: 100 km of it would be a sixteenth of the wall's height.
+
+## Seen on Alex's RTX 4070 (1 Jan 2027)
+
+- **Gaps in the rim wall with sky between.** A tile of it turns through a hundred-thousandth of a radian, and WebGPU lets a card's sine be wrong by
+  1/2048. `fineSin` in gpu-hull.ts works small angles out itself. Software drawing never showed it, so only a real card can prove it mended.
+- **Worlds stopped loading at 7 or 9 of 42.** Not the ringworld: `finer-tiles.ts` times a second world's ground to tell a slow device, but took
+  Mercury's far side for the second world and averaged in the first, start-up work and all: 6.1 s against a limit of 6. It now takes the second
+  world's time alone.
+- **Ruler-straight ice along a spun sphere's strip, and soft coasts on a Birch planet from near.** The wide bends of an edge now outlast the small
+  ones with distance, and an edge is a few pixels wide however near the eye.

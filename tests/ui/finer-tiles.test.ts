@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { backgroundFree, holdBackground } from "../../packages/ui-contract/src/index.ts";
-import { FINER_BATCH, IDLE_MS, SLOW_MS, TOO_SLOW_MS, WARM_LEVEL, finerSettled, finerTiles, FOCUS_PX, groundDepth, setGroundHost, keepSystem, mayReadAhead, noteInput, readingInView, onFinerDropped, resetFiner, wantFiner, finerNotWanted } from "../../packages/views/body/src/finer-tiles.ts";
+import { FINER_BATCH, IDLE_MS, SLOW_MS, TOO_SLOW_MS, WARM_LEVEL, finerSettled, finerTiles, FOCUS_PX, groundDepth, setGroundHost, keepSystem, mayReadAhead, measuredGround, noteInput, readingInView, onFinerDropped, resetFiner, wantFiner, finerNotWanted } from "../../packages/views/body/src/finer-tiles.ts";
 import { faceDirection } from "../../packages/renderer/src/texture-ladder.ts";
 import type { SurfaceTile } from "../../packages/ui-contract/src/index.ts";
 
@@ -158,6 +158,25 @@ test("the depth follows Quality, and on Auto this device's measured reads", () =
   assert.equal(groundDepth("auto", SLOW_MS + 1).warm, false);
   assert.equal(groundDepth("auto", TOO_SLOW_MS + 1).level, 0);
   assert.match(groundDepth("auto", TOO_SLOW_MS + 1).why, /took 12\.0 s/);
+});
+
+test("the device is timed on a second world, alone: not on the first one's far side, and its start-up work does not count", async () => {
+  resetFiner();
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const f = fake();
+  const slow = (ms: number) => ({ surfaceTilesAt: async (...a: Parameters<typeof f.session.surfaceTilesAt>) => (await wait(ms), f.session.surfaceTilesAt(...a)) });
+  wantFiner(slow(60), "s", "first", 1, [1, 0, 0], 600, () => {});
+  await drained();
+  wantFiner(slow(60), "s", "first", 1, [-1, 0, 0], 600, () => {});
+  await drained();
+  assert.equal(measuredGround(), null, "one world read twice is not two");
+  wantFiner(slow(0), "s", "second", 1, [1, 0, 0], 600, () => {});
+  await drained();
+  assert.ok(measuredGround()! < 60, String(measuredGround()));
+  const was = measuredGround();
+  wantFiner(slow(60), "s", "third", 1, [1, 0, 0], 600, () => {});
+  await drained();
+  assert.equal(measuredGround(), was);
 });
 
 test("the stack of fact levels (DN1): read coarse first while moving, never past the floor a refusal names, nothing twice", async () => {

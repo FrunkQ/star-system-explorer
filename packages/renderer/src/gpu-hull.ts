@@ -481,6 +481,13 @@ function depthOnly(at: N): MeshBasicNodeMaterial {
   return m;
 }
 
+/**
+ * The sine of an angle however small. A graphics card may be wrong by a fixed amount (WebGPU allows 1/2048), which is
+ * nothing on a ball and everything on a ringworld: a tile of its rim wall turns through a hundred-thousandth of a radian,
+ * and came out narrower than its place, with sky between it and the next.
+ */
+const fineSin = (x: N): N => select(abs(x).lessThan(0.1), x.mul(x.mul(x).mul(x.mul(x).div(20).oneMinus()).div(6).oneMinus()), sin(x));
+
 function tileMaterial(u: Set): [MeshBasicNodeMaterial, MeshBasicNodeMaterial] {
   const a = Array.from({ length: TILE_FLOATS / 4 }, (_, i) => row("tile", i)) as N[];
   const g: N = positionGeometry;
@@ -489,15 +496,15 @@ function tileMaterial(u: Set): [MeshBasicNodeMaterial, MeshBasicNodeMaterial] {
     const turn = g.x.sub(0.5).mul(a[0].w);
     const run = g.y.sub(0.5).mul(a[2].w);
     const arc = a[3].x.greaterThan(0);
-    const s2 = sin(run.mul(0.5));
+    const s2 = fineSin(run.mul(0.5));
     const less = s2.mul(s2).mul(-2);
-    const dr = select(arc, a[3].x.mul(a[3].y.mul(less).sub(a[3].z.mul(sin(run)))), a[3].y.mul(run)).toVar();
-    const dz = select(arc, a[3].x.mul(a[3].z.mul(less).add(a[3].y.mul(sin(run)))), a[3].z.mul(run)).toVar();
+    const dr = select(arc, a[3].x.mul(a[3].y.mul(less).sub(a[3].z.mul(fineSin(run)))), a[3].y.mul(run)).toVar();
+    const dz = select(arc, a[3].x.mul(a[3].z.mul(less).add(a[3].y.mul(fineSin(run)))), a[3].z.mul(run)).toVar();
     const that: N = cross(a[2].xyz, a[1].xyz).toVar();
-    const t2 = sin(turn.mul(0.5));
+    const t2 = fineSin(turn.mul(0.5));
     const back = t2.mul(t2).mul(-2);
     const r = a[1].w.add(dr);
-    const flatp = a[0].xyz.add(a[1].xyz.mul(back.mul(r).add(dr))).add(that.mul(sin(turn).mul(r))).add(a[2].xyz.mul(dz)).toVar();
+    const flatp = a[0].xyz.add(a[1].xyz.mul(back.mul(r).add(dr))).add(that.mul(fineSin(turn).mul(r))).add(a[2].xyz.mul(dz)).toVar();
     // A skirt under each edge hides the hair's breadth between a tile and a finer one beside it.
     // The inside's is only as deep as its flat pieces need: any deeper it comes out through a thin shell and shows as bright dashes.
     const turns = max(a[0].w, select(arc, abs(a[2].w), 0));
@@ -508,9 +515,9 @@ function tileMaterial(u: Set): [MeshBasicNodeMaterial, MeshBasicNodeMaterial] {
     const run = g.y.sub(0.5).mul(a[2].w);
     const arc = a[3].x.greaterThan(0);
     const that: N = cross(a[2].xyz, a[1].xyz);
-    const rh = a[1].xyz.mul(cos(turn)).add(that.mul(sin(turn)));
-    const th: N = that.mul(cos(turn)).sub(a[1].xyz.mul(sin(turn)));
-    const [c, s]: [N, N] = [a[3].y.mul(cos(run)).sub(a[3].z.mul(sin(run))), a[3].z.mul(cos(run)).add(a[3].y.mul(sin(run)))];
+    const rh = a[1].xyz.mul(cos(turn)).add(that.mul(fineSin(turn)));
+    const th: N = that.mul(cos(turn)).sub(a[1].xyz.mul(fineSin(turn)));
+    const [c, s]: [N, N] = [a[3].y.mul(cos(run)).sub(a[3].z.mul(fineSin(run))), a[3].z.mul(cos(run)).add(a[3].y.mul(fineSin(run)))];
     const b: N = select(arc, rh.mul(s.negate()).add(a[2].xyz.mul(c)), rh.mul(a[3].y).add(a[2].xyz.mul(a[3].z)));
     const r = a[1].w.add(select(arc, a[3].x.mul(c.sub(a[3].y)), a[3].y.mul(run)));
     // Metres of hull to a metre of plot: squares narrow towards a pole.
