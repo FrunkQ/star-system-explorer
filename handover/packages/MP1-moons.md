@@ -36,3 +36,6 @@ A tidally locked moon keeps its face to its measured orbit. Reading it off the p
 `packages/ui-contract/src/orbit-way.ts` is the one rule for which way a body is from what it goes round. The 3D charts, the window from a moon and the ruler use it; the camera's centre can stand off the plane.
 
 Fudges: `docs/fudges/0825-moon-planes-mp.md`.
+
+## MP3 A moon's seasons
+The climate took a flat 20 degrees for a moon with no tilt on record, and read our Moon's 6.7 degrees (to its own orbit) as if it were to the Sun. `orbits::seasons` now gives every moon its tilt to its planet's orbit, from its published pole where it has one and else from its orbit: the Moon 1.5, Jupiter's four about 3, Titan and Enceladus 26.7, Uranus's five about 98, Charon about 120. It works in every system, with the plane block's answer inside it. Pluto's four small moons carry their own days and tilts from New Horizons. Gate: `a_moons_seasons_are_its_planets`. Fudge MP-upright.
