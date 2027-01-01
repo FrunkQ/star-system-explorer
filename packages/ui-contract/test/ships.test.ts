@@ -38,6 +38,13 @@ test("a track asked for once covers its voyage only", () => {
   assert.ok(!trackCovers(t, 101) && !trackCovers(t, 9) && !trackCovers(undefined, 50));
 });
 
+test("a carrier is called by its name in a craft's words, whatever holds it now", () => {
+  const row = (construct: string, name: string, words: string) => ({ construct, name, words, source: "record", kind: "mounted", r_m: [1, 0, 0] });
+  const [a, b] = ["u:k/sys:t/ship:@x-1", "u:k/sys:t/ship:@x-1-1"];
+  const r = shipsFrom({ at_s: 0, ships: [row(a, "Blip-A", `held clear outside ${b}`), row(b, "Hail Mary", "in orbit")] } as never);
+  assert.equal(r.ships[0]!.words, "held clear outside Hail Mary");
+});
+
 const ship = (construct: string, source: string, kind = "course"): ShipNow => ({ construct, name: construct, source, kind, r_m: [1, 0, 0], words: "" });
 
 test("own ships always get a track; a pack's craft only while few, or the one followed", () => {

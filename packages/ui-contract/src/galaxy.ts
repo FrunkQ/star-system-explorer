@@ -193,6 +193,8 @@ export type GalaxyLightPart =
   /** UR2b: a dwarf galaxy still whole round its host, where it was then (kpc, the host's frame), its stars' half-light
    * radius and its light; its address is its own place. */
   | { part: "satellite"; address: string; at_kpc: [number, number, number]; half_kpc: number; light: LightPart; dark_msun: number;
+      /** The axis its own disc turns about, right-handed, in the host's frame: every picture of it is tilted by this. */
+      spin?: [number, number, number];
       /** GH4b: how fast it goes (km/s, the host's frame) and the share of the stars it brought that it still holds. */
       velocity_kms: [number, number, number]; stars_kept: number }
   /** UR3: a dark halo still whole round its host with too few stars to light it: its place and its dark matter, M☉. */
@@ -230,7 +232,7 @@ type Six = [number, number, number, number, number, number];
 export interface GalaxyMotion {
   address: string;
   /** Each satellite while it was whole: rows of date, place and speed, and the share of its stars it still held. */
-  satellites: { address: string; fate: "survives" | "torn apart" | "merged"; fell_s: number; ends_s: number; half_kpc: number; stars_msun: number; path: [number, Six, number][] }[];
+  satellites: { address: string; fate: "survives" | "torn apart" | "merged"; fell_s: number; ends_s: number; half_kpc: number; spin?: [number, number, number]; stars_msun: number; path: [number, Six, number][] }[];
   strands: MotionStrand[];
   /** No strand is narrower than this spread. */
   least_kpc: number;
@@ -301,16 +303,6 @@ export interface GalaxyMark {
   /** A few numbers for its shape: r_kpc (closest approach), prograde (-1 to 1), speed_kms, and
    * deg, the angle a warp or tilt tipped the disc by. */
   shape: Record<string, number>;
-}
-
-/** GE7: what is left of one companion, as far as it shows from afar. `share`: how thick its stars lie at their thickest over
- * the host's middle, from above. `blobs`: a centre (kpc, the host's frame), a covariance (kpc²: xx yy zz xy xz yz), and its
- * stars over the host's. */
-export interface FarTorn {
-  from: string;
-  kind: "shell" | "stream" | "tail" | "bridge";
-  share: number;
-  blobs: number[][];
 }
 
 /** GH6: one disc a heavy companion pulled apart, as a sheet of rings and spokes. Corner `ring * spokes + spoke` and cell
@@ -389,18 +381,6 @@ export interface GalaxySpin {
   }[];
   /** The heavy ones, 3% of the host or more: mass over the host's, turning brought in, and what of it reached the middle. */
   companions: { from: string; fell_s: number; share: number; brought: number; arrived: number; axis: [number, number, number] | null }[];
-}
-
-/** GE7: what a far galaxy's last collisions left on it (kernel `galaxy_aftermath`), without its whole history. */
-export interface GalaxyAftermath {
-  address: string;
-  label: "ring" | "tails" | "starburst" | "shells" | "torn dwarf" | "merger remnant" | "quiet";
-  /** Each with its own date; the one that names the galaxy first. */
-  marks: GalaxyMark[];
-  /** Companions torn apart whose stars show from afar, the plainest first; left out when there are none. */
-  torn?: FarTorn[];
-  /** GH6: tails and bridges heavy companions pulled out, in the same form; `from` is `host` for its own disc's. */
-  tails?: FarTorn[];
 }
 
 /** GH3's tally of what the galaxy's assembly tree delivered. */

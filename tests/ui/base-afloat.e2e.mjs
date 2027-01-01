@@ -2,10 +2,11 @@
 // Usage: node tests/ui/base-afloat.e2e.mjs [--screens <dir>]. At Saturn the game master lays out a gas station held up in its
 // air, takes it deeper, gives it another look, puts it there, and finds it from inside the air. Then a ship with a line to let
 // down is held over a world by the form on her card, seen from her three places, and kept on a postcard (HL1).
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { desk, go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const server = await serve();
@@ -108,6 +109,29 @@ try {
   await form.waitFor({ state: "hidden", timeout: 60000 });
   await drive("select", { address: `${adrian}/ship:1` });
   assert.equal(await gm.locator("[data-hold]").count(), 0, "with nothing let down there is nothing to hold");
+  // In orbit she can tow: the slack snatches, and once she stops what is behind comes on into her.
+  const tow = gm.locator("[data-tow]");
+  await tow.locator("summary").first().click({ timeout: 60000 });
+  await tow.locator("[data-tow-mass]").fill("20000");
+  await tow.locator("[data-tow-go]").click();
+  await tow.locator("[data-tow-picture]").waitFor({ timeout: 60000 }).catch(async () => assert.fail(await tow.innerText()));
+  assert.match(await tow.innerText(), /The line is [\d.,]+ m?m thick\. It jerks tight at[^]*and holds[^]*the pull settles toward[^]*keeps coming, and hits Hail Mary/);
+  const towed = await tow.locator("[data-tow-now]").innerText();
+  await gm.waitForFunction((w) => document.querySelector("[data-tow-now]")?.textContent !== w, towed, { timeout: 30000 });
+  await shot(gm, "4b-tow");
+  // And a whole ship, far heavier: the one lying beside her.
+  assert.equal((await drive("add_construct", { at: adrian })).status, "done");
+  await form.locator('[data-construct-design="fan.hail-mary.blip-a"]').click({ timeout: 60000 });
+  await form.locator("[data-construct-add]").click();
+  await form.waitFor({ state: "hidden", timeout: 60000 });
+  await drive("select", { address: `${adrian}/ship:1` });
+  await tow.locator("summary").first().click({ timeout: 60000 });
+  await tow.locator("[data-tow-to]").selectOption({ label: "Blip-A" }, { timeout: 60000 });
+  await tow.locator("[data-tow-go]").click();
+  await tow.locator("[data-tow-said]", { hasText: "on Blip-A" }).waitFor({ timeout: 60000 }).catch(async () => assert.fail(await tow.innerText()));
+  assert.match(await tow.innerText(), /Blip-A keeps coming, and hits Hail Mary/);
+  await tow.locator("[data-tow-said]").last().scrollIntoViewIfNeeded();
+  await shot(gm, "4c-tow-a-ship");
   await gm.locator('[data-craft-state] [data-to-state="sampling"]').click({ timeout: 60000 });
   const hold = gm.locator("[data-hold]");
   await hold.locator("summary").click({ timeout: 60000 });
@@ -125,6 +149,14 @@ try {
     await gm.waitForTimeout(1000);
     await shot(gm, `5-held-${seat}`);
   }
+  // Down the line, fast: from beside her, through the air between, to beside its end.
+  await gm.locator("[data-held-chart] polyline").waitFor();
+  const stationNow = () => gm.locator("[data-godown]").getAttribute("data-station").then(Number);
+  await gm.locator("[data-held-ride]").click();
+  const top = await stationNow();
+  await gm.locator("[data-held-eye]").waitFor();
+  await gm.waitForFunction((p) => +document.querySelector("[data-godown]").dataset.station > 1.5 * p, top, { timeout: 60000 });
+  await gm.locator('[data-godown]:not([data-riding]) [data-held-seat="end"][aria-pressed="true"]').waitFor({ timeout: 90000 });
   // She rocks: what the picture leans her by changes as it runs.
   const lean = () => gm.locator("[data-godown-canvas]").getAttribute("data-held-rock");
   const was = await lean();

@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| UR4-web-sinks. The web behind the galaxies nearby and behind ours, `ui-contract/src/journey-play.ts` `WEB_SINKS` | It is whole until the picture is 1e23 m across, about half behind our galaxy as that fills it (2e21 m), and gone by 3e19 m, among its stars, smoothly in powers of ten | The dark matter is a mapped colour metered over its own picture, so it never dims by itself as the exposure shortens for our galaxy's stars | One exposure for the whole picture, with the web's own galaxies as light in it (design 18.6) | stand-in |

@@ -157,16 +157,16 @@ async function keptKernel(request, name, env, ctx, cache) {
   if (!object) return undefined;
   // application/wasm: browsers compile it as it arrives, and Cloudflare compresses it for those that ask. The bytes
   // never change under this name; the page checks them against the hash all the same.
-  const out = new Response(object.body, {
-    headers: {
-      "content-type": name.endsWith(".js") ? "text/javascript" : "application/wasm",
-      "cache-control": "public, max-age=31536000, immutable",
-      "x-content-type-options": "nosniff",
-      etag: object.httpEtag,
-    },
-  });
-  if (cache) ctx?.waitUntil(cache.put(key, out.clone()));
-  return out;
+  const headers = {
+    "content-type": name.endsWith(".js") ? "text/javascript" : "application/wasm",
+    "cache-control": "public, max-age=31536000, immutable",
+    "x-content-type-options": "nosniff",
+    etag: object.httpEtag,
+  };
+  // The edge's copy is read from the bucket again, not cloned from this answer: a clone holds in memory all that a slow
+  // reader has not taken yet, and a kernel over 25 MiB comes this way for every first visit.
+  if (cache) ctx?.waitUntil(env.KERNELS.get(name).then((o) => o && cache.put(key, new Response(o.body, { headers }))));
+  return new Response(object.body, { headers });
 }
 
 /** A site file whose name is its content's hash. Found, it is kept for ever (dist/_headers); that rule also marks the 404

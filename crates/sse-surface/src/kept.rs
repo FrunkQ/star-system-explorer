@@ -30,6 +30,10 @@ fn measured_of(
 }
 
 impl Weigh for Atlas {
+    const WORKING: bool = true;
+    fn drop_working(&self) {
+        self.drop_own_working();
+    }
     fn bytes(&self) -> usize {
         self.weigh().0
     }
@@ -63,6 +67,10 @@ impl Survey {
 }
 
 impl Weigh for Survey {
+    const WORKING: bool = true;
+    fn drop_working(&self) {
+        self.atlas.drop_own_working();
+    }
     fn bytes(&self) -> usize {
         self.weigh_all().0
     }
@@ -138,10 +146,6 @@ impl<'a> AtlasAsk<'a> {
             opts,
             measured,
         }
-    }
-
-    pub fn epoch_gyr(&self) -> f64 {
-        self.epoch_gyr
     }
 }
 
@@ -316,6 +320,7 @@ impl Stage for Land {
             a.envelope,
             a.seed,
             a.oceans,
+            a.epoch_gyr * crate::GYR_S,
             &Default::default(),
             &|| a.plates(),
             measured_of(a.measured).ok().flatten().as_deref(),
@@ -325,7 +330,13 @@ impl Stage for Land {
 
 /// A world's heights as the weather over it reads them: the map its climate's land and coasts are read from
 /// ([`Land`]), kept whole. A real world's is its measured one.
-pub enum BroadMap {
+pub struct BroadMap {
+    heights: Heights,
+    /// TS2: the seas and lakes that are landforms, which no height map shows.
+    lakes: crate::climate::LandformSeas,
+}
+
+enum Heights {
     Measured {
         heights: std::sync::Arc<crate::measured::Measured>,
         seas: bool,
@@ -342,25 +353,34 @@ pub struct GrownMap {
 
 impl BroadMap {
     pub fn of(ask: &LandAsk<'_>) -> Result<Self, String> {
-        Ok(match measured_of(ask.measured)? {
-            Some(heights) => BroadMap::Measured {
+        let heights = match measured_of(ask.measured)? {
+            Some(heights) => Heights::Measured {
                 heights,
                 seas: ask.oceans > 0.0,
             },
-            None => BroadMap::Grown(sse_kept::get::<GrownLand>(ask)),
-        })
+            None => Heights::Grown(sse_kept::get::<GrownLand>(ask)),
+        };
+        let (s, env) = (ask.settings, ask.envelope);
+        let lakes = crate::climate::LandformSeas::of(
+            s,
+            env,
+            ask.seed,
+            ask.oceans,
+            ask.epoch_gyr * crate::GYR_S,
+        );
+        Ok(BroadMap { heights, lakes })
     }
 
     /// Height, m, and whether it is under the sea.
     pub fn ground(&self, d: [f64; 3]) -> (f64, bool) {
-        let (h, sea, seas) = match self {
+        let (h, sea, seas) = match &self.heights {
             // The level the climate's own land is read at.
-            BroadMap::Measured { heights, seas } => {
+            Heights::Measured { heights, seas } => {
                 (heights.height(d, 1), heights.water_m(d, 1), *seas)
             }
-            BroadMap::Grown(g) => (g.height(d), 0.0, g.seas),
+            Heights::Grown(g) => (g.height(d), 0.0, g.seas),
         };
-        (h, seas && h <= sea)
+        (h, (seas && h <= sea) || self.lakes.holds(d))
     }
 }
 
@@ -538,6 +558,8 @@ pub struct AtlasTile;
 impl Stage for AtlasTile {
     const ID: &'static str = "surface.tile";
     const VERSION: u32 = 1;
+    // The page keeps every tile it draws.
+    const HANDED_OVER: bool = true;
     type Ask<'a> = TileAsk<'a>;
     type Out = Result<Tile, Refusal>;
     const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out =

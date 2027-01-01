@@ -2,10 +2,11 @@
 // added as a file, Make a system opens Samsa, "Find a place for Samsa VI colony" finds jungle, a valley that holds a dam and a storm on its way, and "Put something here" offers the
 // pack's own set of sites and puts them down in one press, The Metamorphosis and the drop ship in orbit and the rest on the ground.
 // Usage: node tests/ui/bug-hunt.e2e.mjs [--screens DIR]
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { desk, go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const shot = shooter(screens, { settle: 1500 });
@@ -87,6 +88,23 @@ try {
   await page.locator(`${surface} [data-site-map]`).waitFor({ timeout: 60000 });
   await page.locator(`${surface} [data-site-map]`).click();
   await flies("design:sse.starship-parts.dunlin");
+  // A postcard of a landing (TL8) flies it by itself, in the craft it was kept with, not the one now picked.
+  const was = await page.evaluate(() => window.sse.where().record);
+  const flew = await page.evaluate((b) => window.sse.drive("travel", { to: { ...b, site: { ...b.site, time: "dawn", lander: "turnstone" }, travel: { schema: "sse.approach/1", ends: "landing" } } }), was);
+  assert.equal(flew.status, "done", JSON.stringify(flew));
+  await page.waitForSelector(`${surface}[data-phase='flying']`, { timeout: 60000 }).catch(async () => assert.fail(`the postcard's landing does not fly: ${(await page.locator(surface).innerText()).slice(0, 400)}`));
+  // A postcard taken on the way down is kept as that landing: pressed on the wall, it flies again.
+  assert.equal((await page.evaluate(() => window.sse.drive("take_postcard", { then: "stay" }))).status, "done");
+  await page.locator("[data-skip]").click();
+  await page.waitForSelector(`${surface}[data-phase='down']`, { timeout: 60000 });
+  await page.locator("[data-take-off]").click();
+  assert.equal(await lander.inputValue(), "design:turnstone");
+  await go(page, "postcards");
+  await page.locator('[data-postcard-row="campaign"] [data-postcard-press]').first().click();
+  await page.waitForSelector(`${surface}[data-phase='flying']`, { timeout: 60000 }).catch(() => assert.fail("a postcard taken on the way down does not fly its landing"));
+  assert.equal(await page.evaluate(() => window.sse.where().record.site?.lander), "turnstone");
+  await page.locator("[data-skip]").click();
+  await page.waitForSelector(`${surface}[data-phase='down']`, { timeout: 60000 });
   // As the pack says: all of it is known to the game master alone, and the eye beside a name shows that one to the players.
   await go(page, "constructs");
   await desk(page, "Edit");
@@ -101,8 +119,8 @@ try {
   await go(page, "postcards");
   const cards = page.locator('[data-postcard-row="set:fan.another-bug-hunt.postcards"] [data-postcard-tile]');
   await cards.first().waitFor({ timeout: 60000 });
-  assert.equal(await cards.count(), 8, "the hidden one too: this is the game master's wall");
-  assert.equal(await page.locator('[data-postcard-row="set:fan.another-bug-hunt.postcards"] [data-postcard-press] img').count(), 8, "each with its picture");
+  assert.equal(await cards.count(), 10, "the hidden one too: this is the game master's wall");
+  assert.equal(await page.locator('[data-postcard-row="set:fan.another-bug-hunt.postcards"] [data-postcard-press] img').count(), 10, "each with its picture");
   await shot(page, "5-postcards");
   await cards.filter({ hasText: "The Metamorphosis" }).click();
   await page.locator("[data-postcard-drawn]").first().waitFor({ timeout: 90000 });

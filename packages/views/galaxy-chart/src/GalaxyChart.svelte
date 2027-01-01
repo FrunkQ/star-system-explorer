@@ -15,7 +15,7 @@
   import { Galaxy3D } from "../../galaxy-3d/src/index.ts";
   import { CompositeStack, InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
   import { GALAXY_CONTROLS } from "./controls.ts";
-  import { markStrengthAt, MOTION, restMoment, TAILS, tornPaths, tornStars } from "../../../renderer/src/index.ts";
+  import { type LevelPicture, markStrengthAt, MOTION, restMoment, TAILS, tornPaths, tornStars } from "../../../renderer/src/index.ts";
   import { PRESENT_S, constant, type GalaxyMotion, type GalaxySpin, type GalaxyTails, spinWords, sayNumber, discNames, frameDate, partShows, pictureTime, type FrameMark, announcePlace, canNameGalaxy, cellHalo, galaxyLabel, nameGalaxy, type GalaxyNames, leadingArmWords, LEADING_ARM_SEEN, GROUP_WORDS, LAYER_WORDS, MORPHOLOGY_WORDS, NAMED_HALOES, armPath, cosmicAxis, DEFAULT_VIEW, dex, hudOn, TELESCOPE_LENS, viewOptions, editWords, toggleRemoval, commitEdit, deskTries, exposureScale, type CameraMetered, GALAXY_EDITS, discFrame, epochTicks, greenAt, logCurve, ringAt, ringShades, sci, timesSun, type GalaxyChart, type GalaxyEdit, type GalaxyMark, type Group, type Json, type RingLayer, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
 
   let { ctx, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
@@ -109,6 +109,8 @@
     setEdits([...edits, e]);
   }
 
+  /** A chart without the ring it was asked about and without its light: the galaxy its light is drawn from. */
+  const galaxyItself = (c: GalaxyChart) => JSON.stringify({ ...c, place: null, light: null });
   // One call returns the galaxy, its rings and the conditions at the picked ring.
   $effect(() => {
     const h = halo;
@@ -128,7 +130,9 @@
       busy = false;
       if (!res.ok) return void ((failed = res.message), (chart = null));
       failed = null;
-      chart = res.chart;
+      // Another ring picked is the same galaxy: it keeps its light, so what is drawn from that never blinks away.
+      const was = untrack(() => chart);
+      chart = !res.chart.light && was?.light && galaxyItself(was) === galaxyItself(res.chart) ? { ...res.chart, light: was.light } : res.chart;
       if (resting) (resting = false), (playing = null);
       if (picked === null) picked = ringAt(res.chart.rings, res.chart.sun_radius_kpc);
     });
@@ -397,7 +401,7 @@
       <div class="disc">
         {#if turned}
             <div class="frame3d">
-              {#snippet turnedDisc(band: string, base: boolean)}<Galaxy3D chart={chart!} {motion} {tails} {moment} running={playing !== null} wire={shownView.style === "wireframe" ? shownView.wire : null} look={shownView.style === "true" ? "true" : "3d"} {band} telescope={viewed.lens.id === TELESCOPE_LENS} multi={shownView.camera.mode === "multi"} hidden={ctx.workspace.view?.hidden} seen={shownView.seen} hud={base && shownView.hud} names={base && namesOn} sunPath={base && sunPathOn} edges={base && edgesOn} reframe={shownView.framed} onturned={() => ctx.workspace.turned?.()} onport={base ? onport : undefined} exposure={shownView.style === "true" ? exposureScale(shownView.camera, metered?.auto_s, metered?.eye_scale) : 1} onmetered={base ? (m) => ((metered = m), (ctx.workspace.metered = m)) : undefined} />{/snippet}
+              {#snippet turnedDisc(band: string, base: boolean)}<Galaxy3D picture={viewed.composite ? null : ((ctx.picture as LevelPicture | undefined) ?? null)} chart={chart!} {motion} {tails} {moment} running={playing !== null} wire={shownView.style === "wireframe" ? shownView.wire : null} look={shownView.style === "true" ? "true" : "3d"} {band} telescope={viewed.lens.id === TELESCOPE_LENS} multi={shownView.camera.mode === "multi"} hidden={ctx.workspace.view?.hidden} seen={shownView.seen} hud={base && shownView.hud} names={base && namesOn} sunPath={base && sunPathOn} edges={base && edgesOn} reframe={shownView.framed} onturned={() => ctx.workspace.turned?.()} onport={base ? onport : undefined} exposure={shownView.style === "true" ? exposureScale(shownView.camera, metered?.auto_s, metered?.eye_scale) : 1} onmetered={base ? (m) => ((metered = m), (ctx.workspace.metered = m)) : undefined} />{/snippet}
               {#if viewed.composite}
                 <!-- Composite (XO17): the galaxy drawn once per band and laid into one picture. -->
                 <CompositeStack layers={viewed.layers} dark={shownView.style === "true" ? true : undefined}>{#snippet children(band, base)}{@render turnedDisc(band, base)}{/snippet}</CompositeStack>

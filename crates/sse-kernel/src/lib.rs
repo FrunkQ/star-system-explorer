@@ -13,6 +13,9 @@ mod adopt_v3_record_tests;
 mod afar;
 #[cfg(test)]
 mod afar_tests;
+mod afloat;
+#[cfg(test)]
+mod afloat_tests;
 #[cfg(test)]
 mod aged_pairs_tests;
 mod ascent;
@@ -117,6 +120,8 @@ mod fly_tests;
 mod flying_burn_tests;
 #[cfg(test)]
 mod flying_tests;
+#[cfg(test)]
+mod followed_flight_tests;
 #[cfg(test)]
 mod for_all_mankind_tests;
 #[cfg(test)]
@@ -1128,7 +1133,7 @@ pub fn error_kind(code: &str) -> &'static str {
         | "grown_from_star" | "is_a_copy" | "copy_behind" | "copy_differs" => "conflict",
         "not_started_here" | "not_enough" | "rules" | "capture_apart" | "voyage_too_far"
         | "program_limit" | "not_permitted" | "cannot_fly" | "cannot_hold" | "too_many_tiles"
-        | "nothing_to_fix" | "out_of_range" => "refused",
+        | "nothing_to_fix" | "out_of_range" | "cannot_float" | "too_shallow" => "refused",
         "physics" | "eval" | "chronicle" | "record" | "look_ahead" | "internal" => "failed",
         // A pack catalogue that breaks its own rules (sse-catalogue's codes).
         c if c.starts_with("bad_") || c.starts_with("catalogue_") => "bad_argument",
@@ -3730,6 +3735,17 @@ impl Kernel {
         // Paste support: withdrawn subjects are not in the scene.
         withdraw::drop_withdrawn(&mut state.facts);
         world_chains::lay_over(&mut state.facts, &sets);
+        // AT17 (Alex, 1 Jan 2027): a star's formal class is read off its
+        // facts, never kept, so a player's scene is given it here, to be
+        // disclosed like any other. The GM's has it with the resolved system.
+        if audience != sse_observe::scene::GM {
+            for row in state.facts.values_mut() {
+                if let Some(c) = adopt::star_class(row) {
+                    row.entry("star.spectral_class".to_string())
+                        .or_insert(Value::Text(c.code));
+                }
+            }
+        }
         // NM2: each subject's shown names, disclosed as `name.<layer>`.
         names::inject(&mut state, &self.observe.names, &u.seed, &u.root);
         // Authored tags out of the facts; rule tags from the stack.

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { groundPicture, zoneColour } from "../src/built-ground.ts";
 import { formMiddle } from "../src/form-hull.ts";
+import { PerspectiveCamera } from "three";
+import { farCorner } from "../src/gpu-hull.ts";
 import { formMeshes } from "../src/forms.ts";
 import { ownLight } from "../../views/system-3d/src/forms.ts";
 
@@ -32,6 +34,20 @@ test("a ring with nights is gone to where it is noon", () => {
   assert.deepEqual(formMiddle({ ...f, nights: null } as never)!.at.map(Math.round), [100, 0, 0]);
 });
 
+test("a ring is gone to a second way: low beside its rim wall, looking along it, the star overhead", () => {
+  const band = { shape: "band", id: "floor", radius_m: 1e6, width_m: 1e4, wall_m: 10, thick_m: 1, turn_s: 0 };
+  const f = { parts: [band], per_m: 1, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], rel: [0, 0, 0], t_s: 0, nights: null };
+  const m = formMiddle(f as never)!.other!;
+  // Part way up the wall at the edge, and the eye stands inside the ring and over its floor.
+  assert.ok(m.at[2] === 5000 && m.at[0] < 1e6 && m.at[0] > 1e6 - 10);
+  const eye = m.at.map((v, i) => v + m.from![i]! * 30);
+  assert.ok(eye[2]! < 5000 && Math.hypot(eye[0]!, eye[1]!) < 1e6, String(eye));
+  assert.ok(Math.abs(m.from![1]!) > 0.8, "along the ring");
+  assert.ok(Math.abs(m.up![0] + 1) < 1e-9);
+  assert.ok(m.gap(eye as never) > 1 && m.gap(eye as never) < 13);
+  assert.equal(formMiddle({ ...f, parts: [{ ...band, wall_m: 0 }] } as never)!.other, undefined);
+});
+
 test("a sheet is gone to on its lit face, a cable at its foot on the day side", () => {
   const f = { per_m: 1, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], rel: [0, 0, 0], star: [1, 0, 0], t_s: 0 };
   const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
@@ -53,7 +69,12 @@ test("a spun sphere is gone to inside, on its strip, and a Birch planet no neare
   assert.ok(far < 1e6 - 300 && far > 0.98e6, String(far));
   assert.deepEqual([strip.r, strip.solid], [150, false]);
   const up = strip.at.map((x) => x * (1 - 200 / far)) as [number, number, number];
-  assert.ok(Math.abs(strip.gap(up) - 200) < 1e-6);
+  // Its plate leans a little from the star's way, so the height over it is a touch less.
+  assert.ok(strip.gap(up) > 190 && strip.gap(up) <= 200 + 1e-6, String(strip.gap(up)));
+  // Along the strip from low over it, with the middle overhead: the eye is inside, and nearer the star than the ground is.
+  assert.ok(Math.abs(strip.from![2]) < 1e-9 && strip.up!.reduce((n, x, i) => n + x * strip.at[i]!, 0) < -0.98 * far);
+  const eye = strip.at.map((x, i) => x + 500 * strip.from![i]!) as [number, number, number];
+  assert.ok(strip.gap(eye) > 100 && strip.gap(eye) < 200, String(strip.gap(eye)));
   // With no strip it is a ball seen from outside.
   assert.equal(formMiddle({ ...f, parts: [shell("plate")] } as never)!.solid, true);
   const top = formMiddle({ ...f, parts: [shell("ground")], floor: { lie: "top", wide_m: 3e6 } } as never)!;
@@ -90,4 +111,12 @@ test("ground hot enough to glow drowns its own lamps, and mild ground is lit by 
   assert.equal(Math.max(...hot.glow!), 1);
   assert.ok(hot.lamps < 0.01, String(hot.lamps));
   assert.deepEqual(at(255, 3.6e11), { glow: null, lamps: 1 });
+});
+
+test("a hull is looked for as far out as a picture slid aside for a card reaches", () => {
+  const cam = new PerspectiveCamera(90, 2, 1e-3, 1e4);
+  assert.ok(Math.abs(Math.tan(farCorner(cam)) - Math.hypot(2, 1)) < 1e-9);
+  // Slid by a quarter of its width: three quarters of it lie to one side of the line of sight.
+  cam.setViewOffset(800, 400, 200, 0, 800, 400);
+  assert.ok(Math.abs(Math.tan(farCorner(cam)) - Math.hypot(3, 1)) < 1e-9);
 });

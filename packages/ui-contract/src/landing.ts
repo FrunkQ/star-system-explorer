@@ -1,4 +1,4 @@
-import type { LandingTime, Place } from "./place.ts";
+import { siteLaunchOf, type LandingTime, type Place } from "./place.ts";
 import type { Json } from "./json.ts";
 import { constant } from "./sheet.ts";
 
@@ -304,6 +304,8 @@ export interface LandingDeck {
 
 /** A rocket on its pad at the site, or leaving it (LP3): what a seat needs to draw and fly the same one. */
 export interface LaunchShow {
+  /** Which of the packs' rockets it is, as the launch panel lists it. */
+  id?: string;
   name: string;
   /** Its build, and the parts of it the app's own parts pack does not have. */
   build: Json;
@@ -371,6 +373,8 @@ export interface LandingShow {
    * the forecast and the year only when the game master shows them (place-weather.ts `placeWeatherForPlayers`).
    */
   weather?: import("./place-weather.ts").PlaceWeather | null;
+  /** How the air there carries sound (`weather { want: "sound" }`), so every screen hears the same. */
+  sound_air?: import("./sound-air.ts").SoundAir;
   /** How the GM's screen draws the ground (true, 3d or wireframe); a seat draws the same. */
   look?: "true" | "3d" | "wireframe";
   /** The plants the GM's world is set to (VG7), as one text: a seat reads what grows again when it changes. */
@@ -497,8 +501,9 @@ export function landingLinkSite(show: unknown): Place["site"] | null {
   if (!s) return null;
   const time = landingTimeOf(s.hour_deg);
   const lander = typeof s.lander === "object" && "ship" in s.lander ? "party" : typeof s.design === "string" ? s.design : null;
+  const launch = siteLaunchOf({ rocket: s.launch?.id, pad: s.launch?.look, heading_deg: s.launch?.heading_deg });
   const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
-  return { lat_deg: r4(s.site.lat_deg), lon_deg: r4(s.site.lon_deg), ...(time ? { time } : {}), ...(lander ? { lander } : {}) };
+  return { lat_deg: r4(s.site.lat_deg), lon_deg: r4(s.site.lon_deg), ...(time ? { time } : {}), ...(lander ? { lander } : {}), ...(launch ? { launch } : {}) };
 }
 
 /** A landing as the table and the Playbook name it: "Mars, landing at Dribeque Planitia, midday". */

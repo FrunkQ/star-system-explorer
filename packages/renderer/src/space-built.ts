@@ -11,7 +11,8 @@ import type { FaceWear } from "./faces/face-patch.ts";
 import type { Looks } from "./materials/library.ts";
 import { luminance } from "./drive-light.ts";
 import { lampRgb } from "./lights.ts";
-import { lightsSetting, partLamps, runningLights, type ShipLamp } from "./running-lights.ts";
+import { windowed } from "./hull-windows.ts";
+import { indoorLights, lightsSetting, partLamps, runningLights, type ShipLamp } from "./running-lights.ts";
 import { buildPieces, placeBuild, type BuildRecipe, type PlacedPart } from "./ship-build.ts";
 import { shipMesh, type SkinSpec } from "./ship-mesh.ts";
 import { MAX_DRAWN_RPM, shipPose, swept, type ShipPose, type StateTurns } from "./ship-states.ts";
@@ -33,6 +34,10 @@ export interface SpaceModel {
   skin: SkinSpec;
   looks: readonly Looks[];
   lamps: readonly ShipLamp[];
+  /** How lit it is inside, 0 to 1 (running-lights.ts); absent: dark. */
+  indoor?: number;
+  /** Its crew's decks have windows where their parts draw none (hull-windows.ts). */
+  windows?: boolean;
   /** Where its state has each part, and the cables between them; null: as built. */
   pose: ShipPose | null;
   /** Its middle in the build's frame (for one that turns, the point it turns about), and the ball round it, metres. */
@@ -74,10 +79,12 @@ export function spaceModel(recipe: BuildRecipe, palette: PartsPalette, skin: Ski
     ...(recipe.looks?.face ? { face: recipe.looks.face } : {}),
     key: JSON.stringify([recipe.name, recipe.parts, recipe.looks ?? null, stand?.state ?? null, stand?.turns ?? null]),
     placed,
-    paints: Object.fromEntries(recipe.parts.flatMap((p) => (p.paint ? [[p.key, p.paint]] : []))),
+    paints: Object.fromEntries(placed.flatMap((q) => (q.built.paint ? [[q.key, q.built.paint]] : []))),
     skin,
     looks: [...looks, ...(recipe.looks ? [recipe.looks] : [])],
     lamps: [...partLamps(placed), ...runningLights(placed, lightsSetting(recipe, placed))],
+    indoor: indoorLights(recipe),
+    windows: windowed(recipe),
     pose,
     centre_m: about ?? [(lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2],
     radius_m: about ? reach(about) : Math.hypot(...across_m) / 2,

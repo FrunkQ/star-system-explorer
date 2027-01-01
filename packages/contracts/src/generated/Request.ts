@@ -17,6 +17,7 @@ import type { ReferenceTile } from "./ReferenceTile";
 import type { RoleAudience } from "./RoleAudience";
 import type { SkyCone } from "./SkyCone";
 import type { StartFact } from "./StartFact";
+import type { StormAt } from "./StormAt";
 import type { SurfaceTile } from "./SurfaceTile";
 import type { TileRequest } from "./TileRequest";
 import type { ToldInstead } from "./ToldInstead";
@@ -265,6 +266,14 @@ at_s?: number, from_s?: number, to_s?: number, samples?: number, } | { "op": "re
  */
 system?: string, at_s?: bigint, 
 /**
+ * Of an adopted system: the star's ejections that have reached its
+ * worlds (`read_activity` says which and when). While one blows past,
+ * its wind stands in for the everyday one, so the world's bubble
+ * shrinks and its aurora brightens and spreads; that world's answer
+ * carries the `storm`, with how long it lasts.
+ */
+storms?: Array<StormAt>, 
+/**
  * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
  */
 branch?: string, } | { "op": "read_composition", system: string, body?: string, level?: string, at_s?: bigint, } | { "op": "small_body", system: string, member?: string, cloud?: string, rank?: bigint, 
@@ -491,6 +500,30 @@ rough?: { from_m: number; to_m: number; turbulence: number }[],
  */
 blast?: { exit_width_m: number; engines?: number; engine_ring_m?: number; nozzle_height_m: number; feet?: { count: number; width_m: number; give_m: number } }, 
 /**
+ * FL1: the hull that meets the liquid, where the site is a sea, a lake or a river, and how far
+ * it hangs from upright: the answer then has `splash` (how hard it is stopped, whether it floats,
+ * which way up, and how it bobs until it lies still) and a verdict of splashed-down, sinks or
+ * broken-by-the-splash. Left out: a site under a liquid is no place to land.
+ */
+splash?: { hull: Record<string, unknown>; lean_deg?: number }, 
+/**
+ * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+ */
+branch?: string, } | { "op": "float_craft", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, hull: Record<string, unknown>, lat_deg: number, lon_deg: number, 
+/**
+ * How far it leans from upright: 0 on its foot, 90 level with its deck up, 180 on its nose
+ * (default the firmest way it can rest).
+ */
+lean_deg?: number, 
+/**
+ * How fast it comes down on the liquid, m/s.
+ */
+speed_m_s?: number, 
+/**
+ * The waves going by, and how far each one's way is from the hull's own heading, degrees.
+ */
+waves?: { wavelength_m: number; amplitude_m: number; period_s: number; along_deg?: number }[], 
+/**
  * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
  */
 branch?: string, } | { "op": "plan_ascent", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, rocket: unknown, lat_deg: number, lon_deg: number, 
@@ -507,6 +540,12 @@ orbit_m?: number,
  * Height of the pad's table above the ground, m.
  */
 pad_height_m?: number, 
+/**
+ * FL2: it stands in the liquid at the place in place of a pad, on ballast if it needs it to
+ * stay upright, lets the ballast go and lights its engines under the surface. The answer then
+ * has `afloat`.
+ */
+afloat?: boolean, 
 /**
  * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
  */
@@ -651,7 +690,43 @@ states?: unknown[],
  * YD19: the state it is in: the sums are of the build as it stands
  * there, with what it let go gone.
  */
-state?: string, } | { "op": "hang_line", 
+state?: string, } | { "op": "tow_line", 
+/**
+ * The one that pulls, a kept or a pack's design, and the state she is in.
+ */
+design: string, state?: string, 
+/**
+ * What she has aboard now.
+ */
+aboard?: { crew?: number, cargo_t?: number, propellant_t?: number, fuel_shares?: Record<string, number> }, at_s?: bigint, 
+/**
+ * What is towed: a design as it stands, or a mass.
+ */
+load: { design?: string, state?: string, aboard?: { crew?: number, cargo_t?: number, propellant_t?: number }, mass_t?: number }, 
+/**
+ * The line; what is on its end is `load`'s.
+ */
+line: { length_m: number, radius_m: number, density_kg_m3: number, strength_j_kg: number, end_mass_kg: number, end_radius_m?: number }, 
+/**
+ * Share of her engines' most, 0 to 1; absent, all of it.
+ */
+throttle?: number, burn_s: number, 
+/**
+ * Line lying loose between them at the start, m.
+ */
+slack_m?: number, 
+/**
+ * How far off her line of flight what she tows starts, m.
+ */
+aside_m?: number, 
+/**
+ * How hard what she tows holds itself back once she stops, N.
+ */
+brakes_n?: number, 
+/**
+ * How near the line's two ends may come before the craft touch, m.
+ */
+meet_m?: number, run_s: number, } | { "op": "hang_line", 
 /**
  * The world whose air it is let down into: its address, or a weather fixture's name.
  */
@@ -841,7 +916,7 @@ dry_run?: boolean,
  * way keeps what its burns have used, by the rocket law at its exhaust speed, and `tanks` in the reply says
  * what is left. Without it the split is even by change of speed, and a tank the record never set is left alone.
  */
-ship?: unknown, writer?: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_figures", construct: string, at_s: bigint, ship?: unknown, light_to?: string, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_now", construct: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "ships_at", at_s: bigint, audience?: string, fixture?: string, nav?: unknown, system?: string, } | { "op": "hold_flights", source: string, system?: string, logs: unknown[], public?: boolean, 
+ship?: unknown, writer?: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_figures", construct: string, at_s: bigint, ship?: unknown, light_to?: string, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_now", construct: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "ships_at", at_s: bigint, audience?: string, fixture?: string, nav?: unknown, system?: string, follow?: string, } | { "op": "hold_flights", source: string, system?: string, logs: unknown[], public?: boolean, 
 /**
  * What the logs' dates count from: `"origin"` (default, universe
  * seconds) or `"present"` (seconds from the universe's present, as

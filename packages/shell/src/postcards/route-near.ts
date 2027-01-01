@@ -59,11 +59,13 @@ const len = (v: V3) => Math.hypot(v[0], v[1], v[2]);
 const tail = (address: string) => address.replace(/^u:[^/]+\/sys:[^/]+/, "");
 const planetOf = (address: string) => /^\/body:[^/]+/.exec(tail(address))?.[0] ?? null;
 
-/** The world a flight stays by between two dates, from its log; null when it goes from one to another, or far out. */
+/** The world a flight stays by between two dates, from its log; null when it goes from one to another, or far out. One
+ * that leaves as the dates start began at the world it was at until then. */
 export function homeOf(pieces: readonly LogPiece[], from_s: number, to_s: number): string | null {
-  const seen = pieces.filter((p) => p.from_s < to_s && (p.to_s ?? Infinity) > from_s).flatMap((p) => [p.state.around, p.state.body, p.state.course?.to].filter((x): x is string => !!x).map(tail));
-  const worlds = [...new Set(seen.filter((x) => planetOf(x)))];
-  const planets = [...new Set(worlds.map((x) => planetOf(x)!))];
+  const at = (ps: readonly LogPiece[]) => [...new Set(ps.flatMap((p) => [p.state.around, p.state.body, p.state.course?.to]).filter((x): x is string => !!x).map(tail).filter((x) => planetOf(x)))];
+  const flown = pieces.filter((p) => p.from_s < to_s && (p.to_s ?? Infinity) > from_s);
+  const worlds = at(flown);
+  const planets = [...new Set([...worlds, ...at(pieces.filter((p) => p.to_s === from_s))].map((x) => planetOf(x)!))];
   if (planets.length !== 1) return null;
   return worlds.length === 1 ? worlds[0]! : planets[0]!;
 }

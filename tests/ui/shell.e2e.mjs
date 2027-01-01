@@ -17,6 +17,7 @@ import { nodeKernel } from "../../packages/ui-contract/test/node-kernel.ts";
 import { enterFacts } from "../../packages/ui-contract/src/data-views.ts";
 import { readFileSync } from "node:fs";
 import { chromium, firefox, webkit, cli, collectErrors, serve } from "./harness.mjs";
+import { everyWorkerAnswers } from "./workers.mjs";
 /** Wait until the Draft card's Adopt can be pressed; if it never can, fail with what the card says. */
 const adoptable = (page) =>
   page.waitForFunction(() => { const b = [...document.querySelectorAll(".area-card button")].find((x) => x.textContent.trim() === "Adopt"); return b && !b.disabled; }, null, { timeout: 15000 }).catch(async (e) => {
@@ -92,6 +93,7 @@ try {
     collectErrors(page, errors);
     await page.goto(url + "#chart");
     await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
+    await everyWorkerAnswers(page);
     await desk(page, "Edit");
     // The campaign opens with its recorded player-facing facts, inked at year 0; count edits after them.
     await page.waitForFunction(() => document.querySelectorAll("[data-event-id]").length > 0);
@@ -122,9 +124,12 @@ try {
       }, prefix);
     // A shown figure as a number: a surface reads in °C (ED1a), so it can be below zero, written with a true minus.
     const num = (t) => parseFloat((t.replace(/−/g, "-").replace(/,/g, "").match(/-?\d+(?:\.\d+)?/) ?? ["NaN"])[0]);
-    await page.waitForFunction(() => /0\.9\b/.test(document.querySelector("section[aria-label='Tarn']")?.textContent ?? ""));
+    // The kernel works gravity out again after the state hash is on the page, so wait for the figure itself: a "0.9"
+    // anywhere in the card is no sign of it ("10.9 km/s" is one). If it never comes, say what the card held.
+    const settles = Date.now() + 10000;
+    while ((await fieldStartsWith("Gravity")) === "0.908 g" && Date.now() < settles) await page.waitForTimeout(50);
     const gravityAfterMass = await fieldStartsWith("Gravity");
-    assert.notEqual(gravityAfterMass, "0.908 g", "gravity re-derived after the mass edit");
+    assert.match(gravityAfterMass, /^0\.99\d g$/, `gravity re-derived after the mass edit; the card: ${(await card.innerText()).replace(/\s+/g, " ")}`);
     const surface0 = num(await fieldStartsWith("Surface"));
     const tarn = page.locator("[role=button][aria-label^='Tarn'] circle.hit");
     const star = page.locator("[role=button][aria-label^='Kestrel'] circle.hit");

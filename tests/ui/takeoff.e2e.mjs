@@ -4,7 +4,7 @@
 // and launches it. The film cuts between views by itself; stopped and moved, it clears its tower, and the
 // players' screen shows the same rocket at the same moment from the same view.
 // Staging, the widening jet and a rocket too heavy to leave are takeoff-film.test.ts's and the kernel's.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { desk, go, more, pinClock } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const pack = join(mkdtempSync(join(tmpdir(), "takeoff-")), "parts.json");
@@ -78,7 +79,13 @@ try {
   await gm.waitForSelector(`${S}[data-rocket='leaving']`);
   const slide = (what, to) => gm.locator(`[${what}]`).evaluate((e, v) => ((e.value = v), e.dispatchEvent(new Event("input", { bubbles: true }))), String(to));
   const now = (p) => p.locator(S).evaluate((e) => JSON.parse(e.getAttribute("data-film-now") ?? "null"));
+  // The page takes new copies of the world as it goes, and must not fall silent over them (31 Dec 2026: nine seconds of it).
+  const gaps = await gm.evaluate(async () => { let n = 0; for (let k = 0; k < 40; k++) { await new Promise((r) => setTimeout(r, 200)); if (!globalThis.sseHeard()?.now.flight) n++; } return n; });
+  assert.equal(gaps, 0, "heard without a break while it leaves");
   await slide("data-takeoff-pace", 0);
+  // Heard with nothing asked for (FS2), from where the camera is.
+  assert.equal(await gm.locator(".sound").first().getAttribute("data-started"), "true", "sound is on by default");
+  const heard = (p) => p.evaluate(() => { const h = globalThis.sseHeard(); return h && { from: h.now.flight?.heard, burns: (h.now.flight?.burn ?? []).some((b) => b > 0), rate: h.now.rate, engines: h.place.craft?.engines.length, air: h.place.air.density_kg_m3 }; });
   const seen = [];
   for (const u of [0.05, 0.126, 0.265]) {
     await slide("data-takeoff-at", u);
@@ -90,6 +97,9 @@ try {
   assert.equal(Math.round(seen[0].altitude_m), 0, "held while its engines light");
   for (let i = 1; i < seen.length; i++) assert.ok(seen[i].altitude_m > seen[i - 1].altitude_m, `higher at each: ${seen.map((s) => `${s.u.toFixed(2)} ${s.t_s.toFixed(1)} s ${Math.round(s.altitude_m)} m`)}`);
   assert.ok(seen.at(-1).altitude_m > 200, "over its tower");
+  const loud = await heard(gm);
+  assert.ok(loud.burns && loud.from === "ground" && loud.engines >= 3 && loud.air > 1, `its engines are heard from the ground: ${JSON.stringify(loud)}`);
+  assert.equal(loud.rate, 0, "stopped, it is silent");
 
   // The players' screen: the same moment, from the view the game master picks.
   await slide("data-takeoff-at", 0.265);
@@ -97,6 +107,7 @@ try {
   await pl.waitForFunction(() => { const f = JSON.parse(document.querySelector("[data-surface]").getAttribute("data-film-now") ?? "{}"); return f.camera === "beside" && Math.abs(f.u - 0.265) < 0.01; }, null, { timeout: 20000 }).catch(async () => assert.fail(`the player is at ${JSON.stringify(await now(pl))} (${await pl.locator(S).evaluate((e) => ['data-rocket', 'data-phase', 'data-rocket-drawn'].map((k) => e.getAttribute(k)).join(' '))}), the game master at ${JSON.stringify(await now(gm))}`));
   assert.equal(Math.round((await now(pl)).altitude_m / 50), Math.round((await now(gm)).altitude_m / 50), "worked out alike on both kernels");
   await shot(pl, "takeoff-3-player");
+  for (const p of [gm, pl]) assert.equal((await heard(p)).from, "alongside", "the camera flies beside it, and both screens hear it from there");
 
   // Run on faster than life, the picture says so in its corner on both screens, unless the game master turns that off.
   const speedMarks = async (on) => {
@@ -128,6 +139,7 @@ try {
   assert.match(await reads(gm), /STILL NEEDS/);
   assert.equal(await pl.locator(`${S} [data-surface-hud], ${S} [data-falling]`).count(), 0, "the ground's own readouts are off the ship's screen");
   await shot(pl, "takeoff-4-screen-low");
+  assert.equal((await heard(pl)).from, "aboard", "its own screen is on board");
   await slide("data-takeoff-at", 0.7);
   await gm.waitForFunction(() => Math.abs((JSON.parse(document.querySelector("[data-surface]").getAttribute("data-film-now") ?? "{}").u ?? -1) - 0.7) < 0.002, null, { timeout: 15000 });
   assert.ok((await now(gm)).altitude_m > 80000, `it goes on past the film's end: ${JSON.stringify(await now(gm))}`);

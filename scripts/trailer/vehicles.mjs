@@ -37,6 +37,15 @@ const SHOOTS = [
   { id: "vydra", design: "vydra", world: "Mars", lat: 0, lon: -20 },
   { id: "byk", design: "byk", world: "Earth", lat: -4, lon: -62 },
   ...["sojourner", "mars-exploration-rover", "perseverance", "zhurong"].map((d) => ({ id: d, design: d, world: "Mars", lat: 18, lon: 77, packs: ["spaceflight-parts"], small: true })),
+  // Small craft that are flown (GV3): photographed in the air.
+  { id: "heron", design: "heron", world: "Earth", lat: 28, lon: 86, flies: true },
+  { id: "strekoza", design: "strekoza", world: "Earth", lat: 61, lon: 100, flies: true },
+  { id: "bee", design: "bee", world: "Earth", lat: 23, lon: 12, flies: true },
+  { id: "bat", design: "bat", world: "Titan", lat: 10, lon: -165, flies: true },
+  { id: "flea", design: "flea", world: "Moon", lat: 8, lon: 31, flies: true, small: true },
+  { id: "cranefly", design: "fan.starship-to-mars-craft.cranefly", world: "Mars", lat: 40, lon: -170, packs: ["spaceflight-parts", "starship-to-mars-craft"], flies: true },
+  { id: "kingfisher", design: "fan.another-bug-hunt.kingfisher", world: "Earth", lat: -4, lon: -62, packs: ["starship-parts", "mothership-ships", "another-bug-hunt"], flies: true },
+  { id: "grasshopper", design: "fan.for-all-mankind-parts.grasshopper", world: "Moon", lat: 8, lon: 31, packs: ["spaceflight-parts", "for-all-mankind-parts"], flies: true, small: true },
 ];
 
 const port = 9800 + Math.floor(Math.random() * 90);
@@ -88,7 +97,7 @@ async function shoot(browser, s) {
     await go(gm, "surface");
     await gm.waitForSelector(`${S} [data-site-map]`, { timeout: 90000 });
     const at = await gm.evaluate(() => location.hash);
-    const of = { Moon: "body:earth/body:moon", Europa: "body:jupiter/body:europa" }[s.world] ?? `body:${s.world.toLowerCase()}`;
+    const of = { Moon: "body:earth/body:moon", Europa: "body:jupiter/body:europa", Titan: "body:saturn/body:titan" }[s.world] ?? `body:${s.world.toLowerCase()}`;
     await gm.evaluate((h) => (location.hash = h), `${at.split("?")[0].replace(/body(:|%3A)earth/i, (_, c) => (c === ":" ? of : encodeURIComponent(of)))}?site=${s.lat},${s.lon}`);
     await gm.waitForSelector(`${S}:not([data-verdict=''])`, { timeout: 90000 });
     await gm.getByRole("button", { name: "Edit", exact: true }).first().click();
@@ -125,13 +134,21 @@ async function shoot(browser, s) {
     if (await gm.locator("[data-driving='off']").count()) return;
     const ground = gm.locator("[data-ground]");
     await ground.focus();
+    if (s.flies) {
+      await gm.keyboard.down("Space");
+      await gm.waitForFunction(() => /^(\d{2,}|[6-9]) m up/.test(document.querySelector("[data-driving]")?.textContent ?? ""), null, { timeout: 40000 }).catch(() => {});
+      await gm.keyboard.up("Space");
+      say(`up: ${await gm.locator("[data-driving]").innerText()}`);
+    }
     await gm.keyboard.down("ArrowUp");
-    await gm.waitForTimeout(s.small ? 14000 : 9000);
+    await gm.waitForTimeout(s.flies ? 6000 : s.small ? 14000 : 9000);
     await gm.keyboard.up("ArrowUp");
     say(`driven: ${await gm.locator("[data-driving]").innerText()}`);
-    await gm.keyboard.down("Space");
-    await gm.waitForTimeout(3000);
-    await gm.keyboard.up("Space");
+    if (!s.flies) {
+      await gm.keyboard.down("Space");
+      await gm.waitForTimeout(3000);
+      await gm.keyboard.up("Space");
+    }
     await view(gm, "View style", style);
     const b = await ground.boundingBox();
     const drag = async (dx, dy) => {

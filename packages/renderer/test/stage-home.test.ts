@@ -6,11 +6,12 @@ import test, { after } from "node:test";
 import type { AscentPlan, DescentPlan, HopPlan, Part, PartsPalette } from "../../ui-contract/src/index.ts";
 import { nodeKernel } from "../../ui-contract/test/node-kernel.ts";
 import { CAUGHT_FILM, cutFilm, LANDING_FILM } from "../src/landing-film.ts";
+import { flameAt, MOST_JETS } from "../src/launch-fire.ts";
 import { catchStands, launchScene, launchStands, padFor } from "../src/launch-scene.ts";
 import { stagedRocket } from "../src/rocket-stages.ts";
 import type { BuildRecipe } from "../src/ship-build.ts";
 import { armsShut, bodiesWithHome, hangsAt, homeAsk, homeEnds, homeFrom, homeView } from "../src/stage-home.ts";
-import { cutTakeoff, HOME_FILM, TAKEOFF_CAMERAS, takeoffClock } from "../src/takeoff-film.ts";
+import { ascentAt, cutTakeoff, HOME_FILM, TAKEOFF_CAMERAS, takeoffClock } from "../src/takeoff-film.ts";
 
 const read = (p: string) => JSON.parse(readFileSync(new URL(`../../../${p}`, import.meta.url), "utf8"));
 const pack = read("store-packs/spaceflight-parts/pack.json").provides.other as { designs: { id: string; lander?: Record<string, unknown>; made: { build: BuildRecipe } }[] };
@@ -39,6 +40,17 @@ test("Starship reaches orbit and its booster is caught, both when SpaceX said th
   assert.equal(back.verdict, "caught");
   assert.ok(Math.abs(home.from_s - published.published_s.let_go) < 5, `let go at ${home.from_s} s`);
   assert.ok(Math.abs(homeEnds(home) - published.published_s.caught) < 5, `caught at ${homeEnds(home)} s`);
+});
+
+test("the few flames drawn for its many engines stand all round it", () => {
+  const f = flameAt(up, rocket.jets, ascentAt(up.ascent.telemetry, 12))!;
+  assert.equal(f.jets.length, MOST_JETS);
+  // Six of nine once stood on one side: engines of one ring differ in the last figure of how far out they are.
+  const reach = Math.max(...f.jets.map(([y, z]) => Math.hypot(y, z)));
+  const ring = f.jets.filter(([y, z]) => Math.hypot(y, z) > 0.95 * reach).map(([y, z]) => Math.atan2(z, y)).sort((x, y) => x - y);
+  const gaps = ring.map((w, i) => (ring[i + 1] ?? ring[0]! + 2 * Math.PI) - w);
+  assert.ok(ring.length >= 5 && Math.max(...gaps) < (1.4 * 2 * Math.PI) / ring.length, `gaps ${gaps.map((g) => g.toFixed(2))}`);
+  assert.ok(f.jets.some(([y, z]) => Math.hypot(y, z) < 0.3 * reach), "and one in its middle");
 });
 
 test("the booster goes from the climb to the arms without a jump, and hangs in them by its fins", () => {
@@ -96,8 +108,8 @@ test("the ship comes down into the same arms: held by its fittings, with everyth
   assert.ok(Math.abs(s.end_z - 3 - hang) < 1e-6 && hang > waits.stand_m + 5);
   assert.ok(Math.abs(hang + caught.held_m - waits.moves.catch!.rail_m) < 1e-6);
   const down = (await call<{ descent: DescentPlan }>({ op: "plan_descent", lander: ship.lander, deck: { name: "the arms", rated_kg: Math.max(...rocket.flown.stages.map((x) => x.dry_kg)), radius_m: 4, height_m: hang } })).descent;
-  // The test world's own sea lies over this spot.
-  assert.deepEqual(down.hazards.filter((h) => h.level === "danger").map((h) => h.kind), ["liquid"]);
+  // The test world's own sea lies over this spot, and the arms keep the ship out of it.
+  assert.deepEqual(down.hazards.filter((h) => h.level === "danger").map((h) => h.kind), []);
   assert.equal(down.descent.outcome.result, "landed");
   const tel = down.descent.telemetry;
   const end = tel.at(-1)!.t_s;

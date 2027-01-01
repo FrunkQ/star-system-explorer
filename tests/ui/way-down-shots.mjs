@@ -26,7 +26,7 @@ try {
   await gm.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 30000 });
   await gm.locator('[data-door="sol"]').click();
   await gm.locator(`.area-chart .body[aria-label^="${world},"]`).first().waitFor({ timeout: 60000 });
-  await gm.getByRole("button", { name: "3D", exact: true }).click().catch(() => {});
+  await gm.getByRole("button", { name: "Chart 2D", exact: true }).click().catch(() => {});
   await view(gm, "View style", "True");
   const v = gm.locator("[aria-roledescription='3D chart']");
   await v.waitFor({ timeout: 30000 });

@@ -202,6 +202,8 @@ export interface Workspace {
    * entering a system): views hold their heavy kernel reads (True faces, the sky) until it clears. Set by the shell.
    */
   held?: boolean;
+  /** A ride is carrying the date along (TL9): the sky fills in at its rests, so each date's ships are read at once. */
+  rides?: boolean;
   /** Layouts the GM made (PB13): players' screen documents with `mine.` ids, kept with the campaign. */
   layouts?: import("./screen.ts").ScreenDoc[];
   /** How the campaign's old screens look (tube.ts), kept with the campaign and sent to players' screens. */
@@ -211,7 +213,7 @@ export interface Workspace {
   /** The table, for the Switchboard (PB2): the board, roles and screens, and the ways to change what they show. */
   table?: import("./board.ts").TablePort;
   /** A site a link asked to land at (`~surface?site=lat,lon`): the Land screen takes it once its world is read, then clears it. */
-  landing_site?: { body: string; lat_deg: number; lon_deg: number; time?: "dawn" | "midday" | "dusk" | "night"; lander?: string; arrive?: import("./place.ts").Arrive; /** Only where to land next, by this name (a set was put down there): nobody on the ground is moved for it. */ next?: string } | null;
+  landing_site?: { body: string; lat_deg: number; lon_deg: number; time?: "dawn" | "midday" | "dusk" | "night"; lander?: string; launch?: import("./place.ts").SiteLaunch; arrive?: import("./place.ts").Arrive; /** Only where to land next, by this name (a set was put down there): nobody on the ground is moved for it. */ next?: string; /** The landing starts by itself once its way down is planned (a postcard that flies its landing, TL8), or the launch once its rocket stands (LP6). */ fly?: "landing" | "launch" } | null;
   /** TG10: every tag in the campaign, as last read (the shell keeps it current); null for a player, or until it is read. */
   tags?: import("./tags.ts").TagsRead | null;
   /** The tag or group lit on the map now (the `light_tags` command); null: none. */
@@ -284,6 +286,9 @@ export interface ViewContext {
   workspace: Workspace;
   params: Record<string, Json>;
   mark(subject: SceneSubject): Mark;
+  /** The one picture behind the levels (renderer `LevelPicture`), which a view that has it draws into in place of a canvas
+   * of its own. Absent: a still, a page with several views. */
+  picture?: object;
   /** The symbols in force, their legend and (on the symbols screen) the choice of grammar. */
   symbology?: import("./symbology.ts").SymbologyHost;
   /** Style documents (H8.9) this shell knows, the device tier they are checked for, and a way to keep an edited one. */
@@ -392,6 +397,8 @@ export interface PlayerContext {
    * in the kit's look read it (chart-grammar KitControl). Absent: the plain set, as before.
    */
   control_set?: import("./atlas/controlset.ts").ControlSet;
+  /** The brand the role wears (its card): whose paper a book is on. Read it in an effect: it changes. */
+  brand?(): import("./brand.ts").SeatBrand | null;
   /** What the GM sent this screen now (seat.ts `Shown`), or null. Read it in an effect: it changes. */
   shown?(): import("./seat.ts").Shown | null;
   /**

@@ -12,7 +12,7 @@ import { atlasContents, buildPage, type AtlasPage, type FactRow } from "./page.t
 export const EDITION_SLOTS: readonly string[] = ["brand.name", "brand.motto", "brand.logo", "audience", "date", "place", "chapter", "doc.number", "page", "pages"];
 
 /** Limits (design 12.6 check 5). */
-export const EDITION_LIMITS = { label: 80, description: 200, line: 120, linesPerPage: 200 } as const;
+export const EDITION_LIMITS = { label: 80, note: 200, description: 200, line: 120, linesPerPage: 200 } as const;
 
 export interface EditionStack {
   /** Other editions in the pack stack (a parent named by `extends` must be here or shipped). */
@@ -77,8 +77,11 @@ export function checkEdition(doc: unknown, stack: EditionStack = {}): string[] {
       }
     }
   }
+  for (const [kind, adds] of Object.entries(d.adds ?? {})) {
+    for (const [key, lines] of Object.entries(adds ?? {})) for (const f of lines) if (!isCatalogued(f)) out.push(`What ${key} adds to the ${kind} page names "${f}", which is not a fact the Atlas knows. Use a field from the catalogue.`);
+  }
   for (const k of Object.keys(d.voice?.labels ?? {})) {
-    if (k.startsWith("line.") && !isCatalogued(k.slice(5))) out.push(`The label ${k} is for "${k.slice(5)}", which is not a fact the Atlas knows.`);
+    if (k.startsWith("line.") && !isCatalogued(k.slice(5).split("@")[0]!)) out.push(`The label ${k} is for "${k.slice(5)}", which is not a fact the Atlas knows.`);
   }
   for (const [name, t] of [["verdict", d.verdict], ["subtitle", d.subtitles]] as const) if (t) out.push(...checkVoiceTable(name, t));
   // 3. no typed figures; slots only where slots go, and only known ones.
@@ -97,7 +100,11 @@ export function checkEdition(doc: unknown, stack: EditionStack = {}): string[] {
   if (d.device?.banners && !d.margin?.sets?.length) out.push("The device shows banners but the edition names no margin note sets to draw them from.");
   // 5. sizes.
   if (d.description.length > EDITION_LIMITS.description) out.push(`The description is ${d.description.length} characters; keep it to ${EDITION_LIMITS.description}, one line people choose by.`);
-  for (const [k, v] of Object.entries(d.voice?.labels ?? {})) if (v.length > EDITION_LIMITS.label) out.push(`The label ${k} is ${v.length} characters; keep labels to ${EDITION_LIMITS.label}.`);
+  for (const [k, v] of Object.entries(d.voice?.labels ?? {})) {
+    // A note is a sentence under the page; every other label is a heading or the name of a line.
+    const most = k.startsWith("note.") ? EDITION_LIMITS.note : EDITION_LIMITS.label;
+    if (v.length > most) out.push(`The label ${k} is ${v.length} characters; keep ${most === EDITION_LIMITS.label ? "labels" : "notes"} to ${most}.`);
+  }
   for (const t of textsOf(d)) if (t.slots && t.text.length > EDITION_LIMITS.line) out.push(`${t.where[0]!.toUpperCase()}${t.where.slice(1)} is ${t.text.length} characters; keep it to ${EDITION_LIMITS.line}.`);
   for (const kind of PAGE_KINDS) {
     const n = (d.templates?.[kind] ?? []).reduce((a, s) => a + (s.lines?.length ?? 0) + (s.table?.lines.length ?? 0), 0);

@@ -138,16 +138,20 @@ pub fn site_over(
     // below the sea's level on dry land stays dry.
     let here = from_lat_lon(lat_deg, lon_deg);
     let own = heights.borrow_mut().at(here);
+    // Only a world with a sea has one over its low ground: elsewhere the datum
+    // is a mark to measure from (Titan's lakes stand at levels of their own).
     let sea = a.sea_stands_m(here, a.octaves_at(level));
-    let liquid_level = if own < sea {
+    let liquid_level = if a.has_sea() && own < sea {
         Some(sea)
     } else {
         a.lake_over(here, own)
     }
     .filter(|level| h0 < *level);
+    // A lake that is a landform (Titan's seas) stands at its own level.
+    let basin = a.basin_liquid(here, own).filter(|(_, level)| h0 < *level);
     // A sea frozen over has no liquid to name, and is still what a craft comes down on.
-    let surface_m = if own < sea && !a.has_sea() {
-        h0
+    let surface_m = if let Some((_, level)) = basin {
+        level
     } else {
         liquid_level.unwrap_or(h0)
     };
@@ -155,6 +159,7 @@ pub fn site_over(
         let name = a.layers()?.climate.liquid.clone()?;
         Some((name, level))
     });
+    let liquid = basin.map(|(n, level)| (n.to_string(), level)).or(liquid);
     let mut why = vec![format!(
         "read at atlas level {level} ({:.0} m samples) across {:.0} m",
         spacing, lim.site_radius_m

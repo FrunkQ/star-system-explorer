@@ -74,9 +74,10 @@ export class Governor {
   /**
    * Feed one frame time. `predictUp(level)` estimates the frame time at a
    * richer level (scaled by what this device actually does); null means no
-   * estimate, and the governor then trusts the margin alone.
+   * estimate, and the governor then trusts the margin alone. `held`: this time is the page's own work, the same at any
+   * level, so a frame within the budget counts towards a step up though it is not well under it.
    */
-  sample(ms: number, predictUp?: (level: number) => number | null): GovernorMove {
+  sample(ms: number, predictUp?: (level: number) => number | null, held = false): GovernorMove {
     this.#frames++;
     if (!(ms >= 0) || !Number.isFinite(ms)) return null;
     // Settling and stepping down are counted in frames, or in time where frames are slow: the same wall time as that
@@ -111,7 +112,7 @@ export class Governor {
       this.#slow = 0;
       this.#slowRun = 0;
       this.#overMs = 0;
-      this.#under = this.ewma < this.budget_ms * this.#o.up_margin ? this.#under + 1 : 0;
+      this.#under = held || this.ewma < this.budget_ms * this.#o.up_margin ? this.#under + 1 : 0;
     }
     // One long frame (ground baked, a base set down, a shader built) lifts the average over budget for a dozen frames that
     // are themselves quick. That is no slow device, so the frames themselves must be slow, not only their average.

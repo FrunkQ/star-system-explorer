@@ -5,7 +5,7 @@
 <script lang="ts">
   import { ASCENT_WORDS, say, sayNumber, type PartsPalette } from "../../../ui-contract/src/index.ts";
   import { PAD_LOOKS, PAD_WORDS, TAKEOFF_CAMERAS, TAKEOFF_CAMERA_WORDS, type PadLook } from "../../../renderer/src/index.ts";
-  import { rocketsIn, type Takeoff, type TakeoffChoice } from "./takeoff.svelte.ts";
+  import { padOf, rocketsIn, type Takeoff, type TakeoffChoice } from "./takeoff.svelte.ts";
 
   let { takeoff, packs, palette, onstand, onchange, onclose }: { takeoff: Takeoff; packs: readonly { id: string }[]; palette: PartsPalette | null; onstand: () => void; onchange: () => void; onclose: () => void } = $props();
 
@@ -15,9 +15,7 @@
   let picked = $state("");
   const choice = $derived(shown.find((r) => r.id === picked) ?? shown.find((r) => /saturn v/i.test(r.name)) ?? shown[0] ?? null);
   let picks = $state<PadLook | null>(null);
-  /** A rocket with a stage that comes home stands where arms can take it, until another pad is chosen. */
-  const comesBack = $derived(!!choice?.build()?.parts.some((p) => p.comes_home));
-  const look = $derived<PadLook>(picks ?? (comesBack ? "catch" : "apollo"));
+  const look = $derived<PadLook>(picks ?? padOf(choice));
   let said = $state("");
   async function stand() {
     if (!choice) return;

@@ -24,7 +24,7 @@ sys.path.append(str(ROOT / "scripts" / "spaceflight"))
 import starship as v3  # noqa: E402
 
 CRAFT = "fan.starship-to-mars-craft"
-VERSION = "0.1.1"
+VERSION = "0.1.3"
 SAID, OURS = "planned", "estimated"
 SRC = {SAID: "spacex-plan", OURS: "estimate"}
 
@@ -600,6 +600,18 @@ def scenarios():
     return out
 
 
+def drives():
+    """What the bases drive (WC1): worked out by scripts/base-round.mjs, by the rules the app parks a base's vehicles by."""
+    bases = {c.id: c for c in ALL}
+    for v in json.loads((Path(__file__).with_name("base-round.json")).read_text(encoding="utf-8")):
+        base = bases[v["base"]]
+        c = Craft(v["id"], v["name"], f"design:{v['design']}", f"{v['kind']} of {base.name}, there from {day_of(at(v['from'])).strip()}. That it has one, and where it is parked, is ours.")
+        c.step(v["from"], {"kind": "landed", "body": v["body"], "lat_deg": v["lat_deg"], "lon_deg": v["lon_deg"], "faces_deg": v["faces_deg"]}, OURS, "parked by the base")
+        if "wrecked" in v:
+            c.step(v["wrecked"]["from"], {**c.pieces[-1]["state"], "wrecked": v["wrecked"]["by"]}, OURS, "lost with the base")
+        SIZES[c.drawn.split(":")[-1]] = (v["size_m"][0], v["size_m"][1])
+
+
 # --- the pack ---------------------------------------------------------------------------------------------------------
 
 SIZES = {"mars-cargo-v4": (61.0, 17.3), "tanker-v4": (61.0, 17.3), "depot-v4": (61.0, 9.0), "booster-v4": (81.0, 9.0), "stack-v4": (142.0, 17.3), "mars-cargo": (52.1, 17.3), "mars-crew": (52.1, 17.3), "starship-v3": (52.1, 17.3), "tanker": (52.1, 17.3), "depot": (52.1, 9.0), "mars-ship": (52.1, 12.0), "super-heavy-v3": (72.3, 9.0), "starship-v3-stack": (124.4, 17.3), "arcadia-base": (12.0, 90.0)}
@@ -626,6 +638,7 @@ def build():
     STEP["now"] = None
     schedule()
     moon()
+    drives()
     assert len({c.id for c in ALL}) == len(ALL)
     rows, drawn, index, files = [], {}, [], {}
     for c in sorted(ALL, key=lambda c: (c.pieces[0]["from_s"], c.id)):
@@ -657,7 +670,7 @@ def build():
             "introduction": {
                 "what": f"From the first pouring of propellant between two ships, announced for early 2027, to a crew home from Mars in September 2033: {len(launches)} launches, {f['2028']['ships'] + f['2031']['ships'] + f['2033']['ships'] + f['2033-crew']['ships']} ships to Mars and one base.",
                 "how": ["Mission scenarios adds the plan up: launches, tankers, fuel and dates, step by step.",
-                        "Roll call says who is in space on any day, and aboard what. Press a craft to go to it.",
+                        "Roll call says who is in space on any day, and aboard what. Press a craft to go to it. Postcards has four of the flights to ride, under Journeys.",
                         f"One ship with 100 t for Mars needs about {outbound('ship', 3.61)[0]:.0f} t of propellant in orbit: six tanker flights, not a full tank of 1,600 t.",
                         f"January 2033: the first ship comes home on {f['home']['ship_t']:.0f} t of propellant made from Mars's air and ice.",
                         f"April 2033: nineteen of the announced bigger Starship carry 200 t each on {f['2033']['tanker_flights']} tanker flights. That it flies by then is our guess.",
@@ -665,6 +678,7 @@ def build():
                 "opens": {"screen": "scenarios"}},
             "notice": {"text": NOTICE}, "credits": CREDITS,
             "dates": {"count_from": "present", "about": "Every date in this pack is whole seconds from J2000.0 (2000 January 1, 12:00); the universe's present is J2000.0."},
+            "postcard_sets": [json.loads((OUT / "postcards.json").read_text(encoding="utf-8"))],
             "crews": "crews.json", "calendar": calendar,
             "scenarios": scenarios(),
             # Its second page on About this pack (sse.page/1, track PP): each plan's answer and headline figures,
@@ -687,7 +701,7 @@ def build():
 
 def main():
     files = build()
-    held = {p.relative_to(OUT).as_posix() for p in OUT.rglob("*.json")} if OUT.exists() else set()
+    held = {p.relative_to(OUT).as_posix() for p in OUT.rglob("*.json")} - {"postcards.json"} if OUT.exists() else set()
     if "--facts" in sys.argv:
         print(json.dumps(FACTS, indent=1))
     if "--check" in sys.argv:
