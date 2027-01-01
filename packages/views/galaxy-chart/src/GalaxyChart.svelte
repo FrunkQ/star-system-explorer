@@ -109,6 +109,8 @@
     setEdits([...edits, e]);
   }
 
+  /** A chart without the ring it was asked about and without its light: the galaxy its light is drawn from. */
+  const galaxyItself = (c: GalaxyChart) => JSON.stringify({ ...c, place: null, light: null });
   // One call returns the galaxy, its rings and the conditions at the picked ring.
   $effect(() => {
     const h = halo;
@@ -128,7 +130,9 @@
       busy = false;
       if (!res.ok) return void ((failed = res.message), (chart = null));
       failed = null;
-      chart = res.chart;
+      // Another ring picked is the same galaxy: it keeps its light, so what is drawn from that never blinks away.
+      const was = untrack(() => chart);
+      chart = !res.chart.light && was?.light && galaxyItself(was) === galaxyItself(res.chart) ? { ...res.chart, light: was.light } : res.chart;
       if (resting) (resting = false), (playing = null);
       if (picked === null) picked = ringAt(res.chart.rings, res.chart.sun_radius_kpc);
     });
