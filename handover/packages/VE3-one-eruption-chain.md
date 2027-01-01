@@ -55,6 +55,8 @@ Pluto is left as it comes out. Hofgartner et al. 2021 say sunlight is not proven
 
 Fudges: `docs/fudges/0680-power-books-track-rk-rk9/ve3-*.md`. Pictures: project files `sse4/handover-screens/VE3-screens/`.
 
-## Triton's tilt: a stand-in until the moon tilts land
+## Triton's geysers wait for its tilt
 
-`body.obliquity` 129.1 and the typed day on Triton are stand-ins: that fact means the tilt to a body's own orbit, and a moon's seasons go by its planet's. "Put every moon in its right place" works the tilt out for every moon (`orbits::seasons`, on top of PR 1600; about 130 for Triton). Whichever change joins second removes both Triton facts and the "backwards: Triton" line in `story.test.ts`, then the geyser dates are checked again. The climate reads the tilt at the atlas's date, in steps of a thousand years, so Triton's 690-year sway needs its own date asked for.
+A moon's seasons go by its planet's path round the Sun. For a while this change gave Triton that angle (129.1 degrees, from its published pole) as `body.obliquity`, but the record's meaning of that fact is the tilt to a body's own orbit, and once moons stood on fitted orbits (PR 1600) it turned Triton's face 36 degrees from where it is. So it is gone from the pack, and the kernel test gives it by hand. Until the moon tilts from "Put every moon in its right place" are in (`orbits::seasons`, about 130 for Triton), Triton's climate uses the guessed 20 degrees and no geyser wakes. When they are in: drop the test's own tilt and check the dates again. The climate reads the tilt at the atlas's date, in steps of a thousand years, so Triton's 690-year sway needs its own date asked for.
+
+Which pole Enceladus jets from (`surface.jets_pole`) is written by `scripts/build-base-sol.py`; it was at first only in the built pack, and a rebuild lost it.

@@ -275,13 +275,18 @@ MOON_SURFACE_SOURCES = [
 
 
 # The second zonal gravity harmonic J2, as printed (x 10^-6; read 26 Nov 2026,
-# Saturn sheet last updated 18 Mar 2025). The sheet names no reference radius
-# for it. Only Saturn's is kept so far
-# (asked for by the ring structure work, to place its resonances).
+# Saturn sheet last updated 18 Mar 2025; the others read 12 Dec 2026). The
+# sheet names no reference radius for it. Saturn's places its rings'
+# resonances; every planet's says which plane its moons keep to (MP1).
+J2 = {"mercury": 50.3, "venus": 4.458, "earth": 1082.63, "mars": 1960.45, "jupiter": 14736.0, "saturn": 16298.0,
+      "uranus": 3343.43, "neptune": 3411.0}
 # A planet's swarm of small outer moons: how many are at least how wide, m.
 # Their dust is what darkens the next large moon in (IF1).
 SWARMS = {"saturn": (150.0, 2800.0, "ashton2021")}
-J2 = {"saturn": 16298.0}
+# Which pole a hidden sea jets from, where somebody has seen (VE3).
+ERUPTING = {
+    "enceladus": {"surface.jets_pole": dict(v=-1.0, unit="1", src="howett2011", note="its warm cracks and their jets are round the south pole")},
+}
 J2_NOTE = "second zonal gravity harmonic; the sheet states no reference radius"
 
 
@@ -553,6 +558,14 @@ MOTION = {"mercury": "vsop87a.mer", "venus": "vsop87a.ven", "earth": "vsop87a.em
           "jupiter": "vsop87a.jup", "saturn": "vsop87a.sat", "uranus": "vsop87a.ura", "neptune": "vsop87a.nep",
           "moon": "elpmpp02.moon"}
 MOTION_SRC = {"vsop87a": "bretagnon-francou1988", "elpmpp02": "chapront-francou2003"}
+# Every other moon here follows an ellipse that turns and sways, fitted to JPL's ephemerides
+# (packs/base-sol/motion/moons.json, scripts/build-sol-moons.py; MP2).
+SOL_MOONS = json.load(open(os.path.join(ROOT, "packs", "base-sol", "motion", "moons.json"), encoding="utf-8"))
+MOON_MODELS = {m["body"]: m["id"] for m in SOL_MOONS["moons"]}
+MOTION.update(MOON_MODELS)
+# A moon's inclination is to the plane its orbit keeps to (MP1). The sheet prints them to the planet's equator, which is
+# that plane for all but Iapetus: so far out that the Sun holds it 16 degrees off Saturn's equator.
+IAPETUS_LEAN_DEG = 8.4
 # Universe seconds count TT. The universe's present (base-cosmology present_s) is defined as J2000.0 TT for a universe
 # whose home is the real Sol (time design ruling 12A.1), so J2000.0 sits 0 s after the present. The Sol today pack
 # counts its dates in seconds from this J2000.0 (its 1 January 2000 00:00 is at -43,200 s).
@@ -582,9 +595,12 @@ def motion_facts(pid):
     if pid not in MOTION:
         return {}
     m = MOTION[pid]
-    out = {"orbit.motion": val(m, "model", MOTION_SRC[m.split(".")[0]],
-                               note="where it is comes from this published series inside its span (packs/base-sol/motion/%s.json)" % m)}
-    return out
+    moon = next((x for x in SOL_MOONS["moons"] if x["id"] == m), None)
+    if moon:
+        return {"orbit.motion": val(m, "model", moon["src"],
+                                    note="where it is comes from an orbit fitted to this ephemeris, within %s degrees of JPL Horizons inside its span; past it the same orbit runs on (packs/base-sol/motion/moons.json)" % moon["off_deg"])}
+    return {"orbit.motion": val(m, "model", MOTION_SRC[m.split(".")[0]],
+                                note="where it is comes from this published series inside its span (packs/base-sol/motion/%s.json)" % m)}
 
 
 def moon_turn(pid, values):
@@ -816,16 +832,22 @@ def build():
     sun["values"]["time.j2000_from_present"] = val(J2000_FROM_PRESENT_S, "s", "sse-sol-clock", note="J2000.0 (2000 January 1, 12:00 TT), the date the motion tables count from, in seconds after the universe's present: the present is defined as J2000.0 for the real Sol")
     extra = [dict(b, values={**b["values"], **horizons_facts(b["id"])}) for b in sol_extra.BODIES]
     bodies = [sun] + [planet_row(*p) for p in PLANETS] + [moon_row(*x) for x in MOONS] + extra
+    iapetus = next(b for b in bodies if b["id"] == "iapetus")
+    iapetus["values"]["orbit.inclination"] = val(IAPETUS_LEAN_DEG, "deg", "jpl-sat425",
+                                                 note="to the plane its orbit keeps to, from the orbit fitted to this ephemeris; the NSSDCA sheet's 14.72 degrees is to Saturn's equator")
     for b in bodies:
         b["values"].update(spin_facts(b["id"]))
         if b["kind"] == "moon":
             b["values"].update(moon_turn(b["id"], b["values"]))
+        b["values"].update(ERUPTING.get(b["id"], {}))
+        if b["id"] in MOON_MODELS:
+            b["values"].update(motion_facts(b["id"]))
         b["values"].update(charted_facts(b["id"]))
         b["values"].update(heights_facts(b["id"]))
         b["values"].update(pigment_facts(b["id"]))
     spin_sources = [{k: x[k] for k in ("id", "text", "doi")} | {"status": "unverified"}
                     for x in json.load(open(SPIN_ELEMENTS, encoding="utf-8"))["sources"] if x["id"].startswith("archinal")]
-    sources = sorted(SOURCES + TRACE_SOURCES + DEEP_SOURCES + INTERIOR_SOURCES + GIANT_HEAT_SOURCES + MOON_SURFACE_SOURCES + CHARTED_SOURCES + HEIGHTS_SOURCES + MOTION_SOURCES + HORIZONS_SOURCES + PIGMENT_SOURCES + spin_sources + sol_extra.SOURCES, key=lambda s: s["id"])
+    sources = sorted(SOURCES + TRACE_SOURCES + DEEP_SOURCES + INTERIOR_SOURCES + GIANT_HEAT_SOURCES + MOON_SURFACE_SOURCES + CHARTED_SOURCES + HEIGHTS_SOURCES + MOTION_SOURCES + [x for x in SOL_MOONS["sources"] if x["id"] not in {y["id"] for y in HORIZONS_SOURCES}] + HORIZONS_SOURCES + PIGMENT_SOURCES + spin_sources + sol_extra.SOURCES, key=lambda s: s["id"])
     regions = sol_extra.regions({b["id"]: b for b in bodies})
     return {
         "format": "sse.pack/2", "id": "sse.base-sol", "version": "0.1.0", "kind": ["base-physics"],
@@ -855,6 +877,9 @@ def validate(pack):
                 assert k.rsplit(".", 1)[1] in subs, "%s %s: not a substance on the sheet" % (b["id"], k)
                 assert 0.0 < v["v"] <= 1.0, (b["id"], k)
             if v["unit"] == "model":
+                if k == "orbit.motion" and b["id"] in MOON_MODELS:
+                    assert v["v"] == MOON_MODELS[b["id"]], "%s: no orbit %s in moons.json" % (b["id"], v["v"])
+                    continue
                 table = v["v"].split(":")[0]
                 assert os.path.exists(os.path.join(ROOT, "packs", "base-sol", "motion", table + ".json")), "%s: no motion table %s" % (b["id"], v["v"])
                 continue

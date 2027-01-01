@@ -108,6 +108,8 @@ pub const FAMILIES: &[&str] = &[
     "fly",
     // A volcanic vent at work, on any world hot enough inside (VE1).
     "eruption",
+    // Which plane a moon's orbit keeps to (MP1).
+    "plane",
 ];
 
 /// The base pack's formulas, by family, as the built-in base pack carries
