@@ -437,12 +437,15 @@ impl Orbit {
     /// A held model wins, except for a locked body whose place is not
     /// measured at `t`: a dated model would turn its face away from where
     /// the host is drawn, so the lock turns it to its host instead.
+    /// So it is for a moon on a fitted orbit at any date: the tides follow
+    /// the orbit, while its published turning is a straight line that drifts
+    /// off it (Phobos by 17 degrees in 2090).
     fn axes_at(&self, n: f64, t: i64) -> Option<([[f64; 3]; 2], &'static str)> {
         let s = &self.spin;
         let measured = self
             .measured
             .as_ref()
-            .is_some_and(|ms| ms.label(t) == Some("measured"));
+            .is_some_and(|ms| ms.label(t) == Some("measured") && !ms.series.runs_on());
         if let Some((id, anchor)) = &s.model {
             if !s.locked || measured {
                 if let Some(x) = crate::motion::axes(id, t, *anchor) {
@@ -450,8 +453,8 @@ impl Orbit {
                 }
             }
         }
-        // Locked, past its model's span, it keeps its face to where the model
-        // runs on to, not to where its own elements would have it.
+        // Locked, it keeps its face to where its model has it, not to where
+        // its own elements would.
         let on = self
             .measured
             .as_ref()

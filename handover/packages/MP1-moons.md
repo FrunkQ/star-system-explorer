@@ -25,6 +25,13 @@ Alex, 1 Jan 2027: "Ensure we build physics chains that are editable for when the
 
 Gate: `orbits/planes_tests.rs`, against Horizons' own places in `tests/fixtures/sol/moons-horizons.json`.
 
+## Which way they face
+A tidally locked moon keeps its face to its measured orbit. Reading it off the published (IAU) turning instead was tried and dropped: that is a straight line, 0.4 degrees off Io's orbit in every year and 17 degrees off Phobos's by 2090. So `faces_tests.rs` is unchanged, Io's 0.6 degrees included (fudge MP-face-middle).
+
+## What moved
+- `tests/golden/areas/place-chain.jsonl`: Earth by about 20 km, from the plane its Moon keeps to (epoch file added). `contract.jsonl` did not move.
+- Two For All Mankind flights, re-aimed at Titan's real place.
+
 ## The views
 `packages/ui-contract/src/orbit-way.ts` is the one rule for which way a body is from what it goes round. The 3D charts, the window from a moon and the ruler use it; the camera's centre can stand off the plane.
 

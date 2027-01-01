@@ -106,13 +106,8 @@ fn on_world(d: V, (x, y, z): (V, V, V)) -> (f64, f64) {
 #[test]
 fn every_catalogued_world_turns() {
     let mut s = Sol::new();
-    // Inside every model's span, and past the span of every moon but ours.
-    let p = s.placed(&[j2000_s() + 9_000 * DAY, j2000_s() + 55_000 * DAY]);
-    let rule_at = |n: &str, i: usize| {
-        let x = p[n]["at"][i]["spin"].as_str().unwrap_or("none");
-        x.to_string()
-    };
-    let rule = |n: &str| rule_at(n, 0);
+    let p = s.placed(&[j2000_s() + 9_000 * DAY]);
+    let rule = |n: &str| p[n]["at"][0]["spin"].as_str().unwrap_or("none").to_string();
     // Iapetus (BE6f): by its own cold, stiff interior (k2/Q about 1.5e-6 from
     // the Andrade response) the tides would take about 700 Gyr to stop it from
     // its break-up spin; that it is locked is the known Iapetus puzzle, which
@@ -127,9 +122,7 @@ fn every_catalogued_world_turns() {
     for n in [
         "Io", "Europa", "Ganymede", "Callisto", "Titan", "Triton", "Charon", "Phobos", "Miranda",
     ] {
-        // Where it is is measured, so which way it faces is too (MP2).
-        assert_eq!(rule(n), "measured", "{n}");
-        assert_eq!(rule_at(n, 1), "locked", "{n}");
+        assert_eq!(rule(n), "locked", "{n}");
     }
     let unturned: Vec<_> = p
         .iter()
@@ -173,24 +166,17 @@ fn the_moon_shows_earth_its_near_side() {
 #[test]
 fn io_faces_jupiter() {
     let mut s = Sol::new();
-    // Past its orbit's span the lock holds it; inside it, both its place and
-    // its face are measured, and the published meridian sits a quarter of a
-    // degree off the middle of its wander.
-    for (day, rule, most) in [(55_000, "locked", 0.6), (9_000, "measured", 1.0)] {
-        let times: Vec<i64> = (0..12)
-            .map(|i| j2000_s() + day * DAY + i * 4 * 3600)
-            .collect();
-        let p = s.placed(&times);
-        for i in 0..times.len() {
-            assert_eq!(p["Io"]["at"][i]["spin"], rule);
-            let r = v3(&p["Io"]["at"][i]["r_m"]);
-            let (lon, lat) = on_world([-r[0], -r[1], -r[2]], axes(&p["Io"], i));
-            eprintln!("{rule} {i}: {lon:.3} {lat:.3}");
-            assert!(
-                lon.abs() < most && lat.abs() < 0.6,
-                "{rule}, sample {i}: Jupiter over {lon:.3}, {lat:.3}"
-            );
-        }
+    let times: Vec<i64> = (0..12)
+        .map(|i| j2000_s() + 9_000 * DAY + i * 4 * 3600)
+        .collect();
+    let p = s.placed(&times);
+    for i in 0..times.len() {
+        let r = v3(&p["Io"]["at"][i]["r_m"]);
+        let (lon, lat) = on_world([-r[0], -r[1], -r[2]], axes(&p["Io"], i));
+        assert!(
+            lon.abs() < 0.6 && lat.abs() < 0.6,
+            "sample {i}: Jupiter over {lon:.3}, {lat:.3}"
+        );
     }
 }
 

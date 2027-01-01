@@ -238,3 +238,26 @@ fn a_moon_set_by_hand_keeps_its_plane() {
     let off = apart_deg(pole(&all[&titania]), v3(&all[&neptune]["at"][0]["axes"][1]));
     assert!(off < 1.0, "{off} degrees from Neptune's equator");
 }
+
+/// A locked moon's face follows its measured orbit: its planet stays over the
+/// middle of it, but for twice the orbit's stretch, inside the fitted span
+/// and past it. By its published turning Phobos would be 17 degrees off in
+/// 2090.
+#[test]
+fn a_locked_moon_faces_where_its_measured_orbit_is() {
+    let mut k = open_sol(&[]);
+    let names = names(&mut k);
+    let now = crate::clock::present_s();
+    for (moon, most) in [("io", 0.6), ("phobos", 2.0), ("triton", 0.1)] {
+        for day in [-30_000, 9_000, 33_000, 55_000] {
+            let at: Vec<i64> = (0..8).map(|i| now + 86_400 * day + i * 20_000).collect();
+            let me = &placed(&mut k, &at)[&names[moon]];
+            for p in me["at"].as_array().unwrap() {
+                assert_eq!(p["spin"], "locked", "{moon}");
+                let (r, x) = (v3(&p["r_m"]), v3(&p["axes"][0]));
+                let off = apart_deg(r.map(|c| -c), x);
+                assert!(off < most, "{moon}, day {day}: {off:.2} degrees");
+            }
+        }
+    }
+}
