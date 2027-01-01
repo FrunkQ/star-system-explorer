@@ -168,7 +168,9 @@ export const TRUE_GROUND: PassSpec = {
   kind: "image",
   inputs: ["site.ground", "site.sea", "body.air"],
   tiers: ["still", "gpu-ultra", "gpu-high", "gpu-basic"],
-  params: [],
+  params: [
+    { name: "clouds", type: "integer", default: 0, range: [0, 2], meaning: "How far the clouds near by are given depth: 2 whole, 1 with fewer looks into them, 0 flat, as every device drew them before.", group: "look" },
+  ],
   cost: {
     "gpu-basic": { fixed_ms: 1.5, per_mpix_ms: 2.5, load: { geometry: 0.4, fill: 0.6 } },
     "gpu-ultra": { fixed_ms: 1.5, per_mpix_ms: 2.5, load: { geometry: 0.4, fill: 0.6 } },

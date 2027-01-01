@@ -11,6 +11,7 @@ import { Fn, If, abs, clamp, cos, cross, dFdx, dFdy, dot, exp, float, floor, fra
 import type { FlashAsk } from "../../ui-contract/src/index.ts";
 import { tableUv, type AirTables } from "./air-tables.ts";
 import { createFlash } from "./gpu-flash.ts";
+import { createCloudVolume, type CloudVolume } from "./gpu-cloud-volume.ts";
 import { fresnelNode } from "./sea-node.ts";
 import { PATCH_N, type CloudPatch } from "./ground-cloud-patch.ts";
 import { LUMP_HAIR, cloudLetsThrough, SOAK_PER_DEPTH, BELL_TOP, laidAt, DECK_CELLS, DECK_EDGE, DECK_MIX, DECK_N, UNDER_N, deckDrift, deckRepeats, deckTable, FILM_INDEX_UNKNOWN, landing, shellsAt, SHELLS, splashLasts, STREAK_S, wetness, type GroundWeather, type UnderDeck } from "./ground-weather.ts";
@@ -91,8 +92,13 @@ export interface WeatherGpu {
   skyUnder(clear: Node<"vec3">, z: Node<"float">): Node<"vec3">;
   /** The air's glow before a thing `trans` of whose light comes through, given the clear air's: under the deck, lit by what soaks through. */
   airGlow(clear: Node<"vec3">, trans: Node<"vec3">): Node<"vec3">;
-  /** Light `c` from distance `dist` along the unit direction `d`, through the drops and the cloud between. */
-  through(c: Node<"vec3">, d: Node<"vec3">, dist: Node<"float">): Node<"vec3">;
+  /**
+   * Light `c` from distance `dist` along the unit direction `d`, through the drops and the cloud between. `mirrored`: a
+   * look that is not the picture's own there, which the cloud drawn with depth has nothing for.
+   */
+  through(c: Node<"vec3">, d: Node<"vec3">, dist: Node<"float">, mirrored?: boolean): Node<"vec3">;
+  /** The deck given depth (gpu-cloud-volume.ts): drawn by the caller before the picture. */
+  readonly volume: CloudVolume;
   /** How much of a far thing along `d` the deck leaves to be seen (the stars). */
   clearAlong(d: Node<"vec3">): Node<"float">;
   /** How much of the glow of lamps on the ground, along `d` to `dist`, the deck between leaves to an eye in it or over it. */
@@ -356,19 +362,69 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     const inside = uDay.div(Math.PI).mul(mix(uBelow.mul(9 / 7), vec3(1, 1, 1).mul(float(1).sub(uSoaks)), risen)).mul(d.z.mul(0.25).add(0.8)).add(lit);
     return { hides, light: mix(below.add(uHot.mul(float(1).sub(uSoaks)).mul(mix(float(0.75), float(0.35), smoothstep(float(0.02), float(0.2), abs(d.z)).mul(thick)))).add(lit).mul(air).add(uDay.mul(glow)), topped, risen).mul(among.oneMinus()).add(inside.mul(among)), clear, on };
   };
-  const through = (light: N, d: N, dist: N): N => {
+  // The deck with depth. It is this same deck: its parts go over as they are, and where it is not drawn all is as it was.
+  const volume = createCloudVolume({
+    uEyeZ,
+    uEyeXY,
+    uSun,
+    uWorldR,
+    uBase,
+    uTop,
+    uDay,
+    uBelow,
+    uPer,
+    uDrift,
+    soak: SOAK_PER_DEPTH,
+    roundAt,
+    scattered,
+    plain: (at, lod) => texture(deckTex, at).level(lod).x,
+    between,
+    flashOn,
+    flat: (d) => {
+      const o = deckOn(d, float(1e7));
+      const { from, len } = between(d.z, float(1e7), uBase, uTop);
+      return { light: o.light.mul(o.hides), keep: float(1).sub(o.hides).add(o.on), from, len };
+    },
+    aired: (light, d, dist, hides) => {
+      const u = sqrt(clamp(d.z, 0, 1)).mul(underUv.scale[0]).add(underUv.offset[0]);
+      const row = (k: number): N => texture(tables.texture, vec2(u, underUv.offset[1] + k * underUv.scale[1])).level(float(0)).xyz;
+      const out: N = light.mul(row(0)).add(uDay.mul(row(1))).toVar();
+      If(uEyeZ.greaterThan(uBase), () => {
+        const air = airTo(d as Node<"vec3">, dist as Node<"float">);
+        out.assign(light.mul(air.trans).add(air.light));
+      });
+      void hides;
+      return out;
+    },
+  });
+  const through = (light: N, d: N, dist: N, mirrored = false): N => {
     // Kept before the choice under it: three.js writes whatever a `select` is first to ask for into both of its branches,
     // and `light` is a surface's whole colour. Every True shader on the ground had its colour written out twice, and
     // WebGL2 took 32 s to build the land's (RTX 4070, 30 Dec 2026).
     const c: N = light.toVar();
-    const { light: own, hides, on } = deckOn(d, dist);
-    const deck = { light: own.toVar(), hides: hides.toVar(), on: on.toVar() };
+    const past = (x: N): N => {
+      const flat = (): N => {
+        const { light: own, hides, on } = deckOn(d, dist);
+        return mix(x, own, hides).add(x.mul(on));
+      };
+      if (mirrored) return flat();
+      return Fn(() => {
+        const out: N = x.toVar();
+        If(volume.on.greaterThan(0.5), () => {
+          out.assign(volume.through(out, dist));
+        }).Else(() => {
+          out.assign(flat());
+        });
+        return out;
+      })();
+    };
     const murk: N = float(1).sub(exp(uRain.negate().mul(between(d.z, dist, bottom(), uBase).len))).toVar();
     // The drops are below the deck: nearer than it to an eye on the ground, beyond it to one above.
     const glow: N = uMurk.add(flashOn(d.mul(min(dist, float(2e3)))).div(2 * Math.PI)).toVar();
-    const low = mix(mix(c, deck.light, deck.hides), glow, murk);
-    const high = mix(mix(c, glow, murk), deck.light, deck.hides).add(c.mul(deck.on));
-    return select(uEyeZ.lessThan(uBase), low, high);
+    const under: N = uEyeZ.lessThan(uBase);
+    const before: N = select(under, c, mix(c, glow, murk)).toVar();
+    const seen: N = past(before).toVar();
+    return select(under, mix(seen, glow, murk), seen);
   };
   /** A look past the last of the drawn ground from under the deck, as the deck's own far edge: nothing clear shows between the two. */
   const farEdge = (d: N): N => select(uEyeZ.lessThan(uBase), vec3(d.x, d.y, max(d.z, float(2e-3))), d);
@@ -535,6 +591,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     skyUnder,
     airGlow,
     through,
+    volume,
     clearAlong,
     lampsClear,
     straight,
@@ -637,6 +694,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
       }
     },
     dispose() {
+      volume.dispose();
       flash.dispose();
       for (const g of [streakGeom, splashGeom] as BufferGeometry[]) g.dispose();
       for (const m of [streakMat, splashMat]) m.dispose();
