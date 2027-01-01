@@ -8,8 +8,8 @@
 // exhaust, the ship record) is the kernel's `ship_sums` of the recipe (SS1, crates/sse-nav/src/build.rs), worked out
 // by the editable ship blocks; this file only lays it beside the drawing and words it.
 
-import { layDoor, leafOf, takesDoor, type BuiltDoor } from "./doors.ts";
-import { isRoom, roomPieces, type RoomAt } from "./room-pieces.ts";
+import { builtShut, hangLeaves, layDoor, leafOf, takesDoor, type BuiltDoor, type DoorRoom } from "./doors.ts";
+import { gateDoor, isRoom, roomPieces, type RoomAt } from "./room-pieces.ts";
 import type { RockShape } from "./mined-rock.ts";
 import { solidPieces, standingShape } from "./solid-pieces.ts";
 import type { Looks } from "./materials/library.ts";
@@ -109,9 +109,8 @@ export interface BuiltPart {
   cover_m?: number;
   /** A room: what its first wall carries, over what its part says (a store given a door of its own). */
   opening?: "door" | "gate" | "blind";
-  /** A garage's gate is up; it is down otherwise. */
-  gate_up?: boolean;
-  /** A door craft can go through (doors.ts), on a part with room in it. It stands open unless `shut`, until a state says otherwise. */
+  /** A door craft can go through (doors.ts), on a part with room in it. It stands open unless `shut`, until a
+   * state says otherwise. A garage's own gate is such a door too, and is shut unless this says false. */
   door?: BuiltDoor;
   shut?: boolean;
   /** A landing marking: the number painted in its ring, for a place with more than one pad. */
@@ -206,6 +205,8 @@ export interface PlacedPart {
   style?: RoomStyle;
   /** With a door: the part as its pack gives it, before the opening was cut. */
   whole?: Part;
+  /** With a door, or a gate of its own: the room behind it. */
+  behind?: DoorRoom;
 }
 
 /** What holds a floating build up: such a build hangs with its x upwards. */
@@ -463,10 +464,17 @@ export function placeBuild(r: BuildRecipe, palette: PartsPalette, tried = 0): { 
     placed.push(at);
     byKey.set(b.key, at);
     if (b.door && takesDoor(at.part)) {
-      const { part, leaves } = layDoor(at, b.door, b.shut === true);
+      const { part, leaves, room } = layDoor(at, b.door, builtShut(b));
       at.whole = at.part;
       at.part = part;
+      at.behind = room;
       placed.push(...leaves);
+    } else if (isRoom(at.part.shape)) {
+      const gate = gateDoor(roomAt(at));
+      if (gate) {
+        at.behind = gate.room;
+        placed.push(...hangLeaves(at, [gate.leaf], builtShut(b)));
+      }
     }
   }
   // The stern is at 0. The last `tried` parts of the recipe are only being tried, so they never move it: the build and
@@ -613,7 +621,7 @@ function panelTable(q: PlacedPart, system: SystemKind, label: string): Piece[] {
 }
 
 /** A placed room as its pieces are laid out; one standing on another part has no legs. */
-export const roomAt = (q: PlacedPart): RoomAt => ({ key: q.key, shape: q.part.shape, x0: q.x0, y: q.y, z: q.z, turn_deg: q.built.turn_deg ?? 0, upper: q.built.on !== undefined && q.built.place === "front", ...(q.style ? { style: q.style } : {}), ...(q.built.cover_m ? { cover_m: q.built.cover_m } : {}), ...(q.built.gate_up ? { gate_up: true } : {}), ...(q.built.rock ? { rock: q.built.rock } : {}) });
+export const roomAt = (q: PlacedPart): RoomAt => ({ key: q.key, shape: q.part.shape, x0: q.x0, y: q.y, z: q.z, turn_deg: q.built.turn_deg ?? 0, upper: q.built.on !== undefined && q.built.place === "front", ...(q.style ? { style: q.style } : {}), ...(q.built.cover_m ? { cover_m: q.built.cover_m } : {}), ...(q.built.rock ? { rock: q.built.rock } : {}) });
 
 export function buildPieces(placed: readonly PlacedPart[]): Piece[] {
   const out: Piece[] = [];

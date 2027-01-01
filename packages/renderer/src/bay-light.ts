@@ -4,7 +4,7 @@
 // outside it is never seen, since that is neither in the room nor facing it.
 import { Matrix4, Vector3 } from "three";
 import { clamp, dot, float, max, mix, normalize, positionWorld, step, smoothstep, uniform, vec2, vec3, vec4 } from "three/tsl";
-import { doored, type DoorRoom } from "./doors.ts";
+import type { DoorRoom } from "./doors.ts";
 import { partToBuild, type PlacedPart } from "./ship-build.ts";
 import { roomsLit } from "./running-lights.ts";
 
@@ -35,12 +35,12 @@ export function litBays(placed: readonly PlacedPart[], pose?: { moved: ReadonlyM
   const size = (b: Bay) => (b.room.to_m - b.room.from_m) * middle(b.room).wide ** 2;
   return placed
     .flatMap((q): Bay[] => {
-      if (!q.built.door || !q.whole || q.built.unlit) return [];
+      if (!q.behind || q.built.unlit) return [];
       const [o, x, y, z] = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]].map((p) => new Vector3(...partToBuild(q, p)));
       const to = new Matrix4().makeBasis(x!.sub(o!), y!.sub(o!), z!.sub(o!)).setPosition(o!);
       const moved = pose?.moved.get(q.key);
       if (moved) to.premultiply(moved);
-      return [{ key: q.key, room: doored(q.whole, q.built.door).room, to, section: pose?.turnsWith?.get(q.key) }];
+      return [{ key: q.key, room: q.behind, to, section: pose?.turnsWith?.get(q.key) }];
     })
     .sort((a, b) => size(b) - size(a))
     .slice(0, MOST);

@@ -57,6 +57,27 @@ try {
   await shot(page, "4-garage");
   step("the three ready examples open with their doors");
 
+  // A base's garage comes with a gate, which is the same door: shut until the floor plan opens it.
+  await page.locator('[data-bench="bases"]').click();
+  const yard = page.locator("[data-base-yard]");
+  await page.waitForFunction(() => Number(document.querySelector("[data-base-yard]")?.getAttribute("data-rooms")) > 0, undefined, { timeout: 60000 });
+  await yard.locator("[data-yard-blank]").click();
+  await yard.locator('[data-block="room-garage"]').click();
+  const plan = yard.locator("[data-floor-svg]");
+  const box = await plan.boundingBox();
+  await plan.click({ position: { x: box.width * 0.5, y: box.height * 0.85 } });
+  await page.waitForFunction(() => document.querySelector("[data-base-yard]")?.getAttribute("data-rooms") === "2", undefined, { timeout: 30000 });
+  const gate = yard.locator("[data-gate]");
+  if (!(await gate.count())) await plan.locator("[data-room]").last().click();
+  assert.equal(await gate.getAttribute("data-gate"), "shut");
+  await shot(page, "8-base-gate-shut");
+  await gate.click();
+  assert.equal(await gate.getAttribute("data-gate"), "open");
+  await shot(page, "9-base-gate-open");
+  step("a base's garage gate opens from the floor plan");
+  await page.locator('[data-bench="ships"]').click();
+  await b.locator("[data-totals]").waitFor({ timeout: 30000 });
+
   await open("kestrel");
   await stands("");
   await pick("propellant tank");
