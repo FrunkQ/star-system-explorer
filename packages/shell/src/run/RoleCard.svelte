@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
   import { oldScreens } from "../../../chart-grammar/src/index.ts";
+  import LogoPicker from "../../../chart-grammar/src/LogoPicker.svelte";
   import { isOldScreen } from "../atlas/kitlook.ts";
   import { ATLAS_LOOKS } from "../atlas/looks.ts";
   import { SHIPPED_LAYOUTS, SHIPPED_PALETTES, STARTER_KITS, tubePalette, resolveKit, type Palette, EVERYONE, LIVE_OVERRIDES, checkBrand, embedOrigins, redirect, withEmbed, type Board, type SeatBrand, type SeatPort, type TablePort } from "../../../ui-contract/src/index.ts";
@@ -48,6 +49,7 @@
   let autoNames = $state(false);
   let brandName = $state("");
   let brandLogo = $state<string | undefined>(undefined);
+  let brandMono = $state(false);
   let brandAccent = $state("");
   let brandMotto = $state("");
   let tabletops = $state("");
@@ -57,6 +59,7 @@
     autoNames = !!seat.auto_approve?.length;
     brandName = seat.brand?.name ?? "";
     brandLogo = seat.brand?.logo;
+    brandMono = !!seat.brand?.mono;
     brandAccent = seat.brand?.accent ?? "";
     brandMotto = seat.brand?.motto ?? "";
     tabletops = (seat.embed_origins ?? []).join(" ");
@@ -65,15 +68,8 @@
     if (making && !fog && knows === "fog") knows = "own";
   });
 
-  function readLogo(e: Event) {
-    const f = (e.currentTarget as HTMLInputElement).files?.[0];
-    if (!f) return void (brandLogo = undefined);
-    const r = new FileReader();
-    r.onload = () => ((brandLogo = String(r.result)), saveBrand());
-    r.readAsDataURL(f);
-  }
   function brandOf(): { brand?: SeatBrand; bad: string[] } {
-    const brand = brandName.trim() ? { name: brandName.trim(), ...(brandLogo ? { logo: brandLogo } : {}), ...(brandAccent ? { accent: brandAccent } : {}), ...(brandMotto.trim() ? { motto: brandMotto.trim() } : {}) } : undefined;
+    const brand = brandName.trim() ? { name: brandName.trim(), ...(brandLogo ? { logo: brandLogo, ...(brandMono ? { mono: true } : {}) } : {}), ...(brandAccent ? { accent: brandAccent } : {}), ...(brandMotto.trim() ? { motto: brandMotto.trim() } : {}) } : undefined;
     return { ...(brand ? { brand } : {}), bad: brand ? checkBrand(brand) : [] };
   }
   function origins(): { list: string[]; bad: string[] } {
@@ -264,7 +260,7 @@
   <label class="check"><input type="checkbox" bind:checked={autoNames} disabled={!names} onchange={() => { const sc = table.live(); if (seat) seats.update(seat.id, { autoNames: autoNames && "scope" in sc ? [sc.scope] : [] }); }} /> Its names apply without asking</label>
   <label>Brand on its screens <input bind:value={brandName} maxlength="40" placeholder="A faction or ship name (optional)" data-role-brand onchange={saveBrand} /></label>
   {#if brandName.trim()}
-    <label class="check">Logo <input type="file" accept="image/png,image/jpeg,image/webp" onchange={readLogo} /></label>
+    <LogoPicker label="Logo" none="None" value={brandLogo ?? ""} naming={false} onpick={(l) => ((brandLogo = l?.logo), (brandMono = !!l?.mono), saveBrand())} />
     <label>Motto, one line under the name <input bind:value={brandMotto} maxlength="60" placeholder="Moving cargo since 2240" data-role-motto onchange={saveBrand} /></label>
     <label class="check">Accent <input type="color" value={brandAccent || "#b5462b"} data-role-accent onchange={(e) => ((brandAccent = e.currentTarget.value), saveBrand())} /> <span class="sub">for rules and stamps on its letterhead</span></label>
   {/if}

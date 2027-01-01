@@ -399,6 +399,8 @@ export interface PlayerContext {
    * in the kit's look read it (chart-grammar KitControl). Absent: the plain set, as before.
    */
   control_set?: import("./atlas/controlset.ts").ControlSet;
+  /** The brand the role wears (its card): whose paper a book is on. Read it in an effect: it changes. */
+  brand?(): import("./brand.ts").SeatBrand | null;
   /** What the GM sent this screen now (seat.ts `Shown`), or null. Read it in an effect: it changes. */
   shown?(): import("./seat.ts").Shown | null;
   /**

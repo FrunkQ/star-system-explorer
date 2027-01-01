@@ -9,6 +9,7 @@
 // sized from its height alone. Where the lander is the party's own ship (LR6b), the caller passes the ship's model
 // (ship-mesh.ts `shipMesh`, from its design) and its style's albedos as `ship`: it stands on its tail, its drive
 // down, at its own length, its lamps on its sides near the ground.
+import { roomPanes, type LitRooms } from "./lit-rooms.ts";
 import { createWireShapes, wireAskKey, type WireAsk, type WirePaint } from "./gpu-wire-shapes.ts";
 import type { SurfaceLook } from "./materials/gpu-material.ts";
 import { flashAt, hueOf, chartMaterials, outline } from "./ground-built.ts";
@@ -58,6 +59,8 @@ export interface LanderShip {
   nozzles?: { exit: [number, number, number]; r_m: number }[];
   /** Its own lamps when it stands on its tail (a belly lander names its own): added to the stock ones, in its build's frame. */
   lamps?: ShipLamp[];
+  /** Its windows when it stands on its tail (a belly lander has its own), lit from inside, in its build's frame. */
+  rooms?: LitRooms;
 }
 
 /** Where the lander stands and how it looks, in the site's frame (the same metres as the surface's meshes). */
@@ -80,6 +83,8 @@ export interface LanderPose {
   dress?: { library: Library; name: string } | null;
   /** The lamps' radius, metres; absent: the stock shape's (LAMP_DISC of its height). A ship's own model keeps lamps the size its mass gives the stock shape. */
   lamp_m?: number;
+  /** The light of a lit room's brightest wall behind its windows, day or night (lit-rooms.ts `ROOM_NITS`). */
+  room?: readonly number[];
   /** Lamps on. */
   lights: boolean;
   /** The lamps' radiance in the surface's units (the star's top-of-air light is 1), linear RGB; absent: 0. */
@@ -393,6 +398,19 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   let ownOf: LanderShip | null = null;
   let ownBase: Base = base;
   let ownPaint: LiveryPaint | null = null;
+  const panesLit = roomPanes(paint);
+  let ownRooms: Mesh | null = null;
+  /** Its windows, their places and the ways they face taken from the build's frame into the lander's own. */
+  const roomsOn = (r: LitRooms | undefined, at: (x: number, y: number, z: number) => [number, number, number], way: (x: number, y: number, z: number) => [number, number, number]) => {
+    if (!r) return;
+    const turned = (a: Float32Array, n: number, by: typeof at) => {
+      const out = a.slice();
+      for (let i = 0; i < a.length; i += n) out.set(by(a[i]!, a[i + 1]!, a[i + 2]!), i);
+      return out;
+    };
+    ownRooms = panesLit.mesh({ ...r, tangents: turned(r.tangents, 4, way) }, turned(r.positions, 3, at), turned(r.normals, 3, way));
+    own.add(ownRooms);
+  };
   /** A belly lander's two models: engines astern in the air, down for the ground. */
   let ownStates: { entry: Group; landed: Group; stand(k: number): void } | null = null;
   const dropOwn = () => {
@@ -402,6 +420,8 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       if (!p.lamp) p.lit.dispose();
       p.mesh.removeFromParent();
     }
+    ownRooms?.geometry.dispose();
+    ownRooms = null;
     own.clear();
     ownPaint?.dispose();
     ownPaint = null;
@@ -536,6 +556,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     (uNose.value = hhi[0]), (uLong.value = hhi[0] - hlo[0]);
     ownBase = { r: (hhi[1] - hlo[1]) / 2, long: (hhi[0] - hlo[0]) / 2, z: hlo[2], jets: b.jets.map((j) => ({ at: own01(j.at), r: j.r_m / H })) };
     ownLamps = b.lamps.map((l) => ({ at: own01(l.at), l }));
+    roomsOn(b.rooms, (x, y, z) => own01([x, y, z]), (x, y, z) => [x, y, z]);
     lampsOn();
   };
   const buildOwn = (sh: LanderShip) => {
@@ -624,6 +645,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     }
     ownLamps.push({ at: [0, 0, (hhi[0] - lo[0]) / len] });
     for (const l of sh.lamps ?? []) ownLamps.push({ at: [l.at[1] / len, l.at[2] / len, (l.at[0] - lo[0]) / len], l });
+    roomsOn(sh.rooms, (x, y, z) => [y / len, z / len, (x - lo[0]) / len], (x, y, z) => [y, z, x]);
     lampsOn();
   };
 
@@ -717,6 +739,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       if (!p.lamp) outline(p, inkLine, l === "3d");
       wear(p.mesh, l !== "true" ? (p.lamp ? inkMat : paper) : (("dressed" in p ? p.dressed : undefined) ?? p.lit));
     }
+    if (ownRooms) ownRooms.visible = l === "true";
     for (const p of flown) wear(p.mesh, l === "true" ? p.lit : p.glows ? inkWire : inkMat, p.glows);
     showFace();
   };
@@ -793,6 +816,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       uFlicker.value = (fl?.t_s ?? 0) % (2 * Math.PI);
       frame.compose(new Vector3(p.at_m[0], p.at_m[1], p.ground_m), group.quaternion, new Vector3(s, s, s));
       const on = p.lights && !!p.lamp;
+      panesLit.light(p.room);
       uLamp.value.set(on ? p.lamp![0] : 0, on ? p.lamp![1] : 0, on ? p.lamp![2] : 0);
       // A ship's lamps keep their own size in metres, whatever the ship's length; on a hull longer than the stock
       // shape the same lamps light less of it (the spill falls as their size over the hull's, squared).
@@ -840,6 +864,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     dispose() {
       dropFace();
       dropOwn();
+      panesLit.dispose();
       for (const b of burns.values()) b.mat.dispose();
       for (const b of bodies) b.dressed?.dispose();
       stockPaint?.dispose();

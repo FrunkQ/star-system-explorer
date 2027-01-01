@@ -22,6 +22,7 @@ import { luminance } from "../drive-light.ts";
 import type { Library } from "./library.ts";
 import type { Material, Resolved } from "./material.ts";
 import { BARE, platingAt, USUAL_WEAR, type HullState, type Plated } from "./plating.ts";
+import { roomsLit, SIMPLE_LIGHTS } from "../running-lights.ts";
 import { roomBehind } from "./rooms.ts";
 import { textureValue, type TOps } from "./texture-recipe.ts";
 
@@ -141,8 +142,8 @@ export interface LibMaterial {
 export interface MaterialMaker {
   readonly library: Library;
   make(m: Material | string, o?: MaterialOptions): LibMaterial;
-  /** The craft's power: lights (glow_is "light") go dark when off. */
-  setLightsOn(on: boolean): void;
+  /** How lit the craft is, 0 (every glow that is a light is dark) to 1: the more, the more of the rooms behind its windows are (running-lights.ts `indoorLights`). */
+  setLights(k: number): void;
   /** Whose hull it is and how worn: its panels, their fittings and their edges. */
   setHull(is: HullIs): void;
   /** Let go of an `own` material. */
@@ -256,7 +257,7 @@ function solid(colour: N): N {
 export function materialMaker(library: Library, o: { backend: "webgpu" | "webgl2"; white?: number; extraLight?: (n: N, p: N) => N; /** The drawing's units in a metre, where it is not drawn in metres. */ per_m?: N; /** What bright metal reflects. */ surround?: Surround }): MaterialMaker {
   const shared = new Map<string, LibMaterial>();
   const owned = new Set<LibMaterial>();
-  const uLights = uniform(1);
+  const [uLights, uRooms] = [uniform(1), uniform(roomsLit(SIMPLE_LIGHTS))];
   const hull = hullState();
   const white = o.white ?? 1;
   const phone = o.backend === "webgl2";
@@ -299,7 +300,7 @@ export function materialMaker(library: Library, o: { backend: "webgpu" | "webgl2
     // Glow: the material's own (a light follows the craft's power), the view's added glow shaded by the seams, and
     // the light system's lamps on the surface.
     const uAdd = uniform(new Vector3(0, 0, 0));
-    const own = r.glow > 0 ? vec3(...r.glow_colour).mul(r.glow * white).mul(glowMask).mul(r.glow_is === "light" ? uLights : 1).mul(r.rooms_m ? roomBehind(r.rooms_m) : 1) : null;
+    const own = r.glow > 0 ? vec3(...r.glow_colour).mul(r.glow * white).mul(glowMask).mul(r.glow_is === "light" ? uLights : 1).mul(r.rooms_m ? roomBehind(r.rooms_m, r.glow_is === "light" ? uRooms : float(roomsLit(SIMPLE_LIGHTS))) : 1) : null;
     let emissive: N = uAdd.mul(seams);
     if (own) emissive = emissive.add(own);
     if (o.extraLight) emissive = emissive.add(colour.mul(float(1).sub(metal)).mul(1 / Math.PI).mul(o.extraLight(normalWorld, positionWorld.sub(cameraPosition))));
@@ -330,8 +331,9 @@ export function materialMaker(library: Library, o: { backend: "webgpu" | "webgl2
       if (!lm) shared.set(key, (lm = build(m, side)));
       return lm;
     },
-    setLightsOn(on) {
-      uLights.value = on ? 1 : 0;
+    setLights(k) {
+      uLights.value = k > 0 ? 1 : 0;
+      uRooms.value = roomsLit(k);
     },
     setHull: (is) => hull.set(is),
     release(m) {

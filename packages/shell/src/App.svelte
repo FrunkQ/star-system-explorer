@@ -15,7 +15,7 @@
   import { APP_VERSION, createShare, type Share } from "./share.svelte.ts";
   import SiteUpdate from "./SiteUpdate.svelte";
   import { partMissing } from "./site-update.ts";
-  import { cameFromExplorers, campaignUniverse, chooseNextUniverse, clearStored, download, downloadRescue, fileSave, fullSave, isLeaving, keepForReload, keepSave, offerBytes, packCameFrom, pruneKeptPacks, readStored, setAside } from "./campaign-store.ts";
+  import { cameFromExplorers, campaignUniverse, chooseNextUniverse, clearStored, download, downloadRescue, fileSave, fullSave, isLeaving, keepForReload, keepSave, offerBytes, packCameFrom, pruneKeptPacks, recordOf, readStored, setAside } from "./campaign-store.ts";
   import Publish from "./publish/Publish.svelte";
   import { PublishSheet } from "./publish/publish.svelte.ts";
   import OldScreens from "./OldScreens.svelte";
@@ -1334,8 +1334,8 @@
   async function currentSave(): Promise<CampaignSave | null> {
     const s = session;
     if (!s) return null;
-    const ex = await s.exportChronicle();
-    if (!ex.ok) return null;
+    const ex = await recordOf(s);
+    if (!ex) return null;
     const st = s.stack();
     const id = await s.kernelIdentity();
     const seats = seatsNow();
@@ -1345,8 +1345,8 @@
       title: ownTitle,
       root: ROOT,
       made_by: { app: APP_VERSION, build: id.build, ...(id.epoch !== null ? { epoch: id.epoch } : {}) },
-      state_hash: await s.stateHash(),
-      export: ex.export,
+      state_hash: ex.state_hash,
+      export: ex.record.export,
       workspace: workspaceNow(),
       saved_at: new Date().toISOString(),
       ...(st.added.length || st.campaign || ws.changes?.adopted.length
