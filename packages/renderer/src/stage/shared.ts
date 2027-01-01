@@ -49,7 +49,7 @@ interface Drawn {
 type Finish = NonNullable<StageScene["finish"]>;
 
 /** Their prints as one: a stretch holds back what is brighter than it, so what is averaged is how hard each holds back
- * (one over it; none is nothing held back), and how much of the light is such a print at all. */
+ * (one over it; none is nothing held back), and the picture is such a print as far as the levels printed so are up. */
 export function sharedFinish(parts: readonly { finish?: Finish; light: number }[]): Finish | undefined {
   const with_ = parts.filter((p) => p.finish);
   const front = with_.at(-1)?.finish;
@@ -64,7 +64,7 @@ export function sharedFinish(parts: readonly { finish?: Finish; light: number }[
     prints += p.light;
   }
   const { stretch: _own, ...rest } = front;
-  return { ...rest, exposure: 1, ...(all > 0 && held > 0 ? { stretch: all / held, print: prints / all } : all > 0 || !front.stretch ? {} : { stretch: front.stretch }) };
+  return { ...rest, exposure: 1, ...(all > 0 && held > 0 ? { stretch: all / held, print: Math.max(prints / all, Math.min(1, prints)) } : all > 0 || !front.stretch ? {} : { stretch: front.stretch }) };
 }
 
 /** The turn from one level's axes to another's, as three rows; null where they are the same. */

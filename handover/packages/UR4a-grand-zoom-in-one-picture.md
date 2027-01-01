@@ -52,3 +52,8 @@ renderer go.
 **Mended 1 Jan 2027** after the film's first look on the PC: the web's galaxies stood as white dots on our galaxy's disc, its dark lanes
 too. Only clouds with dust among them are drawn in layers; all other light was drawn after them. A wider level with no dust of its own
 is now drawn first (`LightCloud.behind`, `stage/shared.ts`), so the disc's dust dims it. Unit tested; to be looked at on the PC.
+
+**Mended 1 Jan 2027, the web's glow halving in one frame** (1.69 s into the film on the PC, 21.3 to 12.3 of 255). The web by its light is
+no long exposure's print; the galaxies nearby are. The print's harder contrast came in whole with their first trace of light. The print
+now comes in as far as the levels printed so are up (`FinishFrame.print`, `sharedFinish`); once one is all there nothing has changed.
+Measured with `out-and-in.mjs` at 480 by 270 in software: 24.3 to 12.0 before; after, no step over 0.2 from 1.6 to 1.9 s. Unit tested.

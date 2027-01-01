@@ -27,10 +27,11 @@ test("a level's first trace of light does not change how the others are printed"
   const plain = { exposure: 1 };
   const at = (b: number) => sharedFinish([{ light: 1, finish: plain }, { light: b, finish: { exposure: 1, stretch: 0.2 } }])!;
   // What the finish makes of light `l` (finish.ts): the contrast about middle grey, then the stretch.
-  const shown = (l: number, f: { stretch?: number; print?: number }) => (f.stretch ? Math.asinh((l * (l / 0.18) ** (0.35 * f.print!)) / f.stretch) * f.stretch : l);
-  for (const l of [0.005, 0.03, 0.2, 1]) assert.ok(Math.abs(shown(l, at(0.002)) / shown(l, at(0)) - 1) < 0.01, `light of ${l}`);
-  assert.ok(Math.abs(at(1).print! - 0.5) < 1e-9, "half of it a print where half the light is");
+  const shown = (l: number, f: { stretch?: number; print?: number }) => (f.stretch ? l + (Math.asinh((l * (l / 0.18) ** 0.35) / f.stretch) * f.stretch - l) * f.print! : l);
+  for (const l of [0.005, 0.03, 0.2, 1, 50]) assert.ok(Math.abs(shown(l, at(0.002)) / shown(l, at(0)) - 1) < 0.01, `light of ${l}`);
+  assert.equal(at(1).print, 1, "a print once the level printed so is all there");
   assert.equal(sharedFinish([{ light: 1, finish: { exposure: 1, stretch: 5 } }])!.print, 1);
+  assert.equal(sharedFinish([{ light: 0.1, finish: { exposure: 1, stretch: 5 } }])!.print, 1, "one coming up by itself is a print from the start");
 });
 
 test("a galaxy by quick type keeps its light, whatever its type and however it is turned", () => {

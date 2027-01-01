@@ -38,8 +38,8 @@ export interface FinishFrame {
    * their detail. 0 or absent: none.
    */
   stretch?: number;
-  /** With `stretch`: how much of the picture is such a print, 0 to 1 (1 by default), where levels share one (stage/shared.ts): the
-   * print's harder contrast comes in by it, or a level's first trace of light would darken all the others at once. */
+  /** With `stretch`: how much of the way the picture is to such a print, 0 to 1 (1 by default), where levels share one
+   * (stage/shared.ts): or a level's first trace of light would change all the others at once. */
   print?: number;
   /** The scene's colours stand for something by a key (infrared's false colour): shown as they are, with no exposure and no tone map to shift them. */
   mapped?: boolean;
@@ -158,9 +158,9 @@ export function startFinish(renderer: WebGPURenderer): Finish {
   const exposed = light.mul(uExposure).toVar();
   // asinh(x) = log(x + sqrt(x² + 1)); a switch by value, never a second shader.
   const level = max(dot(exposed, vec3(0.2126, 0.7152, 0.0722)), float(1e-9));
-  const harder = level.mul(pow(level.div(GREY), uPrint.mul(PRINT - 1)));
+  const harder = level.mul(pow(level.div(GREY), PRINT - 1));
   const over = harder.div(max(uStretch, float(1e-6)));
-  const printed = exposed.mul(select(uStretch.greaterThan(0), select(over.lessThan(0.01), over, log(over.add(sqrt(over.mul(over).add(1))))).mul(uStretch).div(level), float(1)));
+  const printed = exposed.mul(mix(float(1), select(uStretch.greaterThan(0), select(over.lessThan(0.01), over, log(over.add(sqrt(over.mul(over).add(1))))).mul(uStretch).div(level), float(1)), uPrint));
   const shown = select(uMapped.greaterThan(0.5), renderOutput(vec4(clamp(light, 0, 1), 1), NoToneMapping, SRGBColorSpace), renderOutput(vec4(printed, 1), toneChoice() === "neutral" ? NeutralToneMapping : AgXToneMapping, SRGBColorSpace));
   // Interleaved gradient noise (Jimenez 2014), under half a step of 8-bit output either way.
   const n = fract(sin(dot(screenCoordinate.xy, vec2(12.9898, 78.233))).mul(43758.5453));
