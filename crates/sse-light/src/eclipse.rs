@@ -270,7 +270,14 @@ fn percent(x: f64) -> String {
     } else if p >= 0.1 {
         format!("{p:.1}%")
     } else {
-        format!("{p:.0e}%")
+        // Too small to read as a per cent: one part in so many, to one figure.
+        let n = 1.0 / x;
+        let mut ten = 1.0;
+        while ten * 10.0 <= n {
+            ten *= 10.0;
+        }
+        let n = (n / ten).round() * ten;
+        format!("one part in {n:.0}")
     }
 }
 

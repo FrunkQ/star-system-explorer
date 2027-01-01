@@ -1,7 +1,9 @@
 # Y5j: press a star (and the system's worlds) from the ground
 
 Sky backdrop design (`design/SSE4-sky-backdrop-design.md`) section 4, carried to Land. Thread "Make sky stars clickable
-from the ground", 11 Dec 2026.
+from the ground", 11 Dec 2026. Landed 1 Jan 2027 inside EC3 (`EC3.md`), which places and draws the worlds its own way:
+`bodiesOverSite` and `siteTurn` below became `ground-worlds.ts`, the worlds' names follow the HUD's Names, and the browser
+test is `tests/ui/sky-from-ground.e2e.mjs` (True, so on the PC).
 
 ## Why
 Alex, 11 Dec, on the ground in True at dusk: "are all those stars clickable. i dont seem to be able to"; give "the info
