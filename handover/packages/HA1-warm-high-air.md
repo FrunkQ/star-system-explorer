@@ -45,6 +45,9 @@ Nothing here is set for any world.
 | Jupiter | 169 | 165 |
 | Neptune | 122 | 130 |
 
+With its methane lakes in its climate (TS2), Titan's weather ends at 19 km, its coldest air is 70 K near 40 km and it is
+158 K at 150 km. Its air, like Earth's, lets a sea's vapour past the coldest level only as far as that level can hold it.
+
 What it does to a flight, the same plan in the old air and the new:
 
 | | before | after |
