@@ -339,6 +339,11 @@ impl<'a> LandAsk<'a> {
         let orbit = crate::detail::orbit_settings(self.settings);
         plates(&orbit.plates, self.envelope, self.seed, self.epoch_gyr)
     }
+
+    /// The record's date in seconds on the world's own axis.
+    fn date_s(&self) -> f64 {
+        self.epoch_gyr * crate::GYR_S
+    }
 }
 
 /// A world's land and coasts by latitude (stage `climate.land`).
@@ -355,7 +360,7 @@ impl Stage for Land {
             a.envelope,
             a.seed,
             a.oceans,
-            a.epoch_gyr * crate::GYR_S,
+            a.date_s(),
             &Default::default(),
             &|| a.plates(),
             measured_of(a.measured).ok().flatten().as_deref(),
@@ -396,13 +401,7 @@ impl BroadMap {
             None => Heights::Grown(sse_kept::get::<GrownLand>(ask)),
         };
         let (s, env) = (ask.settings, ask.envelope);
-        let lakes = crate::climate::LandformSeas::of(
-            s,
-            env,
-            ask.seed,
-            ask.oceans,
-            ask.epoch_gyr * crate::GYR_S,
-        );
+        let lakes = crate::climate::LandformSeas::of(s, env, ask.seed, ask.oceans, ask.date_s());
         Ok(BroadMap { heights, lakes })
     }
 
