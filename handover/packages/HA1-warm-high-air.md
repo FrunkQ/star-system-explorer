@@ -45,6 +45,22 @@ Nothing here is set for any world.
 | Jupiter | 169 | 165 |
 | Neptune | 122 | 130 |
 
+What it does to a flight, the same plan in the old air and the new:
+
+| | before | after |
+| --- | --- | --- |
+| Earth, density at 30, 52 and 80 km | 1 | 1.3, 3.4 and 9 times |
+| Capsule from orbit to Earth: peak heating, W/cm2 | 131 | 115 |
+| the same: heat taken in all the way, kJ/cm2 | 11.8 | 13.2 |
+| the same: hardest braking, g | 10.7 | 8.9 |
+| the same: where the air begins to bite, km | 120 | 141 |
+| Heavy lander to Mars, Gale: peak heating, W/cm2 | 3.5 | 3.6 |
+| the same: hardest braking, g; propellant, kg | 4.5; 140 | 4.4; 145 |
+| Starship's booster home: peak heating, W/cm2; landing propellant left, t | 5.4; 61.3 | 5.1; 61.1 |
+
+A craft comes down through more air high up on Earth, so it slows sooner, higher and more gently. It is hot for longer.
+Mars's air is colder and so thinner above 10 km than it was, and bites 22 km lower.
+
 Ozone over Earth is thickest near 7 hPa at 7.6 parts in a million (measured: 8 to 10, at 5 to 10 hPa).
 
 ## What is left out
