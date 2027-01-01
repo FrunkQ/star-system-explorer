@@ -34,6 +34,11 @@ export interface TrueTexture {
    * each cell the kernel gives, clear sky over the rest. With it the layer's own pixels hold the haze alone.
    */
   decks?: CloudDecks;
+  /**
+   * A clouds layer only: it holds no cloud and no haze anywhere. Its sphere still shines a little where the star lies
+   * on it, as any smooth surface does, so a world with no air is drawn without it (true-body.ts).
+   */
+  clear?: boolean;
 }
 
 /**

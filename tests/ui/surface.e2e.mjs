@@ -5,11 +5,12 @@
 // (Chart draws the ground as a shaded diagram); Take off returns to choosing. The Moon is offered a craft that lands there on its engines.
 // The Ground level in the one frame (UF4): the map and the ground fill the picture, the site's card is the info panel, the
 // words and scale bar are the frame's, and the HUD's elements are ticked one by one from the HUD chip.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more, view } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 import { TRUE } from "./true.mjs";
+keepGlobe();
 
 const { screens, engines } = cli();
 const server = await serve();

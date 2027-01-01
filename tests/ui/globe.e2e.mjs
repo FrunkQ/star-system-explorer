@@ -6,11 +6,12 @@
 // kernel does not resolve) says it has no surface and no cutaway yet, and why.
 // On a phone the screen menu
 // reaches the Body screen.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more, view, chooseWorld } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 import { TRUE } from "./true.mjs";
+keepGlobe();
 
 const { screens, engines } = cli();
 const server = await serve();
@@ -122,11 +123,17 @@ try {
     await why.getByRole("button", { name: "Close the climate explanation" }).click();
     assert.equal(await why.count(), 0);
 
-    // The planet map (CZ1): points of interest, climate zones and ocean currents as overlays switched on together; the
-    // climate's extremes are places on it, each saying why; the zones go on the globe too.
-    await gm.locator("[data-map-toggle]").click();
-    const pm = gm.locator("[data-planet-map]");
+    // The World's Chart (CZ1; CF1): flat it is the planet map, turned it is the globe, with points of interest, climate
+    // zones, currents and storms on both by the same switches; the climate's extremes are places, each saying why.
+    const pm = gm.locator("[data-planet-map='flat']");
+    const over = gm.locator("[data-planet-map='globe']");
+    await over.locator('[data-poi^="climate@"]').first().waitFor({ state: "attached", timeout: 30000 });
+    assert.ok((await over.locator("[data-zone-key] li").count()) > 1, "the globe has the key of Earth's zones");
+    assert.ok((await over.locator("[data-current]").count()) > 0, "the globe has its currents");
+    await shot(gm, `globe-marks-${name}`);
+    await view(gm, "View style", "Chart");
     await pm.waitFor({ timeout: 30000 });
+    assert.equal(await over.count(), 0);
     for (const o of ["places", "zones"]) assert.equal(await pm.locator(`[data-overlay="${o}"]`).getAttribute("aria-pressed"), "true", o);
     assert.ok((await pm.locator("[data-zone-key] li").count()) > 1, "a key of Earth's zones");
     assert.ok((await pm.locator('[data-poi^="climate@"]').count()) >= 2, "the climate's extremes are on the map");
@@ -137,10 +144,14 @@ try {
     await pm.locator('[data-overlay="zones"]').click();
     assert.ok(!(await pm.getAttribute("data-overlays")).split(" ").includes("zones"), "a switch takes its overlay off");
     assert.equal(await pm.locator("[data-zone-key]").count(), 0);
-    const plain = (await pixelsOf(gm, globe)).middle.join(",");
-    // Climate zones on the globe brings the globe back into the picture's place, with the zones on its land.
-    await gm.locator("[data-zones-globe]").check();
+    // Turned, the globe keeps the map's switches: no zones until they are switched on, and then they colour its land.
+    await view(gm, "View style", "3D");
+    await over.waitFor({ state: "attached", timeout: 10000 });
     assert.equal(await pm.count(), 0, "the globe comes back in the map's place");
+    assert.equal(await over.locator("[data-zone-key]").count(), 0);
+    await gm.waitForTimeout(600);
+    const plain = (await pixelsOf(gm, globe)).middle.join(",");
+    await over.locator('[data-overlay="zones"]').click();
     // The zones are laid on at the globe's next frame, which on a loaded runner can come later than any fixed pause
     // (a 600 ms sleep here was red on main now and then from 17 Dec 2026), so look until they show, with a deadline.
     let zoned = plain;
@@ -149,12 +160,18 @@ try {
       zoned = (await pixelsOf(gm, globe)).middle.join(",");
     }
     assert.notEqual(zoned, plain, "the zones colour the globe's land");
-    await gm.locator("[data-zones-globe]").uncheck();
-    // The map opens again in the picture's place, and Back to the globe closes it.
+    // The card's own words lay it flat, and Back to the globe turns it.
     await gm.locator("[data-map-toggle]").click();
     await pm.waitFor({ timeout: 10000 });
     await gm.locator("[data-map-close]").click();
     assert.equal(await pm.count(), 0);
+    // From another style, Back goes back to that style.
+    await view(gm, "View style", "Wireframe");
+    await gm.locator("[data-map-toggle]").click();
+    await pm.waitFor({ timeout: 10000 });
+    await gm.locator("[data-map-close]").click();
+    await gm.waitForFunction(() => document.querySelector("[data-frame-chips]")?.getAttribute("data-style") === "wireframe", null, { timeout: 10000 });
+    await view(gm, "View style", "3D");
     assert.equal(await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash"), hashBefore, "reading the climate never changes the state hash");
 
     // The giants in True wear their colour seen from above (the kernel's seen_rgb, laid on as a face over the grey cloud

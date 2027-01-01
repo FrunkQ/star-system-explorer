@@ -119,6 +119,7 @@ export interface ScreenSeat {
   fill(on: boolean): void;
   perf(): void;
   pictureNotes(): void;
+  viewByLevel(on?: boolean): void;
   credit(on?: boolean): void;
   openViewMore(): void;
   sound(): void;
@@ -451,6 +452,12 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
     run: (s, a) => s.credit(a.on as boolean | undefined),
   },
   { id: "perf", words: "Turn the performance readout on or off.", args: [], run: (s) => s.perf() },
+  {
+    id: "view_by_level",
+    words: "One view through every level, or each level remembering its own (the cosmic web in True, the Solar System in Chart 3D).",
+    args: [{ name: "on", kind: "boolean", words: "True: each level its own; false: one view everywhere; left out: the other way.", optional: true }],
+    run: (s, a) => s.viewByLevel(a.on as boolean | undefined),
+  },
   { id: "view_more", words: "Open the view controls' More (the lens and light).", args: [], run: (s) => s.openViewMore() },
   { id: "sound", words: "Turn the sound on or off.", args: [], run: (s) => s.sound() },
   // Doors and dialogs that stay in the page.
