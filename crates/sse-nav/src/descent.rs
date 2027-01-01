@@ -931,14 +931,14 @@ fn fly(
             .filter(|k| !burning && crate::glide::takes_over(k, w, mass, speed, a_snd))
         {
             let from = crate::glide::State {
-                t_s: t,
+                flown_s: t,
                 h_m: h,
                 speed_m_s: speed,
                 gamma,
                 x_m: x,
             };
             let mut d = crate::glide::bring_in(s, w, k, mass, v.touchdown_m_s, from);
-            (t, h, x) = (d.at.t_s, d.at.h_m, d.at.x_m);
+            (t, h, x) = (d.at.flown_s, d.at.h_m, d.at.x_m);
             speed = d.sink_m_s;
             peak_g = peak_g.max(d.peak_g);
             events.append(&mut d.events);
