@@ -123,7 +123,21 @@ try {
   await form.locator('[data-construct-design="fan.hail-mary.blip-a"]').click({ timeout: 60000 });
   await form.locator("[data-construct-add]").click();
   await form.waitFor({ state: "hidden", timeout: 60000 });
-  await drive("select", { address: `${adrian}/ship:1` });
+  // Her card never holds the last ship's rows, not even until her own facts come: a panel opened on them folded shut.
+  await gm.locator('[data-craft-rows$="/ship:2"]').waitFor({ timeout: 60000 });
+  const others = await gm.evaluate(async (address) => {
+    const seen = new Set();
+    const look = () => document.querySelectorAll("[data-craft-rows]").forEach((r) => seen.add(r.getAttribute("data-craft-rows")));
+    const watch = new MutationObserver(look);
+    await globalThis.sse.drive("select", { address });
+    await Promise.resolve();
+    look();
+    watch.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+    while (!seen.has(address)) await new Promise((r) => setTimeout(r, 20));
+    watch.disconnect();
+    return [...seen].filter((a) => a !== address);
+  }, `${adrian}/ship:1`);
+  assert.deepEqual(others, [], "another ship's rows stood on her card");
   await tow.locator("summary").first().click({ timeout: 60000 });
   await tow.locator("[data-tow-to]").selectOption({ label: "Blip-A" }, { timeout: 60000 });
   await tow.locator("[data-tow-go]").click();
