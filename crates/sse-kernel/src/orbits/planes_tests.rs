@@ -297,3 +297,17 @@ fn a_moons_seasons_are_its_planets() {
         "a planet keeps its own"
     );
 }
+
+/// With its true 1.5 degrees to the Sun, the Moon's polar craters keep ice in
+/// the dark; read at 6.7 degrees none could.
+#[test]
+fn the_moons_dark_craters_hold_ice() {
+    let mut k = open_sol(&[]);
+    let moon = names(&mut k)["moon"].clone();
+    let s = send(
+        &mut k,
+        json!({"op": "survey_surface", "system": SOL, "body": moon, "limit": 0}),
+    );
+    let text = s["survey"].to_string();
+    assert!(text.contains("ice-shadowed@"), "{text:.600}");
+}
