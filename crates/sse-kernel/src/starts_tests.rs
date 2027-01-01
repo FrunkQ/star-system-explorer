@@ -73,6 +73,23 @@ fn titans_sea() -> (Option<String>, f64) {
     (c.liquid, c.ocean_fraction)
 }
 
+/// TX2a: whether Miranda's ice cracks when the sea under it, freezing, has
+/// pulled it apart by a hundredth.
+fn mirandas_ice_cracks() -> bool {
+    let mut all = sse_surface::scenario::fixtures().into_iter();
+    let miranda = all.find(|f| f.body.label == "Miranda").unwrap().body;
+    let env = sse_surface::envelope(&sse_surface::scenario::settings(), &miranda);
+    let step = sse_surface::faults::ShellStep {
+        age_s: 1e17,
+        shell_m: 3e4,
+        heat_out_w_m2: 0.02,
+        t_surface_k: 60.0,
+        pulled: 0.01,
+        pushed: 0.0,
+    };
+    sse_surface::faults::cliffs(&sse_surface::faults::law(), &env, &step).is_some()
+}
+
 /// TS2: both blocks of the lakes' chain, and what starts it, are the user's to change, and the climate follows.
 #[test]
 fn a_change_to_the_lakes_chain_changes_a_worlds_sea() {
@@ -203,6 +220,8 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
         model.forward(&sys, lum, &causes).unwrap();
         // TS2: the climate of a world with lakes and no ocean.
         titans_sea();
+        // TX2a: ice a freezing ocean has pulled apart.
+        assert!(mirandas_ice_cracks());
         // ND2: the colour of a star whose air is known.
         let star = BTreeMap::from([
             ("body.mass", 1.2e30),
@@ -226,7 +245,7 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
 fn every_kernel_start_point_runs_the_flows_that_declare_it() {
     let packs = packs();
     let want = declared(&packs);
-    // Absolute: the twenty-five flows the kernel runs itself, by name.
+    // Absolute: the twenty-six flows the kernel runs itself, by name.
     let pair = |a: &str, b: &str| (a.to_string(), format!("sse.{b}"));
     assert_eq!(
         want,
@@ -255,6 +274,7 @@ fn every_kernel_start_point_runs_the_flows_that_declare_it() {
             pair("world.placed", "base.planet-climate"),
             pair("world.placed", "base.star-main-sequence"),
             pair("world.resolved", "base.body-magnetism"),
+            pair("world.resolved", "base.fault-cliffs"),
             pair("world.resolved", "base.moon-tides"),
         ])
     );
