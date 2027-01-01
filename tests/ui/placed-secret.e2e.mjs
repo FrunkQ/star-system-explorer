@@ -4,10 +4,11 @@
 // Switchboard says when a send shows players little, and is put away by a desk, Escape and Back. The thing's place is on
 // the landing map, a postcard is kept on the ground, and F leaves nothing on the Globe or the Land picture. Ground dug
 // for it reaches players when it does, and leaves them when it is hidden again; the mark a secret ship's landing makes, too.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { desk, go, kernelAsk, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, drive, serve, shooter, startAt } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const server = await serve();

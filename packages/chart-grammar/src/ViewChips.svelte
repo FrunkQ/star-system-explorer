@@ -51,12 +51,12 @@
   const chips = $derived(
     (
       [
-        ["style", o.styles, o.shown.style],
+        ["style", o.styles, o.styleEntry],
         ["seen", o.seen, o.shown.seen],
         ["scale", o.scales, o.shown.scale],
       ] as const
     )
-      .filter(([, opts]) => opts.filter((x) => !x.unavailable).length > 1)
+      .filter(([part, opts]) => opts.filter((x) => !x.unavailable).length > 1 || (part === "style" && o.chartCycles))
       .map(([part, opts, value]) => ({ part: part as Part, value: opts.find((x) => x.value === value)?.label ?? String(value) }))
       .concat(hudChip ? [hudChip] : []),
   );
@@ -89,7 +89,7 @@
   });
 </script>
 
-<div class="chips" class:with-camera={camera} bind:this={root} data-frame-chips data-style={o.shown.style} data-wire={o.shown.wire} data-seen={o.shown.seen} data-scale={o.shown.scale} data-hud={o.shown.hud ? "on" : "off"} data-show-sky={o.shown.sky ? "on" : "off"} data-band={o.composite ? COMPOSITE : o.shown.band} data-view-lens={o.lens.id} data-lens-band={lensBand(o.lens)} data-lens-step={o.step ?? ""} data-exposure={o.shown.exposure} data-ev={o.shown.ev} data-camera={o.shown.camera.mode} data-relief={o.shown.relief} data-layers={o.layers.map((l) => l.band).join(" ")}>
+<div class="chips" class:with-camera={camera} bind:this={root} data-frame-chips data-style={o.shown.style} data-chart-face={o.chartFace ?? ""} data-wire={o.shown.wire} data-seen={o.shown.seen} data-scale={o.shown.scale} data-hud={o.shown.hud ? "on" : "off"} data-show-sky={o.shown.sky ? "on" : "off"} data-band={o.composite ? COMPOSITE : o.shown.band} data-view-lens={o.lens.id} data-lens-band={lensBand(o.lens)} data-lens-step={o.step ?? ""} data-exposure={o.shown.exposure} data-ev={o.shown.ev} data-camera={o.shown.camera.mode} data-relief={o.shown.relief} data-layers={o.layers.map((l) => l.band).join(" ")}>
   {#if onPhone()}
     {#if chips.length}<button type="button" class="chip" aria-expanded={!folded} data-chips-fold onclick={() => ((folded = !folded), (open = null))}><span class="k">View</span> {chips[0]!.value}</button>{/if}
     {#if !folded}

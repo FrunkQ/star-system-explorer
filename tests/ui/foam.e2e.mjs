@@ -53,7 +53,7 @@ try {
     await gm.locator('[data-frame-chip="View style"]').click();
     const styles = await gm.locator('[data-chip-tray] [role="group"] button').evaluateAll((bs) => bs.map((b) => b.textContent.trim()));
     assert.equal(styles.length, 3, `three styles, the same at every level (18.9): ${styles}`);
-    assert.deepEqual(styles.slice(0, 2), ["Chart", "True"]);
+    assert.deepEqual(styles.slice(0, 2), ["Chart 2D", "True"]);
     assert.match(styles[2], /^Wireframe/);
     await gm.keyboard.press("Escape");
     // HUD Grid and scale rings: the grid on the slice.

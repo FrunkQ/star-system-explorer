@@ -251,16 +251,38 @@ export function deskLevelOf(scale: string): DeskLevel | null {
  * What a desk remembers, read back (TM6, design question 9): the desk's own value if it has one, else the last value
  * chosen anywhere on this device (the plain key), so a desk or level visited for the first time starts from the
  * viewer's latest choice rather than from nothing. `load` is the shell's `loadPref`.
+ * The view follows from level to level unless the viewer asked for each level's own (`viewByLevel`).
  */
 export function recallForDesk(load: (key: string) => string | null, desk: Desk, what: DeskMemory, level?: DeskLevel | null): { value: string | null; own: boolean } {
+  if (what === "view" && level && !viewByLevel(load)) {
+    const one = load(deskOneViewKey(desk));
+    return one !== null ? { value: one, own: true } : { value: load(what), own: false };
+  }
   if (DESK_MEMORY[what] === "level" && !level) return { value: load(what), own: false };
   const own = load(deskMemoryKey(desk, what, DESK_MEMORY[what] === "level" ? level! : undefined));
   return own !== null ? { value: own, own: true } : { value: load(what), own: false };
 }
 
-/** The keys a choice is kept under: the desk's own (when it has a level, or needs none) and the plain key. */
-export function keepForDesk(desk: Desk, what: DeskMemory, level?: DeskLevel | null): string[] {
+/**
+ * Whether each level remembers its own view (Alex, 1 Jan 2027: "a consistent view through every level. That's the
+ * default behavior. And have the option that at each level, your default view is a different one"). Off: one view per
+ * desk, followed through every level. Each level's own choices are left alone while it is off, for when it comes back.
+ */
+export const VIEW_BY_LEVEL = "view-by-level";
+export function viewByLevel(load: (key: string) => string | null): boolean {
+  return load(VIEW_BY_LEVEL) === "1";
+}
+
+/** Where a desk keeps its one view for every level. */
+export const deskOneViewKey = (desk: Desk): string => `desk.${desk}.view`;
+
+/**
+ * The keys a choice is kept under: the desk's own (when it has a level, or needs none) and the plain key. The view goes
+ * to the desk's one view as well, so turning `viewByLevel` off goes on with the view in front.
+ */
+export function keepForDesk(desk: Desk, what: DeskMemory, level?: DeskLevel | null, byLevel = true): string[] {
   if (DESK_MEMORY[what] === "level" && !level) return [what];
+  if (what === "view") return [...(byLevel ? [deskMemoryKey(desk, what, level!)] : []), deskOneViewKey(desk), what];
   return [deskMemoryKey(desk, what, DESK_MEMORY[what] === "level" ? level! : undefined), what];
 }
 

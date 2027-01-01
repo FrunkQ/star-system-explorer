@@ -5,11 +5,12 @@
 // opening its moons hands the camera to Vault's frame; zooming out hands back.
 // A players' 3D screen draws too. With WebGL turned off, the same views fall
 // back to Canvas 2D. (The pixel-stability proof is packages/renderer/test.)
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import { view as pick } from "./nav.mjs";
 import assert from "node:assert/strict";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 import { TRUE } from "./true.mjs";
+keepGlobe();
 
 const { screens, args, engines } = cli();
 const server = await serve();

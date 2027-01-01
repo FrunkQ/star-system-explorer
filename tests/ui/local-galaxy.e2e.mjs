@@ -202,7 +202,7 @@ try {
   await page.waitForFunction(() => document.querySelector(".ys svg")?.getAttribute("data-map-style") === "wireframe");
   await shot("5-wireframe");
   // Vector: the overlay glows like a beam and fades as a HUD does.
-  const wfb = page.locator("[data-chip-tray]").getByRole("group", { name: "View style", exact: true }).locator("button").nth(3);
+  const wfb = page.locator("[data-chip-tray]").getByRole("group", { name: "View style", exact: true }).locator("button").nth(2);
   for (let i = 0; i < 5; i++) {
     if (!(await wfb.isVisible())) await page.locator('[data-frame-chip="View style"]').click();
     if (/Vector/.test(await wfb.innerText())) break;
