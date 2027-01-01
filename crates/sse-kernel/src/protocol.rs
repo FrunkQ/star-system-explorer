@@ -5420,7 +5420,12 @@ pub enum Request {
     /// stretched by the ship's slack (1 less `ship.discipline`, from the
     /// ship, else its `ship.owner`, else 0.5) times a keyed draw on the
     /// universe seed, the ship's address and its stop count. Only stopped
-    /// time stretches. A no from `can_fly`, or a leg longer than
+    /// time stretches. A stop with `do: "refuel"` (RF3) fills the tanks (to
+    /// `amount_t` tonnes, else full) and makes up the stores aboard from what
+    /// the world there holds and the ship has the gear to use, over the
+    /// pack's refuelling days; the world's own amounts go down by what was
+    /// used. Where it cannot, that is a no (`refuel_if_can`: it goes on
+    /// without). A no from `can_fly`, or a leg longer than
     /// `max_leg_days`, flies nothing and says why. The answer is
     /// `commit_flight`'s flight, the verdict and each stop's hold.
     #[op(
@@ -6343,7 +6348,9 @@ pub enum Request {
         at_s: Option<i64>,
     },
     /// Start `program` on `address` (an object whose template lists it),
-    /// driving `seat` (a program seat naming that program). GM machine only.
+    /// driving `seat` (a program seat naming that program). A program that
+    /// only flies standing orders needs no `seat`, and runs on anything whose
+    /// `orders.ship_role` names it (RF3). GM machine only.
     #[op(
         trivial,
         writes,
@@ -6355,7 +6362,9 @@ pub enum Request {
     AttachProgram {
         address: String,
         program: String,
-        seat: String,
+        #[serde(default)]
+        #[ts(optional)]
+        seat: Option<String>,
         at_s: i64,
     },
     /// Stop the program on `address`. GM machine only.

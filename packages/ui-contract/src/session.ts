@@ -86,6 +86,7 @@ import { NodeStore, nodeKey } from "./node-store.ts";
 import { WantLoader } from "./want-list.ts";
 import { needsOf, readsOnly, touchesOf, ALL_SCOPES, type Answer, type Ask, type Scope } from "../../contracts/src/index.ts";
 import { mayNot } from "./access.ts";
+import { ROUTE, ordersOf } from "./orders.ts";
 import { decodeExact, encodeRequest, type Json } from "./json.ts";
 import { crossesFlightDoor, flightIntentOut, flightReplyIn, flightRequestOut, PRESENT_S } from "./present.ts";
 import { carriedOp, checkIntent, factOfSceneField, intentSeconds, secondsNotAfter, secondsToYears, stackFor, yearsToSeconds, type Intent } from "./intent.ts";
@@ -618,6 +619,10 @@ export interface ViewSession {
   /** Track MC: add a record actor (a person or a lot aboard, an empire, a crew) at the universe root or under another actor. GM only. */
   addActor?(a: { id: string; name: string; kind: string; parent?: string; at_s?: number | bigint }): Promise<{ ok: true; address: string } | { ok: false; code: string; message: string }>;
   /** Track MC: change one kept value (kernel `set_kept`; null clears it), with a reason for the record. GM only. */
+  /** A ship's standing orders (RF3) as its record holds them at a date. GM only. */
+  shipOrders?(ship: string, at_s: bigint): Promise<{ ok: true; orders: import("./orders.ts").ShipOrders } | { ok: false; code: string; message: string }>;
+  /** Give a ship its stops and start it on them from `from`, or stop it (`stops` null) once the trip it is on is done. GM only. */
+  orderShip?(o: { ship: string; stops: import("./orders.ts").OrderStop[] | null; loop?: boolean; from?: string; at_s: bigint }): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
   setKept?(k: { address: string; kind: string; value: Json | null; reason?: string; at_s?: number | bigint }): Promise<{ ok: true; change_id: string } | { ok: false; code: string; message: string }>;
   addNote?(n: { address: string; text: string; audience: "everyone" | "gm" | string[]; tags?: string[]; narrative?: boolean; supersedes?: string; at_s?: number | bigint }): Promise<{ ok: true; note_id: string } | { ok: false; code: string; message: string }>;
   /** Game-system codes (X3a, kernel `codes`) for every body at or under `scope`, read by a code sheet (the first in the stack when none is named). Read only; GM only. */
@@ -2899,6 +2904,39 @@ export class Session implements ViewSession {
     const w = await this.#write("set_kept", { address: k.address, kind: k.kind, value: k.value, ...(k.reason ? { reason: k.reason } : {}), at_s: k.at_s ?? 0 });
     if (!w.ok) return w;
     return w.reply.type === "kept_set" ? { ok: true, change_id: String(w.reply.change_id) } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+  }
+
+  async #flying(ship: string, at_s: bigint): Promise<boolean> {
+    const r = await this.#call({ op: "programs", at_s });
+    return ((r.running as { address: string }[] | undefined) ?? []).some((x) => x.address === ship);
+  }
+
+  async shipOrders(ship: string, at_s: bigint): Promise<{ ok: true; orders: import("./orders.ts").ShipOrders } | { ok: false; code: string; message: string }> {
+    const r = await this.record(ship, at_s);
+    return r.ok ? { ok: true, orders: ordersOf(r.record, await this.#flying(ship, at_s)) } : r;
+  }
+
+  async orderShip(o: { ship: string; stops: import("./orders.ts").OrderStop[] | null; loop?: boolean; from?: string; at_s: bigint }): Promise<{ ok: true } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the game master gives a ship its orders" };
+    const at_s = o.at_s.toString();
+    if (await this.#flying(o.ship, o.at_s)) {
+      const w = await this.#write("detach_program", { address: o.ship, at_s });
+      if (!w.ok) return w;
+    }
+    const set: Record<string, Json | null> = o.stops
+      ? { "orders.stops": o.stops as unknown as Json, "orders.repeat": o.loop ? "loop" : "once", "orders.home": o.from ?? null, "orders.stops_made": 0, "orders.ship_role": ROUTE, "orders.stuck": null }
+      : { "orders.stuck": null };
+    for (const [kind, value] of Object.entries(set)) {
+      // Digits, not a number: a universe second is past what a number holds exactly.
+      const w = await this.#write("set_kept", { address: o.ship, kind, value, at_s });
+      if (!w.ok) return w;
+    }
+    if (!o.stops) return { ok: true };
+    const w = await this.#write("attach_program", { address: o.ship, program: ROUTE, at_s });
+    if (!w.ok) return w;
+    // Due at once: telling the kernel the date it already has runs it.
+    const r = await this.setCampaignNow(o.at_s);
+    return r.ok ? { ok: true } : r;
   }
 
   async record(address: string, at_s?: number | bigint): Promise<{ ok: true; record: import("./constructs.ts").RecordRead } | { ok: false; code: string; message: string }> {

@@ -63,7 +63,7 @@
             "shape": "number",
             "range": [0.0, 1.0e15],
             "tier": "scanned",
-            "writers": ["gm"],
+            "writers": ["gm", "program.*"],
             "describes": "how much of it there is, in aboard.unit"
           },
           {
@@ -127,7 +127,7 @@
             "shape": "list",
             "tier": "surveyed",
             "writers": ["gm"],
-            "describes": "its standing stops in order, each {to, aim, hold_days} (aim hold, dock, land or fly_past; days held there, before slack)"
+            "describes": "its standing stops in order, each {to, aim, hold_days, do, amount_t} (aim hold, dock, land or fly_past; days held there, before slack; do refuel: fill the tanks and make up the stores there, to amount_t tonnes of fuel or full; do refuel_if_can: the same where it can, and on without where it cannot)"
           },
           {
             "id": "orders.repeat",
@@ -187,6 +187,13 @@
             "tier": "surveyed",
             "writers": ["gm", "program.*"],
             "describes": "how many of its stops it has made: where it is in its orders, and the count its lateness is drawn on"
+          },
+          {
+            "id": "orders.stuck",
+            "shape": "text",
+            "tier": "surveyed",
+            "writers": ["gm", "program.*"],
+            "describes": "why it cannot go on with its orders, in words; nothing while it can"
           }
         ]
       },

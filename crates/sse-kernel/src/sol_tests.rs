@@ -4019,3 +4019,221 @@ fn ios_sulphur_dioxide_air_freezes_onto_its_poles() {
         .unwrap();
     assert!((105.0..118.0).contains(&frost), "{frost}");
 }
+
+/// RF3: a route with a stop to refuel at fills the tanks and the stores out of
+/// the world there, in the pack's time, and the world has that much less; a
+/// plan called off gives it all back; a stop with nothing to burn is refused
+/// in words, and the ship's card can say why it stands still.
+#[test]
+fn a_route_refuels_and_resupplies_out_of_the_world_it_stops_at() {
+    const DAY: i64 = 86_400;
+    let pack = |n: &str| -> serde_json::Value {
+        serde_json::from_str(
+            &std::fs::read_to_string(root().join(format!("packs/{n}/pack.json"))).unwrap(),
+        )
+        .unwrap()
+    };
+    let mut more: Vec<serde_json::Value> = [
+        "base-nav",
+        "base-resources",
+        "base-manifest",
+        "base-ship-roles",
+    ]
+    .iter()
+    .map(|n| pack(n))
+    .collect();
+    more.push(serde_json::json!({
+        "format": "sse.pack/2", "id": "test.tug", "version": "0.1.0", "kind": ["game-system"],
+        "kernel_range": "^0.1", "licence": "Apache-2.0",
+        "provides": {"other": {"templates": {"templates": [
+            {"id": "test.tug", "kind": "ship", "label": "Tug", "programs": ["route"],
+             "facts": {"construct.nav_ship": "nuclear-thermal"}},
+            {"id": "test.probe", "kind": "ship", "label": "Probe",
+             "facts": {"construct.nav_ship": "relativistic-probe"}}
+        ]}}}
+    }));
+    let mut k = open_sol_with(&more, &[]);
+    let t0 = 788_918_400_i64;
+    let mut ok = |v: serde_json::Value, want: &str| {
+        let r = send(&mut k, v);
+        assert_eq!(r["type"], want, "{r:.600}");
+        r
+    };
+    let seats = serde_json::json!([{"id": "helm", "label": "Helm", "audience": "helm",
+        "authority": "player", "may_send": [], "program": "route"}]);
+    ok(
+        serde_json::json!({"op": "set_seats", "seats": seats, "at_s": 0}),
+        "seats_set",
+    );
+    let ship = ok(
+        serde_json::json!({"op": "create", "template": "test.tug", "under": SOL, "name": "Tug", "at_s": 0}),
+        "created",
+    )["address"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let world = |n: &str| format!("{SOL}/body:{n}");
+    let water = ok(
+        serde_json::json!({"op": "add_actor", "id": "tank", "name": "Water", "kind": "cargo", "at_s": 0}),
+        "actor_added",
+    )["address"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    for (a, kind, v, at) in [
+        (&water, "aboard.on", serde_json::json!(ship), 0),
+        (&water, "aboard.what", serde_json::json!("water"), 0),
+        (&water, "aboard.unit", serde_json::json!("t"), 0),
+        (&water, "aboard.amount", serde_json::json!(5.0), 0),
+        (&water, "aboard.amount", serde_json::json!(1.0), 10),
+        (&ship, "orders.home", serde_json::json!(world("earth")), 0),
+        (
+            &ship,
+            "orders.stops",
+            serde_json::json!([{"to": world("mars"), "do": "refuel"}, {"to": world("earth")}]),
+            0,
+        ),
+    ] {
+        ok(
+            serde_json::json!({"op": "set_kept", "address": a, "kind": kind, "value": v, "at_s": at}),
+            "kept_set",
+        );
+    }
+    ok(
+        serde_json::json!({"op": "attach_program", "address": ship, "program": "route", "seat": "helm", "at_s": t0}),
+        "program_attached",
+    );
+    let r = ok(
+        serde_json::json!({"op": "set_campaign_now", "at_s": t0}),
+        "campaign_now_is",
+    );
+    let line = r["ran"][0].clone();
+    let legs = line["flew"]["flight"]["legs"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{r:.900}"));
+    let landed = legs[0]["to_s"].as_i64().unwrap();
+    assert!(
+        legs[1]["from_s"].as_i64().unwrap() >= landed + 2 * DAY,
+        "{legs:?}"
+    );
+    let mut held = |a: &str, kind: &str, at: i64| -> f64 {
+        let r = ok(
+            serde_json::json!({"op": "record", "address": a, "at_s": at}),
+            "record_read",
+        );
+        r["kept"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|v| v["kind"] == kind)
+            .and_then(|v| v["value"].as_f64())
+            .unwrap_or(0.0)
+    };
+    let (mars, fuel) = (world("mars"), "fuel.propellant");
+    let low = held(&ship, fuel, landed + DAY);
+    let full = held(&ship, fuel, landed + 2 * DAY);
+    assert!(low < 0.9 * full, "{low} then {full}");
+    assert_eq!(held(&water, "aboard.amount", landed + DAY), 1.0);
+    assert_eq!(held(&water, "aboard.amount", landed + 2 * DAY), 5.0);
+    // Hydrogen is a ninth of water by mass, and four tonnes went to the store.
+    let taken = held(&mars, "resource.water.extracted", landed + 2 * DAY);
+    assert!(
+        (taken / ((full - low) * 8.94 + 4000.0) - 1.0).abs() < 0.01,
+        "{taken} for {}",
+        full - low
+    );
+    assert_eq!(held(&mars, "resource.water.extracted", landed + DAY), 0.0);
+
+    // Called off on the way: nothing was taken on, and Mars keeps its water.
+    send(
+        &mut k,
+        serde_json::json!({"op": "change_flight", "construct": ship, "change": "cancel",
+            "when_s": landed - 30 * DAY, "at_s": landed - 30 * DAY}),
+    );
+    let mut at = |a: &str, kind: &str, at: i64| -> serde_json::Value {
+        let r = send(
+            &mut k,
+            serde_json::json!({"op": "record", "address": a, "at_s": at}),
+        );
+        r["kept"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|v| v["kind"] == kind)
+            .map_or(serde_json::Value::Null, |v| v["value"].clone())
+    };
+    let after = landed + 2 * DAY;
+    assert_eq!(
+        at(&mars, "resource.water.extracted", after)
+            .as_f64()
+            .unwrap_or(0.0),
+        0.0
+    );
+    assert_eq!(at(&water, "aboard.amount", after).as_f64(), Some(1.0));
+
+    // A ship Mars has no fuel for stands where it is, and says why.
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "create", "template": "test.probe", "under": SOL, "name": "Probe", "at_s": 0}),
+    );
+    let probe = r["address"].as_str().unwrap().to_string();
+    for (kind, v) in [
+        ("orders.home", serde_json::json!(world("earth"))),
+        (
+            "orders.stops",
+            serde_json::json!([{"to": world("mars"), "do": "refuel"}]),
+        ),
+        ("fuel.propellant", serde_json::json!(800_000.0)),
+        // No template lists its route and no seat drives it: its orders name it.
+        ("orders.ship_role", serde_json::json!("route")),
+    ] {
+        send(
+            &mut k,
+            serde_json::json!({"op": "set_kept", "address": probe, "kind": kind, "value": v, "at_s": 0}),
+        );
+    }
+    send(
+        &mut k,
+        serde_json::json!({"op": "attach_program", "address": probe, "program": "route", "at_s": t0 + DAY}),
+    );
+    send(
+        &mut k,
+        serde_json::json!({"op": "set_campaign_now", "at_s": t0 + DAY}),
+    );
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "record", "address": probe}),
+    );
+    let stuck = r["kept"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["kind"] == "orders.stuck")
+        .map(|v| v["value"].as_str().unwrap().to_string());
+    assert_eq!(
+        stuck.as_deref(),
+        Some("cannot refuel at Mars: it has no antimatter"),
+        "{r:.900}"
+    );
+
+    // Told only to top up where it can, it goes on without, and is not stuck.
+    for (kind, v) in [
+        (
+            "orders.stops",
+            serde_json::json!([{"to": world("mars"), "do": "refuel_if_can"}]),
+        ),
+        ("orders.stuck", serde_json::Value::Null),
+    ] {
+        send(
+            &mut k,
+            serde_json::json!({"op": "set_kept", "address": probe, "kind": kind, "value": v, "at_s": t0 + 2 * DAY}),
+        );
+    }
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "fly", "construct": probe, "from": world("earth"), "system": SOL,
+            "stops": [{"to": world("mars"), "do": "refuel_if_can"}], "depart_s": t0 + 2 * DAY, "at_s": t0 + 2 * DAY}),
+    );
+    assert_eq!(r["type"], "flown", "{r:.900}");
+    assert!(r["verdict"]["stops"][0]["refuel"].is_null());
+}

@@ -256,6 +256,7 @@ mod reach_gate_tests;
 #[cfg(test)]
 mod real_ground_tests;
 mod reference;
+mod resupply;
 mod scenario;
 mod sea;
 #[cfg(test)]

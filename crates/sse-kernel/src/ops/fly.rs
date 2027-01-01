@@ -28,10 +28,16 @@ struct FlyStop {
     to: String,
     aim: sse_nav::canfly::Aim,
     hold_days: f64,
+    /// RF3: fill the tanks and make up the stores before going on.
+    refuel: bool,
+    /// The same, but only where it can.
+    if_can: bool,
+    /// How much fuel to leave with, tonnes; full tanks unless given.
+    amount_t: Option<f64>,
 }
 
 /// Fields a stop will carry once ship roles pick and work (RO4); refused in words until then.
-const LATER: [&str; 4] = ["pick", "do", "what", "amount_t"];
+const LATER: [&str; 2] = ["pick", "what"];
 
 fn stop_of(i: usize, v: &serde_json::Value) -> Result<FlyStop, Response> {
     let bad = |m: String| err("bad_request", format!("stops[{i}]: {m}"));
@@ -44,8 +50,10 @@ fn stop_of(i: usize, v: &serde_json::Value) -> Result<FlyStop, Response> {
                 "{k} is for ship roles that pick and work, not built yet (RO4)"
             )));
         }
-        if !matches!(k.as_str(), "to" | "aim" | "hold_days") {
-            return Err(bad(format!("{k} is not a stop field (to, aim, hold_days)")));
+        if !matches!(k.as_str(), "to" | "aim" | "hold_days" | "do" | "amount_t") {
+            return Err(bad(format!(
+                "{k} is not a stop field (to, aim, hold_days, do, amount_t)"
+            )));
         }
     }
     let to = o
@@ -66,7 +74,39 @@ fn stop_of(i: usize, v: &serde_json::Value) -> Result<FlyStop, Response> {
             .filter(|h| h.is_finite() && *h >= 0.0)
             .ok_or_else(|| bad("hold_days is 0 or more".into()))?,
     };
-    Ok(FlyStop { to, aim, hold_days })
+    let (refuel, if_can) = match o.get("do").map(|d| d.as_str()) {
+        None | Some(Some("none")) => (false, false),
+        Some(Some("refuel")) => (true, false),
+        Some(Some("refuel_if_can")) => (true, true),
+        Some(d) => {
+            return Err(bad(format!(
+                "do is one of none, refuel, refuel_if_can; {} is for ship roles that work, not built yet (RO4)",
+                d.unwrap_or("anything else")
+            )))
+        }
+    };
+    if refuel && aim == sse_nav::canfly::Aim::FlyPast {
+        return Err(bad(
+            "a ship that flies past takes nothing on: hold, dock or land".into(),
+        ));
+    }
+    let amount_t = match o.get("amount_t") {
+        None => None,
+        Some(_) if !refuel => return Err(bad("amount_t goes with do: refuel".into())),
+        Some(a) => Some(
+            a.as_f64()
+                .filter(|a| a.is_finite() && *a > 0.0)
+                .ok_or_else(|| bad("amount_t is tonnes, more than 0".into()))?,
+        ),
+    };
+    Ok(FlyStop {
+        to,
+        aim,
+        hold_days,
+        refuel,
+        if_can,
+        amount_t,
+    })
 }
 
 /// A kept number at `a` as of `at_s`, when one was set.
@@ -167,10 +207,31 @@ impl Kernel {
             .map(|(i, s)| stop_of(i, s))
             .collect::<Result<Vec<_>, _>>()?;
         let c = in_universe(&self.universe()?.root, &construct)?;
+        let reg = self.observe.record.clone();
         let ship = match ship {
             Some(s) => s,
-            None => crate::nav::ship_arg(self.ship_of_construct(&c, at_s)?)?,
+            None => {
+                let s = crate::nav::ship_arg(self.ship_of_construct(&c, at_s)?)?;
+                // It leaves with what its tanks hold by then, where the record says (RF3).
+                match kept_number(self.universe()?, &reg, &c, "fuel.propellant", depart_s) {
+                    Some(kg) => {
+                        let mut s = crate::nav::ship(&crate::nav::nav_settings(), &s)?;
+                        s.propellant_t = Some(kg / crate::budgets::KG_PER_T);
+                        crate::nav::ShipArg::Built(Box::new(s))
+                    }
+                    None => s,
+                }
+            }
         };
+        let lots = if stops.iter().any(|s| s.refuel) {
+            crate::resupply::short(self.universe()?, &reg, &c, depart_s)
+        } else {
+            vec![]
+        };
+        let mut stores: BTreeMap<String, f64> = BTreeMap::new();
+        for l in &lots {
+            *stores.entry(l.what.clone()).or_insert(0.0) += (l.most - l.now) * l.unit_kg;
+        }
 
         // Judged first, the whole itinerary with the tanks carried on: a no flies nothing.
         let judged = self.can_fly(args::CanFly {
@@ -181,6 +242,14 @@ impl Kernel {
                 .map(|s| sse_nav::canfly::Stop {
                     to: s.to.clone(),
                     aim: s.aim,
+                    refuel: s.refuel,
+                    if_can: s.if_can,
+                    aboard_t: s.amount_t,
+                    stores: if s.refuel {
+                        stores.clone()
+                    } else {
+                        BTreeMap::new()
+                    },
                 })
                 .collect(),
             cargo_t: None,
@@ -216,7 +285,6 @@ impl Kernel {
         }
 
         // The slack, and the stop count its draws start from.
-        let reg = self.observe.record.clone();
         let tank_kind = reg.get("fuel.propellant").is_some();
         let (slack, slack_from, made, seed) = {
             let u = self.universe()?;
@@ -230,6 +298,7 @@ impl Kernel {
         // Each leg planned from where the last one left it, back to back.
         let mut legs = vec![];
         let mut holds = vec![];
+        let mut given: BTreeMap<Address, f64> = BTreeMap::new();
         let mut t = depart_s;
         let mut here = from.clone();
         for (i, s) in stops.iter().enumerate() {
@@ -297,7 +366,8 @@ impl Kernel {
                     tanks.insert("fuel.propellant".into(), kg.into());
                 }
             }
-            legs.push(serde_json::json!({
+            let refuel_s = sse_nav::settings().voyage.refuel_days * DAY_S;
+            let mut leg = serde_json::json!({
                 "from_s": t,
                 "to_s": to_s,
                 "mark": "planned",
@@ -313,12 +383,20 @@ impl Kernel {
                     "words": course["label"],
                 }}},
                 "tanks": tanks,
-            }));
+            });
+            let did = &verdict["stops"][i];
+            let filled = s.refuel && (did["refuel"].is_object() || did["stores"].is_object());
+            if filled {
+                let r = self.refuel_of(&c, &verdict["stops"][i], &lots, &mut given, refuel_s)?;
+                leg["refuel"] = serde_json::to_value(r).expect("plain data");
+            }
+            legs.push(leg);
             // Only stopped time stretches; a fly-past never stops.
             let base = if s.aim == sse_nav::canfly::Aim::FlyPast {
                 0.0
             } else {
-                s.hold_days * DAY_S
+                // It stays at least as long as filling up takes.
+                (s.hold_days * DAY_S).max(if filled { refuel_s } else { 0.0 })
             };
             let stretch = lateness(&seed, &c, slack, made + i as u64);
             let hold_s = (base * (1.0 + stretch)).round() as i64;
@@ -357,6 +435,80 @@ impl Kernel {
             slack,
             slack_from,
             record_hash,
+        })
+    }
+}
+
+impl Kernel {
+    /// What a refuelling stop leaves (RF3), off its verdict: the fuel tank's
+    /// level, each store made up (the emptiest lot of a kind first come), and
+    /// what the world gave for them.
+    fn refuel_of(
+        &self,
+        c: &Address,
+        stop: &serde_json::Value,
+        lots: &[crate::resupply::Lot],
+        given: &mut BTreeMap<Address, f64>,
+        refuel_s: f64,
+    ) -> Result<crate::flights::Refuel, Response> {
+        use crate::flights::RefuelSet;
+        let set = |address: &Address, kind: &str, value: f64| RefuelSet {
+            address: address.to_string(),
+            kind: kind.into(),
+            value: Some(value),
+            add: None,
+        };
+        let takes_of = |v: &serde_json::Value| -> Vec<sse_nav::refuel::Take> {
+            serde_json::from_value(v["takes"].clone()).unwrap_or_default()
+        };
+        let mut sets = vec![];
+        let mut takes = takes_of(&stop["refuel"]);
+        let mut fuel_kg = 0.0;
+        if let Some(most) = stop["refuel"]["most_kg"].as_f64() {
+            let had = stop["propellant_left_t"].as_f64().unwrap_or(0.0) * crate::budgets::KG_PER_T;
+            fuel_kg = (most - had).max(0.0);
+            sets.push(set(c, "fuel.propellant", most));
+        }
+        for (what, got) in stop["stores"].as_object().into_iter().flatten() {
+            takes.extend(takes_of(got));
+            let mut left = got["kg"].as_f64().unwrap_or(0.0);
+            for l in lots.iter().filter(|l| l.what == *what) {
+                let so_far = given.entry(l.address.clone()).or_insert(0.0);
+                let kg = left.min((l.most - l.now) * l.unit_kg - *so_far);
+                if kg > 0.0 {
+                    left -= kg;
+                    *so_far += kg;
+                    sets.push(set(
+                        &l.address,
+                        "aboard.amount",
+                        l.now + *so_far / l.unit_kg,
+                    ));
+                }
+            }
+        }
+        // A world of the record gives it up; a fixture's place keeps no amounts.
+        let world = stop["world"]
+            .as_str()
+            .filter(|t| t.parse::<Address>().is_ok());
+        if let (Some(world), false) = (world, takes.is_empty()) {
+            let gone = crate::resupply::used(
+                &takes,
+                &sse_nav::settings().voyage.refuel,
+                &self.observe.resources,
+                &self.observe.reference,
+            )?;
+            sets.extend(gone.into_iter().map(|(kind, kg)| RefuelSet {
+                address: world.to_string(),
+                kind: crate::inventory::extracted_kind(&kind),
+                value: None,
+                add: Some(kg),
+            }));
+        }
+        Ok(crate::flights::Refuel {
+            after_s: refuel_s.round() as i64,
+            fuel_kg,
+            words: stop["words"].as_str().unwrap_or_default().to_string(),
+            sets,
         })
     }
 }
@@ -465,6 +617,44 @@ impl Kernel {
                 format!("{c} has no ship: give it a design (construct.design) or a nav ship (construct.nav_ship)"),
             )
         })
+    }
+
+    /// Keep why a ship's orders cannot go on (RF3), or clear it once they do,
+    /// so its card says so until they are changed.
+    pub(crate) fn keep_stuck(
+        &mut self,
+        c: &Address,
+        at_s: i64,
+        program: &str,
+        why: Option<&str>,
+    ) -> Result<(), Response> {
+        const STUCK: &str = "orders.stuck";
+        let reg = self.observe.record.clone();
+        let u = self.universe()?;
+        if reg.get(STUCK).is_none()
+            || kept_json(u, &reg, c, STUCK, at_s)
+                .as_ref()
+                .and_then(|v| v.as_str())
+                == why
+        {
+            return Ok(());
+        }
+        sse_record::set_kept(
+            &mut u.record,
+            &reg,
+            &sse_record::KeptSet {
+                address: c.clone(),
+                kind: STUCK.into(),
+                value: why.map(|w| sse_core::cbor::Value::Text(w.into())),
+                writer: format!("program.{program}"),
+                reason: None,
+                causes: vec![],
+            },
+            UniverseTime::seconds(at_s),
+            &sse_chronicle::Publisher::new("program", program, "1"),
+        )
+        .map_err(|e| err("record", e.to_string()))?;
+        Ok(())
     }
 
     /// One tick of a ship's standing orders (RO2, design 4.4 and 4.5): fly

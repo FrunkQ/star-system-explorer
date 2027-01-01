@@ -132,6 +132,17 @@ impl ProgramDoc {
             .any(|s| s.act.as_ref().is_some_and(|a| a.kind == FLY_ACT))
     }
 
+    /// Only flies standing orders (RF3): it senses nothing and sends nothing
+    /// through a seat, so it needs neither a seat nor a template.
+    pub fn only_flies(&self) -> bool {
+        self.flies()
+            && !self.senses()
+            && self
+                .states
+                .iter()
+                .all(|s| s.act.as_ref().is_none_or(|a| a.kind == FLY_ACT))
+    }
+
     /// Senses anything: a state picks. A program that never picks never
     /// builds a scene.
     pub fn senses(&self) -> bool {

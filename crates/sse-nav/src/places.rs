@@ -318,6 +318,10 @@ pub fn places_for(
             ship,
             from,
             &[Stop {
+                refuel: false,
+                if_can: false,
+                aboard_t: None,
+                stores: Default::default(),
                 to: b.address.clone(),
                 aim,
             }],

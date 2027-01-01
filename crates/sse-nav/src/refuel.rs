@@ -13,6 +13,7 @@
 
 use crate::Ship;
 use serde::{Deserialize, Serialize};
+use sse_core::order::Order as _;
 use sse_reference::mixes::twin;
 use sse_reference::Reference;
 use std::collections::BTreeMap;
@@ -78,6 +79,19 @@ pub struct Fill {
     pub full_kg: f64,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub most_by_fuel_kg: BTreeMap<String, f64>,
+    /// What filling up takes from the world, way by way (RF3); nothing where
+    /// a port sells it or the world's makeup is not read.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub takes: Vec<Take>,
+}
+
+/// An amount made by one way of refuelling (RF3).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Take {
+    pub way: String,
+    /// The substance made.
+    pub gives: String,
+    pub kg: f64,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -130,6 +144,12 @@ fn plain(sheet: &Reference, id: &str) -> String {
         .and_then(|r| r.get("names")?.get("plain")?.as_str())
         .unwrap_or(id)
         .to_string()
+}
+
+/// "a scoop", "an ice processor".
+fn a_or_an(thing: &str) -> String {
+    let an = thing.starts_with(['a', 'e', 'i', 'o', 'u']);
+    format!("{} {thing}", if an { "an" } else { "a" })
 }
 
 /// The pack's refuelling rules.
@@ -229,7 +249,7 @@ impl RefuelRules {
         };
         if let Some(need) = &kind.needs {
             if !ship.can(need) {
-                return Err(format!("needs a {need}"));
+                return Err(format!("needs {}", a_or_an(need)));
             }
         }
         let gives = self.gives(entry);
@@ -255,14 +275,27 @@ impl RefuelRules {
         sources: &[SourceAt],
         entries: &[String],
     ) -> Fill {
+        self.fill_to(sheet, ship, sources, entries, None)
+    }
+
+    /// The same, filling no further than `to_kg` aboard.
+    pub fn fill_to(
+        &self,
+        sheet: &Reference,
+        ship: &Ship,
+        sources: &[SourceAt],
+        entries: &[String],
+        to_kg: Option<f64>,
+    ) -> Fill {
         let full_kg = 1000.0 * (ship.wet_t - ship.dry_t).max(0.0);
         let now_kg = (1000.0 * ship.propellant_t.unwrap_or(full_kg / 1000.0)).min(full_kg);
         // Full already: whether it could fill up again from empty.
-        let room_kg = if now_kg < full_kg {
-            full_kg - now_kg
-        } else {
-            full_kg
+        let room_kg = match to_kg {
+            Some(to) => (to.min(full_kg) - now_kg).max(0.0),
+            None if now_kg < full_kg => full_kg - now_kg,
+            None => full_kg,
         };
+        let mut wanted: Vec<(String, f64)> = vec![];
         let sold: Vec<String> = entries
             .iter()
             .filter(|e| {
@@ -341,6 +374,9 @@ impl RefuelRules {
                     used.push(w);
                 }
                 let want = want_kg * by_mass;
+                if ship.fuels.contains(f) {
+                    wanted.push((id.clone(), want));
+                }
                 if kg > 0.0 {
                     if want > 0.0 {
                         of_this = of_this.min(kg / want);
@@ -364,12 +400,23 @@ impl RefuelRules {
             most_kg: now_kg,
             full_kg,
             most_by_fuel_kg: BTreeMap::new(),
+            takes: vec![],
         };
         if !lacks.is_empty() {
             return stuck(format!("has no {}", lacks.join(" or ")), Answer::No);
         }
         if !tools.is_empty() {
-            return stuck(format!("needs a {}", tools.join(" and a ")), Answer::No);
+            return stuck(
+                format!(
+                    "needs {}",
+                    tools
+                        .iter()
+                        .map(|t| a_or_an(t))
+                        .collect::<Vec<_>>()
+                        .join(" and ")
+                ),
+                Answer::No,
+            );
         }
         if !dark.is_empty() {
             return stuck(
@@ -382,17 +429,27 @@ impl RefuelRules {
                 Some(w) => Fill {
                     answer: Answer::Yes,
                     words: w,
-                    most_kg: full_kg,
+                    most_kg: to_kg.map_or(full_kg, |to| to.min(full_kg).max(now_kg)),
                     full_kg,
                     most_by_fuel_kg: BTreeMap::new(),
+                    takes: vec![],
                 },
                 None => stuck("has no fuel".into(), Answer::No),
             };
         }
-        let most_kg = if now_kg < full_kg {
+        let most_kg = if to_kg.is_some() || now_kg < full_kg {
             now_kg + room_kg * share
         } else {
             full_kg
+        };
+        // Full tanks take nothing: what filling from empty would take is not what this stop does.
+        let takes = if to_kg.is_some() || now_kg < full_kg {
+            wanted
+                .iter()
+                .flat_map(|(id, kg)| self.draw(ship, sources, id, kg * share))
+                .collect()
+        } else {
+            vec![]
         };
         Fill {
             answer: if share >= 1.0 {
@@ -415,6 +472,72 @@ impl RefuelRules {
                     (f.clone(), most_kg * of)
                 })
                 .collect(),
+            takes,
+        }
+    }
+
+    /// `kg` of a substance drawn from a world's sources by the ways the ship
+    /// has, the one that gives most first; less where there is less.
+    pub fn draw(&self, ship: &Ship, sources: &[SourceAt], id: &str, kg: f64) -> Vec<Take> {
+        let mut from: Vec<(&str, f64)> = sources
+            .iter()
+            .filter(|s| self.able(ship, &s.way))
+            .filter_map(|s| Some((s.way.as_str(), (*s.gives.get(id)?)?)))
+            .filter(|(_, held)| *held > 0.0)
+            .collect();
+        from.order_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(b.0)));
+        let mut left = kg;
+        let mut out = vec![];
+        for (way, held) in from {
+            if left <= 0.0 {
+                break;
+            }
+            let took = left.min(held);
+            left -= took;
+            out.push(Take {
+                way: way.into(),
+                gives: id.into(),
+                kg: took,
+            });
+        }
+        out
+    }
+
+    /// As [`RefuelRules::fill_to`], at a place whose sources may be unknown:
+    /// there, by what kind of place it is, and nothing is counted as taken.
+    pub fn fill_at(
+        &self,
+        ship: &Ship,
+        at: &crate::voyage::VoyageSystem,
+        to_kg: Option<f64>,
+    ) -> Fill {
+        if let Some(s) = &at.sources {
+            return self.fill_to(&crate::mix::sheet(), ship, s, &at.fuel, to_kg);
+        }
+        let full_kg = 1000.0 * (ship.wet_t - ship.dry_t).max(0.0);
+        let now_kg = (1000.0 * ship.propellant()).min(full_kg);
+        let (answer, words, most_kg) = match self.offers(ship, &at.fuel) {
+            Some(w) => (
+                Answer::Yes,
+                w,
+                to_kg.unwrap_or(full_kg).min(full_kg).max(now_kg),
+            ),
+            None => (
+                Answer::No,
+                at.fuel
+                    .first()
+                    .and_then(|e| self.usable(ship, e).err())
+                    .unwrap_or_else(|| "has no fuel".into()),
+                now_kg,
+            ),
+        };
+        Fill {
+            answer,
+            words,
+            most_kg,
+            full_kg,
+            most_by_fuel_kg: BTreeMap::new(),
+            takes: vec![],
         }
     }
 
@@ -434,6 +557,11 @@ impl RefuelRules {
         self.kinds
             .get(way)
             .is_some_and(|k| k.needs.as_deref().is_none_or(|n| ship.can(n)))
+    }
+
+    /// Whether the ship has what an entry's way needs, whatever it burns.
+    pub fn usable_way(&self, ship: &Ship, entry: &str) -> bool {
+        self.able(ship, split(entry).0)
     }
 
     /// As [`RefuelRules::offers`], at a place whose sources may be known.

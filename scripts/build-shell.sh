@@ -75,6 +75,7 @@ cp packs/base-hooks/pack.json packages/shell/public/packs/samples/base-hooks.jso
 cp packs/intrigue/pack.json packages/shell/public/packs/samples/intrigue.json
 cp packs/world-hooks/pack.json packages/shell/public/packs/samples/world-hooks.json
 cp packs/base-resources/pack.json packages/shell/public/packs/base-resources.json
+cp packs/base-ship-roles/pack.json packages/shell/public/packs/base-ship-roles.json
 # Ships that fly themselves (ships-by-role RO2): the route program; a GM or a world pack adds it.
 cp packs/base-ship-roles/pack.json packages/shell/public/packs/samples/base-ship-roles.json
 rm -rf packages/shell/public/samples && mkdir -p packages/shell/public/samples
