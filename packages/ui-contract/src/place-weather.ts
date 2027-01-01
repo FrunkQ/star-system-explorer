@@ -144,6 +144,8 @@ export interface PlaceWeather {
   /** Absent on a player's copy until the game master shows it. */
   coming?: StormComing[];
   ahead_days?: number;
+  /** Where the next storm is, on a world where it seldom rains anywhere. */
+  storm_away?: { lat_deg: number; lon_deg: number; in_days: number; away_km: number };
   year?: { temperature_k: number; falling_mm_day: number }[];
   season?: number;
   sea?: { liquid?: string | null; wave_m: number; period_s: number; tides?: { by?: { range_m?: number; period_h?: number }[] } };
@@ -178,7 +180,7 @@ export function placeWeatherOf(x: unknown): PlaceWeather | null {
 /** What the players may see of it: what it is like there and outside; the forecast and the year when `all` is shown. */
 export function placeWeatherForPlayers(p: PlaceWeather, all: boolean): PlaceWeather {
   if (all) return p;
-  const { coming: _c, ahead_days: _a, year: _y, season: _s, airless, ...rest } = p;
+  const { coming: _c, ahead_days: _a, storm_away: _w, year: _y, season: _s, airless, ...rest } = p;
   if (!airless) return rest;
   const { storms: _t, hottest_through_year_k: _h, ...bare } = airless;
   return { ...rest, airless: bare };
@@ -530,6 +532,16 @@ function starStormLines(p: PlaceWeather, a: AirlessHere): { coming: WeatherWords
   return { coming, calm: `No storm from the star in the next ${wait(ahead)}${next ? `; the next arrives in ${wait(next.in_days)}` : " or the year after"}.` };
 }
 
+/** What the card says when no storm is on its way; on a world where it seldom rains, also where the next one is. */
+function calmWords(p: PlaceWeather): string {
+  const none = `No storm in the next ${waitWords(p.ahead_days ?? 0, p.solar_day_days)}.`;
+  const s = p.storm_away;
+  if (!s) return none;
+  const at = `${Math.abs(s.lat_deg)}° ${s.lat_deg < 0 ? "south" : "north"}, ${Math.abs(s.lon_deg)}° ${s.lon_deg < 0 ? "west" : "east"}`;
+  const when = s.in_days <= 0 ? "is today" : `comes in ${waitWords(s.in_days, p.solar_day_days)}`;
+  return `It seldom rains on this world, and then hard. The nearest storm ${when}, ${length(s.away_km * 1000)} away at ${at}.`;
+}
+
 /** The card's words for a place. `hour`: the local hour in view, 0 to 24, where the screen has one (bare ground's heat follows it). `over`: the share of the sky over the place that the cloud drawn hides, where one is drawn. */
 export function weatherWords(p: PlaceWeather, hour: number | null = null, over: number | null = null): WeatherWords {
   const outside = outsideWords(p.outside, hour);
@@ -539,7 +551,7 @@ export function weatherWords(p: PlaceWeather, hour: number | null = null, over: 
     const year = h && h[1] - h[0] >= 1 ? [{ id: "hottest", label: "Hottest hour", says: `${warmth(h[0])} to ${warmth(h[1])}`, now: false }] : null;
     return { title: "Star weather", now: bareLines(p, a, hour), sea: [], outside, ...starStormLines(p, a), year };
   }
-  return { title: "Weather", now: nowLines(p, over), sea: seaLines(p), outside, coming: comingLines(p), calm: `No storm in the next ${waitWords(p.ahead_days ?? 0, p.solar_day_days)}.`, year: yearLines(p) };
+  return { title: "Weather", now: nowLines(p, over), sea: seaLines(p), outside, coming: comingLines(p), calm: calmWords(p), year: yearLines(p) };
 }
 
 /**

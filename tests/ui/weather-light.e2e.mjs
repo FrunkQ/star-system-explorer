@@ -52,6 +52,10 @@ try {
   ok(r.air > 0.3 && r.air < 4, "the glowing air round a craft has no spark along its edge");
   ok(r.rain.share > 1e-4, "rain shows");
   ok(r.rain.share < 0.01 && r.rain.widest <= 6, "near drops are thin and faint, not broad bright spindles");
+  const shafts = row(0.2); // through the shafts under the cloud, over where the last of it dries
+  ok(Math.max(...shafts) - Math.min(...shafts) > 0.03, "virga hangs in shafts: some looks through it are darker than others");
+  ok(r.virga.landed === 0, "nothing of it lands on an eye at the ground");
+  ok(r.virga.flakes === 1, "and up in a shaft it goes by");
   assert.deepEqual(wrong, []);
   console.log("weather light e2e: ok");
 } finally {
