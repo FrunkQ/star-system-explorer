@@ -38,5 +38,21 @@
   },
   "runtime_keys": ["status/in-transit-interstellar", "status/in-transit-system", "status/adrift"],
   "world_resource_namespace": "resource",
-  "note_keys": ["origin/hub"]
+  "note_keys": ["origin/hub"],
+  "shipped_categories_about": "V3's own tag categories (same file, same commit). A save holds only the ones its GM changed, so the rest keep V3's name and colour from here (TG16).",
+  "shipped_categories": {
+    "status": { "label": "Status", "colour": "#5a7d8c" },
+    "owner": { "label": "Owner", "colour": "#3f6fb0" },
+    "purpose": { "label": "Purpose", "colour": "#2f9e8f" },
+    "resource": { "label": "Resources", "colour": "#d4a843" },
+    "universe": { "label": "Universe", "colour": "#7a6a9a" },
+    "class": { "label": "Hull class", "colour": "#8a6fc0" },
+    "drive": { "label": "FTL drive", "colour": "#c07f3f" },
+    "disposition": { "label": "Disposition", "colour": "#b05050" },
+    "tech": { "label": "Tech & origin", "colour": "#6a6f7a" },
+    "anomaly": { "label": "Anomaly", "colour": "#a05fd0" },
+    "science": { "label": "Scientific interest", "colour": "#5a9fd0" },
+    "frontier": { "label": "Frontier logistics", "colour": "#6fae8f" },
+    "intrigue": { "label": "Mysteries & hooks", "colour": "#b07ad0" }
+  }
 }

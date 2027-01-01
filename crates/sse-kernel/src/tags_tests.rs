@@ -830,6 +830,55 @@ fn tags_are_read_with_why_and_who_and_the_campaigns_own_are_edited() {
         assert_eq!(r["type"], "error", "{r}");
         assert!(r["message"].as_str().unwrap().contains(why), "{r}");
     }
+    // TG16: a group's colour and image are its tags' until one has its own.
+    let group = |k: &mut crate::Kernel, v: serde_json::Value| {
+        let mut q = serde_json::json!({"op": "edit_tag_group"});
+        q.as_object_mut()
+            .unwrap()
+            .extend(v.as_object().unwrap().clone());
+        send(k, q)
+    };
+    let r = group(
+        &mut k,
+        serde_json::json!({"id": "story", "colour": "#FFFFFF", "carries": {"image": "asset:a"}}),
+    );
+    assert_eq!(r["group"]["colour"], "#ffffff", "{r}");
+    assert_eq!(r["group"]["carries"]["image"], "asset:a");
+    // A pack's group and a pack's tag wear what the GM gives them; their words stay the pack's.
+    let r = group(
+        &mut k,
+        serde_json::json!({"id": "hook", "colour": "#101010"}),
+    );
+    assert_eq!(r["group"]["label"], "Hooks", "{r}");
+    let r = edit(
+        &mut k,
+        serde_json::json!({"id": "hook.heavy", "colour": "#202020"}),
+    );
+    assert_eq!(r["tag"]["colour"], "#202020", "{r}");
+    let t = read(&mut k, b);
+    assert_eq!(decl(&t, "hook.heavy")["colour"], "#202020");
+    assert_eq!(decl(&t, "hook.heavy")["pack"], "test.tg10");
+    let c = send(&mut k, serde_json::json!({"op": "campaign_tags"}));
+    assert_eq!(
+        c["pack"]["worn"],
+        serde_json::json!({"hook.heavy": {"colour": "#202020"}}),
+        "what the campaign put on a pack's tag, and no other: {c}"
+    );
+    let r = edit(
+        &mut k,
+        serde_json::json!({"id": "hook.heavy", "colour": ""}),
+    );
+    assert!(r["tag"].get("colour").is_none(), "{r}");
+    let r = edit(&mut k, serde_json::json!({"id": "haunted", "colour": ""}));
+    assert!(r["tag"].get("colour").is_none(), "back to its group's: {r}");
+    for q in [
+        serde_json::json!({"id": "nowhere", "colour": "#000000"}),
+        serde_json::json!({"id": "story", "colour": "white"}),
+        serde_json::json!({"id": "story", "carries": {"image": "https://x.example/a.png"}}),
+        serde_json::json!({"id": "story", "carries": {"Image": "asset:a"}}),
+    ] {
+        assert_eq!(group(&mut k, q.clone())["type"], "error", "{q}");
+    }
     // They travel with the save.
     let ex = send(&mut k, serde_json::json!({"op": "export_chronicle"}));
     let mut k2 = crate::Kernel::new();
