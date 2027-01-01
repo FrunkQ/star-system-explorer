@@ -8,21 +8,19 @@
   GZ6: a third reach, our own satellites, each on the orbit the kernel followed it along since it fell in; Play runs
   them from the first infall to the campaign's date (dwarfs falling in, stripped, torn into streams, or reaching our
   centre); torn-apart satellites are drawn as faint streams along their own paths under HUD. Read only, GM only.
-  GZ5 part 2: True draws each galaxy in its own light against black, a type picture made by rule from its facts
-  (renderer galaxy-types.ts) once it is a few pixels across, a glowing point below that, and our own galaxy as its
-  real face from the kernel's galaxy chart. Free turns the sphere by dragging.
-  GZ6 part 3: the biggest three neighbours in the reach have their real charts read in the background, and in True
-  each swaps its type picture for its real face as the read finishes ("Histories read: 2 of 3"). Under HUD, the web's
-  threads through the neighbourhood lie on our disc's plane, from the kernel's web slice through home.
+  True (UR4b): the galaxies in 3D in their own light, by quick type (NearbyGalaxies, as the Grand Zoom draws them), in
+  the one picture behind the levels: a hand turns and zooms it, the wheel goes on out to the web and in to our galaxy,
+  and the marks here are laid over it through the same camera. Chart and Wireframe turn by dragging when Free. Under
+  HUD in those two, the web's threads through the neighbourhood lie on our disc's plane, from the kernel's web slice.
 -->
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import { InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
-  import { galaxyLightCloud, lightFacePicture, SPACE_CSS } from "../../../renderer/src/index.ts";
-  import { galaxyTypePicture } from "../../../renderer/src/galaxy-types.ts";
+  import { camAxes, closingIn, farLonger, LEVEL_WIDTHS, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, SPACE_CSS, SPACE_MARK_CSS, zoomCam, type EyeAt, type LevelPicture, type OrbitCam, type StageCamera, type StageCameraSpec, type Vec3 } from "../../../renderer/src/index.ts";
+  import NearbyGalaxies from "./NearbyGalaxies.svelte";
   import GalaxyName from "../../galaxy-chart/src/GalaxyName.svelte";
   import { wireInk, wireSvg, type WireLook } from "../../galaxy-chart/src/wire.ts";
-  import { longerWords, constant, pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, biggestNeighbours, markedNeighbours, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyLabel, type GalaxyNames, type GalaxyAftermath, galaxyDistanceWords, colourOutside, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, projectNearby, readableFactor, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type GalaxyChart, type FrameMark, type FrameTime, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { constant, pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyLabel, type GalaxyNames, galaxyDistanceWords, colourOutside, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, projectNearby, readableFactor, readableAt, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type FrameMark, type FrameTime, type HomeGalaxy, type ViewPort, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -40,8 +38,13 @@
     homeAt = 0,
     first = null,
     given = {},
-    home: ours = null,
+    home: ourGalaxy = null,
     onname,
+    picture = null,
+    exposure = 1,
+    reframe = 0,
+    onturned,
+    onport,
   }: {
     session: ViewSession;
     seen: NearbySeen;
@@ -68,28 +71,55 @@
     homeAt?: number;
     /** A galaxy to open with picked (its address), from a link. */
     first?: string | null;
-    /** The galaxies' given names, our own galaxy's address, and how to name one (absent where they cannot be named). */
+    /** The galaxies' given names, our own galaxy, and how to name one (absent where they cannot be named). */
     given?: GalaxyNames;
-    home?: string | null;
+    home?: HomeGalaxy | null;
     onname?: (address: string, text: string) => Promise<string | null>;
+    /** True: the one picture behind the levels (renderer stage/level-picture.ts); left out, a canvas of its own. */
+    picture?: LevelPicture | null;
+    /** The camera's own brightness over auto's. */
+    exposure?: number;
+    /** Bumped when a way of seeing it is asked for again: framed anew. */
+    reframe?: number;
+    /** A hand turned True: the way of seeing it is Free. */
+    onturned?: () => void;
+    onport?: (p: ViewPort | null) => void;
   } = $props();
+  const ours = $derived(ourGalaxy?.halo ?? null);
+  const isTrue = $derived(look === "true");
   const N = $derived(names ?? hud);
   const L = $derived(lines ?? hud);
   const P = $derived(paths ?? hud);
 
-  // Free (GZ5 part 2): the turn the viewer has dragged to, starting from Tilted.
-  let free = $state<NearbyTurn>({ ...FREE_START });
-  const turn = $derived(turnOf(seen, free));
+  // One camera about home for every style: a chart takes its turn from it, True the whole of it. Distances in Mpc.
+  const FOV = (45 * Math.PI) / 180;
+  const offFor = (width_mpc: number) => width_mpc / 2 / Math.tan(FOV / 2);
+  const RAD = Math.PI / 180;
+  const ofTurn = (t: NearbyTurn) => ({ yaw: -Math.PI / 2 - t.yaw_deg * RAD, pitch: Math.min(1.5, (90 - t.tilt_deg) * RAD) });
+  const began = untrack(() => ofTurn(turnOf(seen)));
+  let yaw = $state(began.yaw);
+  let pitch = $state(began.pitch);
+  let pan = $state.raw<[number, number]>([0, 0]);
+  let byHand = false;
+  const free = $derived<NearbyTurn>({ yaw_deg: (-Math.PI / 2 - yaw) / RAD, tilt_deg: Math.max(0, Math.min(90, 90 - pitch / RAD)) });
+  const turn = $derived(turnOf(isTrue ? "free" : seen, free));
   const cosTilt = $derived(Math.cos((turn.tilt_deg * Math.PI) / 180));
+  let saw = untrack(() => `${seen} ${reframe}`);
+  $effect(() => {
+    const now = `${seen} ${reframe}`;
+    if (now === saw) return;
+    saw = now;
+    if (seen !== "free") untrack(() => (({ yaw, pitch } = ofTurn(turnOf(seen))), (pan = [0, 0]), (byHand = false)));
+  });
   let drag: { x: number; y: number; at: NearbyTurn } | null = null;
   const down = (e: PointerEvent) => {
-    if (seen !== "free") return;
+    if (seen !== "free" || isTrue) return;
     drag = { x: e.clientX, y: e.clientY, at: { ...free } };
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
   };
   const moveDrag = (e: PointerEvent) => {
     if (!drag) return;
-    free = { yaw_deg: drag.at.yaw_deg + (e.clientX - drag.x) * 0.4, tilt_deg: Math.max(0, Math.min(90, drag.at.tilt_deg + (e.clientY - drag.y) * 0.3)) };
+    ({ yaw, pitch } = ofTurn({ yaw_deg: drag.at.yaw_deg + (e.clientX - drag.x) * 0.4, tilt_deg: Math.max(0, Math.min(90, drag.at.tilt_deg + (e.clientY - drag.y) * 0.3)) }));
   };
   const up = () => (drag = null);
 
@@ -116,16 +146,69 @@
   });
 
   const S = 560;
-  const proj = (p: readonly [number, number, number]) => projectNearby(p, seen, S, R, 24, free);
   const R = $derived(NEARBY_REACHES.find((x) => x.id === reach)!.mpc);
-  const factor = $derived(readableFactor(R));
+  /** A picture that shows this reach edge to edge is this wide, Mpc: what the drawing's own margin makes it. */
+  const widthOf = (reach_mpc: number) => (reach_mpc * S) / (S / 2 - 24);
+  let dist = $state(untrack(() => offFor(widthOf(1.5))));
+  const width = $derived(2 * dist * Math.tan(FOV / 2));
+  function goReach(id: NearbyReach) {
+    reach = id;
+    dist = offFor(widthOf(R));
+  }
+  const cam = (): OrbitCam => ({ yaw, pitch, dist, pan: [pan[0], pan[1]] });
+  function put(o: OrbitCam) {
+    ({ yaw, pitch, dist } = o);
+    pan = [o.pan[0], o.pan[1]];
+    // How far out the page is about follows the hand: the reach nearest what the picture shows.
+    const off = (x: { mpc: number }) => Math.abs(Math.log((2 * dist * Math.tan(FOV / 2)) / widthOf(x.mpc)));
+    reach = NEARBY_REACHES.reduce((a, b) => (off(b) < off(a) ? b : a)).id;
+  }
+  const at3 = $derived.by((): { eye: Vec3; cam: StageCamera; pixel_mpc: number } | null => {
+    if (!isTrue) return null;
+    const c = { yaw, pitch, dist, pan };
+    const { f, u } = camAxes(c);
+    const e = orbitCamEye(c);
+    const m: Vec3 = read?.centre_mpc ?? [0, 0, 0];
+    return { eye: [e[0] + m[0], e[1] + m[1], e[2] + m[2]], cam: { forward: f, up: u, fovY: FOV }, pixel_mpc: width / Math.max(1, mapH) };
+  });
+  /** A place on the drawing, the foot of its stalk, its order (nearest last) and how many page units a megaparsec is there;
+   * null where True's camera has it behind. */
+  type On = { x: number; y: number; fx: number; fy: number; depth: number; k: number };
+  function proj(p: readonly [number, number, number]): On | null {
+    if (!at3) return { ...projectNearby(p, seen, S, R, 24, free), k: (S / 2 - 24) / R };
+    const a = on3(p);
+    if (!a) return null;
+    const foot = on3([p[0], p[1], 0]) ?? a;
+    return { x: a.x, y: a.y, fx: foot.x, fy: foot.y, depth: -a.depth, k: a.k };
+  }
+  /** Through True's camera, in the drawing's own units (it is square, in the middle of the picture). */
+  function on3(p: readonly [number, number, number]): { x: number; y: number; depth: number; k: number } | null {
+    const { eye, cam } = at3!;
+    const m = Math.min(mapW, mapH) / S || 1;
+    const q = projectPoint(cam, mapW, mapH, [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]]);
+    if (!q || q.depth < 1e-3 * dist) return null;
+    return { x: (q.x - mapW / 2) / m + S / 2, y: (q.y - mapH / 2) / m + S / 2, depth: q.depth, k: mapH / 2 / Math.tan(FOV / 2) / q.depth / m };
+  }
+  const lineOf = (ps: readonly (readonly [number, number, number])[]) => {
+    let pen = false;
+    return ps.map((q) => { const m = proj(q); const d = m ? `${pen ? "L" : "M"}${px(m.x)} ${px(m.y)}` : ""; pen = !!m; return d; }).join(" ");
+  };
+  // A chart draws its galaxies by its reach's one factor; True by the picture's width, so nothing jumps as the wheel turns.
+  const factor = $derived(isTrue ? readableAt(width) : readableFactor(R));
   const inReach = $derived(read ? withinReach(read.galaxies, R) : []);
   const home = $derived(read && read.home_r200_mpc && read.home_halo_msun ? { r200_mpc: read.home_r200_mpc, mass_msun: read.home_halo_msun } : null);
   // Drawn far side first, so nearer galaxies sit over farther ones.
+  // Over True only the biggest are marked: the rest are in the picture, and a press finds them there.
+  const MARKED = 40;
+  const placedAt = (g: NearGalaxy) => {
+    const m = proj(nearbyAt(g));
+    return m && { g, ...m, r: at3 ? (g.half_light_kpc / 1e3) * m.k * (scale === "readable" ? factor : 1) : nearbyRadius(g, S, R, scale, factor), colour: galaxyColour(colourOutside(g)) };
+  };
   const marks = $derived(
-    inReach
+    (isTrue ? inReach.filter((g, i) => i < MARKED || g.address === picked) : inReach)
       .filter((g) => playT === null || !g.satellite)
-      .map((g) => ({ g, ...proj(nearbyAt(g)), r: nearbyRadius(g, S, R, scale, factor), colour: galaxyColour(colourOutside(g)) }))
+      .map(placedAt)
+      .filter((m) => m !== null)
       .sort((a, b) => a.depth - b.depth || (a.g.address < b.g.address ? -1 : 1)),
   );
   // Names under HUD: the biggest first, skipping any that would sit on a name already placed.
@@ -149,9 +232,8 @@
   // so a thousand stalks do not hide the galaxies.
   const stalked = (g: NearGalaxy) => R <= 2 || g.stellar_mass_msun >= 1e10 || g.address === picked;
   // Our galaxy's centre (the observer sits about 8 kpc out in its disc; that shows only at the satellites' reach).
-  const centre = $derived(proj(read?.centre_mpc ?? [0, 0, 0]));
-  const pxPerMpc = $derived((S / 2 - 24) / R);
-  const bar = $derived(nearbyScaleBar(S, R));
+  const centre = $derived(proj(read?.centre_mpc ?? [0, 0, 0]) ?? { x: -9e3, y: -9e3, fx: -9e3, fy: -9e3, depth: 0, k: 0 });
+  const pxPerMpc = $derived(centre.k);
   // Bound pairs (HUD): the cells holding the galaxies on view, read once each from the kernel's halo_cell, whose
   // haloes carry their nearest big neighbour and whether the two are bound.
   let cells = $state<Record<string, HaloCell>>({});
@@ -219,8 +301,8 @@
           .map((p) => {
             const at = pathAt(p, playT!);
             const torn = p.disrupted_gyr !== null && playT! >= p.disrupted_gyr;
-            if (!at || torn) return null;
-            return { p, ...proj(at), r: Math.max(1.4, Math.min(5, 0.9 * Math.log10(Math.max(1, p.infall_stars_msun)) - 4.6)) };
+            const m = at && !torn ? proj(at) : null;
+            return m && { p, ...m, r: Math.max(1.4, Math.min(5, 0.9 * Math.log10(Math.max(1, p.infall_stars_msun)) - 4.6)) };
           })
           .filter((x): x is NonNullable<typeof x> => !!x),
   );
@@ -229,7 +311,7 @@
       ? shownPaths
           .map((p) => ({ p, arc: streamArc(p, tShown) }))
           .filter((x): x is { p: SatellitePath; arc: [number, number, number][] } => !!x.arc)
-          .map(({ p, arc }) => ({ p, d: arc.map((q, i) => { const m = proj(q); return `${i ? "L" : "M"}${px(m.x)} ${px(m.y)}`; }).join(" ") }))
+          .map(({ p, arc }) => ({ p, d: lineOf(arc) }))
       : [],
   );
   const pathOf = (a: string | null) => (a && read ? (read.paths.find((p) => p.address === a) ?? null) : null);
@@ -237,7 +319,7 @@
     const p = pathOf(picked);
     if (!p || R > 2) return null;
     const pts = p.t.map((t, i) => [t, p.at[i]!] as const).filter(([t]) => t <= tShown);
-    return pts.length >= 2 ? pts.map(([, q], i) => { const m = proj(q); return `${i ? "L" : "M"}${px(m.x)} ${px(m.y)}`; }).join(" ") : null;
+    return pts.length >= 2 ? lineOf(pts.map(([, q]) => q)) : null;
   });
   const playCounts = $derived.by(() => {
     let inn = 0;
@@ -261,29 +343,10 @@
   const at = $derived(new Map(marks.map((m) => [m.g.address, m])));
   const said = $derived(read?.galaxies.find((g) => g.address === hover) ?? null);
   const nameOf = (a: string) => galaxyLabel(a, given, ours);
-  // True: a type picture per galaxy, made once (a few ms each) and kept as an image; our galaxy's real face.
-  const isTrue = $derived(look === "true");
   // Wireframe (LG1): the same space as lines only, in the shared Wireframe looks.
   const isWire = $derived(look === "wireframe");
   let wireEl = $state<SVGSVGElement | null>(null);
   const ink = $derived(wireSvg(wire, (void look, wireInk(wireEl))));
-  // GE7: with its collisions' marks, once the kernel has read them, it is drawn again.
-  const pictures = new Map<string, string>();
-  /** How many times longer a drawn galaxy's torn companions are exposed, by address. */
-  let longer = $state.raw<Record<string, number>>({});
-  let aftermaths = $state.raw<Record<string, GalaxyAftermath>>({});
-  function pictureOf(g: NearGalaxy): string {
-    const a = aftermaths[g.address];
-    const aftermath = a?.marks.length || a?.torn?.length || a?.tails?.length ? { marks: a.marks, torn: a.torn, tails: a.tails, at_gyr: g.seen_at_gyr ?? read!.t_gyr } : null;
-    const key = `${g.address}${aftermath ? " marked" : ""}`;
-    let u = pictures.get(key);
-    if (u) return u;
-    const pic = galaxyTypePicture({ ...g, b_v: colourOutside(g), aftermath }, 48);
-    u = toUrl(pic.rgba, pic.width);
-    pictures.set(key, u);
-    if (pic.longer > 0) queueMicrotask(() => (longer = { ...longer, [g.address]: pic.longer }));
-    return u;
-  }
   function toUrl(rgba: Uint8ClampedArray, w: number): string {
     const cv = document.createElement("canvas");
     cv.width = w;
@@ -295,72 +358,74 @@
     c.putImageData(img, 0, 0);
     return cv.toDataURL();
   }
-  // Brightness on the page by the galaxy's own absolute magnitude (fudge GZ-F14): a giant at full light, a faint dwarf dimmer, never gone.
-  const lightOf = (g: NearGalaxy) => (g.abs_v === null ? 0.7 : Math.max(0.55, Math.min(1, 0.55 + (-g.abs_v - 12) / 12)));
-  // A real face from a galaxy's own light (the kernel's scene node, the same emitters Galaxy 3D's True draws), bulge
-  // and torn satellites' streams included. A chart whose light could not be read has no face and stays a type picture.
-  type Face = { url: string; outer_kpc: number };
-  const faceOf = (c: GalaxyChart): Face | "failed" => {
-    if (!c.light) return "failed";
-    const outer = 1.3 * c.light.shape_kpc.outer;
-    return { url: toUrl(lightFacePicture(galaxyLightCloud(c, c.light, "visible"), 160, outer), 160), outer_kpc: outer };
-  };
-  let homeFace = $state<Face | null>(null);
-  $effect(() => {
-    if (!isTrue || homeFace) return;
-    const s = session;
-    void s.galaxyChart({}).then((r) => {
-      const f = r.ok ? faceOf(r.chart) : "failed";
-      if (f !== "failed") homeFace = f;
-    });
-  });
-  const kpcPx = $derived((pxPerMpc / 1000) * (scale === "readable" ? factor : 1));
-  const homeW = $derived(homeFace ? 2 * homeFace.outer_kpc * kpcPx : 0);
-  // GZ6 part 3: the biggest neighbours' real charts, read one at a time in the background.
-  const wanted = $derived(read ? biggestNeighbours(read.galaxies, R) : []);
-  let faces = $state<Record<string, Face | "failed">>({});
-  // On the session's want list (UR3): the widest on the picture first, one at a time, behind everything a person waits
-  // on; a face let go (the reach changed, the map closed) before its turn is not read at all.
-  $effect(() => {
-    const todo = wanted.filter((g) => !untrack(() => faces)[g.address] && cellHalo(g.address));
-    const asks = todo.map((g) => {
-      const c = cellHalo(g.address)!;
-      const w = session.want(`face ${g.address}`, nearbyRadius(g, S, R, "real", 1), () => session.galaxyChart({ cell: c.cell, halo: c.halo }, { background: true }));
-      void w.answer.then((r) => {
-        if (r) faces = { ...faces, [g.address]: r.ok ? faceOf(r.chart) : "failed" };
-      });
-      return w;
-    });
-    return () => asks.forEach((w) => w.drop());
-  });
-  const faceFor = (a: string): Face | null => {
-    const f = faces[a];
-    return f && f !== "failed" ? f : null;
-  };
-  // GE7: the other wide ones' marks, read the same way after the faces.
-  const asked = $derived(read && isTrue ? markedNeighbours(read.galaxies, R, (g) => nearbyRadius(g, S, R, scale, factor)) : []);
-  $effect(() => {
-    const s = session;
-    if (!s.galaxyAftermath) return;
-    const asks = asked
-      .filter((g) => !untrack(() => aftermaths)[g.address])
-      .map((g) => {
-        const w = s.want(`marks ${g.address}`, 0.01 * nearbyRadius(g, S, R, "real", 1), () => s.galaxyAftermath!(g.address));
-        void w.answer.then((a) => {
-          if (a) aftermaths = { ...aftermaths, [g.address]: a };
-        });
-        return w;
-      });
-    return () => asks.forEach((w) => w.drop());
-  });
-  const facesRead = $derived(wanted.filter((g) => faceFor(g.address)).length);
+  /** The rim of our disc's plane out to the reach, in True. */
+  const rim = $derived(at3 ? lineOf(Array.from({ length: 97 }, (_, i) => [R * Math.cos((i * Math.PI) / 48), R * Math.sin((i * Math.PI) / 48), 0] as const)) : "");
+
+  // True's camera: the shared hand, and the port in metres about home.
+  let mapEl = $state<HTMLElement | undefined>();
+  const MPC_M = constant("pc") * 1e6;
+  const JOIN = LEVEL_WIDTHS.find((l) => l.level === "nearby")!;
+  const limits = { pitch: 1.5, near: offFor(JOIN.down! * 0.9), far: offFor(JOIN.up! * 1.1) };
+  const camFrame = () => ({ about: ours ?? "home", m_per_unit: MPC_M, fovY: FOV, frame: "still" as const });
+  /** Zooming in closes on home, unless a hand has slid it elsewhere. */
+  function zoomed(o: OrbitCam, by: number): OrbitCam {
+    const to = zoomCam(o, by, limits);
+    if (byHand) return to;
+    const off = closingIn([o.pan[0], o.pan[1], 0], o.dist, to.dist, offFor(JOIN.down!));
+    return { ...to, pan: [off[0], off[1]] };
+  }
+  /** The galaxy under a press, the nearest within reach of a finger. */
+  function pressed(e: { clientX: number; clientY: number }) {
+    if (!read || !mapEl) return;
+    const box = mapEl.getBoundingClientRect();
+    const m = Math.min(mapW, mapH) / S || 1;
+    const [x, y] = [(e.clientX - box.left - mapW / 2) / m + S / 2, (e.clientY - box.top - mapH / 2) / m + S / 2];
+    let best: { g: NearGalaxy; d: number } | null = null;
+    for (const g of read.galaxies) {
+      const a = playT !== null && g.satellite ? null : placedAt(g);
+      const d = a ? Math.hypot(a.x - x, a.y - y) - Math.min(a.r, 40) : Infinity;
+      if (d < 9 / m && d < (best?.d ?? Infinity)) best = { g, d };
+    }
+    if (best) choose(best.g);
+  }
+  const spec = $derived<StageCameraSpec | null>(
+    mapEl
+      ? {
+          target: mapEl,
+          get: cam,
+          set: (o) => {
+            if (o.dist === dist && Math.hypot(o.pan[0] - pan[0], o.pan[1] - pan[1]) > 1e-9) byHand = true;
+            put(o);
+          },
+          limits: () => limits,
+          fovY: () => FOV,
+          touchTurns: () => seen === "free",
+          onturned: () => seen !== "free" && onturned?.(),
+          onpress: pressed,
+          zoom: zoomed,
+          toPose: (c) => poseOfOrbit(c, camFrame()),
+          fromPose: (p, now) => {
+            const c = orbitOfPose(p, camFrame(), limits, { slide: true });
+            return typeof c === "string" ? c : { ...now, ...c, pan: c.pan ?? [0, 0] };
+          },
+        }
+      : null,
+  );
+  /** The wheel brought the camera here from the web or from our galaxy: this level looks from the same place. */
+  function arrive({ eye, look }: EyeAt) {
+    const d = [eye[0] - look[0], eye[1] - look[1], eye[2] - look[2]] as const;
+    const r = Math.hypot(...d) || 1;
+    put({ yaw: Math.atan2(d[1], d[0]), pitch: Math.asin(Math.max(-1, Math.min(1, d[2] / r))), dist: Math.max(limits.near, Math.min(limits.far, r)), pan: [look[0], look[1]] });
+  }
+  const seat = $derived(picture ? (el: HTMLElement) => picture!.sit(el, { level: "nearby", frame: () => ({ home: [0, 0, 0], m_per_unit: MPC_M }), arrive }) : null);
+
   // Under HUD: the web's threads on our disc's plane, from a web slice through home (the web's axes are the
   // galactic frame's, F37), one read per reach.
   let threads = $state<Record<string, string>>({});
   $effect(() => {
     const at = read?.home_mpc;
     const key = String(R);
-    if (!L || R < 1 || !at || untrack(() => threads)[key]) return;
+    if (!L || isTrue || R < 1 || !at || untrack(() => threads)[key]) return;
     void session.webSlice({ centre: at, extent_mpc: 2 * R, n: 64 }).then((r) => {
       if (!r.ok) return;
       const sl = r.web.slice;
@@ -393,18 +458,18 @@
   });
   let mapW = $state(0);
   let mapH = $state(0);
-  const MPC_M = constant("pc") * 1e6;
-  const mPerPx = $derived(turn.tilt_deg < 0.5 && mapW > 0 && mapH > 0 ? MPC_M / pxPerMpc / (Math.min(mapW, mapH) / S) : null);
+  const mPerPx = $derived(!isTrue && turn.tilt_deg < 0.5 && mapW > 0 && mapH > 0 ? MPC_M / pxPerMpc / (Math.min(mapW, mapH) / S) : null);
   // Home (the frame's tool): back to the group, nothing picked, the campaign's date.
   let homed = untrack(() => homeAt);
   $effect(() => {
     if (homeAt === homed) return;
     homed = homeAt;
     untrack(() => {
-      reach = "group";
+      goReach("group");
+      (pan = [0, 0]), (byHand = false);
       picked = null;
       scrub(read?.t_gyr ?? 0);
-      if (seen === "free") free = { ...FREE_START };
+      if (seen === "free") ({ yaw, pitch } = ofTurn(FREE_START));
     });
   });
   const frameWords = $derived.by(() => {
@@ -448,14 +513,22 @@
   {#if failed}
     <p class="note" role="alert">The galaxies around home could not be read: {failed}</p>
   {:else if !read}
-    <p class="hint" data-nearby-reading>Reading the galaxies around home from the kernel's sky…</p>
-  {:else if read}
+    <p class="hint" class:over={isTrue} style:color={isTrue ? SPACE_MARK_CSS : undefined} data-nearby-reading>Reading the galaxies around home from the kernel's sky…</p>
+  {/if}
+  {#if !failed && (read || isTrue)}
     <div class="split">
-      <figure class="map" bind:clientWidth={mapW} bind:clientHeight={mapH}>
-        <svg bind:this={wireEl} class:wire={isWire} style={isWire ? `--wire-line: ${ink.line.stroke}; --wire-op: ${ink.line.strokeOpacity}` : undefined} style:background={isTrue ? SPACE_CSS : undefined} data-nearby-look={look} viewBox="0 0 {S} {S}" role="img" aria-label="Galaxies within {R} megaparsecs of home, {seen === 'above' ? 'seen from above our disc' : seen === 'edge' ? 'seen edge-on along our disc' : seen === 'free' ? 'turned freely: drag to turn' : 'seen tilted'}{isTrue ? ', each in its own light' : ''}" onpointerleave={() => (hover = null)} onpointerdown={down} onpointermove={moveDrag} onpointerup={up} onpointercancel={up} class:turning={seen === "free"} data-nearby-turn={seen === "free" ? `${Math.round(turn.yaw_deg)} ${Math.round(turn.tilt_deg)}` : ""}>
-          <rect class="ground" x="0" y="0" width={S} height={S} style:fill={isTrue ? SPACE_CSS : undefined} data-nearby-true={isTrue ? "" : undefined} />
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex (True's camera takes the arrows and + and − here) -->
+      <figure class="map" class:hand={isTrue} style:background={isTrue ? SPACE_CSS : undefined} tabindex={isTrue ? 0 : undefined} bind:this={mapEl} bind:clientWidth={mapW} bind:clientHeight={mapH}>
+        {#if isTrue && spec}
+          <NearbyGalaxies {read} home={ourGalaxy} at={at3} {seat} camera={spec} exposure={farLonger((width / Math.max(1, mapH)) / (scale === "readable" ? factor : 1))} ev={exposure} size={scale === "readable" ? factor : 1} satellites={playT === null} onstage={(s) => onport?.(s?.port ?? null)} />
+        {/if}
+        {#if read}
+        <svg bind:this={wireEl} class:wire={isWire} style={isWire ? `--wire-line: ${ink.line.stroke}; --wire-op: ${ink.line.strokeOpacity}` : undefined} class:over={isTrue} data-nearby-look={look} viewBox="0 0 {S} {S}" role="img" aria-label="Galaxies within {R} megaparsecs of home, {seen === 'above' ? 'seen from above our disc' : seen === 'edge' ? 'seen edge-on along our disc' : seen === 'free' ? 'turned freely: drag to turn' : 'seen tilted'}{isTrue ? ', each in its own light' : ''}" onpointerleave={() => (hover = null)} onpointerdown={down} onpointermove={moveDrag} onpointerup={up} onpointercancel={up} class:turning={seen === "free" && !isTrue} data-nearby-turn={seen === "free" ? `${Math.round(turn.yaw_deg)} ${Math.round(turn.tilt_deg)}` : ""}>
+          {#if !isTrue}<rect class="ground" x="0" y="0" width={S} height={S} />{/if}
           {#if !isTrue || L}
-            {#if turn.tilt_deg >= 89.5}
+            {#if isTrue}
+              <path class="plane" d={rim} />
+            {:else if turn.tilt_deg >= 89.5}
               <line class="plane" x1="24" y1={S / 2} x2={S - 24} y2={S / 2} />
             {:else}
               <ellipse class="plane" cx={S / 2} cy={centre.fy} rx={S / 2 - 24} ry={(S / 2 - 24) * cosTilt} />
@@ -463,7 +536,7 @@
           {/if}
           {#if L && home}
             {#each marks as m (m.g.address)}
-              {@const rr = haloR200(m.g.halo_mass_msun, home) * pxPerMpc}
+              {@const rr = haloR200(m.g.halo_mass_msun, home) * m.k}
               {#if m.g.halo_mass_msun >= 1e11 && !m.g.satellite && rr > 3}<circle class="halo" cx={m.x} cy={m.y} r={rr} />{/if}
             {/each}
             <circle class="halo home" cx={centre.x} cy={centre.y} r={home.r200_mpc * pxPerMpc} data-home-halo />
@@ -475,9 +548,9 @@
               {#if a && b}<line class="pair" x1={a.x} y1={a.y} x2={b.x} y2={b.y} data-bound-pair={p.a + " " + p.b}><title>{nameOf(p.a)} and {nameOf(p.b)}: {meetWords(p.approach_gyr)}</title></line>{/if}
             {/each}
           {/if}
-          {#if L && threads[String(R)]}
+          {#if L && !isTrue && threads[String(R)]}
             {@const w = 2 * R * pxPerMpc}
-            <image href={threads[String(R)]} x={-w / 2} y={-w / 2} width={w} height={w} transform={planeT} opacity={isTrue ? 0.5 : 0.35} preserveAspectRatio="none" style="image-rendering: auto" data-web-threads />
+            <image href={threads[String(R)]} x={-w / 2} y={-w / 2} width={w} height={w} transform={planeT} opacity={0.35} preserveAspectRatio="none" style="image-rendering: auto" data-web-threads />
           {/if}
           {#if L && edge && R > 0.5}
             <circle class="edge" cx={centre.x} cy={centre.y} r={edge.radius_mpc * pxPerMpc} data-group-edge={Math.round(edge.radius_mpc * 1000) / 1000}><title>The edge of our group: inside, gravity has stopped the expansion ({sci(edge.mass_msun)} suns within {Math.round(edge.radius_mpc * 100) / 100} Mpc)</title></circle>
@@ -493,11 +566,10 @@
             {#if (!isTrue || L) && turn.tilt_deg > 0.5 && stalked(m.g) && Math.abs(m.y - m.fy) > 1}<line class="stalk" x1={m.fx} y1={m.fy} x2={m.x} y2={m.y} />{/if}
           {/each}
           <!-- Our own galaxy at the middle: a disc in our own plane. -->
-          {#if isTrue && homeFace && homeW > 4}
-            <image href={homeFace.url} x={-homeW / 2} y={-homeW / 2} width={homeW} height={homeW} transform="translate({centre.x} {centre.y}) scale(1 {Math.max(0.06, cosTilt)}) rotate({-turn.yaw_deg})" style="mix-blend-mode: screen" data-home-galaxy data-home-face />
-            
+          {#if isTrue}
+            <circle class="there" cx={centre.x} cy={centre.y} r="8" data-home-galaxy />
           {:else}
-            <ellipse class="us" class:glow={isTrue} cx={centre.x} cy={centre.y} rx={Math.max(2.5, 0.015 * pxPerMpc * (scale === "readable" ? factor : 1))} ry={Math.max(1.2, 0.015 * pxPerMpc * (scale === "readable" ? factor : 1) * Math.max(0.12, cosTilt))} data-home-galaxy />
+            <ellipse class="us" cx={centre.x} cy={centre.y} rx={Math.max(2.5, 0.015 * pxPerMpc * (scale === "readable" ? factor : 1))} ry={Math.max(1.2, 0.015 * pxPerMpc * (scale === "readable" ? factor : 1) * Math.max(0.12, cosTilt))} data-home-galaxy />
           {/if}
           {#each marks as m (m.g.address)}
             <g
@@ -506,21 +578,14 @@
               role="button"
               tabindex="0"
               aria-label="{nameOf(m.g.address)}: {galaxyTypeWords(m.g.morphology)}, {galaxyDistanceWords(m.g.distance_mpc)} away"
-              onclick={() => choose(m.g)}
+              onclick={() => !isTrue && choose(m.g)}
               onkeydown={(e) => (e.key === "Enter" || e.key === " ") && choose(m.g)}
               onpointerenter={() => (hover = m.g.address)}
               data-galaxy={m.g.address}
               data-morphology={m.g.morphology}
             >
-              {#if isTrue && faceFor(m.g.address) && m.r > 2}
-                {@const f = faceFor(m.g.address)!}
-                {@const fw = 2 * f.outer_kpc * kpcPx}
-                <image href={f.url} x={-fw / 2} y={-fw / 2} width={fw} height={fw} transform="translate({m.x} {m.y}) rotate({-m.g.position_angle_deg}) scale({Math.max(0.06, m.g.axis_ratio)} 1)" style="mix-blend-mode: screen" data-real-face={m.g.address} />
-                
-              {:else if isTrue && m.r > 2}
-                <image href={pictureOf(m.g)} x={m.x - 4 * m.r} y={m.y - 4 * m.r} width={8 * m.r} height={8 * m.r} opacity={lightOf(m.g)} style="mix-blend-mode: screen" data-type-picture data-aftermath={aftermaths[m.g.address]?.label} />
-              {:else if isTrue}
-                <circle cx={m.x} cy={m.y} r={Math.max(3, 2.5 * m.r + 1)} fill={m.colour} opacity={0.22 * lightOf(m.g)} /><circle cx={m.x} cy={m.y} r={Math.max(1.1, m.r)} fill={m.colour} opacity={lightOf(m.g)} data-galaxy-light />
+              {#if isTrue}
+                <circle class="there" cx={m.x} cy={m.y} r={Math.max(6, m.r)} />
               {:else if isWire && m.r > 2.5}
                 <ellipse cx={m.x} cy={m.y} rx={m.r} ry={Math.max(1, m.r * m.g.axis_ratio)} transform="rotate({-m.g.position_angle_deg} {m.x} {m.y})" style="fill: {ink.face(0.8).fill}; fill-opacity: {ink.face(0.8).fillOpacity}; stroke: {ink.line.stroke}; stroke-width: {ink.line.strokeWidth}" data-wire-galaxy />
               {:else if isWire}
@@ -541,6 +606,7 @@
             {#if N && edge && R > 0.5 && edge.radius_mpc * pxPerMpc < S / 2}<text class="lbl edge-lbl" x={centre.x} y={centre.y - edge.radius_mpc * pxPerMpc - 4} text-anchor="middle">edge of our group</text>{/if}
           {/if}
         </svg>
+        {/if}
       </figure>
     </div>
   {/if}
@@ -560,7 +626,6 @@
               <dt>Bound to</dt><dd data-card-bound>{nameOf(p.a === one.address ? p.b : p.a)}, {Math.round(p.distance_mpc * 100) / 100} Mpc away: they {meetWords(p.approach_gyr)}</dd>
             {/if}
             {#if one.orbit_words.length}<dt>Its orbit</dt><dd>{one.orbit_words.join(", ")}</dd>{/if}
-            {#if wanted.some((g) => g.address === one!.address)}<dt>History</dt><dd data-card-history>{faceFor(one.address) ? "read: drawn in True as its real face" : faces[one.address] === "failed" ? "could not be read" : "being read in the background"}</dd>{/if}
             {#if pathOf(one.address)}<dt>Fell in</dt><dd data-card-infall>{gyrWords(pathOf(one.address)!.infall_gyr)}</dd>{/if}
           </dl>
           {#if cellHalo(one.address)}
@@ -576,15 +641,13 @@
       <InfoPanel kind={one ? "Galaxy" : "Galaxies nearby"} name={one ? nameOf(one.address) : (NEARBY_REACHES.find((x) => x.id === reach)?.label ?? "Round home")} open={cardOpen} onopen={(o) => (cardOpen = o)}>
         <div class="seg" role="group" aria-label="How far out">
           {#each NEARBY_REACHES as x (x.id)}
-            <button type="button" class:on={reach === x.id} aria-pressed={reach === x.id} onclick={() => (reach = x.id)} data-reach={x.id}>{x.label} · {x.mpc} Mpc</button>
+            <button type="button" class:on={reach === x.id} aria-pressed={reach === x.id} onclick={() => goReach(x.id)} data-reach={x.id}>{x.label} · {x.mpc} Mpc</button>
           {/each}
         </div>
         <p class="chips">
-          <span class="chip" data-nearby-scale={scale}>{scale === "readable" ? `galaxies drawn ${factor} times size` : "true sizes: most are points of light"}</span>
-          {#if isTrue}<span class="chip" data-true-chip>True: each galaxy a picture made by rule from its type, size, tilt, colour and star formation{homeFace ? "; ours its real face from the galaxy chart" : ""}; visible light only</span>{/if}
-          {#if isTrue && Object.keys(longer).length}<span class="chip" data-torn-exposed={one && longer[one.address] ? longer[one.address] : ""}>The stars of torn companions and of tails are exposed longer than their galaxies, so they show{one && longer[one.address] ? `: here ${longerWords(longer[one.address]!)}` : ""}</span>{/if}
-          {#if seen === "free"}<span class="chip">drag the map to turn it</span>{/if}
-          {#if read && wanted.length}<span class="chip" data-histories-read={facesRead}>Histories read: {facesRead} of {wanted.length}{isTrue ? "" : " (their real faces show in True)"}</span>{/if}
+          <span class="chip" data-nearby-scale={scale}>{scale === "readable" ? `galaxies drawn ${Math.round(factor)} times size` : "true sizes: most are points of light"}</span>
+          {#if isTrue}<span class="chip" data-true-chip>True: each galaxy in 3D in its own light, made by rule from its type, size, tilt, colour and star formation; visible light only</span>{/if}
+          {#if isTrue}<span class="chip">drag to turn it; the wheel goes on out to the web and in to our galaxy</span>{:else if seen === "free"}<span class="chip">drag the map to turn it</span>{/if}
         </p>
         <div class="card" data-galaxy-card={one?.address ?? ""}>{@render galaxyCard()}</div>
       </InfoPanel>
@@ -713,9 +776,24 @@
   .us {
     fill: var(--sse-accent);
   }
-  .us.glow {
-    fill: color-mix(in srgb, var(--sse-ground) 90%, var(--sse-accent));
-    opacity: 0.85;
+  /* Over True: the galaxy itself is in the picture; this is where it is pressed, and what a pointer lights. */
+  .there {
+    fill: transparent;
+  }
+  .hint.over,
+  svg.over {
+    position: absolute;
+    inset: 0;
+    overflow: visible;
+  }
+  .hint.over {
+    z-index: 1;
+    pointer-events: none;
+  }
+  .map.hand {
+    overflow: hidden;
+    cursor: grab;
+    outline-offset: -2px;
   }
   svg.turning {
     cursor: grab;

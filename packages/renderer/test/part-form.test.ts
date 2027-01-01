@@ -22,7 +22,9 @@ const FORMED = PARTS.filter((p) => formOf(p));
 /** The For All Mankind ships' parts: its own, and its dressed copies of the parts packs' (FAM1). */
 const FAN = (json("store-packs/for-all-mankind-parts/pack.json").provides.other.palette.parts as Part[]).filter((p) => formOf(p));
 /** The Blake's 7 ships' own parts. */
-const BLAKES = (json("store-packs/blakes-7/pack.json").provides.other.palette.parts as Part[]).filter((p) => "form" in p);
+const BLAKES = (json("store-packs/blakes-7/pack.json").provides.other.palette.parts as Part[]).filter((p) => formOf(p));
+/** The Paper spacecraft engines and their stores. */
+const PAPER = (json("store-packs/paper-spacecraft/pack.json").provides.other.palette.parts as Part[]).filter((p) => formOf(p));
 const PALETTE = { parts: PARTS } as PartsPalette;
 /** Seen close, on a desktop: what one part of a real craft may cost. */
 const MOST_TRIANGLES = 9000;
@@ -41,7 +43,8 @@ test("the shared format cases for forms", () => {
 test("every shipped form is well made, in the library's surfaces, within its budget and about its part's size", () => {
   assert.ok(FORMED.length >= 100, `${FORMED.length} parts have a form`);
   assert.ok(FAN.length >= 150, `${FAN.length} For All Mankind parts have a form`);
-  for (const p of [...FORMED, ...FAN, ...BLAKES]) {
+  assert.ok(PAPER.length >= 16, `${PAPER.length} Paper spacecraft parts have a form`);
+  for (const p of [...FORMED, ...FAN, ...PAPER, ...BLAKES]) {
     const f = formOf(p)!;
     assert.deepEqual(checkForm(f), [], p.id);
     const pieces = formPieces(f, p.shape, 36);

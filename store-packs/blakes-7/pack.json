@@ -11622,15 +11622,15 @@
          "ev": 1,
          "framed": 2
         },
-        "selected": "u:kestrel/sys:sol/body:earth",
+        "selected": "u:kestrel/sys:sol/body:earth/ship:2",
         "pose": {
-         "about": "u:kestrel/sys:sol/body:earth",
+         "about": "u:kestrel/sys:sol/body:earth/ship:2",
          "eye_dir": [
-          -0.8200652787048777,
-          0.23142023556721295,
-          0.5233904978433475
+          -0.5437402747731191,
+          0.6244834439546771,
+          -0.560684351320918
          ],
-         "eye_m": 6880680.000000001,
+         "eye_m": 94.99999999720939,
          "up": [
           -0.6395509904375822,
           -0.1857770807275994,
@@ -11867,7 +11867,7 @@
          }
         ],
         "made_with": "b88ccf89329e78cd80f139c44bce1175e3134277a032403483cbc3c18c481b59",
-        "about": "n5",
+        "about": "@ship:1",
         "ships": {
          "at_s": 852033669,
          "list": [

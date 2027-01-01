@@ -64,3 +64,24 @@ Told the travel thread on 26 Nov. The fudge register's RK6 low-thrust row now na
 4. Launch loops (Lofstrom 1985) and skyhooks (Moravec 1977) as constructs, once a construct can carry them.
 5. Tours play once PB2b (bookmarks) and the tour player land; the Starshot ship flies once RK5 has beamed legs.
 6. When belt legs spiral (travel thread), give HOPE NEP and the fission fragment ship test bands and retire the low-thrust row in the fudge register.
+
+## Part 4: the engines and ships in 3D (0.2.0, 31 Dec 2026)
+
+Alex: "rerender them and add to store"; "that is the idea of that pack to add a load of optional engines to the store to use ... the player can bring in the tech level they care about - this one being realistic". Until now the pack had figures only: nothing in it could be seen or fitted in the Shipyard.
+
+- **18 parts** (`palette.parts`), each with a real shape (`sse.form/1`): 13 engines (NERVA XE, the 25,000 lbf nuclear thermal engine, nuclear light bulb, open gas core, nuclear salt water, Orion 10 m pulse drive, fission fragment, VASIMR 200 kW, plasma thruster pod, spherical torus fusion, magnetised target fusion, pellet fusion, Daedalus second stage), and what they need: bomb magazine, uranium dust store, 37 MW fission plant, heat pipe radiator, inflatable crew house.
+- **Seven ships** (`designs`) from those and the base parts: Discovery II (its crew arms turn, 3.25 rpm), the DRA 5.0 Mars ship, Orion, the two HOPE ships, the fission fragment ship, Longshot. The pack needs no other pack.
+- Written by `scripts/paper-spacecraft-craft.py`, loaded by `scripts/build-paper-spacecraft.py`. Never edit `pack.json` by hand.
+- **One general rule in the Shipyard's sums** (`sse-nav/src/build.rs`): an engine that says it `holds` its own mix (a solid reactor core) needs no separate store of it. Without that, every nuclear thermal ship was told it had nowhere to keep its uranium.
+
+**Honest limits**
+- Pushes match the studies to 0.1%. Weights are our parts' own, 73% to 102% of the study's: the magnetised target ship is the lightest, at 506 t against 692 t. The test allows 70% to 125%. The voyages still fly on the study's own weights (`nav_ships`), not on these.
+- NERVA XE, the salt-water rocket, Daedalus and VASIMR use Wikipedia's figures, and the Orion's magazines use Atomic Rockets' page, because the primary texts could not be opened. Each part says so. For Daedalus this changes the earlier choice to wait for the 1978 report: replace the figures when it is found.
+- Where a study gives no size, the part says the size is ours.
+
+**Traps**
+- `craft-joined.test.ts` passes a part that hangs in the clear when a short strut lies between it and the hull: the thruster pods floated beside the reactor and only the picture showed it. Look at each ship close up.
+- A part on a `hull` place sits at its carrier's widest radius, not at the outline's radius there: sink it with `out_m`.
+- A cluster of small bells: write a few stations by hand; `bell()` spends the triangle budget.
+
+Checks: `paper_spacecraft.rs` (sums, pushes, no gaps, core rule with and without `holds`), `part-form.test.ts`, `craft-joined.test.ts`. Pictures: project files `sse4/handover-screens/RK6-screens/`.
