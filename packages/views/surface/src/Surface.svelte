@@ -1876,15 +1876,15 @@
   function afloatAt(x: number, y: number): ReturnType<AfloatOver> {
     if (!near || !subject || !site || !world) return null;
     const name = liquidOf(undefined, subject.address)?.liquid ?? groundChar?.liquid;
-    if (!name) return null;
-    if (weighs?.name !== name) {
+    if (name && weighs?.name !== name) {
       weighs = { name, kg_m3: null };
-      if ((reads as Partial<MatterReader> | undefined)?.readMatter) void liquidDensity(reads as unknown as Parameters<typeof liquidDensity>[0], name).then((kg_m3) => (weighs = { name, kg_m3 }), () => {});
+      // A still picture is not drawn again by itself: what floats goes to its own depth as soon as that is known.
+      if ((reads as Partial<MatterReader> | undefined)?.readMatter) void liquidDensity(reads as unknown as Parameters<typeof liquidDensity>[0], name).then((kg_m3) => ((weighs = { name, kg_m3 }), groundStage?.invalidate()), () => {});
     }
     if (groundChar && (runs?.of !== groundChar || runs.dry !== !!dry)) runs = { of: groundChar, dry: !!dry, at: liquidOfRivers(riversHere(), { lat_deg: site.lat, lon_deg: site.lon }, world.radius_m, true) };
     const l = liquidOfPatch(near, x, y) ?? (groundChar ? runs!.at(x, y) : null);
-    // A player's screen that cannot read the sheet has a hull at the line it is drawn to.
-    return l && { ...l, ...(weighs?.kg_m3 ? { density: weighs.kg_m3 } : {}) };
+    // A player's screen that cannot read the sheet has a hull at the line it is drawn to; so has any before the liquid's name is known.
+    return l && { ...l, ...(name && weighs?.kg_m3 ? { density: weighs.kg_m3 } : {}) };
   }
   /** Set them on the ground as drawn now, again whenever it sharpens under one of them, and light their lamps at dusk. */
   function placeThings(lit: boolean) {

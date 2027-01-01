@@ -18,6 +18,9 @@ Alex, 31 Dec 2026: "general reuasble systems - even better if a few can be used 
 - **Examples** in the pack's page "Down and up at sea": a landing barge (`scripts/spaceflight/barge.py`), and a boat on
   Titan.
 
+- **What floats goes to its own depth as soon as the page knows what the liquid weighs.** On a still sea nothing asked for
+  another picture, so a boat on Titan stood with its wheels on top of the methane.
+
 ## Checked
 
 `afloat_tests.rs` `a_booster_lands_on_a_barge_that_can_carry_it`, `landing-barge.test.ts`, `base-shore.test.ts`,
@@ -25,6 +28,7 @@ Alex, 31 Dec 2026: "general reuasble systems - even better if a few can be used 
 
 ## Known gaps
 
+- Titan's seas have no waves or tide yet, so a boat there lies still: the climate does not count landform seas as liquid.
 - The barge's own weight is estimated: what it pushes aside fully laden, less the load it is said to carry.
 - The waves are those at the moment the landing is chosen, all at their worst together. The deck is drawn still as the craft
   meets it and takes up its motion over the next two seconds.
