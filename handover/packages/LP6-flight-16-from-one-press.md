@@ -51,3 +51,7 @@ Three faults of the app found by this pull request's checks and mended with it (
 first: the galaxy chart's torn stars left the page while another ring was read (`GalaxyChart.svelte`); a card put down while
 its route was read threw (`Card.svelte`, mended on main the same night); and the ship's screen's controls, known some 13 s
 into a way down, pushed "Skip to the ground" along the film bar (`Surface.svelte`, a row of their own).
+
+A fourth, in the autosave (`campaign-store.ts` `recordOf`, `tests/ui/keep-turns.test.ts`): it read the campaign's record
+and then its state, so a change landing between the two left a save marked with the new state and holding the old record.
+A reload before the next save came back without that change. Now both are asked for again until they are of one moment.

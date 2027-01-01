@@ -12,3 +12,15 @@ Track SB, thread "Build asteroids and rings up close", 24 Nov 2026.
 ## Not done
 - A click on a belt member does not yet ask the kernel for its figure (chart room or selector to call `small_body` and pass `figure` on the TrueBody).
 - Boulders through the detail ladder (VP-R5, needs VP6).
+
+## The faint disc behind Phobos (1 Jan 2027)
+
+- Seen by the Solar System highlights pack: a faint round disc on the sunlit side, past the lump's edge. It was not the plain sphere.
+- Every world with a ground gets a clouds layer, airless ones too. The layer's sphere is wholly clear there, but its material still
+  shines a little where the star lies on it (a smooth surface's 4%). A round world hides most of it; a lump does not.
+- `withAir` now marks a layer with no cloud and no haze anywhere (`clear`), and `trueLook` leaves it out where the world has no air.
+  Every airless world loses that film, round ones as well. A world with air keeps the layer: the clock may bring clouds.
+- Worlds with air, same cause, mended after it: the layer's numbers are already the haze's whole reflected light, so the 4% was
+  light counted twice. The layer now uses `veil` in gpu-shade.ts (its own even scatter, the same shadows, no gloss), as the cloud
+  decks always did. `tests/ui/ladder-gpu.e2e.mjs` measures it: clear sky gave 0.0092 of linear light and now gives 0; a half-white
+  haze gives its own share to four figures.
