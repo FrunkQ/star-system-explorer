@@ -1,6 +1,7 @@
 //! What falls (WX1): each world's own liquid through its own air.
 
 use crate::falling::falls;
+use crate::sol_tests::SOL;
 use sse_weather::place::Now;
 use sse_weather::{scenario, Conditions};
 
@@ -123,4 +124,43 @@ fn methane_snow_and_rain_go_by_their_own_melting_point() {
     assert_eq!(falls_as(94.0, 90.7, "methane rain"), "rain");
     assert_eq!(falls_as(85.0, 90.7, "methane rain"), "snow");
     assert_eq!(falls_as(275.0, 273.15, "drizzle"), "drizzle");
+}
+
+/// The Solar System's own Titan, off its record: it has the seas measured there, so it has weather, and the place its
+/// card points to is under a methane downpour of drops a centimetre across that reach the ground.
+#[test]
+fn titan_as_measured_has_its_methane_storms() {
+    let mut k = crate::sol_tests::open_sol(&[]);
+    let mut ask = |lat: serde_json::Value, lon: serde_json::Value, day: f64| {
+        crate::sol_tests::send(
+            &mut k,
+            serde_json::json!({"op":"weather","want":"place","system":SOL,"body":format!("{SOL}/body:saturn/body:titan"),
+                "lat":lat,"lon":lon,"day":day}),
+        )["data"]
+            .clone()
+    };
+    let mut seen = 0;
+    for day in [0.0, 30.0, 60.0, 90.0] {
+        let here = ask(10.0.into(), 20.0.into(), day);
+        assert_eq!(here["now"]["falling"], "none", "{here}");
+        let s = &here["storm_away"];
+        if s.is_null() {
+            continue;
+        }
+        seen += 1;
+        let there = ask(
+            s["lat_deg"].clone(),
+            s["lon_deg"].clone(),
+            day + s["in_days"].as_f64().unwrap(),
+        );
+        println!("{s} {}", there["now"]);
+        let f = &there["now"]["falls"];
+        assert_eq!(f["kind"], "rain", "{there}");
+        assert_eq!(f["of"], "methane");
+        assert!(f["width_m"].as_f64().unwrap() > 0.005, "{f}");
+    }
+    assert!(
+        seen > 0,
+        "a storm somewhere within ten days of one of these"
+    );
 }

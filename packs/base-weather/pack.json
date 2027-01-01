@@ -112,7 +112,7 @@
      "drizzle_share": 0.3,
      "flake_fill": 0.06,
      "storm_warms_k": 0.5,
-     "source": "stand-ins from Earth (docs/fudges.md, WX1-falling): a wet day's rain in about five hours, a thundery day's in little more than one; drizzle drops near 0.3 mm; a snowflake about 60 kg/m3, as wide as its drop's mass makes it (WX7); a storm that runs out once it has warmed its air by half a degree: about 2 mm on Earth and 110 kg/m2 of methane on Titan, as Hueso and Sánchez-Lavega 2006 model there (WX7-rare-storms)"
+     "source": "stand-ins from Earth (docs/fudges.md, WX1-falling): a wet day's rain in about five hours, a thundery day's in little more than one; drizzle drops near 0.3 mm; a snowflake about 60 kg/m3, as wide as its drop's mass makes it (WX7); a storm that runs out once it has warmed its air by half a degree: about 2 mm on Earth and 110 kg/m2 of methane on Titan, near what Hueso and Sánchez-Lavega 2006 are remembered to model there, the figure not read again (WX7-rare-storms)"
     },
     "sound": {
      "about": "What the sound blocks (sse.sound.*, base physics) read about each gas (AS2). vibrations_k: each way a molecule shakes, the temperature it wakes at (K, 1.438777 times its wavenumber in cm-1) and how many equal ways it has; bulk_over_shear: extra stickiness from molecules that spin; pairs: how long a gas takes to start shaking when bumped by another (pressure times time), measured.",

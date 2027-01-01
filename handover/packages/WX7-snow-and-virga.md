@@ -38,3 +38,10 @@ His older ruling holds: "rain is not necessarily water - do liquids justice", so
 
 Carbon dioxide snow in Mars's polar night. Ammonium hydrosulphide cloud sheds nothing. No shear, so shafts hang straight.
 The line outside on the ground's own display does not name virga. Rows: WX7-way-down, WX7-shafts, WX7-rare-storms.
+
+## Titan's seas are on record now
+
+The Solar System's Titan had methane in its air and no sea on record, so its climate had no liquid and never rained.
+`scripts/build-base-sol.py` gives it `sea.liquid` methane and the mass of its seas and lakes (about 70,000 km3, Hayes 2016;
+the figure is unverified). The kernel lays them in its low ground, 0.6% of it (about 1% is measured), and the climate
+rains most at the poles, where Titan's own lakes are. This moves every golden that reads Titan's ground or air.

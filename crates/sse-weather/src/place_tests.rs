@@ -194,7 +194,7 @@ fn a_dry_worlds_thin_rain_comes_in_storms_years_apart() {
         (there.now.falling.as_str(), there.now.falling_of.as_str()),
         ("rain", "methane")
     );
-    // Hueso and Sanchez-Lavega 2006: up to about 110 kg/m2 a storm.
+    // Near 110 kg/m2 a storm (fudge register, WX7-rare-storms).
     let kg_m2 = there.now.falling_mm_day * 0.45;
     assert!((80.0..140.0).contains(&kg_m2), "{kg_m2}");
     assert!(there

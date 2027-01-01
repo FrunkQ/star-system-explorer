@@ -121,7 +121,9 @@ pub(crate) fn falls(
     let mu = sse_climate::saltation::viscosity(&cs.saltation, &c.gases, c.mean_molar_kg, t);
     let f = &s.falling;
     let g = c.gravity_m_s2;
-    let share = if now.flashes_m2_s > 0.0 {
+    // A day's fall out of a thunderstorm's cloud comes at once, whether or not that cloud charges up.
+    let tall = now.clouds.iter().any(|l| l.kind == "cumulonimbus");
+    let share = if tall || now.flashes_m2_s > 0.0 {
         f.shower_share
     } else {
         f.wet_share
