@@ -20,11 +20,11 @@ use sse_core::math as m;
 use sse_physics::starts;
 use std::collections::BTreeMap;
 
-/// A date of a world's life: s since it formed, the heat coming up through
+/// A moment of a world's life: its own age then, s, the heat coming up through
 /// its ground (W/m²) and how warm the ground is (K).
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct HeatDate {
-    pub t_s: f64,
+    pub age_s: f64,
     pub heat_w_m2: f64,
     pub t_surface_k: f64,
 }
@@ -32,7 +32,7 @@ pub struct HeatDate {
 /// The state of an icy crust after one step of its life.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct ShellStep {
-    pub t_s: f64,
+    pub age_s: f64,
     pub shell_m: f64,
     /// Heat flowing out through the shell, W/m² (more than comes from below
     /// while the ocean freezes).
@@ -83,10 +83,10 @@ pub fn shell_history(body: &Body, env: &SurfaceEnvelope, dates: &[HeatDate]) -> 
         }
         let Some((d, s, e, t)) = now else {
             let d = crate::ice_shell_m(x.t_surface_k, x.heat_w_m2).min(layer);
-            now = (d > 0.0).then(|| (d, swelling(d), 0.0, x.t_s));
+            now = (d > 0.0).then(|| (d, swelling(d), 0.0, x.age_s));
             continue;
         };
-        let dt = x.t_s - t;
+        let dt = x.age_s - t;
         let (q, ts) = (x.heat_w_m2, x.t_surface_k);
         let step = [d, layer, q, ts, melts, rho, ice.latent, dt];
         let [d2, flux] = ask_all::<2>(&grow, &step);
@@ -96,14 +96,14 @@ pub fn shell_history(body: &Body, env: &SurfaceEnvelope, dates: &[HeatDate]) -> 
         let s2 = swelling(d2);
         let [e2, pulled, pushed] = ask_all::<3>(&bear, &[e, s, s2, r, ice.rigidity, ice.poisson]);
         out.push(ShellStep {
-            t_s: x.t_s,
+            age_s: x.age_s,
             shell_m: d2,
             heat_out_w_m2: flux,
             t_surface_k: ts,
             pulled,
             pushed,
         });
-        now = Some((d2, s2, e2, x.t_s));
+        now = Some((d2, s2, e2, x.age_s));
     }
     out
 }
@@ -156,7 +156,7 @@ pub const LEAST_GROWN: f64 = 0.5;
 pub struct Made {
     /// Its number in the order they broke.
     pub n: u64,
-    pub t_s: f64,
+    pub age_s: f64,
     pub size: Cliffs,
     pub shell_m: f64,
     pub heat_out_w_m2: f64,
@@ -171,14 +171,14 @@ pub fn made(
     s: &SurfaceSettings,
     body: &Body,
     env: &SurfaceEnvelope,
-    to_s: f64,
+    old_s: f64,
     draw: impl Fn(u64) -> f64,
     most: usize,
 ) -> Vec<Made> {
     if crate::water_layer_m(body) <= 0.0 {
         return vec![];
     }
-    let steps = shell_history(body, env, &crate::heat_dates(s, body, env, to_s));
+    let steps = shell_history(body, env, &crate::heat_dates(s, body, env, old_s));
     let law = law();
     let grown = held("sse.chance.even_in_log");
     let share = |n: u64| ask(&grown, &[LEAST_GROWN, 1.0, draw(n)]);
@@ -187,8 +187,8 @@ pub fn made(
     let mut next = share(0);
     let mut before = 0.0;
     for x in steps.iter() {
-        let from = if before > 0.0 { before } else { x.t_s };
-        before = x.t_s;
+        let from = if before > 0.0 { before } else { x.age_s };
+        before = x.age_s;
         let size = match (x.pulled > 0.0).then(|| cliffs(&law, env, x)).flatten() {
             Some(c) => c,
             None => continue,
@@ -203,7 +203,7 @@ pub fn made(
             let way = ((used - had) / n0).clamp(0.0, 1.0);
             out.push(Made {
                 n: out.len() as u64,
-                t_s: from + (x.t_s - from) * way,
+                age_s: from + (x.age_s - from) * way,
                 size: Cliffs {
                     drop_m: size.drop_m * next,
                     face_m: size.face_m * next,

@@ -76,7 +76,10 @@ fn mirandas_past_heat_makes_her_giant_cliffs() {
     assert!((5e3..20e3).contains(&tall), "tallest {tall} m");
     assert!((5..200).contains(&c.len()), "{} cliffs", c.len());
     // They broke as the ocean froze again, once the heat began to fail.
-    assert!(c.iter().all(|x| x.t_s > (b.age_gyr - 0.2) * GYR_S), "{c:?}");
+    assert!(
+        c.iter().all(|x| x.age_s > (b.age_gyr - 0.2) * GYR_S),
+        "{c:?}"
+    );
     // The shell was thin while the heat lasted, and thick again now.
     let thin = h.iter().map(|x| x.shell_m).fold(f64::MAX, f64::min);
     assert!(h.last().unwrap().shell_m > 2.0 * thin);

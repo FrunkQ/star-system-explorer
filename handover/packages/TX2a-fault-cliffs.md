@@ -18,7 +18,7 @@ Nothing asks for a name or a class. A world with no water, no cold, or no change
 
 | World | Worked out | Measured |
 |---|---|---|
-| Miranda, with her past heat | 23 cliffs, 3.6 to 9.8 km, faces at 50 degrees | Verona Rupes about 10 km in places (Beddingfield and Cartwright 2022); popular figures 5 to 20 km |
+| Miranda, as the app has her | 25 cliffs, the tallest 10.0 km, faces at 50 degrees | Verona Rupes about 10 km in places (Beddingfield and Cartwright 2022); popular figures 5 to 20 km |
 | Miranda with no past heat | none | |
 | Charon | up to 4.4 km, crust stretched 1.1% in area | up to about 5 km, about 1% (Beyer et al. 2017) |
 | Titania | up to 4.0 km | Messina Chasmata up to about 6 km |
@@ -39,13 +39,17 @@ A past tide's heat was spread over the whole span of history around it, because 
 
 ## Golden
 
-The core contract (`tests/golden/contract.jsonl`) does not move. `tests/golden/areas/ground.jsonl` line 11: Enceladus's two old cliffs bend the ground a little where one small scarp stands. New reach files for the ten blocks.
+The core contract (`tests/golden/contract.jsonl`) does not move. `tests/golden/areas/ground.jsonl`, one answer: Enceladus's two old cliffs bend the ground a little where one small scarp stands. New reach files for the ten blocks.
 
 ## Checks
 
 `crates/sse-kernel/src/fault_cliffs_tests.rs`: the catalogued Miranda has cliffs of 5 to 20 km, and none once her past heat is set to nothing.
 
 `crates/sse-surface/src/faults_tests.rs`: no cliffs where nothing cracks; Miranda's tallest between 5 and 20 km with faces of 40 to 60 degrees; the same cliffs under another name; Charon's stretch and height; the height against gravity; a GM's edit to the ice's grip reaches the cliffs; the ground really drops across one; the past tide's heat at its own dates.
+
+## Pictures
+
+Project files `sse4/handover-screens/TX2a-screens/`, with the script that took them. They show cliffs cleaner and straighter than real ones: no steps, slumps or branching.
 
 ## Left
 

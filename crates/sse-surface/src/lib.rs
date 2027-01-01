@@ -1313,14 +1313,14 @@ pub fn t_surface_at(s: &SurfaceSettings, b: &Body, t_gyr: f64) -> f64 {
 }
 
 /// The dates a world's crust is followed through (`faults.rs`), Gyr since it
-/// formed up to `to_s`, with the heat coming up and the ground's warmth at
+/// formed up to `old_s`, with the heat coming up and the ground's warmth at
 /// each: even steps, and finer ones after each past tide starts and ends,
 /// when an ocean melts or freezes in tens of millions of years.
 pub(crate) fn heat_dates(
     s: &SurfaceSettings,
     b: &Body,
     env: &SurfaceEnvelope,
-    to_s: f64,
+    old_s: f64,
 ) -> Vec<faults::HeatDate> {
     const EVEN: f64 = 0.025;
     const AFTER: [f64; 11] = [
@@ -1331,7 +1331,7 @@ pub(crate) fn heat_dates(
     if let Some(c) = &env.core {
         cx.tidal_steps = Some(cx.own_steps(c));
     }
-    let to = (to_s / GYR_S).min(b.now().max(0.0));
+    let to = (old_s / GYR_S).min(b.now().max(0.0));
     let from = (b.magma_end_myr / 1000.0).max(0.0);
     let mut at: Vec<f64> = (0..=(to / EVEN) as u32).map(|k| k as f64 * EVEN).collect();
     for x in &b.tidal_history {
@@ -1345,7 +1345,7 @@ pub(crate) fn heat_dates(
     at.dedup();
     at.into_iter()
         .map(|t| faults::HeatDate {
-            t_s: t * GYR_S,
+            age_s: t * GYR_S,
             heat_w_m2: cx.radiogenic(t) + cx.tidal_at(t),
             t_surface_k: cx.t_surface(t),
         })

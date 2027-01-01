@@ -687,7 +687,7 @@ fn fault_cliffs(
     for c in all {
         let r = env.reference_radius_m;
         let [apart, bend] = crate::faults::spacing_m(c.size.bend_m, length, r);
-        let t = c.t_s / crate::creep::MYR_S;
+        let t = c.age_s / crate::creep::MYR_S;
         let crept = craters.map_or(0.0, |f| f.crept_since(t));
         let face_km = crate::faults::worn_face_m(c.size.face_m, crept) / 1000.0;
         // Erased as any fossil landform: by later renewal, and by craters
