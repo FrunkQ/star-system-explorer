@@ -286,8 +286,9 @@ impl Kernel {
         let vs = sv.atlas.vents().unwrap_or(&none);
         let (mut plumes, mut resting) = (vec![], 0);
         let mut holds: Option<[f64; 2]> = None;
+        let from_present_s = at_s.saturating_sub(crate::clock::present_s()) as f64;
         for v in &vs.vents {
-            let Some(s) = v.spell(at_s as f64) else {
+            let Some(s) = v.spell(from_present_s) else {
                 continue;
             };
             let h = holds.get_or_insert([s.since_s, s.until_s]);

@@ -1325,7 +1325,7 @@
      "o": {
       "kind": "eruption.date",
       "unit": "s",
-      "name": "the date"
+      "name": "the date, from the universe's present"
      },
      "L": {
       "kind": "eruption.spell_length",

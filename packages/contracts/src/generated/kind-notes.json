@@ -556,7 +556,7 @@
   "engine.stir_time": "how soon a steady push on a star stretches a round orbit",
   "engine.wanted_mass_flow": "gas a star engine is set to throw each second",
   "eruption.crust_temperature": "how warm the crust over the rest is",
-  "eruption.date": "the date a vent is asked about",
+  "eruption.date": "the date a vent is asked about, from the universe's present",
   "eruption.dust_aloft": "dust in the air at once",
   "eruption.dust_share": "fine dust for each kilogram of a volcano's gas",
   "eruption.flight_time": "how long a grain is in the air",

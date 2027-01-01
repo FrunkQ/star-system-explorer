@@ -38,6 +38,8 @@ Io today: 293 vents carry 71 TW; 15 plumes, 68 to 478 km high (measured: about 5
 volcanoes and its air stops every plume. The Moon, Mercury, Europa and Callisto: none.
 
 ## Learnt
+- A spell is worked out from the universe's present (`clock::present_s`), not the Big Bang: the span is small, so it is exact
+  near today (TP1's rule on dates held as doubles caught the first version).
 - A system world's date counts from the Big Bang (about 4e17 s): a double is good to 64 s there, and a date of 0 is a newborn
   world, still hot. Io's plumes at "date 0" were a newborn Io's.
 - A giant plume is nearly clear in visible light (depth about 1e-5), as Galileo found of Pele; the small frost plumes are the

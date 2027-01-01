@@ -334,7 +334,7 @@ fn vent(w: &World, level: &Level, id: &str) -> Option<Thing> {
     if let Some(now) = w.at_s {
         let [run, all] = v.span_s();
         // A vent that throws a plume: the spell it is in, or the last one where it rests (VE1).
-        let (born, ends) = match v.spell(now as f64) {
+        let (born, ends) = match v.spell(now.saturating_sub(crate::clock::present_s()) as f64) {
             Some(s) if s.throwing => (now - s.since_s as i64, now + s.until_s as i64),
             Some(s) => (now - s.since_s as i64 - all as i64, now - s.since_s as i64),
             None => (now - run as i64, now - run as i64 + all as i64),

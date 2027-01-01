@@ -340,7 +340,7 @@ atoms.append(atom(
     "on where |ψ| < π/(1 + r), ψ = 2π (t/C + u) wrapped, C = L (1 + r)",
     "Whether a volcano is throwing gas today or resting",
     "n = if s > 1 then a else b\nC = L * (1 + n)\nw = 2 * pi * (o / C + u)\ny = atan2(sin(w), cos(w))\nh = pi / (1 + n)\nN = if s > 0 and abs(y) < h then 1 else 0\nG = C * (if N > 0 then y + h else (if y > 0 then y - h else y + 2 * pi - h)) / (2 * pi)\nE = C * (if N > 0 then h - y else (if y > 0 then 2 * pi - h - y else 0 - h - y)) / (2 * pi)",
-    {"o": port("eruption.date", "s", "the date"),
+    {"o": port("eruption.date", "s", "the date, from the universe's present"),
      "L": port("eruption.spell_length", "s", "how long the vent throws at a time"),
      "u": port("surface.vent_draw", "1", "the vent's own draw, 0 to 1, for where it is in its round"),
      "s": port("eruption.style", "1", "how the vent throws gas: 0 for not at all"),

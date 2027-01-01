@@ -1659,7 +1659,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("drive.gravity", "pull of the world's gravity"),
     // A volcanic vent at work (VE1).
     ("eruption.crust_temperature", "how warm the crust over the rest is"),
-    ("eruption.date", "the date a vent is asked about"),
+    ("eruption.date", "the date a vent is asked about, from the universe's present"),
     ("eruption.dust_aloft", "dust in the air at once"),
     ("eruption.dust_share", "fine dust for each kilogram of a volcano's gas"),
     ("eruption.flight_time", "how long a grain is in the air"),

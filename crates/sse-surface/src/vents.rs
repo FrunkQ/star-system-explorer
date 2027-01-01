@@ -239,16 +239,17 @@ impl Vent {
         [self.age_yr, self.life_yr].map(|y| y * crate::creep::YR_S)
     }
 
-    /// Whether its plume stands at `at_s` (flow `sse.base.eruption-spell`);
+    /// Whether its plume stands `from_present_s` seconds after the universe's
+    /// present, the one zero point (before it: negative; flow `sse.base.eruption-spell`);
     /// none where it throws none at any date.
-    pub fn spell(&self, at_s: f64) -> Option<Spell> {
+    pub fn spell(&self, from_present_s: f64) -> Option<Spell> {
         if self.plume_height_m <= 0.0 {
             return None;
         }
         let style = KINDS.len() - 1 - KINDS.iter().position(|k| *k == self.kind)?;
         let flow = starts::base(SPELL, VENT_WORKED, "eruption.throwing");
         let given = [
-            ("date", at_s),
+            ("date", from_present_s),
             ("spell", self.span_s()[1].max(1.0)),
             ("round_draw", self.work.round),
             ("style", style as f64),

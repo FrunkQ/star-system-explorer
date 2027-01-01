@@ -119134,7 +119134,7 @@
                 },
                 "o": {
                   "kind": "eruption.date",
-                  "name": "the date",
+                  "name": "the date, from the universe's present",
                   "unit": "s"
                 },
                 "s": {
@@ -127067,7 +127067,7 @@
         "range": null
       },
       {
-        "description": "the date a vent is asked about",
+        "description": "the date a vent is asked about, from the universe's present",
         "dim": [
           0,
           0,
