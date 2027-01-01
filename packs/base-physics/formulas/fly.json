@@ -1,0 +1,544 @@
+{
+ "format": "sse.formulas/1",
+ "family": "fly",
+ "about": "Physics blocks whose maths is a formula: a small craft held up by turning blades, beating wings or jets (track GV). The craft's figures come from its own design, and the gravity and the air from the world it flies in; the flow sse.base.small-flight joins them.",
+ "atoms": [
+  {
+   "id": "sse.fly.lift_and_hover",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "vehicle_mass",
+     "letter": "m"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "air_density",
+     "letter": "r"
+    },
+    {
+     "port": "air_pressure",
+     "letter": "p"
+    },
+    {
+     "port": "blade_area",
+     "letter": "S"
+    },
+    {
+     "port": "disc_area",
+     "letter": "A"
+    },
+    {
+     "port": "tip_speed",
+     "letter": "V"
+    },
+    {
+     "port": "sweep_share",
+     "letter": "k"
+    },
+    {
+     "port": "lift_coefficient",
+     "letter": "C"
+    },
+    {
+     "port": "flight_power",
+     "letter": "P"
+    },
+    {
+     "port": "figure_of_merit",
+     "letter": "F"
+    },
+    {
+     "port": "jet_thrust",
+     "letter": "J"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "weight",
+     "letter": "W"
+    },
+    {
+     "port": "tip_speed_here",
+     "letter": "u"
+    },
+    {
+     "port": "most_lift",
+     "letter": "L"
+    },
+    {
+     "port": "hover_power",
+     "letter": "H"
+    }
+   ],
+   "params": [
+    {
+     "param": "heat_ratio",
+     "letter": "G",
+     "default": 1.3,
+     "range": [
+      1.05,
+      1.67
+     ],
+     "description": "How stiffly this air springs back when it is squeezed: 1.4 for air like ours, 1.3 for carbon dioxide or methane, 1.67 for helium."
+    },
+    {
+     "param": "tip_mach",
+     "letter": "M",
+     "default": 0.85,
+     "range": [
+      0.5,
+      1.0
+     ],
+     "description": "How near the speed of sound a blade's tip may go before the air tears off it."
+    }
+   ],
+   "references": [
+    "Leishman, J. G. 2006, Principles of Helicopter Aerodynamics, 2nd edition, Cambridge University Press, chapters 2, 3 and 5: the momentum of the air a rotor drives down, the lift of its blades, and forward flight. https://www.cambridge.org/9780521858601",
+    "Ellington, C. P. 1984, The aerodynamics of hovering insect flight. V. A vortex theory, Philosophical Transactions of the Royal Society B 305, 115: beating wings hold a body up as a disc that drives air down does. https://doi.org/10.1098/rstb.1984.0053",
+    "Koning, W. J. F. 2024, Mars Helicopter Ingenuity Rotor Geometry, NASA/TM-20240001510: its rotors' size. https://rotorcraft.arc.nasa.gov/Publications/files/NASA-TM-20240001510.pdf"
+   ],
+   "shown": "L = min(½ρ S k u² C_L, (P F √(2ρA))^⅔) + J, P_hover = (W − J)^(3/2)/(F √(2ρA))",
+   "equation": {
+    "name": "What a small craft's blades, wings and jets can hold up in this air, and the power it takes to hover",
+    "formula": "W = m * g\nu = min(V, M * sqrt(G * p / max(a, r)))\nq = 2 * max(a, r) * max(d, A)\ny = (P * F / q) ^ (1 / 3)\nL = min(r * S * k * u * u * C / 2, q * y * y) + J\nR = max(0, W - J)\nH = R * sqrt(R / q) / F",
+    "inputs": {
+     "m": {
+      "kind": "fly.vehicle_mass",
+      "unit": "kg",
+      "name": "mass of the craft and all it carries"
+     },
+     "g": {
+      "kind": "fly.gravity",
+      "unit": "m s-2",
+      "name": "pull of the world's gravity"
+     },
+     "r": {
+      "kind": "fly.air_density",
+      "unit": "kg m-3",
+      "name": "density of the air it flies in"
+     },
+     "p": {
+      "kind": "fly.air_pressure",
+      "unit": "Pa",
+      "name": "pressure of that air"
+     },
+     "S": {
+      "kind": "fly.blade_area",
+      "unit": "m2",
+      "name": "size of its blades or wings, all together"
+     },
+     "A": {
+      "kind": "fly.disc_area",
+      "unit": "m2",
+      "name": "size of the ring of air they sweep"
+     },
+     "V": {
+      "kind": "fly.tip_speed",
+      "unit": "m s-1",
+      "name": "fastest their tips are driven"
+     },
+     "k": {
+      "kind": "fly.sweep_share",
+      "unit": "1",
+      "name": "mean of the air's speed squared along a blade, over that at its tip: a third for one that turns, a sixth for a wing that beats"
+     },
+     "C": {
+      "kind": "fly.lift_coefficient",
+      "unit": "1",
+      "name": "most lift a blade makes, over the air's push on it"
+     },
+     "P": {
+      "kind": "fly.flight_power",
+      "unit": "W",
+      "name": "power its engines or motors give the blades"
+     },
+     "F": {
+      "kind": "fly.figure_of_merit",
+      "unit": "1",
+      "name": "share of that power that goes into holding it up"
+     },
+     "J": {
+      "kind": "fly.jet_thrust",
+      "unit": "N",
+      "name": "push of its jets, all together"
+     },
+     "G": {
+      "kind": "fly.heat_ratio",
+      "unit": "1",
+      "name": "how stiffly this air springs back when squeezed"
+     },
+     "M": {
+      "kind": "fly.tip_mach",
+      "unit": "1",
+      "name": "most of the speed of sound a tip may reach"
+     },
+     "a": {
+      "kind": "model.least_air_density",
+      "unit": "kg m-3",
+      "name": "floor that keeps the sums finite with no air"
+     },
+     "d": {
+      "kind": "model.least_disc",
+      "unit": "m2",
+      "name": "floor for a craft with no blades"
+     }
+    },
+    "outputs": {
+     "W": {
+      "kind": "fly.weight",
+      "unit": "N",
+      "name": "what must be held up"
+     },
+     "u": {
+      "kind": "fly.tip_speed_here",
+      "unit": "m s-1",
+      "name": "how fast its tips can go in this air"
+     },
+     "L": {
+      "kind": "fly.most_lift",
+      "unit": "N",
+      "name": "most it can hold up"
+     },
+     "H": {
+      "kind": "fly.hover_power",
+      "unit": "W",
+      "name": "power it takes to hang still"
+     }
+    },
+    "source": {
+     "text": "Leishman 2006, Principles of Helicopter Aerodynamics, 2nd edition",
+     "url": "https://www.cambridge.org/9780521858601",
+     "where": "chapters 2, 3 and 5"
+    },
+    "explain": {
+     "curious": "A helicopter stays up by throwing air down. Thin air needs big fast blades, and no air at all gives them nothing to throw, so on the Moon only a jet will do.",
+     "science": "Blade element theory gives the most lift, momentum theory the power: an ideal disc needs W^(3/2)/√(2ρA), and a real one that over its figure of merit. Beating wings are taken as the disc they sweep, with the mean square of a sine for their speed (Ellington 1984). The air's own buoyancy, the ground's cushion and the height's thinner air are left out."
+    },
+    "examples": [
+     {
+      "m": 8000.0,
+      "g": 9.8,
+      "r": 1.225,
+      "p": 100000.0,
+      "S": 17.3,
+      "A": 210.0,
+      "V": 221.0,
+      "k": 0.3333333333333333,
+      "C": 0.85,
+      "P": 2800000.0,
+      "F": 0.72,
+      "J": 0.0,
+      "W": 78400.0,
+      "u": 221.0,
+      "L": 127875.93186514007,
+      "H": 1344153.626336445,
+      "tolerance": 1e-06
+     },
+     {
+      "m": 1.8,
+      "g": 3.71,
+      "r": 0.017,
+      "p": 650.0,
+      "S": 0.17,
+      "A": 1.15,
+      "V": 160.0,
+      "k": 0.3333333333333333,
+      "C": 0.7,
+      "P": 350.0,
+      "F": 0.45,
+      "J": 0.0,
+      "W": 6.678,
+      "u": 160.0,
+      "L": 8.631466666666666,
+      "H": 193.94059765010468,
+      "tolerance": 1e-06
+     },
+     {
+      "m": 210.0,
+      "g": 1.62,
+      "r": 0.0,
+      "p": 0.0,
+      "S": 0.0,
+      "A": 0.0,
+      "V": 0.0,
+      "k": 0.3333333333333333,
+      "C": 0.0,
+      "P": 0.0,
+      "F": 0.7,
+      "J": 1200.0,
+      "W": 340.20000000000005,
+      "u": 0.0,
+      "L": 1200.0,
+      "H": 0.0,
+      "tolerance": 1e-06
+     }
+    ]
+   },
+   "models": {
+    "a": {
+     "value": 1e-09,
+     "grade": "assumed",
+     "source": "guard: far below what the thinnest air does"
+    },
+    "d": {
+     "value": 1e-06,
+     "grade": "assumed",
+     "source": "guard: a craft with no blades sweeps nothing"
+    }
+   }
+  },
+  {
+   "id": "sse.fly.level_flight",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "weight",
+     "letter": "W"
+    },
+    {
+     "port": "most_lift",
+     "letter": "L"
+    },
+    {
+     "port": "air_density",
+     "letter": "r"
+    },
+    {
+     "port": "drag_area",
+     "letter": "D"
+    },
+    {
+     "port": "flight_power",
+     "letter": "P"
+    },
+    {
+     "port": "figure_of_merit",
+     "letter": "F"
+    },
+    {
+     "port": "hover_power",
+     "letter": "H"
+    },
+    {
+     "port": "jet_thrust",
+     "letter": "J"
+    },
+    {
+     "port": "steady_speed",
+     "letter": "N"
+    },
+    {
+     "port": "exhaust_speed",
+     "letter": "e"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "top_speed",
+     "letter": "v"
+    },
+    {
+     "port": "level_push",
+     "letter": "A"
+    },
+    {
+     "port": "climb_speed",
+     "letter": "c"
+    },
+    {
+     "port": "jet_burn",
+     "letter": "Q"
+    }
+   ],
+   "params": [
+    {
+     "param": "power_against_air",
+     "letter": "s",
+     "default": 0.45,
+     "range": [
+      0.2,
+      0.7
+     ],
+     "description": "How much of its power is left at top speed to push the air aside, after holding it up and turning its blades."
+    }
+   ],
+   "references": [
+    "Leishman, J. G. 2006, Principles of Helicopter Aerodynamics, 2nd edition, Cambridge University Press, chapters 2, 3 and 5: the momentum of the air a rotor drives down, the lift of its blades, and forward flight. https://www.cambridge.org/9780521858601"
+   ],
+   "shown": "v = min(v_steady, [√(L² − W²)/½ρD]^½, [(sP + J v_steady)/½ρD]^⅓)",
+   "equation": {
+    "name": "How fast a small craft flies and climbs, how hard it can push level, and what its jets burn",
+    "formula": "X = sqrt(max(0, L * L - W * W))\nk = max(a, r * D / 2)\nv = min(N, min(sqrt(X / k), ((s * P + J * N) / k) ^ (1 / 3)))\nA = X / W\nc = min(N / 2, (max(0, P - H) * F + J * N / 2) / W)\nQ = min(W, J) / max(b, e)",
+    "inputs": {
+     "W": {
+      "kind": "fly.weight",
+      "unit": "N",
+      "name": "what must be held up"
+     },
+     "L": {
+      "kind": "fly.most_lift",
+      "unit": "N",
+      "name": "most it can hold up"
+     },
+     "r": {
+      "kind": "fly.air_density",
+      "unit": "kg m-3",
+      "name": "density of the air it flies in"
+     },
+     "D": {
+      "kind": "fly.drag_area",
+      "unit": "m2",
+      "name": "size of a flat plate the air would hold back as hard as it"
+     },
+     "P": {
+      "kind": "fly.flight_power",
+      "unit": "W",
+      "name": "power its engines or motors give the blades"
+     },
+     "F": {
+      "kind": "fly.figure_of_merit",
+      "unit": "1",
+      "name": "share of that power that goes into holding it up"
+     },
+     "H": {
+      "kind": "fly.hover_power",
+      "unit": "W",
+      "name": "power it takes to hang still"
+     },
+     "J": {
+      "kind": "fly.jet_thrust",
+      "unit": "N",
+      "name": "push of its jets, all together"
+     },
+     "N": {
+      "kind": "fly.steady_speed",
+      "unit": "m s-1",
+      "name": "fastest it can be flown and kept steady"
+     },
+     "e": {
+      "kind": "fly.exhaust_speed",
+      "unit": "m s-1",
+      "name": "speed its jets throw what they burn"
+     },
+     "s": {
+      "kind": "fly.power_against_air",
+      "unit": "1",
+      "name": "share of its power left to push the air aside at top speed"
+     },
+     "a": {
+      "kind": "model.least_air_hold",
+      "unit": "kg m-1",
+      "name": "floor that keeps the root finite with no air"
+     },
+     "b": {
+      "kind": "model.least_exhaust",
+      "unit": "m s-1",
+      "name": "floor for a craft with no jets"
+     }
+    },
+    "outputs": {
+     "v": {
+      "kind": "fly.top_speed",
+      "unit": "m s-1",
+      "name": "fastest it goes on the level"
+     },
+     "A": {
+      "kind": "fly.level_push",
+      "unit": "1",
+      "name": "how hard it can push level while it holds itself up, over its weight"
+     },
+     "c": {
+      "kind": "fly.climb_speed",
+      "unit": "m s-1",
+      "name": "fastest it climbs"
+     },
+     "Q": {
+      "kind": "fly.jet_burn",
+      "unit": "kg s-1",
+      "name": "what its jets burn to hold it up"
+     }
+    },
+    "source": {
+     "text": "Leishman 2006, Principles of Helicopter Aerodynamics, 2nd edition",
+     "url": "https://www.cambridge.org/9780521858601",
+     "where": "chapters 2, 3 and 5"
+    },
+    "explain": {
+     "curious": "To go forward a small craft leans, and spends some of its lift on pushing. What is left after holding itself up is all the hurry it has.",
+     "science": "Lift leaned over until its upright part equals the weight leaves √(L² − W²) to push level. At top speed the parasite drag of a helicopter takes a little under half its power, the blades and the lift the rest. With no air only its handling limits it."
+    },
+    "examples": [
+     {
+      "W": 78400.0,
+      "L": 127875.93186514007,
+      "r": 1.225,
+      "D": 3.3,
+      "P": 2800000.0,
+      "F": 0.72,
+      "H": 1344153.626336445,
+      "J": 0.0,
+      "N": 82.0,
+      "e": 0.0,
+      "v": 82.0,
+      "A": 1.2885616671629623,
+      "c": 13.370017717318362,
+      "Q": 0.0,
+      "tolerance": 1e-06
+     },
+     {
+      "W": 6.678,
+      "L": 8.631466666666666,
+      "r": 0.017,
+      "D": 0.03,
+      "P": 350.0,
+      "F": 0.45,
+      "H": 193.94059765010468,
+      "J": 0.0,
+      "N": 10.0,
+      "e": 0.0,
+      "v": 10.0,
+      "A": 0.818910837308068,
+      "c": 5.0,
+      "Q": 0.0,
+      "tolerance": 1e-06
+     },
+     {
+      "W": 340.20000000000005,
+      "L": 1200.0,
+      "r": 0.0,
+      "D": 1.0,
+      "P": 0.0,
+      "F": 0.7,
+      "H": 0.0,
+      "J": 1200.0,
+      "N": 20.0,
+      "e": 2900.0,
+      "v": 20.0,
+      "A": 3.3826181174709413,
+      "c": 10.0,
+      "Q": 0.11731034482758622,
+      "tolerance": 1e-06
+     }
+    ]
+   },
+   "models": {
+    "a": {
+     "value": 1e-09,
+     "grade": "assumed",
+     "source": "guard: far below what the thinnest air does"
+    },
+    "b": {
+     "value": 1.0,
+     "grade": "assumed",
+     "source": "guard: a craft with no jets burns nothing in them"
+    }
+   }
+  }
+ ]
+}

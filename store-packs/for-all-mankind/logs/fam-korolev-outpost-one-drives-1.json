@@ -1,0 +1,23 @@
+{
+ "construct": "fam-korolev-outpost-one-drives-1",
+ "name": "Korolev Outpost One Hare",
+ "about": "Hare open buggy of Korolev Outpost One, there from 2010 Jun  1. That it has one, and where it is parked, is ours.",
+ "gcat": "FAM-korolev-outpost-one-drives-1",
+ "pieces": [
+  {
+   "from_s": 328665600,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:mars",
+    "lat_deg": 71.7795631,
+    "lon_deg": 165.4797572,
+    "faces_deg": 4
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "parked by the base"
+  }
+ ],
+ "events": []
+}
