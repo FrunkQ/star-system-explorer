@@ -63,6 +63,11 @@ Mars's air is colder and so thinner above 10 km than it was, and bites 22 km low
 
 Ozone over Earth is thickest near 7 hPa at 7.6 parts in a million (measured: 8 to 10, at 5 to 10 hPa).
 
+## Stored answers that move
+
+- `surface-wear.json`, the test Mars alone: its ground was lit as if it stood where Earth does. Under its own sunlight
+  (`star_au`, now given for the test Mars and Titan) wind and water wear off 4% less.
+
 ## What is left out
 
 - Fudge rows: `HA1-ozone-from-earths-chemistry`, `HA1-held-above-the-last-level`, `HA1-no-haze-heating`.
