@@ -1,0 +1,1746 @@
+{
+ "schema": "sse.postcards/1",
+ "id": "fan.blakes-7.postcards",
+ "title": "Blake's 7",
+ "cards": [
+  {
+   "schema": "sse.postcard/1",
+   "id": "fan.blakes-7.card-new-year-2027",
+   "name": "New Year 2027, from Space Command",
+   "bookmark": {
+    "schema": "sse.bookmark/2",
+    "id": "new-year-2027",
+    "name": "New Year 2027, from Space Command",
+    "scope": "u:kestrel/sys:sol",
+    "at_yr": 4567300026.999318,
+    "at_s": 852033669,
+    "instrument": "sse.workspace.gm",
+    "scale": "system",
+    "view": {
+     "style": "true",
+     "seen": "free",
+     "hud": false,
+     "ev": 1,
+     "framed": 2
+    },
+    "selected": "u:kestrel/sys:sol/body:earth/ship:2",
+    "pose": {
+     "about": "u:kestrel/sys:sol/body:earth/ship:2",
+     "eye_dir": [
+      -0.5437402747731191,
+      0.6244834439546771,
+      -0.560684351320918
+     ],
+     "eye_m": 94.99999999720939,
+     "up": [
+      -0.6395509904375822,
+      -0.1857770807275994,
+      0.745963408557443
+     ],
+     "fov_deg": 50,
+     "exposure": {
+      "mode": "eye",
+      "ev": 0
+     },
+     "keep": [
+      0,
+      0,
+      1,
+      1
+     ],
+     "look": {
+      "dir": [
+       0.33580660913075694,
+       -0.9403987696364404,
+       0.05370358768622177
+      ]
+     },
+     "frame": "still"
+    }
+   },
+   "world": {
+    "how": "clip",
+    "clip": {
+     "sseClip": 2,
+     "generation": "v4",
+     "source": {
+      "site": "sse4",
+      "title": "Sun",
+      "creditChain": []
+     },
+     "packs": [
+      {
+       "id": "sse.base-physics",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-climate",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-formation",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-time",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-reference",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-light",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-manifest",
+       "version": "0.1.0"
+      },
+      {
+       "id": "kestrel.player-data",
+       "version": "0.1.1"
+      },
+      {
+       "id": "fan.blakes-7",
+       "version": "0.1.3"
+      }
+     ],
+     "root": "n0",
+     "nodes": [
+      {
+       "id": "n0",
+       "kind": "star",
+       "parent": null
+      },
+      {
+       "id": "n5",
+       "kind": "planet",
+       "parent": "n0"
+      },
+      {
+       "id": "n14",
+       "kind": "moon",
+       "parent": "n5"
+      }
+     ],
+     "events": [
+      {
+       "kind": "authored.set",
+       "node": "n0",
+       "field": "name",
+       "value": "Sun"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n0",
+       "field": "body.mass",
+       "value": 1.988409870698051e+30
+      },
+      {
+       "kind": "authored.set",
+       "node": "n0",
+       "field": "body.radius",
+       "value": 695700000
+      },
+      {
+       "kind": "authored.set",
+       "node": "n0",
+       "field": "star.effective_temperature",
+       "value": 5770
+      },
+      {
+       "kind": "authored.set",
+       "node": "n0",
+       "field": "star.luminosity",
+       "value": 3.828e+26
+      },
+      {
+       "kind": "authored.set",
+       "node": "n5",
+       "field": "name",
+       "value": "Earth"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n5",
+       "field": "orbit.semi_major_axis",
+       "value": 149597870700
+      },
+      {
+       "kind": "authored.set",
+       "node": "n5",
+       "field": "orbit.eccentricity",
+       "value": 0.0167
+      },
+      {
+       "kind": "authored.set",
+       "node": "n5",
+       "field": "body.mass",
+       "value": 5.972167867791379e+24
+      },
+      {
+       "kind": "authored.set",
+       "node": "n5",
+       "field": "body.radius",
+       "value": 6371000
+      },
+      {
+       "kind": "authored.set",
+       "node": "n5",
+       "field": "body.rotation_period",
+       "value": 86040
+      },
+      {
+       "kind": "authored.set",
+       "node": "n14",
+       "field": "name",
+       "value": "Moon"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n14",
+       "field": "orbit.semi_major_axis",
+       "value": 384466527.69899994
+      },
+      {
+       "kind": "authored.set",
+       "node": "n14",
+       "field": "orbit.eccentricity",
+       "value": 0.0549
+      },
+      {
+       "kind": "authored.set",
+       "node": "n14",
+       "field": "body.mass",
+       "value": 7.345766477383396e+22
+      },
+      {
+       "kind": "authored.set",
+       "node": "n14",
+       "field": "body.radius",
+       "value": 1739283.0000000002
+      },
+      {
+       "kind": "authored.set",
+       "node": "n14",
+       "field": "body.rotation_period",
+       "value": 2361600
+      }
+     ]
+    },
+    "packs": [
+     {
+      "id": "sse.base-physics",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-climate",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-formation",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-time",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-reference",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-light",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-manifest",
+      "version": "0.1.0"
+     },
+     {
+      "id": "kestrel.player-data",
+      "version": "0.1.1"
+     },
+     {
+      "id": "fan.blakes-7",
+      "version": "0.1.3"
+     }
+    ],
+    "made_with": "b88ccf89329e78cd80f139c44bce1175e3134277a032403483cbc3c18c481b59",
+    "about": "@ship:1",
+    "ships": {
+     "at_s": 852033669,
+     "list": [
+      {
+       "id": "@ship:0",
+       "name": "Liberator",
+       "facts": [
+        {
+         "field": "construct.design",
+         "value": {
+          "design": "fan.blakes-7.liberator"
+         }
+        },
+        {
+         "field": "construct.heading",
+         "value": {
+          "of": "sky",
+          "x": [
+           0.5750603357908076,
+           -0.295879789726735,
+           0.7627324303000541
+          ],
+          "y": [
+           0.17406563212154097,
+           0.9552128574798089,
+           0.2393105777423688
+          ]
+         }
+        },
+        {
+         "field": "name",
+         "value": "Liberator"
+        },
+        {
+         "field": "observe.view.players",
+         "value": "gm-only"
+        },
+        {
+         "field": "tag.construct",
+         "value": true
+        },
+        {
+         "field": "tag.ship",
+         "value": true
+        },
+        {
+         "field": "template.id",
+         "value": "built"
+        },
+        {
+         "field": "template.pack",
+         "value": "gm"
+        },
+        {
+         "field": "template.programs",
+         "value": []
+        },
+        {
+         "field": "template.version",
+         "value": "1"
+        }
+       ],
+       "pieces": [
+        {
+         "from_s": 852026478,
+         "mark": "authored",
+         "state": {
+          "around": "@n5",
+          "elements": {
+           "a_m": 6878089.291550018,
+           "e": 0,
+           "epoch_s": 852033669,
+           "i_deg": 55.10244056613802,
+           "m0_deg": 39.65137832815003,
+           "node_deg": 138.93635382495756,
+           "peri_deg": 0
+          },
+          "kind": "orbit"
+         }
+        }
+       ]
+      },
+      {
+       "id": "@ship:1",
+       "name": "Space Command",
+       "facts": [
+        {
+         "field": "construct.design",
+         "value": {
+          "design": "fan.blakes-7.space-command"
+         }
+        },
+        {
+         "field": "name",
+         "value": "Space Command"
+        },
+        {
+         "field": "observe.view.players",
+         "value": "gm-only"
+        },
+        {
+         "field": "tag.construct",
+         "value": true
+        },
+        {
+         "field": "tag.station",
+         "value": true
+        },
+        {
+         "field": "template.id",
+         "value": "built"
+        },
+        {
+         "field": "template.pack",
+         "value": "gm"
+        },
+        {
+         "field": "template.programs",
+         "value": []
+        },
+        {
+         "field": "template.version",
+         "value": "1"
+        }
+       ],
+       "pieces": [
+        {
+         "from_s": 852026478,
+         "mark": "authored",
+         "state": {
+          "around": "@n5",
+          "elements": {
+           "a_m": 6880651.789040419,
+           "e": 0,
+           "epoch_s": 852033669,
+           "i_deg": 136.90554880555158,
+           "m0_deg": 129.99524041224834,
+           "node_deg": 303.2052108151135,
+           "peri_deg": 0
+          },
+          "kind": "orbit"
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "age_s": 144133026480000000,
+    "origin": {
+     "universe": {
+      "id": "kestrel",
+      "seed": "kestrel reach campaign"
+     },
+     "system": "u:kestrel/sys:sol",
+     "nodes": {
+      "n0": "u:kestrel/sys:sol/star:sun",
+      "n5": "u:kestrel/sys:sol/body:earth",
+      "n14": "u:kestrel/sys:sol/body:earth/body:moon"
+     },
+     "facts": [
+      {
+       "address": "u:kestrel/sys:sol",
+       "field": "name",
+       "value": "The Solar System"
+      },
+      {
+       "address": "u:kestrel/sys:sol",
+       "field": "system.age",
+       "value": 144133026480000000
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "body.kind",
+       "value": "star"
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "body.mass",
+       "value": 1.9884e+30
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "body.radius",
+       "value": 695700000.5696722
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "name",
+       "value": "Sun"
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "star.effective_temperature",
+       "value": 5772.0000010328995
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "star.luminosity",
+       "value": 3.828000009009179e+26
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "system.frame.pole_b",
+       "value": 0.5203070846290375
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "system.frame.pole_l",
+       "value": 1.6822181462422146
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "system.frame.zero_b",
+       "value": -1.0504892421658591
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "system.frame.zero_l",
+       "value": 1.6814030774815332
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "time.j2000_from_present",
+       "value": 0
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "atmosphere.composition.ar",
+       "value": 0.00934
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "atmosphere.composition.ch4",
+       "value": 1.94e-06
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "atmosphere.composition.co2",
+       "value": 0.00042
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "atmosphere.composition.h2",
+       "value": 5.5e-07
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "atmosphere.composition.he",
+       "value": 5.24e-06
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "atmosphere.composition.kr",
+       "value": 1.14e-06
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "atmosphere.composition.n2",
+       "value": 0.7808
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "atmosphere.composition.ne",
+       "value": 1.818e-05
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "atmosphere.composition.o2",
+       "value": 0.2095
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "atmosphere.main",
+       "value": "n2"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "atmosphere.surface_pressure",
+       "value": 101400
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "body.albedo",
+       "value": 0.294
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "body.albedo_geometric",
+       "value": 0.434
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "body.kind",
+       "value": "planet"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "body.mass",
+       "value": 5.9722e+24
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "body.moment_of_inertia_factor",
+       "value": 0.3307
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "body.obliquity",
+       "value": 0.40910517666747087
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "body.radius",
+       "value": 6371000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "body.rotation_period",
+       "value": 86164.2
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "early.giant_impact_share",
+       "value": 0.11
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "hydrosphere.water_mass",
+       "value": 1.4e+21
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "interior.core_mass_fraction",
+       "value": 0.325
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "interior.tidal_k2_over_q",
+       "value": 0.025
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "name",
+       "value": "Earth"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "orbit.eccentricity",
+       "value": 0.0167
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/star:sun"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "orbit.motion",
+       "value": "vsop87a.emb"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "orbit.semi_major_axis",
+       "value": 149598000000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "planet.surface_temperature",
+       "value": 288.00000016945165
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "spin.model",
+       "value": "earth-orientation"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "surface.charted",
+       "value": 30
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "surface.heights",
+       "value": "earth"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "body.albedo",
+       "value": 0.11
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "body.albedo_geometric",
+       "value": 0.12
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "body.kind",
+       "value": "moon"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "body.mass",
+       "value": 7.3459999999999995e+22
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "body.moment_of_inertia_factor",
+       "value": 0.3932
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "body.obliquity",
+       "value": 0.1165879940332212
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "body.radius",
+       "value": 1737400
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "body.rotation_period",
+       "value": 2360592
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "interior.core_mass_fraction",
+       "value": 0.015
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "name",
+       "value": "Moon"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "orbit.eccentricity",
+       "value": 0.0549
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/body:earth"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "orbit.motion",
+       "value": "elpmpp02.moon"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "orbit.semi_major_axis",
+       "value": 384400000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "spin.model",
+       "value": "iau-wgccre:moon"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "surface.charted",
+       "value": 300
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "surface.heights",
+       "value": "moon"
+      }
+     ]
+    }
+   },
+   "credit": [],
+   "stamp": "data:image/webp;base64,UklGRnhTAABXRUJQVlA4IGxTAAAQXwGdASqAAoACPj0ejUUiIaERCcyoIAPEtLd/MH+tnp/I/4i50kA/Ufq7fqT10sgOn15W+7H576APGn/V/qrzlfo//B9A37E9bz6Ffmb034XmXhBvGdZH9I2SNog/FNeV+VbxL0WlmFopDeRD2bk31kv+T7H/zT/zP7j8AHjVeuj9t/Ub/Pf8H/qv9J+//zMek//Seo5/6OpO9ADy3faR/dH0rv//rKHl//Zdsv+L/Kn95/XP8f+jfwf96/xf++/vnuN5W/Sf6H/w/6r1L/j/3O/P/4H9zP797yf9fw9+WWoL+Tf0P/V/mpxPtv/+f6iPvl93/5X+Q/d7/Gelf/jf6L1r/T/8D/uPzd/zP2Bfyv+i/6L++fuj/h////3vvD/reHN+F/6XsB/y7+rf7P/A/7D/2/4r6cv7f/uf6T8tvcf9Q/+H/Sf6r9tfsM/m/9i/5H+D/fX/Uf/////ez/5vcx+53/w90D9lP/aIiiQ7IFK7Rz+VVljb3HUW1k1ATnFpQFgy9jIbZ3H9SfSqY1i8+mFDFROxhOSGEb+/PchYTnSUd/VvlRZJyd8MOtWxOtoxb27mcjNo+PzM9ptdUdZF4xCc8gpgFUuyxgtzeO9O94uGdB/Ptfze8Vtde+htlrgTZH9ITN+TrpauO1uNbHrh83vDf/mXWzsbMMlKNROwBH3y/TkknH3xZlqpy1wRQtW8DJF94gKRM5dGMfl1qX+qjbp16BmDVPHW/X8iQIButFofzqEOPwz3Poa+xBbnzStWzNOuhDzu0QQQfNHbIn65gp8e/upJ4mG8S+Xzu9ZYuVyGs7Ah4CbYMXkhJriQPmqD9WmZhyXTqPx/G1OOu0dpL0DF0iuuAH6e94QTbQDZGInFwC22dSuFebsE6SaTwLGuBMD8DGbL3avZ1MSmSJ7khiAgSv+yL1KwG4HhP0+vH3+KinHf1MpJqrva5as0dM0nTajhtrTDwTxyPT5AAXQLBWHsu1lUb+PRBVjYkaHqSLJ8CXt4QPe/7bgOq38wFVYHSlx4rFZ2oTsyDs96ZNXfQlzTvp1Ly8VBWEmiAuzeEZRm/0whV+DuRubsn8uQht+HZ6eSOpYnZ+2dUol718RNiNBmpig8dQLRoiPp3mtRbzdcQluaQ0TCmY3hMhA7gWT1OCk7v1qqIYYEXS8ohxAnpP4HU6VRhvY3qVxi4X5aSlbCWSQNstgnagakaQDo0LpZpFLF/7EQU/9bQEIRUakrX5dskuD/KgbC0J5Y4eFMZY2goFJ1Ns66TXnkYPMnRrzA2ALDY2LRAkAWyiWM1gF6qQQxEfiIVr9zM6Z8Hf6QxuJQC/k0Q9o5YLXAby2QToqfGTMhYq3xjk20HJoK6GWD/g9TaYtfZGJLdH4B1Cv0mVQQB/KzMZk33oOGHomVPEKMfSkWfUuejY1be4tDlUcDJDEpC6X364e7unyYDX1f50UNN9Xry5clAej34N70V0X/CZY90BHOeDt3N4ZonegJo8mC4W2btRCgeW6QjwHlb8QpkwBBD6/+GWgepdAhRHhSyE5uEefsICkUzq0yxa1REEw6kbzSbi7odyiUwFGY5m3fxs6GsRibUzsEiNn2/rFea/vpJKk3arEEhOY8PiY+upaizE4I00OQN+mysZQL7p28vV0dVFTRYgEokMocinKbZFnDIJjmmGCU+I4IjKzrA3iGLhiUVG/oRf4u2+/Wmohi63njogtU8GaZEeE8vi1VvfjeNED1l33n5trh6ez6VXknP8eU6tJAyhkB4LTsFaA8BpzFPs45NSgbxBYBI/98TotO+mrbsX7QSi+1VtP0Fmj33fMXvliloTrWpShezgjT7liae1wZ3ieuDk0/97V7msi/hwNp/dgJtyIi+PrQKPUcYETzg5qFYUx9LZblGjDzPKDzEQbDHPrLzFemzHz0di0vuphqMHzUksv1HUbqugAb9MD1yMFWNl0hixduq5/SS4g6DPRBcstdorTfJgvQXidsWtZWNoYOOmFZw7sM3imHytPRCJpSkFEXyL28mJTOB06dOJuCwKrgV99nsVFHLNoD6SA0p++qjOywiHyayMdatFt6cxe2W5SWNNlRozFF0LIc+gmzqO6wzE2AU/Zis0qB8DyO4U3ouKzS8W77tbrIyS3nsK/BLf4GiKkYs5D14WYUHP0NZlTqSTTgn0Me0YsEhITpFNIjtlZHkc5boLPht6Y2Mv4olEG0vc+Cnkrj1iVUVqYEQXOHXsYwx7Pti0sCp3h1BxOr+hyKEpcd8q627LAEBUq45USfIWlUx8haXGoK+AEEElGuwnqSuZ4l4QjBD9pyf6mz7rZJKYV7eACI+phzkQ61ikL11JZdge8OSN4Cq9OovD/6O9q76HeZ4k1Ky8Jy3MdiZ4CZ/Zh7zhnSzpfAW8XDPg1NKpj5FGe6Iyr2Yxkp0VMCjfuNz1bHeTvIeK5ue6QB+CNxDGyKL3XIzbwUcMA67YySWm5yLhyeaZNMP+Fwz4NTSqY+QtKpj5hyN6o0foymMshKeWOH8oCmbJ8DblP5VFux9gbfyA8oT8s0kIlZ3qCFuGfBqaVTHyFpVL+bgk6kAusZ4Bvk6NZBC4HC3yLkv4t/TUN+fq1AjgfBqaVTHyFpVMfIWkFD/WseHy6ptJZC+Oll0BCm6t3tbxpxb52UqXbaKIQIBvINrrl4+QtKpj5C0qmPkLSqI2E9wV+UT2CoCp8KCh8suo/qimDutwBchaVTHyFpVMfIWlUx0oEPPGygQtEofxCq0kfqKPARW9OyQl9b+86Jm0tr7gW8XDPg1NKpj5C0qmPj1jT2vX2zV8MGC/+EXFiNU63t4/0MoypE+LHkGXj5C0qmPkLSqY+QtKdvGA8KUkWVKS84U5yZL09rhbM3yAuFlnJGieTHyFpVMfIWlUx8haVS/0nhR8FPVXQiWxcHPBtMqEwBMP+84TX+reLhnwamlUx8haVTHyFqsnjve/QL6WKSfDw4B2kyp/lW1Eg+vN9Q/hkLSqY+QtKpj5C0qmPkLSqLVyHHS7DCCpXc+8y/vqD9KbC+OulQtbTXIWlUx8haVTHyFpVMfIWlOpAE7y7VdINWJPwUxI2f08JAKh3gAFFNnfRhc7oIW4Z8GppVMfIWlUx8haPUiuomh4iTWyU8xD7MPkK5LNQDk9DGsI39Zm+DU0qmPkLSqY+QtKpj5CyGg6zuQlGhWY+2sXfK/f5epecCZfud2SmiANdUu0s7j4oGKfhzxa8twz4NTSqY+QtKpj5C0p3/C0i8CUwkhY4buJ7xrvUNtkx+ZBV07iHySpW1sPnUkWqn4iTFZ6azDB0oX3KLaGKKIPg1NKpj5C0qmPkLSqXwwdh5uvXL72JIyXRH/I/uQHfz5BjlxhDnhCWfRNeWuECL2ICu4Rms3kkp/27ryXOMamlUx8haVTHyFpVMfIWQNnd63pJXaZl0l0MweHMcQyk8wzvB/xHySXiUO6S8028vBGVZaFxcM+DU0qmPkLSqY+QtKpfSS3NKhsbCSTiYGPZKDcS2sLPjff1paaDly0Cx5mLoKJ/YxyqY+QtKpj5C0qmPkLSqY93lWnZ+B8uGu07PsDpc16pCbCYfBNm/oSM61nO/Swzo+QtKpj5C0qmPkLSqY+QtHrJu02zvZp+/xa9shTHRuPp5MbDbe8dBC3DPg1NKpj5C0qmPkLSnX7d2liZSNMcrrQQ751OiE2WlUx8haVTHyFpVMfIWlUx72hFBLnYleHnCDOMkog+DU0qmPkLSqY+QtKpj47AA/v4h+nHMYnaJPy4uBTjh0A8C3hifEZ91mAU4Wri5djUEHZ/UQX9fnhV4O14w1wAaUtYeyB2o2WkvjJoPFc41ZnEOnwNR1nlj2BPS1OBppO/m7ZgBRTXgjbJZFByJB6ReJ4Smd5YIP8IXFu8Jc4/J+hMIhvzGmbgtyx1Oej17ILlU1tCEcKkQLW9vpFberwdQ7s0ZFPV9+Pd8LLrh0ia3WDLUNLPyCZKu6IvnBiATDOIYV6h7TSMIphS7/lUqFbtT2sngkQi9oVfaRshOsV3bqSEjqCBNUad2alwMwiaUku/PWRiNFMLiOlbpx1v30Tw472JNhalUp9L5KMP/EorI6xv5fgxUmewLJItEVShxCG2G2iqNgvWdX2gakqSvdl8zTtbx79o/6PpwVKgn1+Zu6MJIbfsMy9oPAcbhfvzMEyEF5UzBdwA6Lk5Ar0CigS8HCazFcpGb+PmyOVHSAiT6F8tdVYWHs1FFBk40gD1OtRcwJrXkDe7rH/AqGU4ZZXkWd2RvcJKfk5WcheHAK/Qf3ulTgzzfjWbDS9WzWmW9lbFWI6Xb7fkHb+DABZ/v70ZDlVhXDEOSKe3xvqfCDTH5DnbFqgj+nAeXGDIIEyj/GD/pyyzs/AuLURiIQEz8bQBqH1wGdNPAipqh1zcWghLqQDDyiKT3jZnZCji/4lgwnVbsBUTIFgA0ZsMKDZNK6DNVWlP0EwS3VyahlV1Lx27b9gQRMhy2cUy8yUHjS+nQYpny6etks8nxYQl6oz3UxMjyu66nREepDTFgfjb9CKddW9KeXKPZLnRTobKT38n41wJvaNYjnY0z7Ax6huNFj/1Cj7xl62mVI8DA7Qadeu+ny52jVakpEkiFWYSVoUZ9B+HcuUqh61WR3EUPJQ48VpjgH8Mu9xpTMjUqx+zoE/25a8iPCNfYKhKbmAFu8gTwwccuyHoeILST1A7cShrEZdlMbIjPP5HrAEfCnO4WwkOf35GpM2Rsz0R1Piqu4qimQ24MzTzLm7nd64zeAJT8zu1LtJf3yBKPdpLJH6U9WY2j79AKQtkAVfolP8/1TQGe/OTjeqavRIGF0YGHz2noeYAoiRjcMYQA/ryP3yvYUkqYiVsLRchmP/X4uptebd5ILi2k+noB8AhIc45Z8kpGMQoh7PydmvHt5p97K4/fQJlNGLglbmqLuz4IOM+2CCxcKyiVu0RSfXRr19++U+T4Bf5RCWlY5Q3FVLimktq/KgNLcpG7Jt6PI5RsVh1Gc+QFNh1Ji3dW7chmSgZMLG61FsbBeSu1e8vty/gpzfIMmDD+sfyERde5luoS2Lk9QL+IENLSkua6xlfUyxBkTK4byxQRKTH0uIIdEayo9eF+whHOyONbviJwXOz4aFFosNhP93c56Bsi5pUuKNHZgVCyoPCueP6MYm4w7CXxxjcaXd5ZxojTO+ZUSX7S6RfhEEfiMPFQ3+FP9O+tBwS+rrm2Qh2d8ycEchdbjNJEppDd0xmrN0/BUyxMHWpJSqFcREvxDnt8BKpYpvgVOLeuZmGDBIgHdcBznfRs6x+lyNrN74MTdX80PTLaGcJyGLhJiFsAqlksv7JZMdnxqZf4Gs9jp/0MfYDvM/DhQE+gWT1hKwc7F5m52yUQocnQhh7vRfc+Oc5lkOzSF/EBa7i+WQUXLQnwcm1VQFpbGOoR1/mwvRIy/SULeMdfTuLaQx0BK3F01MICJykc03mHw/9qOWKhsyMYRGaru9H9UTx+lOYT1vTfVo4P+3uSl1P7SdFfOoKOJya5Nx6BFxMkxxFf0iUJyqUWHg82RcoZIbkUd5xA0mV9Xy+iNu6tkNT4UGw4Wer3iC+DRI/KM/dT4/oSJuSP6Gw4ruNBQbCncvqE6csMvX3yIiGI1n4lFCWbHbO/fqdNLnrbgCAiZ+cSPii85QYguHB7rf0Moe4gYTY/v5of+iZjfBRMjP+zeCF9f0MvsoktUJ5m5nKXb+sBaGQKBL2UOfRJu+hN1uIYai8+9aVGSYSKOBmguaqVtuuk7NVrkh3SiaGp8Q7V6EktXy2Gr9iBWjgEkP5ivsawdS3vpDEJjwIWhNtsGY/MAtxOIpetG6iArbTGuRNwDXwu384pCqfarZlQCTR8GKUmUacS/PobOwEK3A5Y/NPW8gmO96cJaBG3sipJbXJaylJGaPl6LniDEmwfWyxEJ90TTVwhfqi290FXZ7DY8bnmutIwqZ7/SmdT4J+nJ7NswNrlw0Vnce5jMDwxX731nsw/Og5zdS8wFgARIqDoVX3J23wc6CFYTs2a74qwv1nzqlou0IAeVfm8xLip5nF+toolMtlRKCr54bVeQkBO67K4kiCLb3TSoRUPgLzLcy7//8X/++msUG35NRySgXFWwIpeAGZv/zJKYnOcYli/5kg7U3KktG2wwuhupbpuv7ZXXMI0pLRzR43NXOgPPi0XYegQX8to6QpR9us78hQp4RFeCrowUCJTiozjAL4d8vcFoKoXVgkjfYMcLVcoi5U77chF1uEoOIFRX6NW3VlKKir1JHSnJLk9+6kwhyxLWH4oZpSpei7MQdah6FXGEuC0fW9Jf/xLb9WcZKEPdJ6aMIOsXFIfTxKS7Xa2YWn3nxORa0Fkm8foxj6Waxg2D/8GmCZu+nxHjkxPlKJWR74FEGYZI6y0qR2BxGLm/8kQmDUb/j2I9T/ZhOxXbeWUZzHrl2dVZ//fNCKFBRhMUy3FjldTD8SAVBy22mIUp0sVKtVKtlrtzBtO59cnpnNhs9Y/hAe02JG7pOUsq6FEGEusHtoZXroMqjtmBoucEkBBG5aRm9r+jOTSQmXFw+XiB2hVF5axQHVoPVPEkm1sHXHOyqHtqFlsu/BkHxip7bJ50/Fou6VSndIvF+Qc1vx5BKWb8piwg4WyeOJTb2fqUETRsTbIRWbNQpno7EqhYIWo+0rmnbZIV1e2rqpS/CARtvUvmV9H/En2gughX6/79NZZw7fFSmGAEa5kP6HCubvULRxhMagWIFO7wmE4RDKi4s459OtRVRruawLkKUTz/ZB9olk+K164Wz4JfSj0DgFUyFU7K5prN4oSKA8JhcdJgsjoxlvlTx+3wmIvVNfm0HZreeECYe98GNBH0Pty/b3P5tvsMvpTsCIsEXUylbsZUB170F62TMANtlbzPfSAxSNUkfW7t9ImiM+f8E268xPThfYmuiMDYovint5aBJ/CRt3JQKglHCgXtHHqoF8Cczb4KiopV8IoZUJX3ZhKueFXv9LP3YisI3D1E2ke6ezikZzdhZKt6NeeOskRA3QL1IVmL2C05YOpXdrxEFl31CpOMqJO3Mp9L584YVypiY547oRPrB5onaDf0ZvLtEWxj44s7P80V5I3jA9gOMNhCSlQu/5DuvzuZCCu8mmRzLbRe/euMA/aGN5fCWhA0G0kBUxkg3mZVuswmsNffUCkgKU4VjmUDpP3ejQFBs0+PkdLUDbQlBiUWhAtp/KObtJgcftkIfUmYZo4PJ1Ypk97q1JSC9RTTtl4MODWKSw6ilouwd1/CdbqYI46lTx3CKWsQtbnynBm60HyxR94BUZ+BuhhuOvUoDsKDjdS8GP0taGzWPyKAw950g0pXmZ/Q8Nz65nFFdohdler9jzIK8Qr4VEE16tQCmC7WjQ6px8mnvZgec2eCrIe+N5eEx8KaJkVLcr8ENzrX67dkf4uExhizdE1pqeL80q/euqr9QuxX80Fe1+hshDcP0YHZ5ZY+0BbFXiZDwZyRrrHdyaUQJPQJcXnHWiseSv3fm98OAxtQjWiRwGTZH+vF5N2KrTXecbhEhJzcGiAG6Ut6HMXLO5XXF5HQNQPnP+cIRYIp8Vm+5BbxObHwf/ZqMLjzwbVZ3FA1GbImGLjCEcLP6sxuzU09pHXBDUmhEMGZOvW2XCRPFk6JklZ9UjXq9+jhPVy9xCmwXMfBgo27tUAFkT0jTtWwp+38r29aCCTdqRncze0rCAMNjaRqFyyvRXXHLn6/dn/0rvoJf0gNrkZjDTPAGaaQLx1i3UoU8af6CbpOmEi4+P43osMi0BdTllFRsm01weaZZOdFRlubejGlYLjS/Vzm8Iq3ncbfJjP6Yr4qF3RVtbW7DFSIKaYcJC7f9aZJnGgLG0MWKc7kFobhnjNyuWRpqV5VW/tVoCG+sDy1AxrL+A/nVCeQL0xTUYfuVNl4mtJm2BdapQ0itKAF2+JSczy+ox1mOXCcvhd8OdDM/HktPSfMESsmIn/6S7dEEeFuIrYGe1fQD5M3Nc3QTTevH0iR0Jc36+E33C332VALunQr9vTR1h2qeRs6pYO0NX/f7k9HSnbha4MI4r3ihZcPI7rxo/2bCfD6ypDTLmsPi38ZJ+ZJ4V5z9hLzrlEne6sMxv2LQFXu8Ux64D5rAXizR0xB17Oy1VE9Ckp9vRg5bMJ+yXKcYyrGnx8awQdur1JSBqRySLoQ/ZVqv8ijTQoGmwdK9me/ODVAdkzmZQDpOpsBfrYMEeNwxkdVN7EC+nnipA9bewVrxCw6E+92sIdj8egnZyeJe3wDXQ0qgT8QJHeqJ0nswexn4bbrmnrnG/mmzyNen4QmoD5cqqG8/WQ09iO1fd+iQexRtKSc0QeVv3ivLZVLmQfRCZF68KdC66PvAHq2LHYBBt8Ox+dht92+81hbNwXPIl7KXoga39GGCsqY7BxZ+RWOXhsYA410m7b9SuvovqDzNfhaQNS50QDBnFXp3F45+9OfyKpQki734qn98vie7dqWwVXWkrhgOQluG1xcw4LmPc64Ptfn4GMAx/A/qjjI2hfUKrIsvChGXwthYS5bsCen1nMLnFlxEjH3qlq6Y/j5v298sW9Ja3aU9eWOw6cRnrtwz/q2ox9O9yUow9oL/Fgtxljixy+h4TSu5z8YBSuArasmiiY+7nnxVexTRs4oTG0YbOF3c4CUXvv7s6qwIJHe4ZX9HtjDy0jlXcVL+m/oXijTorlYmG+jj0JYqFEJclL5W0AneN74OEPLTbPIOTONE9wsQXAytluIV58+P1LYwz4CuWthzLFSV9vFr4M3INnvEvMSCchx/ojrSGzpsIret4ST1NwttLoi0naqbXyRii6NwYw7er7f5qlr0WDk9bmb8UFZhwdt+4GENeR/ZAJzevpR/tUzU/CVfHYglQvrXrrxlzfeZ9BrZyeZo08XTgf2LHCd9qman5M4apVW+6NZbRqQq139sYNxZ0jN2k9Rj86L5eg0RmT+JmCXCVVPoQqMqKikICZ4SLXyxE5ys7cj1lU6jbM6loN5ZipvA8v9tRTe3pZEd39DbLfUksnRlt/8DPrjgimr99nTNy6DA8N4RT/7k4KjV8ywMlzMr7loJGLoIU79XvX7WCtdkZRAroQvxFnt3LvNwtniuYk6TeIVUhlDg1nXK7fmgB4JsWeUQy7ZvpYS0rTT9PhwUeotDqHb5DbIdPuPQLFCCCq7NkwtzngLdudjXPb03ij7HYKiy781hxhAywAZ78p3iTv9eGMrf76dTZKaV8TopxLHK+kES0zRgToeQQ+9ybl+81Qn97kjH/nNSbSDoK7kpiJhDXPghO1ZFHldB7r7WKDYhosxxk7yh9vpp2ur8Q5T2V+TfsGk7TH/c+OUxaeQuFDjGODearWiPIwcEfFX8O86DuLgux9sXLQ3n5GyPBgaG3I4bVfismM7wUWHIqymfg2fUKw6AG3KAHk0+WUZWWiOPoghXF/0PD/BBPaE0+uGYSfQa1rjUQBdK0tyGzi0S3cGa1h3GbFvnyr+guVLC9hZO3X8VAT55EJpdJZoKGVPAEWUMJ9BfXQD3QJklv30KC3mWidxR4XRv7H2yoFXW7oVKSbTknghvza+e2ZjO5seIUO7xVga81+CKVHwnjru/rXEjtchHxB13vZ3NNXKSYpf6owIXsJQcEjb5eaEE666B9N4FGZQv+hqjXPng0dowYO9RgqaV6g4vOXQpXmcMJlNUNpMpAFPbuvxGP2deP1e6x3GFJI0OCxxeI8l2qZr6ZNqZBRPUYMYAjw5y19hnUZlPKEAioDPZ2Icadc2fcxBNchTESEiu7F9O1WzOje8HldxEYxn69iZrz0NRaQdGhRaPAQ9JFT0UvHNA9G104uywQaKZge4uUnVz2angLrDI2e0DvziUtCaYtPzMF721xhuNLtDK4+jcqT/S5n+lOqolBy3OJ+5tidLj3lNY6lqdFEPL6s+C8r7HB2YeMRPH0oOCNVc89d/+VDV3NgrYbpKz7/KwK1nLFQJLCcdMzzqXeDkKPGvrJJFmpXHlMritBnXsAkAeuBAiQUDOejq0bBQxOqCJLmq8HISSBzyPlq33JWCIrV4IP5VkZunn+lUVd32WQf1tviaz53mPvcrvPXo9bnZ6qv3D56SHHp7I8CxouEfePRxIqh2+1amPGM/YqPkm0sUdCWeC7QDbs+xQsPwu0FTe2DtIMQxsqbVzNr80aZKizfzbSjXGlAkMpreewNObkl0SrDK6pmTqgaVkt4FfYtqyWlB+H/hmLhPlI+oTkhZqC5r1E2Vchede1928mfBWDP+bubW7Noqd8MvgSKJZmqh/Vzu0v8B+CKGRt4tPRE14FZ8X224c5SNB2yHyUCLyfVd2Opr7nhXAz4SqEMB5PI18jUoJ0Xl4P6a7dPHkEtkVALLHIkvHhTdPvtX5zgWMnbwuPIa4+tDKGx/UYk2fDQrAc2ZD1lbxFDrzT7dYx0b8js1DaTz4kbzfWHXzf1UloajYPwx92CmLRGDyAXpPvnVM/cDXsfTZPPFUJeRqUMgyZ/kWnpHlZFonV6vaRPrnTDYvxSzrJRMDOBT9e4EirFc1nJ5M7GBZwFG6CHqlVeTf0YLyvAqojQEHgbsHvWwT5VRj+LP5V76nnTf+DGyug/uEqoCP0xy0VcsEq7Z3/NVltFcafocpFhfd+UqsJeTTQhzIu8kwhxiM58yStRR+737L6DrHpbk/MWn//jmO0NUUeE20eWzJBe41Jvty2c2OPIRiAELiDDVFegXRQNqxOoCY+lD16R6qQNtjNVOD+gnIm/cKq+bvGcjU5wmKx/EQCtIHE1SG06FU0vs5G3kCS+a9XU2z4R+ErJa351GGefMgMbu508YGwBJzIsuP1b+aV/pgRilIs9TO51L2CqKCTmcRe5MF06OhVK1ZNPchwraHE8xc8133UCZO6k/RzEwUTmjNf+ZgxoazsCc08BREtTFi2pxcRvg+A2CqOZeWVvQBADHF5nx1tgt1RiWlEtGrM/9ozgrn0VR+ukD6uHdrsZwOBPwFAGzNUV7MdbmIqSGeDTx34RwsUVnmlUeOZLc2SyqdfbgeMwZHxAJaOVXCk9Bh1jLA04IAaIjltzHKtf2qQYdYnuVwJSNNvcOo0tfwnga0ZYUoyM/WGE4e1jm6jleYVfIs5ggf5poea7wjX45bkW9+lbdgSUqbQk9Cst+us88DQxWP0PB2EBY9zKrK+T3mpQRGdGcDjmtzNbkQixhBAbrOasnTTGA13d2YxHLLQzfrWNj9xdcdxRdEgERCgfXirLPsbdWzHuHbYLe9NeIjPJbfpEUKQtchkYq8jMvNkNfa0OD9/pQLzKx+HRbE8OhX97BWPweHvWVpQdk7gdEaNpGws2hjY3a/6tE+6ptQ8DzyJgosTc6UHA2edFP+n3Er+SWPEhLr4ZK37zOE7O5OITcXwiNDN3EQMEs+4YCcoaEKgOSs5VETixQSfoO550ekfqVX2hxD20J6//fGkJgqywp+7VW1A5ARctlms2ivL7i5YjSvUQAh26Px9RhemujZHmQAgDbgSKmVgLH8pIEN5zYeOhkdIpqkXFhmbupFpEW5sX+AM93TsCe1Byd5prn/cFUNKr6CBfAYQS7y7m1H7jTmvpHyjz/Q/S9IxZ+kiD18ipAFahcTqUcLxwTIZc/xDh/7hHpOftt3YXOIwk74gwAMQMXlFNRtnY9OagHNcN5iXiMIiso700tYCUPxQam26hp+icnS+ATUVT2gM7gfL6J3upKPIljsR9c5pDjaYH7Af93jG70+3YmWRpY8ltnhSxu+XYiyOoWJ69yifDfifyeZwKhH+tiG2aVu0JqEwKBF6wP3UCGboxmgGsmOdBa5/P9VIWt7nCepV/BOiwxq6+JhLbTxS+0pmJGoE1NanotQTIepB2odjzBSmi+zCUROgBEB+9/QmyNFnt6oinNWTdEsBpU+pkvTIymsFddKgpAYfun/3xiAI3x+pFJugOWa4gw2aPKX4qy/UhYL5sYy+cbVIkZhv3OCmvOK8y/RVBKjx2L0gsIAhvC10rdNIrIP4ZnU+f+PnLwgOKA1lsmZF6TYJ/ppNH4hXV2P91LoSHHpndINPm6M2dvRvG6PD4JeE1hOBcSLDkNxWUntI35V2fwxUrEmiqD0sjvOPZv8CWPQhD3D+g0HRlTYhSofgzYT84QWvWwMdviKtAE3BA3rxqW0NjDCfdov+2MUqHXAQeMLegmNmlJAIV9+b4YGKrgQWmsA++JKHFZEJyZUTxuonwfxJQjcogof55o1/aRSyn0QE5qcF0HNaeBBpId5a8gyKrCPQgIAA1JC2HAZJudo3kBQMLVk0hGJsgCn952U1DJE3VlfvBIpFeAE4Xo7CrvOdXNgQsSXxeMYxpIE0VYM5tdEz2HDbgUbq0V//YtwHEj3SOfWgHCpRJKbuHogxIHmuBzcVUcmU26TI3M8cmDf5L17JghEnlVE++dWdxaaN6CW05dpriQnozyA1+ZzqtI37yd0i5RW2x7ANIEF3IE8gIyXixEY8cOeifpNfSFoECMNHNQMf3nBXiLKgp1rJwvTWeZGpGE6+UkL6FdfKTA066kbnA4khl1q9gAWVJS3hMISTfAS4ok4R7+wOl0DNTZ0293pMVjIhoREo+yQAfGeOVGYX5DbiAvUOyKp1UdvynFzeMSQRoePZEfWFoIP+LHmCKd7hsPLEKdnEdNvc/kCY6JMcx5xIwq2CjgiQ9E8YgUD1gpEZls2vmE+O9vnZnBBXEFWWWl1bvV1vgOnxeznYqPGkhDLNo7Cp6TyX1jgeHIT7r5D5a0EljEOL2j+6JeZ1WtPRMZTQRmHKHkBzLugPBJc8FxJK45kcHwsFxmPK6Y2q4mdAnDLoHyHuD5j42bb81syV/b0F3172IaDPBFjCIQGuP8i2f1EI+nskkftz1sFVifnnuH2RbAkR2XaQUufNdM0P2pdmAGCvS06+X3xQpuXoCAu0e9qyp6HN5ABA6yPQl3uKU5EH4tejsoeqjHTGT0kJEeIYSwrA5dGtu2lAHAEnaHjj0/E+FJf65K5HOkYnJCUTvQQneM0IkJ1N/xpuBZjSbNWsrlpWCoab2Pt9nmIzPaM0xQ/60GCDFEpGg02Vlv6R7hNWy3WpOH7tdTzK/NQQgCdGmu1Zv8PDIzPI9Cdp8D4XZ/PepWYU9l0bG/i+TTXdhUlrgjorc78bV1EC8poLleIMv3Wq7Kcgr7iPnVVMO5UguhPJ7oOT4r67st70p3QbMLYU5h8u+xQoLGG3f9Dj7kg2XUFRXjgRY99SzGfavVFr9tQdN/MdKpsrQKCr54cPmdskW/b16nxSzzZtlHand8dapv/8bhL9uWCzqStLjUyY4GtCbHbuCNQZX4k4mqRgLiFO8deWy/Cuz21TdECSfqXXRjyZ0kX3WM84d0lZ2Qh1A+vOdVrA/FkNNy/+I9s7nNVt/mpuFIe8Ujr7Ws76QXjCjX8Vu7Qt3yEPTHWWGHR8hdq1L5Efj140ZsNaE9g+pub40xveaPhA5xX8iorrQz3A00mAoN/BM5IWUqVcMAZQ/oIeS5RMKUjvvjuIEyi3ZiPWW7wEgTkpc6BQCUoBYqLfj5tPpRkDaRCJ+mU9RzdXaw0U9njHTRf5EylbXv4hJ3SyLt/59WP88EQYMREos+4rQoBrMKgG4Y5p6+myEkvD1jUSZs4GibEuoXGKzXX7+JCHDEymstkQ0yxVwfWOl6i8QMerikqrhGt9xP/Y7GW+jdbPBsnmSZYdbWgtqFLq5M5RVRQy3q8Gp6/IqPVmTxs04nc2dZJ5zQ9PUbQaxTXpdGbRkf7UACmt5qaA7wmdUAD2WHLf/iXj54L4fMSQetr9vJop/2lnwQE/VCe+cLD+qY7ryu11acBxsxqshDcApvHwMrHjthKj/3tbDaa8wPLmifTjPqI4XWO20vpcC8vNK1TjOgI691kqmzkUnAVl2oddfC8CKnXsFFfgey4XSVxF3RrBdCRc/BhjvcI/wYw/vqRMi4BMKAhQwjMq4FnD+foer+nTs/oy0AF284Fra/UlB0UX36yX6lES8euA6ezvOGm5tN+EBoAklycU6dfTrl2BiTchkn2ukA8L6B9WUHF9eGIpCDTxIWnROUxzLU0hSLFLgm/2dNisWQ/jE2cg1CtWs3FkfIrE3L3b/Zse7gNB7hgtxUKz4kLfy6+KYdtaM5nEFlPrzYoEJkJya7kPBUU/MzA8nShTRYrWrYcX3BHybRYcKv+/QX9SV/ZvWB48Yr+8lE1nmyxJ7735J0tp71C+wA99QM0a95j2x+Cd8/qYPokoH20de69YffrdGYPt9M4AMMlbJdwm6d4LZQw8K5khIPKgq7rG5zw5QzujfM9KViYSSgjSX8e370Q1p2CMg+dX+74GO8J9LxUged7qgT/9p2yigOA9O/Op/5npSk8Em3+yrG7xdLRrfyy9vSRjCRqcVckhq+29iOxnWO7p0MljFRynX4JjC6XIj4AT+nIpG+e6dN89qwi8ukndnEPTtX6tu2Xec/1IcYxXGiOMHSaYHcLDv+pEDo+zR3JJgdC0y1UyF78BDhrc8vbXS9b6+QYIFaucIJr5GFVGi6L7CY2NAywsvAhpDexMDEndJ8XGVUHOTp0YCSXkztp1Vgvy8GTQFpf+dg0QcxpHZWA3w00303SHL2zUT4PKBDpC9hOxSQN7GCQdwZc80QtT7Gx5a7yKLJiNuVakG+Y9FSe1W+B76Y39mEDwZWqAVnXeGvdk5lSxm2x3UHD8GZwTiTlRj4LoAkcdpSdqQ6/vAI+jSFGxQc3PU2B3DvRrN4EckANn+MAWq3akK04kIwyyEnWcetrfg3XNpaH4dhWb7gh8P7joG/ln0Y5I5U0ZmATSsZn5Mm/OKwQec26mkaVpdbOwuicVhUVY25zYvLy9Ucq0c++w3OcrvbhSAoDJnJCObIZSIG8X8k1KWXaDiqamzT4DmKEOFB6Yq83cMI0U6OeIa7EL4Orq5xIDaMHUl+aEyeTBeqbcFYulVBMGRPX++CYKicyXpz0fdCT1SrHXH1cZLxe50aYOHvkSOVwRwWkiFQ0o0ubjsPs4RN/1kxhuduaDIRMN3wL7qi9UXA8CbxfrUX5TYClegbG8/ZZbIUmnQ/FKerTuLLAZfkf2V2uaD7BNZ/2XLwWcbBmDMEClzSNWGvoJWGBUNhRC8we1NwioWn53WTWHPveuxe0I2qVGV1WSxhH1l46DbFqjDeboBT5KCRFHCj7dl6PjgNR84r7QgSNqcHIG4DSyAa4VOlWcjQO1n905XOfbH3I+dzn3HACHl4weakKqBmamv2X0JXDpaYTohFVe12DgsUOr4Q9m74uwi7L2rHoUs5OPatIrViGMVyNboa53kwITCS/ejl+KtXmP5S+mGS0qzWCm3CVpA7jeO5XsrrDn+i/4WmFv78U7KBZS6/wC+fj2IjtPJY5S5iOyWfJVfb6uxaTszmWRI320OV3+IcQah4UW2XavZwWV62QXceMN9xiZ0vz1FBwNwBDWz26tulUYFrtTDT8rNfwzU4v1LF6rDmVwkcivsye4zpf9/t6Lm6Nd/X55ReaPhaYv9RD7+Hh49bv4KNLnVh1G/I5p6sHVJ32LnxaVOnEBf6Dv/yctzVHY1+oQCMAN4k3VkMHrlGCPfB3a+F6lwe26Cp4PsZcDUBr78oviAFiVJKa4e33kCA981sVQI5EzHgJjRVvMcOftfsXEP+7oTSE5G9cCp2mPayJj0q9f0YRwdn08BA2gI+By0QozninKPYNpUwkCWGqpBzcdktktQzDTsYWJI/PsU8B4yF0P5ceq5RxdR0g2jV9lDf39wLQ7wJ/3JFQSDDvcJjV2daYAxH+b7YNu5+6Wmyzlfq/6Pwg6UtL7d0DruZVuxa8qKKQB/9F4JWdkrfqaefa7l1A5+v7wWf/bJdnIs6W0ENLNd/Mt3QMCJhIYlwxoUIPTb2m4ChOM+B/1Ty68I4FvXgdCxti8tlXWyCH5nccudqGlbbliVaj4zY3pUW8yJ3+Ytr8CKpCdZVO22btz5xeNj/+vvgZtQSNSmA3xi92XMtorfhVj/N5Z+CRNUQGnhv6KPeAZI2gxEVLXdds6JnbltlVlfcJX6kOkB6ox8XcMDbkG9Wy8t6vRG1ie7ng0jUkqQZT4Dfwr3xsihyrTWfLA0rwFxIJZrecHxuPWlHFlkDcSI6NYxhkrInZQlEN3AFWtTPaANa6dy2dRjyrcwgIKP2ZCMD4973yZVqm7UHtz+3o8hoP8isf/qQDz1oBBn2qVVBEJj7EWjYujcHrVjjDQsKPetN9dYCae1tYos+sN1IDNpURUR0tFok2A4iFUAH5dnquVF1q0vme/Jz6RWT2oja7kWGq6Z/m+YtsPDgpb4dtTSdPphUm7KQaoaxwiLj4O4kA4iNBo5Ef2gRO6KXbPOPpdy5ZGZMeS7zBt3qucbHvigxw92Xz7RQwOqeZa4N0llY9WytKdbVbU2psGQZ5F/yYIh8kouCT+BGqTBfuyhVNoVQZf8RHRVW56gscLXexmAEmS8ee9TTYLeHKeuIFUt0SbY2/LsqVa+78szzqlOcO58XQrayYONIwOpgWkkGpo9XXP2lYuTfx3SJOLKHwNWDX7kYrOthWfpHcpR14ftCSSRrq2ql7i3t7pxcM46VeKeuiVhNPUcT76JvGXB0F7TkKXxXqjyJ6eSCAWQjSKqZYWLEP9dTu5wILnSvNLarTODIPAkEND8NWIwOmFR5EOmKMeMerILFr+LXCStn2naN3RXoJ2+sZKVUp0Dv+ndlRXkfUT0N3kr0+HR1TG2uRfshQQIYaUJTeI840ltadGFbQckO7XX/xegwEWdhA3n20KxSD1uEx7DJRGy88fGlNnOqx2Ecf2WTfZ7Aduc484xBS5i80iFaV6qpwWgT+03oeoYCXt/IkWIZxIeOuo2lk6cIek3dYGrwb5X9KiFnD3TsIkEJcMSUm37dnz31nRdNm17uP1zi74jrcsyuJ93o1+X5hF9zN2BuJzhQQHww+SPIj4yuW7YyVN14C+SW7X1RaAlpVzX/EA8Hmn6OO5JP2u2l66Vy0XgHMC0V/gWz3O5a5hKr+zUwXccVyHkTS9LCUDA+w+xzH4oWE3JLmVx8OO1iCPHTHOAnCOVLWOX1RiYEao4/QwAAgFQuFqujgOx3hWi3vhYNUasovsu9EWK3dw7p96T24u+87vNTOxQSB4dTVZcM0uCDkskd6IRunNz2HGsCALTe7a1rj0EsNV31cHLkEVNtj3pyMFVBhy7FtbvRE3m6muW4Cn7pRxmv9EKaBEtb1iTWDoAM1HNy6j0zImK9piLGHgRhVj+8C76kXGJcGGov/JGi0dVp90/0E4RbXyXNye9S8RrC73DkfYZod/7D1rgNuSeCzjFtCs8XKx5wFDzjKpFs/B+4qZ20+/h6ccM7JLq7hY/FojCyoEQGh04CU7EzWl/MMzjDZHLWT7WY/JwbY45EOAFTXo9dB0mUztFOkE9kDhnCNmxE1i5rUA6KctSjmQDrwoBZaVNPNgrMisVLX+TyiSIPMN9z3q+RnXGm02ai/m0+LUrm3MGNuHPsa1sEILDKDLH+MBEoYJPfVtH6cvXzbEgJBySDTDo5aAMuNj5oxEFC/65/RR2SgsF6sEFW4RRWgy7Xju/GK9KL58mTBaKxEUiW2IPmcTDgUcFOyT0mxEl9v3zw7ptSlnHmxnO2vmY5gyKUQbKMfdP+2p98CuYf1oOXUyoV45YpMmvBdg8+NzC3WbEgnPw1itnvxdKjzOiqSGLkgAzLq9iNwLk4P47OtOkgUlWHiKzz4KBhCsnpzB4cqnagTM4FvsNYq6HeJxk4rQ5D2korgws5NRyBmA1DDbI/50uSigg0MMnrNzFZADjvYZH6COIFdg4xzMA8Z5lwnRTsU68GLvx5RhdFSzzPjKasIzRSLLUY2Tc9+2xTS/gremTolmy2v1Zgyw+m57OgnJZq7imCEidHu5T1tfZTKzQ2eEQmqlFFNEXDqypTP65+5f2/nezWqo0nqZcJwhEVboNuoXb72Eerrdy+795Xu0rDsHfCTZrc1e0dw7wRzpUgwd/LNkisQiO7AbYAjRYTShF1v8I+PuMpbmzf3zXAMNYAA19a01WJU1oYl3nudyVx5NXpUdnuoFKALti7hg+eRX26RZxx7zQB8n1qf6+n6KAACw99GmgkQx4gkP1oRMwRkWTF3JNSSphOTYtDMXwXI4330lm7wKigZyUPo13HN5JRyvnPxm+lplzgnmWmxm0P7McBNlS8LirApVrjObKSeUueHIGkAq34gHCUGcaWFnxxVBPmkS4YSKzVhZ1fH65+Bv26qK5cBB8Avhf3GIahoL9txLAHo9CnBtc1ulc7FnIQRDa8Yh85a/HwLwZc7QkiL+Llfgd9yVRiEtfh015MVVtDLR4XsFKNKBD2yJFDoJRkMp3nDL1tcJK1s7bOWpQJZn2jeTYhP5Bha0vRvg1tXKZFhVW+P3v0NTm3r8P/rY674BqpLptM/jZ7G2TLyyW3+zsmEtZ8pt/P/h31i08l8RxnDMlBDbG8a4fataw4QzlccJCbBYZLYreWK8J5wMXlgG+uIVtnzZRdcuawmXqTUEyiwtUdGPOlbDwTRochu5ZHDlbs83er2QruAcVfhJHIHw62Fec/Q7W7JUVoRMvj4ApWGNS7yZBsqLc1VAJe/JBTvIXS40Si85ju/l18M8bV3CHg/i1RgB0QpPiQp4pli2DU0ZfXxdZng5ilMzz/8n2lr8rj28dpVYL31iFvsBDqMh/DWsB6r6JzKzdxpEV3RAuQM3AlUHrhQ8v1u5Pa5Qf8u3neEmD6h3VYkphMvEYJs+AUtLmTsAst4HfHsxKqSCPTThVBp4scHQ3zyNJmbG/9RcxvxzM8oyOt2PeNpi0SCVBtsFJ/sUZqA8LAO66XemMiR5fnOrcLbDzV1MrGqgWBd4xXgUv2N5NDS/0jXJOIh4J+8QKdesG6I11rztZiqE0IltFOlMB1PA8skdyuGgHfq2GioIl3Eyc1H/5CgAA2WUygaTbpHyakl9/hrvXgQnyTdqELCBLkrf0Il7Tde1QmKLiac1KjkJdJdyTz5HAghMDjM8DE6hPHOxbUZFHojqCfWSgoVF6Y+egphodX48pxEzwmVrvbaw9inhGE5v1W3hl0eFSGmxVsLOBJgt/VSdW+fcvLXG1hmRYPhNAfo1I/iwQSfLr0OiVDl8CUV8T713gGkTW+T3PR5anYgqQLw4nxT8l31TN998p34MCPZrUCRESt36v50ZqCWqeiv5s2l45s0CqN4+NQ7gKnGu/WSKFJYIypF5pWk5yl4dJPDMl2gFPOuoPlK3ctEwQ9seHZG6pg3avxWGi9Ne4Clw3iBSZKr7IG2SYzVOM2H++nA4YmKJGV2QVLI5AQMKkpdJyg7WM/I7VYY9cK4i84H19agEW5l/wbASVL91l/FzeAPb0XpElyPgY1JiLxDtbcfZ6VdhM9Yajq4dQnp59++fbcHanyte/AeNz8TDAFUhHbDQ+hw37IdhNVgkG7e1cFN2kWbJpdbfpJ+NFOQ2i6ruafPByelnO4FAlIwwxhrnHMhmS8D+udmX8/8+MW6lJVVHhEJF1H6ql7WbEB+4+QiPpWzRLoMd98vD8ICwuSu7bwJ3PdY3218NFSmeusk1AEU87AeyrIJjX4T/cU4SLOeiOYAOGsvfcU66mretcifdRrIZk/J7snSiUlka3GbeVKGj0IZcAuydFXRgTqkiDST6bYX7DBRBDe5z6vjHZdzNM+L4AAAIrLMhaNfqP/MQmWk6MF2Ih61iiA+SApFLMQDmJT4fwFUFOssH1zRDmVQgZB/nBHr3ghd9YONJcgwUwWD1yDUbWmI1D5zKCS4Nek9/JojJtVuE5Io3L2tv4oO+zaDyd18c3xnOHkVXv4dgSs8ONHNRbM3Zlpvv+SWP/qwDBcNqBXUmBJP+6ZENghqssUbcz7XKCyUyx5TvdfKB4tVaGb6ZqBAb8hxFiCZZQvOwAL0GL6K46Y98oTVN5TYpKW14DgP40E038rix3es9dbmPNzZSbKFUht0ARy5+vhJ6WDWo+2ZNAXTuImhTw8VpCBbdK7UAkDzXf0Ts6wHGQw6G8MeKP1DMTs6OewUmL/Q4NbsSSU2oSNBCRa+G3vJIv/9Pf3aYnkZjLDdTp5i9yXJu1ROggZTS+U1kH883KDzG+cnn4qxcoqf8M3JpI+Ofdc6y3DPrXStkrL9/oVBOaUsCoe3791GSBLYQCm8j0PpHKy0MO9/zxEjyt3XJgDzMrhFxmOWHI1/SsdB9DTlPJf6vkLwMLrAArZCf/8CAjEZJPsm/05+xLfxAZ12qkucbOEmq4Wz6Zynm0sct0/mUuuPtNhOG/zwNIkzT1eyk86WPLFYaGSYxVtC6Zw7Ob+62SLJJ2+viErVzCnfnwwCiYrJgilC/zOOpm/ri0hrvfEZvjg0uA4i7DwyPxmXCcrv678rQKIx8LGftRRKK3vHSFDRpW/9iu4X5r9K9Ov0/RswrvzxCF3dkKPnM9tlTILsG5reB2aZbi5LVnSM9NaSCxrdM8vguusq+buljKIC7BM+xxQVlK8sis8DFPHSf1ohOrG7hs1C1n8RMEKwwDB2NpyiL9M+ozhIaO/HsxMLl52U2QxaeFH8gyWvjeYJ6aSePS73CoPBQi9Lyae6Bc5yaPPUDbK83tf+4Z69YCRT5kaLCsb6LHtFxajAGEUKCuta8niAABZSuLtICkvqc/315wwsAjn9Uf/Cq231AyUhKrZzmpckqIh54EkTPOOtRpf3W4oZpKSqQjBpEaF2utnehldAtCg18X5ch66Q6bzxh1fxJbYFrl7WL3fjapXEpt/2LphvA4wIBzmpuJFVBEG3WFO/d13vyeVUJiAfccldWBs9CVFewq4LTuFAVvQsD5wnLd9blRxXRraAyk7wGgykbKDgj6poLrzPDuXIiGUm7daEp77L3q//KXC24nclgdbtgiqWDxG81AU+m2+fSMiM7jfozEtX7uhdmCpWkaTPgYU4OMEZVS+8iQi4gzjdKFKU9jw/+J003457JcsnRJkU3+GkkcVd2x28BhI0LykA1jdugAWBzxligMW/KmDtNepoIihB/hkKxgzuMWE3QlOq+j62Bdaukn4LtwHIFMhNfkw60qekkB5iI9x3FlOm1D9pl4E2mJfHQdXeqfzUKPdOTy3zmTRe0uFuCuf959PpMrb14XN/ZruuWSvfJEvHLbETBPut8xY02ZQJcEAQUansceTu5VnqaQbpGPAKUvyiHVtDXQ/lyX8myfsLcUadunK0NcKnRQMJjrLpCF12cd8M0iI16/iSyqGy9uCZsIRKizXnVVuYkF8bWAUiipo4SHLpqRpePC97nEeuDskLzRhzuJJLXw+9pWOx862dSDfaIwDNNAowMEYVDIPUTKesxDlzeB4tvayBqRI5C+teqqpXHMjHypke/awnAyJkXAFGhbf+h3kJVOx6v/fJgi1dx/8LZ2nwNp2pZnFKlTnfRkTk2vysemlGEK2+ElHCyYhudIK+sMQJtl35dbMEEAPDWLOiVh8hiOU8TBx7sLECWcdSp7qsGQeWKytFbcYAd8eFWMYa2k8aAADnyVtBJjlc+YiLdac8CPl1EM4lKlRI67GEQBNN3DNGh8g9xvdKrbMTwCTWVxqOeKeKl4oMZ8fdZRT/QZn37+pioID/DSC+wQo9jQXYXxHMuSEp/G75NMgSwk3YQ+/b9tUIPxfE/1jVxEK9gbgBp9jgR8jvROH8CfeJjTn7VG7CaLh6ZWY8kfKMRSacUlyxXSm/+K/NPg0Isisnwly2mT+UucKAJO75vakHt9B+21x7boTVb9hKiN/kM4ziLKzt/11wiaG7r++OlXWkscsSI4l/zCujIvP+4Fpxlpq4PS5fIHEO7/Ccs1A3cnwkNuLGuqwPqpouKHdO4cEZcrNpo+mNA2mTqkVJ/nd6BZT3HW6/ObmHCOos7o59WA2UYCt71yz5IB/zkxS0jGnvlNACD8DBc9r4wpg2NU9JvWCcuirFCZCEvkerhl72bBzt1WpQioZjx1Yb+2AAJX/CnD+YWLf4fBDDZWCz0zAdQ20duLKrlVaDaCuDN7tqTvDufnba8eWwdluWAc9eFClKpvPRvLIwLNKlV2uA+fkslfrIziaetttgZPoxTmjFBYIzr9uz5rbKYsDdNuz/DGCNQu2Z41E7pC3aGExDheCR43pDuu6xoqlnMdIdiD9GgIa9IBxczLPqtZ01uldKaoqKKftPx/9a9j446kZOPQhu8WXFIc/LfwI1ibqwQKRmdOebcPMrOVMXcd4VUWMJMty0ZEu/fWsmw9e1ZDP0hRxhUD+mWinpMmb6yZHrWoqfK137/OvPjg4eWxu0VvC0kM3NBl1fGvGPMOq+Pv1PSaoOWXknMDgeQRPBGZTw3FASx3r7DR4bEaBz0GxZQn/fpM9TWQInXTJrMS1c5AYf7lj4+2qz4XsfisodXZ2+218nQufsFUakLkAAtVLJ7C70SzHcdm0Y1cNNw1K1OPtmmUgCx16Z13b11dWtmplHfIXXd8nR3Q63prqmhPu79l8aQIBhT9PsVZu97sMp3xfLa1AzLvg5kTJwA4itstTlub3fxfhKjtme2+zK2k1cCd9Ucu171wyVPjYSatOa/oWzqCNtubAoS2zQ1yWrr9GA2ZgvbU2BFQWOmv4kIXG/qJ4SQngT9Tanait++iT/+doZESaGN6yQnvW4T53r66WFHWr/dYMUQLSADU01EuLw8Dzaj/UunpL+OTf4Yk9wMH6fHz7bRQxXc35O32MZJKZ0nGqn+drLfb3qAp+nXQi0BNnF1wbRLHTPprG/wkYYahLbMDl+4QNIhOZ+oZTG8tTMO1LO670hRNT1/sOmQYmnJE28wpezXm8Npf8k7c5OFljR6QjfwXeV/m60URh4e0iiq31VKnmBCcyx+7do8XsDeZlTQc3XQkIUd77rwAAR2fqwEPklPmVSmB+uZxzMsuoe6RRLG1MmPBp4f02f4Ms/bIbU7DXxZHtzVaipyn2+XPWTqfqHeFltgMv3XP/qaW6tKVOu9DcNvLWwni/aUJfS8s6e2F0WU5ukDNorla5dnUWw6KZpZ9tQol5AIdDoot0Yt5bqR4mJG4aKBbJo0bshvct7SIGeH/G5a+RnSTLlLA7WWr6+cX1/+RCaY7bFIoz9R48v2d2A/0aX8UfyR3LkU1UDQb464TmLi2HXlLCmpuMy4jw7fUjy17gQAvGgMEh9zNI7kJqA6ZQm+z1DXd2s3+1JAJI7UKT3n5WHN6jZJN5rqq1YB3SNZ57Nb+1V17Zbh9z32RVJzdhWDw3zm1aMI3ooe2dvRqp/azzPMPR1GkpP0MgMDlijqq++wR4z/e0h3ybdtREDwMxK9oaq64hxVFXBIPiSfv4XPHpJzsyEp+S+cwMSGNffvNrmQIqqIQit4AnJI7kxON89zcz5eiCAgu7NhOLKZz6FA1gMHeB08m9wESjIr6Dafk+Ee66/S7rqygejr6V9nwHyui5WG9QCZi/9Ctvq6wbVPE4SZnIfYqXcL/l7RA9JEBsGF/4MX5sOAFhHD3RptQjNi6Cr3pFBTPrHdodJJ4iAAXzCmXgPjBBTKnm74FtmQ56odrWvBG68RNTFMWGqEI0PeKMbuXWedb9i0cP/W2z9KvoEv2BLbMTnqcm/c6zIWuJFXQiKX/bu6yWj2cq6rD0yDC9aJ8kfeZQCWPGoPIyOgVzv040O0Aw1D7ZZ2SkxzzcMnkb6XHBzK0ozxX5F2fQLUCFiNYLWfCN2R5L1c6ReneJshIXBFORPrC3fQuqsCzS6QO7gypgio/PVbMX4coV4dnRRSTKZzMzBFXM9cd9DQswjnaARJzE6vCit045ealyIP8bxayyVSRqaXPmho0EcELU1fGI19ftOf1dJBGxaIdQRpMd2E4MJfmuvsqykaUojBQABOZJY4nu65jyS2xuk2Sjl4gzZrWVOXQLUBv2yCrB/SXFR9DwfjRaAuobnMEvaLIAv09gcFrnwosP6kWQatTjBGbn68+nIRx7y5P6H2llJk49deXsN26gn9icqj5EFZPklUVFk9bJLBEF7I90Lfx89mMR8UoLGRZFanWmk8tor93LiCU25ItKicFgqpj/PBas9vw8cOSctGu4zcc6hJD/MotoRasN9/0Ip/lSP1yIMzSluZkEcnY9qnaxaNHTNIQTXNofrK/lEZnTLSD8WQqrPXzB+Uq0HRUTTXR/X1biKW3yKj1tXNsppCeCKgPFQUScUKE7dO4BfEDeymRg5iTXuJ6icv69YKr//zD457PPsstnNZlamR1s23R6hlSALgxwZ1b6SN2owow+bJMXNQnRyru0AC9RWV0R+I48WhZFw0uW1FGeWoluC4eDnrTUpzHCu9G2/Fv1vE+T4crMMQ9qpbpGx95bCYn4XOta2ml5bp55iDcVyLlnF7p1/v8dZvVlx0nbJV68N1BXWIC5lfgHodXLayqgXPvsRosy8r0XNQiR26JUpJBC0ieJn0WACdTKDyyeLd4NpBR66sCjsIn7N+uQjmc6ySQFpakhL67K8XDnhFu4iWB704M6un1blbkJuyjt6KXFR3z7qNic4jaXmCd+9TSnQ266DHfZjjzf7BZfjDyRc3QHPvDhN7u0xW6gdDiCeh7LUOLsN70OnZGzAufsngeBdf9uT63Zk6cgR2wYEWFRXGq2EP/OToF18tnQqzClO4+idHdXCNoAgABbbpT3uwsc2D7bzexgT8+XFdeTKHq7JlzURPrD5q3Y5TpOy1YWwoRW9D+bsR+qEH7/fCsuD+FxMY/s9zenywSfT1yDlEK77PlR7gC58WoKxMXoXq+ErVzDki08nbClYAwjZLQ1Eq/fu7PlzTxYVj5kuh3IXReGG/PwWDa5f//zmyPKWPGQpmA0Zv3lpsBvDK0NTorshlfSUWiFvVCkI+hUPJ/+/I+NAu1N0xTZqOAslHaBgQttPb8pIRxzSz3pM0WbtDGVMGxzKoM6m70wmf8/cyRJ/9IKT8xCWJrRDCJNkerW7G/QrTXALgM7G7HFu/lIfrrz/Io6bRFnLh3U/FO87xAQnXurtqESXb7FWC4j/8mDmKA0O4CkV/0fLV3wcFWo0c1qIDMO90pO4SEnlv1wOo7I2Yfb/YBtWGOoqX+JmpuiwMzwMnbJ/y5TuRD8WmfTvciBwQn2AL2rQk5CkzvmkjvkVMoVCKif/eVbej32/MHAFz/vWSe1B1LVmVjCMLQRVSr6XC4eFmxMTW9AzHABoD3IQdY2NCCS/r4ueBPhi3+N1XV0/TyZViUYbq5ibEFRa1AW5wFqIuf/m/Mx31rE9SKdV4Qz47664VFKjGoXV5RNfpQTrPi5UdqOQ5X2BtE/efjARIdm8RZmeKyZzZM2M4PwE1Btik7rAEDw8kBartFXyAUSg/RS3Wx7KfPsz3Ap9zF8t+VUrA+iDHrLhH4uiesYrqPDDUf0R/hz0SxCPlcP4FOObzC5xafpG8a2dvPvHtuM5aJ7B3L023wkT9u3kxLkEjLZe66Oh6YJquB+RMHsjcuywMF+1KgLRkcLR6gpX+v35BDLSr3C6yAb9CI8Yt8h9OKr/pLiDW4YT7hHzeluVEJkUR+r/z8CxFSrwa7UxxcJi8+6h5+SxGsV5zcvNIpTcSlQlw+CtnblGvr6R/1zZyye6+j57XrQdfhriVEOCkeNxKn5TIK+SD0uDL2PbRS2XXlpskpBnnatV3RBKh1cQMTI7yFo3POxaGv/2T7t0bMQjVHYRCnUnt0OHCn0jWFHKoeweVMelYOW9Hq/bcqTwkaIhAf2e6hWYbJbkgXAAeQGxpAyzSuypf5+Diodnvqg8s6e6aM6MWqj2qYZPgUhoGTy1hzYAo8lOtPLMXPMOZvUS/VEMWdjuzD4YLzN+ma765EHNc1iVE/s9MdduqmNcq22Tpqm1qs1AiRjE8imzTHy09TlpaNXgPJgieWdMAX4iwwCvv6pdf2lNDoB82T98wrLlYGjoydkQ99uZbxgDnOmxJ56PItGUMIJPAKqG3/yBeUMTdUT3J4NyrgKAqePDf+UocaWQTZ2mEQ1xRVm9Gi3SeSKn9dMvn7sZF8TfMGSeuvISJmq3edjfaXMFUjCxBCmE5mEu7R5ZJmGSTDI9v1uhdQiaSWzQF0RHQjgbfF19+OHzI7fx50PsG1BwbJ2uG7LTGj/HTIDHFtCatgLaV0BKgqrcCsSWRWsc0dvRoDrm2lTInTu8RkAAqMxvHVTmFzzFbqtsmO3Ern8PknPLTq2R9y+zAiygWN9RqYdt9lJ5MRFYZSpbQZfZ/8NxQ0kqZYkEFtN9dYzc7u3Wah8OmlW4gGiveWB6/OHocc8WmCriCSYOrMRIZjT2e4sPtXNp4vsoEPIZYqVMhw10JrTKN4kHBhVlEWMc8ou7HlUxt6ToUcKQOy9ulMbdwlb1dkyfJn6lNT0tkYdyn52hfXtHnQovyUOoja95rn7ScLcOZiews2D5A2GmpWAA/lVNxCKdl+XjOQm/d5WvoRKgM2i3k3S2xcWNin3Coi9KApNX4fn2ssdvoeC14BDqtECxPUF/m7cq4ohQrYC2FrrgUVGAb+Vmg5j3OqX2d7I9E8E+0V5/dxWdznQrjGsb5/w3f/XhDXSsnduAJyGi0kIQzUTEPJ+gX9eRMX1i60u3fgSzolNAAgXbyxScE8yP6FY7N5khuGDL1eW7UcZP/rg2KxdUqDAy8Uk13a7yD5c66OuZs9C8LFQI26aDxaIEb/QWMWyS4uk4oUlT+ZrVUfkfvWFH5NweXTppamfxngDlw7W3hqVc41hMpNR9COpU6H2NOV8+j9PR6MeijoLdiUdFMGky1lSah5pwa6WcxOh1X64XFseva3RnCqCTKz5FH28qlOzjnv4FA0e75kCjhNBezjqC66eqceCC0Om4zDWfSN3nAUlqi3mG0xxyGoY6QHUB87uRJr7wIVpO+qbXsEyVbcUzG21M6HJg0RDG+ngV+IaumLARcJgACGGryneVn8pY+kiy8Gz+DYy4EACLxbXpvZ5sFLyDwNUO8p0CI8h7tl0c/KFiBkQNI/NWpgMcgLIQrxhbkqerGdYkeeOrnw1DHzsL6pYJEupxVgSK5UVQ6RKt3/lw7pezQv+0+n4rdbzIftW6YKQCH9XXh3oJCQsCO1QuPQu3/W22/z04Tl3tmdBU3il08TIMeKaY/JVkodtS/IulTgz0SkNhJeIx53fG7UAR7TRO2oUBeldgJ38d3OwgBNkDh8tLpq3RjZc3HDLSmowGMCR+CF319RTN/enbijJxCR1ZwFmkbay3DUZ5PHNQHB0xkMkc+Bg2/8MA/wRExrWlMtZ48tK0D8IB79R59yRb3gGUwwk+6FLJ2G4crHa7eYTWUuVPE4ShsvHHnPfTs3dW2tLvf7ZLXRop/m2SbmazkJXGU8qWwDIzbjChE2e/+7GPLtU9YwQpqC5BziLCb+vuYiD7OwBAADhRcZF3UXNeIJa8j1w8D42n5bW59BO0NPLnAdTmNT2Q+NEX/4+gLN4KzSyGjITQFIRvwk2i5jFbACJUtjTqhZygD4znddnqA2lEYV3usF1O7nP/TmL7g+Wxb6gNHBFE0CyHDwa09dgXCd+HhsG3tPPf6GGYFx3yznPEZh7KaT/wwYZ9H2H6FvAbuEBU8TYE2TF9YcP7rJ02qTx99e3lGKCTGS5KqyK0/8e84kmXqZfL6Jx2H2hMuDIQn8iECtOY8cGc2W30wQvzd5cvQaXtreUWBCLqnn3hikl87aKzPbV+vfxJdUyMt1VyGeugZuSJ7kytDukedrXXAQqDLxAvZ5N6jjHzQp5SbXEaWgAAFXmvnqLr1EeLfiOZXqWBebQnmkd/TUFNYYBSS7y3PK+0vpZ9A5fF5m3jsnIr3b/ORoFGsPQF2amd0wtaNXXevRRY7nSl6oqKObT40SBiyb8R/F3NMkaDT7yHsvOPFZ6Q7R0w07DR/cCyLvS5Cxk4v9KRUPQmNzLZjEymje2RL6JNHnEdfm8ZPijruQMW7W9ByjWpvVybnxAfz6TVg4ANU3lO1DzfYGsGwK/2zDpJWxxcyc10sdR4AQ2Dh+2DEbgx4n/14xEoMz1U+wQmdzQKTQdIBvXdKAzCUeR4a2DaE3shAvXeKRH51Y9H5K0EEfXXHFcDWhF+DVEF1jbWLrbwAAuVyk9ushAwUbogYNG0THcd65S9B8g5fm6qQZMsfkg5Aaizw1det42eJgCtKOLPp8QhxYDdtjTtYNtoTEKM6oRhI1ZUKvrKfGBhj3HX7aNwffoqeYesKMdDyrdojiqxNpFK9u3jNtwYiWHLJmGHG98h8T4EwCWDXPtJj/XiLojd8AAAQH1mkrMuJ6zvUKO7lqLxK59MwSOpNy27sfl7Fe5OkXtd2hUgthD7hpLZLICSROYWIbg3wwfLCwBmCjHC3vG/qiLgn55JKgFUKBarN4MBAAAAAAAA==",
+   "caption": "Midnight, 1 January 2027, first light over the edge of the Earth. Space Command turns in the foreground, and the Liberator is out there too, half in the dark. Fan work, not official."
+  },
+  {
+   "schema": "sse.postcard/1",
+   "id": "fan.blakes-7.card-side-by-side",
+   "name": "All five, side by side",
+   "bookmark": {
+    "schema": "sse.bookmark/2",
+    "id": "side-by-side",
+    "name": "All five, side by side",
+    "scope": "u:kestrel/sys:sol",
+    "at_yr": 4567300026.999318,
+    "at_s": 852033669,
+    "instrument": "sse.workspace.gm",
+    "scale": "system",
+    "view": {
+     "style": "true",
+     "seen": "free",
+     "hud": false,
+     "ev": 0,
+     "framed": 2
+    },
+    "selected": "u:kestrel/sys:sol/body:earth/ship:1",
+    "pose": {
+     "about": "u:kestrel/sys:sol/body:earth/ship:1",
+     "eye_dir": [
+      0.02321325790615039,
+      -0.9731136482687834,
+      0.22915272682296614
+     ],
+     "eye_m": 1642.3915233158516,
+     "up": [
+      0.9980776461267762,
+      0.061975900977992146,
+      0.0
+     ],
+     "fov_deg": 12,
+     "exposure": {
+      "mode": "eye",
+      "ev": 0
+     },
+     "keep": [
+      0,
+      0,
+      1,
+      1
+     ],
+     "look": {
+      "dir": [
+       -0.06040991365315701,
+       0.9728585380803949,
+       -0.2233761563293962
+      ]
+     },
+     "frame": "still"
+    }
+   },
+   "world": {
+    "how": "clip",
+    "clip": {
+     "sseClip": 2,
+     "generation": "v4",
+     "source": {
+      "site": "sse4",
+      "title": "Sun",
+      "creditChain": []
+     },
+     "packs": [
+      {
+       "id": "sse.base-physics",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-climate",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-formation",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-time",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-reference",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-light",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-manifest",
+       "version": "0.1.0"
+      },
+      {
+       "id": "kestrel.player-data",
+       "version": "0.1.1"
+      },
+      {
+       "id": "fan.blakes-7",
+       "version": "0.1.3"
+      }
+     ],
+     "root": "n0",
+     "nodes": [
+      {
+       "id": "n0",
+       "kind": "star",
+       "parent": null
+      },
+      {
+       "id": "n5",
+       "kind": "planet",
+       "parent": "n0"
+      },
+      {
+       "id": "n14",
+       "kind": "moon",
+       "parent": "n5"
+      }
+     ],
+     "events": [
+      {
+       "kind": "authored.set",
+       "node": "n0",
+       "field": "name",
+       "value": "Sun"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n0",
+       "field": "body.mass",
+       "value": 1.988409870698051e+30
+      },
+      {
+       "kind": "authored.set",
+       "node": "n0",
+       "field": "body.radius",
+       "value": 695700000
+      },
+      {
+       "kind": "authored.set",
+       "node": "n0",
+       "field": "star.effective_temperature",
+       "value": 5770
+      },
+      {
+       "kind": "authored.set",
+       "node": "n0",
+       "field": "star.luminosity",
+       "value": 3.828e+26
+      },
+      {
+       "kind": "authored.set",
+       "node": "n5",
+       "field": "name",
+       "value": "Earth"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n5",
+       "field": "orbit.semi_major_axis",
+       "value": 149597870700
+      },
+      {
+       "kind": "authored.set",
+       "node": "n5",
+       "field": "orbit.eccentricity",
+       "value": 0.0167
+      },
+      {
+       "kind": "authored.set",
+       "node": "n5",
+       "field": "body.mass",
+       "value": 5.972167867791379e+24
+      },
+      {
+       "kind": "authored.set",
+       "node": "n5",
+       "field": "body.radius",
+       "value": 6371000
+      },
+      {
+       "kind": "authored.set",
+       "node": "n5",
+       "field": "body.rotation_period",
+       "value": 86040
+      },
+      {
+       "kind": "authored.set",
+       "node": "n14",
+       "field": "name",
+       "value": "Moon"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n14",
+       "field": "orbit.semi_major_axis",
+       "value": 384466527.69899994
+      },
+      {
+       "kind": "authored.set",
+       "node": "n14",
+       "field": "orbit.eccentricity",
+       "value": 0.0549
+      },
+      {
+       "kind": "authored.set",
+       "node": "n14",
+       "field": "body.mass",
+       "value": 7.345766477383396e+22
+      },
+      {
+       "kind": "authored.set",
+       "node": "n14",
+       "field": "body.radius",
+       "value": 1739283.0000000002
+      },
+      {
+       "kind": "authored.set",
+       "node": "n14",
+       "field": "body.rotation_period",
+       "value": 2361600
+      }
+     ]
+    },
+    "packs": [
+     {
+      "id": "sse.base-physics",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-climate",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-formation",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-time",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-reference",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-light",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-manifest",
+      "version": "0.1.0"
+     },
+     {
+      "id": "kestrel.player-data",
+      "version": "0.1.1"
+     },
+     {
+      "id": "fan.blakes-7",
+      "version": "0.1.3"
+     }
+    ],
+    "made_with": "b88ccf89329e78cd80f139c44bce1175e3134277a032403483cbc3c18c481b59",
+    "about": "@ship:0",
+    "ships": {
+     "at_s": 852033669,
+     "list": [
+      {
+       "id": "@ship:0",
+       "name": "Liberator",
+       "facts": [
+        {
+         "field": "construct.design",
+         "value": {
+          "design": "fan.blakes-7.liberator"
+         }
+        },
+        {
+         "field": "construct.heading",
+         "value": {
+          "of": "orbit",
+          "x": [
+           0,
+           1,
+           0
+          ],
+          "y": [
+           0,
+           0,
+           1
+          ]
+         }
+        },
+        {
+         "field": "name",
+         "value": "Liberator"
+        },
+        {
+         "field": "observe.view.players",
+         "value": "gm-only"
+        },
+        {
+         "field": "tag.construct",
+         "value": true
+        },
+        {
+         "field": "tag.ship",
+         "value": true
+        },
+        {
+         "field": "template.id",
+         "value": "built"
+        },
+        {
+         "field": "template.pack",
+         "value": "gm"
+        },
+        {
+         "field": "template.programs",
+         "value": []
+        },
+        {
+         "field": "template.version",
+         "value": "1"
+        }
+       ],
+       "pieces": [
+        {
+         "from_s": 852026478,
+         "mark": "authored",
+         "state": {
+          "around": "@n5",
+          "elements": {
+           "a_m": 6878046.00000727,
+           "e": 0,
+           "epoch_s": 852033669,
+           "i_deg": 77.09259132873416,
+           "m0_deg": 359.99991669759186,
+           "node_deg": 3.5532347076560153,
+           "peri_deg": 0
+          },
+          "kind": "orbit"
+         }
+        }
+       ]
+      },
+      {
+       "id": "@ship:1",
+       "name": "Space Command",
+       "facts": [
+        {
+         "field": "construct.design",
+         "value": {
+          "design": "fan.blakes-7.space-command"
+         }
+        },
+        {
+         "field": "construct.heading",
+         "value": {
+          "of": "orbit",
+          "x": [
+           0,
+           0.55,
+           0.835
+          ],
+          "y": [
+           1,
+           0,
+           0
+          ]
+         }
+        },
+        {
+         "field": "name",
+         "value": "Space Command"
+        },
+        {
+         "field": "observe.view.players",
+         "value": "gm-only"
+        },
+        {
+         "field": "tag.construct",
+         "value": true
+        },
+        {
+         "field": "tag.station",
+         "value": true
+        },
+        {
+         "field": "template.id",
+         "value": "built"
+        },
+        {
+         "field": "template.pack",
+         "value": "gm"
+        },
+        {
+         "field": "template.programs",
+         "value": []
+        },
+        {
+         "field": "template.version",
+         "value": "1"
+        }
+       ],
+       "pieces": [
+        {
+         "from_s": 852026478,
+         "mark": "authored",
+         "state": {
+          "around": "@n5",
+          "elements": {
+           "a_m": 6877923.001305336,
+           "e": 0,
+           "epoch_s": 852033669,
+           "i_deg": 77.09259132873416,
+           "m0_deg": 0.0011162722312799773,
+           "node_deg": 3.553234707656015,
+           "peri_deg": 0
+          },
+          "kind": "orbit"
+         }
+        }
+       ]
+      },
+      {
+       "id": "@ship:2",
+       "name": "Scorpio",
+       "facts": [
+        {
+         "field": "construct.design",
+         "value": {
+          "design": "fan.blakes-7.scorpio"
+         }
+        },
+        {
+         "field": "construct.heading",
+         "value": {
+          "of": "orbit",
+          "x": [
+           0,
+           1,
+           0
+          ],
+          "y": [
+           0,
+           0,
+           1
+          ]
+         }
+        },
+        {
+         "field": "name",
+         "value": "Scorpio"
+        },
+        {
+         "field": "observe.view.players",
+         "value": "gm-only"
+        },
+        {
+         "field": "tag.construct",
+         "value": true
+        },
+        {
+         "field": "tag.ship",
+         "value": true
+        },
+        {
+         "field": "template.id",
+         "value": "built"
+        },
+        {
+         "field": "template.pack",
+         "value": "gm"
+        },
+        {
+         "field": "template.programs",
+         "value": []
+        },
+        {
+         "field": "template.version",
+         "value": "1"
+        }
+       ],
+       "pieces": [
+        {
+         "from_s": 852026478,
+         "mark": "authored",
+         "state": {
+          "around": "@n5",
+          "elements": {
+           "a_m": 6877873.000061139,
+           "e": 0,
+           "epoch_s": 852033669,
+           "i_deg": 77.09259132873416,
+           "m0_deg": 0.00024158306003459193,
+           "node_deg": 3.5532347076560145,
+           "peri_deg": 0
+          },
+          "kind": "orbit"
+         }
+        }
+       ]
+      },
+      {
+       "id": "@ship:3",
+       "name": "London",
+       "facts": [
+        {
+         "field": "construct.design",
+         "value": {
+          "design": "fan.blakes-7.london"
+         }
+        },
+        {
+         "field": "construct.heading",
+         "value": {
+          "of": "orbit",
+          "x": [
+           0,
+           1,
+           0
+          ],
+          "y": [
+           0,
+           0,
+           1
+          ]
+         }
+        },
+        {
+         "field": "name",
+         "value": "London"
+        },
+        {
+         "field": "observe.view.players",
+         "value": "gm-only"
+        },
+        {
+         "field": "tag.construct",
+         "value": true
+        },
+        {
+         "field": "tag.ship",
+         "value": true
+        },
+        {
+         "field": "template.id",
+         "value": "built"
+        },
+        {
+         "field": "template.pack",
+         "value": "gm"
+        },
+        {
+         "field": "template.programs",
+         "value": []
+        },
+        {
+         "field": "template.version",
+         "value": "1"
+        }
+       ],
+       "pieces": [
+        {
+         "from_s": 852026478,
+         "mark": "authored",
+         "state": {
+          "around": "@n5",
+          "elements": {
+           "a_m": 6877878.00026171,
+           "e": 0,
+           "epoch_s": 852033669,
+           "i_deg": 77.09259132873416,
+           "m0_deg": 359.9995001733426,
+           "node_deg": 3.553234707656015,
+           "peri_deg": 0
+          },
+          "kind": "orbit"
+         }
+        }
+       ]
+      },
+      {
+       "id": "@ship:4",
+       "name": "Pursuit Ship",
+       "facts": [
+        {
+         "field": "construct.design",
+         "value": {
+          "design": "fan.blakes-7.pursuit-ship"
+         }
+        },
+        {
+         "field": "construct.heading",
+         "value": {
+          "of": "orbit",
+          "x": [
+           0,
+           1,
+           0
+          ],
+          "y": [
+           0,
+           0,
+           1
+          ]
+         }
+        },
+        {
+         "field": "name",
+         "value": "Pursuit Ship"
+        },
+        {
+         "field": "observe.view.players",
+         "value": "gm-only"
+        },
+        {
+         "field": "tag.construct",
+         "value": true
+        },
+        {
+         "field": "tag.ship",
+         "value": true
+        },
+        {
+         "field": "template.id",
+         "value": "built"
+        },
+        {
+         "field": "template.pack",
+         "value": "gm"
+        },
+        {
+         "field": "template.programs",
+         "value": []
+        },
+        {
+         "field": "template.version",
+         "value": "1"
+        }
+       ],
+       "pieces": [
+        {
+         "from_s": 852026478,
+         "mark": "authored",
+         "state": {
+          "around": "@n5",
+          "elements": {
+           "a_m": 6877872.001486579,
+           "e": 0,
+           "epoch_s": 852033669,
+           "i_deg": 77.09259132873416,
+           "m0_deg": 359.9988087454275,
+           "node_deg": 3.5532347076560153,
+           "peri_deg": 0
+          },
+          "kind": "orbit"
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "age_s": 144133026480000000,
+    "origin": {
+     "universe": {
+      "id": "kestrel",
+      "seed": "kestrel reach campaign"
+     },
+     "system": "u:kestrel/sys:sol",
+     "nodes": {
+      "n0": "u:kestrel/sys:sol/star:sun",
+      "n5": "u:kestrel/sys:sol/body:earth",
+      "n14": "u:kestrel/sys:sol/body:earth/body:moon"
+     },
+     "facts": [
+      {
+       "address": "u:kestrel/sys:sol",
+       "field": "name",
+       "value": "The Solar System"
+      },
+      {
+       "address": "u:kestrel/sys:sol",
+       "field": "system.age",
+       "value": 144133026480000000
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "body.kind",
+       "value": "star"
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "body.mass",
+       "value": 1.9884e+30
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "body.radius",
+       "value": 695700000.5696722
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "name",
+       "value": "Sun"
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "star.effective_temperature",
+       "value": 5772.0000010328995
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "star.luminosity",
+       "value": 3.828000009009179e+26
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "system.frame.pole_b",
+       "value": 0.5203070846290375
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "system.frame.pole_l",
+       "value": 1.6822181462422146
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "system.frame.zero_b",
+       "value": -1.0504892421658591
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "system.frame.zero_l",
+       "value": 1.6814030774815332
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "time.j2000_from_present",
+       "value": 0
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "atmosphere.composition.ar",
+       "value": 0.00934
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "atmosphere.composition.ch4",
+       "value": 1.94e-06
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "atmosphere.composition.co2",
+       "value": 0.00042
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "atmosphere.composition.h2",
+       "value": 5.5e-07
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "atmosphere.composition.he",
+       "value": 5.24e-06
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "atmosphere.composition.kr",
+       "value": 1.14e-06
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "atmosphere.composition.n2",
+       "value": 0.7808
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "atmosphere.composition.ne",
+       "value": 1.818e-05
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "atmosphere.composition.o2",
+       "value": 0.2095
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "atmosphere.main",
+       "value": "n2"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "atmosphere.surface_pressure",
+       "value": 101400
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "body.albedo",
+       "value": 0.294
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "body.albedo_geometric",
+       "value": 0.434
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "body.kind",
+       "value": "planet"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "body.mass",
+       "value": 5.9722e+24
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "body.moment_of_inertia_factor",
+       "value": 0.3307
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "body.obliquity",
+       "value": 0.40910517666747087
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "body.radius",
+       "value": 6371000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "body.rotation_period",
+       "value": 86164.2
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "early.giant_impact_share",
+       "value": 0.11
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "hydrosphere.water_mass",
+       "value": 1.4e+21
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "interior.core_mass_fraction",
+       "value": 0.325
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "interior.tidal_k2_over_q",
+       "value": 0.025
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "name",
+       "value": "Earth"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "orbit.eccentricity",
+       "value": 0.0167
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/star:sun"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "orbit.motion",
+       "value": "vsop87a.emb"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "orbit.semi_major_axis",
+       "value": 149598000000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "planet.surface_temperature",
+       "value": 288.00000016945165
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "spin.model",
+       "value": "earth-orientation"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "surface.charted",
+       "value": 30
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth",
+       "field": "surface.heights",
+       "value": "earth"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "body.albedo",
+       "value": 0.11
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "body.albedo_geometric",
+       "value": 0.12
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "body.kind",
+       "value": "moon"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "body.mass",
+       "value": 7.3459999999999995e+22
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "body.moment_of_inertia_factor",
+       "value": 0.3932
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "body.obliquity",
+       "value": 0.1165879940332212
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "body.radius",
+       "value": 1737400
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "body.rotation_period",
+       "value": 2360592
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "interior.core_mass_fraction",
+       "value": 0.015
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "name",
+       "value": "Moon"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "orbit.eccentricity",
+       "value": 0.0549
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/body:earth"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "orbit.motion",
+       "value": "elpmpp02.moon"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "orbit.semi_major_axis",
+       "value": 384400000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "spin.model",
+       "value": "iau-wgccre:moon"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "surface.charted",
+       "value": 300
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:earth/body:moon",
+       "field": "surface.heights",
+       "value": "moon"
+      }
+     ]
+    }
+   },
+   "credit": [],
+   "stamp": "data:image/webp;base64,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",
+   "caption": "All five at one scale. The Liberator is 305 m long and the pursuit ship, bottom right, is 40. The London is 54 m, the Scorpio 60 and Space Command 114 across. Fan work, not official."
+  }
+ ]
+}
