@@ -334,7 +334,8 @@ fn seasons_swing_as_measured_inland_and_on_coasts() {
     // 18.7 to 16.8 with it, and its own limit with it. Still air on the ground took January to 12.1 and July to 5.5 (SA1; Alex,
     // 31 Dec 2026: "Yes, allow 6.0 for now").
     // The American middle west, where the wind dies between two belts.
-    // Omaha's limit was 5.0 until the winds slowed (EV2; Alex, 30 Dec 2026: "Yes, allow 5.6 for now").
+    // Omaha's limit was 5.0 until the winds slowed (EV2; Alex, 30 Dec 2026: "Yes, allow 5.6 for now"). It and Dallas's went to
+    // 7.6 and 6.2 with still winter air (SA1; Alex, 1 Jan 2027: "Yes, allow 7.6 and 6.2 for now").
     // Every limit is read before any fails, so none hides another.
     let over: Vec<String> = [
         ("January", january, 12.6),

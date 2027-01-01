@@ -152,6 +152,50 @@ impl Bands {
         self.redder[i] + (self.redder[i + 1] - self.redder[i]) * u
     }
 
+    /// How grey the pairs and lines of the air above a level are to a glow at
+    /// `t_k`: each band's depth by its share of that glow, which is what thin
+    /// air takes of it. `shares` by molecules, `dense` all molecules in a cubic
+    /// metre there, `over` those over each square metre, `p_pa` their weight.
+    pub(crate) fn above(
+        &self,
+        shares: &Mix,
+        [t_k, p_pa, dense, over]: [f64; 4],
+    ) -> Result<f64, String> {
+        let bands = self.edges_m.len() - 1;
+        let at = ((t_k - COLD_K as f64) / STEP_K as f64).max(0.0);
+        let read = |rows: &[Vec<f64>]| -> Vec<f64> {
+            let i = (at as usize).min(rows.len() - 2);
+            let u = (at - i as f64).min(1.0);
+            let both = rows[i].iter().zip(&rows[i + 1]);
+            both.map(|(lo, hi)| lo + (hi - lo) * u).collect()
+        };
+        let edge: Vec<f64> = self.edges_m.iter().map(|e| self.redder(*e, t_k)).collect();
+        let mut sum = 0.0;
+        let mut add = |each: &[f64]| {
+            sum += (0..bands)
+                .map(|j| (edge[j + 1] - edge[j]) * each[j])
+                .sum::<f64>();
+        };
+        let mut each = vec![0.0; bands];
+        for (a, b, rows) in &self.of {
+            if shares[*a] > 0.0 && shares[*b] > 0.0 {
+                // Both thin out with height, so the pairs are in the lower half.
+                let (partner, column) = (shares[*b] * dense, 0.5 * shares[*a] * over);
+                self.dims
+                    .run_many(&[&read(rows), &[partner], &[column]], &mut each)?;
+                add(&each);
+            }
+        }
+        for (a, [k, width]) in self.lines.iter().filter(|(a, _)| shares[*a] > 0.0) {
+            self.shuts.run_many(
+                &[&read(k), &read(width), &[0.5 * p_pa], &[shares[*a] * over]],
+                &mut each,
+            )?;
+            add(&each);
+        }
+        Ok(sum)
+    }
+
     /// How grey the pairs and lines of an air make it, its ground at `t_k` and
     /// `bare_k` with none. `column` is kg over each square metre by gas,
     /// `heat` the air's molar heat, `pressure_pa` its weight.

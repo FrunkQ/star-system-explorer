@@ -255,6 +255,11 @@ impl Air {
         if self.pressure_bar < s.lapse_min_bar {
             return 0.0;
         }
+        self.churned_lapse_k_km(s, g)
+    }
+
+    /// The same of an air however thin, as far up as it churns.
+    pub fn churned_lapse_k_km(&self, s: &CoverSettings, g: f64) -> f64 {
         let f = if self.moist {
             s.moist_lapse_fraction
         } else {

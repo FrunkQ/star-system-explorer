@@ -16,14 +16,14 @@
     {
       "body": "Mars",
       "epochs": 45,
-      "eroded_m3": 2.4020003423304325e+18,
+      "eroded_m3": 2.309652763032059e+18,
       "lakes": 0,
       "rivers": 0,
       "tiles": [
-        "4a4d5c703e804fc5200051194e69e457b1e4492cbe29de835d750dcb7c244439",
-        "983e560df6ceac537a63720b8daed573a38b07fa37a431954b91a8ed96262d82"
+        "422a19acca067a6cce4cc109b20eaa6d60e4efb1f152e6286c0cb3ce1aa2101e",
+        "0ff208e5cc179d75ebf75e7b5aa0cfff3fc6b4e61dce3dfde4577219b9d473ef"
       ],
-      "wear": "4ab89f13c103842ce671394422fea6bfeae3543db6263570d9aabd7ee086d8da"
+      "wear": "0441e2ed67d0904271d07b9dc81cc40c5f657914782caf41ead6f6049d2996f6"
     }
   ]
 }

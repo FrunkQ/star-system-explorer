@@ -68,7 +68,9 @@ warmest-air limit); the air's time follows each world's own air (fails with one 
 July inland from 60 N is 5.5 K off, where the limit was 5.3. Alex, 31 Dec: "Yes, allow 6.0 for now"
 (cmsg_01GfHXPYo5jriztTyorb19BHWzmgDtCww8xbtGpzZ4wz2R), asked when it stood at 5.9; the limit goes only to 5.6. January's tightens
 from 17.5 to 12.6. The card did not say that Omaha and Dallas were over theirs too: the check stopped at its first failure. It now
-reads every limit before any fails. OMAHACARD
+reads every limit before any fails. Omaha's and Dallas's swings may be 7.6 and 6.2 K short (were 5.6 and
+5.0): Alex, 1 January 2027, "Yes, allow 7.6 and 6.2 for now", on the card asking "Let Omaha and Dallas swing a little
+less than real for now?".
 
 ## Left
 
