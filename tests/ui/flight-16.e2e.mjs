@@ -65,9 +65,9 @@ try {
   assert.equal(await page.evaluate(() => window.sse.where().record.pose?.about), "starship-flight-16", "the camera stands beside the ship");
   await shot(page, "flight-16-2b-orbits");
   // The ride keeps the picture's own time, which a software card stretches.
-  await page.waitForSelector(`[data-next-card="${SET}.catch"]`, { timeout: 240000 }).catch(async () => assert.fail(`the ride did not end: ${await page.evaluate(() => document.querySelector("[data-ride]")?.getAttribute("data-ride-t"))} s of it`));
+  // Go on is pressed as it shows: a software card holds the page for seconds, and the card goes on by itself after seven.
+  await page.waitForFunction((id) => { const go = document.querySelector(`[data-next-card="${id}"] [data-next-go]`); go?.click(); return !!go; }, `${SET}.catch`, { timeout: 240000, polling: 100 }).catch(async () => assert.fail(`the ride did not end: ${await page.evaluate(() => document.querySelector("[data-ride]")?.getAttribute("data-ride-t"))} s of it`));
   log("ridden");
-  await page.locator("[data-next-go]").click();
   await page.waitForSelector(`${S}[data-phase='flying'][data-arms]`, { timeout: 180000 }).catch(async () => assert.fail(`the ship does not come down to the arms: ${await said()}`));
   log("coming down");
   assert.equal(await page.locator("[data-ride]").count(), 0, "the ride is put away");

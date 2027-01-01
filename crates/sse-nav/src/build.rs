@@ -1073,8 +1073,13 @@ pub fn totals(r: &Recipe, palette: &Palette, sheet: &Sheet, year: f64) -> Totals
     for (b, p) in &placed {
         if p.kind == "engine" && b.drive.is_none() {
             if let Some(m) = &p.mix {
+                // A solid core is loaded once and stays in its engine: one that says it holds its mix needs no store of it.
+                let loaded = match &p.holds {
+                    Some(h) if h.of == *m => crate::mix::lines(&reference, m, &[]),
+                    _ => vec![],
+                };
                 for line in crate::mix::lines(&reference, m, &p.carries) {
-                    if !holds_any(&[&line, m]) {
+                    if !loaded.contains(&line) && !holds_any(&[&line, m]) {
                         needs.push((p.name.clone(), line));
                     }
                 }
