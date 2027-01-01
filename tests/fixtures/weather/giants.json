@@ -43,7 +43,7 @@
     "t_surface_k": 134.0,
     "pressure_bar": 1.0,
     "mean_molar_kg": 0.00207,
-    "gases": { "h2": 0.963, "he": 0.0325, "ch4": 0.0045, "nh3": 0.000125 },
+    "gases": { "h2": 0.963, "he": 0.0325, "ch4": 0.0045, "nh3": 0.000125, "h2o": 0.011 },
     "liquid": null,
     "ocean_fraction": 0.0,
     "internal_flux_w_m2": 2.0

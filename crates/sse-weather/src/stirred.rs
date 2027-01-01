@@ -229,7 +229,59 @@ impl<'a> Carrier<'a> {
                 storms.push(storm_of(gs, l, a, &s, sense, day));
             }
         }
-        let eddies = eddies_between(gs, c, l, day0, day1);
+        let mut eddies = eddies_between(gs, c, l, day0, day1);
+        // plumbing: the widest lasting spots alive on the last day go with the storms, each carried as one piece.
+        // Left among the eddies, a place inside one is read along its row, and the shear it holds out against draws
+        // it into a streak. One that meets a great oval within the span stays an eddy, which the oval's shield stops.
+        let mut whole: Vec<usize> = (0..eddies.len())
+            .filter(|&i| {
+                let e = &eddies[i];
+                e.lasting && e.born <= day1 && e.ends > day1 && {
+                    let round = a * m::cos(e.lat_deg / DEG).max(1e-6);
+                    let rate = e.drift_m_s * DAY_S / round * DEG;
+                    !storms.iter().any(|s| {
+                        let (t0, t1) = (s.born.max(e.born).max(day0), s.ends.min(day1));
+                        let reach = 1000.0 * (s.v.size_km + e.size_km);
+                        if t1 < t0 || (s.v.lat_deg - e.lat_deg).abs() / DEG * a > reach {
+                            return false;
+                        }
+                        // Does the gap between them, closing at the difference of their drifts, pass nought?
+                        let half = reach * stretch(s.v.aspect.max(e.aspect)) / round * DEG;
+                        let at = s.v.lon_deg + s.drift_deg_d * (t0 - s.day_ref);
+                        let gap = wrap(e.lon_at(a, t0) - at);
+                        let end = gap + (rate - s.drift_deg_d) * (t1 - t0);
+                        let (lo, hi) = (gap.min(end) - half, gap.max(end) + half);
+                        m::floor(hi / 360.0) >= m::ceil(lo / 360.0)
+                    })
+                }
+            })
+            .collect();
+        whole.order_by(|&i, &j| {
+            eddies[j]
+                .size_km
+                .total_cmp(&eddies[i].size_km)
+                .then(i.cmp(&j))
+        });
+        whole.truncate(gs.stirring.spots_whole as usize);
+        whole.sort_unstable();
+        for &i in whole.iter().rev() {
+            let e = eddies.remove(i);
+            storms.push(Storm {
+                v: Vortex {
+                    lat_deg: e.lat_deg,
+                    lon_deg: e.lon_at(a, day1),
+                    size_km: e.size_km,
+                    aspect: e.aspect,
+                    strength: e.strength,
+                },
+                sense: e.sense,
+                born: e.born,
+                ends: e.ends,
+                day_ref: day1,
+                drift_deg_d: e.drift_m_s * DAY_S / (a * m::cos(e.lat_deg / DEG).max(1e-6)) * DEG,
+                holds: vec![],
+            });
+        }
         let bs = bands(l);
         let nb = bs.len();
         let nbins = (m::ceil((day1 - day0) / BIN_D) as usize).max(1);

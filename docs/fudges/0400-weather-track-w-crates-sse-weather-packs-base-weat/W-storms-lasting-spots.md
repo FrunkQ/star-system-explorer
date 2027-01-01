@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| How many lasting spots a giant carries (`sse.weather.spots_alive`, `spot_share`) | The steepness, number falling as the fourth power of size, is the published merging law (Burgess and Scott 2017); the share of the globe they cover, 0.033, is fitted to Jupiter's more than 200 spots over 1,000 km | The law gives the shape, not the amount. Saturn is not fitted: it gets 14 to 18, against Cassini's 40 falling to 18 | How fast small storms are made, set against how fast they merge | fitted on one planet; ours live years where most of Jupiter's ordinary spots last weeks |

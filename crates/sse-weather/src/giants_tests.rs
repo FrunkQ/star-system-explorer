@@ -275,39 +275,42 @@ fn storm_families_follow_their_conditions() {
     assert_eq!(count("Jupiter", "dark-spot"), 0);
     assert!(count("Neptune", "dark-spot") > 0);
     assert_eq!(count("Neptune", "oval"), 0);
-    // Outbreaks only on the cool gas giant: Saturn, not Jupiter (165 K) or ice giants.
-    let sat = fixture("Saturn");
-    let mut outbreaks = std::collections::BTreeSet::new();
-    for k in 0..(4.0 * sat.year_days / 20.0) as u32 {
-        for s in giant_systems(
-            &gs,
-            &sat,
-            Date {
-                day: 20.0 * k as f64,
-            },
-        ) {
-            if s.kind == "outbreak" {
-                outbreaks.insert(s.id.clone());
-                assert!(s.ends - s.born == gs.outbreaks.duration_days);
+}
+
+/// Outbreaks come as often as the heat from inside can recharge the air above the deepest cloud. Seen: every 3.8 to
+/// 5.1 years on Jupiter's fastest jet (Sánchez-Lavega et al. 2026), six on Saturn since 1876 (Li and Ingersoll 2015).
+#[test]
+fn outbreaks_wait_for_the_heat_from_inside() {
+    let gs = base_settings();
+    let years_between = |c: &Conditions| {
+        let (mut seen, years) = (std::collections::BTreeSet::new(), 600.0);
+        let mut day = 0.0;
+        while day < years * YEAR_D {
+            for s in giant_systems(&gs, c, Date { day }) {
+                if s.kind == "outbreak" {
+                    assert!(s.size_km > 1000.0 && s.size_km < 20_000.0, "{s:?}");
+                    assert!((s.ends - s.born - gs.outbreaks.duration_days).abs() < 1e-6);
+                    seen.insert(s.id.clone());
+                }
             }
+            day += 0.5 * gs.outbreaks.duration_days;
         }
-    }
-    assert!(
-        !outbreaks.is_empty() && outbreaks.len() <= 5,
-        "{outbreaks:?}"
-    );
-    let jup = fixture("Jupiter");
-    for k in 0..400 {
-        assert!(giant_systems(
-            &gs,
-            &jup,
-            Date {
-                day: 50.0 * k as f64
-            }
-        )
-        .iter()
-        .all(|s| s.kind != "outbreak"));
-    }
+        years / seen.len() as f64
+    };
+    let (jup, sat) = (fixture("Jupiter"), fixture("Saturn"));
+    // Jupiter's is one place of three.
+    let one_jet = 3.0 * years_between(&jup);
+    assert!((3.5..6.5).contains(&one_jet), "Jupiter {one_jet} years");
+    let planet = years_between(&sat);
+    assert!((15.0..70.0).contains(&planet), "Saturn {planet} years");
+    // Half the heat, twice the wait; no heat, none at all.
+    let l = layout(&gs, &jup);
+    let wait = recharge_s(&jup, &l).unwrap();
+    let mut cool = jup.clone();
+    cool.internal_flux_w_m2 *= 0.5;
+    assert!((recharge_s(&cool, &l).unwrap() / wait - 2.0).abs() < 1e-9);
+    cool.internal_flux_w_m2 = 0.0;
+    assert!(years_between(&cool).is_infinite());
 }
 
 #[test]
@@ -395,14 +398,20 @@ fn chromophore_is_thicker_over_belts_and_decks_carry_their_size() {
     let drawn = crate::colourants::drawn_factor(&c, row);
     let at = |x: f64| l.bands().lat(x);
     let read = |lat: f64| {
-        let cell = giant_cell(&gs, &c, &p, lat, 0.0);
-        let a = cell
-            .aerosols
+        // Round the whole row: at one place an eddy has its own way with the cloud.
+        let cells: Vec<_> = (0..90)
+            .map(|k| giant_cell(&gs, &c, &p, lat, 4.0 * k as f64 - 180.0))
+            .collect();
+        let hazes: Vec<_> = cells
             .iter()
-            .find(|a| a.kind == "chromophore")
-            .cloned()
-            .expect("chromophore");
-        (a, cell.layers.last().unwrap().particle_radius_um)
+            .map(|cell| {
+                let of = |a: &&crate::contract::Aerosol| a.kind == "chromophore";
+                cell.aerosols.iter().find(of).expect("chromophore")
+            })
+            .collect();
+        let mut a = hazes[0].clone();
+        a.optical_depth = hazes.iter().map(|a| a.optical_depth).sum::<f64>() / 90.0;
+        (a, cells[0].layers.last().unwrap().particle_radius_um)
     };
     let (z, rz) = read(at(0.5)); // zone centre (band 0 from the equator)
     let (b, _) = read(at(1.5)); // belt centre (band 1)

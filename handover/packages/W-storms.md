@@ -12,11 +12,10 @@
 
 ## Measured against Hubble (OPAL 2015)
 
-Swing of green going out from the equator (5 to 20, 20 to 35, 35 to 50 degrees), in the kernel: 0.33, 0.21, 0.11; Hubble 0.34, 0.14, 0.10. Nothing was fitted to these. Moving the band edges had raised the last two to 0.23 and 0.16; part of that was the band-strength law taking one eddy speed from equator to pole, where the winds and the bands' spacing have it fall with the cosine of latitude. The middle figure is still over this package's own limit of 0.20 (`jupiters_bands_weaken_from_the_equator_as_hubble_sees`), so Alex was asked: the answer was to log it as a known gap and merge (1 Jan 2027, 13:23). The limit is now 0.21.
+Swing of green going out from the equator (5 to 20, 20 to 35, 35 to 50 degrees), in the kernel: 0.33, 0.21, 0.11; Hubble 0.34, 0.14, 0.10. Nothing was fitted to these. Moving the band edges had raised the last two to 0.23 and 0.16; part of that was the band-strength law taking one eddy speed from equator to pole, where the winds and the bands' spacing have it fall with the cosine of latitude. The middle figure is still over this package's own limit of 0.20 (`jupiters_bands_weaken_from_the_equator_as_hubble_sees`), left red for Alex to decide.
 
 ## Left
 
-- Bands at 20 to 35 degrees are too strong: 0.206 against Hubble's 0.14. Likely tied to the next line.
 - Bands are evenly wide. Jupiter's belt at 21 to 27 degrees stands where the real planet has a bright zone.
 - The equatorial zone is 5 to 8% too dark in green. The published red (Braude et al. 2020) fits belts better than zones; no amount of it mends violet and green together.
 - Jupiter's high latitudes are too bright: its polar haze is not made.

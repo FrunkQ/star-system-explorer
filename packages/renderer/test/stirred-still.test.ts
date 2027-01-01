@@ -84,6 +84,17 @@ const readsBy = (f: (lat: number, lon: number, r: number) => [number, number], w
   return out;
 };
 
+test("old cloud folded thinner than a pixel is read as its mean, not as beads", () => {
+  // Stripes two pixels tall, each pixel's neighbours reading a whole stripe and its gap north and south of it (near the
+  // equator, where no place passes a pole): one read apiece lands every pixel on one colour.
+  const stripes = faceOf((_i, j) => (j % 4 < 2 ? [255, 255, 255] : [0, 0, 0]));
+  const s = composeStill(faceOf(() => [0, 0, 0]), t3, readsBy((la, lo) => [lo > 0 ? (lo - 90) * 4 + 90 / H : la, lo]), { mixed: stripes });
+  for (const i of [46, 47, 48, 49]) {
+    const v = s.data[(15 * W + i) * 4]! / 0.4;
+    assert.ok(v > 60 && v < 195, `pixel ${i}: ${v} of 255, the mean is 127.5`);
+  }
+});
+
 test("read to the horizon (JB3): each read age weighed by its share, and the old share read from the mixed face", () => {
   const step = 360 / W;
   const mixed = faceOf(() => [100, 100, 100]);

@@ -174,15 +174,14 @@ pub struct Family {
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Outbreaks {
-    /// Gas giants at or below this 1 bar temperature.
-    pub max_t_k: f64,
     pub chance_per_cycle: f64,
     pub duration_days: f64,
     /// Days for the disturbance to wrap the planet.
     pub encircle_days: f64,
-    pub head_km: f64,
-    /// Width of the disturbed band, km.
-    pub band_km: f64,
+    /// The bright head's width, in deformation radii.
+    pub head_ld: f64,
+    /// Width of the disturbed band, in deformation radii.
+    pub band_ld: f64,
     pub lat_max_deg: f64,
     pub strength_m_s: f64,
     pub because: String,
@@ -534,6 +533,10 @@ pub struct Stirring {
     /// Each eddy lifts cloud or clears it, as a small zone or belt of its own ([`crate::eddies::lifts`]).
     #[serde(default)]
     pub eddies_lift: bool,
+    /// How many of the widest lasting spots and barges the stirring carries whole, as it does the great ovals; the
+    /// narrower ones ride as eddies. Each costs every stirred pixel a look.
+    #[serde(default)]
+    pub spots_whole: u32,
     #[serde(default)]
     pub eddies_lift_source: String,
     pub source: String,
@@ -1839,6 +1842,22 @@ pub fn kappa(c: &Conditions) -> f64 {
     }
 }
 
+/// How long the heat from inside takes to recharge the air above the deepest cloud for another great storm, s
+/// (`sse.weather.outbreak_interval`); `None` where no heat comes or the deck's depth is not known.
+pub(crate) fn recharge_s(c: &Conditions, l: &GiantLayout) -> Option<f64> {
+    let base_pa = l.decks.iter().map(|d| d.base_bar).fold(0.0, f64::max) * crate::eddies::BAR_PA;
+    let cp = sse_physics::constant_or_base("R_gas")? / (kappa(c) * c.mean_molar_kg);
+    if base_pa <= 0.0 || c.internal_flux_w_m2 <= 0.0 {
+        return None;
+    }
+    sse_physics::run(
+        "sse.weather.outbreak_interval",
+        &[cp, base_pa, c.gravity_m_s2, c.internal_flux_w_m2],
+    )
+    .ok()
+    .map(|v| v[0])
+}
+
 /// Each deck's base and top above the 1 bar level, m (`sse.weather.pressure_level_height`), in the order of the
 /// layout's decks: worked out once for a world, read by every cell. None for a deck with no pressures; empty where
 /// the pack gives no heights.
@@ -1924,7 +1943,7 @@ fn applies(f: &str, l: &GiantLayout) -> bool {
 /// Zones poleward of the equatorial one and wholly equatorward of the circumpolar jet: (band index from the
 /// equator). The polar jet and what lies inside it are the polar regime's (a polygon, a ring of cyclones, a cap),
 /// not a band's.
-fn zones(l: &GiantLayout) -> Vec<u32> {
+pub(crate) fn zones(l: &GiantLayout) -> Vec<u32> {
     (2..l.jets)
         .step_by(2)
         .filter(|&k| l.bands().lat((k + 1) as f64) <= l.polar_jet_lat_deg)
@@ -2092,7 +2111,7 @@ fn zone_odds(gs: &GiantSettings, l: &GiantLayout, a: f64, zs: &[u32]) -> Vec<f64
 
 /// How long a great vortex of this width lasts, years, before it is worn down to the deformation radius there and
 /// is an eddy among eddies (`sse.weather.vortex_wear_life`).
-fn wear_life_years(
+pub(crate) fn wear_life_years(
     c: &Conditions,
     l: &GiantLayout,
     gs: &GiantSettings,
@@ -2296,15 +2315,30 @@ fn outbreaks(
     out: &mut Vec<WeatherSystem>,
 ) {
     let o = &gs.outbreaks;
-    if l.ice || c.t_surface_k > o.max_t_k || c.year_days <= 0.0 {
-        return;
-    }
+    // Where the air recharges sooner than an outbreak ends there is no waiting, only its everyday plumes.
+    let y = match recharge_s(c, l) {
+        Some(t) if !l.ice && t / DAY_S > o.duration_days => t / DAY_S,
+        _ => return,
+    };
     let a = c.radius_m;
-    let y = c.year_days;
+    // At middle latitudes whichever latitude it breaks out at: N H / f has no end at the equator.
+    let mid_ld_km = deformation_m(gs, c, 45.0) / 1000.0;
     let now = m::floor(day / y) as i64;
     let back = m::ceil(o.duration_days / y) as i64;
-    for i in (now - back)..=now {
-        let u = |k: u64| d.unit(ctr(9, i, k));
+    // The equator's stream and each hemisphere's middle latitudes recharge on their own (Li and Ingersoll 2015: one
+    // period for "either mid-latitudes or the equator").
+    let edge = l.band_edge.map_or(0.0, |(_, e)| e.min(o.lat_max_deg));
+    let places = [
+        (0u64, -edge, edge),
+        (1, edge, o.lat_max_deg),
+        (2, -edge, -o.lat_max_deg),
+    ];
+    // plumbing: every place, over the spans that can still be seen today
+    for (i, (place, from, to)) in ((now - back)..=now).flat_map(|i| places.map(|p| (i, p))) {
+        if from == to {
+            continue;
+        }
+        let u = |k: u64| d.unit(ctr(9, i, 8 * place + k));
         if u(0) >= o.chance_per_cycle {
             continue;
         }
@@ -2313,17 +2347,16 @@ fn outbreaks(
         if day < born || day >= ends {
             continue;
         }
-        let hemi = if u(2) < 0.5 { 1.0 } else { -1.0 };
-        let lat = hemi * o.lat_max_deg * u(3);
+        let lat = from + (to - from) * u(3);
         let lon0 = 360.0 * u(4) - 180.0;
         let wind = zonal_wind(gs, l, a, lat);
         out.push(WeatherSystem {
-            id: format!("outbreak:{i}"),
+            id: format!("outbreak:{i}:{place}"),
             kind: "outbreak".into(),
             lat_deg: lat,
             lon_deg: drift_lon(wind, a, lat, lon0, born, day),
             track: track(wind, a, lat, lon0, born, ends),
-            size_km: o.head_km,
+            size_km: o.head_ld * mid_ld_km,
             strength: o.strength_m_s,
             born,
             formed: None,
@@ -2331,8 +2364,8 @@ fn outbreaks(
             aspect: 0.0,
             count: 0,
             why: format!(
-                "Rule: {} ({:.0} K at 1 bar, at or below {:.0} K); at most one per orbit of {:.0} days, onset and latitude drawn; it wraps the planet in about {:.0} days.",
-                o.because, c.t_surface_k, o.max_t_k, y, o.encircle_days
+                "Rule: {}; the heat from inside takes {:.1} years to recharge the air down to its deepest cloud, so at most one in each such span in the equator's stream and in each hemisphere beyond it, onset and latitude drawn; it wraps the planet in about {:.0} days.",
+                o.because, y / YEAR_D, o.encircle_days
             ),
             evidence: "drawn".into(),
         });
@@ -2525,6 +2558,8 @@ pub struct GiantPrepared {
     pub colourant_sun: Vec<Vec<f64>>,
     /// Each deck's base and top, m ([`deck_heights`]).
     pub deck_heights: Vec<Option<[f64; 2]>>,
+    /// The lasting spots on the day ([`crate::eddies::spots_between`]), filed by the degree of latitude they reach.
+    pub spots: crate::eddies::Spots,
     /// What its eddies do to the cloud on the day ([`crate::eddies::lifts`]), worked out when a cell first asks.
     pub lifts: std::cell::OnceCell<crate::eddies::Lifts>,
 }
@@ -2533,6 +2568,7 @@ pub fn prepare(gs: &GiantSettings, c: &Conditions, date: Date) -> GiantPrepared 
     let l = layout(gs, c);
     let systems = systems_for(gs, c, &l, date);
     let plumes = crate::eddies::plumes_between(gs, c, &l, date.day, date.day);
+    let spots = crate::eddies::Spots::on(gs, c, &l, &systems, date.day);
     let phase = crate::rules::year_phase(c, date);
     let colourant_sun = l
         .colourants
@@ -2552,6 +2588,7 @@ pub fn prepare(gs: &GiantSettings, c: &Conditions, date: Date) -> GiantPrepared 
         layout: l,
         systems,
         plumes,
+        spots,
         day: date.day,
         colourant_sun,
         deck_heights,
@@ -2894,6 +2931,11 @@ pub fn giant_cell(
     let r_jet = (90.0 - l.polar_jet_lat_deg) / DEG * a / 1000.0;
     let r_pole = (90.0 - lat.abs()) / DEG * a / 1000.0;
     let (edge, slope) = polygon_at(l, north, r_jet, lon);
+    let belt_share = if cl.zone_tau > 0.0 {
+        cl.belt_tau / cl.zone_tau
+    } else {
+        1.0
+    };
     let w = {
         let ld = l.jet_deformation_km.max(1.0);
         let sgn = r_pole - edge;
@@ -2910,8 +2952,24 @@ pub fn giant_cell(
             .lifts
             .get_or_init(|| crate::eddies::lifts(gs, c, l, p.day))
             .at(a, lat, lon);
-        // Half the whole difference either side of the air between a zone and a belt, as the bands' own.
-        (band + (side - band) * pull + 0.5 * eddies).clamp(0.0, 1.0)
+        // Half the whole difference either side of the air between a zone and a belt, as the bands' own. A belt's
+        // cloud is an average round the planet, so sinking air goes on past it until no cloud is left (barges, hot
+        // spots), and rising air as far past a zone's: the bands keep their averages.
+        let share = cl
+            .main_layer
+            .as_ref()
+            .filter(|ml| {
+                l.decks
+                    .iter()
+                    .any(|d| d.observed && d.condensate == ml.condensate)
+            })
+            .map_or(belt_share, |ml| ml.belt_share);
+        let past = if share < 1.0 {
+            share / (1.0 - share)
+        } else {
+            0.0
+        };
+        (band + (side - band) * pull + 0.5 * eddies).clamp(-past, 1.0 + past)
     };
     let deck = |cover: f64, cond: &str, tau: f64, r_um: f64| Layer {
         cloud_cover: cover,
@@ -2927,11 +2985,6 @@ pub fn giant_cell(
     // Decks from the mix: rising air (zones) holds the cloud the column gives, sinking air (belts) a share of it,
     // at the pack's belt-to-zone ratios. Table decks keep the table's covers and depths.
     let band_cover = cl.belt_cover + (cl.zone_cover - cl.belt_cover) * w;
-    let belt_share = if cl.zone_tau > 0.0 {
-        cl.belt_tau / cl.zone_tau
-    } else {
-        1.0
-    };
     let band_tau = belt_share + (1.0 - belt_share) * w;
     let n = l.decks.len();
     let mut ly: Vec<Layer> = l
@@ -3008,7 +3061,13 @@ pub fn giant_cell(
         h * (90.0 - rho * 1000.0 / a * DEG)
     };
     for (i, c) in l.colourants.iter().enumerate() {
-        let k = if c.sits == "cloud_top" { w } else { 0.0 };
+        // Sinking air past a belt's average carries its colour on with it; rising air past a zone's is no whiter,
+        // because nothing seen says that it is.
+        let k = if c.sits == "cloud_top" {
+            w.min(1.0)
+        } else {
+            0.0
+        };
         let sun =
             crate::colourants::sun_at(p.colourant_sun.get(i).map_or(&[][..], |v| v), haze_lat);
         let (amount, absorption) = c.local(sun);
@@ -3016,13 +3075,14 @@ pub fn giant_cell(
             kind: c.material.clone(),
             optical_depth: (c.tau_belt + (c.tau_zone - c.tau_belt) * k) * amount,
             colour: c.colour,
-            particle_radius_um: c.radius_belt_um + (c.radius_zone_um - c.radius_belt_um) * k,
+            particle_radius_um: c.radius_belt_um
+                + (c.radius_zone_um - c.radius_belt_um) * k.clamp(0.0, 1.0),
             at_nm: c.at_nm,
             // In steps of 1/32, so a face's cells share a few materials.
             absorption: m::round(absorption * 32.0) / 32.0,
             // Between its belt and zone levels as its amount is, evenly in ln p, in steps of 1/32 of the way.
             at_bar: c.at_bar.map(|[b, z]| {
-                let f = m::round(k * 32.0) / 32.0;
+                let f = m::round(k.clamp(0.0, 1.0) * 32.0) / 32.0;
                 m::exp(m::ln(b) + (m::ln(z) - m::ln(b)) * f)
             }),
             width_ln_p: c.width_ln_p,
@@ -3118,7 +3178,9 @@ pub fn giant_cell(
             }
             "outbreak" => {
                 let o = &gs.outbreaks;
-                let dy = (lat - s.lat_deg).abs() / DEG * a / 1000.0 / (0.5 * o.band_km);
+                let dy = (lat - s.lat_deg).abs() / DEG * a
+                    / 1000.0
+                    / (0.5 * o.band_ld / o.head_ld * s.size_km);
                 let age = p.day - s.born;
                 let reach = 180.0 * (age / o.encircle_days).min(1.0);
                 let dl = wrap(lon - s.lon_deg).abs();
@@ -3143,6 +3205,24 @@ pub fn giant_cell(
             dl.condensate = name.clone();
             dl.optical_depth = tau * dark;
             ly.push(dl);
+        }
+    }
+    // The lasting spots: a zone's are small ovals of high cloud, as a great one, too young and low to redden; a belt's
+    // are barges, whose sinking air has already thinned the cloud (`crate::eddies::lifts`).
+    for s in p.spots.near(lat) {
+        let (v, fade) = (&s.vortex, s.fade);
+        let r = storm_r_at(a, v, lat, lon);
+        if r > 3.0 {
+            continue;
+        }
+        let g = fade * m::exp(-r * r);
+        if s.sense < 0.0 {
+            add_cover(&mut ly[top], g, 4.0);
+        }
+        turb += 0.3 * g;
+        if let Some(w) = storm_wind(a, v, turn, s.sense, lat, lon) {
+            wind[0] += fade * w[0];
+            wind[1] += fade * w[1];
         }
     }
     // Plumes from inside (WS3): fresh bright cloud on the top deck, as an outbreak's head, at their own size.
