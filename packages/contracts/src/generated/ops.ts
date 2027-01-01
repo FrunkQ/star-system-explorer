@@ -69,6 +69,7 @@ export const OPS = {
   read_neutron_star: { cost: "light", reads: true, needs: "seat", stability: "settling", answers: ["neutron_star_read"], args: [{ name: "mass_msun" }, { name: "z", optional: true }, { name: "ages_myr" }, { name: "address" }, { name: "glitches", optional: true }, { name: "bursts", optional: true }, { name: "seed", optional: true }] },
   read_scattering: { cost: "light", reads: true, needs: "seat", stability: "settling", answers: ["scattering_read"], args: [{ name: "items" }] },
   read_shadow_light: { cost: "light", reads: true, needs: "seat", stability: "settling", answers: ["shadow_light_read"], args: [{ name: "items" }] },
+  read_eclipse: { cost: "light", reads: true, needs: "seat", stability: "settling", answers: ["eclipse_read"], args: [{ name: "items" }] },
   formation_record: { cost: "medium", reads: true, needs: "seat", stability: "settling", answers: ["formation_record"], args: [{ name: "system" }] },
   describe_star: { cost: "trivial", reads: true, needs: "seat", stability: "settling", answers: ["star_described"], args: [{ name: "mass_msun" }, { name: "age_yr" }, { name: "feh", optional: true }] },
   star_zones: { cost: "trivial", reads: true, needs: "seat", stability: "settling", answers: ["zones_read"], args: [{ name: "luminosity_w" }, { name: "teff_k" }, { name: "offered", optional: true }] },

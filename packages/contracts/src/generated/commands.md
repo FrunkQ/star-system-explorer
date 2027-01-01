@@ -850,6 +850,18 @@ The colour of light inside a world's shadow (VP-L3): each of `items` is `sse_lig
 |---|---|---|---|
 | `items` | list of ShadowAsk | required |  |
 
+## `read_eclipse`
+
+An eclipse seen from a place on the ground: each of `items` is `sse_light::eclipse::EclipseAsk` `{id, star {at_m, radius_m}, bodies [{at_m, radius_m, umbra?}], world_radius_m, air? {scale_height_m, tau}}`, places in metres east, north and up. It says how much of the star is hidden, the light left, and the sky's light left each way.
+
+- light, reads; needs seat; settling
+- Answers: `eclipse_read`
+- Edge: per item: 96 looks of 12 pieces of air each, one flow run a piece and body
+
+| argument | type | | what |
+|---|---|---|---|
+| `items` | list of EclipseAsk | required |  |
+
 ## `formation_record`
 
 How a system in the open universe was made (the Formation screen, F10): a grown system's formation request, re-run through the same pure pipeline as `run_formation`. Read-only; an imported or authored system answers with no record and why.

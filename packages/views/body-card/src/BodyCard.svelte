@@ -123,21 +123,22 @@
     return craftModel(ctx.session.stack().base, mission.jcat, craftDay);
   });
   // This campaign's own craft (YD19): its facts, for the state it is in and the design it is built to.
-  let craft = $state.raw<PlayerSubject | null>(null);
+  let craftRead = $state.raw<PlayerSubject | null>(null);
   let craftStanding = $state.raw<{ state: string; from?: string; k?: number } | null>(null);
   let craftDesign = $state.raw<{ build: BuildRecipe; states: ShipState[] } | null>(null);
   const craftAt = $derived(shipNow?.source === "record" ? shipNow.construct : null);
+  // Never the last one's facts on the next one's card: its rows were worked with until its own facts came, then closed.
+  const craft = $derived(craftRead?.address === craftAt ? craftRead : null);
   $effect(() => {
     void ws.revision;
     const a = craftAt;
-    if (!a) return void (craft = null);
+    if (!a) return;
     // A person chose it and its rows wait on this: ahead of the reads made in the background.
     const read = (s: typeof ctx.session) => s.scene(a.slice(0, a.lastIndexOf("/")));
     void (ctx.session.urgently ? ctx.session.urgently(read) : read(ctx.session)).then((r) => {
       if (craftAt !== a) return;
       // A read that failed says nothing of it: what is known of the same craft stays until the next one.
-      if (r.ok) craft = r.scene.subjects.find((x) => x.address === a) ?? null;
-      else if (craft?.address !== a) craft = null;
+      if (r.ok) craftRead = r.scene.subjects.find((x) => x.address === a) ?? null;
     });
   });
   // The model is opened afresh only when it is another design, or a station on a day it changed: each opening is a
@@ -450,7 +451,7 @@
         {#if beside}<p><button type="button" class="names-open" onclick={beside} data-go-beside data-world-read={underReady ? "" : undefined}>{shipNow?.aloft ? "See it in the air" : "See it in orbit"} ›</button></p>{/if}
         {#if shipNow.source === "record"}{#key shipNow.construct}<Tags {ctx} address={shipNow.construct} label={shipNow.name || shipNow.construct} />{/key}{/if}
         {#if craft}
-          <div class="craft-rows">
+          <div class="craft-rows" data-craft-rows={craft.address}>
           {#key craft.address}<StateRow session={ctx.session} construct={craft} way={stateWay(ws.desk, ctx.session.seat.authority === "gm")} now_s={ws.time?.now_s} tick={ws.revision} bind:standing={craftStanding} bind:design={craftDesign} />{/key}
           {#if shipNow}{#key craft.address}<AttachRow session={ctx.session} system={scene.system} ship={shipNow} ships={ctx.ships?.()?.now.ships ?? []} way={stateWay(ws.desk, ctx.session.seat.authority === "gm")} />{/key}{#if ["set", "begin"].includes(stateWay(ws.desk, ctx.session.seat.authority === "gm"))}{#key craft.address}<HoldRow session={ctx.session} system={scene.system} construct={craft} ship={shipNow} standing={craftStanding?.state ?? null} subjects={scene.subjects} /><TowRow session={ctx.session} system={scene.system} construct={craft} ship={shipNow} ships={ctx.ships?.()?.now.ships ?? []} standing={craftStanding?.state ?? null} /><DestroyRow {ctx} system={scene.system} ship={shipNow} ships={ctx.ships?.()?.now.ships ?? []} />{/key}{/if}{/if}
           {#key craft.address}<PartyButton session={ctx.session} {ws} system={scene.system} {craft} name={shipNow?.name || craft.address} />{/key}

@@ -11,13 +11,13 @@
   // In units of half the path's length, its middle at the centre and its star at one focus.
   const half = $derived(Math.sqrt(Math.max(0, 1 - e * e)));
   const tall = $derived(Math.max(half, 0.2) + 0.06);
-  const worlds = $derived(others.filter((s) => s.kind === "planet" && !s.small && s.parent === subject.parent && s.orbit && s.orbit.a_au < size * (1 + e)).map((s) => ({ name: s.label, r: s.orbit!.a_au / size })));
+  const worlds = $derived(others.filter((s) => s.kind === "planet" && !s.small && s.parent === subject.parent && s.orbit && s.orbit.a_au < size * (1 + e)).map((s) => ({ id: s.address, name: s.label, r: s.orbit!.a_au / size })));
 </script>
 
 {#if e >= 0.25 && e < 1 && size > 0}
   <figure data-path-shape={e}>
     <svg viewBox="-1.06 {-tall} 2.12 {2 * tall}" role="img" aria-label="The true shape of its path, long and narrow, with its star near one end">
-      {#each worlds as w (w.name)}<circle class="world" cx={-e} cy="0" r={w.r}><title>{w.name}</title></circle>{/each}
+      {#each worlds as w (w.id)}<circle class="world" cx={-e} cy="0" r={w.r}><title>{w.name}</title></circle>{/each}
       <ellipse class="path" cx="0" cy="0" rx="1" ry={half} />
       <circle class="star" cx={-e} cy="0" r="0.025" />
     </svg>
