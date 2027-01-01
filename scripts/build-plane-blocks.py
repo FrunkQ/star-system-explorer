@@ -67,7 +67,7 @@ def moon_tilt(J, R, I, M, S, d, e, a, x):
 
 
 AU = 1.495978707e11
-SUN = 1.98841e30
+SUN = 2.0e30
 DEG = math.pi / 180
 atom("moon_tilt", [("bulge", "J"), ("planet_radius", "R"), ("inner_moons", "I"), ("planet_mass", "M"), ("outer_mass", "S"), ("outer_orbit", "d"), ("outer_eccentricity", "e"), ("moon_orbit", "a"), ("equator_tilt", "x")],
      [("tilt", "t"), ("laplace_radius", "L")], [TTN09],
@@ -86,7 +86,7 @@ atom("moon_tilt", [("bulge", "J"), ("planet_radius", "R"), ("inner_moons", "I"),
      moon_tilt,
      [(3343.43e-6, 2.5559e7, 0.0, 8.6811e25, SUN, 19.19 * AU, 0.047, 4.363e8, 97.77 * DEG),
       (16290.71e-6, 6.0268e7, 2.3664e-4 * 1.22187e9 ** 2, 5.6834e26, SUN, 9.5826 * AU, 0.0565, 3.5607e9, 26.73 * DEG),
-      (1082.63e-6, 6.3781e6, 0.0, 5.9722e24, SUN, AU, 0.0167, 3.844e8, 23.44 * DEG)])
+      (1082.63e-6, 6.4e6, 0.0, 6.0e24, SUN, 1.5e11, 0.0167, 3.85e8, 23.44 * DEG)])
 
 text = json.dumps({"format": "sse.formulas/1", "family": "sse.plane",
                    "about": "Physics blocks whose maths is a formula: which plane a moon's orbit keeps to, between its planet's equator and its planet's orbit (track MP). crates/sse-kernel/src/orbits.rs places every moon by them.",

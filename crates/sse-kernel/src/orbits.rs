@@ -423,6 +423,7 @@ fn node_of(normal: [f64; 3]) -> [f64; 3] {
 
 /// The spin axis of a world tipped by `tilt` from its orbit's pole, toward
 /// its orbit's node.
+// plumbing: one arrow leant toward another.
 fn tipped(normal: [f64; 3], tilt: f64) -> Option<[f64; 3]> {
     unit(add(
         scale(normal, m::cos(tilt)),

@@ -116,6 +116,7 @@ pub(crate) fn lean(
 
 /// The poles round `planet`, when it has an orbit round something: none
 /// for a star, or a world that goes round nothing.
+// plumbing: the arrows of its spin and its orbit, and the angle between them.
 fn round(facts: &Facts, orbits: &BTreeMap<Address, Orbit>, planet: &Address) -> Option<Round> {
     let o = orbits.get(planet)?;
     if facts
@@ -168,6 +169,7 @@ fn round(facts: &Facts, orbits: &BTreeMap<Address, Orbit>, planet: &Address) -> 
 }
 
 /// The pole of the plane an orbit of size `a_m` round `planet` keeps to.
+// plumbing: one arrow leant toward another by the flow's angle.
 fn pole_at(facts: &Facts, planet: &Address, r: &Round, thing: &Address, a_m: f64) -> [f64; 3] {
     let n = r.inner.partition_point(|x| x.0 < a_m);
     let inner = n.checked_sub(1).map_or(0.0, |i| r.inner[i].1);
@@ -257,11 +259,8 @@ impl Orbit {
             }
         }
         let flat = rotation(inc, node, peri);
-        for j in 0..2 {
-            let c = on_plane(pole, [flat[0][j], flat[1][j], flat[2][j]]);
-            for i in 0..3 {
-                self.rot[i][j] = c[i];
-            }
-        }
+        let col = |j: usize| on_plane(pole, [flat[0][j], flat[1][j], flat[2][j]]);
+        let (x, y) = (col(0), col(1));
+        self.rot = [[x[0], y[0]], [x[1], y[1]], [x[2], y[2]]];
     }
 }

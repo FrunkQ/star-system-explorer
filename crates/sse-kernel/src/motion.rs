@@ -190,6 +190,7 @@ pub fn spins_backwards(id: &str) -> bool {
 
 /// The pole of the orbit the motion model `id` is on at J2000.0, in the
 /// frame it gives (worked out once): what its moons' planes lean toward.
+// plumbing: the arrow square to a place and its motion, from the table.
 pub(crate) fn orbit_pole(id: &str) -> Option<[f64; 3]> {
     static CELL: std::sync::Mutex<BTreeMap<String, [f64; 3]>> =
         std::sync::Mutex::new(BTreeMap::new());

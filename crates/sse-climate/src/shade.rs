@@ -42,7 +42,7 @@ pub struct Body {
     pub orbit_m: f64,
     /// Tilt of the plane that orbit keeps to, against the world's orbit round
     /// the star, degrees: the planet's obliquity close in, less further out
-    /// (MP1, `sse.plane.moon_tilt`). None: the world's own equator, its tilt
+    /// (MP1, the moon-plane flow). None: the world's own equator, its tilt
     /// read off the conditions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub equator_tilt_deg: Option<f64>,

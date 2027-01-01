@@ -104,6 +104,7 @@ pub fn off_plane(pole: [f64; 3], v: [f64; 3]) -> [f64; 3] {
     ]
 }
 
+// plumbing: adds the fitted orbit's waves as arrows.
 fn turning(rows: &[[f64; 4]], t: f64, l: f64) -> (f64, f64) {
     rows.iter().fold((0.0, 0.0), |(re, im), [a, p, w, k]| {
         let x = p + w * t + k * l;
@@ -114,6 +115,7 @@ fn turning(rows: &[[f64; 4]], t: f64, l: f64) -> (f64, f64) {
 impl Moon {
     /// Its mean longitude, radians, `t` days from J2000.0: past the span the
     /// curve runs on at the rate it had at the edge.
+    // plumbing: reads a fitted table's curve and waves at a date.
     fn longitude_at(&self, t: f64) -> f64 {
         let edge = t.clamp(
             self.span.from_jd - crate::series::J2000_JD,
@@ -132,6 +134,7 @@ impl Moon {
     }
 
     /// Where it is from what it goes round, metres, on the J2000 ecliptic.
+    // plumbing: reads a fitted table as a place, like the planets' series.
     pub fn position_m(&self, t: f64) -> [f64; 3] {
         let l = self.longitude_at(t);
         let l = l - m::TAU * m::floor(l / m::TAU);
