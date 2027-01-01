@@ -17,7 +17,7 @@
   import { AIR_FOV, heldPose, poseLook, readHeld, sunHeight } from "./held-read.ts";
   import HeldPanel from "./HeldPanel.svelte";
   import { hearHere } from "../../../sound/src/here.ts";
-  import { landerHull } from "../../../sound/src/lander-hull.ts";
+  import { landerSound } from "../../../sound/src/craft-sound.ts";
   import type { AirSeat, Pose, SoundAir } from "../../../ui-contract/src/index.ts";
 
   // `depth`: the one HUD's Depth element (design 21.5, UF4), the station's pressure, temperature and height from the one
@@ -251,10 +251,13 @@
       air,
       falls: null,
       lightning: null,
-      hull: landerHull({ name: x.name, mass_kg: h.ship.mass_t * 1000, area_m2: (Math.PI / 4) * x.held!.hull.width_m ** 2 }),
+      craft: landerSound({ name: x.name, mass_kg: h.ship.mass_t * 1000, area_m2: (Math.PI / 4) * x.held!.hull.width_m ** 2 }, x.held!.hull.width_m),
+      plants: null,
       now: () => {
         const time_s = clockS();
-        return { time_s, speed_m_s: h.ship.speed_m_s, thinner: h.ship.density_kg_m3 / air.density_kg_m3, under_cloud: false, load: h.ship.hull_load * (moves ? t.motion.at(time_s).bears : 1) };
+        const thinner = air.density_kg_m3 > 0 ? h.ship.density_kg_m3 / air.density_kg_m3 : 0;
+        const at = [0, 0, 0] as const;
+        return { time_s, wind_m_s: 0, under_cloud: false, rate: 1, flight: { t_s: time_s, at, ear: at, heard: "aboard", burn: [], mass_kg: h.ship.mass_t * 1000, speed_m_s: h.ship.speed_m_s, thinner, ear_thinner: thinner, g: 1, load: h.ship.hull_load * (moves ? t.motion.at(time_s).bears : 1) } };
       },
     });
     return () => hearHere(null);

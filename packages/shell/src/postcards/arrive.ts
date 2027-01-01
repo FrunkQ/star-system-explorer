@@ -2,7 +2,7 @@
 // on to go to that point in time"). A pack's cards name the universe and the system they were taken in; here each is
 // read as this campaign's own, its system said how to open where that has never been done, and what the card shows that
 // the campaign does not hold yet is found, so the page can offer to put it there first. Nothing is written unasked.
-import { ageYears, fliesLanding, GREGORIAN, weatherDay, addressSlug, layShips, missingWords, packDesigns, packGroups, packSystems, poisFromPlaces, PRESENCE, readPartsFile, reroot, sincePresent, spotBeside, universeOf, type Card, kindOfDesign, type DesignGroup, type Json, type PackDoc, type Postcard, type PointOfInterest, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
+import { ageYears, fliesAt, fliesLanding, GREGORIAN, weatherDay, addressSlug, layShips, missingWords, packDesigns, packGroups, packSystems, poisFromPlaces, PRESENCE, readPartsFile, reroot, sincePresent, spotBeside, universeOf, type Card, kindOfDesign, type DesignGroup, type Json, type PackDoc, type Postcard, type PointOfInterest, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
 import { stormOverhead, buildShape, everyPart, putSet, type BuildRecipe } from "../../../renderer/src/index.ts";
 
 export const DESIGN = "construct.design";
@@ -112,7 +112,7 @@ async function seenAs(session: ViewSession, system: string, thing: DesignGroup["
  * the side they leave open, the way it faces.
  */
 function overThe(b: Card, places: readonly PointOfInterest[], p: Postcard, group: DesignGroup | undefined, R: number, seen: Seen | null): Card {
-  if (!b.site || b.site.arrive || fliesLanding(b)) return b;
+  if (!b.site || b.site.arrive || fliesAt(b)) return b;
   const thing = group && namedFor(p, group);
   const placeOf = (t: { name: string }) => places.find((q) => q.name?.endsWith(` ${t.name}`));
   const at = thing && placeOf(thing);
