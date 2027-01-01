@@ -45,6 +45,7 @@ Generated systems: Sun-like ones with giants get a few new ones a century within
 - A giant close to its star catches only comets that cross its own path; asking it to catch those beyond gave orbits with negative eccentricity.
 - A comet round one star of a wide double is lit from where that star is, not from the middle of the pair (`comet.rs::places`).
 - The rate of each supply is worked out once per 32,000 years and the galaxy's share once per 1,000, or every date asked for costs seconds.
+- `tests/golden/time.json`: only the manifest line moves (the fingerprint of the physics pack); re-bless it after every merge of main that brings new blocks.
 
 ## Owed
 
