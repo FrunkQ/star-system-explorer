@@ -168,7 +168,7 @@ export type { LaunchFrame, PlacedFlame } from "./gpu-launch.ts";
 export { FILM_CAMERAS, FILM_CAMERA_WORDS, CAUGHT_FILM, LANDING_FILM, SHIP_SCREEN, SHEATH_SEEN, FLAMES, FLAME_K, FLAME_SIZE, chuteRadius, bellNow, heatSeen, craftLight, flameLumens, craftUp, cutAt, shotShare, cutFilm, filmClock, filmPlace, filmShake, rideAt, rockNow, rocked, loadNow, SHAKE_A_G, filmStart, filmTime, filmView, handAt, RESTS_S, WINDS_DOWN_S, windsDown, flownAt, gatesAhead, onCraft, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type Exhaust, type FilmCamera, type FilmCut, type FilmShot, flipUp, flipTurn } from "./landing-film.ts";
 export { type Hand } from "./ground-hand.ts";
 export { lateBlast, type LateBlast } from "./late-blast.ts";
-export { RELIEF_WITHIN_M, reliefRange, SCREEN_RED, diamondsAhead, displayView, flashOn, landingAlarms, landingCraft, landingFigures, SKIN_HOT_K, skinAt, onTape, pastHorizon, pathLeft, redAlert, siteRing, tapeMarks, type Alarm, type LandingCraft, type LandingFigures } from "./landing-display.ts";
+export { RELIEF_WITHIN_M, reliefRange, SCREEN_RED, diamondsAhead, displayView, flashOn, keptPlaces, landingAlarms, landingCraft, landingFigures, SKIN_HOT_K, skinAt, onTape, pastHorizon, pathLeft, redAlert, siteRing, tapeMarks, type Alarm, type LandingCraft, type LandingFigures } from "./landing-display.ts";
 export { fitAbilities, fittedChecks, outlineOf, passGlow } from "./ship-abilities.ts";
 export type { Abilities, AbilityRules, AskShipAtWorld, FitResult, Fitted, ShieldKind } from "./ship-abilities.ts";
 export type { ShipView3D } from "./gpu-ship.ts";
@@ -335,8 +335,8 @@ export { cell, curl, NOISE_REFERENCES, NUM, PERIOD, ridged, simplex, SIMPLEX_SCA
 export type { Ops, V3 } from "./ladder-noise.ts";
 // VP3: the texture ladder (face sizes by screen, tiles to read, face pictures from any tile levels, relief normals).
 // The GPU bake is texture-ladder-gpu.ts, used by gpu.ts.
-export { BAKE_BUDGET, composeFaces, composeFacesSteps, COMPOSE_MAX, cubeBytes, directionFace, FACE_CAP, FACE_MIN, faceDirection, faceSize, faceWords, facesEquirect, levelFor as tileLevelFor, reliefNormal, sampleFaces, texelAngle, TILE_SAMPLES, tilesFacing, withFiner, withFinerSteps, composePatch, composePatchSteps, frameAt, patchDirection, patchFor, patchLevel, PATCH_N, PATCH_PX_PER_SAMPLE, PATCH_TILES, samplePatch, tilesNear } from "./texture-ladder.ts";
-export type { Composite, FacePicture, GroundAsk, PatchPicture, TileKey } from "./texture-ladder.ts";
+export { BAKE_BUDGET, composeFaces, composeFacesSteps, COMPOSE_MAX, cubeBytes, directionFace, FACE_CAP, FACE_MIN, faceDirection, faceSize, faceWords, facesEquirect, laidBytes, levelFor as tileLevelFor, reliefNormal, sampleFaces, texelAngle, TILE_SAMPLES, tilesFacing, withFiner, withFinerSteps, composePatch, composePatchSteps, frameAt, patchDirection, patchFor, patchLevel, PATCH_N, PATCH_PX_PER_SAMPLE, PATCH_TILES, samplePatch, tilesNear } from "./texture-ladder.ts";
+export type { AnyTile, Composite, FacePicture, GroundAsk, LaidTile, PatchPicture, TileKey } from "./texture-ladder.ts";
 export { discCover, GLINT_FALLBACK, glintBrdf, MAX_CASTERS, ringPassAt, seenFrom, shadeFor, starLightAt, turnOnto, umbraLight, type Caster, type Placed, type Shade, type ShadowLightRead } from "./eclipse.ts";
 export { readSeaGlint, readUmbras, umbraKey, type GlintReader, type SeaGlint, type UmbraPair, type UmbraReader } from "./eclipse-read.ts";
 // The ship builder's working view (CM14b): the build part by part over its fixed blueprint room, with connection points.

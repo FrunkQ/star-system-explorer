@@ -72,6 +72,7 @@ export * from "./camera-bar.ts";
 export * from "./wire-look.ts";
 export * from "./crt-glass.ts";
 export * from "./tube.ts";
+export * from "./speed-mark.ts";
 export * from "./flight-hud.ts";
 export * from "./composite.ts";
 export * from "./blend.ts";
@@ -379,6 +380,7 @@ export { editedAt } from "./edit.ts";
 export type { BuiltForm, BuiltGround, StarAfar, FormAsk, FormHere, FormKind, FormPart, WarmedTo, FormDock, FormReach, FormRuns } from "./built-forms.ts";
 export { ofFilm, sayLook, SEEN_FROM_AFAR } from "./built-forms.ts";
 export type { HangLineAsk, HangMoment, HangRun, HeldThere, HullShape, LetDown, LineHangs } from "./hang-line.ts";
+export { towAt, towThickEnough, type LineTows, type TowLineAsk, type TowMoment } from "./tow-line.ts";
 export type { StationFrame, StationStrengthMark, StationSums, StationSumsAsk } from "./station-sums.ts";
 // FR1: the fact table (each stored name's SI unit, shape and stability), for words and units on screen.
 export { factRow, FACTS, FACT_FAMILIES } from "../../contracts/src/generated/facts.ts";

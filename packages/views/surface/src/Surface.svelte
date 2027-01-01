@@ -48,6 +48,7 @@
   import { between, driveEye, Flight, takeControls, type Ride, drovePiece, standOf, toldDrive, tracksFor, type DrivePose } from "./driving.ts";
   import { stackPalette, epochSecond, lookAtSecond, packDesigns, packGroups, seenSecond, weatherDay, PRESENT_S, readPartsFile, shipChoices, sincePresent, type DesignGroup, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign, roughAir, type RoughAir, type RideSample } from "../../../ui-contract/src/index.ts";
   import GoDown from "./GoDown.svelte";
+  import { NO_SPEED, speedShown } from "../../../ui-contract/src/index.ts";
   import SurfaceMap, { paintWorld } from "./SurfaceMap.svelte";
   import FilmHud from "./FilmHud.svelte";
   import { displayView, landingAlarms, landingCraft, landingFigures, pathLeft, redAlert, RELIEF_WITHIN_M, reliefRange } from "../../../renderer/src/index.ts";
@@ -55,7 +56,7 @@
   import { ClimbDisplay, groundFrame, ShipFrame } from "../../ship-display/src/index.ts";
   import BuiltNames from "./BuiltNames.svelte";
   import { filterLayers } from "../../../skins/player/src/filters.ts";
-  import { crtGlass, curvedGlass, DAY_S, FilterChain, GlassSlider, InfoPanel, oldScreens, onPhone, opensFrom, reducedMotion, WeatherCard } from "../../../chart-grammar/src/index.ts";
+  import { crtGlass, curvedGlass, DAY_S, FilterChain, GlassSlider, InfoPanel, oldScreens, SpeedMark, onPhone, opensFrom, reducedMotion, WeatherCard } from "../../../chart-grammar/src/index.ts";
   import { hearHere } from "../../../sound/src/here.ts";
   import ListenPanel from "../../../sound/src/ListenPanel.svelte";
   import { landerHull } from "../../../sound/src/lander-hull.ts";
@@ -3825,6 +3826,9 @@
   const nearTime = $derived(TIMES.find((t) => Math.min(Math.abs(localHour - t.local), 24 - Math.abs(localHour - t.local)) < 0.5)?.id ?? null);
   let flyU = $state(0);
   let playRateNow = $state(1);
+  let flySpeed = $state.raw(NO_SPEED);
+  /** How fast the film on this picture runs, as its speed mark shows it: 1 at true speed, or with no film running. */
+  const filmSpeed = $derived(phase === "flying" ? flySpeed.rate : takeoff.flying ? takeoff.speed.rate : 1);
 
   // ── The table's view of this landing (the landing run-through) ──────────────────────────────
   // The GM's screen keeps the shell's copy up to date, a few times a second at most; nothing reaches the table until
@@ -4134,6 +4138,7 @@
       flyT = t;
       const rate = playRate(clockOfFilm, flyU, flightS, pace);
       if (Math.abs(rate - playRateNow) > 0.05 * playRateNow || (rate === 0) !== (playRateNow === 0)) playRateNow = rate;
+      flySpeed = speedShown(flySpeed, rate, now / 1000, id);
       // Seen from the ground she is watched a little longer: cut at the touch, the landing had no end.
       const rests = flyU < 1 ? 0 : rested_s + watched_s;
       if (rests !== rested_s) rested_s = rests;
@@ -5041,6 +5046,7 @@
       {/if}
       </div>
       </div>
+      <div style:--speed-mark-right={(phase === "flying" ? !display : !!takeoff.now && !climbOn) && el("landing") ? "calc(min(260px, 40%) + 32px)" : undefined}><SpeedMark rate={filmSpeed} height={h} drawn={look !== "true" && shown.wire !== "vector" && !(phase === "flying" && shotOn.screen) && !climbOn} /></div>
       {#if then?.gone && subject}
         <!-- GD1: a look ahead took the world itself. -->
         <p class="gone" role="status" data-then-gone={then.gone}>{then.gone === "swallowed" ? `${starName} has swallowed ${subject.label}. There is no ground left to stand on.` : `${subject.label} has left ${starName} for the dark between the stars.`}</p>
@@ -5097,15 +5103,17 @@
         {/if}
         {#if !watching}
           <div class="walk film" data-film-bar data-chart-overlay>
+            {#if display}
+              <div class="glass">
+                <button aria-pressed={display.alert} onclick={() => (alertPick = !display.alert)} title={display.alert ? "Take the ship's screen, and the players', out of red alert" : "Call a red alert on the ship's screen, and on the players'"} data-call-alert>Red alert</button>
+                <GlassSlider />
+              </div>
+            {/if}
             <div class="views" role="group" aria-label="Seen from">
               {#each FILM_CHOICES as c (c.id)}<button aria-pressed={filmPick === c.id} class:on-air={filmPick === "film" && c.id === (shotOn.screen ? "screen" : shotOn.camera)} title={c.says} onclick={() => (filmPick = c.id)} data-film-view={c.id}>{c.label}</button>{/each}
             </div>
             <label>Moment <input type="range" min="0" max="1" step="0.001" value={flyU} oninput={(e) => ((flyU = Math.min(0.999, Number(e.currentTarget.value))), groundStage?.invalidate())} aria-valuetext="T+{fmtT(flyT)}" data-film-at /></label>
             <label>Play speed <input type="range" min="0" max="1" step="0.02" value={paceAt} oninput={(e) => (paceAt = Number(e.currentTarget.value))} aria-valuetext={paceSays} data-film-pace /> <span class="says">{paceSays}</span></label>
-            {#if display}
-              <button aria-pressed={display.alert} onclick={() => (alertPick = !display.alert)} title={display.alert ? "Take the ship's screen, and the players', out of red alert" : "Call a red alert on the ship's screen, and on the players'"} data-call-alert>Red alert</button>
-              <GlassSlider />
-            {/if}
             <button onclick={skip} data-skip>Skip to the ground</button>
           </div>
         {/if}
@@ -5565,6 +5573,14 @@
   }
   .film {
     font-size: 0.85em;
+    justify-content: center;
+  }
+  /* The ship's screen is known a while into the way down: on a row of its own above, it moves no button under a press. */
+  .film .glass {
+    display: flex;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
     justify-content: center;
   }
   .film label {

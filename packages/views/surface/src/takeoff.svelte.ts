@@ -2,7 +2,7 @@
 // (`plan_ascent`) from the rocket's own build; the renderer cuts the film (takeoff-film.ts) and draws it (gpu-launch.ts).
 // The Surface view keeps one of these and asks it for the camera and the picture each frame; a seat's is set from what the
 // game master's screen sent, and plans the same climb on its own kernel.
-import { HOP_VERDICT_WORDS, packDesigns, pictureFrame, pictureNow, type AscentAsk, type AscentPlan, type LaunchShow, type Part, type PartsPalette, type StageHome, type ViewSession } from "../../../ui-contract/src/index.ts";
+import { NO_SPEED, speedShown, HOP_VERDICT_WORDS, packDesigns, pictureFrame, pictureNow, type AscentAsk, type AscentPlan, type LaunchShow, type Part, type PartsPalette, type StageHome, type ViewSession } from "../../../ui-contract/src/index.ts";
 import { ascentAt, BIG_FLAME_K, flameBright, cutAt, cutTakeoff, filmTime, flameAt, FLAMES, heldBuilds, homeAsk, homeBurn, homeFrom, homeView, HOME_FILM, inner, lampOf, launchCloud, launchScene, launchStands, padFor, PAD_LOOKS, playOn, playRate, rocketAt, rocketRecipe, stagedRocket, takeoffClock, takeoffSpan, takeoffView, TAKEOFF_FILM, type BuildRecipe, type RocketFlame, type LampLight, type LaunchScene, type PadLook, type PlacedFlame, type StagedRocket, type SurfaceGpu, type TakeoffCamera, type TakeoffCut, type TakeoffShot } from "../../../renderer/src/index.ts";
 import { climbLens, climbOf } from "../../ship-display/src/index.ts";
 import { packParts } from "./held-here.ts";
@@ -66,6 +66,8 @@ export class Takeoff {
   pace = $state(1);
   shot = $state<{ id: string; camera: TakeoffCamera; home?: boolean }>({ id: "", camera: "pad" });
   rate = $state(1);
+  /** The figure the picture's speed mark shows (speed-mark.ts). */
+  speed = $state.raw(NO_SPEED);
   /** The moment `t_s` and the picture are at (`u` is where it is wanted). */
   shownU = $state(0);
   /** Drawn: the scene's key, for tests and for the picture to wait on. */
@@ -221,6 +223,7 @@ export class Takeoff {
     if (id !== this.shot.id || camera !== this.shot.camera || home !== !!this.shot.home) this.shot = { id, camera, ...(home ? { home } : {}) };
     const rate = playRate(this.clock, this.u, this.clock.length_s, this.pace);
     if (Math.abs(rate - this.rate) > 0.05 * this.rate || (rate === 0) !== (this.rate === 0)) this.rate = rate;
+    this.speed = speedShown(this.speed, rate, now / 1000, id);
     if (this.u >= 1) (this.flying = false), (this.gone = p.verdict !== "stays-on-the-pad");
     // The ship's own screen looks out past its nose; the ground is the picture's, as every other view's.
     if (this.onScreen && this.climb_of) {

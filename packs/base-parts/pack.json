@@ -94413,6 +94413,311 @@
     },
     {
      "format": "sse.design/1",
+     "id": "shearwater",
+     "name": "Shearwater air sounder",
+     "class": "ship",
+     "about": "The drop ship with an air probe under its hold. It hangs over a world on its engines and drags the probe through the air below on five kilometres of line",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Shearwater air sounder",
+       "crew": 4,
+       "fuels": [
+        "hydrogen"
+       ],
+       "parts": [
+        {
+         "key": "tail",
+         "part": "armour-tail",
+         "paint": "#4C5350"
+        },
+        {
+         "key": "tank",
+         "part": "armour-tank",
+         "on": "tail",
+         "place": "front",
+         "paint": "#545B57"
+        },
+        {
+         "key": "hold",
+         "part": "armour-hold",
+         "on": "tank",
+         "place": "front",
+         "paint": "#4C5350"
+        },
+        {
+         "key": "cabin",
+         "part": "armour-cabin",
+         "on": "hold",
+         "place": "front",
+         "paint": "#545B57"
+        },
+        {
+         "key": "nose",
+         "part": "armour-nose",
+         "on": "cabin",
+         "place": "front",
+         "paint": "#4C5350"
+        },
+        {
+         "key": "tiles",
+         "part": "belly-tiles",
+         "on": "tank",
+         "place": "hull",
+         "clock_deg": 180,
+         "along": 0.678571429,
+         "out_m": -12.4,
+         "paint": "#303234"
+        },
+        {
+         "key": "fins",
+         "part": "tail-fins",
+         "on": "tank",
+         "place": "behind",
+         "paint": "#454B49"
+        },
+        {
+         "key": "wings-aft",
+         "part": "stub-wings",
+         "on": "tank",
+         "place": "behind",
+         "paint": "#454B49"
+        },
+        {
+         "key": "wings-fore",
+         "part": "stub-wings",
+         "on": "hold",
+         "place": "behind",
+         "paint": "#454B49"
+        },
+        {
+         "key": "engine-aft-right",
+         "part": "engine-particle-bed",
+         "on": "tank",
+         "place": "behind",
+         "ring_m": 9.4,
+         "clock_deg": 90,
+         "paint": "#5D6460"
+        },
+        {
+         "key": "plate-aft-right",
+         "part": "pod-tiles",
+         "on": "engine-aft-right",
+         "place": "hull",
+         "clock_deg": 180,
+         "along": 0.565,
+         "paint": "#303234"
+        },
+        {
+         "key": "engine-aft-left",
+         "part": "engine-particle-bed",
+         "on": "tank",
+         "place": "behind",
+         "ring_m": 9.4,
+         "clock_deg": 270,
+         "paint": "#5D6460"
+        },
+        {
+         "key": "plate-aft-left",
+         "part": "pod-tiles",
+         "on": "engine-aft-left",
+         "place": "hull",
+         "clock_deg": 180,
+         "along": 0.565,
+         "paint": "#303234"
+        },
+        {
+         "key": "engine-fore-right",
+         "part": "engine-particle-bed",
+         "on": "hold",
+         "place": "behind",
+         "ring_m": 9.4,
+         "clock_deg": 90,
+         "paint": "#5D6460"
+        },
+        {
+         "key": "plate-fore-right",
+         "part": "pod-tiles",
+         "on": "engine-fore-right",
+         "place": "hull",
+         "clock_deg": 180,
+         "along": 0.565,
+         "paint": "#303234"
+        },
+        {
+         "key": "engine-fore-left",
+         "part": "engine-particle-bed",
+         "on": "hold",
+         "place": "behind",
+         "ring_m": 9.4,
+         "clock_deg": 270,
+         "paint": "#5D6460"
+        },
+        {
+         "key": "plate-fore-left",
+         "part": "pod-tiles",
+         "on": "engine-fore-left",
+         "place": "hull",
+         "clock_deg": 180,
+         "along": 0.565,
+         "paint": "#303234"
+        },
+        {
+         "key": "foot-aft-right",
+         "part": "folding-foot",
+         "on": "tank",
+         "place": "behind",
+         "ring_m": 4.02,
+         "clock_deg": 124.9
+        },
+        {
+         "key": "foot-aft-left",
+         "part": "folding-foot",
+         "on": "tank",
+         "place": "behind",
+         "ring_m": 4.02,
+         "clock_deg": 235.1
+        },
+        {
+         "key": "foot-fore-right",
+         "part": "folding-foot",
+         "on": "cabin",
+         "place": "behind",
+         "ring_m": 4.02,
+         "clock_deg": 124.9
+        },
+        {
+         "key": "foot-fore-left",
+         "part": "folding-foot",
+         "on": "cabin",
+         "place": "behind",
+         "ring_m": 4.02,
+         "clock_deg": 235.1
+        },
+        {
+         "key": "beacon",
+         "part": "beacon",
+         "on": "hold",
+         "place": "hull",
+         "clock_deg": 0,
+         "along": 0.5,
+         "out_m": -2.95
+        },
+        {
+         "key": "lamp-right",
+         "part": "floodlight",
+         "on": "nose",
+         "place": "behind",
+         "ring_m": 2.9,
+         "clock_deg": 125
+        },
+        {
+         "key": "lamp-left",
+         "part": "floodlight",
+         "on": "nose",
+         "place": "behind",
+         "ring_m": 2.9,
+         "clock_deg": 235
+        },
+        {
+         "key": "probe",
+         "part": "hull-section",
+         "on": "hold",
+         "place": "hull",
+         "clock_deg": 180,
+         "along": 0.5,
+         "length_m": 1.6,
+         "radius_m": 0.45,
+         "ends": [
+          0.4,
+          0.4
+         ],
+         "paint": "#C9A02C"
+        }
+       ]
+      }
+     },
+     "look": {
+      "plate": "armour-plate",
+      "tiles": "armour-tiles",
+      "frames": "#5A5B58",
+      "soot_m": 2.2,
+      "bands": [
+       {
+        "x": [
+         29.4,
+         30.0
+        ],
+        "colour": "#B98A2E"
+       },
+       {
+        "z": [
+         5.4,
+         6.0
+        ],
+        "colour": "#B98A2E"
+       },
+       {
+        "x": [
+         24.55,
+         25.05
+        ],
+        "colour": "#C9A02C",
+        "stripes": true
+       }
+      ],
+      "number": {
+       "digits": "12",
+       "at": [
+        13.4,
+        1.2
+       ],
+       "high_m": 2.1,
+       "colour": "#C9C7BC"
+      }
+     },
+     "states": [
+      {
+       "id": "whole",
+       "name": "Probe stowed",
+       "poses": {
+        "foot-aft-right": "up",
+        "foot-aft-left": "up",
+        "foot-fore-right": "up",
+        "foot-fore-left": "up"
+       },
+       "to": [
+        {
+         "state": "sounding",
+         "s": 1800
+        }
+       ]
+      },
+      {
+       "id": "sounding",
+       "name": "Probe let down on its line",
+       "poses": {
+        "foot-aft-right": "up",
+        "foot-aft-left": "up",
+        "foot-fore-right": "up",
+        "foot-fore-left": "up"
+       },
+       "mounts": {
+        "probe": {
+         "let_out_m": 5000
+        }
+       },
+       "to": [
+        {
+         "state": "whole",
+         "s": 1800
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "format": "sse.design/1",
      "id": "gannet",
      "name": "Gannet hangar ship",
      "class": "ship",

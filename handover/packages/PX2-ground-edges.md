@@ -19,8 +19,23 @@ Each drawn pixel covered 2 x 2 of the screen's, with nothing smoothed, however l
   in its place. The last known time is used now, or the measured speed where there is none yet (`TrueRun.ratio`).
 
 - **The rest after the four looks went was soft** (85% of its size each way for a minute, AMD 890M, 4159e4333): it was foretold
-  from the card's time with them. That time is forgotten as they go, and the next few, read late, are not kept (`#late`). Not
-  yet seen on the PC.
+  from the card's time with them. That time is forgotten as they go, and the next few, read late, are not kept (`#late`). It
+  did not cure it (PC, 30 Dec); the next section does.
+
+## A rest that stayed soft for good (31 Dec 2026)
+Two faults with one cause: how sharp a rest is was chosen once, from what moving frames had cost before it, and nothing looked
+again while the view stood still.
+- After a slow spell of the page (Starbase, RTX 4070, card at 6 to 9 ms) one run in two stood at half size.
+- The AMD 890M rested at 85% each way: about 28 ms on the card at full size, foretold near 100.
+
+Now a rest's own frames are its judge (`TrueRun.rested`, asked by the stage after each): from the seventh on, the card's time for
+them, or the gaps between them where the card says nothing, tell what a whole picture costs. If that allows a sharper one the
+mean begins again at that size, and the next rests start there (`#own`). It only goes up within one rest, so it ends. The
+governor is told nothing of it: moving, the view draws what it did, and climbs back by its own rules.
+- Slow rests seen before the card first told its time (a landing, the ground being read) no longer cap later ones once it tells.
+- The first frame of such a rest is drawn at the rest's size too: the mean's pictures are cleared when their size changes.
+- What it does not bring back at rest is what a lower tier leaves out (trees at Light): the ground is not rebuilt at rest.
+- Tests: `sharp.test.ts`, the last four; the first three are red without the mend.
 
 ## Traps
 - With more than one look a pixel a number carried from a shape's corners can be read off its face, far past every corner's

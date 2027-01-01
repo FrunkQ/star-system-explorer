@@ -143,6 +143,8 @@ export interface ScreenSeat {
   undo(back: boolean): Promise<void>;
   /** Change how the campaign's old screens look (tube.ts). */
   oldScreens(change: Partial<OldScreens>): void;
+  /** Whether films say how fast they run (speed-mark.ts), here and on players' screens. */
+  speedMarks(on: boolean): void;
   whatIf(does: (typeof WHAT_IF_DOES)[number]): Promise<void>;
   copy(): Promise<void>;
   cut(): Promise<void>;
@@ -573,6 +575,7 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
       s.oldScreens({ ...(a.kind ? { kind: a.kind as TubeKind } : {}), ...(p ? { ink: p.ink, second: p.second } : {}), ...(ink ? { ink } : {}), ...(second !== undefined ? { second } : {}), ...(typeof a.level === "number" ? { level: Math.min(1, Math.max(0, a.level)) } : {}) });
     },
   },
+  { id: "speed_marks", words: "Say how fast a film is running in its corner (×2, ×5) wherever it runs faster than life, here and on players' screens, or don't.", args: [{ name: "on", kind: "boolean", words: "On or off." }], run: (s, a) => s.speedMarks(a.on === true) },
   { id: "what_if", words: "Open a what-if branch, keep it, or throw it away.", args: [pick("does", WHAT_IF_DOES, "Open, keep or drop.")], run: (s, a) => s.whatIf(a.does as (typeof WHAT_IF_DOES)[number]) },
   { id: "copy", words: "Copy the selected body with everything that orbits it.", args: [], keys: [{ key: "Control+C", clipboard: true }], run: (s) => s.copy() },
   { id: "cut", words: "Cut the selected body (only one added to this campaign).", args: [], keys: [{ key: "Control+X", clipboard: true }], run: (s) => s.cut() },

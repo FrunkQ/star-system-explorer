@@ -2,7 +2,7 @@
 // system in view, and not asked for again.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { backgroundFree, holdBackground } from "../../packages/ui-contract/src/index.ts";
+import { backgroundFree, countPictures, holdBackground, pictureBudget } from "../../packages/ui-contract/src/index.ts";
 import { FINER_BATCH, IDLE_MS, SLOW_MS, TOO_SLOW_MS, WARM_LEVEL, finerSettled, finerTiles, FOCUS_PX, groundDepth, setGroundHost, keepSystem, mayReadAhead, noteInput, readingInView, onFinerDropped, resetFiner, wantFiner, finerNotWanted } from "../../packages/views/body/src/finer-tiles.ts";
 import { faceDirection } from "../../packages/renderer/src/texture-ladder.ts";
 import type { SurfaceTile } from "../../packages/ui-contract/src/index.ts";
@@ -362,4 +362,44 @@ test("a long piece of background work waits until every live view has let go", a
   b();
   await free;
   assert.equal(went, true);
+});
+
+test("MEM1: a system of many worlds is warmed once, as far as there is room, and never given up to be warmed again", async () => {
+  resetFiner();
+  noteInput(performance.now() - IDLE_MS - 1);
+  const f = fake();
+  const big = { async surfaceTilesAt(s: string, b: string, k: readonly { face: number; level: number; x: number; y: number }[]) { const r = await f.session.surfaceTilesAt(s, b, k); return { ...r, tiles: r.tiles.map((t) => ({ ...t, samples: 256 })) }; } };
+  const gone: string[] = [];
+  const off = onFinerDropped((k) => gone.push(k));
+  // Each world's picture lays them and says what it holds of them: 8 bytes a sample.
+  const lay = (tiles: readonly { key: unknown }[]) => tiles.map((t) => ({ key: t.key, n: 256, spacing_m: 1, hash: "h", rgbk: { byteLength: 256 * 256 * 4 }, height_m: { byteLength: 256 * 256 * 4 } })) as never;
+  for (let sweep = 0; sweep < 3; sweep++) {
+    for (let w = 0; w < 40; w++) wantFiner(big, "s", `w${w}`, WARM_LEVEL, [1, 0, 0], 0, lay);
+    await drained();
+  }
+  off();
+  assert.deepEqual(gone, []);
+  const warmed = new Set(f.bodies);
+  assert.ok(warmed.size >= 5 && warmed.size < 12, `${warmed.size} worlds warmed`);
+  assert.equal(f.keys.length, 24 * warmed.size, "each tile read once");
+  assert.ok(finerTiles("s|w0").every((t) => "rgbk" in t), "the kernel's tiles are let go once laid");
+  resetFiner();
+});
+
+test("MEM1: worlds on screen keep their finer ground when the page's pictures are over their budget", async () => {
+  resetFiner();
+  const f = fake();
+  let other = pictureBudget() + 50e6;
+  countPictures("test", () => other);
+  const gone: string[] = [];
+  const off = onFinerDropped((k) => gone.push(k));
+  for (let sweep = 0; sweep < 3; sweep++) {
+    for (const w of ["a", "b", "c"]) wantFiner(f.session, "s", w, 1, [1, 0, 0], 300, () => {});
+    await drained();
+  }
+  off();
+  other = 0;
+  assert.deepEqual(gone, []);
+  assert.equal(new Set(f.keys.map((k, i) => `${f.bodies[Math.floor(i / FINER_BATCH)]}|${JSON.stringify(k)}`)).size, f.keys.length, "each tile read once");
+  resetFiner();
 });

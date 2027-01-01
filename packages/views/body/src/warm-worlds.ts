@@ -8,7 +8,7 @@
 // "Most used" is this browser's own count of how often each world was chosen (kept in local storage, a convenience
 // only: a private window starts from nothing). Worlds never chosen follow in a plain order that suits a first visit:
 // planets before moons, then nearest the star first, a moon by its planet's place, then its own.
-import { backgroundHeld, type SceneSubject, type ViewContext } from "../../../ui-contract/src/index.ts";
+import { backgroundHeld, makePictureRoom, type SceneSubject, type ViewContext } from "../../../ui-contract/src/index.ts";
 import { loadSurface, surfaceKept, airRead } from "./surface.ts";
 import { yearOf } from "./ground-season.ts";
 import { readTrueWorld, trueSurfaces } from "./true-store.ts";
@@ -75,10 +75,14 @@ export function warmOrder(subjects: readonly SceneSubject[], system: string, sel
   return rank.map((r) => r.s);
 }
 
+/** What a world's ground holds with its colours laid on, as the card keeps it: the kernel's channels and 12 bytes a sample of colour. */
+export const GROUND_BYTES = 17e6;
+/** What a world's look holds once its ground is laid: 8 bytes a sample. */
+export const LOOK_BYTES = 6 * 256 * 256 * 8;
+
 /**
  * How many worlds a system warms ahead, by the device's memory (`navigator.deviceMemory`, GB, where the browser says):
- * each world's picture is about 15 MB as the card keeps it, so a phone warms a few and a desktop most of a system.
- * Within the world pictures design's budgets (96 MB phone, 256 MB laptop, 1 GB desktop, section 9A).
+ * so a phone warms a few and a desktop most of a system, as far as the page's picture budget has room (`warmWorlds`).
  */
 export function warmCount(memory_gb: number | undefined): number {
   if (memory_gb === undefined || memory_gb <= 2) return 4;
@@ -129,7 +133,12 @@ export async function warmWorlds(ctx: Pick<ViewContext, "session">, system: stri
     }
     tried.add(next.address);
     hooks.building?.(next.address);
-    const v = await loadSurface(ctx as ViewContext, system, next.address, yearOf(subjects, next.address)).catch((e: unknown) => String(e));
+    // MEM1: its ground is made ready for the card while the page's picture budget has room for it and for the looks
+    // still to come; past that only its look is read, which is what every view draws, so nothing made ahead pushes out
+    // a world made before it.
+    const left = order.filter((s) => !trueDone(system, s.address)).length;
+    const room = next.address === hooks.selected() || makePictureRoom(2 * GROUND_BYTES + left * LOOK_BYTES);
+    const v = room ? await loadSurface(ctx as ViewContext, system, next.address, yearOf(subjects, next.address)).catch((e: unknown) => String(e)) : null;
     // Then its True look into the one store (true-store.ts), so the card's globe, its map, Sizes and the system view
     // all find it drawn: its ground is in hand by now, so this reads its air, shape and seas on top.
     // OB1: a world that has come into view since goes first: Mercury's and Venus's looks, begun while the page was quiet,
