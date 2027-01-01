@@ -7,6 +7,7 @@
 
 import type { WebGPURenderer } from "three/webgpu";
 import { backgroundFree } from "../../ui-contract/src/index.ts";
+import { cardTurn } from "./device.ts";
 import { openWorkDevice } from "./stage/device.ts";
 import type { TrueTexture } from "./true-look.ts";
 import type { CarryTable } from "./stirred-carry.ts";
@@ -104,11 +105,11 @@ export function stirFace(key: string, face: TrueTexture, table: CarryTable, mixe
       // is under 10°; a shader that read back zeros puts every pixel on the equator, a median of about 45°.
       const places = placesFor(face.width, face.height);
       // Two batches in flight, each a few milliseconds of the GPU's time, so the view's own frames slip in between.
-      const read = await paced(() => carryOnGpu(r, packed, places, face.width, face.height, {
+      const read = await cardTurn(() => paced(() => carryOnGpu(r, packed, places, face.width, face.height, {
         budgetMs: BUDGET_MS,
         between: handFreeOrGiveUp,
         stats: (s) => console.info(`stirred still ${key}: ${r1(s.totalMs / 1000)} s, ${s.draws} draws in ${s.batches} batches, legs ${s.steps.join("+")} steps, shader built in ${r1(s.compileMs / 1000)} s`),
-      }));
+      })));
       const n = packed.reads * 2;
       const shifts: number[] = [];
       let broken = 0;
@@ -122,7 +123,7 @@ export function stirFace(key: string, face: TrueTexture, table: CarryTable, mixe
       if (broken > 0 || median > MOST_SHIFT_DEG) throw new Error(`the GPU's carrying looks broken: ${broken} places unreadable, the younger cloud's median shift ${r1(median)}° (at most ${MOST_SHIFT_DEG}°)`);
       const { sheet, error } = await work({ op: "levels", face });
       if (!sheet) throw new Error(error ?? "the face's levels could not be made");
-      const still = await stillPicture(r, face, table, read, sheet, mixed);
+      const still = await cardTurn(() => stillPicture(r, face, table, read, sheet, mixed));
       kept.set(key, still);
       while (kept.size > KEPT) kept.delete(kept.keys().next().value!);
       return still;
