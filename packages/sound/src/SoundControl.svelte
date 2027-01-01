@@ -1,13 +1,16 @@
 <!--
-  The small sound control on every screen (N1, sound design 6). Off by
-  default; the engine is made only when the user turns sound on, which is
-  also the user action browsers require before audio may start. Settings stay
+  The small sound control on every screen (N1, sound design 6; FS2). Sound is
+  on by default: every real view has its own (Alex, 31 Dec 2026). The engine
+  is made once there is something to hear and the user has pressed anything on
+  the page, as browsers require. The speaker mutes in one press; the word
+  opens the rest. Settings stay
   on this device: they never reach the session, so the state hash cannot
   change. Every source shows its label (real, translated, designed) and its
   Why; captions say in words what is sounding.
 -->
 <script lang="ts">
   import { SOUND_LABELS, SOUND_LAYERS, readSound, score, scoreHash, type SoundScene, type SoundSettings } from "../../ui-contract/src/index.ts";
+  import { untrack } from "svelte";
   import { onHeard, type HeardHere } from "./here.ts";
   import { createEngine, loadRecipes, type Engine } from "./engine.ts";
   import orbitTones from "./recipes/orbit-tones.json";
@@ -39,33 +42,33 @@
   let open = $state(false);
   let why = $state<string | null>(null);
 
-  // Off by default. Even a saved "on" waits for a user action here before any audio is made.
+  function start() {
+    if (engine || st.tier === "silent" || silent) return;
+    const e = createEngine(recipes, $state.snapshot(st) as SoundSettings, seed);
+    if ("silent" in e) return void (silent = e.silent);
+    (engine = e), (started = true);
+    e.play(scene);
+    e.hear(quiet ? null : ground);
+  }
   function turn(on: boolean) {
     st.on = on;
-    if (on && !engine && st.tier !== "silent") {
-      const e = createEngine(recipes, $state.snapshot(st) as SoundSettings, seed);
-      if ("silent" in e) silent = e.silent;
-      else ((engine = e), (started = true));
-    }
-    engine?.set($state.snapshot(st) as SoundSettings);
-    if (on) engine?.play(scene), engine?.hear(ground);
+    if (on && (ground || st.tones)) start();
   }
   // The ground the picture stands on, when it stands on one.
-  let ground: HeardHere | null = null;
-  $effect(() =>
-    onHeard((p) => {
-      ground = p;
-      engine?.hear(p);
-    }),
-  );
+  let ground = $state.raw<HeardHere | null>(null);
+  $effect(() => onHeard((p) => void (ground = p)));
+  $effect(() => {
+    const [p, q] = [ground, quiet];
+    engine?.hear(q ? null : p);
+  });
   $effect(() => {
     const s = $state.snapshot(st) as SoundSettings;
     engine?.set(s);
   });
-  // A saved "on" starts at the user's first touch or key on the page, never by itself.
+  // It starts by itself once there is something to hear and the page has been pressed at all; else at the next press.
   $effect(() => {
-    if (!st.on || engine) return;
-    const start = () => turn(true);
+    if (!st.on || started || !(ground || st.tones)) return;
+    if (navigator.userActivation?.hasBeenActive) return void untrack(start);
     window.addEventListener("pointerdown", start, { once: true });
     window.addEventListener("keydown", start, { once: true });
     return () => {
@@ -73,9 +76,25 @@
       window.removeEventListener("keydown", start);
     };
   });
+  // Several of our windows are often open on one computer (the table's screen beside the game master's, a split display):
+  // each would play the same roar a moment apart. One plays: a players' screen before a game master's, the first of its
+  // kind; the others give way for as long as it says it does.
+  let quiet = $state(false);
+  $effect(() => {
+    if (typeof BroadcastChannel !== "function") return;
+    const mine = `${key.endsWith("players") ? 0 : 1}/${Math.random()}`;
+    const c = new BroadcastChannel("sse4.sound");
+    let last = -Infinity;
+    c.onmessage = (e: MessageEvent<string>) => void (e.data < mine && ((last = performance.now()), (quiet = true)));
+    const t = setInterval(() => {
+      if (started && st.on && ground && !document.hidden) c.postMessage(mine);
+      if (quiet && performance.now() - last > 2500) quiet = false;
+    }, 800);
+    return () => (clearInterval(t), c.close());
+  });
   $effect(() => {
     const sc = scene;
-    if (engine && st.on) engine.play(sc);
+    engine?.play(sc);
   });
   $effect(() => () => engine?.close());
 
@@ -89,6 +108,7 @@
     const t = setInterval(() => {
       const here = engine?.heard();
       if (here) return void (now = here);
+      if (!st.tones) return void (now = "");
       const playing = engine?.sounding() ?? [];
       const names = [...new Set(playing.map((n) => scene.sources.find((s) => s.id === n.source)?.name).filter(Boolean))];
       now = names.length ? `Tones of ${names.join(", ")}` : scene.caption;
@@ -116,15 +136,16 @@
   onresize={() => open && place()} />
 
 <span class="sound" bind:this={root} data-sound={st.on ? "on" : "off"} data-started={started} data-score-hash={first} data-sources={scene.sources.length}>
-  <button type="button" class="toggle" bind:this={toggle} aria-expanded={open} aria-controls="{id}-panel" onclick={() => (place(), (open = !open))} title="Sound (off by default)">
+  <button type="button" class="mute" aria-pressed={!st.on} aria-label={st.on ? "Mute sound" : "Turn sound on"} title={st.on ? "Mute" : "Turn sound on"} onclick={() => turn(!st.on)}>
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" />{#if st.on}<path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />{:else}<path d="M17 9l5 6M22 9l-5 6" />{/if}</svg>
-    Sound {st.on ? (started ? "on" : "on (starts at your first tap)") : "off"}
   </button>
+  <button type="button" class="toggle" bind:this={toggle} aria-expanded={open} aria-controls="{id}-panel" onclick={() => (place(), (open = !open))} title="Sound: what is heard, and how loud">Sound {st.on ? "on" : "off"}</button>
   {#if st.on && st.captions && now}<span class="caption" role="status" aria-live="polite">{now}</span>{/if}
   {#if open}
     <div class="panel" id="{id}-panel" role="group" aria-label="Sound" style:bottom="{bottom}px">
       <div class="phead"><span class="k">Sound</span><button type="button" class="pclose" aria-label="Close sound" data-panel-close onclick={close}>×</button></div>
       <label class="check"><input type="checkbox" checked={st.on} onchange={(e) => turn(e.currentTarget.checked)} /> Sound on</label>
+      {#if quiet}<p class="note">Another window on this computer is playing the sound.</p>{/if}
       {#if silent}<p class="note" role="alert">{silent}</p>{/if}
       {#each problems as p}<p class="note" role="alert">Recipe refused: {p}</p>{/each}
       <label>Device sound tier
@@ -140,6 +161,7 @@
           <label class="slider">{l[0]!.toUpperCase() + l.slice(1)}<input type="range" min="0" max="1" step="0.05" bind:value={st.mixer[l]} aria-label="{l} level" /></label>
         {/each}
       </fieldset>
+      <label class="check"><input type="checkbox" checked={st.tones} onchange={(e) => ((st.tones = e.currentTarget.checked), st.tones && st.on && start())} /> Orbit tones: a soft note for each world, where nothing real is heard</label>
       <label class="slider">Music: true ratios to settled<input type="range" min="0" max="1" step="0.05" bind:value={st.dial} aria-label="True ratios to settled" /></label>
       <p class="note">{st.dial === 0 ? "True ratios: exactly the physics, sometimes strange." : `Settled ${Math.round(st.dial * 100)} %: notes pulled toward a calm scale, so no longer exact.`}</p>
       <label class="check"><input type="checkbox" bind:checked={st.captions} /> Captions</label>
@@ -170,6 +192,7 @@
     gap: 10px;
   }
   .toggle,
+  .mute,
   .linkbtn {
     font: inherit;
     color: inherit;
@@ -181,7 +204,13 @@
     gap: 4px;
     align-items: center;
   }
-  .toggle {
+  .mute {
+    min-width: 24px;
+    justify-content: center;
+    margin-right: -8px;
+  }
+  .toggle,
+  .mute {
     min-height: 24px;
   }
   .linkbtn {
