@@ -1068,15 +1068,19 @@ pub fn layers(
     let mut mean = vec![0.0f64; nlat * nlon];
     const ACROSS: usize = 8;
     let mut near = crate::atlas::PlateCorners::default();
+    // TS2: a sea that is a landform is open liquid here once the climate says what it holds.
+    let filled = inp.climate.climate.conditions.liquid.is_some();
     for i in 0..nlat {
         for j in 0..nlon {
             let la = -90.0 + (i as f64 + 0.5) * step;
             let lo = -180.0 + (j as f64 + 0.5) * step;
-            let (h, p) = atlas.height(sphere::from_lat_lon(la, lo), 0);
+            let at = sphere::from_lat_lon(la, lo);
+            let (h, p) = atlas.height(at, 0);
+            let wet = p.liquid || (filled && atlas.in_pool(at));
             hgt[i * nlon + j] = h;
-            liq[i * nlon + j] = p.liquid;
+            liq[i * nlon + j] = wet;
             // Only land is climbed; a sea cell's crest is never read.
-            let n = if p.liquid { 0 } else { ACROSS * ACROSS };
+            let n = if wet { 0 } else { ACROSS * ACROSS };
             let mut sum = 0.0;
             crest[i * nlon + j] = (0..n)
                 .map(|q| {

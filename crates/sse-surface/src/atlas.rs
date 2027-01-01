@@ -2245,6 +2245,11 @@ impl Atlas {
         })
     }
 
+    /// TS2: whether a place lies in one of the seas and lakes that are landforms.
+    pub(crate) fn in_pool(&self, d: [f64; 3]) -> bool {
+        pools::holds(&self.pools, d, self.radius_m / 1000.0)
+    }
+
     /// Whether the world holds a sea at all, open or frozen over.
     pub fn has_sea(&self) -> bool {
         self.plates.as_ref().is_some_and(|ps| ps.oceans)
