@@ -2455,6 +2455,7 @@ fn fresh_ice_keeps_icy_ground_bright() {
         serde_json::json!({"op":"resolved_system","system":SOL}),
     );
     let facts = r["facts"].as_object().unwrap().clone();
+    let mut faces = std::collections::BTreeMap::new();
     let mut mean = |name: &str| -> Option<(f64, Option<f64>, f64)> {
         let (a, f) = facts.iter().find(|(_, f)| f["name"] == name)?;
         let tiles: Vec<serde_json::Value> = (0..6)
@@ -2465,7 +2466,11 @@ fn fresh_ice_keeps_icy_ground_bright() {
             serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles}),
         );
         let (mut al, mut n) = (0.0, 0.0);
-        for tile in t["tiles"].as_array()? {
+        let mut sides = [0.0; 6];
+        for (face, tile) in t["tiles"].as_array()?.iter().enumerate() {
+            let all = tile["albedo"].as_array().unwrap();
+            let sum: f64 = all.iter().map(|x| x.as_f64().unwrap()).sum();
+            sides[face] = sum / 1000.0 / all.len() as f64;
             for (i, x) in tile["albedo"].as_array().unwrap().iter().enumerate() {
                 if tile["cover"][i] != 0 {
                     continue;
@@ -2474,6 +2479,7 @@ fn fresh_ice_keeps_icy_ground_bright() {
                 n += 1.0;
             }
         }
+        faces.insert(name.to_string(), sides);
         let fresh = t["surfaces"]
             .as_array()
             .unwrap()
@@ -2522,7 +2528,16 @@ fn fresh_ice_keeps_icy_ground_bright() {
     assert!(got["Umbriel"] < 0.35, "{}", rows.join("\n"));
     // The E ring reaches Tethys; by Iapetus it is gone.
     assert!(got["Tethys"] > 0.7, "{}", rows.join("\n"));
-    assert!(got["Iapetus"] < 0.35, "{}", rows.join("\n"));
+    // IF1: Iapetus is black in front, where it meets Phoebe's dust, and its
+    // ice has gone to the back and the poles. (It was one even dark moon,
+    // under 0.35 all over, before its dust and its ice moved.) Measured:
+    // about 0.05 and 0.6 (Spencer and Denk 2010).
+    let side = |v: [f64; 3]| faces["Iapetus"][sse_surface::atlas::face_of(v).0 as usize];
+    let (front, back) = (side([0.0, -1.0, 0.0]), side([0.0, 1.0, 0.0]));
+    assert!(front < 0.2 && back > 0.5, "front {front}, back {back}");
+    // A moon whose dust comes from no one side keeps its two sides alike.
+    let r = faces["Rhea"];
+    assert!(r.iter().all(|x| (x - r[0]).abs() < 0.1), "{r:?}");
 }
 
 /// GH1: the giants' weather reads their measured own heat (Voyager energy
@@ -3005,7 +3020,9 @@ fn top_layer_colours_icy_ground() {
             rgb(2),
             tiles_rb
         ));
-        got.insert(w, (tl.clone(), n, tiles_rb));
+        let mut tl = tl.clone();
+        tl["lines_red"] = sf["tide_cracks"]["stain_red_share"].clone();
+        got.insert(w, (tl, n, tiles_rb));
     }
     let table = rows.join("\n");
     println!("{table}");
@@ -3018,9 +3035,11 @@ fn top_layer_colours_icy_ground() {
     }
     // Jupiter's particles redden Europa's ice; Callisto, far out with
     // little energy and almost no fresh ice to carry organics, far less.
+    // IF2: Europa's slow spray lands beside its cracks, so the red is there.
     let red = |w: &str| {
         got[w].0["shares"]["red"].as_f64().unwrap_or(0.0)
             + got[w].0["shares"]["dark"].as_f64().unwrap_or(0.0)
+            + got[w].0["lines_red"].as_f64().unwrap_or(0.0)
     };
     assert!(red("Europa") > 0.0, "{table}");
     assert!(red("Callisto") < red("Europa") / 100.0, "{table}");

@@ -496,6 +496,8 @@
      "source": "Gas speeds and the two plume types: McEwen, A. S. and Soderblom, L. A. 1983, Icarus 55, 191 (Prometheus type about 0.5 km/s, long-lived, white SO2 deposits; Pele type about 1.0 km/s, days to weeks, dark red deposits). Largest vent near Loki's 1e13 W and the active patera floor's mean flux near Loki's 300 W/m2 (Rathbun et al. 2002, Geophys. Res. Lett. 29, 1443); power law slope and range, Pele share by power, the flow plume share, frost limit, lava heat, gas share, lives and ring shape are model values (fudge register)."
     },
     "top_layer": {
+     "hops": {"rows": 36, "steps": 960, "hours": 24, "least_hop": 0.2, "most_hop": 2.0},
+     "cracks": {"shells_apart": 3.0, "opens_at": 1.0, "runs_on": 0.75, "slowest_m_s": 0.8, "fastest_m_s": 200.0, "shortest": 0.3, "longest": 2.0, "slipped": 0.5, "most": 240},
      "materials": [
       {
        "role": "ice",

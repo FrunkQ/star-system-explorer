@@ -503,6 +503,8 @@ crates/sse-small/src/ring.rs::omega
 crates/sse-small/src/ring.rs::reflectance_of_w
 crates/sse-small/src/ring.rs::slab_w
 crates/sse-small/src/ring.rs::structure
+crates/sse-surface/src/ice_hops.rs plumbing 5 grew 2027-01-01: IF1, a worked-out table and the settled map read between their cells, its edge moved by noise, and a relaxation that smooths a map; how much leaves, hops and lands are blocks
+crates/sse-surface/src/tide_cracks.rs plumbing 6 grew 2027-01-01: IF2, geometry: directions on a sphere, the most of an answer over a grid, a walk along a given direction, how far a point is from a line; the pull, the crack and the stain are blocks
 crates/sse-survey/src/lib.rs::cos_inclination
 crates/sse-survey/src/lib.rs::photometric_noise_ppm
 crates/sse-survey/src/lib.rs::position_wobble

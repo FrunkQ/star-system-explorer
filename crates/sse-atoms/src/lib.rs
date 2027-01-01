@@ -1934,6 +1934,37 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("ground.relief_share", "how tall bumps are against the world's whole relief"),
     ("ground.steepness", "how steep the ground's bumps are, as height over width"),
     ("ground.wavelength", "how far it is from one bump of the ground to the next"),
+    // Icy faces: dark dust and ice that hops.
+    ("icy.ejecta_yield", "how many times its own mass a dust grain throws up when it hits"),
+    ("icy.focus", "how much a planet's pull gathers passing dust"),
+    ("icy.forward_share", "how much of the dust meets a moon head on"),
+    ("icy.hop", "how far a molecule of vapour jumps before it lands again"),
+    ("icy.hop_share", "a molecule's jump against the size of its world"),
+    ("icy.host_pull", "how hard a planet pulls: its mass times G"),
+    ("icy.ice_rate", "how fast ice leaves or reaches the ground"),
+    ("icy.moon_count", "how many small moons there are"),
+    ("icy.moon_width", "how wide a small moon is"),
+    ("icy.orbit_tilt", "how far the dust's orbit is tipped from the moon's: half a turn is straight against it"),
+    ("icy.place_cosine", "how far round from a given direction a place is, as a cosine"),
+    ("icy.reflects", "how much of the light it reflects"),
+    ("icy.sunlit", "how high the star stands, as a cosine"),
+    ("icy.target_area", "how big a face a moon or a swarm of moons turns to the dust"),
+    ("icy.time_step", "how long one step of the ground's history is"),
+    // Icy faces: dark dust and ice that hops.
+    ("icy.swarm_times", "how many times bigger a swarm was than now"),
+    // Icy faces: dark dust and ice that hops.
+    ("icy.latitude", "how far north or south a place is, as an angle"),
+    // Icy faces: a floating shell cracked by its daily tide.
+    ("icy.crack_depth", "how deep a crack cuts"),
+    ("icy.direction_part", "one part of a direction, from -1 to 1"),
+    ("icy.opens", "how easily cracks open: 1 or more and they do"),
+    ("icy.pull_share", "a pull against the tide's own measure"),
+    ("icy.stain_share", "how much of the ground a stain makes up"),
+    ("icy.stain_width", "how far a stain reaches from its crack"),
+    ("icy.stress", "how hard ice is pulled apart"),
+    ("icy.stretch", "how far the ground rises and falls each orbit"),
+    // Icy faces: a floating shell cracked by its daily tide.
+    ("icy.squash", "how strongly a planet's bulge and inner moons turn the orbits outside them"),
     // RB5: laws moved out of Rust (rays, streaks, overhangs, vents, vortices, star pairs).
     ("material.tensile_strength", "the rock's tensile strength at the scale of a landform"),
     ("orbit.closest_separation", "the nearest two stars of a pair may ever come"),
@@ -2501,6 +2532,8 @@ pub fn units() -> Vec<sse_core::quantity::Unit> {
         unit("n_m", "N/m", [0, 1, -2, 0, 0, 0, 0]),
         unit("kg_m2_s", "kg m²/s", [2, 1, -1, 0, 0, 0, 0]),
         unit("kg_s", "kg/s", [0, 1, -1, 0, 0, 0, 0]),
+        // IF1: a planet's pull (its mass times G).
+        unit("m3_s2", "m³/s²", [3, 0, -2, 0, 0, 0, 0]),
         unit("n", "N", [1, 1, -2, 0, 0, 0, 0]),
         unit("j_kg", "J/kg", [2, 0, -2, 0, 0, 0, 0]),
         unit("hz", "Hz", [0, 0, -1, 0, 0, 0, 0]),

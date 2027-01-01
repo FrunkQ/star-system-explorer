@@ -72,6 +72,8 @@ pub const FAMILIES: &[&str] = &[
     "remnant",
     "redox",
     "dust",
+    // The faces of icy worlds (IF1).
+    "icy",
     "pulse",
     "flight",
     // One set of station sums (SS2).

@@ -963,6 +963,18 @@
          "unit": "1",
          "src": "nssdca-saturn"
         },
+        "moons.swarm_count": {
+         "v": 150.0,
+         "unit": "1",
+         "src": "ashton2021",
+         "note": "small outer moons at least as wide as moons.swarm_width, seen or not"
+        },
+        "moons.swarm_width": {
+         "v": 2800.0,
+         "unit": "m",
+         "src": "ashton2021",
+         "note": "the width they are counted down to"
+        },
         "body.j2": {
          "v": 0.016298,
          "unit": "1",
@@ -1422,6 +1434,12 @@
          "unit": "model",
          "src": "archinal2011",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 27553.837,
+         "unit": "s",
+         "src": "archinal2011",
+         "note": "sidereal, from the rate of its published spin model"
         }
        },
        "note": "radius: the mean of the three axis radii printed; a is the mean distance from the centre of Mars"
@@ -1467,6 +1485,12 @@
          "unit": "model",
          "src": "archinal2011",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 109074.881,
+         "unit": "s",
+         "src": "archinal2011",
+         "note": "sidereal, from the rate of its published spin model"
         }
        },
        "note": "radius: the mean of the three axis radii printed; a is the mean distance from the centre of Mars"
@@ -1520,6 +1544,12 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
+        "body.rotation_period": {
+         "v": 152853.506,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
+        },
         "surface.charted": {
          "v": 3000.0,
          "unit": "m",
@@ -1569,6 +1599,12 @@
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 306822.045,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
         }
        }
       },
@@ -1613,6 +1649,12 @@
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 618153.39,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
         }
        }
       },
@@ -1657,6 +1699,12 @@
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 1441931.153,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
         },
         "surface.charted": {
          "v": 3000.0,
@@ -1707,6 +1755,12 @@
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 81425.244,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
         }
        }
       },
@@ -1765,6 +1819,12 @@
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 118386.842,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
         }
        }
       },
@@ -1809,6 +1869,12 @@
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 163106.141,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
         }
        }
       },
@@ -1853,6 +1919,12 @@
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 236469.504,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
         }
        }
       },
@@ -1897,6 +1969,12 @@
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 390312.227,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
         }
        }
       },
@@ -1936,6 +2014,12 @@
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 6854185.403,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
         }
        }
       },
@@ -1980,6 +2064,12 @@
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 122124.606,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
         }
        }
       },
@@ -2024,6 +2114,12 @@
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 217760.735,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
         }
        }
       },
@@ -2068,6 +2164,12 @@
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 358056.828,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
         }
        }
       },
@@ -2112,6 +2214,12 @@
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 752186.776,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
         }
        }
       },
@@ -2156,6 +2264,12 @@
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 1163223.243,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
         }
        }
       },
@@ -2232,6 +2346,12 @@
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 1377686.671,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
         }
        }
       },
@@ -2574,6 +2694,12 @@
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 507760.192,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
         }
        },
        "note": "retrograde orbit (inclination over 90 degrees)"
@@ -2625,6 +2751,12 @@
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 551856.067,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
         }
        },
        "note": "a is the mean distance from Pluto; radius is equatorial; the pair goes round a point outside Pluto"
@@ -2724,6 +2856,59 @@
         }
        },
        "note": "a is barycentric (round Pluto and Charon); no mass printed"
+      },
+      {
+       "id": "phoebe",
+       "name": "Phoebe",
+       "kind": "moon",
+       "host": "saturn",
+       "values": {
+        "body.mass": {
+         "v": 8.3123e+18,
+         "unit": "kg",
+         "src": "jacobson2022"
+        },
+        "body.radius": {
+         "v": 106400.0,
+         "unit": "m",
+         "src": "rambaux2020",
+         "note": "mean radius, 106.4 +/- 0.5 km"
+        },
+        "orbit.semi_major_axis": {
+         "v": 12929400000.0,
+         "unit": "m",
+         "src": "jacobson2022"
+        },
+        "orbit.eccentricity": {
+         "v": 0.164,
+         "unit": "1",
+         "src": "jacobson2022"
+        },
+        "orbit.inclination": {
+         "v": 151.64,
+         "unit": "deg",
+         "src": "cottereau2010",
+         "note": "to Saturn's equator; over 90 means retrograde"
+        },
+        "body.albedo_geometric": {
+         "v": 0.0856,
+         "unit": "1",
+         "src": "miller2011"
+        },
+        "body.albedo": {
+         "v": 0.023,
+         "unit": "1",
+         "src": "buratti2008",
+         "note": "Bond albedo"
+        },
+        "body.rotation_period": {
+         "v": 33385.1,
+         "unit": "s",
+         "src": "gomesjunior2020",
+         "note": "sidereal, 9.27365 h: it does not keep one face to Saturn"
+        }
+       },
+       "note": "retrograde orbit (inclination over 90 degrees, to Saturn's equator); the radius is the mean of a shape 219 by 219 by 202 km"
       },
       {
        "id": "ceres",
@@ -3020,6 +3205,12 @@
        "status": "unverified"
       },
       {
+       "id": "ashton2021",
+       "text": "Ashton, E., Gladman, B. and Beaudoin, M. 2021, PSJ 2, 158: evidence for a recent collision in Saturn's irregular moon population (150 +/- 30 moons at least 2.8 km across; abstract read 1 Jan 2027)",
+       "status": "verified",
+       "doi": "10.3847/PSJ/ac0979"
+      },
+      {
        "id": "becker2016-messenger-dem",
        "text": "Becker, K. J. et al. 2016, 47th LPSC, abstract 2959: First global digital elevation model of Mercury; map: USGS Astrogeology Mercury MESSENGER Global DEM 665m v2 (public domain)",
        "status": "unverified",
@@ -3036,6 +3227,12 @@
        "text": "Briggs, F. H. and Sackett, P. D. 1989, Icarus 80, 77: Radio observations of Saturn as a probe of its atmosphere and cloud structure (deep NH3 4 to 6e-4 near 25 bar; H2S about 10 times solar)",
        "status": "verified",
        "doi": "10.1016/0019-1035(89)90162-0"
+      },
+      {
+       "id": "buratti2008",
+       "text": "Buratti, B. J. et al. 2008, Icarus 193, 309: infrared photometry of Phoebe from the Cassini Visual Infrared Mapping Spectrometer (Bond albedo; read through Wikipedia's table, 1 Jan 2027)",
+       "status": "unverified",
+       "doi": "10.1016/j.icarus.2007.09.014"
       },
       {
        "id": "bussmann2025",
@@ -3080,6 +3277,12 @@
        "doi": "10.1126/science.1226919"
       },
       {
+       "id": "cottereau2010",
+       "text": "Cottereau, L. et al. 2010, A&A 523, A87: a precise modeling of Phoebe's rotation (orbit to Saturn's equator; read through Wikipedia's table, 1 Jan 2027)",
+       "status": "unverified",
+       "doi": "10.1051/0004-6361/201015296"
+      },
+      {
        "id": "dickson2024",
        "text": "Dickson, J. L. et al. 2024, Earth and Space Science 11: The global Context Camera (CTX) mosaic of Mars, about 5 m/pixel over 99.5% of the planet",
        "status": "unverified",
@@ -3097,6 +3300,12 @@
        "text": "Fulchignoni, M. et al. 2005, Nature 438, 785: in situ measurements of the physical characteristics of Titan's environment (surface 93.65 +/- 0.25 K, 1467 +/- 1 hPa)",
        "status": "verified",
        "doi": "10.1038/nature04314"
+      },
+      {
+       "id": "gomesjunior2020",
+       "text": "Gomes-Junior, A. R. et al. 2020, MNRAS 492, 770: the first observed stellar occultations by the irregular satellite Phoebe and improved rotational period (read through Wikipedia's table, 1 Jan 2027)",
+       "status": "unverified",
+       "doi": "10.1093/mnras/stz3463"
       },
       {
        "id": "hanel1981",
@@ -3157,6 +3366,12 @@
        "text": "Irwin, P. G. J. et al. 2022, J. Geophys. Res. Planets 127, e2022JE007189: Hazy blue worlds, a holistic aerosol model for Uranus and Neptune, including dark spots (table 2: deep methane Uranus 3 +/- 1 percent, Neptune 7 +/- 1 percent)",
        "status": "verified",
        "doi": "10.1029/2022JE007189"
+      },
+      {
+       "id": "jacobson2022",
+       "text": "Jacobson, R. A. 2022, AJ 164, 199: the orbits of the main Saturnian satellites, the Saturnian system gravity field, and the orientation of Saturn's pole (Phoebe's orbit and mass; figures read through Wikipedia's table, 1 Jan 2027)",
+       "status": "unverified",
+       "doi": "10.3847/1538-3881/ac90c9"
       },
       {
        "id": "jpl-horizons",
@@ -3253,6 +3468,12 @@
        "text": "USGS Astrogeology: Mercury MESSENGER MDIS Global Basemap BDR 166m",
        "status": "verified",
        "url": "https://astrogeology.usgs.gov/search/map/mercury_messenger_mdis_global_basemap_bdr_166m"
+      },
+      {
+       "id": "miller2011",
+       "text": "Miller, C. et al. 2011, Icarus 212, 819: comparing Phoebe's 2005 opposition surge in four visible light filters (read through Wikipedia's table, 1 Jan 2027)",
+       "status": "unverified",
+       "doi": "10.1016/j.icarus.2010.12.024"
       },
       {
        "id": "molter2021",
@@ -3409,6 +3630,12 @@
        "text": "Pearl, J. C. et al. 1990, Icarus 84, 12: The albedo, effective temperature, and energy balance of Uranus, as determined from Voyager IRIS data (T_eff 59.1 +/- 0.3 K, T_eq 58.2 +/- 1.0 K, Bond albedo 0.300 +/- 0.049)",
        "status": "verified",
        "doi": "10.1016/0019-1035(90)90155-3"
+      },
+      {
+       "id": "rambaux2020",
+       "text": "Rambaux, N. and Castillo-Rogez, J. C. 2020, A&A 643, L10: Phoebe's differentiated interior from refined shape analysis (mean radius; read through Wikipedia's table, 1 Jan 2027)",
+       "status": "unverified",
+       "doi": "10.1051/0004-6361/202039189"
       },
       {
        "id": "russell2016",

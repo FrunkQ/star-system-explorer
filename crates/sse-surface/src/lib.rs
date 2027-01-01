@@ -31,6 +31,7 @@ pub mod fresh_ice;
 pub mod giant_field;
 pub mod ground;
 pub mod ice_ground;
+pub mod ice_hops;
 pub mod impacts;
 pub mod kept;
 pub mod landforms;
@@ -39,6 +40,7 @@ pub mod magnetism;
 pub mod measured;
 pub mod named;
 pub mod ocean_cover;
+pub mod outer_dust;
 pub mod place_hash;
 pub mod plates;
 pub mod plumes;
@@ -56,6 +58,7 @@ pub mod stains;
 pub mod starlight;
 pub mod streaks;
 pub mod survey;
+pub mod tide_cracks;
 pub mod top_layer;
 pub mod tubes;
 pub mod vents;
@@ -837,6 +840,17 @@ const SAME_TURN: f64 = 0.02;
 /// it. Mercury is within 0.01 % of three turns in two orbits.
 const HELD_TURN: f64 = 0.005;
 
+/// How many times a world turns in one orbit.
+fn turns_an_orbit(spin_hours: f64, a_au: f64, host_msun: f64, mass_earth: f64) -> f64 {
+    starlight::period_days(a_au, host_msun, mass_earth).0 * 24.0 / spin_hours.abs()
+}
+
+/// Whether a day is the orbit's own length, so one face stays toward the
+/// host: the record shows the lock, however long the tides would take.
+pub fn day_is_its_orbit(spin_hours: f64, a_au: f64, host_msun: f64, mass_earth: f64) -> bool {
+    (turns_an_orbit(spin_hours, a_au, host_msun, mass_earth) - 1.0).abs() < SAME_TURN
+}
+
 /// Whether a world keeps one face to what it orbits: the one answer the
 /// climate, the ground, the pictures and the `spin.host_locked` fact read.
 /// Turning once an orbit, it does. Held by a stretched orbit in a higher
@@ -849,8 +863,7 @@ const HELD_TURN: f64 = 0.005;
 /// [`SurfaceEnvelope::held_from_lock_s`] says how soon the tides would end it.
 pub fn keeps_one_face(s: &EnvelopeSettings<'_>, b: &Body, o: &Orbit) -> bool {
     if let Some(h) = b.spin_hours.filter(|h| *h != 0.0) {
-        let (days, _) = starlight::period_days(o.a_au, o.host_msun, b.mass_earth);
-        let turns = days * 24.0 / h.abs();
+        let turns = turns_an_orbit(h, o.a_au, o.host_msun, b.mass_earth);
         let near = |n: f64, within: f64| (turns - n).abs() < within * n;
         if near(1.0, SAME_TURN) {
             return true;

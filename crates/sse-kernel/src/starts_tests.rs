@@ -144,6 +144,23 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
         }))
         .unwrap();
         model.forward(&sys, lum, &causes).unwrap();
+        // IF1 and IF2: a small outer moon's dust, and a shell its tide cracks.
+        let moon = |a_au: f64, radius: f64, mass: f64| -> sse_surface::Body {
+            serde_json::from_value(json!({
+                "address": "u:st/sys:1/body:5/body:1", "label": "m", "mass_earth": mass,
+                "radius_earth": radius, "core_mass_fraction": 0.0, "age_gyr": 4.5,
+                "orbit": {"a_au": a_au, "e": 0.0, "host_msun": 2.86e-4}
+            }))
+            .unwrap()
+        };
+        let (me, far) = (moon(0.0238, 0.115, 3e-4), moon(0.0864, 0.0167, 1.4e-6));
+        let [me, far] = [&me, &far].map(|body| sse_surface::outer_dust::DustMoon {
+            body,
+            tilt_rad: 0.0,
+        });
+        sse_surface::outer_dust::outer_dust(&me, &[far], 5.68e26, None).unwrap();
+        let europa = [1.898e27, 4.8e22, 1.5608e6, 6.709e8, 0.0094, 1.315];
+        sse_surface::tide_cracks::daily(europa, 1.69, "").unwrap();
         // ND2: the colour of a star whose air is known.
         let star = BTreeMap::from([
             ("body.mass", 1.2e30),
@@ -167,7 +184,7 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
 fn every_kernel_start_point_runs_the_flows_that_declare_it() {
     let packs = packs();
     let want = declared(&packs);
-    // Absolute: the twenty-four flows the kernel runs itself, by name.
+    // Absolute: the twenty-six flows the kernel runs itself, by name.
     let pair = |a: &str, b: &str| (a.to_string(), format!("sse.{b}"));
     assert_eq!(
         want,
@@ -195,7 +212,9 @@ fn every_kernel_start_point_runs_the_flows_that_declare_it() {
             pair("world.placed", "base.planet-climate"),
             pair("world.placed", "base.star-main-sequence"),
             pair("world.resolved", "base.body-magnetism"),
+            pair("world.resolved", "base.moon-dust"),
             pair("world.resolved", "base.moon-tides"),
+            pair("world.resolved", "base.tide-cracks"),
         ])
     );
     assert_eq!(ran(&packs), want);

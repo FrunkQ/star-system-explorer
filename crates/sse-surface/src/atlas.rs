@@ -275,6 +275,10 @@ pub struct Atlas {
     fresh_ice_kg_m2_s: f64,
     /// PQ10a: the top layer of open airless ice (None: PQ12's two-material lag).
     top_layer: Option<Box<crate::top_layer::LayerTable>>,
+    /// IF1: where ice that hops left dark dust behind, where it does.
+    ice_hops: Option<Box<crate::ice_hops::IceHops>>,
+    /// IF2: lines the daily tide cracks in a floating shell.
+    tide_cracks: Option<Box<crate::tide_cracks::TideCracks>>,
     /// GU3b: what the landform table's stamps read (None: no stamps).
     stamp_kit: Option<std::sync::Arc<stamps::StampKit>>,
     /// GU3b: coarse land and decided cells kept across tile builds.
@@ -1014,6 +1018,8 @@ impl Atlas {
             renewal_age_myr: None,
             fresh_ice_kg_m2_s: 0.0,
             top_layer: None,
+            ice_hops: None,
+            tide_cracks: None,
             stamp_kit: None,
             stamp_cache: Default::default(),
             measured: None,
@@ -1230,7 +1236,7 @@ impl Atlas {
                         .orogeny
                         .last()
                         .map(|o| o.0)
-                        .unwrap_or(c.born_myr)
+                        .unwrap_or(f64::NEG_INFINITY)
                         .max(c.born_myr);
                     (history.epoch_myr - last).max(0.0)
                 })
@@ -1488,6 +1494,35 @@ impl Atlas {
         self
     }
 
+    /// IF1: ice that hops from warm ground to cold, where it does, over the
+    /// top layer's own materials. Call after `with_top_layer`.
+    pub fn with_ice_hops(
+        mut self,
+        s: &SurfaceSettings,
+        body: &crate::Body,
+        env: &crate::SurfaceEnvelope,
+        opts: &crate::survey::SurveyOptions,
+        seed: &Seed,
+    ) -> Self {
+        let age_s = self.epoch_myr as f64 * 1.0e6 * sse_core::sheet::YR_JULIAN;
+        self.ice_hops = self
+            .airless
+            .then(|| crate::ice_hops::of_world(s, body, env, opts, age_s))
+            .flatten()
+            .map(Box::new);
+        self.tide_cracks = self
+            .airless
+            .then(|| crate::tide_cracks::of_world(s, body, env, opts.belt_w_m2, opts.plasma, seed))
+            .flatten()
+            .map(Box::new);
+        self
+    }
+
+    /// IF2: the lines its daily tide cracked, if it has any.
+    pub fn tide_cracks(&self) -> Option<&crate::tide_cracks::TideCracks> {
+        self.tide_cracks.as_deref()
+    }
+
     /// SW1: weather bare ground by its exposure age.
     /// GU3b: stamp the landform table's features the fact floor's tiles can
     /// carry into the heights, read through the settings in force.
@@ -1678,7 +1713,12 @@ impl Atlas {
                 self.fresh_ice_kg_m2_s.to_bits(),
                 &self.weathering
             ),
-            (&self.top_layer, &self.stamp_kit),
+            (
+                &self.top_layer,
+                &self.ice_hops,
+                &self.tide_cracks,
+                &self.stamp_kit
+            ),
         );
         h.text(&rest);
         let mut bytes = rest.len();
@@ -2847,12 +2887,13 @@ impl Atlas {
         let mut mat_override: Option<u8> = None;
         // Ocean floor is young everywhere on a plate world; the plate
         // history (S2) writes real crust ages.
+        let whole = self.regime_age_myr;
         let a = if let Some((ps, pc)) = plate_cell {
             ps.age_myr[pc]
         } else if style == "plates" && liquid {
-            self.regime_age_myr.min(200.0)
+            whole.min(200.0)
         } else {
-            self.regime_age_myr
+            whole
         };
         // L7: on a real world the drawn plate history knows nothing of the measured map, so its land's rock and age
         // follow the map instead (fudge L7-geology): ground smoother than a share of the world's roughest is laid
@@ -2867,7 +2908,7 @@ impl Atlas {
                     1
                 };
                 cov = 0;
-                self.regime_age_myr
+                whole
             }
             _ => a,
         };
@@ -3268,6 +3309,12 @@ impl Atlas {
         // RB5: the marks' laws, held for the whole tile.
         let plume_law = vents.and_then(|_| sse_physics::law("sse.surface.plume_deposit").ok());
         let streak_laws = crate::streaks::StreakLaws::take();
+        let line_blocks = self.tide_cracks.as_ref().map(|c| {
+            let wide = self.spacing_m(key.level);
+            near_blocks(key, s, c.pieces.len(), |k| {
+                (c.pieces[k].mid, c.cut(k, wide, self.radius_m))
+            })
+        });
         let plume_blocks = near_blocks(key, s, vents.map_or(0, |v| v.1.vents.len()), |k| {
             let (vs, v) = vents.expect("counted");
             let reach = crate::vents::reach_m(vs, &v.vents[k]);
@@ -3427,7 +3474,17 @@ impl Atlas {
                     // the ice and what radiation made of it. Stains already on
                     // the ice (S7) scale it as they scaled clean ice.
                     let go = crate::ice_ground::ground_optics();
-                    let rgb = tl.rgb(open_s(), dc[1]);
+                    let rgb = match &self.ice_hops {
+                        Some(h) => h.rgb(dc, open_s()),
+                        None => tl.rgb(open_s(), dc[1]),
+                    };
+                    let rgb = match (&self.tide_cracks, &line_blocks) {
+                        (Some(c), Some(b)) => {
+                            let near = b.at(i + 1, j + 1);
+                            c.paint(dc, near, rgb, self.spacing_m(key.level), self.radius_m)
+                        }
+                        _ => rgb,
+                    };
                     let k = if go.ice > 0.0 { al / go.ice } else { 1.0 };
                     for (t, v) in top.iter_mut().zip(rgb) {
                         *t = m::round((v * k).clamp(0.0, 1.0) * 1000.0) as u16;

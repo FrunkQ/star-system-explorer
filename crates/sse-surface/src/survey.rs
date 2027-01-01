@@ -74,6 +74,11 @@ pub struct SurveyOptions {
     /// top layer's trailing and leading faces; none when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plasma: Option<crate::top_layer::Plasma>,
+    /// IF1: dark dust landing on a moon from space and from the small moons
+    /// outside it (`outer_dust::outer_dust`, worked out by the kernel from
+    /// the world's siblings); none when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outer_dust: Option<crate::outer_dust::OuterDust>,
     /// L5: the world's kept vents (`vent` records read back by the kernel),
     /// drawn in place of the generated ones at the same key.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -450,6 +455,7 @@ fn chain(
                 ..p
             }),
         )
+        .with_ice_hops(s, body, &e, opts, seed)
         .with_landforms(s, e.gravity_m_s2);
     // L7: on a real world the zones and extremes read the measured land and heights, not the generated plate run.
     let climate_map = match atlas.measured() {

@@ -299,6 +299,10 @@ pub fn engines_at(at: &str) -> impl Iterator<Item = &'static Engine> + '_ {
 const WORLD_ASKS: [&str; 2] = [MAGNETIC_MOMENT, TIDAL_POWER];
 pub const MAGNETIC_MOMENT: &str = "body.magnetic_moment";
 pub const TIDAL_POWER: &str = "tides.heating_power";
+/// IF1: dust a small moon loses to the space round its planet.
+pub const MOON_DUST: &str = "dust.mass_inflow";
+/// IF2: how easily the daily tide cracks a floating shell.
+pub const ICE_OPENS: &str = "icy.opens";
 
 /// Whether the kernel's own work runs `doc` while a world's facts are worked
 /// out.
