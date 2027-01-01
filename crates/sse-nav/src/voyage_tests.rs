@@ -380,38 +380,26 @@ fn stock(id: &str) -> Ship {
 /// What a ship scoops in flight has to be brought up to its own speed (`sse.flight.skim_kept`).
 #[test]
 fn skimming_costs_what_it_takes_to_carry_the_air_along() {
-    use crate::refuel::{Answer, RefuelRules, SourceAt};
+    use crate::refuel::{RefuelRules, SourceAt};
     let r = RefuelRules::default();
-    let sheet = crate::mix::sheet();
-    let d = crate::refuel::parts(&sheet, "deuterium").unwrap()[0]
-        .0
-        .clone();
-    let gives: std::collections::BTreeMap<_, _> = ["deuterium", "helium-3"]
-        .iter()
-        .flat_map(|f| crate::refuel::parts(&sheet, f).unwrap())
-        .map(|(id, _)| (id, Some(1.0e9)))
-        .collect();
-    let met = |v: f64| {
-        [SourceAt {
+    let takes = |exhaust_km_s: f64, met_m_s: Option<f64>| {
+        let mut ship = stock("fusion-torch");
+        ship.exhaust_km_s = exhaust_km_s;
+        let at = [SourceAt {
             way: "skim".into(),
-            gives: gives.clone(),
-            met_m_s: Some(v),
-        }]
+            gives: [("h2".to_string(), Some(1.0e9))].into(),
+            met_m_s,
+        }];
+        let t = r.draw(&ship, &at, "h2", 100.0);
+        t.first().map(|t| t.kg)
     };
-    let mut torch = stock("fusion-torch");
-    torch.propellant_t = Some(0.0);
-    let fill = |ship: &Ship, s: &[SourceAt]| r.fill_to(&crate::mix::sheet(), ship, s, &[], None);
-    // At Jupiter, 42 km/s, a fusion exhaust gains.
-    let f = fill(&torch, &met(42_000.0));
-    assert!(matches!(f.answer, Answer::Yes), "{}", f.words);
-    // The same ship with an exhaust slower than its orbit only loses by it.
-    torch.exhaust_km_s = 8.8;
-    let f = fill(&torch, &met(42_000.0));
-    assert!(matches!(f.answer, Answer::No), "{}", f.words);
-    assert!(f.words.contains("42 km/s"), "{}", f.words);
+    // At Jupiter's 42 km/s a fast exhaust gains, and a slower one only loses by it.
+    assert!(takes(420.0, Some(42_000.0)).is_some_and(|kg| (kg - 100.0 / 0.9).abs() < 1e-6));
+    assert_eq!(takes(8.8, Some(42_000.0)), None);
     // Halfway there, half is burned: the world gives up twice what is kept.
-    let t = r.draw(&torch, &met(4_400.0), &d, 100.0);
-    assert!((t[0].kg - 200.0).abs() < 1e-6, "{}", t[0].kg);
+    assert!(takes(8.8, Some(4_400.0)).is_some_and(|kg| (kg - 200.0).abs() < 1e-6));
+    // Taken standing still, all of it is kept.
+    assert_eq!(takes(8.8, None), Some(100.0));
 }
 
 #[test]

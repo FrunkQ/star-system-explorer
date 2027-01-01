@@ -257,6 +257,7 @@ mod power_books_tests;
 #[cfg(test)]
 mod promise_tests;
 pub mod protocol;
+mod pump;
 mod radiation;
 #[cfg(test)]
 mod reach_gate_tests;

@@ -368,6 +368,28 @@ impl Kernel {
             None => full_kg,
         };
         let (strain, squeeze) = self.pressed(&craft, at_s, here.pressure_pa, g)?;
+        // What the station has that it burns.
+        let sheet = self.observe.reference.clone();
+        let mut takes_kg = takes_kg;
+        let mut pump = None;
+        if let (Some(a), Some(s), Some(t)) = (&ship, &station, start_s) {
+            if let Ok(a) = a.parse::<Address>() {
+                match self.pump(&a, s, &world, t) {
+                    Ok(p) => {
+                        let f = p.fill(&sheet, full_kg);
+                        takes_kg = takes_kg.min(f.most_kg);
+                        pump = Some((p, f));
+                    }
+                    // A craft whose burning nobody has told: it takes what is asked.
+                    Err(r)
+                        if matches!(
+                            crate::life::code_of(&r).as_str(),
+                            "no_ship" | "unknown_design"
+                        ) => {}
+                    Err(r) => return Err(r),
+                }
+            }
+        }
         let turns = if c.star_locked || c.rotation_hours == 0.0 {
             0.0
         } else {
@@ -419,6 +441,37 @@ impl Kernel {
         let mut told = serde_json::to_value(&d).expect("plain");
         told["level"] = serde_json::to_value(level).expect("plain");
         told["full_kg"] = json!(full_kg);
+        let fill_s = m::ceil(sse_nav::settings().voyage.refuel_days * sse_core::sheet::DAY) as i64;
+        let mut filled = None;
+        if let Some((p, f)) = &pump {
+            let took = (d.took_kg > 0.0).then(|| p.fill(&sheet, d.took_kg));
+            told["refuel"] = json!({"answer": f.answer, "words": f.words, "most_kg": f.most_kg});
+            if let (Some(t), Some(a)) = (&took, &ship) {
+                let set = |kind: &str, value: f64| crate::flights::RefuelSet {
+                    address: a.clone(),
+                    kind: kind.into(),
+                    value: Some(value),
+                    add: None,
+                };
+                let mut sets = vec![set("fuel.propellant", d.leaves_with_kg)];
+                sets.extend(p.uses(self, &t.takes, &world)?.into_iter().map(
+                    |(address, kind, kg)| crate::flights::RefuelSet {
+                        address,
+                        kind,
+                        value: None,
+                        add: Some(kg),
+                    },
+                ));
+                // Only what the stack keeps a count of.
+                sets.retain(|x| self.observe.record.get(&x.kind).is_some());
+                filled = Some(crate::flights::Refuel {
+                    after_s: fill_s,
+                    fuel_kg: d.took_kg,
+                    words: format!("fuel {}", f.words),
+                    sets,
+                });
+            }
+        }
         // The flights themselves, ready for `commit_flight` once the caller adds the tanks.
         if let Some(from_s) = start_s {
             let east = turns + level.wind_m_s >= 0.0;
@@ -462,9 +515,15 @@ impl Kernel {
                     "mark": "planned",
                     "state": hop(way, begin, end, then),
                 });
+                if let Some(r) = &filled {
+                    told["leg_down"]["refuel"] = serde_json::to_value(r).expect("plain");
+                }
             }
             if let (Some(way), true) = (&d.up, d.can) {
-                let leaves_s = at_level_s + secs(stays_s);
+                let mut leaves_s = at_level_s + secs(stays_s);
+                if filled.is_some() {
+                    leaves_s = leaves_s.max(at_level_s + fill_s);
+                }
                 let end_s = leaves_s + secs(way.air_s).max(1);
                 let begin = over(leaves_s);
                 let end = lon_before(begin, lat, way.downrange_km, radius_m, !east);

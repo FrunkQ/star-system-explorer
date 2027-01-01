@@ -129,6 +129,8 @@ pub struct Dive {
     /// Aboard as it gets to the level, and as it leaves it.
     pub at_level_kg: f64,
     pub leaves_with_kg: f64,
+    /// Of that, taken on there.
+    pub took_kg: f64,
     pub up: Option<Way>,
     /// Aboard back in the parking orbit, and how much more that is than it came with.
     pub back_with_kg: f64,
@@ -215,6 +217,7 @@ pub fn dive(pack: &DescentPack, climb: &AscentPack, w: &Deep, v: &Diver, stop: S
         hold_kg_s: 0.0,
         at_level_kg: 0.0,
         leaves_with_kg: 0.0,
+        took_kg: 0.0,
         up: None,
         back_with_kg: 0.0,
         gain_kg: 0.0,
@@ -484,6 +487,7 @@ pub fn dive(pack: &DescentPack, climb: &AscentPack, w: &Deep, v: &Diver, stop: S
     };
     let r_orbit = w.radius_m + a.outcome.target_m;
     out.leaves_with_kg = kg;
+    out.took_kg = (kg - left).max(0.0);
     let moments: Vec<_> = a
         .telemetry
         .iter()

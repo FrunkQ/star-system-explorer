@@ -556,6 +556,32 @@ pub(crate) fn sources_of(
         .collect()
 }
 
+/// What plant afloat in a world's air can make of it (DV1): every way of
+/// refuelling with its feed taken from the air alone, standing still in it.
+pub(crate) fn from_air(
+    b: &sse_surface::Body,
+    run: Option<&SystemRun>,
+    z: f64,
+    rules: &sse_nav::refuel::RefuelRules,
+    sheet: &sse_reference::Reference,
+) -> Result<Vec<sse_nav::refuel::SourceAt>, Response> {
+    let mut aloft = rules.clone();
+    for m in aloft.kinds.values_mut().flat_map(|k| k.makes.iter_mut()) {
+        if m.reach != "envelope" {
+            m.reach = "air".into();
+        }
+    }
+    let one = std::slice::from_ref(b);
+    let mut out = sources_of(one, run, z, &aloft, sheet)?
+        .into_values()
+        .next()
+        .unwrap_or_default();
+    for s in &mut out {
+        s.met_m_s = None;
+    }
+    Ok(out)
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn read(
     ch: &Chronicle,

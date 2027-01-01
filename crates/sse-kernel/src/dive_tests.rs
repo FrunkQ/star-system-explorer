@@ -151,17 +151,17 @@ fn the_true_limit_is_refused_to_a_player() {
 fn a_dive_to_a_station_is_flown_on_the_record() {
     let mut k = sol();
     let (sys, venus) = (crate::sol_tests::SOL, at("venus"));
-    let mut made = |name: &str| {
+    let mut made = |name: &str, id: &str| {
         let r = send(
             &mut k,
-            json!({"op": "create", "under": sys, "name": name, "at_s": 0, "design": {"id": "tug", "kind": "ship", "label": name}}),
+            json!({"op": "create", "under": sys, "name": name, "at_s": 0, "design": {"id": id, "kind": "ship", "label": name}}),
         );
         r["address"]
             .as_str()
             .unwrap_or_else(|| panic!("{r}"))
             .to_string()
     };
-    let (ship, station) = (made("Diver"), made("Depot"));
+    let (ship, station) = (made("Diver", "kittiwake"), made("Depot", "tug"));
     let put = |k: &mut Kernel, who: &str, state: J| {
         let r = send(
             k,
@@ -198,6 +198,9 @@ fn a_dive_to_a_station_is_flown_on_the_record() {
             .any(|x| x["kind"] == "station" && x["level"] == "danger"),
         "{d}"
     );
+    // Hydrogen, out of the water in the cloud.
+    assert_eq!(d["refuel"]["answer"], "yes", "{d}");
+    assert_eq!(d["refuel"]["words"], "made there from the air it floats in");
     let down = d["leg_down"].clone();
     let (begins, docks) = (
         down["from_s"].as_i64().unwrap(),
@@ -282,4 +285,95 @@ fn a_dive_to_a_station_is_flown_on_the_record() {
     );
     let left = full_t * 1000.0 - r["dive"]["leaves_with_kg"].as_f64().unwrap();
     assert!(kg > 0.0 && left > 30.0 * kg, "{left} {kg} {r}");
+}
+
+/// A station gives what it holds and no more: its stores go down by what the ship takes, and the tanks go up by it.
+#[test]
+fn a_station_gives_what_its_stores_hold() {
+    let packs: Vec<J> = [
+        "base-nav",
+        "base-resources",
+        "base-manifest",
+        "base-ship-roles",
+    ]
+    .iter()
+    .map(|n| {
+        let at = crate::sol_tests::root().join(format!("packs/{n}/pack.json"));
+        serde_json::from_str(&std::fs::read_to_string(at).unwrap()).unwrap()
+    })
+    .collect();
+    let mut k = crate::sol_tests::open_sol_with(&packs, &[]);
+    let (sys, venus) = (crate::sol_tests::SOL, at("venus"));
+    let mut made = |name: &str, id: &str, state: J| {
+        let r = send(
+            &mut k,
+            json!({"op": "create", "under": sys, "name": name, "at_s": 0, "design": {"id": id, "kind": "ship", "label": name}}),
+        );
+        let a = r["address"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{r}"))
+            .to_string();
+        let r = send(
+            &mut k,
+            json!({"op": "log_flight", "construct": a, "piece": {"from_s": 0, "mark": "authored", "state": state}, "at_s": 0}),
+        );
+        assert!(r["code"].is_null(), "{r}");
+        a
+    };
+    let ship = made(
+        "Diver",
+        "kittiwake",
+        json!({"kind": "orbit", "around": venus, "elements": {"a_m": 7.0e6, "e": 0.0, "epoch_s": 0}}),
+    );
+    let station = made(
+        "Depot",
+        "tug",
+        json!({"kind": "aloft", "body": venus, "lat_deg": 10.0, "lon_deg": 170.0,
+        "epoch_s": 0, "p_bar": 0.55, "z_m": 53000.0, "drift_deg_day": 100.0}),
+    );
+    let stock = "resource.hydrogen.stock";
+    let r = send(
+        &mut k,
+        json!({"op": "set_kept", "address": station, "kind": stock, "value": 2000.0, "at_s": 0}),
+    );
+    assert!(r["code"].is_null(), "{r}");
+    let t = 86_400;
+    let r = send(
+        &mut k,
+        json!({"op": "plan_dive", "world": venus, "craft": {"design": "kittiwake"}, "ship": ship, "station": station, "takes_t": 1e6, "start_s": t}),
+    );
+    let d = &r["dive"];
+    assert_eq!(d["refuel"]["answer"], "some", "{r}");
+    assert_eq!(d["refuel"]["words"], "from the station's own stores");
+    assert!((d["refuel"]["most_kg"].as_f64().unwrap() - 2000.0).abs() < 1.0);
+    let took = d["took_kg"].as_f64().unwrap();
+    assert!(took > 1500.0 && took <= 2000.1, "{took}");
+    let mut down = d["leg_down"].clone();
+    down["tanks"] = json!({"fuel.propellant": d["at_level_kg"]});
+    let docks = down["to_s"].as_i64().unwrap();
+    let r = send(
+        &mut k,
+        json!({"op": "commit_flight", "construct": ship, "legs": [down], "at_s": t, "system": sys}),
+    );
+    assert_eq!(r["type"], "flight_committed", "{r}");
+    let after = docks + 3 * 86_400;
+    let mut kept = |who: &str, kind: &str| {
+        let r = send(
+            &mut k,
+            json!({"op": "record", "address": who, "at_s": after}),
+        );
+        r["kept"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|v| v["kind"] == kind)
+            .and_then(|v| v["value"].as_f64())
+            .unwrap_or_else(|| panic!("{r:.1500}"))
+    };
+    assert!((kept(&station, stock) - (2000.0 - took)).abs() < 1.0);
+    let tank = kept(&ship, "fuel.propellant");
+    assert!(
+        (tank - d["leaves_with_kg"].as_f64().unwrap()).abs() < 1.0,
+        "{tank}"
+    );
 }

@@ -543,7 +543,11 @@ fn order_stop(v: &serde_json::Value) -> serde_json::Value {
 
 /// The system a construct is in: the nearest `sys:` above it.
 fn system_of(c: &Address) -> Option<String> {
-    let text = c.to_string();
+    system_in(&c.to_string())
+}
+
+/// As `system_of`, of an address as text.
+pub(crate) fn system_in(text: &str) -> Option<String> {
     let i = text.find("/sys:")?;
     let rest = &text[i + 1..];
     let end = rest.find('/').map_or(text.len(), |j| i + 1 + j);
