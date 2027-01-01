@@ -423,6 +423,7 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.flight.turn_over", Reach::Follows(&[])),
     ("sse.flight.cushion_speed", Reach::Follows(&[])),
     ("sse.flight.last_blast", Reach::Follows(&[])),
+    ("sse.flight.turning_air", Reach::Follows(&[])),
     ("sse.flight.turned_so_far", Reach::Follows(&[])),
     ("sse.flight.flare", Reach::Follows(&[])),
     ("sse.flight.wing_angle", Reach::Follows(&[])),

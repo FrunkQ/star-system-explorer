@@ -413,3 +413,79 @@ fn a_saturn_v_leaves_the_moon_and_mercury() {
         }
     }
 }
+
+/// A giant's air from a pressure deep in it up: warm as it is stirred, never colder than `skin`, as heights over
+/// its one bar level, and the height of `bar`.
+pub(crate) fn giant_air(
+    g: f64,
+    t1: f64,
+    skin: f64,
+    molar: f64,
+    kappa: f64,
+    bar: f64,
+) -> (f64, impl Fn(f64) -> AirAt) {
+    let rg = 8.314 / molar;
+    let warm = move |lp: f64| (t1 * m::exp(kappa * lp)).max(skin);
+    let mut rows = vec![];
+    let (mut lp, mut z) = (m::ln(30.0), 0.0);
+    while lp > -32.0 {
+        rows.push((z, lp, warm(lp)));
+        z += rg * warm(lp) / g * 0.02;
+        lp -= 0.02;
+    }
+    let level = |bar: f64| rows.iter().find(|x| x.1 <= m::ln(bar)).unwrap().0;
+    let (one, from) = (level(1.0), level(bar));
+    let air = move |z: f64| {
+        let z = z + one;
+        let i = rows.partition_point(|x| x.0 < z).clamp(1, rows.len() - 1);
+        let (a, b) = (rows[i - 1], rows[i]);
+        let f = (z - a.0) / (b.0 - a.0);
+        let pa = m::exp(a.1 + f * (b.1 - a.1)) * 1e5;
+        let t = a.2 + f.clamp(0.0, 1.0) * (b.2 - a.2);
+        AirAt {
+            density_kg_m3: pa / (rg * t),
+            sound_m_s: m::sqrt(rg * t / (1.0 - kappa)),
+            pressure_pa: pa,
+        }
+    };
+    (from - one, air)
+}
+
+/// From deep in a giant's air a ship with a modest push goes straight up until the air is thin, then turns (LA9).
+#[test]
+fn a_strong_ship_climbs_out_of_deep_air() {
+    let p = crate::settings().ascent.clone();
+    for (name, r, gm, day, t1, skin, mol, bar) in [
+        (
+            "Jupiter", 7.1492e7, 1.26687e17, 9.925, 165.0, 110.0, 0.00231, 5.0,
+        ),
+        (
+            "Jupiter", 7.1492e7, 1.26687e17, 9.925, 165.0, 110.0, 0.00231, 10.0,
+        ),
+        (
+            "Saturn", 6.0268e7, 3.7931e16, 10.656, 134.0, 84.0, 0.00207, 10.0,
+        ),
+    ] {
+        let g = gm / (r * r);
+        let (from, air) = giant_air(g, t1, skin, mol, 0.3, bar);
+        let site = Site {
+            name: name.into(),
+            radius_m: r,
+            gravity_m_s2: g,
+            ground_m: from,
+            spin_m_s: crate::ascent::spin_along(r, day * 3600.0, 0.0, 90.0),
+            air: &air,
+        };
+        let mut v = single("trial", 1e5, 1e5, 1, 2e5 * 1.6 * g, 10_000.0);
+        (v.length_m, v.width_m, v.g_limit) = (40.0, 8.0, Some(6.0));
+        (v.stages[0].length_m, v.stages[0].width_m) = (40.0, 8.0);
+        v.stages[0].engines[0].exit_width_m = 0.0;
+        let o = ascend(&p, &site, &v, None).unwrap().outcome;
+        assert_eq!(o.result, "orbit", "{name} from {bar} bar: {o:?}");
+        // Weight and air take their share, not the most of it.
+        assert!(
+            o.drag_loss_m_s + o.gravity_loss_m_s < 0.15 * o.ideal_m_s,
+            "{o:?}"
+        );
+    }
+}

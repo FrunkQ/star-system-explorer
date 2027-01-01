@@ -147,6 +147,7 @@ fn the_light_drop_ship_lands_and_leaves_again() {
         air: &air,
         sutton_graves_k: s.descent.sutton_graves["N2-O2"],
         surface_wind_m_s: 0.0,
+        spin_m_s: 0.0,
     };
     let entry = sse_nav::descent::EntryState {
         altitude_m: 122_000.0,

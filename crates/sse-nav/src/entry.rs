@@ -866,6 +866,7 @@ fn entry(
         air: &air_fn,
         sutton_graves_k: k,
         surface_wind_m_s: 0.0,
+        spin_m_s: 0.0,
     };
     let top = big_h * m::ln(rho0 / d.run.top_density).max(0.0);
     let mu = g * r * r;

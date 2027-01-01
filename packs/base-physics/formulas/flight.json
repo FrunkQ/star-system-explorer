@@ -2410,6 +2410,143 @@
    }
   },
   {
+   "id": "sse.flight.turning_air",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "air_turning",
+     "letter": "w"
+    },
+    {
+     "port": "closing_speed",
+     "letter": "v"
+    },
+    {
+     "port": "air_path",
+     "letter": "y"
+    },
+    {
+     "port": "centre_distance",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "turning_along",
+     "letter": "a"
+    },
+    {
+     "port": "turning_across",
+     "letter": "n"
+    }
+   ],
+   "checks": [
+    {
+     "port": "closing_speed",
+     "min": 0,
+     "finite": true,
+     "says": "the speed must be zero or more, got {}"
+    },
+    {
+     "port": "centre_distance",
+     "min": 1,
+     "finite": true,
+     "says": "the distance from the centre must be a metre or more, got {}"
+    }
+   ],
+   "references": [
+    "Vinh, N. X., Busemann, A. and Culp, R. D. 1980, Hypersonic and Planetary Entry Flight Mechanics, University of Michigan Press (the equations of motion over a turning planet).",
+    "Rotating reference frame, Wikipedia (the Coriolis and centrifugal pushes). https://en.wikipedia.org/wiki/Rotating_reference_frame"
+   ],
+   "shown": "a = ω² r sin γ, n = 2 ω v + ω² r cos γ",
+   "equation": {
+    "name": "What a turning world's air adds to a flight through it",
+    "formula": "a = w * w * r * sin(y)\nn = 2 * w * v + w * w * r * cos(y)",
+    "inputs": {
+     "w": {
+      "kind": "flight.air_turning",
+      "unit": "s-1",
+      "name": "how fast the world and its air turn along the craft's way, radians a second"
+     },
+     "v": {
+      "kind": "flight.closing_speed",
+      "unit": "m s-1",
+      "name": "speed through the air"
+     },
+     "y": {
+      "kind": "launch.air_path",
+      "unit": "1",
+      "name": "how far its way through the air points above level, radians"
+     },
+     "r": {
+      "kind": "launch.centre_distance",
+      "unit": "m",
+      "name": "distance from the world's centre"
+     }
+    },
+    "outputs": {
+     "a": {
+      "kind": "flight.turning_along",
+      "unit": "m s-2",
+      "name": "push along its way"
+     },
+     "n": {
+      "kind": "flight.turning_across",
+      "unit": "m s-2",
+      "name": "push square to its way, upward"
+     }
+    },
+    "source": {
+     "text": "Rotating reference frame, Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Rotating_reference_frame",
+     "where": "the Coriolis and centrifugal accelerations, resolved along and square to a way in along the turning"
+    },
+    "explain": {
+     "curious": "Air goes round with its world. A ship that arrives the same way round meets it more gently, and on a fast spinner like Jupiter that is most of a third of the speed gone.",
+     "science": "Seen from air that turns at ω, two pushes appear. The outward one, ω² r, is the centrifugal push, and its part along the way is ω² r sin γ. The other, 2 ω v, is the Coriolis push: it is always square to the way, so it bends the path and never changes the speed. Together with the path's own curve v²/r they make the ( v + ω r )²/r that holds up a craft seen from the stars. Only the turning along the craft's way is counted: what turns it aside, off its line, is left out."
+    },
+    "examples": [
+     {
+      "w": 0.000176,
+      "v": 29500.0,
+      "y": -0.05,
+      "r": 71500000.0,
+      "a": -0.11069306443399003,
+      "n": 12.596016096718605,
+      "tolerance": 1e-12
+     },
+     {
+      "w": 7.1e-05,
+      "v": 3300.0,
+      "y": -0.02,
+      "r": 3470000.0,
+      "a": -0.00034982207743978946,
+      "n": 0.4860887716626136,
+      "tolerance": 1e-12
+     },
+     {
+      "w": -3e-07,
+      "v": 7300.0,
+      "y": -0.03,
+      "r": 6180000.0,
+      "a": -1.6683497212628084e-08,
+      "n": -0.004379444050271229,
+      "tolerance": 1e-12
+     },
+     {
+      "w": 0.0,
+      "v": 5000.0,
+      "y": -0.1,
+      "r": 6400000.0,
+      "a": -0.0,
+      "n": 0.0,
+      "tolerance": 1e-12
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.flight.belly_first",
    "version": "1.0.0",
    "cost": "trivial",

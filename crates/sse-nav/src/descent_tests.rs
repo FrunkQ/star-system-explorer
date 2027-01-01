@@ -19,6 +19,7 @@ fn world<'a>(
         air,
         sutton_graves_k: k,
         surface_wind_m_s: 0.0,
+        spin_m_s: 0.0,
     }
 }
 
@@ -502,4 +503,83 @@ fn a_last_blast_stops_it_late_and_hard() {
             falls
         );
     }
+}
+
+/// A way in is flown as the turning air sees it (LA9). With no air to feel, turning changes nothing but the speed of
+/// the ground at the end: a stone falls to it in the same time, whichever way round it came.
+#[test]
+fn a_turning_world_changes_no_fall_but_its_ground() {
+    let s = settings();
+    let none = |_: f64| (0.0, 0.0);
+    let mut stone = s.descent.landers["capsule"].clone();
+    (stone.chute, stone.drogue, stone.engine) = (None, None, None);
+    stone.lift_to_drag = 0.0;
+    let e = EntryState {
+        altitude_m: 60_000.0,
+        speed_m_s: 1500.0,
+        flight_path_deg: -8.0,
+    };
+    let fall = |spin: f64| {
+        let mut w = world("Moon", 1737.4, 1.62, &none, 0.0);
+        w.spin_m_s = spin;
+        descend(&s.descent.run, &w, &stone, &e).outcome
+    };
+    let still = fall(0.0);
+    for spin in [-400.0, 400.0, 1200.0] {
+        let o = fall(spin);
+        assert!((o.duration_s - still.duration_s).abs() < 0.3, "{o:?}");
+        assert!(
+            (o.touchdown_m_s < still.touchdown_m_s) == (spin > 0.0),
+            "{o:?}"
+        );
+    }
+}
+
+/// The Galileo probe met Jupiter's air at 47.4 km/s, 8.4 degrees below level, and felt 228 g at the most
+/// (its air above the clouds is about 160 K).
+#[test]
+fn the_galileo_probe_feels_what_it_felt() {
+    let s = settings();
+    let (r, g) = (7.1492e7, 24.787);
+    let (_, air) = crate::ascent_tests::giant_air(g, 165.0, 160.0, 0.00231, 0.3, 1.0);
+    let air = |z: f64| {
+        let a = air(z);
+        (a.density_kg_m3, a.sound_m_s)
+    };
+    let mut w = world(
+        "Jupiter",
+        r / 1000.0,
+        g,
+        &air,
+        s.descent.sutton_graves_default,
+    );
+    w.spin_m_s = crate::ascent::spin_along(r, 9.925 * 3600.0, 6.5, 90.0);
+    let mut probe = s.descent.landers["capsule"].clone();
+    (probe.chute, probe.drogue, probe.engine) = (None, None, None);
+    (probe.mass_kg, probe.area_m2, probe.cd) = (339.0, 1.26, 1.05);
+    (probe.nose_radius_m, probe.lift_to_drag, probe.g_limit) = (0.222, 0.0, 400.0);
+    probe.heat_limit_w_cm2 = 1.0e6;
+    // As the stars see it: the air's own speed up there put back on.
+    let (h, v, slant) = (450_000.0, 47_400.0, (-8.4_f64).to_radians());
+    let (u, sink) = (
+        v * m::cos(slant) + w.spin_m_s * (r + h) / r,
+        v * m::sin(slant),
+    );
+    let e = EntryState {
+        altitude_m: h,
+        speed_m_s: m::hypot(u, sink),
+        flight_path_deg: m::atan2(sink, u).to_degrees(),
+    };
+    let o = descend(&s.descent.run, &w, &probe, &e);
+    println!("{} {:?}", o.events[0].text, o.outcome);
+    w.spin_m_s = 0.0;
+    println!(
+        "still: {}",
+        descend(&s.descent.run, &w, &probe, &e).outcome.peak_g
+    );
+    assert!(
+        (190.0..270.0).contains(&o.outcome.peak_g),
+        "{:?}",
+        o.outcome
+    );
 }
