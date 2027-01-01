@@ -18,7 +18,7 @@ import { ringLookNode } from "./ring-look-gpu.ts";
 import { cardClock } from "./card-time.ts";
 import { EDGE_LOOKS } from "./stage/sharp.ts";
 import { startFinish, type Finish } from "./finish.ts";
-import { makeLightClouds, type LightCloud } from "./gpu-light-cloud.ts";
+import { liesAs, makeLightClouds, type LightCloud } from "./gpu-light-cloud.ts";
 import { openDevice } from "./stage/device.ts";
 import type { AirLuts, AirShape } from "./air-luts.ts";
 import { flattenScale, towardBasis } from "./true-shape.ts";
@@ -232,6 +232,8 @@ export interface GpuStars {
   dome_weight?: number;
   /** The dome's own gain at a long exposure (sky-dome.ts `domeGain`); absent, the stars' `gain`. */
   dome_gain?: number;
+  /** How the directions' axes lie in the scene's, as three rows, where they are not the same (stage/shared.ts). */
+  lies?: readonly (readonly number[])[];
 }
 
 import { createForms, type FormsLayer, type GpuForm } from "./gpu-forms.ts";
@@ -1177,6 +1179,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           setDots(starPoints, { light: col });
           starSig = sig;
         }
+        for (const m of [starPoints, domeMesh]) o.stars.lies ? liesAs(m.quaternion, o.stars.lies) : m.quaternion.identity();
         scene.add(starPoints);
         const dome = o.stars.dome;
         if (dome) {

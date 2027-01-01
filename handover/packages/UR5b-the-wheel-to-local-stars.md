@@ -15,6 +15,13 @@ True, Wireframe and Chart. The five top levels share one picture, one set of lev
   under the hand, as before.
 - `starMapFrame`, `orbitIn` (`renderer/src/stage/level-picture.ts`): a place in space on the star map's own axes, once, for all.
 
+**Mended after the first push.**
+- A level kept behind another is turned into the front one's axes (`liesAs`, `StageCamera.axes`): our galaxy's gas stood the wrong
+  way round behind the near stars once those had drawn. It now keeps its place as they come up (looked at in True, software).
+- A turned map on the page left out the marks on its far half, the centre system among them: a page has no eye to be behind.
+- Marks and names grow to 2.5 times at most as the map is zoomed into. The view stays still as more stars are read. With nothing
+  placed, the map centres on the system you are in.
+
 **Removed.** The star map's own wheel, drag and pinch code, and `dragTurn`: the shared hand does it (so a phone can pinch the chart,
 and a turned map may be seen from underneath, as in True). Its jump to the galaxy's screen past the last notch is only for a map
 with no place in our galaxy.

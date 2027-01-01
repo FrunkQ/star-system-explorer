@@ -153,6 +153,8 @@
   const EDGE_PX = 84;
   const MARGIN = 56;
   const MIN_SPAN = 10;
+  /** How many times larger a mark grows as the map is zoomed into, at most. */
+  const LARGER = 2.5;
   // The page's hand (rule 11), the one every level has: a camera straight over its middle, or turned about it, `dist` map
   // units of the map across its shorter side. Null: as framed.
   let page = $state.raw<OrbitCam | null>(null);
@@ -448,6 +450,17 @@
   }
 
   const wholePage = $derived<OrbitCam>({ yaw: -Math.PI / 2 - (turn.yaw_deg * Math.PI) / 180, pitch: (turn.tilt_deg * Math.PI) / 180, dist: S * upp, pan: [middle.x, middle.y] });
+  // The page looks at its own middle plane, which moves as more stars are read: what the hand has in view stays where it is.
+  let planeZ = untrack(() => middle.z);
+  $effect.pre(() => {
+    const dz = (middle.z - planeZ) * stretch;
+    planeZ = middle.z;
+    untrack(() => {
+      if (!page || flat || !dz || Math.abs(Math.sin(page.pitch)) < 0.05) return;
+      const t = dz / Math.tan(page.pitch);
+      page = { ...page, pan: [page.pan[0] + Math.cos(page.yaw) * t, page.pan[1] + Math.sin(page.yaw) * t] };
+    });
+  });
   const pageCam = $derived(page ?? wholePage);
   const zoom = $derived(wholePage.dist / pageCam.dist);
   const pan = $derived.by<[number, number]>(() => {
@@ -554,7 +567,7 @@
     let near = REACH_PX;
     for (const m of stars) {
       const p = at(m.at);
-      const d = p.d > 0 ? Math.hypot(p.x - x, p.y - y) : Infinity;
+      const d = before(p.d) ? Math.hypot(p.x - x, p.y - y) : Infinity;
       if (d < near) ((near = d), (best = m));
     }
     return best;
@@ -599,7 +612,7 @@
   // Ring distances in the short form ("5 pc"), so neighbouring rings' labels do not run into each other.
   const ringUnit = $derived(unitWords === "parsecs" ? "pc" : unitWords === "light years" ? "ly" : unitWords);
   // A hex's number grows with the hex, a fifth of its width, so it always sits inside it.
-  const hexFont = $derived(lit ? Math.min(18, (hexSize ?? 1) / pxNow / 5) : Math.min(18 / Math.sqrt(zoom), (hexSize ?? 1) / upp / 5));
+  const hexFont = $derived(lit ? Math.min(18, (hexSize ?? 1) / pxNow / 5) : Math.min((18 * Math.min(Math.sqrt(zoom), LARGER)) / zoom, (hexSize ?? 1) / upp / 5));
   type Words = { at: MapPoint; text: string; kind: "hex" | "ring" | "bearing" | "edge"; /** A number that stays by the page's own edge as it slides under it. */ along?: "top" | "left" };
   const gridLines = $derived.by<{ thin: MapSegment[]; thick: MapSegment[]; words: Words[] }>(() => {
     const none = { thin: [], thick: [], words: [] };
@@ -651,8 +664,10 @@
   const starsDrawn = $derived(stars.map((m) => ({ m, p: at(m.at), g: at(ground(m.at)) })).sort((a, b) => b.p.d - a.p.d));
   const placeOf = $derived(new Map(systems.map((s) => [s.system, s.position])));
   const size = (s: MapSystem) => 5 + Math.min(4, s.stars) * 1.5;
-  // Marks and names keep their size on the screen however large the map is, a little larger as it is zoomed into.
-  const k = $derived(lit ? 0.85 : Math.min(1, 1.1 * ups) / Math.sqrt(zoom));
+  // Marks and names keep their size on the screen however large the map is, a little larger as it is first zoomed into.
+  const k = $derived(lit ? 0.85 : (Math.min(1, 1.1 * ups) * Math.min(Math.sqrt(zoom), LARGER)) / zoom);
+  /** In front of the eye. A page has no eye in it: all of it is. */
+  const before = (d: number) => !lit || d >= 0;
   /** Each name's baseline: names that would sit on one another step down a line, top of the page first. */
   const nameY = $derived.by(() => {
     const out = new Map<string, number>();
@@ -710,6 +725,7 @@
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <svg
     bind:this={svg}
+    style:--k={k}
     viewBox={view}
     role="img"
     aria-label="The campaign's systems{stars.length ? ' and the galaxy\'s stars round them' : ''}, {flat ? 'seen from above' : 'turned in 3D'}"
@@ -746,7 +762,7 @@
       <g class="grid" class:vector-glow={isWire && wire === "vector"} data-grid={grid} data-grid-lines={gridLines.thin.length} data-grid-thick={gridLines.thick.length} data-grid-fade={fadeIs} mask={fadeIs !== "even" ? `url(#${fadeId})` : undefined} style={isWire ? `stroke: ${ink.line.stroke}; color: ${ink.line.stroke}; stroke-opacity: ${ink.line.strokeOpacity * 0.5}` : undefined}>
         <path class="lines" d={asPath(gridLines.thin)} />
         <path class="lines thick" d={asPath(gridLines.thick)} />
-        {#each gridLines.words as w, i ("w" + i)}{@const p = at(w.at)}{#if p.d >= 0}<text class="grid-word gw-{w.kind}" x={w.along === "left" ? box4[0] + (EDGE_PX * ups) / zoom : p.x} y={w.along === "top" ? box4[1] + (16 * ups) / zoom : p.y} text-anchor="middle" style="font-size: {w.kind === 'hex' ? hexFont : w.kind === 'edge' ? 10 * k * Math.sqrt(1 / zoom) : 12 * k}px" data-grid-word={w.kind}>{w.text}</text>{/if}{/each}
+        {#each gridLines.words as w, i ("w" + i)}{@const p = at(w.at)}{#if before(p.d)}<text class="grid-word gw-{w.kind}" x={w.along === "left" ? box4[0] + (EDGE_PX * ups) / zoom : p.x} y={w.along === "top" ? box4[1] + (16 * ups) / zoom : p.y} text-anchor="middle" style="font-size: {w.kind === 'hex' ? hexFont : w.kind === 'edge' ? 10 * k * Math.sqrt(1 / zoom) : 12 * k}px" data-grid-word={w.kind}>{w.text}</text>{/if}{/each}
       </g>
     {/if}
     {#if under}{@render under((q) => at({ x: q[0] ?? 0, y: q[1] ?? 0, z: 0 }), 1 / upg)}{/if}
@@ -777,7 +793,7 @@
     <!-- The galaxy's own stars round the map: dim dots in the diagrams, their own light in True. -->
     {#each marked as m (m.star.address)}
       {@const p = at(m.at)}
-      {#if p.d > 0}
+      {#if before(p.d)}
         <g class="near" class:picked={chosen === m.star.address} data-near-star={m.star.address}>
           <circle cx={p.x} cy={p.y} r="9" />
           {#if over === m.star.address}<text x={p.x + 14} y={p.y - 10}>{starWords(m.star)}</text>{/if}
@@ -800,9 +816,9 @@
         <title>{starWords(m.star)}</title>
       </g>
     {/each}
-    {#each systemsDrawn.filter((x) => x.p.d >= 0) as { s, p, g } (s.system)}
+    {#each systemsDrawn.filter((x) => before(x.p.d)) as { s, p, g } (s.system)}
       <a href={s.href} class="sys" data-system={s.system} aria-label="{s.title}" onpointerenter={(e) => ((rested = s.system), onrest?.(e, s.system))} onpointerleave={() => ((rested = null), onleave?.(s.system))} onfocus={() => (rested = s.system)} onblur={() => (rested = null)} onclick={(e) => press(e, s.system)}>
-        {#if Math.abs(p.y - g.y) > 1 && g.d >= 0 && (!isTrue || (lit && showGrid && grid !== "none"))}<line class="stalk" x1={g.x} y1={g.y} x2={p.x} y2={p.y} style={isWire ? `stroke: ${ink.line.stroke}` : undefined} />{/if}
+        {#if Math.abs(p.y - g.y) > 1 && before(g.d) && (!isTrue || (lit && showGrid && grid !== "none"))}<line class="stalk" x1={g.x} y1={g.y} x2={p.x} y2={p.y} style={isWire ? `stroke: ${ink.line.stroke}` : undefined} />{/if}
         {#if lit}
           <circle class="ours" cx={p.x} cy={p.y} r={(size(s) + 5) * k} />
           <circle class="press" cx={p.x} cy={p.y} r="14" />
@@ -810,7 +826,7 @@
           <circle cx={p.x} cy={p.y} r={size(s) * 1.8 * k} fill="url(#lm-glow)" style="mix-blend-mode: screen" />
           <circle class="ours" cx={p.x} cy={p.y} r={(size(s) + 4) * k} />
         {:else if isWire}
-          <circle cx={p.x} cy={p.y} r={size(s) * k} style="fill: {ink.face(0.8).fill}; fill-opacity: {ink.face(0.8).fillOpacity}; stroke: {ink.line.stroke}; stroke-width: {ink.line.strokeWidth}" />
+          <circle cx={p.x} cy={p.y} r={size(s) * k} style="fill: {ink.face(0.8).fill}; fill-opacity: {ink.face(0.8).fillOpacity}; stroke: {ink.line.stroke}; stroke-width: {ink.line.strokeWidth}; vector-effect: non-scaling-stroke" />
           {#if s.stars > 1}<circle cx={p.x} cy={p.y} r={(size(s) + 4) * k} fill="none" style="stroke: {ink.line.stroke}" />{/if}
         {:else}
           <Pencilled pen={s.pen} cx={p.x} cy={p.y} r={(size(s) + (s.stars > 1 ? 4 : 0)) * k}>
@@ -823,7 +839,7 @@
     {/each}
     {#if armed && ghost}
       <g class="ghost" data-place-ghost aria-hidden="true">
-        {#if armed.from}{@const f = at(armed.from)}{#if f.d >= 0}<line class="reach" x1={f.x} y1={f.y} x2={ghost[0]} y2={ghost[1]} />{/if}{/if}
+        {#if armed.from}{@const f = at(armed.from)}{#if before(f.d)}<line class="reach" x1={f.x} y1={f.y} x2={ghost[0]} y2={ghost[1]} />{/if}{/if}
         <circle cx={ghost[0]} cy={ghost[1]} r={7 * k} />
         {#if ghostPoint}<text x={ghost[0] + 12 * k} y={ghost[1] - 8 * k} style="font-size: {14 * k}px" data-place-readout>{armed.say(ghostPoint)}{hexWords(ghostPoint) ? ` · ${hexWords(ghostPoint)}` : ""}</text>{/if}
       </g>
@@ -884,7 +900,7 @@
   .near text {
     fill: var(--sse-ground);
     stroke: var(--sse-ink);
-    stroke-width: 3px;
+    stroke-width: calc(3px * var(--k));
     paint-order: stroke;
     font-size: 12px;
   }
@@ -960,7 +976,7 @@
     stroke-opacity: 0.55;
   }
   .true-look .name {
-    stroke-width: 3px;
+    stroke-width: calc(3px * var(--k));
   }
   .true-look .stalk {
     stroke: var(--sse-ground);
@@ -1034,7 +1050,7 @@
     font-style: italic;
     paint-order: stroke;
     stroke: var(--sse-ground);
-    stroke-width: 4px;
+    stroke-width: calc(4px * var(--k));
   }
   .name.on-black {
     fill: var(--sse-ground);

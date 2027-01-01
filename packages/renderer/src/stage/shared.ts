@@ -8,7 +8,7 @@
 // web told in megaparsecs and a galaxy in kiloparsecs lie in one picture as long as the eyes look the same way through
 // the same lens: whoever carries the camera sees to that. Their light is added before the finish, so a level coming up
 // over another is a sum of light and nothing hides anything.
-import { AIMED, refused, type AimResult, type Pose, type SettleLevel, type ViewPort } from "../../../ui-contract/src/index.ts";
+import { AIMED, refused, type AimResult, type Pose, type SettleLevel, type Vec3, type ViewPort } from "../../../ui-contract/src/index.ts";
 import type { RecipeDoc } from "../recipe.ts";
 import { createStage, type Stage, type StageCameraSpec, type StageFrame, type StageOptions, type StageScene, type StageStatus } from "./stage.ts";
 import { pickItem, projectPoint, type StageCamera } from "./project.ts";
@@ -64,6 +64,14 @@ export function sharedFinish(parts: readonly { finish?: Finish; light: number }[
   return { ...rest, exposure: 1, ...(all > 0 && held > 0 ? { stretch: all / held } : all > 0 || !front.stretch ? {} : { stretch: front.stretch }) };
 }
 
+/** The turn from one level's axes to another's, as three rows; null where they are the same. */
+export function turnBetween(from: StageCamera["axes"], to: StageCamera["axes"]): [Vec3, Vec3, Vec3] | null {
+  if (from === to) return null;
+  const at = (m: StageCamera["axes"], i: number, j: number) => (m ? m[i]![j]! : i === j ? 1 : 0);
+  const t = [0, 1, 2].map((i) => [0, 1, 2].map((j) => at(to, 0, i) * at(from, 0, j) + at(to, 1, i) * at(from, 1, j) + at(to, 2, i) * at(from, 2, j))) as [Vec3, Vec3, Vec3];
+  return t[0][0] + t[1][1] + t[2][2] > 3 - 1e-12 ? null : t;
+}
+
 /** The levels' scenes as one: their light added by their shares, the camera the front one's. */
 export function togetherAs(parts: readonly Drawn[]): { scene: StageScene; camera: StageCamera } | null {
   const front = parts.filter((p) => p.light > 0).at(-1) ?? parts.at(-1);
@@ -72,15 +80,17 @@ export function togetherAs(parts: readonly Drawn[]): { scene: StageScene; camera
   if (parts.length === 1 && front.light >= 1) return { scene: front.scene, camera: front.camera };
   const finish = sharedFinish(parts.map((p) => ({ light: p.light, ...(p.scene.finish ? { finish: p.scene.finish } : {}) })));
   // The front one's clouds first: those with dust among them are put in order by their place in the list.
-  const lightClouds = [...parts].reverse().flatMap(({ scene, light }) => {
+  const lightClouds = [...parts].reverse().flatMap(({ scene, light, camera }) => {
+    const lies = turnBetween(camera.axes, front.camera.axes);
     // The camera's compensation is each level's own until they share one lens bar: in the light, as the finish has one.
     const ev = scene.finish?.exposure ?? 1;
-    return (scene.lightClouds ?? []).map((c) => ({ ...c, scale: c.scale * ev, alpha: (c.alpha ?? 1) * light }));
+    return (scene.lightClouds ?? []).map((c) => ({ ...c, scale: c.scale * ev, alpha: (c.alpha ?? 1) * light, ...(lies ? { lies } : {}) }));
   });
   const shown = parts.filter((p) => p.light > 0);
   const { finish: _own, lightClouds: _its, stars: _sky, ...base } = front.scene;
   // The sky behind, of whichever has one, as far up as its level is.
   const sky = [...shown].reverse().find((p) => p.scene.stars);
+  const skyLies = sky && turnBetween(sky.camera.axes, front.camera.axes);
   return {
     scene: {
       ...base,
@@ -88,7 +98,7 @@ export function togetherAs(parts: readonly Drawn[]): { scene: StageScene; camera
       rings: shown.flatMap((p) => p.scene.rings ?? []),
       dots: shown.flatMap((p) => (p.scene.dots ?? []).map((d) => (d.glow === undefined || p.light >= 1 ? d : { ...d, glow: d.glow * p.light }))),
       ...(lightClouds.length ? { lightClouds } : {}),
-      ...(sky ? { stars: { ...sky.scene.stars!, gain: (sky.scene.stars!.gain ?? 1) * sky.light, dome_weight: (sky.scene.stars!.dome_weight ?? 1) * (sky.scene.stars!.dome_gain === undefined ? 1 : sky.light) } } : {}),
+      ...(sky ? { stars: { ...sky.scene.stars!, gain: (sky.scene.stars!.gain ?? 1) * sky.light, dome_weight: (sky.scene.stars!.dome_weight ?? 1) * (sky.scene.stars!.dome_gain === undefined ? 1 : sky.light), ...(skyLies ? { lies: skyLies } : {}) } } : {}),
       ...(finish ? { finish } : {}),
     },
     // Nothing of a level's light hides anything, so the depths only have to hold every level's.

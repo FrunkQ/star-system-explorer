@@ -19,7 +19,7 @@ import type { RecipeDoc } from "../recipe.ts";
 import { turnedBy } from "../turned.ts";
 import { bindCam, orbitCamEye, orbitCamLook, zoomCam, type CamControl, type CamInput, type OrbitCam } from "./control.ts";
 import { createSharedPicture, type SharedPicture, type SharedSeat } from "./shared.ts";
-import type { Stage, StageCameraSpec } from "./stage.ts";
+import type { Stage, StageCameraSpec, StageOptions } from "./stage.ts";
 
 const MPC_M = 1e6 * constant("pc");
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -137,7 +137,7 @@ interface Left {
   /** Light that goes over to the next level's; else it is changed for it at once. */
   light: boolean;
   /** In the galaxy's axes. */
-  camera: { forward: Vec3; up: Vec3; fovY: number; centre?: readonly [number, number] };
+  camera: { forward: Vec3; up: Vec3; fovY: number; centre?: readonly [number, number]; /** Those its own scene is told in. */ axes?: LevelFrame["axes"] };
   at: EyeAt;
   /** What the wheel was closing on, as `at` is told. */
   goal: Vec3;
@@ -303,7 +303,7 @@ export function createLevelPicture(o: {
     if (!last) return false;
     const per = MPC_M / f.m_per_unit;
     const { scene } = last;
-    const camera: Left["camera"] = { forward: fromOwn(f, [...last.camera.forward] as Vec3), up: fromOwn(f, [...last.camera.up] as Vec3), fovY: last.camera.fovY, ...(last.camera.centre ? { centre: last.camera.centre } : {}) };
+    const camera: Left["camera"] = { ...(f.axes ? { axes: f.axes } : {}), forward: fromOwn(f, [...last.camera.forward] as Vec3), up: fromOwn(f, [...last.camera.up] as Vec3), fovY: last.camera.fovY, ...(last.camera.centre ? { centre: last.camera.centre } : {}) };
     const from = at.eye;
     // A cloud that a view writes afresh each frame is kept as it was.
     const light = last.scene.look === "true" && !!clouds?.length;
@@ -464,7 +464,13 @@ export function createLevelPicture(o: {
       else o.between.hidden = true;
       return {
         picture: { ...p, get parts() { return p.parts; }, join(so, seat) {
-          const st = p.join(so, seat);
+          // Its axes go with its camera, for another level's light beside it.
+          const told: StageOptions["frame"] = (f) => {
+            const got = so.frame!(f);
+            const axes = got && at.frame()?.axes;
+            return axes ? { ...got, camera: { ...got.camera, axes } } : got;
+          };
+          const st = p.join({ ...so, frame: told }, seat);
           if (left) {
             at.arrive(arriving(mine.spec?.fovY()));
             // Up once it is drawn whole, its shaders and what it reads for its first picture included.

@@ -64,3 +64,13 @@ test("a galaxy goes from its place in the web to its own, whole; and one that is
   assert.equal(farLonger(0), 1);
   assert.ok(farLonger(1e-2) > farLonger(1e-3));
 });
+
+test("a level told in other axes than the one in front is turned into its", () => {
+  const axes = [[0, 1, 0], [1, 0, 0], [0, 0, -1]];
+  const back = part("back", 0.5, { stars: { key: "s", dirs: new Float32Array(3), share: new Float32Array(3) } });
+  const front = part("front", 0.5);
+  const told = togetherAs([back, { ...front, camera: { ...front.camera, axes } }])!;
+  assert.deepEqual(told.scene.lightClouds!.map((c) => [c.key, c.lies]), [["front", undefined], ["back", [[0, 1, 0], [1, 0, 0], [0, 0, -1]]]]);
+  assert.deepEqual(told.scene.stars!.lies, [[0, 1, 0], [1, 0, 0], [0, 0, -1]]);
+  assert.equal(togetherAs([back, front])!.scene.lightClouds![1]!.lies, undefined);
+});

@@ -10,13 +10,17 @@
 // Why not the other ways light is added: a `glow` is one textured sprite per object, a `sheet` a textured plane, and
 // a point source a square one point of the page across (screen-dots.ts).
 import { turnedBy } from "./turned.ts";
-import { CustomBlending, OneFactor, SrcColorFactor, ZeroFactor, Vector3, BufferGeometry, Data3DTexture, DynamicDrawUsage, Float32BufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, DataTexture, LinearFilter, LinearMipmapLinearFilter, Object3D, RedFormat, RepeatWrapping, Sprite, UnsignedByteType } from "three";
+import { CustomBlending, OneFactor, SrcColorFactor, ZeroFactor, Vector3, Matrix4, Quaternion, BufferGeometry, Data3DTexture, DynamicDrawUsage, Float32BufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, DataTexture, LinearFilter, LinearMipmapLinearFilter, Object3D, RedFormat, RepeatWrapping, Sprite, UnsignedByteType } from "three";
 import { ADDED } from "./added-light.ts";
 import { dotSprite, roundDots } from "./screen-dots.ts";
 import { PointsNodeMaterial, SpriteNodeMaterial, type Node } from "three/webgpu";
 import { atan, attribute, clamp, dot, exp, float, length, log, log2, max, min, mix, modelViewMatrix, positionView, select, sin, sqrt, smoothstep, tanh, texture, texture3D, uniform, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
 import { GIVEN, LEVEL } from "./soft-volumes.ts";
+
+const rows = new Matrix4();
+/** A turn told as three rows, for a thing drawn. */
+export const liesAs = (q: Quaternion, m: readonly (readonly number[])[]): Quaternion => q.setFromRotationMatrix(rows.set(m[0]![0]!, m[0]![1]!, m[0]![2]!, 0, m[1]![0]!, m[1]![1]!, m[1]![2]!, 0, m[2]![0]!, m[2]![1]!, m[2]![2]!, 0, 0, 0, 0, 1));
 
 /** How far off the picture's middle a cloud is still seen along its own line of sight, as a slope (63°): past any frame's
  * corner, and it keeps what is level with the eye from being drawn out without end. */
@@ -146,6 +150,9 @@ export interface LightCloud {
   /** How far the cloud is turned about its own z axis, radians (0 by default): a disc turns whole, with nothing written
    * again. The origin, the order and all else given with it stay in the cloud's own axes, turned with it. */
   turn?: number;
+  /** How the cloud's axes (after `turn`) lie in the scene's, as three rows, where they are not the same: a level told in
+   * other axes than the one in front (stage/shared.ts). */
+  lies?: readonly (readonly number[])[];
   /** Light and dark clouds on their way to being drawn elsewhere: the share of each that goes, for three causes (three
    * numbers each emitter, 0..1, part of what `key` names), and how far along each cause is now. A share told below nought is
    * of a second kind of light (a galaxy's young stars), each cause as far along with those as `young` says. */
@@ -227,6 +234,7 @@ export interface LightClouds {
 export function makeLightClouds(): LightClouds {
   const built = new Map<string, Built>();
   let leaving: Built[] = [];
+  const way = new Quaternion();
   // One texture a tile, however many clouds share it.
   const tiles = new Map<Uint8Array, DataTexture>();
   const tileOf = (t: DustGrain["tile"]) => {
@@ -638,7 +646,8 @@ export function makeLightClouds(): LightClouds {
           if (o.userData.layered) o.renderOrder = -1 + 0.12 * Math.min(turn, 7) + ((o.userData.layer as number) + 1) / 100;
           const [x, y] = turnedBy(c.origin, c.turn ?? 0);
           o.position.set(-x, -y, -c.origin[2]);
-          o.rotation.z = c.turn ?? 0;
+          o.rotation.set(0, 0, c.turn ?? 0);
+          if (c.lies) (liesAs(way, c.lies), o.position.applyQuaternion(way), o.quaternion.premultiply(way));
           o.scale.setScalar(c.size ?? 1);
           o.userData.lightCloud = true;
           out.push(o);
