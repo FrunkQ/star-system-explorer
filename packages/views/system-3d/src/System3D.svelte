@@ -414,13 +414,14 @@
   $effect(() => onbetween?.(standsBetween));
   const beside = $derived(visited ? besideOf(visited, crafts) : null);
   // MY1: a megastructure with a hull is gone to as a craft is, and stands far bigger than the camera's way round it.
+  let besideIt = $state(false);
   const visitedForm = $derived.by<({ f: FormHere } & FormMiddle) | null>(() => {
     if (!visiting || visited || !isTrue || !lay || !centreBody) return null;
     const f = forms.find((x) => x.address === visiting && x.host === centreId);
     const place = f && formPlace(f, centreBody, null);
     const g = place && formDrawn(f, place);
     const middle = g && formMiddle(g);
-    return f && middle ? { f, ...middle } : null;
+    return f && middle ? { f, ...(besideIt && middle.other ? { ...middle.other, other: middle.other } : middle) } : null;
   });
   const visitAt = $derived<Vec3 | null>(beside ? [beside.at_m[0] * perM, beside.at_m[1] * perM, beside.at_m[2] * perM] : visitedForm?.at ?? null);
   const visitR = $derived(beside ? beside.reach_m * perM : (visitedForm?.r ?? 0));
@@ -742,7 +743,7 @@
     handMoved = false;
   }
   /** Go to a megastructure's hull: its host comes to the centre, and the camera stands off it on its lit side. */
-  async function visitForm(id: string) {
+  async function visitForm(id: string, other = false) {
     const f = forms.find((x) => x.address === id);
     if (!f || !isTrue || !byId(f.host)) return;
     flying += 1;
@@ -753,6 +754,7 @@
     roll = 0;
     following = null;
     visiting = id;
+    besideIt = other;
     frame = f.host === root ? null : f.host;
     pan = [0, 0];
     fovDeg = LENS_DEG;
@@ -768,10 +770,13 @@
     const from = visitedForm.from;
     ({ yaw, pitch } = from ? { yaw: Math.atan2(from[1], from[0]), pitch: Math.max(-1.2, Math.min(1.2, Math.asin(from[2]))) } : centreStar ? { yaw: Math.atan2(-at[1], -at[0]) + 0.6, pitch: 0.7 } : firstLook([at[0] / away, at[1] / away, at[2] / away], 1 / 3, FOV, lightOf(centreBody)));
     dist = (visitR / Math.sin((Math.min(1, clearW / clearH) * FOV) / 2)) * 1.15;
+    // Ground on the inside of a shell: what is overhead there is the star.
+    if (from && visitedForm.up) roll = rollFor([-from[0], -from[1], -from[2]], visitedForm.up);
     handMoved = false;
   }
   function endVisit() {
     if (between) frame = null;
+    if (visitedForm?.up) roll = 0;
     visiting = null;
     dist = 26;
     pan = [0, 0];
@@ -1041,12 +1046,13 @@
   function level() {
     const near = centreR > 0 && Math.hypot(...eyeAt) < centreR * 6;
     const f = unitOf([cam.look[0] - eyeAt[0], cam.look[1] - eyeAt[1], cam.look[2] - eyeAt[2]]);
-    roll = near ? rollFor(f, unitOf(eyeAt)) : 0;
+    roll = visitedForm?.up ? rollFor(f, visitedForm.up) : near ? rollFor(f, unitOf(eyeAt)) : 0;
     handMoved = true;
   }
   /** Up for Look around and Fly's horizon: near the world at the centre (within six of its radii, as Level does) its
    * local vertical, so its horizon stays level as the head turns; out among the worlds the system's pole. */
   function verticalAt(eye: Vec3): Vec3 {
+    if (visitedForm?.up) return visitedForm.up;
     return centreR > 0 && Math.hypot(...eye) < centreR * 6 ? unitOf(eye) : [0, 0, 1];
   }
   // Stand over a place (Alex, 10 Dec 2026, an Earthrise "not from the right place on the moon"): the eye over a typed
@@ -2601,7 +2607,7 @@
   {/each}
   <div class="bar" data-fill-hides>
     {#if visited}<button type="button" onclick={endVisit}>‹ {between ? (byId(root)?.name ?? title) : centreBody?.name}</button><span>Beside <b>{visited.name}</b></span>
-    {:else if visitedForm}<button type="button" onclick={endVisit}>‹ {centreBody?.name}</button><span>At <b>{visitedForm.f.label}</b></span>
+    {:else if visitedForm}<button type="button" onclick={endVisit}>‹ {centreBody?.name}</button><span>At <b>{visitedForm.f.label}</b></span>{#if visitedForm.other}<button type="button" data-form-other onclick={() => void visitForm(visitedForm!.f.address, !besideIt)}>{besideIt ? visitedForm.other.back : visitedForm.other.name}</button>{/if}
     {:else if centreId !== root}<button type="button" onclick={leave}>‹ {byId(root)?.name ?? title}</button><span>{hasChildren(bodies, centreId) ? "Moons of" : "Close up of"} <b>{byId(centreId)?.name}</b></span>{/if}
     {#if canEnter}<button type="button" onclick={() => enter(canEnter.id)}>Moons of {canEnter.name} ›</button>{/if}
   </div>

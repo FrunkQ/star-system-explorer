@@ -108,6 +108,8 @@ export interface StageCameraSpec extends Omit<CamInput, "height"> {
   place?(p: Pose): Promise<string | null>;
   /** Where a thing is drawn, metres about the camera's `about` (the port's `where`); null where it is not drawn. */
   where?(address: string): Vec3 | null;
+  /** The hand has just moved it (a drag, the wheel, a key), as against a travel or the port. */
+  onhand?(): void;
   /** False: the stage attaches no controller (the view drives the camera only through the port). */
   controls?: boolean;
   /** The element the controller listens on (the view's focusable box, for the keys); absent, the host. */
@@ -209,6 +211,8 @@ export interface Stage {
   readonly port: ViewPort;
   /** The camera controller on the host (the view's stick and window keys reach it here); null with no camera. */
   readonly control: CamControl | null;
+  /** Hand the one controller and the port to another view's camera (null: to none; only from `from`, where given): the picture goes on (shared.ts). */
+  carry(to: StageCameraSpec | null, from?: StageCameraSpec): void;
   /** The camera changed outside the controller and the port (a framing step, a press that frames): redraw and tell. */
   moved(): void;
   dispose(): void;
@@ -230,7 +234,7 @@ function shotCamera(c: StageCamera): StageCamera {
 }
 
 export function createStage(o: StageOptions): Stage {
-  if (o.shared) return o.shared.picture.join(o, () => o.shared!.share());
+  if (o.shared) return o.shared.picture.join(o, o.shared);
   let disposed = false;
   let held = false;
   let gpu: Gpu | null = null;
@@ -288,7 +292,7 @@ export function createStage(o: StageOptions): Stage {
   const doc = o.host.ownerDocument;
 
   // The camera (step E): the view's, driven by the one controller and the port.
-  const cam = o.camera ?? null;
+  let cam = o.camera ?? null;
   type Travel = { from: OrbitCam; to: OrbitCam; t0: number | null; over_ms: number; done: (r: AimResult) => void };
   let travel: Travel | null = null;
   let poseDirty = false;
@@ -305,18 +309,20 @@ export function createStage(o: StageOptions): Stage {
     poseDirty = true;
     invalidate();
   };
-  const control: CamControl | null =
-    cam && cam.controls !== false
-      ? bindCam(cam.target ?? o.host, {
-          ...cam,
-          set: (c) => {
+  const bind = (c: StageCameraSpec | null): CamControl | null =>
+    c && c.controls !== false
+      ? bindCam(c.target ?? o.host, {
+          ...c,
+          set: (to) => {
             stopTravel("the hand moved the camera");
-            cam.set(c);
+            c.set(to);
             camMoved();
+            c.onhand?.();
           },
           height: () => cssSize().height,
         })
       : null;
+  let control = bind(cam);
 
   // Canvases: the level's, or the stage's own.
   let canvas = o.canvas ?? null;
@@ -872,7 +878,8 @@ export function createStage(o: StageOptions): Stage {
         if (why) return refused(why);
       }
       if (disposed) return refused("the view has closed");
-      const c = cam.fromPose(p, cam.get());
+      const now = cam;
+      const c = now.fromPose(p, now.get());
       if (typeof c === "string") return refused(c);
       stopTravel("a new camera was aimed");
       if (!(over_s > 0) || reducedMotion() || typeof requestAnimationFrame !== "function") {
@@ -881,7 +888,7 @@ export function createStage(o: StageOptions): Stage {
         return AIMED;
       }
       return new Promise<AimResult>((done) => {
-        travel = { from: cam.get(), to: c, t0: null, over_ms: over_s * 1000, done };
+        travel = { from: now.get(), to: c, t0: null, over_ms: over_s * 1000, done };
         camMoved();
       });
     },
@@ -915,10 +922,11 @@ export function createStage(o: StageOptions): Stage {
     widths() {
       // The camera at its nearest and its furthest, looking at what it is about, as picture widths (GZB1).
       if (!cam) return null;
-      const lim = cam.limits();
-      const now = cam.get();
+      const its = cam;
+      const lim = its.limits();
+      const now = its.get();
       const across = (dist: number) => {
-        const p = cam.toPose({ ...now, dist, pan: [0, 0], held: null });
+        const p = its.toPose({ ...now, dist, pan: [0, 0], held: null });
         return p && p.eye_m > 0 ? 2 * p.eye_m * Math.tan((p.fov_deg * Math.PI) / 360) : null;
       };
       const narrowest_m = across(lim.near);
@@ -932,7 +940,17 @@ export function createStage(o: StageOptions): Stage {
       return backend;
     },
     port,
-    control,
+    get control() {
+      return control;
+    },
+    carry(to, from) {
+      if (to === cam || (from && from !== cam)) return;
+      control?.detach();
+      stopTravel("another view has the camera");
+      cam = to;
+      control = bind(to);
+      camMoved();
+    },
     moved: camMoved,
     invalidate,
     project(rel) {
