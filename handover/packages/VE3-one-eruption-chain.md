@@ -54,3 +54,7 @@ Pluto is left as it comes out. Hofgartner et al. 2021 say sunlight is not proven
 - Every geyser noting its own run pushed every other chain out of the kernel's list of what ran: they note once for the world.
 
 Fudges: `docs/fudges/0680-power-books-track-rk-rk9/ve3-*.md`. Pictures: project files `sse4/handover-screens/VE3-screens/`.
+
+## Triton's tilt: a stand-in until the moon tilts land
+
+`body.obliquity` 129.1 and the typed day on Triton are stand-ins: that fact means the tilt to a body's own orbit, and a moon's seasons go by its planet's. "Put every moon in its right place" works the tilt out for every moon (`orbits::seasons`, on top of PR 1600; about 130 for Triton). Whichever change joins second removes both Triton facts and the "backwards: Triton" line in `story.test.ts`, then the geyser dates are checked again. The climate reads the tilt at the atlas's date, in steps of a thousand years, so Triton's 690-year sway needs its own date asked for.
