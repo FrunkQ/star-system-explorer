@@ -314,7 +314,7 @@ fn jb1_crossing(
         .filter(|x| x.u_m_s > 0.0)
         .map(|x| x.lat_deg)
         .collect();
-    let zone = |la: f64| 0.5 * m::sin(m::PI * sse_climate::circulation::giant_band_x(l.jets, la));
+    let zone = |la: f64| 0.5 * m::sin(m::PI * l.bands().x(la));
     let (mut w_all, mut w_cross, mut kept, mut own) = (0.0, 0.0, 0.0, 0.0);
     for h in [1.0, -1.0] {
         for i in 0..n_lat {
@@ -367,7 +367,7 @@ fn jb1_jupiter(n_lat: usize, n_lon: usize) -> ((f64, f64), (f64, f64)) {
 
 #[test]
 fn jb1_jupiters_eastward_jets_hold_its_eddies() {
-    let ((cross, kept), (cross0, _)) = jb1_jupiter(4, 4);
+    let ((cross, kept), (cross0, _)) = jb1_jupiter(8, 8);
     assert!(
         cross < 0.01,
         "{:.2}% crossed an eastward jet",
@@ -375,6 +375,8 @@ fn jb1_jupiters_eastward_jets_hold_its_eddies() {
     );
     // 0.9 until 14 Dec 2026; with the bands even in latitude (wider, so the deformation-wide holds cover less of each)
     // eddies mix more across the westward jets: 0.80 (free 0.70). 0.78 with Alex's yes, 15 Dec 2026.
+    // 1 Jan 2027: 5,000 parcels keep 0.88, but the 32 this test used gave anything from 0.74 to 0.93 by where they
+    // fell, so it now sends 128. The limit is the same.
     assert!(kept > 0.78, "colour kept {kept}");
     assert!(
         cross0 > 0.05,

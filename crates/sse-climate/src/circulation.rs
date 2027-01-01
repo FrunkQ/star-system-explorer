@@ -341,26 +341,89 @@ pub fn rhines_width_m(radius_m: f64, spin_rate: f64, eddy_m_s: f64, lat_deg: f64
     .unwrap_or(0.0)
 }
 
-/// A giant's band coordinate at a latitude: bands counted from the equator,
-/// x = |φ| / 90° × jets (each hemisphere holds `jets` bands of one Rhines
-/// width, [`giant_jets`]). The one mapping every band reader uses (zones,
-/// winds, storms, eddies, stirring, the renderer's carry).
-pub fn giant_band_x(jets: u32, lat_deg: f64) -> f64 {
-    (lat_deg.abs() / 90.0).min(1.0) * jets.max(1) as f64
+/// How a giant's bands lie over latitude, each hemisphere holding `jets` of them from the equator. The one mapping
+/// every band reader uses (zones, winds, storms, eddies, stirring, the renderer's carry).
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct GiantBands {
+    pub jets: u32,
+    /// Where the equator's own stream ends ([`equatorial_edge_deg`]): how many of the bands lie inside it, and its
+    /// latitude, degrees. None: the bands are even from equator to pole.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edge: Option<(u32, f64)>,
 }
 
-/// The latitude, degrees north, of band coordinate `x` ([`giant_band_x`]).
-pub fn giant_band_lat(jets: u32, x: f64) -> f64 {
-    90.0 * (x / jets.max(1) as f64).min(1.0)
+/// The latitude where a hydrogen giant's equatorial stream ends, degrees: the cylinder that touches the depth its
+/// winds reach (`sse.climate.equatorial_jet_edge`).
+pub fn equatorial_edge_deg(radius_m: f64, gravity_m_s2: f64) -> Option<f64> {
+    sse_physics::run("sse.climate.equatorial_jet_edge", &[radius_m, gravity_m_s2])
+        .ok()
+        .map(|v| v[0] * 180.0 / m::PI)
 }
 
-/// A giant's band edges pole to pole, degrees: 2 × jets bands of one Rhines
-/// width each, evenly spaced in latitude, −90 + 180 i / 2J.
-pub fn giant_band_edges(jets: u32) -> Vec<f64> {
-    let nb = 2 * jets;
-    (0..=nb)
-        .map(|i| -90.0 + 180.0 * i as f64 / nb as f64)
-        .collect()
+impl GiantBands {
+    // plumbing: whole bands shared out on either side of one latitude.
+    /// The bands of a giant whose Rhines count is `jets` ([`giant_jets`]). Inside the equatorial stream an eastward
+    /// peak and then a westward one; poleward of it, bands of one Rhines width as before. The winds of a giant too
+    /// shallow or too slow for the stream to hold two bands are even throughout, as `edge_deg` None gives.
+    pub fn new(jets: u32, edge_deg: Option<f64>) -> Self {
+        let jets = jets.max(1);
+        let wide = 90.0 / jets as f64;
+        match edge_deg {
+            Some(e) if e > wide && e < 90.0 - wide => {
+                let inside = 2 * m::round(e / (2.0 * wide)).max(1.0) as u32;
+                let outside = m::round((90.0 - e) / wide).max(1.0) as u32;
+                GiantBands {
+                    jets: inside + outside,
+                    edge: Some((inside, e)),
+                }
+            }
+            _ => GiantBands { jets, edge: None },
+        }
+    }
+
+    // plumbing: a latitude put on a line of two straight pieces.
+    /// The band coordinate at a latitude: whole numbers at the bands' edges, 0 at the equator.
+    pub fn x(&self, lat_deg: f64) -> f64 {
+        let n = self.jets.max(1) as f64;
+        let a = lat_deg.abs();
+        match self.edge {
+            Some((k, e)) if a < e => k as f64 * a / e,
+            Some((k, e)) => k as f64 + (n - k as f64) * ((a - e) / (90.0 - e)).min(1.0),
+            None => (a / 90.0).min(1.0) * n,
+        }
+    }
+
+    // plumbing: the inverse of `x`.
+    /// The latitude, degrees north, of a band coordinate.
+    pub fn lat(&self, x: f64) -> f64 {
+        let n = self.jets.max(1) as f64;
+        match self.edge {
+            Some((k, e)) if x < k as f64 => e * x / k as f64,
+            Some((k, e)) => e + (90.0 - e) * ((x - k as f64) / (n - k as f64)).min(1.0),
+            None => 90.0 * (x / n).min(1.0),
+        }
+    }
+
+    /// The bands' edges pole to pole, degrees.
+    pub fn edges(&self) -> Vec<f64> {
+        let n = self.jets as i64;
+        if self.edge.is_none() {
+            let nb = 2 * self.jets;
+            return (0..=nb)
+                .map(|i| -90.0 + 180.0 * i as f64 / nb as f64)
+                .collect();
+        }
+        (-n..=n)
+            .map(|k| {
+                let lat = self.lat(k.unsigned_abs() as f64);
+                if k < 0 {
+                    -lat
+                } else {
+                    lat
+                }
+            })
+            .collect()
+    }
 }
 
 /// A giant's circumpolar jet latitude: one polar Rhines length

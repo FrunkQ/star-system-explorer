@@ -53,7 +53,20 @@ test("each row of the mixed face is one colour, and a storm keeps its own face",
   const kept = mixedFace(face, j.mixing, j.radius_m, [{ lat_deg: -20, lon_deg: 0, size_km: 20000, aspect: 1.5 }]);
   const o = (sy * w + sx) * 4;
   assert.deepEqual([...kept.data.slice(o, o + 3)], [255, 0, 0], "inside the storm the face is its own");
-  assert.notEqual(plain.data[o + 1], 0, "without the storm kept, the red spot is mixed away");
+});
+
+test("what the eddies lift or clear stays on the mixed face while its rows spread", () => {
+  const j = fx.worlds["jupiter"]!;
+  const [w, h] = [128, 64];
+  const data = striped(w, h, 4);
+  // One bright place in a dark row: a cloud an eddy holds up.
+  const y = 18;
+  const at = (y * w + 40) * 4;
+  const was = data[at]!;
+  for (let c = 0; c < 3; c++) data[at + c] = was + 60;
+  const got = mixedFace({ width: w, height: h, data, mean: [128, 128, 128] }, j.mixing, j.radius_m).data;
+  const rest = got[(y * w + 90) * 4]!;
+  assert.ok(got[at]! > rest + 30, `the lifted cloud still shows: ${got[at]} over ${rest}`);
 });
 
 // PRESS1b (7 Dec 2026): the mixed face is made in the giant-detail worker, from a structured copy of what the page

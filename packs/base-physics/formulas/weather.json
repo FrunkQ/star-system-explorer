@@ -744,6 +744,130 @@
    }
   },
   {
+   "id": "sse.weather.plume_spread",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "radius",
+     "letter": "a"
+    },
+    {
+     "port": "plumes",
+     "letter": "N"
+    },
+    {
+     "port": "plume_life",
+     "letter": "t"
+    },
+    {
+     "port": "renewal_time",
+     "letter": "T"
+    },
+    {
+     "port": "deformation_radius",
+     "letter": "Ld"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "spread",
+     "letter": "R"
+    }
+   ],
+   "positive": [
+    {
+     "port": "radius",
+     "says": "radius"
+    },
+    {
+     "port": "plumes",
+     "says": "the number of plumes"
+    },
+    {
+     "port": "plume_life",
+     "says": "a plume's life"
+    },
+    {
+     "port": "renewal_time",
+     "says": "the deck's renewal time"
+    },
+    {
+     "port": "deformation_radius",
+     "says": "the deformation radius"
+    }
+   ],
+   "references": [
+    "Vallis, G. K. 2017, Atmospheric and Oceanic Fluid Dynamics, 2nd ed., Cambridge University Press: geostrophic adjustment stops a spreading layer after about a deformation radius. doi:10.1017/9781107588417"
+   ],
+   "shown": "R = min(2a √(t / (N τ)), L_d)",
+   "equation": {
+    "name": "How far a tall storm's cloud spreads",
+    "formula": "R = min(2 * a * sqrt(t / (N * T)), Ld)",
+    "inputs": {
+     "a": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "radius of the world"
+     },
+     "N": {
+      "kind": "weather.plume_count",
+      "unit": "1",
+      "name": "plumes alive at once"
+     },
+     "t": {
+      "kind": "weather.renewal_time",
+      "unit": "s",
+      "name": "how long a plume lives"
+     },
+     "T": {
+      "kind": "weather.renewal_time",
+      "unit": "s",
+      "name": "how long the cloud deck lasts before it is made anew"
+     },
+     "Ld": {
+      "kind": "weather.deformation_radius",
+      "unit": "m",
+      "name": "the deformation radius where plumes rise"
+     }
+    },
+    "outputs": {
+     "R": {
+      "kind": "weather.vortex_radius",
+      "unit": "m",
+      "name": "radius of the fresh cloud a plume leaves"
+     }
+    },
+    "source": {
+     "text": "Vallis 2017, Atmospheric and Oceanic Fluid Dynamics",
+     "doi": "10.1017/9781107588417",
+     "where": "geostrophic adjustment; the share of the globe each plume must cover is worked here from the deck's renewal, not taken from the book"
+    },
+    "explain": {
+     "curious": "A thunderstorm on a giant planet lasts days, but the white cloud it brings up spreads and lingers for weeks. That is much of what makes Jupiter's belts look ruffled.",
+     "science": "If the plumes of one renewal time replace the whole deck, each must cover 4πa² t / (N τ). Spreading air is turned into circling air after about a deformation radius, so the cloud stops there if it has not covered its share."
+    },
+    "examples": [
+     {
+      "a": 70000000.0,
+      "N": 69.0,
+      "t": 430000.0,
+      "T": 5600000.0,
+      "Ld": 1430000.0,
+      "R": 1430000.0
+     },
+     {
+      "a": 70000000.0,
+      "N": 69.0,
+      "t": 1000.0,
+      "T": 5600000.0,
+      "Ld": 1430000.0,
+      "R": 225221.3082307254
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.weather.overturn_time",
    "version": "1.0.0",
    "cost": "trivial",
@@ -7724,6 +7848,588 @@
       "U": 100.0,
       "a": 0.5,
       "u": 87.75825618903727
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.zone_roll_up",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "shear",
+     "letter": "s"
+    },
+    {
+     "port": "across",
+     "letter": "w"
+    },
+    {
+     "port": "radius",
+     "letter": "a"
+    },
+    {
+     "port": "latitude",
+     "letter": "p"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "roll_up",
+     "letter": "q"
+    }
+   ],
+   "params": [],
+   "checks": [
+    {
+     "port": "shear",
+     "min": 0,
+     "finite": true,
+     "says": "a zone's shear must not be negative, got {}"
+    },
+    {
+     "port": "across",
+     "min": 0,
+     "finite": true,
+     "says": "a zone's width must not be negative, got {}"
+    }
+   ],
+   "positive": [
+    {
+     "port": "radius",
+     "says": "the world's radius"
+    }
+   ],
+   "references": [
+    "Sánchez-Lavega, A., García-Melendo, E., Legarreta, J. et al. 2024, The Origin of Jupiter's Great Red Spot, Geophys. Res. Lett. 51, e2024GL108993. doi:10.1029/2024gl108993",
+    "Marcus, P. S. 1993, Jupiter's Great Red Spot and Other Vortices, Annu. Rev. Astron. Astrophys. 31, 523: great vortices gather in zones whose shear turns the same way. doi:10.1146/annurev.aa.31.090193.002515"
+   ],
+   "shown": "q = S w cos φ / (2a)",
+   "equation": {
+    "name": "How readily a giant's zone rolls up into a great vortex",
+    "formula": "q = s * w * cos(p) / (2 * a)",
+    "inputs": {
+     "s": {
+      "kind": "weather.shear",
+      "unit": "s-1",
+      "name": "the zone's shear between the jets either side"
+     },
+     "w": {
+      "kind": "weather.band_width",
+      "unit": "m",
+      "name": "the zone's width, north to south"
+     },
+     "a": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "the world's radius"
+     },
+     "p": {
+      "kind": "orbit.angle_radians",
+      "unit": "1",
+      "name": "the zone's latitude, in radians"
+     }
+    },
+    "outputs": {
+     "q": {
+      "kind": "weather.roll_up_rate",
+      "unit": "s-1",
+      "name": "how readily it rolls up: its shear times its share of the world"
+     }
+    },
+    "source": {
+     "text": "Sánchez-Lavega, A., García-Melendo, E., Legarreta, J. et al. 2024, The Origin of Jupiter's Great Red Spot, Geophys. Res. Lett. 51, e2024GL108993",
+     "doi": "10.1029/2024gl108993",
+     "where": "the spot most likely began as a disturbance in the shear between two opposed jets; weighting zones by their shear and area is this project's reading"
+    },
+    "explain": {
+     "curious": "Great storms on a giant planet begin where two jets blowing opposite ways rub against each other. The harder the rub and the bigger the zone, the more often one begins.",
+     "science": "A shear instability grows at a rate set by the shear, and a wider, lower-latitude zone has more room for it. The zones' values are used against each other: they share out where the next great vortex forms."
+    },
+    "examples": [
+     {
+      "s": 1.2e-05,
+      "w": 8400000.0,
+      "a": 70000000.0,
+      "p": 0.3,
+      "q": 6.878422721704363e-07
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.vortex_width_left",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "born_width",
+     "letter": "D"
+    },
+    {
+     "port": "eddy_speed",
+     "letter": "u"
+    },
+    {
+     "port": "age",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "width",
+     "letter": "W"
+    }
+   ],
+   "params": [
+    {
+     "param": "wear_share",
+     "letter": "e",
+     "default": 8.4e-05,
+     "range": [
+      0.0,
+      0.01
+     ],
+     "description": "how fast a great vortex's edge is worn in, as a share of the eddies' speed. Fitted on the Great Red Spot: 39,000 km long with an eccentricity of 0.92 in 1879 and 12.1 by 8 degrees in 2023 (Sánchez-Lavega et al. 2024), so its mean width fell about 90 km a year among eddies of 17 m/s. That record holds every small vortex it took in, so this is the net rate. Fudge register row 'how fast a great vortex wears'"
+    }
+   ],
+   "checks": [
+    {
+     "port": "born_width",
+     "min": 0,
+     "finite": true,
+     "says": "a vortex's width must not be negative, got {}"
+    },
+    {
+     "port": "eddy_speed",
+     "min": 0,
+     "finite": true,
+     "says": "an eddy's speed must not be negative, got {}"
+    },
+    {
+     "port": "age",
+     "min": 0,
+     "finite": true,
+     "says": "a vortex's age must not be negative, got {}"
+    }
+   ],
+   "references": [
+    "Sánchez-Lavega, A., García-Melendo, E., Legarreta, J. et al. 2024, The Origin of Jupiter's Great Red Spot, Geophys. Res. Lett. 51, e2024GL108993. doi:10.1029/2024gl108993",
+    "Simon, A. A. et al. 2018, Historical and Contemporary Trends in the Size, Drift, and Color of Jupiter's Great Red Spot, AJ 155, 151: a near steady loss of length. doi:10.3847/1538-3881/aaae01"
+   ],
+   "shown": "W = D − 2 e u t",
+   "equation": {
+    "name": "How wide a great vortex still is at its age",
+    "formula": "W = max(D - 2 * e * u * t, 0)",
+    "inputs": {
+     "D": {
+      "kind": "weather.vortex_size",
+      "unit": "m",
+      "name": "its width when it formed"
+     },
+     "u": {
+      "kind": "weather.eddy_speed",
+      "unit": "m s-1",
+      "name": "the speed of the eddies round it"
+     },
+     "t": {
+      "kind": "weather.vortex_age",
+      "unit": "s",
+      "name": "how long ago it formed"
+     },
+     "e": {
+      "kind": "model.wear_share",
+      "unit": "1",
+      "name": "share of the eddies' speed at which the edge is worn in"
+     }
+    },
+    "outputs": {
+     "W": {
+      "kind": "weather.vortex_size",
+      "unit": "m",
+      "name": "its width now"
+     }
+    },
+    "source": {
+     "text": "Sánchez-Lavega, A., García-Melendo, E., Legarreta, J. et al. 2024, The Origin of Jupiter's Great Red Spot, Geophys. Res. Lett. 51, e2024GL108993",
+     "doi": "10.1029/2024gl108993",
+     "where": "section 3.2: length, width and eccentricity of the spot from 1879 to 2023; the rate is fitted to it"
+    },
+    "explain": {
+     "curious": "Jupiter's Great Red Spot was nearly three times as long in 1879 as it is today. The smaller eddies all round it keep wearing its edge away.",
+     "science": "Each side of the vortex is worn in at a small share of the eddies' speed, so the width falls steadily with age, as the spot's measured size has. The width is the mean of length and breadth (the square root of their product)."
+    },
+    "examples": [
+     {
+      "D": 24400000.0,
+      "u": 17.0,
+      "t": 4544294400.0,
+      "e": 8.4e-05,
+      "W": 11421495.193599999
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.vortex_wear_life",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "born_width",
+     "letter": "D"
+    },
+    {
+     "port": "least_width",
+     "letter": "L"
+    },
+    {
+     "port": "eddy_speed",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "life",
+     "letter": "t"
+    }
+   ],
+   "params": [
+    {
+     "param": "wear_share",
+     "letter": "e",
+     "default": 8.4e-05,
+     "range": [
+      0.0,
+      0.01
+     ],
+     "description": "how fast a great vortex's edge is worn in, as a share of the eddies' speed. Fitted on the Great Red Spot: 39,000 km long with an eccentricity of 0.92 in 1879 and 12.1 by 8 degrees in 2023 (Sánchez-Lavega et al. 2024), so its mean width fell about 90 km a year among eddies of 17 m/s. That record holds every small vortex it took in, so this is the net rate. Fudge register row 'how fast a great vortex wears'"
+    }
+   ],
+   "checks": [
+    {
+     "port": "born_width",
+     "min": 0,
+     "finite": true,
+     "says": "a vortex's width must not be negative, got {}"
+    },
+    {
+     "port": "least_width",
+     "min": 0,
+     "says": "the least width must not be negative, got {}"
+    }
+   ],
+   "positive": [
+    {
+     "port": "eddy_speed",
+     "says": "the eddies' speed"
+    }
+   ],
+   "references": [
+    "Sánchez-Lavega, A., García-Melendo, E., Legarreta, J. et al. 2024, The Origin of Jupiter's Great Red Spot, Geophys. Res. Lett. 51, e2024GL108993. doi:10.1029/2024gl108993"
+   ],
+   "shown": "t = (D − L_d) / (2 e u)",
+   "equation": {
+    "name": "How long a great vortex lasts",
+    "formula": "t = max(D - L, 0) / (2 * e * u)",
+    "inputs": {
+     "D": {
+      "kind": "weather.vortex_size",
+      "unit": "m",
+      "name": "its width when it formed"
+     },
+     "L": {
+      "kind": "weather.deformation_radius",
+      "unit": "m",
+      "name": "the deformation radius there, below which it is an eddy like the rest"
+     },
+     "u": {
+      "kind": "weather.eddy_speed",
+      "unit": "m s-1",
+      "name": "the speed of the eddies round it"
+     },
+     "e": {
+      "kind": "model.wear_share",
+      "unit": "1",
+      "name": "share of the eddies' speed at which the edge is worn in"
+     }
+    },
+    "outputs": {
+     "t": {
+      "kind": "weather.vortex_age",
+      "unit": "s",
+      "name": "how long it lasts"
+     }
+    },
+    "source": {
+     "text": "Sánchez-Lavega, A., García-Melendo, E., Legarreta, J. et al. 2024, The Origin of Jupiter's Great Red Spot, Geophys. Res. Lett. 51, e2024GL108993",
+     "doi": "10.1029/2024gl108993",
+     "where": "the spot's steady shrinking from 1879 to 2023, run on to the deformation radius"
+    },
+    "explain": {
+     "curious": "A bigger storm lasts longer, because there is more of it to wear away. At its present rate the Great Red Spot has about a century left.",
+     "science": "The width falls at a steady rate, so the life is the width it can lose over that rate. It ends at the deformation radius, where nothing sets it apart from the eddies round it."
+    },
+    "examples": [
+     {
+      "D": 20000000.0,
+      "L": 3000000.0,
+      "u": 17.0,
+      "e": 8.4e-05,
+      "t": 5952380952.380952
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.vortex_lift",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "spin_rate",
+     "letter": "O"
+    },
+    {
+     "port": "latitude",
+     "letter": "p"
+    },
+    {
+     "port": "peak_wind",
+     "letter": "v"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "stability",
+     "letter": "N"
+    },
+    {
+     "port": "scale_height",
+     "letter": "H"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "lift",
+     "letter": "h"
+    }
+   ],
+   "params": [],
+   "checks": [
+    {
+     "port": "peak_wind",
+     "min": 0,
+     "finite": true,
+     "says": "a storm's wind must not be negative, got {}"
+    },
+    {
+     "port": "radius",
+     "min": 0,
+     "finite": true,
+     "says": "a storm's radius must not be negative, got {}"
+    }
+   ],
+   "positive": [
+    {
+     "port": "stability",
+     "says": "the air's stability"
+    },
+    {
+     "port": "scale_height",
+     "says": "the scale height"
+    }
+   ],
+   "references": [
+    "Marcus, P. S. 1993, Annu. Rev. Astron. Astrophys. 31, 523: a great vortex is held up by the balance of pressure and the planet's turning. doi:10.1146/annurev.aa.31.090193.002515",
+    "Lemasquerier, D. et al. 2020, Remote determination of the shape of Jupiter's vortices from laboratory experiments, Nature Physics 16, 695. doi:10.1038/s41567-020-0833-9"
+   ],
+   "shown": "h = f v R √e / (N² H)",
+   "equation": {
+    "name": "How high a storm holds its cloud tops",
+    "formula": "h = 2 * O * sin(abs(p)) * v * R * exp(1 / 2) / (N * N * H)",
+    "inputs": {
+     "O": {
+      "kind": "body.spin_rate",
+      "unit": "s-1",
+      "name": "the world's spin"
+     },
+     "p": {
+      "kind": "orbit.angle_radians",
+      "unit": "1",
+      "name": "the storm's latitude, in radians"
+     },
+     "v": {
+      "kind": "weather.vortex_peak_wind",
+      "unit": "m s-1",
+      "name": "the storm's strongest wind"
+     },
+     "R": {
+      "kind": "weather.vortex_radius",
+      "unit": "m",
+      "name": "the storm's radius"
+     },
+     "N": {
+      "kind": "climate.buoyancy_frequency",
+      "unit": "s-1",
+      "name": "how strongly the air resists being lifted"
+     },
+     "H": {
+      "kind": "atmosphere.scale_height",
+      "unit": "m",
+      "name": "the air's scale height"
+     }
+    },
+    "outputs": {
+     "h": {
+      "kind": "weather.height",
+      "unit": "m",
+      "name": "how far its top stands above the clouds round it"
+     }
+    },
+    "source": {
+     "text": "Marcus 1993, Jupiter's Great Red Spot and Other Vortices",
+     "doi": "10.1146/annurev.aa.31.090193.002515",
+     "where": "geostrophic balance, summed across this project's Gaussian vortex; worked here, not copied from the paper"
+    },
+    "explain": {
+     "curious": "The Great Red Spot is a hill of cloud, standing high above its surroundings where sunlight can redden it. A small, slow storm makes only a low mound and stays white.",
+     "science": "The high pressure that balances the wind, f v, summed from the edge to the middle of a Gaussian vortex is f v R √e. Divided by the air's buoyancy over one scale height, N²H, it is the height of the dome."
+    },
+    "examples": [
+     {
+      "O": 0.000176,
+      "p": 0.39,
+      "v": 120.0,
+      "R": 6000000.0,
+      "N": 0.0148,
+      "H": 27000.0,
+      "h": 26861.736530842336
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.band_overturning",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "eddy_speed",
+     "letter": "U"
+    },
+    {
+     "port": "scale_height",
+     "letter": "H"
+    },
+    {
+     "port": "spin_rate",
+     "letter": "O"
+    },
+    {
+     "port": "latitude",
+     "letter": "p"
+    },
+    {
+     "port": "across",
+     "letter": "L"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "overturning",
+     "letter": "w"
+    }
+   ],
+   "params": [],
+   "checks": [
+    {
+     "port": "eddy_speed",
+     "min": 0,
+     "finite": true,
+     "says": "the eddies' speed must not be negative, got {}"
+    }
+   ],
+   "positive": [
+    {
+     "port": "scale_height",
+     "says": "the scale height"
+    },
+    {
+     "port": "spin_rate",
+     "says": "the world's spin"
+    },
+    {
+     "port": "latitude",
+     "says": "the band's distance from the equator"
+    },
+    {
+     "port": "across",
+     "says": "a band's width"
+    }
+   ],
+   "references": [
+    "Duer, K., Gavriel, N., Galanti, E. et al. 2021, Evidence for Multiple Ferrel-Like Cells on Jupiter, Geophys. Res. Lett. 48, e2021GL095651: the planet's turning on the cells' north-south flow balances the eddies' push on the jets. doi:10.1029/2021gl095651",
+    "Mendonça, J. M., Schneider, T. et al. 2025, Reconciling Jupiter's vertical motions with the observed cloud structure in the upper troposphere, Icarus, 116766: the air that carries ammonia rises in zones and sinks in belts. doi:10.1016/j.icarus.2025.116766"
+   ],
+   "shown": "w = U² H / (f L²), f = 2Ω sin |φ|",
+   "equation": {
+    "name": "How fast air rises in a giant's zones and sinks in its belts",
+    "formula": "w = U * U * H / (2 * O * sin(abs(p)) * L * L)",
+    "inputs": {
+     "U": {
+      "kind": "weather.eddy_speed",
+      "unit": "m s-1",
+      "name": "the speed of the eddies that drive the jets"
+     },
+     "H": {
+      "kind": "atmosphere.scale_height",
+      "unit": "m",
+      "name": "the air's scale height"
+     },
+     "O": {
+      "kind": "body.spin_rate",
+      "unit": "s-1",
+      "name": "the world's spin"
+     },
+     "p": {
+      "kind": "orbit.angle_radians",
+      "unit": "1",
+      "name": "the band's latitude, in radians"
+     },
+     "L": {
+      "kind": "weather.band_width",
+      "unit": "m",
+      "name": "the band's width, north to south"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "weather.overturning_speed",
+      "unit": "m s-1",
+      "name": "how fast its air rises or sinks"
+     }
+    },
+    "source": {
+     "text": "Duer et al. 2021, Evidence for Multiple Ferrel-Like Cells on Jupiter",
+     "doi": "10.1029/2021gl095651",
+     "where": "their balance of eddy push and planet's turning, scaled here with one eddy speed and one band width; worked here, not copied from the paper"
+    },
+    "explain": {
+     "curious": "A giant planet's stripes are air rising in the bright bands and sinking in the dark ones. Near the equator the planet's spin hardly resists that, so the stripes are strong. Towards the poles it resists more and the stripes fade.",
+     "science": "Eddies push on the jets with a force of about U²/L, and the Coriolis force on a slow north-south flow, f v, balances it. Spread over a band, that flow must rise and sink at v H/L. So it weakens as f = 2Ω sin φ grows away from the equator."
+    },
+    "examples": [
+     {
+      "U": 17.0,
+      "H": 27000.0,
+      "O": 0.000176,
+      "p": 0.2094,
+      "L": 8640000.0,
+      "w": 0.0014285428872532803
      }
     ]
    }

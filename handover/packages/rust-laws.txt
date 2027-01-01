@@ -551,7 +551,7 @@ crates/sse-air/src/rock.rs plumbing 1 grew 2026-12-27: halves the span where the
 crates/sse-atoms/src/hurley/mod.rs plumbing 1
 crates/sse-climate/src/air_heat.rs plumbing 1 grew 2026-12-31: the mean molar mass of an air's gases by their shares (EV2)
 crates/sse-climate/src/airless.rs plumbing 2 grew 2026-12-27: the star's height over a place (spherical trigonometry), and the stepping of heat down through bare ground until a day repeats; its glow, inertia, yearly store and still balance are blocks
-crates/sse-climate/src/circulation.rs plumbing 1 grew 2026-12-30: moves a latitude along its circulation cell, out of sse-surface rain.rs so that evaporation reads the same (EV1)
+crates/sse-climate/src/circulation.rs plumbing 4 grew 2027-01-01: W-storms, a latitude as a count of bands and back, and the bands' edges, round an equatorial stream whose width is a block (sse.climate.equatorial_jet_edge); before it, moves a latitude along its circulation cell, out of sse-surface rain.rs so that evaporation reads the same (EV1)
 crates/sse-climate/src/ocean.rs plumbing 2 grew 2026-12-30: the slope of the liquid's vapour curve over a kelvin, taken out of the exchange loop so the sea by place reads the same one (EV2)
 crates/sse-climate/src/sea_air.rs plumbing 1 grew 2026-12-30: land's share of the world, the mean over the bands by their area (EV1)
 crates/sse-cosmos/src/accounts.rs plumbing 2 grew 2026-12-27: writes mass lines and trees as transfers; the laws are blocks
@@ -696,12 +696,12 @@ crates/sse-weather/src/aloft.rs plumbing 5 grew 2026-12-27: UR8, one more: the p
 crates/sse-weather/src/barriers.rs plumbing 1 grew 2026-12-27: RB6w, finds where a giant's zonal wind turns with latitude; the wind is its block
 crates/sse-weather/src/circulation.rs plumbing 2 grew 2026-12-27: RB6w, a walk up the air column to where a gas first saturates (the vapour pressure is a block); a smooth bump to blend by
 crates/sse-weather/src/colourants.rs plumbing 2 grew 2026-12-27: RB6w, a mean over the year's steps of the climate's own sunlight; a draw spread evenly in the logarithm
-crates/sse-weather/src/eddies.rs plumbing 7 grew 2026-12-27: RB6w, areas between latitudes, middles and draws of a size class, the fade in and out of a drawn thing, the draw of plumes; how many, how fast and how long are blocks
+crates/sse-weather/src/eddies.rs plumbing 15 grew 2027-01-01: W-storms, a plume cloud counted from a belt to a zone, the days an eddy has turned, a wind as degrees a day, a table read between rows, a slanted ellipse's width, a bell curve's average round its row, a share never above the whole faded with an eddy's life; bell curves on a sphere added up at a place; before it, RB6w, areas between latitudes, middles and draws of a size class, the fade in and out of a drawn thing, the draw of plumes; how many, how fast and how long are blocks
 crates/sse-weather/src/folds.rs plumbing 1 grew 2026-12-27: RB6w, geometry, a point turned about an axis
 crates/sse-weather/src/formations.rs plumbing 4 grew 2027-01-01: IF3, asks the sand laws and the speed of sound at each of the climate's latitudes
-crates/sse-weather/src/giants.rs plumbing 9 grew 2026-12-27: RB6w, a table read between its rows, a search and levels in pressure round laws that are blocks, a drift round a latitude circle, polygon sides, flat maps round a storm and ellipses
+crates/sse-weather/src/giants.rs plumbing 10 grew 2027-01-01: W-storms, a share of the full difference never more than all of it; before it, RB6w, a table read between its rows, a search and levels in pressure round laws that are blocks, a drift round a latitude circle, polygon sides, flat maps round a storm and ellipses
 crates/sse-weather/src/hooks.rs plumbing 1 grew 2026-12-27: RB6w, a storm the GM places, stepped along the steering wind
-crates/sse-weather/src/mixing.rs plumbing 2 grew 2026-12-27: RB6w, doublings the picture can show, from its pixels; one tridiagonal solve, its rates from blocks
+crates/sse-weather/src/mixing.rs plumbing 3 grew 2027-01-01: W-storms, a list of values by latitude spread by the same tridiagonal solve; before it, RB6w, doublings the picture can show, from its pixels; one tridiagonal solve, its rates from blocks
 crates/sse-weather/src/place.rs plumbing 2 grew 2027-01-01: WX7, the patch of ground a storm comes to and its draw each day
 crates/sse-weather/src/rules.rs plumbing 3 grew 2027-01-01: a date counted in years from a world's own spring and back; before it, a point of a flat picture put back on the sphere
 crates/sse-weather/src/sound_air.rs plumbing 2

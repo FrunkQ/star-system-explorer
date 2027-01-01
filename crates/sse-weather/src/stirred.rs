@@ -189,7 +189,7 @@ fn axpy(p: [f64; 3], h: f64, v: [f64; 3]) -> [f64; 3] {
 /// Which band a latitude is in, as [`bands`] lists them.
 fn band_of(l: &GiantLayout, lat: f64) -> usize {
     let j = l.jets.max(1) as usize;
-    let k = (sse_climate::circulation::giant_band_x(l.jets, lat) as usize).min(j - 1);
+    let k = (l.bands().x(lat) as usize).min(j - 1);
     if lat >= 0.0 {
         k
     } else {
@@ -979,6 +979,9 @@ pub struct CarryTable {
     pub turn: f64,
     /// Jets a hemisphere: band `k` north of the equator holds sin |φ| in [k, k + 1) / jets (south bands follow).
     pub jets: u32,
+    /// Where the equator's own stream ends: the bands inside it and its latitude (`GiantBands::edge`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub band_edge: Option<(u32, f64)>,
     /// The renewal time τ, days (0: nothing is carried).
     pub renewal_days: f64,
     /// Each band's generation offset, days (the lattice of WS4: cloud is made at `offset + k τ`), north bands first.
@@ -1036,6 +1039,7 @@ impl<'a> Carrier<'a> {
             radius_m: self.a,
             turn: self.turn,
             jets,
+            band_edge: self.l.band_edge,
             renewal_days: tau,
             generation_offset_days: (0..2 * jets as u64)
                 .map(|b| tau * draws(c, "weather.giant_generations.v1").unit(b))

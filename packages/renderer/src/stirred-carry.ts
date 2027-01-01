@@ -71,6 +71,8 @@ export interface CarryTable extends FlowCommon {
   /** The span's end (its bins run to here). */
   day1: number;
   jets: number;
+  /** Where the equator's own stream ends: the bands inside it and its latitude, degrees (kernel `GiantBands`). Absent: even bands. */
+  band_edge?: [number, number];
   generation_offset_days: number[];
   dt_s: number;
   dt_poly_s: number;
@@ -305,15 +307,27 @@ export function polygonHold(t: CarryTable, lat: number, lon: number): number {
   return Math.exp(-z * z);
 }
 
-/** A giant's band coordinate at a latitude, bands counted from the equator: |φ| / 90° × jets (kernel `giant_band_x`). */
-export function bandX(jets: number, lat: number): number {
-  return Math.min(Math.abs(lat) / 90, 1) * Math.max(jets, 1);
+/** A giant's band coordinate at a latitude, bands counted from the equator (kernel `GiantBands::x`): even on either side of the stream's edge. */
+export function bandX(t: Pick<CarryTable, "jets" | "band_edge">, lat: number): number {
+  const n = Math.max(t.jets, 1);
+  const a = Math.min(Math.abs(lat), 90);
+  if (!t.band_edge) return (a / 90) * n;
+  const [k, e] = t.band_edge;
+  return a < e ? (k * a) / e : k + ((n - k) * (a - e)) / (90 - e);
+}
+
+/** The latitude, degrees north, of a band coordinate (kernel `GiantBands::lat`). */
+export function bandLat(t: Pick<CarryTable, "jets" | "band_edge">, x: number): number {
+  const n = Math.max(t.jets, 1);
+  if (!t.band_edge) return (90 * x) / n;
+  const [k, e] = t.band_edge;
+  return x < k ? (e * x) / k : e + ((90 - e) * (x - k)) / (n - k);
 }
 
 /** The jets' count, a band's index as the kernel files them (kernel `band_of`). */
 export function bandOf(t: CarryTable, lat: number): number {
   const j = Math.max(t.jets, 1);
-  const k = Math.min(Math.floor(bandX(j, lat)), j - 1);
+  const k = Math.min(Math.floor(bandX(t, lat)), j - 1);
   return lat >= 0 ? k : j + k;
 }
 

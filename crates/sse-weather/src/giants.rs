@@ -66,6 +66,12 @@ pub struct Bands {
     /// Bands (from the equator) the equatorial jet spans.
     pub equatorial_bands_gas: u32,
     pub equatorial_bands_ice: u32,
+    /// How fast a band's air must rise or sink (`sse.weather.band_overturning`), m/s, to give the full difference
+    /// between a zone and a belt; slower air gives a share of it. Zero: every band has the full difference.
+    #[serde(default)]
+    pub overturning_full_m_s: f64,
+    #[serde(default)]
+    pub overturning_source: String,
     pub source: String,
 }
 
@@ -92,6 +98,14 @@ pub struct Polar {
     pub ring_gap: f64,
     /// Polar vortex diameter in deformation radii.
     pub vortex_ld: f64,
+    /// The ring of sinking air round each polar cyclone: how far out (in its radii), how wide, and the share of the
+    /// cloud it clears.
+    #[serde(default)]
+    pub shield_r: f64,
+    #[serde(default)]
+    pub shield_width: f64,
+    #[serde(default)]
+    pub shield_clear: f64,
     /// Polar jet speed as a fraction of the wind scale.
     pub polar_jet_u: f64,
     pub source: String,
@@ -139,6 +153,12 @@ pub struct Family {
     /// f: a vortex larger than its winds can hold against the spin is not drawn that large (zero: no limit).
     #[serde(default)]
     pub min_rossby: f64,
+    /// It wears down from its edge as the eddies round it strip it (`sse.weather.vortex_width_left`), so its life
+    /// follows from how large it was born (`sse.weather.vortex_wear_life`), held between `life_years`, and it is
+    /// born in a zone by how hard that zone's shear can roll up (`sse.weather.zone_roll_up`). Off: the life is
+    /// drawn, the size is kept and every zone is as likely.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub wears: bool,
     /// Size in km, when `size_band` is zero.
     #[serde(default)]
     pub size_km: [f64; 2],
@@ -511,6 +531,11 @@ pub struct Stirring {
     /// Seconds of screen time an eddy one deformation radius wide takes to turn once at the clock's rolling rate
     /// (JB6, design 12.4).
     pub roll_screen_s: f64,
+    /// Each eddy lifts cloud or clears it, as a small zone or belt of its own ([`crate::eddies::lifts`]).
+    #[serde(default)]
+    pub eddies_lift: bool,
+    #[serde(default)]
+    pub eddies_lift_source: String,
     pub source: String,
 }
 
@@ -640,6 +665,14 @@ pub struct GiantLayout {
     pub jets: u32,
     /// Band edges pole to pole (the S6 cloud deck's).
     pub band_edges_deg: Vec<f64>,
+    /// Where the equator's own stream ends: the bands inside it, and its latitude, degrees
+    /// (`sse.climate.equatorial_jet_edge`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub band_edge: Option<(u32, f64)>,
+    /// How much of the full zone-to-belt difference each band has, 0 to 1, from the equator: its air's rise or fall
+    /// (`sse.weather.band_overturning`) against the speed that gives all of it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub band_strength: Vec<f64>,
     pub scale_height_km: f64,
     /// Deformation radius at the pole, km.
     pub deformation_km: f64,
@@ -672,6 +705,16 @@ pub struct GiantLayout {
     /// term's sign is (visual polish check 10).
     #[serde(default, skip_serializing_if = "is_false")]
     pub retrograde: bool,
+}
+
+impl GiantLayout {
+    /// How its bands lie over latitude.
+    pub fn bands(&self) -> sse_climate::circulation::GiantBands {
+        sse_climate::circulation::GiantBands {
+            jets: self.jets,
+            edge: self.band_edge,
+        }
+    }
 }
 
 fn is_false(b: &bool) -> bool {
@@ -708,8 +751,49 @@ pub fn jets(a: f64, omega: f64, eddy: f64) -> u32 {
 }
 
 /// The S6 band edges, pole to pole: −90 + 180 i / 2J degrees.
-pub fn band_edges(jets: u32) -> Vec<f64> {
-    sse_climate::circulation::giant_band_edges(jets)
+/// How much of the full zone-to-belt difference each band has, equatorward first ([`GiantLayout::band_strength`]),
+/// read at each band's middle.
+fn band_strengths(
+    gs: &GiantSettings,
+    c: &Conditions,
+    b: &sse_climate::circulation::GiantBands,
+    eddy_m_s: f64,
+) -> Vec<f64> {
+    let full = gs.bands.overturning_full_m_s;
+    if full <= 0.0 {
+        return vec![];
+    }
+    let at = |x: f64| b.lat(x) / DEG;
+    (0..b.jets)
+        .map(|k| {
+            let k = k as f64;
+            sse_physics::run(
+                "sse.weather.band_overturning",
+                &[
+                    // plumbing: the eddies slacken poleward with the band winds' own envelope, as the bands' spacing has it
+                    eddy_m_s * m::cos(at(k + 0.5)),
+                    c.scale_height_m(),
+                    c.spin_rate(),
+                    at(k + 0.5),
+                    (at(k + 1.0) - at(k)) * c.radius_m,
+                ],
+            )
+            // plumbing: a share of the full difference, never more than all of it
+            .map_or(1.0, |v| (v[0] / full).min(1.0))
+        })
+        .collect()
+}
+
+/// A band's strength at a band coordinate, evenly between the bands' middles; whole where none are held.
+fn strength_at(l: &GiantLayout, x: f64) -> f64 {
+    let s = &l.band_strength;
+    let Some(last) = s.len().checked_sub(1) else {
+        return 1.0;
+    };
+    let y = (x - 0.5).clamp(0.0, last as f64);
+    let i = (y as usize).min(last);
+    let t = y - i as f64;
+    s[i] + (s[(i + 1).min(last)] - s[i]) * t
 }
 
 /// Deformation radius N H / f at a latitude, m (`sse.weather.deformation_radius`); without end on a world that
@@ -1304,8 +1388,15 @@ pub fn layout(gs: &GiantSettings, c: &Conditions) -> GiantLayout {
     let ice = me > 0.0 && me < b.ice_giant_mass_earth;
     let u = if ice { b.wind_ice_m_s } else { b.wind_gas_m_s };
     let eddy = if ice { b.eddy_ice_m_s } else { b.eddy_gas_m_s };
-    let nj = jets(a, omega, eddy);
-    let edges = band_edges(nj);
+    let rhines = jets(a, omega, eddy);
+    // A hydrogen giant's winds reach down to where it conducts, and that depth sets how wide the equator's own
+    // stream is. An ice giant's do not (its equator blows the other way), so its bands stay even.
+    let edge = (!ice)
+        .then(|| sse_climate::circulation::equatorial_edge_deg(a, c.gravity_m_s2))
+        .flatten();
+    let bands = sse_climate::circulation::GiantBands::new(rhines, edge);
+    let nj = bands.jets;
+    let edges = bands.edges();
     let h = c.scale_height_m();
     let ld = deformation_m(gs, c, 90.0);
     let bu = (ld / a) * (ld / a);
@@ -1370,11 +1461,15 @@ pub fn layout(gs: &GiantSettings, c: &Conditions) -> GiantLayout {
         .collect();
     let why = vec![
         format!(
-            "{nj} jets from the Rhines scale, round(½ sqrt(a Ω / U)), with a {:.0} km, a {:.2} h day and winds of {u:.0} m/s ({} giant of {me:.0} Earth masses); {} bands of one Rhines width each, evenly spaced in latitude, as the S6 cloud deck.",
+            "{rhines} jets from the Rhines scale, round(½ sqrt(a Ω / U)), with a {:.0} km, a {:.2} h day and winds of {u:.0} m/s ({} giant of {me:.0} Earth masses); {} bands, {}, as the S6 cloud deck.",
             a / 1000.0,
             c.rotation_hours,
             if ice { "an ice" } else { "a gas" },
-            2 * nj
+            2 * nj,
+            match bands.edge {
+                Some((k, e)) => format!("{k} a side inside the equator's own stream, which ends at {e:.1}° where the winds' deep cylinders touch conducting hydrogen, and one Rhines width each beyond it"),
+                None => "one Rhines width each, evenly spaced in latitude".into(),
+            }
         ),
         format!(
             "Deformation radius at the pole {:.0} km (N H / 2Ω, N {} s⁻¹, H {:.1} km): Burger number {bu:.2e}, a / L_d {:.0}.",
@@ -1417,6 +1512,8 @@ pub fn layout(gs: &GiantSettings, c: &Conditions) -> GiantLayout {
         eddy_m_s: eddy,
         jets: nj,
         band_edges_deg: edges,
+        band_edge: bands.edge,
+        band_strength: band_strengths(gs, c, &bands, eddy),
         scale_height_km: h / 1000.0,
         deformation_km: ld / 1000.0,
         burger: bu,
@@ -1531,7 +1628,7 @@ fn pole(
 
 /// Fractional band coordinate from the equator: x = |φ| / 90° × jets.
 fn band_x(l: &GiantLayout, lat: f64) -> f64 {
-    sse_climate::circulation::giant_band_x(l.jets, lat)
+    l.bands().x(lat)
 }
 
 // code block: sse.weather.sky
@@ -1542,6 +1639,9 @@ fn band_x(l: &GiantLayout, lat: f64) -> f64 {
 /// (Jupiter's equatorial ammonia plume, Li et al. 2017, Science 356, 821, doi 10.1126/science.aal2108), so its
 /// middle is the brightest cloud, not the edge between two zones the plain alternation would put there. Beyond the
 /// zone's crest the bands alternate as before, so nothing changes poleward of it.
+///
+/// Away from the equator the air of each band rises or sinks more slowly (`sse.weather.band_overturning`), so both
+/// draw towards the air between them, half zone and half belt, by the band's share of the full difference.
 pub fn zone_weight(gs: &GiantSettings, l: &GiantLayout, lat: f64) -> f64 {
     let x = band_x(l, lat);
     let eq = if l.ice {
@@ -1549,11 +1649,12 @@ pub fn zone_weight(gs: &GiantSettings, l: &GiantLayout, lat: f64) -> f64 {
     } else {
         gs.bands.equator_gas
     };
-    if eq > 0.0 && x < 0.5 {
+    let crest = if eq > 0.0 && x < 0.5 {
         1.0
     } else {
-        0.5 + 0.5 * m::sin(m::PI * x)
-    }
+        m::sin(m::PI * x)
+    };
+    0.5 + 0.5 * strength_at(l, x) * crest
 }
 
 // code block: sse.weather.giant_wind
@@ -1826,9 +1927,7 @@ fn applies(f: &str, l: &GiantLayout) -> bool {
 fn zones(l: &GiantLayout) -> Vec<u32> {
     (2..l.jets)
         .step_by(2)
-        .filter(|&k| {
-            sse_climate::circulation::giant_band_lat(l.jets, (k + 1) as f64) <= l.polar_jet_lat_deg
-        })
+        .filter(|&k| l.bands().lat((k + 1) as f64) <= l.polar_jet_lat_deg)
         .collect()
 }
 
@@ -1854,6 +1953,11 @@ fn family(
         return;
     }
     let a = c.radius_m;
+    let odds = if f.wears {
+        zone_odds(gs, l, a, &zs)
+    } else {
+        vec![]
+    };
     let w = f.window_days;
     let now = m::floor(day / w) as i64;
     let back = m::ceil(f.life_years[1] * YEAR_D / w) as i64;
@@ -1865,15 +1969,18 @@ fn family(
         for j in 0..n {
             let u = |k: u64| d.unit(ctr(fam, i, 1 + 32 * j + k));
             let born = (i as f64 + u(0)) * w;
-            let life = f.life_years[0] * m::exp(u(1) * m::ln(f.life_years[1] / f.life_years[0]));
-            let ends = born + life * YEAR_D;
-            if ends < day - back as f64 * w || born > day {
+            if born > day {
                 continue;
             }
+            let drawn_life =
+                f.life_years[0] * m::exp(u(1) * m::ln(f.life_years[1] / f.life_years[0]));
             let hemi = if u(2) < 0.5 { 1.0 } else { -1.0 };
             let (lat, band_km) = if by_zone {
-                let k = zs[(u(3) * zs.len() as f64) as usize % zs.len()] as f64;
-                let at = |x: f64| sse_climate::circulation::giant_band_lat(l.jets, x);
+                let k = match odds.iter().position(|&o| u(3) < o) {
+                    Some(i) => zs[i],
+                    None => zs[(u(3) * zs.len() as f64) as usize % zs.len()],
+                } as f64;
+                let at = |x: f64| l.bands().lat(x);
                 let wkm = (at(k + 1.0) - at(k)) / DEG * a / 1000.0;
                 (hemi * at(k + 0.3 + 0.4 * u(4)), wkm)
             } else {
@@ -1899,6 +2006,15 @@ fn family(
             let members = f.members[0]
                 + (u(7) * (f.members[1] - f.members[0] + 1) as f64) as u32
                     % (f.members[1] - f.members[0] + 1);
+            let life = if f.wears {
+                wear_life_years(c, l, gs, lat, size).clamp(f.life_years[0], f.life_years[1])
+            } else {
+                drawn_life
+            };
+            let ends = born + life * YEAR_D;
+            if ends < day - back as f64 * w {
+                continue;
+            }
             let wind = zonal_wind(gs, l, a, lat);
             let lon_first = 360.0 * u(8) - 180.0;
             // Members of a string sit about three sizes apart along the zone.
@@ -1910,7 +2026,7 @@ fn family(
                 } else {
                     format!("{name}:{i}:{j}")
                 };
-                out.push(Drawn { lon0, wind, s: WeatherSystem {
+                out.push(Drawn { lon0, wind, wears: f.wears, last: born + f.life_years[1] * YEAR_D, s: WeatherSystem {
                     id,
                     kind: f.kind.clone(),
                     lat_deg: lat,
@@ -1919,6 +2035,7 @@ fn family(
                     size_km: size,
                     strength,
                     born,
+                    formed: None,
                     ends,
                     // Ovals and dark spots are anticyclones (giant_cell spins them so).
                     aspect: if anticyclone {
@@ -1943,14 +2060,78 @@ fn family(
     }
 }
 
-/// A drawn vortex before merging: its record, where it stood when born, and the wind that drifts it.
+/// Where a great vortex is likeliest to form: each zone's running share, equatorward first, of how hard the zones'
+/// shear can roll up (`sse.weather.zone_roll_up`).
+fn zone_odds(gs: &GiantSettings, l: &GiantLayout, a: f64, zs: &[u32]) -> Vec<f64> {
+    let at = |x: f64| l.bands().lat(x);
+    let w: Vec<f64> = zs
+        .iter()
+        .map(|&k| {
+            let (lo, hi) = (at(k as f64), at(k as f64 + 1.0));
+            let across = (hi - lo) / DEG * a;
+            let shear = (zonal_wind(gs, l, a, hi) - zonal_wind(gs, l, a, lo)).abs() / across;
+            sse_physics::run(
+                "sse.weather.zone_roll_up",
+                &[shear, across, a, 0.5 * (lo + hi) / DEG],
+            )
+            .map_or(0.0, |v| v[0])
+        })
+        .collect();
+    let all: f64 = w.iter().sum();
+    if all <= 0.0 {
+        return vec![];
+    }
+    let mut run = 0.0;
+    w.iter()
+        .map(|x| {
+            run += x / all;
+            run
+        })
+        .collect()
+}
+
+/// How long a great vortex of this width lasts, years, before it is worn down to the deformation radius there and
+/// is an eddy among eddies (`sse.weather.vortex_wear_life`).
+fn wear_life_years(
+    c: &Conditions,
+    l: &GiantLayout,
+    gs: &GiantSettings,
+    lat: f64,
+    size_km: f64,
+) -> f64 {
+    let least = deformation_m(gs, c, lat.abs());
+    sse_physics::run(
+        "sse.weather.vortex_wear_life",
+        &[size_km * 1000.0, least, l.eddy_m_s],
+    )
+    .map_or(0.0, |v| v[0] / (YEAR_D * DAY_S))
+}
+
+/// A drawn vortex before merging: its record (its size as it was born), where it stood when born, and the wind that
+/// drifts it.
 struct Drawn {
     s: WeatherSystem,
     lon0: f64,
     wind: f64,
+    /// It wears down with age ([`Family::wears`]).
+    wears: bool,
+    /// The latest day it or anything it goes on as can last to, so every date's reading draws the same storms.
+    last: f64,
 }
 
 impl Drawn {
+    /// Its width on a day, km.
+    fn size_on(&self, l: &GiantLayout, day: f64) -> f64 {
+        if !self.wears || day <= self.s.born {
+            return self.s.size_km;
+        }
+        let worn = (day - self.s.born) * DAY_S;
+        sse_physics::run(
+            "sse.weather.vortex_width_left",
+            &[self.s.size_km * 1000.0, l.eddy_m_s, worn],
+        )
+        .map_or(self.s.size_km, |v| v[0] / 1000.0)
+    }
     fn lon_at(&self, a: f64, day: f64) -> f64 {
         drift_lon(self.wind, a, self.s.lat_deg, self.lon0, self.s.born, day)
     }
@@ -2017,7 +2198,8 @@ fn contact(l: &GiantLayout, a: f64, p: &Drawn, q: &Drawn) -> Option<f64> {
 /// like-signed vortices in a zone merge whenever they meet). In order of meeting: both records end there, and one
 /// vortex goes on under the larger's name from its place and drift, its area the two together, its strength the
 /// larger's, its shape from the shear again (a new record, born at the merger). No number is fitted.
-fn merge_vortices(gs: &GiantSettings, l: &GiantLayout, a: f64, drawn: &mut Vec<Drawn>) {
+fn merge_vortices(gs: &GiantSettings, c: &Conditions, l: &GiantLayout, drawn: &mut Vec<Drawn>) {
+    let a = c.radius_m;
     loop {
         let mut first: Option<(f64, usize, usize)> = None;
         for i in 0..drawn.len() {
@@ -2032,6 +2214,17 @@ fn merge_vortices(gs: &GiantSettings, l: &GiantLayout, a: f64, drawn: &mut Vec<D
         let Some((t, i, j)) = first else {
             return;
         };
+        // A great vortex takes in a small passing one without growing: how fast it wears is fitted on the Great Red
+        // Spot's own record, which has every small vortex it ate in it.
+        if drawn[i].wears != drawn[j].wears {
+            let (great, small) = if drawn[i].wears { (i, j) } else { (j, i) };
+            let name = drawn[great].s.id.clone();
+            drawn[small].s.ends = t;
+            drawn[small].s.why.push_str(&format!(
+                " On day {t:.0} it met {name} in its zone and was taken in."
+            ));
+            continue;
+        }
         // The larger goes on; between equals, the elder.
         let (big, small) = {
             let (p, q) = (&drawn[i].s, &drawn[j].s);
@@ -2043,10 +2236,10 @@ fn merge_vortices(gs: &GiantSettings, l: &GiantLayout, a: f64, drawn: &mut Vec<D
         };
         let b = &drawn[big];
         let sm = &drawn[small].s;
-        let _ = small;
         // RB5: block `sse.weather.vortex_merger` (the areas add).
-        let size = sse_physics::run("sse.weather.vortex_merger", &[b.s.size_km, sm.size_km])
-            .map_or(b.s.size_km, |v| v[0]);
+        let (wide, narrow) = (b.size_on(l, t), drawn[small].size_on(l, t));
+        let size =
+            sse_physics::run("sse.weather.vortex_merger", &[wide, narrow]).map_or(wide, |v| v[0]);
         let lat = b.s.lat_deg;
         let aspect = if b.s.aspect > 0.0 {
             sheared_aspect(gs, l, a, lat, size, b.s.strength, false)
@@ -2056,11 +2249,24 @@ fn merge_vortices(gs: &GiantSettings, l: &GiantLayout, a: f64, drawn: &mut Vec<D
         let merged = Drawn {
             lon0: b.lon_at(a, t),
             wind: b.wind,
+            wears: b.wears,
+            last: b.last,
             s: WeatherSystem {
                 id: b.s.id.clone(),
                 size_km: size,
                 aspect,
                 born: t,
+                // What it holds is as old as its parents' air, each by its area.
+                formed: Some({
+                    let (p, q) = (wide * wide, narrow * narrow);
+                    let of = |x: &WeatherSystem| x.formed.unwrap_or(x.born);
+                    (p * of(&b.s) + q * of(sm)) / (p + q).max(1e-9)
+                }),
+                ends: if b.wears {
+                    (t + wear_life_years(c, l, gs, lat, size) * YEAR_D).clamp(t, b.last.max(t))
+                } else {
+                    b.s.ends
+                },
                 count: 0,
                 why: format!(
                     "{} It formed on day {t:.0} when {} met {} in their zone and the two merged (like-signed vortices in one zone merge when they meet, as Oval BA formed), so it holds both their areas.",
@@ -2120,6 +2326,7 @@ fn outbreaks(
             size_km: o.head_km,
             strength: o.strength_m_s,
             born,
+            formed: None,
             ends,
             aspect: 0.0,
             count: 0,
@@ -2157,6 +2364,7 @@ fn polar_systems(gs: &GiantSettings, c: &Conditions, l: &GiantLayout) -> Vec<Wea
                 size_km: size,
                 strength,
                 born: ALWAYS,
+                formed: None,
                 ends: f64::MAX,
                 aspect: 0.0,
                 count,
@@ -2279,14 +2487,21 @@ fn systems_for(
         &mut drawn,
     );
     let a = c.radius_m;
-    merge_vortices(gs, l, a, &mut drawn);
+    merge_vortices(gs, c, l, &mut drawn);
     for x in drawn {
         if date.day < x.s.born || date.day >= x.s.ends {
             continue;
         }
         let lon = x.lon_at(a, date.day);
+        let size = x.size_on(l, date.day);
         out.push(WeatherSystem {
             lon_deg: lon,
+            size_km: size,
+            aspect: if x.wears {
+                sheared_aspect(gs, l, a, x.s.lat_deg, size, x.s.strength, false)
+            } else {
+                x.s.aspect
+            },
             track: track(x.wind, a, x.s.lat_deg, x.lon0, x.s.born, x.s.ends),
             ..x.s
         });
@@ -2310,6 +2525,8 @@ pub struct GiantPrepared {
     pub colourant_sun: Vec<Vec<f64>>,
     /// Each deck's base and top, m ([`deck_heights`]).
     pub deck_heights: Vec<Option<[f64; 2]>>,
+    /// What its eddies do to the cloud on the day ([`crate::eddies::lifts`]), worked out when a cell first asks.
+    pub lifts: std::cell::OnceCell<crate::eddies::Lifts>,
 }
 
 pub fn prepare(gs: &GiantSettings, c: &Conditions, date: Date) -> GiantPrepared {
@@ -2320,7 +2537,15 @@ pub fn prepare(gs: &GiantSettings, c: &Conditions, date: Date) -> GiantPrepared 
     let colourant_sun = l
         .colourants
         .iter()
-        .map(|k| crate::colourants::sun_table(c, k, phase))
+        .map(|k| {
+            let made = crate::colourants::sun_table(c, k, phase);
+            match k.life_years {
+                Some(years) if !made.is_empty() => {
+                    crate::mixing::spread_by_eddies(gs, c, &l, &made, years * YEAR_D * DAY_S)
+                }
+                _ => made,
+            }
+        })
         .collect();
     let deck_heights = deck_heights(gs, c, &l);
     GiantPrepared {
@@ -2330,6 +2555,7 @@ pub fn prepare(gs: &GiantSettings, c: &Conditions, date: Date) -> GiantPrepared 
         day: date.day,
         colourant_sun,
         deck_heights,
+        lifts: std::cell::OnceCell::new(),
     }
 }
 
@@ -2597,11 +2823,36 @@ fn add_cover(l: &mut Layer, g: f64, tau: f64) {
 // code block: sse.weather.sky
 /// A colourant over a long-lived anticyclone: the vortex holds its air, so what is made over its cloud tops
 /// builds up towards the row's held depth with its fill time, rather than being mixed away (TC1; for Jupiter's red
-/// chromophore, the Great Red Spot).
-fn held_colourants(l: &GiantLayout, aerosols: &mut [Aerosol], g: f64, age_days: f64) {
-    if age_days <= 0.0 {
+/// chromophore, the Great Red Spot). How near it comes follows how high the vortex holds its top in the sunlight
+/// (`sse.weather.vortex_lift`, whole at the row's `held_lift_m`), so a small slow oval stays white. The air is held
+/// out to the ring of strongest wind (`r` one), where the colour ends.
+fn held_colourants(
+    gs: &GiantSettings,
+    c: &Conditions,
+    l: &GiantLayout,
+    aerosols: &mut [Aerosol],
+    s: &WeatherSystem,
+    r: f64,
+    day: f64,
+) {
+    let age_days = day - s.formed.unwrap_or(s.born);
+    if age_days <= 0.0 || r > 1.6 {
         return;
     }
+    let r2 = r * r;
+    let inside = m::exp(-(r2 * r2 * r2));
+    let lift = sse_physics::run(
+        "sse.weather.vortex_lift",
+        &[
+            c.spin_rate(),
+            s.lat_deg / DEG,
+            s.strength,
+            0.5 * s.size_km * 1000.0,
+            gs.stratification.brunt_s,
+            c.scale_height_m(),
+        ],
+    )
+    .map_or(0.0, |v| v[0]);
     for c in l
         .colourants
         .iter()
@@ -2610,11 +2861,14 @@ fn held_colourants(l: &GiantLayout, aerosols: &mut [Aerosol], g: f64, age_days: 
         let Some(a) = aerosols.iter_mut().find(|a| a.kind == c.material) else {
             continue;
         };
-        let fill = 1.0 - m::exp(-age_days / (c.held_fill_years * YEAR_D));
-        let held = a.optical_depth + (c.held_tau - a.optical_depth).max(0.0) * fill;
-        a.optical_depth += (held - a.optical_depth) * g.clamp(0.0, 1.0);
-        a.particle_radius_um +=
-            (c.radius_belt_um - a.particle_radius_um).max(0.0) * fill * g.clamp(0.0, 1.0);
+        let high = if c.held_lift_m > 0.0 {
+            (lift / c.held_lift_m).min(1.0)
+        } else {
+            1.0
+        };
+        let fill = high * (1.0 - m::exp(-age_days / (c.held_fill_years * YEAR_D)));
+        a.optical_depth += (c.held_tau - a.optical_depth).max(0.0) * fill * inside;
+        a.particle_radius_um += (c.radius_belt_um - a.particle_radius_um).max(0.0) * fill * inside;
     }
 }
 
@@ -2646,7 +2900,18 @@ pub fn giant_cell(
         let side = 0.5 + 0.5 * m::tanh(sgn / (0.25 * ld));
         let pull = m::exp(-(sgn / (2.0 * ld)) * (sgn / (2.0 * ld)));
         let band = zone_weight(gs, l, lat);
-        band + (side - band) * pull
+        // Where a ring of cyclones holds the pole there are no belts and zones inside the jet: the space between
+        // the storms is low, belt-like cloud (Juno: Adriani et al. 2018; Fletcher et al. 2025).
+        let band = match pole {
+            Some(q) if q.ring_count > 0 => band * side,
+            _ => band,
+        };
+        let eddies = p
+            .lifts
+            .get_or_init(|| crate::eddies::lifts(gs, c, l, p.day))
+            .at(a, lat, lon);
+        // Half the whole difference either side of the air between a zone and a belt, as the bands' own.
+        (band + (side - band) * pull + 0.5 * eddies).clamp(0.0, 1.0)
     };
     let deck = |cover: f64, cond: &str, tau: f64, r_um: f64| Layer {
         cloud_cover: cover,
@@ -2737,9 +3002,15 @@ pub fn giant_cell(
     // The colourants the air makes (TC1): those on the cloud tops more over belts (w 0) than zones (w 1), a high
     // layer evenly.
     // L4: one made by sunlight is as much as the sunlight here over its particles' life, and darkens with it.
+    // Read along the winds' own lines, so a polar polygon's jet parts the haze along its sides.
+    let haze_lat = {
+        let (h, rho) = band_rho_km(l, a, lat, lon);
+        h * (90.0 - rho * 1000.0 / a * DEG)
+    };
     for (i, c) in l.colourants.iter().enumerate() {
         let k = if c.sits == "cloud_top" { w } else { 0.0 };
-        let sun = crate::colourants::sun_at(p.colourant_sun.get(i).map_or(&[][..], |v| v), lat);
+        let sun =
+            crate::colourants::sun_at(p.colourant_sun.get(i).map_or(&[][..], |v| v), haze_lat);
         let (amount, absorption) = c.local(sun);
         aerosols.push(Aerosol {
             kind: c.material.clone(),
@@ -2780,7 +3051,7 @@ pub fn giant_cell(
         match s.kind.as_str() {
             "oval" => {
                 add_cover(&mut ly[top], g, 4.0);
-                held_colourants(l, &mut aerosols, g, p.day - s.born);
+                held_colourants(gs, c, l, &mut aerosols, s, r, p.day);
                 turb += 0.3 * g;
                 spin(-1.0, &mut wind);
             }
@@ -2807,6 +3078,14 @@ pub fn giant_cell(
                 spin(-1.0, &mut wind);
             }
             "cyclone" => {
+                // The ring of sinking air that shields it and keeps its neighbours from merging with it (Li et al.
+                // 2020), where the cloud clears.
+                let z = (r - gs.polar.shield_r) / gs.polar.shield_width.max(1e-6);
+                let clear = 1.0 - gs.polar.shield_clear * m::exp(-z * z);
+                for k in [mid, top] {
+                    ly[k].cloud_cover *= clear;
+                    ly[k].optical_depth *= clear;
+                }
                 add_cover(&mut ly[mid], g, 2.0);
                 add_cover(&mut ly[top], 0.5 * g, 2.0);
                 turb += 0.4 * g;

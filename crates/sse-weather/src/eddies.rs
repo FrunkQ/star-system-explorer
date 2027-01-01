@@ -148,7 +148,7 @@ fn life_sine(born: f64, ends: f64, day: f64) -> f64 {
 }
 
 /// One band of a hemisphere: band `k` (0 at the equator) spans latitude from 90° k/jets to 90° (k+1)/jets, one
-/// Rhines width each (`sse_climate::circulation::giant_band_edges`).
+/// Rhines width each (`sse_climate::circulation::GiantBands`).
 #[derive(Clone, Copy, Debug)]
 pub struct Band {
     pub north: bool,
@@ -192,8 +192,8 @@ pub fn bands(l: &GiantLayout) -> Vec<Band> {
     for north in [true, false] {
         let h = if north { 1.0 } else { -1.0 };
         for k in 0..j {
-            let lo = sse_climate::circulation::giant_band_lat(j, k as f64);
-            let hi = sse_climate::circulation::giant_band_lat(j, (k + 1) as f64);
+            let lo = l.bands().lat(k as f64);
+            let hi = l.bands().lat((k + 1) as f64);
             out.push(Band {
                 north,
                 k,
@@ -377,6 +377,217 @@ pub fn eddies_between(
         }
     }
     out
+}
+
+/// What one eddy does to the cloud it turns: a small zone where it turns the high-pressure way, a small belt where
+/// it turns the low-pressure way.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lift {
+    pub lat_deg: f64,
+    pub lon_deg: f64,
+    pub radius_m: f64,
+    /// Its length along the wind over its width.
+    pub aspect: f64,
+    /// Towards a zone's cloud (above 0) or a belt's (below), as a share of the whole difference between them.
+    pub amount: f64,
+    /// Days the winds have drawn it out since its eddy stopped turning (0 while the eddy lives).
+    pub adrift_days: f64,
+}
+
+/// The eddies' lifts on a day, filed by the whole degree of latitude (0 at the south pole) each one reaches.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Lifts {
+    all: Vec<Lift>,
+    rows: Vec<Vec<u32>>,
+    /// How far the winds carry cloud, degrees of longitude a day, every quarter degree from the south pole.
+    carried: Vec<f64>,
+    /// The lifts' average round each of those rows: the bands' own law has it already, so it is taken off.
+    even: Vec<f64>,
+}
+
+/// How far out an eddy's lift is read, in its radii: past it its bell curve is under 2% of its middle.
+const LIFT_REACH: f64 = 2.0;
+/// Rows a degree in the table of how far the winds carry cloud.
+const CARRIED_A_DEGREE: f64 = 4.0;
+/// Lifts under this share of the bands' whole difference are not worth drawing; it also sets how far back to look.
+const LIFT_LEAST: f64 = 0.01;
+
+/// The eddies' lifts on a day (empty where the pack leaves them out). Air rises in an eddy turning the
+/// high-pressure way and sinks in one turning the low-pressure way, by the law that lifts the bands at the eddy's own
+/// speed and width (`sse.weather.band_overturning`). The deck is made anew over its renewal time
+/// (`sse.weather.share_left`), so an eddy's cloud grows that slowly while it turns and is lost that slowly after it
+/// stops: most of the cloud to be seen was made by eddies already gone, and the winds draw it out into streaks.
+pub fn lifts(gs: &GiantSettings, c: &Conditions, l: &GiantLayout, day: f64) -> Lifts {
+    let full = gs.bands.overturning_full_m_s;
+    if !gs.stirring.eddies_lift || full <= 0.0 {
+        return Lifts::default();
+    }
+    let Some(tau) = renewal_s(gs, &sse_climate::settings(), c, l) else {
+        return Lifts::default();
+    };
+    let tau = tau / DAY_S;
+    let (Ok(rise), Ok(left)) = (
+        sse_physics::law("sse.weather.band_overturning"),
+        sse_physics::law("sse.weather.share_left"),
+    ) else {
+        return Lifts::default();
+    };
+    let n = (180.0 * CARRIED_A_DEGREE) as usize;
+    let mut out = Lifts {
+        all: vec![],
+        rows: vec![vec![]; 180],
+        carried: (0..=n)
+            .map(|i| {
+                let lat = (i as f64 / CARRIED_A_DEGREE - 90.0).clamp(-89.9, 89.9);
+                // plumbing: metres a second along the row as degrees a day
+                zonal_wind(gs, l, c.radius_m, lat) * DAY_S / (c.radius_m * m::cos(lat / DEG)) * DEG
+            })
+            .collect(),
+        even: vec![0.0; n + 1],
+    };
+    // Cloud drawn thinner than the smallest eddies there are is stirred into the rest by them.
+    let eddies = eddies_between(gs, c, l, day - LIFT_MEMORY * tau, day);
+    let finest = eddies.iter().map(|e| e.size_km).fold(f64::MAX, f64::min) * 500.0;
+    for e in &eddies {
+        let width = e.size_km * 1000.0;
+        let asked = [
+            e.strength,
+            c.scale_height_m(),
+            c.spin_rate(),
+            e.lat_deg.abs() / DEG,
+            width,
+        ];
+        let adrift = (day - e.ends).max(0.0);
+        // plumbing: the days it has turned at full strength so far, its sin² life summed
+        let life = e.ends - e.born;
+        let x = ((day.min(e.ends) - e.born) / life).clamp(0.0, 1.0);
+        let turned = life * (0.5 * x - m::sin(2.0 * m::PI * x) / (4.0 * m::PI));
+        let (Ok(w), Ok(unmade), Ok(kept)) = (
+            rise.run1(&asked),
+            left.run1(&[turned, tau]),
+            left.run1(&[adrift, tau]),
+        ) else {
+            continue;
+        };
+        // plumbing: a share of the whole difference, never more than all of it
+        let amount = -e.sense * (w / full).min(1.0) * (1.0 - unmade) * kept;
+        if amount.abs() < LIFT_LEAST {
+            continue;
+        }
+        let lift = Lift {
+            lat_deg: e.lat_deg,
+            lon_deg: e.lon_at(c.radius_m, day),
+            radius_m: 0.5 * width,
+            aspect: e.aspect.max(1.0),
+            amount,
+            adrift_days: adrift,
+        };
+        out.add(lift, c.radius_m, finest);
+    }
+    // A plume brings fresh cloud up, which spreads and stays as long as the deck, in belts above all: plumes rise there.
+    let (alive, ld) = plume_count(gs, c);
+    for p in plumes_between(gs, c, l, day - LIFT_MEMORY * tau, day) {
+        let life = p.ends - p.born;
+        let adrift = (day - p.ends).max(0.0);
+        let (Ok(spread), Ok(kept)) = (
+            sse_physics::run(
+                "sse.weather.plume_spread",
+                &[c.radius_m, alive, life * DAY_S, tau * DAY_S, ld],
+            ),
+            left.run1(&[adrift, tau]),
+        ) else {
+            continue;
+        };
+        // plumbing: the whole way from a belt's cloud to a zone's (a lift is counted either side of the middle),
+        // spreading evenly while the plume rises
+        let amount = 2.0 * kept * ((day - p.born) / life).clamp(0.0, 1.0);
+        let lift = Lift {
+            lat_deg: p.lat_deg,
+            lon_deg: p.lon_at(c.radius_m, day),
+            radius_m: spread[0],
+            aspect: 1.0,
+            amount,
+            adrift_days: adrift,
+        };
+        out.add(lift, c.radius_m, finest);
+    }
+    out
+}
+
+/// How many renewal times back an eddy's cloud is still looked for: e⁻³ of it is left.
+const LIFT_MEMORY: f64 = 3.0;
+
+impl Lifts {
+    // plumbing: files a drawn thing by the rows it reaches and sums its share of each.
+    /// Files a lift by the rows it reaches, unless the winds have drawn it thinner than `finest`, m.
+    fn add(&mut self, lift: Lift, a_m: f64, finest: f64) {
+        if self.thickness_m(&lift, a_m) < finest {
+            return;
+        }
+        let reach = LIFT_REACH * lift.radius_m / a_m * DEG;
+        let row = |lat: f64| (m::floor(lat + 90.0).max(0.0) as usize).min(179);
+        for k in row(lift.lat_deg - reach)..=row(lift.lat_deg + reach) {
+            self.rows[k].push(self.all.len() as u32);
+        }
+        for (i, sum) in self.even.iter_mut().enumerate() {
+            let lat = i as f64 / CARRIED_A_DEGREE - 90.0;
+            let y = (lat - lift.lat_deg) / DEG * a_m / lift.radius_m;
+            if y.abs() < LIFT_REACH {
+                let round = 2.0 * m::PI * a_m * m::cos(lat / DEG);
+                let long = m::PI.sqrt() * lift.radius_m * lift.aspect;
+                *sum += lift.amount * m::exp(-y * y) * (long / round.max(long)).min(1.0);
+            }
+        }
+        self.all.push(lift);
+    }
+
+    // plumbing: reads a table between its rows.
+    /// A table's value at a latitude.
+    fn row_at(t: &[f64], lat: f64) -> f64 {
+        let x = ((lat + 90.0) * CARRIED_A_DEGREE).clamp(0.0, (t.len() - 1) as f64);
+        let i = (m::floor(x) as usize).min(t.len().saturating_sub(2));
+        t[i] + (x - i as f64) * (t[i + 1] - t[i])
+    }
+
+    /// How far the winds carry cloud at a latitude, degrees of longitude a day.
+    fn carried_at(&self, lat: f64) -> f64 {
+        Self::row_at(&self.carried, lat)
+    }
+
+    // plumbing: the width of an ellipse slanted by the winds' difference across it.
+    /// How thick a lift's streak still is across itself, m (half its width).
+    fn thickness_m(&self, e: &Lift, a_m: f64) -> f64 {
+        let dl = e.radius_m / a_m * DEG;
+        let turn = self.carried_at(e.lat_deg + dl) - self.carried_at(e.lat_deg - dl);
+        let slant = 0.5 * turn * e.adrift_days / dl * m::cos(e.lat_deg / DEG) / e.aspect;
+        e.radius_m / (1.0 + slant * slant).sqrt()
+    }
+
+    // plumbing: bell curves on a sphere, drawn out along the wind, added up at a place.
+    /// The eddies' lift at a place, as a share of the whole difference between a zone's cloud and a belt's.
+    pub fn at(&self, a_m: f64, lat: f64, lon: f64) -> f64 {
+        let row = (m::floor(lat + 90.0).max(0.0) as usize).min(179);
+        let Some(near) = self.rows.get(row) else {
+            return 0.0;
+        };
+        let (here, round) = (self.carried_at(lat), m::cos(lat / DEG) * a_m / DEG);
+        let mut sum = -Self::row_at(&self.even, lat);
+        for &i in near {
+            let e = &self.all[i as usize];
+            let y = (lat - e.lat_deg) / DEG * a_m / e.radius_m;
+            if y.abs() > LIFT_REACH {
+                continue;
+            }
+            let slid = (here - self.carried_at(e.lat_deg)) * e.adrift_days;
+            let turn = crate::giants::wrap(lon - e.lon_deg - slid);
+            let x = turn * round / (e.radius_m * e.aspect);
+            let r2 = x * x + y * y;
+            if r2 < LIFT_REACH * LIFT_REACH {
+                sum += e.amount * m::exp(-r2);
+            }
+        }
+        sum
+    }
 }
 
 /// A plume: a tall storm carrying heat from inside up to the cloud tops (WS3, design 3.4). Fresh bright cloud on
