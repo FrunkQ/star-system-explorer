@@ -45,6 +45,10 @@ The last two are wrong and not tuned: fudges COMET-tails and SB-comet-mantle.
 - Too few ages or grain sizes show as false rays in the dust tail.
 - Seen only in software drawing, not on the PC's card.
 
+A body added by hand carries a mass and a size but no makeup. How icy it is then reads from its density, through the
+same block the ground uses (`sse.surface.ice_share_from_density`), so any light small body on a long loop is a comet
+near its star (Alex, 1 Jan 2027: "a user could add any small icy object on a crazy loop").
+
 Pictures: project files `sse4/handover-screens/SB5-screens/`. Fudges: `docs/fudges/0720-small-bodies-track-sb/` (COMET-*, SB-comet-*, F-SB5-*).
 
 ## Owed

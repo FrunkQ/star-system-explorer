@@ -154,7 +154,16 @@ pub(crate) fn read(
             sse_physics::warmth::bare_at_k(lum, d, bond) < s.ice.survives_below_k
         })
     };
-    let ice = num(row, "makeup.ice").unwrap_or(0.0);
+    // With no makeup on record, how icy it is reads from its density, as it
+    // does for the ground.
+    let typed = ["ice", "rock", "metal", "carbon", "gas"]
+        .iter()
+        .any(|p| row.contains_key(&format!("makeup.{p}")));
+    let ice = if typed {
+        num(row, "makeup.ice").unwrap_or(0.0)
+    } else {
+        sse_surface::ice_ground::share_from_density(mass_kg, radius_m)
+    };
     let ices: Vec<f64> = (s.comet.volatiles.iter())
         .map(|v| num(row, &format!("makeup.ices.{}", v.id)).unwrap_or(0.0))
         .collect();
