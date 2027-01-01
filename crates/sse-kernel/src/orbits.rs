@@ -450,8 +450,22 @@ impl Orbit {
                 }
             }
         }
-        let px = [self.rot[0][0], self.rot[1][0], self.rot[2][0]];
-        let py = [self.rot[0][1], self.rot[1][1], self.rot[2][1]];
+        // Locked, past its model's span, it keeps its face to where the model
+        // runs on to, not to where its own elements would have it.
+        let on = self
+            .measured
+            .as_ref()
+            .filter(|ms| s.locked && ms.holds(t))
+            .and_then(|ms| ms.elements_at(t));
+        let (rot, mean) = match on {
+            Some([_, _, inc, node, peri, mean]) => (rotation(inc, node, peri), mean),
+            None => (
+                self.rot,
+                self.m0 + UniverseTime::seconds(t).angle_since(self.epoch, n),
+            ),
+        };
+        let px = [rot[0][0], rot[1][0], rot[2][0]];
+        let py = [rot[0][1], rot[1][1], rot[2][1]];
         let normal = unit(cross(px, py))?;
         // The orbit's ascending node on the frame's plane (the frame's x for
         // an orbit in that plane); the spin axis tips toward it.
@@ -460,7 +474,6 @@ impl Orbit {
         if s.locked {
             // One face to the host's mean direction (the mean anomaly, so
             // an eccentric orbit shows its libration in longitude).
-            let mean = self.m0 + UniverseTime::seconds(t).angle_since(self.epoch, n);
             let to_host = scale(add(scale(px, m::cos(mean)), scale(py, m::sin(mean))), -1.0);
             let x = unit(sub(to_host, scale(pole, dot(to_host, pole))))?;
             return Some(([x, pole], "locked"));
