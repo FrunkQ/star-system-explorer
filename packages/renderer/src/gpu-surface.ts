@@ -924,6 +924,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     // Contours at three intervals (the chosen one, five and twenty-five times it), each faded out where its lines
     // would crowd closer than a few pixels on screen: a slope seen edge-on far off keeps only the index lines, so
     // the ground reads as a diagram at every distance instead of a field of aliased lines.
+    // As on a printed map, every fifth line is the index colour, at every distance: where the finest lines have faded out
+    // the next set is the finest left, so it takes the ink and every fifth of those the index colour.
+    const room = (every: Node<"float">) => float(1).sub(smoothstep(float(0.12), float(0.3), fwidth(z.div(every))));
     const contour = (every: Node<"float">, ink: number, wide = 1.2) => {
       const u = z.div(every);
       const f = fract(u);
@@ -931,7 +934,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       const line = float(1).sub(smoothstep(float(0), max(w, float(1e-6)).mul(wide), min(f, float(1).sub(f))));
       // Level ground (a sea at its datum, a flat plain on a contour's level) has no lines at all: without this the
       // contour sits exactly on the surface and every pixel flickers on and off it.
-      const fade = smoothstep(float(1e-5), float(1e-4), w).mul(float(1).sub(smoothstep(float(0.12), float(0.3), w)));
+      const fade = smoothstep(float(1e-5), float(1e-4), w).mul(room(every));
       return line.mul(fade).mul(ink);
     };
     // A faint ground grid every five contour intervals, east and north in the site's frame, so level ground (a plain
@@ -940,13 +943,13 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       const f = fract(u);
       const w = fwidth(u);
       const line = float(1).sub(smoothstep(float(0), max(w, float(1e-6)).mul(1.2), min(f, float(1).sub(f))));
-      return line.mul(float(1).sub(smoothstep(float(0.12), float(0.3), w))).mul(0.25);
+      return line.mul(float(1).sub(smoothstep(float(0.12), float(0.3), w))).mul(0.14);
     };
     const gx = positionWorld.x.add(uEyeXY.x).div(uC.mul(5));
     const gy = positionWorld.y.add(uEyeXY.y).div(uC.mul(5));
-    const lines = max(contour(uC, 0.5), max(gridLine(gx), gridLine(gy)));
-    const index = max(contour(uC.mul(5), 0.9, 1.7), contour(uC.mul(25), 0.95, 1.7));
-    const c = mix(mix(col.mul(shade), vec3(uInk), lines), vec3(uIndexInk), index);
+    const lines = max(contour(uC, 0.65), max(gridLine(gx), gridLine(gy)));
+    const fifth = mix(vec3(uInk), vec3(uIndexInk), room(uC));
+    const c = mix(mix(mix(col.mul(shade), vec3(uInk), lines), fifth, contour(uC.mul(5), 0.9, 1.6)), vec3(uIndexInk), contour(uC.mul(25), 0.95, 1.6));
     return vec4(c, 1);
   })();
   const wireNode = vec4(vec3(uInk), 1);
