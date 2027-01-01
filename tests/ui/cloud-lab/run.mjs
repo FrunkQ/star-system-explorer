@@ -33,8 +33,9 @@ page.on("console", (m) => m.type() === "error" && console.log("ERROR", m.text())
 await page.goto(`http://127.0.0.1:${server.address().port}/`);
 for (const [name, view] of Object.entries(JSON.parse(readFileSync(list)))) {
   if (names && !names.split(",").includes(name)) continue;
-  // A view inside a giant: the kernel's own Jupiter, from the golden areas.
-  if (view.inside) view.inside = JSON.parse(readFileSync(join(root, "tests/golden/areas/from-here.jsonl"), "utf8").split("\n").find((l) => l.includes('"weather_read"'))).data;
+
+  if (typeof view.inside === "string") view.inside = JSON.parse(readFileSync(view.inside, "utf8"));
+  else if (view.inside) view.inside = JSON.parse(readFileSync(join(root, "tests/golden/areas/from-here.jsonl"), "utf8").split("\n").find((l) => l.includes('"weather_read"'))).data;
   const r = await page.evaluate(async (v) => (await import("/page.js")).shot(v), view).catch((e) => ({ err: e.message }));
   if (r.data) writeFileSync(join(out, `${name}.png`), Buffer.from(r.data.split(",")[1], "base64"));
   console.log(name, r.backend ?? "", r.frame_ms ? `${r.frame_ms.toFixed(2)} ms a picture` : "", r.info ?? "", r.err ?? "");
