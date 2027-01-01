@@ -8,7 +8,7 @@
 import { ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, NoBlending, NoColorSpace, RGBAFormat, Vector3, Vector4 } from "three";
 import { MeshBasicNodeMaterial, QuadMesh, type Node, type WebGPURenderer } from "three/webgpu";
 import { Fn, If, Loop, abs, clamp, dot, exp, float, int, max, min, mix, normalize, pow, screenUV, select, smoothstep, step, texture, uniform, uniformArray, vec2, vec3, vec4 } from "three/tsl";
-import { beamAt, facing, levelAt, longExposure, pressureAt, type FromHere, type InsideView, type Rgb } from "./from-here.ts";
+import { beamAt, facing, levelAt, longExposure, pressureAt, type FromHere, type FromHereDeck, type InsideView, type Rgb } from "./from-here.ts";
 import { billowTexture, deckPatternNodes, HEADS, marchDeck, type VolumeTier } from "./gpu-cloud-volume.ts";
 import { deckRepeats } from "./ground-weather.ts";
 
@@ -69,6 +69,38 @@ export function columnTable(fh: FromHere, mu0: number, exposure: number, heights
     put(ROW.haze, 3, gs > 0 ? g / gs : 0);
   }
   return { data, low, high };
+}
+
+/**
+ * The decks of cloud a look crosses, top first. Decks that share a height are marched as one, over all the heights they
+ * take between them: the same depth straight up on the mean, and each one's colour by its share of that depth.
+ */
+export function cloudDecks(fh: FromHere): FromHereDeck[] {
+  const out: FromHereDeck[] = [];
+  for (const d of fh.decks.filter((x) => !x.haze && x.cover > 0 && x.top_z_m > x.base_z_m).sort((a, b) => b.top_z_m - a.top_z_m)) {
+    const on = out[out.length - 1];
+    if (!on || d.top_z_m <= on.base_z_m) {
+      out.push({ ...d });
+      continue;
+    }
+    const base_z_m = Math.min(on.base_z_m, d.base_z_m);
+    const thick = on.top_z_m - base_z_m;
+    const cover = 1 - (1 - on.cover) * (1 - d.cover);
+    const depth = (x: FromHereDeck, k: number): number => Math.max(0, x.per_m[k]!) * (x.top_z_m - x.base_z_m) * x.cover;
+    const all = [0, 1, 2].map((k) => depth(on, k) + depth(d, k));
+    const share = (k: number): number => (all[k]! > 0 ? depth(d, k) / all[k]! : 0);
+    out[out.length - 1] = {
+      ...on,
+      base_z_m,
+      base_bar: Math.max(on.base_bar, d.base_bar),
+      cover,
+      per_m: all.map((v) => v / thick / cover) as Rgb,
+      optical_depth: all[1]! / cover,
+      albedo: [0, 1, 2].map((k) => on.albedo[k]! + (d.albedo[k]! - on.albedo[k]!) * share(k)) as Rgb,
+      asymmetry: on.asymmetry + (d.asymmetry - on.asymmetry) * share(1),
+    };
+  }
+  return out;
 }
 
 export interface InsideClouds {
@@ -240,7 +272,7 @@ export function createInsideClouds(): InsideClouds {
       uTall.value = t.high - t.low;
       uZ.value = levelAt(fh, p_bar).z_m;
       uDay.value = Math.max(0, mu0);
-      const clouds = fh.decks.filter((d) => !d.haze && d.cover > 0).sort((a, b) => b.base_z_m - a.base_z_m).slice(0, DECKS);
+      const clouds = cloudDecks(fh).slice(0, DECKS);
       uDecks.value = clouds.length;
       clouds.forEach((d, i) => {
         decks[i]!.set(d.base_z_m, Math.max(1, d.top_z_m - d.base_z_m), d.cover, d.asymmetry);

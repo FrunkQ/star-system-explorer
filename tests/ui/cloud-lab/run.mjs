@@ -20,7 +20,8 @@ await build({ root, logLevel: "error", configFile: false, resolve: { alias: { "@
 const server = createServer((q, a) => {
   if (q.url === "/") return void a.writeHead(200, { "content-type": "text/html" }).end("<!doctype html><title>cloud lab</title><body>");
   try {
-    a.writeHead(200, { "content-type": "text/javascript" }).end(readFileSync(join(dist, basename(q.url))));
+    const file = readFileSync(join(dist, basename(q.url)));
+    a.writeHead(200, { "content-type": "text/javascript" }).end(file);
   } catch {
     a.writeHead(404).end();
   }
