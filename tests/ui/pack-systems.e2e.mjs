@@ -3,11 +3,12 @@
 // Adrian's globe and air are read, and the Shipyard lists and opens both ships, and
 // the story's postcards are on the wall.
 // Usage: node tests/ui/pack-systems.e2e.mjs [--screens DIR]
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { depth, desk, go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const shot = shooter(screens);

@@ -437,6 +437,7 @@
         if (!new URLSearchParams(location.search).get("screen")) seatScreen = mine ? (mine.screens?.[0] ?? null) : seatScreen;
         if (mine && mine.kit !== seatKit) seatKit = mine.kit;
         if (mine && mine.palette !== seatPalette) seatPalette = mine.palette;
+        if (mine && JSON.stringify(mine.brand ?? null) !== JSON.stringify(brand)) brand = mine.brand ?? null;
         if (JSON.stringify(mine?.live ?? null) !== JSON.stringify(live ?? null)) live = mine?.live;
         clockWords = replica.clockWords();
         const clock = replica.clockTold();
@@ -708,7 +709,7 @@
     {@render stage()}
   {:else}
     <SeatFrame at={level} names={levelNames} {standBy} {fill} words={screenDoc?.label ?? ""} kicker="{screenDoc?.label ?? "…"}{screenDoc?.data_view ? ` · seen through ${screenDoc.data_view}` : ""} · audience {scene?.audience ?? "…"}" {freedom} {choice} onchoice={(c) => (seatView = c)} date={clockWords} notes={steeredNotes} {found} selected={selection} onfound={(a) => (selection = a)}>
-      {#snippet lead()}{#if brand}<span class="brand" data-brand>{#if brand.logo}<img src={brand.logo} alt="" />{/if}{brand.name}</span>{/if}{/snippet}
+      {#snippet lead()}{#if brand}<span class="brand" data-brand>{#if brand.logo && brand.mono}<span class="mono" style="--logo: url('{brand.logo}')"></span>{:else if brand.logo}<img src={brand.logo} alt="" />{/if}{brand.name}</span>{/if}{/snippet}
       {#snippet ship()}
         {#if party}<button type="button" class="ship" aria-expanded={partyOpen} onclick={() => (partyOpen = !partyOpen)} data-party-ship={party.ship} data-party-at={party.at} title={party.voyage ? `Last voyage: ${placeName(party.voyage.from)} to ${placeName(party.voyage.to)}, ${dayWords(party.voyage.days)}` : undefined}>Aboard <strong>{party.name}</strong>{!party.at && party.flight ? `, on its way to ${placeName(party.flight.stops[party.flight.stops.length - 1] ?? "")}` : !party.at ? "" : party.at === scopeNow() ? ", in this system" : `, at ${placeName(party.at)}`}</button>{/if}
         <!-- The party's ship card (track MC, MC8): what the table knows of it, opened from the line above. -->
@@ -810,7 +811,7 @@
   {:else}
     <div class="tube" use:curvedGlass={{ strength: glass, presses: true }}>
     {#key vocabId}
-      <main class="grid" use:deliver={arrival} out:deliverOut|global={powerOff()} class:read-only={readOnly} data-read-only={readOnly ? "" : undefined} data-freedom={freedom}><ScreenRuntime screen={checked.screen} {scene} {vocab} {mark} {live} landing={landingNow} {landingView} picture={seatSystem ? () => seatSystem.picture : undefined} flight={seatFlight ? () => seatFlight.view : undefined} {ground} shown={shownNow} {controlSet} still={clean} {freedom} {places} {...bare ? {} : { frame: (f: SeatFill | null) => (fill = f), ownView: () => seatView, panel: panelHead, ...(canAsk ? { foot: askGm } : {}) }} bind:panelOpen bind:selection /></main>
+      <main class="grid" use:deliver={arrival} out:deliverOut|global={powerOff()} class:read-only={readOnly} data-read-only={readOnly ? "" : undefined} data-freedom={freedom}><ScreenRuntime screen={checked.screen} {scene} {vocab} {mark} {live} landing={landingNow} {landingView} picture={seatSystem ? () => seatSystem.picture : undefined} flight={seatFlight ? () => seatFlight.view : undefined} {ground} shown={shownNow} brand={() => brand} {controlSet} still={clean} {freedom} {places} {...bare ? {} : { frame: (f: SeatFill | null) => (fill = f), ownView: () => seatView, panel: panelHead, ...(canAsk ? { foot: askGm } : {}) }} bind:panelOpen bind:selection /></main>
       {#if bare}{@render steeredNotes()}{/if}
     {/key}
     </div>
@@ -868,6 +869,13 @@
     font-family: var(--sse-font-display);
     font-weight: 600;
     color: var(--sse-ink);
+  }
+  /* A light mark, drawn in the screen's ink, as the letterhead draws it. */
+  .brand .mono {
+    width: 48px;
+    height: 24px;
+    background: currentColor;
+    mask: var(--logo) center / contain no-repeat luminance;
   }
   .brand img {
     height: 24px;
