@@ -157,6 +157,9 @@ fn sky_left(ask: &EclipseAsk, air: &SkyAir, flow: &Started) -> Result<SkyLeft, S
     let up: Vec<f64> = UP_DEG.iter().map(|d| m::sin(d * m::PI / 180.0)).collect();
     let mut direct = Vec::with_capacity(up.len() * AROUND);
     let mut mean = ([0.0; 3], [0.0; 3]);
+    // The air that scatters this light on again stands on average one scale
+    // height up, so what reaches it came through the thinner air above there.
+    let thin = m::exp(-1.0);
     for (row, s) in up.iter().enumerate() {
         let c = m::sqrt((1.0 - s * s).max(0.0));
         // Where the look leaves the air that matters.
@@ -172,6 +175,7 @@ fn sky_left(ask: &EclipseAsk, air: &SkyAir, flow: &Started) -> Result<SkyLeft, S
             let a = 2.0 * m::PI * i as f64 / AROUND as f64;
             let way = [c * m::cos(a), c * m::sin(a), *s];
             let (mut got, mut usual, mut between) = ([0.0; 3], [0.0; 3], 0.0);
+            let mut aloft = ([0.0; 3], [0.0; 3]);
             for j in 0..PIECES {
                 let edge = |q: usize| {
                     let t = q as f64 / PIECES as f64;
@@ -184,19 +188,24 @@ fn sky_left(ask: &EclipseAsk, air: &SkyAir, flow: &Started) -> Result<SkyLeft, S
                 let air_here = m::exp(-high / h0) * step / h0;
                 let (_, light) = seen_from(ask, &p, flow)?;
                 for k in 0..3 {
-                    let w = weigh
-                        .eval(&[high, h0, air.tau[k], between + 0.5 * air_here], &[])
-                        .map_err(|e| format!("{WEIGHT}: {e}"))?[0]
-                        * step
-                        / h0;
+                    let weight = |tau: f64| {
+                        weigh
+                            .eval(&[high, h0, tau, between + 0.5 * air_here], &[])
+                            .map(|w| w[0] * step / h0)
+                            .map_err(|e| format!("{WEIGHT}: {e}"))
+                    };
+                    let w = weight(air.tau[k])?;
                     usual[k] += w;
                     got[k] += w * light[k];
+                    let w = weight(air.tau[k] * thin)?;
+                    aloft.0[k] += w * light[k];
+                    aloft.1[k] += w;
                 }
                 between += air_here;
             }
             for k in 0..3 {
-                mean.0[k] += got[k] * (above - below);
-                mean.1[k] += usual[k] * (above - below);
+                mean.0[k] += aloft.0[k] * (above - below);
+                mean.1[k] += aloft.1[k] * (above - below);
             }
             direct.push((got, usual));
         }

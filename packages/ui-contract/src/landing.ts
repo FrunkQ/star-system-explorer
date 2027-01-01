@@ -316,6 +316,31 @@ export interface LaunchShow {
   gone?: boolean;
 }
 
+/** The other worlds over a landing site and an eclipse's light there, in the site's frame (x east, y north, z up). */
+export interface GroundSky {
+  worlds: {
+    /** Toward its middle, and half the angle it spans, radians. */
+    dir: [number, number, number];
+    half: number;
+    /** From it toward its star, and how strongly the star lights it over how strongly it lights the site. */
+    to_star: [number, number, number];
+    sunlit: number;
+    /** The share of its light it sends back, per colour. */
+    albedo: [number, number, number];
+  }[];
+  /** What is left of the star's light and the sky's (renderer ground-worlds.ts `EclipseLight`); null with nothing before the star. */
+  eclipse: {
+    light: [number, number, number];
+    ground: [number, number, number];
+    total: boolean;
+    up: number[];
+    mean: [number, number, number][];
+    east: [number, number, number][];
+    north: [number, number, number][];
+    corona: [number, number][];
+  } | null;
+}
+
 /** One landing as the table watches it. */
 export interface LandingShow {
   system: string;
@@ -364,6 +389,8 @@ export interface LandingShow {
   /** The plants the GM's world is set to (VG7), as one text: a seat reads what grows again when it changes. */
   plants?: string;
   world: LandingWorld;
+  /** The other worlds in the sky wide enough that nobody there could miss them, unnamed, and an eclipse's light: each seat draws the same. */
+  sky?: GroundSky | null;
   /** GD1: the date the GM looks ahead to, as this world sees its star and has its sea then (world-then.ts). Absent: today. */
   then?: import("./world-then.ts").WorldAtDate | null;
   /** GD2: what the GM's screen read of the ground's air at that date (renderer ground-then.ts `ThenAir`): its warmth, pressure and optics, and whether its plants burn. */
