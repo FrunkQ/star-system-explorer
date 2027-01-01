@@ -8,6 +8,8 @@
 export interface SeatBrand {
   name: string;
   logo?: string;
+  /** The logo is a light mark for a dark ground (the built-in ones): drawn in the page's ink. */
+  mono?: boolean;
   /** One colour for rules and stamps on the role's letterhead (Atlas design 7.1, AT6): "#rrggbb". */
   accent?: string;
   /** One line under the name on its letterhead ("Moving cargo since 2240"). */
