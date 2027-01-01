@@ -40,6 +40,12 @@ SA1 (still winter air): no clash, its chill on Titan 0.003 K.
 was drawn about Earth's mean wetness, 0.431 against the kernel's 0.300 (`ground-albedo-sol.test.ts`). The record's `sea`
 says `lakes` where the world has no ocean, and such a world's land keeps its own brightness (0.301).
 
+**Low ground that read as wet (1 Jan 2027, after the merge).** A landing (`site.rs`) took any ground below the datum for
+ground under the sea, on a world with no sea too. Nobody saw it while Titan's climate named no liquid, as there was no
+name to give. Once it named methane, half of Titan read as under a methane sea, and a new base found no dry spot by a
+lake ("On Titan, 6.9 degrees south" in `base-shore.e2e.mjs`). Now only a world with a sea has one over its low ground.
+Check: `low_ground_by_methane_lakes_is_dry` (203 of 203 low places wet before).
+
 **Left.**
 - Known gap: a carbon world's tar. The rule covers it, but every hydrocarbon on the data sheet has boiled
   or passed its critical point at 400 K, so the climate stays dry there. It needs a `substances` row in
