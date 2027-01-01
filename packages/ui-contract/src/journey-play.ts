@@ -124,10 +124,9 @@ export function lateLight(shares: readonly number[], lit: readonly number[]): nu
   return out;
 }
 
-/** The web behind the galaxies nearby goes as the picture closes in on ours, metres across: whole, then gone. It is put at
- * its own middle grey whatever is in front (a mapped colour, not light), so left whole it shone brighter again as the
- * picture turned to our galaxy (fudge UR4-web-sinks). */
-export const WEB_SINKS = { whole: 3e23, gone: 1e22 } as const;
+/** The web stays behind the galaxies nearby and behind ours, and goes little by little until the picture is in among our own
+ * stars. Metres across: whole, then gone (fudge UR4-web-sinks). */
+export const WEB_SINKS = { whole: 1e23, gone: 3e19 } as const;
 export function webSinks(width_m: number): number {
   const k = Math.max(0, Math.min(1, Math.log(width_m / WEB_SINKS.gone) / Math.log(WEB_SINKS.whole / WEB_SINKS.gone)));
   return k * k * (3 - 2 * k);

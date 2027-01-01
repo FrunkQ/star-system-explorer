@@ -362,7 +362,8 @@
       "stir": 0.6,
       "pieces": 160,
       "tones": 16,
-      "settle_s": 40.0
+      "settle_s": 40.0,
+      "tow_pieces": 24
      },
      "landers": {
       "capsule": {

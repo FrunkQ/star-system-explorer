@@ -68,7 +68,7 @@
     else {
       const r = await session.lineCraft({ address: held.construct, ...what, over_s: Math.max(0, minutes) * 60, ...(e ? { ends: e } : {}), ...(cable ? { made: { name: cable.name, strength_j_kg: cable.strength_j_kg, kg_m } } : {}), system, at_s: secondsNow(c.at_s) });
       if (!r.ok) note = r.message;
-      else if (r.figures.pull_n > r.figures.strength_n) note = `At that rate the line would part: it is asked to hold ${sayNumber(r.figures.pull_n / r.figures.strength_n, 2)} times what it can.`;
+      else if (r.figures.pull_n > r.figures.strength_n) note = `At that rate the line would break: it is asked to hold ${sayNumber(r.figures.pull_n / r.figures.strength_n, 2)} times what it can.`;
     }
     busy = false;
   }
