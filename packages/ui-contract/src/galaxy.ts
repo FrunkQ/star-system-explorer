@@ -193,6 +193,8 @@ export type GalaxyLightPart =
   /** UR2b: a dwarf galaxy still whole round its host, where it was then (kpc, the host's frame), its stars' half-light
    * radius and its light; its address is its own place. */
   | { part: "satellite"; address: string; at_kpc: [number, number, number]; half_kpc: number; light: LightPart; dark_msun: number;
+      /** The axis its own disc turns about, right-handed, in the host's frame: every picture of it is tilted by this. */
+      spin?: [number, number, number];
       /** GH4b: how fast it goes (km/s, the host's frame) and the share of the stars it brought that it still holds. */
       velocity_kms: [number, number, number]; stars_kept: number }
   /** UR3: a dark halo still whole round its host with too few stars to light it: its place and its dark matter, M☉. */
@@ -230,7 +232,7 @@ type Six = [number, number, number, number, number, number];
 export interface GalaxyMotion {
   address: string;
   /** Each satellite while it was whole: rows of date, place and speed, and the share of its stars it still held. */
-  satellites: { address: string; fate: "survives" | "torn apart" | "merged"; fell_s: number; ends_s: number; half_kpc: number; stars_msun: number; path: [number, Six, number][] }[];
+  satellites: { address: string; fate: "survives" | "torn apart" | "merged"; fell_s: number; ends_s: number; half_kpc: number; spin?: [number, number, number]; stars_msun: number; path: [number, Six, number][] }[];
   strands: MotionStrand[];
   /** No strand is narrower than this spread. */
   least_kpc: number;

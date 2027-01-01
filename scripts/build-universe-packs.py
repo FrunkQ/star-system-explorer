@@ -26,6 +26,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts/spaceflight"))
+import flying_vehicles  # noqa: E402
 import styled_vehicles  # noqa: E402
 import working_vehicles  # noqa: E402
 
@@ -334,6 +335,6 @@ SPACE_OPERA["provides"]["other"]["nav_ships"] = {
     "ships": SO_SHIPS,
 }
 # The Reach's own look on wheels: teardrops, bubbles and fins.
-VEHICLE_PARTS, VEHICLES = working_vehicles.of(styled_vehicles.SPACE_OPERA, lambda v, unit, why: {"v": v, "unit": unit, "src": "pack choice", "mark": "authored", "why": why}, "so.")
-SPACE_OPERA["provides"]["other"].update(palette={"parts": VEHICLE_PARTS}, designs=VEHICLES, base_vehicles=working_vehicles.parked(styled_vehicles.SPACE_OPERA, "so."))
+VEHICLE_PARTS, VEHICLES = working_vehicles.of([*styled_vehicles.SPACE_OPERA, *flying_vehicles.SPACE_OPERA], lambda v, unit, why: {"v": v, "unit": unit, "src": "pack choice", "mark": "authored", "why": why}, "so.")
+SPACE_OPERA["provides"]["other"].update(palette={"parts": VEHICLE_PARTS}, designs=VEHICLES, base_vehicles=working_vehicles.parked([*styled_vehicles.SPACE_OPERA, *flying_vehicles.SPACE_OPERA], "so."))
 write("packs/space-opera/pack.json", SPACE_OPERA)

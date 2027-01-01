@@ -60,6 +60,7 @@ python3 -I scripts/build-corona-carriers.py --check
 node scripts/for-all-mankind/stacks.mjs --check
 node scripts/for-all-mankind/rock.mjs --check
 python3 -I scripts/for-all-mankind/build_craft.py --check
+node scripts/base-round.mjs --check
 python3 -I scripts/for-all-mankind/build_timeline.py --check
 python3 -I scripts/starship-to-mars/build_craft.py --check
 python3 -I scripts/starship-to-mars/build_timeline.py --check

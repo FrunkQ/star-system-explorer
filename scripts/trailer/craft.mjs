@@ -24,7 +24,7 @@ const FLOWN = "store-packs/spaceflight-parts/builds";
 const packs = {
   parts: json("packs/base-parts/pack.json"),
   ships: json("packs/base-ships/pack.json"),
-  stack: [json("packs/base-parts/pack.json"), ...readdirSync(join(root, "store-packs")).filter((p) => existsSync(join(root, "store-packs", p, "pack.json"))).map((p) => json(`store-packs/${p}/pack.json`)).filter((p) => p.provides?.other?.designs || p.provides?.other?.palette)],
+  stack: [json("packs/base-parts/pack.json"), json("packs/space-opera/pack.json"), ...readdirSync(join(root, "store-packs")).filter((p) => existsSync(join(root, "store-packs", p, "pack.json"))).map((p) => json(`store-packs/${p}/pack.json`)).filter((p) => p.provides?.other?.designs || p.provides?.other?.palette)],
   held: ["craft-parts.json", "parts.json", "rockets.json", "studies.json"].flatMap((f) => json(`${FLOWN}/${f}`).parts ?? []),
   rockets: json(`${FLOWN}/rockets.json`).rockets,
   assemblies: ["iss.json", "mir.json", "tiangong.json"].map((f) => json(`${FLOWN}/${f}`)),
