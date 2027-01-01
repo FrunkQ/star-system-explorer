@@ -12,7 +12,7 @@ use sse_nav::descent::{
     World,
 };
 use sse_nav::figures::AbilityRules;
-use sse_nav::landing::{comes_down, Can, Craft, There, Way};
+use sse_nav::landing::{comes_down, push_kept, Can, Craft, There, Way};
 use sse_surface::site::{site_over, SiteLimits};
 
 /// Gas constant, J/(mol K).
@@ -88,6 +88,22 @@ pub(crate) fn heating_k(d: &sse_nav::descent::DescentPack, gas: &str) -> f64 {
         })
         .copied()
         .unwrap_or(d.sutton_graves_default)
+}
+
+/// Engines push less in thick air, whatever figure their maker gives: no more than its own parts' engines keep of theirs.
+// plumbing: one share laid on another's figure; the push in air is a block's, asked for the parts
+fn thinned_by_air(l: &mut Lander, keeps: f64) {
+    let Some(e) = l.engine.as_mut() else { return };
+    let most = keeps * e.vacuum_thrust_n.unwrap_or(e.thrust_n);
+    if most <= 0.0 {
+        l.engine = None;
+    } else if most < e.thrust_n {
+        // As much is burned for less push.
+        e.vacuum_thrust_n = e.vacuum_thrust_n.or(Some(e.thrust_n));
+        e.vacuum_isp_s = e.vacuum_isp_s.or(Some(e.isp_s));
+        e.isp_s *= most / e.thrust_n;
+        e.thrust_n = most;
+    }
 }
 
 pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
@@ -199,6 +215,10 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
             if let (Some(f), Some(own)) = (l.flip.as_mut(), own) {
                 f.s = own.s;
             }
+            let parts = a.lander.parts.as_ref();
+            if let Some(k) = parts.and_then(|(c, _)| push_kept(&c.figures, pressure_pa)) {
+                thinned_by_air(&mut l, k);
+            }
             let l = &l;
             let (e, out) = match way {
                 Way::Said(e) => {
@@ -207,9 +227,23 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
                 }
                 Way::FromOrbit(e) => plan_from_orbit(&d.run, &w, l, e),
             };
-            // Parts that do not say enough have nothing to add to figures that do.
-            let can = judged.map(|j| j.0).filter(|v| v.can != Can::Unknown);
-            (can, l.clone(), e, out)
+            let down = out.outcome.result == "landed"
+                && hazards(l, &out.outcome).iter().all(|h| h.level != "danger");
+            match judged {
+                // It can, though not as heavy as its maker's figures have it here: it flies the load it was judged on.
+                Some((v, own, own_e, own_out)) if v.can == Can::Yes && !down => {
+                    (Some(v), own, own_e, own_out)
+                }
+                // Parts that do not say enough have nothing to add to figures that do, nor has a way down they find
+                // wanting where those figures come down well.
+                Some((v, ..))
+                    if v.can == Can::Unknown
+                        || down && v.fails.len() > v.on_the_ground().count() =>
+                {
+                    (None, l.clone(), e, out)
+                }
+                j => (j.map(|j| j.0), l.clone(), e, out),
+            }
         }
         (None, Some((v, l, e, out))) => (Some(v), l, e, out),
         (None, None) => return Err(bad("lander: nothing to fly")),
