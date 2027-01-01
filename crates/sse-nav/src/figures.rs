@@ -139,6 +139,10 @@ pub enum Stands {
     Wheels,
     /// The blunt shield it came in on.
     Base,
+    /// Bags of gas or a core that crushes.
+    Cushion,
+    /// Its own wheels or feet, let down to the ground on lines.
+    Lowered,
     Nothing,
 }
 
@@ -231,6 +235,24 @@ pub struct Figures {
     /// The part that comes home on its own shield and parachutes, the rest left behind to burn.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub home: Option<Home>,
+    /// Parachutes the whole craft comes down on, on any part of it (LA6): a small one, and the one it lands on.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub drogues: Option<Canopies>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mains: Option<Canopies>,
+    /// The lift its whole shape makes as it comes in, over its drag.
+    pub entry_lift: f64,
+    /// Let fall as its engines light: a shield and a shell that are done with, kg.
+    pub drops_kg: f64,
+    /// What it meets the ground on that squashes: bags of gas, a crushable core.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cushion: Option<Cushion>,
+    /// What brakes it lets it go this high over the ground, and it falls the rest, m.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub let_go_m: Option<f64>,
+    /// Its engines hang it this far under them and fly away when it stands: a sky crane, m.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lowered_m: Option<f64>,
     /// A bag of light gas, packed away until it is filled (LA5).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bag: Option<Bag>,
@@ -274,6 +296,22 @@ pub struct Canopies {
     pub area_m2: f64,
     /// Height over the ground they open at, m.
     pub opens_m: Option<f64>,
+    /// Where they are not of the usual kind: how hard they hold, and the fastest wind they open in.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cd: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub most_mach: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fill_s: Option<f64>,
+}
+/// Something that squashes between a craft and the ground.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize)]
+pub struct Cushion {
+    pub depth_m: f64,
+    /// The hardest it may slow what is on it, g.
+    pub most_g: f64,
+    /// Its mean push as it squashes, over its hardest: one for a core that crushes evenly, about a half for a bag of gas.
+    pub even: f64,
 }
 
 struct Placed {
@@ -805,8 +843,42 @@ pub fn figures(
     let mut wheels = None;
     let mut home = None;
     let mut bag: Option<Bag> = None;
+    let (mut drogues, mut mains, mut cushion) = (None, None, None);
+    let (mut let_go_m, mut lowered_m, mut drops) = (None, None, vec![]);
+    let mut entry_lift = 0.0;
     for q in &placed {
         let fig = |k: &str| q.part.figures.get(k).map(|f| f.v);
+        let canopies = |which: &str| {
+            let fig = |k: &str| fig(&format!("{which}{k}"));
+            fig("_d_m").map(|d| {
+                let n = fig("s_n").unwrap_or(1.0);
+                Canopies {
+                    n,
+                    area_m2: n * m::PI * d * d / 4.0,
+                    opens_m: fig("s_open_m"),
+                    cd: fig("_cd"),
+                    most_mach: fig("_most_mach"),
+                    fill_s: fig("_fill_s"),
+                }
+            })
+        };
+        if fig("comes_home_kg").is_none() {
+            drogues = canopies("drogue").or(drogues);
+            mains = canopies("main").or(mains);
+            entry_lift = fig("home_lift_to_drag").unwrap_or(entry_lift);
+        }
+        if fig("drops_at_burn").is_some_and(|v| v > 0.0) {
+            drops.push(q.key.clone());
+        }
+        let_go_m = fig("lets_go_m").or(let_go_m);
+        lowered_m = fig("lowers_m").or(lowered_m);
+        if let (Some(depth_m), Some(most_g)) = (fig("cushion_m"), fig("cushion_g")) {
+            cushion = Some(Cushion {
+                depth_m,
+                most_g,
+                even: fig("cushion_even").unwrap_or(1.0),
+            });
+        }
         // Several bags lift as one as big as all of them, of the first one's gas.
         if let Some(molar_g) = fig(LIFTS) {
             let volume_m3 = crate::build::shape_volume(&q.part.shape);
@@ -844,16 +916,6 @@ pub fn figures(
             let rad = q.part.shape.radius_m;
             let row = rules.shields.iter().find(|s| s.kind == "ablative");
             let own = fig("base_heat_w_m2");
-            let canopies = |n: &str, d: &str, opens: &str| {
-                fig(d).map(|d| {
-                    let n = fig(n).unwrap_or(1.0);
-                    Canopies {
-                        n,
-                        area_m2: n * m::PI * d * d / 4.0,
-                        opens_m: fig(opens),
-                    }
-                })
-            };
             home = Some(Home {
                 key: q.key.clone(),
                 name: q.part.name.clone(),
@@ -869,8 +931,8 @@ pub fn figures(
                     taken_as: own.is_none().then(|| row.map(|s| s.name.clone())).flatten(),
                 },
                 lift_to_drag: fig("home_lift_to_drag").unwrap_or(0.0),
-                drogues: canopies("drogues_n", "drogue_d_m", "drogues_open_m"),
-                mains: canopies("mains_n", "main_d_m", "mains_open_m"),
+                drogues: canopies("drogue"),
+                mains: canopies("main"),
             });
         }
         match q.part.kind.as_str() {
@@ -964,6 +1026,8 @@ pub fn figures(
             .any(|q| q.part.shape.look.as_deref() == Some("capsule"));
     let tail_engines = !aft.is_empty();
     let stands = match legs {
+        _ if cushion.is_some() => Stands::Cushion,
+        (a, b, c) if lowered_m.is_some() && a + b + c > 0 => Stands::Lowered,
         (_, n, _) if n >= 3 => Stands::BellyFeet,
         (n, _, _) if n >= 3 => Stands::TailLegs,
         (_, _, n) if n >= 3 => Stands::Wheels,
@@ -1045,6 +1109,17 @@ pub fn figures(
         capsule,
         home,
         bag,
+        drogues,
+        mains,
+        entry_lift,
+        drops_kg: bodies
+            .iter()
+            .filter(|b| drops.contains(&b.key))
+            .map(|b| b.hull_kg)
+            .sum(),
+        cushion,
+        let_go_m,
+        lowered_m,
         drives: legs.2 >= 3,
         flies: false,
         parts_missing,
@@ -1075,6 +1150,13 @@ impl Figures {
         let share = long / self.length_m.max(1e-9);
         Some(Figures {
             bag: None,
+            drogues: None,
+            mains: None,
+            entry_lift: 0.0,
+            drops_kg: 0.0,
+            cushion: None,
+            let_go_m: None,
+            lowered_m: None,
             name: c.name.clone(),
             dry_kg: c.kg,
             propellant_kg: 0.0,

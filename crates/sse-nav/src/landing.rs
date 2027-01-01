@@ -109,7 +109,11 @@ pub fn lander(
             (f.belly_m2, cd, lift)
         }
         None if belly && shielded => (area_m2, cd, rules.landing.belly_l_over_d),
-        None => (area_m2, cd, f.home.as_ref().map_or(0.0, |c| c.lift_to_drag)),
+        None => (
+            area_m2,
+            cd,
+            f.home.as_ref().map_or(f.entry_lift, |c| c.lift_to_drag),
+        ),
     };
     let on = lands_on(f);
     let push = push_in(&on, air.pressure_pa);
@@ -132,8 +136,12 @@ pub fn lander(
             None => m::sqrt(area_m2 / m::PI),
         }
         .max(0.05),
-        chute: chutes(f.home.as_ref().and_then(|c| c.mains), rules, false),
-        drogue: chutes(f.home.as_ref().and_then(|c| c.drogues), rules, true),
+        chute: chutes(f.home.as_ref().map_or(f.mains, |c| c.mains), rules, false),
+        drogue: chutes(
+            f.home.as_ref().map_or(f.drogues, |c| c.drogues),
+            rules,
+            true,
+        ),
         engine,
         heat_limit_w_cm2: f
             .shield
@@ -152,14 +160,22 @@ pub fn lander(
                 .wheels
                 .and_then(|x| x.sink_m_s)
                 .unwrap_or(rules.legs.max_touchdown_m_s),
-            Stands::TailLegs | Stands::BellyFeet => rules.legs.max_touchdown_m_s,
+            Stands::TailLegs | Stands::BellyFeet | Stands::Lowered => rules.legs.max_touchdown_m_s,
+            Stands::Cushion => f.cushion.map_or(0.0, |c| {
+                let [v] = crate::sums::run(
+                    "sse.flight.cushion_speed",
+                    &[c.depth_m, c.most_g * G0, c.even],
+                );
+                v
+            }),
             Stands::Base => rules.landing.base_touchdown_m_s,
             Stands::Nothing => s.no_gear_touchdown_m_s,
         },
         lift_to_drag,
         bank_deg: 0.0,
         steered: belly && shielded || wings.is_some() || lift_to_drag > 0.0,
-        jettison_kg: 0.0,
+        jettison_kg: f.drops_kg,
+        let_go_m: f.let_go_m,
         belly_down: belly && !turns || wings.is_some(),
         flip: turns.then_some(Flip {
             s: turn_time(f, &on, propellant_kg, gravity_m_s2),
@@ -182,10 +198,10 @@ fn chutes(
     let k = if first { &r.first } else { &r.main };
     Some(crate::descent::Parachute {
         area_m2: c.area_m2,
-        cd: k.cd * if c.n > 1.0 { r.crowded } else { 1.0 },
-        max_mach: k.max_mach,
+        cd: c.cd.unwrap_or(k.cd) * if c.n > 1.0 { r.crowded } else { 1.0 },
+        max_mach: c.most_mach.unwrap_or(k.max_mach),
         max_q_pa: k.max_q_pa,
-        fill_s: k.fill_s,
+        fill_s: c.fill_s.unwrap_or(k.fill_s),
         opens_below_m: Some(c.opens_m.unwrap_or(k.opens_m)),
     })
 }
@@ -348,7 +364,7 @@ pub fn comes_down(
         if !burns && !last && share < 1.0 {
             continue;
         }
-        if burns && !last && push <= (f.dry_kg + kg) * g {
+        if burns && !last && push <= (f.dry_kg - f.drops_kg + kg) * g {
             continue;
         }
         let (bad, v, e, out) = fly(kg);
@@ -505,7 +521,7 @@ fn untold(f: &Figures, pushes: bool, felt: bool, burnt: bool) -> Vec<String> {
     }
     if felt
         && f.capsule
-        && f.home.as_ref().is_none_or(|c| c.mains.is_none())
+        && f.home.as_ref().map_or(f.mains, |c| c.mains).is_none()
         && !f.shape_only
         && !burnt
     {
@@ -561,7 +577,7 @@ fn why_not(
             ),
         );
     } else if o.touchdown_m_s > v.touchdown_m_s || o.result == "still-descending" {
-        let weight = v.mass_kg * w.gravity_m_s2;
+        let weight = (v.mass_kg - v.jettison_kg) * w.gravity_m_s2;
         let push = v.engine.as_ref().map_or(0.0, |e| e.thrust_n);
         let why = if f.drives && !burns && !smothered {
             "it is made to drive, and has nothing of its own to bring it down: something has to carry it there".into()
@@ -572,7 +588,7 @@ fn why_not(
                 "the air is too thick for its engines to push at all, and it would hit the ground at {:.0} m/s",
                 o.touchdown_m_s
             )
-        } else if v.chute.is_some() {
+        } else if v.chute.is_some() && !burns {
             format!(
                 "the air is too thin for its parachutes: it would hit the ground at {:.0} m/s",
                 o.touchdown_m_s

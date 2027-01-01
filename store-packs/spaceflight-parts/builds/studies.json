@@ -1748,6 +1748,1047 @@
    "check": "unverified",
    "year": 2026,
    "year_src": "the year it was drawn"
+  },
+  {
+   "id": "mpf-lander",
+   "name": "Pathfinder's lander, folded in its airbags",
+   "kind": "shell",
+   "alone": false,
+   "figures": {
+    "mass_t": {
+     "v": 0.36,
+     "unit": "t",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: the lander, Sojourner and the bags round them",
+     "check": "unverified"
+    },
+    "cushion_m": {
+     "v": 1.5,
+     "unit": "m",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: a ball of bags 5.8 m across (NASA's figure) round a lander about 2 m across, and about a metre and a half of it can squash",
+     "check": "unverified"
+    },
+    "cushion_across_m": {
+     "v": 5.8,
+     "unit": "m",
+     "src": "nasa-jpl-mpf",
+     "mark": "cited",
+     "why": "the bags were a ball 5.8 m (19 feet) across once filled"
+    },
+    "cushion_g": {
+     "v": 40.0,
+     "unit": "1",
+     "src": "nasa-pds-mpf-lander",
+     "mark": "cited",
+     "why": "the bags were made to keep a landing under 40 g"
+    },
+    "cushion_even": {
+     "v": 0.5,
+     "unit": "1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "a bag of gas pushes harder the more it is squashed",
+     "check": "unverified"
+    },
+    "lets_go_m": {
+     "v": 21.5,
+     "unit": "m",
+     "src": "nasa-pds-mpf-lander",
+     "mark": "cited",
+     "why": "its line was cut 21.5 m up, with the rockets still firing"
+    }
+   },
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.9,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 0.9,
+    "radius_m": 0.8,
+    "profile": [
+     [
+      0,
+      0.5
+     ],
+     [
+      0.3,
+      1
+     ],
+     [
+      0.7,
+      1
+     ],
+     [
+      1,
+      0.5
+     ]
+    ],
+    "shape_src": "estimated: rounded from the agencies' pages and pictures"
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "a real craft's figures"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 1996,
+   "year_src": "the year it flew"
+  },
+  {
+   "id": "mpf-shield",
+   "name": "Pathfinder's heat shield",
+   "kind": "shield",
+   "alone": false,
+   "figures": {
+    "mass_t": {
+     "v": 0.074,
+     "unit": "t",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: its weight",
+     "check": "unverified"
+    },
+    "drops_at_burn": {
+     "v": 1,
+     "unit": "1",
+     "src": "wikipedia-mars-pathfinder",
+     "mark": "cited",
+     "why": "let fall 20 seconds after the parachute opened; the sums let it go as the rockets light"
+    }
+   },
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.5,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 0.5,
+    "radius_m": 1.325,
+    "profile": [
+     [
+      0,
+      0.1
+     ],
+     [
+      0.5,
+      0.6
+     ],
+     [
+      1,
+      1
+     ]
+    ],
+    "shape_src": "estimated: rounded from the agencies' pages and pictures"
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "a real craft's figures"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 1996,
+   "year_src": "the year it flew"
+  },
+  {
+   "id": "mpf-shell",
+   "name": "Pathfinder's back shell and parachute",
+   "kind": "shell",
+   "alone": false,
+   "figures": {
+    "dry_t": {
+     "v": 0.128,
+     "unit": "t",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: the shell, the parachute and the empty rockets",
+     "check": "unverified"
+    },
+    "propellant_t": {
+     "v": 0.023,
+     "unit": "t",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: what the three rockets burned",
+     "check": "unverified"
+    },
+    "main_d_m": {
+     "v": 12.7,
+     "unit": "m",
+     "src": "nasa-pds-mpf-lander",
+     "mark": "cited",
+     "why": "a 12.7 m parachute of Viking's kind"
+    },
+    "main_cd": {
+     "v": 0.6,
+     "unit": "1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: such a parachute's drag for its cloth laid flat",
+     "check": "unverified"
+    },
+    "main_most_mach": {
+     "v": 2.3,
+     "unit": "1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: the fastest it was made to open at",
+     "check": "unverified"
+    },
+    "main_fill_s": {
+     "v": 1.0,
+     "unit": "s",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: it snaps open in about a second",
+     "check": "unverified"
+    },
+    "mains_open_m": {
+     "v": 12000.0,
+     "unit": "m",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: it opens as soon as the wind lets it",
+     "check": "unverified"
+    }
+   },
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      1.1,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 1.1,
+    "radius_m": 1.325,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      0.15,
+      1
+     ],
+     [
+      1,
+      0.3
+     ]
+    ],
+    "shape_src": "estimated: rounded from the agencies' pages and pictures"
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "a real craft's figures"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 1996,
+   "year_src": "the year it flew"
+  },
+  {
+   "id": "mpf-rocket",
+   "name": "Pathfinder's braking rocket",
+   "kind": "engine",
+   "alone": false,
+   "figures": {
+    "thrust_n": {
+     "v": 7900,
+     "unit": "N",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: one of three solid rockets",
+     "check": "unverified"
+    },
+    "exhaust_km_s": {
+     "v": 2.25553,
+     "unit": "km s-1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: 230 s",
+     "check": "unverified"
+    }
+   },
+   "points": [
+    {
+     "id": "mount",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.5,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 0.5,
+    "radius_m": 0.06,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      0.5,
+      0.5
+     ],
+     [
+      1,
+      0.5
+     ]
+    ],
+    "shape_src": "estimated: rounded from the agencies' pages and pictures"
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "a real craft's figures"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 1996,
+   "year_src": "the year it flew"
+  },
+  {
+   "id": "msl-crane",
+   "name": "Curiosity's sky crane",
+   "kind": "shell",
+   "alone": false,
+   "figures": {
+    "dry_t": {
+     "v": 0.809,
+     "unit": "t",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: its weight, empty and without its lines",
+     "check": "unverified"
+    },
+    "propellant_t": {
+     "v": 0.39,
+     "unit": "t",
+     "src": "wikipedia-msl",
+     "mark": "cited",
+     "why": "390 kg of hydrazine"
+    }
+   },
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.8,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 0.8,
+    "radius_m": 1.3,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      1
+     ]
+    ],
+    "shape_src": "estimated: rounded from the agencies' pages and pictures"
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "a real craft's figures"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 2011,
+   "year_src": "the year it flew"
+  },
+  {
+   "id": "msl-lines",
+   "name": "Curiosity's three lines",
+   "kind": "truss",
+   "alone": false,
+   "figures": {
+    "mass_t": {
+     "v": 0.02,
+     "unit": "t",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "strong cord and its reel",
+     "check": "unverified"
+    },
+    "lowers_m": {
+     "v": 7.5,
+     "unit": "m",
+     "src": "nasa-msl-edl-page",
+     "mark": "cited",
+     "why": "three lines about 7.5 m (25 feet) long"
+    }
+   },
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.1,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "truss",
+    "length_m": 0.1,
+    "radius_m": 0.5,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      0.3
+     ]
+    ],
+    "shape_src": "estimated: rounded from the agencies' pages and pictures"
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "a real craft's figures"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 2011,
+   "year_src": "the year it flew"
+  },
+  {
+   "id": "msl-engine",
+   "name": "Curiosity's landing engine",
+   "kind": "engine",
+   "alone": false,
+   "figures": {
+    "thrust_n": {
+     "v": 3100,
+     "unit": "N",
+     "src": "wikipedia-msl",
+     "mark": "cited",
+     "why": "400 to 3,100 N each"
+    },
+    "exhaust_km_s": {
+     "v": 2.10843,
+     "unit": "km s-1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: 215 s",
+     "check": "unverified"
+    }
+   },
+   "points": [
+    {
+     "id": "mount",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.5,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 0.5,
+    "radius_m": 0.12,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      0.5,
+      0.5
+     ],
+     [
+      1,
+      0.5
+     ]
+    ],
+    "shape_src": "estimated: rounded from the agencies' pages and pictures"
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "a real craft's figures"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 2011,
+   "year_src": "the year it flew"
+  },
+  {
+   "id": "msl-folded",
+   "name": "Curiosity, its wheels folded up",
+   "kind": "legs",
+   "alone": false,
+   "figures": {
+    "mass_t": {
+     "v": 0.899,
+     "unit": "t",
+     "src": "wikipedia-msl",
+     "mark": "cited",
+     "why": "the rover's weight"
+    }
+   },
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      1.1,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 1.1,
+    "radius_m": 1.1,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      1
+     ]
+    ],
+    "look": "wheel",
+    "shape_src": "estimated: rounded from the agencies' pages and pictures"
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "a real craft's figures"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 2011,
+   "year_src": "the year it flew",
+   "form": {
+    "format": "sse.form/1",
+    "size": {
+     "length_m": 1.1,
+     "radius_m": 1.3
+    },
+    "bodies": [
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 0.6,
+        "r": [
+         0.55,
+         0.85
+        ],
+        "square": 0.96
+       },
+       {
+        "x": 1.0,
+        "r": [
+         0.55,
+         0.85
+        ],
+        "square": 0.96
+       }
+      ],
+      "material": "paint-smooth",
+      "colour": "#e6e5df"
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 1.0,
+        "r": [
+         0.65,
+         0.95
+        ],
+        "square": 0.96
+       },
+       {
+        "x": 1.1,
+        "r": [
+         0.65,
+         0.95
+        ],
+        "square": 0.96
+       }
+      ],
+      "material": "paint-smooth",
+      "colour": "#f0efea"
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": -0.2,
+        "r": 0.25
+       },
+       {
+        "x": 0.2,
+        "r": 0.25
+       }
+      ],
+      "at": [
+       0.25,
+       1.1,
+       -1.05
+      ],
+      "aim": [
+       0,
+       1,
+       0
+      ],
+      "mirror": "y",
+      "array": [
+       {
+        "n": 3,
+        "step": [
+         0,
+         0,
+         1.05
+        ]
+       }
+      ],
+      "material": "paint-aluminium",
+      "colour": "#8a8c8e"
+     }
+    ]
+   }
+  },
+  {
+   "id": "msl-shield",
+   "name": "Curiosity's heat shield",
+   "kind": "shield",
+   "alone": false,
+   "figures": {
+    "mass_t": {
+     "v": 0.385,
+     "unit": "t",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: its weight",
+     "check": "unverified"
+    },
+    "drops_at_burn": {
+     "v": 1,
+     "unit": "1",
+     "src": "wikipedia-msl",
+     "mark": "cited",
+     "why": "let fall soon after the parachute opened; the sums let it go as the engines light"
+    },
+    "max_heat_flux_w_m2": {
+     "v": 2500000.0,
+     "unit": "W m-2",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: about what its tiles were tested to",
+     "check": "unverified"
+    }
+   },
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.8,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 0.8,
+    "radius_m": 2.25,
+    "profile": [
+     [
+      0,
+      0.1
+     ],
+     [
+      0.5,
+      0.6
+     ],
+     [
+      1,
+      1
+     ]
+    ],
+    "shape_src": "estimated: rounded from the agencies' pages and pictures"
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "a real craft's figures"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 2011,
+   "year_src": "the year it flew"
+  },
+  {
+   "id": "msl-shell",
+   "name": "Curiosity's back shell and parachute",
+   "kind": "shell",
+   "alone": false,
+   "figures": {
+    "mass_t": {
+     "v": 0.797,
+     "unit": "t",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "what is left of the 2,401 kg of its landing gear once the crane, its fuel and the heat shield are taken off; the weights it dropped on the way count here",
+     "check": "unverified"
+    },
+    "drops_at_burn": {
+     "v": 1,
+     "unit": "1",
+     "src": "wikipedia-msl",
+     "mark": "cited",
+     "why": "the crane and the rover drop out of it at 1.8 km"
+    },
+    "home_lift_to_drag": {
+     "v": 0.24,
+     "unit": "1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: it came in leaning, and steered",
+     "check": "unverified"
+    },
+    "main_d_m": {
+     "v": 21.5,
+     "unit": "m",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: 21.5 m of cloth laid flat; about 16 m across when open (Wikipedia)",
+     "check": "unverified"
+    },
+    "main_cd": {
+     "v": 0.6,
+     "unit": "1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: such a parachute's drag for its cloth laid flat",
+     "check": "unverified"
+    },
+    "main_most_mach": {
+     "v": 2.2,
+     "unit": "1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: the fastest it was made to open at",
+     "check": "unverified"
+    },
+    "main_fill_s": {
+     "v": 1.0,
+     "unit": "s",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: it snaps open in about a second",
+     "check": "unverified"
+    },
+    "mains_open_m": {
+     "v": 12000.0,
+     "unit": "m",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: it opens as soon as the wind lets it",
+     "check": "unverified"
+    }
+   },
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      2.2,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 2.2,
+    "radius_m": 2.25,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      0.15,
+      1
+     ],
+     [
+      1,
+      0.3
+     ]
+    ],
+    "shape_src": "estimated: rounded from the agencies' pages and pictures"
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "a real craft's figures"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 2011,
+   "year_src": "the year it flew"
   }
  ],
  "rockets": [

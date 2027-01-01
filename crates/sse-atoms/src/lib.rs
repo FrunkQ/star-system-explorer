@@ -1556,6 +1556,11 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("flight.turn_angle", "angle a craft turns through, radians"),
     ("flight.turn_time", "time a craft takes to turn, from rest to rest"),
     ("flight.time_into_turn", "time since a craft began to turn"),
+    // A craft that meets the ground on something that squashes (LA6).
+    ("flight.cushion_depth", "how far a cushion under a craft squashes"),
+    ("flight.most_slowing", "the hardest a craft may be slowed"),
+    ("flight.cushion_evenness", "a cushion's mean push as it squashes, over its hardest"),
+    ("flight.cushion_speed", "the fastest a craft may meet the ground on a cushion"),
     ("flight.turned_share", "share of a turn that is done"),
     ("flight.drag_area", "drag coefficient times the area it is counted on"),
     // A craft that glides in on wings (LA3).

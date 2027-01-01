@@ -1,0 +1,81 @@
+// Two real ways onto Mars, on airbags and under a sky crane (LA6), in a real browser against the built shell
+// (scripts/build-shell.sh first). Usage: node tests/ui/mars-landers.e2e.mjs [--screens <dir>]
+//
+// The speeds are any_ship_tests.rs's; this asks that the Land screen says yes and the film shows each craft as it then is.
+import "./chart-first.mjs";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { go, more, pinClock } from "./nav.mjs";
+import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+
+const { screens } = cli();
+const pack = join(mkdtempSync(join(tmpdir(), "mars-landers-")), "pack.json");
+execFileSync(process.execPath, ["scripts/pack.mjs", "bundle", "store-packs/spaceflight-parts", pack], { stdio: "pipe" });
+const server = await serve();
+const shot = shooter(screens, { settle: 900 });
+const S = "[data-surface]";
+
+try {
+  const browser = pinClock(await chromium.launch());
+  const errors = [];
+  const gm = await browser.newPage();
+  await gm.setViewportSize({ width: 1280, height: 800 });
+  collectErrors(gm, errors, "gm");
+  await startAt(gm, server.base, "sol");
+  await gm.locator('.area-chart .body[aria-label^="Mars,"]').first().waitFor({ timeout: 60000 });
+  await more(gm, "Campaign…");
+  const file = gm.getByRole("dialog", { name: "Campaign" });
+  await file.getByLabel("File", { exact: true }).setInputFiles(pack);
+  await file.locator("[data-pack-check]").waitFor({ timeout: 60000 });
+  await file.getByRole("button", { name: "Add it to this campaign" }).click();
+  await file.getByText(/^Added\./).waitFor({ timeout: 60000 });
+  await file.getByRole("button", { name: "Close", exact: true }).click();
+  await gm.locator('.area-chart .body[aria-label^="Mars,"]').first().locator(".hit").click({ timeout: 30000 });
+  await go(gm, "surface");
+  await gm.locator(`${S} [data-site-map]`).waitFor({ timeout: 60000 });
+
+  const now = () => gm.evaluate(() => JSON.parse(document.querySelector("[data-surface]").getAttribute("data-film-now") ?? "{}"));
+  const slide = (what, to) => gm.locator(`[${what}]`).evaluate((e, v) => ((e.value = v), e.dispatchEvent(new Event("input", { bubbles: true }))), String(to));
+  /** Stop the film where the craft is this high, falling. */
+  const at = async (m) => {
+    let [lo, hi] = [0, 0.999];
+    for (let i = 0; i < 11; i++) {
+      const u = (lo + hi) / 2;
+      await slide("data-film-at", u);
+      await gm.waitForTimeout(250);
+      if ((await now()).altitude_m > m) lo = u;
+      else hi = u;
+    }
+  };
+  const fly = async (id, name, stops) => {
+    await gm.evaluate(() => (location.hash = `${location.hash.split("?")[0]}?site=19.3,-33.5`));
+    const lander = gm.locator("select[data-lander]");
+    await lander.locator(`option[value="design:${id}"]`).waitFor({ state: "attached", timeout: 60000 });
+    await lander.selectOption(`design:${id}`);
+    await gm.waitForFunction(() => document.querySelector("[data-can-land]")?.getAttribute("data-can-land") === "yes", null, { timeout: 60000 }).catch(async () => assert.fail(`${id}: ${await gm.locator(S).innerText()}`));
+    await shot(gm, `${name}-0-says`);
+    await gm.locator("[data-land]").click();
+    await gm.waitForSelector(`${S}[data-phase='flying']`, { timeout: 90000 });
+    await slide("data-film-pace", 0);
+    await gm.locator("[data-film-view='outside']").click();
+    for (const [m, left] of stops) {
+      await at(m);
+      await gm.waitForFunction((l) => document.querySelector("[data-surface]")?.getAttribute("data-left") === l, left, { timeout: 20000 }).catch(async () => assert.fail(`${id} at ${m} m: ${await gm.locator(S).getAttribute("data-left")}, ${JSON.stringify(await now())}`));
+      await shot(gm, `${name}-${m}m`);
+    }
+    await gm.locator("[data-skip]").click();
+    await gm.waitForSelector(`${S}[data-phase='down'][data-left='down']`, { timeout: 90000 });
+    await shot(gm, `${name}-down`);
+  };
+  await fly("mars-pathfinder-entry", "pathfinder", [[3000, "whole"], [60, "braking"], [12, "let-go"]]);
+  await gm.reload();
+  await fly("curiosity-entry", "curiosity", [[3000, "whole"], [60, "braking"]]);
+  assert.deepEqual(errors, []);
+  await browser.close();
+  console.log("mars-landers.e2e: ok");
+} finally {
+  server.kill();
+}

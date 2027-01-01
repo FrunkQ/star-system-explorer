@@ -22,6 +22,10 @@ const LEVEL_TAU_S: f64 = 8.0;
 /// Share of the spare thrust (thrust less weight) the braking profile plans
 /// to use, keeping the rest for steering and errors.
 const BRAKE_SHARE: f64 = 0.8;
+/// How near the height it is let go at counts as there, m.
+const LET_GO_NEAR_M: f64 = 0.5;
+/// How fast it is still falling there, m/s.
+const LET_GO_M_S: f64 = 1.0;
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Parachute {
@@ -97,6 +101,10 @@ pub struct Lander {
     /// entry: heat shield and back shell.
     #[serde(default)]
     pub jettison_kg: f64,
+    /// Its engines stop it at this height over the ground and let it go, and
+    /// it falls the rest. Absent: they set it down.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub let_go_m: Option<f64>,
     /// It meets the air and stands on the ground belly down, its nose ahead,
     /// in place of base first on its tail: how it is drawn.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
@@ -718,6 +726,9 @@ fn fly(
     let mut burning = false;
     let mut lit_t = 0.0;
     let mut chute_cut = false;
+    // Where its engines bring it to rest: the ground, or where they let it go.
+    let rest_m = v.let_go_m.unwrap_or(0.0);
+    let mut let_go = false;
     let mut peak_drag: f64 = 0.0;
     let mut drag_peaked = false;
     let rho_ground = (w.air)(w.ground_m).0;
@@ -879,18 +890,20 @@ fn fly(
         let mut a_along = 0.0;
         let mut a_normal = 0.0;
         let mut a_cmd = 0.0;
-        if let Some(e) = &v.engine {
+        if let Some(e) = v.engine.as_ref().filter(|_| !let_go) {
             let a_max = e.thrust_n / mass;
             let g = g_at(h);
             let drag_now = 0.5 * rho * speed * speed * cd_a / mass;
-            let z = h - ground;
+            let z = h - ground - rest_m;
             if drag_now > peak_drag {
                 peak_drag = drag_now;
             } else if peak_drag > 0.05 * g && drag_now < 0.9 * peak_drag {
                 drag_peaked = true;
             }
             if fuel > 0.0 && !burning {
-                let spare = BRAKE_SHARE * (a_max - g);
+                // What it lets fall as they light, they do not have to stop.
+                let a_lit = e.thrust_n / (mass - v.jettison_kg).max(fuel + 1.0);
+                let spare = BRAKE_SHARE * (a_lit - g);
                 let drag_lit = 0.5 * rho * speed * speed * cd_a_tail / mass;
                 let braked = if v.flip.is_some() { drag_lit } else { drag_now };
                 let stop = stopping_distance(speed, spare, braked) * s.burn_margin;
@@ -903,7 +916,7 @@ fn fly(
                 // Under a parachute the canopy kills the sideways speed, so
                 // the engines wait for the vertical stopping distance.
                 let chuted = v.chute.is_some() && air_at_ground;
-                let ready = from_orbit || !air_at_ground || (drag_peaked && drag_now < a_max);
+                let ready = from_orbit || !air_at_ground || (drag_peaked && drag_now < a_lit);
                 // The same where the air below will do the rest by itself.
                 let waits = chuted
                     || (!from_orbit
@@ -930,7 +943,7 @@ fn fly(
                         kind: "burn".into(),
                         text: format!(
                             "engines lit at {:.2} km, {:.0} m/s ({:.0} m/s down)",
-                            z / 1000.0,
+                            (h - ground) / 1000.0,
                             speed,
                             -speed * m::sin(gamma)
                         ),
@@ -954,12 +967,14 @@ fn fly(
                 // touchdown speed.
                 let spare = (a_max - g).max(0.1);
                 // Leave time to kill the sideways speed first.
+                let slow = if rest_m > 0.0 {
+                    LET_GO_M_S
+                } else {
+                    0.5 * v.touchdown_m_s
+                };
                 let t_side = u.abs() / (0.8 * a_max);
-                let w_side = z.max(0.0) / t_side.max(1e-6) + 0.5 * v.touchdown_m_s;
-                let w_brake = m::sqrt(
-                    v.touchdown_m_s * v.touchdown_m_s * 0.25
-                        + 2.0 * BRAKE_SHARE * spare * z.max(0.0),
-                );
+                let w_side = z.max(0.0) / t_side.max(1e-6) + slow;
+                let w_brake = m::sqrt(slow * slow + 2.0 * BRAKE_SHARE * spare * z.max(0.0));
                 // Along the braking profile w² = w₀² + 2·share·spare·z the speed asked for falls at
                 // share·spare times how fast it comes down against the profile; feed that forward so
                 // the loop does not lag. (All of it at any speed held a strong engine in a hover.)
@@ -990,9 +1005,18 @@ fn fly(
                 events.push(DescentEvent {
                     t_s: t,
                     kind: "out-of-fuel".into(),
-                    text: format!("propellant gone at {:.0} m", z),
+                    text: format!("propellant gone at {:.0} m", h - ground),
                 });
             }
+        }
+        if burning && !let_go && rest_m > 0.0 && h - ground <= rest_m + LET_GO_NEAR_M {
+            let_go = true;
+            (a_along, a_normal, a_cmd) = (0.0, 0.0, 0.0);
+            events.push(DescentEvent {
+                t_s: t,
+                kind: "let-go".into(),
+                text: format!("let go at {:.0} m, {:.1} m/s", h - ground, speed),
+            });
         }
         let thrust = a_cmd * mass;
         // RK4 on (h, speed, gamma, x).
@@ -1125,7 +1149,7 @@ fn fly(
             });
             break;
         }
-        if burning && speed <= v.touchdown_m_s && h - ground < 0.5 {
+        if burning && !let_go && speed <= v.touchdown_m_s && h - ground < 0.5 {
             result = "landed".into();
             events.push(DescentEvent {
                 t_s: t,

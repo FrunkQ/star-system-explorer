@@ -147,3 +147,38 @@ fn what_it_says_is_what_it_flies() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     assert_eq!(asked, 42);
 }
+
+/// Nobody tells the sums how fast these two fell or hit: only what they are made of.
+#[test]
+fn the_ways_onto_mars_come_down_as_they_really_did() {
+    let mut k = crate::Kernel::new();
+    with_spaceflight(&mut k);
+    let mut ask =
+        |id: &str, on: &str| down(&mut k, on, json!({"design":id}), None)["descent"].take();
+    let hit = |v: &J| v["descent"]["outcome"]["touchdown_m_s"].as_f64().unwrap();
+    let said = |v: &J, kind: &str| -> String {
+        let e = v["descent"]["events"].as_array().unwrap();
+        let e = e.iter().find(|e| e["kind"] == kind);
+        e.unwrap_or_else(|| panic!("no {kind}: {v}"))["text"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    // NASA: 61.5 m/s as its rockets lit, 80 to 100 m up, let go at 21.5 m; 14 m/s as it hit.
+    let p = ask("mars-pathfinder-entry", "Mars");
+    assert_eq!(p["can_land"]["can"], "yes", "{}", p["can_land"]);
+    assert!(said(&p, "burn").contains(" 61 m/s"), "{}", said(&p, "burn"));
+    assert!((12.0..15.0).contains(&hit(&p)), "{}", hit(&p));
+    // Curiosity's engines lit at about 1.8 km, with room to spare, and its crane set it down on its wheels.
+    let c = ask("curiosity-entry", "Mars");
+    assert_eq!(c["can_land"]["can"], "yes", "{}", c["can_land"]);
+    let lit = said(&c, "burn");
+    let lit_km: f64 = lit.split(' ').nth(3).unwrap().parse().unwrap();
+    assert!((0.5..2.0).contains(&lit_km), "{}", said(&c, "burn"));
+    assert!(hit(&c) < 3.0, "{}", hit(&c));
+    // With no air there is nothing for a parachute to hold.
+    for id in ["mars-pathfinder-entry", "curiosity-entry"] {
+        assert_eq!(ask(id, "Moon")["can_land"]["can"], "no");
+        println!("{id} Earth: {}", ask(id, "Earth")["can_land"]);
+    }
+}

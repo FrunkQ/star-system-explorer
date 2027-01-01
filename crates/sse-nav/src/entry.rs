@@ -824,6 +824,7 @@ fn lander(s: &EntrySettings, ship: &Ship, h: &Hull, tol: f64) -> Lander {
         wings: None,
         belly_down: false,
         jettison_kg: 0.0,
+        let_go_m: None,
     }
 }
 

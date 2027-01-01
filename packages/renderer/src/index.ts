@@ -227,6 +227,7 @@ export { between, blinked, CALM, eyeNumbers, eyePaint, FACE_REACH, FACE_STYLES, 
 export { FACE_IRIS, FACE_LID, facePlaces, faceSheet, faceWorn, type FacePlace, type FaceWear } from "./faces/face-patch.ts";
 export { blinkAt, FacePlay } from "./faces/face-play.ts";
 export { onlyPart } from "./ship-build.ts";
+export { wayDown, wayDownAt } from "./on-the-way-down.ts";
 export { bodyWidth, rollGear, wheelsOut, type RollGear } from "./roll-gear.ts";
 export type { LanderFace, LanderPose, LanderShip } from "./surface-lander.ts";
 export { bellyMean } from "./surface-lander.ts";

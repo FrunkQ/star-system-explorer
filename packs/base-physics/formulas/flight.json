@@ -1712,6 +1712,114 @@
    }
   },
   {
+   "id": "sse.flight.cushion_speed",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "cushion_depth",
+     "letter": "d"
+    },
+    {
+     "port": "most_slowing",
+     "letter": "a"
+    },
+    {
+     "port": "cushion_evenness",
+     "letter": "e"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "cushion_speed",
+     "letter": "v"
+    }
+   ],
+   "checks": [
+    {
+     "port": "cushion_depth",
+     "min": 0,
+     "finite": true,
+     "says": "how far the cushion squashes must be zero or more, got {}"
+    },
+    {
+     "port": "most_slowing",
+     "min": 0,
+     "finite": true,
+     "says": "the hardest it may slow must be zero or more, got {}"
+    },
+    {
+     "port": "cushion_evenness",
+     "min": 0,
+     "finite": true,
+     "says": "the share of its hardest push it keeps up must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Halliday, D., Resnick, R. and Walker, J. 2018, Fundamentals of Physics, 11th edn, Wiley, chapter 7 (work and kinetic energy). https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856"
+   ],
+   "shown": "v = √(2 e a d)",
+   "equation": {
+    "name": "How fast a craft may meet the ground on a cushion",
+    "formula": "v = sqrt(2 * e * a * d)",
+    "inputs": {
+     "d": {
+      "kind": "flight.cushion_depth",
+      "unit": "m",
+      "name": "how far the cushion squashes"
+     },
+     "a": {
+      "kind": "flight.most_slowing",
+      "unit": "m s-2",
+      "name": "hardest what is on it may be slowed"
+     },
+     "e": {
+      "kind": "flight.cushion_evenness",
+      "unit": "1",
+      "name": "its mean push as it squashes, over its hardest"
+     }
+    },
+    "outputs": {
+     "v": {
+      "kind": "flight.cushion_speed",
+      "unit": "m s-1",
+      "name": "fastest it may meet the ground"
+     }
+    },
+    "source": {
+     "text": "Halliday, Resnick and Walker 2018, Fundamentals of Physics",
+     "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856",
+     "where": "chapter 7, put together here"
+    },
+    "explain": {
+     "curious": "An air bag gives a craft room to slow down in. The deeper it squashes, and the harder a jolt the craft can take, the faster it may hit the ground.",
+     "science": "The work the cushion does as it squashes by d is its mean push times d, and takes away the craft's energy of motion: m v²/2 = e m a d, where a is the hardest slowing allowed and e the mean push over the hardest. A core that crushes evenly has e near 1; a bag of gas or a spring that pushes harder the further it is squashed has e near 1/2. The craft's weight as it squashes, small against the push, and the bounce after are left out."
+    },
+    "examples": [
+     {
+      "d": 0.5,
+      "a": 400.0,
+      "e": 1.0,
+      "v": 20.0,
+      "tolerance": 1e-12
+     },
+     {
+      "d": 1.0,
+      "a": 200.0,
+      "e": 0.5,
+      "v": 14.142135623730951,
+      "tolerance": 1e-12
+     },
+     {
+      "d": 0.0,
+      "a": 200.0,
+      "e": 0.5,
+      "v": 0.0
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.flight.turn_over",
    "version": "1.0.0",
    "cost": "trivial",
