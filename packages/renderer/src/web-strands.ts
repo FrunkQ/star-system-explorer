@@ -246,9 +246,10 @@ export interface Slab {
 
 /**
  * What a layer's meter reads: its column along the line of sight, averaged over the frame, over 4 pi (the units `rgb` is
- * in). Every `skip`th emitter is read and stands for the rest.
+ * in). Every `skip`th emitter is read and stands for the rest. What `fade` leaves out of the picture is left out of the
+ * reading too, or the rest dims for light nobody sees.
  */
-export function strandMeter(l: StrandLayer, view: { eye: Vec3; forward: Vec3; up: Vec3; fovY: number; aspect: number }, slab: Slab | null, skip = 1): number {
+export function strandMeter(l: StrandLayer, view: { eye: Vec3; forward: Vec3; up: Vec3; fovY: number; aspect: number }, slab: Slab | null, skip = 1, fade: { centre: Vec3; radius: number; inside: number } | null = null): number {
   const { eye, forward: f, up: u } = view;
   const r: Vec3 = [f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0]];
   const ty = Math.tan(view.fovY / 2);
@@ -261,6 +262,7 @@ export function strandMeter(l: StrandLayer, view: { eye: Vec3; forward: Vec3; up
     const d = x * f[0] + y * f[1] + z * f[2];
     if (d <= 0 || Math.abs(x * r[0] + y * r[1] + z * r[2]) > d * tx || Math.abs(x * u[0] + y * u[1] + z * u[2]) > d * ty) continue;
     let w = l.holds[i]!;
+    if (fade && (l.at[3 * i]! - fade.centre[0]) ** 2 + (l.at[3 * i + 1]! - fade.centre[1]) ** 2 + (l.at[3 * i + 2]! - fade.centre[2]) ** 2 < fade.radius ** 2) w *= fade.inside;
     if (slab) {
       const s = ((l.at[3 * i]! - slab.at[0]) * slab.toward[0] + (l.at[3 * i + 1]! - slab.at[1]) * slab.toward[1] + (l.at[3 * i + 2]! - slab.at[2]) * slab.toward[2]) / slab.sigma;
       w *= Math.exp(-0.5 * s * s);

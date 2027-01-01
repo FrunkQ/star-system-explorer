@@ -7,7 +7,7 @@
 // bodies. On a phone the screen menu reaches Sizes with no sideways scroll.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { go, more } from "./nav.mjs";
+import { go, more, view } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 import { TRUE } from "./true.mjs";
 
@@ -131,7 +131,7 @@ try {
     await cmp2.getByRole("button", { name: "Reference objects" }).click();
     await cmp2.getByRole("group", { name: "Add a reference object" }).getByRole("button", { name: "Saturn", exact: true }).click().catch(() => {});
     for (const look of TRUE ? ["3d", "true", "wireframe"] : ["3d", "wireframe"]) {
-      await styleBar.getByRole("button", { name: { "3d": "3D", true: "True", wireframe: "Wireframe" }[look], exact: true }).click();
+      await view(gm, "View style", { "3d": "3D", true: "True", wireframe: "Wireframe" }[look]);
       // A browser with no GPU path (Firefox headless in CI) keeps the flat lineup and says so. The canvas is put up
       // before its GPU starts, and a failed start swaps it for the flat lineup a moment later, so the wait is on the
       // settled answer: a canvas whose GPU is ready, or the flat lineup's note.
@@ -154,7 +154,7 @@ try {
       await gm.waitForTimeout(500);
       await shot(gm, `globes-above-${name}`);
     }
-    await styleBar.getByRole("button", { name: "Chart", exact: true }).click();
+    await view(gm, "View style", "Chart");
     assert.equal(await cmp2.locator("canvas[data-lineup-3d]").count(), 0, "Chart is the flat lineup again");
 
     if (TRUE) {
@@ -186,7 +186,7 @@ try {
         assert.equal(await cmp2.locator("[data-portraits]").count(), 0);
       }
       await scaleBar.getByRole("button", { name: "Real", exact: true }).click();
-      await styleBar.getByRole("button", { name: "Chart", exact: true }).click();
+      await view(gm, "View style", "Chart");
     }
 
     // Phone.

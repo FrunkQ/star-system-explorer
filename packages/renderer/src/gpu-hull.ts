@@ -8,7 +8,7 @@
 // The eye is at the origin and all is in metres from it, in the structure's own frame, till the last step.
 import { BoxGeometry, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Matrix4, Mesh, Vector3, Vector4, type PerspectiveCamera } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { Break, Discard, Fn, If, Loop, abs, attribute, clamp, cos, cross, dFdx, dFdy,
+import { Break, Discard, Fn, If, Loop, abs, atan, attribute, clamp, cos, cross, dFdx, dFdy,
   fwidth, dot, exp, exp2, float, floor, log2, fract, length, max, min, mix, normalize, positionGeometry, normalGeometry, pow, round, sign, sin, sqrt, step, select, uint, uniform, uniformArray, varying, vec2, vec3, vec4 } from "three/tsl";
 import { GLOW, MAX_CARVED, MAX_DISTRICTS, type HullDress, type HullTables, wear } from "./hull-dress.ts";
 import type { Cell, HullOps } from "./hull-ops.ts";
@@ -82,6 +82,9 @@ interface Set {
   lamp: N;
   glow: N;
   heat: N;
+  /** Light off a ring's floor onto its rim walls' inner sides, and its nights: how many, their share, their edge and where they start. */
+  floor: N;
+  nights: N;
   worn: N;
   windows: number;
 }
@@ -410,7 +413,15 @@ function skin(u: Set, standsAt: N, s: Spot): N {
     vis.mulAssign(sat(hid.oneMinus()));
   });
 
+  // A ring's rim walls stand square to its star: what lights their inner sides is the sunlit floor at their foot.
+  const about = s.p.sub(u.mid.xyz).toVar();
+  const inner = step(0.5, s.n.z.mul(sign(about.z)).negate()).mul(u.mid.w).toVar();
+  const turn = fract(atan(about.y, about.x).div(2 * Math.PI).sub(u.nights.w).mul(u.nights.x).add(0.5)).sub(0.5);
+  const day = select(u.nights.x.greaterThan(0.5), ramp(u.nights.y.sub(u.nights.z).div(2), u.nights.y.add(u.nights.z).div(2), abs(turn)), float(1));
+  const floorlit = u.floor.mul(inner).mul(day).mul(dot(n, sun).mul(-0.4).add(0.6)).toVar();
+
   // Lamps are put out where the sun is on them.
+  shine.mulAssign(float(1).sub(ramp(0.02, 0.1, floorlit.y).mul(0.9)));
   shine.mulAssign(float(1).sub(ramp(0.02, 0.2, vis.mul(max(dot(s.face, sun), 0))).mul(0.85).mul(isPort.oneMinus())));
 
   // Little sky is seen from the foot of a wall; a roof's edge is worn bright.
@@ -435,7 +446,7 @@ function skin(u: Set, standsAt: N, s: Spot): N {
   const bounce = dull.mul(u.colour).mul(clamp(up, 0, 1)).mul(vis.oneMinus().mul(0.12).add(s.wall.mul(0.22)));
   const star = dull.add(spec).mul(facing).mul(vis).mul(u.star);
   const below = dot(n, u.down).mul(0.5).add(0.5);
-  return star.add(bounce.mul(u.star).mul(open)).add(dull.add(f0.mul(metal)).mul(u.world).mul(below)).mul(open).add(shine).mul(STAR_LIGHT / Math.PI).add(u.heat);
+  return star.add(dull.mul(floorlit).mul(u.star)).add(bounce.mul(u.star).mul(open)).add(dull.add(f0.mul(metal)).mul(u.world).mul(below)).mul(open).add(shine).mul(STAR_LIGHT / Math.PI).add(u.heat);
 }
 
 const flat = (v: N): N => varying(v).setInterpolation("flat");
@@ -470,6 +481,13 @@ function depthOnly(at: N): MeshBasicNodeMaterial {
   return m;
 }
 
+/**
+ * The sine of an angle however small. A graphics card may be wrong by a fixed amount (WebGPU allows 1/2048), which is
+ * nothing on a ball and everything on a ringworld: a tile of its rim wall turns through a hundred-thousandth of a radian,
+ * and came out narrower than its place, with sky between it and the next.
+ */
+const fineSin = (x: N): N => select(abs(x).lessThan(0.1), x.mul(x.mul(x).mul(x.mul(x).div(20).oneMinus()).div(6).oneMinus()), sin(x));
+
 function tileMaterial(u: Set): [MeshBasicNodeMaterial, MeshBasicNodeMaterial] {
   const a = Array.from({ length: TILE_FLOATS / 4 }, (_, i) => row("tile", i)) as N[];
   const g: N = positionGeometry;
@@ -478,15 +496,15 @@ function tileMaterial(u: Set): [MeshBasicNodeMaterial, MeshBasicNodeMaterial] {
     const turn = g.x.sub(0.5).mul(a[0].w);
     const run = g.y.sub(0.5).mul(a[2].w);
     const arc = a[3].x.greaterThan(0);
-    const s2 = sin(run.mul(0.5));
+    const s2 = fineSin(run.mul(0.5));
     const less = s2.mul(s2).mul(-2);
-    const dr = select(arc, a[3].x.mul(a[3].y.mul(less).sub(a[3].z.mul(sin(run)))), a[3].y.mul(run)).toVar();
-    const dz = select(arc, a[3].x.mul(a[3].z.mul(less).add(a[3].y.mul(sin(run)))), a[3].z.mul(run)).toVar();
+    const dr = select(arc, a[3].x.mul(a[3].y.mul(less).sub(a[3].z.mul(fineSin(run)))), a[3].y.mul(run)).toVar();
+    const dz = select(arc, a[3].x.mul(a[3].z.mul(less).add(a[3].y.mul(fineSin(run)))), a[3].z.mul(run)).toVar();
     const that: N = cross(a[2].xyz, a[1].xyz).toVar();
-    const t2 = sin(turn.mul(0.5));
+    const t2 = fineSin(turn.mul(0.5));
     const back = t2.mul(t2).mul(-2);
     const r = a[1].w.add(dr);
-    const flatp = a[0].xyz.add(a[1].xyz.mul(back.mul(r).add(dr))).add(that.mul(sin(turn).mul(r))).add(a[2].xyz.mul(dz)).toVar();
+    const flatp = a[0].xyz.add(a[1].xyz.mul(back.mul(r).add(dr))).add(that.mul(fineSin(turn).mul(r))).add(a[2].xyz.mul(dz)).toVar();
     // A skirt under each edge hides the hair's breadth between a tile and a finer one beside it.
     // The inside's is only as deep as its flat pieces need: any deeper it comes out through a thin shell and shows as bright dashes.
     const turns = max(a[0].w, select(arc, abs(a[2].w), 0));
@@ -497,9 +515,9 @@ function tileMaterial(u: Set): [MeshBasicNodeMaterial, MeshBasicNodeMaterial] {
     const run = g.y.sub(0.5).mul(a[2].w);
     const arc = a[3].x.greaterThan(0);
     const that: N = cross(a[2].xyz, a[1].xyz);
-    const rh = a[1].xyz.mul(cos(turn)).add(that.mul(sin(turn)));
-    const th: N = that.mul(cos(turn)).sub(a[1].xyz.mul(sin(turn)));
-    const [c, s]: [N, N] = [a[3].y.mul(cos(run)).sub(a[3].z.mul(sin(run))), a[3].z.mul(cos(run)).add(a[3].y.mul(sin(run)))];
+    const rh = a[1].xyz.mul(cos(turn)).add(that.mul(fineSin(turn)));
+    const th: N = that.mul(cos(turn)).sub(a[1].xyz.mul(fineSin(turn)));
+    const [c, s]: [N, N] = [a[3].y.mul(cos(run)).sub(a[3].z.mul(fineSin(run))), a[3].z.mul(cos(run)).add(a[3].y.mul(fineSin(run)))];
     const b: N = select(arc, rh.mul(s.negate()).add(a[2].xyz.mul(c)), rh.mul(a[3].y).add(a[2].xyz.mul(a[3].z)));
     const r = a[1].w.add(select(arc, a[3].x.mul(c.sub(a[3].y)), a[3].y.mul(run)));
     // Metres of hull to a metre of plot: squares narrow towards a pole.
@@ -611,6 +629,8 @@ export interface GpuHull {
   round_star?: boolean;
   /** Light its skin gives off of its own warmth. */
   heat?: V3;
+  /** A ring's floor as a light on its rim walls, as a share of its star's, and its nights (Set.nights). */
+  floor?: { light: V3; nights: [number, number, number, number] };
   down: V3;
 }
 export interface HullDrawer {
@@ -629,6 +649,16 @@ interface Held {
   u: Set;
   put: (d: Drawn) => void;
   drop: () => void;
+}
+
+/**
+ * How far from the line of sight the picture's farthest corner is, radians. With a card open beside it the picture is slid
+ * over (stage/project.ts `centre`), and one side reaches farther out than the other.
+ */
+export function farCorner(camera: Pick<PerspectiveCamera, "fov" | "aspect" | "view">): number {
+  const v = camera.view?.enabled ? camera.view : null;
+  const [x, y] = v ? [1 + (2 * Math.abs(v.offsetX)) / v.fullWidth, 1 + (2 * Math.abs(v.offsetY)) / v.fullHeight] : [1, 1];
+  return Math.atan(Math.tan((camera.fov * Math.PI) / 360) * Math.hypot(camera.aspect * x, y));
 }
 
 export function createHulls(tables: HullTables, backend: "webgpu" | "webgl2"): HullDrawer {
@@ -655,6 +685,8 @@ export function createHulls(tables: HullTables, backend: "webgpu" | "webgl2"): H
       lamp: uniform(new Color(...w.style.lamp)),
       glow: uniform(GLOW),
       heat: uniform(new Vector3()),
+      floor: uniform(new Vector3()),
+      nights: uniform(new Vector4()),
       worn: uniform(w.worn),
       windows: backend === "webgpu" ? 1 : 0,
     };
@@ -728,8 +760,7 @@ export function createHulls(tables: HullTables, backend: "webgpu" | "webgl2"): H
       for (const [id, h] of held) if (!ids.has(id)) (h.drop(), held.delete(id));
       Object.assign(counts, { tiles: 0, blocks: 0, short: false, walk_ms: 0 });
       camera.getWorldDirection(look);
-      const aspect = camera.aspect;
-      const half = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * Math.hypot(1, aspect));
+      const half = farCorner(camera);
       for (const t of things) {
         const key = JSON.stringify([t.shape, t.dress]);
         let h = held.get(t.id);
@@ -758,6 +789,8 @@ export function createHulls(tables: HullTables, backend: "webgpu" | "webgl2"): H
         u.down.value.set(...into(t.down)).normalize();
         u.star.value = t.light.star;
         u.heat.value.set(...(t.heat ?? [0, 0, 0]));
+        u.floor.value.set(...(t.floor?.light ?? [0, 0, 0]));
+        u.nights.value.set(...(t.floor?.nights ?? [0, 0, 0, 0]));
         u.world.value.setRGB(...t.light.world);
         u.pixel.value = 1 / px_per_rad;
         basis.makeBasis(new Vector3(...t.axes[0]), new Vector3(...t.axes[1]), new Vector3(...t.axes[2])).scale(look.setScalar(t.per_m));

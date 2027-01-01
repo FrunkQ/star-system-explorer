@@ -5,16 +5,17 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { knownAt, stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, DEFAULT_VIEW, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, levelOfPlace, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingMoved, landingTitle, orbitTitle, ORBIT_SCREEN, safeHref, besideable } from "../../ui-contract/src/index.ts";
+  import { setPictureBudget, pictureBudgetFor, knownAt, stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, DEFAULT_VIEW, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, levelOfPlace, type Level, LEVEL_SCALE, WHOLE_WEB_ID, FILAMENT_WEB_ID, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, viewByLevel, VIEW_BY_LEVEL, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingMoved, landingTitle, orbitTitle, ORBIT_SCREEN, safeHref, besideable } from "../../ui-contract/src/index.ts";
   import { PLACE_SCREENS } from "./documents/scales.ts";
   import FlightFollower from "./run/FlightFollower.svelte";
   import { applyEdits, applySetup, type AtomInfo, type SifterDoc, enterFacts, observeOf, type AuthoredFacts, checkScreen, deriveScene, gmSeat, redoEdit, subjectOf, systemOrder, undoEdit, type CheckedScreen, type DerivationDoc, type ScreenDoc, type SystemScene, type ViewHandle, type ViewModule, type ViewContext, type ViewSession } from "../../ui-contract/src/index.ts";
-  import { airFactsOf, airFromOptics, airRequest, isPhone } from "../../renderer/src/index.ts";
+  import { airFactsOf, airFromOptics, airRequest, createLevelPicture, isPhone, type LevelPicture } from "../../renderer/src/index.ts";
+  import { GALAXY_TRUE } from "../../renderer/src/recipes.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
   import { APP_VERSION, createShare, type Share } from "./share.svelte.ts";
   import SiteUpdate from "./SiteUpdate.svelte";
   import { partMissing } from "./site-update.ts";
-  import { cameFromExplorers, campaignUniverse, chooseNextUniverse, clearStored, download, downloadRescue, fileSave, fullSave, isLeaving, keepForReload, keepSave, offerBytes, packCameFrom, pruneKeptPacks, readStored, setAside } from "./campaign-store.ts";
+  import { cameFromExplorers, campaignUniverse, chooseNextUniverse, clearStored, download, downloadRescue, fileSave, fullSave, isLeaving, keepForReload, keepSave, offerBytes, packCameFrom, pruneKeptPacks, recordOf, readStored, setAside } from "./campaign-store.ts";
   import Publish from "./publish/Publish.svelte";
   import { PublishSheet } from "./publish/publish.svelte.ts";
   import OldScreens from "./OldScreens.svelte";
@@ -88,7 +89,7 @@
   import { watchObjectMenu } from "./object-menu.ts";
   import { themeCss, THEMES } from "../../skins/chart-room/src/index.ts";
   import { ALL_THEMES } from "../../skins/player/src/index.ts";
-  import { CampaignClock, oldScreens, Segmented, TimeBar, ToolButton, ViewControls, ageClock, ageWords, dateWords, defaultCalendar, defaultCalendarAt, fromPackCalendar, pictureNotes, readDate, setNotesAlways, starsOf } from "../../chart-grammar/src/index.ts";
+  import { CampaignClock, oldScreens, speedMarks, Segmented, TimeBar, ToolButton, ViewControls, ageClock, ageWords, dateWords, defaultCalendar, defaultCalendarAt, fromPackCalendar, pictureNotes, readDate, setNotesAlways, starsOf } from "../../chart-grammar/src/index.ts";
   import LevelLine from "./nav/LevelLine.svelte";
   import Stage from "./chart/Stage.svelte";
   import { develop, expose, photograph } from "./run/photograph.ts";
@@ -195,6 +196,14 @@
   syncBlends();
   // Wireframe's look (WF1) is one per device too: every Wireframe everywhere draws the look last chosen.
   ws.view = withDeviceWire(readViewChoice(loadPref("view"), firstView()), loadPref("wire"), loadPref("wire-detail"));
+  // One view through every level, or each level's own (view-by-level, in More): off until the viewer asks for it.
+  let eachLevelView = $state(viewByLevel(loadPref));
+  function setViewByLevel(on: boolean) {
+    eachLevelView = on;
+    savePref(VIEW_BY_LEVEL, on ? "1" : "");
+    // The view in front stays: it becomes this level's own, or the one view for every level.
+    setView($state.snapshot(ws.view!) as ViewChoice);
+  }
   function setView(c: ViewChoice) {
     const level = deskLevelOf(railScale);
     const lens = JSON.stringify(deviceLens(c));
@@ -203,8 +212,8 @@
     // The HUD is each level's own too, kept once something about it is chosen there.
     if (level && hudChosen(c)) savePref(levelHudKey(level), JSON.stringify(deviceHud(c)));
     ws.view = c;
-    // Kept for this desk at this level (TM6), and as the latest choice anywhere, which a desk's first visit starts from.
-    for (const k of keepForDesk(desk, "view", level)) savePref(k, JSON.stringify(c));
+    // Kept for this desk (and this level, when each has its own view), and as the latest choice anywhere, which a desk's first visit starts from.
+    for (const k of keepForDesk(desk, "view", level, eachLevelView)) savePref(k, JSON.stringify(c));
     if (c.wire) savePref("wire", c.wire);
     if (c.wireDetail !== undefined) savePref("wire-detail", String(c.wireDetail));
   }
@@ -369,13 +378,13 @@
   /**
    * The world rail's In space: the system's 3D view framed on the world, where it truly is with its neighbours and the
    * stars behind (ERISE3; 9 Dec 2026 the Moon's world view was its globe alone, so Earth could not be framed from it). A
-   * flat chart turns to True, a picture like the Globe beside it; the view's own rest of the system does the rest.
+   * flat chart is turned (Chart 3D); any other style is kept, as the view follows through every level.
    */
   async function inSpace() {
     const w = ws.selection;
     if (!w) return;
     const v = ws.view ?? DEFAULT_VIEW;
-    if (v.style !== "3d" && v.style !== "true") setView({ ...v, style: "true", seen: v.seen === "above" ? "tilted" : v.seen });
+    if (v.style === "chart") setView({ ...v, style: "3d", seen: v.seen === "above" ? "tilted" : v.seen });
     for (let i = 0; i < 4; i++) await tick();
     ws.frameAsk = { id: w, n: ++frameAsks };
   }
@@ -1125,6 +1134,12 @@
     oldScreens.now = o;
     share?.setOldScreens(o);
   });
+  // Films say how fast they run (speed-mark.ts) unless the game master turned it off, on every players' screen too.
+  $effect(() => {
+    const on = ws.speed_marks !== false;
+    speedMarks.on = on;
+    share?.setSpeedMarks(on);
+  });
   // The table for the Switchboard (PB2): the share, with the live view as its first source.
   $effect(() => {
     ws.table = share && session
@@ -1264,6 +1279,7 @@
     ws.playbook = playbookFrom(save.workspace.playbook ?? u.playbook);
     ws.layouts = layoutsFrom(rawLayouts);
     ws.old_screens = save.workspace.old_screens ? readOldScreens(save.workspace.old_screens) : undefined;
+    ws.speed_marks = save.workspace.speed_marks === false ? false : undefined;
     const idOf = (x: unknown) => (x && typeof x === "object" ? (x as { id?: unknown }).id : undefined);
     const markIds = new Set<unknown>(ws.bookmarks.map((b) => b.id));
     const layoutIds = new Set<unknown>(ws.layouts.map((l) => l.id));
@@ -1313,13 +1329,13 @@
   /** All of it but where the clock stands: what someone made or chose. */
   function madeNow() {
     void madeChanges;
-    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], ...(ws.drafts?.length ? { drafts: ws.drafts } : {}), party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(ws.old_screens ? { old_screens: ws.old_screens } : {}), ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(ws.homes?.length ? { homes: ws.homes } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade() }));
+    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], ...(ws.drafts?.length ? { drafts: ws.drafts } : {}), party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(ws.old_screens ? { old_screens: ws.old_screens } : {}), ...(ws.speed_marks === false ? { speed_marks: false } : {}), ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(ws.homes?.length ? { homes: ws.homes } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade() }));
   }
   async function currentSave(): Promise<CampaignSave | null> {
     const s = session;
     if (!s) return null;
-    const ex = await s.exportChronicle();
-    if (!ex.ok) return null;
+    const ex = await recordOf(s);
+    if (!ex) return null;
     const st = s.stack();
     const id = await s.kernelIdentity();
     const seats = seatsNow();
@@ -1329,8 +1345,8 @@
       title: ownTitle,
       root: ROOT,
       made_by: { app: APP_VERSION, build: id.build, ...(id.epoch !== null ? { epoch: id.epoch } : {}) },
-      state_hash: await s.stateHash(),
-      export: ex.export,
+      state_hash: ex.state_hash,
+      export: ex.record.export,
       workspace: workspaceNow(),
       saved_at: new Date().toISOString(),
       ...(st.added.length || st.campaign || ws.changes?.adopted.length
@@ -1967,6 +1983,7 @@
   // (views/body warm-worlds.ts). How many, and how many are kept, follow the device's memory.
   const warmN = warmCount((typeof navigator !== "undefined" ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory : undefined));
   keepSurfaces(warmN + 6);
+  setPictureBudget(pictureBudgetFor((navigator as Navigator & { deviceMemory?: number }).deviceMemory));
   // Only a new system (or seat, or the stage held) restarts it: the scene object itself is replaced as bodies move.
   const warmSystem = $derived(scene.fixture ? null : scene.system);
   $effect(() => {
@@ -3542,6 +3559,7 @@
     theme: () => (theme = theme === "chart-room" ? "night-chart" : "chart-room"),
     fill: setFilled,
     perf: () => (perfOn = !perfOn),
+    viewByLevel: (on) => setViewByLevel(on ?? !eachLevelView),
     pictureNotes: () => setNotesAlways(!pictureNotes.always),
     credit: (on) => setCredit(on ?? !credit.on),
     openViewMore: () => document.querySelector<HTMLButtonElement>("[data-view-controls] [data-view-more]")?.click(),
@@ -3575,6 +3593,7 @@
     shareOpen: () => void (share && window.open(share.start(here()), "_blank", "noopener")),
     undo,
     whatIf,
+    speedMarks: (on) => void (ws.speed_marks = on ? undefined : false),
     oldScreens: (change) => void (ws.old_screens = readOldScreens({ ...readOldScreens($state.snapshot(ws.old_screens)), ...change })),
     copy: copyBody,
     cut: cutBody,
@@ -3687,8 +3706,33 @@
   function viewContext(params: Record<string, Json> = {}): ViewContext {
     return { get session() { return onWhatIf(session!, ws.branch?.id); }, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), goBeside: (c) => void seeCraft(c), putOnGround: (g) => void drive("add_construct", { at: g.world, lat: g.lat_deg, lon: g.lon_deg }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), making: { desk: making, run: async (c, a) => { const r = await drive(c, a); return r.status === "done" ? undefined : r.why; } }, openScenario: (scenario) => void drive("scenario_open", { scenario }), setScenario: (figure, value) => void drive("scenario_set", { figure, value }), resetScenario: (figure) => void drive("scenario_reset", figure ? { figure } : {}), flyScenario: async (on) => { const r = await drive(on ? "scenario_fly" : "scenario_unfly"); return r.status === "done" ? undefined : r.why; }, toEdit: () => void drive("desk", { desk: "build" }), pages: { screens: PAGE_SCREENS, open: (a) => fromStart(a), get back() { return { to: about.start ? "the start sheet" : beforeAbout.scale === "workshop" ? (SCREENS[beforeAbout.screen]?.label ?? scene.title) : scene.title, go: () => void drive("back") }; } }, startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), lightTags: (l) => void drive("light_tags", l ?? {}), find: (query) => void drive("find", { query }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(oracHost ? { askOrac: (r: string) => void drive("agents", { orac: r }) } : {}), openHelp: (page) => void drive("help", { page }), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
   }
+  // The one picture behind the levels, and the wheel across them (UR4b, renderer stage/level-picture.ts).
+  let between = $state<HTMLElement | undefined>();
+  let levelPicture: LevelPicture | null = null;
+  let crossing: Level | null = null;
+  const overPicture = (c: ViewContext): ViewContext => {
+    if (between) levelPicture ??= createLevelPicture({ between, recipe: GALAXY_TRUE, oncross: crossTo });
+    if (levelPicture) c.picture = levelPicture;
+    return c;
+  };
+  function crossTo(to: Level): boolean {
+    const system = viewing?.system ?? "";
+    const scale = LEVEL_SCALE[to];
+    if (!session || !scale) return false;
+    crossing = to;
+    // It is home the wheel goes in to and out from, whatever galaxy was picked on the way.
+    if (cellHalo(ws.selection)) ws.select(null);
+    goPlace({ scale, system, ...(to === "web" ? { id: WHOLE_WEB_ID } : to === "filament" ? { id: FILAMENT_WEB_ID } : to === "galaxy" ? { id: "home" } : {}) });
+    return true;
+  }
+  $effect(() => {
+    // Gone somewhere else than the wheel was going: its picture does not stay on.
+    const there = !!crossing && LEVEL_SCALE[crossing] === railScale && ws.screen !== LOCAL_GALAXY_SCREEN;
+    if (!there) (crossing = null), levelPicture?.drop();
+  });
+  $effect(() => () => levelPicture?.dispose());
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
-    const h = m.module.mount(node, viewContext(m.params), shown);
+    const h = m.module.mount(node, overPicture(viewContext(m.params)), shown);
     handles.push(h);
     return {
       destroy: () => {
@@ -3855,6 +3899,7 @@
           <button type="button" data-more-fresh onclick={() => ((moreOpen = false), void drive("fresh"))} title="Alpha: forget this browser's remembered choices, or everything, and open as a new visitor">Start fresh… <small>alpha</small></button>
           <button type="button" class="ask-more" onclick={() => ((moreOpen = false), void drive("agents"))}>Ask Tars, Orac or Minerva</button>
           <div class="depth-more"><span class="depth-k">Depth</span><Segmented label="Depth in More" value={depth} options={DEPTHS} onchange={(d) => void drive("depth", { depth: d })} /></div>
+          <div class="depth-more view-more"><span class="depth-k">View</span><Segmented label="View through the levels" value={eachLevelView ? "each" : "one"} options={[{ value: "one", label: "Same everywhere", hint: "The view you pick follows you through every level" }, { value: "each", label: "By level", hint: "Each level remembers its own view: the cosmic web in True, say, and the Solar System in Chart 3D" }]} onchange={(v) => void drive("view_by_level", { on: v === "each" })} /></div>
           {#if hasTool(ws.lens, "undo") && (partShows("tools", desk, "undo") || ws.branch)}
             <!-- On a phone the tools column is hidden, so More carries Undo and Redo (3 Dec 2026: a phone had no Undo). -->
             <button type="button" class="undo-more" data-more-undo disabled={ws.undo.length === 0 || ws.mode !== "edit" || !!ws.branch} onclick={() => ((moreOpen = false), void drive("undo"))}>Undo <kbd>Ctrl+Z</kbd></button>
@@ -3899,6 +3944,7 @@
   {:else}
     <div class="middle">
       {#if ws.tags && ws.litTags && ws.screen !== "tags"}<LitKey tags={ws.tags} lit={ws.litTags} systems={[base.system, ...adoptedSystems.map((a) => a.system)]} onoff={() => void drive("light_tags")} />{/if}
+      <div class="between" bind:this={between} data-between-levels hidden></div>
       {#key ws.screen}
       <Stage
         {ws}
@@ -4166,6 +4212,8 @@
     </div>
   {/if}
   <OldScreens value={oldScreens.now} onchange={(c) => void drive("old_screens", oldScreensArgs(c))} />
+  <h3>Films</h3>
+  <p class="row"><label><input type="checkbox" checked={speedMarks.on} onchange={(e) => void drive("speed_marks", { on: e.currentTarget.checked })} data-speed-marks /> Show how fast a film is running (×2, ×5) in its corner, here and on players' screens</label></p>
   <h3>New campaign</h3>
   <p class="hint" data-universe>This campaign's universe is {ROOT}{universe.id === SAMPLE_UNIVERSE.id ? ", the sample" : ""}, made from the seed “{universe.seed}”. The same seed always makes the same universe.</p>
   {#if confirmFresh}
@@ -4447,9 +4495,17 @@
   }
   /* The picture takes the width: the ways of looking live in each level's list on the level line (UF1b, 17.1). */
   .middle {
+    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     min-height: 0;
+  }
+  /* Where the picture stays while one level's view gives way to the next (UR4b): over the picture, under the tools. */
+  .between {
+    position: absolute;
+    z-index: 1;
+    overflow: hidden;
+    touch-action: none;
   }
   /* When the bar is full the kicker gives way first, then the place's name ends in "…"; nothing overlaps. */
   .kicker {
@@ -4533,6 +4589,9 @@
     gap: 12px;
     padding: 8px 16px;
     border-bottom: var(--sse-line) solid var(--sse-rule);
+  }
+  .view-more {
+    white-space: nowrap;
   }
   .depth-more .depth-k {
     font-size: 12px;

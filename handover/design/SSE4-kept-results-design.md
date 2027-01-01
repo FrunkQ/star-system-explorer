@@ -194,7 +194,7 @@ unit tests run with nothing kept.
 - A map from key to `(result, bytes, last use, good until, stage)`. `last use` is a counter, never a clock.
 - **A byte budget**, set by the shell from the device tier (`set_keeping`). Past it, the least recently used entry is
   dropped. Dropping never changes an answer; it only costs time later. Starting numbers, to be measured: phone 48 MB,
-  laptop 128 MB, desktop 384 MB for each kernel.
+  laptop 128 MB, desktop 384 MB for each kernel (256 since MEM1, 31 Dec 2026).
 - A stage is worked out with the store unlocked, so it can ask for others. If two threads work out the same key (native
   tests only), the first to finish is kept and both hold equal answers.
 - **Three settings**: `on`; `off` (dates are still snapped, nothing is kept: the "Keep nothing" switch); `check`

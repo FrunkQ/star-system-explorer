@@ -668,6 +668,20 @@ pub enum JobSpec {
     },
 }
 
+/// What `tow_line` tows: a design as it stands, or a lump of stated mass.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TowLoad {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub design: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aboard: Option<sse_nav::design::Aboard>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mass_t: Option<f64>,
+}
+
 #[derive(Clone, Debug, Serialize, TS, OpTable)]
 #[serde(tag = "op", rename_all = "snake_case")]
 #[ts(export)]
@@ -4734,6 +4748,65 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         state: Option<String>,
+    },
+    /// HL1: one craft towing another, or a lump of stated mass, on a line in
+    /// empty space: the snatch as slack is taken up, the pull while she
+    /// burns, and what she tows coming on after her once she stops, until it
+    /// meets her, the line parts or `run_s` is out.
+    #[op(
+        light,
+        reads,
+        answers = "line_tows",
+        edge = "a string of weights between two craft stepped through run_s"
+    )]
+    TowLine {
+        /// The one that pulls, a kept or a pack's design, and the state she is in.
+        design: String,
+        #[serde(default)]
+        #[ts(optional)]
+        state: Option<String>,
+        /// What she has aboard now.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ crew?: number, cargo_t?: number, propellant_t?: number, fuel_shares?: Record<string, number> }"
+        )]
+        aboard: Option<sse_nav::design::Aboard>,
+        #[serde(default)]
+        #[ts(optional)]
+        at_s: Option<i64>,
+        /// What is towed: a design as it stands, or a mass.
+        #[ts(
+            type = "{ design?: string, state?: string, aboard?: { crew?: number, cargo_t?: number, propellant_t?: number }, mass_t?: number }"
+        )]
+        load: TowLoad,
+        /// The line; what is on its end is `load`'s.
+        #[ts(
+            type = "{ length_m: number, radius_m: number, density_kg_m3: number, strength_j_kg: number, end_mass_kg: number, end_radius_m?: number }"
+        )]
+        line: sse_nav::hang::Line,
+        /// Share of her engines' most, 0 to 1; absent, all of it.
+        #[serde(default)]
+        #[ts(optional)]
+        throttle: Option<f64>,
+        burn_s: f64,
+        /// Line lying loose between them at the start, m.
+        #[serde(default)]
+        #[ts(optional)]
+        slack_m: Option<f64>,
+        /// How far off her line of flight what she tows starts, m.
+        #[serde(default)]
+        #[ts(optional)]
+        aside_m: Option<f64>,
+        /// How hard what she tows holds itself back once she stops, N.
+        #[serde(default)]
+        #[ts(optional)]
+        brakes_n: Option<f64>,
+        /// How near the line's two ends may come before the craft touch, m.
+        #[serde(default)]
+        #[ts(optional)]
+        meet_m: Option<f64>,
+        run_s: f64,
     },
     /// HL1: a ship held low over a world on her engines, leaning the way she
     /// flies, with a line let down into its air: the speed her lean goes
@@ -8986,6 +9059,11 @@ pub enum Response {
     LineHangs {
         #[ts(type = "unknown")]
         hang: serde_json::Value,
+    },
+    /// `tow_line`: `{ship, load, thrust_n, every_s, run}`.
+    LineTows {
+        #[ts(type = "unknown")]
+        tow: serde_json::Value,
     },
     /// `station_sums`: the station's figures (sse-nav `StationSums`).
     StationSumsAre {

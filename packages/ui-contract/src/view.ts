@@ -208,6 +208,8 @@ export interface Workspace {
   layouts?: import("./screen.ts").ScreenDoc[];
   /** How the campaign's old screens look (tube.ts), kept with the campaign and sent to players' screens. */
   old_screens?: import("./tube.ts").OldScreens;
+  /** False: films don't say how fast they run (speed-mark.ts). Kept with the campaign and sent to players' screens. */
+  speed_marks?: boolean;
   /** The table, for the Switchboard (PB2): the board, roles and screens, and the ways to change what they show. */
   table?: import("./board.ts").TablePort;
   /** A site a link asked to land at (`~surface?site=lat,lon`): the Land screen takes it once its world is read, then clears it. */
@@ -284,6 +286,9 @@ export interface ViewContext {
   workspace: Workspace;
   params: Record<string, Json>;
   mark(subject: SceneSubject): Mark;
+  /** The one picture behind the levels (renderer `LevelPicture`), which a view that has it draws into in place of a canvas
+   * of its own. Absent: a still, a page with several views. */
+  picture?: object;
   /** The symbols in force, their legend and (on the symbols screen) the choice of grammar. */
   symbology?: import("./symbology.ts").SymbologyHost;
   /** Style documents (H8.9) this shell knows, the device tier they are checked for, and a way to keep an edited one. */
@@ -392,6 +397,8 @@ export interface PlayerContext {
    * in the kit's look read it (chart-grammar KitControl). Absent: the plain set, as before.
    */
   control_set?: import("./atlas/controlset.ts").ControlSet;
+  /** The brand the role wears (its card): whose paper a book is on. Read it in an effect: it changes. */
+  brand?(): import("./brand.ts").SeatBrand | null;
   /** What the GM sent this screen now (seat.ts `Shown`), or null. Read it in an effect: it changes. */
   shown?(): import("./seat.ts").Shown | null;
   /**

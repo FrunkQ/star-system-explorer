@@ -1696,9 +1696,28 @@ impl Atlas {
                 h.text(&format!("{v:?}"));
                 bytes += v.bytes();
             }
-            bytes += p.heights.len() * 17 + p.flow.as_ref().map_or(0, |f| f.len() * 11);
+            // Height, age and two flags a cell, its direction and neighbours
+            // on the grid (MEM1: these last were left out), and what the wear
+            // left: its flow, net and lakes.
+            bytes += p.heights.len() * (18 + size_of::<[f64; 3]>() + size_of::<[usize; 4]>())
+                + p.flow.as_ref().map_or(0, |f| size_of_val(&f[..]))
+                + p.net.as_ref().map_or(0, |_| p.heights.len() * 18)
+                + p.lakes.as_ref().map_or(0, |l| l.own.len() * 26);
         }
         (bytes, h.finish())
+    }
+
+    /// Let go of what tile builds have left here for the next ones: the
+    /// tiles' grounds, craters and stamps. Each is a pure function of the
+    /// atlas, so a later tile works its own out again to the same bits.
+    pub fn drop_own_working(&self) {
+        fn empty<T: Default>(m: &std::sync::Mutex<T>) {
+            *m.lock().unwrap_or_else(|e| e.into_inner()) = T::default();
+        }
+        empty(&self.stamp_cache);
+        empty(&self.feature_cache);
+        empty(&self.cell_cache);
+        empty(&self.ground_cache);
     }
 
     pub fn layers(&self) -> Option<&crate::cover::Layers> {
@@ -2207,6 +2226,11 @@ impl Atlas {
         })
     }
 
+    /// TS2: whether a place lies in one of the seas and lakes that are landforms.
+    pub(crate) fn in_pool(&self, d: [f64; 3]) -> bool {
+        pools::holds(&self.pools, d, self.radius_m / 1000.0)
+    }
+
     /// Whether the world holds a sea at all, open or frozen over.
     pub fn has_sea(&self) -> bool {
         self.plates.as_ref().is_some_and(|ps| ps.oceans)
@@ -2376,6 +2400,39 @@ impl Atlas {
             .iter()
             .flat_map(|r| r.landforms.iter())
             .chain(self.layers.iter().flat_map(|l| l.landforms.iter()))
+    }
+
+    /// What fills a landform's own basin (a hydrocarbon regime's lakes and
+    /// seas), by the data sheet's plain name: the cover says which kind.
+    fn basin_holds(l: &crate::regimes::Landform) -> Option<&'static str> {
+        Self::liquid_in(l.cover.as_deref()?)
+    }
+
+    /// The liquid a cover is, by its name on the sheet.
+    fn liquid_in(cover: &str) -> Option<&'static str> {
+        match cover {
+            "hydrocarbon" => Some("methane"),
+            "water" => Some("water"),
+            _ => None,
+        }
+    }
+
+    /// WC1: the liquid of the lake or sea that is a landform over a place
+    /// whose ground stands at `h`, and the level it stands at.
+    pub fn basin_liquid(&self, d: [f64; 3], h: f64) -> Option<(&'static str, f64)> {
+        let (c, level) = pools::over(self.pools.iter(), d, self.radius_m / 1000.0, h)?;
+        Some((Self::liquid_in(COVERS.get(c as usize)?)?, level))
+    }
+
+    /// WC1: the liquid that lies on this world: its climate's sea, else what
+    /// its lake landforms hold.
+    pub fn open_liquid(&self) -> Option<String> {
+        let sea = self.layers().and_then(|l| l.climate.liquid.clone());
+        sea.or_else(|| {
+            self.all_landforms()
+                .find_map(Self::basin_holds)
+                .map(str::to_string)
+        })
     }
 
     /// Regime landforms near a tile: those with relief at this level, and

@@ -1,8 +1,10 @@
 // A pack's postcard pressed on the wall or on the pack's own page goes to its place, date and view, from a campaign
 // that has never opened the pack's system (postcards/arrive.ts), against the built shell. What the card shows that the
 // campaign does not hold is offered first, put there by one press, and taken away by one Undo.
+// Cards that open in True (the ground, a world, beside a ship: `inTrue`) are gone to on Alex's PC only (pc-true.json).
+// Online one of each pack's is pressed, from the wall and from the pack's page, seen to ask, and left; the rest are gone to.
 // Usage: node tests/ui/postcard-press.e2e.mjs [--screens DIR] [--pack another-bug-hunt|hail-mary|sol-today|for-all-mankind|starship-to-mars] [--all]
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
 import { execFileSync } from "node:child_process";
@@ -10,6 +12,8 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness.mjs";
+import { TRUE } from "./true.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const args = process.argv.slice(2);
@@ -20,10 +24,11 @@ const server = await serve();
 const log = (...a) => console.log(((performance.now() / 1000) | 0) + "s", ...a);
 
 const PACKS = {
-  "another-bug-hunt": { needs: ["starship-parts", "mothership-ships"], set: "fan.another-bug-hunt.postcards", cards: ["heron-station", "greta-base", "samsa-vi"], rest: ["radio-tower-and-dam", "landing-zone", "landing-drop", "metamorphosis", "drop-ship", "ship-in-the-hills"] },
-  "hail-mary": { needs: ["starship-parts"], set: "fan.hail-mary.postcards", cards: ["tau-ceti", "blip-a", "docked"], rest: ["adrian", "leaving", "beetle", "under-way", "coming-over", "spinning", "turning-apart", "turning-together", "parting", "beetles-away", "turned", "forty-eridani", "erid"] },
+  "another-bug-hunt": { needs: ["starship-parts", "mothership-ships"], set: "fan.another-bug-hunt.postcards", cards: ["heron-station", "greta-base", "samsa-vi"], inTrue: ["heron-station", "greta-base", "samsa-vi"], asks: "heron-station", rest: ["radio-tower-and-dam", "landing-zone", "landing-drop", "greta-base-close", "metamorphosis", "drop-ship", "ship-in-the-hills"] },
+  "hail-mary": { needs: ["starship-parts"], set: "fan.hail-mary.postcards", cards: ["tau-ceti", "blip-a", "docked"], inTrue: ["blip-a", "docked"], asks: "docked", rest: ["adrian", "leaving", "beetle", "under-way", "coming-over", "spinning", "turning-apart", "turning-together", "parting", "beetles-away", "turned", "forty-eridani", "erid"] },
   // The History of spaceflight: a set kept for the pack's own Solar System, placed here once that is open.
   "sol-today": { needs: ["spaceflight-parts"], set: "sse.sol-today.missions", bundled: true, cards: ["voyager-2", "apollo-11"], rest: null },
+  "blakes-7": { needs: [], set: "fan.blakes-7.postcards", cards: ["new-year-2027"], inTrue: ["new-year-2027"], asks: "new-year-2027", rest: ["side-by-side"] },
   // Two packs with a chosen few of their flights to ride (TL8), one of them a craft that flew twice.
   "for-all-mankind": { needs: ["spaceflight-parts", "starship-parts", "for-all-mankind-parts"], set: "fan.for-all-mankind.journeys", bundled: true, cards: ["fam-sojourner-1", "fam-sojourner-1-titan"], rest: null },
   "starship-to-mars": { needs: ["spaceflight-parts", "starship-to-mars-craft"], set: "fan.starship-to-mars.journeys", bundled: true, cards: ["stm-2028-ship-1"], rest: null },
@@ -61,7 +66,7 @@ try {
       await od.getByRole("button", { name: "Close", exact: true }).click();
     }
     log(pack, "added");
-    const names = args.includes("--cards") ? args[args.indexOf("--cards") + 1].split(",") : [...p.cards, ...(every ? (p.rest ?? cards.map((c) => c.id.split(".").at(-1)).filter((x) => !p.cards.includes(x))) : [])];
+    const names = args.includes("--cards") ? args[args.indexOf("--cards") + 1].split(",") : [...p.cards, ...(every ? (p.rest ?? cards.map((c) => c.id.split(".").at(-1)).filter((x) => !p.cards.includes(x))) : [])].filter((n) => TRUE || !p.inTrue?.includes(n));
     let asked = false;
     for (const name of names) {
       const card = cards.find((c) => c.id.endsWith(`card-${name}`) || c.id.endsWith(`.${name}`));
@@ -136,6 +141,16 @@ try {
       }
       if (screens) (await page.waitForTimeout(b.site ? 25000 : 6000), await shot(page, `${pack}-${name}`));
     }
+    const about = () => page.evaluate((id) => window.sse.drive("about_pack", { pack: id }), doc.id);
+    if (!TRUE && p.asks) {
+      for (const [from, open] of [[`[data-postcard-row="set:${p.set}"]`, () => go(page, "postcards")], ["[data-about-postcards]", about]]) {
+        await open();
+        await page.locator(`${from} [data-postcard-press$="card-${p.asks}"]`).click();
+        await page.locator("[data-lacks-put]").waitFor({ timeout: 60000 });
+        log(p.asks, "asks:", (await page.locator("[data-postcard-lacks] h2").innerText()).trim());
+        await page.getByRole("button", { name: "Stay here" }).click();
+      }
+    }
     // One Undo takes away what the last press put there, so the card asks again.
     if (asked) {
       const undone = await page.evaluate(() => window.sse.drive("undo"));
@@ -148,13 +163,17 @@ try {
     }
     // The pack's own page has them too.
     const first = cards.find((c) => c.world.how !== "clip" || !c.world.ships) ?? cards[0];
-    await page.evaluate((id) => window.sse.drive("about_pack", { pack: id }), doc.id);
-    const strip = page.locator(`[data-about-postcards] [data-postcard-press="${first.id}"]`);
-    await strip.waitFor();
-    if (screens) await shot(page, `${pack}-about`);
-    await strip.click();
-    await page.waitForFunction((i) => window.sse.where().record.instrument === i, first.bookmark.instrument, { timeout: 60000 });
-    log("the pack's own page goes to", first.id);
+    if (TRUE || !p.inTrue?.some((n) => first.id.endsWith(`card-${n}`))) {
+      await about();
+      const strip = page.locator(`[data-about-postcards] [data-postcard-press="${first.id}"]`);
+      await strip.waitFor();
+      if (screens) await shot(page, `${pack}-about`);
+      await strip.click();
+      // A set whose every card has ships asks for them here too: they were taken away just now.
+      if (first.world.ships && asked) await page.locator("[data-postcard-lacks] [data-lacks-put]").click();
+      await page.waitForFunction((i) => window.sse.where().record.instrument === i, first.bookmark.instrument, { timeout: 60000 });
+      log("the pack's own page goes to", first.id);
+    }
     assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
     await page.close();
   }

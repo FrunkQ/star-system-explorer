@@ -2,10 +2,11 @@
 // ice on its globe and in its climate before "Keep it", as on the chart's card; the campaign's own Mars comes back when
 // the what-if is thrown away, and a kept what-if reads the same as it did while it was tried. Nothing of a what-if reaches a player's screen. A real browser against
 // the built shell (scripts/build-shell.sh first). Usage: node tests/ui/whatif-world.e2e.mjs [folder of a built shell]
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { desk, go } from "./nav.mjs";
 import { chromium, collectErrors, drive, serve, startAt } from "./harness.mjs";
+keepGlobe();
 
 const server = await serve(process.argv[2]);
 const browser = await chromium.launch();

@@ -7,7 +7,7 @@
 import "./chart-first.mjs";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { desk, depth, view } from "./nav.mjs";
+import { desk, depth, level, view } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve } from "./harness.mjs";
 
 const { screens, engines } = cli();
@@ -85,6 +85,36 @@ try {
     await page.waitForFunction(() => Math.abs(Number(document.querySelector(".area-ruler .ruler")?.getAttribute("data-span")) - 1) < 0.01);
     assert.ok(Math.abs((await span()) - YEAR) < 0.01, "Explore keeps the year it was shown");
     await shot("4-explore-ruler");
+
+    // One view through every level (the default), or each level its own (More, "View through the levels").
+    const styled = (v) => page.waitForFunction((w) => document.querySelector("[data-frame-chips]")?.getAttribute("data-style") === w, v, { timeout: 15000 });
+    const through = async (label) => {
+      await page.getByRole("button", { name: "More", exact: true }).click();
+      await page.getByRole("group", { name: "View through the levels" }).getByRole("button", { name: label }).click();
+      if (screens && label !== "Same everywhere") await shot("5-view-setting");
+      await page.keyboard.press("Escape");
+    };
+    await pick("View style", "3D");
+    await level(page, "galaxy");
+    await styled("3d");
+    await pick("View style", "Wireframe");
+    await level(page, "system");
+    await styled("wireframe");
+    await through("By level");
+    await pick("View style", "3D");
+    await level(page, "galaxy");
+    await pick("View style", "Wireframe");
+    await level(page, "system");
+    await styled("3d");
+    await level(page, "galaxy");
+    await styled("wireframe");
+    await page.reload();
+    await ready();
+    await level(page, "system");
+    await styled("3d");
+    await through("Same everywhere");
+    await level(page, "galaxy");
+    await styled("3d");
 
     // The start sheet (TM9c, design section 5): a new visitor lands on Explore; "Carry on" keeps the desk last used; a
     // verb lands on a desk that has what it opens, Explore first.

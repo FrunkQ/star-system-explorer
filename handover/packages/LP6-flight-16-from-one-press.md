@@ -39,10 +39,19 @@ True, so it runs on the PC (`tests/ui/pc-true.json`); here it was run with the s
 - The twenty-two hours between are one trip round.
 - A True look and a 4K film on the PC.
 
-Seen on the graphics card (31 Dec) and mended here: a stage of many engines has its flame gathered into nine, picked round
+Seen on the graphics card (31 Dec) and mended here: a stage of many engines has its flame gathered into nine (nineteen now), picked round
 its rings; engines of one ring differed in the last figure of how far out they are, so six of the nine stood on one side and
 the flame came out as separate jets (`flameAt`, gate in `stage-home.test.ts`). The ship's film starts once its card is closed.
 At ignition the flame's box began level with the deck and fought it in stripes: it begins just under it (`gpu-launch.ts`).
 Not mended here: the ship's engines light only once it is upright. The descent brakes along its way from the moment they
 light, so the turn has to be over by then (`descent.rs` `Flip`, `flipTurn`); the real ship lights them to turn. That is the
 descent's own physics, handed to "Land and launch any ship anywhere".
+
+Three faults of the app found by this pull request's checks and mended with it (1 Jan 2027), each with a check that was red
+first: the galaxy chart's torn stars left the page while another ring was read (`GalaxyChart.svelte`); a card put down while
+its route was read threw (`Card.svelte`, mended on main the same night); and the ship's screen's controls, known some 13 s
+into a way down, pushed "Skip to the ground" along the film bar (`Surface.svelte`, a row of their own).
+
+A fourth, in the autosave (`campaign-store.ts` `recordOf`, `tests/ui/keep-turns.test.ts`): it read the campaign's record
+and then its state, so a change landing between the two left a save marked with the new state and holding the old record.
+A reload before the next save came back without that change. Now both are asked for again until they are of one moment.

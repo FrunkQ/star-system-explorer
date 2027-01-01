@@ -9,11 +9,12 @@
 // in; a journey for film (film=1) holds before the seam instead, and never shows a coarse picture.
 // The Grand Zoom (More, on the Solar System): our galaxy on its camera port, closing in on the system's star cell when
 // it has one, then a fade onto the chart room behind, which was on the system all along.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { kernelAsk, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter } from "./harness.mjs";
 import { trueOnly } from "./true.mjs";
+keepGlobe();
 
 trueOnly();
 

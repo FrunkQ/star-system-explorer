@@ -81,3 +81,27 @@ Not done: what share of that heat an engine can turn into light, and taking the 
   and Level does the same). It looked straight down at it, and Alex took it for the outside of the sphere.
 - The strip's noise is read from the eye's own place along it, so its cloud has no stripes. Its pattern starts again every 1,024 half widths.
 - A Birch planet's coasts and all cloud have finer detail from near. Each panel of a mirror or a shade leans a little its own way and catches the star.
+
+## Beside a ringworld's rim wall (31 Dec 2026)
+
+Alex asked whether the ring needed walls. It has them, 1,600 km high, but that is a thousandth of its width and under a pixel from Frame's first view.
+- While at a ring, **By the rim wall** goes low beside one and looks along it (`other` in `formMiddle`); **Over the ground** goes back.
+- A wall stands square to its star, so no starlight falls on it. It was black. It is lit by the sunlit floor at its foot (`FLOOR` in form-hull.ts,
+  about 0.15 of the star's light: half its view is floor, and land, sea and cloud send back about a third), and goes dark with the floor at night.
+- One cell of the plan is wider than this view, so country and small lakes in it are made up from noise, faded out from far off. The card's plan does
+  not hold them. No air is drawn: 100 km of it would be a sixteenth of the wall's height.
+
+## Seen on Alex's RTX 4070 (1 Jan 2027)
+
+- **Gaps in the rim wall with sky between.** A tile of it turns through a hundred-thousandth of a radian, and WebGPU lets a card's sine be wrong by
+  1/2048. `fineSin` in gpu-hull.ts works small angles out itself. Software drawing never showed it, so only a real card can prove it mended.
+- **Worlds stopped loading at 7 or 9 of 42.** Not the ringworld: `finer-tiles.ts` times a second world's ground to tell a slow device, but took
+  Mercury's far side for the second world and averaged in the first, start-up work and all: 6.1 s against a limit of 6. It now takes the second
+  world's time alone.
+- **Ruler-straight ice along a spun sphere's strip, and soft coasts on a Birch planet from near.** The wide bends of an edge now outlast the small
+  ones with distance, and an edge is a few pixels wide however near the eye.
+- **The wall's near end cut off** with a card open: the picture is slid aside for a card, and the hull looked for its pieces only as far out as an
+  unslid picture reaches (`farCorner`). Any hull beside an open card could lose its edge.
+
+Looked at again on that card at 8add58c7f: 42 of 42 worlds in 100 s, and no gaps. Its timing came to 5.0 s against the limit of 6, so a slightly
+slower PC still stops loading worlds out of view. That is the rule as designed.

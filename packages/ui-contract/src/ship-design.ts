@@ -12,7 +12,7 @@ import type { ShipSpinSums } from "./ship-sums.ts";
 export const SHIP_DESIGN_FORMAT = "sse.design/1";
 
 /** On wheels or tracks over the ground; on wings, blades or gas through an air; or on its own engines' push, air or none. */
-export type VehicleMoves = "rolls" | "flies_on_air" | "flies_on_thrust";
+export type VehicleMoves = "rolls" | "flies_on_air" | "flies_on_thrust" | "floats";
 
 export interface ShipDesign {
   format: typeof SHIP_DESIGN_FORMAT;

@@ -21,6 +21,7 @@ sys.path.insert(0, str(HERE.parent / "for-all-mankind"))
 sys.path.append(str(HERE.parent / "spaceflight"))
 import build_craft as made  # noqa: E402
 import starship as v3  # noqa: E402
+import flying_vehicles  # noqa: E402
 import working_vehicles  # noqa: E402
 
 ROOT = HERE.parent.parent
@@ -444,7 +445,7 @@ def build():
     designs = [{**s.design(), **({"lander": lander(s.name, *LANDS[s.slug])} if s.slug in LANDS else {}), "look": {**BARE, **({} if s.slug in PAINTED else {"plate": "steel-bare"})}, **({"states": legs_states()} if s.slug in LEGGED else {})} for s in ships()]
     designs += [site.design("fuel-works", "Mars fuel works", "The fuel works by itself, before anybody comes: pumps, a well into the ice, tanks and reactors.", "2029-08-15", 2029, 0),
                 site.design("arcadia-base-2031", "Arcadia base, 2031", day="2031-08-20", year=2031, crew=12), site.design("arcadia-base-2034", "Arcadia base, 2034", year=2034, crew=52)]
-    drill_parts, drill_designs = working_vehicles.of(["mole"], lambda v, unit, why: fig(v, unit, "pack choice", why, "authored"), f"{NS}.")
+    drill_parts, drill_designs = working_vehicles.of(["mole", *flying_vehicles.MARS], lambda v, unit, why: fig(v, unit, "pack choice", why, "authored"), f"{NS}.")
     files = {f"builds/{site.slug}.json": made.dump(own_sources(site.assembly()))}
     pack = {
         "format": "sse.pack/2", "id": NS, "version": VERSION, "kind": ["universe"], "kernel_range": "^0.1", "requires": [{"id": "sse.spaceflight-parts", "range": "^0.1"}], "licence": "CC-BY-4.0",
@@ -455,7 +456,7 @@ def build():
                               "The third Starship and its booster as they flew are in the Spaceflight history parts pack, which this one needs. Load it by itself to look inside and fly them, or with the Starship to Mars timeline to see them do it.",
                       "fictional": False, "note": "Written by scripts/starship-to-mars/build_craft.py. A figure marked cited is published; authored is our own guess."},
             "notice": {"text": NOTICE}, "credits": CREDITS, "files": {"builds": "builds/"}, "builds": {"assemblies": sorted(files)},
-            "palette": {"parts": [*parts(), *drill_parts]}, "designs": [*designs, *drill_designs], "base_vehicles": working_vehicles.parked(["mole"], f"{NS}."),
+            "palette": {"parts": [*parts(), *drill_parts]}, "designs": [*designs, *drill_designs], "base_vehicles": working_vehicles.parked(["mole", *flying_vehicles.MARS], f"{NS}."),
         }},
     }
     return {"pack.json": made.dump(pack), **files}

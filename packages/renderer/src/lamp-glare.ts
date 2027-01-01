@@ -37,6 +37,9 @@ export function clearOf(share: number, facing: number): number {
   return Math.max(CLEAR, Math.min(CLEAR_MOST, (share / 2) * (Math.sqrt(Math.max(0, 1 - facing * facing)) / facing)));
 }
 
+/** A hull that faces this far from the eye (a cosine) hides the lamp on it. */
+const AWAY = -0.2;
+
 const css = (c: readonly number[], white: number, alpha: number) => {
   const top = Math.max(...c, 1e-6);
   const v = c.map((x) => Math.round(255 * ((x / top) * (1 - white) + white) ** (1 / 2.2)));
@@ -126,6 +129,8 @@ export function lampGlares(): LampGlares {
           size *= Math.cbrt(seen);
         }
         const facing = l.out ? face.set(...l.out).transformDirection(m).dot(to) / far : 1;
+        // On a wall that faces away it is behind that wall, however thin: seen from inside an open hangar, say.
+        if (facing < AWAY) s.visible = false;
         const nearer = Math.min(0.5, clearOf(share, facing) * tall);
         s.position.copy(at).addScaledVector(to, nearer);
         // Drawn nearer, it must be smaller to look the same.

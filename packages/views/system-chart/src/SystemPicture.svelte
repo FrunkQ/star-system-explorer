@@ -7,7 +7,7 @@
 <script lang="ts" module>
   import { composeFaces, TILE_SAMPLES, type FieldReadJson, type LiveStar } from "../../../renderer/src/index.ts";
   // Every world's True look, read once for the page and shared with the body card's globe (body/src/true-store.ts).
-  import { trueSurfaces, truePlumes, trueSaid, trueAirs, layFiner, readRoughWorld, readTrueWorld, roughAir, trueRough, onStirred, onTrue, noteClockRunning, type TrueAir } from "../../body/src/true-store.ts";
+  import { trueSurfaces, truePlumes, trueSaid, trueAirs, laidTiles, layFiner, readRoughWorld, readTrueWorld, roughAir, trueRough, onStirred, onTrue, noteClockRunning, type TrueAir } from "../../body/src/true-store.ts";
   /** read_field's Solar System fixture, read once for the page (Mag, V10e). */
   let solFields: Promise<FieldReadJson[]> | null = null;
 </script>
@@ -538,12 +538,17 @@
   // a few times a second; worlds not on screen are warmed to level 1 when the page is idle (finer-tiles.ts holds
   // back on a hot device, data saver, Light, or a slow measured read). One reader for the page; kept for this system.
   async function laidFiner(sys: string, address: string, fine: Parameters<typeof layFiner>[1]) {
+    const laid = await layOn(sys, address, fine);
+    return laid ? laidTiles(`${sys}|${address}`) : [];
+  }
+  async function layOn(sys: string, address: string, fine: Parameters<typeof layFiner>[1]): Promise<boolean> {
     const key = `${sys}|${address}`;
     const { face, air } = await layFiner(key, fine);
     // The view may have gone to another system, or the look moved on, while it was laid.
-    if (scene.system !== sys) return;
+    if (scene.system !== sys) return false;
     if (face && trueSurfaces.get(key) === face) surfaces = new Map(surfaces).set(address, face);
     if (air && trueAirs.get(key)?.ground === air.ground) airs = new Map(airs).set(address, trueAirs.get(key)!);
+    return true;
   }
   /** Worlds whose finer ground is being read now, for the note ("Focussing"). */
   let focussing = $state<string[]>([]);
@@ -664,7 +669,7 @@
       if (stacker?.key !== key) {
         stacker?.r.stop();
         const body = below.body;
-        stacker = { body, key, r: nearStack(ctx.session, sys, body, radius_m, faces.tiles[0]?.samples ?? TILE_SAMPLES, { stains: faces.stains, got: (rep) => layStack(key, body, rep) }) };
+        stacker = { body, key, r: nearStack(ctx.session, sys, body, radius_m, faces.tiles[0]?.n ?? TILE_SAMPLES, { stains: faces.stains, got: (rep) => layStack(key, body, rep) }) };
       }
       // The point's motion from the last view (views come at most five times a second); none after a pause.
       const now = performance.now();

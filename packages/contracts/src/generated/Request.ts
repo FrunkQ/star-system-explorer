@@ -681,7 +681,43 @@ states?: unknown[],
  * YD19: the state it is in: the sums are of the build as it stands
  * there, with what it let go gone.
  */
-state?: string, } | { "op": "hang_line", 
+state?: string, } | { "op": "tow_line", 
+/**
+ * The one that pulls, a kept or a pack's design, and the state she is in.
+ */
+design: string, state?: string, 
+/**
+ * What she has aboard now.
+ */
+aboard?: { crew?: number, cargo_t?: number, propellant_t?: number, fuel_shares?: Record<string, number> }, at_s?: bigint, 
+/**
+ * What is towed: a design as it stands, or a mass.
+ */
+load: { design?: string, state?: string, aboard?: { crew?: number, cargo_t?: number, propellant_t?: number }, mass_t?: number }, 
+/**
+ * The line; what is on its end is `load`'s.
+ */
+line: { length_m: number, radius_m: number, density_kg_m3: number, strength_j_kg: number, end_mass_kg: number, end_radius_m?: number }, 
+/**
+ * Share of her engines' most, 0 to 1; absent, all of it.
+ */
+throttle?: number, burn_s: number, 
+/**
+ * Line lying loose between them at the start, m.
+ */
+slack_m?: number, 
+/**
+ * How far off her line of flight what she tows starts, m.
+ */
+aside_m?: number, 
+/**
+ * How hard what she tows holds itself back once she stops, N.
+ */
+brakes_n?: number, 
+/**
+ * How near the line's two ends may come before the craft touch, m.
+ */
+meet_m?: number, run_s: number, } | { "op": "hang_line", 
 /**
  * The world whose air it is let down into: its address, or a weather fixture's name.
  */
@@ -871,7 +907,7 @@ dry_run?: boolean,
  * way keeps what its burns have used, by the rocket law at its exhaust speed, and `tanks` in the reply says
  * what is left. Without it the split is even by change of speed, and a tank the record never set is left alone.
  */
-ship?: unknown, writer?: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_figures", construct: string, at_s: bigint, ship?: unknown, light_to?: string, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_now", construct: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "ships_at", at_s: bigint, audience?: string, fixture?: string, nav?: unknown, system?: string, } | { "op": "hold_flights", source: string, system?: string, logs: unknown[], public?: boolean, 
+ship?: unknown, writer?: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_figures", construct: string, at_s: bigint, ship?: unknown, light_to?: string, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_now", construct: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "ships_at", at_s: bigint, audience?: string, fixture?: string, nav?: unknown, system?: string, follow?: string, } | { "op": "hold_flights", source: string, system?: string, logs: unknown[], public?: boolean, 
 /**
  * What the logs' dates count from: `"origin"` (default, universe
  * seconds) or `"present"` (seconds from the universe's present, as

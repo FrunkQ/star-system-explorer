@@ -34,6 +34,24 @@ try {
     if (!rel || rel.includes("..") || !existsSync(file) || statSync(file).isDirectory()) return route.fulfill({ status: 404, body: "" });
     await route.fulfill({ status: 200, contentType: "application/json", body: readFileSync(file) });
   });
+  // A flight's track can be held back (below), as a slow machine would.
+  await page.addInitScript(() => {
+    const held = [];
+    window.__tracksHeld = () => held.length;
+    window.__letTracks = () => ((window.__holdTrack = false), held.splice(0).forEach((f) => f()));
+    const W = window.Worker;
+    window.Worker = class extends W {
+      #asked = new Set();
+      postMessage(m, ...rest) {
+        if (window.__holdTrack && m?.id !== undefined && JSON.stringify(m).includes("flight_track")) this.#asked.add(m.id);
+        return super.postMessage(m, ...rest);
+      }
+      addEventListener(type, f, ...rest) {
+        if (type !== "message") return super.addEventListener(type, f, ...rest);
+        return super.addEventListener(type, (e) => (window.__holdTrack && this.#asked.has(e.data?.id) ? held.push(() => f(e)) : f(e)), ...rest);
+      }
+    };
+  });
   await page.goto(`${server.base}?spaceflight=/sol-today/`);
   const panel = page.locator("[data-rollcall]");
   await panel.waitFor({ timeout: 60000 });
@@ -93,10 +111,13 @@ try {
   const date0 = await page.locator("[data-ruler-date]").first().innerText();
   await shot(page, "2-ride-waits");
   await page.keyboard.press("Space");
+  const rides = await page.locator("[data-ride] [data-speed-mark]").getAttribute("data-speed-mark", { timeout: 20000 });
   await page.waitForFunction(() => document.querySelector("[data-ride]")?.getAttribute("data-ride-stop") === "1", null, { timeout: 60000 });
   const at1 = Number(await ride.getAttribute("data-ride-at"));
   assert.ok(at1 > at0, `the date moved on (${at0} to ${at1})`);
   await page.waitForFunction((d) => document.querySelector("[data-ruler-date]")?.textContent !== d, date0, { timeout: 10000 });
+  assert.match(rides, /^\d.* a second$/, `it says how fast the date goes by: ${rides}`);
+  assert.equal(await page.locator("[data-ride] [data-speed-mark]").count(), 0, "and nothing at a stop");
   const caption = await page.locator("[data-ride-caption]").innerText();
   assert.match(caption, /\((recorded|estimated|authored|stated)\)/, `the event's own words and source mark: ${caption}`);
   // What it says covers none of the view's own buttons.
@@ -160,9 +181,25 @@ try {
   assert.equal(sent.bookmark.route.ship, "voyager-2");
   await box.getByRole("button", { name: "Close" }).click();
 
+  // A card put down while its route is still being read is let go of quietly: the late answer asks nothing of it.
+  await page.evaluate(() => (window.__holdTrack = true));
+  await page.locator("[data-postcard-back]").getByRole("button", { name: "Turn over" }).click();
+  await page.locator("[data-postcard-turn]").first().click();
+  await page.waitForFunction(() => window.__tracksHeld() > 0, null, { timeout: 30000 });
+  await page.locator("[data-postcard-close]").click();
+  await page.locator("[data-postcard-back]").waitFor({ state: "detached", timeout: 10000 });
+  await page.evaluate(() => window.__letTracks());
+  await page.waitForTimeout(200);
+  assert.deepEqual(errors, [], "a late route finds its card gone");
+
+  // A card put down while its picture is still drawing: the picture lands on nothing, and says nothing (1 Jan 2027).
+  await page.locator('[data-postcard-row="campaign"] [data-postcard-tile]').first().click();
+  await page.locator("[data-postcard-close]").click();
+  await page.waitForTimeout(6000);
+  assert.deepEqual(errors, [], "a card closed while it draws");
+
   // TL6: the pack's Missions set is on the wall, placed in this campaign's Sol: a card per flight worth riding, each
   // with its stamp. Voyager 2's card can be gone to here, and arrives along its whole route.
-  await page.locator("[data-postcard-close]").click();
   const missions = page.locator('[data-postcard-row="set:sse.sol-today.missions"] [data-postcard-tile]');
   await missions.first().waitFor({ timeout: 30000 });
   const shown = await missions.count();

@@ -152,7 +152,7 @@ try {
   const vb = await view.locator(`[data-body='${VAULT}']`).boundingBox();
   // The line of sight: the middle of what the side card leaves clear (PRESS2), said on the view as host pixels.
   const [sx, sy] = (await view.getAttribute("data-sight")).split(",").map(Number);
-  assert.ok(Math.abs(vb.x + vb.width / 2 - (box.x + sx)) < 3 && Math.abs(vb.y + vb.height / 2 - (box.y + sy)) < 3, `Vault is on the line of sight (${sx},${sy})`);
+  assert.ok(Math.abs(vb.x + vb.width / 2 - (box.x + sx)) < 3 && Math.abs(vb.y + vb.height / 2 - (box.y + sy)) < 3, `Vault is on the line of sight (${sx},${sy}): it is at ${vb.x + vb.width / 2 - box.x},${vb.y + vb.height / 2 - box.y}`);
   await view.locator("[data-camera-orbit]").click();
 
   // FC5: roll turns the picture; Level the horizon out among the worlds is no roll. Words say which way.
