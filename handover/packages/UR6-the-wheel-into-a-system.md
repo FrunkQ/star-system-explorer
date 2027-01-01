@@ -29,6 +29,8 @@ the Solar System to the ground of Mars with no blank frame. Unit: `system3d-acro
 `sse4/handover-screens/UR6-screens/`.
 
 **Traps**
+- A world on a tilted orbit is drawn off the plane, so the camera's slide has a height (`pan[2]`): every step of the wheel carries
+  it, across frames too.
 - Near a system in True every other star is as good as at infinity: a star under the hand is not what the wheel means
   (`aim`, `LocalMap.svelte`), or it flies parsecs off past the one in front.
 - The zoom limits must never jump past where the camera is, or a turn of the wheel throws the view back.

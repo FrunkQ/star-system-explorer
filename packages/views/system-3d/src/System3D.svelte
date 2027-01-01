@@ -20,7 +20,7 @@
   import { firstLook, darkLight, darkLux, starlight, linear255, closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeFor, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, infraredSoft, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, type EyeAt, type LevelFrame, type LevelPicture, type WayPlace, closingIn, orbitIn, outEnd, placeFrame, skyUpIn, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuHalo, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, shellCloud, shellNote, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaSpot, spotCloud, type GlowSpot, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow, type HullTables } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import type { Pose, ShedShell, SkyLight, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
-  import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, heatRgb, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
+  import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, orbitLoop, phaseAt, pictureSpan, SEEN_ELEVATION, heatRgb, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
   import { meteredAt, splitAtNow, type CameraMetered, type ShipsAt, type Track } from "../../../ui-contract/src/index.ts";
   import { frameStepWords, frameSteps, nextFrameStep, shotFor, shotForSet, type FrameAsk, type FrameFacts, type FrameStep, type Framing } from "../../../ui-contract/src/index.ts";
   import { edgeMarks, eyeAtPlace, horizonOf, overPlace, readAngle, FLY_KEEP_OUT, flySpeed, rollFor, rollWords, HEAD_PITCH_MAX, ORBIT_PITCH_MAX, ZOOM_MM_MAX, ZOOM_MM_MIN, ZOOM_STOPS, clampMm, fovOfMm, headOf, holdSizeDistance, lookOfHead, mmOfFov, mmOfSlider, orbitOfEye, zoomSlider, zoomWords, drawn, cameraNumbers, readFigure, sayNumber, sayText } from "../../../ui-contract/src/index.ts";
@@ -32,7 +32,7 @@
   import { shipNames } from "../../system-chart/src/ship-names.ts";
   import { besideOf, CraftFaces, craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, visitFrom, type CraftHere, carried } from "./crafts.ts";
   import { docksDrawn, formAnchor, formDrawn, formLines, formMiddle, formReach, formShapes, hasHull, HULL_NEAR, lightAfter, NO_FORMS, type FormHere, type FormMiddle, type FormPlace } from "./forms.ts";
-  import { acrossFrames, bandLines, CENTRE_DRAWN, COME_IN, GO_OUT, hasChildren, layout, layoutReal, placedBodies, restOfSystem, shellDots, type Band3D, type Body3D, openSpace } from "./bodies.ts";
+  import { acrossFrames, bandLines, CENTRE_DRAWN, COME_IN, GO_OUT, hasChildren, layout, layoutReal, placedBodies, restOfSystem, shellDots, type Band3D, type Body3D, openSpace, wayOf } from "./bodies.ts";
   import { keepFigures, keepWorn, mayBeSeen, type Figure, type Worn } from "./worn.ts";
 
   let {
@@ -329,7 +329,7 @@
     });
   });
   // Each body where its orbit has carried it since the kernel's last answer (its own period, mean motion).
-  const moving = $derived(clock ? bodies.map((b) => (b.period_s && b.phase_at_s !== undefined ? { ...b, phase_deg: phaseAt(b.phase_deg, b.phase_at_s, b.period_s, pictureT) } : b)) : bodies);
+  const moving = $derived(clock ? bodies.map((b) => (b.period_s && b.phase_at_s !== undefined ? { ...b, phase_deg: phaseAt(b.phase_deg, b.phase_at_s, b.period_s, pictureT), drawn_at_s: pictureT } : b)) : bodies);
   // The star's frame keeps the scale it is given in a look ahead; every other frame fits its own orbits.
   // Round a star whose worlds' distances nobody here knows, what is built round it says how far out the picture goes.
   const builtOut = (list: readonly Body3D[], id: string): readonly [number, number] | null => {
@@ -370,7 +370,7 @@
   let pitch = $state(0.55);
   let dist = $state(26);
   // Slide (rule 11): where the camera looks, in this frame's display units.
-  let pan = $state<[number, number]>([0, 0]);
+  let pan = $state<[number, number, number?]>([0, 0]);
   // "Seen from" (rule 12): picking a fixed view frames it afresh (height, turn, zoom and slide), even when it is the
   // one already shown; Free keeps what the hands did.
   // Only a real change of either reframes: the props are read again whenever the view choice changes at all (HUD,
@@ -440,7 +440,7 @@
     if (now && framed?.id === now.id && Math.abs(now.r / framed.r - 1) > 1e-6) dist = untrack(() => dist) * (now.r / framed.r);
     framed = now;
   });
-  const pivot = $derived<Vec3>(visitAt ? [visitAt[0] + pan[0], visitAt[1] + pan[1], visitAt[2]] : [pan[0], pan[1], 0]);
+  const pivot = $derived<Vec3>(visitAt ? [visitAt[0] + pan[0], visitAt[1] + pan[1], visitAt[2] + (pan[2] ?? 0)] : [pan[0], pan[1], pan[2] ?? 0]);
   const FOV_NARROW = fovOfMm(ZOOM_MM_MAX);
   const FOV_WIDE = fovOfMm(ZOOM_MM_MIN);
   // Look around (FC3, design 4.2): the eye held where it was and the head turned; null while the camera orbits.
@@ -478,7 +478,7 @@
   let roll = $state(0);
   // FC5: Follow (design 4.4): the camera keeps a body framed as the clock runs; null when it follows nothing.
   let following = $state<string | null>(null);
-  const closeUp = $derived(isTrue && centreR > 0 && pan[0] === 0 && pan[1] === 0 && !lookingAround && !visitAt);
+  const closeUp = $derived(isTrue && centreR > 0 && pan[0] === 0 && pan[1] === 0 && !pan[2] && !lookingAround && !visitAt);
   const MIN = $derived(visitedForm ? visitR * (visitedForm.near ?? (visitedForm.from ? 0.05 : HULL_NEAR)) : visitAt ? visitR * VISIT_NEAR : closeUp ? closeMin(centreR, centreBody?.radius_m, centreStar) : realScale ? 0.3 : 4);
   const MAX = $derived(visitAt ? visitR * VISIT_FAR : 60);
   let w = $state(0);
@@ -611,9 +611,9 @@
   let flights = 0;
   const easeIn = (u: number) => u * u * u;
   const easeOut = (u: number) => 1 - (1 - u) ** 3;
-  function tweenCam(to: { pan: [number, number]; dist: number; fov?: number }, ms: number, ease: (u: number) => number): Promise<boolean> {
+  function tweenCam(to: { pan: [number, number, number?]; dist: number; fov?: number }, ms: number, ease: (u: number) => number): Promise<boolean> {
     const run = ++flying;
-    const from = { pan: [...pan] as [number, number], dist, fov: fovDeg };
+    const from = { pan: [...pan] as [number, number, number?], dist, fov: fovDeg };
     // On the picture time (CLK4): a held, stepped picture steps a fly-in frame by frame.
     const t0 = pictureNow();
     return new Promise((done) => {
@@ -621,7 +621,7 @@
         if (run !== flying) return done(false);
         const u = Math.min(1, (now - t0) / ms);
         const e = ease(u);
-        pan = [from.pan[0] + (to.pan[0] - from.pan[0]) * e, from.pan[1] + (to.pan[1] - from.pan[1]) * e];
+        pan = [from.pan[0] + (to.pan[0] - from.pan[0]) * e, from.pan[1] + (to.pan[1] - from.pan[1]) * e, (from.pan[2] ?? 0) + ((to.pan[2] ?? 0) - (from.pan[2] ?? 0)) * e];
         // Distance in proportion, so the rush feels even from far out to close in.
         dist = from.dist * (to.dist / from.dist) ** e;
         if (to.fov) fovDeg = from.fov * (to.fov / from.fov) ** e;
@@ -689,13 +689,13 @@
       const node = target !== centreId ? lay?.nodes.find((n) => n.id === target) : undefined;
       if (node && !still) {
         const near = Math.max(MIN, Math.min(3, dist / 6));
-        if (!(await tweenCam({ pan: [node.local[0], node.local[1]], dist: near }, 380, easeIn))) return;
+        if (!(await tweenCam({ pan: [...node.local] as [number, number, number], dist: near }, 380, easeIn))) return;
       }
       // With its parent: the parent's frame, looking at the body where it is drawn there. Worked out before the frame
       // changes, so the frame, the look and the distance change in one step: a picture drawn between them would put the
       // body off screen for a moment and take the keyboard's focus with its pin.
       const at = target !== id ? layFor(moving, target)?.nodes.find((n) => n.id === id)?.local : undefined;
-      const toPan: [number, number] = at ? [at[0], at[1]] : [0, 0];
+      const toPan: [number, number, number?] = at ? [at[0], at[1], at[2]] : [0, 0];
       const changed = target !== centreId;
       if (changed) {
         flying += 1;
@@ -902,7 +902,7 @@
     if (!b || !own || !l) return 0;
     return realScale ? l.dist(b.radius_m ?? 0) / own.dist(b.radius_m ?? 0) : sizeOf(b, false) / sizeOf(b, true);
   }
-  function takeFrame(id: string, c: { pan: [number, number]; dist: number }) {
+  function takeFrame(id: string, c: { pan: [number, number, number]; dist: number }) {
     flying += 1;
     framings += 1;
     ((tweening = false), (ladder = null), (following = null));
@@ -913,14 +913,14 @@
   function wheelIn(f: number): boolean {
     const id = underHand();
     const at = id && drawnAt(id);
-    if (!at || (id === centreId && pan[0] === 0 && pan[1] === 0)) return false;
+    if (!at || (id === centreId && pan[0] === 0 && pan[1] === 0 && !pan[2])) return false;
     const size = id === centreId ? 1 : unitsOf(id!, lay);
     if (!(size > 0)) return false;
     const end = id === centreId ? Math.min(dist, ROUND / 4) : COME_IN * size;
     const to = Math.max(id === centreId ? MIN : 0, dist * f);
-    const off = closingIn([pan[0] - at[0], pan[1] - at[1], 0], dist, to, end);
-    const k = Math.hypot(off[0], off[1]) < 1e-3 * to ? 0 : dist > end ? 1 : f * f;
-    pan = [at[0] + off[0] * k, at[1] + off[1] * k];
+    const off = closingIn([pan[0] - at[0], pan[1] - at[1], (pan[2] ?? 0) - at[2]], dist, to, end);
+    const k = Math.hypot(...off) < 1e-3 * to ? 0 : dist > end ? 1 : f * f;
+    pan = [at[0] + off[0] * k, at[1] + off[1] * k, at[2] + off[2] * k];
     dist = to;
     if (id === centreId || dist > end) return true;
     takeFrame(id!, acrossFrames({ pan, dist }, at, size, true));
@@ -959,9 +959,9 @@
     const [u, v] = [outward(dist), outward(to)];
     if (v < u && seen !== "free") pitch = SEEN_ELEVATION[seen] + ((pitch - SEEN_ELEVATION[seen]) * v) / u;
     // Out from a world, its star comes back to the middle by the time the system is framed.
-    if (f > 1 && wheelGoesOn && dist < FRAMED && (pan[0] || pan[1])) {
+    if (f > 1 && wheelGoesOn && dist < FRAMED && (pan[0] || pan[1] || pan[2])) {
       const k = Math.max(0, (FRAMED - to) / (FRAMED - dist));
-      pan = [pan[0] * k, pan[1] * k];
+      pan = [pan[0] * k, pan[1] * k, (pan[2] ?? 0) * k];
     }
     dist = to;
     if (amongStars) queueMicrotask(() => levels?.picture.zoomed());
@@ -1109,7 +1109,7 @@
     // From the centre of the subject, along the line the camera is on now.
     const e = unitOf(eyeAt);
     const toDist = (r.si / b.radius_m) * centreR;
-    if (lookingAround || pan[0] !== 0 || pan[1] !== 0) {
+    if (lookingAround || pan[0] !== 0 || pan[1] !== 0 || pan[2]) {
       dropHead();
       pan = [0, 0];
       yaw = Math.atan2(e[1], e[0]);
@@ -1282,7 +1282,7 @@
     handMoved = true;
     following = null;
     if (seen !== "free") onturned?.();
-    const to = { pan: [shot.centre[0], shot.centre[1]] as [number, number], dist: Math.min(MAX, shot.distance), fov: shot.fov_deg };
+    const to = { pan: [...shot.centre] as [number, number, number], dist: Math.min(MAX, shot.distance), fov: shot.fov_deg };
     if (reducedMotion() || typeof requestAnimationFrame !== "function") ((pan = to.pan), (dist = to.dist), (fovDeg = to.fov));
     else void tweenCam(to, 620, easeOut);
   }
@@ -1294,7 +1294,7 @@
     untrack(() => {
       if (!at) return void (following = null);
       if (lookingAround && heldEye) head = headOf([at[0] - heldEye[0], at[1] - heldEye[1], at[2] - heldEye[2]]);
-      else pan = [at[0], at[1]];
+      else pan = [at[0], at[1], at[2]];
     });
   });
   // FC6: Fly's keys and the stick move the eye through the one controller (renderer stage/control.ts `bindCam`); the
@@ -1401,14 +1401,12 @@
 
   // Camera-relative positions, f64 until the last step (frames.ts).
   const SEG = 96;
-  function ringPoints(r: number): Vec3[] {
-    const out: Vec3[] = [];
-    for (let i = 0; i <= SEG; i++) {
-      const a = (i / SEG) * 2 * Math.PI;
-      out.push([Math.fround(r * Math.cos(a) - cam.eye[0]), Math.fround(r * Math.sin(a) - cam.eye[1]), Math.fround(-cam.eye[2])]);
-    }
-    return out;
-  }
+  // A body's orbit in its own plane, at the distance it is laid out at.
+  const ringPoints = (b: Body3D): Vec3[] => loopOf(b).map((q) => rel(q));
+  const loopOf = (b: Body3D): Vec3[] => {
+    const r = lay!.ring.get(b.id)!;
+    return orbitLoop({ ...b, at_s: b.phase_at_s }, SEG).map((q) => [r * q[0], r * q[1], r * q[2]]);
+  };
   // The worlds' pictures as the scene reads them (worn.ts): the same objects until something it draws has changed.
   let keptFigures: ReadonlyMap<string, Figure> | null = null;
   const figures = $derived((keptFigures = keepFigures(keptFigures, airs)));
@@ -1507,15 +1505,15 @@
   const rangeLocal = $derived.by(() => {
     if (!lay || !range.length) return [];
     const toLocal = (p: readonly [number, number, number]): Vec3 => {
-      const r = Math.hypot(p[0], p[1]);
-      const d = r > 0 ? lay!.dist(r) : 0;
-      return [r > 0 ? (d * p[0]) / r : 0, r > 0 ? (d * p[1]) / r : 0, 0];
+      const r = Math.hypot(p[0], p[1], p[2]);
+      const k = r > 0 ? lay!.dist(r) / r : 0;
+      return [k * p[0], k * p[1], k * p[2]];
     };
     return range.flatMap((g) => {
       const b = g.holder === lay!.centre.id ? null : lay!.placed.find((x) => x.id === g.holder);
       if (b === undefined) return [];
-      const t = ((b?.phase_deg ?? 0) * Math.PI) / 180;
-      const centre: [number, number, number] = b ? [b.a_m! * Math.cos(t), b.a_m! * Math.sin(t), 0] : [0, 0, 0];
+      const at = b ? wayOf(b) : null;
+      const centre: [number, number, number] = b && at ? [b.a_m! * at[0], b.a_m! * at[1], b.a_m! * at[2]] : [0, 0, 0];
       return rangeRingLines(g.rings, centre, toLocal, { ring: "accent", odds: "faint" });
     });
   });
@@ -1736,8 +1734,8 @@
     if (st && sd > 0) return built3([st.local[0] / sd, st.local[1] / sd, st.local[2] / sd]);
     let top = c;
     for (let up = byId(top.parent); up && up.parent !== null; up = byId(up.parent)) top = up;
-    const a = (top.phase_deg * Math.PI) / 180;
-    return { from: [-Math.cos(a), -Math.sin(a), 0.15] };
+    const a = wayOf(top);
+    return { from: [-a[0], -a[1], 0.15 - a[2]] };
   }
 
   // The living star (V10c) on the picture's clock (CLK1): it turns on its own spin, its cells live their own lives and
@@ -2199,7 +2197,7 @@
         scene: {
           look: "true",
           items,
-          rings: [...(hud && orbitLines ? orbitsDrawn.map((b) => ({ points: ringPoints(lay!.ring.get(b.id)!), colour: b.id === selection ? accent : faint })) : []), ...(hud ? rangeLocal.map((l) => ({ points: l.points.map((q) => rel(q as [number, number, number])), colour: l.kind === "even odds" ? faint : accent })) : []), ...(hud ? shipsLocal.lines.map((l) => ({ points: l.points.map(rel), colour: l.strong ? accent : faint })) : []), ...(courseLocal ? [{ points: courseLocal.map(rel), colour: accent }] : []), ...magRings(fieldOut, fieldIn, faint)],
+          rings: [...(hud && orbitLines ? orbitsDrawn.map((b) => ({ points: ringPoints(b), colour: b.id === selection ? accent : faint })) : []), ...(hud ? rangeLocal.map((l) => ({ points: l.points.map((q) => rel(q as [number, number, number])), colour: l.kind === "even odds" ? faint : accent })) : []), ...(hud ? shipsLocal.lines.map((l) => ({ points: l.points.map(rel), colour: l.strong ? accent : faint })) : []), ...(courseLocal ? [{ points: courseLocal.map(rel), colour: accent }] : []), ...magRings(fieldOut, fieldIn, faint)],
           // Belts as haze in visible light only: in the other bands they give off next to nothing a screen could show.
           dots: trueBand === "visible" && !mag ? [...beltHazes.map(({ pts }) => ({ points: pts.map(rel), colour: BELT_DUST, size: 1.5 })), ...cometLooks.flatMap((c) => c.dots.map((d) => ({ ...d, points: d.points.map(rel) })))] : [],
           ...(pairLooks.flows.length ? { flows: pairLooks.flows } : {}),
@@ -2236,7 +2234,7 @@
             ...rangeLocal.map((l) => ({ points: l.points.map((q) => rel(q as [number, number, number])), colour: l.kind === "even odds" ? faint : accent })),
             ...shipsLocal.lines.map((l) => ({ points: l.points.map(rel), colour: l.strong ? accent : faint })),
             ...bandLocal.map(({ b, pts }) => ({ points: pts.map(rel), colour: b.id === selection ? accent : faint })),
-            ...orbitsDrawn.map((b) => ({ points: ringPoints(lay!.ring.get(b.id)!), colour: b.id === selection ? accent : faint })),
+            ...orbitsDrawn.map((b) => ({ points: ringPoints(b), colour: b.id === selection ? accent : faint })),
           ]), ...(wire ? [] : formsDrawn.flatMap(({ g }) => formLines(g).map((points) => ({ points, colour: g.colour }))))],
           dots: [...(hud ? shellLocal.map(({ b, pts }) => ({ points: pts.map(rel), colour: b.id === selection ? accent : haze })) : []), ...shipsLocal.marks.map((m) => ({ points: [rel(m.local)], colour: m.strong ? accent : faint, size: 4 }))],
           ground,
@@ -2389,12 +2387,10 @@
     }
     // Orbits as projected polylines, in the same camera-relative arithmetic.
     for (const b of hud && orbitLines ? orbitsDrawn : []) {
-      const r = lay.ring.get(b.id)!;
       g.beginPath();
       let started = false;
-      for (let i = 0; i <= SEG; i++) {
-        const a = (i / SEG) * 2 * Math.PI;
-        const p = project(t, cam, lay.centre.id, [r * Math.cos(a), r * Math.sin(a), 0]);
+      for (const q of loopOf(b)) {
+        const p = project(t, cam, lay.centre.id, q);
         if (!p) continue;
         if (started) g.lineTo(p.x, p.y);
         else (g.moveTo(p.x, p.y), (started = true));
@@ -2437,12 +2433,12 @@
   // A right angle of tilt: the orbit goes on over the poles with no stop (control.ts `turnCam`; Alex, 10 Dec 2026).
   const camLimits = () => ({ pitch: Math.PI / 2, near: MIN, far: OUT, fov: [FOV_NARROW * RAD, FOV_WIDE * RAD] as [number, number] });
   function camNow(): OrbitCam {
-    return { yaw, pitch, dist, pan: [pan[0], pan[1]], held: lookingAround ? { eye: [...heldEye!], head: { ...head! } } : null, fov: FOV, roll };
+    return { yaw, pitch, dist, pan: [pan[0], pan[1], pan[2] ?? 0], held: lookingAround ? { eye: [...heldEye!], head: { ...head! } } : null, fov: FOV, roll };
   }
   function camTake(o: OrbitCam) {
     // A fly-in still under way stops: the hand or the port has the camera now.
     if (tweening) ((flying += 1), (framings += 1), (tweening = false));
-    if (o.pan[0] !== pan[0] || o.pan[1] !== pan[1]) ((following = null), (pan = [o.pan[0], o.pan[1]]));
+    if (o.pan[0] !== pan[0] || o.pan[1] !== pan[1] || (o.pan[2] ?? 0) !== (pan[2] ?? 0)) ((following = null), (pan = [o.pan[0], o.pan[1], o.pan[2] ?? 0]));
     yaw = o.yaw;
     pitch = o.pitch;
     dist = o.dist;

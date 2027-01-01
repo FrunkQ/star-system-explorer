@@ -18,6 +18,7 @@ pub mod pair;
 pub mod scenario;
 /// Secular theory lives with formation, which also asks how far it reaches.
 pub use sse_formation::secular;
+pub mod moons;
 pub mod series;
 pub mod spin;
 pub mod star;
@@ -42,6 +43,8 @@ mod gaia_scoreboard_tests;
 mod generated_tests;
 #[cfg(test)]
 mod lone_death_tests;
+#[cfg(test)]
+mod moons_tests;
 #[cfg(test)]
 mod neutron_star_tests;
 #[cfg(test)]

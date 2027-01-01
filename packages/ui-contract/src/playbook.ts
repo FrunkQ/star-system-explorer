@@ -2,9 +2,9 @@
 // pages and sections, kept with the campaign. No Next and no script (Alex, 24 Nov): any preset fires at any time, and
 // pressing it again while its picture is up takes it back. A preset names a role (or Everyone), never a screen, and
 // holds no knowledge: a Show step names a bookmark, and each screen draws it as its own role knows it.
-import { back, hold, holdCardFrom, lift, release, resolve, send, type Board, type Dest, type HoldCard } from "./board.ts";
+import { back, hold, holdCardFrom, lift, release, resolve, send, stage, stagedUp, unstage, type Board, type Dest, type HoldCard, type Line } from "./board.ts";
 import { cardLabel } from "./holding.ts";
-import type { Card } from "./bookmark.ts";
+import { addCard, makePlaceCard, SYSTEM_INSTRUMENT, type Card } from "./bookmark.ts";
 import { travelOnScreens } from "./travelogue.ts";
 import { sendOf, type Shown } from "./seat.ts";
 import type { Json } from "./json.ts";
@@ -24,7 +24,12 @@ export type Step =
    * It is not a send: every screen of the role redraws where it stands. It is never on the board's undo (the eye takes
    * it back). `name` is for the row's words only.
    */
-  | { reveal: { address: string; landmark: "known" | "heard_of"; name?: string } };
+  | { reveal: { address: string; landmark: "known" | "heard_of"; name?: string } }
+  /** Every screen at once (CN1): what Everyone and each named role show. A role not named goes with Everyone. Alone in its preset. */
+  | { table: { lines: Record<string, TableLine> } };
+
+/** One role's part of a whole-table preset: a postcard, perhaps with a tab of its console in front, or a holding card. */
+export type TableLine = { bookmark: string; layout?: string; console?: string } | { hold: HoldCard };
 
 export interface Preset {
   id: string;
@@ -200,6 +205,44 @@ export function showOf(p: Preset, step: { show: { bookmark: string; layout?: str
   return b ? sendOf(b, { title: p.title, ...(step.show.layout ? { screen: step.show.layout } : {}), ...(travel ? { travel } : {}) }) : null;
 }
 
+/** The whole-table step of a preset that sets every screen, or null. */
+export function wholeTable(p: Preset): Record<string, TableLine> | null {
+  const s = p.steps.find((x) => "table" in x);
+  return s && "table" in s ? s.table.lines : null;
+}
+/**
+ * What is on every screen now, as a step that puts it back: each place becomes a postcard (one the campaign already has
+ * is used again), each hold its card. Returns the campaign's postcards with any new ones. A photograph or a landing
+ * being watched is kept as the place it was of.
+ */
+export function keepTable(b: Board, roles: readonly string[], bookmarks: readonly Card[]): { step: Extract<Step, { table: unknown }>; bookmarks: Card[] } | null {
+  let list = [...bookmarks];
+  const lines: Record<string, TableLine> = {};
+  const line = (role: string): TableLine | null => {
+    const r = resolve(b, role);
+    if (r.held) return { hold: clone(r.held) };
+    if (!("scope" in r.shown)) return { hold: "blank" };
+    const s = r.shown;
+    const place = JSON.stringify(sendOf(s));
+    let card = list.find((x) => x.name === (s.title ?? x.name) && JSON.stringify(sendOf(x)) === place);
+    if (!card) {
+      const made = makePlaceCard(list, { scope: s.scope, instrument: s.instrument ?? SYSTEM_INSTRUMENT, selected: s.selected ?? null }, s.title ?? "The table");
+      card = { ...made, ...(sendOf(s) as Partial<Card>), instrument: s.instrument ?? SYSTEM_INSTRUMENT, at_yr: s.at_yr ?? null, selected: s.selected ?? null, name: made.name };
+      list = addCard(list, card);
+    }
+    return { bookmark: card.id, ...(s.screen ? { layout: s.screen } : {}), ...(s.console ? { console: s.console } : {}) };
+  };
+  const all = line("");
+  if (!all) return null;
+  lines.everyone = all;
+  for (const r of roles) {
+    const own = b.lines[`role:${r}`];
+    const l = own && !b.over.length && !b.all ? line(r) : null;
+    if (l && JSON.stringify(l) !== JSON.stringify(all)) lines[r] = l;
+  }
+  return { step: { table: { lines } }, bookmarks: list };
+}
+
 /** Only words for the GM: nothing goes to any screen, so its button marks it read (4.3). */
 export function wordsOnly(p: Preset): boolean {
   return p.steps.every((s) => "say" in s && !s.say.on_screens);
@@ -216,6 +259,7 @@ const sends = (p: Preset) => p.steps.some((s) => "show" in s) || sayOf(p) !== nu
  * Everyone's top layer, came from it; a Hold while the destination is held. A preset with only words is never "up".
  */
 export function isUp(b: Board, p: Preset, at: Dest = destOf(p)): boolean {
+  if (wholeTable(p)) return stagedUp(b, p.id);
   const dest = at;
   const line = b.lines[dest];
   if (sends(p)) {
@@ -231,6 +275,8 @@ export function isUp(b: Board, p: Preset, at: Dest = destOf(p)): boolean {
  * instead (lift, back, release).
  */
 export function fire(b: Board, p: Preset, bookmarks: readonly Card[], roles: readonly string[] = [], at: Dest = destOf(p)): Board {
+  const set = wholeTable(p);
+  if (set) return isUp(b, p) ? unstage(b) : stage(b, tableLines(b, p, set, bookmarks), p.id);
   const dest = at;
   if (isUp(b, p, dest)) {
     if (sends(p)) return dest === "everyone" && b.over.length ? lift(b) : back(b, dest);
@@ -253,10 +299,28 @@ export function fire(b: Board, p: Preset, bookmarks: readonly Card[], roles: rea
   return n;
 }
 
+/** A whole-table step as the board's lines. A postcard that has gone leaves its role with Everyone. */
+function tableLines(b: Board, p: Preset, set: Record<string, TableLine>, bookmarks: readonly Card[]): Partial<Record<Dest, Line>> {
+  const out: Partial<Record<Dest, Line>> = {};
+  const floor = b.lines.everyone?.source ?? { off: true as const };
+  for (const [role, l] of Object.entries(set)) {
+    const dest: Dest = role === "everyone" ? "everyone" : `role:${role}`;
+    if ("hold" in l) {
+      out[dest] = { source: clone(floor), held: clone(l.hold), from: p.id, ...(dest === "everyone" ? {} : { for_hold: true as const, before: null }) };
+      continue;
+    }
+    const card = bookmarks.find((x) => x.id === l.bookmark);
+    const sh = card ? showOf({ ...p, title: card.name }, { show: { bookmark: l.bookmark, ...(l.layout ? { layout: l.layout } : {}) } }, bookmarks) : null;
+    if (sh && "scope" in sh) out[dest] = { source: { ...sh, ...(l.console ? { console: l.console } : {}) }, from: p.id, before: null };
+  }
+  return out;
+}
+
 /** What a preset does, in words, for its row and its title ("Show Tarn, the approach", "Hold: a joke", "Read aloud"). */
 export function presetWords(p: Preset, bookmarks: readonly Card[]): string {
+  const name = (l: TableLine) => ("hold" in l ? `hold, ${cardLabel(l.hold)}` : (bookmarks.find((b) => b.id === l.bookmark)?.name ?? "a postcard that has gone"));
   return p.steps
-    .map((s) => ("show" in s ? `Show ${bookmarks.find((b) => b.id === s.show.bookmark)?.name ?? "a postcard that has gone"}` : "reveal" in s ? `${s.reveal.landmark === "known" ? "Reveal" : "Hint at"} ${s.reveal.name ?? "a thing"}` : "hold" in s ? `Hold: ${cardLabel(s.hold.card)}` : s.say.on_screens ? "Read aloud, on screens" : "Read aloud"))
+    .map((s) => ("table" in s ? `Every screen: ${Object.values(s.table.lines).map(name).join("; ")}` : "show" in s ? `Show ${bookmarks.find((b) => b.id === s.show.bookmark)?.name ?? "a postcard that has gone"}` : "reveal" in s ? `${s.reveal.landmark === "known" ? "Reveal" : "Hint at"} ${s.reveal.name ?? "a thing"}` : "hold" in s ? `Hold: ${cardLabel(s.hold.card)}` : s.say.on_screens ? "Read aloud, on screens" : "Read aloud"))
     .join(", ");
 }
 
@@ -274,6 +338,16 @@ export function playbookFrom(raw: unknown): Playbook {
       if (c) return { hold: { card: c } };
     }
     if (v("say") && typeof v("say")!.text === "string") return { say: { text: v("say")!.text as string, ...(v("say")!.on_screens === true ? { on_screens: true as const } : {}) } };
+    const t = v("table")?.lines;
+    if (t && typeof t === "object") {
+      const lines: Record<string, TableLine> = {};
+      for (const [role, x] of Object.entries(t as Record<string, Record<string, unknown> | null>)) {
+        const card = x && "hold" in x ? holdCardFrom(x.hold) : null;
+        if (card) lines[role] = { hold: card };
+        else if (typeof x?.bookmark === "string") lines[role] = { bookmark: x.bookmark, ...(typeof x.layout === "string" ? { layout: x.layout } : {}), ...(typeof x.console === "string" ? { console: x.console } : {}) };
+      }
+      return Object.keys(lines).length ? { table: { lines } } : null;
+    }
     const rv = v("reveal");
     if (rv && typeof rv.address === "string" && (rv.landmark === "known" || rv.landmark === "heard_of")) return { reveal: { address: rv.address, landmark: rv.landmark, ...(typeof rv.name === "string" ? { name: rv.name } : {}) } };
     return null;
