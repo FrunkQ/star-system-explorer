@@ -1181,12 +1181,14 @@
     clipTiles = [];
     middle = [0, 0];
     movedOn = "";
+    // The place as it is now: she may have gone elsewhere by the time the ground is read.
+    const spot = { body: subject!.address, lat_deg: site!.lat, lon_deg: site!.lon };
     const finish = async () => {
       const ground = await readClip(n2);
       clipTiles = ground.tiles;
       clipLiving = ground.look;
       growthRead = ground.look?.growth?.id ?? "";
-      const cv = reads?.surveyCaves ? await reads.surveyCaves({ system, body: subject!.address, lat_deg: site!.lat, lon_deg: site!.lon, radius_km: 25 }) : null;
+      const cv = reads?.surveyCaves ? await reads.surveyCaves({ system, ...spot, radius_km: 25 }) : null;
       return { openings: cv && cv.ok ? caveOpenings(cv.caves) : [], survey: cv && cv.ok ? (cv.caves as unknown) : null };
     };
     feet = Number.NaN;

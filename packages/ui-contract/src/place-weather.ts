@@ -357,7 +357,8 @@ function nowLines(p: PlaceWeather, over: number | null): WeatherLine[] {
 function seaLines(p: PlaceWeather): WeatherLine[] {
   const s = p.sea;
   if (!s || !num(s.wave_m)) return [];
-  const tide = (s.tides?.by ?? []).reduce((a, b) => a + (num(b.range_m) ? b.range_m : 0), 0);
+  // A bulge that stands still (a moon that keeps one face to its planet) has no period, and is no tide.
+  const tide = (s.tides?.by ?? []).reduce((a, b) => a + (num(b.range_m) && num(b.period_h) ? b.range_m : 0), 0);
   return [
     { id: "waves", label: "Waves", says: `${length(s.wave_m)} high, one every ${say(s.period_s, "time", undefined, { sig: 2, source: "typed" }).text}`, ...(s.liquid ? { more: `A sea of ${s.liquid}, under this wind.` } : {}) },
     ...(tide >= 0.01 ? [{ id: "tide", label: "Tide", says: `${length(tide)} between high and low`, more: "When every pull lines up." }] : []),
