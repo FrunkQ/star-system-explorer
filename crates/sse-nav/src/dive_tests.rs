@@ -187,6 +187,7 @@ const STATION: Stop = Stop {
     docked: true,
     takes_kg: 1.0e9,
     stays_s: 0.0,
+    there: false,
 };
 
 fn strong() -> Craft {
@@ -208,6 +209,30 @@ fn a_ship_fills_up_over_venus_and_comes_back_with_more() {
     assert!((d.back_with_kg - 15_000.0 - d.gain_kg).abs() < 1e-6);
     // The climb takes near 8.5 km/s: more than half a full ship of this exhaust.
     assert!((0.5..0.95).contains(&(up.spent_kg / FULL)), "{up:?}");
+    // Its path begins at the top of the air and ends at the level; the climb's goes the other way.
+    let level = venus().air.height(0.55);
+    let ends = |w: &crate::dive::Way| {
+        (
+            w.path[0][2],
+            w.path.last().unwrap()[2],
+            w.path.last().unwrap()[1],
+        )
+    };
+    let (a, b, share) = ends(&down);
+    assert!(
+        a > 9.0e4 && (b - level).abs() < 200.0 && share > 0.99,
+        "{a} {b} {share} {level}"
+    );
+    let (a, b, _) = ends(&up);
+    assert!((a - level).abs() < 200.0 && b > 9.0e4, "{a} {b}");
+    // Already there, only the climb is flown, and it is the same climb.
+    let there = Stop {
+        takes_kg: 0.0,
+        there: true,
+        ..STATION
+    };
+    let c = fly(&venus(), &strong(), 0.55, d.leaves_with_kg, there);
+    assert!(c.can && c.down.is_none() && (c.back_with_kg - d.back_with_kg).abs() < 1.0);
     // With nothing to fill from it can't come back.
     let dry = fly(
         &venus(),
@@ -229,6 +254,7 @@ fn standing_on_its_engines_costs_what_it_weighs() {
         docked: false,
         takes_kg: 0.0,
         stays_s: 60.0,
+        there: false,
     };
     let d = fly(&p, &strong(), 0.55, 40_000.0, stop);
     let g = p.gm / (p.r * p.r);

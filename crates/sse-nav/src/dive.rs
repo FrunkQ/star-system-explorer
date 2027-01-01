@@ -11,7 +11,8 @@
 use crate::ascent::{ascend, AirAt, Ascent, AscentPack, Engines, Rocket, Site, Stage};
 use crate::breakup::Squeeze;
 use crate::descent::{
-    descend, hazards, level, plan_down, DescentOutcome, DescentPack, EntryState, Hazard, Lander,
+    descend, hazards, level, plan_down, Descent, DescentOutcome, DescentPack, EntryState, Hazard,
+    Lander,
 };
 use crate::figures::Stands;
 use crate::landing::Craft;
@@ -63,6 +64,8 @@ pub struct Stop {
     pub takes_kg: f64,
     /// How long it stays, s.
     pub stays_s: f64,
+    /// It is at the level already: only the climb is to fly.
+    pub there: bool,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize)]
@@ -70,7 +73,30 @@ pub struct Way {
     /// Propellant spent, kg, transfer with the parking orbit included.
     pub spent_kg: f64,
     pub s: f64,
+    /// Of that, in the air: where `path` runs.
+    pub air_s: f64,
     pub peak_g: f64,
+    pub downrange_km: f64,
+    /// Seconds in the air, the share of the way over the world done, metres
+    /// above where heights are measured from.
+    pub path: Vec<[f64; 3]>,
+}
+
+/// Lines kept of a path.
+const PATH_LINES: usize = 80;
+
+/// A flight's path from its moments (seconds, km along, m above the level).
+// plumbing: thinned evenly, and the way along as a share of the whole
+fn path(moments: &[(f64, f64, f64)], level_m: f64) -> Vec<[f64; 3]> {
+    let far = moments.iter().map(|x| x.1).fold(1e-9, f64::max);
+    let every = moments.len().div_ceil(PATH_LINES).max(1);
+    let last = moments.len().saturating_sub(1);
+    moments
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| i % every == 0 || *i == last)
+        .map(|(_, (t, km, h))| [*t, (km / far).clamp(0.0, 1.0), h + level_m])
+        .collect()
 }
 
 /// How a hull stands at the level.
@@ -235,114 +261,131 @@ pub fn dive(pack: &DescentPack, climb: &AscentPack, w: &Deep, v: &Diver, stop: S
         return no(out, format!("the air of {world} has no top to come in by"));
     };
     let r_top = w.radius_m + top;
-    // The burn is at the high end; what the fall adds is met by the air.
-    let (fall, leave) = if w.parking_m > r_top {
-        hohmann_dv(w.gm, r_top, w.parking_m)
+    if stop.there {
+        out.at_level_kg = v.arrives_kg;
     } else {
-        (0.0, 0.0)
-    };
-    let fare = burns(dry_kg + v.arrives_kg, leave, exhaust);
-    if fare >= v.arrives_kg {
-        return no(
-            out,
-            format!("{name} has too little propellant to leave its orbit round {world}"),
-        );
-    }
-    let aboard = v.arrives_kg - fare;
-    // No engine holds it up: it goes on sinking.
-    if push_n < (dry_kg + aboard) * g {
-        return no(
-            out,
-            format!(
-                "{name} is too weak to stop there: its engines push {:.2} times its weight",
-                push_n / ((dry_kg + aboard) * g)
-            ),
-        );
-    }
-    let air = |z: f64| {
-        let a = (w.air)(z);
-        (a.density_kg_m3, a.sound_m_s)
-    };
-    let world_down = crate::descent::World {
-        name: world.clone(),
-        radius_m: w.radius_m,
-        gravity_m_s2: g0,
-        ground_m: w.level_m,
-        air: &air,
-        sutton_graves_k: w.sutton_graves_k,
-        surface_wind_m_s: 0.0,
-        spin_m_s: w.spin_m_s,
-    };
-    let speed = m::sqrt(w.gm / r_top) + fall - w.spin_m_s;
-    let into = |k: f64, share: f64| EntryState {
-        altitude_m: top,
-        speed_m_s: speed * (1.0 - share),
-        flight_path_deg: k * pack.entry_fpa_deg,
-    };
-    let bad = |l: &Lander, o: &DescentOutcome| {
-        let dangers = hazards(l, o).iter().filter(|h| h.level == "danger").count();
-        dangers
-            + match o.result.as_str() {
-                "landed" => 0,
-                // Skipped off the air: no way down at all.
-                "still-descending" => 100,
-                _ => 10,
-            }
-    };
-    // A crew comes in as steep as suits the world and the ship, and where the air alone is too much for it
-    // brakes first, no more than it must.
-    let mut found: Option<(usize, f64, f64, Lander, DescentOutcome)> = None;
-    'braked: for share in BRAKED {
-        let burnt = burns(dry_kg + aboard, speed * share, exhaust);
-        if burnt >= aboard {
-            break;
+        // The burn is at the high end; what the fall adds is met by the air.
+        let (fall, leave) = if w.parking_m > r_top {
+            hohmann_dv(w.gm, r_top, w.parking_m)
+        } else {
+            (0.0, 0.0)
+        };
+        let fare = burns(dry_kg + v.arrives_kg, leave, exhaust);
+        if fare >= v.arrives_kg {
+            return no(
+                out,
+                format!("{name} has too little propellant to leave its orbit round {world}"),
+            );
         }
-        let l = (v.lander)(aboard - burnt);
-        for k in SLANTS {
-            let o = descend(&pack.run, &world_down, &l, &into(k, share)).outcome;
-            let n = bad(&l, &o);
-            if found.as_ref().is_none_or(|f| n < f.0) {
-                found = Some((n, k, burnt, l.clone(), o));
+        let aboard = v.arrives_kg - fare;
+        // No engine holds it up: it goes on sinking.
+        if push_n < (dry_kg + aboard) * g {
+            return no(
+                out,
+                format!(
+                    "{name} is too weak to stop there: its engines push {:.2} times its weight",
+                    push_n / ((dry_kg + aboard) * g)
+                ),
+            );
+        }
+        let air = |z: f64| {
+            let a = (w.air)(z);
+            (a.density_kg_m3, a.sound_m_s)
+        };
+        let world_down = crate::descent::World {
+            name: world.clone(),
+            radius_m: w.radius_m,
+            gravity_m_s2: g0,
+            ground_m: w.level_m,
+            air: &air,
+            sutton_graves_k: w.sutton_graves_k,
+            surface_wind_m_s: 0.0,
+            spin_m_s: w.spin_m_s,
+        };
+        let speed = m::sqrt(w.gm / r_top) + fall - w.spin_m_s;
+        let into = |k: f64, share: f64| EntryState {
+            altitude_m: top,
+            speed_m_s: speed * (1.0 - share),
+            flight_path_deg: k * pack.entry_fpa_deg,
+        };
+        let bad = |l: &Lander, o: &DescentOutcome| {
+            let dangers = hazards(l, o).iter().filter(|h| h.level == "danger").count();
+            dangers
+                + match o.result.as_str() {
+                    "landed" => 0,
+                    // Skipped off the air: no way down at all.
+                    "still-descending" => 100,
+                    _ => 10,
+                }
+        };
+        // A crew comes in as steep as suits the world and the ship, and where the air alone is too much for it
+        // brakes first, no more than it must.
+        let mut found: Option<(usize, f64, f64, Lander, Descent)> = None;
+        'braked: for share in BRAKED {
+            let burnt = burns(dry_kg + aboard, speed * share, exhaust);
+            if burnt >= aboard {
+                break;
             }
-            if n == 0 {
-                break 'braked;
+            let l = (v.lander)(aboard - burnt);
+            for k in SLANTS {
+                let o = descend(&pack.run, &world_down, &l, &into(k, share));
+                let n = bad(&l, &o.outcome);
+                if found.as_ref().is_none_or(|f| n < f.0) {
+                    found = Some((n, k, burnt, l.clone(), o));
+                }
+                if n == 0 {
+                    break 'braked;
+                }
             }
         }
-    }
-    let (n, k, mut braked_kg, mut lander, mut d) = found.expect("the plain way in is always flown");
-    if n > 0 {
-        // All the way down on its engines, as a craft lands where there is no air.
-        let l = (v.lander)(aboard);
-        let o = plan_down(&pack.run, &world_down, &l, &into(k, 0.0)).outcome;
-        if bad(&l, &o) < n {
-            (braked_kg, lander, d) = (0.0, l, o);
+        let (n, k, mut braked_kg, mut lander, mut d) =
+            found.expect("the plain way in is always flown");
+        if n > 0 {
+            // All the way down on its engines, as a craft lands where there is no air.
+            let l = (v.lander)(aboard);
+            let o = plan_down(&pack.run, &world_down, &l, &into(k, 0.0));
+            if bad(&l, &o.outcome) < n {
+                (braked_kg, lander, d) = (0.0, l, o);
+            }
         }
-    }
-    let on_the_way_kg = braked_kg + d.propellant_used_kg;
-    out.hazards.extend(hazards(&lander, &d));
-    out.at_level_kg = (aboard - on_the_way_kg).max(0.0);
-    out.down = Some(Way {
-        spent_kg: fare + on_the_way_kg,
-        s: d.duration_s + half_round(w.gm, r_top, w.parking_m),
-        peak_g: d.peak_g,
-    });
-    if d.result != "landed" {
-        let why = match d.result.as_str() {
-            "burned-up" => format!(
+        let mut moments: Vec<_> = d
+            .telemetry
+            .iter()
+            .map(|x| (x.t_s, x.downrange_km, x.altitude_m))
+            .collect();
+        // Its moments are kept a few apart: the last is where it stopped.
+        moments.push((d.outcome.duration_s, d.outcome.downrange_km, 0.0));
+        let d = d.outcome;
+        let on_the_way_kg = braked_kg + d.propellant_used_kg;
+        out.hazards.extend(hazards(&lander, &d));
+        out.at_level_kg = (aboard - on_the_way_kg).max(0.0);
+        out.down = Some(Way {
+            spent_kg: fare + on_the_way_kg,
+            s: d.duration_s + half_round(w.gm, r_top, w.parking_m),
+            air_s: d.duration_s,
+            peak_g: d.peak_g,
+            downrange_km: d.downrange_km,
+            path: path(&moments, w.level_m),
+        });
+        if d.result != "landed" {
+            let why = match d.result.as_str() {
+                "burned-up" => format!(
                 "however it brakes, the air is too hot for its skin ({:.0} W/cm² against {:.0})",
                 d.peak_heat_w_cm2, lander.heat_limit_w_cm2
             ),
-            "out-of-fuel" => "it runs out of propellant before it has stopped".into(),
-            "still-descending" => "it never slows enough to come down".into(),
-            _ => format!("it is still doing {:.0} m/s there", d.touchdown_m_s),
-        };
-        return no(
-            out,
-            format!("{name} can't get down to that level of {world}: {why}"),
-        );
+                "out-of-fuel" => "it runs out of propellant before it has stopped".into(),
+                "still-descending" => "it never slows enough to come down".into(),
+                _ => format!("it is still doing {:.0} m/s there", d.touchdown_m_s),
+            };
+            return no(
+                out,
+                format!("{name} can't get down to that level of {world}: {why}"),
+            );
+        }
     }
     out.gets_down = true;
 
+    let down = if stop.there { "" } else { "gets down and " };
     // The stop.
     let mut left = out.at_level_kg;
     if !stop.docked {
@@ -350,7 +393,7 @@ pub fn dive(pack: &DescentPack, climb: &AscentPack, w: &Deep, v: &Diver, stop: S
         left -= out.hold_kg_s * stop.stays_s;
         if left <= 0.0 {
             let words = format!(
-                "{name} gets down, and burns all it has standing there: {} a minute",
+                "{name} {down}burns all it has standing there: {} a minute",
                 tonnes(out.hold_kg_s * 60.0)
             );
             return no(out, words);
@@ -374,7 +417,7 @@ pub fn dive(pack: &DescentPack, climb: &AscentPack, w: &Deep, v: &Diver, stop: S
         return no(
             out,
             format!(
-                "{name} gets down and can't climb out: its engines push {:.2} times its weight",
+                "{name} {down}can't climb out: its engines push {:.2} times its weight",
                 spare(left)
             ),
         );
@@ -436,20 +479,30 @@ pub fn dive(pack: &DescentPack, climb: &AscentPack, w: &Deep, v: &Diver, stop: S
         out.leaves_with_kg = most;
         return no(
             out,
-            format!("{name} gets down and can't climb out of {world}: {why}"),
+            format!("{name} {down}can't climb out of {world}: {why}"),
         );
     };
     let r_orbit = w.radius_m + a.outcome.target_m;
     out.leaves_with_kg = kg;
+    let moments: Vec<_> = a
+        .telemetry
+        .iter()
+        .map(|x| (x.t, x.downrange_km, x.altitude_m))
+        .collect();
     out.up = Some(Way {
         spent_kg: kg - back,
         s: a.outcome.duration_s + half_round(w.gm, r_orbit, w.parking_m),
+        air_s: a.outcome.duration_s,
         peak_g: a.outcome.peak_g,
+        downrange_km: a.outcome.downrange_km,
+        path: path(&moments, w.level_m),
     });
     out.back_with_kg = back;
     out.gain_kg = back - v.arrives_kg;
     out.can = true;
-    out.words = if out.gain_kg > 0.0 {
+    out.words = if stop.there {
+        format!("{name} can climb back to orbit with {} left", tonnes(back))
+    } else if out.gain_kg > 0.0 {
         format!(
             "{name} can dive there and back, and comes back with {} more than it has now",
             tonnes(out.gain_kg)

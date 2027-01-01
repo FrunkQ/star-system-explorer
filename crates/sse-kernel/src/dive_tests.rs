@@ -120,3 +120,159 @@ fn deep_on_venus_is_a_warning() {
         "{d}"
     );
 }
+
+fn send(k: &mut Kernel, v: J) -> J {
+    serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
+}
+
+/// Where a hull really gives way is never told to a player, asked for or not.
+#[test]
+fn the_true_limit_is_refused_to_a_player() {
+    let mut k = sol();
+    let r = send(
+        &mut k,
+        json!({"op": "set_caller", "caller": {"seat": "pilot", "authority": "player", "audience": "everyone"}, "rules": {}}),
+    );
+    assert_eq!(r["type"], "caller_set", "{r}");
+    let r = ask(
+        &mut k,
+        &at("venus"),
+        0.55,
+        "kittiwake",
+        json!({"true_limit": true}),
+    );
+    assert_eq!(r["code"], "not_permitted", "{r}");
+    let r = ask(&mut k, &at("venus"), 0.55, "kittiwake", json!({}));
+    assert!(r["dive"]["pressed"]["breaks_pa"].is_null(), "{r}");
+}
+
+/// From its orbit down to a station the wind carries round, docked there, and back up to the orbit it left.
+#[test]
+fn a_dive_to_a_station_is_flown_on_the_record() {
+    let mut k = sol();
+    let (sys, venus) = (crate::sol_tests::SOL, at("venus"));
+    let mut made = |name: &str| {
+        let r = send(
+            &mut k,
+            json!({"op": "create", "under": sys, "name": name, "at_s": 0, "design": {"id": "tug", "kind": "ship", "label": name}}),
+        );
+        r["address"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{r}"))
+            .to_string()
+    };
+    let (ship, station) = (made("Diver"), made("Depot"));
+    let put = |k: &mut Kernel, who: &str, state: J| {
+        let r = send(
+            k,
+            json!({"op": "log_flight", "construct": who, "piece": {"from_s": 0, "mark": "authored", "state": state}, "at_s": 0}),
+        );
+        assert!(r["code"].is_null(), "{r}");
+    };
+    put(
+        &mut k,
+        &ship,
+        json!({"kind": "orbit", "around": venus, "elements": {"a_m": 7.0e6, "e": 0.0, "epoch_s": 0}}),
+    );
+    put(
+        &mut k,
+        &station,
+        json!({"kind": "aloft", "body": venus, "lat_deg": 10.0, "lon_deg": 170.0,
+        "epoch_s": 0, "p_bar": 0.55, "z_m": 53000.0, "drift_deg_day": 100.0}),
+    );
+    let t = 86_400;
+    let dive = |k: &mut Kernel, more: J| {
+        let mut v = json!({"op": "plan_dive", "world": venus, "craft": {"design": "kittiwake"}, "ship": ship, "takes_t": 1e6, "start_s": t});
+        for (key, x) in more.as_object().unwrap() {
+            v[key] = x.clone();
+        }
+        send(k, v)
+    };
+    let r = dive(&mut k, json!({"station": station}));
+    let d = &r["dive"];
+    assert_eq!(d["can"], true, "{r}");
+    let down = d["leg_down"].clone();
+    let (begins, docks) = (
+        down["from_s"].as_i64().unwrap(),
+        down["to_s"].as_i64().unwrap(),
+    );
+    assert!(t < begins && begins < docks);
+    assert_eq!(
+        down["state"]["then"],
+        json!({"kind": "docked", "to": station})
+    );
+    // It gets there where the wind has carried the station by then.
+    let lon = down["state"]["to_lon_deg"].as_f64().unwrap();
+    let then = sse_nav::flightlog::drifted_lon(170.0, 100.0, 0, docks);
+    assert!((lon - then).abs() < 1e-9, "{lon} {then}");
+    let r = send(
+        &mut k,
+        json!({"op": "commit_flight", "construct": ship, "legs": [down], "at_s": t, "system": sys}),
+    );
+    assert_eq!(r["type"], "flight_committed", "{r}");
+    let now = |k: &mut Kernel, s: i64| {
+        let r = send(k, json!({"op": "ships_at", "at_s": s, "system": sys}));
+        r["ships"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["construct"] == ship.as_str())
+            .cloned()
+            .unwrap_or(r)
+    };
+    let mid = now(&mut k, (begins + docks) / 2);
+    assert!(mid["hop"]["height_m"].as_f64().unwrap() > 50_000.0, "{mid}");
+    assert!(
+        mid["words"]
+            .as_str()
+            .unwrap()
+            .contains("diving into the air"),
+        "{mid}"
+    );
+    let there = now(&mut k, docks + 10);
+    assert_eq!(there["kind"], "docked", "{there}");
+    // Docked there, only the climb is left, back to the orbit it came from.
+    let (up_s, full_t) = (docks + 3600, d["full_kg"].as_f64().unwrap() / 1000.0);
+    let r = dive(
+        &mut k,
+        json!({"start_s": up_s, "aboard_t": full_t, "takes_t": 0.0}),
+    );
+    let d = &r["dive"];
+    assert!(d["down"].is_null() && d["leg_down"].is_null(), "{r}");
+    assert_eq!(d["can"], true, "{r}");
+    let up = d["leg_up"].clone();
+    assert_eq!(up["from_s"].as_i64(), Some(up_s), "{up}");
+    assert_eq!(up["state"]["then"]["elements"]["a_m"], 7.0e6, "{up}");
+    let end_s = up["to_s"].as_i64().unwrap();
+    let r = send(
+        &mut k,
+        json!({"op": "commit_flight", "construct": ship, "legs": [up], "at_s": up_s, "system": sys}),
+    );
+    assert_eq!(r["type"], "flight_committed", "{r}");
+    let climbs = now(&mut k, (up_s + end_s) / 2);
+    let words = climbs["words"].as_str().unwrap();
+    assert!(words.contains("climbing out of the air"), "{climbs}");
+    assert_eq!(now(&mut k, end_s + 10)["kind"], "orbit");
+    // With no station it stands on its engines there, and says so.
+    let r = dive(&mut k, json!({"start_s": end_s + 100, "bar": 0.55}));
+    let then = &r["dive"]["leg_down"]["state"]["then"];
+    assert_eq!(then["kind"], "aloft", "{r}");
+    assert!(
+        then["held"]["propellant_t"].as_f64().unwrap() > 1.0,
+        "{then}"
+    );
+    // What it burns standing there is gone by the time it leaves.
+    let down = r["dive"]["leg_down"].clone();
+    let got_s = down["to_s"].as_i64().unwrap();
+    let kg = r["dive"]["hold_kg_s"].as_f64().unwrap();
+    send(
+        &mut k,
+        json!({"op": "commit_flight", "construct": ship, "legs": [down], "at_s": end_s, "system": sys}),
+    );
+    let r = dive(
+        &mut k,
+        json!({"start_s": got_s + 60, "aboard_t": full_t, "takes_t": 0.0}),
+    );
+    let left = full_t * 1000.0 - r["dive"]["leaves_with_kg"].as_f64().unwrap();
+    assert!(kg > 0.0 && left > 30.0 * kg, "{left} {kg} {r}");
+}

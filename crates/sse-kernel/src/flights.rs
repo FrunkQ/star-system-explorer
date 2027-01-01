@@ -294,7 +294,7 @@ const DEPTH: usize = 32;
 /// The piece that says where `c` is at `t_s`: its own, or, while it is
 /// docked or mounted, its carrier's, up to the root of the compound. With the
 /// construct whose log holds it.
-fn root_piece(
+pub(crate) fn root_piece(
     record: &Chronicle,
     root: &Address,
     c: &Address,
@@ -2996,6 +2996,7 @@ fn leg_pieces(
             to_lon_deg,
             path,
             to_place,
+            then,
             ..
         } => {
             let Some(end) = raw.to_s.filter(|t| *t > raw.from_s) else {
@@ -3009,17 +3010,21 @@ fn leg_pieces(
             let stands = Piece {
                 from_s: end,
                 to_s: None,
-                state: State::Landed {
-                    body: body.clone(),
-                    lat_deg: *to_lat_deg,
-                    lon_deg: *to_lon_deg,
-                    place: to_place.clone(),
-                    wrecked: None,
-                    faces_deg: None,
-                    buried: None,
-                    drove: vec![],
-            flew_m: vec![],
-                    drove_mj: None,
+                state: match then.as_deref() {
+                    Some(s @ (State::Orbit { .. } | State::Aloft { .. } | State::Docked { .. })) => s.clone(),
+                    Some(_) => return Err(bad("a flight through a world's air ends in orbit, aloft, docked or on the ground")),
+                    None => State::Landed {
+                        body: body.clone(),
+                        lat_deg: *to_lat_deg,
+                        lon_deg: *to_lon_deg,
+                        place: to_place.clone(),
+                        wrecked: None,
+                        faces_deg: None,
+                        buried: None,
+                        drove: vec![],
+                        flew_m: vec![],
+                        drove_mj: None,
+                    },
                 },
                 ..raw.clone()
             };

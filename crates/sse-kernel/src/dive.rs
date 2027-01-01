@@ -5,11 +5,12 @@ use crate::protocol::{args, Response};
 use crate::{err, Kernel};
 use serde_json::{json, Value as J};
 use sse_climate::conditions::{Conditions, R_GAS};
-use sse_core::math as m;
+use sse_core::{math as m, Address};
 use sse_nav::ascent::{spin_along, AirAt};
 use sse_nav::breakup::{self, Ship as Jointed};
 use sse_nav::build::ShipParts;
-use sse_nav::dive::{self, Deep, Diver, Stop};
+use sse_nav::dive::{self, Deep, Diver, Stop, Way};
+use sse_nav::flightlog::{drifted_lon, lon_before, OrbitElements, State};
 use sse_nav::landing::{self, Air};
 
 /// Spacing of the column read up from the level, in e-folds of pressure, and where it ends, bar.
@@ -74,7 +75,46 @@ impl<'a> Column<'a> {
 /// How a craft's joints stand: its worst one's share of its rating at the level, and what its hull bears.
 type Joints = (Option<f64>, Option<breakup::Squeeze>);
 
+/// Held up on its engines, upright, with no line let down.
+// plumbing: the craft's own size and load, and a line of nothing.
+fn held(bar: f64, aboard_kg: f64, [length_m, width_m]: [f64; 2]) -> sse_nav::hang::Held {
+    sse_nav::hang::Held {
+        lean_deg: 0.0,
+        heading_deg: 0.0,
+        state: None,
+        propellant_t: Some(aboard_kg / 1000.0),
+        hull: sse_nav::hang::HullShape {
+            length_m,
+            width_m,
+            fast_at_m: [0.0; 2],
+        },
+        line: sse_nav::hang::Line {
+            length_m: 0.0,
+            radius_m: 0.0,
+            density_kg_m3: 0.0,
+            strength_j_kg: 0.0,
+            end_mass_kg: 0.0,
+            end_radius_m: 0.0,
+        },
+        end_bar: bar,
+    }
+}
+
 impl Kernel {
+    /// How a construct is at a second, or what carries it, and since when; and whether it is carried.
+    fn stands_at(
+        &mut self,
+        a: &str,
+        at_s: Option<i64>,
+    ) -> Result<Option<(State, i64, bool)>, Response> {
+        let at_s = at_s.ok_or_else(|| bad("say when: at_s, or start_s"))?;
+        let c: Address = a.parse().map_err(|_| bad(format!("{a} is no address")))?;
+        let u = self.universe()?;
+        let root = u.root.clone();
+        Ok(crate::flights::root_piece(&u.record, &root, &c, at_s)
+            .map(|(by, _, p)| (p.state, p.from_s, by != c)))
+    }
+
     // plumbing: gathers the build for the joint sums, and lays their share on the makers' rating.
     fn pressed(&mut self, v: &J, at_s: Option<i64>, pa: f64, g: f64) -> Result<Joints, Response> {
         let (build, year) = match (v["design"].as_str(), v.get("build")) {
@@ -108,6 +148,20 @@ impl Kernel {
         ))
     }
 
+    /// The orbit a craft in a world's air last went round that world in.
+    fn orbit_left(&mut self, a: &str, world: &str, at_s: i64) -> Option<OrbitElements> {
+        let c: Address = a.parse().ok()?;
+        let u = self.universe().ok()?;
+        let end = sse_chronicle::UniverseTime::seconds(i64::MAX);
+        let (log, _) = crate::flights::assemble(&u.record, &c, end);
+        log.pieces.into_iter().rev().find_map(|p| match p.state {
+            State::Orbit { around, elements } if around == world && p.from_s <= at_s => {
+                Some(elements)
+            }
+            _ => None,
+        })
+    }
+
     /// Whether a craft can dive to a level in a world's air and climb back.
     // plumbing: gathers the air, the craft and its joints for the dive's own sums.
     pub(crate) fn plan_dive(
@@ -116,6 +170,10 @@ impl Kernel {
             world,
             lat,
             bar,
+            lon,
+            station,
+            ship,
+            start_s,
             craft,
             aboard_t,
             docked,
@@ -133,6 +191,62 @@ impl Kernel {
                 Err(bad(format!("{name} must be from {lo} to {hi}, got {v}")))
             }
         };
+        if true_limit == Some(true) && !self.caller.is_gm() {
+            return Err(err(
+                "not_permitted",
+                "where a hull really gives way is the GM's to know",
+            ));
+        }
+        let start_s = start_s.or(at_s);
+        // Where the station floats, and where the craft is.
+        let to = match &station {
+            None => None,
+            Some(a) => match self.stands_at(a, start_s)? {
+                Some((s @ State::Aloft { .. }, ..)) => Some(s),
+                _ => {
+                    return Err(err(
+                        "not_aloft",
+                        "that does not float in a world's air then",
+                    ))
+                }
+            },
+        };
+        let mut left = None;
+        let mut there = None;
+        let mut hangs = false;
+        let mut stood_s = 0.0;
+        if let Some(a) = &ship {
+            match self.stands_at(a, start_s)? {
+                Some((s @ State::Aloft { .. }, since_s, carried)) => {
+                    hangs = carried;
+                    // On its engines it has burned to stay there since it came.
+                    if !carried {
+                        stood_s = start_s.map_or(0.0, |t| (t - since_s).max(0) as f64);
+                    }
+                    there = Some(s);
+                    left = start_s.and_then(|t| self.orbit_left(a, &world, t));
+                }
+                Some((State::Orbit { elements, .. }, ..)) => left = Some(elements),
+                _ => {}
+            }
+        }
+        let (lat, bar, lon) = match there.as_ref().or(to.as_ref()) {
+            Some(State::Aloft {
+                lat_deg,
+                p_bar,
+                lon_deg,
+                drift_deg_day,
+                epoch_s,
+                ..
+            }) => (
+                Some(*lat_deg),
+                Some(*p_bar),
+                Some((*lon_deg, *drift_deg_day, *epoch_s)),
+            ),
+            _ => (lat, bar, lon.map(|l| (l, 0.0, 0))),
+        };
+        let bar = bar.ok_or_else(|| bad("say how deep: bar, or a station that floats there"))?;
+        let docked = docked.unwrap_or(station.is_some() || hangs);
         let lat = within("lat", lat.unwrap_or(0.0), -90.0, 90.0)?;
         let takes_kg = within("takes_t", takes_t.unwrap_or(0.0), 0.0, 1e12)? * 1000.0;
         let stays_s = within("stays_s", stays_s.unwrap_or(0.0), 0.0, 1e10)?;
@@ -144,6 +258,10 @@ impl Kernel {
             1e4,
         )?;
 
+        let parking = match (parking_radii, &left) {
+            (None, Some(_)) => None,
+            _ => Some(parking),
+        };
         let mut c = if world.contains('/') {
             self.open_ground(&world, lat)?.1
         } else {
@@ -194,6 +312,12 @@ impl Kernel {
             (_, Some(l)) => l.engine.as_ref().map_or(0.0, |e| e.propellant_kg),
             _ => 0.0,
         };
+        let bare = lander(full_kg);
+        // As wide as what it shows the air.
+        let width_m = 2.0 * m::sqrt(bare.area_m2 / std::f64::consts::PI);
+        let length_m = parts.as_ref().map_or(width_m, |(k, _)| k.figures.length_m);
+        let size_m = [length_m, width_m];
+        let name = bare.name;
         let rocket = |kg: f64| match &parts {
             Some((k, _)) => dive::climbs(k, kg),
             None => dive::climbs_as(&lander(kg)),
@@ -203,7 +327,6 @@ impl Kernel {
             None => full_kg,
         };
         let (strain, squeeze) = self.pressed(&craft, at_s, here.pressure_pa, g)?;
-        let name = lander(full_kg).name;
         let turns = if c.star_locked || c.rotation_hours == 0.0 {
             0.0
         } else {
@@ -221,7 +344,10 @@ impl Kernel {
             level_k: level.t_k,
             air: &air,
             level_m: level.z_m,
-            parking_m: parking * radius_m,
+            parking_m: match (parking, &left) {
+                (None, Some(e)) => e.a_m.max(radius_m),
+                (p, _) => p.unwrap_or(nav.parking_radii) * radius_m,
+            },
         };
         let mut d = dive::dive(
             &nav.descent,
@@ -237,9 +363,10 @@ impl Kernel {
                 strain,
             },
             Stop {
-                docked: docked.unwrap_or(false),
+                docked,
                 takes_kg,
-                stays_s,
+                stays_s: stood_s + stays_s,
+                there: there.is_some(),
             },
         );
         if true_limit != Some(true) {
@@ -248,6 +375,73 @@ impl Kernel {
         let mut told = serde_json::to_value(&d).expect("plain");
         told["level"] = serde_json::to_value(level).expect("plain");
         told["full_kg"] = json!(full_kg);
+        // The flights themselves, ready for `commit_flight` once the caller adds the tanks.
+        if let Some(from_s) = start_s {
+            let east = turns + level.wind_m_s >= 0.0;
+            let secs = |s: f64| m::ceil(s) as i64;
+            let (lon0, drift, epoch_s) = lon.unwrap_or((0.0, 0.0, from_s));
+            let over = |t: i64| drifted_lon(lon0, drift, epoch_s, t);
+            let hop = |way: &Way, from: f64, to: f64, then: State| State::Hop {
+                body: world.clone(),
+                lat_deg: lat,
+                lon_deg: from,
+                to_lat_deg: lat,
+                to_lon_deg: to,
+                path: way.path.clone(),
+                place: None,
+                to_place: None,
+                then: Some(Box::new(then)),
+            };
+            let mut at_level_s = from_s;
+            if let (Some(way), true) = (&d.down, d.gets_down) {
+                at_level_s = from_s + secs(way.s).max(1);
+                let end = over(at_level_s);
+                let begin = lon_before(end, lat, way.downrange_km, radius_m, east);
+                let then = match &station {
+                    Some(a) => State::Docked { to: a.clone() },
+                    None => State::Aloft {
+                        body: world.clone(),
+                        lat_deg: lat,
+                        lon_deg: end,
+                        epoch_s: at_level_s,
+                        p_bar: bar,
+                        z_m: level.z_m,
+                        drift_deg_day: level.drift_deg_day,
+                        implausible: None,
+                        held: Some(Box::new(held(bar, d.at_level_kg, size_m))),
+                    },
+                };
+                told["leg_down"] = json!({
+                    "from_s": at_level_s - secs(way.air_s).max(1),
+                    "to_s": at_level_s,
+                    "mark": "planned",
+                    "state": hop(way, begin, end, then),
+                });
+            }
+            if let (Some(way), true) = (&d.up, d.can) {
+                let leaves_s = at_level_s + secs(stays_s);
+                let end_s = leaves_s + secs(way.air_s).max(1);
+                let begin = over(leaves_s);
+                let end = lon_before(begin, lat, way.downrange_km, radius_m, !east);
+                let orbit = left.unwrap_or(OrbitElements {
+                    a_m: w.parking_m,
+                    e: 0.0,
+                    i_deg: lat.abs(),
+                    node_deg: 0.0,
+                    peri_deg: None,
+                    m0_deg: None,
+                    varpi_deg: None,
+                    mean_longitude_deg: Some(end),
+                    epoch_s: end_s,
+                });
+                told["leg_up"] = json!({
+                    "from_s": leaves_s,
+                    "to_s": end_s,
+                    "mark": "planned",
+                    "state": hop(way, begin, end, State::Orbit { around: world.clone(), elements: orbit }),
+                });
+            }
+        }
         Ok(Response::DivePlanned { dive: told })
     }
 }

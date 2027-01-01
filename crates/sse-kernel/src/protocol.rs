@@ -4859,8 +4859,27 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         lat: Option<f64>,
-        /// How deep: the pressure of the level.
-        bar: f64,
+        /// How deep: the pressure of the level. Absent: where `station` floats, or where `ship` is in the air.
+        #[serde(default)]
+        #[ts(optional)]
+        bar: Option<f64>,
+        /// The station it goes to, by address: its level, and where over the world it is as the craft gets there.
+        #[serde(default)]
+        #[ts(optional)]
+        station: Option<String>,
+        /// The craft's own address: it leaves and comes back to the orbit it goes round in, and in the air already
+        /// (or docked to something there) only the climb is planned.
+        #[serde(default)]
+        #[ts(optional)]
+        ship: Option<String>,
+        /// Over what longitude it is to get to its level (default 0).
+        #[serde(default)]
+        #[ts(optional)]
+        lon: Option<f64>,
+        /// When it starts down, or up (default `at_s`).
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        start_s: Option<i64>,
         /// The craft, as `plan_descent`'s `lander` gives one.
         #[ts(type = "{ design: string } | { build: unknown, year?: number } | unknown")]
         craft: serde_json::Value,
@@ -4879,14 +4898,14 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         stays_s: Option<f64>,
-        /// The parking orbit, in the world's radii from its middle (default the planner's).
+        /// The parking orbit, in the world's radii from its middle (default the one `ship` is in, else the planner's).
         #[serde(default)]
         #[ts(optional)]
         parking_radii: Option<f64>,
         #[serde(default)]
         #[ts(optional, type = "number")]
         at_s: Option<i64>,
-        /// Tell where its hull really gives way too: for the GM alone. Without it only its makers' rating is told.
+        /// Tell where its hull really gives way too: the GM's alone, refused to any other seat. Without it only its makers' rating is told.
         #[serde(default)]
         #[ts(optional)]
         true_limit: Option<bool>,

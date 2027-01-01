@@ -738,9 +738,26 @@ meet_m?: number, run_s: number, } | { "op": "plan_dive",
  */
 world: string, lat?: number, 
 /**
- * How deep: the pressure of the level.
+ * How deep: the pressure of the level. Absent: where `station` floats, or where `ship` is in the air.
  */
-bar: number, 
+bar?: number, 
+/**
+ * The station it goes to, by address: its level, and where over the world it is as the craft gets there.
+ */
+station?: string, 
+/**
+ * The craft's own address: it leaves and comes back to the orbit it goes round in, and in the air already
+ * (or docked to something there) only the climb is planned.
+ */
+ship?: string, 
+/**
+ * Over what longitude it is to get to its level (default 0).
+ */
+lon?: number, 
+/**
+ * When it starts down, or up (default `at_s`).
+ */
+start_s?: number, 
 /**
  * The craft, as `plan_descent`'s `lander` gives one.
  */
@@ -758,11 +775,11 @@ docked?: boolean,
  */
 takes_t?: number, stays_s?: number, 
 /**
- * The parking orbit, in the world's radii from its middle (default the planner's).
+ * The parking orbit, in the world's radii from its middle (default the one `ship` is in, else the planner's).
  */
 parking_radii?: number, at_s?: number, 
 /**
- * Tell where its hull really gives way too: for the GM alone. Without it only its makers' rating is told.
+ * Tell where its hull really gives way too: the GM's alone, refused to any other seat. Without it only its makers' rating is told.
  */
 true_limit?: boolean, } | { "op": "hang_line", 
 /**

@@ -207,6 +207,20 @@ pub fn drifted_lon(lon_deg: f64, drift_deg_day: f64, epoch_s: i64, t_s: i64) -> 
     x - 360.0 * sse_core::math::floor(x / 360.0) - 180.0
 }
 
+/// The longitude something sets out over to come to `lon_deg` after going `km` round a world of `radius_m` at a
+/// latitude, eastward or not.
+// plumbing: a length round a circle as an angle, kept under half way so that the short way round is the way flown
+pub fn lon_before(lon_deg: f64, lat_deg: f64, km: f64, radius_m: f64, east: bool) -> f64 {
+    let round = radius_m * sse_core::math::cos(lat_deg.to_radians()).max(0.01);
+    let turn = (km * 1000.0 / round).to_degrees().min(170.0);
+    drifted_lon(
+        lon_deg,
+        if east { -turn } else { turn },
+        0,
+        sse_core::sheet::DAY as i64,
+    )
+}
+
 /// Where a craft stood off another at one second and how it moved from it, on the star map's axes, in the frame that
 /// moved with the other.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -355,6 +369,10 @@ pub enum State {
         place: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         to_place: Option<String>,
+        /// What it is when the piece ends (DV1): afloat or docked at the end of
+        /// a dive, in orbit at the end of a climb. Absent: it stands there.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        then: Option<Box<State>>,
     },
     Docked {
         to: String,
@@ -944,7 +962,7 @@ impl FlightLog {
                     times_light: None,
                 }
             }
-            State::Hop { body, .. } => {
+            State::Hop { body, then, .. } => {
                 let r = eph.place(body, t);
                 At {
                     kind: "hop".into(),
@@ -952,7 +970,13 @@ impl FlightLog {
                     v_m_s: r.map(|x| x.1),
                     with: Some(body.clone()),
                     mark: Some(p.mark),
-                    words: format!("hopping from place to place on {}", eph.name_of(body)),
+                    words: match then.as_deref() {
+                        None => format!("hopping from place to place on {}", eph.name_of(body)),
+                        Some(State::Orbit { .. }) => {
+                            format!("climbing out of the air of {}", eph.name_of(body))
+                        }
+                        Some(_) => format!("diving into the air of {}", eph.name_of(body)),
+                    },
                     progress: p
                         .to_s
                         .filter(|end| *end > p.from_s)
