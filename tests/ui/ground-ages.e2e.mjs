@@ -4,11 +4,12 @@
 // sea falls, turns to steam and is gone, its plants burn on the way, the air goes last, the page says so, and
 // throwing the look away brings today back. In True, the picture says when it is whole for the date, the sea's place
 // changes, and the swollen star fills far more of the sky than today's.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { chromium, firefox, cli, collectErrors, drive, serve, shooter, startAt } from "./harness.mjs";
 import { view } from "./nav.mjs";
 import { TRUE } from "./true.mjs";
+keepGlobe();
 
 const { screens, engines } = cli();
 const server = await serve();

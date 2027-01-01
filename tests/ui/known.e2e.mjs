@@ -3,10 +3,11 @@
 // The GM shares Kestrel from the Play desk and a player joins. On Tarn's card the eye shows; one press reveals Tarn to
 // the table (held two seconds while players are connected), the player's screen fills in, and Undo takes it back.
 // The popup opens from the caret and Escape closes it; the eye is reachable and pressable by keyboard alone.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { desk, go } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const server = await serve();

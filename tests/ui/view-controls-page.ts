@@ -2,7 +2,7 @@
 // own control specs so it can never drift from what the app offers. `node tests/ui/view-controls-page.ts --write`
 // rewrites the page; view-controls-page.test.ts fails when it is out of date.
 import { readFileSync, writeFileSync } from "node:fs";
-import { BAND_PICKS, COMPOSITE, HUD_ITEMS, COMPOSITE_WORD, FOAM_CONTROLS, VOYAGE_CONTROLS, viewOptions, SCALES, SEEN_FROM, SEEN_WORDS, SCALE_WORDS, VIEW_BANDS, VIEW_BAND_WORDS, VIEW_STYLES, VIEW_STYLE_WORDS, type ViewControlsSpec } from "../../packages/ui-contract/src/index.ts";
+import { BAND_PICKS, COMPOSITE, HUD_ITEMS, COMPOSITE_WORD, FOAM_CONTROLS, VOYAGE_CONTROLS, viewOptions, SCALES, SEEN_FROM, SEEN_WORDS, SCALE_WORDS, VIEW_BANDS, VIEW_BAND_WORDS, chartFaces, type ViewControlsSpec } from "../../packages/ui-contract/src/index.ts";
 import { CLUSTER_CONTROLS, HALO_CELLS_CONTROLS } from "../../packages/views/cluster-map/src/controls.ts";
 import { BODY_CONTROLS } from "../../packages/views/body/src/controls.ts";
 import { COMPARE_CONTROLS } from "../../packages/views/compare/src/controls.ts";
@@ -31,7 +31,7 @@ export const SCREENS: { scale: string; screen: string; spec: ViewControlsSpec }[
 
 const MEANING = `## What each switch means, everywhere
 
-- **View style** says how a place is drawn. **Chart** is the diagram: readable marks, names and lines on the chart room's paper; seen from Above it is the flat page, and seen from anywhere else the same chart turns in space (one render engine design 18.10). **3D** is the older name for a turned chart, still a style of its own on the screens not yet in the one frame. **True** draws what is really there in light: surfaces, stars, gas, dust, against black space. **Wireframe** is coming with the view styles.
+- **View style** says how a place is drawn. **Chart** is the diagram: readable marks, names and lines on the chart room's paper; **Chart 2D** is flat, from straight above; press Chart again for **Chart 3D**, the same chart turned in space, and again to lay it flat. A level with only one of them keeps it. **True** draws what is really there in light: surfaces, stars, gas, dust, against black space. **Wireframe** is coming with the view styles.
 - **Seen from** sets where the camera sits in a view that turns: **Above**, **Tilted**, **Edge-on**, or **Free** (drag to turn, as you like). A view drawn flat is always seen from above.
 - **Scale** is **Readable** (sizes and distances squeezed so everything can be read at once) or **Real** (everything in true proportion, so small worlds become points and gaps become huge).
 - **HUD** lays names, orbit lines, rings and outlines over the picture: one layer, the same over every style a view draws (one render engine design 19). **Off** leaves a photograph; **Names**, **Names and lines** or the pick-list choose what shows, from one list of elements in one order, each offered at the levels where it means something. A view that draws its elements one by one lists them below; the others still draw their HUD as one piece. Pack overlays (a hex grid, territory) draw only with HUD on.
@@ -49,14 +49,20 @@ export function viewControlsPage(): string {
   const cell = (ok: boolean, why?: string) => (ok ? "✓" : note(why ?? "not offered"));
   const rows = SCREENS.map(({ scale, screen, spec }) => {
     const o = viewOptions(spec, { style: "chart", seen: "above" });
-    const styles = VIEW_STYLES.map((s) => {
-      const opt = o.styles.find((x) => x.value === s);
-      // Chart laid in space (one render engine design 18.10): no 3D of its own, Chart turned is the old 3D.
-      if (!opt) return note("Folded into Chart: Chart seen from anywhere but Above is the old 3D");
-      return cell(!opt.unavailable, opt.unavailable);
-    });
+    // Chart is one button with two faces (Alex, 1 Jan 2027); each level says which it has.
+    const faces = chartFaces(spec);
+    const no3d = spec.styles["3d"];
+    const noChart = spec.styles.chart;
+    const styles = [
+      cell(faces.flat, typeof noChart === "string" ? noChart : "No flat chart here yet: its chart is always turned"),
+      cell(faces.turned, typeof no3d === "string" ? no3d : "Its chart is drawn flat"),
+      ...(["true", "wireframe"] as const).map((s) => {
+        const opt = o.styles.find((x) => x.value === s)!;
+        return cell(!opt.unavailable, opt.unavailable);
+      }),
+    ];
     // Seen from, scale and HUD in the view's turnable style if it has one, else Chart.
-    const turn = (["3d", "true"] as const).find((s) => { const x = o.styles.find((y) => y.value === s); return !!x && !x.unavailable; }) ?? "chart";
+    const turn = (["3d", "true"] as const).find((s) => spec.styles[s] === true) ?? "chart";
     const t = viewOptions(spec, { style: turn, seen: "free" });
     const seen = SEEN_FROM.filter((s) => !t.seen.find((x) => x.value === s)!.unavailable).map((s) => SEEN_WORDS[s]);
     const scales = SCALES.filter((s) => !t.scales.find((x) => x.value === s)!.unavailable).map((s) => SCALE_WORDS[s]);
@@ -68,8 +74,8 @@ export function viewControlsPage(): string {
     });
     return `| ${scale} | ${screen} | ${styles.join(" | ")} | ${seen.join(", ")} | ${scales.join(", ")} | ${hudIn || "always labelled"} | ${bands.join(" | ")} |`;
   });
-  const head = `| Scale | Screen | ${VIEW_STYLES.map((s) => VIEW_STYLE_WORDS[s]).join(" | ")} | Seen from | Scale | HUD (every style) | ${BAND_PICKS.map((b) => (b === COMPOSITE ? COMPOSITE_WORD : VIEW_BAND_WORDS[b])).join(" | ")} |`;
-  const rule = `|${" --- |".repeat(2 + VIEW_STYLES.length + 3 + BAND_PICKS.length)}`;
+  const head = `| Scale | Screen | Chart 2D | Chart 3D | True | Wireframe | Seen from | Scale | HUD (every style) | ${BAND_PICKS.map((b) => (b === COMPOSITE ? COMPOSITE_WORD : VIEW_BAND_WORDS[b])).join(" | ")} |`;
+  const rule = `|${" --- |".repeat(2 + 4 + 3 + BAND_PICKS.length)}`;
   return [
     "# The view controls at every scale",
     "",
@@ -79,7 +85,7 @@ export function viewControlsPage(): string {
     "",
     "## What each screen offers today",
     "",
-    "✓ is offered. —n is not offered yet, for reason n below. Seen from, Scale and Band are as offered in the screen's turning style (3D or True) where it has one.",
+    "✓ is offered. —n is not offered yet, for reason n below. Seen from, Scale and Band are as offered in the screen's turning style (Chart 3D or True) where it has one.",
     "",
     head,
     rule,
