@@ -36,6 +36,10 @@ climate, rain; pure nitrogen air dry; the carbon world dry; Earth's own sea kept
 1 to 2 mm of methane a year near the poles, temperatures the same to 0.001 K. Under 0.02 s, once per world. Joined with
 SA1 (still winter air): no clash, its chill on Titan 0.003 K.
 
+**The picture.** The surface record now names a sea for Titan, and True took that for land an ocean rains on: its ground
+was drawn about Earth's mean wetness, 0.431 against the kernel's 0.300 (`ground-albedo-sol.test.ts`). The record's `sea`
+says `lakes` where the world has no ocean, and such a world's land keeps its own brightness (0.301).
+
 **Left.**
 - Known gap: a carbon world's tar. The rule covers it, but every hydrocarbon on the data sheet has boiled
   or passed its critical point at 400 K, so the climate stays dry there. It needs a `substances` row in
