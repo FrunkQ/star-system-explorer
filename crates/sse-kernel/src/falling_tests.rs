@@ -1,6 +1,7 @@
 //! What falls (WX1): each world's own liquid through its own air.
 
 use crate::falling::falls;
+use crate::sol_tests::SOL;
 use sse_weather::place::Now;
 use sse_weather::{scenario, Conditions};
 
@@ -81,4 +82,85 @@ fn snow_drifts_and_dry_or_airless_places_have_nothing() {
     let mut n = now(&c, "rain", "water", 288.0, 10.0);
     n.pressure_bar = 0.0;
     assert!(falls(&sheet, &s, &c, &n).is_none());
+}
+
+/// Earth's air over the same land with this share of its band's rain.
+fn earth_at(lat: f64, rain_share: f64) -> Now {
+    let g = sse_weather::place::Ground {
+        height_m: 100.0,
+        sea: false,
+        rain_share: Some(rain_share),
+    };
+    let c = scenario::fixture("Earth");
+    let day = sse_weather::Date { day: 110.0 };
+    sse_weather::place::place(&scenario::block(), &c, day, lat, 0.0, Some(g), &[], None)
+        .0
+        .now
+}
+
+#[test]
+fn rain_over_dry_ground_dries_up_on_its_way_down() {
+    let s = scenario::settings();
+    let sheet = sse_reference::Reference::base();
+    let c = scenario::fixture("Earth");
+    let wet = falls(&sheet, &s, &c, &earth_at(40.0, 1.0)).unwrap();
+    let dry = falls(&sheet, &s, &c, &earth_at(40.0, 0.1)).unwrap();
+    assert_eq!((wet.kind.as_str(), dry.kind.as_str()), ("rain", "virga"));
+    let (wet, dry) = (wet.way.unwrap(), dry.way.unwrap());
+    // Drier air has to rise farther before it makes cloud, and what falls out of that dries over the ground.
+    assert!(
+        dry.base_m > 3.0 * wet.base_m,
+        "{} {}",
+        dry.base_m,
+        wet.base_m
+    );
+    assert!(wet.dries_m.is_none() && wet.rows.last().unwrap().left > 0.9);
+    assert!(dry.dries_m.is_some_and(|z| z > 200.0 && z < dry.base_m));
+}
+
+#[test]
+fn methane_snow_and_rain_go_by_their_own_melting_point() {
+    use sse_weather::formations::falls_as;
+    assert_eq!(falls_as(94.0, 90.7, "methane rain"), "rain");
+    assert_eq!(falls_as(85.0, 90.7, "methane rain"), "snow");
+    assert_eq!(falls_as(275.0, 273.15, "drizzle"), "drizzle");
+}
+
+/// The Solar System's own Titan, off its record: it has the seas measured there, so it has weather, and the place its
+/// card points to is under a methane downpour of drops a centimetre across that reach the ground.
+#[test]
+fn titan_as_measured_has_its_methane_storms() {
+    let mut k = crate::sol_tests::open_sol(&[]);
+    let mut ask = |lat: serde_json::Value, lon: serde_json::Value, day: f64| {
+        crate::sol_tests::send(
+            &mut k,
+            serde_json::json!({"op":"weather","want":"place","system":SOL,"body":format!("{SOL}/body:saturn/body:titan"),
+                "lat":lat,"lon":lon,"day":day}),
+        )["data"]
+            .clone()
+    };
+    let mut seen = 0;
+    for day in [0.0, 30.0, 60.0, 90.0] {
+        let here = ask(10.0.into(), 20.0.into(), day);
+        assert_eq!(here["now"]["falling"], "none", "{here}");
+        let s = &here["storm_away"];
+        if s.is_null() {
+            continue;
+        }
+        seen += 1;
+        let there = ask(
+            s["lat_deg"].clone(),
+            s["lon_deg"].clone(),
+            day + s["in_days"].as_f64().unwrap(),
+        );
+        println!("{s} {}", there["now"]);
+        let f = &there["now"]["falls"];
+        assert_eq!(f["kind"], "rain", "{there}");
+        assert_eq!(f["of"], "methane");
+        assert!(f["width_m"].as_f64().unwrap() > 0.005, "{f}");
+    }
+    assert!(
+        seen > 0,
+        "a storm somewhere within ten days of one of these"
+    );
 }

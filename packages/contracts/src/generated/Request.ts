@@ -1229,7 +1229,7 @@ evidence?: string, apply?: boolean, } | { "op": "make_thing", address: string, l
  * does until they are shown it; or the address of a thing already
  * there, and it is as known as that. Left out, as what it is under.
  */
-known?: string, } | { "op": "campaign_tags" } | { "op": "tags_in", scope?: string, } | { "op": "edit_tag", id: string, label?: string, about?: string, colour?: string, group?: string, group_label?: string, gone?: boolean, } | { "op": "read_matter", table?: string, id?: string, } | { "op": "phase_at", substance: string, p_pa: number, t_k: number, } | { "op": "read_reach", constant: string, value?: number, } | { "op": "dressing", scope: string, at_s?: bigint, } | { "op": "adopt_dressing", candidate: string, name?: string, 
+known?: string, } | { "op": "campaign_tags" } | { "op": "tags_in", scope?: string, } | { "op": "edit_tag", id: string, label?: string, about?: string, colour?: string, carries?: { [key in string]: string }, group?: string, group_label?: string, gone?: boolean, } | { "op": "edit_tag_group", id: string, colour?: string, carries?: { [key in string]: string }, } | { "op": "read_matter", table?: string, id?: string, } | { "op": "phase_at", substance: string, p_pa: number, t_k: number, } | { "op": "read_reach", constant: string, value?: number, } | { "op": "dressing", scope: string, at_s?: bigint, } | { "op": "adopt_dressing", candidate: string, name?: string, 
 /**
  * Who knows of it from its first moment: `gm_only`, and no player
  * does until they are shown it; or the address of a thing already

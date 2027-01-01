@@ -10,7 +10,8 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { bellyShip, builtModel, createStage, drawGlares, drawHung, nameInk, type NameInk, type SeenLamp, LOOK_DOWN, standOff, readFromHere, skyTable, drawInside, type Stage, type StageFrame, levelAt, pressureAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type OrbitCam, type SkyTable, type BuildRecipe, type BuiltModel } from "../../../renderer/src/index.ts";
-  import { AIR_FILM_S, heightOn, pictureNow, readPartsFile, say, sayNumber, shipChoices, type PartsPalette, type LineHangs, type ViewSession, stackPalette } from "../../../ui-contract/src/index.ts";
+  import { dropInk, fallsPast, strokesPast } from "../../../renderer/src/from-here.ts";
+  import { AIR_FILM_S, fallingName, heightOn, pictureNow, readPartsFile, say, sayNumber, shipChoices, type PartsPalette, type LineHangs, type ViewSession, stackPalette } from "../../../ui-contract/src/index.ts";
   import { afloatIn, type Afloat } from "./built-here.ts";
   import { berth, drawnGoing, drawnThere, flown, heardThere, goingOf, stationOn, type Flyer, type Going } from "./air-going.ts";
   import { heldEye, paintHeld, rideEye, RIDE_S, type HeldAir, type HeldSeat, type HeldThing } from "./held-view.ts";
@@ -355,9 +356,28 @@
   let lampsSeen: SeenLamp[] = [];
   let lampsOnly = false;
   let beat: ReturnType<typeof setTimeout> | undefined;
+  /** What falls past the eye, and its colour: drawn over the kept picture like the lamps, so it moves without a march. */
+  const past = $derived(fh && station !== null ? fallsPast(fh, station) : null);
+  const ink = $derived(past && fh && station !== null ? `rgb(${dropInk(fh, station, mu0, exposure).map(Math.round).join()})` : "");
+  const falling = $derived(!!past && !reduced && !held);
+  function strokes(g: CanvasRenderingContext2D, w: number, h: number) {
+    if (!past) return;
+    g.save();
+    [g.strokeStyle, g.lineCap] = [ink, "round"];
+    for (const s of strokesPast(past, { yaw, pitch, fov: FOV }, reduced ? 0 : clockS(), w, h)) {
+      [g.globalAlpha, g.lineWidth] = [s.shows, s.wide];
+      g.beginPath();
+      g.moveTo(...s.a);
+      g.lineTo(...s.b);
+      g.stroke();
+    }
+    g.restore();
+  }
   function flash(g: CanvasRenderingContext2D, h: number) {
-    lampsOnly = false;
+    // While something falls the kept picture serves every frame, until something else changes.
+    lampsOnly = falling;
     g.putImageData(still!, 0, 0);
+    strokes(g, still!.width, h);
     const left_s = drawGlares(g, lampsSeen, h, flashing && !reduced ? pictureNow() / 1000 : null);
     clearTimeout(beat);
     if (Number.isFinite(left_s) && !flying) beat = setTimeout(() => ((lampsOnly = true), stage?.invalidate()), 1000 * left_s + 5);
@@ -437,7 +457,7 @@
       canvas2d: canvas,
       backend: "canvas2d",
       pixelRatio: (w) => (flying ? 320 : filming ? 480 : besideOne && !turning ? (shaking ? 960 : 1280) : 640) / Math.max(1, w),
-      animate: () => flying || filming || shaking || rode !== null,
+      animate: () => flying || filming || shaking || rode !== null || falling,
       paintPlain: paint,
       // The one camera controller on the canvas: looking about from where the line hangs is the controller's look
       // around (the picture follows the hand, the field across the height), its arrows too; no zoom, so the wheel stays
@@ -542,7 +562,8 @@
         <canvas bind:this={canvas} aria-label="The view from {fmtP(station)} bar inside {label}; drag to look about" data-godown-canvas></canvas>
         <div class="hud">
           {#if depth}<p data-godown-depth><strong>{fmtP(station)} bar</strong> · {here ? fmtT(here.t_k) : ""} · {here ? fmtZ(here.z_m) : ""} {overGround ? "above the ground" : "from the 1 bar level"}</p>{/if}
-          <p data-godown-light>{mu0 > 0 ? lightWords(light) : "Night: only the air's own glow"}{inDeck ? ` · inside the ${inDeck.condensate} cloud` : ""}</p>
+          <p data-godown-light>{mu0 > 0 ? lightWords(light) : "Night: only the air's own glow"}{inDeck ? ` · inside the ${inDeck.condensate.replace(/ cloud$/, "")} cloud` : ""}</p>
+          {#if past}<p data-godown-falls>{fallingName(past.kind, past.of)}, from about {sayNumber(past.deck.falls!.share * 100, 1)}% of the cloud above{past.deck.falls!.way.dries_m !== undefined ? `; all dried up ${fmtZ(past.deck.base_z_m - past.deck.falls!.way.dries_m)} below it` : ""}</p>{/if}
           {#if flying}<p class="sped" data-godown-sped>Sinking, sped up</p>{/if}
           {#if goes && besideOne}<p data-godown-goes={goes.way}>{besideOne.name} {filming || !film ? (goes.way === "down" ? "going down" : "climbing out") : "is there"}{filming && times > 1 ? ` · ×${sayNumber(times, 2)}` : ""}</p>{/if}
           {#if besideOne?.stays}<p data-godown-stays>{besideOne.name} holds itself up on its engines{besideOne.stays.strain > 1 ? `. Its hull creaks: ${sayNumber(besideOne.stays.strain, 2)} times what its makers say it stands` : ""}</p>{/if}

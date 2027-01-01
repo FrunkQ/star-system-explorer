@@ -63,3 +63,48 @@ fn the_same_file_twice_is_refused_and_a_second_file_takes_its_own_key() {
     assert_eq!(r["type"], "adopted", "{r}");
     assert_eq!(r["systems"][0], "u:rec/sys:@sn-sol-2", "{r}");
 }
+
+#[test]
+fn v3_tag_colours_come_over_as_a_category_and_what_differs_from_it() {
+    let mut v: Value = serde_json::from_str(SOL).unwrap();
+    v["coiCategories"] = json!([{
+        "id": "owner", "label": "Political control", "color": "#FFFFFF", "enabled": true,
+        "tags": [{"key": "owner/earth", "label": "Earth", "color": "#26c"},
+            {"key": "owner/mars", "label": "Mars"}]
+    }]);
+    fn tag(v: &mut Value) -> bool {
+        match v {
+            Value::Object(o) if o.get("name") == Some(&json!("Earth")) => {
+                let t = json!([{"key": "owner/earth", "manual": true}, {"key": "owner/mars", "manual": true}]);
+                o.insert("tags".into(), t);
+                true
+            }
+            Value::Object(o) => o.values_mut().any(tag),
+            Value::Array(a) => a.iter_mut().any(tag),
+            _ => false,
+        }
+    }
+    assert!(tag(&mut v), "Earth is in the fixture");
+    let mut k = opened();
+    let r = send(&mut k, json!({"op": "adopt", "import_v3": v.to_string()}));
+    assert_eq!(r["type"], "adopted", "{r}");
+    let t = send(&mut k, json!({"op": "tags_in"}))["tags"].clone();
+    let find = |list: &str, id: &str| {
+        t[list]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["id"] == id)
+            .cloned()
+            .unwrap_or_else(|| panic!("no {id}: {t}"))
+    };
+    let g = find("groups", "owner");
+    assert_eq!(
+        (&g["label"], &g["colour"]),
+        (&json!("Political control"), &json!("#ffffff")),
+        "{g}"
+    );
+    assert_eq!(find("tags", "owner.earth")["colour"], "#2266cc");
+    // Mars had no colour of its own, so it follows the category.
+    assert!(find("tags", "owner.mars").get("colour").is_none());
+}
