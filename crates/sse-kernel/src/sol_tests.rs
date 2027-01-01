@@ -2002,6 +2002,33 @@ fn bare_ground_under_air_is_measured_rock() {
     );
 }
 
+/// TS2: Titan's lakes are landforms of its regime, on a world with no sea on record. Its climate has them as open
+/// liquid methane, so it rains, has waves, and its weather knows when it stands over one.
+#[test]
+fn titans_climate_counts_its_lakes() {
+    let mut k = open_sol(&[]);
+    let t = world(&mut k, "Titan");
+    let addr = t["address"].as_str().unwrap().to_string();
+    let c = send(
+        &mut k,
+        serde_json::json!({"op":"weather","want":"climate","system":SOL,"body":addr}),
+    );
+    let on = &c["data"]["core"]["conditions"];
+    assert_eq!(on["liquid"], "methane", "{on}");
+    let sea = on["ocean_fraction"].as_f64().unwrap();
+    assert!((0.004..0.03).contains(&sea), "{sea}");
+    // On one of its northern lakes: waves of methane.
+    let p = send(
+        &mut k,
+        serde_json::json!({"op":"weather","want":"place","system":SOL,"body":addr,"lat":72.0,"lon":0.0,"day":10.0,"sea":true}),
+    );
+    let sea = &p["data"]["sea"];
+    assert_eq!(sea["liquid"], "methane", "{p:.900}");
+    // Saturn always stands over the same side of it, so its bulge of 150 m stands still and no tide of it comes and goes.
+    assert_eq!(sea["tides"]["by"][0]["fixed_bulge"], true, "{sea}");
+    assert_eq!(sea["tides"]["spring_range_m"], 0.0, "{sea}");
+}
+
 /// The giants carry their measured 1 bar temperatures, so Saturn's top deck
 /// is ammonia ice (and takes the chromophore), not the ice giants' methane.
 #[test]

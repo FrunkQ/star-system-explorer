@@ -96,15 +96,20 @@ function kit() {
   // A cell of the plan is far bigger than a cove, so from near its edges are broken up: every place asks for a spot a
   // little off its own (by noise at `world`, in cells), and crosses from one cell to the next quickly.
   const breakUp = (world: Node<"vec3">, octaves = 5) => {
-    const push = (at: number) => mx_fractal_noise_float(world.mul(0.23).add(at), octaves, 2.1, 0.6).mul(2.2).add(mx_fractal_noise_float(world.mul(0.04).add(at), 2, 2.1, 0.6).mul(6));
-    return vec2(push(3.1), push(41.7));
+    const push = (at: number) => vec2(mx_fractal_noise_float(world.mul(0.23).add(at), octaves, 2.1, 0.6).mul(2.2), mx_fractal_noise_float(world.mul(0.04).add(at), 2, 2.1, 0.6).mul(6));
+    const [x, y] = [push(3.1), push(41.7)];
+    return { fine: vec2(x.x, y.x), broad: vec2(x.y, y.y) };
   };
-  const on = (along: Node<"float">, across: Node<"float">, push: Node<"vec2">) => {
+  const on = (along: Node<"float">, across: Node<"float">, push: { fine: Node<"vec2">; broad: Node<"vec2"> }) => {
     const cell = vec2(along.mul(n.long), across.mul(n.wide));
-    const far = clamp(max(fwidth(cell.x), fwidth(cell.y)).mul(1.5), 0, 1).oneMinus();
-    const c = cell.add(push.mul(far)).sub(0.5);
+    const px = max(fwidth(cell.x), fwidth(cell.y));
+    const far = clamp(px.mul(1.5), 0, 1).oneMinus();
+    // The wide bends outlast the small ones: along a strip looked down the length of, they are all that is left of a coast.
+    const c = cell.add(push.fine.mul(far)).add(push.broad.mul(clamp(px.mul(0.15), 0, 1).oneMinus())).sub(0.5);
     const part = fract(c);
-    const at = floor(c).add(mix(part, smoothstep(0.2, 0.8, part), far)).add(0.5);
+    // An edge is a few pixels wide, however near the eye.
+    const soft = clamp(px.mul(1.5), 0.04, 0.3);
+    const at = floor(c).add(mix(part, smoothstep(float(0.5).sub(soft), soft.add(0.5), part), far)).add(0.5);
     return texture(plan, vec2(at.x.div(n.long), clamp(at.y, 0.5, n.wide.sub(0.5)).div(n.wide)));
   };
   const round = vec3(sin(u.mul(TAU).add(Math.PI / 2)).mul(LONG), sin(u.mul(TAU)).mul(LONG), v.mul(2.4));
