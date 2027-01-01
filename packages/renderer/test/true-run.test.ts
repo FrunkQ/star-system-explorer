@@ -333,3 +333,70 @@ test("lowered for the visit by three steps down, a galaxy is drawn no larger tha
   assert.equal(r.settings().render_scale, 0.6);
   assert.equal(r.budget_ms, 20, "Light gives up size to stay smooth here, not frames");
 });
+
+test("a busy page is not a hot device where the card keeps the budget by its own clock; a hot or slow card still is", async () => {
+  const spell = async (card: number | null) => {
+    const d = { ...stub(0.05), caps: async () => ({ backend: "webgpu", compute: true }) as Capabilities };
+    const r = new TrueRun({ recipe: LAND, library: LIBRARY, pixels: PIXELS, backend: "webgpu", source: "render.land", device: d });
+    await r.place();
+    let t = warm(r);
+    const until = t + 30_000;
+    while (t < until) r.frame(96, (t += 96), card);
+    await new Promise((ok) => setTimeout(ok, 0));
+    assert.equal(r.settings().tier, "gpu-basic", "it steps down whatever the cause");
+    const ceiling = d.heatCeiling();
+    // The page is free again, and the card as it was.
+    for (let i = 0; i < 6000; i++) r.frame(card !== null && card > 20 ? card : 6, (t += 16.7), card);
+    await new Promise((ok) => setTimeout(ok, 0));
+    return { ceiling, tier: r.settings().tier };
+  };
+  const page = await spell(8);
+  assert.equal(page.ceiling, null);
+  assert.equal(page.tier, "gpu-ultra", "the trees come back, and the finest ground");
+  for (const card of [60, null]) {
+    const hot = await spell(card);
+    assert.notEqual(hot.ceiling, null, `card ${card}: counted as today`);
+    assert.notEqual(hot.tier, "gpu-ultra", `card ${card}: and the finest is not tried again`);
+  }
+});
+
+test("the ground's quality climbs back after a busy spell though the page's own work is never well under the budget", async () => {
+  /** A 25 s hold-up, then 90 s of frames whose work takes the page `work` ms at any level, the card `card` at the finest. */
+  const visit = async (work: number, card: number) => {
+    const d = { ...stub(0.3), caps: async () => ({ backend: "webgpu", compute: true }) as Capabilities };
+    const r = new TrueRun({ recipe: LAND, library: LIBRARY, pixels: PIXELS, backend: "webgpu", source: "render.land", device: d });
+    r.timed = true;
+    await r.place();
+    const top = r.status().estimate_ms;
+    const took = () => (card * r.status().estimate_ms) / top;
+    let t = warm(r);
+    for (const end = t + 25_000; t < end; ) r.frame(96, (t += 96), took());
+    await new Promise((ok) => setTimeout(ok, 0));
+    assert.equal(r.settings().tier, "gpu-basic", "the spell took the trees");
+    let trees = 0;
+    let moves = 0;
+    const from = t;
+    for (const end = t + 90_000; t < end; ) {
+      // As the stage tells it: the page's work, or the whole frame where it comes at more than twice the budget.
+      const c = took();
+      const gap = Math.max(16.7, work, c);
+      if (r.frame(gap > 2 * r.budget_ms ? gap : work, (t += gap), c)) moves++;
+      if (!trees && r.settings().tier !== "gpu-basic") trees = t - from;
+    }
+    return { tier: r.settings().tier, scale: r.settings().render_scale, trees, moves, ceiling: d.heatCeiling() };
+  };
+  // The RTX 4070 and the AMD 890M as measured at the Cape.
+  for (const [work, card] of [[12, 6], [15, 9], [15, 26]] as const) {
+    const v = await visit(work, card);
+    // A card over the budget while the page was busy is still counted as hot, and loses the finest ground, never the trees.
+    assert.equal(v.tier, card > 17 ? "gpu-high" : "gpu-ultra", `${work} and ${card} ms`);
+    assert.equal(v.scale, 1);
+    assert.ok(v.trees > 0 && v.trees < 30_000, `trees after ${v.trees} ms`);
+  }
+  // A card far too slow for the trees stays where it stepped down to, and does not go up and down.
+  const slow = await visit(15, 90);
+  assert.equal(slow.tier, "gpu-basic");
+  assert.ok(slow.moves <= 4, `${slow.moves} moves`);
+  // A page over its budget climbs nowhere, whatever the card.
+  assert.equal((await visit(20, 6)).tier, "gpu-basic");
+});
