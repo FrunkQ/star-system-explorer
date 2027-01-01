@@ -8,3 +8,5 @@ Finished work that had never reached main, found by comparing every branch with 
 - From PR 1207, the two parts still missing: Roll call says where its flight records end once the day is past them, and
   the ship builder's list shows craft before rockets, twelve of each until searched. The rest of that pull request
   (Voyager by hand) was done again since by HC10.
+- True's ground shaders are prepared in time where the views draw in WebGL2 (P3D1 log): `packages/renderer/src/device.ts`.
+  A run on the PC that shows it is owed.
