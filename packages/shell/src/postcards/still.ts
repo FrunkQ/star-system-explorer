@@ -91,7 +91,8 @@ export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcar
   const at_s = p.world.how === "clip" && p.world.ships ? p.world.ships.at_s : p.bookmark.at_s;
   const shipsThere = async (session: ViewContext["session"], system: string, only?: ReadonlySet<string>): Promise<ShipsAt | null> => {
     if (at_s === undefined || !session.shipsAt || (p.bookmark.instrument !== SYSTEM_INSTRUMENT && !p.bookmark.aloft)) return null;
-    const r = await session.shipsAt({ at_s, system });
+    // A craft a pack flies is told by itself only when it is asked for, by its log's own name.
+    const r = await session.shipsAt({ at_s, system, ...(pose.about.includes("/") ? {} : { follow: pose.about }) });
     return r.ok ? { ...r.ships, ships: r.ships.ships.filter((s) => !only || only.has(s.construct)), elsewhere: r.ships.elsewhere.filter((s) => !only || only.has(s.construct)) } : null;
   };
   let where: { ctx: ViewContext; scene: SystemScene; system: string; about: string; kind: string; label: string; ships: ShipsAt | null; missing?: string | null; birth_s?: bigint };

@@ -32,7 +32,8 @@
   import { CALM, facePlaces, FacePlay, faceWorn, poseOf, type FaceWear, type LanderFace, type PoseData } from "../../../renderer/src/index.ts";
   import { pickChart } from "../../../ui-contract/src/index.ts";
   import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, landerOverhead, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow, DEFAULT_LANDERS } from "../../../ui-contract/src/index.ts";
-  import { liquidDensity, liquidOfPatch, liquidOfRivers, type LiquidAt, type AfloatOver, columnsHit, columnsOf, farthestFrom, madeRound, mustSlow, airDensity, nextMiddle, stainTilesSteps, withGroundSteps, onPatch, together, lightsSetting, litRooms, ROOM_NITS, padCleared, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckMeter, groundWeather, hullSeen, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, groundMarch, isPhone, levelCount, seedOf, siteFrame, localToDir, nearSea, swellSea, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, shotShare, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, handAt, RESTS_S, windsDown, WINDS_DOWN_S, bellNow, heatSeen, lateBlast, flownAt, gatesAhead, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, seenAt, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow, blastOf, dustNow, stoneRoom, feetAt, nozzlesAft, scarShapes, flipUp, flipTurn, tailFeet, tailSole, caveLooks, siteCloud, COVER_ICE, inTheWay, vehicleEdge, cellsHit, groundBack } from "../../../renderer/src/index.ts";
+  import { liquidDensity, liquidOfPatch, liquidOfRivers, type LiquidAt, type AfloatOver, columnsHit, columnsOf, farthestFrom, madeRound, mustSlow, airDensity, nextMiddle, stainTilesSteps, withGroundSteps, onPatch, together, lightsSetting, litRooms, ROOM_NITS, padCleared, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckMeter, groundWeather, hullSeen, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, groundMarch, isPhone, levelCount, seedOf, siteFrame, localToDir, nearSea, swellSea, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, shotShare, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, handAt, RESTS_S, windsDown, WINDS_DOWN_S, bellNow, heatSeen, lateBlast, flownAt, gatesAhead, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, seenAt, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow, blastOf, dustNow, stoneRoom, feetAt, nozzlesAft, scarShapes, flipUp, flipTurn, tailFeet, tailSole, caveLooks, siteCloud, COVER_ICE, inTheWay, vehicleEdge, cellsHit, groundBack, CAUGHT_FILM } from "../../../renderer/src/index.ts";
+  import { siteLaunchOf, type SiteLaunch } from "../../../ui-contract/src/index.ts";
   import { carriedStar, discRadiance, holdDisc, sunThrough, findShore, hotGlow, keepStar, keptStar, liveFace, readLiveStar, readPlaceAndStar, STAR_SETTLE_MS, starGiven, starKey, type LiveStar, type StarReader } from "../../../renderer/src/index.ts";
   import { cavesWithin, spotClear } from "../../../renderer/src/index.ts";
   // This world at another date of its star's life (GD2).
@@ -44,7 +45,7 @@
   import { SURFACE_CONTROLS } from "./controls.ts";
   import { BUILT_MOST, BUILT_REACH_M, builtFrom, builtRound, craftOverhead, type Overhead, whoLanded } from "./built-here.ts";
   import { BESIDE_M, besideSpot, stepNearer, putAhead, heldList, heldPins, heldPlaces, heldRound, packParts, type HeldPlace, heldAcross } from "./held-here.ts";
-  import { dirtOf, onTheGround, standToWatch, bellyMean, Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, lampPoint, builtWay, clearedTo, clearing, covers, flashAt, standThings, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing, standOnDeck } from "../../../renderer/src/index.ts";
+  import { PAD_LOOKS, dirtOf, onTheGround, standToWatch, bellyMean, Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, formedParts, lampPoint, builtWay, clearedTo, clearing, covers, flashAt, standThings, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing, standOnDeck } from "../../../renderer/src/index.ts";
   import { between, driveEye, Flight, takeControls, type Ride, drovePiece, standOf, toldDrive, tracksFor, type DrivePose } from "./driving.ts";
   import { stackPalette, epochSecond, lookAtSecond, packDesigns, packGroups, seenSecond, weatherDay, PRESENT_S, readPartsFile, shipChoices, sincePresent, type DesignGroup, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign, roughAir, type RoughAir, type RideSample } from "../../../ui-contract/src/index.ts";
   import GoDown from "./GoDown.svelte";
@@ -69,7 +70,8 @@
   import { LANDING_MARK, WHEEL_TRACKS, scarSays, type GroundShape, type LandingScar, bowed, dugFor, floodPlaces, toldDams, madeGround, oneWork, spotBeside, commitGroundwork, commitGroundworks, damSays, damShape, damThrough, lakeSide, type Dam, type DamWater, GROUND_TOOLS, nextGroundworkId, rockSays, secondsNotAfter, newestOnly, spotSays, toolShape, type GroundTool, type Groundwork, type GroundworkDraft } from "../../../ui-contract/src/index.ts";
   import GroundSpot from "./GroundSpot.svelte";
   import GroundTools from "./GroundTools.svelte";
-  import { runOn, Takeoff } from "./takeoff.svelte.ts";
+  import { Catching } from "./catching.svelte.ts";
+  import { padOf, rocketsIn, runOn, Takeoff, type TakeoffGround } from "./takeoff.svelte.ts";
   import { ABOARD, DropCargo } from "./drop-cargo.svelte.ts";
   import TakeoffPanel from "./TakeoffPanel.svelte";
   import { topsOf, type NamedTop, damModel, damStand, tilesNear, GroundWorks, lakeAt, lakeMesh, floodMesh, hollowsAmong, hollowVolume, withHollows, type CaveGround, type FloodHere, type LakeHere, rockMoved, workedCells, workedMesh, type DrawnWork } from "../../../renderer/src/index.ts";
@@ -334,13 +336,15 @@
   $effect(() => {
     const asked = watching ? null : ctx!.workspace.landing_site;
     const sub = subject;
-    if (!asked || !sub || !world || asked.body !== sub.address || (asked.arrive && !tiles)) return;
+    if (!asked || !sub || !world || asked.body !== sub.address || ((asked.arrive || asked.fly === "launch") && !tiles)) return;
+    // Watching a rocket leave (LP6) starts on foot beside its pad.
+    const over = asked.arrive ?? (asked.fly === "launch" ? { height_m: 0 } : undefined);
     untrack(() => {
       if (asked.next && phase !== "choose") return void (ctx!.workspace.landing_site = null);
       if (phase !== "choose") takeOff();
       // DN5: arriving over the site (the zoom down from System True, a press on a map) has no descent.
-      scout = !!asked.arrive;
-      if (asked.arrive) hover = asked.arrive.height_m > eyeM ? Math.min(hoverTop, asked.arrive.height_m) : null;
+      scout = !!over;
+      if (over) hover = over.height_m > eyeM ? Math.min(hoverTop, over.height_m) : null;
       backUp = asked.arrive?.back ?? null;
       const near = landmarks.find((l) => Math.abs(l.lat_deg - asked.lat_deg) < 0.05 && Math.abs(l.lon_deg - asked.lon_deg) < 0.05);
       site = { lat: asked.lat_deg, lon: asked.lon_deg, label: asked.next ?? (near ? (near.name ?? near.original_name) : "") };
@@ -348,10 +352,39 @@
       // A craft this campaign does not have gives way to the suggestion once the designs are read.
       if (asked.lander === "party" ? partyHere : asked.lander) (landerPick = asked.lander === "party" ? "party" : `design:${asked.lander}`), (landerChosen = true);
       askedTime = asked.time ?? null;
-      flyTo = asked.fly ? { lat: asked.lat_deg, lon: asked.lon_deg } : null;
+      launchTo = asked.fly === "launch" ? siteLaunchOf(asked.launch) : null;
+      flyTo = asked.fly === "landing" ? { lat: asked.lat_deg, lon: asked.lon_deg } : null;
       ctx!.workspace.landing_site = null;
-      if (asked.arrive) void land(asked.arrive);
+      if (over) void land(over);
     });
+  });
+  /** The rocket a postcard stands at its site and watches leave (LP6), then whether it is waited on to be let go. */
+  let launchTo = $state.raw<SiteLaunch | null>(null);
+  let launchDue = $state(false);
+  $effect(() => {
+    const to = launchTo;
+    if (!to || watching || phase !== "down" || askedTime) return;
+    const palette = shipsPack?.palette;
+    untrack(() => {
+      rocketsOut = true;
+      if (!palette) return;
+      launchTo = null;
+      const packs = ctx!.session.stack().base;
+      const c = rocketsIn(packs, palette).rockets.find((r) => r.id === to.rocket) ?? null;
+      const pad = PAD_LOOKS.find((l) => l === to.pad) ?? padOf(c);
+      if (!c) return void (takeoff.failed = "The rocket this postcard launches is in none of this campaign's packs.");
+      void takeoff.stand(c, pad, packs, to.heading_deg).then((stood) => {
+        if (!stood) return void (takeoff.failed = "The rocket this postcard launches has no build to stand here.");
+        launchDue = true;
+        viewPad();
+      });
+    });
+  });
+  $effect(() => {
+    if (!launchDue) return;
+    if (phase !== "down" || !takeoff.standing || takeoff.flying) return void (launchDue = false);
+    if (!takeoff.settled || !takeoff.drawn) return;
+    untrack(() => ((launchDue = false), takeoff.launch(), groundStage?.invalidate()));
   });
   // The hour a link asked for is set once the world's clock at the site is known.
   let askedTime = $state<string | null>(null);
@@ -1472,6 +1505,12 @@
   const craftName = $derived(`${plan?.lander.name ?? ""}`);
   // A rocket stood on a pad here, and its climb (takeoff.svelte.ts). A seat's is the game master's.
   const takeoff = new Takeoff();
+  // The arms a craft with nothing to stand on comes down to (catching.svelte.ts).
+  const catching = new Catching();
+  $effect(() => {
+    if (watching) return void (catching.sent = show?.arms ?? null);
+    void catching.find(flownPick, ctx?.session.stack().base ?? []);
+  });
   let rocketsOut = $state(false);
   $effect(() => {
     if (!watching) return;
@@ -1507,10 +1546,11 @@
   const SHIPS_PACK = "packs/base-ships.json";
   let shipsPack = $state.raw<ShipsPack | null>(null);
   let shipsPackLost = $state(false);
+  const armsHeld = $derived(catching.held(shipsPack?.palette));
   /** The palette with the parts a build brought from the campaign's packs laid over it. */
   const withParts = (pk: ShipsPack | null, parts: unknown): ShipsPack | null => (pk && parts ? { ...pk, palette: stackPalette(pk.palette, [{ provides: { other: { palette: { parts } } } }]) } : pk);
   $effect(() => {
-    if ((modelText === "null" && builtText === "[]" && !throughAir && !takeoff.standing && !rocketsOut) || shipsPack) return;
+    if ((modelText === "null" && builtText === "[]" && !throughAir && !takeoff.standing && !catching.show && !rocketsOut) || shipsPack) return;
     // The shell serves the pack beside the page (scripts/build-shell.sh), as the ship views read it.
     const read = (path: string) => fetch(new URL(path, document.baseURI)).then((r) => r.json());
     void Promise.all([read(SHIPS_PACK), readPartsFile()])
@@ -1527,8 +1567,18 @@
   const flip = $derived((plan?.lander["flip"] as { s: number } | undefined) ?? null);
   /** Engines high up its sides that set it down (the lander's `sets_down_on`), and the height it changes over to them at. */
   const highEngines = $derived((plan?.lander["sets_down_on"] as { from_m: number; n: number; up_m: number; out_m: number; mouth_m: number } | undefined) ?? null);
+  /** Held in a tower's arms it has turned its fittings to them, its back to the tower as it stood on its rocket. */
+  const ARMS_TURN = 360;
   /** Which way it is turned about its own height: a craft that falls on its belly keeps that side to the wind. */
-  const landerTurn = $derived(flip ? 270 : 0);
+  const landerTurn = $derived(armsHeld ? ARMS_TURN : flip ? 270 : 0);
+  /** How it is turned on its way down: about its own length to the arms, as it burns. */
+  function turnNow(): number {
+    if (!armsHeld || !flip) return landerTurn;
+    const end = flightTel.at(-1)?.t_s ?? 0;
+    const [from, to] = [litAt === null ? end - 6 : litAt - flip.s / 2, end - 1];
+    const k = Math.min(1, Math.max(0, (flyT - from) / Math.max(0.1, to - from)));
+    return 270 + (ARMS_TURN - 270) * k * k * (3 - 2 * k);
+  }
   /** What its engines throw out: hydrogen, alone or burnt with oxygen, leaves no soot to glow. */
   const exhaust = $derived.by<Exhaust>(() => {
     const fuels = (JSON.parse(modelText) as { build?: { fuels?: string[] } } | null)?.build?.fuels ?? [];
@@ -1620,7 +1670,8 @@
     try {
       if (!m.build && !m.needs) return null;
       const build = m.build ?? fromLayout(designShip(m.ship, needsFrom(m.needs!, m.overrides ?? {}), id, style, m.seed ?? 1), m.ship, palette).recipe;
-      const mesh = shipMesh(buildShape(build, palette), { segments: 16, panel_m: 1 });
+      const shape = buildShape(build, palette);
+      const mesh = shipMesh(shape, { segments: 16, panel_m: 1 });
       // On the ground the drive is off and its radiators are stowed (fudge register, "The lander on the ground").
       const { radiators: _stowed, ...surfaces } = mesh.surfaces;
       void _stowed;
@@ -1637,7 +1688,12 @@
       const feet = belly ? null : tailFeet(laid, mesh.bounds[0][0]);
       const own = belly ? [] : [...partLamps(laid), ...runningLights(laid, lightsSetting(recipe, laid))];
       const rooms = belly ? null : litRooms(recipe, laid);
-      return { ...(rooms ? { rooms } : {}), ...(own.length ? { lamps: own } : {}), ...(feet ? { feet, sole_m: tailSole(laid) } : {}), ...(belly ? {} : { nozzles: nozzlesAft(laid) }), mesh: { ...mesh, surfaces }, albedo, library: pk.library, ...(belly ? { belly } : {}), ...(livery ? { livery } : {}), ...(flip ? { falls_on_belly: true } : {}), ...(highEngines ? { high_engines: highEngines } : {}), name: build.name };
+      // What has a form of its own is drawn to it, as the same craft is where it stands parked.
+      const { formed, keys } = belly ? { formed: [], keys: new Set<string>() } : formedParts(shape.placed, pk.library);
+      const plain = keys.size ? shape.pieces.filter((p) => !p.part || !keys.has(p.part)) : [];
+      const { radiators: _away, ...rest } = plain.length ? shipMesh({ pieces: plain }, { segments: 16, panel_m: 1 }).surfaces : {};
+      void _away;
+      return { ...(rooms ? { rooms } : {}), ...(own.length ? { lamps: own } : {}), ...(formed?.length ? { formed } : {}), ...(feet ? { feet, sole_m: tailSole(laid) } : {}), ...(belly ? {} : { nozzles: nozzlesAft(laid) }), mesh: { ...mesh, surfaces: keys.size ? rest : surfaces }, albedo, library: pk.library, ...(belly ? { belly } : {}), ...(livery ? { livery } : {}), ...(flip ? { falls_on_belly: true } : {}), ...(highEngines ? { high_engines: highEngines } : {}), name: build.name };
     } catch {
       return null;
     }
@@ -1729,6 +1785,7 @@
   });
   /** The deck to come down on (GC2): a pad whose tile holds the site, or whose edge is within a craft's own reach of it. */
   const deckHere = $derived.by<{ at_m: [number, number]; deck: LandingDeck } | null>(() => {
+    if (armsHeld) return { at_m: [0, 0], deck: armsHeld.deck };
     const near = things.filter((t) => t.model.deck && !t.wrecked).map((t) => ({ t, d: Math.hypot(...t.at_m) - t.model.deck!.radius_m })).filter((x) => x.d <= 30).sort((a, b) => a.d - b.d)[0];
     return near ? { at_m: near.t.at_m, deck: { ...near.t.model.deck!, name: near.t.name, height_m: near.t.model.deck!.height_m - near.t.model.bounds[0][0] } } : null;
   });
@@ -2134,7 +2191,7 @@
     const at = touchdownNow()?.rest.at_m ?? [0, 0];
     const [x, y, ahead] = standBack(back, true);
     const see = pose ? null : lookAtSeen(at, back);
-    walk = pose ? { x: pose.x_m, y: pose.y_m, yaw: pose.yaw, pitch: pose.pitch } : see ?? { x, y, yaw: Math.atan2(at[1] - y, at[0] + ahead - x), pitch: Math.atan2(landerH * 0.4 - eyeM, back) };
+    walk = pose ? { x: pose.x_m, y: pose.y_m, yaw: pose.yaw, pitch: pose.pitch } : see ?? { x, y, yaw: Math.atan2(at[1] - y, at[0] + ahead - x), pitch: Math.atan2(landerH * 0.4 + (armsHeld?.hang_m ?? 0) - eyeM, back) };
     walkFrom = pose ? null : [walk.x, walk.y];
     phase = "down";
   }
@@ -2274,6 +2331,13 @@
   let restNow = $state<Touchdown | null>(null);
   const restWords = $derived(restNow && !watching ? touchdownWords(restNow) : "");
   const groundZ = (x: number, y: number) => groundAt(x, y).z;
+  /** Where a craft held in the arms hangs, site frame; null where none hold it. */
+  const armsZ = (): number | null => (armsHeld ? (catching.base_z ?? groundZ(0, 0) + armsHeld.hang_m) : null);
+  /** What it comes to rest on: the ground, or the height the arms hold it at. */
+  function restsOn(): (x: number, y: number) => number {
+    const z = armsZ();
+    return z === null ? groundZ : () => z;
+  }
   /** How far its feet stand out, and the highest stone it can stand over (LB1). */
   const underIt = $derived({ out_m: Math.max(...footing.feet.map(([x, y]) => Math.hypot(x, y))) * landerH, stone_m: stoneRoom(blastOf(landerShip, footing, landerH)?.nozzle_height_m ?? 0) });
   const boulders = ([x, y]: readonly [number, number]) => clip?.boulderAt(x, y, underIt.out_m, underIt.stone_m) ?? 0;
@@ -2286,7 +2350,7 @@
     if (!plan || !near || !site || landerH <= 0) return null;
     const given = watching ? show?.rest : undefined;
     const aim: [number, number] = given ?? deckHere?.at_m ?? [0, 0];
-    const key = `${site.lat},${site.lon}|${landerKey}|${landerH}|${aim}`;
+    const key = `${site.lat},${site.lon}|${landerKey}|${landerH}|${aim}|${Math.round(10 * (armsZ() ?? 0))}`;
     // Chosen again as finer ground is baked round the aim (a skipped descent lands on coarse ground first), until the
     // walk leaves where it started or it has stood a few seconds; then kept, so it never wanders once walked to.
     const lod = `${clip ? clip.levelAt(aim[0], aim[1]) : -1}|${keepsOff.length}|${standsDrawn}`;
@@ -2297,7 +2361,7 @@
     // and stands on the spot is.
     const clear = !!given || !!deckHere || spotClear(touched?.rest.at_m, landerReach, keepsOff, touchedThings);
     if (touched && touchedKey.startsWith(key) && ((clear && (marked || settled)) || touchedKey === `${key}|${lod}`)) return touched;
-    const t = touchdown(footing, landerH, landerTurn, aim, groundZ, given ? { ...TOUCHDOWN, reach_heights: 0 } : TOUCHDOWN, given || deckHere || !clip ? undefined : boulders, given || deckHere ? undefined : (x, y) => keepsOff.every((o) => Math.hypot(o.x - x, o.y - y) > o.r + landerReach));
+    const t = touchdown(footing, landerH, landerTurn, aim, restsOn(), given ? { ...TOUCHDOWN, reach_heights: 0 } : TOUCHDOWN, given || deckHere || !clip ? undefined : boulders, given || deckHere ? undefined : (x, y) => keepsOff.every((o) => Math.hypot(o.x - x, o.y - y) > o.r + landerReach));
     // A walk still where it started keeps the lander in frame when the spot is chosen again.
     if (walkFrom && touched && walk.x === walkFrom[0] && walk.y === walkFrom[1]) {
       const [dx, dy] = [walk.x - touched.rest.at_m[0], walk.y - touched.rest.at_m[1]];
@@ -3221,7 +3285,7 @@
     return [{ ...laid("wide", wide.n, ["true", "3d"]), sheet: wide.step_m }, laid("wide-lines", 49, ["wireframe"])];
   }
   /** The length of the rocket stood on a pad here, metres: its pad's ground is cleared by it. */
-  const padRocket = $derived(takeoff.standing && shipsPack ? (takeoff.rocket(shipsPack.palette)?.flown.length_m ?? 0) : 0);
+  const padRocket = $derived(takeoff.standing && shipsPack ? (takeoff.rocket(shipsPack.palette)?.flown.length_m ?? 0) : (armsHeld?.rocket.flown.length_m ?? 0));
   let builtPad = 0;
   /** How far round the craft that comes down here nothing grows, metres; with none, room for whoever stands here. A larger
    * one than the ground was built for builds it again, never a smaller: so not for a guess from its weight while its own
@@ -3489,7 +3553,7 @@
   // The film (TV13, landing-film.ts): shots cut on the flight's own marks. The camera is the film's until one is
   // chosen; then that one is flown from end to end, and Film goes back to the cuts.
   const cloudOver = $derived(skyHere?.deck && skyHere.deck.cover > 0.5 ? { top_m: skyHere.deck.lift_m + skyHere.deck.top_m - skyHere.deck.base_m, base_m: skyHere.deck.lift_m } : null);
-  const cuts = $derived(track.length ? cutFilm(LANDING_FILM, flightTel, filmFrom, cloudOver) : []);
+  const cuts = $derived(track.length ? cutFilm(armsHeld ? CAUGHT_FILM : LANDING_FILM, flightTel, filmFrom, cloudOver) : []);
   /** How the ground's own camera sees the last of the burn (late-blast.ts): a picture's effect, in no figure read out. */
   const late = $derived(lateBlast(flightTel, landerSize || 3));
   const lateNow = () => (shotOn.camera === "ground" && phase === "flying" ? late : null);
@@ -3792,6 +3856,7 @@
       ...(p === "flying" ? { fly_u: Math.round(flyU * 1000) / 1000, film: { camera: filmPick, pace: pacePick, ...(alertPick === undefined ? {} : { alert: alertPick }) } } : {}),
       ...(p === "down" ? { pose: roundPose({ x_m: walk.x, y_m: walk.y, yaw: walk.yaw, pitch: walk.pitch, drone, lamps, ...(below > 1 && caveForPlayers() ? { below_m: below } : {}), ...toldDrive(driven, standHere) }) } : {}),
       ...(p === "down" && takeoff.standing && !watching ? { launch: takeoff.show()! } : {}),
+      ...(catching.show && !watching ? { arms: catching.show } : {}),
       ...(p === "down" && touched && !watching ? { rest: [Math.round(touched.rest.at_m[0] * 100) / 100, Math.round(touched.rest.at_m[1] * 100) / 100] as [number, number] } : {}),
       ...(p !== "choose" && !watching ? cargo.show() : {}),
       sea: seaHere ? seaRead : null,
@@ -3830,7 +3895,7 @@
   // The choosing moments (a site, a lander, landing, taking off) go at once; the pose goes from the frame loop.
   $effect(() => {
     if (watching) return;
-    void [cargo.has, cargo.letAt, cargo.leftAt, site, landerKey, phase, filmPick, pacePick, alertPick, world, sunHour, sunDecl, drone, look, seaRead, seaHere, hazeRead, roughHere, ownModel, ownFace, standHere, worksForPlayers, damsForPlayers, siteWeather, weatherAll, plantsKey, takeoff.standing, takeoff.flying, takeoff.gone, takeoff.camera, takeoff.pace];
+    void [cargo.has, cargo.letAt, cargo.leftAt, site, landerKey, phase, filmPick, pacePick, alertPick, world, sunHour, sunDecl, drone, look, seaRead, seaHere, hazeRead, roughHere, ownModel, ownFace, standHere, worksForPlayers, damsForPlayers, siteWeather, weatherAll, plantsKey, takeoff.standing, takeoff.flying, takeoff.gone, takeoff.camera, takeoff.pace, catching.show];
     untrack(() => publish(pictureNow(), true));
   });
 
@@ -3947,7 +4012,7 @@
     const R = world!.radius_m;
     const top = heightFar(0, 0);
     // On a raised pad it comes down on the pad's top, not on the ground under it.
-    const pad = slabTop(rest[0], rest[1]) - heightFar(rest[0], rest[1]);
+    const pad = (armsZ() ?? slabTop(rest[0], rest[1])) - heightFar(rest[0], rest[1]);
     // It comes down where it will stand (LR7: beside the aim when that spot was too steep): it moves across from 1,500 m
     // up and is over the spot by 100 m, so the last of the way is straight down and it does not lean as it lands.
     const at = (s: number): [number, number, number] => {
@@ -3991,6 +4056,8 @@
   }
   /** Where the ground's own camera stands beside the landing place, at eye height: well back, to see it come down. */
   function standBy(): [number, number, number] {
+    const by = armsHeld && catching.watch(shipsPack?.palette);
+    if (by) return [by[0], by[1], groundAt(by[0], by[1]).z + eyeM];
     const at = touchdownNow()?.rest.at_m ?? [0, 0];
     const [a, b] = [track[0], track[track.length - 1]];
     const deck = deckHere && Math.hypot(deckHere.at_m[0] - at[0], deckHere.at_m[1] - at[1]) <= 1 ? deckHere.deck.radius_m : 0;
@@ -4187,7 +4254,7 @@
     gpu!.setLander({
       at_m: [c.at[0], c.at[1]],
       ground_m: c.at[2],
-      heading_deg: landerTurn,
+      heading_deg: turnNow(),
       height_m: landerH,
       ship: landerShip,
       dress: stockDress,
@@ -4330,7 +4397,10 @@
     // Lit at dusk, under a cloud that makes a dusk of its own, and for whoever is coming down.
     builtLit = sun[2] < 0.1 || phase === "flying" || deckExposed(eye[2], 1) > GLOOM;
     placeThings(builtLit);
-    if (shipsPack && (takeoff.standing || takeoff.drawn)) takeoff.draw({ gpu, palette: shipsPack.palette, library: shipsPack.library, albedo: hullAlbedo, height: (x, y) => bareGroundAt(x, y).z, soil: groundSoil(), lamp: lampFaces(builtLit), star: world.host_lsun && world.orbit_m ? { t_k: world.star_k, r_m: world.sun_radius, d_m: 1 } : null, lux_unit: luxPerUnit(), wind: weatherHere ? [weatherHere.now.wind_m_s, 0] : [0, 0] });
+    const padGround: TakeoffGround | null = shipsPack && { gpu, palette: shipsPack.palette, library: shipsPack.library, albedo: hullAlbedo, height: (x, y) => bareGroundAt(x, y).z, soil: groundSoil(), lamp: lampFaces(builtLit), star: world.host_lsun && world.orbit_m ? { t_k: world.star_k, r_m: world.sun_radius, d_m: 1 } : null, lux_unit: luxPerUnit(), wind: (weatherHere ? [weatherHere.now.wind_m_s, 0] : [0, 0]) as [number, number] };
+    if (padGround && (takeoff.standing || takeoff.drawn)) takeoff.draw(padGround);
+    if (takeoff.standing) catching.clear();
+    else if (padGround) catching.draw(padGround, flightTel.at(-1)?.t_s ?? 0, phase === "down" ? Infinity : phase === "flying" ? flyT : -Infinity);
     // The lander where it touched down (LR6), on the ground there; its lamps lit once the sun is near the horizon.
     const lights = lamps && sun[2] < 0.1;
     const inAir = (phase === "flying" || rising) && craft && landerH > 0 ? craft : null;
@@ -4360,7 +4430,7 @@
     }
     // It rests on the drawn ground where it set down (LR7): settled again whenever that ground under its feet changes.
     const td = lk ? touchdownNow() : null;
-    const r = td ? settle(footing, landerH, landerTurn, td.rest.at_m, groundZ) : null;
+    const r = td ? settle(footing, landerH, landerTurn, td.rest.at_m, restsOn()) : null;
     // Millimetres and tenths of a thousandth of slope: finer changes are not worth a new shadow pass.
     const rk = r ? `${r.at_m}|${Math.round(r.base_m * 1000)}|${Math.round(r.slope[0] * 1e4)},${Math.round(r.slope[1] * 1e4)}|${r.legs_m.map((v) => Math.round(v * 1000))}` : "";
     if (rk !== restSet && !inAir) {
@@ -4852,6 +4922,7 @@
             {#each flown as d (d.id)}<option value="design:{d.id}">{d.name ?? d.id}</option>{/each}
           </select>
         </label>
+        {#if catching.found}<label class="lander"><input type="checkbox" bind:checked={catching.on} data-caught /> Caught by a tower's arms</label>{/if}
         {#if sling && cargo.offered.length}
           <label class="lander" title="A vehicle to hang under her deck and set down where she lands">Under her
             <select bind:value={cargo.pick} data-cargo>
@@ -4899,7 +4970,7 @@
   </p>
 {/snippet}
 
-<section class="surface" class:framed bind:this={host} data-surface data-aboard={hung ? cargo.has?.id : undefined} data-lander-gone={cargo.away || undefined} data-driven-m={wheel ? drivenFar : undefined} data-ground-ahead={movedOn || undefined} data-dirt={dirtShown || undefined} data-ground-laid={groundLaid} data-ground-laying={(groundLevels > 0 && !groundStill) || undefined} data-true-sky={siteStars ? (skyWhole ? "whole" : "filling") : undefined} data-face={faceShown || undefined} data-shot={phase === "flying" ? shotOn.id : takeoff.flying ? takeoff.shot.id : undefined} data-film-now={filmNow ?? ascentNow} data-rocket={takeoff.standing ? (takeoff.flying ? "leaving" : takeoff.gone ? "gone" : takeoff.plan ? "ready" : "standing") : undefined} data-rocket-drawn={takeoff.drawn ? "yes" : undefined} data-then={then ? dateKey : undefined} data-star-rate={starLive ? starRate : undefined} data-then-read={then ? kFor : undefined} data-then-sea={then ? then.sea_left : undefined} data-then-k={then_k ? Math.round(then_k) : undefined} data-place={site ? `${site.lat},${site.lon},${Math.round(headingNow)}` : undefined} data-dam-water={Object.values(damsKept).map((d) => d.water ?? "held").join() || undefined} data-ruts={drawnWorks.filter((w) => w.ruts_m !== undefined).length || undefined} data-dams={Object.keys(damsKept).length || undefined} data-land-whole={pictureWhole ? "whole" : "part"} data-watching={watching || undefined} data-phase={phase} data-look={look} data-cloud-from={cloudPatch ? "orbit" : patchLaying ? "laying" : skyHere?.deck ? "site" : undefined} data-growth={growthRead || undefined} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-still={(phase === "down" && groundStill) || undefined} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-ground-rocks={groundRocks || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-nebulae={siteDome && keptSky?.nebulae ? keptSky.nebulae.n : undefined} data-exposure={Math.round(seenExposure)} data-lamps-drawn={lampsDrawn || undefined} data-lander-drawn={landerShown || undefined} data-lander-rest={restMark || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined} data-cave-near={caveNear ? `${caveNear.o.kind}|${Math.round((caveNear.o.ax + caveNear.o.bx) / 2)},${Math.round((caveNear.o.ay + caveNear.o.by) / 2)}|${Math.round(caveNear.o.width_m)}` : undefined} data-cave-openings={openings.length || undefined}  data-cave-solids={solids.length || undefined}  data-below={below || undefined} data-built={builtShown || undefined} data-built-at={builtAt || undefined} data-built-lit={builtLitShown || undefined} data-deck={deckHere?.deck.name}>
+<section class="surface" class:framed bind:this={host} data-surface data-arms={armsHeld ? Math.round(armsHeld.hang_m) : undefined} data-aboard={hung ? cargo.has?.id : undefined} data-lander-gone={cargo.away || undefined} data-driven-m={wheel ? drivenFar : undefined} data-ground-ahead={movedOn || undefined} data-dirt={dirtShown || undefined} data-ground-laid={groundLaid} data-ground-laying={(groundLevels > 0 && !groundStill) || undefined} data-true-sky={siteStars ? (skyWhole ? "whole" : "filling") : undefined} data-face={faceShown || undefined} data-shot={phase === "flying" ? shotOn.id : takeoff.flying ? takeoff.shot.id : undefined} data-film-now={filmNow ?? ascentNow} data-rocket={takeoff.standing ? (takeoff.flying ? "leaving" : takeoff.gone ? "gone" : takeoff.plan ? "ready" : "standing") : undefined} data-rocket-drawn={takeoff.drawn ? "yes" : undefined} data-then={then ? dateKey : undefined} data-star-rate={starLive ? starRate : undefined} data-then-read={then ? kFor : undefined} data-then-sea={then ? then.sea_left : undefined} data-then-k={then_k ? Math.round(then_k) : undefined} data-place={site ? `${site.lat},${site.lon},${Math.round(headingNow)}` : undefined} data-dam-water={Object.values(damsKept).map((d) => d.water ?? "held").join() || undefined} data-ruts={drawnWorks.filter((w) => w.ruts_m !== undefined).length || undefined} data-dams={Object.keys(damsKept).length || undefined} data-land-whole={pictureWhole ? "whole" : "part"} data-watching={watching || undefined} data-phase={phase} data-look={look} data-cloud-from={cloudPatch ? "orbit" : patchLaying ? "laying" : skyHere?.deck ? "site" : undefined} data-growth={growthRead || undefined} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-still={(phase === "down" && groundStill) || undefined} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-ground-rocks={groundRocks || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-nebulae={siteDome && keptSky?.nebulae ? keptSky.nebulae.n : undefined} data-exposure={Math.round(seenExposure)} data-lamps-drawn={lampsDrawn || undefined} data-lander-drawn={landerShown || undefined} data-lander-rest={restMark || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined} data-cave-near={caveNear ? `${caveNear.o.kind}|${Math.round((caveNear.o.ax + caveNear.o.bx) / 2)},${Math.round((caveNear.o.ay + caveNear.o.by) / 2)}|${Math.round(caveNear.o.width_m)}` : undefined} data-cave-openings={openings.length || undefined}  data-cave-solids={solids.length || undefined}  data-below={below || undefined} data-built={builtShown || undefined} data-built-at={builtAt || undefined} data-built-lit={builtLitShown || undefined} data-deck={deckHere?.deck.name}>
   <div class="picture" bind:clientWidth={picW} bind:clientHeight={picH}>
   {#if watching && !show}
     <p class="quiet" data-surface-waiting>Waiting for the game master to send a landing.</p>
@@ -5039,15 +5110,17 @@
         {/if}
         {#if !watching}
           <div class="walk film" data-film-bar data-chart-overlay>
+            {#if display}
+              <div class="glass">
+                <button aria-pressed={display.alert} onclick={() => (alertPick = !display.alert)} title={display.alert ? "Take the ship's screen, and the players', out of red alert" : "Call a red alert on the ship's screen, and on the players'"} data-call-alert>Red alert</button>
+                <GlassSlider />
+              </div>
+            {/if}
             <div class="views" role="group" aria-label="Seen from">
               {#each FILM_CHOICES as c (c.id)}<button aria-pressed={filmPick === c.id} class:on-air={filmPick === "film" && c.id === (shotOn.screen ? "screen" : shotOn.camera)} title={c.says} onclick={() => (filmPick = c.id)} data-film-view={c.id}>{c.label}</button>{/each}
             </div>
             <label>Moment <input type="range" min="0" max="1" step="0.001" value={flyU} oninput={(e) => ((flyU = Math.min(0.999, Number(e.currentTarget.value))), groundStage?.invalidate())} aria-valuetext="T+{fmtT(flyT)}" data-film-at /></label>
             <label>Play speed <input type="range" min="0" max="1" step="0.02" value={paceAt} oninput={(e) => (paceAt = Number(e.currentTarget.value))} aria-valuetext={paceSays} data-film-pace /> <span class="says">{paceSays}</span></label>
-            {#if display}
-              <button aria-pressed={display.alert} onclick={() => (alertPick = !display.alert)} title={display.alert ? "Take the ship's screen, and the players', out of red alert" : "Call a red alert on the ship's screen, and on the players'"} data-call-alert>Red alert</button>
-              <GlassSlider />
-            {/if}
             <button onclick={skip} data-skip>Skip to the ground</button>
           </div>
         {/if}
@@ -5507,6 +5580,14 @@
   }
   .film {
     font-size: 0.85em;
+    justify-content: center;
+  }
+  /* The ship's screen is known a while into the way down: on a row of its own above, it moves no button under a press. */
+  .film .glass {
+    display: flex;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
     justify-content: center;
   }
   .film label {
