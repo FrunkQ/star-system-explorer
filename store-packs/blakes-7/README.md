@@ -1,4 +1,6 @@
-# Blake's 7: ships and Space Command (unofficial fan pack)
+# Blake's 7 (unofficial fan pack)
+
+The pack is called just "Blake's 7", a fan pack (Alex, 1 Jan 2027). The Liberator is one of its ships, never its name.
 
 Free fan content (Alex, 25 Dec 2026; ruling row `handover/decisions/0020-rulings-during-the-build/2026-12-25-blakes-7-fan-pack.md`). **Not** built into SSE4, not featured, never sold. A pack for later: Alex decides when it is published, and takes it down if anyone objects.
 
