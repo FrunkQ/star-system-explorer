@@ -10,6 +10,7 @@ import { Fn, Loop, clamp, dot, exp, float, length, max, min, mix, normalize, pos
 import { cloudSpan, hazeExt, MS_N, opaqueEnd, shapedRay, shellSpan, stepShare, TRANS_H, TRANS_W, type AirLuts, type AirShape } from "./air-luts.ts";
 import { TSL } from "./ladder-node.ts";
 import { STAR_LIGHT } from "./star-light.ts";
+import { DIFFUSIVITY } from "./weather.ts";
 
 function lutTexture(data: Float32Array, w: number, h: number): DataTexture {
   const half = new Uint16Array(data.length);
@@ -78,6 +79,16 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
   // Every number of the shape is a uniform, none written into the shader: one source for every world's air, so a second
   // world (or a shader prepared ahead, stage/warm.ts) finds it built.
   const uG = uniform(shape.haze?.g ?? 0);
+  // FE3k: the haze's depth straight up, and the sine of the height at which a level ray through it is counted (1 over the
+  // round air's own longest way, sqrt(π / 2H)).
+  const uDeep = uniform(hazeExt(shape) * shape.scale_height);
+  const uLow = uniform(Math.sqrt((2 * shape.scale_height) / Math.PI));
+  // FE3k: what a depth `x` of haze lets through of the light from a wide sheet (the ground, a cloud), colour by colour:
+  // the beam and what the grains throw on forward, which still comes from the same ground (the slab the weather's faces
+  // use, weather.ts `slabReflectance`, and its absorption). The beam alone, e^-x, hid Mars's canyons: a dust of depth a
+  // half sends most of the light it meets on towards the eye.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const hazeLets = (x: any, spread = 1) => exp(vec3(1, 1, 1).sub(uW).mul(x).mul(-spread)).mul(float(2).div(x.mul(float(1).sub(uG)).add(2)));
   // The clearest colour's extinction at the ground, for where the march can stop (air-luts.ts `opaqueEnd`).
   const ext0 = Math.min(...[0, 1, 2].map((c) => shape.beta[c]! + (shape.absorb?.[c] ?? 0))) + hazeExt(shape);
   const top = luts.top;
@@ -125,6 +136,7 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
     const ds = dsS.div(k);
     const lT = uTurn.mul(uL);
     const tau = vec3(0, 0, 0).toVar();
+    const haze = float(0).toVar();
     const sum = vec3(0, 0, 0).toVar();
     const nu = dot(d, uL);
     const rayleigh = float(3 / (16 * Math.PI)).mul(nu.mul(nu).add(1));
@@ -156,8 +168,9 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
       const share = vec3(stepShare(TSL, ext.x, ds), stepShare(TSL, ext.y, ds), stepShare(TSL, ext.z, ds));
       sum.addAssign(exp(tau.negate()).mul(single.add(sigma.add(hazeS).mul(psi))).mul(share));
       tau.addAssign(ext.mul(ds));
+      haze.addAssign(hazeE.mul(ds));
     });
-    return { sum, tau };
+    return { sum, tau, haze };
   };
   material.outputNode = Fn(() => {
     const ray = viewRay();
@@ -165,8 +178,18 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
     // An opaque air ends the march where nothing behind reaches the eye (air-luts.ts `opaqueEnd`), so the steps fall
     // where the light comes from. Along the ray a shaped unit is 1/k of a true radius, so its extinction is over k.
     const tEnd = opaqueEnd(TSL, ray.b, ray.oo, span.tIn, span.tEnd, uExt0.div(ray.k), uH);
-    const { sum, tau } = march(ray, span.tIn, tEnd, N);
-    const tv = exp(tau.negate());
+    const { sum, tau, haze } = march(ray, span.tIn, tEnd, N);
+    // FE3k: over the ground the haze's own share of the dimming is laid already, straight up and down and colour by
+    // colour (true-look.ts `filter`), so only the gas dims it here, and the haze by how much longer the eye's and the
+    // star's slant ways through it are. Beside the world, the haze dims what lies behind it as the gas does.
+    const disc = ray.b.mul(ray.b).sub(ray.oo.sub(1));
+    const at = ray.o.add(ray.dS.mul(ray.b.negate().sub(sqrt(max(disc, 0)))));
+    const slant = (mu: typeof disc) => hazeLets(uDeep.div(clamp(mu, 0, 1).add(uLow)));
+    const both = slant(dot(at, ray.dS).negate()).mul(slant(dot(at, uTurn.mul(uL))));
+    const level = hazeLets(uDeep, DIFFUSIVITY);
+    const more = min(both.div(max(level.mul(level), 1e-6)), 1);
+    const onGround = float(disc.greaterThan(0)).mul(float(ray.b.lessThan(0)));
+    const tv = mix(exp(tau.negate()), exp(haze.sub(tau)).mul(more), onGround);
     return vec4(sum.mul(uSun), float(1).sub(tv.x.add(tv.y).add(tv.z).div(3)));
   })();
   const turnM = new Matrix4();
@@ -177,8 +200,8 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
       const ray = viewRay();
       const span = cloudSpan(TSL, ray.b, ray.oo, ray.camBack, uTop, max(height, 0).add(1));
       const tEnd = opaqueEnd(TSL, ray.b, ray.oo, span.tIn, span.tEnd, uExt0.div(ray.k), uH);
-      const { sum, tau } = march(ray, span.tIn, tEnd, Math.max(4, N / 2));
-      return { light: sum.mul(uSun), through: exp(tau.negate()) };
+      const { sum, tau, haze } = march(ray, span.tIn, tEnd, Math.max(4, N / 2));
+      return { light: sum.mul(uSun), through: exp(haze.sub(tau)).mul(hazeLets(haze)) };
     },
     starAt(height, mu) {
       const beam = texture(tTex, uvOf(mu, max(height, 0), TRANS_W, TRANS_H)).xyz;

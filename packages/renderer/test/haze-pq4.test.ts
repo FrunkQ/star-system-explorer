@@ -111,6 +111,20 @@ test("the ground under an orange haze is lit orange through the clouds layer: C 
   }
 });
 
+test("FE3k: a haze the air's shell carries adds its light once; what it lets through to the ground does not change", () => {
+  const ground = { width: 16, height: 8, data: new Uint8Array(16 * 8 * 4).fill(160), mean: [160, 160, 160] as [number, number, number] };
+  const dust = [{ kind: "dust", optical_depth: 0.5, colour: ORANGE }];
+  const own = withAir(ground, tiles(dust), sheetColours([])).clouds!;
+  const shared = withAir(ground, tiles(dust), sheetColours([]), null, "", undefined, true).clouds!;
+  assert.ok(own.data[0]! > 20, `with no shell the layer lays the haze's own light: ${own.data[0]}`);
+  assert.deepEqual([...shared.data.slice(0, 3)], [0, 0, 0], "with a shell the shell does");
+  assert.equal(shared.data[3], own.data[3]);
+  assert.deepEqual(shared.filter, own.filter);
+  // A layer at a height of its own is not in the shell (`hazeOf`), so its light stays here.
+  const sheet = withAir(ground, tiles([{ kind: "a living layer", colour: ORANGE, at_bar: 0.03, width_ln_p: 0.5, optical_depth: 0.5 }]), sheetColours([]), null, "", undefined, true).clouds!;
+  assert.equal(sheet.data[0], own.data[0]);
+});
+
 test("dark open ice is said to be the kernel's dust lag; evenly bright ice says nothing", () => {
   const ice = SURFACE_MATERIALS.indexOf("ice");
   const tile = (albedo: number[]): SurfaceTile => ({ address: "x", key: { face: 0, level: 0, x: 0, y: 0 }, samples: 2, spacing_m: 1, epoch_myr: 0, elevation_dm: [0, 0, 0, 0], material: [ice, ice, ice, ice], cover: [0, 0, 0, 0], albedo, slope_ddeg: [], surface_age_myr: [], pending: [], hash: "h" });

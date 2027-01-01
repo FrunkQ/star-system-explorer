@@ -109,6 +109,8 @@ export interface Stack {
    * or haze added here (the kernel's column already holds the deep air, the gas and the hazes).
    */
   seen?: boolean;
+  /** n: of each cell's haze, the share that hangs at a height of its own (`at_bar`), which the air's shell does not carry (`hazeOf`). */
+  hung?: Float32Array;
   /** n × (slots − 1): each deck's cloud cover, the share of the cell under it (absent for `seen`). */
   cover?: Float32Array;
 }
@@ -169,6 +171,7 @@ export function stackOf(cells: readonly WeatherCell[], colourOf: ColourOf): Stac
   const vals = new Float32Array(cells.length * slots * 4);
   const dirs = new Float32Array(cells.length * 3);
   const wind = new Float32Array(cells.length * 2);
+  const hung = new Float32Array(cells.length);
   const absorb = new Float32Array(cells.length * 3);
   const cover = new Float32Array(cells.length * (slots - 1));
   let windy = false;
@@ -199,10 +202,12 @@ export function stackOf(cells: readonly WeatherCell[], colourOf: ColourOf): Stac
     if (w[0] || w[1]) windy = true;
     // Haze: all aerosols as one slab of their summed depth, tinted by the depth-weighted colour (as weather.ts).
     let tau = 0;
+    let own = 0;
     const rgb = [0, 0, 0];
     for (const x of c.aerosols ?? []) {
       const t = Math.max(0, x.optical_depth) * (x.kind === "chromophore" ? CHROMOPHORE_VISIBLE : 1);
       tau += t;
+      if (x.at_bar !== undefined) own += t;
       for (let ch = 0; ch < 3; ch++) {
         rgb[ch]! += t * (x.colour[ch] ?? 1);
         // An aerosol's colour is how a thick layer of it looks; the share of light one particle absorbs is read
@@ -211,10 +216,11 @@ export function stackOf(cells: readonly WeatherCell[], colourOf: ColourOf): Stac
         absorb[i * 3 + ch]! += t * (1 - albedoOfColour(x.colour[ch] ?? 1));
       }
     }
+    hung[i] = tau > 0 ? own / tau : 0;
     const o = (i * slots + slots - 1) * 4;
     vals.set([slabReflectance(tau, HAZE_G), ...(tau > 0 ? rgb.map((v) => v / tau) : [1, 1, 1])], o);
   });
-  return { n: cells.length, dirs, vals, slots, white: [...white].sort(), wind, windy, absorb, cover };
+  return { n: cells.length, dirs, vals, slots, white: [...white].sort(), wind, windy, absorb, hung, cover };
 }
 
 /**
@@ -389,9 +395,9 @@ const spacing = (n: number) => Math.sqrt((4 * Math.PI) / Math.max(1, n));
 /**
  * Lay the air over a ground (linear RGB per pixel, or null for a giant's deep atmosphere, DEEP_AIR) and return the picture in the TrueTexture layout (true-look.ts
  * `equirect`). Each pixel blends the nearby cells with a Gaussian of half a cell, so the coarse tiles do not show
- * as blocks; each cell's own values are the kernel's.
+ * as blocks; each cell's own values are the kernel's. `inShell`: the air's shell will carry the haze (`hazeOf`).
  */
-function paint(st: Stack, ground: ((o: number) => Rgb) | null, width: number, height: number, tint: Rgb | null, flow: AirFlow | null = null, clouds: Uint8Array | null = null, deep: Rgb = DEEP_AIR, filter: Uint8Array | null = null, decks: Uint8Array[] | null = null): TrueTexture {
+function paint(st: Stack, ground: ((o: number) => Rgb) | null, width: number, height: number, tint: Rgb | null, flow: AirFlow | null = null, clouds: Uint8Array | null = null, deep: Rgb = DEEP_AIR, filter: Uint8Array | null = null, decks: Uint8Array[] | null = null, inShell = false): TrueTexture {
   const data = new Uint8Array(width * height * 4);
   // PQ-CL1: with `decks`, the clouds layer holds the haze alone and each deck goes to its own picture for the GPU's
   // cover pattern (cloud-cover.ts): its in-cloud reflectance by colour and the threshold for its cover.
@@ -421,6 +427,7 @@ function paint(st: Stack, ground: ((o: number) => Rgb) | null, width: number, he
       acc.fill(0);
       accC.fill(0);
       ab[0] = ab[1] = ab[2] = 0;
+      let own = 0;
       let we = 0;
       let wn = 0;
       let ws = 0;
@@ -442,6 +449,7 @@ function paint(st: Stack, ground: ((o: number) => Rgb) | null, width: number, he
         const base = p * st.slots * 4;
         for (let q = 0; q < st.slots * 4; q++) acc[q]! += g * st.vals[base + q]!;
         for (let ch = 0; ch < 3; ch++) ab[ch]! += g * st.absorb[p * 3 + ch]!;
+        own += g * (st.hung?.[p] ?? 0);
         for (let k = 0; k < nDecks; k++) accC[k]! += g * st.cover![p * nDecks + k]!;
       }
       if (ws <= 0)
@@ -459,6 +467,7 @@ function paint(st: Stack, ground: ((o: number) => Rgb) | null, width: number, he
         const base = best * st.slots * 4;
         for (let q = 0; q < st.slots * 4; q++) acc[q] = st.vals[base + q]!;
         for (let ch = 0; ch < 3; ch++) ab[ch] = st.absorb[best * 3 + ch]!;
+        own = st.hung?.[best] ?? 0;
         for (let k = 0; k < nDecks; k++) accC[k] = st.cover![best * nDecks + k]!;
       }
       const o = (j * width + i) * 4;
@@ -493,9 +502,12 @@ function paint(st: Stack, ground: ((o: number) => Rgb) | null, width: number, he
         for (let ch = 0; ch < 3; ch++) t[ch] = Math.min(1, Math.max(0, (tr[ch]! - c[ch]!) / FILTER_PROBE));
         // The layer's alpha takes out what every colour loses; the filter the rest (C + (1 - α) F G = C + T G).
         const keep = Math.max(t[0], t[1], t[2]);
-        clouds[o] = toByte(c[0]);
-        clouds[o + 1] = toByte(c[1]);
-        clouds[o + 2] = toByte(c[2]);
+        // FE3k: the light the haze sends back itself is the shell's to draw (gpu-air-shell.ts) where the shell carries it:
+        // laid here too it was counted twice, a milky veil over Mars. What hangs at a height of its own stays here.
+        const lays = inShell ? own / ws : 1;
+        clouds[o] = toByte(c[0] * lays);
+        clouds[o + 1] = toByte(c[1] * lays);
+        clouds[o + 2] = toByte(c[2] * lays);
         clouds[o + 3] = Math.round(255 * (1 - keep));
         if (filter) for (let ch = 0; ch < 3; ch++) filter[o + ch] = Math.round(255 * (keep > 0 ? t[ch]! / keep : 1));
         if (filter) filter[o + 3] = 255;
@@ -593,7 +605,7 @@ export function deckHeights(cells: readonly WeatherCell[], n: number): { heights
 }
 
 /** A world's True surface with its clouds and haze laid over it, at the surface's own size. `seed` and `at_s` (absolute seconds) place its cloud banks (FE3i). */
-export function withAir(ground: TrueTexture, tiles: readonly WeatherTile[], colourOf: ColourOf, tint: Rgb | null = null, seed = "", at_s?: number): AirLook {
+export function withAir(ground: TrueTexture, tiles: readonly WeatherTile[], colourOf: ColourOf, tint: Rgb | null = null, seed = "", at_s?: number, inShell = false): AirLook {
   const cells = tiles.flatMap((t) => t.cells);
   if (!cells.length) return { tex: ground, said: [] };
   const st = stackOf(cells, colourOf);
@@ -602,7 +614,7 @@ export function withAir(ground: TrueTexture, tiles: readonly WeatherTile[], colo
   const f = new Uint8Array(ground.width * ground.height * 4);
   const n = st.cover ? st.slots - 1 : 0;
   const layers = Array.from({ length: n }, () => new Uint8Array(ground.width * ground.height * 4));
-  const tex = paint(st, g, ground.width, ground.height, tint, null, c, DEEP_AIR, f, n ? layers : null);
+  const tex = paint(st, g, ground.width, ground.height, tint, null, c, DEEP_AIR, f, n ? layers : null, inShell);
   const decks: CloudDecks | undefined = n ? { width: ground.width, height: ground.height, layers, freq: coverFrequency(spacing(st.n)), offsets: coverOffsets(seed, at_s), ...(at_s !== undefined ? { banks: { seed, at_s } } : {}), zonal: new Float32Array(ground.height * 4), ...deckHeights(cells, n) } : undefined;
   const clear = (!st.cover || st.cover.every((v) => v === 0)) && c.every((v) => v === 0) && f.every((v) => v === 255);
   return { tex, said: words(st, false), ground, clouds: { width: ground.width, height: ground.height, data: c, mean: [0, 0, 0], filter: f, ...(decks ? { decks } : {}), ...(clear ? { clear } : {}) } };
@@ -1204,7 +1216,7 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   const early = opts.rough && opts.sky ? await readAirTiles(k, system, body, { ...date, n: AIR_N_GROUND }) : null;
   if (early?.ok) {
     const { shell } = await gasOver(k, system, body, early.tiles);
-    const l = withAir(opts.rough!, early.tiles, sheetColours(await readSheetSubstances(k), await readCloudRows(k)), null, `${system}|${body}`, at_s);
+    const l = withAir(opts.rough!, early.tiles, sheetColours(await readSheetSubstances(k), await readCloudRows(k)), null, `${system}|${body}`, at_s, !!shell?.haze);
     opts.sky!(shell ? { ...l, air: shell } : l);
     await breathe();
   }
@@ -1236,7 +1248,7 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   if (!air.ok) return ground ? withStains(withGas({ tex: ground, ground, said: [`Its clouds are not shown: ${air.message}`] })) : groundWhy;
   const colours = sheetColours(await readSheetSubstances(k), await readCloudRows(k));
   await breathe();
-  if (ground) return withStains(withGas(withAir(ground, air.tiles, colours, null, `${system}|${body}`, at_s)));
+  if (ground) return withStains(withGas(withAir(ground, air.tiles, colours, null, `${system}|${body}`, at_s, !!shell?.haze)));
   // The kernel's colours from above hold the deep air and the gas over the decks; only without them are those read here.
   const seen = air.tiles.every((t) => t.cells.every((c) => !!c.seen_rgb));
   const gg = seen ? null : await readGiantGas(k, system, body);
