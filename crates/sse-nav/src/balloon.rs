@@ -154,7 +154,7 @@ impl Held {
                 };
                 format!(
                     "Its gas bag holds it up about {high} over the ground on {world}, where it is {:.0} °C and the air presses {} bar.{}",
-                    air.temperature_k - 273.15,
+                    air.temperature_k - sse_core::sheet::T0C,
                     crate::balloon::few(air.pressure_pa / 1.0e5),
                     if *from_ground {
                         ""
@@ -173,8 +173,8 @@ impl Held {
             ),
             Held::TooHot { air_k, most_k } => format!(
                 "Its gas bag would float on {world} only in air of {:.0} °C, and its cloth stands {:.0} °C.",
-                air_k - 273.15,
-                most_k - 273.15
+                air_k - sse_core::sheet::T0C,
+                most_k - sse_core::sheet::T0C
             ),
         }
     }

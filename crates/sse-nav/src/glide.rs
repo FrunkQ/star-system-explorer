@@ -105,10 +105,10 @@ struct Touch {
 
 /// The slowest these wings hold this much up in air this dense, m/s.
 pub fn slowest(k: &Wings, mass_kg: f64, g: f64, rho: f64) -> f64 {
-    speed_at(k, mass_kg, g, rho, k.cl_max)
+    wing_speed(k, mass_kg, g, rho, k.cl_max)
 }
 
-fn speed_at(k: &Wings, mass_kg: f64, g: f64, rho: f64, cl: f64) -> f64 {
+fn wing_speed(k: &Wings, mass_kg: f64, g: f64, rho: f64, cl: f64) -> f64 {
     let [v] = crate::sums::run(
         "sse.flight.wing_speed",
         &[mass_kg, g, rho.max(1e-12), cl, k.area_m2],
@@ -187,7 +187,7 @@ impl Pilot<'_> {
                     (bend + (sink - wanted) / SINK_TAU_S + k.flare_lift * g * on_it)
                         / m::cos(a.gamma).max(0.1)
                 } else {
-                    let want = ratio * speed_at(k, self.mass_kg, g, rho, self.landing_lift());
+                    let want = ratio * wing_speed(k, self.mass_kg, g, rho, self.landing_lift());
                     let dive = ((want - v) / SPEED_TAU_S / g).min(DIVE);
                     let sine = (-drag / g - dive).clamp(-STEEPEST, 0.0);
                     let path = m::atan2(sine, m::sqrt(1.0 - sine * sine));
@@ -242,7 +242,7 @@ impl Pilot<'_> {
         let (rho, _) = (w.air)(w.ground_m);
         let g = self.g(w.ground_m);
         let cl = self.landing_lift();
-        let v = ratio * speed_at(k, self.mass_kg, g, rho, cl);
+        let v = ratio * wing_speed(k, self.mass_kg, g, rho, cl);
         let drag = 0.5 * rho * v * v * self.drag_m2(cl / (ratio * ratio)) / self.mass_kg;
         let sine = (drag / g).min(STEEPEST);
         let mut high = 1.0;
