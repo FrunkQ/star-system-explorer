@@ -100,3 +100,8 @@ Alex asked whether the ring needed walls. It has them, 1,600 km high, but that i
   world's time alone.
 - **Ruler-straight ice along a spun sphere's strip, and soft coasts on a Birch planet from near.** The wide bends of an edge now outlast the small
   ones with distance, and an edge is a few pixels wide however near the eye.
+- **The wall's near end cut off** with a card open: the picture is slid aside for a card, and the hull looked for its pieces only as far out as an
+  unslid picture reaches (`farCorner`). Any hull beside an open card could lose its edge.
+
+Looked at again on that card at 8add58c7f: 42 of 42 worlds in 100 s, and no gaps. Its timing came to 5.0 s against the limit of 6, so a slightly
+slower PC still stops loading worlds out of view. That is the rule as designed.

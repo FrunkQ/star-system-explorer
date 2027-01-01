@@ -651,6 +651,16 @@ interface Held {
   drop: () => void;
 }
 
+/**
+ * How far from the line of sight the picture's farthest corner is, radians. With a card open beside it the picture is slid
+ * over (stage/project.ts `centre`), and one side reaches farther out than the other.
+ */
+export function farCorner(camera: Pick<PerspectiveCamera, "fov" | "aspect" | "view">): number {
+  const v = camera.view?.enabled ? camera.view : null;
+  const [x, y] = v ? [1 + (2 * Math.abs(v.offsetX)) / v.fullWidth, 1 + (2 * Math.abs(v.offsetY)) / v.fullHeight] : [1, 1];
+  return Math.atan(Math.tan((camera.fov * Math.PI) / 360) * Math.hypot(camera.aspect * x, y));
+}
+
 export function createHulls(tables: HullTables, backend: "webgpu" | "webgl2"): HullDrawer {
   const group = new Group();
   const held = new Map<string, Held>();
@@ -750,8 +760,7 @@ export function createHulls(tables: HullTables, backend: "webgpu" | "webgl2"): H
       for (const [id, h] of held) if (!ids.has(id)) (h.drop(), held.delete(id));
       Object.assign(counts, { tiles: 0, blocks: 0, short: false, walk_ms: 0 });
       camera.getWorldDirection(look);
-      const aspect = camera.aspect;
-      const half = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * Math.hypot(1, aspect));
+      const half = farCorner(camera);
       for (const t of things) {
         const key = JSON.stringify([t.shape, t.dress]);
         let h = held.get(t.id);
