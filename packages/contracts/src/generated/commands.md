@@ -3412,7 +3412,7 @@ G5 through the kernel (night sky design, Y7a): one 10 pc star cell of the campai
 
 ## `local_stars`
 
-LG1 (the Local galaxy map, parity F1): every star system within `radius_pc` (default 15, at most 50) of a centre at `t_myr` (default the campaign's now), where it is from the centre and its velocity against the centre (km/s), from each star's own orbit in closed form. The centre is a campaign system (at its star slot), a star's address, a galactic position, or (none) the Sun's radius. The campaign systems in `systems` are placed at their star slots. Nearest first, at most `limit` (default 5,000). Read only.
+LG1 (the Local galaxy map, parity F1): every star system within `radius_pc` (default 15, at most 50) of a centre at `t_myr` (default the campaign's now), where it is from the centre and its velocity against the centre (km/s), from each star's own orbit in closed form. The centre is a campaign system (at its star slot), a star's address, a galactic position, or (none) the Sun's radius. The campaign systems in `systems` are placed at their star slots. Nearest first, at most `limit` (default 5,000). With `stream_s`, also who enters the reach, who leaves and how close each comes in the time from then on, and the close passes among them. Read only.
 
 - medium, reads; needs seat; settling
 - Answers: `local_stars_read`
@@ -3426,6 +3426,7 @@ LG1 (the Local galaxy map, parity F1): every star system within `radius_pc` (def
 | `t_myr` | number (million years) | optional |  |
 | `systems` | list of text | optional |  |
 | `limit` | integer | optional |  |
+| `stream_s` | number (seconds) | optional | How long to follow the stars through the reach, seconds from the date (at most a million years). |
 
 ## `star_engines`
 

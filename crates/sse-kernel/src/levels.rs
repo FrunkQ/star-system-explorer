@@ -65,7 +65,14 @@ pub const PLUGINS: &[(&str, &str)] = &[
         "ground.rocks.golombek",
         "sse_surface::rocks: at most one rock a cell of each size class, from the ground's rock share (Golombek and Rapp 1997), as the renderer draws them",
     ),
+    (
+        "cosmos.stars.stream",
+        "sse_kernel::local_stars::stream: the stars whose orbits bring them through a reach in a window, frame by frame of the fill",
+    ),
 ];
+
+/// LG2: the stream level's id.
+pub const STAR_STREAM: &str = "star-stream";
 
 /// The built-in levels files, in load order.
 pub const FILES: &[&str] = &[

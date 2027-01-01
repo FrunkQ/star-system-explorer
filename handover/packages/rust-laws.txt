@@ -611,6 +611,7 @@ crates/sse-kernel/src/galaxy_spin.rs plumbing 1 grew 2026-12-27: reads the kept 
 crates/sse-kernel/src/hang_line.rs plumbing 3 grew 2026-12-31: HL1, a world, its air and a design gathered for the blocks; how a craft stands and what a tow is told by, gathered the same way
 crates/sse-kernel/src/hop.rs plumbing 1 grew 2026-12-28: the flown path held against the height map, a comparison of two heights
 crates/sse-kernel/src/living.rs plumbing 1
+crates/sse-kernel/src/local_stars.rs plumbing 2 grew 2027-01-01: LG2, the nearest point of two straight paths and the window split at the star field's frames
 crates/sse-kernel/src/nav.rs plumbing 1 grew 2026-12-28: MG1, a world's turn timed by counting turns of its own drawn axes between two dates
 crates/sse-kernel/src/motion.rs plumbing 1 grew 2027-01-01: MP1, the arrow square to a place and its motion, read off a published table
 crates/sse-kernel/src/orbits.rs plumbing 2 grew 2027-01-01: the direction of a place on an ellipse, read off its two axes, and a spin axis leant from its orbit's pole (geometry)

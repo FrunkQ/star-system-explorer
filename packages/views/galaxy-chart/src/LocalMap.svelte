@@ -23,6 +23,8 @@
     href: string;
     /** True writes no name on it (the table does not know it): resting on it still says it. */
     unnamed?: boolean;
+    /** Where it goes in the map's chosen span (its arrow), in map units; none for no arrow. */
+    motion?: MapPointT | null;
   }
   /** What True needs to draw the neighbourhood as light under the map (LocalSky). */
   export interface MapSky {
@@ -46,6 +48,7 @@
   export interface MapStar {
     at: MapPointT;
     star: LocalStarT;
+    motion?: MapPointT | null;
   }
 
 </script>
@@ -53,7 +56,7 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import { Pencilled, penStyle, type Pen } from "../../../chart-grammar/src/index.ts";
-  import { pictureFrame, pictureNow, compassGrid, fitProjected, hexAt, hexCentres, hexGrid, projectPoint, squareGrid, starDot, subsectorLines, travellerHex, mapScaleBar, starColour, sayNumber, type LocalStar, type MapGrid, type MapPoint, type MapSegment, type MapFade, type MapTurn, type ViewStyle, type SystemRoute } from "../../../ui-contract/src/index.ts";
+  import { arrowHead, pictureFrame, pictureNow, compassGrid, fitProjected, hexAt, hexCentres, hexGrid, projectPoint, squareGrid, starDot, subsectorLines, travellerHex, mapScaleBar, starColour, sayNumber, type LocalStar, type MapGrid, type MapPoint, type MapSegment, type MapFade, type MapTurn, type ViewStyle, type SystemRoute } from "../../../ui-contract/src/index.ts";
   import { bindCam, type EyeAt, starMapFrame, LEVEL_WIDTHS, type LevelPicture, orbitIn, type PageAt, zoomCam, type WayPlace, cameraAxes, orbitCamEye, camAxes, clearCentre, pixelScale, projectPoint as project, type OrbitCam, type StageCamera } from "../../../renderer/src/index.ts";
   import LocalSky from "./LocalSky.svelte";
   import { wireInk, wireSvg, type WireLook } from "./wire.ts";
@@ -684,6 +687,21 @@
   const ringUnit = $derived(unitWords === "parsecs" ? "pc" : unitWords === "light years" ? "ly" : unitWords);
   // A hex's number grows with the hex, a fifth of its width, so it always sits inside it.
   const hexFont = $derived(lit ? Math.min(18, (hexSize ?? 1) / pxNow / 5) : Math.min((18 * Math.min(Math.sqrt(zoom), LARGER)) / zoom, (hexSize ?? 1) / upp / 5));
+  // Arrows in the drawing's own space, with a head: two short strokes back from the tip. Too short to see: left out.
+  const arrows = $derived.by(() => {
+    const out: { id: string; p: { x: number; y: number }; q: { x: number; y: number }; head: string; ours: boolean }[] = [];
+    const add = (id: string, from: MapPoint, d: MapPoint | null | undefined, ours: boolean) => {
+      if (!d || (lit && at(from).d < 0)) return;
+      const s = seg(from, { x: from.x + d.x, y: from.y + d.y, z: from.z + d.z });
+      if (!s) return;
+      const len = Math.hypot(s.q.x - s.p.x, s.q.y - s.p.y);
+      if (len < 2 * k) return;
+      out.push({ id, ...s, head: arrowHead(s.p, s.q, Math.min(7 * k, len * 0.35)), ours });
+    };
+    for (const m of stars) add(m.star.address, m.at, m.motion, false);
+    for (const s of systems) add(s.system, s.position, s.motion, true);
+    return out;
+  });
   type Words = { at: MapPoint; text: string; kind: "hex" | "ring" | "bearing" | "edge"; /** A number that stays by the page's own edge as it slides under it. */ along?: "top" | "left" };
   const gridLines = $derived.by<{ thin: MapSegment[]; thick: MapSegment[]; words: Words[] }>(() => {
     const none = { thin: [], thick: [], words: [] };
@@ -860,6 +878,14 @@
       <marker id="lm-arrow" viewBox="0 0 8 8" refX="14" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L8,4 L0,8 z" class="arrow" /></marker>
       <radialGradient id="lm-glow"><stop offset="0" stop-color="white" stop-opacity="1" /><stop offset="0.25" stop-color="white" stop-opacity="0.6" /><stop offset="1" stop-color="white" stop-opacity="0" /></radialGradient>
     </defs>
+    <!-- Each star's arrow: where its present velocity takes it in the chosen span (a straight heading). -->
+    {#if arrows.length}
+      <g class="arrows" data-motion-arrows={arrows.length} style={isWire ? `stroke: ${ink.line.stroke}` : undefined}>
+        {#each arrows as a (a.id)}
+          <path d="M{a.p.x} {a.p.y} L{a.q.x} {a.q.y} {a.head}" class:ours={a.ours} data-arrow={a.id} />
+        {/each}
+      </g>
+    {/if}
     <!-- The galaxy's own stars round the map: dim dots in the diagrams, their own light in True. -->
     {#each marked as m (m.star.address)}
       {@const p = at(m.at)}
@@ -1075,6 +1101,24 @@
   .field.picked .fstar {
     fill: var(--sse-accent);
     opacity: 1;
+  }
+  .arrows path {
+    fill: none;
+    stroke: var(--sse-ink-muted);
+    stroke-width: 1;
+    opacity: 0.7;
+    vector-effect: non-scaling-stroke;
+  }
+  .arrows path.ours {
+    stroke: var(--sse-accent);
+    opacity: 1;
+  }
+  .wire-look .arrows path {
+    stroke: inherit;
+  }
+  .true-look .arrows path {
+    stroke: var(--sse-ground);
+    opacity: 0.45;
   }
   .drop {
     stroke: var(--sse-ink-muted);
