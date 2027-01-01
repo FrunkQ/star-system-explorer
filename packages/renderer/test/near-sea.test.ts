@@ -84,6 +84,15 @@ test("the water cut fine for waves is the same water, the shore included, and th
   assert.ok(near.positions.length / 3 < 110_000, "few enough corners for a phone");
 });
 
+test("where the ground has gone further on, the waves stand about its new middle", () => {
+  const all = patch(12000, 50, 10);
+  const sea = nearSea(all, all, 3000, 6.371e6, { about: [5000, -2000], at: () => all });
+  const { near } = swellSea(sea, 50, 5000, -2000, [5000, -2000]);
+  assert.deepEqual([near!.swell.x, near!.swell.y], [5000, -2000]);
+  assert.ok(over(near!, 5003, -1996) !== null && over(near!, 3, 4) === null);
+  assert.equal(swellShare(near!.swell, 5000, -2000, 1e4), 1);
+});
+
 test("no water near the middle leaves the sea as it was", () => {
   const sea = nearSea(patch(3000, 50, 10, 2000), patch(9000, 300, 40, 2000), 3000, 6.371e6);
   assert.equal(swellSea(sea, 50).near, null);

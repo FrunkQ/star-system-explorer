@@ -173,8 +173,9 @@ try {
     });
     sheet = await page.addStyleTag({
       content: `html,body{background:#000!important} body *{visibility:hidden!important}
+        ${surface} [data-speed-mark]{right:calc(var(--h) * 0.035)!important}
         ${surface} .picture{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;z-index:9999!important}
-        ${surface} .picture canvas,${surface} [data-film-screen],${surface} [data-film-screen] *,${surface} [data-landing-display],${surface} [data-landing-display] *,${surface} [data-falling],${surface} [data-falling] *{visibility:visible!important}`,
+        ${surface} .picture canvas,${surface} [data-speed-mark],${surface} [data-speed-mark] *,${surface} [data-film-screen],${surface} [data-film-screen] *,${surface} [data-landing-display],${surface} [data-landing-display] *,${surface} [data-falling],${surface} [data-falling] *{visibility:visible!important}`,
     });
   };
   const picture = async (file) => {
