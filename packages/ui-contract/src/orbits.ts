@@ -144,14 +144,15 @@ export const MOTION_STEP_S = 60;
 
 /**
  * Each placed body's velocity from its host (m/s): its move from the reply's second time to its first, over the time
- * between (the shell asks for now and MOTION_STEP_S earlier). Shadows read a caster where it was when the light went by.
+ * between: MOTION_STEP_S, as every asker asks (the reply's own clock times are past what a number holds to the second, so
+ * their difference came out as 64). Shadows read a caster where it was when the light went by.
  */
 export function motionsFrom(bodies: readonly OrbitPlaced[]): Map<string, [number, number, number]> {
   const out = new Map<string, [number, number, number]>();
   for (const b of bodies) {
     const [a, z] = [b.placed ? b.at?.[0] : undefined, b.placed ? b.at?.[1] : undefined];
-    const dt = a && z ? a.at_s - z.at_s : 0;
-    if (!a || !z || !(dt !== 0) || a.r_m.length !== 3 || z.r_m.length !== 3) continue;
+    const dt = MOTION_STEP_S;
+    if (!a || !z || a.r_m.length !== 3 || z.r_m.length !== 3) continue;
     const v: [number, number, number] = [(a.r_m[0] - z.r_m[0]) / dt, (a.r_m[1] - z.r_m[1]) / dt, (a.r_m[2] - z.r_m[2]) / dt];
     if (v.every((x) => Number.isFinite(x))) out.set(b.address, v);
   }
