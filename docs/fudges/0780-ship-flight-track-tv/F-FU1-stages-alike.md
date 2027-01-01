@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| F-FU1-stages-alike | `crates/sse-nav/src/fuelling.rs` `Rocket::loaded` | A rocket of several stages flown at a lighter load has every stage filled to the same share, solid stages too. A landing is planned at full push and at half, never between | One number for the load keeps the graph one line; a single ship off or onto a surface, the case it is for, has one stage and is exact | Fill each stage by what its own burn is worth; a solid stage whole or left off; the engines lit chosen from how many there are | stand-in |

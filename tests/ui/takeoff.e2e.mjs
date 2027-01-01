@@ -73,6 +73,11 @@ try {
   assert.match(await gm.locator("[data-rocket-says]").innerText(), /^It reaches orbit: it pushes 1\.[12]\d* times its own weight/);
   await shot(gm, "takeoff-1-stands");
   await pl.waitForSelector(`${S}[data-rocket][data-rocket-drawn]`, { timeout: 60000 });
+  // How much to fuel it (FU1): the first loads are flown and drawn; the whole range is fuelling_tests.rs's, and closing it stops the rest.
+  await gm.locator("[data-rocket-fuel]").click();
+  await gm.locator("[data-fuel-way='up'] [data-fuel-mark='aboard']").waitFor({ state: "attached", timeout: 120000 });
+  await gm.locator("[data-rocket-fuel]").click();
+  assert.equal(await gm.locator("[data-fuel-loads]").count(), 0);
 
   // The film, stopped and moved along: the shots in their order, higher each time.
   await gm.locator("[data-rocket-launch]").click();

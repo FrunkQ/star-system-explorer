@@ -38,6 +38,8 @@ pub(crate) struct Ask<'a> {
     pub blast: Option<&'a sse_nav::blast::Blaster>,
     /// The hull that meets a liquid, where the place is one (FL1).
     pub splash: Option<&'a crate::afloat::Splash>,
+    /// Flown at a range of loads in place of once (FU1).
+    pub loads: Option<&'a sse_nav::fuelling::Ask>,
 }
 
 /// What comes down: a craft on given landing figures, a craft judged from its own parts (LA1), or both. Where both are
@@ -173,16 +175,28 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
             })
         }
     };
-    let pressure_pa = if has_air {
-        air.profile(&cover, g, ground_m).1 * 1.0e5
-    } else {
-        0.0
-    };
+    let pressure_pa = over(ground_m).pressure_pa;
     // A tower's arms, or a liquid to a craft whose hull is known to meet it: it needs nothing to stand on.
     let held = match a.deck {
         Some(k) => k.catches,
         None => a.splash.is_some() && rep.under_liquid.is_some(),
     };
+    if let Some(ask) = a.loads {
+        let world = crate::fuelling::Down {
+            nav: &nav,
+            w: &w,
+            way: &way,
+            pressure_pa,
+        };
+        let mut o = serde_json::json!({
+            "body": body.address.to_string(), "label": body.label, "source": source, "site": rep,
+            "gravity_m_s2": g, "fuelling": crate::fuelling::down(&world, a.lander, ask)?,
+        });
+        if let Some(t) = at_s {
+            o["at_s"] = t.into();
+        }
+        return Ok(o);
+    }
     let judged = a.lander.parts.as_ref().map(|(c, rules)| {
         comes_down(
             c,

@@ -23,6 +23,8 @@ pub(crate) struct Ask<'a> {
     /// It leaves from the liquid there, floating on its own hull (FL2).
     pub afloat: bool,
     pub works: &'a dyn Fn(f64) -> sse_record::groundlay::Groundworks,
+    /// Flown at a range of loads in place of once (FU1).
+    pub loads: Option<&'a sse_nav::fuelling::Ask>,
 }
 
 fn bad(e: impl std::fmt::Display) -> Response {
@@ -153,6 +155,17 @@ pub(crate) fn plan_ascent(a: Ask) -> Result<serde_json::Value, Response> {
         mouth_m: s.mouth_m,
         float: &nav.float,
     });
+    if let Some(ask) = a.loads {
+        let fly = |r: &Rocket| ascend_from(&nav.ascent, &site, wet.as_ref(), r, a.orbit_m);
+        let mut o = serde_json::json!({
+            "body": body.address.to_string(), "label": body.label, "source": source, "site": ground,
+            "gravity_m_s2": g, "fuelling": crate::fuelling::up(&nav, &rocket, ask, &fly)?,
+        });
+        if let Some(t) = at_s {
+            o["at_s"] = t.into();
+        }
+        return Ok(o);
+    }
     let out = ascend_from(&nav.ascent, &site, wet.as_ref(), &rocket, a.orbit_m).map_err(bad)?;
     let mut hz = hazards(&nav.ascent, &rocket, &out.outcome);
     if let (Some(l), None) = (&ground.under_liquid, &stood) {
