@@ -917,6 +917,12 @@ export const GRANT_VIEWS = Symbol("sse.session.grant-views");
  */
 export const MAKE_COPY = Symbol("sse.session.make-copy");
 export const TAKE_COPY = Symbol("sse.session.take-copy");
+/**
+ * CHECKPOINT gives the GM's campaign as it stands between two changes, its record with it; TAKE_CHECKPOINT puts that on
+ * a screen with full control, in place of replaying every change since the campaign was opened.
+ */
+export const CHECKPOINT = Symbol("sse.session.checkpoint");
+export const TAKE_CHECKPOINT = Symbol("sse.session.take-checkpoint");
 /** Whose copy: an audience, the lens on its screen, and the worlds whose ground it is shown. */
 export interface Whose {
   audience: string;
@@ -1631,17 +1637,40 @@ export class Session implements ViewSession {
     return { head: String(r.head), copy: r.copy as Json };
   }
 
-  async [TAKE_COPY](copy: Json, stack?: { added: unknown[]; campaign: unknown }): Promise<{ ok: true; head: string } | { ok: false; message: string }> {
+  /** Put these packs over the ones the session opened with, unless they are there already. Why not, or null. */
+  async #restack(stack: { added: unknown[]; campaign: unknown } | undefined): Promise<string | null> {
     const over = stack ? JSON.stringify([stack.added, stack.campaign]) : "";
     if (stack && over !== JSON.stringify([this.#added, this.#campaign])) {
       const [added, campaign] = JSON.parse(over) as [PackDoc[], PackDoc | null];
       const st = await this.#call({ op: "load_stack", packs: this.#packs(added, campaign) }, true);
-      if (st.type !== "stack_loaded") return { ok: false, message: String(st.report ?? st.message ?? JSON.stringify(st)) };
+      if (st.type !== "stack_loaded") return String(st.report ?? st.message ?? JSON.stringify(st));
       this.#added = added;
       this.#campaign = campaign;
       this.#flows = st.flows as string[];
       this.#stackHash = String(st.stack_hash);
     }
+    return null;
+  }
+
+  /** In the changes' own line, so no change is half in it: whoever hears it next has heard exactly what it holds. */
+  [CHECKPOINT](): Promise<Json> {
+    const run = this.#applying.then(async () => {
+      const r = await this.urgently((s) => s.exportChronicle());
+      if (!r.ok) throw new Error(r.message);
+      return r.export;
+    });
+    this.#applying = run.catch(() => undefined);
+    return run;
+  }
+
+  async [TAKE_CHECKPOINT](campaign: Json, stack?: { added: unknown[]; campaign: unknown }): Promise<{ ok: true; state_hash: string } | { ok: false; message: string }> {
+    const bad = await this.#restack(stack);
+    return bad === null ? this.importChronicle(campaign) : { ok: false, message: bad };
+  }
+
+  async [TAKE_COPY](copy: Json, stack?: { added: unknown[]; campaign: unknown }): Promise<{ ok: true; head: string } | { ok: false; message: string }> {
+    const bad = await this.#restack(stack);
+    if (bad !== null) return { ok: false, message: bad };
     const r = await this.#track(() => this.#writeBoth({ op: "take_copy", copy }));
     if (r.type !== "copy_taken") return { ok: false, message: String(r.message ?? JSON.stringify(r)) };
     this.#copyFaces = r.faces as string[];

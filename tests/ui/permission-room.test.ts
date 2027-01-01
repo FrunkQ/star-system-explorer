@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { Session } from "../../packages/ui-contract/src/session.ts";
 import { gmSeat, sharedTableSeat, type Seat } from "../../packages/ui-contract/src/seat.ts";
 import { GM_PEER, GmHost, PlayerReplica, memoryRoom, type Manifest, type Wire } from "../../packages/ui-contract/src/p2p.ts";
+import { isPacked } from "../../packages/ui-contract/src/chronicle-pack.ts";
 import { inStep } from "../../packages/ui-contract/test/in-step.ts";
 import { nodeKernel } from "../../packages/ui-contract/test/node-kernel.ts";
 
@@ -21,9 +22,9 @@ const vesh: Seat = { id: "vesh", label: "Vesh", audience: "vesh", authority: "pl
 // A role with full control: another GM screen. What it sees comes from its seat's authority, not from being the host.
 const coGm: Seat = { id: "second", label: "Second GM", audience: "gm", authority: "gm", may_send: ["set_value"], sealed: false };
 
-/** A message in plain text, its copies' packed parts too (canonical CBOR as hex: its texts are UTF-8 as they are). */
+/** A message in plain text, its copies' packed parts (canonical CBOR as hex: its texts are UTF-8 as they are) and a checkpoint's packed events (the same, as base64) too. */
 function plainly(m: Wire): string {
-  return JSON.stringify(m, (_, v) => (typeof v === "string" && v.length > 16 && v.length % 2 === 0 && /^[0-9a-f]+$/.test(v) ? Buffer.from(v, "hex").toString("utf8") : v));
+  return JSON.stringify(m, (_, v) => (isPacked(v) ? Buffer.from(v.base64, "base64").toString("utf8") : typeof v === "string" && v.length > 16 && v.length % 2 === 0 && /^[0-9a-f]+$/.test(v) ? Buffer.from(v, "hex").toString("utf8") : v));
 }
 
 async function until(f: () => boolean, what: string, ms = 30000) {
@@ -108,6 +109,8 @@ test("a GM note never reaches a player: not live, not on a late join, not on a r
     rival.join({ id: "scr-rival", name: "rival", role: "vesh" }, host.seatKey("vesh"));
     await until(() => heard.get("rival")!.length > before, "the resync answered");
     assert.ok(!all("rival").includes(SECRET) && !all("rival").includes(CREW_ONLY), "a resync's manifest");
+
+    for (const id of ["ship", "rival", "not-second", "sneak"]) assert.ok(!all(id).includes('"checkpoint"'), `${id} is never sent the campaign itself`);
 
     // A request names a seat; the GM's machine checks the seat the screen joined as.
     const asked: Wire[] = [];

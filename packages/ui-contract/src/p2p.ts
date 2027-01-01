@@ -3,17 +3,18 @@
 // the campaign: only what that audience has been told, made by the GM's kernel (`audience_copy`), then what changed in
 // it each time something they know of changes. The changes the GM makes are never sent to a player's screen, nor is
 // the campaign's own state hash or how many changes there have been: a screen can not tell that there is something it
-// has not been told of. A screen with full control (the GM's own second screen) does get every authored event as it
-// happens, and replays it.
+// has not been told of. A screen with full control (the GM's own second screen) does get the campaign: as it stands when
+// it joins (a checkpoint, its record with it), then every authored event as it happens, which it replays.
 //
 // Every message about the campaign names the one screen it is for (`to`). The run manifest carries the universe, the
 // packs players may hold (players-packs.ts), and the kernel and app versions; state carries the session clock, the data
 // views granted, the screen's own seat and what that screen is shown; a heartbeat carries the hash of the copy it was
-// last sent. A player whose versions differ is told to reload; one whose copy differs asks for it whole; when the GM
-// goes quiet, the player's views go read-only on the last state with a banner.
+// last sent. A player whose versions differ is told to reload; one that missed something says what it holds and is sent
+// what it lacks; one whose copy differs asks for it whole; when the GM goes quiet, the player's views go read-only on
+// the last state with a banner.
 //
 // Nothing here measures wall-clock time itself: the host passes `now()`.
-import { APPLIED, GRANT_VIEWS, MAKE_COPY, REOPENED, REPLAY, TAKE_COPY, type Session, type Whose } from "./session.ts";
+import { APPLIED, CHECKPOINT, GRANT_VIEWS, MAKE_COPY, REOPENED, REPLAY, TAKE_CHECKPOINT, TAKE_COPY, type Session, type Whose } from "./session.ts";
 import { checkIntent, type Intent } from "./intent.ts";
 import { audienceOf, type Seat, type Shown } from "./seat.ts";
 import type { PlayerScene } from "./player-scene.ts";
@@ -33,6 +34,11 @@ export const MANIFEST_GAP_MS = 1000;
 export const COPY_WAIT_MS = 100;
 /** The longest a change waits for others to share its copy, however slow copies are to make. */
 const COPY_WAIT_MOST_MS = 2000;
+/**
+ * The most changes a screen with full control is sent to replay when it missed some; past that it takes a checkpoint.
+ * Replaying this many takes about as long as opening one, on a slow phone as on a fast computer, and is far less to send.
+ */
+export const REPLAY_MOST = 20;
 /** Requests one screen may have waiting for the GM at once; more are declined, said, until some are answered. */
 export const MAX_WAITING_PER_SCREEN = 20;
 
@@ -71,18 +77,20 @@ export interface Manifest {
   packs: unknown[];
   /**
    * A kept campaign the GM reopened before recording began (kernel
-   * `export_chronicle`): a screen with full control imports it first, then
-   * replays the log. A player's screen never gets either: it has `copy`. The GM
-   * campaign record is stripped (publicExport): it never goes on the manifest.
+   * `export_chronicle`), without its record (publicExport). No screen is sent it.
    */
   opening_export?: Json;
-  /** Every change since, for a screen with full control; empty on a player's. */
+  /** A screen with full control: the campaign as it stands, its record with it (kernel `import_chronicle`). */
+  checkpoint?: Json;
+  /** To a screen: the changes it missed, for it to replay (only with `rest`). */
   log: LogEntry[];
+  /** Only what a screen lacks, for the kernel it has open: no packs. */
+  rest?: true;
   /** A player's screen: its audience's whole copy of the campaign (kernel `take_copy`). */
   copy?: Json;
-  /** With `copy`: how many copies and changes this screen has been sent. */
+  /** To a screen: how many copies and changes it has been sent, or with full control how many the GM has made. */
   seq?: number;
-  /** With `copy`: the packs over `packs` now, when there are any. */
+  /** With `copy` or `checkpoint`: the packs over `packs` now, when there are any. */
   stack?: StackOver;
   /** State hash after the last entry (or after opening, with no entries); with `copy`, the hash of that copy. */
   state_hash: string;
@@ -120,7 +128,8 @@ export type Wire =
   /** Session state for one screen: the clock, the data views granted, what it is shown, and its own seat when that changes. */
   | { t: "state"; run: string; to?: string; clock_yr: number; clock_words?: string; clock?: import("./clock.ts").TableClock; data_views: string[]; seats?: Seat[]; shown?: Shown; party?: Json | null; layouts?: Json[]; old_screens?: OldScreens; speed_marks?: boolean }
   | { t: "beat"; run: string; to?: string; seq: number; state_hash: string }
-  | { t: "snapshot"; from: string; to?: string }
+  /** A screen out of step asks again; with `have`, what it holds is sound and only what came after is wanted. */
+  | { t: "snapshot"; from: string; to?: string; have?: { run: string; seq: number; state_hash: string } }
   | { t: "bye"; run: string }
   /** V5: a player's request, by seat; it becomes an event only if the GM approves it. */
   | { t: "request"; run: string; from: string; to?: string; seat: string; id: string; intent: Intent }
@@ -485,7 +494,7 @@ export class GmHost {
   /** Requests being judged in the kernel just now (from, id), so a repeat is not judged twice. */
   readonly #judging = new Set<string>();
   #hub: Hub | null = null;
-  #base: Omit<Manifest, "log" | "copy" | "seq" | "stack" | "state_hash" | "clock_yr" | "clock_words" | "clock" | "data_views" | "seats" | "shown" | "party" | "layouts" | "old_screens" | "speed_marks">;
+  #base: Omit<Manifest, "log" | "rest" | "checkpoint" | "copy" | "seq" | "stack" | "state_hash" | "clock_yr" | "clock_words" | "clock" | "data_views" | "seats" | "shown" | "party" | "layouts" | "old_screens" | "speed_marks">;
   /** How many times the GM reopened a kept campaign since this host began (each starts a new run). */
   #reopenings = 0;
   #screens: Record<string, Shown> = {};
@@ -550,6 +559,7 @@ export class GmHost {
     const packs = [...st.base, ...(st.campaign ? [st.campaign] : [])] as unknown[];
     this.#base = { ...this.#base, run: `${this.#base.run.replace(/~\d+$/, "")}~${++this.#reopenings}`, packs, opening_export: publicExport(doc) };
     this.#log.length = 0;
+    this.#held.clear();
     this.#stack = null;
     this.#opening_hash = await this.#session.stateHash();
     for (const p of this.#players.keys()) this.#give(p);
@@ -571,6 +581,8 @@ export class GmHost {
           const screen = m.t === "hello" && m.screen && typeof m.screen.id === "string" ? m.screen.id : had?.screen;
           this.#players.set(m.from, { seat, ...(screen !== undefined ? { screen } : {}), copy: had?.copy ?? null, seq: had?.seq ?? 0, told: had?.told ?? { seats: "", party: "", layouts: "", old_screens: "", speed_marks: true }, waits: had?.waits ?? false });
           if (m.t === "hello" && m.screen && typeof m.screen.id === "string") this.onScreen({ id: m.screen.id, name: String(m.screen.name ?? ""), role: String(m.screen.role ?? m.seat ?? "table"), ...(m.screen.output === true ? { output: true } : {}), ...(m.screen.local === true ? { local: true } : {}) });
+          if (m.t === "snapshot" && m.have?.run === this.#base.run && Number.isSafeInteger(m.have.seq) && m.have.seq >= 0 && typeof m.have.state_hash === "string") this.#held.set(m.from, m.have);
+          else this.#held.delete(m.from);
           this.#sendManifest(hub, m.from);
           this.#changed();
         } else if (m.t === "request" && m.run === this.#base.run) void this.#request(m);
@@ -591,6 +603,8 @@ export class GmHost {
   // the GM's machine busy. At most one manifest a second goes to a screen; asks in between are met by one more.
   readonly #manifestAt = new Map<string, number>();
   readonly #manifestDue = new Set<string>();
+  /** What each screen that missed something last said it holds. */
+  readonly #held = new Map<string, { seq: number; state_hash: string }>();
   #sendManifest(hub: Hub, to: string) {
     const wait = (this.#manifestAt.get(to) ?? -Infinity) + MANIFEST_GAP_MS - Date.now();
     if (wait <= 0) {
@@ -863,18 +877,26 @@ export class GmHost {
       const common = { ...this.#clocks(), data_views: [...this.#views], seats, you: p.seat, ...(shown ? { shown: structuredClone(shown) } : {}), ...(party ? { party: structuredClone(party) } : {}), ...(layouts.length ? { layouts: structuredClone(layouts) } : {}), old_screens: this.oldScreens, speed_marks: this.#speedMarks };
       p.told = { old_screens: JSON.stringify(common.old_screens), speed_marks: this.#speedMarks, seats: JSON.stringify(seats), party: party === undefined ? "" : JSON.stringify(party), layouts: JSON.stringify(layouts) };
       p.waits = false;
+      const { opening_export: _campaign, ...base } = this.#base;
+      const held = this.#held.get(peer);
+      this.#held.delete(peer);
+      const rest = held ? { rest: true as const } : {};
       if (this.#full(p)) {
         p.copy = null;
-        return this.#hub.send({ t: "manifest", to: peer, manifest: { ...structuredClone(this.#base), log: structuredClone(this.#log), state_hash: this.#hash(), ...common } });
+        const missed = held ? this.#log.slice(held.seq) : [];
+        if (missed.length && missed.length <= REPLAY_MOST) return this.#hub.send({ t: "manifest", to: peer, manifest: { ...base, packs: [], log: structuredClone(missed), rest: true, seq: this.#log.length, state_hash: this.#hash(), ...common } });
+        const checkpoint = await this.#session[CHECKPOINT]();
+        if (run !== this.#base.run || this.#players.get(peer) !== p) return;
+        const st = this.#session.stack();
+        return this.#hub?.send({ t: "manifest", to: peer, manifest: { ...base, packs: held ? [] : st.base.slice(0, st.base.length - st.added.length), log: [], ...rest, checkpoint, stack: { added: [...st.added], campaign: st.campaign }, seq: this.#log.length, state_hash: this.#hash(), ...common } });
       }
       const whose = this.#whose(p);
-      const made = await this.#session[MAKE_COPY](whose);
+      const made = await this.#session[MAKE_COPY](whose, held?.state_hash);
       // Reopened, or joined as someone else, while it was made: that gave it its own.
       if (run !== this.#base.run || this.#players.get(peer) !== p) return;
-      const { opening_export: _campaign, ...base } = this.#base;
       const { packs, over } = this.#playersStack();
       p.copy = { whose, head: made.head, stack: over };
-      this.#hub?.send({ t: "manifest", to: peer, manifest: { ...base, packs: packs.opening, log: [], copy: made.copy, seq: ++p.seq, ...(over ? { stack: { added: packs.added, campaign: packs.campaign } } : {}), state_hash: made.head, ...common } });
+      this.#hub?.send({ t: "manifest", to: peer, manifest: { ...base, packs: held ? [] : packs.opening, log: [], ...rest, copy: made.copy, seq: ++p.seq, ...(over ? { stack: { added: packs.added, campaign: packs.campaign } } : {}), state_hash: made.head, ...common } });
       if (!same(whose, this.#whose(p))) {
         p.waits = true;
         this.#copySoon();
@@ -1112,9 +1134,10 @@ export class PlayerReplica {
     if (this.#status.state === "offline") this.#live();
   }
 
-  #resync(reason: string) {
+  /** Ask the GM's machine to put this screen in step: with `missed`, what it holds is sound and it asks for the rest. */
+  #resync(reason: string, missed = false) {
     this.#set({ state: "resync", reason });
-    this.#hub.send({ t: "snapshot", from: this.#hub.id, to: GM_PEER });
+    this.#hub.send({ t: "snapshot", from: this.#hub.id, to: GM_PEER, ...(missed ? { have: { run: this.#run, seq: this.#seq, state_hash: this.#hash } } : {}) });
   }
 
   async #receive(m: Wire) {
@@ -1124,13 +1147,13 @@ export class PlayerReplica {
     if (m.t !== "broken" && (m as { from?: unknown }).from !== GM_PEER) return;
     if ("to" in m && typeof m.to === "string" && m.to !== this.#hub.id) return;
     // A message from the GM came in parts and one went missing (a dropped connection, say): ask again, never wait on it.
-    if (m.t === "broken") return this.#session ? this.#resync(m.reason) : void (this.#hello && this.#hub.send(this.#hello));
+    if (m.t === "broken") return this.#session ? this.#resync(m.reason, true) : void (this.#hello && this.#hub.send(this.#hello));
     if (m.t === "manifest") {
       if (m.to !== this.#hub.id) return;
       // A joining screen asks again until it is live, so a slow one is sent several manifests while it loads the first.
       // One it is already in step with is not loaded again: each load opens the whole universe, and what the GM did
       // next (a hold, 22 Dec 2026) waited over a minute behind them. A resync still loads what it asked for.
-      if (this.#session && m.manifest.run === this.#run && (m.manifest.copy ? m.manifest.state_hash === this.#hash : m.manifest.log.length <= this.#seq) && this.#status.state !== "resync") {
+      if (this.#session && m.manifest.run === this.#run && (m.manifest.copy ? m.manifest.state_hash === this.#hash : (m.manifest.seq ?? 0) <= this.#seq) && this.#status.state !== "resync") {
         this.#told(m.manifest);
         this.#live();
         return this.onUpdate();
@@ -1155,7 +1178,7 @@ export class PlayerReplica {
     if (m.t === "event") {
       const e = m.entry;
       if (e.seq <= this.#seq) return;
-      if (e.seq !== this.#seq + 1) return this.#resync(`missed events ${this.#seq + 1} to ${e.seq - 1}`);
+      if (e.seq !== this.#seq + 1) return this.#resync(`missed events ${this.#seq + 1} to ${e.seq - 1}`, true);
       const got = await replayEntry(this.#session, e);
       if (got !== e.state_hash) return this.#resync(`state hash after event ${e.seq} differs from the GM's`);
       this.#seq = e.seq;
@@ -1164,7 +1187,7 @@ export class PlayerReplica {
       this.onUpdate();
     } else if (m.t === "copy") {
       if (m.seq <= this.#seq) return;
-      if (m.seq !== this.#seq + 1) return this.#resync(`missed changes ${this.#seq + 1} to ${m.seq - 1}`);
+      if (m.seq !== this.#seq + 1) return this.#resync(`missed changes ${this.#seq + 1} to ${m.seq - 1}`, true);
       const got = await this.#session[TAKE_COPY](m.copy, m.stack);
       if (!got.ok) return this.#resync(got.message);
       this.#seq = m.seq;
@@ -1186,7 +1209,7 @@ export class PlayerReplica {
       this.#live();
       this.onUpdate();
     } else if (m.t === "beat") {
-      if (m.seq > this.#seq) return this.#resync(`behind the GM (${this.#seq} of ${m.seq} changes)`);
+      if (m.seq > this.#seq) return this.#resync(`behind the GM (${this.#seq} of ${m.seq} changes)`, true);
       if (m.seq === this.#seq && m.state_hash !== this.#hash) return this.#resync("state hash differs from the GM's");
       if (this.#status.state !== "live") this.#live();
     }
@@ -1194,7 +1217,7 @@ export class PlayerReplica {
 
   /** Take what a manifest says besides the campaign itself. */
   #told(man: Manifest) {
-    this.#seq = man.copy ? (man.seq ?? 0) : Math.max(this.#run === man.run ? this.#seq : 0, man.log.length);
+    this.#seq = man.seq ?? 0;
     this.#clock = man.clock_yr;
     this.#clockWords = man.clock_words ?? "";
     this.#clockTold = man.clock ? { ...man.clock } : undefined;
@@ -1217,28 +1240,32 @@ export class PlayerReplica {
     // An empty kernel version means "not known until a kernel starts": checked right after opening.
     if (man.protocol !== P2P_PROTOCOL || man.app !== this.#versions.app || (this.#versions.kernel && man.kernel !== this.#versions.kernel)) return mismatch(this.#versions.kernel || "unknown");
     const who = JSON.stringify([man.run, man.you, man.seats.map((x) => [x.id, audienceOf(x), x.authority])]);
-    // A copy sent again whole goes onto the kernel already open, for the same screen of the same session.
-    const s = man.copy && this.#session && this.#as === who ? this.#session : await this.#open(man);
+    // What comes again goes onto the kernel already open, for the same screen of the same session.
+    const kept = this.#session && this.#as === who ? this.#session : null;
+    // What it lacks is no use to a screen that is someone else's now: it asks for everything.
+    if (!kept && man.rest) return this.#resync("joined as someone else");
+    const s = kept ?? (await this.#open(man));
     const opened = s !== this.#session;
     if (!this.#versions.kernel) {
       const k = await s.kernelVersion();
       if (k !== man.kernel) return mismatch(k);
     }
-    if (man.opening_export !== undefined) {
-      const im = await s.importChronicle(man.opening_export);
-      if (!im.ok) return this.#set({ state: "reload", reason: `This screen could not open the game master's saved campaign (${im.message}). Reload to try again.` });
-    }
+    const stack = man.stack ?? { added: [], campaign: null };
     let hash = "";
-    if (man.copy) {
-      const got = await s[TAKE_COPY](man.copy, man.stack ?? { added: [], campaign: null });
+    if (man.checkpoint !== undefined) {
+      const got = await s[TAKE_CHECKPOINT](man.checkpoint, stack);
+      if (!got.ok) return this.#set({ state: "reload", reason: `This screen could not open the game master's campaign (${got.message}). Reload to try again.` });
+      hash = got.state_hash;
+    } else if (man.copy) {
+      const got = await s[TAKE_COPY](man.copy, stack);
+      if (!got.ok && man.rest) return this.#resync(got.message);
       if (!got.ok) return this.#set({ state: "reload", reason: `This screen could not open what the game master sent (${got.message}). Reload to try again.` });
       hash = got.head;
     } else {
       for (const e of man.log) {
         hash = await replayEntry(s, e);
-        if (hash !== e.state_hash) return this.#set({ state: "reload", reason: `Replaying the game master's event ${e.seq} gave a different state. Reload to try again.` });
+        if (hash !== e.state_hash) return this.#resync(`state hash after event ${e.seq} differs from the GM's`);
       }
-      if (!man.log.length) hash = await s.stateHash();
     }
     if (hash !== man.state_hash) return this.#set({ state: "reload", reason: "This screen's kernel opened the universe differently from the game master's. Reload to match." });
     this.#session = s;
