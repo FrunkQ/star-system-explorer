@@ -2,7 +2,7 @@
 // the kernel flies it by (`plan_ascent`). Any build whose engines sit on stages will do: a stage is what engines count
 // their mass in or are clipped to, so nothing here knows one rocket's part names. Pure.
 import { constant, type FlownRocket, type Part, type PartsPalette, type RocketEngines } from "../../ui-contract/src/index.ts";
-import { placeBuild, type BuildRecipe, type PlacedPart } from "./ship-build.ts";
+import { placeBuild, type BuildRecipe, type ComesHome, type PlacedPart } from "./ship-build.ts";
 
 /** What moves as one: a stage with all that falls with it, something shed on the way, or what goes to orbit. */
 export interface RocketBody {
@@ -28,6 +28,8 @@ export interface StagedRocket {
   flown: FlownRocket;
   bodies: RocketBody[];
   jets: RocketJet[];
+  /** The stages that fly back to the pad, by their number. */
+  home: { stage: number; how: ComesHome }[];
   /** Its width at heights over its foot, where it changes, lowest first; and the widest its foot is with strap-ons. */
   widths_m: [number, number][];
   foot_m: number;
@@ -104,7 +106,11 @@ export function stagedRocket(recipe: BuildRecipe, palette: PartsPalette): Staged
     return [...kinds.values()].map((qs) => {
       const p = qs[0]!.part;
       const d = qs[0]!.built.drive;
-      const f = { thrust_n: fig(p, "thrust_n") ?? d?.thrust_n, isp_s: fig(p, "isp_s") ?? (d ? (d.exhaust_km_s * 1000) / constant("g0") : undefined), vacuum_thrust_n: fig(p, "vacuum_thrust_n"), vacuum_isp_s: fig(p, "vacuum_isp_s") };
+      const isp = (km_s: number | undefined) => (km_s === undefined ? undefined : (km_s * 1000) / constant("g0"));
+      const f = { thrust_n: fig(p, "thrust_n") ?? d?.thrust_n, isp_s: fig(p, "isp_s") ?? isp(fig(p, "exhaust_km_s") ?? d?.exhaust_km_s), vacuum_thrust_n: fig(p, "vacuum_thrust_n"), vacuum_isp_s: fig(p, "vacuum_isp_s") };
+      // A ship's drive gives its figures with no air round it, and at sea level beside them where it works there too.
+      const sea = fig(p, "thrust_sea_n");
+      if (sea !== undefined && f.vacuum_thrust_n === undefined) Object.assign(f, { vacuum_thrust_n: f.thrust_n, vacuum_isp_s: f.isp_s, thrust_n: sea, isp_s: isp(fig(p, "exhaust_sea_km_s")) });
       // An engine lit high up is quoted for the empty space it burns in, unless its part says both.
       const high = !ground && f.vacuum_thrust_n === undefined;
       const said = high ? { vacuum_thrust_n: f.thrust_n, vacuum_isp_s: f.vacuum_isp_s ?? f.isp_s } : f;
@@ -117,14 +123,17 @@ export function stagedRocket(recipe: BuildRecipe, palette: PartsPalette): Staged
     return { name: b.name, mass_kg: kg, ...(q.built.lets_go!.after_s !== undefined ? { after_s: q.built.lets_go!.after_s } : {}) };
   };
   const first = groups.findIndex((g) => !g.beside);
+  const home = groups.flatMap((g, i) => (g.of[0]!.built.comes_home ? [{ stage: i, how: g.of[0]!.built.comes_home }] : []));
   const stages = groups.map((g, i) => {
+    const back = home.find((h) => h.stage === i)?.how;
     const also = bodies[i]!.parts.map((k) => by.get(k)!).filter((q) => !g.of.includes(q) && q.part.kind !== "engine" && !q.built.mass_in);
     const s = [...sheds.values()].filter((b) => b.stage === i).map(shedOf);
     return {
       name: g.of[0]!.part.name,
       dry_kg: 1000 * [...g.of, ...also].reduce((a, q) => a + (fig(q.part, "dry_t") ?? fig(q.part, "mass_t") ?? 0), 0),
       propellant_kg: 1000 * g.of.reduce((a, q) => a + fig(q.part, "propellant_t")!, 0),
-      engines: flownEngines(g, i <= first),
+      ...(back ? { keep_kg: 1000 * back.keep_t } : {}),
+      engines: flownEngines(g, i <= first).map((e) => (back?.push && back.push < 1 && (e.vacuum_isp_s ?? e.isp_s) ? { ...e, ease: { after_s: 0, share: back.push, vacuum_isp_s: (e.vacuum_isp_s ?? e.isp_s)! } } : e)),
       ...(g.beside ? { beside: true } : {}),
       length_m: bodies[i]!.to_m - bodies[i]!.from_m,
       width_m: 2 * g.of[0]!.part.shape.radius_m * Math.sqrt(g.of.length),
@@ -132,8 +141,8 @@ export function stagedRocket(recipe: BuildRecipe, palette: PartsPalette): Staged
     };
   });
 
-  // Its outline: every radius of what is on its axis, from the tip down.
-  const axis = placed.filter((q) => off(q) < 0.05 && q.part.kind !== "engine" && q.part.shape.hint !== "truss" && q.part.shape.hint !== "dish" && !q.c);
+  // Its outline: every radius of what is on its axis, from the tip down. What is laid over a part has no outline of its own.
+  const axis = placed.filter((q) => off(q) < 0.05 && q.part.kind !== "engine" && q.part.shape.hint !== "truss" && q.part.shape.hint !== "dish" && !q.c && q.built.place !== "bay");
   const edge = axis.flatMap((q) => radii(q.part).map(([a, r]) => [q.x0 + a * q.part.shape.length_m, r * q.part.shape.radius_m] as [number, number])).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
   const tip = Math.max(...placed.map(top));
   const tapers: { from_m: number; to_m: number; length_m: number }[] = [];
@@ -165,6 +174,7 @@ export function stagedRocket(recipe: BuildRecipe, palette: PartsPalette): Staged
     flown: { name: recipe.name, stages, payload_kg: carried, length_m: tip, width_m: Math.sqrt(Math.max(...edge.map((e) => 2 * e[1])) ** 2 + side), ...(tapers.length ? { tapers } : {}) },
     bodies: [...bodies, ...sheds.values(), ...(load.parts.length ? [load] : [])],
     jets,
+    home,
     widths_m: widths,
     foot_m: 2 * Math.max(...low.map((q) => off(q) + q.part.shape.radius_m)),
     notes,

@@ -15,7 +15,7 @@
   import { APP_VERSION, createShare, type Share } from "./share.svelte.ts";
   import SiteUpdate from "./SiteUpdate.svelte";
   import { partMissing } from "./site-update.ts";
-  import { cameFromExplorers, campaignUniverse, chooseNextUniverse, clearStored, download, downloadRescue, fileSave, fullSave, isLeaving, keepForReload, keepSave, offerBytes, packCameFrom, pruneKeptPacks, readStored, setAside } from "./campaign-store.ts";
+  import { cameFromExplorers, campaignUniverse, chooseNextUniverse, clearStored, download, downloadRescue, fileSave, fullSave, isLeaving, keepForReload, keepSave, offerBytes, packCameFrom, pruneKeptPacks, recordOf, readStored, setAside } from "./campaign-store.ts";
   import Publish from "./publish/Publish.svelte";
   import { PublishSheet } from "./publish/publish.svelte.ts";
   import OldScreens from "./OldScreens.svelte";
@@ -47,7 +47,7 @@
   import LookAhead from "./LookAhead.svelte";
   import Journey from "./journey/Journey.svelte";
   import Ride from "./journey/Ride.svelte";
-  import { canLand, fliesLanding, travelFor, galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, type Pose, tableLandmarks, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, overToWorld, journeyPose, endingOn, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
+  import { canLand, canLaunch, fliesAt, travelFor, galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, type Pose, tableLandmarks, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, overToWorld, journeyPose, endingOn, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
   import { enterSol, packSystemAddress, packSystems, packSystemsOffered, readSol, unverifiedRows, SOL_TITLE, type SheetEntered, type SolSheet } from "../../ui-contract/src/index.ts";
   import { aboutOf, findIndex, groundPlace, packWorlds, rootOf, standBeside, type FoundSystem, type ShipsAt } from "../../ui-contract/src/index.ts";
   import { fmtAge, formerNames, heldName, isCampaignSystem, listedTitle, typedName, namesInLayer, relabel, runFlowNow, sceneAt, sceneFromResolved, reachStart, thingsOf, draftChain, draftStarts, PAGE_BUILT, WORLD_RESOLVED, SYSTEM_FORMED, type LookedAhead, type OwnFrom, type SystemSpec } from "../../ui-contract/src/index.ts";
@@ -498,7 +498,10 @@
   function postcardHere(): Card & { at_yr: number } {
     const b = fixDate(markHere(), ageYears(seenSecond(ws), ws.birth_s ?? PRESENT_S));
     // Taken on the way down (TL8), it comes back by that landing: the moment itself is nowhere else to be found.
-    if (canLand(b) && (lastLanding as { phase?: string } | null)?.phase === "flying") b.travel = travelFor({ by: "landing" }, undefined)!;
+    const seen = lastLanding as { phase?: string; launch?: { fly?: unknown } } | null;
+    if (canLand(b) && seen?.phase === "flying") b.travel = travelFor({ by: "landing" }, undefined)!;
+    // One taken as a rocket leaves is of that launch (LP6), from the start of it.
+    else if (canLaunch(b) && seen?.launch?.fly) b.travel = travelFor({ by: "launch" }, undefined)!;
     const { weather: _was, ...look } = b.view ?? DEFAULT_VIEW;
     const view = ws.weatherOn ? { ...look, weather: ws.weatherOn } : look;
     return b.view || ws.weatherOn ? { ...b, view } : b;
@@ -510,7 +513,8 @@
    * instrument, the landing site, the date, the view style and the camera. Refused in words, before anything moves, when it
    * cannot be reached from here.
    */
-  function go(to: ViewRecord, fly = false): string | void {
+  function go(to: ViewRecord, fly: "landing" | "launch" | null = null): string | void {
+    dropNext();
     // The system as the place line names it: "" is the campaign's own first system.
     const sys = to.scope === base.system ? "" : to.scope;
     if (!cardReachable(to, scene.system)) return "That place is in another universe, not this campaign's";
@@ -546,7 +550,7 @@
       if (railScale === "world" && key === "system" && !(exact && to.pose)) void inSpace();
     }
     // A landing site (Voyages' "Land here"): the Land screen picks it up once it has read the world.
-    if (to.site && world) ((ws.landing_site = { body: world, ...to.site, ...(fly ? { fly: true as const } : {}) }), (lastLanding = toldLanding = null));
+    if (to.site && world) ((ws.landing_site = { body: world, ...to.site, ...(fly ? { fly } : {}) }), (lastLanding = toldLanding = null));
     // Watched from inside a world's air (HL1): the ground view goes down to the craft the camera is about.
     if (to.aloft && to.pose && world) ws.airAsk = { id: to.pose.about, body: world, from: { seat: to.aloft, pose: to.pose } };
     if (typeof to.at_s === "number" && ws.time) ws.setClock!(lookAt(ws.time, fromPresent(to.at_s)));
@@ -563,7 +567,7 @@
   };
   // Postcards (PC3, PC4): the wall's Go there and Keep this system, and a postcard opened from outside as a visit.
   $effect(() => {
-    const go = (e: Event) => void goPostcardTo((e as CustomEvent<GoPostcard>).detail);
+    const go = (e: Event) => ((wentOn = false), void goPostcardTo((e as CustomEvent<GoPostcard>).detail));
     const paste = (e: Event) => {
       const t = (e as CustomEvent<unknown>).detail;
       if (typeof t === "string") void drive("keep_clip", { text: t });
@@ -622,6 +626,8 @@
     lacking = { card, from: to, to: a.to, pack, lacks: a.lacks };
     lackDialog?.showModal();
   }
+  /** Whether a camera stands by a ship: the campaign's, or one a pack flies, which goes by its log's own name and no address. */
+  const flownBy = (about: string | undefined): boolean => !!about && (!about.includes("/") || /\/ship:[^/]+$/.test(about));
   async function setOff(to: Card) {
     const r = await drive("travel", { to });
     if (r.status === "refused") return void (clipNote = r.why);
@@ -631,14 +637,15 @@
     // A card of a ship on the Shipyard's stage opens that ship.
     const built = beside && yardDesign(beside);
     if (built) return void (ws.yardAsk = { design: built, n: (ws.yardAsk?.n ?? 0) + 1 });
-    if (!beside || !/\/ship:[^/]+$/.test(beside)) return;
+    if (!beside || !flownBy(beside)) return;
     const turn = going;
     const hands = new AbortController();
     for (const e of ["pointerdown", "wheel", "keydown"]) window.addEventListener(e, () => hands.abort(), { capture: true, once: true, signal: hands.signal });
-    for (let i = 0; i < 60 && turn === going && !hands.signal.aborted; i++) {
+    // Each asking starts the going there again, so one is given time: a slow page takes seconds to read the ship's build.
+    for (let i = 0, asked = -16; i < 120 && turn === going && !hands.signal.aborted; i++) {
       await new Promise((r) => setTimeout(r, 500));
       if (ws.camera?.about === beside && ws.aim === null) break;
-      if (shipsFeed.now?.ships.some((x) => x.construct === beside)) ws.aim = { ...to.pose! };
+      if (i - asked >= 16 && shipsFeed.now?.ships.some((x) => x.construct === beside)) ((asked = i), (ws.aim = { ...to.pose! }));
     }
     hands.abort();
   }
@@ -830,11 +837,13 @@
     const t = travelFrom(card.travel);
     // A card that rides its route (TL3) opens as kept, then rides; after a zoom, the ride follows the zoom's end.
     const rides = ridesRoute({ travel: t ?? undefined, ...(card.route ? { route: card.route } : {}) });
-    // One of a landing (TL8) flies it: at once, or when the zoom to its site has ended.
-    const flies = fliesLanding(card);
+    // One of a landing (TL8) or a launch (LP6) flies it: at once, or when the zoom to its site has ended.
+    const flies = fliesAt(card);
     const cut = () => {
       const why = go(to, flies);
-      if (!why && rides) openRide(card, false);
+      if (!why && rides) openRide(card, wentOn);
+      wentOn = false;
+      if (!why) nextAfter(card);
       return why;
     };
     if (!t || t.from === undefined || t.from === "here") return cut();
@@ -863,6 +872,58 @@
   let riding = $state.raw<{ card: Card; start: boolean; from_s: number } | null>(null);
   let rideAfter: Card | null = null;
   let flyAfter: Card | null = null;
+  // One travelogue over several cards (LP6): a card whose flight or ride has ended goes on to the card it names, after a
+  // few seconds to look at how it ended. Going anywhere else, or Stay here, ends it.
+  const NEXT_MS = 7000;
+  let onward: { card: Card; by: "landing" | "launch" | "ride"; next: string } | null = null;
+  let coming = $state.raw<{ id: string; name: string } | null>(null);
+  let comingIn: ReturnType<typeof setTimeout> | undefined;
+  /** The card being gone to was gone on to: its ride sets off without a press. */
+  let wentOn = false;
+  function dropNext() {
+    clearTimeout(comingIn);
+    onward = null;
+    coming = null;
+  }
+  function nextAfter(card: Card) {
+    const by = fliesAt(card) ?? (ridesRoute(card) ? "ride" : null);
+    const next = travelFrom(card.travel)?.next?.card;
+    if (by && next) onward = { card, by, next };
+  }
+  const nextCard = (id: string) => {
+    const own = (ws.bookmarks ?? []).find((b) => b.id === id);
+    if (own) return { name: own.name, go: () => void drive("travel", { to: own }) };
+    for (const set of postcardSets.list) {
+      const card = set.cards.find((c) => c.id === id);
+      if (card) return { name: card.name, go: () => void goPostcardTo({ card, set, play: true }) };
+    }
+    return null;
+  };
+  function flightEnded(by: "landing" | "launch" | "ride") {
+    if (onward?.by !== by) return;
+    const id = onward.next;
+    const next = nextCard(id);
+    dropNext();
+    if (!next) return void (clipNote = "The postcard this one goes on to is not in this campaign.");
+    coming = { id, name: next.name };
+    comingIn = setTimeout(goNext, NEXT_MS);
+  }
+  function goNext() {
+    const next = coming && nextCard(coming.id);
+    dropNext();
+    if (!next) return;
+    riding = null;
+    wentOn = true;
+    next.go();
+  }
+  /** What the Land screen last told, beside what it tells now: a flight there that has just ended. */
+  function sawLanding(was: Json | null, now: Json) {
+    type Told = { phase?: string; site?: { lat_deg: number; lon_deg: number }; launch?: { gone?: boolean } } | null;
+    const [a, b, at] = [was as Told, now as Told, onward?.card.site];
+    if (!at || !b?.site || Math.abs(b.site.lat_deg - at.lat_deg) > 1e-3 || Math.abs(b.site.lon_deg - at.lon_deg) > 1e-3) return;
+    if (onward!.by === "landing" && a?.phase === "flying" && b.phase === "down") flightEnded("landing");
+    if (onward!.by === "launch" && b.launch?.gone && !a?.launch?.gone) flightEnded("launch");
+  }
   // Any picture along the ride may be the card's (Alex 31 Dec 2026): the view in front becomes its front and where a
   // press on it opens. A pack's own card is left alone, and the campaign keeps one of its own.
   let rideSays = "";
@@ -894,7 +955,8 @@
     const down = flyAfter;
     rideAfter = flyAfter = null;
     if (finished && then) openRide(then, true);
-    if (finished && down) go(down, true);
+    if (finished && down) go(down, fliesAt(down));
+    if (finished && (then ?? down)) nextAfter((then ?? down)!);
   }
 
   /** The port of the view in front now: the last mounted view with a camera. */
@@ -1264,8 +1326,8 @@
   async function currentSave(): Promise<CampaignSave | null> {
     const s = session;
     if (!s) return null;
-    const ex = await s.exportChronicle();
-    if (!ex.ok) return null;
+    const ex = await recordOf(s);
+    if (!ex) return null;
     const st = s.stack();
     const id = await s.kernelIdentity();
     const seats = seatsNow();
@@ -1275,8 +1337,8 @@
       title: ownTitle,
       root: ROOT,
       made_by: { app: APP_VERSION, build: id.build, ...(id.epoch !== null ? { epoch: id.epoch } : {}) },
-      state_hash: await s.stateHash(),
-      export: ex.export,
+      state_hash: ex.state_hash,
+      export: ex.record.export,
       workspace: workspaceNow(),
       saved_at: new Date().toISOString(),
       ...(st.added.length || st.campaign || ws.changes?.adopted.length
@@ -1739,6 +1801,7 @@
   $effect(() => {
     ws.players_online = share?.state.players ?? 0;
     ws.sendLanding = (show) => {
+      sawLanding(lastLanding, show);
       lastLanding = show;
       if (ws.branch) return;
       toldLanding = show;
@@ -3532,6 +3595,7 @@
     go,
     openBookmarks: () => document.querySelector<HTMLElement>("[data-bookmarks] > button")?.click(),
     postcardPicture: (front, id) => (front === "here" ? pictureFromRide() : wholeRouteFront(id)),
+    postcardNext: (answer) => (!coming ? "No postcard is waiting to be gone on to" : answer === "go" ? goNext() : dropNext()),
     postcardLacks: (answer) => (answer === "stay" ? lackDialog?.close() : answerLack(answer === "put")),
     takePostcard: (then = "wall") => {
       const b = postcardHere();
@@ -3739,7 +3803,8 @@
 <svelte:window {onkeydown} {oncopy} {oncut} {onpaste} ondragover={(e) => e.dataTransfer?.types.includes("Files") && e.preventDefault()} ondrop={dropFile} onpopstate={fromHash} onhashchange={fromHash} onpointerdown={(e) => moreOpen && !(e.target as HTMLElement).closest(".more") && (moreOpen = false)} />
 
 {#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={journeyEndOf(j)} goes={journeyDest} named={() => namedBeside(j.system)} changes={ws.revision} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={journeyClosed} />{/if}
-{#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} nameOf={(id) => shipsFeed.heldName(id)} onmoving={(is) => (ws.rides = is)} onpick={() => { rideSays = ""; void drive("postcard_picture", { front: "here" }); return rideSays; }} onclose={() => (riding = null)} />{/if}
+{#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} ready={!flownBy(r.card.pose?.about) || ws.camera?.about === r.card.pose?.about} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} nameOf={(id) => shipsFeed.heldName(id)} onmoving={(is) => (ws.rides = is)} onpick={() => { rideSays = ""; void drive("postcard_picture", { front: "here" }); return rideSays; }} onclose={() => ((riding = null), dropNext())} onend={() => flightEnded("ride")} />{/if}
+{#if coming}<div class="next-card" role="status" data-next-card={coming.id}><span>Next: {coming.name}</span><button type="button" onclick={() => void drive("postcard_next", { answer: "go" })} data-next-go>Go on</button><button type="button" onclick={() => void drive("postcard_next", { answer: "stay" })} data-next-stay>Stay here</button></div>{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
 {#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} {intros} onabout={(pack) => void drive("about_pack", { pack })} onopen={fromStart} onsystem={(id) => ((startOpen = false), void drive("pack_system", { id }))} onfresh={() => void drive("fresh")} />{/if}
 <div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-framed={framed ? "" : undefined} data-filled={filled ? "" : undefined} data-peek={filled && (peek || finding) ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-revision={ws.revision} data-scene-revision={sceneRevision} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
@@ -4298,6 +4363,20 @@
     right: 0;
     height: 8px;
     z-index: 39;
+  }
+  .next-card {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    background: var(--sse-ground-raised);
+    color: var(--sse-ink);
+    border: var(--sse-line) solid var(--sse-ink);
   }
   .fill-note {
     position: fixed;
