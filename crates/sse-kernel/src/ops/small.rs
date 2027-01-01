@@ -96,6 +96,7 @@ impl Kernel {
             .map(|(a, r)| (a.clone(), r.clone()))
             .collect();
         // A body that is not in the record joins it for this reading only.
+        let seed = u.seed;
         let guest = match given {
             Some(mut row) => {
                 if !row.contains_key("orbit.mean_anomaly_at_epoch") {
@@ -103,9 +104,12 @@ impl Kernel {
                 }
                 Some((row, None))
             }
-            None if sse_small::rank_of(&me).is_some() => {
-                u.ensure_run(&system, &sys)?;
-                Some(small::comet_row(u.runs.get(&system), &body)?)
+            // A body of a belt or cloud nobody has kept: read as it is now.
+            None if small::in_cloud(&me).is_some() && !facts.contains_key(&me) => {
+                let f = self.small_found(&sys, &me, at_s)?;
+                let level = levels::small_body();
+                let star = f.host.clone();
+                Some((small::thing(&me, &f, at_s, level).facts, star))
             }
             None => None,
         };
@@ -117,6 +121,7 @@ impl Kernel {
             let star = match star {
                 Some(a) => a,
                 None => {
+                    let u = self.universe()?;
                     u.ensure_run(&system, &sys)?;
                     let h = small::host_or_sunlike(u.runs.get(&system));
                     facts.insert(sys.clone(), comet::star_row(&h, &s));
@@ -130,8 +135,190 @@ impl Kernel {
             facts.insert(me.clone(), row);
         }
         Ok(Response::CometLit {
-            comet: comet::read(&facts, &sys, &me, at_s, &u.seed, &s)?,
+            comet: comet::read(&facts, &sys, &me, at_s, &seed, &s)?,
         })
+    }
+
+    /// `belt_members` (R4).
+    pub(crate) fn belt_members(
+        &mut self,
+        args::BeltMembers {
+            system,
+            cloud,
+            from,
+            count,
+        }: args::BeltMembers,
+    ) -> Result<Response, Response> {
+        let u = self.universe()?;
+        let (sys, cloud) = (
+            in_universe(&u.root, &system)?,
+            in_universe(&u.root, &cloud)?,
+        );
+        u.ensure_run(&system, &sys)?;
+        let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+        let (from, count) = (from.unwrap_or(1).max(1), count.unwrap_or(12).min(100));
+        Ok(Response::BeltMembers {
+            belt: small::members(u.runs.get(&system), &state, &cloud, from, count)?,
+        })
+    }
+
+    /// `comets_near` (R4).
+    pub(crate) fn comets_near(
+        &mut self,
+        args::CometsNear {
+            system,
+            at_s,
+            ahead_s,
+            most,
+        }: args::CometsNear,
+    ) -> Result<Response, Response> {
+        let u = self.universe()?;
+        let sys = in_universe(&u.root, &system)?;
+        u.ensure_run(&system, &sys)?;
+        let at_s = at_s.unwrap_or_else(|| clock::campaign_now_s(&u.chronicle));
+        // A century ahead at most: further off, ask at a later date.
+        let year = sse_core::quantity::consts::JULIAN_YEAR as i64;
+        let ahead = ahead_s.unwrap_or(year).clamp(0, 100 * year);
+        let most = most.unwrap_or(3).min(20) as usize;
+        let sky = self.comet_sky(&sys, at_s)?;
+        let u = self.universe()?;
+        let state = u.chronicle.state_at(UniverseTime::seconds(at_s));
+        Ok(Response::CometsNear {
+            near: small::comets_near(u.runs.get(&system), &state, &sky, (at_s, ahead, most)),
+        })
+    }
+
+    /// One body of a belt or cloud, nobody having kept it.
+    fn small_found(
+        &mut self,
+        sys: &Address,
+        a: &Address,
+        at_s: i64,
+    ) -> Result<small::Found, Response> {
+        let system = sys.to_string();
+        self.universe()?.ensure_run(&system, sys)?;
+        // Only a comet's coming in asks what the galaxy is doing.
+        let sky = match small::comet_key(a) {
+            Some(_) => self.comet_sky(sys, at_s)?,
+            None => small::Sky::default(),
+        };
+        let u = self.universe()?;
+        let state = u.chronicle.state_at(UniverseTime::seconds(at_s));
+        small::find(u.runs.get(&system), a, &state.facts, &sky, at_s)
+    }
+
+    /// `keep_thing` and `rename` on a body of a belt or cloud (R4): it is
+    /// made real, a body of its system from then on, its mass its own.
+    pub(crate) fn keep_small(
+        &mut self,
+        a: &Address,
+        why: sse_resolve::Keep,
+    ) -> Result<Response, Response> {
+        let level = levels::small_body();
+        features::may_keep(level, why)?;
+        let u = self.universe()?;
+        let sys = system_of(a).ok_or_else(|| err("bad_address", format!("{a}: no system")))?;
+        let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+        let at_s = clock::campaign_now_s(&u.chronicle);
+        let thing = match sse_resolve::kept(&state, a) {
+            Some(t) => t,
+            None => {
+                let f = self.small_found(&sys, a, at_s)?;
+                small::thing(a, &f, at_s, level)
+            }
+        };
+        self.keep_one(a, &thing, why)
+    }
+
+    /// What a system's comets answer to outside it, at a date: how much is
+    /// in the galaxy round about, and the stars that went by in the last
+    /// thirty million years or will in the next three, the galaxy's own and
+    /// those written by hand.
+    // plumbing: gathers the galaxy's numbers and turns its units to SI
+    pub(crate) fn comet_sky(&mut self, sys: &Address, at_s: i64) -> Result<small::Sky, Response> {
+        const BACK_MYR: f64 = 30.0;
+        const ON_MYR: f64 = 3.0;
+        let u = self.universe()?;
+        let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+        let star = slot::slot_of(&state, sys)
+            .and_then(|(a, _)| slot::pinned(&state, &a).map(|pin| (a, pin)));
+        let (seed, root, home) = (u.seed, u.root.clone(), u.home());
+        let pc = sse_core::sheet::PC;
+        let msun_pc3 = sse_core::sheet::M_SUN / (pc * pc * pc);
+        let mut sky = cosmos::with_world(&seed, &root, &home, None, |st, w, now_myr| {
+            // Where nobody has placed the system among the stars it has the disc's usual company, and no star is known to pass.
+            let Some((address, pin)) = star else {
+                return Ok(small::Sky {
+                    nearby_kg_m3: st.params.midplane_density * msun_pc3,
+                    passes: vec![],
+                });
+            };
+            let at = clock::galaxy_myr(now_myr, at_s);
+            let ev = sse_cosmos::events::Events {
+                env: st.env,
+                halo: w.host,
+                edits: home.inks(&w.host.address),
+                green: w.cp.green.clone(),
+                stars: st.params.clone(),
+                params: w.cp.events.clone(),
+                seed,
+            };
+            let site = sse_cosmos::events::EventSite {
+                address,
+                path: sse_cosmos::events::SitePath::Orbit(pin.orbit.clone()),
+            };
+            let hits = ev
+                .encounters(&site, (at - BACK_MYR).max(0.0), at + ON_MYR)
+                .map_err(|e| err("bad_request", e))?;
+            let passes = hits.iter().filter_map(|h| {
+                let [b, v, msun] = h.passage?;
+                Some(sse_small::arrivals::Pass {
+                    id: h.id.clone(),
+                    at_s: clock::present_s() + ((h.occurred_myr - now_myr) * clock::MYR_S) as i64,
+                    distance_m: b * pc,
+                    speed_m_s: v * 1e3,
+                    mass_kg: msun * sse_core::sheet::M_SUN,
+                })
+            });
+            Ok(small::Sky {
+                nearby_kg_m3: ev.nearby_msun_pc3(&site, at) * msun_pc3,
+                passes: passes.collect(),
+            })
+        })?;
+        // The table's own, each beside the galaxy's or in place of one.
+        for t in sse_resolve::kept_of(&state, levels::PASSING_STAR) {
+            if t.address.parent().as_ref() != Some(sys)
+                || crate::withdraw::is_withdrawn(&state.facts, &t.address)
+            {
+                continue;
+            }
+            if let Some(Value::Text(id)) = t.facts.get("passing.instead_of") {
+                sky.passes.retain(|p| p.id != *id);
+            }
+            let n = |k: &str| {
+                t.facts
+                    .get(k)
+                    .and_then(sse_core::body::num)
+                    .filter(|x| *x > 0.0)
+            };
+            if let (Some(at), Some(b), Some(v), Some(kg)) = (
+                n("passing.at"),
+                n("passing.distance"),
+                n("passing.speed"),
+                n("passing.mass"),
+            ) {
+                sky.passes.push(sse_small::arrivals::Pass {
+                    id: t.address.to_string(),
+                    at_s: at as i64,
+                    distance_m: b,
+                    speed_m_s: v,
+                    mass_kg: kg,
+                });
+            }
+        }
+        sky.passes
+            .sort_by(|a, b| a.at_s.cmp(&b.at_s).then_with(|| a.id.cmp(&b.id)));
+        Ok(sky)
     }
 
     pub(crate) fn small_shape(

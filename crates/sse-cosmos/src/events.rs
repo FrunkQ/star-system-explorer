@@ -680,6 +680,16 @@ impl Events<'_> {
         )
     }
 
+    /// What pulls on a site's surroundings at a time, M☉ per pc³: the
+    /// galaxy's stars and gas there (dark matter is a tenth of that in a disc
+    /// like ours, and left out).
+    // plumbing: adds the envelope's own densities
+    pub fn nearby_msun_pc3(&self, site: &EventSite, t_myr: f64) -> f64 {
+        let p = self.place(self.site_at(&site.path, t_myr), t_myr);
+        let stars = self.env.systems_pc3(p) * self.env.params.mean_star_msun;
+        stars + self.env.gas_pc3(p).0
+    }
+
     /// Close passages at a site (keyed on the site, by bin).
     pub fn encounters(
         &self,

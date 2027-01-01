@@ -292,6 +292,8 @@ mod slot;
 mod slot_tests;
 mod small;
 #[cfg(test)]
+mod small_kept_tests;
+#[cfg(test)]
 mod small_tests;
 #[cfg(test)]
 mod sol_tests;

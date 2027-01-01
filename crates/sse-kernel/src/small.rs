@@ -7,12 +7,16 @@
 
 use crate::err;
 use crate::protocol::Response;
+use sse_core::cbor::Value;
 use sse_core::math as m;
 use sse_core::{Address, Seed};
 use sse_formation::leftovers::{Cloud, Leftovers};
 use sse_formation::pipeline::SystemRun;
 use sse_formation::violent::Upheaval;
+use sse_small::arrivals::{Arrivals, Comet, Key, Pass};
+use sse_small::dust::Planet;
 use sse_small::{Host, Makeup, Member, Pins, Settings};
+use std::collections::BTreeMap;
 
 /// The base pack's numbers, read once (parsing the sheet for grain
 /// densities is the slow part).
@@ -242,30 +246,326 @@ pub(crate) fn host_or_sunlike(run: Option<&SystemRun>) -> Host {
     run.map(host_of).unwrap_or_else(sunlike)
 }
 
-/// A belt member as facts for the comet chain, and the star its belt is round.
-pub(crate) fn comet_row(
-    run: Option<&SystemRun>,
-    member: &str,
-) -> Result<(crate::comet::Row, Option<Address>), Response> {
-    let none = || err("not_found", format!("no member {member} in this system"));
-    let run = run.ok_or_else(none)?;
-    let parts = parts(run);
-    let (cloud, k) = member.rsplit_once("/obj:").ok_or_else(none)?;
-    let k: u64 = k.parse().ok().filter(|k| *k > 0).ok_or_else(none)?;
-    let (p, c) = find_cloud(&parts, cloud).ok_or_else(none)?;
-    if c.around.is_some() {
-        return Err(err(
-            "bad_request",
-            format!("{member} goes round a planet; only bodies round a star are lit so far"),
-        ));
+/// What a system's comets answer to besides its own matter: everything in
+/// the galaxy round about, and the stars that go by.
+#[derive(Default)]
+pub(crate) struct Sky {
+    pub nearby_kg_m3: f64,
+    pub passes: Vec<Pass>,
+}
+
+/// A body of a cloud, by its address: the cloud's, and the key under it.
+pub(crate) fn in_cloud(a: &Address) -> Option<(Address, String)> {
+    let c = a.parent()?;
+    (a.last().kind() == "obj" && c.last().kind() == "cloud" && !a.last().is_authored())
+        .then(|| (c, a.last().key().to_string()))
+}
+
+/// The comet an address names, when it is one on its way in.
+pub(crate) fn comet_key(a: &Address) -> Option<Key> {
+    Key::parse(&in_cloud(a)?.1)
+}
+
+/// The planets of one disc's star, as they are on record (formation's own
+/// where the record has none), and the other stars that go round it: how far
+/// out, and the mass of each.
+// plumbing: gathers masses and orbits
+fn round_it(run: &SystemRun, p: &Part, facts: &Facts) -> (Vec<Planet>, Vec<(f64, f64)>) {
+    let au = sse_core::sheet::AU;
+    let star = run.history.stars.get(p.star).map(|x| &x.address);
+    let bodies = star
+        .and_then(Address::parent)
+        .map(|sys| sse_core::body::Bodies::of(facts, &sys))
+        .unwrap_or_default();
+    let (mut planets, mut stars) = (vec![], vec![]);
+    for v in bodies
+        .iter()
+        .filter(|v| v.here() && v.host.as_ref() == star)
+    {
+        let (Some(o), Some(mass_kg)) = (v.orbit, v.mass_kg()) else {
+            continue;
+        };
+        if v.star {
+            stars.push((o.a_m, mass_kg));
+        } else if let Some(radius_m) = v.radius_m() {
+            planets.push(Planet {
+                name: v.address.to_string(),
+                a_au: o.a_m / au,
+                mass_kg,
+                radius_m,
+            });
+        }
     }
+    if planets.is_empty() {
+        let worlds = p.l.worlds.iter().map(|w| Planet {
+            name: w.id.clone(),
+            a_au: w.a_au,
+            mass_kg: w.mass_earth() * sse_core::sheet::M_EARTH,
+            radius_m: w.radius_earth() * sse_core::sheet::R_EARTH_MEAN,
+        });
+        planets = worlds.collect();
+    }
+    (planets, stars)
+}
+
+type Facts = BTreeMap<Address, crate::comet::Row>;
+
+/// Runs `f` on each disc's comets in turn.
+fn each_disc(
+    run: &SystemRun,
+    facts: &Facts,
+    sky: &Sky,
+    s: &Settings,
+    mut f: impl FnMut(&Arrivals, &Part),
+) {
+    for p in parts(run) {
+        let (planets, others) = round_it(run, &p, facts);
+        let around = sse_small::arrivals::Sky {
+            host: p.host,
+            clouds: &p.l.clouds,
+            planets: &planets,
+            others: &others,
+            nearby_kg_m3: sky.nearby_kg_m3,
+            passes: &sky.passes,
+        };
+        f(&Arrivals::new(seed_of(run), &around, s), &p);
+    }
+}
+
+/// A body of a cloud made definite: what it is, its ices' shares, what it
+/// goes round and, for a comet, its way round.
+pub(crate) struct Found {
+    pub body: Member,
+    pub shares: Vec<f64>,
+    pub host: Option<Address>,
+    pub comet: Option<Comet>,
+}
+
+/// The one body of a cloud an address names, as it is at `at_s`.
+pub(crate) fn find(
+    run: Option<&SystemRun>,
+    a: &Address,
+    facts: &Facts,
+    sky: &Sky,
+    at_s: i64,
+) -> Result<Found, Response> {
+    let none = || {
+        err(
+            "no_thing",
+            format!("{a}: no belt or cloud here has that body"),
+        )
+    };
+    let run = run.ok_or_else(none)?;
+    let (cloud, key) = in_cloud(a).ok_or_else(none)?;
+    let cloud = cloud.to_string();
     let s = settings();
-    let m = sse_small::resolve(&seed_of(run), c, k, &p.host, None, p.u, &s);
+    let all = parts(run);
+    let (p, c) = find_cloud(&all, &cloud).ok_or_else(none)?;
+    let shares = sse_small::ice_shares(c, &s.comet);
     let star = run.history.stars.get(p.star).map(|x| x.address.clone());
-    Ok((
-        crate::comet::row_of(&m, &sse_small::ice_shares(c, &s.comet), &s),
-        star,
-    ))
+    let Some(key) = Key::parse(&key) else {
+        let k: u64 = key.parse().ok().filter(|k| *k > 0).ok_or_else(none)?;
+        let body = sse_small::resolve(&seed_of(run), c, k, &p.host, star_au(p.l, c), p.u, &s);
+        // A swarm on a planet's own path goes round the star; a planet's moons and rings go round it.
+        let host = match c.around.as_ref().filter(|_| c.kind != "trojans") {
+            Some(w) => p.l.worlds.iter().position(|x| x.id == *w).and_then(|i| {
+                let sys = c.address.parent()?;
+                sys.child("body", i as u64).ok()
+            }),
+            None => star,
+        };
+        return Ok(Found {
+            body,
+            shares,
+            host,
+            comet: None,
+        });
+    };
+    let mut found = None;
+    each_disc(run, facts, sky, &s, |x, q| {
+        let here = q.l.clouds.iter().find(|c| c.address.to_string() == cloud);
+        if let Some(comet) = here.and_then(|c| x.find(c, key)) {
+            let body = here.and_then(|c| x.member(c, &comet, at_s));
+            found = body.map(|b| (b, comet));
+        }
+    });
+    let (body, comet) = found.ok_or_else(none)?;
+    Ok(Found {
+        body,
+        shares,
+        host: star,
+        comet: Some(comet),
+    })
+}
+
+/// How many kilograms one unit of a cloud's stock is: fine enough for a
+/// body 50 metres across, and coarse enough that the heaviest belt a star
+/// could keep still counts in whole numbers.
+pub(crate) const STOCK_UNIT_KG: f64 = 1e8;
+
+/// A body of a cloud as the engine keeps it: a body like any other, where it
+/// is at `at_s`, with its mass claimed from its cloud.
+// plumbing: writes values down under their names
+pub(crate) fn thing(
+    a: &Address,
+    f: &Found,
+    at_s: i64,
+    level: &sse_resolve::Level,
+) -> sse_resolve::Thing {
+    let (b, s) = (&f.body, settings());
+    let mut row = crate::comet::row_of(b, &f.shares, &s);
+    for (k, v) in [
+        ("makeup.metal", b.makeup.metal),
+        ("makeup.rock", b.makeup.rock),
+        ("makeup.carbon", b.makeup.carbon),
+        ("body.rotation_period", b.spin_hours * 3600.0),
+        ("body.bulk_density", b.bulk_density_kg_m3),
+    ] {
+        row.insert(k.into(), Value::Float(v));
+    }
+    let word = if b.type_label == "comet" {
+        "comet"
+    } else {
+        "asteroid"
+    };
+    row.insert("body.kind".into(), Value::Text(word.into()));
+    if let Some(h) = &f.host {
+        row.insert("orbit.host".into(), Value::Text(h.to_string()));
+    }
+    // A comet is dated from its visit to the star nearest in time, so that a long orbit loses nothing in the writing.
+    let epoch = f.comet.as_ref().map_or(at_s, |c| {
+        let (last, next) = c.nearest_times(at_s);
+        if at_s - last < next - at_s {
+            last
+        } else {
+            next
+        }
+    });
+    if f.comet.is_some() {
+        row.insert("orbit.mean_anomaly_at_epoch".into(), Value::Float(0.0));
+    }
+    row.insert("orbit.epoch".into(), Value::Int(epoch.into()));
+    let mut t = sse_resolve::Thing::stub(a.clone(), &level.id, level.key.version);
+    t.facts = row;
+    let units = m::round(b.mass_kg / STOCK_UNIT_KG).clamp(1.0, 9e18);
+    t.claims.insert("mass".into(), units as i64);
+    t
+}
+
+/// What has been taken out of each cloud by the bodies kept from it, kg.
+// plumbing: adds up
+pub(crate) fn taken_kg(state: &sse_chronicle::State, cloud: &Address) -> (f64, Vec<Address>) {
+    let kept = sse_resolve::kept_of(state, crate::levels::SMALL_BODY);
+    let of: Vec<_> = (kept.iter())
+        .filter(|t| t.address.parent().as_ref() == Some(cloud))
+        .collect();
+    let units: i64 = of.iter().filter_map(|t| t.claims.get("mass")).sum();
+    (
+        units as f64 * STOCK_UNIT_KG,
+        of.iter().map(|t| t.address.clone()).collect(),
+    )
+}
+
+/// `belt_members`: a run of a cloud's bodies from the largest down, and
+/// how much of its matter is still nobody's in particular.
+pub(crate) fn members(
+    run: Option<&SystemRun>,
+    state: &sse_chronicle::State,
+    cloud: &Address,
+    from: u64,
+    count: u64,
+) -> Result<serde_json::Value, Response> {
+    let none = || {
+        err(
+            "not_found",
+            format!("no belt or cloud {cloud} was made here"),
+        )
+    };
+    let run = run.ok_or_else(none)?;
+    let all = parts(run);
+    let (p, c) = find_cloud(&all, &cloud.to_string()).ok_or_else(none)?;
+    let (s, seed, at) = (settings(), seed_of(run), star_au(p.l, c));
+    let (taken, kept) = taken_kg(state, cloud);
+    let bodies: Vec<serde_json::Value> = (from..from.saturating_add(count))
+        .map(|k| {
+            let b = sse_small::resolve(&seed, c, k, &p.host, at, p.u, &s);
+            let mut j = member_json(&b, c, &p.host, at, None, &s);
+            j["kept"] = kept.iter().any(|a| a.to_string() == b.address).into();
+            j
+        })
+        .collect();
+    let mass_kg = c.mass_earth() * sse_core::sheet::M_EARTH;
+    Ok(serde_json::json!({
+        "cloud": cloud.to_string(),
+        "kind": c.kind,
+        "mass_kg": mass_kg,
+        "taken_kg": taken,
+        "left_kg": (mass_kg - taken).max(0.0),
+        "over_1km": c.over_1km,
+        "largest_km": c.largest_km,
+        "kept": kept.iter().map(Address::to_string).collect::<Vec<_>>(),
+        "members": bodies,
+    }))
+}
+
+/// `comets_near`: the comets near their star at a date or due within
+/// `ahead_s`, how many come and from where, and the stars that send them.
+pub(crate) fn comets_near(
+    run: Option<&SystemRun>,
+    state: &sse_chronicle::State,
+    sky: &Sky,
+    (at_s, ahead_s, most): (i64, i64, usize),
+) -> serde_json::Value {
+    let (mut comets, mut supplies, mut reach) = (vec![], vec![], BTreeMap::new());
+    let mut within_m = 0.0;
+    let s = settings();
+    if let Some(run) = run {
+        each_disc(run, &state.facts, sky, &s, |x, p| {
+            within_m = x.within_m.max(within_m);
+            supplies.extend(x.supplies(at_s));
+            for (pass, m) in x.stirred_by() {
+                reach.insert(pass.id.clone(), *m);
+            }
+            for c in x.near(at_s, ahead_s, most) {
+                let Some(cloud) = (p.l.clouds.iter()).find(|k| k.address.to_string() == c.cloud)
+                else {
+                    continue;
+                };
+                let Some(b) = x.member(cloud, &c, at_s) else {
+                    continue;
+                };
+                let (last, next) = c.nearest_times(at_s);
+                let mut j = serde_json::to_value(&c).expect("plain");
+                let r = c.distance_m(at_s);
+                j["last_s"] = last.into();
+                j["next_s"] = next.into();
+                j["distance_m"] = r.into();
+                j["here"] = (r <= x.within_m).into();
+                let a: Option<Address> = c.address.parse().ok();
+                j["kept"] = a
+                    .is_some_and(|a| sse_resolve::kept(state, &a).is_some())
+                    .into();
+                j["body"] = member_json(&b, cloud, &p.host, None, Some(r / s.comet.au_m), &s);
+                comets.push(j);
+            }
+        });
+    }
+    let passes: Vec<_> = (sky.passes.iter())
+        .filter(|p| reach.contains_key(&p.id) || p.id.contains("/pass:"))
+        .map(|p| {
+            let mut j = serde_json::to_value(p).expect("plain");
+            j["by_hand"] = p.id.contains("/pass:").into();
+            j["reaches_m"] = reach.get(&p.id).copied().into();
+            j
+        })
+        .collect();
+    serde_json::json!({
+        "at_s": at_s,
+        "within_m": within_m,
+        "comets": comets,
+        "supplies": supplies,
+        "passes": passes,
+    })
 }
 
 /// A Sun-like host for a body designed in a system with no formation record

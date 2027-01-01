@@ -20,6 +20,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod arrivals;
 pub mod comet;
 pub mod comet_light;
 pub mod dust;
@@ -45,6 +46,8 @@ pub use takes::{takes, Take};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+#[cfg(test)]
+mod arrivals_tests;
 #[cfg(test)]
 mod comet_tests;
 #[cfg(test)]
@@ -126,7 +129,8 @@ impl Orbit {
     /// the block cannot say (an orbit that is not an ellipse).
     pub fn place(&self) -> Place {
         let deg = 180.0 / sse_core::math::PI;
-        let e = self.e.clamp(0.0, 0.99);
+        // Up to a comet fresh from the far cloud, whose orbit all but never closes.
+        let e = self.e.clamp(0.0, 0.999_999_9);
         let out = sse_physics::run(
             "sse.orbit.kepler_position",
             &[self.mean_anomaly_deg / deg, e],

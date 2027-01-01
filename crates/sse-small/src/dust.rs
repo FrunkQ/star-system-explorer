@@ -249,6 +249,12 @@ pub fn sol_reservoirs(s: &Settings) -> Vec<Reservoir> {
         .collect()
 }
 
+/// Whether a planet flings about what it meets (Safronov number).
+// plumbing: one comparison, shared with arrivals.rs
+pub(crate) fn throws(p: &Planet, star_kg: f64, au: f64, least: f64) -> bool {
+    p.a_au > 0.0 && p.radius_m > 0.0 && p.mass_kg / star_kg * (p.a_au * au / p.radius_m) >= least
+}
+
 fn water_onset_au(host: &Host, c: &CometSettings) -> f64 {
     c.volatiles
         .iter()
@@ -485,8 +491,7 @@ pub fn dust(
     // Comets handed inward by a planet able to fling them.
     let scatterer = planets
         .iter()
-        .filter(|p| p.a_au > 0.0 && p.radius_m > 0.0)
-        .filter(|p| p.mass_kg / m_kg * (p.a_au * au / p.radius_m) >= ds.scatterer_safronov)
+        .filter(|p| throws(p, m_kg, au, ds.scatterer_safronov))
         .map(|p| (p.a_au, p.name.clone()))
         .fold(None::<(f64, String)>, |acc, x| match acc {
             Some(a) if a.0 <= x.0 => Some(a),

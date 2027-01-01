@@ -2283,6 +2283,59 @@ pub enum Request {
         #[ts(optional, type = "Record<string, number | string>")]
         facts: Option<BTreeMap<String, sse_core::cbor::Value>>,
     },
+    /// R4: some of the bodies of a belt, disc or far cloud, the largest
+    /// first, each worked out from its address alone (as `small_body`), and
+    /// how much of the cloud's matter is still nobody's in particular. Name
+    /// one (`rename`) or keep it (`keep_thing`) and it is a body of its system
+    /// from then on, its mass out of the cloud. Nothing is stored here.
+    #[op(
+        light,
+        reads,
+        answers = "belt_members",
+        edge = "up to a hundred members, a few dozen draws each (the system's formation run is made once if missing)"
+    )]
+    BeltMembers {
+        /// The system it is in.
+        system: String,
+        /// The belt's or cloud's address.
+        cloud: String,
+        /// The first member wanted, counted from the largest (1 when left out).
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        from: Option<u64>,
+        /// How many (12 when left out, 100 at most).
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        count: Option<u64>,
+    },
+    /// R4: the comets near their star at a date, and those due soon, without
+    /// anyone having picked them; how many come, and from where; and the
+    /// passing stars that send them. From the system's own far cloud, disc
+    /// and planets, the galaxy's pull where it is, and the stars that go by
+    /// (flow `sse.base.comet-supply`). Each is an address in its cloud, the
+    /// same on every device: name it and it is real. Nothing is stored here.
+    #[op(
+        light,
+        reads,
+        answers = "comets_near",
+        edge = "draws every comet alive at the date, a few thousand at most (the system's formation run and the home galaxy are made once if missing)"
+    )]
+    CometsNear {
+        /// The system.
+        system: String,
+        /// The date (the campaign's now when left out).
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<i64>,
+        /// How far ahead one still to come counts, seconds (a year when left out, a century at most).
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        ahead_s: Option<i64>,
+        /// Most listed of each kind, near the star and still to come (3 when left out, 20 at most).
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        most: Option<u64>,
+    },
     /// VP-R3: one ring, whole (sse-small ring.rs): its zones, the marks its
     /// moons leave (edges, gaps, density-wave trains), optical depth across
     /// it and its grains' colour from what they are made of. Give `ask`
@@ -7080,7 +7133,8 @@ pub enum Request {
     /// record once, as one record shape at every level, and read back from
     /// then on, never redrawn. The address says the level: a system's star, or
     /// a world's feature by the kind in its key (`feature:crater@12`, a
-    /// landform, a cave, a vent, a rock). `reason` is why: `look` (only where the level
+    /// landform, a cave, a vent, a rock), or a body of a belt or cloud
+    /// (`<cloud>/obj:<k>`, or a comet of `comets_near`). `reason` is why: `look` (only where the level
     /// keeps on a look, as stars do), `name`, `visit`, `scan`, `edit`. Keeping
     /// again for a reason already held writes nothing.
     #[op(
@@ -8340,6 +8394,25 @@ pub enum Response {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional, type = "unknown[]")]
         notables: Option<Vec<serde_json::Value>>,
+    },
+    /// `belt_members`: `belt` {cloud, kind, mass_kg, taken_kg (by bodies kept
+    /// from it), left_kg, over_1km, largest_km, kept [address], members [a
+    /// sse-small `Member`, as `small_body`, with `kept`]}.
+    BeltMembers {
+        #[ts(type = "unknown")]
+        belt: serde_json::Value,
+    },
+    /// `comets_near`: `near` {at_s, within_m (where their ice wakes), comets
+    /// [sse-small `Comet` {address, cloud, came (new, caught, handed),
+    /// sent_by, diameter_km, nearest_m, a_m, e, i_deg, node_deg, peri_deg,
+    /// period_s, first_s, ends_s} with last_s and next_s (nearest the star),
+    /// distance_m, here, kept, body (its `Member`)}], supplies [{cloud, came,
+    /// in_cloud, a_century, fill_from_m, sent_by}], passes [{id, at_s,
+    /// distance_m, speed_m_s, mass_kg, by_hand, reaches_m (none: no deeper
+    /// than the galaxy does)}]}.
+    CometsNear {
+        #[ts(type = "unknown")]
+        near: serde_json::Value,
     },
     /// `comet_light`: `comet` {body, star, r_m and v_m_s (from the star, the
     /// system's frame), activity (sse-small `Activity`), glow_nm {what glows:

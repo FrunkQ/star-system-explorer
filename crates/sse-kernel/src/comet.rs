@@ -26,6 +26,7 @@ fn num(row: &Row, k: &str) -> Option<f64> {
 /// ices, in the settings' order.
 // plumbing: writes values down under their names.
 pub(crate) fn row_of(m: &sse_small::Member, shares: &[f64], s: &Settings) -> Row {
+    let rad = |deg: f64| deg * sse_core::math::PI / 180.0;
     let mut r: Row = [
         ("body.radius", m.diameter_km * 500.0),
         ("body.mass", m.mass_kg),
@@ -33,10 +34,10 @@ pub(crate) fn row_of(m: &sse_small::Member, shares: &[f64], s: &Settings) -> Row
         ("makeup.ice", m.makeup.ice),
         ("orbit.semi_major_axis", m.orbit.a_au * s.comet.au_m),
         ("orbit.eccentricity", m.orbit.e),
-        ("orbit.inclination", m.orbit.i_deg),
-        ("orbit.ascending_node", m.orbit.node_deg),
-        ("orbit.argument_of_periapsis", m.orbit.peri_deg),
-        ("orbit.mean_anomaly_at_epoch", m.orbit.mean_anomaly_deg),
+        ("orbit.inclination", rad(m.orbit.i_deg)),
+        ("orbit.ascending_node", rad(m.orbit.node_deg)),
+        ("orbit.argument_of_periapsis", rad(m.orbit.peri_deg)),
+        ("orbit.mean_anomaly_at_epoch", rad(m.orbit.mean_anomaly_deg)),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_string(), Value::Float(v)))

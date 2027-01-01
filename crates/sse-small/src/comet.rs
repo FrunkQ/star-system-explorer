@@ -233,6 +233,13 @@ fn wakes_au(
     told(&l.wakes, &[heat, lum, albedo, s.phase_integral, facing]) / s.au_m
 }
 
+/// Heat it takes to turn a kilogram of an ice to gas where it wakes, J/kg.
+pub(crate) fn latent_awake_j_kg(v: &VolatileSettings, s: &CometSettings) -> f64 {
+    let l = Laws::take();
+    let t = warmest(|t| surface(&l, v, t, s).2 >= s.onset_share);
+    sse_reference::sublimation_latent_j_mol(&v.phases, t).unwrap_or(0.0) / v.molar_kg_mol
+}
+
 /// Whether a member still has ice at its surface: it formed (or has sat
 /// for the system's age) where its temperature (with its own albedo), read at the
 /// distance it spends its time at, is below `ice.survives_below_k`; or it

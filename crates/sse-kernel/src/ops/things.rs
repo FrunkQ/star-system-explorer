@@ -283,6 +283,17 @@ impl Kernel {
                     )
                 })?,
         };
+        self.keep_one(a, &thing, why)
+    }
+
+    /// Keep one thing, and say what was kept.
+    pub(crate) fn keep_one(
+        &mut self,
+        a: &Address,
+        thing: &sse_resolve::Thing,
+        why: sse_resolve::Keep,
+    ) -> Result<Response, Response> {
+        let state = self.latest()?;
         let (event_id, state) = self.keep_all(&state, std::slice::from_ref(&thing), why)?;
         let t = sse_resolve::kept(&state, a)
             .ok_or_else(|| err("bad_record", format!("{a}: kept but not readable")))?;

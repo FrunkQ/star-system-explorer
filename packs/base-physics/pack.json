@@ -1895,6 +1895,331 @@
       },
       {
         "format": "sse.flow/1",
+        "hook": "system.comets",
+        "id": "sse.base.comet-supply",
+        "inputs": [
+          {
+            "kind": "star.mass",
+            "name": "star_mass"
+          },
+          {
+            "kind": "comet.barrier",
+            "name": "barrier"
+          },
+          {
+            "kind": "galaxy.nearby_density",
+            "name": "nearby_density"
+          },
+          {
+            "kind": "comet.star_passes_at",
+            "name": "passes_at"
+          },
+          {
+            "kind": "comet.star_passes_speed",
+            "name": "passes_speed"
+          },
+          {
+            "kind": "star.mass",
+            "name": "passes_mass"
+          },
+          {
+            "kind": "comet.since_star",
+            "name": "since"
+          },
+          {
+            "kind": "comet.in_cloud",
+            "name": "in_cloud"
+          },
+          {
+            "kind": "orbit.semi_major_axis",
+            "name": "cloud_inner"
+          },
+          {
+            "kind": "orbit.semi_major_axis",
+            "name": "cloud_outer"
+          },
+          {
+            "kind": "comet.comes_within",
+            "name": "within"
+          },
+          {
+            "kind": "body.mass",
+            "name": "planet_mass"
+          },
+          {
+            "kind": "orbit.semi_major_axis",
+            "name": "planet_orbit"
+          },
+          {
+            "kind": "comet.in_cloud",
+            "name": "in_disc"
+          },
+          {
+            "kind": "body.mass",
+            "name": "outer_mass"
+          },
+          {
+            "kind": "orbit.semi_major_axis",
+            "name": "outer_orbit"
+          },
+          {
+            "kind": "star.age",
+            "name": "age"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.comet.tide_fills",
+            "id": "tide"
+          },
+          {
+            "atom": "sse.comet.star_fills",
+            "id": "star"
+          },
+          {
+            "atom": "sse.comet.fill_after",
+            "id": "now"
+          },
+          {
+            "atom": "sse.comet.new_comets",
+            "id": "new"
+          },
+          {
+            "atom": "sse.comet.planet_kick",
+            "id": "kick"
+          },
+          {
+            "atom": "sse.comet.caught",
+            "id": "keeps"
+          },
+          {
+            "atom": "sse.comet.handed_in",
+            "id": "handed"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "now.fill_from",
+            "kind": "comet.fill_from"
+          },
+          {
+            "from": "new.rate",
+            "kind": "comet.arrivals"
+          },
+          {
+            "from": "kick.kick",
+            "kind": "comet.kick"
+          },
+          {
+            "from": "keeps.share",
+            "kind": "comet.caught"
+          }
+        ],
+        "tests": [
+          {
+            "expect": {
+              "comet.arrivals": {
+                "tol": 1e-9,
+                "unit": "hz",
+                "value": 9.1e-9
+              },
+              "comet.caught": {
+                "tol": 0.001,
+                "unit": "one",
+                "value": 0.0161
+              }
+            },
+            "inputs": {
+              "age": {
+                "unit": "gyr",
+                "value": 4.57
+              },
+              "barrier": {
+                "unit": "au",
+                "value": 15
+              },
+              "cloud_inner": {
+                "unit": "au",
+                "value": 3000
+              },
+              "cloud_outer": {
+                "unit": "au",
+                "value": 100000
+              },
+              "in_cloud": {
+                "unit": "one",
+                "value": 100000000000.0
+              },
+              "in_disc": {
+                "unit": "one",
+                "value": 6000000000.0
+              },
+              "nearby_density": {
+                "unit": "kg_m3",
+                "value": 6.77e-21
+              },
+              "outer_mass": {
+                "unit": "m_earth",
+                "value": 17.15
+              },
+              "outer_orbit": {
+                "unit": "au",
+                "value": 30.07
+              },
+              "passes_at": {
+                "unit": "pc",
+                "value": 0.3
+              },
+              "passes_mass": {
+                "unit": "m_sun",
+                "value": 0.3
+              },
+              "passes_speed": {
+                "unit": "m_s",
+                "value": 40000
+              },
+              "planet_mass": {
+                "unit": "m_earth",
+                "value": 317.8
+              },
+              "planet_orbit": {
+                "unit": "au",
+                "value": 5.2
+              },
+              "since": {
+                "unit": "s",
+                "value": 3000000000000000.0
+              },
+              "star_mass": {
+                "unit": "m_sun",
+                "value": 1
+              },
+              "within": {
+                "unit": "au",
+                "value": 2
+              }
+            },
+            "name": "The Sun long after any star passed: a cloud of 100 billion comets sends one in near the Sun every few years"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.star_mass",
+            "to": "tide.star_mass"
+          },
+          {
+            "from": "in.barrier",
+            "to": "tide.barrier"
+          },
+          {
+            "from": "in.nearby_density",
+            "to": "tide.nearby_density"
+          },
+          {
+            "from": "in.star_mass",
+            "to": "star.star_mass"
+          },
+          {
+            "from": "in.barrier",
+            "to": "star.barrier"
+          },
+          {
+            "from": "in.passes_at",
+            "to": "star.passes_at"
+          },
+          {
+            "from": "in.passes_speed",
+            "to": "star.passes_speed"
+          },
+          {
+            "from": "in.passes_mass",
+            "to": "star.passes_mass"
+          },
+          {
+            "from": "tide.fill_from",
+            "to": "now.tide_from"
+          },
+          {
+            "from": "star.fill_from",
+            "to": "now.star_from"
+          },
+          {
+            "from": "in.since",
+            "to": "now.since"
+          },
+          {
+            "from": "in.star_mass",
+            "to": "now.star_mass"
+          },
+          {
+            "from": "in.in_cloud",
+            "to": "new.in_cloud"
+          },
+          {
+            "from": "in.cloud_inner",
+            "to": "new.cloud_inner"
+          },
+          {
+            "from": "in.cloud_outer",
+            "to": "new.cloud_outer"
+          },
+          {
+            "from": "now.fill_from",
+            "to": "new.fill_from"
+          },
+          {
+            "from": "in.within",
+            "to": "new.within"
+          },
+          {
+            "from": "in.star_mass",
+            "to": "new.star_mass"
+          },
+          {
+            "from": "in.planet_mass",
+            "to": "kick.planet_mass"
+          },
+          {
+            "from": "in.star_mass",
+            "to": "kick.star_mass"
+          },
+          {
+            "from": "in.planet_orbit",
+            "to": "kick.planet_orbit"
+          },
+          {
+            "from": "in.planet_mass",
+            "to": "keeps.planet_mass"
+          },
+          {
+            "from": "in.star_mass",
+            "to": "keeps.star_mass"
+          },
+          {
+            "from": "in.in_disc",
+            "to": "handed.in_disc"
+          },
+          {
+            "from": "in.outer_mass",
+            "to": "handed.planet_mass"
+          },
+          {
+            "from": "in.star_mass",
+            "to": "handed.star_mass"
+          },
+          {
+            "from": "in.outer_orbit",
+            "to": "handed.planet_orbit"
+          },
+          {
+            "from": "in.age",
+            "to": "handed.age"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
         "hook": "body.comet",
         "id": "sse.base.comet",
         "inputs": [
@@ -117689,7 +118014,7 @@
         "format": "sse.formulas/1"
       },
       {
-        "about": "Physics blocks whose maths is a formula: what an icy body does near its star (track SB): its ice wakes, gas carries dust off, starlight and the star's wind sweep both into tails, and they shine. Run by crates/sse-small comet.rs and comet_light.rs.",
+        "about": "Physics blocks whose maths is a formula: what an icy body does near its star (track SB): its ice wakes, gas carries dust off, starlight and the star's wind sweep both into tails, and they shine; and where such bodies come from: the far cloud, the galaxy's pull, passing stars and the planets. Run by crates/sse-small comet.rs, comet_light.rs and arrivals.rs.",
         "atoms": [
           {
             "cost": "trivial",
@@ -119384,6 +119709,1028 @@
               "Biermann, L., Brosowski, B. and Schmidt, H. U. 1967, Solar Physics 1, 254: the interaction of the solar wind with a comet. https://doi.org/10.1007/BF00150860"
             ],
             "shown": "s = ρu²A / (ρuA + i),  A = π(k r)²",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 1.98841e+30,
+                  "a": 4539846074784838.0,
+                  "n": 6.77e-21,
+                  "q": 2244000000000.0,
+                  "tolerance": 0.0001
+                },
+                {
+                  "M": 4e+29,
+                  "a": 2244201650099765.5,
+                  "n": 6.77e-21,
+                  "q": 400000000000.0,
+                  "tolerance": 0.0001
+                }
+              ],
+              "explain": {
+                "curious": "The whole galaxy pulls a little harder on one side of a comet's orbit than the other. Far enough out that is enough to drop it towards its star.",
+                "science": "Where the disc's vertical tide changes a comet's angular momentum in one orbit by as much as it would need to lose to come within the barrier. For the Sun it is about 30,000 AU."
+              },
+              "formula": "a = q * (sqrt(2) * M / (10 * pi ^ 2 * n * q ^ 3)) ^ (2 / 7)",
+              "inputs": {
+                "M": {
+                  "kind": "star.mass",
+                  "name": "mass of the star",
+                  "unit": "kg"
+                },
+                "n": {
+                  "kind": "galaxy.nearby_density",
+                  "name": "density of everything in the galaxy round about",
+                  "unit": "kg m-3"
+                },
+                "q": {
+                  "kind": "comet.barrier",
+                  "name": "how near the star a comet must come before the planets take it",
+                  "unit": "m"
+                }
+              },
+              "name": "How far out the galaxy's pull sends comets in",
+              "outputs": {
+                "a": {
+                  "kind": "comet.fill_from",
+                  "name": "size of orbit beyond which the galaxy keeps new comets coming",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "text": "Heisler, J. and Tremaine, S. 1986, Icarus 65, 13: the influence of the galactic tidal field on the Oort comet cloud.",
+                "url": "https://doi.org/10.1016/0019-1035(86)90060-6",
+                "where": "the size of orbit whose loss cone the galactic tide keeps full"
+              }
+            },
+            "id": "sse.comet.tide_fills",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "star_mass"
+              },
+              {
+                "letter": "q",
+                "port": "barrier"
+              },
+              {
+                "letter": "n",
+                "port": "nearby_density"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "a",
+                "port": "fill_from"
+              }
+            ],
+            "references": [
+              "Heisler, J. and Tremaine, S. 1986, Icarus 65, 13: the influence of the galactic tidal field on the Oort comet cloud. https://doi.org/10.1016/0019-1035(86)90060-6",
+              "Heisler, J. 1990, Icarus 88, 104: Monte Carlo simulations of the Oort comet cloud. https://doi.org/10.1016/0019-1035(90)90180-H"
+            ],
+            "shown": "a^(7/2) = M √(2q) / (10π² ρ)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "G": "sheet/G"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 1.98841e+30,
+                  "a": 1379214633519313.0,
+                  "b": 750000000000000.0,
+                  "m": 1.98841e+30,
+                  "q": 2244000000000.0,
+                  "tolerance": 0.0001,
+                  "v": 20000.0
+                },
+                {
+                  "M": 1.98841e+30,
+                  "a": 3.0471601882623756e+16,
+                  "b": 2000000000000000.0,
+                  "m": 6e+29,
+                  "q": 2244000000000.0,
+                  "tolerance": 0.0001,
+                  "v": 50000.0
+                }
+              ],
+              "explain": {
+                "curious": "A star drifting by shakes loose comets that have slept since the planets formed. The slower, heavier and nearer it is, the deeper it reaches.",
+                "science": "The sudden push a passing mass gives an orbit of size a (2Gm/bv, less by a/b when it passes outside), set equal to the sideways speed the comet must lose."
+              },
+              "formula": "x = sqrt(2 * G * M * q) * v / (2 * G * m)\na = b * max(x, sqrt(x))",
+              "inputs": {
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "M": {
+                  "kind": "star.mass",
+                  "name": "mass of the star",
+                  "unit": "kg"
+                },
+                "b": {
+                  "kind": "comet.star_passes_at",
+                  "name": "how near the other star comes",
+                  "unit": "m"
+                },
+                "m": {
+                  "kind": "star.mass",
+                  "name": "mass of the other star",
+                  "unit": "kg"
+                },
+                "q": {
+                  "kind": "comet.barrier",
+                  "name": "how near the star a comet must come before the planets take it",
+                  "unit": "m"
+                },
+                "v": {
+                  "kind": "comet.star_passes_speed",
+                  "name": "how fast it goes by",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How deep a passing star stirs the comet cloud",
+              "outputs": {
+                "a": {
+                  "kind": "comet.fill_from",
+                  "name": "size of orbit beyond which it throws comets in",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "text": "Hills, J. G. 1981, The Astronomical Journal 86, 1730: comet showers and the steady-state infall of comets from the Oort cloud.",
+                "url": "https://doi.org/10.1086/113058",
+                "where": "comets a passing star throws inward: the impulse on a loose orbit"
+              }
+            },
+            "id": "sse.comet.star_fills",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "star_mass"
+              },
+              {
+                "letter": "q",
+                "port": "barrier"
+              },
+              {
+                "letter": "b",
+                "port": "passes_at"
+              },
+              {
+                "letter": "v",
+                "port": "passes_speed"
+              },
+              {
+                "letter": "m",
+                "port": "passes_mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "a",
+                "port": "fill_from"
+              }
+            ],
+            "references": [
+              "Hills, J. G. 1981, The Astronomical Journal 86, 1730: comet showers and the steady-state infall of comets from the Oort cloud. https://doi.org/10.1086/113058",
+              "Duncan, M., Quinn, T. and Tremaine, S. 1987, The Astronomical Journal 94, 1330: the formation and extent of the solar system comet cloud. https://doi.org/10.1086/114571"
+            ],
+            "shown": "x = √(2GMq) v / (2 G m),  a = b · max(x, √x)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "G": "sheet/G"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 1.98841e+30,
+                  "a": 1446321398404527.8,
+                  "d": 30000000000000.0,
+                  "s": 1200000000000000.0,
+                  "t": 4500000000000000.0,
+                  "tolerance": 0.0001
+                },
+                {
+                  "M": 1.98841e+30,
+                  "a": 4500000000000000.0,
+                  "d": 3000000000000000.0,
+                  "s": 1200000000000000.0,
+                  "t": 4500000000000000.0,
+                  "tolerance": 0.0001
+                }
+              ],
+              "explain": {
+                "curious": "A shower of comets is over in a few million years: each that was thrown in comes once, the near ones first.",
+                "science": "An orbit whose period is shorter than the time since has already sent in what the star loosened, and the planets have taken it. What is left comes from wider orbits, until only the galaxy's steady supply remains."
+              },
+              "formula": "a = min(t, max(s, (G * M * d * d / (4 * pi * pi)) ^ (1 / 3)))",
+              "inputs": {
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "M": {
+                  "kind": "star.mass",
+                  "name": "mass of the star",
+                  "unit": "kg"
+                },
+                "d": {
+                  "kind": "comet.since_star",
+                  "name": "how long ago it passed",
+                  "unit": "s"
+                },
+                "s": {
+                  "kind": "comet.fill_from",
+                  "name": "size of orbit beyond which the passing star threw them in",
+                  "unit": "m"
+                },
+                "t": {
+                  "kind": "comet.fill_from",
+                  "name": "size of orbit beyond which the galaxy keeps comets coming",
+                  "unit": "m"
+                }
+              },
+              "name": "How a comet shower dies away",
+              "outputs": {
+                "a": {
+                  "kind": "comet.fill_from",
+                  "name": "size of orbit beyond which comets are coming now",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "text": "Hills, J. G. 1981, The Astronomical Journal 86, 1730: comet showers and the steady-state infall of comets from the Oort cloud.",
+                "url": "https://doi.org/10.1086/113058",
+                "where": "how long a shower lasts: each orbit gives its comets once"
+              }
+            },
+            "id": "sse.comet.fill_after",
+            "inputs": [
+              {
+                "letter": "t",
+                "port": "tide_from"
+              },
+              {
+                "letter": "s",
+                "port": "star_from"
+              },
+              {
+                "letter": "d",
+                "port": "since"
+              },
+              {
+                "letter": "M",
+                "port": "star_mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "a",
+                "port": "fill_from"
+              }
+            ],
+            "references": [
+              "Hills, J. G. 1981, The Astronomical Journal 86, 1730: comet showers and the steady-state infall of comets from the Oort cloud. https://doi.org/10.1086/113058"
+            ],
+            "shown": "a = min(a_tide, max(a_star, (G M t² / 4π²)^(1/3)))",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "G": "sheet/G"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 1.98841e+30,
+                  "N": 100000000000.0,
+                  "a": 4500000000000000.0,
+                  "b": 448800000000000.0,
+                  "c": 1.496e+16,
+                  "q": 300000000000.0,
+                  "r": 8.779500674860662e-9,
+                  "tolerance": 0.0001
+                },
+                {
+                  "M": 1.98841e+30,
+                  "N": 100000000000.0,
+                  "a": 1200000000000000.0,
+                  "b": 448800000000000.0,
+                  "c": 1.496e+16,
+                  "q": 300000000000.0,
+                  "r": 2.51108220728368e-7,
+                  "tolerance": 0.0001
+                }
+              ],
+              "explain": {
+                "curious": "For every comet that lights up our sky, tens of billions never leave the dark. A new one comes near the Sun every few years.",
+                "science": "Comets spread evenly in log a with every eccentricity alike in e²: 2q/a of those on orbits of size a come within q, once each period. Summed over the orbits kept supplied."
+              },
+              "formula": "w = clamp(a, b, c)\nr = N * (q / w) * sqrt(G * M / w ^ 3) * (1 - (w / c) ^ (5 / 2)) * 2 / (5 * pi * ln(c / b))",
+              "inputs": {
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "M": {
+                  "kind": "star.mass",
+                  "name": "mass of the star",
+                  "unit": "kg"
+                },
+                "N": {
+                  "kind": "comet.in_cloud",
+                  "name": "comets in the cloud",
+                  "unit": "1"
+                },
+                "a": {
+                  "kind": "comet.fill_from",
+                  "name": "size of orbit beyond which comets are coming",
+                  "unit": "m"
+                },
+                "b": {
+                  "kind": "orbit.semi_major_axis",
+                  "name": "smallest orbit in the cloud",
+                  "unit": "m"
+                },
+                "c": {
+                  "kind": "orbit.semi_major_axis",
+                  "name": "largest orbit in the cloud",
+                  "unit": "m"
+                },
+                "q": {
+                  "kind": "comet.comes_within",
+                  "name": "how near the star they are counted",
+                  "unit": "m"
+                }
+              },
+              "name": "How often a new comet comes",
+              "outputs": {
+                "r": {
+                  "kind": "comet.arrivals",
+                  "name": "new comets coming that near, each second",
+                  "unit": "s-1"
+                }
+              },
+              "source": {
+                "text": "Hills, J. G. 1981, The Astronomical Journal 86, 1730: comet showers and the steady-state infall of comets from the Oort cloud.",
+                "url": "https://doi.org/10.1086/113058",
+                "where": "the flux from a full loss cone"
+              }
+            },
+            "id": "sse.comet.new_comets",
+            "inputs": [
+              {
+                "letter": "N",
+                "port": "in_cloud"
+              },
+              {
+                "letter": "b",
+                "port": "cloud_inner"
+              },
+              {
+                "letter": "c",
+                "port": "cloud_outer"
+              },
+              {
+                "letter": "a",
+                "port": "fill_from"
+              },
+              {
+                "letter": "q",
+                "port": "within"
+              },
+              {
+                "letter": "M",
+                "port": "star_mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "r",
+                "port": "rate"
+              }
+            ],
+            "references": [
+              "Hills, J. G. 1981, The Astronomical Journal 86, 1730: comet showers and the steady-state infall of comets from the Oort cloud. https://doi.org/10.1086/113058",
+              "Heisler, J. 1990, Icarus 88, 104: Monte Carlo simulations of the Oort comet cloud. https://doi.org/10.1016/0019-1035(90)90180-H"
+            ],
+            "shown": "r = N q √(GM) / (π ln(c/b)) · (a^(−5/2) − c^(−5/2)) / (5/2)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 1.98841e+30,
+                  "a": 778000000000.0,
+                  "k": 3.1899510620343093e-15,
+                  "m": 1.898e+27,
+                  "q": 1167000000000.0,
+                  "tolerance": 0.0001
+                },
+                {
+                  "M": 1.98841e+30,
+                  "a": 4500000000000.0,
+                  "k": 2.975465042141432e-17,
+                  "m": 1.024e+26,
+                  "q": 6750000000000.0,
+                  "tolerance": 0.0001
+                }
+              ],
+              "explain": {
+                "curious": "A comet loosely held is thrown out for good by one brush with a giant planet, or pulled in to stay.",
+                "science": "The usual change in orbital energy each time a comet comes among the planets. One that outweighs the comet's own hold on its star takes it from the cloud."
+              },
+              "formula": "k = c * m / (M * a)\nq = s * a",
+              "inputs": {
+                "M": {
+                  "kind": "star.mass",
+                  "name": "mass of the star",
+                  "unit": "kg"
+                },
+                "a": {
+                  "kind": "orbit.semi_major_axis",
+                  "name": "size of the planet's orbit",
+                  "unit": "m"
+                },
+                "c": {
+                  "kind": "model.strength",
+                  "name": "how hard a pass is, over the planet's share of the star's mass: 2.6 gives Jupiter's usual 0.0005 per AU",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "body.mass",
+                  "name": "mass of the planet",
+                  "unit": "kg"
+                },
+                "s": {
+                  "kind": "model.span",
+                  "name": "how far past its orbit the planet is felt, over the orbit's size",
+                  "unit": "1"
+                }
+              },
+              "name": "How hard a planet kicks a passing comet",
+              "outputs": {
+                "k": {
+                  "kind": "comet.kick",
+                  "name": "how much one visit changes one over the size of its orbit",
+                  "unit": "m-1"
+                },
+                "q": {
+                  "kind": "comet.barrier",
+                  "name": "how near the star a comet must come to feel it",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "text": "Duncan, M., Quinn, T. and Tremaine, S. 1987, The Astronomical Journal 94, 1330: the formation and extent of the solar system comet cloud.",
+                "url": "https://doi.org/10.1086/114571",
+                "where": "energy a planet gives a comet passing it"
+              }
+            },
+            "id": "sse.comet.planet_kick",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "planet_mass"
+              },
+              {
+                "letter": "M",
+                "port": "star_mass"
+              },
+              {
+                "letter": "a",
+                "port": "planet_orbit"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "k",
+                "port": "kick"
+              },
+              {
+                "letter": "q",
+                "port": "barrier"
+              }
+            ],
+            "params": [
+              {
+                "default": 2.6,
+                "description": "how hard a pass is, over the planet's share of the star's mass: 2.6 gives Jupiter's usual 0.0005 per AU",
+                "letter": "c",
+                "param": "strength",
+                "range": [
+                  0.5,
+                  20
+                ]
+              },
+              {
+                "default": 1.5,
+                "description": "how far past its orbit the planet is felt, over the orbit's size",
+                "letter": "s",
+                "param": "span",
+                "range": [
+                  1,
+                  3
+                ]
+              }
+            ],
+            "references": [
+              "Duncan, M., Quinn, T. and Tremaine, S. 1987, The Astronomical Journal 94, 1330: the formation and extent of the solar system comet cloud. https://doi.org/10.1086/114571",
+              "Emel'yanenko, V. V. and Bailey, M. E. 1998, Monthly Notices of the Royal Astronomical Society 298, 212: capture of Halley-type comets from the near-parabolic flux. https://doi.org/10.1046/j.1365-8711.1998.01641.x"
+            ],
+            "shown": "Δ(1/a) = c m / (M a_p),  q = s a_p",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 1.98841e+30,
+                  "m": 1.898e+27,
+                  "tolerance": 0.0001,
+                  "x": 0.016131582520707503
+                },
+                {
+                  "M": 1.98841e+30,
+                  "m": 1e+29,
+                  "tolerance": 0.0001,
+                  "x": 0.8499253172132508
+                }
+              ],
+              "explain": {
+                "curious": "Halley's Comet began as one of these: thrown in from the dark, then caught, and back every lifetime since.",
+                "science": "A comet's hold on its star wanders a kick at a time, and it is lost if it ever falls to nothing. The chance of getting as far as a bound orbit of size k a_p before that is one kick over what such an orbit takes. Jupiter keeps about one in sixty."
+              },
+              "formula": "x = min(1, c * w * m / M)",
+              "inputs": {
+                "M": {
+                  "kind": "star.mass",
+                  "name": "mass of the star",
+                  "unit": "kg"
+                },
+                "c": {
+                  "kind": "model.strength",
+                  "name": "how hard a pass is, over the planet's share of the star's mass: 2.6 gives Jupiter's usual 0.0005 per AU",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "body.mass",
+                  "name": "mass of the planet",
+                  "unit": "kg"
+                },
+                "w": {
+                  "kind": "model.widest",
+                  "name": "widest orbit counted as caught, over the planet's: 6.5 is 200 years at Jupiter",
+                  "unit": "1"
+                }
+              },
+              "name": "New comets a planet keeps",
+              "outputs": {
+                "x": {
+                  "kind": "comet.caught",
+                  "name": "share of new comets that end on short orbits",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Emel'yanenko, V. V. and Bailey, M. E. 1998, Monthly Notices of the Royal Astronomical Society 298, 212: capture of Halley-type comets from the near-parabolic flux.",
+                "url": "https://doi.org/10.1046/j.1365-8711.1998.01641.x",
+                "where": "the share of new comets caught into short orbits"
+              }
+            },
+            "id": "sse.comet.caught",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "planet_mass"
+              },
+              {
+                "letter": "M",
+                "port": "star_mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "x",
+                "port": "share"
+              }
+            ],
+            "params": [
+              {
+                "default": 2.6,
+                "description": "how hard a pass is, over the planet's share of the star's mass: 2.6 gives Jupiter's usual 0.0005 per AU",
+                "letter": "c",
+                "param": "strength",
+                "range": [
+                  0.5,
+                  20
+                ]
+              },
+              {
+                "default": 6.5,
+                "description": "widest orbit counted as caught, over the planet's: 6.5 is 200 years at Jupiter",
+                "letter": "w",
+                "param": "widest",
+                "range": [
+                  1,
+                  50
+                ]
+              }
+            ],
+            "references": [
+              "Emel'yanenko, V. V. and Bailey, M. E. 1998, Monthly Notices of the Royal Astronomical Society 298, 212: capture of Halley-type comets from the near-parabolic flux. https://doi.org/10.1046/j.1365-8711.1998.01641.x"
+            ],
+            "shown": "x = min(1, c k m / M)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "G": "sheet/G"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 1.98841e+30,
+                  "N": 6600000000.0,
+                  "a": 4500000000000.0,
+                  "m": 1.024e+26,
+                  "r": 7.980243468641293e-10,
+                  "t": 1.44e+17,
+                  "tolerance": 0.0001
+                },
+                {
+                  "M": 1.98841e+30,
+                  "N": 10000000000.0,
+                  "a": 778000000000.0,
+                  "m": 1.898e+28,
+                  "r": 1.6947299358867243e-14,
+                  "t": 1.44e+17,
+                  "tolerance": 0.0001
+                }
+              ],
+              "explain": {
+                "curious": "Short-period comets were passed down a chain of giant planets, like a bucket in a line, from beyond the last of them to the first. A heavy planet close in used its supply up long ago.",
+                "science": "Kicks of m/M that add up at random empty the disc at the square of each, once an orbit of its nearest planet. Once that time is past, those left are the ones stuck beside resonances, and their number falls as about time to the power 4/3. The one number, k, is set by the comets seen: about 300 within 2.5 AU of the Sun from 6 billion now in its disc, each lasting 12,000 years."
+              },
+              "formula": "x = (m / M) ^ 2 * sqrt(G * M / a ^ 3) / (2 * pi)\nr = k * N * x / (1 + x * t) ^ (7 / 3)",
+              "inputs": {
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "M": {
+                  "kind": "star.mass",
+                  "name": "mass of the star",
+                  "unit": "kg"
+                },
+                "N": {
+                  "kind": "comet.in_cloud",
+                  "name": "comets the disc beyond the planets began with",
+                  "unit": "1"
+                },
+                "a": {
+                  "kind": "orbit.semi_major_axis",
+                  "name": "size of the planet's orbit",
+                  "unit": "m"
+                },
+                "k": {
+                  "kind": "model.handed",
+                  "name": "how much of what is shaken loose is passed right in",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "body.mass",
+                  "name": "mass of the planet",
+                  "unit": "kg"
+                },
+                "t": {
+                  "kind": "star.age",
+                  "name": "how long the planet has been at it",
+                  "unit": "s"
+                }
+              },
+              "name": "Comets the giants pass in",
+              "outputs": {
+                "r": {
+                  "kind": "comet.arrivals",
+                  "name": "comets passed in near the star, each second",
+                  "unit": "s-1"
+                }
+              },
+              "source": {
+                "text": "Brasser, R. and Wang, J.-H. 2015, Astronomy and Astrophysics 573, A102: an updated estimate of the number of Jupiter-family comets using a simple fading law.",
+                "url": "https://doi.org/10.1051/0004-6361/201423687",
+                "where": "the number of short-period comets against the scattered disc's"
+              }
+            },
+            "id": "sse.comet.handed_in",
+            "inputs": [
+              {
+                "letter": "N",
+                "port": "in_disc"
+              },
+              {
+                "letter": "m",
+                "port": "planet_mass"
+              },
+              {
+                "letter": "M",
+                "port": "star_mass"
+              },
+              {
+                "letter": "a",
+                "port": "planet_orbit"
+              },
+              {
+                "letter": "t",
+                "port": "age"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "r",
+                "port": "rate"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.28,
+                "description": "how much of what is shaken loose is passed right in",
+                "letter": "k",
+                "param": "handed",
+                "range": [
+                  0.01,
+                  10
+                ]
+              }
+            ],
+            "references": [
+              "Brasser, R. and Wang, J.-H. 2015, Astronomy and Astrophysics 573, A102: an updated estimate of the number of Jupiter-family comets using a simple fading law. https://doi.org/10.1051/0004-6361/201423687",
+              "Malyshkin, L. and Tremaine, S. 1999, Icarus 141, 341: the Keplerian map for the restricted three-body problem as a model of comet evolution. https://arxiv.org/abs/astro-ph/9808172"
+            ],
+            "shown": "r = k N x / (1 + x t)^(7/3),  x = (m/M)² / P",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "a": 778000000000.0,
+                  "e": 0.591002044989775,
+                  "q": 200000000000.0,
+                  "s": 489000000000.0,
+                  "tolerance": 0.0001
+                }
+              ],
+              "explain": {
+                "curious": "Most of the Sun's short-period comets turn back near Jupiter's orbit: the planet that threw them in.",
+                "science": "An orbit that reaches from where it comes nearest to the path of the planet that passed it in."
+              },
+              "formula": "s = (a + q) / 2\ne = (a - q) / (a + q)",
+              "inputs": {
+                "a": {
+                  "kind": "orbit.semi_major_axis",
+                  "name": "size of the planet's orbit",
+                  "unit": "m"
+                },
+                "q": {
+                  "kind": "comet.nearest",
+                  "name": "how near the star it comes",
+                  "unit": "m"
+                }
+              },
+              "name": "The orbit a comet is handed",
+              "outputs": {
+                "e": {
+                  "kind": "orbit.eccentricity",
+                  "name": "how stretched the orbit is",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "orbit.semi_major_axis",
+                  "name": "size of its orbit",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "text": "Brasser, R. and Wang, J.-H. 2015, Astronomy and Astrophysics 573, A102: an updated estimate of the number of Jupiter-family comets using a simple fading law.",
+                "url": "https://doi.org/10.1051/0004-6361/201423687",
+                "where": "orbits handed from planet to planet"
+              }
+            },
+            "id": "sse.comet.handed_orbit",
+            "inputs": [
+              {
+                "letter": "a",
+                "port": "planet_orbit"
+              },
+              {
+                "letter": "q",
+                "port": "nearest"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "s",
+                "port": "size"
+              },
+              {
+                "letter": "e",
+                "port": "stretch"
+              }
+            ],
+            "references": [
+              "Brasser, R. and Wang, J.-H. 2015, Astronomy and Astrophysics 573, A102: an updated estimate of the number of Jupiter-family comets using a simple fading law. https://doi.org/10.1051/0004-6361/201423687"
+            ],
+            "shown": "a = (a_p + q)/2,  e = (a_p − q)/(a_p + q)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "G": "sheet/G"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 3.828e+26,
+                  "M": 1.98841e+30,
+                  "d": 8.56702202514901,
+                  "e": 0.967,
+                  "f": 0.33,
+                  "i": 0.25,
+                  "l": 2800000.0,
+                  "n": 641.9967152943483,
+                  "p": 550.0,
+                  "q": 87800000000.0,
+                  "r": 5500.0,
+                  "tolerance": 0.0001
+                },
+                {
+                  "L": 3.828e+26,
+                  "M": 1.98841e+30,
+                  "d": 0.6539092666786298,
+                  "e": 0.55,
+                  "f": 0.05,
+                  "i": 0.35,
+                  "l": 2800000.0,
+                  "n": 1758.6537744619222,
+                  "p": 550.0,
+                  "q": 224000000000.0,
+                  "r": 1150.0,
+                  "tolerance": 0.0001
+                }
+              ],
+              "explain": {
+                "curious": "Every visit costs a comet a skin of ice and dust. After a few hundred to a few thousand there is nothing left to shine.",
+                "science": "All the starlight falling on it over one orbit, a quarter of it square on, spent on turning ice to gas; the dust goes with it. What a comet spends staying warm, and crusts or break-ups that end it sooner, are left out."
+              },
+              "formula": "d = f * L / (8 * l * i * p * sqrt(G * M * q * (1 + e)))\nn = r / d",
+              "inputs": {
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "L": {
+                  "kind": "star.luminosity",
+                  "name": "light the star gives off",
+                  "unit": "W"
+                },
+                "M": {
+                  "kind": "star.mass",
+                  "name": "mass of the star",
+                  "unit": "kg"
+                },
+                "e": {
+                  "kind": "orbit.eccentricity",
+                  "name": "how stretched the orbit is",
+                  "unit": "1"
+                },
+                "f": {
+                  "kind": "comet.active_share",
+                  "name": "share of its surface giving off gas",
+                  "unit": "1"
+                },
+                "i": {
+                  "kind": "comet.ice_in_body",
+                  "name": "share of the body that is ice, by mass",
+                  "unit": "1"
+                },
+                "l": {
+                  "kind": "comet.latent_heat",
+                  "name": "heat it takes to turn a kilogram of the ice to gas",
+                  "unit": "J kg-1"
+                },
+                "p": {
+                  "kind": "body.bulk_density",
+                  "name": "density of the body",
+                  "unit": "kg m-3"
+                },
+                "q": {
+                  "kind": "comet.nearest",
+                  "name": "how near the star it comes",
+                  "unit": "m"
+                },
+                "r": {
+                  "kind": "body.radius",
+                  "name": "radius of the body",
+                  "unit": "m"
+                }
+              },
+              "name": "How many times round a comet lasts",
+              "outputs": {
+                "d": {
+                  "kind": "comet.layer",
+                  "name": "depth lost each time round",
+                  "unit": "m"
+                },
+                "n": {
+                  "kind": "comet.rounds",
+                  "name": "times round before it is gone",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Cowan, J. J. and A'Hearn, M. F. 1979, The Moon and the Planets 21, 155: vaporization of comet nuclei, light curves and life times.",
+                "url": "https://doi.org/10.1007/BF00897085",
+                "where": "the energy balance of an icy surface, summed over a near-parabolic orbit"
+              }
+            },
+            "id": "sse.comet.wears_away",
+            "inputs": [
+              {
+                "letter": "L",
+                "port": "luminosity"
+              },
+              {
+                "letter": "M",
+                "port": "star_mass"
+              },
+              {
+                "letter": "q",
+                "port": "nearest"
+              },
+              {
+                "letter": "e",
+                "port": "stretch"
+              },
+              {
+                "letter": "f",
+                "port": "active"
+              },
+              {
+                "letter": "l",
+                "port": "latent_heat"
+              },
+              {
+                "letter": "i",
+                "port": "ice"
+              },
+              {
+                "letter": "p",
+                "port": "density"
+              },
+              {
+                "letter": "r",
+                "port": "radius"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "d",
+                "port": "layer"
+              },
+              {
+                "letter": "n",
+                "port": "rounds"
+              }
+            ],
+            "references": [
+              "Cowan, J. J. and A'Hearn, M. F. 1979, The Moon and the Planets 21, 155: vaporization of comet nuclei, light curves and life times. https://doi.org/10.1007/BF00897085"
+            ],
+            "shown": "d = f L / (8 l i ρ √(G M q (1+e))),  n = r / d",
             "version": "1.0.0"
           }
         ],
@@ -124643,6 +125990,20 @@
         "range": null
       },
       {
+        "description": "share of a comet's surface giving off gas",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.active_share",
+        "range": null
+      },
+      {
         "description": "how long ago they left",
         "dim": [
           0,
@@ -124671,6 +126032,48 @@
         "range": null
       },
       {
+        "description": "comets coming near the star each second",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.arrivals",
+        "range": null
+      },
+      {
+        "description": "how near the star a comet must come before the planets take it",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.barrier",
+        "range": null
+      },
+      {
+        "description": "share of new comets that end on short orbits",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.caught",
+        "range": null
+      },
+      {
         "description": "how far the gas gets before sunlight breaks it",
         "dim": [
           1,
@@ -124682,6 +126085,20 @@
           0
         ],
         "id": "comet.coma_radius",
+        "range": null
+      },
+      {
+        "description": "how near the star comets are counted",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.comes_within",
         "range": null
       },
       {
@@ -124766,6 +126183,20 @@
           0
         ],
         "id": "comet.facing",
+        "range": null
+      },
+      {
+        "description": "size of orbit beyond which comets are sent in",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.fill_from",
         "range": null
       },
       {
@@ -124923,6 +126354,20 @@
         "range": null
       },
       {
+        "description": "comets in a cloud or disc",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.in_cloud",
+        "range": null
+      },
+      {
         "description": "ions made each second",
         "dim": [
           0,
@@ -124948,6 +126393,20 @@
           0
         ],
         "id": "comet.ionised_rate",
+        "range": null
+      },
+      {
+        "description": "how much one visit to a planet changes one over the size of an orbit",
+        "dim": [
+          -1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.kick",
         "range": null
       },
       {
@@ -124979,6 +126438,20 @@
         "range": null
       },
       {
+        "description": "depth a comet loses each time round",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.layer",
+        "range": null
+      },
+      {
         "description": "molecules given off each second",
         "dim": [
           0,
@@ -125004,6 +126477,20 @@
           0
         ],
         "id": "comet.molecules",
+        "range": null
+      },
+      {
+        "description": "how near the star a comet comes",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.nearest",
         "range": null
       },
       {
@@ -125049,6 +126536,34 @@
         "range": null
       },
       {
+        "description": "times round its star before a comet is gone",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.rounds",
+        "range": null
+      },
+      {
+        "description": "how long ago another star passed",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.since_star",
+        "range": null
+      },
+      {
         "description": "how far out the wind is held off",
         "dim": [
           1,
@@ -125060,6 +126575,34 @@
           0
         ],
         "id": "comet.standoff",
+        "range": null
+      },
+      {
+        "description": "how near another star comes",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.star_passes_at",
+        "range": null
+      },
+      {
+        "description": "how fast another star goes by",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.star_passes_speed",
         "range": null
       },
       {
@@ -131122,6 +132665,20 @@
           0
         ],
         "id": "galaxy.molecular_share",
+        "range": null
+      },
+      {
+        "description": "density of everything in the galaxy round about",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.nearby_density",
         "range": null
       },
       {
