@@ -36,7 +36,7 @@
   import BodyCard from "../../body-card/src/BodyCard.svelte";
   import { InfoPanel, onPhone, WeatherCard } from "../../../chart-grammar/src/index.ts";
   import ListenPanel from "../../../sound/src/ListenPanel.svelte";
-  import { groundUnder, latLonOf, latLonWords, pickStyle, placeOnGlobe, stormAt, stormCard, viewToWorld, type PlaceWeather, type StormMark } from "../../../ui-contract/src/index.ts";
+  import { groundUnder, latLonOf, latLonWords, pickChart, placeOnGlobe, stormAt, stormCard, viewToWorld, type PlaceWeather, type StormMark } from "../../../ui-contract/src/index.ts";
   import StarDisc from "./StarDisc.svelte";
   import SpaceBehind from "./SpaceBehind.svelte";
   import ClimateWhy from "./ClimateWhy.svelte";
@@ -266,8 +266,8 @@
   // currents). Opening it reads the climate and the register's places in one quick survey (kept by the kernel).
   let places = $state.raw<{ list: Landmark[]; made: PointOfInterest[]; measured: boolean } | null>(null);
   // The map is the World's Chart 2D and the globe its Chart 3D (Alex, 1 Jan 2027), both with these overlays.
-  const mapOpen = $derived(!!subject && subject.kind !== "star" && shownView.style === "chart" && globeOn);
-  const marked = $derived(!!subject && subject.kind !== "star" && shownView.style === "3d" && globeOn && !magOn);
+  const mapOpen = $derived(!!subject && subject.kind !== "star" && viewed.chartFace === "flat" && globeOn);
+  const marked = $derived(!!subject && subject.kind !== "star" && viewed.chartFace === "turned" && globeOn && !magOn);
   const overlaid = $derived(mapOpen || marked);
   let mapBusy = $state(false);
   let mapFailed = $state<string | null>(null);
@@ -275,9 +275,7 @@
   /** Lay the world flat, or turn it again: the Chart button's own two faces, pressed from the card. */
   function openMap(overlays?: MapOverlay[]) {
     if (overlays) mapOn = overlays;
-    const v = ws.view ?? DEFAULT_VIEW;
-    if (!mapOpen) ws.pickView?.({ ...v, style: "chart" });
-    else if (!overlays) ws.pickView?.(pickStyle(v, "chart", "chart", bodyControlsFor(subject?.kind)));
+    if (!mapOpen || !overlays) ws.pickView?.(pickChart(ws.view ?? DEFAULT_VIEW, bodyControlsFor(subject?.kind)));
   }
   $effect(() => {
     void worldKey;
