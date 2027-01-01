@@ -37,7 +37,7 @@ pub(crate) fn surface_settings() -> sse_surface::SurfaceSettings {
 }
 
 /// Seconds in a million years.
-const MYR_S: f64 = 1.0e6 * sse_core::sheet::YR_JULIAN;
+pub(crate) const MYR_S: f64 = 1.0e6 * sse_core::sheet::YR_JULIAN;
 
 /// The lineages a world's record may name a pigment for, as
 /// `life.pigment.<lineage>` (VG1): what is seen there outranks the draw.
