@@ -212,7 +212,7 @@ export interface SurfaceFrame {
    * True look, from the view's quality controller (true-run.ts, recipe land-true): the glare ladder's rungs and size,
    * the drawing size, and at rest the running mean's frame index and the sub-pixel shift (VP4 part 2b, VP5).
    */
-  quality?: { /** Looks at each pixel's edges (finish.ts `samples`). */ samples?: number; rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number; jitter?: [number, number]; /** How far the clouds are given depth (gpu-cloud-volume.ts): 2 whole, 1 fewer steps, 0 or absent flat. */ clouds?: number };
+  quality?: { /** Looks at each pixel's edges (finish.ts `samples`). */ samples?: number; rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number; jitter?: [number, number]; /** How far the clouds are given depth (gpu-cloud-volume.ts): 3 whole and as sharp in motion, 2 whole, 1 fewer steps, 0 or absent flat. */ clouds?: number };
   /** True look: the aurora over the site (aurora.ts `auroraSky`, VP-AU7), drawn by gpu-aurora-sky.ts. */
   aurora?: AuroraSky | null;
   /**
@@ -1946,7 +1946,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       // True through the shared finish (VP1): half-float light, the eye's glare (the sun's disc and glint bloom by
       // the CIE curve), PBR Neutral and dither; the exposure is already in the materials (`uExp`).
       const depth = isTrue && f.weather?.here?.deck ? (f.quality?.clouds ?? 0) : 0;
-      weather.volume.show(depth >= 2 ? VOLUME_TIERS.full : depth >= 1 ? VOLUME_TIERS.some : null);
+      weather.volume.show(depth >= 3 ? { ...VOLUME_TIERS.full, most: Infinity } : depth >= 2 ? VOLUME_TIERS.full : depth >= 1 ? VOLUME_TIERS.some : null);
       if (depth > 0) {
         if (!billows) {
           billows = true;

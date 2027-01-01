@@ -37,8 +37,8 @@ export interface VolumeTier {
   most: number;
 }
 export const VOLUME_TIERS = {
-  full: { steps: 96, sunward: 4, scale: 0.5, most: 1e6 },
-  some: { steps: 48, sunward: 3, scale: 1 / 3, most: 6e5 },
+  full: { steps: 96, sunward: 4, scale: 0.5, most: 5.2e5 },
+  some: { steps: 48, sunward: 3, scale: 1 / 3, most: 2.3e5 },
 } as const satisfies Record<string, VolumeTier>;
 
 const hash = (x: number, y: number, z: number, s: number): number => {
@@ -271,8 +271,11 @@ export function marchDeck(block: Data3DTexture, pattern: { scattered(at: N, lod:
   // How long the last step was: a look that lands in cloud after a long one goes back and comes on again carefully.
   const long: N = float(0).toVar();
   const careful: N = float(-1).toVar();
+  // The cloud toward the star from the last place that was asked, metres, and how much of the light it has stood for since.
+  const before: N = float(0).toVar();
+  const spent: N = float(1).toVar();
   hops(128, "hop", (hop) => {
-    If(float(hop).greaterThan(p.steps).or(t.greaterThan(end)).or(keep.y.lessThan(0.01)), () => {
+    If(float(hop).greaterThan(p.steps).or(t.greaterThan(end)).or(keep.y.lessThan(0.015)), () => {
       Break();
     });
     const stood = p.place(t);
@@ -308,8 +311,11 @@ export function marchDeck(block: Data3DTexture, pattern: { scattered(at: N, lod:
       const there: N = clamp(into.mul(2.2), 0, 1).mul(smoothstep(float(0), thick.mul(0.02), head)).toVar();
       If(there.greaterThan(0.003), () => {
         const sigma: N = tau.div(thick).toVar();
-        // Toward the star: how much cloud lies before it, a few looks each reaching farther.
-        const before: N = float(0).toVar();
+        // Toward the star: how much cloud lies before it, a few looks each reaching farther. The dearest part of a look, so it is
+        // asked again only once what it last told has been seen for a share of the light.
+        If(spent.greaterThan(0.05), () => {
+        before.assign(0);
+        spent.assign(0);
         const reach: N = thick.mul(0.05).toVar();
         const gone: N = float(0).toVar();
         hops(4, "sunHop", (k) => {
@@ -330,6 +336,7 @@ export function marchDeck(block: Data3DTexture, pattern: { scattered(at: N, lod:
           gone.addAssign(reach);
           reach.mulAssign(2.4);
         });
+        });
         const shade: N = before.mul(sigma).toVar();
         const over: N = max(head.sub(up), float(0)).mul(sigma).toVar();
         const glow: N = p.light({ t, up, head, shade, over, shadeM: before, overM: max(head.sub(up), float(0)), bumps });
@@ -338,12 +345,14 @@ export function marchDeck(block: Data3DTexture, pattern: { scattered(at: N, lod:
         const lets: N = exp(sigma.mul(there).mul(ds).negate()).toVar();
         const got: N = keep.mul(float(1).sub(lets)).toVar();
         light.addAssign(glow.mul(got));
+        spent.addAssign(got.y);
         seenAt.addAssign(t.mul(got.y));
         keep.mulAssign(lets);
         first.assign(select(first.lessThan(0), t, first));
         last.assign(t.add(ds));
       }).Else(() => {
         step.assign(fine);
+        spent.assign(1);
       });
     });
     if (p.air) {
@@ -354,7 +363,7 @@ export function marchDeck(block: Data3DTexture, pattern: { scattered(at: N, lod:
     long.assign(select(back, float(0), step));
     t.addAssign(step);
   });
-  const rest: N = select(t.lessThan(end).and(keep.y.greaterThan(0.01)), float(1), float(0)).toVar();
+  const rest: N = select(t.lessThan(end).and(keep.y.greaterThanEqual(0.015)), float(1), float(0)).toVar();
   return { light, keep, first, last, seenAt, rest, at: t };
 }
 
@@ -448,7 +457,7 @@ export function createCloudVolume(p: DeckParts): CloudVolume {
     // Out of looks with more to come: the flat deck stands for the rest.
     const hides: N = float(1).sub(keep).toVar();
     // What is left past a hundredth is as good as nothing, and the eye would see the sun's disc through it.
-    const shut: N = select(keep.lessThan(0.012), float(0), keep);
+    const shut: N = select(keep.lessThan(0.02), float(0), keep);
     const at: N = seenAt.div(max(hides, float(1e-4)));
     const aired: N = p.aired(light.div(max(hides, float(1e-4))), d, at, hides).mul(hides);
     const on: N = marchs.mul(select(path.greaterThan(0), float(1), float(0))).toVar();
