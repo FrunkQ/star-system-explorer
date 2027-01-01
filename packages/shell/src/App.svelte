@@ -1170,10 +1170,10 @@
   // A second kernel draws the worlds on a desktop with room for one (world-pictures design, question 3): never a phone,
   // nor a browser that does not say how much memory there is (Firefox, Safari).
   // `?kernels=2` (or 1, or more) on the address says so outright, to try it on a phone.
-  // Where there are cores for them, up to four more work for the picture kernel: four fill the sky as soon as six do.
+  // Where there are cores for them, up to three more work for the picture kernel (Alex, 1 Jan 2027: a fourth took 0.4 GB more).
   const asked = Number(new URLSearchParams(location.search).get("kernels"));
   const desktop = !isPhone() && ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 0) >= 8;
-  const kernels = asked || (desktop ? Math.min(6, Math.max(2, navigator.hardwareConcurrency - 1)) : 1);
+  const kernels = asked || (desktop ? Math.min(5, Math.max(2, navigator.hardwareConcurrency - 1)) : 1);
   loadPacks()
     .then((packs) => ((opened = packs), openBrowserSession({ base: document.baseURI, seat: gmSeat(), universe: base.universe, packs, kernels })))
     .then(async (s) => {
