@@ -45,8 +45,13 @@ governor is told nothing of it: moving, the view draws what it did, and climbs b
 Three steps down inside a minute count as a hot device and cap the quality until the page is loaded again (`HeatWatch`). A page
 that holds its frames up makes the same three steps. Seen on the PC at the Cape in rain: after a 25 s hold-up both cards were
 "Lowered to Light for this visit", as hot, with the card at 5 to 19 ms (RTX 4070) and 6 to 16 ms (AMD 890M). A step is now no sign of heat where the card kept the budget by its own clock since the last one (`TrueRun.frame`, `page`).
-A card over the budget, and a device that cannot say, count as before. The steps themselves are taken as before, and climbed
-back by the governor's own rules. A phone whose processor alone is hot, with a card that tells its time, is no longer capped: it
+A card over the budget, and a device that cannot say, count as before.
+
+That alone left the picture where the spell put it (PC, 7dc0a6b90: Light at half size for the 90 s watched): a step up waited for
+frames well under the budget, under 10 ms of 17, and what the ground's governor is told is the page's own work, 12 to 15 ms at
+any level. So on the ground a frame within the budget counts towards a step up, and the card's own time, scaled to the richer
+level, says whether it would stay there: under 0.85 of the two budgets past which the governor hears the card at all (`HEARD`).
+The card's time only ever allows a step up, never causes one down. Each try that does not last still doubles the wait. A phone whose processor alone is hot, with a card that tells its time, is no longer capped: it
 steps down and climbs as its frames allow.
 
 ## Traps

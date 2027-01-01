@@ -129,6 +129,8 @@ const DOUBT_FRAMES = 30;
  * or two to a tier that brings the plants back, this placement tries that tier no more: each try is two freezes of about
  * 4 s, and Alex's AMD card tried an Ultra at 23 ms a frame twice (27 Dec 2026). */
 const HELD_MS = 15_000;
+/** Where the frames' time is the page's own work, the governor hears the card only past this many budgets (stage.ts). */
+const HEARD = 2;
 const CLIMBS = (to: Tier) => (to === "gpu-ultra" ? 1 : 2);
 
 export class TrueRun {
@@ -528,11 +530,19 @@ export class TrueRun {
     const est = this.#estimate(this.#plan, this.#moving);
     const ratio = est > 0 && Number.isFinite(this.#gov.ewma) ? this.#gov.ewma / est : null;
     if (ratio !== null) this.#pace = ratio;
+    // Where the page's own work is what is timed (the ground), a plainer picture does not shorten it: 12 to 15 ms a frame
+    // at Light, never well under 17, and after one busy spell neither of Alex's cards climbed back in 90 s (1 Jan 2027).
+    // So there a frame in budget is enough to climb by, and the card's time says what the richer level would take. It only
+    // ever allows a step up: told to the governor as the frame's own time it would take the trees away.
+    const drawn = this.timed ? (this.#card ?? this.#cardKept) : null;
     const move = this.#gov.sample(ms, (lv) => {
       const up = this.#at(lv);
       if (up.tier !== this.#plan.tier && (this.#lost[up.tier] ?? 0) >= CLIMBS(up.tier)) return Number.POSITIVE_INFINITY;
-      return ratio === null ? null : this.#estimate(up, this.#ratioAt(lv)) * ratio;
-    });
+      const then = this.#estimate(up, this.#ratioAt(lv));
+      // A richer level stays where its frames are not heard as slow; a chosen Full's sharpness is held to the budget itself.
+      if (drawn !== null && est > 0) return (drawn * this.#moving ** 2 * then) / est / (lv < this.#first ? 1 : HEARD);
+      return ratio === null ? null : then * ratio;
+    }, drawn !== null);
     if (ms < EASY * this.#gov.budget_ms) this.#easy++;
     if (ms <= this.#gov.budget_ms) this.#kept += Math.max(ms, Math.min(gap, STALL_MS));
     if (!move) return false;
