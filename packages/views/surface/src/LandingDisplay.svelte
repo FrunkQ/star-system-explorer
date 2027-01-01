@@ -7,7 +7,7 @@
 <script lang="ts">
   import type { RideSample, TubeInks } from "../../../ui-contract/src/index.ts";
   import { drawn, ontoGlass, say, sayNumber } from "../../../ui-contract/src/index.ts";
-  import { diamondsAhead, flashOn, landingFigures, SKIN_HOT_K, skinAt, onTape, pastHorizon, siteRing, tapeMarks, upAt, type Alarm, type LandingCraft, type LandingFigures } from "../../../renderer/src/index.ts";
+  import { diamondsAhead, flashOn, keptPlaces, landingFigures, SKIN_HOT_K, skinAt, onTape, pastHorizon, siteRing, tapeMarks, upAt, type Alarm, type LandingCraft, type LandingFigures } from "../../../renderer/src/index.ts";
 
   type V3 = [number, number, number];
   type Pt = [number, number];
@@ -106,15 +106,9 @@
   const edge = $derived({ x: Math.max(12, 0.055 * w), y: Math.max(12, 0.065 * h) });
 
   const lit = $derived(flashOn(seconds, still));
-  /** A figure that runs keeps its places: 38.0 between 38.1 and 37.9, or its text jumps sideways at every whole number. */
-  const kept = (text: string, sig: number) =>
-    text.replace(/^(-?)(\d+)(?:\.(\d+))?/, (_, sign: string, whole: string, part = "") => {
-      const places = Math.max(part.length, sig - whole.length);
-      return sign + whole + (places > 0 ? `.${part.padEnd(places, "0")}` : "");
-    });
   const figure = (v: number, kind: "length" | "speed") => {
     const sig = Math.abs(v) < 100 ? 2 : 3;
-    return kept(say(v, kind, undefined, { sig }).text, sig);
+    return keptPlaces(say(v, kind, undefined, { sig }).text, sig);
   };
   const metres = (m: number) => figure(m, "length");
   const speed = (v: number) => figure(v, "speed");

@@ -151,7 +151,7 @@ export type { Fleet, Budget, BuildPlace, BuildRecipe, BuildTotals, BuiltPart, Bu
 export { beatAt, indoorLights, lightsSetting, partLamps, runningLights, SIMPLE_LIGHTS, type ShipLamp } from "./running-lights.ts";
 export { windowed } from "./hull-windows.ts";
 export { litRooms, ROOM_NITS } from "./lit-rooms.ts";
-export { asDesigned, lookOf, assemblyAt, assemblySteps, craftModel, dayOf, dressed, everyPart, heldBuilds, packDesigns } from "./assembly.ts";
+export { asDesigned, lookOf, assemblyAt, assemblySteps, craftModel, dayAt, dayOf, dressed, everyPart, heldBuilds, packDesigns } from "./assembly.ts";
 export type { Assembly, AssemblyElement, CraftDesign, Placement as AssemblyPlacement } from "./assembly.ts";
 export { engineRing, rocketLine, rocketRecipe } from "./rockets.ts";
 export type { Rocket, RocketStage } from "./rockets.ts";
@@ -162,14 +162,15 @@ export type { DiscScars, Frame as ScarFrame, Ring as ScarRing, Ripple } from "./
 // V3 gap item 14, stage 4: abilities (aerobraking, landing, skimming) size a shield, lift, legs, chute and scoop.
 export { stagedRocket, type RocketBody, type RocketJet, type StagedRocket } from "./rocket-stages.ts";
 export { CATCH_STANDS, launchPad, PAD_LOOKS, PAD_WORDS, type CatchArms, type CatchStand, type LaunchPad, type PadAsk, type PadLook } from "./launch-pad.ts";
-export { TAKEOFF_CAMERAS, TAKEOFF_CAMERA_WORDS, TAKEOFF_FILM, ascentAt, placeOver, cutTakeoff, padCleared, padMoves, rocketAt, takeoffClock, takeoffSpan, takeoffView, type TakeoffCamera, type TakeoffCut, type TakeoffShot } from "./takeoff-film.ts";
+export { hangsAt, homeAsk, homeBurn, homeFrom, homeView, inner } from "./stage-home.ts";
+export { TAKEOFF_CAMERAS, TAKEOFF_CAMERA_WORDS, TAKEOFF_FILM, HOME_FILM, ascentAt, placeOver, cutTakeoff, padCleared, padMoves, padWatch, rocketAt, takeoffClock, takeoffSpan, takeoffView, type TakeoffCamera, type TakeoffCut, type TakeoffShot } from "./takeoff-film.ts";
 export { BIG_FLAME_K, exhaustOf, flameAt, flameBright, type RocketFlame, type Puff } from "./launch-fire.ts";
-export { launchCloud, launchScene, launchStands, type LaunchScene } from "./launch-scene.ts";
+export { catchStands, padFor, launchCloud, launchScene, launchStands, type LaunchScene } from "./launch-scene.ts";
 export type { LaunchFrame, PlacedFlame } from "./gpu-launch.ts";
-export { FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, SHEATH_SEEN, FLAMES, FLAME_K, FLAME_SIZE, chuteRadius, bellNow, heatSeen, craftLight, flameLumens, craftUp, cutAt, shotShare, cutFilm, filmClock, filmPlace, filmShake, rideAt, rockNow, rocked, loadNow, SHAKE_A_G, filmStart, filmTime, filmView, handAt, RESTS_S, WINDS_DOWN_S, windsDown, flownAt, gatesAhead, onCraft, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type Exhaust, type FilmCamera, type FilmCut, type FilmShot, flipUp, flipTurn } from "./landing-film.ts";
+export { FILM_CAMERAS, FILM_CAMERA_WORDS, CAUGHT_FILM, LANDING_FILM, SHIP_SCREEN, SHEATH_SEEN, FLAMES, FLAME_K, FLAME_SIZE, chuteRadius, bellNow, heatSeen, craftLight, flameLumens, craftUp, cutAt, shotShare, cutFilm, filmClock, filmPlace, filmShake, rideAt, rockNow, rocked, loadNow, SHAKE_A_G, filmStart, filmTime, filmView, handAt, RESTS_S, WINDS_DOWN_S, windsDown, flownAt, gatesAhead, onCraft, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type Exhaust, type FilmCamera, type FilmCut, type FilmShot, flipUp, flipTurn } from "./landing-film.ts";
 export { type Hand } from "./ground-hand.ts";
 export { lateBlast, type LateBlast } from "./late-blast.ts";
-export { RELIEF_WITHIN_M, reliefRange, SCREEN_RED, diamondsAhead, displayView, flashOn, landingAlarms, landingCraft, landingFigures, SKIN_HOT_K, skinAt, onTape, pastHorizon, pathLeft, redAlert, siteRing, tapeMarks, type Alarm, type LandingCraft, type LandingFigures } from "./landing-display.ts";
+export { RELIEF_WITHIN_M, reliefRange, SCREEN_RED, diamondsAhead, displayView, flashOn, keptPlaces, landingAlarms, landingCraft, landingFigures, SKIN_HOT_K, skinAt, onTape, pastHorizon, pathLeft, redAlert, siteRing, tapeMarks, type Alarm, type LandingCraft, type LandingFigures } from "./landing-display.ts";
 export { fitAbilities, fittedChecks, outlineOf, passGlow } from "./ship-abilities.ts";
 export type { Abilities, AbilityRules, AskShipAtWorld, FitResult, Fitted, ShieldKind } from "./ship-abilities.ts";
 export type { ShipView3D } from "./gpu-ship.ts";
@@ -249,7 +250,7 @@ export { hullIs, standardLivery, type PaintedPlate, type Stance } from "./livery
 export { fitsUnder, gone, hangs_m, leavingAt, letDown, LET_DOWN_S, LEAVES_S, slingRoom, slungStand, type SlingRoom } from "./lander-cargo.ts";
 export { bellyShip, type BellyShip, type Livery, type PosedShip } from "./belly-lander.ts";
 export { namesSeen, topsOf, type GroundLens, type NamedTop, type NameSeen } from "./built-names.ts";
-export { type AfloatOver, builtModel, builtPoint, builtWay, clearedTo, clearing, covers, deckOf, faceShare, flashAt, floatStand, footprint, lampPoint, lifted, onTheGround, standBuilt, standThings, type BuiltDeck, type BuiltLamp, type BuiltModel, type BuiltStand, type BuiltThing, wheelStand } from "./ground-built.ts";
+export { type AfloatOver, builtModel, formedParts, builtPoint, builtWay, clearedTo, clearing, covers, deckOf, faceShare, flashAt, floatStand, footprint, lampPoint, lifted, onTheGround, standBuilt, standThings, type BuiltDeck, type BuiltLamp, type BuiltModel, type BuiltStand, type BuiltThing, wheelStand } from "./ground-built.ts";
 export { settle, touchdown, restedAt, spotClear, touchdownWords, shipFooting, STOCK_FOOTING, type LanderFooting, type LanderRest, type Touchdown, type TouchdownLimits, stoneRoom, feetAt, tailFeet, tailSole } from "./lander-rest.ts";
 export { rutsShape, trackShapes, type TrackPoint } from "./drive-tracks.ts";
 export { farthestFrom, madeRound, mustSlow, nextMiddle, together } from "./ground-ahead.ts";
@@ -316,6 +317,7 @@ export { cloudOverhead, pastDrops, wetness, deckExposure, deckMeter, glowOver, g
 export { CHANNEL_K } from "./gpu-flash.ts";
 export type { CloudDeck, GroundWeather } from "./ground-weather.ts";
 // Aurorae (VP-AU5): the plan from read_field and the air, and its exposure.
+export { auroraAlong } from "./aurora-curtains.ts";
 export { AURORA_REFERENCES, auroraSky, lineName, cieXyz, COLOUR_VISION_CD_M2, exposeAurora, loadAurora, skyGlowAlong, starFluxAt, toSite, kiloRayleighRadiance, lineRgb, oxygenShare, OXYGEN_STAND_IN, planAurora, RAYLEIGH_PH_M2_S_SR } from "./aurora.ts";
 export type { AuroraDraw, AuroraDrawLayer, AuroraSession, AuroraSky, AuroraEmissionJson, AuroraExposure, AuroraJson, AuroraLayer, AuroraOvalJson, AuroraPlan, AuroraWorld } from "./aurora.ts";
 // Close-up: the camera down to a grazing orbit over a world in True, and the ground under it.

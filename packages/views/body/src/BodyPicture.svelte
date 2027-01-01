@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { readShape, type Globe, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { constant, readShape, seenFromPresent, type Globe, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { facesEquirect, LIBRARY, loadAurora, mountGlobe, smallBodyShape, TRUE_RELIEF, trueSurface, type AuroraPlan, type GlobeRun } from "../../../renderer/src/index.ts";
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
   import { airRead, followDecks, isDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
@@ -152,7 +152,7 @@
     // A read still out when the world changes or the card goes is dropped by the effect's own flag: reading the props
     // once the card's subject has gone threw (the getter of a world no longer there).
     let live = true;
-    void loadAurora(session, sys, { address: a, label: name }, { radius_m: air?.radius_m ?? 0, scale_height_m: air?.optics?.scale_height_m, composition: air?.composition }).then((v) => {
+    void loadAurora(session, sys, { address: a, label: name }, { radius_m: air?.radius_m ?? 0, scale_height_m: air?.optics?.scale_height_m, composition: air?.composition }, untrack(() => seenFromPresent(ctx.workspace) / constant("day"))).then((v) => {
       if (live) aurora = v;
     });
     return () => (live = false);
