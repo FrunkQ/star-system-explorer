@@ -60,7 +60,7 @@ test("a flight of a rocket is drawn as the rocket, with its fairing on", () => {
   const pack = { provides: { other: { contents: files, files: { craft_designs: "craft-designs.json" }, builds: { rockets: "rockets.json", parts: "rockets.json" } } } };
   const m = craftModel([pack], "falcon-9-flight-20")!;
   assert.match(m.name, /Falcon 9/);
-  assert.deepEqual(m.build.parts.slice(-2).map((p) => p.key), ["fairing", "nose"]);
+  assert.deepEqual(m.build.parts.slice(-2).map((p) => p.key), ["fairing-foot", "fairing"]);
 });
 
 const card = (id: string, more: Partial<Card> = {}): Card => ({ schema: "sse.bookmark/2", id, name: id, scope: "u:a/sys:sol", at_yr: 1, instrument: "sse.workspace.gm", selected: null, ...more });

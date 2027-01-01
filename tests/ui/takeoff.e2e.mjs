@@ -66,7 +66,13 @@ try {
   // On its pad: what it will do is said before it goes.
   await gm.locator("[data-rockets-open]").click();
   await gm.locator("[data-rocket-pick]").waitFor({ timeout: 60000 });
+  // A rocket whose record lists no fairing is given one, and the panel says so.
+  await gm.locator("[data-rocket-find]").fill("Falcon 9 (FT5)");
+  await gm.locator("[data-rocket-worked-out]").waitFor();
+  await gm.locator("[data-rocket-find]").fill("Saturn V");
+  assert.ok(!(await gm.locator("[data-rocket-pick] option").allInnerTexts()).includes("Saturn V"), "the bare Saturn V gives way to the whole one");
   await gm.locator("[data-rocket-find]").fill("Saturn V with");
+  assert.equal(await gm.locator("[data-rocket-worked-out]").count(), 0, "Apollo's top is recorded");
   await gm.locator("[data-rocket-stand]").click();
   // Too long says which was late: the kernel's climb (data-rocket is still "standing") or the picture (not drawn).
   await gm.waitForSelector(`${S}[data-rocket='ready'][data-rocket-drawn]`, { timeout: 60000 }).catch(async () => assert.fail(`not on its pad after 60 s: ${JSON.stringify(await gm.locator(S).evaluate((e) => ({ rocket: e.getAttribute("data-rocket"), drawn: e.getAttribute("data-rocket-drawn"), says: e.querySelector("[data-rocket-says]")?.textContent ?? null })))}`));

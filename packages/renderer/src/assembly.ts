@@ -5,7 +5,7 @@
 import type { Livery } from "./belly-lander.ts";
 import { heldFiles, stackPalette, type Part, type PartsPalette, type ShipState } from "../../ui-contract/src/index.ts";
 import type { BuildRecipe, BuiltPart, BuiltWay } from "./ship-build.ts";
-import { rocketRecipe, type Rocket } from "./rockets.ts";
+import { withTop, type Rocket } from "./rockets.ts";
 
 /** Where an element sat from a day on: a build part's joining fields. */
 export interface Placement extends Omit<BuiltPart, "key" | "part"> {
@@ -181,13 +181,7 @@ export function craftModel(packs: readonly unknown[], craftId: string, day?: str
   if (to.startsWith("rocket:")) {
     const r = rockets.find((x) => x.id === to!.slice(7));
     if (!r) return null;
-    // As it stood on its pad: a fairing over what it carried, wider than the stage under it.
-    const { build } = rocketRecipe(r, { parts } as PartsPalette);
-    const top = build.parts.filter((p) => /^s\d+$/.test(p.key)).at(-1);
-    const R = parts.find((p) => p.id === top?.part)?.shape?.radius_m ?? 0;
-    const over = (key: string, on: string, length_m: number, ends: [number, number]): BuiltPart => ({ key, part: "hull-section", on, place: "front", length_m, radius_m: R * 1.4, ends });
-    const fairing = top && R > 0 ? [over("fairing", top.key, R * 4, [0.75, 1]), over("nose", "fairing", R * 3, [1, 0.12])] : [];
-    return { build: { ...build, parts: [...build.parts, ...fairing] }, name: r.name };
+    return { build: withTop(r, { parts } as PartsPalette).build, name: r.name };
   }
   if (to.startsWith("design:")) {
     const d = craft.find((x) => x.id === to!.slice(7));
