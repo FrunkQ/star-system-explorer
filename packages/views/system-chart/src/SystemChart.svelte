@@ -16,6 +16,7 @@
   import { chartProject, holderAt } from "./range-place.ts";
   import PairPage from "./PairPage.svelte";
   import { pairPage, scenePair } from "./pair-page.ts";
+  import { stretchedPath, type StretchedPath } from "../../system-3d/src/bodies.ts";
   import { ChartGround, HatchDefs, Hatch, Ink, Legend, Mark, Pencilled, PEN_WORDS, penOf, penStyle, Stamp, markExtent, distanceAt, scaleRings, easing, fitScale, motionMs, polar, radius } from "../../../chart-grammar/src/index.ts";
   import SystemPicture from "./SystemPicture.svelte";
   import { FormsFeed } from "./forms-feed.svelte.ts";
@@ -119,11 +120,23 @@
   // A system read from a V3 save is authored there: its names (even "Earth") and values are the save's, not the physics'.
   const authoredImport = $derived(!scene.fixture && scene.subjects.some((s) => s.stamps.includes("imported")));
   const catalogued = $derived(!scene.fixture && !authoredImport && scene.subjects.length > 0 && scene.subjects.every((s) => s.stamps.includes("catalogued")));
+  // A long, stretched orbit (a comet's) is drawn as it is seen from above, each place at its own distance: on a circle
+  // at its orbit's size it would stand far outside the planets on the day it passes among them.
+  const AU_M = KM_PER_AU * 1000;
+  const paths = $derived(
+    new Map<string, StretchedPath>(
+      orbiting.flatMap((s) => {
+        const o = s.orbit!;
+        const p = s.leaving ? null : stretchedPath(o.r_m, o.v_m_s, o.a_au * AU_M, o.period_s);
+        return p ? [[s.address, p] as const] : [];
+      }),
+    ),
+  );
   const scale = $derived(
     fitScale(
       // A sphere round the system (the Oort cloud) is drawn as a haze from where it begins; the fit frames the worlds and
       // belts, so they fill the chart instead of huddling in the middle of a cloud a thousand times wider.
-      [...(frame ? [] : (scene.drawn_au ?? [])), ...orbiting.filter((s) => !s.leaving).map((s) => s.orbit!.a_au), ...bands.filter((b) => !isShell(b)).flatMap((b) => b.band_au!)],
+      [...(frame ? [] : (scene.drawn_au ?? [])), ...orbiting.filter((s) => !s.leaving).map((s) => s.orbit!.a_au), ...[...paths.values()].flatMap((p) => [p.near_m / AU_M, p.far_m / AU_M]), ...bands.filter((b) => !isShell(b)).flatMap((b) => b.band_au!)],
       narrow ? 22 : 34,
       Math.max(60, Math.min(w, band.bottom - band.top) * (narrow ? 0.47 : 0.44) * zoom),
     ),
@@ -197,7 +210,10 @@
       return s && g.rings.length ? [{ ...g, centre_m: s === centre ? ([0, 0] as [number, number]) : holderAt(s.orbit) }] : [];
     }),
   );
-  const pos = (s: SceneSubject): [number, number] => polar(cx, cy, rr(aOf(s)), s.orbit!.phase_deg);
+  /** A place (metres, the system's frame) from above: at its whole distance on the chart's scale. */
+  const fromAbove = (m: readonly [number, number, number]): [number, number] => polar(cx, cy, rr(Math.hypot(...m) / AU_M), (Math.atan2(m[1], m[0]) * 180) / Math.PI);
+  const pos = (s: SceneSubject): [number, number] => (paths.has(s.address) && s.orbit!.r_m ? fromAbove(s.orbit!.r_m) : polar(cx, cy, rr(aOf(s)), s.orbit!.phase_deg));
+  const pathLine = (p: StretchedPath) => `M${p.points_m.map((m) => fromAbove(m).map((x) => x.toFixed(1)).join(",")).join("L")}Z`;
   // Ships (TV5), as the shell reads them for this system at the date shown; placed by the same log-radial scale as the
   // worlds: the distance from the star on the chart's scale, at the angle round it the kernel gives.
   const shipsHere = $derived(frame ? null : (ctx.ships?.() ?? null));
@@ -671,7 +687,8 @@
             <Ink circle={{ cx, cy, r: rr(drag.a_au) }} tone="accent" weight="heavy" dash="dashed" />
           {:else if !s.leaving && (on("orbits") || sel)}
             <!-- Resting on a body lifts its orbit out of the grid, so the eye can follow it round. -->
-            <Ink circle={{ cx, cy, r: rr(s.orbit!.a_au) }} tone={sel ? "accent" : peek?.address === s.address ? "ink" : "faint"} weight={sel ? "heavy" : "line"} />
+            {@const long = paths.get(s.address)}
+            <Ink {...long ? { d: pathLine(long) } : { circle: { cx, cy, r: rr(s.orbit!.a_au) } }} tone={sel ? "accent" : peek?.address === s.address ? "ink" : "faint"} weight={sel ? "heavy" : "line"} />
           {/if}
         {/each}
         {#each bandLabels as l (l.b.address)}

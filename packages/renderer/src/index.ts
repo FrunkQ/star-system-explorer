@@ -26,7 +26,7 @@ export type { LightCloud } from "./gpu-light-cloud.ts";
 export { NEAR, nearVolumes, widths, type NearVolumes, type VolumeKind } from "./near-volumes.ts";
 export { GIVEN, keptShare, softVolumes, splitVolume, widest, type LiveVolume, type SoftVolume, type Looking, type SplitLook, type VolumeRoots, type VolumeSource } from "./soft-volumes.ts";
 export { VOLUME_TILE, volumeTile } from "./volume-tile.ts";
-export { inverseRadius, spotCloud, type GlowSpot } from "./glow-spots.ts";
+export { spotCloud, type GlowSpot } from "./glow-spots.ts";
 // V10a: True in the system view, each world wrapped in its own surface.
 export { equirect, infraredSoft, starCss, thermalGrey, THERMAL_DECADES, THERMAL_IR_M, trueSurface } from "./true-look.ts";
 export type { TrueTexture } from "./true-look.ts";
@@ -297,8 +297,8 @@ export { readStains, stainFacts, stainHue, stainNote, stainPrepared, stainTiles,
 export type { StainFact, StainHue, StainReader } from "./stain-look.ts";
 // Small bodies' own shapes in True (SB3, small-body.ts).
 export { figureRadius, meanRadius, smallBodyColour, smallBodyMesh, smallBodyShape } from "./small-body.ts";
-export { COMET_REFERENCES, comaSpot, cometNote, cometTails, hexLinear, ionColour, isActive, linearCss, showing, tailGrains } from "./comet.ts";
-export type { CometActivity } from "./comet.ts";
+export { COMET_NIT, cometCloud, cometDrawn, cometNote, cometReach_m, hasLight, hexLight } from "./comet.ts";
+export type { CometActivity, CometDrawn, CometLight, CometPuff } from "./comet.ts";
 export { loadSystemAurorae, type AuroraSystemReader } from "./true-aurora.ts";
 export type { SmallFigure, SmallLobe, SmallMesh } from "./small-body.ts";
 // The stars over a landing site and the eye's adaptation (night-sky.ts).

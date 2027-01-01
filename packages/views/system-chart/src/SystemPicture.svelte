@@ -22,7 +22,7 @@
   import { poseOf, type FacePose, type PoseData } from "../../../renderer/src/index.ts";
   import { readHullTables, type HullTables, type SpaceModel } from "../../../renderer/src/index.ts";
   import { NO_FORMS, type FormHere } from "../../system-3d/src/forms.ts";
-  import { System3D, bandsFromScene, fromSmallSample, fromSystemScene, readRings, readSmallSample, type RingReader, type SmallReader, type SmallSample } from "../../system-3d/src/index.ts";
+  import { System3D, bandsFromScene, fromSmallSample, fromSystemScene, cometsToAsk, readComet, readRings, readSmallSample, type CometKept, type CometReader, type RingReader, type SmallReader, type SmallSample } from "../../system-3d/src/index.ts";
   import { decksAreFor, readCloudDecks, type CloudDecks, type KernelRing, type PairFlowRead, jetLights } from "../../../renderer/src/index.ts";
   import { readShipsFile, exposureScale, type CameraMetered } from "../../../ui-contract/src/index.ts";
   import { sincePresent, clockAt, pictureFrame, pictureNow, constant as sheetConstant, groundPlace, mayScout } from "../../../ui-contract/src/index.ts";
@@ -878,6 +878,31 @@
       })(),
     );
   });
+  // SB5: what each icy body gives off at the time in view (system-3d comet-read.ts), in True: one ask at a time, the
+  // ones longest waiting first, and a comet again each time it has moved on a little.
+  let comets = $state.raw<{ key: string; map: ReadonlyMap<string, CometKept> } | null>(null);
+  let cometAsking = false;
+  // The time the kernel last placed the bodies for, so a comet's tail is read where the comet is drawn.
+  const placedAt_s = $derived(scene.subjects.find((s) => s.orbit?.at_s !== undefined)?.orbit?.at_s);
+  const cometTime = $derived(ctx.workspace.time && placedAt_s !== undefined ? { at: ctx.workspace.time.epoch_s + BigInt(Math.round(placedAt_s)), at_s: placedAt_s } : null);
+  $effect(() => {
+    const sys = scene.system;
+    const time = cometTime;
+    if (!looksTrue || dims !== "3d" || scene.fixture || !time || cometAsking) return;
+    const have = comets?.key === sys ? comets.map : new Map<string, CometKept>();
+    const star = primaryOf(scene)?.address;
+    const body = cometsToAsk([...fromSystemScene(scene, ctx.mark), ...(star && smalls?.key === sys ? smalls.list.map((s) => fromSmallSample(s, star)) : [])], have, time.at_s)[0];
+    if (!body) return;
+    cometAsking = true;
+    untrack(() =>
+      void readComet(ctx.session as unknown as CometReader, sys, body, time.at, time.at_s)
+        .catch((): CometKept => ({ light: null, at_s: time.at_s, good_s: Infinity }))
+        .then((k) => {
+          cometAsking = false;
+          comets = { key: sys, map: new Map(have).set(body, k) };
+        }),
+    );
+  });
   const bodies3d = $derived.by(() => {
     if (dims !== "3d") return [];
     const shaped = looksTrue && lumps?.key === scene.system ? lumps.map : null;
@@ -888,7 +913,14 @@
       return f || r ? { ...b, ...(f ? { figure: f } : {}), ...(r ? { ring_kernel: r } : {}) } : b;
     });
     const star = out.find((b) => b.parent === null)?.id;
-    return looksTrue && star && smalls?.key === scene.system ? [...out, ...smalls.list.map((s) => fromSmallSample(s, star))] : out;
+    const all = looksTrue && star && smalls?.key === scene.system ? [...out, ...smalls.list.map((s) => fromSmallSample(s, star))] : out;
+    const lit = looksTrue && comets?.key === scene.system ? comets.map : null;
+    return lit
+      ? all.map((b) => {
+          const comet = lit.get(b.id)?.light;
+          return comet?.puffs.length ? { ...b, comet, ...(b.r_m ? {} : { r_m: comet.r_m }) } : b;
+        })
+      : all;
   });
   // GP5: every other star read the same way as the main one (its activity, spots, flares and halo), its spin held to a
   // close partner's orbit by tides in the kernel. Kept per system and star like the main star's.

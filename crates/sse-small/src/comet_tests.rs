@@ -200,8 +200,11 @@ fn a_dust_tail_lies_away_from_the_star_and_lags_behind() {
     });
     let dot = |p: &[f64; 3], d: [f64; 2]| p[0] * d[0] + p[1] * d[1];
     println!("{} puffs", l.puffs.len());
-    assert!(l.puffs.len() < 130);
-    let far: Vec<_> = l.puffs.iter().filter(|p| p.of == "dust" && m::sqrt(dot(&p.at_m, out).abs()) > 1e5).collect();
+    assert!(l.puffs.len() < 300);
+    // The finest grains it let go on the way in flew straight out from the Sun as it stood then, and it has gone half
+    // round since: the tail is what has gone less than half an astronomical unit.
+    let gone = |p: &[f64; 3]| m::sqrt(p[0] * p[0] + p[1] * p[1]);
+    let far: Vec<_> = l.puffs.iter().filter(|p| p.of == "dust" && (1e10..7.5e10).contains(&gone(&p.at_m))).collect();
     assert!(!far.is_empty());
     for p in &far {
         assert!(dot(&p.at_m, out) > 0.0, "{p:?}");

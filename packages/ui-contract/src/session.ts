@@ -674,6 +674,8 @@ export interface ViewSession {
    * or `cloud` and `rank` (1 the largest); with neither, the notable bodies formation made. `r_au` sets where an icy
    * body's activity is worked out (where its orbit puts it, the answer's `place`, when left out). Nothing is stored; the same body comes back every time. */
   smallBody(ask: { system: string; member?: string; cloud?: string; rank?: number; r_au?: number }): Promise<{ ok: true; body: Json | null; notables: Json[] } | { ok: false; code: string; message: string }>;
+  /** SB5: what an icy body gives off at a date and how it looks (kernel `comet_light`): the renderer's `CometLight`. */
+  cometLight(ask: { system: string; body: string; at_s?: bigint }): Promise<{ ok: true; comet: Json } | { ok: false; code: string; message: string }>;
   /** RW16a: a small body made by hand (kernel `make_small_body`), with the designer's pins; its answer's `takes` says
    * what an implausible design would need. Works in a system with no formation record (a designed field). */
   makeSmallBody(ask: SmallDesign & { system: string; address: string }): Promise<{ ok: true; body: Json } | { ok: false; code: string; message: string }>;
@@ -2470,6 +2472,12 @@ export class Session implements ViewSession {
     const r = await this.#call({ op: "small_body", ...ask } as Json);
     const o = r as unknown as { body?: Json; notables?: Json[] };
     return r.type === "small_body_is" ? { ok: true, body: o.body ?? null, notables: o.notables ?? [] } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async cometLight(ask: { system: string; body: string; at_s?: bigint }): Promise<{ ok: true; comet: Json } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "comet_light", ...ask } as unknown as Json);
+    const o = r as { comet?: Json };
+    return r.type === "comet_lit" && o.comet ? { ok: true, comet: o.comet } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async makeSmallBody(ask: SmallDesign & { system: string; address: string }): Promise<{ ok: true; body: Json } | { ok: false; code: string; message: string }> {

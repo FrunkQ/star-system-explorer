@@ -308,16 +308,6 @@ fn made_json(m: &Member, template: Option<&Cloud>, host: &Host, s: &Settings) ->
             j
         }
     };
-    if m.makeup.ice > 0.0 {
-        let shares = template.map_or_else(
-            || vec![1.0, 0.0, 0.0],
-            |c| sse_small::ice_shares(c, &s.comet),
-        );
-        let mut row = crate::comet::row_of(m, &shares, s);
-        // Lit at its closest to the star, as its activity is given.
-        row.remove("orbit.mean_anomaly_at_epoch");
-        j["comet_facts"] = serde_json::to_value(row).expect("plain");
-    }
     let t = sse_small::takes(m, s);
     if !t.is_empty() {
         j["takes"] = serde_json::to_value(t).expect("plain");

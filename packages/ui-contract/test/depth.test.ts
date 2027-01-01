@@ -24,6 +24,8 @@ test("Curious numbers: °C for temperatures a person could stand in, hours, days
 test("Curious sentence: the body's prose, else one made from what it is", () => {
   assert.equal(curiousSentence({ kind: "planet", prose: "Cold seas." }), "Cold seas.");
   assert.equal(curiousSentence({ kind: "planet", subtitle: "III · ice giant", parent: "s", orbit: { a_au: 19.2, phase_deg: 0 } }, "the Sun"), "An ice giant. It goes round the Sun at about 19 AU.");
+  const comet = { kind: "planet" as const, subtitle: "small body", parent: "s", orbit: { a_au: 17.9, phase_deg: 0 }, facts: [{ field: "eccentricity", label: "", value: 0.967 }] as unknown as SceneSubject["facts"] };
+  assert.equal(curiousSentence(comet, "the Sun"), "A small body. It goes round the Sun on a long path, from about 0.59 AU out to 35 AU.");
   assert.equal(curiousSentence({ kind: "moon", subtitle: "rocky moon", parent: "p", orbit: { a_au: 0.002, phase_deg: 0 } }, "Earth"), "A rocky moon. It goes round Earth.");
   assert.equal(curiousSentence({ kind: "star" }), "A star.");
   assert.ok(isDepth("engine") && !isDepth("basic"));

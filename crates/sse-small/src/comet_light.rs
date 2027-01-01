@@ -19,8 +19,8 @@ use sse_core::math as m;
 
 /// Sizes the dust is sorted into, and stretches of its past: enough that the
 /// clouds run into each other.
-const SIZES: usize = 5;
-const AGES: usize = 13;
+const SIZES: usize = 11;
+const AGES: usize = 20;
 const GAS_AGES: usize = 7;
 const ION_AGES: usize = 8;
 /// Steps of a grain's walk.
@@ -53,8 +53,8 @@ pub struct Puff {
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct CometLight {
     pub activity: Activity,
-    /// Where each thing that glows does so, nm.
-    pub glow_nm: std::collections::BTreeMap<String, f64>,
+    /// The bands each thing that glows does so in: nm, and the share of its light.
+    pub glow_nm: std::collections::BTreeMap<String, Vec<[f64; 2]>>,
     pub puffs: Vec<Puff>,
 }
 
@@ -85,7 +85,7 @@ fn spread(along: &[[f64; 3]], round: f64) -> [f64; 6] {
             .into_iter()
             .enumerate()
         {
-            c[k] += d[i] * d[j] / 8.0;
+            c[k] += d[i] * d[j] / 6.0;
         }
     }
     for x in &mut c[..3] {
@@ -119,7 +119,7 @@ pub fn ages_s(w: &Waking) -> Vec<f64> {
     (0..=AGES)
         .map(|i| {
             let x = i as f64 / AGES as f64;
-            oldest * x * x * x * x
+            oldest * x * x * x
         })
         .collect()
 }
@@ -227,6 +227,13 @@ fn dust(w: &Waking, past: &[State], ages: &[f64], did: &[Activity], out: &mut Ve
     }
 }
 
+/// What shines in these bands altogether, W, and the share in each (nm, share).
+// plumbing: adds up a table.
+fn bands(glow: &[[f64; 2]]) -> (f64, Vec<[f64; 2]>) {
+    let all: f64 = glow.iter().map(|b| b[1]).sum();
+    (all, glow.iter().map(|b| [b[0], b[1] / all.max(1e-300)]).collect())
+}
+
 /// Seconds at 1 AU as seconds here, by the block that says how long gas lasts.
 fn lasts(w: &Waking, a: &Activity, at_1au_s: f64) -> f64 {
     told(
@@ -245,7 +252,8 @@ fn gas(w: &Waking, out: &mut CometLight) {
         };
         let made = from.production_per_s * r.per_molecule;
         let (wait, last) = (lasts(w, &a, r.made_after_s), lasts(w, &a, r.lasts_s));
-        out.glow_nm.insert(r.id.clone(), r.glow_nm);
+        let (glow_w, bands) = bands(&r.glow);
+        out.glow_nm.insert(r.id.clone(), bands);
         let cut = |i: usize| {
             let x = i as f64 / GAS_AGES as f64;
             5.0 * last * x * x * x
@@ -258,7 +266,7 @@ fn gas(w: &Waking, out: &mut CometLight) {
                 of: r.id.clone(),
                 at_m: [0.0; 3],
                 spread_m2: spread(&[], a.gas_speed_m_s * t / m::sqrt(3.0)),
-                light: told(&glow, &[n, r.glow_w, a.r_au * s.au_m, w.light_w()]),
+                light: told(&glow, &[n, glow_w, a.r_au * s.au_m, w.light_w()]),
             });
         }
     }
@@ -284,10 +292,11 @@ fn ions(w: &Waking, now: State, out: &mut CometLight) {
             .iter()
             .filter_map(|v| s.volatiles.iter().find(|x| x.id == v.id)),
     ) {
-        if set.ion.glow_w <= 0.0 {
+        let (glow_w, bands) = bands(&set.ion.glow);
+        if glow_w <= 0.0 {
             continue;
         }
-        out.glow_nm.insert(set.ion.id.clone(), set.ion.glow_nm);
+        out.glow_nm.insert(set.ion.id.clone(), bands);
         let made = v.production_per_s * set.ion.per_s_at_1au * set.lifetime_s_at_1au;
         for i in 0..ION_AGES {
             let (t0, t1) = (cut(i), cut(i + 1));
@@ -299,7 +308,7 @@ fn ions(w: &Waking, now: State, out: &mut CometLight) {
                 of: set.ion.id.clone(),
                 at_m: way.map(|x| x * speed * t),
                 spread_m2: spread(&[run], 0.5 * half),
-                light: told(&glow, &[n, set.ion.glow_w, a.r_au * s.au_m, w.light_w()]),
+                light: told(&glow, &[n, glow_w, a.r_au * s.au_m, w.light_w()]),
             });
         }
     }

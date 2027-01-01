@@ -6,6 +6,7 @@
  */
 import type { SceneFact, SceneSubject } from "./scene.ts";
 import { constant } from "./sheet.ts";
+import { factValue, STRETCHED_E } from "./orbits.ts";
 import { sayNumber } from "./figures.ts";
 
 export type Depth = "curious" | "science" | "engine";
@@ -87,7 +88,7 @@ const ORDINAL = /^[IVXLC]+$/;
  * The card's one sentence at Curious: the body's own prose when it has some,
  * otherwise a sentence made from what it is and where it goes round.
  */
-export function curiousSentence(s: Pick<SceneSubject, "kind" | "subtitle" | "prose" | "orbit" | "parent">, parentLabel?: string): string {
+export function curiousSentence(s: Pick<SceneSubject, "kind" | "subtitle" | "prose" | "orbit" | "parent"> & Partial<Pick<SceneSubject, "facts">>, parentLabel?: string): string {
   if (s.prose) return s.prose;
   const what = (s.subtitle ?? "")
     .split("·")
@@ -99,5 +100,8 @@ export function curiousSentence(s: Pick<SceneSubject, "kind" | "subtitle" | "pro
   const first = `${a} ${noun}.`;
   if (!s.parent || !s.orbit) return first;
   const round = parentLabel ? `It goes round ${parentLabel}` : "It goes round its star";
+  // A long, stretched orbit has no one distance to give.
+  const e = s.facts ? (factValue({ facts: s.facts }, "eccentricity") ?? 0) : 0;
+  if (s.kind !== "moon" && e >= STRETCHED_E && e < 1) return `${first} ${round} on a long path, from about ${roughly(s.orbit.a_au * (1 - e))} AU out to ${roughly(s.orbit.a_au * (1 + e))} AU.`;
   return s.kind === "moon" ? `${first} ${round}.` : `${first} ${round} at about ${roughly(s.orbit.a_au)} AU.`;
 }

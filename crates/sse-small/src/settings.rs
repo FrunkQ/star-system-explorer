@@ -137,10 +137,8 @@ pub struct IonSettings {
     pub id: String,
     /// Share of the parent's molecules losing an electron each second, 1 AU from the Sun.
     pub per_s_at_1au: f64,
-    /// Light each gives in its visible bands, 1 AU from the Sun, W.
-    pub glow_w: f64,
-    /// Where that light is, nm.
-    pub glow_nm: f64,
+    /// The bands the eye sees it shine in, 1 AU from the Sun: where (nm) and how much light each gives (W).
+    pub glow: Vec<[f64; 2]>,
 }
 
 /// A piece of the gas that shines before it breaks up in turn.
@@ -153,8 +151,8 @@ pub struct RadicalSettings {
     /// How long until they are made, and how long they then last, 1 AU from the Sun, s.
     pub made_after_s: f64,
     pub lasts_s: f64,
-    pub glow_w: f64,
-    pub glow_nm: f64,
+    /// The bands it shines in, as an ion's.
+    pub glow: Vec<[f64; 2]>,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]

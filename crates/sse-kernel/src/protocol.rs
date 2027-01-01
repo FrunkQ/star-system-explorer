@@ -2278,8 +2278,7 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional, type = "number")]
         at_s: Option<i64>,
-        /// Facts of a body that is not in the record, by name (`comet_facts` of a made body). With no date for
-        /// its orbit it is at its closest to the star.
+        /// Facts of a body that is not in the record, by name. With no date for its orbit it is at its closest to the star.
         #[serde(default)]
         #[ts(optional, type = "Record<string, number | string>")]
         facts: Option<BTreeMap<String, sse_core::cbor::Value>>,
@@ -8344,7 +8343,7 @@ pub enum Response {
     },
     /// `comet_light`: `comet` {body, star, r_m and v_m_s (from the star, the
     /// system's frame), activity (sse-small `Activity`), glow_nm {what glows:
-    /// nm}, puffs [{of, at_m (from the body), spread_m2 (covariance xx yy zz
+    /// [[nm, share]]}, puffs [{of, at_m (from the body), spread_m2 (covariance xx yy zz
     /// xy xz yz), light (dust: candela for a lux of starlight at the body;
     /// what glows: watts all ways)}], each_time_round {gas_kg, dust_kg,
     /// layer_m}}.

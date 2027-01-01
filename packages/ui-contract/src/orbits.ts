@@ -29,7 +29,7 @@ export interface OrbitPlaced {
   at?: { at_s: number; r_m: [number, number, number]; sys_m?: [number, number, number]; phase_deg: number; motion?: "measured" | "plausible"; past_closest_rad?: number; axes?: [[number, number, number], [number, number, number]] }[];
 }
 
-const factValue = (s: SceneSubject, field: string): number | undefined => {
+export const factValue = (s: Pick<SceneSubject, "facts">, field: string): number | undefined => {
   const v = s.facts.find((f) => f.field === field)?.value;
   return typeof v === "number" && Number.isFinite(v) ? v : undefined;
 };
@@ -42,6 +42,13 @@ export function massKg(s: SceneSubject): number | undefined {
   if (earth !== undefined) return earth * M_EARTH;
   return undefined;
 }
+
+/**
+ * From how stretched an orbit is drawn as it is, its eccentricity. The frames lay orbits out as circles, flat, one
+ * ring to each distance, which every planet's nearly is; a comet on such a circle would stand seventeen times the
+ * Earth's distance from the Sun on the day it is inside Venus's. A drawing's choice (fudge register, ORBIT-stretched).
+ */
+export const STRETCHED_E = 0.25;
 
 /** Mean anomaly (radians) for a true anomaly (degrees) on an orbit of eccentricity e. */
 export function meanFromTrue(true_deg: number, e: number): number {
