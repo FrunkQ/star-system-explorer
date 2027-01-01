@@ -383,7 +383,7 @@ export { editedAt } from "./edit.ts";
 export type { BuiltForm, BuiltGround, StarAfar, FormAsk, FormHere, FormKind, FormPart, WarmedTo, FormDock, FormReach, FormRuns } from "./built-forms.ts";
 export { ofFilm, sayLook, SEEN_FROM_AFAR } from "./built-forms.ts";
 export type { HangLineAsk, HangMoment, HangRun, HeldThere, HullShape, LetDown, LineHangs } from "./hang-line.ts";
-export { diveDangers, diveLeg, downWords, hullWords, type DiveAsk, type DiveLeg, type DivePlan, type DiveWay } from "./dive.ts";
+export { diveDangers, diveLeg, downWords, hullWords, pumpWords, type DiveAsk, type DiveLeg, type DivePlan, type DiveWay } from "./dive.ts";
 export { towAt, towThickEnough, type LineTows, type TowLineAsk, type TowMoment } from "./tow-line.ts";
 export type { StationFrame, StationStrengthMark, StationSums, StationSumsAsk } from "./station-sums.ts";
 // FR1: the fact table (each stored name's SI unit, shape and stability), for words and units on screen.

@@ -6,7 +6,7 @@
   a ship. This asks and shows; what is flown is handed to `onfly`, so whoever holds the seat sends it their own way.
 -->
 <script lang="ts">
-  import { buildOf, DESIGN_FIELD, designRefOf, diveDangers, diveLeg, downWords, factOf, hullWords, type AloftAir, type DivePlan, type Json, type PlayerSubject, type ShipNow, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { buildOf, DESIGN_FIELD, designRefOf, diveDangers, diveLeg, downWords, factOf, hullWords, pumpWords, type AloftAir, type DivePlan, type Json, type PlayerSubject, type ShipNow, type ViewSession } from "../../../ui-contract/src/index.ts";
   import Afloat from "../../constructs/src/Afloat.svelte";
   import { secondsNow, tanksOf } from "./join.ts";
 
@@ -88,7 +88,7 @@
       world: world.address,
       craft: c,
       ship: ship.construct,
-      start_s: secondsNow(now_s),
+      at_s: secondsNow(now_s),
       ...(tanks ? { aboard_t: tanks.now_t } : {}),
       ...(up ? {} : s ? { station: s, takes_t: tanks?.full_t ?? 0 } : { bar: level!, lat }),
       ...(trueLimit ? { true_limit: true } : {}),
@@ -131,6 +131,7 @@
       {#if plan}
         <p data-dive-words={plan.can ? "can" : plan.gets_down ? "down" : "no"}><b>{sentence(plan.words)}</b></p>
         {#if !up && plan.gets_down}<p>{downWords(plan)}</p>{/if}
+        {#if !up && pumpWords(plan)}<p data-dive-fill>{pumpWords(plan)}</p>{/if}
         {#if hullWords(plan)}<p data-dive-hull class:warn={(plan.pressed.strain ?? 0) > 1}>{hullWords(plan)}</p>{/if}
         {#each diveDangers(plan).filter((h) => h.kind !== "pressure") as h, i (i)}<p class="warn" data-level={h.level}>{sentence(h.why)}</p>{/each}
         {#if goes}<p><button type="button" class="go" disabled={flying} onclick={fly} data-dive-go>{flying ? "Setting out…" : up ? "Climb now" : station ? "Dive to it now" : "Dive now"}</button></p>{/if}

@@ -17,7 +17,6 @@ export interface DiveAsk {
   bar?: number;
   station?: string;
   ship?: string;
-  start_s?: number;
   craft: { design: string } | { build: unknown; year?: number };
   aboard_t?: number;
   docked?: boolean;
@@ -60,6 +59,10 @@ export interface DivePlan {
   hold_kg_s: number;
   at_level_kg: number;
   leaves_with_kg: number;
+  /** Of that, taken on there. */
+  took_kg: number;
+  /** What the station has that it burns; absent with no station, or where nothing says what it burns. */
+  refuel?: { answer: string; words: string; most_kg: number };
   up: DiveWay | null;
   back_with_kg: number;
   gain_kg: number;
@@ -94,6 +97,14 @@ export function downWords(p: Pick<DivePlan, "down" | "hold_kg_s">): string {
   if (!p.down) return "";
   const stands = p.hold_kg_s > 0 ? ` Standing there on its engines burns ${tonnesWords((p.hold_kg_s * 60) / KG_PER_T)} a minute.` : "";
   return `${spanWords(p.down.s)} down, ${tonnesWords(p.down.spent_kg / KG_PER_T)} burned.${stands}`;
+}
+
+/** What it fills up with at the station, and how long the climb waits for it. Empty where it goes to no station. */
+export function pumpWords(p: Pick<DivePlan, "refuel" | "took_kg">): string {
+  if (!p.refuel) return "";
+  const some = p.refuel.answer === "yes" || p.refuel.answer === "some";
+  if (!some) return `It can't refuel there: the station ${p.refuel.words}.`;
+  return p.took_kg > 0 ? `It takes on ${tonnesWords(p.took_kg / KG_PER_T)} there, ${p.refuel.words}.` : `There is fuel for it there, ${p.refuel.words}.`;
 }
 
 /** The way down, or back up, as `commit_flight` takes it, with what it leaves in the tanks. Null when it cannot be flown. */
