@@ -57,6 +57,63 @@ fn declared(packs: &[J]) -> BTreeSet<(String, String)> {
     out
 }
 
+/// TS2: Titan's open liquid and the share of it under sea, by the climate, with a hundredth of it in hollows.
+fn titans_sea() -> (Option<String>, f64) {
+    let mut all = sse_surface::scenario::fixtures().into_iter();
+    let titan = all.find(|f| f.body.label == "Titan").unwrap().body;
+    let s = sse_surface::scenario::settings();
+    let air = [("n2", 0.9435), ("ch4", 0.0565)];
+    let x = sse_climate::Extra {
+        gases: Some(air.map(|(g, v)| (g.to_string(), v)).into()),
+        ocean_fraction: Some(0.01),
+        ..Default::default()
+    };
+    let env = sse_surface::envelope(&s, &titan);
+    let (c, _) = sse_surface::climate::conditions(&s, &titan, &env, &x);
+    (c.liquid, c.ocean_fraction)
+}
+
+/// TS2: both blocks of the lakes' chain, and what starts it, are the user's to change, and the climate follows.
+#[test]
+fn a_change_to_the_lakes_chain_changes_a_worlds_sea() {
+    let sea = |packs: &[J]| {
+        let p = loaded(packs).physics.clone();
+        sse_physics::with(&p, p.constants(), titans_sea)
+    };
+    let methane = |share: f64| (Some("methane".to_string()), share);
+    assert_eq!(sea(&packs()), methane(0.01));
+    let edited = |id: &str, formula: &str, examples: J| {
+        let mut packs = packs();
+        let blocks = packs[0]["provides"]["formulas"].as_array_mut().unwrap();
+        let mut all = blocks
+            .iter_mut()
+            .flat_map(|f| f["atoms"].as_array_mut().unwrap());
+        let block = all.find(|a| a["id"] == id).unwrap();
+        block["equation"]["formula"] = json!(formula);
+        block["equation"]["examples"] = examples;
+        // The flow's own worked cases are the shipped blocks' figures.
+        flow_mut(&mut packs, "sse.base.landform-seas")["tests"] = json!([]);
+        sea(&packs)
+    };
+    // Lakes that stand half empty.
+    let half = json!([{"h": 0.5, "L": 1.0, "f": 0.25}]);
+    let half = edited("sse.surface.hollows_filled", "f = h * L / 2", half);
+    assert_eq!(half, methane(0.005));
+    // Air must press ten times as hard as the vapour to hold a lake down: Titan's presses nine times as hard.
+    let e = |p: f64, l: f64| json!({"T": 93.0, "T_low": 90.0, "T_crit": 190.0, "p_v": 1.0, "p": p, "L": l});
+    let hard = edited(
+        "sse.surface.lies_liquid",
+        "L = if T >= T_low and T < T_crit and 10 * p_v <= p then 1 else 0",
+        json!([e(9.0, 0.0), e(11.0, 1.0)]),
+    );
+    assert_eq!(hard, (None, 0.0));
+    // Only a world that is mostly hollows.
+    let mut most = packs();
+    flow_mut(&mut most, "sse.base.landform-seas")["starts"] = json!([{"at": "climate.asked",
+        "when": {"if": "range", "field": "surface.hollow_share", "above": 0.5}}]);
+    assert_eq!(sea(&most), (None, 0.0));
+}
+
 /// Run every caller of the kernel's own start points under `packs`.
 fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
     let mut k = loaded(packs);
@@ -147,6 +204,8 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
         }))
         .unwrap();
         model.forward(&sys, lum, &causes).unwrap();
+        // TS2: the climate of a world with lakes and no ocean.
+        titans_sea();
         // ND2: the colour of a star whose air is known.
         let star = BTreeMap::from([
             ("body.mass", 1.2e30),
@@ -170,7 +229,7 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
 fn every_kernel_start_point_runs_the_flows_that_declare_it() {
     let packs = packs();
     let want = declared(&packs);
-    // Absolute: the twenty-six flows the kernel runs itself, by name.
+    // Absolute: the twenty-seven flows the kernel runs itself, by name.
     let pair = |a: &str, b: &str| (a.to_string(), format!("sse.{b}"));
     assert_eq!(
         want,
@@ -188,6 +247,7 @@ fn every_kernel_start_point_runs_the_flows_that_declare_it() {
             pair("built.worked", "base.jet-engine"),
             pair("built.worked", "base.mirror-engine"),
             pair("built.worked", "base.star-push"),
+            pair("climate.asked", "base.landform-seas"),
             pair("galaxy.drawn", "base.galaxy-turning"),
             pair("light.asked", "base-light.body-emission"),
             pair("light.asked", "base-light.surface-colour"),
