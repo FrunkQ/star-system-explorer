@@ -3332,7 +3332,12 @@ impl Kernel {
 
     /// `withdraw` and `restore`: the authored `withdrawn` mark on one
     /// address (paste support, `withdraw.rs`).
-    fn set_withdrawn(&mut self, address: &str, at_s: i64, on: bool) -> Result<Response, Response> {
+    pub(crate) fn set_withdrawn(
+        &mut self,
+        address: &str,
+        at_s: i64,
+        on: bool,
+    ) -> Result<Response, Response> {
         let u = self.universe()?;
         let a = in_universe(&u.root, address)?;
         let state = u.chronicle.state_at(UniverseTime::seconds(at_s));

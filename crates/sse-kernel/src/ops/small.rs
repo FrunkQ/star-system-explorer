@@ -221,7 +221,13 @@ impl Kernel {
         let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
         let at_s = clock::campaign_now_s(&u.chronicle);
         let thing = match sse_resolve::kept(&state, a) {
-            Some(t) => t,
+            Some(t) => {
+                // Taken away once, and picked again.
+                if withdraw::is_withdrawn(&state.facts, a) {
+                    self.set_withdrawn(&a.to_string(), 0, false)?;
+                }
+                t
+            }
             None => {
                 let f = self.small_found(&sys, a, at_s)?;
                 small::thing(a, &f, at_s, level)

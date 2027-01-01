@@ -452,12 +452,18 @@ pub(crate) fn thing(
     t
 }
 
+/// Whether a body of a cloud has been made real, and not taken away since.
+pub(crate) fn is_kept(state: &sse_chronicle::State, a: &Address) -> bool {
+    sse_resolve::kept(state, a).is_some() && !crate::withdraw::is_withdrawn(&state.facts, a)
+}
+
 /// What has been taken out of each cloud by the bodies kept from it, kg.
 // plumbing: adds up
 pub(crate) fn taken_kg(state: &sse_chronicle::State, cloud: &Address) -> (f64, Vec<Address>) {
     let kept = sse_resolve::kept_of(state, crate::levels::SMALL_BODY);
     let of: Vec<_> = (kept.iter())
         .filter(|t| t.address.parent().as_ref() == Some(cloud))
+        .filter(|t| !crate::withdraw::is_withdrawn(&state.facts, &t.address))
         .collect();
     let units: i64 = of.iter().filter_map(|t| t.claims.get("mass")).sum();
     (
@@ -542,10 +548,7 @@ pub(crate) fn comets_near(
                 j["distance_m"] = r.into();
                 j["here"] = (r <= x.within_m).into();
                 let a: Option<Address> = c.address.parse().ok();
-                j["kept"] = a
-                    .as_ref()
-                    .is_some_and(|a| sse_resolve::kept(state, a).is_some())
-                    .into();
+                j["kept"] = a.as_ref().is_some_and(|a| is_kept(state, a)).into();
                 // What it would be kept with, so a picture can place it among the bodies on record.
                 if let Some(a) = a {
                     let f = Found {

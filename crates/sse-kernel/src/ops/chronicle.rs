@@ -8,6 +8,12 @@ impl Kernel {
         &mut self,
         args::SetAuthored { edit }: args::SetAuthored,
     ) -> Result<Response, Response> {
+        // Setting anything on a body of a belt or cloud makes it real first (R4).
+        if let Ok(a) = edit.address.parse::<Address>() {
+            if small::in_cloud(&a).is_some() {
+                self.keep_small(&a, sse_resolve::Keep::Edit)?;
+            }
+        }
         let stack_tags = self.observe.tags.clone();
         let facts = self.facts();
         let u = self.universe()?;
@@ -146,6 +152,16 @@ impl Kernel {
         );
         let facts = self.facts();
         let u = self.universe()?;
+        // A body of a belt or cloud is made real on the main line, not in a try.
+        if let Ok(a) = edit.address.parse::<Address>() {
+            let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+            if small::in_cloud(&a).is_some() && !state.facts.contains_key(&a) {
+                return Err(err(
+                    "not_kept",
+                    format!("{a} is not a real body yet: name it first, then try changes on it"),
+                ));
+            }
+        }
         let b = *u
             .branches
             .get(&branch)

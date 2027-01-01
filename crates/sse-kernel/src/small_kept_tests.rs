@@ -115,6 +115,13 @@ fn a_named_body_is_real_and_its_mass_leaves_its_cloud() {
         json!({"op": "rename", "address": at, "at_s": 0, "text": "Tully's Rock"}),
     );
     assert_eq!(belt(&mut k, &c)["taken_kg"], after["taken_kg"]);
+    // Taken away, its mass goes back to its cloud; picked again, it is the same body.
+    ask(&mut k, json!({"op": "withdraw", "address": at, "at_s": 0}));
+    assert_eq!(belt(&mut k, &c)["taken_kg"], 0.0);
+    let set = json!({"address": at, "field": "name.common", "value": "Tully", "occurred_at_s": 0});
+    let r = ask(&mut k, json!({"op": "set_authored", "edit": set}));
+    assert_eq!(r["type"], "authored", "{r}");
+    assert_eq!(belt(&mut k, &c)["taken_kg"], after["taken_kg"]);
 }
 
 /// Real is real: it has a place on any date, so a ship can be sent to it.
