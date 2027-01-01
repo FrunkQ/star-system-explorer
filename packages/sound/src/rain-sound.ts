@@ -13,7 +13,7 @@ const HALF_LOUD = 0.012;
 
 /** How loud the fall is, 0 to 1, from the blow it lands with: mass falling a second times its speed. */
 export function rainLoudness(f: Falls, air: SoundAir): number {
-  if (f.kind === "snow") return 0;
+  if (f.kind === "snow" || f.kind === "virga") return 0;
   const mass = (f.count_m3 * f.fall_m_s * f.density_kg_m3 * Math.PI * f.width_m ** 3) / 6;
   const blow = mass * f.fall_m_s * carries(air);
   return blow / (blow + HALF_LOUD);

@@ -331,7 +331,8 @@ fn colours_true_colour_is_derived_and_tag_categories_are_kept() {
     v["coiCategories"] = serde_json::json!([{
         "id": "owner", "label": "Faction", "color": "#aa3300", "textColor": "#ffffff",
         "single": true, "enabled": true, "required": true,
-        "tags": [{"key": "owner/empire", "label": "Empire"}]
+        "tags": [{"key": "owner/empire", "label": "Empire"},
+            {"key": "owner/league", "label": "League", "color": "#0AF"}]
     }]);
     let earth = v["systems"][0]["system"]["nodes"]
         .as_array_mut()
@@ -340,6 +341,13 @@ fn colours_true_colour_is_derived_and_tag_categories_are_kept() {
         .find(|n| n["name"] == "Earth")
         .unwrap();
     earth["apparentColorHex"] = "#4a6fa5".into();
+    for key in ["owner/empire", "owner/league", "purpose/patrol"] {
+        let tag = serde_json::json!({"key": key, "manual": true});
+        match earth["tags"].as_array_mut() {
+            Some(l) => l.push(tag),
+            None => earth["tags"] = serde_json::json!([tag]),
+        }
+    }
     let im = import_json(&v.to_string(), "v3-synthetic-sol").unwrap();
     let r = &im.report;
     // The GM's tag categories, with their colours, arrive as authored campaign facts.
@@ -348,6 +356,20 @@ fn colours_true_colour_is_derived_and_tag_categories_are_kept() {
     assert_eq!(cats.value[0]["color"], "#aa3300");
     assert_eq!(cats.value[0]["textColor"], "#ffffff");
     assert!(!r.unclassified.contains_key("coiCategories"));
+    // TG16: the category a kept tag belongs to comes with its colour, the GM's
+    // or V3's own, and a tag with a colour of its own keeps it.
+    let group = |id: &str| {
+        let g = &im.record.tag_groups[id];
+        (g.label.as_str(), g.colour.as_deref())
+    };
+    assert_eq!(group("owner"), ("Faction", Some("#aa3300")));
+    assert_eq!(group("purpose"), ("Purpose", Some("#2f9e8f")));
+    assert!(
+        !im.record.tag_groups.contains_key("drive"),
+        "no tag of it here"
+    );
+    assert_eq!(im.record.tag_colours.len(), 1);
+    assert_eq!(im.record.tag_colours["owner.league"], "#00aaff");
     // V3's true colour is derived: V4 recomputes it, so it is not a fact and not presentation.
     let e: Address = "u:v3-synthetic-sol/sys:@sn-sol/body:@earth"
         .parse()
