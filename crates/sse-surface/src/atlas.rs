@@ -1612,6 +1612,7 @@ impl Atlas {
                 lon_deg: lo,
                 size_km: 2.0 * p.radius_km,
                 width_km: (2.0 * p.radius_km).max(min_w),
+                bend_km: None,
                 height_m: delta,
                 formed_myr: p.at_myr,
                 cover: None,
@@ -1797,6 +1798,12 @@ impl Atlas {
         for l in self.all_landforms() {
             let k = crate::regimes::landform_curvature(&l.kind);
             if k == 0.0 || pools::liquid_of(l).is_some() {
+                continue;
+            }
+            if l.bend_km.is_some() && l.width_km < min_p {
+                // A fault cliff stands at every level whose samples carry its
+                // bent ground, its face as sharp as they can hold.
+                added = added.max(0.6 * l.height_m.abs());
                 continue;
             }
             if l.width_km >= min_c && l.width_km < min_p {
@@ -2421,16 +2428,24 @@ impl Atlas {
             1.5 * self.spacing_m(key.level) * self.settings.tile_samples as f64 / self.radius_m;
         let min = self.min_feature_km(level);
         for l in self.all_landforms() {
-            let reach = (0.5 * l.size_km + 2.0 * l.width_km) / rk;
+            let aside = match l.bend_km {
+                Some(b) => crate::faults::reach_m(b, rk),
+                None => 2.0 * l.width_km,
+            };
+            let reach = (0.5 * l.size_km + aside) / rk;
             if angle(l.dir, centre) > half + reach {
                 continue;
             }
-            let relief = l.width_km >= min
+            let relief = l.bend_km.unwrap_or(l.width_km) >= min
                 && pools::liquid_of(l).is_none()
                 && self.fills_at(l.width_km.max(l.size_km), l.dir)
                 && crate::regimes::landform_curvature(&l.kind) > 0.0;
             if relief {
-                out.relief.push(l.clone());
+                let mut l = l.clone();
+                if l.bend_km.is_some() {
+                    l.width_km = l.width_km.max(min);
+                }
+                out.relief.push(l);
             }
             if l.cover.is_some() || l.material.is_some() {
                 out.regions.push(l.clone());

@@ -644,6 +644,7 @@ crates/sse-surface/src/climate_map.rs plumbing 4
 crates/sse-surface/src/core.rs plumbing 1
 crates/sse-surface/src/cover.rs plumbing 3
 crates/sse-surface/src/dam.rs plumbing 13 grew 2026-12-27: geometry on a flat sheet, and the lake filled cell by cell, lowest ground first; the dam's law is block sse.surface.dam_lake
+crates/sse-surface/src/faults.rs plumbing 2 grew 2027-01-01: shares a running total out over a world's cliffs in turn, and says where a cliff's drawn shape ends; their number, sizes and dates' stretch are blocks (TX2a)
 crates/sse-surface/src/flood.rs plumbing 6 grew 2026-12-27: cuts read across the valley, strips added up, a level found by halving; the speed is block sse.surface.flood_speed
 crates/sse-surface/src/giant_field.rs plumbing 1 grew 2026-12-27: reads a table between its rows
 crates/sse-surface/src/ground.rs plumbing 1 grew 2026-12-27: a smooth random direction for tilted beds

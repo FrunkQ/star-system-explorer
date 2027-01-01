@@ -1736,6 +1736,9 @@ pub(crate) fn bodies_from_facts(
                 then: anchor.clone(),
             },
         };
+        // Its own age, thousands of millions of years, and the day it was born, s.
+        let old = ((spec.age_myr - formed.unwrap_or(0.0)) / 1000.0).max(0.0);
+        let born = formed.unwrap_or(0.0) * 1.0e6 * JULIAN_YEAR;
         let mut body = sse_surface::Body {
             address: a.clone(),
             label: crate::names::typed_common(r).unwrap_or_else(|| a.to_string()),
@@ -1816,7 +1819,7 @@ pub(crate) fn bodies_from_facts(
             k40_rel,
             r_process_rel,
             // Its own age, from the day it formed where that is known.
-            age_gyr: ((spec.age_myr - formed.unwrap_or(0.0)) / 1000.0).max(0.0),
+            age_gyr: old,
             // When its magma ocean froze, Myr after it formed.
             magma_end_myr: r
                 .get("early.magma_ocean_end")
@@ -1862,7 +1865,7 @@ pub(crate) fn bodies_from_facts(
                 },
             }),
             locked: None,
-            tidal_history: vec![],
+            tidal_history: past_heat(r, born, old * 1.0e9 * JULIAN_YEAR),
             // HF6.1: filled once every world of the system is read (tide_budgets).
             tide_orbit: None,
             tidal_rounding_gyr: None,
@@ -1950,6 +1953,24 @@ pub(crate) fn bodies_from_facts(
     }
     crate::tides::tide_budgets(facts, catalogued, &mut out, &moons, spec.age_myr, s);
     out
+}
+
+/// Heat a world once had and has no more (TX2a), on its own clock: a flow
+/// through its surface between two dates, s, after its system's birth. No
+/// start means from its own birth (`born` s), no end until now (`age` s old).
+fn past_heat(r: &BTreeMap<String, Value>, born: f64, age: f64) -> Vec<sse_surface::TidalSpan> {
+    let get = |k: &str| r.get(k).and_then(as_f64).filter(|x| *x >= 0.0);
+    let own = |k: &str, or: f64| get(k).map_or(or, |t| (t - born).clamp(0.0, age));
+    let (from, to) = (
+        own("interior.past_heat_start", 0.0),
+        own("interior.past_heat_end", age),
+    );
+    match get("interior.past_heat_flow") {
+        Some(flow) if flow > 0.0 && to > from => {
+            vec![sse_surface::TidalSpan::between(from, to, flow)]
+        }
+        _ => vec![],
+    }
 }
 
 /// A typed makeup's metal as a share of the whole body (the core

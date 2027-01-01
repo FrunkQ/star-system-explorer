@@ -227,6 +227,7 @@ pub fn regimes_golden() -> serde_json::Value {
             let e = envelope(&s, &f.body);
             let rot = (f.body.label == "Jupiter").then_some(9.93);
             let inp = RegimeInputs {
+                body: None,
                 rotation_hours: rot,
                 mass_earth: f.body.mass_earth,
                 impacts: None,

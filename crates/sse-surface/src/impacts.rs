@@ -707,6 +707,11 @@ impl CraterField {
         }
     }
 
+    /// How far loose ground here has crept since `t` (Myr), m².
+    pub(crate) fn crept_since(&self, t: f64) -> f64 {
+        self.crept_m2(self.wet_share())(t)
+    }
+
     /// Where a crater's date falls among craters `d_km` across: of those that ground open since the world formed keeps,
     /// the share made after it (0 for the newest, 1 for the oldest).
     pub fn newer_share(&self, c: &Crater, d_km: f64) -> f64 {

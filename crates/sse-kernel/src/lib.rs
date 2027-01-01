@@ -99,6 +99,8 @@ mod fact_units_tests;
 mod falling;
 #[cfg(test)]
 mod falling_tests;
+#[cfg(test)]
+mod fault_cliffs_tests;
 mod features;
 #[cfg(test)]
 mod features_tests;

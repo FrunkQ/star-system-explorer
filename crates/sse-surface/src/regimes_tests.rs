@@ -19,6 +19,7 @@ fn surface_with(
 ) -> (RegimeSurface, f64) {
     let e = envelope(s, b);
     let inp = RegimeInputs {
+        body: None,
         rotation_hours: rot,
         mass_earth: b.mass_earth,
         impacts,
@@ -367,6 +368,7 @@ fn regime_atlas_at(name: &str, rot: Option<f64>, samples: u32) -> crate::atlas::
     let e = envelope(&s, &b);
     let seed = Seed::from_text("sse4-regimes-tests");
     let inp = RegimeInputs {
+        body: None,
         rotation_hours: rot,
         mass_earth: b.mass_earth,
         impacts: None,
@@ -518,6 +520,7 @@ fn giant_bands_mirror_about_the_equator() {
     let b = body("Jupiter");
     let e = envelope(&s, &b);
     let inp = RegimeInputs {
+        body: None,
         rotation_hours: Some(9.93),
         mass_earth: b.mass_earth,
         impacts: None,

@@ -288,6 +288,7 @@ fn chain(
     let air = Air::of(s, &e, body, opts.gases.as_ref());
     let aerostat = aerostat_band(&s.cover, &e, &air, opts.wind_m_s);
     let regime_in = |f, c| RegimeInputs {
+        body: Some(body),
         rotation_hours: rotation,
         mass_earth: body.mass_earth,
         impacts: f,

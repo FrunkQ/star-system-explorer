@@ -297,6 +297,10 @@ pub struct Ice {
     pub viscosity_melting: f64,
     pub activation: f64,
     pub ocean_density: f64,
+    /// The ice itself: density, where it melts and the heat that takes (TX2a).
+    pub density: f64,
+    pub melts: f64,
+    pub latent: f64,
 }
 
 impl Ice {
@@ -325,6 +329,9 @@ impl Ice {
             viscosity_melting: v(ice, &["creep", "viscosity_melting"])?,
             activation: v(ice, &["creep", "activation"])?,
             ocean_density: v(water, &["phases", "density_liquid"])?,
+            density: v(water, &["phases", "density_solid"])?,
+            melts: r.constant("T0C")?,
+            latent: v(water, &["phases", "latent_fusion"])?,
         })
     }
 }

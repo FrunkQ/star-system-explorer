@@ -82,6 +82,16 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.crater.size_law", Reach::Follows(&[])),
     ("sse.volcano.heat_drive", Reach::Follows(&[])),
     ("sse.volcano.shield_size", Reach::Follows(&[])),
+    // TX: fault cliffs in an icy crust.
+    ("sse.fault.cliff_face", Reach::Follows(&[])),
+    ("sse.fault.cliff_spacing", Reach::Follows(&[])),
+    ("sse.fault.crust_strain", Reach::Follows(&[])),
+    ("sse.fault.how_many", Reach::Follows(&[])),
+    ("sse.fault.ocean_swelling", Reach::Follows(&[])),
+    ("sse.fault.shell_growth", Reach::Follows(&[])),
+    ("sse.fault.stiff_depth", Reach::Follows(&[])),
+    ("sse.fault.tallest_drop", Reach::Follows(&[])),
+    ("sse.fault.worn_face", Reach::Follows(&[])),
     // RB6 surface: landforms, caves and giants' jets.
     ("sse.cave.tube_size", Reach::Follows(&[])),
     ("sse.chance.mean_even_in_log", Reach::Follows(&[])),

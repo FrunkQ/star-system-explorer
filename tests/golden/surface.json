@@ -68,14 +68,14 @@
     },
     {
       "body": "Ganymede",
-      "envelope": "459cbba14183b9eb331958ae36556f7dc482cb76382fd060d5325b9f8ef48db0",
+      "envelope": "352f98cd9e9530d834860256587ce8f5cad259cd7e281d1aea897031e6a8d0b2",
       "events": [
         {
-          "t_gyr": 1.491468608379364,
+          "t_gyr": 1.5,
           "to": "ice-shell"
         },
         {
-          "t_gyr": 2.5038076043128967,
+          "t_gyr": 2.505379319190979,
           "to": "cold-ice-lid"
         }
       ],

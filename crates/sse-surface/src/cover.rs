@@ -1547,6 +1547,7 @@ fn reshape(
                     lon_deg: lo,
                     size_km: len,
                     width_km: *width_km,
+                    bend_km: None,
                     height_m: *height_m,
                     formed_myr: *at_myr,
                     cover: None,

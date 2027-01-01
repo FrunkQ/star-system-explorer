@@ -450,6 +450,7 @@ INTERIOR_SOURCES = [
     {"id": "canup-asphaug2001", "text": "Canup, R. M. and Asphaug, E. 2001, Nature 412, 708: Origin of the Moon in a giant impact near the end of the Earth's formation (an impactor of about 0.11 Earth masses)", "status": "unverified", "doi": "10.1038/35089010"},
     {"id": "marchi2023", "text": "Marchi, S., Rufu, R. and Korenaga, J. 2023, Nature Astronomy: Long-lived volcanic resurfacing of Venus driven by early collisions", "status": "unverified", "doi": "10.1038/s41550-023-02037-2"},
     {"id": "bussmann2025", "text": "Bussmann, M., Reinhardt, C. et al. 2025, Astronomy & Astrophysics: The possibility of a giant impact on Venus", "status": "unverified", "doi": "10.1051/0004-6361/202555802"},
+    {"id": "beddingfield2022", "text": "Beddingfield, C. B., Leonard, E. J., Cartwright, R. J., Elder, C. and Nordheim, T. A. 2022, The Planetary Science Journal 3, 174: High heat flux near Miranda's Inverness Corona consistent with a geologically recent heating event", "status": "unverified", "doi": "10.3847/PSJ/ac7be5"},
     {"id": "lainey2009", "text": "Lainey, V., Arlot, J.-E., Karatekin, O. and Van Hoolst, T. 2009, Nature 459, 957: Strong tidal dissipation in Io and Jupiter from astrometric observations (Jupiter's k2/Q = (1.102 +/- 0.203) x 10^-5; Io's heat flow 2.24 +/- 0.45 W/m2 from its dissipation)", "status": "unverified", "doi": "10.1038/nature08108"},
     {"id": "lainey2017", "text": "Lainey, V. et al. 2017, Icarus 281, 286: New constraints on Saturn's interior from Cassini astrometric data (Saturn's k2/Q = (1.59 +/- 0.74) x 10^-4)", "status": "verified", "doi": "10.1016/j.icarus.2016.07.014"},
     {"id": "williams-boggs2016", "text": "Williams, J. G. and Boggs, D. H. 2016, Celestial Mechanics and Dynamical Astronomy 126, 89: Secular tidal changes in lunar orbit and Earth rotation (the Moon recedes 3.82 cm a year)", "status": "unverified", "doi": "10.1007/s10569-016-9702-3"},
@@ -480,6 +481,13 @@ HEAT_FLOW = {"io": (2.24, "lainey2009", "2.24 +/- 0.45 W/m2 from Io's tidal diss
 # al. 2017), which the tidal response does not model; without this the ocean under its ice would put it in the shell.
 HEAT_FLOW_ROCK_SHARE = {"enceladus": (1.0, "choblet2017",
                                 "tidal friction in the unconsolidated, water-filled rock core makes most of the heat")}
+# TX: heat a world once had and has no more, averaged over the sphere: W/m2, then when it began and ended, in
+# thousand million years ago. Miranda's crust, bent along the rift by Inverness Corona, tells of 35 to 140 mW/m2
+# within the last 100 (-100, +400) million years; its middle in proportion is 70. How long it lasted is not known:
+# a hundred million years is taken, and the heat of one place for the whole moon's.
+SOLIDS_GYR = 4.5673
+PAST_HEAT = {"miranda": (0.07, 0.2, 0.1, "beddingfield2022",
+                         "35 to 140 mW/m2 from the crust's bend by Inverness Corona, of pure ice, perhaps while Ariel and Umbriel moved in step 5 to 3; the dates it is given are assumed")}
 GIANT_IMPACT = {"earth": (0.11, "canup-asphaug2001", "the Moon-forming impact"),
                 "venus": (0.1, "marchi2023", "a mantle-melting giant impact, modelled after Marchi et al. 2023 and Bussmann et al. 2025")}
 
@@ -571,6 +579,12 @@ def tide_facts(pid):
     if pid in HEAT_FLOW_ROCK_SHARE:
         w = HEAT_FLOW_ROCK_SHARE[pid]
         out["interior.heat_flow_rock_share"] = val(w[0], "1", w[1], note=w[2], check="unverified")
+    if pid in PAST_HEAT:
+        q, t0, t1, src, note = PAST_HEAT[pid]
+        out["interior.past_heat_flow"] = val(q, "W/m2", src, note=note, check="unverified")
+        for k, ago in (("start", t0), ("end", t1)):
+            out["interior.past_heat_" + k] = val(round((SOLIDS_GYR - ago) * 1e9) * 31557600.0, "s", src, check="unverified",
+                                                 note="%g million years ago, counted from the first solids" % (ago * 1000))
     return out
 
 

@@ -1975,6 +1975,27 @@
          "unit": "1",
          "src": "nssdca-uranian-sats"
         },
+        "interior.past_heat_flow": {
+         "v": 0.07,
+         "unit": "W/m2",
+         "src": "beddingfield2022",
+         "note": "35 to 140 mW/m2 from the crust's bend by Inverness Corona, of pure ice, perhaps while Ariel and Umbriel moved in step 5 to 3; the dates it is given are assumed",
+         "check": "unverified"
+        },
+        "interior.past_heat_start": {
+         "v": 1.3782150648e+17,
+         "unit": "s",
+         "src": "beddingfield2022",
+         "check": "unverified",
+         "note": "200 million years ago, counted from the first solids"
+        },
+        "interior.past_heat_end": {
+         "v": 1.4097726648e+17,
+         "unit": "s",
+         "src": "beddingfield2022",
+         "check": "unverified",
+         "note": "100 million years ago, counted from the first solids"
+        },
         "spin.model": {
          "v": "iau-wgccre:miranda",
          "unit": "model",
@@ -3024,6 +3045,12 @@
        "text": "Becker, K. J. et al. 2016, 47th LPSC, abstract 2959: First global digital elevation model of Mercury; map: USGS Astrogeology Mercury MESSENGER Global DEM 665m v2 (public domain)",
        "status": "unverified",
        "url": "https://astrogeology.usgs.gov/search/map/mercury_messenger_global_dem_665m"
+      },
+      {
+       "id": "beddingfield2022",
+       "text": "Beddingfield, C. B., Leonard, E. J., Cartwright, R. J., Elder, C. and Nordheim, T. A. 2022, The Planetary Science Journal 3, 174: High heat flux near Miranda's Inverness Corona consistent with a geologically recent heating event",
+       "status": "unverified",
+       "doi": "10.3847/PSJ/ac7be5"
       },
       {
        "id": "bretagnon-francou1988",
