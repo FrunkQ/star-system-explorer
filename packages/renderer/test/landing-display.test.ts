@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { DescentPlan, DescentSample } from "../../ui-contract/src/index.ts";
-import { descentTrack, diamondsAhead, displayView, flashOn, flownAt, landingAlarms, landingCraft, landingFigures, legOf, pastHorizon, pathLeft, redAlert, reliefRange, SCREEN_RED, SHIP_SCREEN, SKIN_HOT_K, skinAt, tapeMarks } from "../src/index.ts";
+import { descentTrack, diamondsAhead, displayView, flashOn, flownAt, keptPlaces, landingAlarms, landingCraft, landingFigures, legOf, pastHorizon, pathLeft, redAlert, reliefRange, SCREEN_RED, SHIP_SCREEN, SKIN_HOT_K, skinAt, tapeMarks } from "../src/index.ts";
 
 type V3 = [number, number, number];
 const R = 3e6;
@@ -24,6 +24,14 @@ function flown(over: Partial<DescentPlan["lander"]> = {}) {
   const place = (t: number): V3 => (({ x, y, z }) => [x, y, z] as V3)(flownAt(track, t));
   return { plan, tel, track, left: pathLeft(track), place, craft: landingCraft(plan, tel) };
 }
+
+test("a running figure keeps its places, and thousands are left alone", () => {
+  assert.equal(keptPlaces("38 km", 3), "38.0 km");
+  assert.equal(keptPlaces("38.1 km", 3), "38.1 km");
+  assert.equal(keptPlaces("−7 m/s", 2), "−7.0 m/s");
+  assert.equal(keptPlaces("1,520 km", 3), "1,520 km");
+  assert.equal(keptPlaces("12,300 m", 3), "12,300 m");
+});
 
 test("a glide is an entry while the air heats her, then her descent, until an engine takes over", () => {
   const tel = flight().descent.telemetry;
