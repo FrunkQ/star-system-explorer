@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { climbKnocks, landerSound, rocketSound, stageBurns } from "../../sound/src/craft-sound.ts";
 import type { CraftSound } from "../../sound/src/flight-laws.ts";
-import type { FlightNow } from "../../sound/src/flight-mix.ts";
+import { FlightMix, type FlightNow } from "../../sound/src/flight-mix.ts";
 import { soundtrack, wavFile, type HeardPicture } from "../../sound/src/film-sound.ts";
 import { hearHere, heardAt, heardNow, NO_AIR, type HeardNow, type HeardPlace } from "../../sound/src/here.ts";
 import type { AscentPlan, SoundAir } from "../src/index.ts";
@@ -137,4 +137,16 @@ test("a place handed in wrapped, as a page's state is, can still cross to anothe
   hearHere({ key: "wrapped", air, falls: null, lightning: null, craft: null, plants: null, now: () => ({ time_s: 0, wind_m_s: 0, under_cloud: false, rate: 1, flight: null }) });
   assert.deepEqual(structuredClone(heardNow()!.place).air, EARTH);
   hearHere(null);
+});
+
+test("a stage watched on its way home is heard from where it is, not where the rocket was", () => {
+  const craft = rocketSound(SATURN);
+  const far = (o: Partial<FlightNow>): FlightNow => ({ t_s: 0, at: [0, 0, 60000], ear: [0, 0, 2], heard: "ground", burn: [1, 0], mass_kg: 1e6, speed_m_s: 0, thinner: 0.001, ear_thinner: 1, g: 1, load: 0, ...o });
+  const loud = (who?: string): number => {
+    const m = new FlightMix(craft, EARTH);
+    for (let i = 0; i < 40; i++) m.step(0.05, far({ t_s: i * 0.05 }));
+    for (let i = 0; i < 20; i++) m.step(0.05, far({ t_s: 2 + i * 0.05, at: [0, 0, 1000], thinner: 1, who }));
+    return m.loud_db;
+  };
+  assert.ok(loud("stage-0") > loud() + 20, `${loud("stage-0")} against ${loud()}`);
 });

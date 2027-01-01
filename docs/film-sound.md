@@ -37,6 +37,7 @@ times a second. Everything below is a figure the view already has; there is no l
 | `craft` | `landerSound(...)` or `rocketSound(plan)` (`craft-sound.ts`): engines, size and hull from the design. |
 | `flight.heard` | `aboard`: through her frame. `alongside`: a camera that flies with her. `ground`: one that stands, and hears her late by the distance. |
 | `flight.at`, `flight.ear` | Where she is and where the listener is, metres in one frame. |
+| `flight.who` | Which part of her flies by itself, when a shot watches that (a stage on its way home). |
 | `flight.thinner`, `flight.ear_thinner` | The air's density at each, over the ground's. |
 | `flight.burn` | What each engine group gives, 0 to 1. |
 | `flight.knocks` | Goes up by one as something parts, lights, cuts out or touches down (`climbKnocks`). |

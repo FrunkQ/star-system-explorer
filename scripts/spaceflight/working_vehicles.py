@@ -470,26 +470,38 @@ def of(names, fig, prefix=""):
         c = CRAFT[slug]
         (L, R), short = c["size"], c["name"].split()[0]
         xs, y, z, W, Rw, look, wheel_t, watts, speed = c["wheels"]
-        rest = [(f"{slug}-{k}", what, railed(f(), c.get("rail", 0.2)) if i else f(), t) for i, (k, what, f, t) in enumerate(c["body"])]
-        for i, (pid, what, shape, t) in enumerate(rest):
-            figures = {"mass_t": fig(t, "t", "ours: about what such works weigh in light alloy")}
+        # A fifth entry of a body: figures of its own, and how wide it is where it is wider than the rest (a wing). One that moves by itself in flight has no rail down the middle.
+        rest = [(f"{slug}-{k}", what, railed(f(), c.get("rail", 0.2)) if i and not own else f(), t, own[0] if own else {}) for i, (k, what, f, t, *own) in enumerate(c["body"])]
+        for i, (pid, what, shape, t, own) in enumerate(rest):
+            figures = {"mass_t": fig(t, "t", "ours: about what such works weigh in light alloy"), **{k: fig(*v) for k, v in own.get("figures", {}).items()}}
             points = ends(L, 0.8)
             if i == 0:
                 points += hubs([(x, y, z) for x in xs])
-                figures.update(load_t=fig(c["loads"], "t", "ours: what it carries"), turn_radius_m=fig(c["turn"], "m", "ours: about its own length round"), store_j=fig(c["store"], "J", "ours: hydrogen and oxygen through fuel cells, or its own heat source"))
-                points += [pt(k, "port", at, facing) for k, _, _, _, _, _, at, facing in c.get("more", [])]
+                figures.update(load_t=fig(c["loads"], "t", "ours: what it carries"))
+                if c["turn"]:
+                    figures.update(turn_radius_m=fig(c["turn"], "m", "ours: about its own length round"))
+                if c["store"]:
+                    figures.update(store_j=fig(c["store"], "J", "ours: hydrogen and oxygen through fuel cells, or its own heat source"))
+                points += [pt(k, "port", at, facing) for k, _, _, _, _, _, at, facing, *_ in c.get("more", [])]
             roomy = "room" in c and i == c.get("roomy", 0 if len(rest) == 2 else 1)
             if roomy:
                 figures["volume_m3"] = fig(round(sum(held(b, L, R) for b in solids(shape, True)), 6), "m3", "worked out from its outlines")
-            p = part(pid, f"{short}, {what}", "habitat" if roomy else "truss", L, R, shape, points, figures, c["year"])
+            p = part(pid, f"{short}, {what}", "habitat" if roomy else "truss", own.get("L", L), own.get("R", R), shape, points, figures, c["year"])
             p["alone"] = i == 0
         wheel_id, wheel_name = c.get("shares", (f"{slug}-wheel", f"{short}, a wheel with its own motor"))
         # Vehicles of one style on one size of wheel share it.
         if not any(p["id"] == prefix + wheel_id for p in out):
             part(wheel_id, wheel_name, "legs", W, Rw, look(W, Rw), [pt("hub", "behind", [0, 0, 0], [-1, 0, 0])],
-             {"mass_t": fig(wheel_t, "t", "ours: a rim, its tread, a motor and an arm"), "drive_w": fig(watts, "W", "ours: enough for a steep slope at a crawl"), "geared_m_s": fig(speed, "m s-1", f"ours: {speed * 3.6:.0f} km/h at most, by its gears"), "efficiency": fig(0.8, "1", "ours: an electric motor and its gears")},
+             {"mass_t": fig(wheel_t, "t", "ours: what it stands on, and its strut")} if not watts else {"mass_t": fig(wheel_t, "t", "ours: a rim, its tread, a motor and an arm"), "drive_w": fig(watts, "W", "ours: enough for a steep slope at a crawl"), "geared_m_s": fig(speed, "m s-1", f"ours: {speed * 3.6:.0f} km/h at most, by its gears"), "efficiency": fig(0.8, "1", "ours: an electric motor and its gears")},
              c["year"], hint="lathe", look="wheel", profile=[[0.0, 0.7], [0.03, 0.95], [0.15, 1.0], [0.85, 1.0], [0.97, 0.95], [1.0, 0.7], [1.0, 0.0]])
-        for k, what, f, t, l, r, _, _ in c.get("more", []):
+        for k, what, f, t, l, r, _, _, *own in c.get("more", []):
+            if any(p["id"] == f"{prefix}{slug}-{k}" for p in out):
+                continue
+            if own:
+                # A rotor: two crossed bars in the views that draw no form.
+                bars = [{"stations": [{"at": a, "corners": [[-y, -z], [y, -z], [y, z], [-y, z]]} for a in (0.3, 0.7)]} for y, z in ((1.0, 0.04), (0.04, 1.0))]
+                part(f"{slug}-{k}", f"{short}, {what}", "truss", l, r, f(), [pt("hub", "behind", [0, 0, 0], [-1, 0, 0])], {"mass_t": fig(t, "t", "ours: about what blades of that size weigh"), **{n: fig(*v) for n, v in own[0].items()}}, c["year"], solids=bars)
+                continue
             part(f"{slug}-{k}", f"{short}, {what}", "truss", l, r, f(), [pt("hub", "behind", [0, 0, 0], [-1, 0, 0])], {"mass_t": fig(t, "t", "ours: steel, to last")}, c["year"], hint="lathe", profile=[[0.0, 0.8], [1.0, 0.8]])
         first = f"{slug}-{c['body'][0][0]}"
         build = [{"key": "chassis", "part": prefix + first}]
@@ -497,7 +509,7 @@ def of(names, fig, prefix=""):
         build += [{"key": f"wheel-{i + 1}", "part": f"{prefix}{wheel_id}", "on": "chassis", "place": "port", "point": f"w{i + 1}", "sym": "wheels"} for i in range(2 * len(xs))]
         build += [{"key": k, "part": f"{prefix}{slug}-{k}", "on": "chassis", "place": "port", "point": k} for k, *_ in c.get("more", [])]
         build += [{"key": f"lamp-{i + 1}", "part": f"{prefix}vehicle-lamp", "on": "chassis", "place": "front", "sink_m": round(L - x, 4), "ring_m": round(math.hypot(ly, lz), 4), "clock_deg": round(math.degrees(math.atan2(-ly, lz)) % 360, 3)} for i, (x, ly, lz) in enumerate(c["lamps"])]
-        made.append({"format": "sse.design/1", "id": f"{prefix}{slug}", "name": c["name"], "class": "vehicle", "about": c["about"], "vehicle": {"moves": "rolls"},
+        made.append({"format": "sse.design/1", "id": f"{prefix}{slug}", "name": c["name"], "class": "vehicle", "about": c["about"], "vehicle": {"moves": c.get("moves", "rolls")},
                      "made": {"build": {"format": "sse.build/1", "name": c["name"], **({"crew": c["crew"]} if c["crew"] else {}), "parts": build}}})
     return out, made
 
@@ -516,4 +528,4 @@ WORK = {
 
 def parked(names, prefix=""):
     """How a pack tells the base maker which of its vehicles do what, and the ground each takes, length by width, m."""
-    return [{"id": f"{prefix}{n}", **WORK[n], "size_m": [CRAFT[n]["size"][0], round(2 * (CRAFT[n]["wheels"][1] + CRAFT[n]["wheels"][3]), 2)]} for n in names]
+    return [{"id": f"{prefix}{n}", **WORK[n], "size_m": CRAFT[n].get("ground") or [CRAFT[n]["size"][0], round(2 * (CRAFT[n]["wheels"][1] + CRAFT[n]["wheels"][3]), 2)]} for n in names]

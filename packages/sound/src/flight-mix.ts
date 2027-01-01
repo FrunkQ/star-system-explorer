@@ -14,6 +14,8 @@ import { soundSpeed } from "./thunder.ts";
 type V3 = readonly [number, number, number];
 /** The craft and the listener at a moment. Places are metres in one frame, whichever the view has, up last. */
 export interface FlightNow {
+  /** Which of a craft's parts that fly by themselves this is (a stage on its way home); missing: all of her. */
+  who?: string;
   /** The flight's own clock, s: what left her earlier is looked up by it. */
   t_s: number;
   at: V3;
@@ -125,6 +127,7 @@ export class FlightMix {
   private leaned = 0;
   private gWas: number | null = null;
   private knocks: number | null = null;
+  private who: string | undefined;
   private tickIn = 0;
   private readonly blow = { all: 0, own: [0, 0], quick: [0, 0], gust: [1, 1] as [number, number] };
   /** What an ear at the listener would measure of her now, dB(A). */
@@ -155,7 +158,12 @@ export class FlightMix {
     const burn = this.corrected(dt, f, c);
     // Put back, or on by a leap: what she did before is no longer behind her.
     const last = this.past[this.past.length - 1];
-    if (last && (f.t_s < last.t || f.t_s > last.t + REMEMBERS_S)) this.past.length = 0;
+    if (f.who !== this.who) {
+      // Another is watched: nothing that one did is on its way from this one, and its engines did not just open.
+      this.who = f.who;
+      this.past.length = 0;
+      this.shoveFrom = 1;
+    } else if (last && (f.t_s < last.t || f.t_s > last.t + REMEMBERS_S)) this.past.length = 0;
     this.past.push({ t: f.t_s, at: [...f.at], burn, speed: f.speed_m_s, thinner: f.thinner });
     while (this.past[0]!.t < f.t_s - REMEMBERS_S) this.past.shift();
     const pumps: { hz: number; level: number; pan: number }[] = [];

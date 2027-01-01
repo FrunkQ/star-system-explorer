@@ -152,8 +152,8 @@ pub(crate) fn write(
         if piece.to_s.is_some_and(|t| t < piece.from_s) {
             return Err(bad("a piece ends after it starts"));
         }
-        if let State::Landed { drove, .. } = &piece.state {
-            if let Some(why) = sse_nav::flightlog::drive_fault(drove) {
+        if let State::Landed { drove, flew_m, .. } = &piece.state {
+            if let Some(why) = sse_nav::flightlog::drive_fault(drove, flew_m) {
                 return Err(bad(why));
             }
         }
@@ -645,6 +645,7 @@ fn part_from_dock(
             faces_deg: None,
             buried: None,
             drove: vec![],
+            flew_m: vec![],
             drove_mj: None,
         })
     } else {
@@ -1494,15 +1495,18 @@ fn ground_json(p: &Piece, at_s: i64) -> Option<serde_json::Value> {
         faces_deg,
         buried,
         drove,
+        flew_m,
         ..
     } = &p.state
     else {
         return None;
     };
     if let Some([lat, lon, faces]) = sse_nav::flightlog::driven(drove, (at_s - p.from_s) as f64) {
-        return Some(
-            serde_json::json!({ "lat_deg": lat, "lon_deg": lon, "faces_deg": faces, "driving": true }),
-        );
+        let mut g = serde_json::json!({ "lat_deg": lat, "lon_deg": lon, "faces_deg": faces, "driving": true });
+        if let Some(up) = sse_nav::flightlog::flown_m(drove, flew_m, (at_s - p.from_s) as f64) {
+            g["up_m"] = up.into();
+        }
+        return Some(g);
     }
     let mut g = serde_json::json!({ "lat_deg": lat_deg, "lon_deg": lon_deg });
     if let Some(x) = place {
@@ -2177,6 +2181,7 @@ pub(crate) fn ships_at(
     system: Option<&str>,
     at_s: i64,
     shown: Option<&[String]>,
+    follow: Option<&str>,
 ) -> (
     Vec<serde_json::Value>,
     Vec<serde_json::Value>,
@@ -2452,6 +2457,13 @@ pub(crate) fn ships_at(
             {
                 continue;
             }
+            // The one followed is told by itself, with where it is about its world, called as this system calls it.
+            let followed = follow == Some(l.construct.as_str());
+            let near = world
+                .as_deref()
+                .filter(|_| followed && cur.kind == "orbit")
+                .and_then(|w| Some((w.to_string(), near_json(&cur, Some(w), at_s, &eph)?)));
+            let world = world.filter(|_| near.is_none());
             match world {
                 Some(w) => {
                     let g = gathered.entry(w).or_default();
@@ -2474,6 +2486,20 @@ pub(crate) fn ships_at(
                         v["ended"] = true.into();
                         if e.mark != sse_nav::flightlog::Mark::Recorded {
                             v["ended_guess"] = e.why.clone().unwrap_or_default().into();
+                        }
+                    }
+                    if followed {
+                        if let Some((w, mut n)) = near {
+                            n["with"] = w.into();
+                            v["near"] = n;
+                        }
+                        flying_json(&mut v, l, &at, at_s, &eph);
+                        let beside = v["near"]["with"].as_str().map(str::to_string);
+                        if let Some(w) = beside.and_then(|w| {
+                            eph.moon(&w)
+                                .or_else(|| Some(nav.body(&eph.resolve(&w)?.0)?.address.clone()))
+                        }) {
+                            v["near"]["with"] = w.into();
                         }
                     }
                     ships.push(v);
@@ -2963,6 +2989,7 @@ fn leg_pieces(
                     faces_deg: None,
                     buried: None,
                     drove: vec![],
+            flew_m: vec![],
                     drove_mj: None,
                 },
                 ..raw.clone()
