@@ -2666,8 +2666,80 @@ const PUBLISHED_AS: [(&str, Dimension, &str); 2] = [
     ),
 ];
 
-/// Quantity kinds for the base-physics pack, from the atoms' port kinds and
-/// [`PUBLISHED_AS`].
+/// What starts a vent (VE3): each way's flow publishes its gas and grains
+/// under its own name, as no two flows publish one kind.
+const VENT_WAYS: [(&str, &str); 3] = [
+    ("lava_vent", "a volcano's vent"),
+    ("sea_vent", "a crack over a sea under ice"),
+    ("sunlit_vent", "a geyser sunlight drives"),
+];
+
+/// What each of [`VENT_WAYS`] says; the plume's flow takes them by these names.
+const VENT_SAYS: [(&str, Dimension, &str); 12] = [
+    (
+        "style",
+        Dimension::NONE,
+        "how it throws gas (0: not at all), from",
+    ),
+    (
+        "gas_temperature",
+        Dimension::TEMPERATURE,
+        "how hot the gas is, from",
+    ),
+    (
+        "held_pressure",
+        Dimension::PRESSURE,
+        "how hard the gas presses before it gets out, from",
+    ),
+    (
+        "gas_in_jet",
+        Dimension::NONE,
+        "gas in the jet, by mass, from",
+    ),
+    (
+        "gas_flow",
+        Dimension([0, 1, -1, 0, 0, 0, 0]),
+        "gas each second, from",
+    ),
+    (
+        "dust_share",
+        Dimension::NONE,
+        "fine dust for each kilogram of gas, from",
+    ),
+    (
+        "grain_radius",
+        Dimension::LENGTH,
+        "radius of the dust's grains, from",
+    ),
+    (
+        "grain_bends",
+        Dimension::NONE,
+        "how strongly the grains bend light, from",
+    ),
+    (
+        "grain_density",
+        Dimension::DENSITY,
+        "density of a grain, from",
+    ),
+    (
+        "grain_lag",
+        Dimension::NONE,
+        "1 where grains leave slower than the gas, from",
+    ),
+    (
+        "cone",
+        Dimension::NONE,
+        "how far from straight up the grains are thrown, from",
+    ),
+    (
+        "whiteness",
+        Dimension::NONE,
+        "share of light a grain throws on, from",
+    ),
+];
+
+/// Quantity kinds for the base-physics pack, from the atoms' port kinds,
+/// [`PUBLISHED_AS`] and [`VENT_WAYS`].
 pub fn kinds() -> BTreeMap<String, QuantityKind> {
     let desc: BTreeMap<&str, &str> = KIND_DESCRIPTIONS.iter().copied().collect();
     let kind = |id: &str, dim, description: &str| QuantityKind {
@@ -2680,6 +2752,13 @@ pub fn kinds() -> BTreeMap<String, QuantityKind> {
         .iter()
         .map(|(id, dim, words)| (id.to_string(), kind(id, *dim, words)))
         .collect();
+    for (way, of) in VENT_WAYS {
+        for (what, dim, words) in VENT_SAYS {
+            let id = format!("{way}.{what}");
+            let k = kind(&id, dim, &format!("{words} {of}"));
+            out.insert(id, k);
+        }
+    }
     let reg = registry();
     for d in reg.decls() {
         for p in d.inputs.iter().chain(d.outputs.iter()) {

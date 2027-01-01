@@ -1,6 +1,6 @@
 //! VE3: one eruption for every liquid and ice, whatever heats it. What starts
 //! a vent is one of three flows, each publishing the same things of its gas
-//! and its grains: `sse.base.eruption-lava` (a volcano's lava, `vents.rs`),
+//! and its grains under its own name: `sse.base.eruption-lava` (a volcano's lava, `vents.rs`),
 //! `sse.base.eruption-ocean` (a sea under cracked ice, `plumes.rs`) and
 //! `sse.base.eruption-sunlit` (ice warmed by sunlight, here). What comes of it
 //! is one flow for all of them, `sse.base.eruption`: how fast the gas leaves,
@@ -25,21 +25,26 @@ use std::collections::BTreeMap;
 
 const SPELL: &str = "surface.eruption-spell";
 
-/// What each way of starting says of its gas and grains, and the name the
-/// plume's flow takes each by.
-const SAYS: [(&str, &str); 11] = [
-    ("style", "eruption.style"),
-    ("gas_temperature", "atmosphere.temperature"),
-    ("held_pressure", "eruption.held_pressure"),
-    ("gas_in_jet", "eruption.gas_in_jet"),
-    ("gas_flow", "surface.vent_gas_flow"),
-    ("dust_share", "eruption.dust_share"),
-    ("grain_radius", "eruption.grain_radius"),
-    ("grain_bends", "eruption.grain_bends"),
-    ("grain_density", "eruption.grain_density"),
-    ("grain_lag", "eruption.grain_lag"),
-    ("cone", "eruption.cone"),
+/// What each way of starting says of its gas and grains, by the names the
+/// plume's flow takes them by.
+const SAYS: [&str; 11] = [
+    "style",
+    "gas_temperature",
+    "held_pressure",
+    "gas_in_jet",
+    "gas_flow",
+    "dust_share",
+    "grain_radius",
+    "grain_bends",
+    "grain_density",
+    "grain_lag",
+    "cone",
 ];
+
+/// The ways a vent starts: each flow publishes under its own name.
+pub const BY_LAVA: &str = "lava_vent";
+pub const BY_SEA: &str = "sea_vent";
+pub const BY_SUN: &str = "sunlit_vent";
 
 /// What a vent throws, before anything stands over it.
 #[derive(Clone, Debug)]
@@ -53,17 +58,21 @@ pub struct Source {
 }
 
 impl Source {
-    /// From the flow that started it; None where it lacks something.
-    pub fn of(run: &Run) -> Option<Source> {
-        let of = |k: &str| run.published(k).filter(|x| x.is_finite());
+    /// From the flow that started it, one of [`BY_LAVA`], [`BY_SEA`] and
+    /// [`BY_SUN`]; None where it lacks something.
+    pub fn of(run: &Run, way: &str) -> Option<Source> {
+        let of = |k: &str| {
+            run.published(&format!("{way}.{k}"))
+                .filter(|x| x.is_finite())
+        };
         let given: BTreeMap<String, f64> = (SAYS.iter())
-            .map(|(name, kind)| Some((name.to_string(), of(kind)?)))
+            .map(|k| Some((k.to_string(), of(k)?)))
             .collect::<Option<_>>()?;
         Some(Source {
             style: given["style"],
             gas_kg_s: given["gas_flow"],
             cone: given["cone"],
-            whiteness: of("eruption.whiteness")?,
+            whiteness: of("whiteness")?,
             given,
         })
     }
@@ -287,7 +296,10 @@ pub fn sunlit(
         let given = given.map(|(k, v)| (k.to_string(), v)).into();
         let run = flow.run(&given, &[], "").ok()?;
         let warming_k = run.published("eruption.warming")?;
-        Some((Source::of(&run).filter(|s| s.style > 0.0)?, warming_k))
+        Some((
+            Source::of(&run, BY_SUN).filter(|s| s.style > 0.0)?,
+            warming_k,
+        ))
     };
     // Most latitudes get too little sunlight however deep their ice: no
     // ground is read there.

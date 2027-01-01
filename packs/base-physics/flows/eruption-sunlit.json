@@ -89,51 +89,51 @@
   ],
   "publishes": [
     {
-      "kind": "eruption.style",
+      "kind": "sunlit_vent.style",
       "from": "warm.style"
     },
     {
-      "kind": "atmosphere.temperature",
+      "kind": "sunlit_vent.gas_temperature",
       "from": "warm.gas_temperature"
     },
     {
-      "kind": "eruption.held_pressure",
+      "kind": "sunlit_vent.held_pressure",
       "from": "warm.held_pressure"
     },
     {
-      "kind": "eruption.gas_in_jet",
+      "kind": "sunlit_vent.gas_in_jet",
       "from": "warm.gas_in_jet"
     },
     {
-      "kind": "surface.vent_gas_flow",
+      "kind": "sunlit_vent.gas_flow",
       "from": "warm.gas_flow"
     },
     {
-      "kind": "eruption.dust_share",
+      "kind": "sunlit_vent.dust_share",
       "from": "warm.dust_share"
     },
     {
-      "kind": "eruption.grain_radius",
+      "kind": "sunlit_vent.grain_radius",
       "from": "warm.grain_radius"
     },
     {
-      "kind": "eruption.grain_bends",
+      "kind": "sunlit_vent.grain_bends",
       "from": "dust.grain_bends"
     },
     {
-      "kind": "eruption.grain_density",
+      "kind": "sunlit_vent.grain_density",
       "from": "dust.grain_density"
     },
     {
-      "kind": "eruption.grain_lag",
+      "kind": "sunlit_vent.grain_lag",
       "from": "dust.grain_lag"
     },
     {
-      "kind": "eruption.cone",
+      "kind": "sunlit_vent.cone",
       "from": "dust.cone"
     },
     {
-      "kind": "eruption.whiteness",
+      "kind": "sunlit_vent.whiteness",
       "from": "dust.whiteness"
     },
     {
@@ -175,17 +175,17 @@
         }
       },
       "expect": {
-        "eruption.style": {
+        "sunlit_vent.style": {
           "value": 4.0,
           "unit": "one",
           "tol": 0.001
         },
-        "atmosphere.temperature": {
+        "sunlit_vent.gas_temperature": {
           "value": 42.0,
           "unit": "k",
           "tol": 1.0
         },
-        "surface.vent_gas_flow": {
+        "sunlit_vent.gas_flow": {
           "value": 300.0,
           "unit": "kg_s",
           "tol": 150.0
@@ -225,7 +225,7 @@
         }
       },
       "expect": {
-        "eruption.style": {
+        "sunlit_vent.style": {
           "value": 0.0,
           "unit": "one",
           "tol": 0.001

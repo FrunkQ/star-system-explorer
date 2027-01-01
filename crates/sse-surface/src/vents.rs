@@ -349,7 +349,7 @@ fn erupt(
     let given = given.map(|(k, v)| (k.to_string(), v)).into();
     let flow = starts::base(LAVA, VENT_WORKED, "eruption.lava_temperature");
     let run = flow.run(&given, &[], "").ok()?;
-    let source = Source::of(&run)?;
+    let source = Source::of(&run, eruption::BY_LAVA)?;
     let over = eruption::Over {
         radius_m: i.radius_m,
         gravity_m_s2: i.gravity_m_s2,

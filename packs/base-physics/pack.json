@@ -1980,51 +1980,51 @@
         "publishes": [
           {
             "from": "gas.style",
-            "kind": "eruption.style"
+            "kind": "lava_vent.style"
           },
           {
             "from": "gas.gas_temperature",
-            "kind": "atmosphere.temperature"
+            "kind": "lava_vent.gas_temperature"
           },
           {
             "from": "gas.held_pressure",
-            "kind": "eruption.held_pressure"
+            "kind": "lava_vent.held_pressure"
           },
           {
             "from": "gas.gas_in_jet",
-            "kind": "eruption.gas_in_jet"
+            "kind": "lava_vent.gas_in_jet"
           },
           {
             "from": "gas.gas_flow",
-            "kind": "surface.vent_gas_flow"
+            "kind": "lava_vent.gas_flow"
           },
           {
             "from": "gas.dust_share",
-            "kind": "eruption.dust_share"
+            "kind": "lava_vent.dust_share"
           },
           {
             "from": "gas.grain_radius",
-            "kind": "eruption.grain_radius"
+            "kind": "lava_vent.grain_radius"
           },
           {
             "from": "frost.grain_bends",
-            "kind": "eruption.grain_bends"
+            "kind": "lava_vent.grain_bends"
           },
           {
             "from": "frost.grain_density",
-            "kind": "eruption.grain_density"
+            "kind": "lava_vent.grain_density"
           },
           {
             "from": "frost.grain_lag",
-            "kind": "eruption.grain_lag"
+            "kind": "lava_vent.grain_lag"
           },
           {
             "from": "frost.cone",
-            "kind": "eruption.cone"
+            "kind": "lava_vent.cone"
           },
           {
             "from": "frost.whiteness",
-            "kind": "eruption.whiteness"
+            "kind": "lava_vent.whiteness"
           },
           {
             "from": "melt.lava_temperature",
@@ -2060,15 +2060,15 @@
         "tests": [
           {
             "expect": {
-              "eruption.style": {
-                "tol": 0.001,
-                "unit": "one",
-                "value": 2.0
-              },
-              "surface.vent_gas_flow": {
+              "lava_vent.gas_flow": {
                 "tol": 3000.0,
                 "unit": "kg_s",
                 "value": 11000.0
+              },
+              "lava_vent.style": {
+                "tol": 0.001,
+                "unit": "one",
+                "value": 2.0
               }
             },
             "inputs": {
@@ -2125,7 +2125,7 @@
           },
           {
             "expect": {
-              "eruption.style": {
+              "lava_vent.style": {
                 "tol": 0.001,
                 "unit": "one",
                 "value": 1.0
@@ -2363,51 +2363,51 @@
         "publishes": [
           {
             "from": "jet.style",
-            "kind": "eruption.style"
+            "kind": "sea_vent.style"
           },
           {
             "from": "jet.gas_temperature",
-            "kind": "atmosphere.temperature"
+            "kind": "sea_vent.gas_temperature"
           },
           {
             "from": "jet.held_pressure",
-            "kind": "eruption.held_pressure"
+            "kind": "sea_vent.held_pressure"
           },
           {
             "from": "jet.gas_in_jet",
-            "kind": "eruption.gas_in_jet"
+            "kind": "sea_vent.gas_in_jet"
           },
           {
             "from": "jet.gas_flow",
-            "kind": "surface.vent_gas_flow"
+            "kind": "sea_vent.gas_flow"
           },
           {
             "from": "jet.dust_share",
-            "kind": "eruption.dust_share"
+            "kind": "sea_vent.dust_share"
           },
           {
             "from": "jet.grain_radius",
-            "kind": "eruption.grain_radius"
+            "kind": "sea_vent.grain_radius"
           },
           {
             "from": "ice.grain_bends",
-            "kind": "eruption.grain_bends"
+            "kind": "sea_vent.grain_bends"
           },
           {
             "from": "ice.grain_density",
-            "kind": "eruption.grain_density"
+            "kind": "sea_vent.grain_density"
           },
           {
             "from": "ice.grain_lag",
-            "kind": "eruption.grain_lag"
+            "kind": "sea_vent.grain_lag"
           },
           {
             "from": "ice.cone",
-            "kind": "eruption.cone"
+            "kind": "sea_vent.cone"
           },
           {
             "from": "ice.whiteness",
-            "kind": "eruption.whiteness"
+            "kind": "sea_vent.whiteness"
           },
           {
             "from": "open.strength",
@@ -2435,15 +2435,15 @@
         "tests": [
           {
             "expect": {
-              "eruption.style": {
-                "tol": 0.001,
-                "unit": "one",
-                "value": 3.0
-              },
-              "surface.vent_gas_flow": {
+              "sea_vent.gas_flow": {
                 "tol": 120.0,
                 "unit": "kg_s",
                 "value": 200.0
+              },
+              "sea_vent.style": {
+                "tol": 0.001,
+                "unit": "one",
+                "value": 3.0
               }
             },
             "inputs": {
@@ -2488,7 +2488,7 @@
           },
           {
             "expect": {
-              "eruption.style": {
+              "sea_vent.style": {
                 "tol": 0.001,
                 "unit": "one",
                 "value": 0.0
@@ -2773,51 +2773,51 @@
         "publishes": [
           {
             "from": "warm.style",
-            "kind": "eruption.style"
+            "kind": "sunlit_vent.style"
           },
           {
             "from": "warm.gas_temperature",
-            "kind": "atmosphere.temperature"
+            "kind": "sunlit_vent.gas_temperature"
           },
           {
             "from": "warm.held_pressure",
-            "kind": "eruption.held_pressure"
+            "kind": "sunlit_vent.held_pressure"
           },
           {
             "from": "warm.gas_in_jet",
-            "kind": "eruption.gas_in_jet"
+            "kind": "sunlit_vent.gas_in_jet"
           },
           {
             "from": "warm.gas_flow",
-            "kind": "surface.vent_gas_flow"
+            "kind": "sunlit_vent.gas_flow"
           },
           {
             "from": "warm.dust_share",
-            "kind": "eruption.dust_share"
+            "kind": "sunlit_vent.dust_share"
           },
           {
             "from": "warm.grain_radius",
-            "kind": "eruption.grain_radius"
+            "kind": "sunlit_vent.grain_radius"
           },
           {
             "from": "dust.grain_bends",
-            "kind": "eruption.grain_bends"
+            "kind": "sunlit_vent.grain_bends"
           },
           {
             "from": "dust.grain_density",
-            "kind": "eruption.grain_density"
+            "kind": "sunlit_vent.grain_density"
           },
           {
             "from": "dust.grain_lag",
-            "kind": "eruption.grain_lag"
+            "kind": "sunlit_vent.grain_lag"
           },
           {
             "from": "dust.cone",
-            "kind": "eruption.cone"
+            "kind": "sunlit_vent.cone"
           },
           {
             "from": "dust.whiteness",
-            "kind": "eruption.whiteness"
+            "kind": "sunlit_vent.whiteness"
           },
           {
             "from": "warm.warming",
@@ -2837,20 +2837,20 @@
         "tests": [
           {
             "expect": {
-              "atmosphere.temperature": {
+              "sunlit_vent.gas_flow": {
+                "tol": 150.0,
+                "unit": "kg_s",
+                "value": 300.0
+              },
+              "sunlit_vent.gas_temperature": {
                 "tol": 1.0,
                 "unit": "k",
                 "value": 42.0
               },
-              "eruption.style": {
+              "sunlit_vent.style": {
                 "tol": 0.001,
                 "unit": "one",
                 "value": 4.0
-              },
-              "surface.vent_gas_flow": {
-                "tol": 150.0,
-                "unit": "kg_s",
-                "value": 300.0
               }
             },
             "inputs": {
@@ -2887,7 +2887,7 @@
           },
           {
             "expect": {
-              "eruption.style": {
+              "sunlit_vent.style": {
                 "tol": 0.001,
                 "unit": "one",
                 "value": 0.0
@@ -143889,6 +143889,174 @@
         "range": null
       },
       {
+        "description": "how far from straight up the grains are thrown, from a volcano's vent",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "lava_vent.cone",
+        "range": null
+      },
+      {
+        "description": "fine dust for each kilogram of gas, from a volcano's vent",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "lava_vent.dust_share",
+        "range": null
+      },
+      {
+        "description": "gas each second, from a volcano's vent",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "lava_vent.gas_flow",
+        "range": null
+      },
+      {
+        "description": "gas in the jet, by mass, from a volcano's vent",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "lava_vent.gas_in_jet",
+        "range": null
+      },
+      {
+        "description": "how hot the gas is, from a volcano's vent",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "lava_vent.gas_temperature",
+        "range": null
+      },
+      {
+        "description": "how strongly the grains bend light, from a volcano's vent",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "lava_vent.grain_bends",
+        "range": null
+      },
+      {
+        "description": "density of a grain, from a volcano's vent",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "lava_vent.grain_density",
+        "range": null
+      },
+      {
+        "description": "1 where grains leave slower than the gas, from a volcano's vent",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "lava_vent.grain_lag",
+        "range": null
+      },
+      {
+        "description": "radius of the dust's grains, from a volcano's vent",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "lava_vent.grain_radius",
+        "range": null
+      },
+      {
+        "description": "how hard the gas presses before it gets out, from a volcano's vent",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "lava_vent.held_pressure",
+        "range": null
+      },
+      {
+        "description": "how it throws gas (0: not at all), from a volcano's vent",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "lava_vent.style",
+        "range": null
+      },
+      {
+        "description": "share of light a grain throws on, from a volcano's vent",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "lava_vent.whiteness",
+        "range": null
+      },
+      {
         "description": "temperature at the base of a layer",
         "dim": [
           0,
@@ -151215,6 +151383,174 @@
         "range": null
       },
       {
+        "description": "how far from straight up the grains are thrown, from a crack over a sea under ice",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sea_vent.cone",
+        "range": null
+      },
+      {
+        "description": "fine dust for each kilogram of gas, from a crack over a sea under ice",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sea_vent.dust_share",
+        "range": null
+      },
+      {
+        "description": "gas each second, from a crack over a sea under ice",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sea_vent.gas_flow",
+        "range": null
+      },
+      {
+        "description": "gas in the jet, by mass, from a crack over a sea under ice",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sea_vent.gas_in_jet",
+        "range": null
+      },
+      {
+        "description": "how hot the gas is, from a crack over a sea under ice",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "sea_vent.gas_temperature",
+        "range": null
+      },
+      {
+        "description": "how strongly the grains bend light, from a crack over a sea under ice",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sea_vent.grain_bends",
+        "range": null
+      },
+      {
+        "description": "density of a grain, from a crack over a sea under ice",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sea_vent.grain_density",
+        "range": null
+      },
+      {
+        "description": "1 where grains leave slower than the gas, from a crack over a sea under ice",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sea_vent.grain_lag",
+        "range": null
+      },
+      {
+        "description": "radius of the dust's grains, from a crack over a sea under ice",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sea_vent.grain_radius",
+        "range": null
+      },
+      {
+        "description": "how hard the gas presses before it gets out, from a crack over a sea under ice",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sea_vent.held_pressure",
+        "range": null
+      },
+      {
+        "description": "how it throws gas (0: not at all), from a crack over a sea under ice",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sea_vent.style",
+        "range": null
+      },
+      {
+        "description": "share of light a grain throws on, from a crack over a sea under ice",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sea_vent.whiteness",
+        "range": null
+      },
+      {
         "description": "an angle, in radians",
         "dim": [
           0,
@@ -154634,6 +154970,174 @@
           0
         ],
         "id": "station.world_radius",
+        "range": null
+      },
+      {
+        "description": "how far from straight up the grains are thrown, from a geyser sunlight drives",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sunlit_vent.cone",
+        "range": null
+      },
+      {
+        "description": "fine dust for each kilogram of gas, from a geyser sunlight drives",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sunlit_vent.dust_share",
+        "range": null
+      },
+      {
+        "description": "gas each second, from a geyser sunlight drives",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sunlit_vent.gas_flow",
+        "range": null
+      },
+      {
+        "description": "gas in the jet, by mass, from a geyser sunlight drives",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sunlit_vent.gas_in_jet",
+        "range": null
+      },
+      {
+        "description": "how hot the gas is, from a geyser sunlight drives",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "sunlit_vent.gas_temperature",
+        "range": null
+      },
+      {
+        "description": "how strongly the grains bend light, from a geyser sunlight drives",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sunlit_vent.grain_bends",
+        "range": null
+      },
+      {
+        "description": "density of a grain, from a geyser sunlight drives",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sunlit_vent.grain_density",
+        "range": null
+      },
+      {
+        "description": "1 where grains leave slower than the gas, from a geyser sunlight drives",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sunlit_vent.grain_lag",
+        "range": null
+      },
+      {
+        "description": "radius of the dust's grains, from a geyser sunlight drives",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sunlit_vent.grain_radius",
+        "range": null
+      },
+      {
+        "description": "how hard the gas presses before it gets out, from a geyser sunlight drives",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sunlit_vent.held_pressure",
+        "range": null
+      },
+      {
+        "description": "how it throws gas (0: not at all), from a geyser sunlight drives",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sunlit_vent.style",
+        "range": null
+      },
+      {
+        "description": "share of light a grain throws on, from a geyser sunlight drives",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sunlit_vent.whiteness",
         "range": null
       },
       {

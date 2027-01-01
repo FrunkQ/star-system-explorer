@@ -197,51 +197,51 @@
   ],
   "publishes": [
     {
-      "kind": "eruption.style",
+      "kind": "lava_vent.style",
       "from": "gas.style"
     },
     {
-      "kind": "atmosphere.temperature",
+      "kind": "lava_vent.gas_temperature",
       "from": "gas.gas_temperature"
     },
     {
-      "kind": "eruption.held_pressure",
+      "kind": "lava_vent.held_pressure",
       "from": "gas.held_pressure"
     },
     {
-      "kind": "eruption.gas_in_jet",
+      "kind": "lava_vent.gas_in_jet",
       "from": "gas.gas_in_jet"
     },
     {
-      "kind": "surface.vent_gas_flow",
+      "kind": "lava_vent.gas_flow",
       "from": "gas.gas_flow"
     },
     {
-      "kind": "eruption.dust_share",
+      "kind": "lava_vent.dust_share",
       "from": "gas.dust_share"
     },
     {
-      "kind": "eruption.grain_radius",
+      "kind": "lava_vent.grain_radius",
       "from": "gas.grain_radius"
     },
     {
-      "kind": "eruption.grain_bends",
+      "kind": "lava_vent.grain_bends",
       "from": "frost.grain_bends"
     },
     {
-      "kind": "eruption.grain_density",
+      "kind": "lava_vent.grain_density",
       "from": "frost.grain_density"
     },
     {
-      "kind": "eruption.grain_lag",
+      "kind": "lava_vent.grain_lag",
       "from": "frost.grain_lag"
     },
     {
-      "kind": "eruption.cone",
+      "kind": "lava_vent.cone",
       "from": "frost.cone"
     },
     {
-      "kind": "eruption.whiteness",
+      "kind": "lava_vent.whiteness",
       "from": "frost.whiteness"
     },
     {
@@ -319,12 +319,12 @@
         }
       },
       "expect": {
-        "eruption.style": {
+        "lava_vent.style": {
           "value": 2.0,
           "unit": "one",
           "tol": 0.001
         },
-        "surface.vent_gas_flow": {
+        "lava_vent.gas_flow": {
           "value": 11000.0,
           "unit": "kg_s",
           "tol": 3000.0
@@ -384,7 +384,7 @@
         }
       },
       "expect": {
-        "eruption.style": {
+        "lava_vent.style": {
           "value": 1.0,
           "unit": "one",
           "tol": 0.001

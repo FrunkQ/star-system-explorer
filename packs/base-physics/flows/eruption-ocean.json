@@ -165,51 +165,51 @@
   ],
   "publishes": [
     {
-      "kind": "eruption.style",
+      "kind": "sea_vent.style",
       "from": "jet.style"
     },
     {
-      "kind": "atmosphere.temperature",
+      "kind": "sea_vent.gas_temperature",
       "from": "jet.gas_temperature"
     },
     {
-      "kind": "eruption.held_pressure",
+      "kind": "sea_vent.held_pressure",
       "from": "jet.held_pressure"
     },
     {
-      "kind": "eruption.gas_in_jet",
+      "kind": "sea_vent.gas_in_jet",
       "from": "jet.gas_in_jet"
     },
     {
-      "kind": "surface.vent_gas_flow",
+      "kind": "sea_vent.gas_flow",
       "from": "jet.gas_flow"
     },
     {
-      "kind": "eruption.dust_share",
+      "kind": "sea_vent.dust_share",
       "from": "jet.dust_share"
     },
     {
-      "kind": "eruption.grain_radius",
+      "kind": "sea_vent.grain_radius",
       "from": "jet.grain_radius"
     },
     {
-      "kind": "eruption.grain_bends",
+      "kind": "sea_vent.grain_bends",
       "from": "ice.grain_bends"
     },
     {
-      "kind": "eruption.grain_density",
+      "kind": "sea_vent.grain_density",
       "from": "ice.grain_density"
     },
     {
-      "kind": "eruption.grain_lag",
+      "kind": "sea_vent.grain_lag",
       "from": "ice.grain_lag"
     },
     {
-      "kind": "eruption.cone",
+      "kind": "sea_vent.cone",
       "from": "ice.cone"
     },
     {
-      "kind": "eruption.whiteness",
+      "kind": "sea_vent.whiteness",
       "from": "ice.whiteness"
     },
     {
@@ -267,12 +267,12 @@
         }
       },
       "expect": {
-        "eruption.style": {
+        "sea_vent.style": {
           "value": 3.0,
           "unit": "one",
           "tol": 0.001
         },
-        "surface.vent_gas_flow": {
+        "sea_vent.gas_flow": {
           "value": 200.0,
           "unit": "kg_s",
           "tol": 120.0
@@ -320,7 +320,7 @@
         }
       },
       "expect": {
-        "eruption.style": {
+        "sea_vent.style": {
           "value": 0.0,
           "unit": "one",
           "tol": 0.001

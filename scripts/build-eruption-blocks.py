@@ -629,7 +629,7 @@ def make(path_nodes, doc, tests):
             kind = a["equation"]["outputs"][o["letter"]]["kind"]
             made[kind] = f"{node}.{o['port']}"
     for kind in doc.pop("gives"):
-        pubs.append({"kind": kind, "from": made[kind]} if isinstance(kind, str) else {"kind": kind[0], "from": kind[1]})
+        pubs.append({"kind": kind, "from": made[kind]} if isinstance(kind, str) else {"kind": kind[0], "from": made.get(kind[1], kind[1])})
     return {"format": "sse.flow/1", **doc, "inputs": [{"name": n, "kind": k} for n, k in inputs.items()],
             "nodes": [{"id": n, "atom": b} for n, b, _ in path_nodes], "wires": wires, "publishes": pubs, "tests": tests}
 
@@ -638,9 +638,14 @@ def q(v, u):
     return {"value": v, "unit": u}
 
 
-# What the three sources publish and the plume's flow reads, by the same names.
-GIVES = ["eruption.style", "atmosphere.temperature", "eruption.held_pressure", "eruption.gas_in_jet", "surface.vent_gas_flow", "eruption.dust_share", "eruption.grain_radius",
-         "eruption.grain_bends", "eruption.grain_density", "eruption.grain_lag", "eruption.cone", "eruption.whiteness"]
+# What the three sources publish, each under its own name (no two flows publish one kind), and the plume's flow reads by these.
+SAYS = {"style": "eruption.style", "gas_temperature": "atmosphere.temperature", "held_pressure": "eruption.held_pressure", "gas_in_jet": "eruption.gas_in_jet", "gas_flow": "surface.vent_gas_flow",
+        "dust_share": "eruption.dust_share", "grain_radius": "eruption.grain_radius", "grain_bends": "eruption.grain_bends", "grain_density": "eruption.grain_density", "grain_lag": "eruption.grain_lag",
+        "cone": "eruption.cone", "whiteness": "eruption.whiteness"}
+
+
+def says(way):
+    return [(f"{way}.{name}", kind) for name, kind in SAYS.items()]
 
 
 def starts_if(field):
@@ -659,13 +664,13 @@ lava = make([
     ("floor", "sse.surface.lava_lake_radius", {"flux": "floor_flux"}),
     ("glow", "sse.eruption.glow", {}),
 ], {"id": "sse.base.eruption-lava", "version": "0.1.0", "hook": "surface.eruption-lava", "starts": starts_if("surface.vent_power"),
-    "gives": GIVES + ["eruption.lava_temperature", "eruption.lava_flow", "surface.patera_radius", "eruption.glowing_area", "eruption.crust_temperature"]},
+    "gives": says("lava_vent") + ["eruption.lava_temperature", "eruption.lava_flow", "surface.patera_radius", "eruption.glowing_area", "eruption.crust_temperature"]},
     [{"name": "Io's Pele: 2.2 TW of lava boils out about 11 tonnes of hot magma gas a second (Zhang et al. 2003)",
       "inputs": IO,
-      "expect": {"eruption.style": {"value": 2.0, "unit": "one", "tol": 0.001}, "surface.vent_gas_flow": {"value": 1.1e4, "unit": "kg_s", "tol": 3.0e3}}},
+      "expect": {"lava_vent.style": {"value": 2.0, "unit": "one", "tol": 0.001}, "lava_vent.gas_flow": {"value": 1.1e4, "unit": "kg_s", "tol": 3.0e3}}},
      {"name": "Io's Prometheus: a smaller vent's lava runs over frost and boils it",
       "inputs": {**IO, "power": q(1.0e11, "w"), "style_draw": q(0.5, "one"), "frost_draw": q(0.01, "one")},
-      "expect": {"eruption.style": {"value": 1.0, "unit": "one", "tol": 0.001}}}])
+      "expect": {"lava_vent.style": {"value": 1.0, "unit": "one", "tol": 0.001}}}])
 
 ENCELADUS = {"radius": q(2.521e5, "m"), "heat_flow": q(0.02, "w_m2"), "tidal_heat": q(0.0195, "w_m2"), "ground_temperature": q(75.0, "k"), "ice_melts": q(273.15, "k"), "water_layer": q(6.5e4, "m"),
              "cracks_reach": q(1.5e4, "m"), "triple_point": q(273.0, "k"), "boil_heat": q(2.5e6, "j_kg")}
@@ -678,23 +683,23 @@ ocean = make([
     ("jet", "sse.eruption.water_jet", {}),
     ("ice", "sse.eruption.sea_grains", {}),
 ], {"id": "sse.base.eruption-ocean", "version": "0.1.0", "hook": "surface.eruption-ocean", "starts": starts_if("body.internal_heat_flux"),
-    "gives": GIVES + ["surface.plume_strength", "eruption.sea_below", "eruption.cracks_cross"]},
+    "gives": says("sea_vent") + ["surface.plume_strength", "eruption.sea_below", "eruption.cracks_cross"]},
     [{"name": "Enceladus: about 200 kg of vapour a second through its south pole's cracks (Hansen et al. 2011)",
       "inputs": ENCELADUS,
-      "expect": {"eruption.style": {"value": 3.0, "unit": "one", "tol": 0.001}, "surface.vent_gas_flow": {"value": 200.0, "unit": "kg_s", "tol": 120.0}}},
+      "expect": {"sea_vent.style": {"value": 3.0, "unit": "one", "tol": 0.001}, "sea_vent.gas_flow": {"value": 200.0, "unit": "kg_s", "tol": 120.0}}},
      {"name": "The same moon with no tides: its ice is too thick for cracks to cross, and nothing comes out",
       "inputs": {**ENCELADUS, "heat_flow": q(0.001, "w_m2"), "tidal_heat": q(0.0, "w_m2")},
-      "expect": {"eruption.style": {"value": 0.0, "unit": "one", "tol": 0.001}}}])
+      "expect": {"sea_vent.style": {"value": 0.0, "unit": "one", "tol": 0.001}}}])
 
 SUN = {"sunlight": q(0.85, "w_m2"), "ice_depth": q(3.0, "m"), "ice_temperature": q(38.0, "k"), "boil_heat": q(2.5e5, "j_kg"), "molar_mass": q(0.028, "kg_mol"), "pressure": q(1.4, "pa"), "catch_draw": q(0.8, "one")}
 sun = make([("warm", "sse.eruption.sunlit_ice", {}), ("dust", "sse.eruption.dark_grains", {})],
-           {"id": "sse.base.eruption-sunlit", "version": "0.1.0", "hook": "surface.eruption-sunlit", "starts": starts_if("eruption.sunlight"), "gives": GIVES + ["eruption.warming"]},
+           {"id": "sse.base.eruption-sunlit", "version": "0.1.0", "hook": "surface.eruption-sunlit", "starts": starts_if("eruption.sunlight"), "gives": says("sunlit_vent") + ["eruption.warming"]},
            [{"name": "Triton: weak sunlight under clear nitrogen ice warms the ground by about 4 degrees, which drives out several hundred kilograms of gas a second (Soderblom et al. 1990)",
              "inputs": SUN,
-             "expect": {"eruption.style": {"value": 4.0, "unit": "one", "tol": 0.001}, "atmosphere.temperature": {"value": 42.0, "unit": "k", "tol": 1.0}, "surface.vent_gas_flow": {"value": 300.0, "unit": "kg_s", "tol": 150.0}}},
+             "expect": {"sunlit_vent.style": {"value": 4.0, "unit": "one", "tol": 0.001}, "sunlit_vent.gas_temperature": {"value": 42.0, "unit": "k", "tol": 1.0}, "sunlit_vent.gas_flow": {"value": 300.0, "unit": "kg_s", "tol": 150.0}}},
             {"name": "A tenth of the sunlight does not break the ice",
              "inputs": {**SUN, "sunlight": q(0.085, "w_m2")},
-             "expect": {"eruption.style": {"value": 0.0, "unit": "one", "tol": 0.001}}}])
+             "expect": {"sunlit_vent.style": {"value": 0.0, "unit": "one", "tol": 0.001}}}])
 
 PELE = {"style": q(2.0, "one"), "gas_temperature": q(1440.0, "k"), "held_pressure": q(0.0, "pa"), "gas_in_jet": q(0.675, "one"), "gas_flow": q(1.1e4, "kg_s"), "dust_share": q(0.03, "one"), "grain_radius": q(6.5e-8, "m"),
         "grain_bends": q(1.5, "one"), "grain_density": q(1980.0, "kg_m3"), "grain_lag": q(0.0, "one"), "cone": q(math.radians(55), "one"), "molar_mass": q(0.064058, "kg_mol"), "air_temperature": q(110.0, "k"),

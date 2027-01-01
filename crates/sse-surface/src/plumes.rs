@@ -129,7 +129,7 @@ pub fn worked(b: &Body, env: &SurfaceEnvelope, seed: &Seed) -> Option<(Plumes, W
         of("eruption.sea_below")?,
         of("eruption.cracks_cross")?,
     );
-    let source = Source::of(&run).filter(|s| s.style > 0.0)?;
+    let source = Source::of(&run, eruption::BY_SEA).filter(|s| s.style > 0.0)?;
     let d_mean = crate::ice_shell_m(t_s, q);
     let polar = laws::held("sse.surface.polar_heat");
     let q_pole = laws::ask(&polar, &[q, env.tidal_w_m2.clamp(0.0, q)]);
