@@ -751,6 +751,10 @@ station?: string,
  */
 ship?: string, 
 /**
+ * It comes from a parking orbit it is not in yet, on a journey planned ahead: where the record has it is not asked.
+ */
+ahead?: boolean, 
+/**
  * Over what longitude it is to get to its level (default 0).
  */
 lon?: number, 

@@ -4,7 +4,7 @@
   the kernel's `route`, which flies them as the date moves and says here, in words, when it cannot go on.
 -->
 <script lang="ts">
-  import { childrenOf, moonsIn, ordersWords, primaryOf, type OrderStop, type ShipNow, type ShipOrders, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { childrenOf, moonsIn, ordersWords, primaryOf, sincePresent, type OrderStop, type ShipNow, type ShipOrders, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
 
   let { ctx, scene, ship }: { ctx: ViewContext; scene: SystemScene; ship: ShipNow } = $props();
 
@@ -23,7 +23,9 @@
   // The flight computer goes between the worlds round the star and their moons: each world, then its moons (RF4).
   const worlds = $derived(childrenOf(scene, primaryOf(scene)?.address ?? "").map((world) => ({ world, moons: moonsIn(scene, world.address) })));
   const places = $derived(worlds.flatMap((w) => [w.world, ...w.moons]));
-  const name = (a: string) => scene.subjects.find((s) => s.address === a)?.label ?? "a place not on this map";
+  /** Stations afloat in a world's air: a stop there is a dive from orbit and back (DV1). */
+  let afloat = $state.raw<ShipNow[]>([]);
+  const name = (a: string) => afloat.find((s) => s.construct === a)?.name ?? scene.subjects.find((s) => s.address === a)?.label ?? "a place not on this map";
   /** The world or moon it is at; none while it is under way. */
   const at = $derived.by(() => {
     if (!["orbit", "landed", "docked"].includes(ship.kind)) return null;
@@ -42,6 +44,8 @@
     const r = await ctx.session.shipOrders(ship.construct, now);
     if (!r.ok) return void (note = r.message);
     const fresh = orders === null;
+    const all = await ctx.session.shipsAt?.({ at_s: Number(sincePresent(now)), system: scene.system });
+    if (all?.ok) afloat = all.ships.ships.filter((s) => s.aloft && !s.aloft.held && s.construct !== ship.construct);
     orders = r.orders;
     if (!fresh) return;
     [stops, loop] = [structuredClone(r.orders.stops), r.orders.loop];
@@ -90,6 +94,7 @@
           <option value="">Choose a place</option>
           {#each worlds as w (w.world.address)}
             <option value={w.world.address}>{w.world.label}</option>
+            {#each afloat.filter((s) => s.with === w.world.address) as s (s.construct)}<option value={s.construct}>{s.name || "A station"}, afloat in its air</option>{/each}
             {#if w.moons.length}<optgroup label="Moons of {w.world.label}">{#each w.moons as p (p.address)}<option value={p.address}>{p.label}</option>{/each}</optgroup>{/if}
           {/each}
         </select>

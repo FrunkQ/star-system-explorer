@@ -24,6 +24,7 @@ pub(crate) const DEFAULT_DISCIPLINE: f64 = 0.5;
 const SLACK_STREAM: &str = "orders.slack.v1";
 
 /// One stop of a `fly`: a place, the aim there, the days held before slack.
+#[derive(Clone)]
 struct FlyStop {
     to: String,
     aim: sse_nav::canfly::Aim,
@@ -168,6 +169,45 @@ fn api_seconds(t: i64) -> f64 {
     sse_core::time::Instant::seconds(t).since(sse_core::time::Instant::ORIGIN)
 }
 
+/// How a `fly` is flown, whatever its stops.
+struct Way {
+    prefer: &'static str,
+    max_leg_days: Option<f64>,
+    fixture: Option<String>,
+    nav: Option<sse_nav::NavSystem>,
+    system: Option<String>,
+    at_s: i64,
+    /// The stack keeps what the tanks hold.
+    tank_kind: bool,
+}
+
+/// What of it is laid out so far: the legs, the stops' holds, and when and where the last one leaves it.
+struct Flown {
+    legs: Vec<serde_json::Value>,
+    holds: Vec<serde_json::Value>,
+    t: i64,
+    here: String,
+    verdict: serde_json::Value,
+}
+
+impl Flown {
+    /// The stops judged so far, and the worst of what was said of them.
+    fn judged(&mut self, v: serde_json::Value) {
+        if self.verdict.is_null() {
+            self.verdict = v;
+            return;
+        }
+        let more = v["stops"].as_array().cloned().unwrap_or_default();
+        if let Some(s) = self.verdict["stops"].as_array_mut() {
+            s.extend(more);
+        }
+        if v["can"] == "cost" {
+            self.verdict["can"] = v["can"].clone();
+        }
+        self.verdict["words"] = v["words"].clone();
+    }
+}
+
 impl Kernel {
     pub(crate) fn fly(
         &mut self,
@@ -223,8 +263,135 @@ impl Kernel {
                 }
             }
         };
+        // The slack, and the stop count its draws start from.
+        let tank_kind = reg.get("fuel.propellant").is_some();
+        let (slack, slack_from, made, seed) = {
+            let u = self.universe()?;
+            let (d, from) = discipline_of(u, &reg, &c, at_s);
+            let made = kept_number(u, &reg, &c, "orders.stops_made", at_s)
+                .filter(|n| n.is_finite() && *n >= 0.0)
+                .map_or(0, |n| n as u64);
+            (1.0 - d, from, made, u.seed)
+        };
+        let late = |i: usize| lateness(&seed, &c, slack, made + i as u64);
+
+        // A stop at a station afloat in a world's air is a trip to the world, and a dive from orbit and back (DV1).
+        let in_air = fixture.is_none();
+        let mut stations = vec![];
+        for s in &stops {
+            stations.push(if in_air {
+                self.afloat_at(&s.to, at_s)?
+            } else {
+                None
+            });
+        }
+        let start = match in_air.then(|| self.afloat_at(&from, at_s)).transpose()? {
+            Some(Some(world)) => world,
+            _ => from,
+        };
+        let way = Way {
+            prefer,
+            max_leg_days,
+            fixture: fixture.clone(),
+            nav: nav.clone(),
+            system: system.clone(),
+            at_s,
+            tank_kind,
+        };
+        let mut flown = Flown {
+            legs: vec![],
+            holds: vec![],
+            t: depart_s,
+            here: start,
+            verdict: serde_json::Value::Null,
+        };
+        let mut ship = ship;
+        let mut first = 0;
+        while first < stops.len() {
+            let dives = (first..stops.len()).find(|i| stations[*i].is_some());
+            let last = dives.unwrap_or(stops.len() - 1);
+            let mut part: Vec<FlyStop> = stops[first..=last].to_vec();
+            if let (Some(world), Some(s)) = (&stations[last], part.last_mut()) {
+                *s = FlyStop {
+                    to: world.clone(),
+                    aim: sse_nav::canfly::Aim::Hold,
+                    hold_days: 0.0,
+                    refuel: false,
+                    if_can: false,
+                    amount_t: None,
+                };
+            }
+            // It may be in orbit round that world already: then only the dive is to fly.
+            let only_dive = part.len() == 1 && dives.is_some() && part[0].to == flown.here;
+            if !only_dive {
+                self.fly_legs(&c, &ship, &part, &way, &|i| late(first + i), &mut flown)?;
+            }
+            if let (Some(i), Some(world)) = (dives, &stations[last]) {
+                let left = self.dive_at(&c, &ship, &stops[i], world, &way, late(i), &mut flown)?;
+                let mut s = crate::nav::ship(&crate::nav::nav_settings(), &ship)?;
+                s.propellant_t = Some(left / crate::budgets::KG_PER_T);
+                ship = crate::nav::ShipArg::Built(Box::new(s));
+            }
+            first = last + 1;
+        }
+        let Flown {
+            legs,
+            holds,
+            verdict,
+            ..
+        } = flown;
+
+        let committed = self.commit_flight(args::CommitFlight {
+            construct: c.to_string(),
+            legs,
+            accel_g,
+            writer,
+            at_s,
+            fixture,
+            nav,
+            system,
+        })?;
+        let Response::FlightCommitted {
+            flight,
+            record_hash,
+        } = committed
+        else {
+            return Err(err("internal", "commit_flight gave no flight"));
+        };
+        Ok(Response::Flown {
+            flight,
+            verdict,
+            holds: holds.into(),
+            slack,
+            slack_from,
+            record_hash,
+        })
+    }
+
+    /// The legs to `stops` one after another from where `flown` has come to: judged whole, then each planned.
+    fn fly_legs(
+        &mut self,
+        c: &Address,
+        ship: &crate::nav::ShipArg,
+        stops: &[FlyStop],
+        way: &Way,
+        late: &dyn Fn(usize) -> f64,
+        flown: &mut Flown,
+    ) -> Result<(), Response> {
+        let reg = self.observe.record.clone();
+        let Way {
+            prefer,
+            max_leg_days,
+            fixture,
+            nav,
+            system,
+            at_s,
+            tank_kind,
+        } = way;
+        let (at_s, max_leg_days, tank_kind) = (*at_s, *max_leg_days, *tank_kind);
+        let (depart_s, from) = (flown.t, flown.here.clone());
         let lots = if stops.iter().any(|s| s.refuel) {
-            crate::resupply::short(self.universe()?, &reg, &c, depart_s)
+            crate::resupply::short(self.universe()?, &reg, c, depart_s)
         } else {
             vec![]
         };
@@ -284,20 +451,7 @@ impl Kernel {
             ));
         }
 
-        // The slack, and the stop count its draws start from.
-        let tank_kind = reg.get("fuel.propellant").is_some();
-        let (slack, slack_from, made, seed) = {
-            let u = self.universe()?;
-            let (d, from) = discipline_of(u, &reg, &c, at_s);
-            let made = kept_number(u, &reg, &c, "orders.stops_made", at_s)
-                .filter(|n| n.is_finite() && *n >= 0.0)
-                .map_or(0, |n| n as u64);
-            (1.0 - d, from, made, u.seed)
-        };
-
         // Each leg planned from where the last one left it, back to back.
-        let mut legs = vec![];
-        let mut holds = vec![];
         let mut given: BTreeMap<Address, f64> = BTreeMap::new();
         let mut t = depart_s;
         let mut here = from.clone();
@@ -315,7 +469,7 @@ impl Kernel {
                 // A leg can take no longer than its limit, waiting included,
                 // so no window past it is worth searching.
                 window_days: max_leg_days,
-                prefer: Some(prefer.into()),
+                prefer: Some((*prefer).into()),
                 rescue: None,
                 aim: None,
                 dials: None,
@@ -387,10 +541,10 @@ impl Kernel {
             let did = &verdict["stops"][i];
             let filled = s.refuel && (did["refuel"].is_object() || did["stores"].is_object());
             if filled {
-                let r = self.refuel_of(&c, &verdict["stops"][i], &lots, &mut given, refuel_s)?;
+                let r = self.refuel_of(c, &verdict["stops"][i], &lots, &mut given, refuel_s)?;
                 leg["refuel"] = serde_json::to_value(r).expect("plain data");
             }
-            legs.push(leg);
+            flown.legs.push(leg);
             // Only stopped time stretches; a fly-past never stops.
             let base = if s.aim == sse_nav::canfly::Aim::FlyPast {
                 0.0
@@ -398,9 +552,9 @@ impl Kernel {
                 // It stays at least as long as filling up takes.
                 (s.hold_days * DAY_S).max(if filled { refuel_s } else { 0.0 })
             };
-            let stretch = lateness(&seed, &c, slack, made + i as u64);
+            let stretch = late(i);
             let hold_s = (base * (1.0 + stretch)).round() as i64;
-            holds.push(serde_json::json!({
+            flown.holds.push(serde_json::json!({
                 "to": s.to,
                 "arrive_s": to_s,
                 "hold_s": hold_s,
@@ -410,32 +564,167 @@ impl Kernel {
             t = to_s + hold_s;
             here = s.to.clone();
         }
+        flown.t = t;
+        flown.here = here;
+        flown.judged(verdict);
+        Ok(())
+    }
 
-        let committed = self.commit_flight(args::CommitFlight {
-            construct: c.to_string(),
-            legs,
-            accel_g,
-            writer,
-            at_s,
-            fixture,
-            nav,
-            system,
-        })?;
-        let Response::FlightCommitted {
-            flight,
-            record_hash,
-        } = committed
-        else {
-            return Err(err("internal", "commit_flight gave no flight"));
+    /// The world whose air a place floats in, when it is a station that does.
+    fn afloat_at(&mut self, place: &str, at_s: i64) -> Result<Option<String>, Response> {
+        let Ok(a) = place.parse::<Address>() else {
+            return Ok(None);
         };
-        Ok(Response::Flown {
-            flight,
-            verdict,
-            holds: holds.into(),
-            slack,
-            slack_from,
-            record_hash,
-        })
+        let u = self.universe()?;
+        let root = u.root.clone();
+        Ok(
+            crate::flights::root_piece(&u.record, &root, &a, at_s).and_then(|(_, _, p)| {
+                match p.state {
+                    sse_nav::flightlog::State::Aloft { body, .. } => Some(body),
+                    _ => None,
+                }
+            }),
+        )
+    }
+
+    /// From orbit round `world` down to the station of a stop, and back up once it has stayed and filled up. What is
+    /// aboard in orbit again, kg.
+    #[allow(clippy::too_many_arguments)]
+    fn dive_at(
+        &mut self,
+        c: &Address,
+        ship: &crate::nav::ShipArg,
+        stop: &FlyStop,
+        world: &str,
+        way: &Way,
+        stretch: f64,
+        flown: &mut Flown,
+    ) -> Result<f64, Response> {
+        let kg = crate::budgets::KG_PER_T;
+        let came = crate::nav::ship(&crate::nav::nav_settings(), ship)?;
+        let aboard_t = flown.verdict["stops"]
+            .as_array()
+            .and_then(|s| s.last()?["propellant_left_t"].as_f64())
+            .unwrap_or(came.propellant());
+        let name = {
+            let u = self.universe()?;
+            let st = u.chronicle.state_at(UniverseTime::seconds(way.at_s));
+            let text = |v: Option<&sse_core::cbor::Value>, k: &str| match v {
+                Some(sse_core::cbor::Value::Map(m)) => match m.get(k) {
+                    Some(sse_core::cbor::Value::Text(t)) => Some(t.clone()),
+                    _ => None,
+                },
+                _ => None,
+            };
+            let design = text(st.get(c, "construct.design"), "design").ok_or_else(|| {
+                err(
+                    "cannot_fly",
+                    format!("{c} has no build, so nothing says how it would stand a dive"),
+                )
+            })?;
+            let station: Option<Address> = stop.to.parse().ok();
+            let name = station.and_then(|a| match st.get(&a, "name") {
+                Some(sse_core::cbor::Value::Text(t)) => Some(t.clone()),
+                _ => None,
+            });
+            (design, name.unwrap_or_else(|| stop.to.clone()))
+        };
+        let (design, name) = name;
+        let stays_s = stop.hold_days * DAY_S * (1.0 + stretch);
+        let ask = |takes_t: f64| args::PlanDive {
+            world: world.to_string(),
+            lat: None,
+            bar: None,
+            station: Some(stop.to.clone()),
+            ship: Some(c.to_string()),
+            ahead: Some(true),
+            lon: None,
+            start_s: Some(flown.t),
+            craft: serde_json::json!({ "design": design }),
+            aboard_t: Some(aboard_t),
+            docked: None,
+            takes_t: Some(takes_t),
+            stays_s: Some(stays_s),
+            parking_radii: None,
+            at_s: Some(way.at_s),
+            true_limit: None,
+        };
+        let plan = |k: &mut Self, takes_t: f64| match k.plan_dive(ask(takes_t))? {
+            Response::DivePlanned { dive } => Ok(dive),
+            _ => Err(err("internal", "plan_dive gave no dive")),
+        };
+        let full_t = came.wet_t - came.dry_t;
+        let mut d = plan(self, if stop.refuel { full_t } else { 0.0 })?;
+        if let (Some(leave), Some(got)) = (stop.amount_t, d["at_level_kg"].as_f64()) {
+            d = plan(self, (leave - got / kg).max(0.0))?;
+        }
+        let dry = stop.refuel && !matches!(d["refuel"]["answer"].as_str(), Some("yes" | "some"));
+        let why = if d["can"] != true {
+            Some(
+                d["words"]
+                    .as_str()
+                    .unwrap_or("it can't dive there")
+                    .to_string(),
+            )
+        } else if dry {
+            Some(match d["refuel"]["words"].as_str() {
+                Some(w) => format!("the station {w}"),
+                None => "nothing says what the ship burns".into(),
+            })
+        } else {
+            None
+        };
+        if let Some(why) = why {
+            if stop.if_can {
+                return Ok(aboard_t * kg);
+            }
+            let to = if stop.refuel { "refuel at" } else { "stop at" };
+            return Err(err("cannot_fly", format!("cannot {to} {name}: {why}")));
+        }
+        let (mut down, mut up) = (d["leg_down"].clone(), d["leg_up"].clone());
+        if way.tank_kind {
+            down["tanks"] = serde_json::json!({"fuel.propellant": d["at_level_kg"]});
+            up["tanks"] = serde_json::json!({"fuel.propellant": d["back_with_kg"]});
+        }
+        let [docks, leaves, back] =
+            [&down["to_s"], &up["from_s"], &up["to_s"]].map(|v| v.as_i64().unwrap_or(flown.t));
+        let left = d["back_with_kg"].as_f64().unwrap_or(0.0);
+        flown.legs.extend([down, up]);
+        flown.holds.push(serde_json::json!({
+            "to": stop.to,
+            "arrive_s": docks,
+            "hold_s": leaves - docks,
+            "slack_s": (stop.hold_days * DAY_S * stretch).round() as i64,
+            // Back in orbit, where it goes on from.
+            "leave_s": back,
+        }));
+        // The trip to the world and the dive there are the one stop that was asked for.
+        let mut s = match flown
+            .verdict
+            .get_mut("stops")
+            .and_then(|s| s.as_array_mut())
+        {
+            Some(a) if a.last().is_some_and(|s| s["to"] == world) => a.pop().unwrap_or_default(),
+            _ => serde_json::json!({"can": "yes", "days": (docks - flown.t) as f64 / DAY_S}),
+        };
+        for (k, v) in [
+            ("to", stop.to.clone().into()),
+            ("name", name.into()),
+            ("aim", "dock".into()),
+            ("words", d["words"].clone()),
+            ("propellant_left_t", (left / kg).into()),
+            ("refuel", d["refuel"].clone()),
+            ("world", world.into()),
+        ] {
+            s[k] = v;
+        }
+        let can = s["can"].clone();
+        flown.judged(serde_json::json!({
+            "can": can, "words": d["words"], "stops": [s], "fails": [], "missing": [],
+        }));
+        flown.t = back;
+        flown.here = world.to_string();
+        Ok(left)
     }
 }
 

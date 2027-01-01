@@ -213,6 +213,7 @@ impl Kernel {
             lon,
             station,
             ship,
+            ahead,
             start_s,
             craft,
             aboard_t,
@@ -255,7 +256,7 @@ impl Kernel {
         let mut there = None;
         let mut hangs = false;
         let mut stood_s = 0.0;
-        if let Some(a) = &ship {
+        if let Some(a) = ship.as_ref().filter(|_| ahead != Some(true)) {
             match self.stands_at(a, start_s)? {
                 Some((s @ State::Aloft { .. }, since_s, carried)) => {
                     hangs = carried;
@@ -266,7 +267,9 @@ impl Kernel {
                     there = Some(s);
                     left = start_s.and_then(|t| self.orbit_left(a, &world, t));
                 }
-                Some((State::Orbit { elements, .. }, ..)) => left = Some(elements),
+                Some((State::Orbit { around, elements }, ..)) if around == world => {
+                    left = Some(elements)
+                }
                 _ => {}
             }
         }

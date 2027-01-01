@@ -149,6 +149,8 @@ const BRAKED: [f64; 6] = [0.0, 0.1, 0.2, 0.3, 0.45, 0.6];
 const THROTTLED: f64 = 2.0;
 /// A climb starting with less push than this over its weight isn't flown.
 const LEAST_PUSH: f64 = 1.02;
+/// Less than this either way is as much as before, kg: what the words round off.
+const SAME_KG: f64 = 50.0;
 /// Heights the top of the air is looked for in, m.
 const TOP_STEP_M: f64 = 20_000.0;
 const TOP_MOST_M: f64 = 2.0e7;
@@ -480,6 +482,7 @@ pub fn dive(pack: &DescentPack, climb: &AscentPack, w: &Deep, v: &Diver, stop: S
             ),
         };
         out.leaves_with_kg = most;
+        out.took_kg = (most - left).max(0.0);
         return no(
             out,
             format!("{name} {down}can't climb out of {world}: {why}"),
@@ -506,6 +509,8 @@ pub fn dive(pack: &DescentPack, climb: &AscentPack, w: &Deep, v: &Diver, stop: S
     out.can = true;
     out.words = if stop.there {
         format!("{name} can climb back to orbit with {} left", tonnes(back))
+    } else if out.gain_kg.abs() < SAME_KG {
+        format!("{name} can dive there and back, and comes back with as much as it has now")
     } else if out.gain_kg > 0.0 {
         format!(
             "{name} can dive there and back, and comes back with {} more than it has now",

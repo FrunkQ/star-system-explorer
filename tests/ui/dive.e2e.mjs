@@ -64,6 +64,11 @@ try {
   await row.locator("[data-dive-go]").click();
   await row.locator("[data-dive-why]").waitFor({ timeout: 4000 }).then(said, () => {});
   await shot(gm, "4-set-out");
+
+  // Its standing orders can name the station too.
+  await gm.locator("[data-orders-open]").click({ timeout: 30000 });
+  await gm.locator("[data-stop-add]").selectOption({ label: "High Garden, afloat in its air" });
+  assert.match(await gm.locator("[data-stop]").innerText(), /High Garden/);
   step(await gm.locator("[data-ship-card]").innerText());
   assert.deepEqual(errors, []);
   await browser.close();

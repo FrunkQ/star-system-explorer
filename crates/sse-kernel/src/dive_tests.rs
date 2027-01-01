@@ -290,47 +290,8 @@ fn a_dive_to_a_station_is_flown_on_the_record() {
 /// A station gives what it holds and no more: its stores go down by what the ship takes, and the tanks go up by it.
 #[test]
 fn a_station_gives_what_its_stores_hold() {
-    let packs: Vec<J> = [
-        "base-nav",
-        "base-resources",
-        "base-manifest",
-        "base-ship-roles",
-    ]
-    .iter()
-    .map(|n| {
-        let at = crate::sol_tests::root().join(format!("packs/{n}/pack.json"));
-        serde_json::from_str(&std::fs::read_to_string(at).unwrap()).unwrap()
-    })
-    .collect();
-    let mut k = crate::sol_tests::open_sol_with(&packs, &[]);
+    let (mut k, ship, station) = depot();
     let (sys, venus) = (crate::sol_tests::SOL, at("venus"));
-    let mut made = |name: &str, id: &str, state: J| {
-        let r = send(
-            &mut k,
-            json!({"op": "create", "under": sys, "name": name, "at_s": 0, "design": {"id": id, "kind": "ship", "label": name}}),
-        );
-        let a = r["address"]
-            .as_str()
-            .unwrap_or_else(|| panic!("{r}"))
-            .to_string();
-        let r = send(
-            &mut k,
-            json!({"op": "log_flight", "construct": a, "piece": {"from_s": 0, "mark": "authored", "state": state}, "at_s": 0}),
-        );
-        assert!(r["code"].is_null(), "{r}");
-        a
-    };
-    let ship = made(
-        "Diver",
-        "kittiwake",
-        json!({"kind": "orbit", "around": venus, "elements": {"a_m": 7.0e6, "e": 0.0, "epoch_s": 0}}),
-    );
-    let station = made(
-        "Depot",
-        "tug",
-        json!({"kind": "aloft", "body": venus, "lat_deg": 10.0, "lon_deg": 170.0,
-        "epoch_s": 0, "p_bar": 0.55, "z_m": 53000.0, "drift_deg_day": 100.0}),
-    );
     let stock = "resource.hydrogen.stock";
     let r = send(
         &mut k,
@@ -376,4 +337,107 @@ fn a_station_gives_what_its_stores_hold() {
         (tank - d["leaves_with_kg"].as_f64().unwrap()).abs() < 1.0,
         "{tank}"
     );
+}
+
+/// A drop ship in orbit round Venus and a station afloat in its clouds, with every pack a refuelling round reads.
+fn depot() -> (Kernel, String, String) {
+    let packs: Vec<J> = [
+        "base-nav",
+        "base-resources",
+        "base-manifest",
+        "base-ship-roles",
+    ]
+    .iter()
+    .map(|n| {
+        let at = crate::sol_tests::root().join(format!("packs/{n}/pack.json"));
+        serde_json::from_str(&std::fs::read_to_string(at).unwrap()).unwrap()
+    })
+    .collect();
+    let mut k = crate::sol_tests::open_sol_with(&packs, &[]);
+    let (sys, venus) = (crate::sol_tests::SOL, at("venus"));
+    let mut made = |name: &str, id: &str, state: J| {
+        let r = send(
+            &mut k,
+            json!({"op": "create", "under": sys, "name": name, "at_s": 0, "design": {"id": id, "kind": "ship", "label": name}}),
+        );
+        let a = r["address"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{r}"))
+            .to_string();
+        let r = send(
+            &mut k,
+            json!({"op": "log_flight", "construct": a, "piece": {"from_s": 0, "mark": "authored", "state": state}, "at_s": 0}),
+        );
+        assert!(r["code"].is_null(), "{r}");
+        a
+    };
+    let ship = made(
+        "Diver",
+        "kittiwake",
+        json!({"kind": "orbit", "around": venus, "elements": {"a_m": 7.0e6, "e": 0.0, "epoch_s": 0}}),
+    );
+    let station = made(
+        "Depot",
+        "tug",
+        json!({"kind": "aloft", "body": venus, "lat_deg": 10.0, "lon_deg": 170.0,
+        "epoch_s": 0, "p_bar": 0.55, "z_m": 53000.0, "drift_deg_day": 100.0}),
+    );
+    (k, ship, station)
+}
+
+/// A standing stop at a station afloat is the trip to its world, the dive, the filling up and the climb (DV1).
+#[test]
+fn orders_stop_at_a_station_in_the_air() {
+    let (mut k, ship, station) = depot();
+    let t = crate::clock::present_s() + 86_400;
+    let fly = |k: &mut Kernel, from: &str, stops: J| {
+        send(
+            k,
+            json!({"op": "fly", "construct": ship, "from": from, "system": crate::sol_tests::SOL, "stops": stops, "depart_s": t, "at_s": t}),
+        )
+    };
+    let r = fly(
+        &mut k,
+        &at("venus"),
+        json!([{"to": station, "do": "refuel"}, {"to": station, "do": "refuel"}]),
+    );
+    assert_eq!(r["type"], "flown", "{r:.2000}");
+    let legs = r["flight"]["legs"].as_array().unwrap();
+    assert_eq!(legs.len(), 4, "{r:.2000}");
+    let stops = r["verdict"]["stops"].as_array().unwrap();
+    assert_eq!(stops.len(), 2);
+    assert_eq!(stops[0]["refuel"]["answer"], "yes", "{r:.2000}");
+    // The second trip sets out with what the first came back with: on that alone it could not come back.
+    assert!(
+        stops[1]["refuel"]["most_kg"].as_f64().unwrap() > 50_000.0,
+        "{r:.2000}"
+    );
+    let (a, b) = (&r["holds"][0], &r["holds"][1]);
+    assert!(a["hold_s"].as_i64().unwrap() >= 2 * 86_400);
+    assert!(a["leave_s"].as_i64().unwrap() < b["arrive_s"].as_i64().unwrap());
+    let r = fly(
+        &mut k,
+        &at("venus"),
+        json!([{"to": station, "do": "refuel"}, {"to": station}]),
+    );
+    assert_eq!(r["code"], "cannot_fly", "{r:.900}");
+    assert!(
+        r["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("cannot stop at Depot: "),
+        "{r}"
+    );
+    // From Earth it is the crossing, then the same dive.
+    let r = fly(
+        &mut k,
+        &at("earth"),
+        json!([{"to": station, "do": "refuel"}]),
+    );
+    assert_eq!(r["type"], "flown", "{r:.900}");
+    let legs = r["flight"]["legs"].as_array().unwrap();
+    let courses: Vec<_> = legs.iter().map(|l| l["course"].as_str().unwrap()).collect();
+    assert_eq!(courses, ["lambert", "hop", "hop"]);
+    let stops = r["verdict"]["stops"].as_array().unwrap();
+    assert_eq!((stops.len(), &stops[0]["to"]), (1, &json!(station)));
 }
