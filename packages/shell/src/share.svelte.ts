@@ -6,6 +6,7 @@
 import { BoardHistory, CardDeck, GROUND_TURN_MS, campaignGrounds, groundCandidates, groundTurns, holdGround, pickGround, stampFor, forAudience, partyFor, knowsAllPlaced, playersGet, sendFix, type SendFix, type PartyShip, type PlayerScene, type Groundwork, type Card, type GroundSet, type HoldCard, boardWire, holdingCardsOn, driveTo, emptyBoard, hold, rejoin, release, screenHello, send as boardSend, withReach, type Board, type PlayersReach } from "../../ui-contract/src/index.ts";
 import { GmHost, SealedHost, sealedLink, observeOf, addSeat, checkSeats, updateSeat, oneLayoutPerRole, alsoPlays, asPlayed, type SeatChange, broadcastHub, gmRoomKey, defaultPlan, discoverIntent, joinLink, multiHub, relayHub, removeSeat, startIntents, type Audience, type HostState, type Hub, type Json, type PlayerRequest, type SeatPlan, type Session, type ViewSession, type Shown, type PackDoc, type HoldingCard } from "../../ui-contract/src/index.ts";
 import { audiencesOf, emptyConsoles, itemFor, onConsole, type ConsoleEntry, type Consoles, type Seat, type SeatPart, type TagsRead, type Waiting } from "../../ui-contract/src/index.ts";
+import { tagPictures } from "../../chart-grammar/src/tag-pictures.ts";
 import { playTravel, readyLights, travelKey, waitingTravel, type ReadyLight, type ScreenReady } from "../../ui-contract/src/index.ts";
 
 declare const __SSE_APP__: string;
@@ -71,6 +72,8 @@ export async function createShare(session: Session, opening: { universe: { id: s
   const run = roomId();
   const id = await session.kernelIdentity();
   const host = new GmHost(session, null, { run, kernel: id.build, ...(id.epoch !== null ? { epoch: id.epoch } : {}), app: APP_VERSION, universe: opening.universe, packs: opening.packs, ...(opening.opening_export !== undefined ? { opening_export: opening.opening_export } : {}), opening_hash: await session.stateHash(), clock_yr: opening.clock_yr, seats: defaultPlan().seats });
+  // A tag's own picture goes to the screens that know the tag (TG16).
+  host.pictureOf = async (ref) => (await tagPictures([ref]))[ref]?.src ?? null;
   const hist = new BoardHistory(emptyBoard({ scope: opening.scope }));
   const st = $state({ ...host.state(), room: null as string | null, link: null as string | null, waiting: [] as PlayerRequest[], plan: defaultPlan(), shown: { scope: opening.scope } as Shown, board: hist.board, can_undo: false, can_redo: false, gets: {} as Record<string, string>, fixes: {} as Record<string, SendFix> });
   const root = `u:${opening.universe.id}`;

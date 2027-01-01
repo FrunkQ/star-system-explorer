@@ -963,6 +963,79 @@ fn a_screen_playing_two_roles_knows_what_either_knows_and_no_more() {
     assert_eq!(r["code"], "bad_audience", "{r}");
 }
 
+/// TG16: a tag a role knows comes wearing what it carries, its group's where
+/// it has none of its own, and with no word of the group. What a tag they do
+/// not know carries is in no copy, its picture's name neither.
+#[test]
+fn a_tag_goes_with_what_it_carries_and_only_to_those_who_know_it() {
+    let mut k = kernel();
+    set(&mut k, json!({"address": TARN, "landmark": "known"}));
+    for (id, image) in [("earth", "asset:earthflag"), ("moles", "asset:moleflag")] {
+        done(
+            &mut k,
+            json!({"op": "edit_tag", "id": id, "label": id, "carries": {"image": image},
+                "group": "schemers", "group_label": "Schemers"}),
+            "tag_edited",
+        );
+        done(
+            &mut k,
+            json!({"op": "set_authored", "edit": {"address": TARN, "field": format!("tag.{id}"),
+                "value": true, "occurred_at_s": 0}}),
+            "authored",
+        );
+    }
+    let all = |r: &J| readable(&r["copy"]);
+    let r = made(&mut k, json!({"audience": "everyone"}));
+    assert!(r.get("images").is_none(), "{r}");
+    for word in ["earth", "moles", "flag", "chemers"] {
+        assert!(!all(&r).contains(word), "{word}");
+    }
+    set(
+        &mut k,
+        json!({"address": TARN, "field": "tag.earth", "landmark": "known"}),
+    );
+    done(
+        &mut k,
+        json!({"op": "edit_tag_group", "id": "schemers", "colour": "#abcdef",
+            "carries": {"style": "glass towers", "image": "asset:groupflag"}}),
+        "tag_group_edited",
+    );
+    let r = made(&mut k, json!({"audience": "everyone"}));
+    assert_eq!(
+        r["images"],
+        json!(["asset:earthflag"]),
+        "its own, not its group's"
+    );
+    for (word, goes) in [
+        ("earthflag", true),
+        ("#abcdef", true),
+        ("glass towers", true),
+        ("moles", false),
+        ("moleflag", false),
+        ("groupflag", false),
+        ("chemers", false),
+    ] {
+        assert_eq!(all(&r).contains(word), goes, "{word}");
+    }
+    let mut p = tarn_screen();
+    take(&mut p, &r["copy"]);
+    let t = done(
+        &mut p,
+        json!({"op": "campaign_tags"}),
+        "campaign_tags_listed",
+    );
+    let d = &t["pack"]["tags"]["tags"][0];
+    assert_eq!(
+        (&d["id"], &d["colour"], &d["carries"]["image"]),
+        (
+            &json!("earth"),
+            &json!("#abcdef"),
+            &json!("asset:earthflag")
+        ),
+        "{t}"
+    );
+}
+
 /// What the GM says grows on a world is seen by those standing on it, and is
 /// no word of theirs before. Anything else they set there stays as it was.
 #[test]
