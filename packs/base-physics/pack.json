@@ -14590,6 +14590,7 @@
           },
           {
             "constants": {
+              "R": "sheet/R_gas",
               "sigma": "constants/sigma_SB"
             },
             "cost": "trivial",
@@ -14598,19 +14599,43 @@
                 {
                   "A": 10400000.0,
                   "C": 0.00335,
+                  "L": 2500000.0,
+                  "M": 0.018,
                   "T": 288.0,
                   "U": 7.0,
                   "c": 1000.0,
                   "e": 0.75,
+                  "g": 9.8,
+                  "q": 0.008,
                   "r": 1.2,
-                  "t": 322945.30741566955
+                  "s": 0.66,
+                  "t": 244811.70873115852,
+                  "v": 1300.0,
+                  "w": 0.7
+                },
+                {
+                  "A": 10400000.0,
+                  "C": 0.00335,
+                  "L": 0.0,
+                  "M": 0.0,
+                  "T": 288.0,
+                  "U": 7.0,
+                  "c": 1000.0,
+                  "e": 0.75,
+                  "g": 9.8,
+                  "q": 0.0,
+                  "r": 1.2,
+                  "s": 0.66,
+                  "t": 322945.3074156696,
+                  "v": 0.0,
+                  "w": 0.0
                 }
               ],
               "explain": {
                 "curious": "Sea air stays mild for days as it crosses a frozen country. Heavy air remembers longest. A strong wind makes it forget sooner.",
-                "science": "A column's heat over what it trades with the ground for each kelvin between them: the wind's bulk exchange, and the glow each takes from the other. Earth's comes to about three days, as cold air over a warm sea is seen to change in two to three."
+                "science": "A column's heat, its vapour's with it, over what it trades with the ground for each kelvin between them: the wind's bulk exchange, what the sea gives off as vapour, and the glow each takes from the other. Vapour shortens it most, for a warmer sea fills the air faster than it warms it. Cold air over a warm sea is seen to change in two to three days."
               },
-              "formula": "t = A / (r * c * C * U + 4 * sigma * T ^ 3 * e)",
+              "formula": "k = L * M / (R * T * T)\nV = v * c * T * k / (g * s)\nW = r * C * U * (c + w * q * L * k)\nt = (A + V) / (W + 4 * sigma * T ^ 3 * e)",
               "inputs": {
                 "A": {
                   "kind": "climate.air_column_heat",
@@ -14621,6 +14646,21 @@
                   "kind": "ocean.drag_coefficient",
                   "name": "the ground's drag coefficient",
                   "unit": "1"
+                },
+                "L": {
+                  "kind": "climate.latent_heat",
+                  "name": "heat taken to boil a kilogram of the liquid",
+                  "unit": "J kg-1"
+                },
+                "M": {
+                  "kind": "material.molar_mass",
+                  "name": "molar mass of the liquid",
+                  "unit": "kg mol-1"
+                },
+                "R": {
+                  "kind": "constant.R_gas",
+                  "name": "gas constant",
+                  "unit": "J mol-1 K-1"
                 },
                 "T": {
                   "kind": "planet.surface_temperature",
@@ -14642,15 +14682,40 @@
                   "name": "share of the ground's glow that the air takes up",
                   "unit": "1"
                 },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "gravity",
+                  "unit": "m s-2"
+                },
+                "q": {
+                  "kind": "climate.vapour_share",
+                  "name": "the liquid's vapour in the air near the ground, by mass",
+                  "unit": "1"
+                },
                 "r": {
                   "kind": "ocean.air_density",
                   "name": "density of the air at the ground",
                   "unit": "kg m-3"
                 },
+                "s": {
+                  "kind": "model.lapse_share",
+                  "name": "how fast air cools with height, against dry air",
+                  "unit": "1"
+                },
                 "sigma": {
                   "kind": "constant.sigma_SB",
                   "name": "the Stefan-Boltzmann constant",
                   "unit": "W m-2 K-4"
+                },
+                "v": {
+                  "kind": "material.vapour_pressure",
+                  "name": "pressure of that vapour near the ground",
+                  "unit": "Pa"
+                },
+                "w": {
+                  "kind": "planet.ocean_fraction",
+                  "name": "share of the ground that is open sea",
+                  "unit": "1"
                 }
               },
               "name": "How long air remembers the ground it came from",
@@ -14696,6 +14761,30 @@
               {
                 "letter": "e",
                 "port": "glow_share"
+              },
+              {
+                "letter": "w",
+                "port": "sea_share"
+              },
+              {
+                "letter": "L",
+                "port": "latent_heat"
+              },
+              {
+                "letter": "M",
+                "port": "liquid_molar_mass"
+              },
+              {
+                "letter": "q",
+                "port": "vapour_share"
+              },
+              {
+                "letter": "v",
+                "port": "vapour_pressure"
+              },
+              {
+                "letter": "g",
+                "port": "surface_gravity"
               }
             ],
             "outputs": [
@@ -14704,17 +14793,35 @@
                 "port": "remade"
               }
             ],
+            "params": [
+              {
+                "default": 0.66,
+                "description": "how fast air cools with height, against dry air",
+                "letter": "s",
+                "param": "lapse_share",
+                "range": [
+                  0.1,
+                  1
+                ]
+              }
+            ],
             "positive": [
               {
                 "port": "surface_temperature",
                 "says": "temperature"
+              },
+              {
+                "port": "surface_gravity",
+                "says": "gravity"
               }
             ],
             "references": [
               "McKinnon, K. A., Stine, A. and Huybers, P. 2013, Journal of Climate 26, 7852: the annual cycle at a place follows the time its air has spent over land and over ocean. doi:10.1175/JCLI-D-13-00021.1",
-              "van de Wiel, B. J. H., Vignon, E., Baas, P. and others 2017, Regime transitions in near-surface temperature inversions: a conceptual model, Journal of the Atmospheric Sciences 74, 1057. doi:10.1175/JAS-D-16-0180.1"
+              "van de Wiel, B. J. H., Vignon, E., Baas, P. and others 2017, Regime transitions in near-surface temperature inversions: a conceptual model, Journal of the Atmospheric Sciences 74, 1057. doi:10.1175/JAS-D-16-0180.1",
+              "Siler, N., Roe, G. H. and Armour, K. C. 2018, Insights into the zonal-mean response of the hydrologic cycle to global warming from a diffusive energy balance model, J. Climate 31, 7481: the same heat as a diffusion of moist static energy, with a smaller diffusivity. doi:10.1175/JCLI-D-18-0081.1",
+              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. doi:10.1017/CBO9780511780783"
             ],
-            "shown": "t = A / (ρ c C U + 4 e σT³)",
+            "shown": "t = (A + v c L M / (g s R T)) / (ρ C U (c + w q L · L M / (R T²)) + 4 e σT³)",
             "version": "1.0.0"
           }
         ],
@@ -121326,6 +121433,20 @@
           0
         ],
         "id": "climate.sea_ice_share",
+        "range": null
+      },
+      {
+        "description": "",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.sea_share",
         "range": null
       },
       {

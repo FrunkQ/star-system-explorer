@@ -53,6 +53,19 @@ pub fn air_remade_s(cs: &ClimateSettings, c: &Conditions, circ: &crate::Circulat
         .map(|w| crate::wind::mean_speed(w.mean_m_s, w.spread_m_s))
         .collect();
     let area: Vec<f64> = ebm::lats(cs).iter().map(|l| m::cos(ebm::rad(*l))).collect();
+    // What the open sea gives off as vapour; nothing on a world with no sea.
+    let (sea, latent, molar, share, vapour_pa) =
+        ebm::liquid(cs, c).map_or((0.0, 0.0, 0.0, 0.0, 0.0), |l| {
+            let pa = cs.moisture.humidity * ebm::p_sat(l, t).min(1.0e5 * c.pressure_bar);
+            let share = (l.molar_kg / c.mean_molar_kg * pa / (1.0e5 * c.pressure_bar)).min(1.0);
+            (
+                1.0 - crate::sea_air::world_land(cs, c),
+                l.latent_j_kg,
+                l.molar_kg,
+                share,
+                pa,
+            )
+        });
     let x = [
         cp * c.column_kg_m2().max(0.0),
         rho,
@@ -61,6 +74,12 @@ pub fn air_remade_s(cs: &ClimateSettings, c: &Conditions, circ: &crate::Circulat
         ebm::weighted_mean(&area, &speed),
         t,
         sky_glow(t, c.absorbed_w_m2() + c.internal_flux_w_m2),
+        sea,
+        latent,
+        molar,
+        share,
+        vapour_pa,
+        c.gravity_m_s2,
     ];
     sse_physics::run("sse.climate.air_remade_time", &x).map_or(0.0, |v| v[0])
 }

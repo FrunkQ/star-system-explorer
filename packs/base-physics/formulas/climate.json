@@ -5793,6 +5793,30 @@
     {
      "port": "glow_share",
      "letter": "e"
+    },
+    {
+     "port": "sea_share",
+     "letter": "w"
+    },
+    {
+     "port": "latent_heat",
+     "letter": "L"
+    },
+    {
+     "port": "liquid_molar_mass",
+     "letter": "M"
+    },
+    {
+     "port": "vapour_share",
+     "letter": "q"
+    },
+    {
+     "port": "vapour_pressure",
+     "letter": "v"
+    },
+    {
+     "port": "surface_gravity",
+     "letter": "g"
     }
    ],
    "outputs": [
@@ -5802,22 +5826,29 @@
     }
    ],
    "constants": {
-    "sigma": "constants/sigma_SB"
+    "sigma": "constants/sigma_SB",
+    "R": "sheet/R_gas"
    },
    "references": [
     "McKinnon, K. A., Stine, A. and Huybers, P. 2013, Journal of Climate 26, 7852: the annual cycle at a place follows the time its air has spent over land and over ocean. doi:10.1175/JCLI-D-13-00021.1",
-    "van de Wiel, B. J. H., Vignon, E., Baas, P. and others 2017, Regime transitions in near-surface temperature inversions: a conceptual model, Journal of the Atmospheric Sciences 74, 1057. doi:10.1175/JAS-D-16-0180.1"
+    "van de Wiel, B. J. H., Vignon, E., Baas, P. and others 2017, Regime transitions in near-surface temperature inversions: a conceptual model, Journal of the Atmospheric Sciences 74, 1057. doi:10.1175/JAS-D-16-0180.1",
+    "Siler, N., Roe, G. H. and Armour, K. C. 2018, Insights into the zonal-mean response of the hydrologic cycle to global warming from a diffusive energy balance model, J. Climate 31, 7481: the same heat as a diffusion of moist static energy, with a smaller diffusivity. doi:10.1175/JCLI-D-18-0081.1",
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. doi:10.1017/CBO9780511780783"
    ],
    "positive": [
     {
      "port": "surface_temperature",
      "says": "temperature"
+    },
+    {
+     "port": "surface_gravity",
+     "says": "gravity"
     }
    ],
-   "shown": "t = A / (ρ c C U + 4 e σT³)",
+   "shown": "t = (A + v c L M / (g s R T)) / (ρ C U (c + w q L · L M / (R T²)) + 4 e σT³)",
    "equation": {
     "name": "How long air remembers the ground it came from",
-    "formula": "t = A / (r * c * C * U + 4 * sigma * T ^ 3 * e)",
+    "formula": "k = L * M / (R * T * T)\nV = v * c * T * k / (g * s)\nW = r * C * U * (c + w * q * L * k)\nt = (A + V) / (W + 4 * sigma * T ^ 3 * e)",
     "inputs": {
      "A": {
       "kind": "climate.air_column_heat",
@@ -5858,6 +5889,46 @@
       "kind": "constant.sigma_SB",
       "unit": "W m-2 K-4",
       "name": "the Stefan-Boltzmann constant"
+     },
+     "w": {
+      "kind": "planet.ocean_fraction",
+      "unit": "1",
+      "name": "share of the ground that is open sea"
+     },
+     "L": {
+      "kind": "climate.latent_heat",
+      "unit": "J kg-1",
+      "name": "heat taken to boil a kilogram of the liquid"
+     },
+     "M": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "molar mass of the liquid"
+     },
+     "q": {
+      "kind": "climate.vapour_share",
+      "unit": "1",
+      "name": "the liquid's vapour in the air near the ground, by mass"
+     },
+     "v": {
+      "kind": "material.vapour_pressure",
+      "unit": "Pa",
+      "name": "pressure of that vapour near the ground"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "gravity"
+     },
+     "s": {
+      "kind": "model.lapse_share",
+      "unit": "1",
+      "name": "how fast air cools with height, against dry air"
+     },
+     "R": {
+      "kind": "constant.R_gas",
+      "unit": "J mol-1 K-1",
+      "name": "gas constant"
      }
     },
     "outputs": {
@@ -5874,7 +5945,7 @@
     },
     "explain": {
      "curious": "Sea air stays mild for days as it crosses a frozen country. Heavy air remembers longest. A strong wind makes it forget sooner.",
-     "science": "A column's heat over what it trades with the ground for each kelvin between them: the wind's bulk exchange, and the glow each takes from the other. Earth's comes to about three days, as cold air over a warm sea is seen to change in two to three."
+     "science": "A column's heat, its vapour's with it, over what it trades with the ground for each kelvin between them: the wind's bulk exchange, what the sea gives off as vapour, and the glow each takes from the other. Vapour shortens it most, for a warmer sea fills the air faster than it warms it. Cold air over a warm sea is seen to change in two to three days."
     },
     "examples": [
      {
@@ -5885,10 +5956,46 @@
       "U": 7.0,
       "T": 288.0,
       "e": 0.75,
-      "t": 322945.30741566955
+      "w": 0.7,
+      "L": 2500000.0,
+      "M": 0.018,
+      "q": 0.008,
+      "v": 1300.0,
+      "g": 9.8,
+      "s": 0.66,
+      "t": 244811.70873115852
+     },
+     {
+      "A": 10400000.0,
+      "r": 1.2,
+      "c": 1000.0,
+      "C": 0.00335,
+      "U": 7.0,
+      "T": 288.0,
+      "e": 0.75,
+      "w": 0.0,
+      "L": 0.0,
+      "M": 0.0,
+      "q": 0.0,
+      "v": 0.0,
+      "g": 9.8,
+      "s": 0.66,
+      "t": 322945.3074156696
      }
     ]
-   }
+   },
+   "params": [
+    {
+     "param": "lapse_share",
+     "letter": "s",
+     "default": 0.66,
+     "range": [
+      0.1,
+      1
+     ],
+     "description": "how fast air cools with height, against dry air"
+    }
+   ]
   }
  ]
 }

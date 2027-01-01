@@ -68,7 +68,7 @@ pub fn winds(cs: &ClimateSettings, c: &Conditions, circ: &crate::Circulation) ->
 /// Land's share of the whole world. The circulation's winds are the world's over its mean ground, so where a belt has
 /// more land or more sea than the world, the same push moves them slower or faster.
 // plumbing: the mean over the bands by their area
-fn world_land(cs: &ClimateSettings, c: &Conditions) -> f64 {
+pub(crate) fn world_land(cs: &ClimateSettings, c: &Conditions) -> f64 {
     let weight: Vec<f64> = ebm::lats(cs).iter().map(|l| m::cos(ebm::rad(*l))).collect();
     ebm::weighted_mean(&weight, &ebm::band_land(cs, c))
 }

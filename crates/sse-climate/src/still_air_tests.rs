@@ -84,19 +84,26 @@ fn worlds_with_little_air_or_a_thick_sky_have_no_still_chill() {
     }
 }
 
-/// Earth's air takes about three days to forget the ground behind it, as cold air over a warm sea is seen to do in two
+/// Earth's air takes two to three days to forget the ground behind it, as cold air over a warm sea is seen to do in two
 /// to three; a thicker air remembers longer.
 #[test]
 fn air_remembers_for_as_long_as_its_own_heat_lasts() {
     let cs = base_settings();
-    let days = |label: &str| {
-        let w = world(label);
-        let cl = orbit(&cs, &w, 4500.0);
-        air_remade_s(&cs, &w, &cl.circulation) / 86_400.0
+    let of = |w: &Conditions| {
+        let cl = orbit(&cs, w, 4500.0);
+        air_remade_s(&cs, w, &cl.circulation) / 86_400.0
     };
+    let days = |label: &str| of(&world(label));
     let (earth, mars, titan) = (days("Earth"), days("Mars"), days("Titan"));
     eprintln!("days: Earth {earth:.2}, Mars {mars:.2}, Titan {titan:.1}");
-    assert!((2.0..5.0).contains(&earth));
+    assert!((1.5..3.5).contains(&earth));
+    // A sea gives off vapour, which carries heat to the air as well: with its sea gone, Earth's air remembers longer.
+    let mut dry = crate::land_sea_tests::earth();
+    let wet = of(&dry);
+    dry.liquid = None;
+    let dry = of(&dry);
+    eprintln!("days: Earth by its belts {wet:.2}, dry {dry:.2}");
+    assert!(dry > 1.3 * wet, "{dry} {wet}");
     // Mars's thin air hardly trades glow with its ground, so only the wind remakes it.
     assert!(mars > earth && titan > 10.0 * earth);
 }
