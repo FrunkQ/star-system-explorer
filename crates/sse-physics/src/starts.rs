@@ -703,6 +703,47 @@ pub fn note(flow: &str, at: &'static str, thing: &str) {
     }
 }
 
+/// What ran and what was asked, taken off one kernel's physics to be put on another's: that of a kernel which works for
+/// another belongs in the other's notes.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+pub struct Noted {
+    ran: Vec<(String, String, String)>,
+    /// The subject in canonical bytes: JSON would read a round float back as an integer.
+    asked: Vec<(String, String, String, Vec<u8>)>,
+}
+
+impl Noted {
+    /// Everything noted under `p` since this was last asked.
+    pub fn take(p: &Physics) -> Self {
+        let mut n = p.ran.lock().expect("notes lock");
+        let ran = std::mem::take(&mut n.fresh);
+        let asked = std::mem::take(&mut n.asked);
+        Noted {
+            ran: ran.into_iter().map(|k| (k.0, k.1.into(), k.2)).collect(),
+            asked: asked
+                .into_iter()
+                .map(|(k, s)| {
+                    let s = sse_core::cbor::to_canonical(&s).expect("plain data");
+                    (k.0, k.1.into(), k.2, s)
+                })
+                .collect(),
+        }
+    }
+    /// Note it all again under the physics in force.
+    pub fn put(self) {
+        for (flow, at, thing, s) in self.asked {
+            if let (Some(at), Ok(s)) = (point(&at), sse_core::cbor::from_canonical(&s)) {
+                note_asked(&flow, at.id, &thing, &s);
+            }
+        }
+        for (flow, at, thing) in self.ran {
+            if let Some(at) = point(&at) {
+                note(&flow, at.id, &thing);
+            }
+        }
+    }
+}
+
 /// Put the date a call was asked at on what ran during it. `at_s` is worked
 /// out only when something ran.
 pub fn date_notes(p: &Physics, at_s: impl FnOnce() -> i64) {

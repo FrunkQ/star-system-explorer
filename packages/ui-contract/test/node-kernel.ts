@@ -34,14 +34,15 @@ function heldWhileAsked(worker: Worker): Port {
 }
 
 /** A kernel, plus `scratch`, which starts a second one for trials (Session.open's scratch). */
-export function nodeKernel(): { client: KernelClient; scratch: () => KernelClient; close: () => Promise<number> } {
+export function nodeKernel(): { client: KernelClient; scratch: (pool?: number) => KernelClient; close: () => Promise<number> } {
   const workers: Worker[] = [];
   const jsUrl = new URL("packages/kernel-client/wasm/sse_wasm.js", root).href;
   const wasmBytes = readFileSync(new URL("packages/kernel-client/wasm/sse_wasm_bg.wasm", root));
-  const start = () => {
+  // `SSE_POOL=3`: every test here through a pool of kernels, whose answers are one kernel's.
+  const start = (pool = Number(process.env.SSE_POOL ?? 0)) => {
     const worker = new Worker(new URL("packages/kernel-client/src/worker.ts", root));
     workers.push(worker);
-    return new KernelClient(heldWhileAsked(worker), { jsUrl, wasmBytes });
+    return new KernelClient(heldWhileAsked(worker), { jsUrl, wasmBytes, pool });
   };
   const client = start();
   return { client, scratch: start, close: async () => (await Promise.all(workers.map((w) => w.terminate())))[0]! };

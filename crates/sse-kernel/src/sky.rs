@@ -20,19 +20,22 @@ type Out = Result<serde_json::Value, Response>;
 
 /// A campaign system's place in the galaxy: the star it was put at (GZ13),
 /// or the Sun's place for the Solar System before it is given one.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) enum Seat {
     Star(Box<StarSystem>),
     Sun,
 }
 
-pub(crate) struct Ask<'a> {
-    pub observer: Option<&'a str>,
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Ask {
+    pub observer: Option<String>,
     /// Where the observer is, when it is a campaign system and not a star.
     pub seat: Option<Seat>,
     pub position_pc: Option<[f64; 3]>,
-    pub t_myr: f64,
+    /// The date, Myr after the origin; none: the campaign's now.
+    pub t_myr: Option<f64>,
     pub limit_mag: f64,
-    pub band: &'a str,
+    pub band: String,
     pub bands: Vec<String>,
     pub cone: Option<crate::protocol::SkyCone>,
     pub max_stars: usize,
@@ -190,8 +193,9 @@ pub(crate) fn sky_from_here(
     pins: &[StarSystem],
     sky: &SkyParams,
     ask: Ask,
+    now: f64,
 ) -> Out {
-    let t = ask.t_myr;
+    let t = ask.t_myr.unwrap_or(now);
     if !t.is_finite() || t < 0.0 {
         return Err(err("bad_request", "t_myr must be 0 or more"));
     }
@@ -211,8 +215,8 @@ pub(crate) fn sky_from_here(
     }
     let table = sse_light::LightTable::base();
     let mut want = ask.bands.clone();
-    if !want.is_empty() && !want.iter().any(|b| b == ask.band) {
-        want.push(ask.band.to_string());
+    if !want.is_empty() && !want.contains(&ask.band) {
+        want.push(ask.band.clone());
     }
     let bands =
         sse_light::photometry::bands_of(&table, &want).map_err(|e| err("bad_request", e))?;
@@ -229,7 +233,7 @@ pub(crate) fn sky_from_here(
     // Where the observer is.
     let sun = || st.from_grid([st.env.sun_radius_kpc() * 1000.0, 0.0, 0.0], t);
     let mut obs_star = None;
-    let (obs_addr, obs) = match (ask.observer, ask.position_pc) {
+    let (obs_addr, obs) = match (ask.observer.as_deref(), ask.position_pc) {
         (Some(a), _) if ask.seat.is_some() => (
             Some(a.to_string()),
             match &ask.seat {
