@@ -1,10 +1,12 @@
 //! `read_inventory` (TG11, MP8b): how much of each resource a world holds,
 //! in kilograms, read off its composition (MP6) at Survey. A resource kind
 //! is pack data (`provides.other.resources`): an id, a name, the matter it
-//! is (an element id, an isotope id such as `he3`, or `h2o` on the sheet;
-//! none for a made good) and its
-//! reach (crust, sea, air, surface or whole). Any element id or `h2o` is a
+//! is (an element id, an isotope id such as `he3`, or a substance such as
+//! `h2o` or `ch4` on the sheet; none for a made good) and its
+//! reach (crust, sea, air, surface or whole). Any of those ids is a
 //! kind by itself, so a resource nobody declared still has an inventory.
+//! What nothing says the amount of is "not known" (`known` false, `kg`
+//! null), never zero; where only part is known, `at_least` is true.
 //! No dice: the same world always holds the same amounts. What is mined
 //! out (`extracted`) and what is brought in (`stock`) are kept values on
 //! top (record-logic design 2.4, X3j): every resource kind gets the two kept
@@ -20,7 +22,7 @@ use sse_chronicle::Chronicle;
 use sse_core::order::Order as _;
 use sse_core::Address;
 use sse_formation::pipeline::SystemRun;
-use sse_surface::composition::{compose, Composition, Level, Reservoirs, Sheet};
+use sse_surface::composition::{compose, Composition, Level, Material, Reservoirs, Sheet};
 use std::collections::BTreeMap;
 
 /// Where a resource can be taken from.
@@ -32,7 +34,7 @@ pub enum Reach {
     Air,
     /// A giant's hydrogen and helium envelope (gas skimming).
     Envelope,
-    /// Crust, sea and air.
+    /// Crust, sea, air, and the ice round an icy world's rock.
     #[default]
     Surface,
     /// The whole body, core and mantle included.
@@ -46,7 +48,7 @@ impl Reach {
             Reach::Sea => r.sea_kg,
             Reach::Air => r.air_kg,
             Reach::Envelope => r.envelope_kg,
-            Reach::Surface => r.crust_kg + r.sea_kg + r.air_kg,
+            Reach::Surface => r.crust_kg + r.sea_kg + r.air_kg + r.ice_kg,
             Reach::Whole => r.total(),
         }
     }
@@ -230,7 +232,66 @@ impl Held {
 /// (the sheet's protosolar atom fraction), or why it cannot be counted.
 type Isotope = Option<Result<(String, f64), String>>;
 
-fn amount(c: &Composition, k: &Kind, iso: &Isotope) -> serde_json::Value {
+/// What a kind comes to at a world: kilograms and where they are, a note, and
+/// whether matter of this kind may be there that nothing says the amount of.
+struct Counted {
+    kg: f64,
+    by: serde_json::Value,
+    note: Option<String>,
+    more_unknown: bool,
+}
+
+impl Counted {
+    fn none(note: String) -> Self {
+        Counted {
+            kg: 0.0,
+            by: serde_json::Value::Null,
+            note: Some(note),
+            more_unknown: false,
+        }
+    }
+}
+
+/// A substance other than water: in the air where its mix is known, and as
+/// the sea where the sea is made of it.
+fn substance(c: &Composition, k: &Kind, id: &str, sheet: &sse_reference::Reference) -> Counted {
+    let b = &c.bulk;
+    let air = b.gases.get(id).copied().unwrap_or(0.0);
+    let plain = sheet
+        .row("substances", id)
+        .and_then(|r| r.get("names")?.get("plain")?.as_str());
+    let sea = b
+        .other_sea
+        .as_ref()
+        .filter(|(liquid, _)| liquid == id || Some(liquid.as_str()) == plain)
+        .map_or(0.0, |(_, kg)| *kg);
+    let (kg, counted) = match k.reach {
+        Reach::Air => (air, true),
+        Reach::Sea => (sea, true),
+        Reach::Surface | Reach::Whole => (air + sea, true),
+        Reach::Crust | Reach::Envelope => (0.0, false),
+    };
+    let airs = matches!(k.reach, Reach::Air | Reach::Surface | Reach::Whole);
+    Counted {
+        kg,
+        by: serde_json::json!({"air_kg": air, "sea_kg": sea}),
+        note: (!counted)
+            .then(|| "counted only in the air and the sea".to_string())
+            .or_else(|| {
+                (airs && b.air_kg > 0.0 && b.gases.is_empty())
+                    .then(|| "nothing says what this air is made of".to_string())
+            }),
+        more_unknown: !counted || (airs && b.air_kg > 0.0 && b.gases.is_empty()),
+    }
+}
+
+fn amount(
+    c: &Composition,
+    k: &Kind,
+    iso: &Isotope,
+    rows: &Sheet,
+    sheet: &sse_reference::Reference,
+) -> serde_json::Value {
     let mass = c.bulk.mass_kg.max(f64::MIN_POSITIVE);
     let base = serde_json::json!({
         "id": k.id,
@@ -239,25 +300,29 @@ fn amount(c: &Composition, k: &Kind, iso: &Isotope) -> serde_json::Value {
         "reach": k.reach,
     });
     let mut o = base.as_object().cloned().unwrap_or_default();
-    let (kg, by, note): (f64, serde_json::Value, Option<String>) = match k.matter.as_deref() {
-        None => (
-            0.0,
-            serde_json::Value::Null,
-            Some("a made good: nothing natural, only stock".into()),
-        ),
+    let unknown = |m: Material| c.bulk.unknown.contains(&m);
+    let solids = matches!(k.reach, Reach::Crust | Reach::Surface | Reach::Whole);
+    let got = match k.matter.as_deref() {
+        None => Counted::none("a made good: nothing natural, only stock".into()),
         Some("h2o") => {
             let b = &c.bulk;
-            let sea = b.surface_water_kg;
+            let (sea, ice) = (b.surface_water_kg, b.ice_kg);
+            let vapour = b.gases.get("h2o").copied().unwrap_or(0.0);
             let kg = match k.reach {
-                Reach::Sea | Reach::Surface => sea,
-                Reach::Whole => b.water_kg,
-                Reach::Crust | Reach::Air | Reach::Envelope => 0.0,
+                Reach::Sea => sea,
+                Reach::Air => vapour,
+                Reach::Surface => sea + ice + vapour,
+                Reach::Whole => b.water_kg + vapour,
+                Reach::Crust | Reach::Envelope => 0.0,
             };
-            (
+            let dark = solids && unknown(Material::Water);
+            Counted {
                 kg,
-                serde_json::json!({"sea_kg": sea, "interior_kg": (b.water_kg - sea).max(0.0)}),
-                None,
-            )
+                by: serde_json::json!({"sea_kg": sea, "ice_kg": ice, "air_kg": vapour,
+                    "interior_kg": (b.water_kg - sea - ice).max(0.0)}),
+                note: dark.then(|| "nothing says how much water this world holds".into()),
+                more_unknown: dark,
+            }
         }
         Some(_) if iso.is_some() => match iso {
             Some(Ok((el, share))) => {
@@ -273,37 +338,65 @@ fn amount(c: &Composition, k: &Kind, iso: &Isotope) -> serde_json::Value {
                     crust_kg: r.crust_kg * share,
                     sea_kg: r.sea_kg * share,
                     air_kg: r.air_kg * share,
+                    ice_kg: r.ice_kg * share,
                     envelope_kg: r.envelope_kg * share,
                 };
-                (
-                    k.reach.of(&scaled),
-                    serde_json::to_value(&scaled).unwrap_or_default(),
-                    Some(format!(
+                Counted {
+                    kg: k.reach.of(&scaled),
+                    by: serde_json::to_value(&scaled).unwrap_or_default(),
+                    note: Some(format!(
                         "{share:.3e} of the world's {el} by mass, at the birth cloud's isotope share"
                     )),
-                )
+                    more_unknown: false,
+                }
             }
-            Some(Err(why)) => (0.0, serde_json::Value::Null, Some(why.clone())),
+            Some(Err(why)) => Counted::none(why.clone()),
             None => unreachable!(),
         },
-        Some(id) => match c.elements.iter().find(|e| e.id == id) {
-            Some(e) => {
-                let r = e.reservoirs.clone().unwrap_or_default();
-                (
-                    k.reach.of(&r),
-                    serde_json::to_value(&r).unwrap_or_default(),
-                    None,
-                )
+        Some(id) => match rows.elements.iter().find(|e| e.id == id) {
+            Some(row) => {
+                let r = c
+                    .elements
+                    .iter()
+                    .find(|e| e.id == id)
+                    .and_then(|e| e.reservoirs.clone())
+                    .unwrap_or_default();
+                let dark = solids && unknown(row.rides_in);
+                Counted {
+                    kg: k.reach.of(&r),
+                    by: serde_json::to_value(&r).unwrap_or_default(),
+                    note: dark.then(|| {
+                        format!("nothing says how much {id} went into this world's solids")
+                    }),
+                    more_unknown: dark,
+                }
             }
-            None => (
-                0.0,
-                serde_json::Value::Null,
-                Some(format!(
-                    "{id} is neither an element on the sheet nor water: not counted yet"
-                )),
-            ),
+            None if rows.substances.contains_key(id) => substance(c, k, id, sheet),
+            None => Counted::none(format!(
+                "{id} is neither an element nor a substance on the sheet: not counted yet"
+            )),
         },
     };
+    let Counted {
+        kg,
+        by,
+        note,
+        more_unknown,
+    } = got;
+    let known = !more_unknown || kg > 0.0;
+    o.insert("known".into(), known.into());
+    if known && more_unknown {
+        o.insert("at_least".into(), true.into());
+    }
+    if !known {
+        o.insert("kg".into(), serde_json::Value::Null);
+        o.insert("per_kg".into(), serde_json::Value::Null);
+        o.insert("by_reservoir".into(), serde_json::Value::Null);
+        if let Some(n) = note {
+            o.insert("note".into(), n.into());
+        }
+        return serde_json::Value::Object(o);
+    }
     o.insert("kg".into(), kg.into());
     o.insert("per_kg".into(), (kg / mass).into());
     o.insert("by_reservoir".into(), by);
@@ -328,8 +421,11 @@ pub(crate) fn read(
 ) -> Result<Response, Response> {
     let rows = Sheet::read(sheet);
     let is_isotope = |id: &str| sheet.row("isotopes", id).is_some();
-    let is_matter =
-        |id: &str| id == "h2o" || rows.elements.iter().any(|e| e.id == id) || is_isotope(id);
+    let is_matter = |id: &str| {
+        rows.substances.contains_key(id)
+            || rows.elements.iter().any(|e| e.id == id)
+            || is_isotope(id)
+    };
     let isotope_of = |k: &Kind| -> Isotope {
         let id = k.matter.as_deref()?;
         if !is_isotope(id) {
@@ -358,7 +454,7 @@ pub(crate) fn read(
                     return Err(err(
                         "unknown_resource",
                         format!(
-                            "{id:?} is not a resource kind of this stack, an element id on the sheet or h2o"
+                            "{id:?} is not a resource kind of this stack, nor an element or a substance on the sheet"
                         ),
                     ));
                 }
@@ -405,7 +501,7 @@ pub(crate) fn read(
         let kinds: Vec<serde_json::Value> = wanted
             .iter()
             .map(|k| {
-                let mut v = amount(&c, k, &isotope_of(k));
+                let mut v = amount(&c, k, &isotope_of(k), &rows, sheet);
                 let natural = v["kg"].as_f64().unwrap_or(0.0);
                 let h = Held::at(kept, &b.address, &k.id, natural);
                 if let (Some(o), serde_json::Value::Object(extra)) = (v.as_object_mut(), h.json()) {

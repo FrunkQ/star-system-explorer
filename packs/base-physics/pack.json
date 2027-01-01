@@ -57834,6 +57834,471 @@
             ],
             "shown": "grade = min(1, c · k);  m = A · h · ρ · f · grade",
             "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "Mm": 1.94e+24,
+                  "Mr": 4.03e+24,
+                  "Mw": 1.4e+21,
+                  "R": 6371000.0,
+                  "cm": 0.73,
+                  "k": 0.43,
+                  "oo": 0.2865,
+                  "ph": 0.2,
+                  "r0": 3227.0,
+                  "rf": 4402.0,
+                  "ri": 930.0,
+                  "rm": 7800.0,
+                  "s": 1.0,
+                  "x": 0.06509188132551591,
+                  "xf": 0.7053
+                },
+                {
+                  "Mm": 1.54e+23,
+                  "Mr": 4.88e+23,
+                  "Mw": 0.0,
+                  "R": 3389500.0,
+                  "cm": 0.73,
+                  "k": 0.43,
+                  "oo": 0.2865,
+                  "ph": 0.2,
+                  "r0": 3227.0,
+                  "rf": 4402.0,
+                  "ri": 930.0,
+                  "rm": 7800.0,
+                  "s": 1.0,
+                  "x": 0.13719774893835598,
+                  "xf": 0.7053
+                },
+                {
+                  "Mm": 1.1e+21,
+                  "Mr": 7.236e+22,
+                  "Mw": 0.0,
+                  "R": 1737400.0,
+                  "cm": 0.73,
+                  "k": 0.43,
+                  "oo": 0.2865,
+                  "ph": 0.2,
+                  "r0": 3227.0,
+                  "rf": 4402.0,
+                  "ri": 930.0,
+                  "rm": 7800.0,
+                  "s": 1.0,
+                  "x": 0.07028505438696973,
+                  "xf": 0.7053
+                },
+                {
+                  "Mm": 2.3e+23,
+                  "Mr": 1e+23,
+                  "Mw": 0.0,
+                  "R": 2439700.0,
+                  "cm": 0.73,
+                  "k": 0.43,
+                  "oo": 0.2865,
+                  "ph": 0.2,
+                  "r0": 3227.0,
+                  "rf": 4402.0,
+                  "ri": 930.0,
+                  "rm": 7800.0,
+                  "s": 1.0,
+                  "x": 0.0,
+                  "xf": 0.7053
+                }
+              ],
+              "explain": {
+                "curious": "A world is built from iron and rock in the mix its star's cloud held. Iron that did not sink to the core is not lost: it rusted into the rock. Mars has a small core and iron-rich rock; Mercury's huge core took all of it. The Moon is an exception that gives itself away: it was splashed out of Earth's rock, and is too light to hide much iron.",
+                "science": "A mass balance: the rock's other elements say how much iron came with them (CI chondrite ratios times the star's own), less what the metal holds, the rest as FeO. It can not be more than the rock's density allows, read between forsterite and fayalite after taking off the metal and ice. Self-compression makes big worlds look denser, so there the bound is loose and the balance decides; gaps are allowed for in worlds that never melted."
+              },
+              "formula": "need = max(Mr * k - Mm * cm, 0)\nbal = if Mr <= 0 then 0 else need / (Mr * k + Mr / (1 + oo))\nvr = 4/3 * pi * R * R * R * (1 - ph * (1 - clamp(s, 0, 1))) - Mm / rm - Mw / ri\ncap = if Mr <= 0 then 0 else xf * (1 / r0 - vr / Mr) / (1 / r0 - 1 / rf)\nx = min(bal, clamp(cap, 0, 1))",
+              "inputs": {
+                "Mm": {
+                  "kind": "interior.metal_mass",
+                  "name": "mass of its metal",
+                  "unit": "kg"
+                },
+                "Mr": {
+                  "kind": "interior.silicate_mass",
+                  "name": "mass of its rock",
+                  "unit": "kg"
+                },
+                "Mw": {
+                  "kind": "interior.water_mass",
+                  "name": "mass of its water and ice",
+                  "unit": "kg"
+                },
+                "R": {
+                  "kind": "body.radius",
+                  "name": "radius of the world",
+                  "unit": "m"
+                },
+                "cm": {
+                  "kind": "element.material_share",
+                  "name": "iron's share of the metal",
+                  "unit": "1",
+                  "valid": [
+                    0.0,
+                    1.0
+                  ]
+                },
+                "k": {
+                  "kind": "material.iron_for_rock",
+                  "name": "iron its birth cloud held for each kilogram of rock without iron",
+                  "unit": "1"
+                },
+                "oo": {
+                  "kind": "element.oxide_oxygen_ratio",
+                  "name": "oxygen each kilogram of iron binds in rock",
+                  "unit": "1"
+                },
+                "ph": {
+                  "kind": "model.rubble_gaps",
+                  "name": "gaps in a world that never melted",
+                  "unit": "1"
+                },
+                "r0": {
+                  "kind": "model.iron_free_rock_density",
+                  "name": "density of rock with no iron",
+                  "unit": "kg m-3"
+                },
+                "rf": {
+                  "kind": "model.iron_rich_rock_density",
+                  "name": "density of the most iron-rich rock",
+                  "unit": "kg m-3"
+                },
+                "ri": {
+                  "kind": "material.ice_density",
+                  "name": "ice's density (Look up: surface ice)",
+                  "unit": "kg m-3"
+                },
+                "rm": {
+                  "kind": "material.metal_density",
+                  "name": "metal's density (Look up: formation metal)",
+                  "unit": "kg m-3"
+                },
+                "s": {
+                  "kind": "interior.separation_strength",
+                  "name": "how far the world separated",
+                  "unit": "1",
+                  "valid": [
+                    0.0,
+                    1.0
+                  ]
+                },
+                "xf": {
+                  "kind": "model.iron_rich_rock_feo",
+                  "name": "iron oxide in the most iron-rich rock",
+                  "unit": "1"
+                }
+              },
+              "name": "Iron locked in a world's rock",
+              "outputs": {
+                "x": {
+                  "kind": "composition.rock_feo_share",
+                  "name": "iron oxide's share of the rock",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/0009-2541(94)00140-4",
+                "text": "McDonough, W. F. and Sun, S.-s. 1995, Chemical Geology 120, 223",
+                "where": "iron oxide in the silicate Earth"
+              }
+            },
+            "id": "sse.composition.rock_iron",
+            "inputs": [
+              {
+                "letter": "Mm",
+                "port": "metal"
+              },
+              {
+                "letter": "Mr",
+                "port": "rock"
+              },
+              {
+                "letter": "Mw",
+                "port": "water"
+              },
+              {
+                "letter": "R",
+                "port": "radius"
+              },
+              {
+                "letter": "s",
+                "port": "strength"
+              },
+              {
+                "letter": "cm",
+                "port": "iron_in_metal"
+              },
+              {
+                "letter": "k",
+                "port": "iron_for_rock"
+              },
+              {
+                "letter": "oo",
+                "port": "oxide_oxygen"
+              },
+              {
+                "letter": "rm",
+                "port": "metal_density"
+              },
+              {
+                "letter": "ri",
+                "port": "ice_density"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "x",
+                "port": "rock_feo"
+              }
+            ],
+            "params": [
+              {
+                "default": 3227.0,
+                "description": "density of rock with no iron in it, kg/m3: forsterite, the magnesium end of olivine (Smyth and McCormick 1995)",
+                "letter": "r0",
+                "param": "iron_free_density",
+                "range": [
+                  2000.0,
+                  5000.0
+                ]
+              },
+              {
+                "default": 4402.0,
+                "description": "density of the iron end of olivine, fayalite, kg/m3 (Smyth and McCormick 1995)",
+                "letter": "rf",
+                "param": "iron_rich_density",
+                "range": [
+                  2000.0,
+                  7000.0
+                ]
+              },
+              {
+                "default": 0.7053,
+                "description": "iron oxide's share of fayalite by mass, from its formula Fe2SiO4",
+                "letter": "xf",
+                "param": "iron_rich_feo",
+                "range": [
+                  0.01,
+                  1.0
+                ]
+              },
+              {
+                "default": 0.2,
+                "description": "share of a world that never melted that is empty gaps (Carry 2012: 20 per cent or more in asteroids smaller than the largest)",
+                "letter": "ph",
+                "param": "rubble_gaps",
+                "range": [
+                  0.0,
+                  0.8
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "radius",
+                "says": "radius"
+              },
+              {
+                "port": "metal_density",
+                "says": "metal density"
+              },
+              {
+                "port": "ice_density",
+                "says": "ice density"
+              }
+            ],
+            "references": [
+              "McDonough, W. F. and Sun, S.-s. 1995, Chemical Geology 120, 223: the composition of the Earth; iron in the mantle as oxide, 8.05 wt% FeO, beside the core's metal. doi:10.1016/0009-2541(94)00140-4",
+              "Khan, A., Sossi, P. A. et al. 2022, Earth and Planetary Science Letters 578, 117330: geophysical and cosmochemical evidence for a volatile-rich Mars; the Martian mantle holds 13.7 ± 0.4 wt% FeO, core mass fraction 0.250. doi:10.1016/j.epsl.2021.117330",
+              "Smyth, J. R. and McCormick, T. C. 1995, Mineral Physics and Crystallography, AGU Reference Shelf 2, 1: crystallographic data for minerals (forsterite and fayalite)",
+              "Carry, B. 2012, Planetary and Space Science 73, 98: density of asteroids; most smaller than the largest are 20 per cent or more empty space. doi:10.1016/j.pss.2012.03.009"
+            ],
+            "shown": "x = min((M_r k − M_m c) / (M_r k + M_r / (1 + o)), what the rock's density leaves room for)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "R": 500.0,
+                  "h": 20000.0,
+                  "k": 1.0,
+                  "s": 0.0
+                },
+                {
+                  "R": 469700.0,
+                  "h": 20000.0,
+                  "k": 0.1169943712850555,
+                  "s": 0.044
+                },
+                {
+                  "R": 6371000.0,
+                  "h": 20000.0,
+                  "k": 0.0,
+                  "s": 1.0
+                }
+              ],
+              "explain": {
+                "curious": "A small asteroid never melted, so its iron and platinum never sank out of reach: dig anywhere and you find the same mix. Smaller than about 40 km across, all of it is within a crust's depth of the surface.",
+                "science": "The part of the world that never separated keeps its matter evenly mixed, so a shell of the given depth holds the same share of every element as it does of the volume. Worlds that separated fully get nothing from this; their crust is worked out by how each element rises."
+              },
+              "formula": "ri = R - clamp(h, 0, R)\nk = (1 - clamp(s, 0, 1)) * (1 - ri * ri * ri / (R * R * R))",
+              "inputs": {
+                "R": {
+                  "kind": "body.radius",
+                  "name": "radius of the world",
+                  "unit": "m"
+                },
+                "h": {
+                  "kind": "interior.crust_thickness",
+                  "name": "depth counted as within reach",
+                  "unit": "m"
+                },
+                "s": {
+                  "kind": "interior.separation_strength",
+                  "name": "how far the world separated",
+                  "unit": "1",
+                  "valid": [
+                    0.0,
+                    1.0
+                  ]
+                }
+              },
+              "name": "How much of an unmelted world is within reach",
+              "outputs": {
+                "k": {
+                  "kind": "interior.unsorted_skin_share",
+                  "name": "share of its unsorted matter near the surface",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1146/annurev-earth-042711-105503",
+                "text": "Elkins-Tanton, L. T. 2012, Annual Review of Earth and Planetary Sciences 40, 113",
+                "where": "bodies that melted and bodies that did not"
+              }
+            },
+            "id": "sse.composition.unsorted_skin",
+            "inputs": [
+              {
+                "letter": "R",
+                "port": "radius"
+              },
+              {
+                "letter": "h",
+                "port": "depth"
+              },
+              {
+                "letter": "s",
+                "port": "strength"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "k",
+                "port": "share"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "radius",
+                "says": "radius"
+              }
+            ],
+            "references": [
+              "Elkins-Tanton, L. T. 2012, Annual Review of Earth and Planetary Sciences 40, 113: magma oceans in the inner solar system; bodies that never melted keep their metal and rock mixed. doi:10.1146/annurev-earth-042711-105503"
+            ],
+            "shown": "k = (1 − s) (1 − (R − h)³ / R³)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 300000000.0,
+                  "h": 2.0,
+                  "m": 558000000000.0,
+                  "ri": 930.0
+                }
+              ],
+              "explain": {
+                "curious": "Near the poles of a world that stands nearly upright, some crater floors have not seen sunlight for billions of years. They are so cold that any water that wanders in freezes and stays. That ice is the first thing a base on such a world would look for.",
+                "science": "The floor area in permanent shadow times one thickness of clean ice. How much ice each trap really gathered depends on what comets and the solar wind brought, which is not worked out yet (fudge register)."
+              },
+              "formula": "m = max(A, 0) * h * ri",
+              "inputs": {
+                "A": {
+                  "kind": "deposit.footprint_area",
+                  "name": "area in permanent shadow",
+                  "unit": "m2"
+                },
+                "h": {
+                  "kind": "model.cold_trap_thickness",
+                  "name": "thickness of the ice",
+                  "unit": "m"
+                },
+                "ri": {
+                  "kind": "material.ice_density",
+                  "name": "ice's density (Look up: surface ice)",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "Ice in ground that never sees the Sun",
+              "outputs": {
+                "m": {
+                  "kind": "deposit.ice_mass",
+                  "name": "mass of the ice",
+                  "unit": "kg"
+                }
+              },
+              "source": {
+                "doi": "10.1029/2009GL042259",
+                "text": "Spudis, P. D. et al. 2010, Geophysical Research Letters 37, L06204",
+                "where": "the shadowed craters near the Moon's north pole"
+              }
+            },
+            "id": "sse.composition.cold_trap_ice",
+            "inputs": [
+              {
+                "letter": "A",
+                "port": "area"
+              },
+              {
+                "letter": "ri",
+                "port": "ice_density"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "m",
+                "port": "mass"
+              }
+            ],
+            "params": [
+              {
+                "default": 2.0,
+                "description": "thickness of the ice lying in ground that never sees the Sun, m: radar needs tens of its 12.6 cm wavelengths of clean ice to shine as it does (Spudis et al. 2010); 2 m is about the least that does (fudge register)",
+                "letter": "h",
+                "param": "thickness",
+                "range": [
+                  0.0,
+                  1000.0
+                ]
+              }
+            ],
+            "references": [
+              "Spudis, P. D. et al. 2010, Geophysical Research Letters 37, L06204: initial results for the north pole of the Moon from Mini-SAR, Chandrayaan-1 mission; craters in permanent shadow shine in radar as clean ice does. doi:10.1029/2009GL042259"
+            ],
+            "shown": "m = A · h · ρ_ice",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.composition",
@@ -123246,6 +123711,20 @@
         "range": null
       },
       {
+        "description": "iron oxide's share of a world's rock by mass, from its makeup and density",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "composition.rock_feo_share",
+        "range": null
+      },
+      {
         "description": "elementary charge, read from the master data sheet",
         "dim": [
           0,
@@ -124223,6 +124702,20 @@
           0
         ],
         "id": "deposit.grade",
+        "range": null
+      },
+      {
+        "description": "mass of ice lying in permanent shadow",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "deposit.ice_mass",
         "range": null
       },
       {
@@ -132069,6 +132562,20 @@
         "range": null
       },
       {
+        "description": "depth of a world's crust",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.crust_thickness",
+        "range": null
+      },
+      {
         "description": "mean density of the convecting, conducting region that runs the dynamo",
         "dim": [
           -3,
@@ -132405,6 +132912,20 @@
         "range": null
       },
       {
+        "description": "mass of a body's metal",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.metal_mass",
+        "range": null
+      },
+      {
         "description": "temperature of the rock",
         "dim": [
           0,
@@ -132601,6 +133122,20 @@
         "range": null
       },
       {
+        "description": "share of a world's unsorted matter that lies within a crust's depth of its surface",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.unsorted_skin_share",
+        "range": null
+      },
+      {
         "description": "dynamic viscosity of a world's insides over long times: how slowly the solid rock or ice creeps",
         "dim": [
           -1,
@@ -132630,6 +133165,20 @@
           0.0,
           1.0
         ]
+      },
+      {
+        "description": "mass of a body's water and ice",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.water_mass",
+        "range": null
       },
       {
         "description": "effective height-integrated Pedersen conductance of one hemisphere's ionosphere",
@@ -135040,6 +135589,20 @@
         "range": null
       },
       {
+        "description": "iron a birth cloud held for each kilogram of its rock without iron",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "material.iron_for_rock",
+        "range": null
+      },
+      {
         "description": "heat given out when a kilogram of a substance condenses (J/kg)",
         "dim": [
           2,
@@ -135079,6 +135642,20 @@
           0
         ],
         "id": "material.melting_point",
+        "range": null
+      },
+      {
+        "description": "density of metal at low pressure",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "material.metal_density",
         "range": null
       },
       {

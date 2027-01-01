@@ -573,8 +573,9 @@ fn share(c: &serde_json::Value, id: &str) -> f64 {
 
 /// MP6: Earth's bulk from its catalogue alone, against McDonough and Sun
 /// 1995 (table 4, bulk Earth: Fe 32.0, O 29.7, Si 16.1, Mg 15.4 wt%).
-/// Rock's elements within 15%. Iron within 30%: its metal still carries
-/// CI's sulfur, which Earth lost to volatility (MP14 brings that).
+/// Rock's elements within 15%. Iron within 17%: the iron its core did not
+/// take is in its rock (RF1), but its metal still carries CI's sulfur, which
+/// Earth lost to volatility (MP14 brings that).
 #[test]
 fn earths_elements_from_its_catalogue() {
     let mut k = open_sol(&[]);
@@ -583,7 +584,7 @@ fn earths_elements_from_its_catalogue() {
         ("o", 0.297, 0.15),
         ("si", 0.161, 0.15),
         ("mg", 0.154, 0.15),
-        ("fe", 0.320, 0.30),
+        ("fe", 0.320, 0.17),
     ] {
         let got = share(&c, id);
         assert!(
@@ -673,6 +674,122 @@ fn small_worlds_barely_separate() {
         serde_json::json!({"op":"read_composition","system":SOL,"level":"site"}),
     );
     assert_eq!(bad["code"], "bad_level", "{bad}");
+}
+
+/// RF1: what a place holds, as a mining base would ask it. Icy worlds read
+/// their water off their density; a world nothing says the water or carbon
+/// of answers "not known", never zero; the gases of an air and a hidden
+/// oxide of iron count; a small unmelted rock is within reach all through.
+#[test]
+fn inventories_say_what_is_there_and_what_is_not_known() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"read_inventory","system":SOL,
+            "kinds":["h2o","c","ch4","n2","co2","fe","pt"]}),
+    );
+    assert_eq!(r["type"], "inventory_read", "{r}");
+    let at = |name: &str, id: &str| -> serde_json::Value {
+        let b = r["bodies"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|b| b["label"] == name)
+            .unwrap_or_else(|| panic!("no {name}"));
+        b["kinds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["id"] == id)
+            .cloned()
+            .unwrap()
+    };
+    let per_kg = |name: &str, id: &str| at(name, id)["per_kg"].as_f64().unwrap_or(-1.0);
+    for (name, lo, hi) in [
+        ("Europa", 0.04, 0.10),
+        ("Ceres", 0.15, 0.40),
+        ("Ganymede", 0.20, 0.55),
+        ("Callisto", 0.20, 0.55),
+        ("Enceladus", 0.3, 0.9),
+    ] {
+        let w = per_kg(name, "h2o");
+        assert!((lo..hi).contains(&w), "{name}'s water {w}");
+    }
+    for (name, id) in [
+        ("Mercury", "h2o"),
+        ("Moon", "h2o"),
+        ("Moon", "c"),
+        ("Europa", "c"),
+    ] {
+        let x = at(name, id);
+        assert_eq!(x["known"], false, "{name} {x}");
+        assert!(x["kg"].is_null() && x["note"].is_string(), "{name} {x}");
+    }
+    // Venus's carbon is known in its air alone: at least that much.
+    let c = at("Venus", "c");
+    assert_eq!(c["at_least"], true, "{c}");
+    // Earth's air is 5.1e18 kg, three quarters nitrogen by mass.
+    let n2 = at("Earth", "n2")["kg"].as_f64().unwrap();
+    assert!((n2 / 3.9e18 - 1.0).abs() < 0.05, "Earth's nitrogen {n2}");
+    assert!(at("Titan", "ch4")["kg"].as_f64().unwrap() > 1.0e17);
+    assert!(at("Mars", "co2")["kg"].as_f64().unwrap() > 1.0e16);
+}
+
+/// RF1: iron the core did not take is in the rock: much in Mars's (its
+/// mantle holds 13.7 wt% FeO, Khan et al. 2022), none in Mercury's, little
+/// in the Moon's, whose rock is too light to hold more.
+#[test]
+fn iron_the_core_left_is_in_the_rock() {
+    let mut k = open_sol(&[]);
+    let mut rock_iron = |n: &str| {
+        let c = composition(&mut k, n, "survey");
+        let fe = c["elements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["id"] == "fe")
+            .unwrap()["kg"]
+            .as_f64()
+            .unwrap();
+        let metal = c["bulk"]["metal_kg"].as_f64().unwrap();
+        // Iron's share of the metal, off Mercury: none of its iron is in rock.
+        (fe, metal, c["bulk"]["rock_kg"].as_f64().unwrap())
+    };
+    let (fe, metal, _) = rock_iron("Mercury");
+    let in_metal = fe / metal;
+    let mut feo = |n: &str| {
+        let (fe, metal, rock) = rock_iron(n);
+        (fe - in_metal * metal) / rock * 1.2865
+    };
+    let (mars, moon, earth) = (feo("Mars"), feo("Moon"), feo("Earth"));
+    assert!((0.11..0.19).contains(&mars), "Mars's rock FeO {mars}");
+    assert!((0.03..0.13).contains(&moon), "the Moon's rock FeO {moon}");
+    assert!((0.04..0.10).contains(&earth), "Earth's rock FeO {earth}");
+}
+
+/// RF1: ice in Mercury's shadowed polar craters is counted, and the platinum
+/// metals in its impact melts.
+#[test]
+fn shadowed_ice_and_impact_platinum_are_counted() {
+    let mut k = open_sol(&[]);
+    let mercury = composition(&mut k, "Mercury", "orbit")["address"].clone();
+    let s = send(
+        &mut k,
+        serde_json::json!({"op":"survey_surface","system":SOL,"body":mercury,"limit":0}),
+    );
+    let h = &s["survey"]["holdings"];
+    let held = |kind: &str, id: &str| {
+        h["kinds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|x| x["kind"] == kind)
+            .flat_map(|x| x["elements"].as_array().unwrap())
+            .find(|e| e["id"] == id)
+            .map_or(0.0, |e| e["kg"].as_f64().unwrap())
+    };
+    assert!(held("ice-shadowed", "h2o") > 1.0e9, "{h}");
+    assert!(held("nickel-impact", "pt") > 0.0 && held("nickel-impact", "ir") > 0.0);
 }
 
 /// MP8: Earth's deposits hold real kilograms drawn from its crust. The ore
@@ -829,6 +946,11 @@ fn inventories_follow_the_makeup() {
         of(&m, "ni")["kg"].as_f64().unwrap() > 0.0,
         "an undeclared element id is a kind"
     );
+    // RF1: a rock this small never melted, so a crust's depth of it holds the
+    // same mix as the whole.
+    let ir = of(&m, "iridium")["per_kg"].as_f64().unwrap();
+    let whole = inv(&mut k, &metal_a, serde_json::json!(["iron"]));
+    assert!(fe(&whole) > 0.0 && ir > 1.0e-7, "iridium within reach {ir}");
     assert_eq!(m["source"], "the body's makeup facts");
     // No dice: the same read gives the same amounts.
     assert_eq!(inv(&mut k, &metal_a, all), m);
