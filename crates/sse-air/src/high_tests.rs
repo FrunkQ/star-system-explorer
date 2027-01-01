@@ -129,13 +129,3 @@ fn no_air_no_answer() {
     w.starlight_w_m2 = 0.0;
     assert!(high(&gases, &w).unwrap().t_k.iter().all(|t| *t < 215.0));
 }
-
-#[test]
-fn it_is_quick() {
-    let (gases, w) = earth();
-    let from = std::time::Instant::now();
-    for _ in 0..20 {
-        high(&gases, &w).unwrap();
-    }
-    eprintln!("{:?} each", from.elapsed() / 20);
-}
