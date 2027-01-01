@@ -1,0 +1,438 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.small-flight",
+  "version": "0.1.0",
+  "hook": "vehicle.fly",
+  "starts": [
+    "picture.drawn"
+  ],
+  "inputs": [
+    {
+      "name": "vehicle_mass",
+      "kind": "fly.vehicle_mass"
+    },
+    {
+      "name": "gravity",
+      "kind": "fly.gravity"
+    },
+    {
+      "name": "air_density",
+      "kind": "fly.air_density"
+    },
+    {
+      "name": "air_pressure",
+      "kind": "fly.air_pressure"
+    },
+    {
+      "name": "blade_area",
+      "kind": "fly.blade_area"
+    },
+    {
+      "name": "disc_area",
+      "kind": "fly.disc_area"
+    },
+    {
+      "name": "tip_speed",
+      "kind": "fly.tip_speed"
+    },
+    {
+      "name": "sweep_share",
+      "kind": "fly.sweep_share"
+    },
+    {
+      "name": "lift_coefficient",
+      "kind": "fly.lift_coefficient"
+    },
+    {
+      "name": "flight_power",
+      "kind": "fly.flight_power"
+    },
+    {
+      "name": "figure_of_merit",
+      "kind": "fly.figure_of_merit"
+    },
+    {
+      "name": "jet_thrust",
+      "kind": "fly.jet_thrust"
+    },
+    {
+      "name": "drag_area",
+      "kind": "fly.drag_area"
+    },
+    {
+      "name": "steady_speed",
+      "kind": "fly.steady_speed"
+    },
+    {
+      "name": "exhaust_speed",
+      "kind": "fly.exhaust_speed"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "lift",
+      "atom": "sse.fly.lift_and_hover"
+    },
+    {
+      "id": "level",
+      "atom": "sse.fly.level_flight"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.vehicle_mass",
+      "to": "lift.vehicle_mass"
+    },
+    {
+      "from": "in.gravity",
+      "to": "lift.gravity"
+    },
+    {
+      "from": "in.air_density",
+      "to": "lift.air_density"
+    },
+    {
+      "from": "in.air_pressure",
+      "to": "lift.air_pressure"
+    },
+    {
+      "from": "in.blade_area",
+      "to": "lift.blade_area"
+    },
+    {
+      "from": "in.disc_area",
+      "to": "lift.disc_area"
+    },
+    {
+      "from": "in.tip_speed",
+      "to": "lift.tip_speed"
+    },
+    {
+      "from": "in.sweep_share",
+      "to": "lift.sweep_share"
+    },
+    {
+      "from": "in.lift_coefficient",
+      "to": "lift.lift_coefficient"
+    },
+    {
+      "from": "in.flight_power",
+      "to": "lift.flight_power"
+    },
+    {
+      "from": "in.figure_of_merit",
+      "to": "lift.figure_of_merit"
+    },
+    {
+      "from": "in.jet_thrust",
+      "to": "lift.jet_thrust"
+    },
+    {
+      "from": "lift.weight",
+      "to": "level.weight"
+    },
+    {
+      "from": "lift.most_lift",
+      "to": "level.most_lift"
+    },
+    {
+      "from": "in.air_density",
+      "to": "level.air_density"
+    },
+    {
+      "from": "in.drag_area",
+      "to": "level.drag_area"
+    },
+    {
+      "from": "in.flight_power",
+      "to": "level.flight_power"
+    },
+    {
+      "from": "in.figure_of_merit",
+      "to": "level.figure_of_merit"
+    },
+    {
+      "from": "lift.hover_power",
+      "to": "level.hover_power"
+    },
+    {
+      "from": "in.jet_thrust",
+      "to": "level.jet_thrust"
+    },
+    {
+      "from": "in.steady_speed",
+      "to": "level.steady_speed"
+    },
+    {
+      "from": "in.exhaust_speed",
+      "to": "level.exhaust_speed"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "fly.weight",
+      "from": "lift.weight"
+    },
+    {
+      "kind": "fly.tip_speed_here",
+      "from": "lift.tip_speed_here"
+    },
+    {
+      "kind": "fly.most_lift",
+      "from": "lift.most_lift"
+    },
+    {
+      "kind": "fly.hover_power",
+      "from": "lift.hover_power"
+    },
+    {
+      "kind": "fly.top_speed",
+      "from": "level.top_speed"
+    },
+    {
+      "kind": "fly.level_push",
+      "from": "level.level_push"
+    },
+    {
+      "kind": "fly.climb_speed",
+      "from": "level.climb_speed"
+    },
+    {
+      "kind": "fly.jet_burn",
+      "from": "level.jet_burn"
+    }
+  ],
+  "tests": [
+    {
+      "name": "A ten-seat helicopter of 8 tonnes on Earth: it lifts 12 to 14 tonnes, hovers on half its 2.8 MW, and does 70 to 80 m/s",
+      "inputs": {
+        "vehicle_mass": {
+          "value": 8000.0,
+          "unit": "kg"
+        },
+        "gravity": {
+          "value": 9.8,
+          "unit": "m_s2"
+        },
+        "air_density": {
+          "value": 1.225,
+          "unit": "kg_m3"
+        },
+        "air_pressure": {
+          "value": 100000.0,
+          "unit": "pa"
+        },
+        "blade_area": {
+          "value": 17.3,
+          "unit": "m2"
+        },
+        "disc_area": {
+          "value": 210.0,
+          "unit": "m2"
+        },
+        "tip_speed": {
+          "value": 221.0,
+          "unit": "m_s"
+        },
+        "sweep_share": {
+          "value": 0.3333333333333333,
+          "unit": "one"
+        },
+        "lift_coefficient": {
+          "value": 0.85,
+          "unit": "one"
+        },
+        "flight_power": {
+          "value": 2800000.0,
+          "unit": "w"
+        },
+        "figure_of_merit": {
+          "value": 0.72,
+          "unit": "one"
+        },
+        "jet_thrust": {
+          "value": 0.0,
+          "unit": "n"
+        },
+        "drag_area": {
+          "value": 3.3,
+          "unit": "m2"
+        },
+        "steady_speed": {
+          "value": 82.0,
+          "unit": "m_s"
+        },
+        "exhaust_speed": {
+          "value": 0.0,
+          "unit": "m_s"
+        }
+      },
+      "expect": {
+        "fly.most_lift": {
+          "value": 128000.0,
+          "unit": "n",
+          "tol": 4000.0
+        },
+        "fly.hover_power": {
+          "value": 1360000.0,
+          "unit": "w",
+          "tol": 50000.0
+        },
+        "fly.top_speed": {
+          "value": 77.0,
+          "unit": "m_s",
+          "tol": 6.0
+        }
+      }
+    },
+    {
+      "name": "Ingenuity on Mars: its 1.8 kg is close to all its blades can hold up",
+      "inputs": {
+        "vehicle_mass": {
+          "value": 1.8,
+          "unit": "kg"
+        },
+        "gravity": {
+          "value": 3.71,
+          "unit": "m_s2"
+        },
+        "air_density": {
+          "value": 0.017,
+          "unit": "kg_m3"
+        },
+        "air_pressure": {
+          "value": 650.0,
+          "unit": "pa"
+        },
+        "blade_area": {
+          "value": 0.17,
+          "unit": "m2"
+        },
+        "disc_area": {
+          "value": 1.15,
+          "unit": "m2"
+        },
+        "tip_speed": {
+          "value": 160.0,
+          "unit": "m_s"
+        },
+        "sweep_share": {
+          "value": 0.3333333333333333,
+          "unit": "one"
+        },
+        "lift_coefficient": {
+          "value": 0.7,
+          "unit": "one"
+        },
+        "flight_power": {
+          "value": 350.0,
+          "unit": "w"
+        },
+        "figure_of_merit": {
+          "value": 0.45,
+          "unit": "one"
+        },
+        "jet_thrust": {
+          "value": 0.0,
+          "unit": "n"
+        },
+        "drag_area": {
+          "value": 0.03,
+          "unit": "m2"
+        },
+        "steady_speed": {
+          "value": 10.0,
+          "unit": "m_s"
+        },
+        "exhaust_speed": {
+          "value": 0.0,
+          "unit": "m_s"
+        }
+      },
+      "expect": {
+        "fly.most_lift": {
+          "value": 8.6,
+          "unit": "n",
+          "tol": 0.4
+        },
+        "fly.hover_power": {
+          "value": 194.0,
+          "unit": "w",
+          "tol": 8.0
+        }
+      }
+    },
+    {
+      "name": "The same ten-seat helicopter with no air: nothing holds it up",
+      "inputs": {
+        "vehicle_mass": {
+          "value": 8000.0,
+          "unit": "kg"
+        },
+        "gravity": {
+          "value": 1.62,
+          "unit": "m_s2"
+        },
+        "air_density": {
+          "value": 0.0,
+          "unit": "kg_m3"
+        },
+        "air_pressure": {
+          "value": 0.0,
+          "unit": "pa"
+        },
+        "blade_area": {
+          "value": 17.3,
+          "unit": "m2"
+        },
+        "disc_area": {
+          "value": 210.0,
+          "unit": "m2"
+        },
+        "tip_speed": {
+          "value": 221.0,
+          "unit": "m_s"
+        },
+        "sweep_share": {
+          "value": 0.3333333333333333,
+          "unit": "one"
+        },
+        "lift_coefficient": {
+          "value": 0.85,
+          "unit": "one"
+        },
+        "flight_power": {
+          "value": 2800000.0,
+          "unit": "w"
+        },
+        "figure_of_merit": {
+          "value": 0.72,
+          "unit": "one"
+        },
+        "jet_thrust": {
+          "value": 0.0,
+          "unit": "n"
+        },
+        "drag_area": {
+          "value": 3.3,
+          "unit": "m2"
+        },
+        "steady_speed": {
+          "value": 82.0,
+          "unit": "m_s"
+        },
+        "exhaust_speed": {
+          "value": 0.0,
+          "unit": "m_s"
+        }
+      },
+      "expect": {
+        "fly.most_lift": {
+          "value": 0.0,
+          "unit": "n",
+          "tol": 0.1
+        }
+      }
+    }
+  ]
+}

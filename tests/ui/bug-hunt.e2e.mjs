@@ -118,8 +118,8 @@ try {
   await go(page, "postcards");
   const cards = page.locator('[data-postcard-row="set:fan.another-bug-hunt.postcards"] [data-postcard-tile]');
   await cards.first().waitFor({ timeout: 60000 });
-  assert.equal(await cards.count(), 9, "the hidden one too: this is the game master's wall");
-  assert.equal(await page.locator('[data-postcard-row="set:fan.another-bug-hunt.postcards"] [data-postcard-press] img').count(), 9, "each with its picture");
+  assert.equal(await cards.count(), 10, "the hidden one too: this is the game master's wall");
+  assert.equal(await page.locator('[data-postcard-row="set:fan.another-bug-hunt.postcards"] [data-postcard-press] img').count(), 10, "each with its picture");
   await shot(page, "5-postcards");
   await cards.filter({ hasText: "The Metamorphosis" }).click();
   await page.locator("[data-postcard-drawn]").first().waitFor({ timeout: 90000 });

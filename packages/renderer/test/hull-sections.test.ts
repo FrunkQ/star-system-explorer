@@ -133,6 +133,17 @@ test("the Blip-A, the docked pair and the Liberator lay out whole", () => {
   }
 });
 
+test("every Blake's 7 design lays out whole, from its own parts and the Shipyard's", () => {
+  const p = pack("store-packs/blakes-7");
+  assert.equal(p.designs.length, 5);
+  for (const d of p.designs) {
+    const { placed, notes } = placeBuild(d.made.build, { ...PALETTE, parts: [...PALETTE.parts, ...p.palette.parts] });
+    assert.deepEqual(notes, [], d.id);
+    assert.equal(placed.length, d.made.build.parts.length, d.id);
+    for (const q of placed) assert.ok(partShapes(q, 12).length > 0, `${d.id} ${q.key} draws`);
+  }
+});
+
 test("a strut's tip is carried towards the nose, and its area stays", () => {
   const box = (tip_m?: number) => {
     const [, strut] = build([{ key: "h", part: "tank-4m" }, { key: "s", part: "strut-plate", on: "h", place: "hull", clock_deg: 90, ...(tip_m ? { tip_m } : {}) }]);

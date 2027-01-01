@@ -24,6 +24,7 @@
 - The ground pictures were taken by software drawing with the plants forced on (the basic tier draws none), at the place "Find a place" chose in the sample universe, 10.81 N, 122.26 W, at midday with a tropical cyclone's rain falling. Version 0.1.0's ground is gone: the river valleys (RV1) moved it.
 - A ground card keeps the place and the time of day, not where the picture was taken from: "Go there" lands at the site.
 
+- **The last one** (Alex, 31 Dec 2026, of the picture of Greta Base from its plan: "have this aslast pic on abh to show the base"): the same view with the garage shut, as he asked at 19:10. It is drawn from the design by `smallPicture` at -100, 12 degrees; pressed, it goes to Greta Base's place like the other ground cards. Published in 0.2.6.
 - **0.2.1**: the drop ship is the 17 m Dunlin (Alex, 27 Dec 2026), so the landing zone and drop ship cards were taken again with it. The landing zone is dry, before the storm: lander `design:sse.starship-parts.dunlin`, no "before the storm" press. The parts pack on the store already has the Dunlin.
 - **0.2.2**: the text says that what is put down starts known to the game master alone, how to show it to the players, and that caves can be dug. The browser test shows the base to the players by its eye and leaves the ship in the hills hidden.
 
