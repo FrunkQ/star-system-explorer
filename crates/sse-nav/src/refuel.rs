@@ -65,6 +65,24 @@ fn surface() -> String {
 pub struct SourceAt {
     pub way: String,
     pub gives: BTreeMap<String, Option<f64>>,
+    /// Taken in flying: the speed it is met at, a low orbit's, m/s. What is
+    /// taken in has to be brought up to it. None: taken standing still.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub met_m_s: Option<f64>,
+}
+
+/// What share of a source a ship keeps (`sse.flight.skim_kept`): all of what
+/// it takes standing still, or where nobody has said what its exhaust does.
+// plumbing: km/s as m/s, and a loss as nothing
+fn kept(ship: &Ship, s: &SourceAt) -> f64 {
+    let exhaust = 1000.0 * ship.exhaust_km_s;
+    match s.met_m_s {
+        Some(v) if exhaust > 0.0 => {
+            let [k] = crate::sums::run("sse.flight.skim_kept", &[v, exhaust]);
+            k.max(0.0)
+        }
+        _ => 1.0,
+    }
 }
 
 /// Whether a ship can fill its tanks at a place, and with how much.
@@ -311,7 +329,7 @@ impl RefuelRules {
             .find(|e| split(e).0 == "port")
             .map(|e| self.words(e));
         let mut used: Vec<String> = vec![];
-        let (mut lacks, mut dark, mut tools) = (vec![], vec![], vec![]);
+        let (mut lacks, mut dark, mut tools, mut dear) = (vec![], vec![], vec![], vec![]);
         let mut share = 1.0_f64;
         let mut by_fuel = BTreeMap::new();
         let fuels = needs(ship);
@@ -344,7 +362,7 @@ impl RefuelRules {
             };
             let mut of_this = 1.0_f64;
             for (id, by_mass) in &parts {
-                let (mut kg, mut unsure, mut needs_tool) = (0.0, false, None);
+                let (mut kg, mut unsure, mut needs_tool, mut loses) = (0.0, false, None, None);
                 // The way that gives most of it, for the words, unless one
                 // already named gives it too.
                 let mut best: Option<(f64, String)> = None;
@@ -357,7 +375,12 @@ impl RefuelRules {
                         needs_tool = self.kinds.get(&s.way).and_then(|k| k.needs.clone());
                         continue;
                     }
-                    match held {
+                    let share = kept(ship, s);
+                    if share <= 0.0 {
+                        loses = s.met_m_s;
+                        continue;
+                    }
+                    match held.map(|x| x * share).as_ref() {
                         Some(x) if *x > 0.0 => {
                             kg += x;
                             let w = self.words(&s.way);
@@ -383,6 +406,15 @@ impl RefuelRules {
                     }
                 } else if unsure {
                     say(&mut dark, plain(sheet, id));
+                } else if let Some(v) = loses {
+                    say(
+                        &mut dear,
+                        format!(
+                            "would spend more than it scoops: what it takes in has to be brought up to {:.0} km/s, and its exhaust leaves at {:.1}",
+                            v / 1000.0,
+                            ship.exhaust_km_s
+                        ),
+                    );
                 } else if let Some(t) = needs_tool {
                     say(&mut tools, t);
                 } else {
@@ -404,6 +436,9 @@ impl RefuelRules {
         };
         if !lacks.is_empty() {
             return stuck(format!("has no {}", lacks.join(" or ")), Answer::No);
+        }
+        if !dear.is_empty() {
+            return stuck(dear.join(" and "), Answer::No);
         }
         if !tools.is_empty() {
             return stuck(
@@ -479,16 +514,19 @@ impl RefuelRules {
     /// `kg` of a substance drawn from a world's sources by the ways the ship
     /// has, the one that gives most first; less where there is less.
     pub fn draw(&self, ship: &Ship, sources: &[SourceAt], id: &str, kg: f64) -> Vec<Take> {
-        let mut from: Vec<(&str, f64)> = sources
+        let mut from: Vec<(&str, f64, f64)> = sources
             .iter()
             .filter(|s| self.able(ship, &s.way))
-            .filter_map(|s| Some((s.way.as_str(), (*s.gives.get(id)?)?)))
-            .filter(|(_, held)| *held > 0.0)
+            .filter_map(|s| {
+                let share = kept(ship, s);
+                Some((s.way.as_str(), (*s.gives.get(id)?)? * share, share))
+            })
+            .filter(|(_, held, _)| *held > 0.0)
             .collect();
         from.order_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(b.0)));
         let mut left = kg;
         let mut out = vec![];
-        for (way, held) in from {
+        for (way, held, share) in from {
             if left <= 0.0 {
                 break;
             }
@@ -497,7 +535,8 @@ impl RefuelRules {
             out.push(Take {
                 way: way.into(),
                 gives: id.into(),
-                kg: took,
+                // What the world gives up: what is kept, and what was burned to keep it.
+                kg: took / share,
             });
         }
         out
@@ -546,6 +585,7 @@ impl RefuelRules {
         sources
             .iter()
             .filter(|s| s.gives.values().any(|g| g.is_some_and(|x| x > 0.0)))
+            .filter(|s| kept(ship, s) > 0.0)
             .map(|s| s.way.as_str())
             .chain(entries.iter().map(|e| split(e).0))
             .find(|w| self.able(ship, w))

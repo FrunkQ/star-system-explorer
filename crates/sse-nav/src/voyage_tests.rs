@@ -377,6 +377,43 @@ fn stock(id: &str) -> Ship {
     crate::scenario::settings().ships[id].clone()
 }
 
+/// What a ship scoops in flight has to be brought up to its own speed (`sse.flight.skim_kept`).
+#[test]
+fn skimming_costs_what_it_takes_to_carry_the_air_along() {
+    use crate::refuel::{Answer, RefuelRules, SourceAt};
+    let r = RefuelRules::default();
+    let sheet = crate::mix::sheet();
+    let d = crate::refuel::parts(&sheet, "deuterium").unwrap()[0]
+        .0
+        .clone();
+    let gives: std::collections::BTreeMap<_, _> = ["deuterium", "helium-3"]
+        .iter()
+        .flat_map(|f| crate::refuel::parts(&sheet, f).unwrap())
+        .map(|(id, _)| (id, Some(1.0e9)))
+        .collect();
+    let met = |v: f64| {
+        [SourceAt {
+            way: "skim".into(),
+            gives: gives.clone(),
+            met_m_s: Some(v),
+        }]
+    };
+    let mut torch = stock("fusion-torch");
+    torch.propellant_t = Some(0.0);
+    let fill = |ship: &Ship, s: &[SourceAt]| r.fill_to(&crate::mix::sheet(), ship, s, &[], None);
+    // At Jupiter, 42 km/s, a fusion exhaust gains.
+    let f = fill(&torch, &met(42_000.0));
+    assert!(matches!(f.answer, Answer::Yes), "{}", f.words);
+    // The same ship with an exhaust slower than its orbit only loses by it.
+    torch.exhaust_km_s = 8.8;
+    let f = fill(&torch, &met(42_000.0));
+    assert!(matches!(f.answer, Answer::No), "{}", f.words);
+    assert!(f.words.contains("42 km/s"), "{}", f.words);
+    // Halfway there, half is burned: the world gives up twice what is kept.
+    let t = r.draw(&torch, &met(4_400.0), &d, 100.0);
+    assert!((t[0].kg - 200.0).abs() < 1e-6, "{}", t[0].kg);
+}
+
 #[test]
 fn a_stop_refuels_only_when_place_ship_and_fuel_agree() {
     let r = crate::refuel::RefuelRules::default();

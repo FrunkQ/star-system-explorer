@@ -794,7 +794,16 @@ fn a_ship_refuels_where_a_world_holds_what_it_burns() {
         says(&ice, "Jupiter")
     );
     // Helium-3 and deuterium: the giants alone, and only with a scoop.
-    let torch = ask(ship(&["deuterium", "helium-3"], &["scoop"]));
+    // and an exhaust fast enough to pay for carrying what it scoops (DV1).
+    let slow = ask(ship(&["deuterium", "helium-3"], &["scoop"]));
+    assert!(
+        says(&slow, "Jupiter").starts_with("no: would spend more than it scoops"),
+        "{}",
+        says(&slow, "Jupiter")
+    );
+    let mut fast = ship(&["deuterium", "helium-3"], &["scoop"]);
+    fast["exhaust_km_s"] = 300.0.into();
+    let torch = ask(fast);
     for n in ["Jupiter", "Saturn", "Uranus", "Neptune"] {
         assert_eq!(says(&torch, n), "yes: a gas giant to skim", "{n}");
     }

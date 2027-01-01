@@ -267,7 +267,7 @@ pub(crate) fn lap(mu: f64, a: f64) -> f64 {
 }
 
 /// Speed on a round orbit at distance `r`, m/s: once round in a lap.
-pub(crate) fn round_speed(mu: f64, r: f64) -> f64 {
+pub fn round_speed(mu: f64, r: f64) -> f64 {
     m::TAU * r / lap(mu, r)
 }
 

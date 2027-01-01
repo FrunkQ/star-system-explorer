@@ -1658,6 +1658,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     // Steady burns from a drift (VS2).
     ("flight.pull_strength", "the pull of a world: the gravitational constant times its mass"),
     ("flight.distance_out", "distance of a craft from the middle of the world it goes round"),
+    ("flight.skim_kept", "share of the air a ship scoops that is left once its speed is won back"),
     ("flight.excess_speed", "speed a craft has left once clear of a world"),
     ("flight.way_cosine", "cosine of the angle between a craft's way out and the line from the world"),
     ("flight.lowest", "closest a craft's path comes to a world's middle"),

@@ -516,9 +516,18 @@ pub(crate) fn sources(
             }
         }
         if !gives.is_empty() {
+            // An envelope and an air are taken in flying through them.
+            let flying =
+                kind.air_from_bar.is_some() || kind.makes.iter().any(|m| m.reach == "envelope");
             out.push(sse_nav::refuel::SourceAt {
                 way: way.clone(),
                 gives,
+                met_m_s: flying.then(|| {
+                    sse_nav::moons::round_speed(
+                        sse_physics::in_force().constants().g * c.bulk.mass_kg,
+                        c.bulk.radius_m,
+                    )
+                }),
             });
         }
     }

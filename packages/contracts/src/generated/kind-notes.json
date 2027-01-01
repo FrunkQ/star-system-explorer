@@ -685,6 +685,7 @@
   "flight.shaking_followed": "share of a shaking that a craft follows",
   "flight.ship_time": "time aboard a craft",
   "flight.sink_rate": "how fast a craft comes down",
+  "flight.skim_kept": "share of the air a ship scoops that is left once its speed is won back",
   "flight.span_efficiency": "how near a wing's lift is to the best spread along its span",
   "flight.speed_along": "speed of a craft along one direction",
   "flight.speed_change": "change of speed a course asks for, along one direction",

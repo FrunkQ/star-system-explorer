@@ -4015,6 +4015,82 @@
    }
   },
   {
+   "id": "sse.flight.skim_kept",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "closing_speed",
+     "letter": "v"
+    },
+    {
+     "port": "exhaust_speed",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "skim_kept",
+     "letter": "k"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "exhaust_speed",
+     "says": "the exhaust's speed"
+    }
+   ],
+   "references": [
+    "Demetriades, S. T. 1959, Journal of the British Interplanetary Society 17, 114: a ship that gathers a world's upper air as it flies and holds its speed by pushing some of it back out. The share kept is the balance of momentum, worked out here. https://www.osti.gov/biblio/4212027"
+   ],
+   "shown": "k = 1 − v/u",
+   "equation": {
+    "name": "What a ship keeps of the air it scoops",
+    "formula": "k = 1 - v / u",
+    "inputs": {
+     "v": {
+      "kind": "flight.closing_speed",
+      "unit": "m s-1",
+      "name": "speed the ship meets the air at"
+     },
+     "u": {
+      "kind": "ship.exhaust_speed",
+      "unit": "m s-1",
+      "name": "speed of its exhaust"
+     }
+    },
+    "outputs": {
+     "k": {
+      "kind": "flight.skim_kept",
+      "unit": "1",
+      "name": "share of what it scoops that it keeps; none or less, it loses by scooping"
+     }
+    },
+    "source": {
+     "text": "Demetriades, S. T. 1959, Journal of the British Interplanetary Society 17, 114",
+     "url": "https://www.osti.gov/biblio/4212027",
+     "where": "the idea; the balance of momentum is worked out here"
+    },
+    "explain": {
+     "curious": "Scooping fuel from a giant planet is not free. Every kilogram caught was standing still, and the ship has to pull it up to its own speed.",
+     "science": "Air taken in at speed v slows the ship by its momentum, v for each kilogram. Winning that back takes v/u kilograms of propellant pushed out at u. What is left is 1 − v/u, so an engine gains only where its exhaust is faster than the orbit: about 42 km/s at Jupiter and 2 km/s high over Titan."
+    },
+    "examples": [
+     {
+      "v": 42000.0,
+      "u": 3000000.0,
+      "k": 0.986
+     },
+     {
+      "v": 1900.0,
+      "u": 8800.0,
+      "k": 0.7840909090909091
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.flight.clear_of_planet",
    "version": "1.0.0",
    "cost": "trivial",
