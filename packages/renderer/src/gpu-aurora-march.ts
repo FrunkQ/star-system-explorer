@@ -21,7 +21,14 @@ export interface AuroraMarch {
   along(p: V3, d: V3, seen: (s: F) => F): V3;
 }
 
-export function makeAuroraMarch(): AuroraMarch {
+const uTurn = uniform(0);
+/** Called before each drawing with its place in the mean at rest (finish.ts `accumulate`): each look takes the march's
+ * steps elsewhere, by the golden ratio, so the mean has no grain. */
+export function turnAuroraGrain(look: number | undefined): void {
+  uTurn.value = look !== undefined && look > 0 ? (look * 0.6180339887) % 1 : 0;
+}
+
+export function makeAuroraMarch(steps = MARCH_STEPS): AuroraMarch {
   const uAxis = uniform(new Vector3(0, 0, 1));
   const uMid = uniform(new Vector3(0, 0, 0));
   const uSun = uniform(new Vector3(0, 0, 1));
@@ -63,18 +70,18 @@ export function makeAuroraMarch(): AuroraMarch {
     const a1 = select(clear, m, b.negate().add(root)).toVar();
     const z1 = select(clear, far, select(ground, a1, far)).toVar();
     const sum = vec3(0, 0, 0).toVar();
-    // A steady grain in place of the bands even steps would leave.
-    const grain = fract(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))).mul(52.9829189)).toVar();
+    // A grain in place of the bands even steps would leave: steady while things move, turned for each look at rest.
+    const grain = fract(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))).mul(52.9829189).add(uTurn)).toVar();
     const was = O.map(() => float(-1).toVar());
-    Loop({ start: 0, end: topD.greaterThan(0).select(MARCH_STEPS * 2, 0).toInt(), type: "int", condition: "<" }, ({ i }: { i: Node<"int"> }) => {
+    Loop({ start: 0, end: topD.greaterThan(0).select(steps * 2, 0).toInt(), type: "int", condition: "<" }, ({ i }: { i: Node<"int"> }) => {
       const fi = float(i);
-      const side = floor(fi.div(MARCH_STEPS));
-      const first = fi.sub(side.mul(MARCH_STEPS)).toVar();
-      const u = first.add(grain).div(MARCH_STEPS);
+      const side = floor(fi.div(steps));
+      const first = fi.sub(side.mul(steps)).toVar();
+      const u = first.add(grain).div(steps);
       const a = mix(a0, a1, side);
       const z = mix(z0, z1, side);
       const run = z.sub(a);
-      const ds = abs(run).mul(u).mul(2 / MARCH_STEPS).toVar();
+      const ds = abs(run).mul(u).mul(2 / steps).toVar();
       If(ds.greaterThan(0), () => {
         const s = a.add(run.mul(u).mul(u)).toVar();
         const q = p.add(d.mul(s)).toVar();
@@ -103,8 +110,8 @@ export function makeAuroraMarch(): AuroraMarch {
                   let g: V3 = f;
                   for (const w of FOLDS) g = g.add(vec3(...w.to).mul(o.width.mul(w.a).mul(sin(dot(f, vec3(...w.dir)).mul(float(w.k).div(o.width)).add(w.p)))));
                   const c = from(g).toVar();
-                  // Across the curtain: half the step since the last place, and a pixel.
-                  const gap = select(first.lessThan(0.5).or(was[k]!.lessThan(-0.99)), float(0), abs(c.sub(was[k]!))).mul(0.5);
+                  // Across the curtain: as wide as the steps since the last place need to run smoothly into each other, and a pixel.
+                  const gap = select(first.lessThan(0.5).or(was[k]!.lessThan(-0.99)), float(0), abs(c.sub(was[k]!))).mul(1.1);
                   was[k]!.assign(c);
                   const blur = sqrt(gap.mul(gap).add(px.mul(px))).toVar();
                   const wide = sqrt(o.curtain.mul(o.curtain).add(blur.mul(blur).mul((FWHM * FWHM) / 4))).toVar();

@@ -9,6 +9,7 @@ import { AdditiveBlending, BackSide, Mesh, SphereGeometry, Vector3 } from "three
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { Fn, dFdx, dFdy, exp, float, length, max, normalize, positionWorld, select, sqrt, uniform, vec3, vec4 } from "three/tsl";
 import type { AuroraSky } from "./aurora.ts";
+import { SKY_STEPS } from "./aurora-curtains.ts";
 import { makeAuroraMarch } from "./gpu-aurora-march.ts";
 
 export interface AuroraSkyGpu {
@@ -22,7 +23,7 @@ export interface AuroraSkyGpu {
 }
 
 export function makeAuroraSky(radius = 2.95e6): AuroraSkyGpu {
-  const march = makeAuroraMarch();
+  const march = makeAuroraMarch(SKY_STEPS);
   const uTau = uniform(new Vector3(0, 0, 0));
   const uK = uniform(1000);
   const uEye = uniform(1);

@@ -12,6 +12,8 @@ export const LINES_MAX = 4;
 export const CURTAINS_MAX = 4;
 /** Steps a look takes through the glowing air, on each side of its lowest point. */
 export const MARCH_STEPS = 24;
+/** From the ground a curtain fills much of the sky and its rays stand over the eye, so each look takes more. */
+export const SKY_STEPS = 48;
 
 /**
  * A line's light by height is Chapman's layer, exp(−y − e^(−y)) with y heights over the layer's depth: sharp below,
