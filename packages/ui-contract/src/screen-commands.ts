@@ -162,6 +162,7 @@ export interface ScreenSeat {
   /** Play the travelogue on air on every screen together (TL5); why not when none waits. */
   travelPlay(): Ran;
   openBookmarks(): void;
+  openBigScreen(): void;
   /** Take a postcard of the view; "stay" keeps the view in front (the shutter), "wall" opens the wall on the card. */
   takePostcard(then?: "stay" | "wall"): void;
   /** The answer to a postcard that shows what the campaign does not hold yet. */
@@ -591,6 +592,7 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   },
   { id: "type_add", words: "Type the distance for the body or construct being added.", args: [], run: (s) => s.typeAdd() },
   // Bookmarks and postcards.
+  { id: "big_screen", words: "Open or close the Big screen panel: change what the table sees without leaving where you are.", args: [], keys: [{ key: "s" }], run: (s) => s.openBigScreen() },
   { id: "bookmarks", words: "Open the Keep a postcard list.", args: [], keys: [{ key: "b" }], run: (s) => s.openBookmarks() },
   {
     id: "take_postcard",

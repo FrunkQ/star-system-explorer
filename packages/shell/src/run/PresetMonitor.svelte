@@ -5,7 +5,7 @@
   never sends: what is on screens stays as it was sent until it is fired again. Done or Escape goes back to Live.
 -->
 <script lang="ts">
-  import { addCard, findPreset, wordsOnly, isUp, presetWords, removePreset, updatePreset, type Board, type Card, type HoldCard, type HoldKind, holdKind, holdText, withWords, type Playbook, type Preset, type Step } from "../../../ui-contract/src/index.ts";
+  import { addCard, findPreset, wordsOnly, isUp, presetWords, removePreset, updatePreset, wholeTable, cardLabel, type TableLine, type Board, type Card, type HoldCard, type HoldKind, holdKind, holdText, withWords, type Playbook, type Preset, type Step } from "../../../ui-contract/src/index.ts";
   import { firedAt } from "./fired.svelte.ts";
   import GroundPick from "./GroundPick.svelte";
 
@@ -21,6 +21,7 @@
     onchange,
     onbookmarks,
     onfire,
+    onretable,
     onclose,
   }: {
     pb: Playbook;
@@ -35,6 +36,8 @@
     onchange: (next: Playbook) => void;
     onbookmarks: (next: Card[]) => void;
     onfire: (p: Preset) => void;
+    /** Set a whole-table preset to what every screen shows now (CN1). */
+    onretable?: (id: string) => void;
     onclose: () => void;
   } = $props();
 
@@ -57,6 +60,7 @@
     note = "Now shows where you are. Fire again to send it.";
   }
   const cardValue = (c: HoldCard) => holdKind(c) ?? "text";
+  const lineWords = (l: TableLine) => ("hold" in l ? `held: ${cardLabel(l.hold)}` : (bookmarks.find((b) => b.id === l.bookmark)?.name ?? "a postcard that has gone"));
   function key(e: KeyboardEvent) {
     if (e.key === "Escape" && !(e.target as HTMLElement).closest("select")) (e.stopPropagation(), editing ? (editing = false) : onclose());
   }
@@ -67,7 +71,7 @@
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <article class="monitor" data-monitor={k.id} data-editing={editing ? "" : undefined} onkeydown={key} aria-label="Preset {k.title}">
     <header>
-      <span class="mt"><b data-monitor-title>{k.title}</b>{#if !wordsOnly(k)} <span class="sub to">▸ {roleWords(k.to)}</span>{/if}</span>
+      <span class="mt"><b data-monitor-title>{k.title}</b>{#if !wordsOnly(k)} <span class="sub to">▸ {wholeTable(k) ? "Every screen" : roleWords(k.to)}</span>{/if}</span>
       <span class="acts">
         {#if editing}
           <button type="button" class="pri" data-monitor-done onclick={() => (editing = false)}>Done</button>
@@ -82,21 +86,25 @@
       {#each k.steps as s, i (i)}
         {#if "say" in s}
           <p class="say" data-monitor-say>{s.say.text || "No words yet: press Edit to write them."}</p>
+        {:else if "table" in s}
+          <ul class="set" data-monitor-table>
+            {#each Object.entries(s.table.lines) as [role, l] (role)}<li><b>{roleWords(role)}</b> {lineWords(l)}</li>{/each}
+          </ul>
         {/if}
       {/each}
-      <p class="sub what">{presetWords(k, bookmarks)}{#if firedAt(k.id)} · fired at {firedAt(k.id)}{/if}{#if up} · on screens now; editing changes nothing there until it is fired again{/if}</p>
+      <p class="sub what">{wholeTable(k) ? "Anyone else goes with Everyone" : presetWords(k, bookmarks)}{#if firedAt(k.id)} · fired at {firedAt(k.id)}{/if}{#if up} · on screens now; editing changes nothing there until it is fired again{/if}</p>
       {#if k.note}<p class="sub">Note: {k.note}</p>{/if}
     {:else}
       <div class="form">
         <label>Name <input value={k.title} data-edit-title onchange={(e) => onchange(updatePreset(pb, k.id, { title: e.currentTarget.value.trim() || k.title }))} /></label>
-        <label
+        {#if !wholeTable(k)}<label
           >Goes to
           <select value={k.to} data-edit-to onchange={(e) => onchange(updatePreset(pb, k.id, { to: e.currentTarget.value }))}>
             <option value="everyone">Everyone</option>
             {#each roles as r (r.id)}<option value={r.id}>{r.label}</option>{/each}
             {#if k.to !== "everyone" && !roles.some((r) => r.id === k.to)}<option value={k.to}>{k.to} (no such role tonight)</option>{/if}
           </select>
-        </label>
+        </label>{/if}
         {#each k.steps as s, i (i)}
           {#if "show" in s}
             <label
@@ -116,6 +124,8 @@
               </label>
             {/if}
             {#if markHere}<button type="button" class="ghost" data-update-from-live onclick={() => updateFromLive(i)}>Update from live</button>{/if}
+          {:else if "table" in s}
+            {#if onretable}<button type="button" class="ghost" data-retable onclick={() => (onretable(k.id), (note = "Now what every screen shows."))}>Update to what every screen shows now</button>{/if}
           {:else if "reveal" in s}
             <label
               >Tells them
@@ -218,6 +228,12 @@
     font-size: 22px;
     line-height: 1.35;
     white-space: pre-wrap;
+  }
+  .set {
+    list-style: none;
+    margin: 4px 12px 8px;
+    padding: 0;
+    font-size: 14px;
   }
   .sub {
     color: var(--sse-ink-muted);
