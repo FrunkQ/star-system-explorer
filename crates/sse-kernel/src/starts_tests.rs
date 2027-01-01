@@ -137,6 +137,20 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
     assert_eq!(r["type"], "adopted", "{r}");
     let r = ask(&mut k, json!({"op": "resolved_system", "system": sys}));
     assert_eq!(r["type"], "system_resolved", "{r}");
+    // MP1: where the moon of a world on its side is.
+    let bodies = json!([
+        {"address": "u:st/sys:9/star:0", "facts": {"body.kind": "star", "body.mass": 2.0e30}},
+        {"address": "u:st/sys:9/body:1", "facts": {"body.kind": "planet", "body.mass": 9.0e25, "body.radius": 2.5e7,
+            "body.rotation_period": 62000.0, "body.obliquity": 1.7, "orbit.host": "u:st/sys:9/star:0",
+            "orbit.semi_major_axis": 3.0e12}},
+        {"address": "u:st/sys:9/body:1/body:1", "facts": {"body.mass": 1e20, "orbit.host": "u:st/sys:9/body:1",
+            "orbit.semi_major_axis": 4.0e8}},
+    ]);
+    let r = ask(
+        &mut k,
+        json!({"op": "orbits_at", "system": "u:st/sys:9", "at_s": [0], "bodies": bodies}),
+    );
+    assert!(r["bodies"].is_array(), "{r}");
     let r = ask(&mut k, json!({"op": "read_composition", "system": sys}));
     assert_eq!(r["type"], "composition_read", "{r}");
     let r = ask(
@@ -262,6 +276,7 @@ fn every_kernel_start_point_runs_the_flows_that_declare_it() {
             pair("world.placed", "base.planet-climate"),
             pair("world.placed", "base.star-main-sequence"),
             pair("world.resolved", "base.body-magnetism"),
+            pair("world.resolved", "base.moon-plane"),
             pair("world.resolved", "base.moon-tides"),
         ])
     );

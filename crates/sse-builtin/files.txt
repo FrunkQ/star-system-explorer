@@ -22,6 +22,7 @@ packs/base-sol/ground/ground.json
 packs/base-sol/motion/earth-orientation.json
 packs/base-sol/motion/elpmpp02.moon.json
 packs/base-sol/motion/iau-wgccre.json
+packs/base-sol/motion/moons.json
 packs/base-sol/motion/vsop87a.emb.json
 packs/base-sol/motion/vsop87a.jup.json
 packs/base-sol/motion/vsop87a.mar.json

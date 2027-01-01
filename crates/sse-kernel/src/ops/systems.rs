@@ -161,8 +161,10 @@ impl Kernel {
         }: args::ElementsIn,
     ) -> Result<Response, Response> {
         let num = |v: &serde_json::Value, k: &str| v.get(k).and_then(|x| x.as_f64());
+        let host_plane = measured_from.as_ref().and_then(|v| v.as_str()) == Some("host");
         let frame = match &measured_from {
             None => None,
+            Some(serde_json::Value::String(_)) if host_plane => None,
             Some(serde_json::Value::String(s)) if s == "system" => None,
             Some(v @ serde_json::Value::Object(_)) => {
                 let (Some(lon), Some(lat)) = (num(v, "pole_lon_rad"), num(v, "pole_lat_rad"))
@@ -181,12 +183,26 @@ impl Kernel {
             Some(other) => {
                 return Err(err(
                     "bad_request",
-                    format!("measured_from: \"system\" or a plane's pole, not {other}"),
+                    format!("measured_from: \"system\", \"host\" or a plane's pole, not {other}"),
                 ))
             }
         };
         let u = self.universe()?;
         let a = in_universe(&u.root, &address)?;
+        // A moon's elements are kept on the plane its orbit keeps to.
+        let kept_to = if host_plane {
+            None
+        } else {
+            let st = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+            let row = st.facts.get(&a);
+            let round = match &host {
+                Some(h) => Some(in_universe(&u.root, h)?),
+                None => sse_core::body::host_of(&a, row),
+            };
+            round.and_then(|h| {
+                orbits::planes::pole_for(&st.facts, &u.root, &h, &a, semi_major_axis_m, &u.seed)
+            })
+        };
         let shared = match centred_on.as_deref().unwrap_or("parent") {
             "parent" => None,
             "shared" => {
@@ -240,6 +256,7 @@ impl Kernel {
                     mean_anomaly: mean_anomaly_at_epoch_rad,
                 },
                 frame,
+                kept_to,
                 shared,
                 true_on_s,
             ),

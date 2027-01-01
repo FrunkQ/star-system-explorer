@@ -10,7 +10,7 @@ Only the owner thread edits this file. Logs are in `handover/packages/`. Index a
 | Package | State | Log |
 |---|---|---|
 | SH1 shadows of planets, moons and rings on the climate | done (this PR) | packages/SH1.md |
-| SH1b a moon's orbit plane from the Laplace plane | next | |
+| SH1b a moon's orbit plane from the Laplace plane | done as MP1 (thread "Put every moon in its right place") | packages/MP1-moons.md |
 | SH2 ringshine | queued | |
 | SH3 planetshine onto moons | queued | |
 | SH4 rings from formation reach the shade | queued | |

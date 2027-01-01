@@ -58,6 +58,7 @@ test("the shell's parts say which desks each is on now", () => {
   // desk (UF1b).
   assert.deepEqual(SHELL_PARTS.filter((p) => p.desks).map((p) => [p.id, p.desks]), [
     ["stepper", ["run"]],
+    ["big-screen", ["run"]],
     ["depth", ["explore", "build"]],
     ["eyes", ["build", "run"]],
     ["ruler", ["explore", "build"]],
