@@ -123,16 +123,19 @@
     }
     if (!ctx.session.flightTrack) return;
     const scope = card.bookmark.scope;
+    // The answer may come after the card is put down, when there is no card left to ask.
+    let held = true;
     untrack(() => {
       routeWhy = null;
       void ctx.session.flightTrack!({ construct: r.ship, at_s: Math.round(r.from_s ?? r.to_s ?? 0), ...(r.from_s !== undefined ? { from_s: r.from_s } : {}), ...(r.to_s !== undefined ? { to_s: r.to_s } : {}), system: scope, points: 2 }).then((x) => {
-        if (card.bookmark.route !== r) return;
+        if (!held) return;
         if (!x.ok) return void ((route = null), (routeWhy = "Its flight log is read when the place is open at the route's dates."));
         const from_s = r.from_s ?? x.track.from_s;
         const to_s = r.to_s ?? x.track.to_s;
         route = { name: x.track.name, from_s, to_s, events: routeEvents(x.track.marks, from_s, to_s) };
       });
     });
+    return () => void (held = false);
   });
 
   // FC3b (free camera design 8.5; Alex 4 Dec 2026, "it is all post production"): a card is a record drawn again, so its
