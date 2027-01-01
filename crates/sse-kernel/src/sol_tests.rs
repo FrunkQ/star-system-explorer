@@ -1721,6 +1721,56 @@ fn ios_vents_are_fresh_uncoated_lava() {
 /// heat (level `vent`), their plumes ring the ground with red sulphur
 /// (Pele type) and white SO2 frost (Prometheus type), and a vent kept by name
 /// is one engine record, read back in place of the draw from then on.
+/// VE1: what stands over each world at a date. Io's plumes are of the heights
+/// Voyager, Galileo and New Horizons measured, and a few years on other ones
+/// stand; worlds cold inside throw nothing, and Venus's air stops all of its.
+#[test]
+fn only_worlds_hot_inside_erupt_and_air_stops_plumes() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let at = |name: &str| {
+        let mut all = r["facts"].as_object().unwrap().iter();
+        all.find(|(_, f)| f["name"] == name).unwrap().0.clone()
+    };
+    let now = crate::clock::present_s();
+    let mut read = |name: &str, s: i64| {
+        let r = send(
+            &mut k,
+            serde_json::json!({"op":"read_eruptions","system":SOL,"body":at(name),"at_s":s}),
+        );
+        assert_eq!(r["type"], "eruptions_read", "{r}");
+        r
+    };
+    let up = |r: &serde_json::Value| -> Vec<String> {
+        let all = r["plumes"].as_array().unwrap().iter();
+        all.map(|p| p["id"].as_str().unwrap().to_string()).collect()
+    };
+    let io = read("Io", now);
+    assert!((5..=30).contains(&up(&io).len()), "{:?}", up(&io));
+    for p in io["plumes"].as_array().unwrap() {
+        let h = p["height_m"].as_f64().unwrap();
+        // Absolute: from about 50 km (Zamama, Prometheus) to about 500 (Pele, Tvashtar).
+        assert!((4e4..6e5).contains(&h), "{p}");
+    }
+    // Absolute: lava of 1,600 to 1,900 K, as hot as Pillan's (McEwen 1998).
+    let lava = io["lava_k"].as_f64().unwrap();
+    assert!((1500.0..1950.0).contains(&lava), "{lava}");
+    // The same plumes stand for as long as it says, and others years later.
+    let holds = io["holds_s"][1].as_f64().unwrap() as i64;
+    assert_eq!(up(&read("Io", now + holds - 600)), up(&io));
+    assert_ne!(up(&read("Io", now + holds + 600)), up(&io));
+    for quiet in ["Moon", "Europa", "Mercury", "Callisto"] {
+        let q = read(quiet, now);
+        assert!(q["floors"].as_array().unwrap().is_empty(), "{quiet}: {q}");
+    }
+    let venus = read("Venus", now);
+    assert!(!venus["floors"].as_array().unwrap().is_empty());
+    assert!(up(&venus).is_empty(), "{venus}");
+}
+
 #[test]
 fn ios_vents_are_kept_facts_and_lay_plume_rings() {
     let mut k = open_sol(&[]);

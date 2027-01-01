@@ -17,7 +17,7 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { firstLook, darkLight, darkLux, starlight, linear255, closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeFor, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, infraredSoft, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuHalo, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, shellCloud, shellNote, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaSpot, spotCloud, type GlowSpot, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow, type HullTables } from "../../../renderer/src/index.ts";
+  import { firstLook, darkLight, darkLux, starlight, linear255, closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeFor, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, infraredSoft, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuHalo, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, shellCloud, shellNote, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, type EruptionFacts, eruptionDraw, eruptionNote, cometNote, cometTails, comaSpot, spotCloud, type GlowSpot, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow, type HullTables } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import type { Pose, ShedShell, SkyLight, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
   import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, heatRgb, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
@@ -53,6 +53,7 @@
     trueLook = false,
     surfaces = new Map(),
     plumes = new Map(),
+    eruptions = new Map(),
     pairs = [],
     aurorae = new Map(),
     airs = new Map(),
@@ -133,6 +134,8 @@
     surfaces?: ReadonlyMap<string, TrueTexture>;
     /** True look: each world's plume facts by body id (the kernel's surface record, plumes.ts), when it has any. */
     plumes?: ReadonlyMap<string, PlumeFacts>;
+    /** True look: each world's volcanoes at work by body id (the kernel's `read_eruptions`, eruptions.ts). */
+    eruptions?: ReadonlyMap<string, EruptionFacts>;
     /** GP5: the flows between the system's close stars as they are now (kernel `pair_now`): each star's shape drawn out
      * by its partner, the stream between them and the disc it feeds (renderer pair-look.ts). */
     pairs?: readonly PairFlowRead[];
@@ -1568,6 +1571,13 @@
     const r = relOf(b.id);
     return l.at ? [l.at[0] - r[0], l.at[1] - r[1], l.at[2] - r[2]] : (l.from ?? [0, 0, 1]);
   }
+  const eruptionNotes = $derived(isTrue && (trueBand === "visible" || hot) && !mag ? shown.filter((b) => eruptions.has(b.id)).map((b) => eruptionNote(b.name, eruptions.get(b.id)!)).filter(Boolean).join(" ") : "");
+  /** VE1: a world's volcanoes as they are drawn now, by eye or in infrared. */
+  function eruptionsOf(b: Body3D) {
+    const f = eruptions.get(b.id);
+    if (!f || !b.radius_m) return null;
+    return { draw: eruptionDraw(f, { radius_m: b.radius_m, at_s: ((epoch_s ?? f.at_s) % 1e9) + (Number.isFinite(pictureT) ? pictureT : 0), star: daylightOf(b), ground_k: b.t_k ?? 0 }), ...(hot ? { heat: heatColours ? ("colour" as const) : ("grey" as const) } : {}) };
+  }
   const plumeNotes = $derived(isTrue && trueBand === "visible" && !mag ? shown.filter((b) => plumes.has(b.id)).map((b) => plumeNote(b.name, plumes.get(b.id)!)).join(" ") : "");
 
   /** The star's light from there, with what shades and mirrors at the world in the middle do to it (MG1). */
@@ -1998,7 +2008,7 @@
           const pf = visible ? plumes.get(b.id) : undefined;
           const toLight = lightOf(b);
           const a = worn.airs.get(b.id);
-          const look = trueFace({ key: b.id, star: isStar, colour: isStar ? (b.parent === null && starColour) || colour(b) : faint, ...(b.radius_m ? { radius_m: b.radius_m } : {}), ...(a?.ground && a.clouds ? { surface: a.ground, clouds: a.clouds, cloudsNext: a.cloudsNext ?? null, cloudsAt_s: pictureT } : t ? { surface: t, ...(!ROLL_OFF && a?.flow && a.faceAt_s !== undefined && epoch_s !== undefined && epoch_s + pictureT !== a.faceAt_s ? { roll: { flow: a.flow, since_s: Math.max(-GIANT_ROLL_CAP_S, Math.min(GIANT_ROLL_CAP_S, epoch_s + pictureT - a.faceAt_s)) } } : {}) } : {}), ...(a?.air && emit === undefined ? { air: a.air } : {}), ...(a?.flatten ? { flatten: a.flatten } : {}), ...(a?.stretch && b.parent ? { stretch: a.stretch, toward: towardHost(b.id, b.parent) } : {}), ...(b.rings && emit === undefined ? { rings: b.rings, ...(b.ring_kernel ? { ring_kernel: b.ring_kernel } : {}) } : {}), pole: b.axes ? b.axes[1] : poleOf(b.tilt_rad), ...(face ? { face } : {}), ...(visible && b.t_k ? { heat: { t_k: b.t_k, star: daylightOf(b) } } : {}), ...(pf && b.radius_m ? { plumes: { facts: pf, toLight, toEye: neg(relOf(b.id)) } } : {}), ...(b.small ? { figure: b.small.figure } : b.figure ? { figure: b.figure } : {}), ...(visible && !mag ? { aurora: auroraOf(b) } : {}) });
+          const look = trueFace({ key: b.id, star: isStar, colour: isStar ? (b.parent === null && starColour) || colour(b) : faint, ...(b.radius_m ? { radius_m: b.radius_m } : {}), ...(a?.ground && a.clouds ? { surface: a.ground, clouds: a.clouds, cloudsNext: a.cloudsNext ?? null, cloudsAt_s: pictureT } : t ? { surface: t, ...(!ROLL_OFF && a?.flow && a.faceAt_s !== undefined && epoch_s !== undefined && epoch_s + pictureT !== a.faceAt_s ? { roll: { flow: a.flow, since_s: Math.max(-GIANT_ROLL_CAP_S, Math.min(GIANT_ROLL_CAP_S, epoch_s + pictureT - a.faceAt_s)) } } : {}) } : {}), ...(a?.air && emit === undefined ? { air: a.air } : {}), ...(a?.flatten ? { flatten: a.flatten } : {}), ...(a?.stretch && b.parent ? { stretch: a.stretch, toward: towardHost(b.id, b.parent) } : {}), ...(b.rings && emit === undefined ? { rings: b.rings, ...(b.ring_kernel ? { ring_kernel: b.ring_kernel } : {}) } : {}), pole: b.axes ? b.axes[1] : poleOf(b.tilt_rad), ...(face ? { face } : {}), ...(visible && b.t_k ? { heat: { t_k: b.t_k, star: daylightOf(b) } } : {}), ...(pf && b.radius_m ? { plumes: { facts: pf, toLight, toEye: neg(relOf(b.id)) } } : {}), ...(b.small ? { figure: b.small.figure } : b.figure ? { figure: b.figure } : {}), ...(visible && !mag ? { aurora: auroraOf(b) } : {}), ...((visible || (hot && !isStar)) && !mag ? { eruptions: eruptionsOf(b) } : {}) });
           const shade = emit === undefined && !isStar ? shadeOf(b) : null;
           // GP5: a star drawn out by its partner is drawn as its shape, to the pair's own scale (its size against the
           // drawn separation is its true size against the real one), wearing its face.
@@ -2767,6 +2777,7 @@
     <span>{realScale ? "Real scale: distances and sizes in proportion (a world smaller than a pixel shows as a point)" : "Distances on a log scale, sizes not to scale"}{distanceNote}.{restNote} Drawn with {using === "gpu" ? reason : using === "canvas" ? `Canvas 2D (${reason})` : "…"}.</span>
     {#if isTrue && (using === "canvas" || trueNote)}<span data-true-note>{using === "canvas" ? "True needs a GPU: this device draws the chart's look." : trueNote}</span>{/if}
     {#if isTrue && using === "gpu" && ringNote && trueBand === "visible" && !mag}<span data-true-rings={ringed.length} data-true-belts={beltHazes.length}>{ringNote}</span>{/if}
+    {#if using === "gpu" && eruptionNotes}<span data-true-eruptions>{eruptionNotes}</span>{/if}
     {#if using === "gpu" && plumeNotes}<span data-true-plumes>{plumeNotes}</span>{/if}
     {#if isTrue && using === "gpu" && shed && centreId === root && trueBand === "visible" && !mag}<span data-true-shell={shed.age_s}>{shellNote(shed, perNit)}</span>{/if}
     {#if isTrue && using === "gpu" && auroraNote}<span data-true-aurorae={shown.filter((b) => aurorae.has(b.id)).length}>{auroraNote}</span>{/if}

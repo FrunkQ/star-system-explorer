@@ -468,6 +468,15 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.drive.wheel_grip", Reach::Follows(&[])),
     ("sse.drive.slope_and_turn", Reach::Follows(&[])),
     ("sse.drive.top_speed", Reach::Follows(&[])),
+    // A volcanic vent at work (VE1), run vent by vent.
+    ("sse.eruption.lava_temperature", Reach::Follows(&[])),
+    ("sse.eruption.lava_out", Reach::Follows(&[])),
+    ("sse.eruption.gas_source", Reach::Follows(&[])),
+    ("sse.eruption.laden_jet", Reach::Follows(&[])),
+    ("sse.eruption.plume", Reach::Follows(&[])),
+    ("sse.eruption.dust_veil", Reach::Follows(&[])),
+    ("sse.eruption.glow", Reach::Follows(&["sigma_SB"])),
+    ("sse.eruption.spell", Reach::Follows(&[])),
     // How anything floats (FL1): closed forms, run slice by slice.
     ("sse.float.slice_under", Reach::Follows(&[])),
     ("sse.float.held_up", Reach::Follows(&[])),

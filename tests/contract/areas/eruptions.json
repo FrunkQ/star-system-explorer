@@ -1,0 +1,7 @@
+[
+ {"op": "load_stack", "packs": ["$pack:base-physics"]},
+ {"op": "read_eruptions", "fixture": "Io"},
+ {"op": "read_eruptions", "fixture": "Io", "at_s": 852076800},
+ {"op": "read_eruptions", "fixture": "Europa"},
+ {"op": "read_eruptions", "fixture": "Venus"}
+]

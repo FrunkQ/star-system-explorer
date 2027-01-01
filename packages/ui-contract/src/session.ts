@@ -329,6 +329,8 @@ export interface ViewSession {
    * the same picture, whatever else in the universe changed. Undefined where the kernel gives none.
    */
   pictureKey?(system: string, body: string, branch?: string): Promise<string | undefined>;
+  /** VE1: a world's volcanoes at a date. */
+  readEruptions?(system: string, body: string, at_s?: number): Promise<{ ok: true; read: Exclude<Answer<"read_eruptions">, { type: "error" }> } | { ok: false; code: string; message: string }>;
   /**
    * Run `f`, a few asks a person is waiting on (a held value's answer while dragging), ahead of every ask already
    * queued: the kernel finishes the one it is on, then takes these before anything else, and holds back other asks
@@ -2454,6 +2456,12 @@ export class Session implements ViewSession {
     if (r.type !== "weather_read") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const x = r as unknown as { want: string; world: string; provenance: Json; data: Json };
     return { ok: true, want: x.want, world: x.world, provenance: x.provenance, data: x.data };
+  }
+
+  /** VE1: a world's volcanoes at a date: the plumes up, its lava floors, and how long before and after the same ones stand. */
+  async readEruptions(system: string, body: string, at_s?: number): Promise<{ ok: true; read: Exclude<Answer<"read_eruptions">, { type: "error" }> } | { ok: false; code: string; message: string }> {
+    const r = await this.#read({ op: "read_eruptions", system, body, ...(at_s !== undefined ? { at_s: Math.round(at_s) } : {}) } as Json, true);
+    return r.type === "eruptions_read" ? { ok: true, read: r as unknown as Exclude<Answer<"read_eruptions">, { type: "error" }> } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async readActivity(ask: { stars: Json[]; seed?: string; at_s?: number; window?: { from_s: number; to_s: number; min_energy_j?: number }; prominences?: { from_s: number; to_s: number } }, o?: { background?: boolean }): Promise<{ ok: true; stars: Json[] } | { ok: false; code: string; message: string }> {

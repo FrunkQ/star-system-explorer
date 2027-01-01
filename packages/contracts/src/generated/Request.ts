@@ -438,7 +438,11 @@ frames_max?: number,
 /**
  * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
  */
-branch?: string, } | { "op": "survey_caves", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, lat_deg: number, lon_deg: number, radius_km?: number, 
+branch?: string, } | { "op": "read_eruptions", system?: string, body?: string, fixture?: string, 
+/**
+ * The date. Left out: the universe's present, as the ground is then.
+ */
+at_s?: number, } | { "op": "survey_caves", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, lat_deg: number, lon_deg: number, radius_km?: number, 
 /**
  * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
  */

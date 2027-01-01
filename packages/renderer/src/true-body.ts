@@ -78,12 +78,14 @@ export interface TrueBody {
   toward?: Vec3;
   /** Its aurora under the view's exposure (aurora.ts `exposeAurora`), drawn as shells round its pole. */
   aurora?: AuroraDraw | null;
+  /** Its volcanoes at work (eruptions.ts `eruptionDraw`); `heat`, in infrared. */
+  eruptions?: GpuItem["eruptions"] | null;
   /** Its seas' glint, as the kernel works it out (weather op `glint`: slope variance and reflectance), when read. */
   sea?: { slope_variance?: number; normal_reflectance?: number };
 }
 
 /** The GPU fields of a body's True face. */
-export type TrueLook = Pick<GpuItem, "colour" | "shines" | "surface" | "rings" | "face" | "mesh" | "clouds" | "air" | "glow" | "plumes" | "flatten" | "stretch" | "toward" | "pole" | "glint" | "aurora">;
+export type TrueLook = Pick<GpuItem, "colour" | "shines" | "surface" | "rings" | "face" | "mesh" | "clouds" | "air" | "glow" | "plumes" | "flatten" | "stretch" | "toward" | "pole" | "glint" | "aurora" | "eruptions">;
 
 // Whether a surface has any liquid ground, worked out once per picture.
 const wetSeen = new WeakMap<object, boolean>();
@@ -228,6 +230,7 @@ export function trueLook(b: TrueBody): TrueLook {
     if (brightness > 0) out.plumes = { points: turnToPole(plumeKept(b.key, p.facts, b.radius_m), b.pole), brightness };
   }
   if (!b.star && b.aurora?.layers.length) out.aurora = { key: `${b.key}|aurora`, draw: b.aurora, pole: b.pole };
+  if (!b.star && b.eruptions) out.eruptions = b.eruptions;
   if (b.figure && !b.star) {
     out.mesh = smallBodyMesh(b.figure, b.key);
     if (!b.surface) out.colour = smallBodyColour(b.figure);

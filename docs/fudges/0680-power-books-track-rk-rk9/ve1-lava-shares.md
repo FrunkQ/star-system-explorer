@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| blocks `sse.eruption.lava_out` (`gas_share`), `sse.eruption.gas_source` (`boiling_share`), `sse.eruption.glow` (`bare_share`) (VE1) | 1% of the lava's mass comes out as gas; 5% of a frost vent's heat boils frost; 6% of a vent's heat shines from bare lava at its own temperature, the rest from crust at one temperature | Round figures of the size published for Io: gas of Pele about 1e4 kg/s (Zhang et al. 2003), Prometheus's frost boiled by a share of its flow's heat, hot parts carrying a small share of each spot's power (Davies et al. 2001) | Magma's dissolved sulphur, heat flow through a cooling flow into frost, and a crust that ages and founders | Stand-in (VE1) |

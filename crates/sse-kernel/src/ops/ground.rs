@@ -267,6 +267,80 @@ impl Kernel {
         Ok(Response::SurfaceSurveyed { survey })
     }
 
+    /// VE1: a world's volcanoes at a date, from its one ground.
+    pub(crate) fn read_eruptions(
+        &mut self,
+        args::ReadEruptions {
+            system,
+            body,
+            fixture,
+            at_s,
+        }: args::ReadEruptions,
+    ) -> Result<Response, Response> {
+        let w = self.world_ask(fixture, system, body, at_s)?;
+        let (_, _, read_s, sv, _, _) = crate::survey::surveyed(self.world_from(&w), None, true)?;
+        let at_s = at_s.or(read_s).unwrap_or_else(crate::clock::present_s);
+        // Five places of a unit vector are some tens of metres on Io.
+        let place = |d: [f64; 3]| d.map(|x| sse_core::math::round(x * 1e5) / 1e5);
+        let none = sse_surface::vents::Vents::default();
+        let vs = sv.atlas.vents().unwrap_or(&none);
+        let (mut plumes, mut resting) = (vec![], 0);
+        let mut holds: Option<[f64; 2]> = None;
+        for v in &vs.vents {
+            let Some(s) = v.spell(at_s as f64) else {
+                continue;
+            };
+            let h = holds.get_or_insert([s.since_s, s.until_s]);
+            *h = [h[0].min(s.since_s), h[1].min(s.until_s)];
+            if !s.throwing {
+                resting += 1;
+                continue;
+            }
+            plumes.push(Eruption {
+                id: v.id.clone(),
+                kind: v.kind.clone(),
+                dir: place(v.dir),
+                power_w: v.power_w,
+                height_m: v.plume_height_m,
+                ring_m: v.ring_radius_m,
+                jet_m_s: v.work.jet_m_s,
+                flight_s: v.work.flight_s,
+                gas_kg_s: v.work.gas_kg_s,
+                dust_kg: v.work.dust_kg,
+                veil: v.work.veil,
+                since_s: s.since_s,
+                until_s: s.until_s,
+            });
+        }
+        let first = vs.vents.first().map_or_else(Default::default, |v| v.work);
+        Ok(Response::EruptionsRead {
+            at_s,
+            erupted_w: vs.budget_w,
+            lava_k: first.lava_k,
+            crust_k: first.crust_k,
+            floors: vs
+                .vents
+                .iter()
+                .map(|v| LavaFloor {
+                    dir: place(v.dir),
+                    radius_m: sse_core::math::round(v.patera_radius_m),
+                    glow_m2: sse_core::math::round(v.work.glow_m2),
+                })
+                .collect(),
+            plumes,
+            resting,
+            holds_s: holds,
+            why: if vs.vents.is_empty() {
+                vec![
+                    "Its inside sends up no heat by eruption now, or too little for one vent."
+                        .into(),
+                ]
+            } else {
+                vs.why.clone()
+            },
+        })
+    }
+
     pub(crate) fn survey_caves(&mut self, a: args::SurveyCaves) -> Result<Response, Response> {
         self.on_line(a.branch.clone(), |k| k.survey_caves_here(a))
     }

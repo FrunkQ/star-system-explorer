@@ -1895,6 +1895,792 @@
       },
       {
         "format": "sse.flow/1",
+        "hook": "surface.eruption-spell",
+        "id": "sse.base.eruption-spell",
+        "inputs": [
+          {
+            "kind": "eruption.date",
+            "name": "date"
+          },
+          {
+            "kind": "eruption.spell_length",
+            "name": "spell"
+          },
+          {
+            "kind": "surface.vent_draw",
+            "name": "round_draw"
+          },
+          {
+            "kind": "eruption.style",
+            "name": "style"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.eruption.spell",
+            "id": "spell"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "spell.throwing",
+            "kind": "eruption.throwing"
+          },
+          {
+            "from": "spell.since",
+            "kind": "eruption.since"
+          },
+          {
+            "from": "spell.until",
+            "kind": "eruption.until"
+          }
+        ],
+        "starts": [
+          {
+            "at": "vent.worked",
+            "when": {
+              "above": 0,
+              "field": "eruption.style",
+              "if": "range"
+            }
+          }
+        ],
+        "tests": [
+          {
+            "expect": {
+              "eruption.throwing": {
+                "tol": 0.001,
+                "unit": "one",
+                "value": 0.0
+              },
+              "eruption.until": {
+                "tol": 10.0,
+                "unit": "s",
+                "value": 900000.0
+              }
+            },
+            "inputs": {
+              "date": {
+                "unit": "s",
+                "value": 0.0
+              },
+              "round_draw": {
+                "unit": "one",
+                "value": 0.5
+              },
+              "spell": {
+                "unit": "s",
+                "value": 1800000.0
+              },
+              "style": {
+                "unit": "one",
+                "value": 2.0
+              }
+            },
+            "name": "A giant with three-week spells, a quarter of the way round from the middle of one: it rests as long as it throws"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.date",
+            "to": "spell.date"
+          },
+          {
+            "from": "in.spell",
+            "to": "spell.spell"
+          },
+          {
+            "from": "in.round_draw",
+            "to": "spell.round_draw"
+          },
+          {
+            "from": "in.style",
+            "to": "spell.style"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
+        "hook": "surface.eruption",
+        "id": "sse.base.eruption",
+        "inputs": [
+          {
+            "kind": "interior.mantle_temperature",
+            "name": "mantle_temperature"
+          },
+          {
+            "kind": "surface.vent_power",
+            "name": "power"
+          },
+          {
+            "kind": "climate.surface_temperature",
+            "name": "ground_temperature"
+          },
+          {
+            "kind": "surface.vent_half_power",
+            "name": "half_power"
+          },
+          {
+            "kind": "eruption.sulphurous",
+            "name": "sulphurous"
+          },
+          {
+            "kind": "surface.vent_draw",
+            "name": "style_draw"
+          },
+          {
+            "kind": "surface.vent_draw",
+            "name": "frost_draw"
+          },
+          {
+            "kind": "surface.vent_draw",
+            "name": "throat_draw"
+          },
+          {
+            "kind": "eruption.frost_triple_point",
+            "name": "frost_melts"
+          },
+          {
+            "kind": "material.critical_temperature",
+            "name": "frost_critical"
+          },
+          {
+            "kind": "material.latent_heat",
+            "name": "frost_heat"
+          },
+          {
+            "kind": "material.molar_mass",
+            "name": "molar_mass"
+          },
+          {
+            "kind": "atmosphere.temperature",
+            "name": "air_temperature"
+          },
+          {
+            "kind": "atmosphere.mean_molecular_mass",
+            "name": "air_molecule"
+          },
+          {
+            "kind": "body.surface_gravity",
+            "name": "gravity"
+          },
+          {
+            "kind": "atmosphere.surface_pressure",
+            "name": "pressure"
+          },
+          {
+            "kind": "body.radius",
+            "name": "radius"
+          },
+          {
+            "kind": "surface.lava_flux",
+            "name": "floor_flux"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.eruption.lava_temperature",
+            "id": "melt"
+          },
+          {
+            "atom": "sse.eruption.lava_out",
+            "id": "lava"
+          },
+          {
+            "atom": "sse.surface.vent_degassing_chance",
+            "id": "chance"
+          },
+          {
+            "atom": "sse.eruption.gas_source",
+            "id": "gas"
+          },
+          {
+            "atom": "sse.surface.vent_gas_speed",
+            "id": "rush"
+          },
+          {
+            "atom": "sse.eruption.laden_jet",
+            "id": "jet"
+          },
+          {
+            "atom": "sse.air.scale_height",
+            "id": "air"
+          },
+          {
+            "atom": "sse.surface.plume_stifling",
+            "id": "stifle"
+          },
+          {
+            "atom": "sse.surface.plume_flight",
+            "id": "flight"
+          },
+          {
+            "atom": "sse.eruption.plume",
+            "id": "plume"
+          },
+          {
+            "atom": "sse.eruption.dust_veil",
+            "id": "dust"
+          },
+          {
+            "atom": "sse.surface.lava_lake_radius",
+            "id": "floor"
+          },
+          {
+            "atom": "sse.eruption.glow",
+            "id": "glow"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "gas.style",
+            "kind": "eruption.style"
+          },
+          {
+            "from": "melt.lava_temperature",
+            "kind": "eruption.lava_temperature"
+          },
+          {
+            "from": "lava.lava_flow",
+            "kind": "eruption.lava_flow"
+          },
+          {
+            "from": "gas.gas_flow",
+            "kind": "surface.vent_gas_flow"
+          },
+          {
+            "from": "jet.jet_speed",
+            "kind": "surface.vent_gas_speed"
+          },
+          {
+            "from": "plume.plume_height",
+            "kind": "eruption.plume_height"
+          },
+          {
+            "from": "plume.plume_ring",
+            "kind": "eruption.plume_ring"
+          },
+          {
+            "from": "plume.flight_time",
+            "kind": "eruption.flight_time"
+          },
+          {
+            "from": "dust.dust_aloft",
+            "kind": "eruption.dust_aloft"
+          },
+          {
+            "from": "dust.veil_red",
+            "kind": "eruption.veil_red"
+          },
+          {
+            "from": "dust.veil_green",
+            "kind": "eruption.veil_green"
+          },
+          {
+            "from": "dust.veil_blue",
+            "kind": "eruption.veil_blue"
+          },
+          {
+            "from": "floor.radius",
+            "kind": "surface.patera_radius"
+          },
+          {
+            "from": "glow.glowing_area",
+            "kind": "eruption.glowing_area"
+          },
+          {
+            "from": "glow.crust_temperature",
+            "kind": "eruption.crust_temperature"
+          }
+        ],
+        "starts": [
+          {
+            "at": "vent.worked",
+            "when": {
+              "above": 0,
+              "field": "surface.vent_power",
+              "if": "range"
+            }
+          }
+        ],
+        "tests": [
+          {
+            "expect": {
+              "eruption.dust_aloft": {
+                "tol": 400000.0,
+                "unit": "kg",
+                "value": 700000.0
+              },
+              "eruption.plume_height": {
+                "tol": 100000.0,
+                "unit": "m",
+                "value": 400000.0
+              },
+              "eruption.style": {
+                "tol": 0.001,
+                "unit": "one",
+                "value": 2.0
+              },
+              "surface.vent_gas_flow": {
+                "tol": 3000.0,
+                "unit": "kg_s",
+                "value": 11000.0
+              }
+            },
+            "inputs": {
+              "air_molecule": {
+                "unit": "kg",
+                "value": 1.0637e-25
+              },
+              "air_temperature": {
+                "unit": "k",
+                "value": 110.0
+              },
+              "floor_flux": {
+                "unit": "w_m2",
+                "value": 300.0
+              },
+              "frost_critical": {
+                "unit": "k",
+                "value": 430.64
+              },
+              "frost_draw": {
+                "unit": "one",
+                "value": 0.5
+              },
+              "frost_heat": {
+                "unit": "j_kg",
+                "value": 444300.0
+              },
+              "frost_melts": {
+                "unit": "k",
+                "value": 197.7
+              },
+              "gravity": {
+                "unit": "m_s2",
+                "value": 1.796
+              },
+              "ground_temperature": {
+                "unit": "k",
+                "value": 110.0
+              },
+              "half_power": {
+                "unit": "w",
+                "value": 20000000000000.0
+              },
+              "mantle_temperature": {
+                "unit": "k",
+                "value": 1984.0
+              },
+              "molar_mass": {
+                "unit": "kg_mol",
+                "value": 0.064058
+              },
+              "power": {
+                "unit": "w",
+                "value": 2200000000000.0
+              },
+              "pressure": {
+                "unit": "pa",
+                "value": 0.0001
+              },
+              "radius": {
+                "unit": "m",
+                "value": 1821600.0
+              },
+              "style_draw": {
+                "unit": "one",
+                "value": 0.05
+              },
+              "sulphurous": {
+                "unit": "one",
+                "value": 1.0
+              },
+              "throat_draw": {
+                "unit": "one",
+                "value": 0.5
+              }
+            },
+            "name": "Io's Pele: 2.2 TW of lava throws a plume 300 to 500 km high (Voyager 300 km, Hubble 420 km, Galileo 460 km), with about 11 tonnes of gas a second (Zhang et al. 2003) and a thousand tonnes of dust or a little less aloft (Jessup and Spencer 2012)"
+          },
+          {
+            "expect": {
+              "eruption.dust_aloft": {
+                "tol": 700000.0,
+                "unit": "kg",
+                "value": 1000000.0
+              },
+              "eruption.plume_height": {
+                "tol": 50000.0,
+                "unit": "m",
+                "value": 100000.0
+              },
+              "eruption.style": {
+                "tol": 0.001,
+                "unit": "one",
+                "value": 1.0
+              }
+            },
+            "inputs": {
+              "air_molecule": {
+                "unit": "kg",
+                "value": 1.0637e-25
+              },
+              "air_temperature": {
+                "unit": "k",
+                "value": 110.0
+              },
+              "floor_flux": {
+                "unit": "w_m2",
+                "value": 300.0
+              },
+              "frost_critical": {
+                "unit": "k",
+                "value": 430.64
+              },
+              "frost_draw": {
+                "unit": "one",
+                "value": 0.01
+              },
+              "frost_heat": {
+                "unit": "j_kg",
+                "value": 444300.0
+              },
+              "frost_melts": {
+                "unit": "k",
+                "value": 197.7
+              },
+              "gravity": {
+                "unit": "m_s2",
+                "value": 1.796
+              },
+              "ground_temperature": {
+                "unit": "k",
+                "value": 110.0
+              },
+              "half_power": {
+                "unit": "w",
+                "value": 20000000000000.0
+              },
+              "mantle_temperature": {
+                "unit": "k",
+                "value": 1984.0
+              },
+              "molar_mass": {
+                "unit": "kg_mol",
+                "value": 0.064058
+              },
+              "power": {
+                "unit": "w",
+                "value": 100000000000.0
+              },
+              "pressure": {
+                "unit": "pa",
+                "value": 0.0001
+              },
+              "radius": {
+                "unit": "m",
+                "value": 1821600.0
+              },
+              "style_draw": {
+                "unit": "one",
+                "value": 0.5
+              },
+              "sulphurous": {
+                "unit": "one",
+                "value": 1.0
+              },
+              "throat_draw": {
+                "unit": "one",
+                "value": 0.5
+              }
+            },
+            "name": "Io's Prometheus: lava over frost throws a plume 50 to 150 km high (McEwen et al. 1998), with about a thousand tonnes of dust aloft (Geissler and McMillan 2008)"
+          },
+          {
+            "expect": {
+              "eruption.plume_height": {
+                "tol": 1.0,
+                "unit": "m",
+                "value": 0.0
+              }
+            },
+            "inputs": {
+              "air_molecule": {
+                "unit": "kg",
+                "value": 7.2e-26
+              },
+              "air_temperature": {
+                "unit": "k",
+                "value": 737.0
+              },
+              "floor_flux": {
+                "unit": "w_m2",
+                "value": 300.0
+              },
+              "frost_critical": {
+                "unit": "k",
+                "value": 430.64
+              },
+              "frost_draw": {
+                "unit": "one",
+                "value": 0.5
+              },
+              "frost_heat": {
+                "unit": "j_kg",
+                "value": 444300.0
+              },
+              "frost_melts": {
+                "unit": "k",
+                "value": 197.7
+              },
+              "gravity": {
+                "unit": "m_s2",
+                "value": 8.87
+              },
+              "ground_temperature": {
+                "unit": "k",
+                "value": 737.0
+              },
+              "half_power": {
+                "unit": "w",
+                "value": 20000000000000.0
+              },
+              "mantle_temperature": {
+                "unit": "k",
+                "value": 1984.0
+              },
+              "molar_mass": {
+                "unit": "kg_mol",
+                "value": 0.064058
+              },
+              "power": {
+                "unit": "w",
+                "value": 2200000000000.0
+              },
+              "pressure": {
+                "unit": "pa",
+                "value": 9200000.0
+              },
+              "radius": {
+                "unit": "m",
+                "value": 6051800.0
+              },
+              "style_draw": {
+                "unit": "one",
+                "value": 0.05
+              },
+              "sulphurous": {
+                "unit": "one",
+                "value": 1.0
+              },
+              "throat_draw": {
+                "unit": "one",
+                "value": 0.5
+              }
+            },
+            "name": "The same vent under Venus's air throws nothing: the air stops it at the mouth"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.mantle_temperature",
+            "to": "melt.mantle_temperature"
+          },
+          {
+            "from": "in.power",
+            "to": "lava.power"
+          },
+          {
+            "from": "melt.lava_temperature",
+            "to": "lava.lava_temperature"
+          },
+          {
+            "from": "in.ground_temperature",
+            "to": "lava.ground_temperature"
+          },
+          {
+            "from": "in.power",
+            "to": "chance.power"
+          },
+          {
+            "from": "in.half_power",
+            "to": "chance.half_power"
+          },
+          {
+            "from": "in.sulphurous",
+            "to": "gas.sulphurous"
+          },
+          {
+            "from": "chance.chance",
+            "to": "gas.chance"
+          },
+          {
+            "from": "in.style_draw",
+            "to": "gas.style_draw"
+          },
+          {
+            "from": "in.frost_draw",
+            "to": "gas.frost_draw"
+          },
+          {
+            "from": "in.throat_draw",
+            "to": "gas.throat_draw"
+          },
+          {
+            "from": "in.power",
+            "to": "gas.power"
+          },
+          {
+            "from": "melt.lava_temperature",
+            "to": "gas.lava_temperature"
+          },
+          {
+            "from": "in.ground_temperature",
+            "to": "gas.ground_temperature"
+          },
+          {
+            "from": "lava.magma_gas",
+            "to": "gas.magma_gas"
+          },
+          {
+            "from": "in.frost_melts",
+            "to": "gas.frost_melts"
+          },
+          {
+            "from": "in.frost_critical",
+            "to": "gas.frost_critical"
+          },
+          {
+            "from": "in.frost_heat",
+            "to": "gas.frost_heat"
+          },
+          {
+            "from": "gas.gas_temperature",
+            "to": "rush.temperature"
+          },
+          {
+            "from": "in.molar_mass",
+            "to": "rush.molar_mass"
+          },
+          {
+            "from": "rush.gas_speed",
+            "to": "jet.gas_speed"
+          },
+          {
+            "from": "gas.gas_in_jet",
+            "to": "jet.gas_in_jet"
+          },
+          {
+            "from": "in.air_temperature",
+            "to": "air.temperature"
+          },
+          {
+            "from": "in.air_molecule",
+            "to": "air.mean_mass"
+          },
+          {
+            "from": "in.gravity",
+            "to": "air.gravity"
+          },
+          {
+            "from": "in.pressure",
+            "to": "stifle.pressure"
+          },
+          {
+            "from": "air.h",
+            "to": "stifle.scale_height"
+          },
+          {
+            "from": "gas.gas_flow",
+            "to": "stifle.gas_flow"
+          },
+          {
+            "from": "jet.jet_speed",
+            "to": "stifle.gas_speed"
+          },
+          {
+            "from": "jet.jet_speed",
+            "to": "flight.speed"
+          },
+          {
+            "from": "in.radius",
+            "to": "flight.radius"
+          },
+          {
+            "from": "in.gravity",
+            "to": "flight.gravity"
+          },
+          {
+            "from": "gas.style",
+            "to": "plume.style"
+          },
+          {
+            "from": "stifle.stifling",
+            "to": "plume.stifling"
+          },
+          {
+            "from": "flight.height",
+            "to": "plume.height"
+          },
+          {
+            "from": "flight.ring_radius",
+            "to": "plume.ring_radius"
+          },
+          {
+            "from": "in.gravity",
+            "to": "plume.gravity"
+          },
+          {
+            "from": "gas.gas_flow",
+            "to": "dust.gas_flow"
+          },
+          {
+            "from": "gas.dust_share",
+            "to": "dust.dust_share"
+          },
+          {
+            "from": "plume.flight_time",
+            "to": "dust.flight_time"
+          },
+          {
+            "from": "plume.plume_ring",
+            "to": "dust.plume_ring"
+          },
+          {
+            "from": "gas.grain_radius",
+            "to": "dust.grain_radius"
+          },
+          {
+            "from": "in.power",
+            "to": "floor.power"
+          },
+          {
+            "from": "in.floor_flux",
+            "to": "floor.flux"
+          },
+          {
+            "from": "in.power",
+            "to": "glow.power"
+          },
+          {
+            "from": "melt.lava_temperature",
+            "to": "glow.lava_temperature"
+          },
+          {
+            "from": "in.floor_flux",
+            "to": "glow.floor_flux"
+          },
+          {
+            "from": "in.ground_temperature",
+            "to": "glow.ground_temperature"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
         "hook": "galaxy.turning",
         "id": "sse.base.galaxy-turning",
         "inputs": [
@@ -116032,6 +116818,1445 @@
         ],
         "family": "float",
         "format": "sse.formulas/1"
+      },
+      {
+        "about": "Physics blocks whose maths is a formula: a volcanic vent at work on any world whose inside is hot enough (track L5, VE1). Its heat comes from the world's own core history; the flows sse.base.eruption and sse.base.eruption-spell join these to the older vent blocks in the surface family.",
+        "atoms": [
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 1984.0,
+                  "T": 1838.7388681042776,
+                  "m": 27.730916794761722,
+                  "tolerance": 1e-6
+                },
+                {
+                  "M": 1670.0,
+                  "T": 1569.326206449847,
+                  "m": 12.774381557401796,
+                  "tolerance": 1e-6
+                },
+                {
+                  "M": 2600.0,
+                  "T": 1936.15,
+                  "m": 40.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "The hotter a world's inside, the more of the rock melts and the hotter and runnier the lava. Earth's comes out at about 1550 K. Some of Io's may be 300 degrees hotter, as Earth's was three billion years ago.",
+                "science": "Two fits to melts of mantle rock: the magnesia in the melt from how hot the mantle is, and the heat at which that melt starts to freeze at the surface. Lava that cools and drops crystals on its way up comes out cooler than this."
+              },
+              "formula": "b = A + Z - M\nm = min(w, (sqrt(b * b + 4 * B * C) - b) / (2 * B))\nT = D + Z + E * m - F * m * m",
+              "inputs": {
+                "A": {
+                  "kind": "model.melt_fit_a",
+                  "name": "the fit's middle, in degrees Celsius",
+                  "unit": "K"
+                },
+                "B": {
+                  "kind": "model.melt_fit_b",
+                  "name": "how much hotter the rock for each part in a hundred of magnesia",
+                  "unit": "K"
+                },
+                "C": {
+                  "kind": "model.melt_fit_c",
+                  "name": "how fast that falls away in cool melts",
+                  "unit": "K"
+                },
+                "D": {
+                  "kind": "model.lava_fit_d",
+                  "name": "where a melt with no magnesia would freeze, in degrees Celsius",
+                  "unit": "K"
+                },
+                "E": {
+                  "kind": "model.lava_fit_e",
+                  "name": "how much hotter for each part in a hundred of magnesia",
+                  "unit": "K"
+                },
+                "F": {
+                  "kind": "model.lava_fit_f",
+                  "name": "how that rise eases off",
+                  "unit": "K"
+                },
+                "M": {
+                  "kind": "interior.mantle_temperature",
+                  "name": "how hot the rock inside is, with the squeeze of depth taken off",
+                  "unit": "K"
+                },
+                "Z": {
+                  "kind": "model.celsius_zero",
+                  "name": "0 degrees Celsius",
+                  "unit": "K"
+                },
+                "w": {
+                  "kind": "model.most_magnesia",
+                  "name": "magnesia in the mantle itself, parts in a hundred: melt can hold no more",
+                  "unit": "1"
+                }
+              },
+              "name": "How hot a world's lava comes out",
+              "outputs": {
+                "T": {
+                  "kind": "eruption.lava_temperature",
+                  "name": "how hot the lava is when it comes out",
+                  "unit": "K"
+                },
+                "m": {
+                  "kind": "eruption.magnesia",
+                  "name": "magnesia in the lava, parts in a hundred",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1029/2006gc001390",
+                "text": "Herzberg, C. et al. 2007, Geochem. Geophys. Geosyst. 8, Q02006: temperatures in ambient mantle and plumes, constraints from basalts, picrites, and komatiites",
+                "where": "section 8, figure 5 and its caption"
+              }
+            },
+            "id": "sse.eruption.lava_temperature",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "mantle_temperature"
+              }
+            ],
+            "models": {
+              "A": {
+                "grade": "measured",
+                "source": "Herzberg et al. 2007, figure 5",
+                "value": 1463.0
+              },
+              "B": {
+                "grade": "measured",
+                "source": "Herzberg et al. 2007, figure 5",
+                "value": 12.74
+              },
+              "C": {
+                "grade": "measured",
+                "source": "Herzberg et al. 2007, figure 5",
+                "value": 2924.0
+              },
+              "D": {
+                "grade": "measured",
+                "source": "Herzberg et al. 2007, figure 5",
+                "value": 935.0
+              },
+              "E": {
+                "grade": "measured",
+                "source": "Herzberg et al. 2007, figure 5",
+                "value": 33.0
+              },
+              "F": {
+                "grade": "measured",
+                "source": "Herzberg et al. 2007, figure 5",
+                "value": 0.37
+              },
+              "Z": {
+                "grade": "derived",
+                "source": "definition of the Celsius scale",
+                "value": 273.15
+              },
+              "w": {
+                "grade": "assumed",
+                "source": "magnesia in mantle rock, 38 to 45 parts in a hundred",
+                "value": 40.0
+              }
+            },
+            "outputs": [
+              {
+                "letter": "m",
+                "port": "magnesia"
+              },
+              {
+                "letter": "T",
+                "port": "lava_temperature"
+              }
+            ],
+            "references": [
+              "Herzberg, C. et al. 2007, Geochem. Geophys. Geosyst. 8, Q02006: temperatures in ambient mantle and plumes, constraints from basalts, picrites, and komatiites: the melt a mantle of a given warmth makes, by its magnesia, and how hot that melt erupts. doi:10.1029/2006gc001390",
+              "Davies, A. G. et al. 2001, J. Geophys. Res. 106, 33079: thermal signature, eruption style, and eruption evolution at Pele and Pillan on Io: at least 1600 K at Pele and 1870 K at Pillan. doi:10.1029/2000je001357"
+            ],
+            "shown": "T_p = 1463 + 12.74 m − 2924/m, T = 935 + 33 m − 0.37 m² (°C, m in % MgO)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "G": 10054.844606946985,
+                  "P": 2200000000000.0,
+                  "T": 1600.0,
+                  "m": 1005484.4606946984,
+                  "t": 110.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "G": 58.13953488372093,
+                  "P": 10000000000.0,
+                  "T": 1400.0,
+                  "m": 5813.953488372093,
+                  "t": 300.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "A volcano's heat tells you how much lava it lets out. Io's Pele gives off two million million watts, which is about a thousand tonnes of lava every second.",
+                "science": "All of the vent's heat is taken as carried out by lava that freezes and cools to the temperature of the ground. Gas dissolved in it comes out with it in a fixed share."
+              },
+              "formula": "m = P / (c * max(T - t, 0 * T) + L)\nG = a * m",
+              "inputs": {
+                "L": {
+                  "kind": "material.latent_heat",
+                  "name": "heat a kilogram of rock gives up as it freezes",
+                  "unit": "J kg-1"
+                },
+                "P": {
+                  "kind": "surface.vent_power",
+                  "name": "heat the vent gives out",
+                  "unit": "W"
+                },
+                "T": {
+                  "kind": "eruption.lava_temperature",
+                  "name": "how hot the lava is when it comes out",
+                  "unit": "K"
+                },
+                "a": {
+                  "kind": "eruption.gas_share",
+                  "name": "gas in the magma, by mass",
+                  "unit": "1"
+                },
+                "c": {
+                  "kind": "eruption.rock_heat",
+                  "name": "heat a kilogram of rock gives up for each degree it cools",
+                  "unit": "J kg-1 K-1"
+                },
+                "t": {
+                  "kind": "climate.surface_temperature",
+                  "name": "how warm the ground is",
+                  "unit": "K"
+                }
+              },
+              "name": "How much lava and gas a vent lets out",
+              "outputs": {
+                "G": {
+                  "kind": "eruption.magma_gas",
+                  "name": "gas that comes out of that lava each second",
+                  "unit": "kg s-1"
+                },
+                "m": {
+                  "kind": "eruption.lava_flow",
+                  "name": "lava the vent lets out each second",
+                  "unit": "kg s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1029/2000je001357",
+                "text": "Davies, A. G. et al. 2001, J. Geophys. Res. 106, 33079: thermal signature, eruption style, and eruption evolution at Pele and Pillan on Io",
+                "where": "the volume of lava from the heat measured"
+              }
+            },
+            "id": "sse.eruption.lava_out",
+            "inputs": [
+              {
+                "letter": "P",
+                "port": "power"
+              },
+              {
+                "letter": "T",
+                "port": "lava_temperature"
+              },
+              {
+                "letter": "t",
+                "port": "ground_temperature"
+              }
+            ],
+            "models": {
+              "L": {
+                "grade": "assumed",
+                "source": "heat of freezing of basalt, about 400 kJ/kg",
+                "value": 400000.0
+              },
+              "c": {
+                "grade": "assumed",
+                "source": "heat capacity of molten basalt, 1000 to 1500 J/kg/K",
+                "value": 1200.0
+              }
+            },
+            "outputs": [
+              {
+                "letter": "m",
+                "port": "lava_flow"
+              },
+              {
+                "letter": "G",
+                "port": "magma_gas"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.01,
+                "description": "Share of the erupted magma's mass that is gas. Lava on Earth carries 0.1 to 5 parts in a hundred; Pele's gas against its lava gives about one.",
+                "letter": "a",
+                "param": "gas_share",
+                "range": [
+                  0.0,
+                  0.1
+                ]
+              }
+            ],
+            "references": [
+              "Davies, A. G. et al. 2001, J. Geophys. Res. 106, 33079: thermal signature, eruption style, and eruption evolution at Pele and Pillan on Io: Pele's heat is that of 250 to 340 cubic metres of lava a second. doi:10.1029/2000je001357",
+              "Zhang, J. et al. 2003, Icarus 163, 182: simulation of gas dynamics and radiation in volcanic plumes on Io: 11 tonnes of sulphur dioxide a second feed a plume like Pele's. doi:10.1016/s0019-1035(03)00050-2"
+            ],
+            "shown": "ṁ = P / (c (T − T_g) + L), Ġ = a ṁ",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 197.7,
+                  "C": 430.64,
+                  "G": 10000.0,
+                  "J": 444300.0,
+                  "M": 10000.0,
+                  "P": 2200000000000.0,
+                  "T": 1600.0,
+                  "V": 1600.0,
+                  "k": 0.07,
+                  "p": 0.1,
+                  "q": 1.0,
+                  "r": 6.5e-8,
+                  "s": 2.0,
+                  "t": 110.0,
+                  "tolerance": 1e-6,
+                  "u": 0.05,
+                  "w": 0.5,
+                  "x": 0.5,
+                  "y": 0.585
+                },
+                {
+                  "A": 197.7,
+                  "C": 430.64,
+                  "G": 500.0,
+                  "J": 444300.0,
+                  "M": 11253.657438667567,
+                  "P": 100000000000.0,
+                  "T": 1600.0,
+                  "V": 314.16999999999996,
+                  "k": 0.15,
+                  "p": 0.1,
+                  "q": 1.0,
+                  "r": 1e-7,
+                  "s": 1.0,
+                  "t": 110.0,
+                  "tolerance": 1e-6,
+                  "u": 0.5,
+                  "w": 0.01,
+                  "x": 0.5,
+                  "y": 1.0
+                },
+                {
+                  "A": 197.7,
+                  "C": 430.64,
+                  "G": 500.0,
+                  "J": 444300.0,
+                  "M": 500.0,
+                  "P": 100000000000.0,
+                  "T": 1600.0,
+                  "V": 314.16999999999996,
+                  "k": 0.0,
+                  "p": 0.1,
+                  "q": 1.0,
+                  "r": 1e-7,
+                  "s": 0.0,
+                  "t": 200.0,
+                  "tolerance": 1e-6,
+                  "u": 0.5,
+                  "w": 0.01,
+                  "x": 0.5,
+                  "y": 1.0
+                },
+                {
+                  "A": 197.7,
+                  "C": 430.64,
+                  "G": 10000.0,
+                  "J": 444300.0,
+                  "M": 10000.0,
+                  "P": 2200000000000.0,
+                  "T": 1600.0,
+                  "V": 314.16999999999996,
+                  "k": 0.0,
+                  "p": 0.1,
+                  "q": 0.0,
+                  "r": 1e-7,
+                  "s": 0.0,
+                  "t": 110.0,
+                  "tolerance": 1e-6,
+                  "u": 0.05,
+                  "w": 0.01,
+                  "x": 0.5,
+                  "y": 1.0
+                }
+              ],
+              "explain": {
+                "curious": "Io has two kinds of volcanic fountain. The giants blast sulphur gas straight out of white-hot magma. The small ones are more like a geyser: lava creeps over frozen sulphur dioxide and boils it.",
+                "science": "A strong vent is likelier to degas at its mouth, so its gas is as hot as the lava and carries drops of it. A weaker one on cold ground may run over frost, which boils somewhere between its triple point and its critical point, the only range where it is a liquid. Dust shares and grain sizes are from Hubble and Galileo."
+              },
+              "formula": "s = if 2 * q < 1 then 0 else (if u < p then 2 else (if t < F and w < f then 1 else 0))\nV = if s > 1 then T else A + x * (C - A)\ny = if s > 1 then l + x * (n - l) else 1\nM = if s > 0 and s < 2 then h * P / J else G\nk = if s > 1 then d else (if s > 0 then b else 0)\nr = if s > 1 then i else j",
+              "inputs": {
+                "A": {
+                  "kind": "eruption.frost_triple_point",
+                  "name": "the coldest at which the frost can boil as a liquid",
+                  "unit": "K"
+                },
+                "C": {
+                  "kind": "material.critical_temperature",
+                  "name": "the hottest at which the frost can still be a liquid",
+                  "unit": "K"
+                },
+                "F": {
+                  "kind": "eruption.frost_limit",
+                  "name": "warmest ground that keeps the frost",
+                  "unit": "K"
+                },
+                "G": {
+                  "kind": "eruption.magma_gas",
+                  "name": "gas that comes out of the lava each second",
+                  "unit": "kg s-1"
+                },
+                "J": {
+                  "kind": "material.latent_heat",
+                  "name": "heat that boils a kilogram of it",
+                  "unit": "J kg-1"
+                },
+                "P": {
+                  "kind": "surface.vent_power",
+                  "name": "heat the vent gives out",
+                  "unit": "W"
+                },
+                "T": {
+                  "kind": "eruption.lava_temperature",
+                  "name": "how hot the lava is when it comes out",
+                  "unit": "K"
+                },
+                "b": {
+                  "kind": "eruption.dust_share",
+                  "name": "dust in boiled frost",
+                  "unit": "1"
+                },
+                "d": {
+                  "kind": "eruption.dust_share",
+                  "name": "dust in magma gas",
+                  "unit": "1"
+                },
+                "f": {
+                  "kind": "eruption.frost_share",
+                  "name": "gentler vents that find frost",
+                  "unit": "1"
+                },
+                "h": {
+                  "kind": "eruption.boiling_share",
+                  "name": "share of the heat that boils frost",
+                  "unit": "1"
+                },
+                "i": {
+                  "kind": "model.magma_grain",
+                  "name": "radius of a grain frozen out of magma gas",
+                  "unit": "m"
+                },
+                "j": {
+                  "kind": "model.frost_grain",
+                  "name": "radius of a grain lifted by boiling frost",
+                  "unit": "m"
+                },
+                "l": {
+                  "kind": "eruption.gas_in_jet",
+                  "name": "gas in the most laden jet",
+                  "unit": "1"
+                },
+                "n": {
+                  "kind": "eruption.gas_in_jet",
+                  "name": "gas in the least laden jet",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "surface.vent_degassing_chance",
+                  "name": "the chance the vent degasses at its mouth",
+                  "unit": "1"
+                },
+                "q": {
+                  "kind": "eruption.sulphurous",
+                  "name": "whether the world's magma gas is sulphur: 1 on dry rock, 0 where water takes it",
+                  "unit": "1"
+                },
+                "t": {
+                  "kind": "climate.surface_temperature",
+                  "name": "how warm the ground is",
+                  "unit": "K"
+                },
+                "u": {
+                  "kind": "surface.vent_draw",
+                  "name": "the vent's own draw, 0 to 1, for its style",
+                  "unit": "1"
+                },
+                "w": {
+                  "kind": "surface.vent_draw",
+                  "name": "the vent's own draw, 0 to 1, for frost under its lava",
+                  "unit": "1"
+                },
+                "x": {
+                  "kind": "surface.vent_draw",
+                  "name": "the vent's own draw, 0 to 1, for its throat",
+                  "unit": "1"
+                }
+              },
+              "name": "Where a volcano's gas comes from, and how hot it is",
+              "outputs": {
+                "M": {
+                  "kind": "surface.vent_gas_flow",
+                  "name": "gas the vent throws each second",
+                  "unit": "kg s-1"
+                },
+                "V": {
+                  "kind": "atmosphere.temperature",
+                  "name": "how hot the gas is before it rushes out",
+                  "unit": "K"
+                },
+                "k": {
+                  "kind": "eruption.dust_share",
+                  "name": "fine dust for each kilogram of gas",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "eruption.grain_radius",
+                  "name": "radius of that dust's grains",
+                  "unit": "m"
+                },
+                "s": {
+                  "kind": "eruption.style",
+                  "name": "2: hot gas from the magma, as at Pele. 1: frost boiled by lava, as at Prometheus. 0: no jet",
+                  "unit": "1"
+                },
+                "y": {
+                  "kind": "eruption.gas_in_jet",
+                  "name": "gas in the jet, by mass; the rest is lava drops",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/0019-1035(83)90075-1",
+                "text": "McEwen, A. S. and Soderblom, L. A. 1983, Icarus 55, 191: two classes of volcanic plumes on Io",
+                "where": "the two classes of plume"
+              }
+            },
+            "id": "sse.eruption.gas_source",
+            "inputs": [
+              {
+                "letter": "q",
+                "port": "sulphurous"
+              },
+              {
+                "letter": "p",
+                "port": "chance"
+              },
+              {
+                "letter": "u",
+                "port": "style_draw"
+              },
+              {
+                "letter": "w",
+                "port": "frost_draw"
+              },
+              {
+                "letter": "x",
+                "port": "throat_draw"
+              },
+              {
+                "letter": "P",
+                "port": "power"
+              },
+              {
+                "letter": "T",
+                "port": "lava_temperature"
+              },
+              {
+                "letter": "t",
+                "port": "ground_temperature"
+              },
+              {
+                "letter": "G",
+                "port": "magma_gas"
+              },
+              {
+                "letter": "A",
+                "port": "frost_melts"
+              },
+              {
+                "letter": "C",
+                "port": "frost_critical"
+              },
+              {
+                "letter": "J",
+                "port": "frost_heat"
+              }
+            ],
+            "models": {
+              "i": {
+                "grade": "measured",
+                "source": "Jessup and Spencer 2012: 0.05 to 0.08 microns for Pele in 1999 and Tvashtar in 2007",
+                "value": 6.5e-8
+              },
+              "j": {
+                "grade": "measured",
+                "source": "Geissler and McMillan 2008: about 100 nm",
+                "value": 1e-7
+              }
+            },
+            "outputs": [
+              {
+                "letter": "s",
+                "port": "style"
+              },
+              {
+                "letter": "V",
+                "port": "gas_temperature"
+              },
+              {
+                "letter": "y",
+                "port": "gas_in_jet"
+              },
+              {
+                "letter": "M",
+                "port": "gas_flow"
+              },
+              {
+                "letter": "k",
+                "port": "dust_share"
+              },
+              {
+                "letter": "r",
+                "port": "grain_radius"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.04,
+                "description": "How many of the gentler vents run their lava over frost that can boil.",
+                "letter": "f",
+                "param": "frost_share",
+                "range": [
+                  0.0,
+                  1.0
+                ]
+              },
+              {
+                "default": 130.0,
+                "description": "Ground colder than this keeps sulphur dioxide frost.",
+                "letter": "F",
+                "param": "frost_below",
+                "range": [
+                  50.0,
+                  250.0
+                ]
+              },
+              {
+                "default": 0.05,
+                "description": "Share of such a vent's heat that goes into boiling frost.",
+                "letter": "h",
+                "param": "boiling_share",
+                "range": [
+                  0.0,
+                  1.0
+                ]
+              },
+              {
+                "default": 0.45,
+                "description": "Gas in the jet most laden with lava drops, by mass.",
+                "letter": "l",
+                "param": "heaviest_jet",
+                "range": [
+                  0.05,
+                  1.0
+                ]
+              },
+              {
+                "default": 0.72,
+                "description": "Gas in the jet least laden with lava drops, by mass.",
+                "letter": "n",
+                "param": "lightest_jet",
+                "range": [
+                  0.05,
+                  1.0
+                ]
+              },
+              {
+                "default": 0.07,
+                "description": "Dust that freezes out of hot magma gas, by mass of the gas. Hubble saw one part in ten to one in a hundred; a thousand tonnes over Pele in 1999 is about seven in a hundred.",
+                "letter": "d",
+                "param": "magma_dust",
+                "range": [
+                  0.0,
+                  1.0
+                ]
+              },
+              {
+                "default": 0.15,
+                "description": "Dust that boiling frost lifts, by mass of the gas (Galileo: about a thousand tonnes aloft in each plume).",
+                "letter": "b",
+                "param": "frost_dust",
+                "range": [
+                  0.0,
+                  2.0
+                ]
+              }
+            ],
+            "references": [
+              "McEwen, A. S. and Soderblom, L. A. 1983, Icarus 55, 191: two classes of volcanic plumes on Io: the two classes of plume, by what feeds them. doi:10.1016/0019-1035(83)90075-1",
+              "Geissler, P. E. and McMillan, M. T. 2008, Icarus 197, 505: Galileo observations of volcanic plumes on Io: Prometheus-type plumes come of lava over frost and carry about a thousand tonnes of dust in grains a tenth of a micron across; Pele-type plumes are hot magma gas. doi:10.1016/j.icarus.2008.05.005",
+              "Jessup, K. L. and Spencer, J. R. 2012, Icarus 218, 378: characterizing Io's Pele, Tvashtar and Pillan plumes, lessons learned from Hubble: Pele's and Tvashtar's grains are 0.05 to 0.08 microns in radius, and dust is a tenth to a hundredth of the gas. doi:10.1016/j.icarus.2011.11.013"
+            ],
+            "shown": "magma gas where u < p; else frost boiled by lava where T_g < 130 K and w < f; else none",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "j": 1059.8431487724965,
+                  "tolerance": 1e-6,
+                  "v": 1290.0,
+                  "y": 0.675
+                },
+                {
+                  "j": 580.0,
+                  "tolerance": 1e-6,
+                  "v": 580.0,
+                  "y": 1.0
+                }
+              ],
+              "explain": {
+                "curious": "A fountain of pure gas from Pele would fly 700 kilometres up. It carries drops of lava with it, and they hold it back to 300 or 400.",
+                "science": "The gas's energy of motion is shared with the drops it drags along, which are too coarse to give it their heat in the moment they spend in the throat."
+              },
+              "formula": "j = v * sqrt(y)",
+              "inputs": {
+                "v": {
+                  "kind": "plume.gas_speed",
+                  "name": "how fast the gas would leave by itself",
+                  "unit": "m s-1"
+                },
+                "y": {
+                  "kind": "eruption.gas_in_jet",
+                  "name": "gas in the jet, by mass",
+                  "unit": "1"
+                }
+              },
+              "name": "How a load of lava drops slows a volcano's jet",
+              "outputs": {
+                "j": {
+                  "kind": "surface.vent_gas_speed",
+                  "name": "how fast the jet leaves the vent",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/s0019-1035(03)00050-2",
+                "text": "Zhang, J. et al. 2003, Icarus 163, 182: simulation of gas dynamics and radiation in volcanic plumes on Io",
+                "where": "the speed at the vent that matches Pele"
+              }
+            },
+            "id": "sse.eruption.laden_jet",
+            "inputs": [
+              {
+                "letter": "v",
+                "port": "gas_speed"
+              },
+              {
+                "letter": "y",
+                "port": "gas_in_jet"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "j",
+                "port": "jet_speed"
+              }
+            ],
+            "references": [
+              "Spencer, J. R. et al. 1997, Geophys. Res. Lett. 24, 2471: the Pele plume (Io), observations with the Hubble Space Telescope: Pele's plume stood 420 km high in 1996. doi:10.1029/97gl02592",
+              "Zhang, J. et al. 2003, Icarus 163, 182: simulation of gas dynamics and radiation in volcanic plumes on Io: a laden, cooler vent matches Pele's height and ring. doi:10.1016/s0019-1035(03)00050-2"
+            ],
+            "shown": "v_jet = v √y",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "H": 360000.0,
+                  "K": 720000.0,
+                  "S": 0.01,
+                  "g": 1.796,
+                  "h": 360000.0,
+                  "r": 720000.0,
+                  "s": 2.0,
+                  "t": 1266.3188675793817,
+                  "tolerance": 1e-6
+                },
+                {
+                  "H": 0.0,
+                  "K": 0.0,
+                  "S": 3.0,
+                  "g": 1.796,
+                  "h": 90000.0,
+                  "r": 180000.0,
+                  "s": 1.0,
+                  "t": 0.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "H": 0.0,
+                  "K": 0.0,
+                  "S": 0.0,
+                  "g": 1.796,
+                  "h": 90000.0,
+                  "r": 180000.0,
+                  "s": 0.0,
+                  "t": 0.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "On Io a grain thrown from a volcano takes over ten minutes to come down.",
+                "science": "No jet, or air that pushes back harder than the jet, means no plume. The flight is straight up and down under the gravity at the ground, a little short for the tallest plumes."
+              },
+              "formula": "H = if s > 0 and S < 1 then h else 0 * h\nK = if s > 0 and S < 1 then r else 0 * r\nt = 2 * sqrt(2 * H / g)",
+              "inputs": {
+                "S": {
+                  "kind": "surface.plume_stifling",
+                  "name": "the air's push over the jet's: 1 or more stops it",
+                  "unit": "1"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "surface gravity",
+                  "unit": "m s-2"
+                },
+                "h": {
+                  "kind": "surface.plume_height",
+                  "name": "how high the jet would rise freely",
+                  "unit": "m"
+                },
+                "r": {
+                  "kind": "surface.plume_ring_radius",
+                  "name": "how far out it would land",
+                  "unit": "m"
+                },
+                "s": {
+                  "kind": "eruption.style",
+                  "name": "how the vent throws gas: 0 for not at all",
+                  "unit": "1"
+                }
+              },
+              "name": "What stands over a volcano: how high, how wide and for how long each grain flies",
+              "outputs": {
+                "H": {
+                  "kind": "eruption.plume_height",
+                  "name": "how high the plume stands (0: none)",
+                  "unit": "m"
+                },
+                "K": {
+                  "kind": "eruption.plume_ring",
+                  "name": "how far out it lands (0: none)",
+                  "unit": "m"
+                },
+                "t": {
+                  "kind": "eruption.flight_time",
+                  "name": "how long a grain is in the air",
+                  "unit": "s"
+                }
+              },
+              "source": {
+                "doi": "10.1016/0019-1035(83)90075-1",
+                "text": "McEwen, A. S. and Soderblom, L. A. 1983, Icarus 55, 191: two classes of volcanic plumes on Io",
+                "where": "ballistic plumes"
+              }
+            },
+            "id": "sse.eruption.plume",
+            "inputs": [
+              {
+                "letter": "s",
+                "port": "style"
+              },
+              {
+                "letter": "S",
+                "port": "stifling"
+              },
+              {
+                "letter": "h",
+                "port": "height"
+              },
+              {
+                "letter": "r",
+                "port": "ring_radius"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "H",
+                "port": "plume_height"
+              },
+              {
+                "letter": "K",
+                "port": "plume_ring"
+              },
+              {
+                "letter": "t",
+                "port": "flight_time"
+              }
+            ],
+            "references": [
+              "McEwen, A. S. and Soderblom, L. A. 1983, Icarus 55, 191: two classes of volcanic plumes on Io: plumes fly freely where there is almost no air. doi:10.1016/0019-1035(83)90075-1"
+            ],
+            "shown": "H = h where the vent throws a jet the air cannot stop, t = 2 √(2H/g)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "B": 0.0001786587449480538,
+                  "D": 378000.0,
+                  "K": 720000.0,
+                  "M": 10000.0,
+                  "N": 0.00009299854014632755,
+                  "R": 0.00006187430954302023,
+                  "k": 0.03,
+                  "r": 6.5e-8,
+                  "t": 1260.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "B": 0.0243886372914206,
+                  "D": 1039500.0,
+                  "K": 180000.0,
+                  "M": 11000.0,
+                  "N": 0.013664707437583171,
+                  "R": 0.009350950866537127,
+                  "k": 0.15,
+                  "r": 1e-7,
+                  "t": 630.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "B": 0.0,
+                  "D": 0.0,
+                  "K": 0.0,
+                  "M": 11000.0,
+                  "N": 0.0,
+                  "R": 0.0,
+                  "k": 0.15,
+                  "r": 1e-7,
+                  "t": 0.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "A volcano on Io keeps a thousand tonnes of dust in the air, spread so thin that you look straight through it. It shows best against black space, and bluish, like cigarette smoke.",
+                "science": "The dust in flight is its supply times the time each grain flies. Clear grains far smaller than the light's wavelength scatter as 1/λ⁴; the limit for larger ones is joined on smoothly. Within a few tens of parts in a hundred of the exact (Mie) answer at these sizes."
+              },
+              "formula": "D = k * M * t\nz = (e * e - 1) / (e * e + 2)\ny = 8 * z * z / 3\nw = 2 * pi * r\nS = if K > 0 * K then 3 * D / (4 * d * r * pi * K * K) else 0 * D / (d * r * r * r)\nf = y * (w / a) ^ 4\ng = y * (w / b) ^ 4\nh = y * (w / c) ^ 4\nR = S * f / (1 + f / q)\nN = S * g / (1 + g / q)\nB = S * h / (1 + h / q)",
+              "inputs": {
+                "K": {
+                  "kind": "eruption.plume_ring",
+                  "name": "how far out it lands",
+                  "unit": "m"
+                },
+                "M": {
+                  "kind": "surface.vent_gas_flow",
+                  "name": "gas the vent throws each second",
+                  "unit": "kg s-1"
+                },
+                "a": {
+                  "kind": "model.red_wavelength",
+                  "name": "red light",
+                  "unit": "m"
+                },
+                "b": {
+                  "kind": "model.green_wavelength",
+                  "name": "green light",
+                  "unit": "m"
+                },
+                "c": {
+                  "kind": "model.blue_wavelength",
+                  "name": "blue light",
+                  "unit": "m"
+                },
+                "d": {
+                  "kind": "material.density",
+                  "name": "density of a grain",
+                  "unit": "kg m-3"
+                },
+                "e": {
+                  "kind": "model.grain_index",
+                  "name": "how strongly the grains bend light",
+                  "unit": "1"
+                },
+                "k": {
+                  "kind": "eruption.dust_share",
+                  "name": "fine dust for each kilogram of gas",
+                  "unit": "1"
+                },
+                "q": {
+                  "kind": "model.grain_most",
+                  "name": "the most light a grain of any size turns aside, over its own shadow",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "eruption.grain_radius",
+                  "name": "radius of the grains",
+                  "unit": "m"
+                },
+                "t": {
+                  "kind": "eruption.flight_time",
+                  "name": "how long a grain is in the air",
+                  "unit": "s"
+                }
+              },
+              "name": "How much light a volcano's dust catches",
+              "outputs": {
+                "B": {
+                  "kind": "eruption.veil_blue",
+                  "name": "the same for blue light",
+                  "unit": "1"
+                },
+                "D": {
+                  "kind": "eruption.dust_aloft",
+                  "name": "dust in the air at once",
+                  "unit": "kg"
+                },
+                "N": {
+                  "kind": "eruption.veil_green",
+                  "name": "the same for green light",
+                  "unit": "1"
+                },
+                "R": {
+                  "kind": "eruption.veil_red",
+                  "name": "share of red light the dust turns aside, looked down on, on average over the plume",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.icarus.2008.05.005",
+                "text": "Geissler, P. E. and McMillan, M. T. 2008, Icarus 197, 505: Galileo observations of volcanic plumes on Io",
+                "where": "dust masses from how much light the plumes scatter"
+              }
+            },
+            "id": "sse.eruption.dust_veil",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "gas_flow"
+              },
+              {
+                "letter": "k",
+                "port": "dust_share"
+              },
+              {
+                "letter": "t",
+                "port": "flight_time"
+              },
+              {
+                "letter": "K",
+                "port": "plume_ring"
+              },
+              {
+                "letter": "r",
+                "port": "grain_radius"
+              }
+            ],
+            "models": {
+              "a": {
+                "grade": "assumed",
+                "source": "where a screen's red lies",
+                "value": 6.1e-7
+              },
+              "b": {
+                "grade": "assumed",
+                "source": "where a screen's green lies",
+                "value": 5.5e-7
+              },
+              "c": {
+                "grade": "assumed",
+                "source": "where a screen's blue lies",
+                "value": 4.65e-7
+              },
+              "d": {
+                "grade": "measured",
+                "source": "sulphur dioxide ice at 77 K, the sheet's so2 (SSHADE)",
+                "value": 1980.0
+              },
+              "e": {
+                "grade": "measured",
+                "source": "sulphur dioxide ice in visible light, the sheet's so2-frost (Schmitt et al. 1994)",
+                "value": 1.5
+              },
+              "q": {
+                "grade": "assumed",
+                "source": "the first and highest peak of the exact (Mie) curve is near 4 and large grains settle at 2",
+                "value": 3.5
+              }
+            },
+            "outputs": [
+              {
+                "letter": "D",
+                "port": "dust_aloft"
+              },
+              {
+                "letter": "R",
+                "port": "veil_red"
+              },
+              {
+                "letter": "N",
+                "port": "veil_green"
+              },
+              {
+                "letter": "B",
+                "port": "veil_blue"
+              }
+            ],
+            "references": [
+              "Geissler, P. E. and McMillan, M. T. 2008, Icarus 197, 505: Galileo observations of volcanic plumes on Io: about a thousand tonnes of dust in each Prometheus-type plume. doi:10.1016/j.icarus.2008.05.005",
+              "Jessup, K. L. and Spencer, J. R. 2012, Icarus 218, 378: characterizing Io's Pele, Tvashtar and Pillan plumes, lessons learned from Hubble: one thousand to ten thousand tonnes of dust in Pele-type plumes, bluest in the shortest light. doi:10.1016/j.icarus.2011.11.013",
+              "van de Hulst, H. C. 1957, Light Scattering by Small Particles, Wiley: a small clear grain scatters as the fourth power of its size over the wavelength. https://archive.org/details/lightscatteringb0000hulst"
+            ],
+            "shown": "D = k Ṁ t, τ = 3 Q D / (4 ρ r · πK²), Q = Qᵣ/(1 + Qᵣ/3.5), Qᵣ = (8/3)(2πr/λ)⁴ ((n²−1)/(n²+2))²",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "s": "constants/sigma_SB"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 355207.6119525821,
+                  "C": 271.54458682823264,
+                  "F": 300.0,
+                  "P": 2200000000000.0,
+                  "T": 1600.0,
+                  "t": 110.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "A": 27544.022917681577,
+                  "C": 740.2820643725697,
+                  "F": 300.0,
+                  "P": 100000000000.0,
+                  "T": 1400.0,
+                  "t": 737.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Most of a lava lake is a dark skin you could mistake for cold rock. All the glow comes from a few cracks and fountains, half a square kilometre at Pele.",
+                "science": "Radiation as from a black surface. Lava at 1600 K gives off so much that a few parts in a hundred of a vent's heat needs under a square kilometre."
+              },
+              "formula": "A = f * P / (s * T ^ 4)\nC = sqrt(sqrt(F / s + t ^ 4))",
+              "inputs": {
+                "F": {
+                  "kind": "surface.lava_flux",
+                  "name": "the mean heat a square metre of its crusted lava gives out",
+                  "unit": "W m-2"
+                },
+                "P": {
+                  "kind": "surface.vent_power",
+                  "name": "heat the vent gives out",
+                  "unit": "W"
+                },
+                "T": {
+                  "kind": "eruption.lava_temperature",
+                  "name": "how hot the lava is when it comes out",
+                  "unit": "K"
+                },
+                "f": {
+                  "kind": "eruption.bare_share",
+                  "name": "share of the heat from bare lava",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "constant.sigma_SB",
+                  "name": "heat a black surface gives off",
+                  "unit": "W m-2 K-4"
+                },
+                "t": {
+                  "kind": "climate.surface_temperature",
+                  "name": "how warm the ground is",
+                  "unit": "K"
+                }
+              },
+              "name": "How much bare lava glows, and how warm the dark crust is",
+              "outputs": {
+                "A": {
+                  "kind": "eruption.glowing_area",
+                  "name": "bare lava that glows",
+                  "unit": "m2"
+                },
+                "C": {
+                  "kind": "eruption.crust_temperature",
+                  "name": "how warm the crust over the rest is",
+                  "unit": "K"
+                }
+              },
+              "source": {
+                "doi": "10.1029/2023je007872",
+                "text": "de Pater, I. et al. 2023, J. Geophys. Res. Planets 128, e2023JE007872: an energetic eruption at Io's Kanehekili Fluctus and a brightening event at Loki Patera observed by JWST",
+                "where": "a little hot lava and a great deal of warm crust"
+              }
+            },
+            "id": "sse.eruption.glow",
+            "inputs": [
+              {
+                "letter": "P",
+                "port": "power"
+              },
+              {
+                "letter": "T",
+                "port": "lava_temperature"
+              },
+              {
+                "letter": "F",
+                "port": "floor_flux"
+              },
+              {
+                "letter": "t",
+                "port": "ground_temperature"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "A",
+                "port": "glowing_area"
+              },
+              {
+                "letter": "C",
+                "port": "crust_temperature"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.06,
+                "description": "Share of the vent's heat that leaves from bare, glowing lava: cracks, fountains and new flows. The rest leaves through dark crust.",
+                "letter": "f",
+                "param": "bare_share",
+                "range": [
+                  0.0,
+                  1.0
+                ]
+              }
+            ],
+            "references": [
+              "Davies, A. G. et al. 2001, J. Geophys. Res. 106, 33079: thermal signature, eruption style, and eruption evolution at Pele and Pillan on Io: Pele's glow is that of half a square kilometre at 1400 K, a few parts in a hundred of its heat. doi:10.1029/2000je001357",
+              "de Pater, I. et al. 2023, J. Geophys. Res. Planets 128, e2023JE007872: an energetic eruption at Io's Kanehekili Fluctus and a brightening event at Loki Patera observed by JWST: a quarter of a square kilometre at 1200 K at Kanehekili, and thousands at 300 K. doi:10.1029/2023je007872"
+            ],
+            "shown": "A = f P / (σ T⁴), T_crust = (F/σ + T_g⁴)^¼",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "E": 849999.9999999945,
+                  "G": 650000.0000000056,
+                  "L": 1500000.0,
+                  "N": 1.0,
+                  "o": 800000000.0,
+                  "s": 2.0,
+                  "tolerance": 1e-6,
+                  "u": 0.3
+                },
+                {
+                  "E": 62500000.00000006,
+                  "G": 12499999.999999937,
+                  "L": 300000000.0,
+                  "N": 0.0,
+                  "o": 800000000.0,
+                  "s": 1.0,
+                  "tolerance": 1e-6,
+                  "u": 0.3
+                },
+                {
+                  "E": 1399999.9999999998,
+                  "G": 100000.00000000004,
+                  "L": 1500000.0,
+                  "N": 1.0,
+                  "o": 1000000.0,
+                  "s": 2.0,
+                  "tolerance": 1e-6,
+                  "u": 0.45
+                },
+                {
+                  "E": 350000.0000000003,
+                  "G": 1149999.9999999998,
+                  "L": 1500000.0,
+                  "N": 0.0,
+                  "o": 1000000.0,
+                  "s": 2.0,
+                  "tolerance": 1e-6,
+                  "u": 0.3
+                },
+                {
+                  "E": -500000.0,
+                  "G": 750000.0,
+                  "L": 1000000.0,
+                  "N": 0.0,
+                  "o": 0.0,
+                  "s": 0.0,
+                  "tolerance": 1e-6,
+                  "u": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "Visit Io a month later and the skyline has changed. One giant has gone quiet and another has woken.",
+                "science": "Each vent throws and rests in a steady round of its own. Real ones are irregular; what is right is how long a spell lasts and how many vents throw at once. The lava goes on giving off its heat between spells."
+              },
+              "formula": "n = if s > 1 then a else b\nC = L * (1 + n)\nw = 2 * pi * (o / C + u)\ny = atan2(sin(w), cos(w))\nh = pi / (1 + n)\nN = if s > 0 and abs(y) < h then 1 else 0\nG = C * (if N > 0 then y + h else (if y > 0 then y - h else y + 2 * pi - h)) / (2 * pi)\nE = C * (if N > 0 then h - y else (if y > 0 then 2 * pi - h - y else 0 - h - y)) / (2 * pi)",
+              "inputs": {
+                "L": {
+                  "kind": "eruption.spell_length",
+                  "name": "how long the vent throws at a time",
+                  "unit": "s"
+                },
+                "a": {
+                  "kind": "eruption.rest_share",
+                  "name": "rest over spell, magma gas",
+                  "unit": "1"
+                },
+                "b": {
+                  "kind": "eruption.rest_share",
+                  "name": "rest over spell, boiled frost",
+                  "unit": "1"
+                },
+                "o": {
+                  "kind": "eruption.date",
+                  "name": "the date",
+                  "unit": "s"
+                },
+                "s": {
+                  "kind": "eruption.style",
+                  "name": "how the vent throws gas: 0 for not at all",
+                  "unit": "1"
+                },
+                "u": {
+                  "kind": "surface.vent_draw",
+                  "name": "the vent's own draw, 0 to 1, for where it is in its round",
+                  "unit": "1"
+                }
+              },
+              "name": "Whether a volcano is throwing gas today or resting",
+              "outputs": {
+                "E": {
+                  "kind": "eruption.until",
+                  "name": "how long it will go on so",
+                  "unit": "s"
+                },
+                "G": {
+                  "kind": "eruption.since",
+                  "name": "how long it has been so",
+                  "unit": "s"
+                },
+                "N": {
+                  "kind": "eruption.throwing",
+                  "name": "1 while it throws, 0 while it rests",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.icarus.2003.09.024",
+                "text": "Geissler, P. et al. 2004, Icarus 169, 29: surface changes on Io during the Galileo mission",
+                "where": "episodic and lasting plumes over five years"
+              }
+            },
+            "id": "sse.eruption.spell",
+            "inputs": [
+              {
+                "letter": "o",
+                "port": "date"
+              },
+              {
+                "letter": "L",
+                "port": "spell"
+              },
+              {
+                "letter": "u",
+                "port": "round_draw"
+              },
+              {
+                "letter": "s",
+                "port": "style"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "N",
+                "port": "throwing"
+              },
+              {
+                "letter": "G",
+                "port": "since"
+              },
+              {
+                "letter": "E",
+                "port": "until"
+              }
+            ],
+            "params": [
+              {
+                "default": 1.0,
+                "description": "How long a vent that throws magma gas rests between spells, over how long it throws.",
+                "letter": "a",
+                "param": "magma_rest",
+                "range": [
+                  0.0,
+                  100.0
+                ]
+              },
+              {
+                "default": 0.25,
+                "description": "How long a vent that boils frost rests between spells, over how long it throws.",
+                "letter": "b",
+                "param": "frost_rest",
+                "range": [
+                  0.0,
+                  100.0
+                ]
+              }
+            ],
+            "references": [
+              "Geissler, P. et al. 2004, Icarus 169, 29: surface changes on Io during the Galileo mission: plumes of both kinds come and go or go on for years; their rings fade in months to years. doi:10.1016/j.icarus.2003.09.024",
+              "McEwen, A. S. and Soderblom, L. A. 1983, Icarus 55, 191: two classes of volcanic plumes on Io: the giants throw for days to weeks, the small ones for years. doi:10.1016/0019-1035(83)90075-1"
+            ],
+            "shown": "on where |ψ| < π/(1 + r), ψ = 2π (t/C + u) wrapped, C = L (1 + r)",
+            "version": "1.0.0"
+          }
+        ],
+        "family": "eruption",
+        "format": "sse.formulas/1"
       }
     ],
     "quantity_kinds": [
@@ -123845,6 +126070,342 @@
           0
         ],
         "id": "engine.wanted_mass_flow",
+        "range": null
+      },
+      {
+        "description": "how warm the crust over the rest is",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "eruption.crust_temperature",
+        "range": null
+      },
+      {
+        "description": "the date a vent is asked about",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.date",
+        "range": null
+      },
+      {
+        "description": "dust in the air at once",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.dust_aloft",
+        "range": null
+      },
+      {
+        "description": "fine dust for each kilogram of a volcano's gas",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.dust_share",
+        "range": null
+      },
+      {
+        "description": "how long a grain is in the air",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.flight_time",
+        "range": null
+      },
+      {
+        "description": "the coldest at which the frost can boil as a liquid",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "eruption.frost_triple_point",
+        "range": null
+      },
+      {
+        "description": "gas in a volcano's jet, by mass; the rest is lava drops",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.gas_in_jet",
+        "range": null
+      },
+      {
+        "description": "bare lava that glows",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.glowing_area",
+        "range": null
+      },
+      {
+        "description": "radius of that dust's grains",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.grain_radius",
+        "range": null
+      },
+      {
+        "description": "lava the vent lets out each second",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.lava_flow",
+        "range": null
+      },
+      {
+        "description": "how hot the lava is when it comes out",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "eruption.lava_temperature",
+        "range": null
+      },
+      {
+        "description": "gas that comes out of that lava each second",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.magma_gas",
+        "range": null
+      },
+      {
+        "description": "magnesia in the lava, parts in a hundred",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.magnesia",
+        "range": null
+      },
+      {
+        "description": "how high a volcano's plume stands (0: none)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.plume_height",
+        "range": null
+      },
+      {
+        "description": "how far out a volcano's plume lands (0: none)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.plume_ring",
+        "range": null
+      },
+      {
+        "description": "how long a vent has been throwing or resting",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.since",
+        "range": null
+      },
+      {
+        "description": "how long the vent throws at a time",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.spell_length",
+        "range": null
+      },
+      {
+        "description": "how a vent throws gas: 2 hot gas from the magma, 1 frost boiled by lava, 0 not at all",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.style",
+        "range": null
+      },
+      {
+        "description": "whether the magma's gas is sulphur: 1 on dry rock, 0 where water takes it",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.sulphurous",
+        "range": null
+      },
+      {
+        "description": "1 while a vent throws gas, 0 while it rests",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.throwing",
+        "range": null
+      },
+      {
+        "description": "how long it will go on throwing or resting",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.until",
+        "range": null
+      },
+      {
+        "description": "share of blue light a volcano's dust turns aside",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.veil_blue",
+        "range": null
+      },
+      {
+        "description": "share of green light a volcano's dust turns aside",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.veil_green",
+        "range": null
+      },
+      {
+        "description": "share of red light a volcano's dust turns aside",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.veil_red",
         "range": null
       },
       {
@@ -146619,6 +149180,21 @@
         "offset": 0.0,
         "scale": 1.0,
         "symbol": "kg/s"
+      },
+      {
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          -1,
+          0
+        ],
+        "id": "kg_mol",
+        "offset": 0.0,
+        "scale": 1.0,
+        "symbol": "kg/mol"
       },
       {
         "dim": [

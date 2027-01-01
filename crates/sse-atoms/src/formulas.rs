@@ -102,6 +102,8 @@ pub const FAMILIES: &[&str] = &[
     "drive",
     // How anything floats, in any liquid (FL1).
     "float",
+    // A volcanic vent at work, on any world hot enough inside (VE1).
+    "eruption",
 ];
 
 /// The base pack's formulas, by family, as the built-in base pack carries

@@ -4,7 +4,7 @@
 // faces the main view wears, finer ground and all, and a world either reads is never read again by the other. Before
 // this the card built its own picture from the level-0 tiles with a renderer of its own (Alex, 2 Dec: Callisto's card
 // globe "should be identical" to the main view).
-import { plumeFacts, readRoughAir, readRoughFace, readSeaGlint, readTrueFace, readTrueShape, withFinerSteps, laidBytes, type AnyTile, type Composite, type LaidTile, type AirFlow, type AirShape, type CloudDecks, type FaceReader, type GlintReader, type PlumeFacts, type SeaGlint, type ShapeReader, type TrueShape, type TrueTexture } from "../../../renderer/src/index.ts";
+import { eruptionsHold, plumeFacts, readRoughAir, readRoughFace, readSeaGlint, readTrueFace, readTrueShape, withFinerSteps, laidBytes, type AnyTile, type Composite, type LaidTile, type AirFlow, type AirShape, type CloudDecks, type EruptionFacts, type FaceReader, type GlintReader, type PlumeFacts, type SeaGlint, type ShapeReader, type TrueShape, type TrueTexture } from "../../../renderer/src/index.ts";
 import { countPictures, inSlices, PICTURE_DRAWN, reachStart, type SurfaceTile, type ViewContext } from "../../../ui-contract/src/index.ts";
 import { dropFiner, finerTiles } from "./finer-tiles.ts";
 import { campaignAt, seasonKey } from "./ground-season.ts";
@@ -42,6 +42,8 @@ class Watched<V> extends Map<string, V> {
 export const trueSurfaces = new Watched<TrueTexture | string>();
 /** Plume facts from the same reads (the world's surface record). */
 export const truePlumes = new Watched<PlumeFacts>();
+/** VE1: its volcanoes at work, at the date last read for (`readEruptions`). */
+export const trueEruptions = new Watched<EruptionFacts>();
 /** What a world's True face could not show as it is (renderer true-air.ts). */
 export const trueSaid = new Watched<string[]>();
 /** Its clouds, ground under them, air and shape. */
@@ -360,4 +362,27 @@ export async function readTrueWorld(ctx: StoreContext, system: string, address: 
   });
   reading.set(key, { picture, read: p });
   return p;
+}
+
+const eruptionsOf = new Map<string, string | undefined>();
+const eruptionsReading = new Set<string>();
+/**
+ * VE1: a world's volcanoes at a date, into `trueEruptions`: read again only once the date leaves the time the kernel
+ * says the same plumes stand, or the world is edited. Asked after its ground is read, which the answer is free on.
+ */
+export async function readEruptions(ctx: StoreContext, system: string, address: string, at_s: number): Promise<void> {
+  const key = `${system}|${address}`;
+  if (eruptionsReading.has(key) || !ctx.session.readEruptions) return;
+  eruptionsReading.add(key);
+  try {
+    const picture = await ctx.session.pictureKey?.(system, address);
+    const had = trueEruptions.get(key);
+    if (eruptionsOf.has(key) && eruptionsOf.get(key) === picture && (!had || eruptionsHold(had, at_s))) return;
+    const r = await ctx.session.readEruptions(system, address, at_s);
+    eruptionsOf.set(key, picture);
+    if (r.ok && r.read.floors.length) trueEruptions.set(key, r.read);
+    else trueEruptions.delete(key);
+  } finally {
+    eruptionsReading.delete(key);
+  }
 }

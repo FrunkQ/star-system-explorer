@@ -41,6 +41,8 @@ pub const MAKEUP_ASKED: &str = "makeup.asked";
 pub const SHIP_SUMMED: &str = "ship.summed";
 /// A megastructure worked out where it stands (MG1).
 pub const BUILT_WORKED: &str = "built.worked";
+/// A volcanic vent worked out from the heat its world erupts (VE1).
+pub const VENT_WORKED: &str = "vent.worked";
 pub const GALAXY_DRAWN: &str = "galaxy.drawn";
 pub const PAGE_BUILT: &str = "page.built";
 pub const PICTURE_DRAWN: &str = "picture.drawn";
@@ -70,7 +72,7 @@ impl StartPoint {
 }
 
 /// Every start point, in the order things happen to a world, then the galaxy's, then the screen's.
-pub const TABLE: [StartPoint; 12] = [
+pub const TABLE: [StartPoint; 13] = [
     row(
         SYSTEM_FORMED,
         "When a system is formed",
@@ -115,6 +117,13 @@ pub const TABLE: [StartPoint; 12] = [
         BUILT_WORKED,
         "When a built thing is worked out",
         "each megastructure",
+        false,
+    )
+    .not_own(),
+    row(
+        VENT_WORKED,
+        "When a volcanic vent is worked out",
+        "each vent of a world that erupts",
         false,
     )
     .not_own(),

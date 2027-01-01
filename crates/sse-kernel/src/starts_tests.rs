@@ -131,6 +131,9 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
         );
         assert_eq!(r["type"], "star_engines_read", "{r}");
     }
+    // VE1: a world that erupts.
+    let r = ask(&mut k, json!({"op": "read_eruptions", "fixture": "Io"}));
+    assert_eq!(r["type"], "eruptions_read", "{r}");
     let p = k.physics.clone();
     sse_physics::with(&p, p.constants(), || {
         let model = sse_place::scenario::model();
@@ -167,7 +170,7 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
 fn every_kernel_start_point_runs_the_flows_that_declare_it() {
     let packs = packs();
     let want = declared(&packs);
-    // Absolute: the twenty-four flows the kernel runs itself, by name.
+    // Absolute: the twenty-six flows the kernel runs itself, by name.
     let pair = |a: &str, b: &str| (a.to_string(), format!("sse.{b}"));
     assert_eq!(
         want,
@@ -191,6 +194,8 @@ fn every_kernel_start_point_runs_the_flows_that_declare_it() {
             pair("makeup.asked", "base.planetesimal-water"),
             pair("ship.summed", "base.ship-tank-wall"),
             pair("system.formed", "base.planet-heat"),
+            pair("vent.worked", "base.eruption"),
+            pair("vent.worked", "base.eruption-spell"),
             pair("world.placed", "base.planet-bulk"),
             pair("world.placed", "base.planet-climate"),
             pair("world.placed", "base.star-main-sequence"),

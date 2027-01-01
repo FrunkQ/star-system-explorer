@@ -3209,6 +3209,33 @@ pub enum Request {
         #[ts(optional)]
         branch: Option<String>,
     },
+    /// VE1: what a world's volcanoes are doing at a date: the plumes standing
+    /// over it then, each with where it is, how high and wide, how long its
+    /// grains fly and how much light its dust turns aside, and every lava
+    /// floor with the bare lava that glows on it. All of it is the flows
+    /// `sse.base.eruption` and `sse.base.eruption-spell` on the heat its
+    /// inside erupts. A world that erupts nothing says why.
+    #[op(
+        medium,
+        reads,
+        answers = "eruptions_read",
+        edge = "the world's one ground, as `survey_surface` with quick: free when its globe was drawn first"
+    )]
+    ReadEruptions {
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        body: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        /// The date. Left out: the universe's present, as the ground is then.
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<i64>,
+    },
     /// S14a's cave survey (Site level): survey a world as `survey_surface`
     /// does (a `fixture`, or a `body` of an adopted `system` at `at_s`) and
     /// place the lava-tube passages within `radius_km` (default 5, at most
@@ -7724,6 +7751,43 @@ pub struct SurfaceTile {
     pub y: u32,
 }
 
+/// VE1: one volcanic plume standing over a world (`read_eruptions`).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Eruption {
+    /// Its vent, the thing `feature:<id>` on the world.
+    pub id: String,
+    /// `pele` (hot magma gas) or `prometheus` (frost boiled by lava).
+    pub kind: String,
+    /// Where it stands, a unit vector in the world's own frame (+z north).
+    pub dir: [f64; 3],
+    pub power_w: f64,
+    pub height_m: f64,
+    /// How far out it lands, m along the ground.
+    pub ring_m: f64,
+    pub jet_m_s: f64,
+    /// How long a grain is in the air, s.
+    pub flight_s: f64,
+    pub gas_kg_s: f64,
+    /// Dust in the air at once, kg, and the share of red, green and blue
+    /// light it turns aside on average, looked down on.
+    pub dust_kg: f64,
+    pub veil: [f64; 3],
+    /// How long it has been throwing and how long it will go on, s.
+    pub since_s: f64,
+    pub until_s: f64,
+}
+
+/// VE1: one vent's lava floor (`read_eruptions`).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct LavaFloor {
+    pub dir: [f64; 3],
+    pub radius_m: f64,
+    /// Bare lava on it that glows, m².
+    pub glow_m2: f64,
+}
+
 /// GU3: where to place the landform table's features.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -8627,6 +8691,25 @@ pub enum Response {
     SurfaceSurveyed {
         #[ts(type = "unknown")]
         survey: serde_json::Value,
+    },
+    /// `read_eruptions`: the plumes standing at the date, the lava floors,
+    /// how hot the bare lava and the crust over the rest are, and between
+    /// which dates (seconds from the one asked) the same plumes stand.
+    EruptionsRead {
+        #[ts(type = "number")]
+        at_s: i64,
+        erupted_w: f64,
+        lava_k: f64,
+        crust_k: f64,
+        plumes: Vec<Eruption>,
+        floors: Vec<LavaFloor>,
+        /// Vents that throw plumes but rest at the date.
+        resting: u32,
+        /// How long before and after the date the same plumes stand, s; none
+        /// where nothing here ever changes.
+        #[ts(optional)]
+        holds_s: Option<[f64; 2]>,
+        why: Vec<String>,
     },
     /// `add_note`: the note's event and who it is for (send the event to
     /// ordinary seats of these audiences only; the GM sees every note).

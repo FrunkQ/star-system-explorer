@@ -1516,6 +1516,21 @@ Time-lapse frames: a world's surface (a `fixture`, or a `body` of an adopted `sy
 | `frames_max` | integer | optional | At most this many frames, evenly spaced, always ending on the epoch. |
 | `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
+## `read_eruptions`
+
+VE1: what a world's volcanoes are doing at a date: the plumes standing over it then, each with where it is, how high and wide, how long its grains fly and how much light its dust turns aside, and every lava floor with the bare lava that glows on it. All of it is the flows `sse.base.eruption` and `sse.base.eruption-spell` on the heat its inside erupts. A world that erupts nothing says why.
+
+- medium, reads; needs seat; settling
+- Answers: `eruptions_read`
+- Edge: the world's one ground, as `survey_surface` with quick: free when its globe was drawn first
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | optional |  |
+| `body` | text | optional |  |
+| `fixture` | text | optional |  |
+| `at_s` | date (universe seconds) | optional | The date. Left out: the universe's present, as the ground is then. |
+
 ## `survey_caves`
 
 S14a's cave survey (Site level): survey a world as `survey_surface` does (a `fixture`, or a `body` of an adopted `system` at `at_s`) and place the lava-tube passages within `radius_km` (default 5, at most the pack's window) of `lat_deg`, `lon_deg`. The same tube is the same from any site. Read only.

@@ -277,6 +277,8 @@ export { daylightDilution, daylightFlux, drawnGlow, GLOW_FLOOR, hotGlow } from "
 export type { Daylight, HotGlow } from "./hot-glow.ts";
 export { plumeBrightness, plumeFacts, plumeGrains, plumeNote } from "./plumes.ts";
 export type { PlumeFacts } from "./plumes.ts";
+export { eruptionDraw, eruptionNote, eruptionsHold } from "./eruptions.ts";
+export type { EruptionDraw, EruptionFacts } from "./eruptions.ts";
 // Lava tube openings cut into the ground at a landing site (third audit, TRUE6).
 export { caveCut, caveOpenings, nearestOpening, openingLine } from "./cave-mouths.ts";
 export type { CaveOpening } from "./cave-mouths.ts";
