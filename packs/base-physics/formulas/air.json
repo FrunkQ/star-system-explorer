@@ -834,6 +834,803 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.air.starlight_taken",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "starlight",
+     "letter": "F"
+    },
+    {
+     "port": "band_share",
+     "letter": "s"
+    },
+    {
+     "port": "cross_section",
+     "letter": "k"
+    },
+    {
+     "port": "gas_share",
+     "letter": "x"
+    },
+    {
+     "port": "molar_mass",
+     "letter": "M"
+    },
+    {
+     "port": "gas_above",
+     "letter": "N"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "heat",
+     "letter": "q"
+    }
+   ],
+   "params": [
+    {
+     "param": "mean_slant",
+     "letter": "D",
+     "default": 2.0,
+     "range": [
+      1,
+      4
+     ],
+     "description": "how many times the straight way down the light goes, on the mean over the lit face"
+    }
+   ],
+   "constants": {
+    "Na": "sheet/N_A"
+   },
+   "positive": [
+    {
+     "port": "molar_mass",
+     "says": "the molar mass"
+    }
+   ],
+   "references": [
+    "Robinson, T. D. and Catling, D. C. 2012, An analytic radiative-convective model for planetary atmospheres, ApJ 757, 104. doi:10.1088/0004-637X/757/1/104"
+   ],
+   "shown": "q = F/4 · s D k x N_A/M · e^(−D k N)",
+   "equation": {
+    "name": "How much starlight thin air takes in",
+    "formula": "q = F / 4 * s * D * k * x * Na / M * exp(0 - D * k * N)",
+    "inputs": {
+     "F": {
+      "kind": "planet.insolation",
+      "unit": "W m-2",
+      "name": "the star's light falling on the world, facing it"
+     },
+     "s": {
+      "kind": "light.band_share",
+      "unit": "1",
+      "name": "share of that light in the band"
+     },
+     "k": {
+      "kind": "gas.absorption_cross_section",
+      "unit": "m2",
+      "name": "what one molecule of the gas takes of the band"
+     },
+     "x": {
+      "kind": "air.gas_share",
+      "unit": "1",
+      "name": "the gas's share of the air there, by molecules"
+     },
+     "M": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "how heavy a mole of the air is"
+     },
+     "N": {
+      "kind": "gas.column",
+      "unit": "m-2",
+      "name": "molecules of the gas over each square metre above"
+     },
+     "D": {
+      "kind": "model.mean_slant",
+      "unit": "1",
+      "name": "how many times the straight way down the light goes, on the mean"
+     },
+     "Na": {
+      "kind": "constant.N_A",
+      "unit": "mol-1",
+      "name": "Avogadro's number"
+     }
+    },
+    "outputs": {
+     "q": {
+      "kind": "air.heat_taken",
+      "unit": "W kg-1",
+      "name": "starlight each kilogram of the air takes in"
+     }
+    },
+    "source": {
+     "text": "Robinson, T. D. and Catling, D. C. 2012, An analytic radiative-convective model for planetary atmospheres, ApJ 757, 104",
+     "doi": "10.1088/0004-637X/757/1/104",
+     "where": "section 2: starlight dying away downward, in as many parts as the gases have strengths"
+    },
+    "explain": {
+     "curious": "Most sunlight falls straight through the sky. The little that catches high up warms air so thin that it warms a lot.",
+     "science": "Beer's law, its slope with height over the air's density. The light is spread over the whole sphere and comes in at a slant."
+    },
+    "examples": [
+     {
+      "F": 1361.0,
+      "s": 0.005,
+      "k": 7e-22,
+      "x": 3e-06,
+      "M": 0.029,
+      "N": 1e+21,
+      "q": 0.03658963341848096
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.air.heat_shed",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "depth_above",
+     "letter": "a"
+    },
+    {
+     "port": "depth_below",
+     "letter": "b"
+    },
+    {
+     "port": "pressure_above",
+     "letter": "p1"
+    },
+    {
+     "port": "pressure_below",
+     "letter": "p2"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "absorption",
+     "letter": "k"
+    }
+   ],
+   "references": [
+    "Robinson, T. D. and Catling, D. C. 2012, An analytic radiative-convective model for planetary atmospheres, ApJ 757, 104. doi:10.1088/0004-637X/757/1/104"
+   ],
+   "shown": "κ = Δτ g / Δp",
+   "equation": {
+    "name": "How well high air sheds its heat",
+    "formula": "k = max(b - a, 0) * g / (p2 - p1)",
+    "inputs": {
+     "a": {
+      "kind": "atmosphere.infrared_optical_depth",
+      "unit": "1",
+      "name": "how grey the air above the layer is to heat"
+     },
+     "b": {
+      "kind": "atmosphere.infrared_optical_depth",
+      "unit": "1",
+      "name": "how grey it is with the layer too"
+     },
+     "p1": {
+      "kind": "atmosphere.level_pressure",
+      "unit": "Pa",
+      "name": "pressure at the top of the layer"
+     },
+     "p2": {
+      "kind": "atmosphere.level_pressure",
+      "unit": "Pa",
+      "name": "pressure at its foot"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "gravity"
+     }
+    },
+    "outputs": {
+     "k": {
+      "kind": "atmosphere.heat_opacity",
+      "unit": "m2 kg-1",
+      "name": "how well each kilogram of it takes in and sheds heat"
+     }
+    },
+    "source": {
+     "text": "Robinson, T. D. and Catling, D. C. 2012, An analytic radiative-convective model for planetary atmospheres, ApJ 757, 104",
+     "doi": "10.1088/0004-637X/757/1/104",
+     "where": "section 2: optical depth against pressure"
+    },
+    "explain": {
+     "curious": "Air sheds heat only through the gases that can also take it in. Oxygen and nitrogen hardly do, so they stay warm.",
+     "science": "The grey depth a layer adds over the mass it holds. What takes in heat well sheds it well (Kirchhoff)."
+    },
+    "examples": [
+     {
+      "a": 0.1,
+      "b": 0.13,
+      "p1": 100.0,
+      "p2": 160.0,
+      "g": 9.8,
+      "k": 0.0049
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.air.high_warmth",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "world_glow",
+     "letter": "G"
+    },
+    {
+     "port": "starlight",
+     "letter": "q"
+    },
+    {
+     "port": "absorption",
+     "letter": "k"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    }
+   ],
+   "constants": {
+    "sigma": "constants/sigma_SB"
+   },
+   "references": [
+    "Robinson, T. D. and Catling, D. C. 2012, An analytic radiative-convective model for planetary atmospheres, ApJ 757, 104. doi:10.1088/0004-637X/757/1/104"
+   ],
+   "shown": "σT⁴ = σT_g⁴/2 + q/(2κ)",
+   "equation": {
+    "name": "How warm air is above the weather",
+    "formula": "T = (G ^ 4 / 2 + (if k > 0 then q / (2 * k * sigma) else 0 * G ^ 4)) ^ (1 / 4)",
+    "inputs": {
+     "G": {
+      "kind": "body.effective_temperature",
+      "unit": "K",
+      "name": "how warm the whole world glows, seen from space"
+     },
+     "q": {
+      "kind": "air.heat_taken",
+      "unit": "W kg-1",
+      "name": "starlight each kilogram there takes in"
+     },
+     "k": {
+      "kind": "atmosphere.heat_opacity",
+      "unit": "m2 kg-1",
+      "name": "how well each kilogram takes in and sheds heat"
+     },
+     "sigma": {
+      "kind": "constant.sigma_SB",
+      "unit": "W m-2 K-4",
+      "name": "the Stefan-Boltzmann constant"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "how warm the air is there"
+     }
+    },
+    "source": {
+     "text": "Robinson, T. D. and Catling, D. C. 2012, An analytic radiative-convective model for planetary atmospheres, ApJ 757, 104",
+     "doi": "10.1088/0004-637X/757/1/104",
+     "where": "section 2, the thin upper limit: what a layer sheds both ways is what comes up from below and the starlight it takes"
+    },
+    "explain": {
+     "curious": "Climb above the weather and the cold stops. Where a gas catches sunlight it even gets warm again.",
+     "science": "A layer clear to heat glows up and down. It takes in the world's glow from below and its own share of starlight. Nothing is carried to it by wind."
+    },
+    "examples": [
+     {
+      "G": 255.0,
+      "q": 0.008,
+      "k": 0.008,
+      "T": 214.65182592345326
+     },
+     {
+      "G": 255.0,
+      "q": 0.0,
+      "k": 0.0,
+      "T": 214.42858588969722
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.air.ozone_column",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "fit_a",
+     "letter": "a"
+    },
+    {
+     "port": "fit_b",
+     "letter": "b"
+    },
+    {
+     "port": "fit_c",
+     "letter": "c"
+    },
+    {
+     "port": "fit_d",
+     "letter": "d"
+    },
+    {
+     "port": "fit_e",
+     "letter": "e"
+    },
+    {
+     "port": "fit_f",
+     "letter": "f"
+    },
+    {
+     "port": "oxygen",
+     "letter": "n"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "ozone",
+     "letter": "N"
+    }
+   ],
+   "params": [
+    {
+     "param": "fitted_air",
+     "letter": "air",
+     "default": 357000.0,
+     "range": [
+      10000.0,
+      10000000.0
+     ],
+     "description": "air over each square metre of the world the fit was made for, moles"
+    },
+    {
+     "param": "least_oxygen",
+     "letter": "least",
+     "default": 2.1e-05,
+     "range": [
+      1e-07,
+      0.01
+     ],
+     "description": "least share of oxygen the fit was made for"
+    }
+   ],
+   "references": [
+    "Kozakis, T., Mendonca, J. M. and Buchhave, L. A. 2022, Is ozone a reliable proxy for molecular oxygen? I, A&A 665, A156. doi:10.1051/0004-6361/202244164"
+   ],
+   "shown": "N = a x⁵ + b x⁴ + c x³ + d x² + e x + f",
+   "equation": {
+    "name": "How much ozone oxygen makes under a star",
+    "formula": "s = n / air\no = max(s, least)\nx = log10(o)\ny = a * x ^ 5 + b * x ^ 4 + c * x ^ 3 + d * x ^ 2 + e * x + f\nN = max(y, 0) * min(s / least, 1)",
+    "inputs": {
+     "a": {
+      "kind": "fit.coefficient",
+      "unit": "m-2",
+      "name": "number one of the fit for the star"
+     },
+     "b": {
+      "kind": "fit.coefficient",
+      "unit": "m-2",
+      "name": "number two of the fit for the star"
+     },
+     "c": {
+      "kind": "fit.coefficient",
+      "unit": "m-2",
+      "name": "number three of the fit for the star"
+     },
+     "d": {
+      "kind": "fit.coefficient",
+      "unit": "m-2",
+      "name": "number four of the fit for the star"
+     },
+     "e": {
+      "kind": "fit.coefficient",
+      "unit": "m-2",
+      "name": "number five of the fit for the star"
+     },
+     "f": {
+      "kind": "fit.coefficient",
+      "unit": "m-2",
+      "name": "number six of the fit for the star"
+     },
+     "n": {
+      "kind": "air.moles_over_ground",
+      "unit": "mol m-2",
+      "name": "oxygen over each square metre of the ground"
+     },
+     "air": {
+      "kind": "air.moles_over_ground",
+      "unit": "mol m-2",
+      "name": "air over each square metre of the world the fit was made for"
+     },
+     "least": {
+      "kind": "air.o2_mixing_ratio",
+      "unit": "1",
+      "name": "least share of oxygen the fit was made for"
+     }
+    },
+    "outputs": {
+     "N": {
+      "kind": "gas.column",
+      "unit": "m-2",
+      "name": "molecules of ozone over each square metre"
+     }
+    },
+    "source": {
+     "text": "Kozakis, T., Mendonca, J. M. and Buchhave, L. A. 2022, Is ozone a reliable proxy for molecular oxygen? I, A&A 665, A156",
+     "doi": "10.1051/0004-6361/202244164",
+     "where": "equation 19 and Table 3"
+    },
+    "explain": {
+     "curious": "An ozone layer builds itself wherever starlight meets oxygen. A tenth of our oxygen would make as much of it.",
+     "science": "A fit to chemistry run for an Earth-sized world with Earth's air but for its oxygen. Other airs are read by how much oxygen lies over each square metre. Below the least it was run for, ozone falls in step with oxygen."
+    },
+    "examples": [
+     {
+      "a": 6.203e+20,
+      "b": 7.716e+21,
+      "c": 3.147e+22,
+      "d": 4.157e+22,
+      "e": 8.412e+21,
+      "f": 4.64e+22,
+      "n": 75000.0,
+      "N": 5.153388557464643e+22
+     },
+     {
+      "a": 6.203e+20,
+      "b": 7.716e+21,
+      "c": 3.147e+22,
+      "d": 4.157e+22,
+      "e": 8.412e+21,
+      "f": 4.64e+22,
+      "n": 1.0,
+      "N": 8.401304388217209e+19
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.air.light_left",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "light",
+     "letter": "w"
+    },
+    {
+     "port": "first_cross_section",
+     "letter": "ka"
+    },
+    {
+     "port": "first_above",
+     "letter": "Na"
+    },
+    {
+     "port": "second_cross_section",
+     "letter": "kb"
+    },
+    {
+     "port": "second_above",
+     "letter": "Nb"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "left",
+     "letter": "L"
+    }
+   ],
+   "params": [
+    {
+     "param": "mean_slant",
+     "letter": "D",
+     "default": 2.0,
+     "range": [
+      1,
+      4
+     ],
+     "description": "how many times the straight way down the light goes, on the mean over the lit face"
+    }
+   ],
+   "references": [
+    "Robinson, T. D. and Catling, D. C. 2012, An analytic radiative-convective model for planetary atmospheres, ApJ 757, 104. doi:10.1088/0004-637X/757/1/104"
+   ],
+   "shown": "L = w e^(−D (k₁N₁ + k₂N₂))",
+   "equation": {
+    "name": "How much of a star's light gets down through two gases",
+    "formula": "L = w * exp(0 - D * (ka * Na + kb * Nb))",
+    "inputs": {
+     "w": {
+      "kind": "light.relative_amount",
+      "unit": "1",
+      "name": "the light, or what it does, above all the air"
+     },
+     "ka": {
+      "kind": "gas.absorption_cross_section",
+      "unit": "m2",
+      "name": "what a molecule of the first gas takes"
+     },
+     "Na": {
+      "kind": "gas.column",
+      "unit": "m-2",
+      "name": "molecules of it over each square metre"
+     },
+     "kb": {
+      "kind": "gas.absorption_cross_section",
+      "unit": "m2",
+      "name": "what a molecule of the second takes"
+     },
+     "Nb": {
+      "kind": "gas.column",
+      "unit": "m-2",
+      "name": "molecules of that over each square metre"
+     },
+     "D": {
+      "kind": "model.mean_slant",
+      "unit": "1",
+      "name": "how many times the straight way down the light goes, on the mean"
+     }
+    },
+    "outputs": {
+     "L": {
+      "kind": "light.relative_amount",
+      "unit": "1",
+      "name": "what is left of it down there"
+     }
+    },
+    "source": {
+     "text": "Robinson, T. D. and Catling, D. C. 2012, An analytic radiative-convective model for planetary atmospheres, ApJ 757, 104",
+     "doi": "10.1088/0004-637X/757/1/104",
+     "where": "section 2: starlight dying away downward"
+    },
+    "explain": {
+     "curious": "Ozone shades the very light that makes it, so it stops building where it is thick enough.",
+     "science": "Beer's law through two gases at once, on the mean slant of the lit face."
+    },
+    "examples": [
+     {
+      "w": 1.0,
+      "ka": 5e-28,
+      "Na": 1e+27,
+      "kb": 1e-22,
+      "Nb": 1e+21,
+      "L": 0.30119421191220214
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.air.ozone_lean",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "oxygen_share",
+     "letter": "x"
+    },
+    {
+     "port": "pressure",
+     "letter": "p"
+    },
+    {
+     "port": "making_light",
+     "letter": "m"
+    },
+    {
+     "port": "breaking_light",
+     "letter": "b"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "lean",
+     "letter": "r"
+    }
+   ],
+   "params": [
+    {
+     "param": "reference_pressure",
+     "letter": "ref",
+     "default": 100000.0,
+     "range": [
+      1,
+      10000000.0
+     ],
+     "description": "the pressure the lean is told against"
+    }
+   ],
+   "references": [
+    "Kozakis, T., Mendonca, J. M. and Buchhave, L. A. 2022, Is ozone a reliable proxy for molecular oxygen? I, A&A 665, A156. doi:10.1051/0004-6361/202244164"
+   ],
+   "shown": "x(O₃) ∝ x(O₂) √(p J₂ / J₃)",
+   "equation": {
+    "name": "At what height ozone gathers",
+    "formula": "r = if b > 0 then x * sqrt(p / ref * m / b) else 0 * x",
+    "inputs": {
+     "x": {
+      "kind": "air.o2_mixing_ratio",
+      "unit": "1",
+      "name": "oxygen's share of the air, by molecules"
+     },
+     "p": {
+      "kind": "atmosphere.level_pressure",
+      "unit": "Pa",
+      "name": "pressure there"
+     },
+     "m": {
+      "kind": "light.relative_amount",
+      "unit": "1",
+      "name": "light there that splits oxygen"
+     },
+     "b": {
+      "kind": "light.relative_amount",
+      "unit": "1",
+      "name": "light there that splits ozone"
+     },
+     "ref": {
+      "kind": "air.reference_pressure",
+      "unit": "Pa",
+      "name": "the pressure the lean is told against"
+     }
+    },
+    "outputs": {
+     "r": {
+      "kind": "air.ozone_lean",
+      "unit": "1",
+      "name": "ozone's share of the air there, before it is set to the whole column"
+     }
+    },
+    "source": {
+     "text": "Kozakis, T., Mendonca, J. M. and Buchhave, L. A. 2022, Is ozone a reliable proxy for molecular oxygen? I, A&A 665, A156",
+     "doi": "10.1051/0004-6361/202244164",
+     "where": "section 2, reactions 1 to 4, Chapman's balance: oxygen split by light and joined again, with ozone split by light"
+    },
+    "explain": {
+     "curious": "High up there is light to spare but little oxygen. Low down there is oxygen but the light is gone. Ozone gathers between.",
+     "science": "Chapman's balance without its rates, which set how much there is and not where. That much comes from the column instead."
+    },
+    "examples": [
+     {
+      "x": 0.21,
+      "p": 500.0,
+      "m": 0.3,
+      "b": 2.0,
+      "r": 0.005751086853804244
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.air.climb",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "molar_mass",
+     "letter": "M"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "pressure_below",
+     "letter": "p1"
+    },
+    {
+     "port": "pressure_above",
+     "letter": "p2"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "climb",
+     "letter": "z"
+    }
+   ],
+   "constants": {
+    "R": "sheet/R_gas"
+   },
+   "positive": [
+    {
+     "port": "molar_mass",
+     "says": "the molar mass"
+    },
+    {
+     "port": "gravity",
+     "says": "the gravity"
+    }
+   ],
+   "references": [
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. doi:10.1017/CBO9780511780783"
+   ],
+   "shown": "Δz = (R T / M g) ln(p₁ / p₂)",
+   "equation": {
+    "name": "How far to climb for thinner air",
+    "formula": "z = R * T / (M * g) * ln(p1 / p2)",
+    "inputs": {
+     "T": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "how warm the layer is, on the mean"
+     },
+     "M": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "how heavy a mole of the air is"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "gravity"
+     },
+     "p1": {
+      "kind": "atmosphere.level_pressure",
+      "unit": "Pa",
+      "name": "pressure at its foot"
+     },
+     "p2": {
+      "kind": "atmosphere.level_pressure",
+      "unit": "Pa",
+      "name": "pressure at its top"
+     },
+     "R": {
+      "kind": "constant.R_gas",
+      "unit": "J mol-1 K-1",
+      "name": "gas constant"
+     }
+    },
+    "outputs": {
+     "z": {
+      "kind": "air.height",
+      "unit": "m",
+      "name": "how deep the layer is"
+     }
+    },
+    "source": {
+     "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+     "doi": "10.1017/CBO9780511780783",
+     "where": "chapter 2: the weight of each layer holds up the next"
+    },
+    "explain": {
+     "curious": "Warm air stands taller. A warm sky reaches further out and drags on a rocket for longer.",
+     "science": "The hypsometric equation: hydrostatic balance in a layer of one temperature."
+    },
+    "examples": [
+     {
+      "T": 230.0,
+      "M": 0.029,
+      "g": 9.8,
+      "p1": 160.0,
+      "p2": 100.0,
+      "z": 3162.562805447713
+     }
+    ]
+   }
   }
  ]
 }
