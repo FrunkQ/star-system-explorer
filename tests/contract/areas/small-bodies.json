@@ -16,5 +16,12 @@
  {"op": "small_shape", "system": "u:small/sys:2", "address": "u:small/sys:2/body:none"},
  {"op": "ring_structure", "ask": {"key": "saturn", "host": {"mass_kg": 5.683e26, "radius_m": 6.0268e7, "j2": 0.01629}, "sculptors": [{"name": "Pan", "a_m": 1.33584e8, "mass_kg": 4.95e15}, {"name": "Janus", "a_m": 1.5146e8, "mass_kg": 1.898e18}, {"name": "Mimas", "a_m": 1.8552e8, "mass_kg": 3.79e19}], "ring": {"inner_m": 9.1975e7, "outer_m": 1.3678e8, "zones": [{"name": "B", "inner_m": 9.1975e7, "outer_m": 1.17507e8, "tau": 1.45, "tau_range": [0.4, 2.5], "albedo": 0.5}, {"name": "A", "inner_m": 1.2234e8, "outer_m": 1.3678e8, "tau": 0.7, "tau_range": [0.4, 1.0], "albedo": 0.5}]}}, "samples": 32},
  {"op": "adopt", "formation": {"seed": "kernel-form-371", "system": "u:small/sys:2", "star_pins": {"primary_mass": 1.0}}},
- {"op": "ring_structure", "system": "u:small/sys:2", "cloud": "u:small/sys:2/cloud:0", "samples": 32}
+ {"op": "ring_structure", "system": "u:small/sys:2", "cloud": "u:small/sys:2/cloud:0", "samples": 32},
+ {"op": "belt_members", "system": "u:small/sys:1", "cloud": "u:small/sys:1/cloud:4", "count": 2},
+ {"op": "comets_near", "system": "u:small/sys:1", "most": 2},
+ {"op": "make_thing", "address": "u:small/sys:1/pass:@visitor", "level": "passing-star", "facts": {"passing.at": 435485000000000000, "passing.distance": 6e14, "passing.speed": 15000.0, "passing.mass": 2e30}},
+ {"op": "comets_near", "system": "u:small/sys:1", "most": 2},
+ {"op": "rename", "address": "u:small/sys:1/cloud:4/obj:3", "text": "Tully", "at_s": 0},
+ {"op": "belt_members", "system": "u:small/sys:1", "cloud": "u:small/sys:1/cloud:4", "count": 3},
+ {"op": "keep_thing", "address": "u:small/sys:1/cloud:4/obj:none", "reason": "name"}
 ]
