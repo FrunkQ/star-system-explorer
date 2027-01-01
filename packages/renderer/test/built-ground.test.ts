@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { groundPicture, zoneColour } from "../src/built-ground.ts";
 import { formMiddle } from "../src/form-hull.ts";
+import { PerspectiveCamera } from "three";
+import { farCorner } from "../src/gpu-hull.ts";
 import { formMeshes } from "../src/forms.ts";
 import { ownLight } from "../../views/system-3d/src/forms.ts";
 
@@ -109,4 +111,12 @@ test("ground hot enough to glow drowns its own lamps, and mild ground is lit by 
   assert.equal(Math.max(...hot.glow!), 1);
   assert.ok(hot.lamps < 0.01, String(hot.lamps));
   assert.deepEqual(at(255, 3.6e11), { glow: null, lamps: 1 });
+});
+
+test("a hull is looked for as far out as a picture slid aside for a card reaches", () => {
+  const cam = new PerspectiveCamera(90, 2, 1e-3, 1e4);
+  assert.ok(Math.abs(Math.tan(farCorner(cam)) - Math.hypot(2, 1)) < 1e-9);
+  // Slid by a quarter of its width: three quarters of it lie to one side of the line of sight.
+  cam.setViewOffset(800, 400, 200, 0, 800, 400);
+  assert.ok(Math.abs(Math.tan(farCorner(cam)) - Math.hypot(3, 1)) < 1e-9);
 });
