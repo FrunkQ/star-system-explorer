@@ -45,6 +45,7 @@ crates/sse-life/src/speed.rs::speed sse.convection.speed how fast life spreads
 crates/sse-life/src/speed.rs::speed sse.plate.speed how fast an animal runs, not a plate of crust
 crates/sse-light/src/colour.rs::response sse.induction.response an eye's or a camera's response to colour
 crates/sse-light/src/disc_table.rs::disc sse.plasma.disc a black hole's disc of gas
+crates/sse-activity/src/lib.rs::flare sse.flight.flare a flare of a star, not the last pull-up before a runway
 crates/sse-nav/src/entry.rs::scale_height sse.atmosphere.scale_height runs sse.air.scale_height
 crates/sse-nav/src/lib.rs::luminosity_w sse.star.luminosity a change of units
 crates/sse-nav/src/mix.rs::efficiency sse.feed.efficiency an engine's, not a black hole's
