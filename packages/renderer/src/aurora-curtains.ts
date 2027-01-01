@@ -74,6 +74,19 @@ export function ovalsOf(layers: readonly AuroraDrawLayer[]): { ovals: AuroraOval
 }
 
 /**
+ * What an oval throws straight down on level ground under its middle, its lines together: a strip of even glow of
+ * radiance L as wide as its full width at half height, a height h up, fills 4 atan(half width / h) of the sky's look down.
+ */
+export function thrownDown(o: Pick<AuroraOval, "width" | "diffuse" | "lines">): [number, number, number] {
+  const out: [number, number, number] = [0, 0, 0];
+  for (const l of o.lines) {
+    const sky = o.diffuse ? 2 * Math.PI : 4 * Math.atan(o.width / 2 / Math.max(1e-6, l.base - 1));
+    for (let c = 0; c < 3; c++) out[c]! += sky * l.rgb[c]!;
+  }
+  return out;
+}
+
+/**
  * The folds: how far a place is carried along and across the oval before its curtain is looked up, as a few waves. Each
  * is [wave number over the oval's width, carry as a share of that width, its direction, the way it carries, its phase].
  */

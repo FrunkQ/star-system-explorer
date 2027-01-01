@@ -1807,7 +1807,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       stars.visible = isTrue && !!f.stars;
       // The aurora (VP-AU7): shells seen from inside, over the site, in the sky's units.
       if (isTrue && f.aurora && !auroraSky) {
-        auroraSky = makeAuroraSky();
+        auroraSky = makeAuroraSky(weather);
         scene.add(auroraSky.mesh);
       }
       turnAuroraGrain(f.quality?.accumulate);
@@ -1857,6 +1857,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
           pixel: pxAngle / rs,
           exposure: f.exposure,
           daylight,
+          aurora: isTrue && f.aurora ? { sky: f.aurora, sun: f.sun } : null,
           under,
           ground_albedo: f.groundAlbedo ?? 0.18,
           ...(f.ground_glow ? { ground_glow: f.ground_glow } : {}),

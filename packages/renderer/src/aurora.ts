@@ -7,7 +7,7 @@
 // and only on a world whose air holds oxygen; anywhere else the glow waits and says so.
 //
 // This file is the plan: pure numbers, no GPU. gpu-aurora.ts draws it; the Body globe hands it in.
-import { ovalsOf } from "./aurora-curtains.ts";
+import { nightShare, ovalsOf, thrownDown } from "./aurora-curtains.ts";
 import type { FieldReadJson, V3 } from "./field.ts";
 import { stormsRound, STORM_BLOCK_DAYS, type StarReader } from "./live-star.ts";
 import { dipoleAxis, fieldFromRead } from "./field.ts";
@@ -144,6 +144,8 @@ export interface AuroraWorld {
   composition?: Record<string, number>;
   /** Tilt of the magnetic axis from the spin axis, degrees, when the read has no field block (MF3's `field.tilt`). */
   tilt_deg?: number;
+  /** The east longitude that axis leans toward, degrees, where the world's record gives one (`field.tilt_longitude`). */
+  tilt_longitude_deg?: number;
 }
 
 const PLANCK = constant("h");
@@ -213,8 +215,9 @@ export function planAurora(read: (FieldReadJson & { aurora?: AuroraJson | null }
   if (!a || (!a.diffuse && !a.ovals.length)) return empty(read.obstacle?.kind === "surface" ? "No aurora: nothing but bare ground meets the wind here, and there is no air to glow." : "No aurora: the kernel finds no place where particles come down into air.");
   const f = fieldFromRead(read);
   const t0 = ((world.tilt_deg ?? 0) * Math.PI) / 180;
-  let axis: V3 = [Math.sin(t0), 0, Math.cos(t0)];
-  if (!f && t0) caveats.push("the magnetic pole's longitude is not published yet, so the tilt is drawn toward longitude 0");
+  const l0 = ((world.tilt_longitude_deg ?? 0) * Math.PI) / 180;
+  let axis: V3 = [Math.sin(t0) * Math.cos(l0), Math.sin(t0) * Math.sin(l0), Math.cos(t0)];
+  if (!f && t0 && world.tilt_longitude_deg === undefined) caveats.push("the magnetic pole's longitude is not published yet, so the tilt is drawn toward longitude 0");
   if (f) {
     const d = dipoleAxis(f.model);
     // The pole where the field enters; ovals ring both poles, so its sense only matters for an offset field.
@@ -460,6 +463,23 @@ export function auroraSky(plan: AuroraPlan, radius_m: number, site: { lat_deg: n
 }
 
 /**
+ * The aurora's light on level ground (or a cloud's top) under it at `p`, a direction in the sky plan's frame, per unit
+ * of the star's light: an oval is hundreds of kilometres wide and glows some hundred up, so each place is lit by the
+ * part of it overhead (aurora-curtains.ts `thrownDown`). None where daylight drowns it.
+ */
+export function auroraOnGround(a: Pick<AuroraSky, "axis" | "layers"> | null, sun: readonly number[], p: readonly number[] = [0, 0, 1]): [number, number, number] {
+  const out: [number, number, number] = [0, 0, 0];
+  if (!a) return out;
+  const night = nightShare(p[0]! * sun[0]! + p[1]! * sun[1]! + p[2]! * sun[2]!);
+  if (night <= 0) return out;
+  for (const o of ovalsOf(a.layers).ovals) {
+    const k = night * ringShare({ colatitude_rad: o.colatitude, width_rad: o.width, diffuse: o.diffuse, night_shift_rad: o.shift, midnight_bias: o.bias }, a.axis, sun, p);
+    thrownDown(o).forEach((x, c) => (out[c]! += k * x));
+  }
+  return out;
+}
+
+/**
  * Where an aurora layer stands in the sky from a site, for words and tests: the light along a direction (site frame)
  * relative to the layer's face-on light, by the same geometry the shader runs. The eye sits `eye_m` above a ground
  * of `radius_m`; the ray meets the shell once on its way out, at a point whose magnetic colatitude sets the ring's
@@ -570,21 +590,23 @@ export function starFluxAt(facts: Record<string, Record<string, unknown>>, addre
   return null;
 }
 
-export async function loadAurora(session: AuroraSession, system: string, body: { address: string; label: string }, world: Omit<AuroraWorld, "tilt_deg">, day = 0): Promise<{ plan: AuroraPlan; radius_m: number; star?: { flux_w_m2: number; t_k: number }; holds: [number, number] } | null> {
+/** How a world's field leans, as its record holds it (radians). */
+export function fieldLean(f: Record<string, unknown> | undefined): Pick<AuroraWorld, "tilt_deg" | "tilt_longitude_deg"> {
+  const [t, l] = [f?.["field.tilt"], f?.["field.tilt_longitude"]];
+  return { ...(typeof t === "number" ? { tilt_deg: (t * 180) / Math.PI } : {}), ...(typeof l === "number" ? { tilt_longitude_deg: (l * 180) / Math.PI } : {}) };
+}
+
+export async function loadAurora(session: AuroraSession, system: string, body: { address: string; label: string }, world: Omit<AuroraWorld, "tilt_deg" | "tilt_longitude_deg">, day = 0): Promise<{ plan: AuroraPlan; radius_m: number; star?: { flux_w_m2: number; t_k: number }; holds: [number, number] } | null> {
   const sol = /\/sys:sol$/.test(system);
   const fields = await auroraFields(session, system, day);
   const read = fields.of(body);
   if (!read) return null;
-  let tilt: number | undefined;
   const rs = await session.resolvedSystem(system);
   const facts = rs.ok ? (rs as { result: { facts: Record<string, Record<string, unknown>> } }).result.facts : {};
-  if (!sol) {
-    const t = facts[body.address]?.["field.tilt"];
-    if (typeof t === "number") tilt = t;
-  }
+  const lean = sol ? {} : fieldLean(facts[body.address]);
   // The star's own light here (LT3): the aurora is exposed against it, never against the Sun's at Earth.
   const star = starFluxAt(facts, body.address);
   const radius = world.radius_m > 0 ? world.radius_m : (read.field?.reference_radius_m ?? 0);
   if (!(radius > 0)) return null;
-  return { plan: stormInto(planAurora(read, { ...world, radius_m: radius, ...(tilt !== undefined ? { tilt_deg: tilt } : {}) }), read, day), radius_m: radius, holds: fields.holds, ...(star ? { star } : {}) };
+  return { plan: stormInto(planAurora(read, { ...world, radius_m: radius, ...lean }), read, day), radius_m: radius, holds: fields.holds, ...(star ? { star } : {}) };
 }

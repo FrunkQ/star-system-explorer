@@ -7,10 +7,11 @@
 // the air), times its exposure.
 import { AdditiveBlending, BackSide, Mesh, SphereGeometry, Vector3 } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
-import { Fn, dFdx, dFdy, exp, float, length, max, normalize, positionWorld, select, sqrt, uniform, vec3, vec4 } from "three/tsl";
+import { Fn, abs, dFdx, dFdy, exp, float, length, max, normalize, positionWorld, select, sqrt, uniform, vec3, vec4 } from "three/tsl";
 import type { AuroraSky } from "./aurora.ts";
 import { SKY_STEPS } from "./aurora-curtains.ts";
 import { makeAuroraMarch } from "./gpu-aurora-march.ts";
+import type { WeatherGpu } from "./gpu-weather.ts";
 
 export interface AuroraSkyGpu {
   mesh: Mesh;
@@ -22,7 +23,8 @@ export interface AuroraSkyGpu {
   dispose(): void;
 }
 
-export function makeAuroraSky(radius = 2.95e6): AuroraSkyGpu {
+/** `weather`: the cloud and rain before it, which hide it as they hide any sky. */
+export function makeAuroraSky(weather: Pick<WeatherGpu, "lets" | "farEdge">, radius = 2.95e6): AuroraSkyGpu {
   const march = makeAuroraMarch(SKY_STEPS);
   const uTau = uniform(new Vector3(0, 0, 0));
   const uK = uniform(1000);
@@ -35,10 +37,15 @@ export function makeAuroraSky(radius = 2.95e6): AuroraSkyGpu {
     const d = normalize(positionWorld).toVar();
     const turn = max(length(dFdx(d)), length(dFdy(d))).toVar();
     const sum = march.along(vec3(0, 0, uEye), d, (s) => turn.mul(s));
-    // The air between the eye and the light, and nothing below the horizon.
-    const T = exp(uTau.mul(airMass(max(d.z, float(0.02)))).negate());
-    const above = select(d.z.lessThan(0), float(0), float(1));
-    return vec4(sum.mul(T).mul(uExp).mul(above), 1);
+    // The air between the eye and the light. A look under the level goes down to its lowest place and out again: from high
+    // up, the glow beyond the world's edge stands right down to that edge.
+    const out = airMass(abs(d.z)).toVar();
+    const low = uEye.mul(sqrt(max(float(1).sub(d.z.mul(d.z)), 0)));
+    const round = exp(uEye.sub(low).mul(uK)).mul(2).mul(airMass(float(0))).sub(out);
+    const T = exp(uTau.mul(select(d.z.lessThan(0), round, out)).negate());
+    // Nothing through the ground.
+    const above = select(d.z.lessThan(0).and(low.lessThan(1)), float(0), float(1));
+    return vec4(sum.mul(T).mul(uExp).mul(above).mul(weather.lets(weather.farEdge(d) as typeof d, float(1e7))), 1);
   })();
   const mesh = new Mesh(new SphereGeometry(radius, 96, 48), mat);
   mesh.renderOrder = 999;

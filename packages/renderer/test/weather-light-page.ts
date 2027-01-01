@@ -4,6 +4,7 @@ import { FloatType, LatheGeometry, Mesh, OrthographicCamera, PerspectiveCamera, 
 import { MeshBasicNodeMaterial, WebGPURenderer, type Node } from "three/webgpu";
 import { cos, exp, Fn, float, sin, uniform, uv, vec3, vec4 } from "three/tsl";
 import { flashesBetween, type FlashAsk, type PlaceWeather } from "../../ui-contract/src/index.ts";
+import { auroraOnGround } from "../src/aurora.ts";
 import { createAirTables } from "../src/air-tables.ts";
 import { createFlash } from "../src/gpu-flash.ts";
 import { createWeather, type WeatherFrame } from "../src/gpu-weather.ts";
@@ -21,7 +22,7 @@ const OPEN: CloudDeck = { cover: 1e-4, base_m: 5000, top_m: 9000, lift_m: 5000, 
 /** How bright air is that nothing shows through. */
 const HAZE = 0.4;
 
-export async function run(): Promise<{ backend: string; edge: number[]; lamp: { over: number; under: number; clear: number }; far: { below: number; horizon: number }; written: number; air: number; strike: { darkest: number; brightest: number; inCloud: number; inRain: number }; rain: { share: number; widest: number }; virga: { side: number; gray: number[]; landed: number; flakes: number } }> {
+export async function run(): Promise<{ backend: string; edge: number[]; lamp: { over: number; under: number; clear: number }; aurora: { under: number; clear: number; litAt: number; darkAt: number }; far: { below: number; horizon: number }; written: number; air: number; strike: { darkest: number; brightest: number; inCloud: number; inRain: number }; rain: { share: number; widest: number }; virga: { side: number; gray: number[]; landed: number; flakes: number } }> {
   const r = new WebGPURenderer({ canvas: document.createElement("canvas"), logarithmicDepthBuffer: true });
   await r.init();
   const out = new RenderTarget(N, N, { type: FloatType });
@@ -64,6 +65,25 @@ export async function run(): Promise<{ backend: string; edge: number[]; lamp: { 
   };
   const thick = { ...thin, optical_depth: 25 };
   const lamp = { over: await lampAt(9000, thick), under: await lampAt(1000, thick), clear: await lampAt(9000, null) };
+
+  // What is left of a wide glow beyond the cloud (the aurora), looked at from the ground, through the thick deck and with none;
+  // and how bright that deck's top is where an aurora hangs over it at night, against the same top by the night's own light alone.
+  const glowAt = async (deck: CloudDeck | null) => {
+    set(100, deck, null);
+    return (await read([page(vec4(vec3(weather.lets(vec3(0, 0, 1), float(1e7))), 1) as Node<"vec4">)], flat))[0]!;
+  };
+  const aurora = { under: await glowAt(thick), clear: await glowAt(null), litAt: 0, darkAt: 0 };
+  const oval = { colatitude_rad: 0.5, width_rad: 0.05, diffuse: false, radius: 1.015, thickness: 0.002, rgb: [0, 1, 0] as [number, number, number] };
+  const topUnder = async (x: number) => {
+    // The site is at the middle of the oval, by its magnetic axis half a radian off; no light but the aurora's.
+    uEyeZ.value = 16000;
+    const axis: [number, number, number] = [Math.sin(0.5), 0, Math.cos(0.5)];
+    const sky = { axis, layers: [oval], says: "", lift: 1 };
+    const sun = [0, 0, -1] as const;
+    weather.set({ look: "true", weather: { deck: thick, falls: null, wind: [0, 0] }, eye: [x, 0, 16000], eye_m_s: [0, 0, 0], gravity_m_s2: 9.8, radius_m: R, time_s: 3, pixel: 1 / N, exposure: 1, daylight: auroraOnGround(sky, sun), aurora: { sky, sun }, ground_albedo: 0.2 } as unknown as WeatherFrame, uniform(new Vector3()).value as never);
+    return (await read([page(vec4(weather.through(vec3(0, 0, 0), vec3(0, 0, -1), float(1e7)), 1) as Node<"vec4">)], flat))[0]!;
+  };
+  [aurora.litAt, aurora.darkAt] = [await topUnder(0), await topUnder(-0.1 * R)];
 
   // The same thick deck through air, against that air's own light beyond: straight down, and just under its horizon 370 km off.
   const deckThrough = async (down: number) => {
@@ -153,5 +173,5 @@ export async function run(): Promise<{ backend: string; edge: number[]; lamp: { 
   const backend = (r.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "webgpu" : "webgl2";
   r.dispose();
   const strip = Array.from({ length: N }, (_, y) => edge[y * N]!);
-  return { backend, edge: strip, lamp, far, written, air, strike: { darkest: sky.reduce((a, b) => Math.min(a, b), 9), brightest: sky.reduce((a, b) => Math.max(a, b), 0), inCloud, inRain }, rain: { share: lit / BIG ** 2, widest }, virga: { side, gray, landed, flakes } };
+  return { backend, edge: strip, lamp, aurora, far, written, air, strike: { darkest: sky.reduce((a, b) => Math.min(a, b), 9), brightest: sky.reduce((a, b) => Math.max(a, b), 0), inCloud, inRain }, rain: { share: lit / BIG ** 2, widest }, virga: { side, gray, landed, flakes } };
 }
