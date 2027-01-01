@@ -18,7 +18,7 @@ const dist = join(tmpdir(), "sse-cloud-lab");
 mkdirSync(out, { recursive: true });
 await build({ root, logLevel: "error", configFile: false, resolve: { alias: { "@r": join(root, "packages/renderer/src") } }, build: { outDir: dist, emptyOutDir: true, target: "es2022", lib: { entry: join(here, "page.ts"), formats: ["es"], fileName: () => "page.js" } } });
 const server = createServer((q, a) => {
-  if (q.url === "/") return void a.writeHead(200, { "content-type": "text/html" }).end("<!doctype html><title>cloud lab</title><body>");
+  if (q.url === "/") return void a.writeHead(200, { "content-type": "text/html" }).end("<!doctype html><link rel=icon href=data:,><title>cloud lab</title><body>");
   try {
     const file = readFileSync(join(dist, basename(q.url)));
     a.writeHead(200, { "content-type": "text/javascript" }).end(file);

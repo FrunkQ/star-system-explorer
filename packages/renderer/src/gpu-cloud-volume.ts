@@ -9,7 +9,7 @@
 //
 // Where cloud stands, how much, how deep and between which heights is the kernel's; the shapes are the picture's own
 // (fudge register, CD1-heads, CD1-billows). Nothing reads them back.
-import { ClampToEdgeWrapping, Data3DTexture, DataTexture, LinearMipmapLinearFilter, RGBAFormat, HalfFloatType, LinearFilter, Matrix4, NoBlending, PerspectiveCamera, RedFormat, RenderTarget, RepeatWrapping, UnsignedByteType, Vector2 } from "three";
+import { ClampToEdgeWrapping, Data3DTexture, DataTexture, LinearMipmapLinearFilter, RGBAFormat, HalfFloatType, LinearFilter, Matrix4, NoBlending, PerspectiveCamera, RedFormat, RenderTarget, RepeatWrapping, UnsignedByteType, Vector2, type Texture } from "three";
 import { MeshBasicNodeMaterial, QuadMesh, type Node } from "three/webgpu";
 import { Break, Fn, If, Loop, clamp, cos, dot, exp, float, floor, fract, int, ivec2, max, min, mix, normalize, outputStruct, pow, property, screenCoordinate, screenUV, select, smoothstep, sin, sqrt, step, texture, textureLoad, texture3D, uniform, vec2, vec3, vec4 } from "three/tsl";
 import type { WebGPURenderer } from "three/webgpu";
@@ -25,15 +25,20 @@ export const HEADS = [0.45, 1.25] as const;
 /** Distances are kept in these, metres: half floats end at 65,504. */
 const UNIT_M = 100;
 
+/** The picture's share of the view's width this frame: all of it at rest, held to the tier's most while things move. */
+export const volumeScale = (t: VolumeTier, width: number, height: number, look: number): number => t.scale * (look > 0 ? 1 : Math.min(1, Math.sqrt(t.most / Math.max(1, width * height * t.scale * t.scale))));
+
 /** What each step up costs: looks marched at most, looks toward the star from each, and the picture's share of the view's width. */
 export interface VolumeTier {
   steps: number;
   sunward: number;
   scale: number;
+  /** The most pixels drawn while the view moves; at rest the whole share is. */
+  most: number;
 }
 export const VOLUME_TIERS = {
-  full: { steps: 96, sunward: 4, scale: 0.5 },
-  some: { steps: 48, sunward: 3, scale: 1 / 3 },
+  full: { steps: 96, sunward: 4, scale: 0.5, most: 1e6 },
+  some: { steps: 48, sunward: 3, scale: 1 / 3, most: 6e5 },
 } as const satisfies Record<string, VolumeTier>;
 
 const hash = (x: number, y: number, z: number, s: number): number => {
@@ -183,6 +188,9 @@ export function billowTexture(): { tex: Data3DTexture; put(bytes: Uint8Array): v
   };
 }
 
+/** A loop whose counter has its own name: Direct3D's older compiler (WebGL2 on Windows) takes two nested counters of one name for the same. */
+export const hops = (end: number, name: string, body: (i: N) => void): void => void Loop({ start: int(0), end: int(end), type: "int", condition: "<", name } as never, (got: N) => body(got[name]));
+
 /** One deck as a look is marched through it. Heights are over its own base, metres. */
 export interface MarchedDeck {
   /** The look, a unit vector (z up), and toward the star. */
@@ -234,7 +242,7 @@ export function marchDeck(block: Data3DTexture, pattern: { scattered(at: N, lod:
    * How high the cloud stands over its base at a point of the site's plane (0 in a gap), and its depth straight up. The
    * gaps are the flat deck's own: the same pattern, the same share.
    */
-  const headAt = (xy: N, lod: N): { high: N; tau: N } => {
+  const headAt = (xy: N, lod: N): { high: N; tau: N; x: N } => {
     const round: N = p.roundAt(xy).toVar();
     const at: N = p.laid(xy).toVar();
     const x: N = pattern.scattered(at, lod).toVar();
@@ -245,7 +253,7 @@ export function marchDeck(block: Data3DTexture, pattern: { scattered(at: N, lod:
     // A cloud's edge is rounded, not cut: it climbs to its height over the first part of the way in. Under a closed sky nothing ends.
     const inner: N = clamp(inward.mul(3.2).add(smoothstep(float(0.85), float(1), round.x)), 0, 1).toVar();
     const edge: N = sqrt(inner.mul(float(2).sub(inner)));
-    return { high: stands.mul(edge).mul(thick), tau: round.y };
+    return { high: stands.mul(edge).mul(thick), tau: round.y, x };
   };
 
   const light: N = vec3(0, 0, 0).toVar();
@@ -263,8 +271,8 @@ export function marchDeck(block: Data3DTexture, pattern: { scattered(at: N, lod:
   // How long the last step was: a look that lands in cloud after a long one goes back and comes on again carefully.
   const long: N = float(0).toVar();
   const careful: N = float(-1).toVar();
-  Loop({ start: int(0), end: int(128), type: "int", condition: "<" }, ({ i }: { i: N }) => {
-    If(float(i).greaterThan(p.steps).or(t.greaterThan(end)).or(keep.y.lessThan(0.01)), () => {
+  hops(128, "hop", (hop) => {
+    If(float(hop).greaterThan(p.steps).or(t.greaterThan(end)).or(keep.y.lessThan(0.01)), () => {
       Break();
     });
     const stood = p.place(t);
@@ -274,7 +282,7 @@ export function marchDeck(block: Data3DTexture, pattern: { scattered(at: N, lod:
     const lod: N = max(float(0), wide.mul(p.per).mul(256).log2()).toVar();
     // Heads lean and overhang: where the pattern is read wanders with height.
     const lean: N = billow(vec3(xy, up.mul(1.6)).add(vec3(911, 377, 0)), thick.mul(2.6)).sub(0.5).toVar();
-    const { high, tau } = headAt(xy.add(vec2(lean, lean.mul(-0.7)).mul(thick.mul(0.75))), lod);
+    const { high, tau, x } = headAt(xy.add(vec2(lean, lean.mul(-0.7)).mul(thick.mul(0.75))), lod);
     const head: N = high.toVar();
     const gap: N = max(up.sub(head), up.negate()).toVar();
     const fine: N = max(least, wide.mul(1.5)).toVar();
@@ -287,7 +295,9 @@ export function marchDeck(block: Data3DTexture, pattern: { scattered(at: N, lod:
       long.assign(0);
     });
     If(back.not().and(gap.lessThan(shell)), () => {
-      const at: N = vec3(xy, up.mul(1.15)).toVar();
+      // The block repeats; the deck's own pattern does not. Turned, and pushed about by it, no row of billows shows far off.
+      const aside: N = x.mul(thick.mul(0.9)).toVar();
+      const at: N = vec3(xy.x.mul(0.829).sub(xy.y.mul(0.559)).add(aside), xy.x.mul(0.559).add(xy.y.mul(0.829)).sub(aside.mul(0.6)), up.mul(1.15)).toVar();
       const broad: N = billow(at, thick.mul(1.7)).mul(0.5).add(billow(at.add(vec3(311, 127, 74)), thick.mul(0.53)).mul(0.28)).toVar();
       // The finest go as the eye stops making them out: each block holds heads a sixteenth of itself across.
       const small = (share: number): N => float(1).sub(smoothstep(float(0.03), float(0.12), wide.div(thick.mul(share))));
@@ -301,7 +311,7 @@ export function marchDeck(block: Data3DTexture, pattern: { scattered(at: N, lod:
         const before: N = float(0).toVar();
         const reach: N = thick.mul(0.05).toVar();
         const gone: N = float(0).toVar();
-        Loop({ start: int(0), end: int(4), type: "int", condition: "<" }, ({ i: k }: { i: N }) => {
+        hops(4, "sunHop", (k) => {
           If(float(k).greaterThanEqual(p.sunward), () => {
             Break();
           });
@@ -312,7 +322,7 @@ export function marchDeck(block: Data3DTexture, pattern: { scattered(at: N, lod:
           // The billow next to this one shades it; farther off only the heads do.
           const beside: N = bumps.toVar();
           If(float(k).lessThan(2), () => {
-            const q: N = at.add(sun.mul(s));
+            const q: N = at.add(vec3(sun.x.mul(0.829).sub(sun.y.mul(0.559)), sun.x.mul(0.559).add(sun.y.mul(0.829)), sun.z.mul(1.15)).mul(s));
             beside.assign(billow(q, thick.mul(1.7)).mul(0.5).add(billow(q.add(vec3(311, 127, 74)), thick.mul(0.53)).mul(0.28)).add(bumps.sub(broad)));
           });
           before.addAssign(clamp(h.high.sub(sz).div(shell).add(beside.sub(0.55).mul(2.4)).mul(1.4), 0, 1).mul(reach));
@@ -346,6 +356,9 @@ export function marchDeck(block: Data3DTexture, pattern: { scattered(at: N, lod:
   const rest: N = select(t.lessThan(end).and(keep.y.greaterThan(0.01)), float(1), float(0)).toVar();
   return { light, keep, first, last, seenAt, rest, at: t };
 }
+
+/** A small picture read larger: four looks round each place, so the grain of the steps' starts goes. `dot` is its pixel's share of the whole. */
+export const smoothed = (tex: Texture, dot: N): N => [[-0.9, -0.4], [0.4, -0.9], [0.9, 0.4], [-0.4, 0.9]].reduce((sum: N, [x, y]) => sum.add(texture(tex, (screenUV as N).add(dot.mul(vec2(x!, y!))))), vec4(0, 0, 0, 0)).mul(0.25);
 
 /** Forward through thin edges: the silver lining (two Henyey-Greenstein lobes, as a share of an even glow). */
 const silverOf = (toward: N): N => {
@@ -446,9 +459,8 @@ export function createCloudVolume(p: DeckParts): CloudVolume {
   const material = new MeshBasicNodeMaterial({ blending: NoBlending, depthTest: false, depthWrite: false });
   material.fragmentNode = outputStruct(marched() as Node, standsOut as Node) as unknown as Node<"vec4">;
   const quad = new QuadMesh(material);
-  // Four looks round each place, so the grain of the steps' starts goes.
   const uDot = uniform(new Vector2(0, 0));
-  const seen: N = [[-0.9, -0.4], [0.4, -0.9], [0.9, 0.4], [-0.4, 0.9]].reduce((sum: N, [x, y]) => sum.add(texture(target.textures[0]!, (screenUV as N).add(uDot.mul(vec2(x!, y!))))), vec4(0, 0, 0, 0)).mul(0.25);
+  const seen: N = smoothed(target.textures[0]!, uDot);
   const standing = texture(target.textures[1]!, screenUV as N);
 
   let tier: VolumeTier | null = null;
@@ -472,11 +484,12 @@ export function createCloudVolume(p: DeckParts): CloudVolume {
     put: billows.put,
     draw(renderer, camera, width, height, pixel, look = 0) {
       if (!tier) return;
-      const [w, h] = [Math.max(4, Math.round(width * tier.scale)), Math.max(4, Math.round(height * tier.scale))];
+      const scale = volumeScale(tier, width, height, look);
+      const [w, h] = [Math.max(4, Math.round(width * scale)), Math.max(4, Math.round(height * scale))];
       if (held.x !== w || held.y !== h) (target.setSize(w, h), held.set(w, h), uDot.value.set(1 / w, 1 / h));
       camera.updateMatrixWorld();
       uInverse.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
-      uPixel.value = pixel / tier.scale;
+      uPixel.value = pixel / scale;
       // At rest each look starts its steps elsewhere, and their mean is smooth.
       uTurn.value = (look * 0.6180339887) % 1;
       const was = renderer.getRenderTarget();

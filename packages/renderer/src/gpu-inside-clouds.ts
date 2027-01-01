@@ -5,11 +5,11 @@
 //
 // The column goes to the card as one small table over height: what the air takes and gives back a kilometre, and the
 // light about at each height, already under the picture's exposure.
-import { ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, NoBlending, NoColorSpace, RGBAFormat, Vector3, Vector4 } from "three";
+import { ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, NoBlending, NoColorSpace, RenderTarget, RGBAFormat, Vector2, Vector3, Vector4 } from "three";
 import { MeshBasicNodeMaterial, QuadMesh, type Node, type WebGPURenderer } from "three/webgpu";
-import { Fn, If, Loop, abs, clamp, dot, exp, float, int, max, min, mix, normalize, pow, screenUV, select, smoothstep, step, texture, uniform, uniformArray, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, If, abs, clamp, dot, exp, float, int, max, min, mix, normalize, pow, screenUV, select, smoothstep, step, texture, uniform, uniformArray, vec2, vec3, vec4 } from "three/tsl";
 import { beamAt, facing, levelAt, longExposure, pressureAt, type FromHere, type FromHereDeck, type InsideView, type Rgb } from "./from-here.ts";
-import { billowTexture, deckPatternNodes, HEADS, marchDeck, type VolumeTier } from "./gpu-cloud-volume.ts";
+import { billowTexture, deckPatternNodes, HEADS, hops, marchDeck, smoothed, volumeScale, type VolumeTier } from "./gpu-cloud-volume.ts";
 import { deckRepeats } from "./ground-weather.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -18,11 +18,13 @@ type N = any;
 /** Heights the table holds, and decks of cloud a look can cross. */
 const HEIGHTS = 1024;
 const DECKS = 4;
-/** A level look never leaves its layer: it climbs or falls at least this steeply (from-here.ts's own). */
-const LEAST_SINE = 0.012;
-/** Among a deck's own heads a look may run nearly level: the cloud closes it. It is followed no farther than this, metres. */
-const LEVEL_SINE = 1e-4;
-const FARTHEST_M = 3e6;
+/**
+ * A level look never leaves its layer, so it climbs or falls at least this steeply, and is followed no farther than this,
+ * metres: far enough for the air to close it, so that the sky and the cloud meet in haze. High over the decks it falls
+ * steeply enough to reach them within that.
+ */
+const LEAST_SINE = 0.002;
+const FARTHEST_M = 8e6;
 /** How much of a deck's room its heads and billows fill: what is left open there is made up in the heads, so the deck's depth stays the kernel's. */
 const FILLS = 0.65;
 /** Looks through the clear air between one deck and the next. */
@@ -33,8 +35,8 @@ const FAR_THICKS = 110;
 const BRIGHTEST = 6e4;
 
 /** The table's rows. */
-const ROW = { takes: 0, beam: 1, above: 2, below: 3, black: 4, gas: 5, haze: 6, even: 7 } as const;
-const ROWS = 8;
+const ROW = { takes: 0, beam: 1, above: 2, below: 3, black: 4, about: 5, gas: 6, haze: 7, even: 8 } as const;
+const ROWS = 9;
 
 /** The column over height as the card reads it, bottom first: see ROW. Light is under `exposure`; the air's numbers are a kilometre. */
 export function columnTable(fh: FromHere, mu0: number, exposure: number, heights = HEIGHTS): { data: Float32Array; low: number; high: number } {
@@ -61,8 +63,10 @@ export function columnTable(fh: FromHere, mu0: number, exposure: number, heights
       put(ROW.above, k, above);
       put(ROW.below, k, below);
       put(ROW.black, k, black);
-      put(ROW.gas, k, gas * l.gas_albedo[k]!);
-      put(ROW.haze, k, hazeGives);
+      // What it sends of the light all round and its own; and of the star's, by the gas and by the hazes, before each one's leaning.
+      put(ROW.about, k, (gives * (above + below)) / (2 * Math.PI) + (takes - gives) * black);
+      put(ROW.gas, k, gas * l.gas_albedo[k]! * star);
+      put(ROW.haze, k, hazeGives * star);
       // All it sends were its scattering even, which is near enough within a deck.
       put(ROW.even, k, gives * ((above + below) / (2 * Math.PI) + star / (4 * Math.PI)) + (takes - gives) * black);
     }
@@ -144,9 +148,9 @@ export function createInsideClouds(): InsideClouds {
   const row = (r: number, z: N): N => (texture(columnTex, vec2(clamp(z.sub(uLow).div(uTall), 0, 1), (r + 0.5) / ROWS)) as N).level(float(0));
   const henyey = (c: N, g: N): N => float(1).sub(g.mul(g)).div(pow(max(float(1).add(g.mul(g)).sub(g.mul(c).mul(2)), float(1e-4)), 1.5).mul(4 * Math.PI));
 
+  const lookOf = (): N => normalize(uFwd.add(uRight.mul((screenUV as N).x.mul(2).sub(1))).add(uUp.mul(float(1).sub((screenUV as N).y.mul(2)))));
   const seen = Fn(() => {
-    const nd: N = vec2((screenUV as N).x.mul(2).sub(1), float(1).sub((screenUV as N).y.mul(2)));
-    const d: N = normalize(uFwd.add(uRight.mul(nd.x)).add(uUp.mul(nd.y))).toVar();
+    const d: N = lookOf().toVar();
     const climbs: N = d.z.greaterThanEqual(0).toVar();
     const s: N = select(climbs, float(1), float(-1)).mul(max(abs(d.z), uLeast)).toVar();
     const flat: N = vec2(d.x, d.y).toVar();
@@ -160,14 +164,13 @@ export function createInsideClouds(): InsideClouds {
     const air = (from: N, to: N): void => {
       const long: N = max(to.sub(from), float(0)).toVar();
       If(long.greaterThan(1).and(keep.x.add(keep.y).add(keep.z).greaterThan(1e-3)), () => {
-        Loop({ start: int(0), end: int(AIR_STEPS), type: "int", condition: "<" }, ({ i }: { i: N }) => {
-          const [a, b]: [N, N] = [float(i).div(AIR_STEPS), float(i).add(1).div(AIR_STEPS)];
+        hops(AIR_STEPS, "airHop", (airHop) => {
+          const [a, b]: [N, N] = [float(airHop).div(AIR_STEPS), float(airHop).add(1).div(AIR_STEPS)];
           const km: N = b.mul(b).sub(a.mul(a)).mul(long).div(1000).toVar();
           const z: N = heightAt(from.add(a.mul(a).add(b.mul(b)).mul(0.5).mul(long))).toVar();
           const taken: N = row(ROW.takes, z).xyz.toVar();
-          const [gas, haze]: [N, N] = [row(ROW.gas, z).xyz.toVar(), row(ROW.haze, z).toVar()];
-          const mean: N = row(ROW.above, z).xyz.add(row(ROW.below, z).xyz).div(2 * Math.PI);
-          const gives: N = gas.add(haze.xyz).mul(mean).add(row(ROW.beam, z).xyz.mul(gas.mul(rayleigh).add(haze.xyz.mul(henyey(toward, haze.w))))).add(max(taken.sub(gas).sub(haze.xyz), vec3(0, 0, 0)).mul(row(ROW.black, z).xyz));
+          const haze: N = row(ROW.haze, z).toVar();
+          const gives: N = row(ROW.about, z).xyz.add(row(ROW.gas, z).xyz.mul(rayleigh)).add(haze.xyz.mul(henyey(toward, haze.w)));
           const lets: N = exp(taken.mul(km).negate()).toVar();
           light.addAssign(keep.mul(gives).div(max(taken, vec3(1e-7, 1e-7, 1e-7))).mul(float(1).sub(lets)));
           keep.mulAssign(lets);
@@ -175,9 +178,9 @@ export function createInsideClouds(): InsideClouds {
       });
     };
     const gone: N = float(0).toVar();
-    Loop({ start: int(0), end: int(DECKS), type: "int", condition: "<" }, ({ i }: { i: N }) => {
-      If(i.lessThan(int(uDecks)), () => {
-        const which: N = select(climbs, int(uDecks).sub(1).sub(i), i).toVar();
+    hops(DECKS, "deckHop", (deckHop) => {
+      If(deckHop.lessThan(int(uDecks)), () => {
+        const which: N = select(climbs, int(uDecks).sub(1).sub(deckHop), deckHop).toVar();
         const deck: N = uDeck.element(which).toVar();
         const [base, thick, cover, forward]: [N, N, N, N] = [deck.x, deck.y, deck.z, deck.w];
         const perM: N = uTakes.element(which).toVar();
@@ -199,6 +202,7 @@ export function createInsideClouds(): InsideClouds {
           const marchs: N = min(out.sub(into), max(thick.mul(FAR_THICKS).sub(into), float(0))).toVar();
           const at: N = into.toVar();
           const more: N = float(1).toVar();
+          const among: N = into.toVar();
           If(marchs.greaterThan(0), () => {
             const per: N = float(deckRepeats({ base_m: 0, top_m: 1000 }) * 1000).div(thick);
             const slid: N = vec2(0.37, 0.71).mul(float(which)).add(vec2(0.13, 0.29));
@@ -235,22 +239,33 @@ export function createInsideClouds(): InsideClouds {
             const from: N = clamp(at, min(p, deckTop.sub(uZ).div(s)), max(p, deckTop.sub(uZ).div(s))).toVar();
             const to: N = min(max(p, deckTop.sub(uZ).div(s)), float(FARTHEST_M)).toVar();
             const ds: N = max(to.sub(from), float(0)).toVar();
-            const takenKm: N = perM.mul(cover).mul(ds);
+            // The air up to there first.
+            air(at, from);
+            among.assign(from);
+            const taken: N = perM.mul(cover).mul(ds);
             // Seen about one depth in.
             const z: N = heightAt(from.add(min(ds.mul(0.5), float(0.7).div(max(perM.y.mul(cover), float(1e-7)))))).toVar();
-            const lets: N = exp(takenKm.negate()).toVar();
+            const lets: N = exp(taken.negate()).toVar();
             light.addAssign(keep.mul(glow(z, max(deckTop.sub(z), float(0)), max(deckTop.sub(z), float(0)).div(max(uDay, float(0.05))), float(1))).mul(float(1).sub(lets)));
             keep.mulAssign(lets);
           });
           // What was not marched still has its air to go through.
-          gone.assign(select(more.greaterThan(0), min(at, out), out));
+          gone.assign(select(more.greaterThan(0), min(max(at, among), out), out));
         });
       });
     });
     air(gone, ends);
     // Down past the end of the column: the light that comes up there. Up past it: the star.
     light.addAssign(select(climbs, vec3(0, 0, 0), keep.mul(row(ROW.below, uLow).xyz).div(Math.PI)));
-    light.addAssign(select(climbs, keep.mul(uDisc as N), vec3(0, 0, 0)).mul(step(uSunCos, toward)));
+    return vec4(light, select(climbs, keep.y, float(0)));
+  });
+
+  const target = new RenderTarget(4, 4, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping, depthBuffer: false });
+  const uDot = uniform(new Vector2());
+  // The small picture at the view's own size, with the star's disc laid in sharp.
+  const shownLarge = Fn(() => {
+    const at: N = (smoothed(target.texture, uDot) as N).toVar();
+    const light: N = at.xyz.add((uDisc as N).mul(at.w).mul(step(uSunCos, dot(lookOf(), uSun)))).toVar();
     // The same shoulder `shown` gives (from-here.ts).
     const x: N = light.mul(Math.PI).toVar();
     const t: N = clamp(x.div(x.div(4).add(1)), 0, 1).toVar();
@@ -260,6 +275,9 @@ export function createInsideClouds(): InsideClouds {
   const material = new MeshBasicNodeMaterial({ blending: NoBlending, depthTest: false, depthWrite: false });
   material.fragmentNode = seen() as unknown as Node<"vec4">;
   const quad = new QuadMesh(material);
+  const large = new MeshBasicNodeMaterial({ blending: NoBlending, depthTest: false, depthWrite: false });
+  large.fragmentNode = shownLarge() as unknown as Node<"vec4">;
+  const whole = new QuadMesh(large);
   let star: Rgb = [0, 0, 0];
 
   return {
@@ -279,8 +297,7 @@ export function createInsideClouds(): InsideClouds {
         takes[i]!.fromArray(d.per_m);
         albedos[i]!.fromArray(d.albedo);
       });
-      const among = clouds.some((d) => uZ.value > d.base_z_m && uZ.value < d.base_z_m + (d.top_z_m - d.base_z_m) * (HEADS[1] + 0.1));
-      uLeast.value = among ? LEVEL_SINE : LEAST_SINE;
+      uLeast.value = Math.max(LEAST_SINE, (uZ.value - (clouds[clouds.length - 1]?.base_z_m ?? t.low)) / (FARTHEST_M * 0.8));
       star = mu0 > 0 ? (fh.star_rgb.map((v) => v * lifts) as Rgb) : [0, 0, 0];
     },
     draw(renderer, view, width, height, tier, look = 0) {
@@ -294,11 +311,18 @@ export function createInsideClouds(): InsideClouds {
       uSunCos.value = Math.cos(r);
       uDisc.value.fromArray(star.map((v) => Math.min(BRIGHTEST, v / (Math.PI * r * r))));
       (uAt.value as Vector3).set(view.at?.[0] ?? 0, view.at?.[1] ?? 0, 0);
-      uPixel.value = view.fov / height;
+      const scale = volumeScale(tier, width, height, look);
+      const [w, h] = [Math.max(4, Math.round(width * scale)), Math.max(4, Math.round(height * scale))];
+      if (target.width !== w || target.height !== h) (target.setSize(w, h), uDot.value.set(1 / w, 1 / h));
+      uPixel.value = view.fov / h;
       uSteps.value = tier.steps;
       uSunward.value = tier.sunward;
       uTurn.value = (look * 0.6180339887) % 1;
+      const was = renderer.getRenderTarget();
+      renderer.setRenderTarget(target);
       quad.render(renderer as never);
+      renderer.setRenderTarget(was);
+      whole.render(renderer as never);
     },
     put: billows.put,
     dispose() {
@@ -306,6 +330,8 @@ export function createInsideClouds(): InsideClouds {
       pattern.tex.dispose();
       billows.tex.dispose();
       material.dispose();
+      large.dispose();
+      target.dispose();
     },
   };
 }
