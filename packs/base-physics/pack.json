@@ -96784,6 +96784,144 @@
               {
                 "finite": true,
                 "min": 0,
+                "port": "settle_speed",
+                "says": "the speed it settles at must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "blast_slowing",
+                "says": "how hard the blast slows it must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "blast_time",
+                "says": "how long the blast lasts must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "settle_height",
+                "says": "the height it settles from must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "a": 10.0,
+                  "h": 26.0,
+                  "t": 2.0,
+                  "tolerance": 1e-12,
+                  "u": 2.0,
+                  "v": 22.0,
+                  "z": 2.0
+                },
+                {
+                  "a": 16.0,
+                  "h": 20.5,
+                  "t": 1.5,
+                  "tolerance": 1e-12,
+                  "u": 1.0,
+                  "v": 25.0,
+                  "z": 1.0
+                },
+                {
+                  "a": 10.0,
+                  "h": 2.5,
+                  "t": 0.0,
+                  "u": 2.5,
+                  "v": 2.5,
+                  "z": 2.5
+                }
+              ],
+              "explain": {
+                "curious": "A ship can fall fast for longer if it stops in one short, hard burn. This says how high up, and how fast, that burn can begin.",
+                "science": "The motion run backwards from the end of the burn: at a steady slowing a for a time t the craft loses a t of speed and covers u t + a t²/2, where u is the speed left at the end. The height it then settles from, at that speed, is added. The air's drag in those last moments, which helps, is left out."
+              },
+              "formula": "v = u + a * t; h = z + u * t + a * t^2 / 2",
+              "inputs": {
+                "a": {
+                  "kind": "flight.blast_slowing",
+                  "name": "how hard the burn slows it, its weight taken off",
+                  "unit": "m s-2"
+                },
+                "t": {
+                  "kind": "flight.blast_time",
+                  "name": "how long the burn lasts",
+                  "unit": "s"
+                },
+                "u": {
+                  "kind": "flight.settle_speed",
+                  "name": "speed it settles onto the ground at",
+                  "unit": "m s-1"
+                },
+                "z": {
+                  "kind": "flight.settle_height",
+                  "name": "height it settles from",
+                  "unit": "m"
+                }
+              },
+              "name": "Where a last hard burn begins",
+              "outputs": {
+                "h": {
+                  "kind": "flight.blast_from_height",
+                  "name": "height the burn begins at",
+                  "unit": "m"
+                },
+                "v": {
+                  "kind": "flight.blast_from_speed",
+                  "name": "speed it may still have as the burn begins",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "text": "Halliday, Resnick and Walker 2018, Fundamentals of Physics",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856",
+                "where": "chapter 2, put together here"
+              }
+            },
+            "id": "sse.flight.last_blast",
+            "inputs": [
+              {
+                "letter": "u",
+                "port": "settle_speed"
+              },
+              {
+                "letter": "a",
+                "port": "blast_slowing"
+              },
+              {
+                "letter": "t",
+                "port": "blast_time"
+              },
+              {
+                "letter": "z",
+                "port": "settle_height"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "v",
+                "port": "blast_from_speed"
+              },
+              {
+                "letter": "h",
+                "port": "blast_from_height"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2018, Fundamentals of Physics, 11th edn, Wiley, chapter 2 (motion at a steady acceleration). https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856"
+            ],
+            "shown": "v = u + a t, h = z + u t + a t²/2",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
                 "port": "inertia",
                 "says": "the moment of inertia must be zero or more, got {}"
               },

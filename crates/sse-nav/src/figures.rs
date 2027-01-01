@@ -178,6 +178,11 @@ pub struct Push {
     /// Of those that swivel: how far, degrees, and where they push from, m from the stern.
     pub swivel_deg: f64,
     pub swivel_at_m: f64,
+    /// How far past full they may push for a moment, and how long, s: the least of those that say (LA8).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub over_push: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub over_s: Option<f64>,
 }
 
 /// One part's weight, for how hard the craft is to turn end over end.
@@ -749,7 +754,13 @@ fn push(engines: &[&(Placed, [f64; 4])], stern_m: f64, usual_deg: f64) -> Push {
         }
     }
     let f = f.max(1e-9);
+    let least = |k: &str| {
+        let said = engines.iter().filter_map(|(q, _)| q.part.figures.get(k));
+        said.map(|v| v.v).min_by(f64::total_cmp)
+    };
     Push {
+        over_push: least("over_push"),
+        over_s: least("over_s"),
         swivel_deg: deg / f,
         swivel_at_m: at / f,
         n: engines.len() as u32,

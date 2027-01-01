@@ -47,6 +47,8 @@ pub(crate) struct Ask<'a> {
 pub(crate) struct Flies {
     pub given: Option<Lander>,
     pub parts: Option<(Craft, AbilityRules)>,
+    /// Whether it ends in one late, hard burn (LA8). None: as its maker has it.
+    pub last_blast: Option<bool>,
 }
 
 fn bad(e: impl std::fmt::Display) -> Response {
@@ -213,6 +215,8 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         (Some(l), judged) => {
             // Stated figures, but how long its turn takes is worked out where its parts say.
             let mut l = l.clone();
+            // Flown evenly first: a last blast is weighed against that.
+            l.last_blast = false;
             let own = judged.as_ref().and_then(|j| j.1.flip.as_ref());
             if let (Some(f), Some(own)) = (l.flip.as_mut(), own) {
                 f.s = own.s;
@@ -250,6 +254,11 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         (None, Some((v, l, e, out))) => (Some(v), l, e, out),
         (None, None) => return Err(bad("lander: nothing to fly")),
     };
+    let (mut lander, mut out) = (lander, out);
+    let makers = a.lander.given.as_ref().is_some_and(|l| l.last_blast);
+    if a.lander.last_blast.unwrap_or(makers) {
+        out = sse_nav::descent::with_last_blast(&d.run, &w, &mut lander, &entry, out);
+    }
     let landed = matches!(out.outcome.result.as_str(), "landed");
     let (rho_g, a_g) = air_fn(rep.surface_m);
     let site_h = |kind: &str, lv: &str, why: String| Hazard {

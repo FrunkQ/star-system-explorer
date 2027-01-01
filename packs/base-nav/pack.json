@@ -329,6 +329,11 @@
      "step_s": 0.1,
      "max_steps": 300000,
      "burn_margin": 1.15,
+     "last_blast": {
+      "push": 1.5,
+      "s": 2.0,
+      "settle_s": 1.0
+     },
      "telemetry_s": 10.0,
      "top_density": 1e-09,
      "sutton_graves": {

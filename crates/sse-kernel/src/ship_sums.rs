@@ -402,9 +402,11 @@ impl crate::Kernel {
         use crate::descent::{lander_of, Flies};
         let nav = sse_nav::settings();
         let bad = |m: String| err("bad_value", m);
+        let last_blast = v.get("last_blast").and_then(J::as_bool);
         let only = |l| Flies {
             given: Some(l),
             parts: None,
+            last_blast,
         };
         let mut on_air = false;
         let (given, build, year) = match (v.get("design"), v.get("build")) {
@@ -448,6 +450,7 @@ impl crate::Kernel {
         Ok(Flies {
             given,
             parts: judged,
+            last_blast,
         })
     }
 
