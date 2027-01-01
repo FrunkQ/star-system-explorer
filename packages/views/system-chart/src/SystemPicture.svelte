@@ -187,11 +187,13 @@
         return () => stops.forEach((stop) => stop());
       }
       // A fast rough sky first (Alex, 7 Dec: a black sky for up to a minute read as "no stars"): the brightest step,
-      // to SKY_STEPS[0], is asked at once; it is cheap (about 1.4 s of kernel in headless Chromium, in parts, against
-      // the 6.5 step's ten), so the first world's picture is barely held up. The fainter steps and the dome still wait.
+      // to SKY_STEPS[0], goes ahead of the worlds' pictures and behind what the page itself waits for. Its eight parts
+      // are half a second each in Chromium, but the first time also build the stars around here, about 30 s of kernel in
+      // all, so in turn with the page's own reads it held them all up; behind the pictures Earth's came first and the
+      // sky was black for 92 s (1 Jan 2027). The fainter steps and the dome still wait.
       if (waits) {
         keptSky = skyStore.peek(ctx.session, sys) ?? keptSky;
-        return skyStore.read(ctx.session, sys, heard, { upTo: SKY_STEPS[0] });
+        return skyStore.read(ctx.session, sys, heard, { upTo: SKY_STEPS[0], first: true });
       }
       return skyStore.read(ctx.session, sys, heard, { dome: true });
     });

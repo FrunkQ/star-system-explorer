@@ -199,6 +199,9 @@ export function startFinish(renderer: WebGPURenderer): Finish {
     }
     const was = renderer.getRenderTarget();
     builds.begin();
+    // The mean's two pictures have swapped since `prev` was last set, so after a mean it still reads the one written
+    // here, and WebGPU refuses a pass that reads what it writes (Earth opened in True at eight minutes, 1 Jan 2027).
+    prev.value = acc[accAt]!.texture;
     renderer.setRenderTarget(acc[1 - accAt]!);
     accQuad.render(renderer);
     renderer.setRenderTarget(spreadRT);
