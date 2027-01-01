@@ -102,6 +102,8 @@ pub const FAMILIES: &[&str] = &[
     "drive",
     // How anything floats, in any liquid (FL1).
     "float",
+    // Which plane a moon's orbit keeps to (MP1).
+    "plane",
 ];
 
 /// The base pack's formulas, by family, as the built-in base pack carries

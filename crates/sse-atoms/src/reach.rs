@@ -480,6 +480,9 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.float.drag_in_liquid", Reach::Follows(&[])),
     ("sse.float.pressure_below", Reach::Follows(&[])),
     ("sse.float.push_in_liquid", Reach::Follows(&[])),
+    // Which plane a moon's orbit keeps to (MP1): closed forms, one moon at a time.
+    ("sse.plane.bulge", Reach::Follows(&[])),
+    ("sse.plane.moon_tilt", Reach::Follows(&[])),
 ];
 
 /// The cosmos chain's stages (DM1, galaxy histories design section 3.3).

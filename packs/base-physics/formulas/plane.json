@@ -1,0 +1,257 @@
+{
+ "format": "sse.formulas/1",
+ "family": "sse.plane",
+ "about": "Physics blocks whose maths is a formula: which plane a moon's orbit keeps to, between its planet's equator and its planet's orbit (track MP). crates/sse-kernel/src/orbits.rs places every moon by them.",
+ "atoms": [
+  {
+   "id": "sse.plane.bulge",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "flattening",
+     "letter": "f"
+    },
+    {
+     "port": "spin_parameter",
+     "letter": "q"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "bulge",
+     "letter": "J"
+    }
+   ],
+   "references": [
+    "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press. doi:10.1017/CBO9781139174817"
+   ],
+   "shown": "J₂ = (2f − q)/3",
+   "equation": {
+    "name": "How much a spinning world's bulge bends its pull",
+    "formula": "J = max(0, (2 * f - q) / 3)",
+    "inputs": {
+     "f": {
+      "kind": "shape.flattening",
+      "unit": "1",
+      "name": "flattening: how much shorter the pole-to-pole radius is"
+     },
+     "q": {
+      "kind": "shape.spin_parameter",
+      "unit": "1",
+      "name": "spin's pull outward at the equator over gravity's pull in"
+     }
+    },
+    "outputs": {
+     "J": {
+      "kind": "plane.bulge",
+      "unit": "1",
+      "name": "the world's second zonal harmonic, J2"
+     }
+    },
+    "source": {
+     "text": "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics",
+     "doi": "10.1017/CBO9781139174817",
+     "where": "section 4.5"
+    },
+    "explain": {
+     "curious": "A world that spins fast is fatter round its middle, and the extra rock or gas there tugs its moons toward the plane of its equator.",
+     "science": "First-order relation between the second zonal harmonic J2, the flattening and the spin parameter of a fluid body whose surface is level."
+    },
+    "examples": [
+     {
+      "f": 0.06487,
+      "q": 0.0892,
+      "J": 0.01351333333333333,
+      "tolerance": 1e-06
+     },
+     {
+      "f": 0.00335281,
+      "q": 0.00346,
+      "J": 0.0010818733333333333,
+      "tolerance": 1e-06
+     },
+     {
+      "f": 0.0,
+      "q": 0.0,
+      "J": 0.0,
+      "tolerance": 1e-06
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.plane.moon_tilt",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "bulge",
+     "letter": "J"
+    },
+    {
+     "port": "planet_radius",
+     "letter": "R"
+    },
+    {
+     "port": "inner_moons",
+     "letter": "I"
+    },
+    {
+     "port": "planet_mass",
+     "letter": "M"
+    },
+    {
+     "port": "outer_mass",
+     "letter": "S"
+    },
+    {
+     "port": "outer_orbit",
+     "letter": "d"
+    },
+    {
+     "port": "outer_eccentricity",
+     "letter": "e"
+    },
+    {
+     "port": "moon_orbit",
+     "letter": "a"
+    },
+    {
+     "port": "equator_tilt",
+     "letter": "x"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "tilt",
+     "letter": "t"
+    },
+    {
+     "port": "laplace_radius",
+     "letter": "L"
+    }
+   ],
+   "references": [
+    "Tremaine, S., Touma, J. and Namouni, F. 2009, Astronomical Journal 137, 3706: Satellite dynamics on the Laplace surface. doi:10.1088/0004-6256/137/3/3706"
+   ],
+   "shown": "r_L⁵ = (J₂ R² + ½ Σ mᵢaᵢ²/M) d³ (1 − e²)^(3/2) M/S; tan 2t = sin 2x / (cos 2x + 2 r_L⁵/a⁵)",
+   "equation": {
+    "name": "Which plane a moon's orbit keeps to",
+    "formula": "b = max(J, 0) * R * R + I / 2\nL = (b / (d * d) * (1 - e * e)^(3 / 2) * (M / S))^(1 / 5) * d\nw = 2 * (L / a)^5\nt = atan2(sin(2 * x), cos(2 * x) + w) / 2",
+    "inputs": {
+     "J": {
+      "kind": "plane.bulge",
+      "unit": "1",
+      "name": "the planet's second zonal harmonic, J2"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "the planet's radius"
+     },
+     "I": {
+      "kind": "plane.inner_moons",
+      "unit": "m2",
+      "name": "moons further in: each one's share of the planet's mass times its orbit's size squared, added up"
+     },
+     "M": {
+      "kind": "orbit.host_mass",
+      "unit": "kg",
+      "name": "the planet's mass"
+     },
+     "S": {
+      "kind": "plane.outer_mass",
+      "unit": "kg",
+      "name": "mass of what the planet itself goes round"
+     },
+     "d": {
+      "kind": "plane.outer_orbit",
+      "unit": "m",
+      "name": "size of the planet's own orbit"
+     },
+     "e": {
+      "kind": "plane.outer_eccentricity",
+      "unit": "1",
+      "name": "how stretched the planet's own orbit is"
+     },
+     "a": {
+      "kind": "orbit.semi_major_axis",
+      "unit": "m",
+      "name": "size of the moon's orbit"
+     },
+     "x": {
+      "kind": "plane.equator_tilt",
+      "unit": "1",
+      "name": "tilt of the planet's equator to its own orbit"
+     }
+    },
+    "outputs": {
+     "t": {
+      "kind": "plane.tilt",
+      "unit": "1",
+      "name": "tilt of the moon's plane from the planet's equator, toward the planet's orbit"
+     },
+     "L": {
+      "kind": "plane.laplace_radius",
+      "unit": "m",
+      "name": "distance where the planet's bulge with its inner moons and its star pull equally hard"
+     }
+    },
+    "source": {
+     "text": "Tremaine, S., Touma, J. and Namouni, F. 2009, AJ 137, 3706",
+     "doi": "10.1088/0004-6256/137/3/3706",
+     "where": "the Laplace surface for circular satellite orbits and the Laplace radius"
+    },
+    "explain": {
+     "curious": "Close in, a planet's bulging middle holds its moons over its equator: lie a planet on its side, like Uranus, and its moons go over and under it like the rim of a wheel. Far out the star has the stronger say, and a moon keeps to the plane of the planet's own path instead, as ours does.",
+     "science": "The classical Laplace surface: the plane on which the average torque of the planet's J2 and that of the distant star on a circular orbit cancel. A moon's inclination is measured from it, and its node goes round it. A moon further in counts as a ring of its mass, which adds half its mass share times its orbit squared to J2 R squared (Titan trebles what Iapetus feels of Saturn's bulge)."
+    },
+    "examples": [
+     {
+      "J": 0.00334343,
+      "R": 25559000.0,
+      "I": 0.0,
+      "M": 8.6811e+25,
+      "S": 1.98841e+30,
+      "d": 2870783138733.0,
+      "e": 0.047,
+      "a": 436300000.0,
+      "x": 1.706408409674856,
+      "t": -0.00047252056389711984,
+      "L": 1175931058.4998825,
+      "tolerance": 1e-06
+     },
+     {
+      "J": 0.01629071,
+      "R": 60268000.0,
+      "I": 353295544498416.0,
+      "M": 5.6834e+26,
+      "S": 1.98841e+30,
+      "d": 1433536555769.8198,
+      "e": 0.0565,
+      "a": 3560700000.0,
+      "x": 0.4665265090580843,
+      "t": 0.2792295952820035,
+      "L": 2878492158.4321666,
+      "tolerance": 1e-06
+     },
+     {
+      "J": 0.00108263,
+      "R": 6378100.0,
+      "I": 0.0,
+      "M": 5.9722e+24,
+      "S": 1.98841e+30,
+      "d": 149597870700.0,
+      "e": 0.0167,
+      "a": 384400000.0,
+      "x": 0.40910517666747087,
+      "t": 0.4090666807290241,
+      "L": 53606459.916556574,
+      "tolerance": 1e-06
+     }
+    ]
+   }
+  }
+ ]
+}

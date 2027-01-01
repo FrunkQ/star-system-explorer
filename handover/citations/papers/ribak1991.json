@@ -1,0 +1,1 @@
+{"key": "ribak1991", "citation": "Ribak 1991, doi:10.1086/186160", "doi": ["10.1086/186160"], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-cosmos/src/axis.rs"], "claims": ["/// and Ribak 1991, doi:10.1086/186160)."], "tier": 3}
