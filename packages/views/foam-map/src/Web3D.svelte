@@ -418,7 +418,8 @@
    */
   function lightClouds(fw: Vec3, u: Vec3, f: StageFrame): LightCloud[] {
     const c = cloud!;
-    const read = webGlowMeter(c, { eye, forward: fw, up: u, fovY: FOV, aspect: w / Math.max(1, h) });
+    const fade = inner && aim ? { centre: [innerAt[0], innerAt[1], innerAt[2]] as Vec3, radius: inner.radius_mpc, inside: inner.alpha } : null;
+    const read = webGlowMeter(c, { eye, forward: fw, up: u, fovY: FOV, aspect: w / Math.max(1, h) }, fade);
     if (read > 0 && (!(toldLa > 0) || Math.abs(Math.log2(read / toldLa)) > 0.1)) {
       toldLa = read;
       La = read;
@@ -430,7 +431,6 @@
     const scale = read > 0 ? (0.18 * key) / read : 1;
     const pixel_sr = (FOV / Math.max(1, f.css_h)) ** 2;
     const origin: Vec3 = [eye[0], eye[1], eye[2]];
-    const fade = inner && aim ? { centre: [innerAt[0], innerAt[1], innerAt[2]] as Vec3, radius: inner.radius_mpc, inside: inner.alpha } : null;
     const l = lensed ?? c;
     return [{ key: lensed ? lensKey : cloudKey, at: l.at, sigma: l.sigma, rgb: l.rgb, shape: l.shape, points: l.points, points_rgb: l.points_rgb, points_near: WEB_GLOW.near_mpc, origin, scale, pixel_sr, fade }];
   }
@@ -446,7 +446,7 @@
     const view = { eye: origin, forward: fw, up: u, fovY: FOV, aspect: w / Math.max(1, h) };
     const fade = inner && aim ? { centre: from(innerAt), radius: inner.radius_mpc, inside: inner.alpha } : null;
     const layer = (l: typeof m.dark, name: "dark" | "gas" | "life"): LightCloud => {
-      const read = strandMeter(l, view, slab, Math.max(1, Math.floor(l.sigma.length / 40000)));
+      const read = strandMeter(l, view, slab, Math.max(1, Math.floor(l.sigma.length / 40000)), fade);
       columns[name] = read * 4 * Math.PI;
       return { key: `${matterKey}:${name}`, at: l.at, sigma: l.sigma, rgb: l.rgb, origin, scale: read > 0 ? (name === "life" ? WEB_LIFE.grey : WEB_STRANDS.grey[name]) / read : 0, pixel_sr, slab, fade };
     };

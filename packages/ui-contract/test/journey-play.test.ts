@@ -338,8 +338,9 @@ test("a world is marked where it is: beside its star, and in the middle once the
   assert.deepEqual(worldAside(cam, [far, 0, 0], far), [0, 0]);
 });
 
-test("the web behind the galaxies nearby only ever goes as the picture closes in", () => {
-  assert.equal(webSinks(1e24), 1);
-  assert.equal(webSinks(1e22), 0);
-  for (let lw = 24; lw > 21; lw -= 0.1) assert.ok(webSinks(10 ** (lw - 0.1)) <= webSinks(10 ** lw));
+test("the web is still behind our galaxy when it comes to fill the picture, and only ever goes as the picture closes in", () => {
+  assert.equal(webSinks(1.5e23), 1);
+  assert.ok(webSinks(2e21) > 0.4 && webSinks(2e21) < 0.7, "behind our galaxy, and quieter than it");
+  assert.equal(webSinks(1e19), 0);
+  for (let lw = 24; lw > 18; lw -= 0.1) assert.ok(webSinks(10 ** (lw - 0.1)) <= webSinks(10 ** lw));
 });

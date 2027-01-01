@@ -485,8 +485,11 @@ export function createStage(o: StageOptions): Stage {
     else if (!late && !bare) sharp = false;
     if (!sharp) return;
     const { width, height } = cssSize();
-    if (ratio(width, height, true) > ratio(width, height, false)) notTimed = 4;
+    if (ratio(width, height, true) > ratio(width, height, false) || resized()) notTimed = 4;
   }
+
+  /** At rest the quality draws more of the canvas's own pixels than it does moving. */
+  const resized = () => !!run && run.settings(true).render_scale !== run.settings().render_scale;
 
   /** Draw one frame: `step` is the rest frame (its index in the running mean and its jitter), or null while moving. */
   function drawOne(now: number, step: RestStep | null, big2d?: HTMLCanvasElement, atRest = step !== null): boolean {
@@ -496,7 +499,8 @@ export function createStage(o: StageOptions): Stage {
     const k = step?.k ?? null;
     const jitter = step?.jitter;
     if (layered && run) (run.smooths = !!o.smooths?.()), (run.timed = !!layerClock?.timed);
-    const f0 = frameInfo(now, k !== null && k > 0);
+    // The first frame at rest is drawn as the moving ones, unless the rest is of another size: a mean of two sizes is none.
+    const f0 = frameInfo(now, k !== null && (k > 0 || resized()));
     if (!f0) return false;
     // The 2D picture's rest frame: drawn once at twice the size off screen, then laid on the rest layer.
     const f = big2d ? { ...f0, width: f0.width * 2, height: f0.height * 2, dpr: f0.dpr * 2 } : f0;
@@ -742,6 +746,14 @@ export function createStage(o: StageOptions): Stage {
       if (!drew) return;
     }
     r.done(performance.now(), performance.now() - t0);
+    // Its own frames say it could be sharper than it was thought to be: the mean begins again at that size.
+    if (run && r === run.rest && run.rested(cardMs())) {
+      r.held();
+      markRest();
+      tell();
+      restFrame = pageFrame(restStep);
+      return;
+    }
     if (r.state === "sharp" && layerMode()) layer?.show("sharp");
     markRest();
     tell();

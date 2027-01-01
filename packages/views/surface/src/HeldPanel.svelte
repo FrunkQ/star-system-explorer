@@ -49,10 +49,10 @@
     <dl>
       <div><dt>Flying</dt><dd>{sayNumber(hangs.ship.speed_m_s, 3)} m/s, leaning {sayNumber(hangs.ship.lean_deg, 2)}°</dd></div>
       <div><dt>Over the line's end</dt><dd>{length(hangs.ship.above_end_m)}</dd></div>
-      <div><dt>Line's pull</dt><dd title={hangs.run ? `${sayNumber(hangs.run.pull_least_n / 1000, 2)} to ${sayNumber(hangs.run.pull_most_n / 1000, 2)} kN as it is shaken` : ""}>{sayNumber(hangs.line.pull_n / 1000, 2)} kN, {share(hangs.line.share)} of what parts it</dd></div>
+      <div><dt>Line's pull</dt><dd title={hangs.run ? `${sayNumber(hangs.run.pull_least_n / 1000, 2)} to ${sayNumber(hangs.run.pull_most_n / 1000, 2)} kN as it is shaken` : ""}>{sayNumber(hangs.line.pull_n / 1000, 2)} kN, breaks at {sayNumber(hangs.line.parts_at_n / 1000, 2)} kN</dd></div>
       <div><dt>Felt aboard</dt><dd>{sayNumber(hangs.ship.felt_g, 3)} g{hangs.run ? `, jolts up to ${sayNumber(hangs.run.jolt_most_g, 2)} g` : ""}</dd></div>
       <div><dt>Hull</dt><dd>{share(hangs.ship.hull_load)} of its limit{hangs.run ? `, give or take ${share(hangs.ship.hull_jolt)}` : ""}</dd></div>
-      <div><dt>Gusts</dt><dd title={hangs.air.living.length ? `Air warmed by the light its ${hangs.air.living.map((l) => l.name).join(" and ")} takes in, rising` : ""}>{sayNumber(hangs.air.gust_m_s, 2)} m/s</dd></div>
+      <div><dt>Gusts</dt><dd title={hangs.air.living.length ? `Air warmed by the light its ${hangs.air.living.map((l) => l.name).join(" and ")} takes in, rising` : hangs.air.gust_m_s > 0 ? "Air warmed from inside the world, rising" : ""}>{sayNumber(hangs.air.gust_m_s, 2)} m/s</dd></div>
     </dl>
   {/if}
 </div>
