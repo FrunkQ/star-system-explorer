@@ -3,7 +3,9 @@ wheeled vehicle over any world's ground (track GV): how far its wheels sink,
 how hard they grip, the slope they climb and the one that tips it over, how
 fast it goes, and what each metre costs. The flow `sse.base.ground-drive`
 joins them; the ground's own figures are in the master data sheet (group
-`wheels` of a ground's row) and the vehicle's in its design.
+`wheels` of a ground's row) and the vehicle's in its design. And formulas/fly.json
+with the flow `sse.base.small-flight`: a small craft held up by blades that turn,
+wings that beat or jets, in any world's air (GV3).
 Run: python3 scripts/build-drive-blocks.py (--check says whether it is stale)"""
 import json
 import math
@@ -197,35 +199,163 @@ d = {"format": "sse.formulas/1", "family": "drive",
      "about": "Physics blocks whose maths is a formula: a wheeled vehicle on any world's ground (track GV). The vehicle's figures come from its own design, and the gravity, the air and the ground from the world it stands on; the flow sse.base.ground-drive joins them.",
      "atoms": atoms}
 
-# The flow: every input by the block and port it feeds; what two blocks share is wired to both.
+# --- Small craft in the air (GV3) ---------------------------------------------------------------------------------------
+FLY = os.path.join(ROOT, "packs", "base-physics", "formulas", "fly.json")
+FLY_FLOW = os.path.join(ROOT, "packs", "base-physics", "flows", "small-flight.json")
+LEI06 = "Leishman, J. G. 2006, Principles of Helicopter Aerodynamics, 2nd edition, Cambridge University Press, chapters 2, 3 and 5: the momentum of the air a rotor drives down, the lift of its blades, and forward flight. https://www.cambridge.org/9780521858601"
+ELL84 = "Ellington, C. P. 1984, The aerodynamics of hovering insect flight. V. A vortex theory, Philosophical Transactions of the Royal Society B 305, 115: beating wings hold a body up as a disc that drives air down does. https://doi.org/10.1098/rstb.1984.0053"
+KON24 = "Koning, W. J. F. 2024, Mars Helicopter Ingenuity Rotor Geometry, NASA/TM-20240001510: its rotors' size. https://rotorcraft.arc.nasa.gov/Publications/files/NASA-TM-20240001510.pdf"
+LEI_SRC = {"text": "Leishman 2006, Principles of Helicopter Aerodynamics, 2nd edition", "url": "https://www.cambridge.org/9780521858601", "where": "chapters 2, 3 and 5"}
+
+
+def lift(m, g, r, p, S, A, V, k, C, P, F, J, G=1.3, M=0.85):
+    W = m * g
+    u = min(V, M * math.sqrt(G * p / max(1e-9, r)))
+    q = 2 * max(1e-9, r) * max(1e-6, A)
+    L = min(r * S * k * u * u * C / 2, q * (P * F / q) ** (2 / 3)) + J
+    R = max(0.0, W - J)
+    return {"W": W, "u": u, "L": L, "H": R * math.sqrt(R / q) / F}
+
+
+COPTER = dict(m=8000.0, g=9.8, r=1.225, p=1.0e5, S=17.3, A=210.0, V=221.0, k=1 / 3, C=0.85, P=2.8e6, F=0.72, J=0.0)
+INGENUITY = dict(m=1.8, g=3.71, r=0.017, p=650.0, S=0.17, A=1.15, V=160.0, k=1 / 3, C=0.7, P=350.0, F=0.45, J=0.0)
+PACK = dict(m=210.0, g=1.62, r=0.0, p=0.0, S=0.0, A=0.0, V=0.0, k=1 / 3, C=0.0, P=0.0, F=0.7, J=1200.0)
+fly_atoms = [atom(
+    "sse.fly.lift_and_hover",
+    [("vehicle_mass", "m"), ("gravity", "g"), ("air_density", "r"), ("air_pressure", "p"), ("blade_area", "S"), ("disc_area", "A"), ("tip_speed", "V"), ("sweep_share", "k"), ("lift_coefficient", "C"), ("flight_power", "P"), ("figure_of_merit", "F"), ("jet_thrust", "J")],
+    [("weight", "W"), ("tip_speed_here", "u"), ("most_lift", "L"), ("hover_power", "H")],
+    [par("heat_ratio", "G", 1.3, [1.05, 1.67], "How stiffly this air springs back when it is squeezed: 1.4 for air like ours, 1.3 for carbon dioxide or methane, 1.67 for helium."),
+     par("tip_mach", "M", 0.85, [0.5, 1.0], "How near the speed of sound a blade's tip may go before the air tears off it.")],
+    [LEI06, ELL84, KON24],
+    "L = min(½ρ S k u² C_L, (P F √(2ρA))^⅔) + J, P_hover = (W − J)^(3/2)/(F √(2ρA))",
+    "What a small craft's blades, wings and jets can hold up in this air, and the power it takes to hover",
+    "W = m * g\nu = min(V, M * sqrt(G * p / max(a, r)))\nq = 2 * max(a, r) * max(d, A)\ny = (P * F / q) ^ (1 / 3)\nL = min(r * S * k * u * u * C / 2, q * y * y) + J\nR = max(0, W - J)\nH = R * sqrt(R / q) / F",
+    {"m": port("fly.vehicle_mass", "kg", "mass of the craft and all it carries"),
+     "g": port("fly.gravity", "m s-2", "pull of the world's gravity"),
+     "r": port("fly.air_density", "kg m-3", "density of the air it flies in"),
+     "p": port("fly.air_pressure", "Pa", "pressure of that air"),
+     "S": port("fly.blade_area", "m2", "size of its blades or wings, all together"),
+     "A": port("fly.disc_area", "m2", "size of the ring of air they sweep"),
+     "V": port("fly.tip_speed", "m s-1", "fastest their tips are driven"),
+     "k": port("fly.sweep_share", "1", "mean of the air's speed squared along a blade, over that at its tip: a third for one that turns, a sixth for a wing that beats"),
+     "C": port("fly.lift_coefficient", "1", "most lift a blade makes, over the air's push on it"),
+     "P": port("fly.flight_power", "W", "power its engines or motors give the blades"),
+     "F": port("fly.figure_of_merit", "1", "share of that power that goes into holding it up"),
+     "J": port("fly.jet_thrust", "N", "push of its jets, all together"),
+     "G": port("fly.heat_ratio", "1", "how stiffly this air springs back when squeezed"),
+     "M": port("fly.tip_mach", "1", "most of the speed of sound a tip may reach"),
+     "a": port("model.least_air_density", "kg m-3", "floor that keeps the sums finite with no air"),
+     "d": port("model.least_disc", "m2", "floor for a craft with no blades")},
+    {"W": port("fly.weight", "N", "what must be held up"),
+     "u": port("fly.tip_speed_here", "m s-1", "how fast its tips can go in this air"),
+     "L": port("fly.most_lift", "N", "most it can hold up"),
+     "H": port("fly.hover_power", "W", "power it takes to hang still")},
+    LEI_SRC,
+    "A helicopter stays up by throwing air down. Thin air needs big fast blades, and no air at all gives them nothing to throw, so on the Moon only a jet will do.",
+    "Blade element theory gives the most lift, momentum theory the power: an ideal disc needs W^(3/2)/√(2ρA), and a real one that over its figure of merit. Beating wings are taken as the disc they sweep, with the mean square of a sine for their speed (Ellington 1984). The air's own buoyancy, the ground's cushion and the height's thinner air are left out.",
+    [dict(v, **lift(**v)) for v in (COPTER, INGENUITY, PACK)],
+    {"a": {"value": 1e-9, "grade": "assumed", "source": "guard: far below what the thinnest air does"},
+     "d": {"value": 1e-6, "grade": "assumed", "source": "guard: a craft with no blades sweeps nothing"}})]
+
+
+def level(W, L, r, D, P, F, H, J, N, e, s=0.45):
+    X = math.sqrt(max(0.0, L * L - W * W))
+    k = max(1e-9, r * D / 2)
+    return {"v": min(N, math.sqrt(X / k), ((s * P + J * N) / k) ** (1 / 3)),
+            "A": X / W, "c": min(N / 2, (max(0.0, P - H) * F + J * N / 2) / W), "Q": min(W, J) / max(1.0, e)}
+
+
+def after(v, D, N, e):
+    q = lift(**v)
+    x = dict(W=q["W"], L=q["L"], r=v["r"], D=D, P=v["P"], F=v["F"], H=q["H"], J=v["J"], N=N, e=e)
+    return dict(x, **level(**x))
+
+
+fly_atoms.append(atom(
+    "sse.fly.level_flight",
+    [("weight", "W"), ("most_lift", "L"), ("air_density", "r"), ("drag_area", "D"), ("flight_power", "P"), ("figure_of_merit", "F"), ("hover_power", "H"), ("jet_thrust", "J"), ("steady_speed", "N"), ("exhaust_speed", "e")],
+    [("top_speed", "v"), ("level_push", "A"), ("climb_speed", "c"), ("jet_burn", "Q")],
+    [par("power_against_air", "s", 0.45, [0.2, 0.7], "How much of its power is left at top speed to push the air aside, after holding it up and turning its blades.")],
+    [LEI06],
+    "v = min(v_steady, [√(L² − W²)/½ρD]^½, [(sP + J v_steady)/½ρD]^⅓)",
+    "How fast a small craft flies and climbs, how hard it can push level, and what its jets burn",
+    "X = sqrt(max(0, L * L - W * W))\nk = max(a, r * D / 2)\nv = min(N, min(sqrt(X / k), ((s * P + J * N) / k) ^ (1 / 3)))\nA = X / W\nc = min(N / 2, (max(0, P - H) * F + J * N / 2) / W)\nQ = min(W, J) / max(b, e)",
+    {"W": port("fly.weight", "N", "what must be held up"),
+     "L": port("fly.most_lift", "N", "most it can hold up"),
+     "r": port("fly.air_density", "kg m-3", "density of the air it flies in"),
+     "D": port("fly.drag_area", "m2", "size of a flat plate the air would hold back as hard as it"),
+     "P": port("fly.flight_power", "W", "power its engines or motors give the blades"),
+     "F": port("fly.figure_of_merit", "1", "share of that power that goes into holding it up"),
+     "H": port("fly.hover_power", "W", "power it takes to hang still"),
+     "J": port("fly.jet_thrust", "N", "push of its jets, all together"),
+     "N": port("fly.steady_speed", "m s-1", "fastest it can be flown and kept steady"),
+     "e": port("fly.exhaust_speed", "m s-1", "speed its jets throw what they burn"),
+     "s": port("fly.power_against_air", "1", "share of its power left to push the air aside at top speed"),
+     "a": port("model.least_air_hold", "kg m-1", "floor that keeps the root finite with no air"),
+     "b": port("model.least_exhaust", "m s-1", "floor for a craft with no jets")},
+    {"v": port("fly.top_speed", "m s-1", "fastest it goes on the level"),
+     "A": port("fly.level_push", "1", "how hard it can push level while it holds itself up, over its weight"),
+     "c": port("fly.climb_speed", "m s-1", "fastest it climbs"),
+     "Q": port("fly.jet_burn", "kg s-1", "what its jets burn to hold it up")},
+    LEI_SRC,
+    "To go forward a small craft leans, and spends some of its lift on pushing. What is left after holding itself up is all the hurry it has.",
+    "Lift leaned over until its upright part equals the weight leaves √(L² − W²) to push level. At top speed the parasite drag of a helicopter takes a little under half its power, the blades and the lift the rest. With no air only its handling limits it.",
+    [after(v, D, N, e) for v, D, N, e in ((COPTER, 3.3, 82.0, 0.0), (INGENUITY, 0.03, 10.0, 0.0), (PACK, 1.0, 20.0, 2900.0))],
+    {"a": {"value": 1e-9, "grade": "assumed", "source": "guard: far below what the thinnest air does"},
+     "b": {"value": 1.0, "grade": "assumed", "source": "guard: a craft with no jets burns nothing in them"}}))
+
+fly = {"format": "sse.formulas/1", "family": "fly",
+       "about": "Physics blocks whose maths is a formula: a small craft held up by turning blades, beating wings or jets (track GV). The craft's figures come from its own design, and the gravity and the air from the world it flies in; the flow sse.base.small-flight joins them.",
+       "atoms": fly_atoms}
+
+
+def joined(id_, hook, nodes, all_atoms, tests):
+    """A flow of blocks one after another: every input by the block and port it feeds; what two blocks share is wired to both."""
+    of = {a["id"]: a for a in all_atoms}
+    made, inputs, wires, publishes = {}, {}, [], []
+    for node, block in nodes:
+        a = of[block]
+        for i in a["inputs"]:
+            kind = a["equation"]["inputs"][i["letter"]]["kind"]
+            if kind not in made:
+                inputs.setdefault(i["port"], kind)
+            wires.append({"from": made.get(kind, f"in.{i['port']}"), "to": f"{node}.{i['port']}"})
+        for o in a["outputs"]:
+            kind = a["equation"]["outputs"][o["letter"]]["kind"]
+            made[kind] = f"{node}.{o['port']}"
+            publishes.append({"kind": kind, "from": made[kind]})
+    return {"format": "sse.flow/1", "id": id_, "version": "0.1.0", "hook": hook, "starts": ["picture.drawn"],
+            "inputs": [{"name": n, "kind": k} for n, k in inputs.items()],
+            "nodes": [{"id": n, "atom": b} for n, b in nodes], "wires": wires, "publishes": publishes, "tests": tests}
+
+
+def fly_in(v, D, N, e):
+    units = {"m": ("vehicle_mass", "kg"), "g": ("gravity", "m_s2"), "r": ("air_density", "kg_m3"), "p": ("air_pressure", "pa"), "S": ("blade_area", "m2"), "A": ("disc_area", "m2"), "V": ("tip_speed", "m_s"), "k": ("sweep_share", "one"), "C": ("lift_coefficient", "one"), "P": ("flight_power", "w"), "F": ("figure_of_merit", "one"), "J": ("jet_thrust", "n")}
+    out = {units[x][0]: {"value": y, "unit": units[x][1]} for x, y in v.items()}
+    return dict(out, drag_area={"value": D, "unit": "m2"}, steady_speed={"value": N, "unit": "m_s"}, exhaust_speed={"value": e, "unit": "m_s"})
+
 NODES = [("sink", "sse.drive.wheel_sinkage"), ("grip", "sse.drive.wheel_grip"), ("limits", "sse.drive.slope_and_turn"), ("speed", "sse.drive.top_speed")]
-by_id = {a["id"]: a for a in atoms}
-made, inputs, wires, publishes = {}, {}, [], []
-for node, block in NODES:
-    a = by_id[block]
-    for i in a["inputs"]:
-        kind = a["equation"]["inputs"][i["letter"]]["kind"]
-        if kind in made:
-            wires.append({"from": made[kind], "to": f"{node}.{i['port']}"})
-        else:
-            inputs.setdefault(i["port"], kind)
-            wires.append({"from": f"in.{i['port']}", "to": f"{node}.{i['port']}"})
-    for o in a["outputs"]:
-        kind = a["equation"]["outputs"][o["letter"]]["kind"]
-        made[kind] = f"{node}.{o['port']}"
-        publishes.append({"kind": kind, "from": made[kind]})
-flow = {"format": "sse.flow/1", "id": "sse.base.ground-drive", "version": "0.1.0", "hook": "vehicle.drive", "starts": ["picture.drawn"],
-        "inputs": [{"name": n, "kind": k} for n, k in inputs.items()],
-        "nodes": [{"id": n, "atom": b} for n, b in NODES], "wires": wires, "publishes": publishes,
-        "tests": [{"name": "Apollo's rover with its crew on the Moon's soil: a rut of a centimetre or two, and slopes of 20 to 23 degrees climbed (NASA TR R-401)",
+flow = joined("sse.base.ground-drive", "vehicle.drive", NODES, atoms,
+              [{"name": "Apollo's rover with its crew on the Moon's soil: a rut of a centimetre or two, and slopes of 20 to 23 degrees climbed (NASA TR R-401)",
                    "inputs": {n: {"value": v, "unit": u} for n, v, u in (
                        ("vehicle_mass", 650.0, "kg"), ("gravity", 1.62, "m_s2"), ("wheel_count", 4.0, "one"), ("wheel_width", 0.813, "m"), ("tread_width", 0.229, "m"),
                        ("sink_cohesive", 1400.0, "n_m"), ("sink_frictional", 8.2e5, "pa"), ("sink_exponent", 1.0, "one"), ("ground_cohesion", 170.0, "pa"), ("ground_friction", 0.7, "one"),
                        ("shear_slide", 0.0178, "m"), ("tyre_loss", 0.02, "one"), ("track_width", 1.83, "m"), ("weight_height", 0.6, "m"), ("wheel_power", 186.0, "w"),
                        ("drive_efficiency", 0.8, "one"), ("geared_speed", 3.9, "m_s"), ("air_density", 0.0, "kg_m3"), ("face_area", 2.0, "m2"))},
-                   "expect": {"drive.sinkage": {"value": 0.015, "unit": "m", "tol": 0.35}, "drive.steepest_climb": {"value": 0.394, "unit": "one", "tol": 0.08}, "drive.top_speed": {"value": 3.9, "unit": "m_s", "tol": 0.001}}}]}
+                   "expect": {"drive.sinkage": {"value": 0.015, "unit": "m", "tol": 0.35}, "drive.steepest_climb": {"value": 0.394, "unit": "one", "tol": 0.08}, "drive.top_speed": {"value": 3.9, "unit": "m_s", "tol": 0.001}}}])
+fly_flow = joined("sse.base.small-flight", "vehicle.fly", [("lift", "sse.fly.lift_and_hover"), ("level", "sse.fly.level_flight")], fly_atoms, [
+    {"name": "A ten-seat helicopter of 8 tonnes on Earth: it lifts 12 to 14 tonnes, hovers on half its 2.8 MW, and does 70 to 80 m/s",
+     "inputs": fly_in(COPTER, 3.3, 82.0, 0.0),
+     "expect": {"fly.most_lift": {"value": 1.28e5, "unit": "n", "tol": 4e3}, "fly.hover_power": {"value": 1.36e6, "unit": "w", "tol": 5e4}, "fly.top_speed": {"value": 77.0, "unit": "m_s", "tol": 6.0}}},
+    {"name": "Ingenuity on Mars: its 1.8 kg is close to all its blades can hold up",
+     "inputs": fly_in(INGENUITY, 0.03, 10.0, 0.0),
+     "expect": {"fly.most_lift": {"value": 8.6, "unit": "n", "tol": 0.4}, "fly.hover_power": {"value": 194.0, "unit": "w", "tol": 8.0}}},
+    {"name": "The same ten-seat helicopter with no air: nothing holds it up",
+     "inputs": fly_in(dict(COPTER, g=1.62, r=0.0, p=0.0), 3.3, 82.0, 0.0),
+     "expect": {"fly.most_lift": {"value": 0.0, "unit": "n", "tol": 0.1}}},
+])
 
-for path, doc, indent in ((OUT, d, 1), (FLOW, flow, 2)):
+for path, doc, indent in ((OUT, d, 1), (FLOW, flow, 2), (FLY, fly, 1), (FLY_FLOW, fly_flow, 2)):
     text = json.dumps(doc, indent=indent, ensure_ascii=False) + "\n"
     if "--check" in sys.argv:
         with open(path, encoding="utf-8") as f:

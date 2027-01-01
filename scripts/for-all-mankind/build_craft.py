@@ -21,13 +21,14 @@ from forms_fam import LOOKS, OWN as OWN_FORMS, form_for, tidy  # noqa: E402
 from form_kit import low_wing  # noqa: E402  (forms_fam puts its folder on the path)
 
 sys.path.insert(0, str(HERE.parent / "spaceflight"))
+import flying_vehicles  # noqa: E402
 import styled_vehicles  # noqa: E402
 import working_vehicles  # noqa: E402
 
 ROOT = HERE.parent.parent
 OUT = ROOT / "store-packs" / "for-all-mankind-parts"
 NS = "fan.for-all-mankind-parts"
-VERSION = "0.1.7"
+VERSION = "0.1.10"
 # How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
 # intro and a how to use). Checked by tests/ui/store-packs.test.ts.
 INTRODUCTION = {
@@ -53,6 +54,10 @@ H2 = "hydrogen"
 
 BASE = {}
 DRESSED = {}
+
+
+# What its rooms do not say about a base's vehicles, for whoever puts it down (WC1).
+DRIVES = {"zvezda": {"look": "soviet"}, "chollima": {"look": "soviet"}, "mine-357-bravo": {"purpose": "mining"}, "korolev-outpost-one": {"purpose": "science"}}
 
 
 def base_parts():
@@ -101,7 +106,7 @@ def fig(v, unit, why, mark="authored", src="pack choice", **k):
 
 
 # Three vehicles for the Soviet side of the Moon: a bus, a dump truck and a crane (scripts/spaceflight/styled_vehicles.py).
-DEPOT_PARTS, DEPOT = working_vehicles.of(styled_vehicles.FOR_ALL_MANKIND, fig, f"{NS}.")
+DEPOT_PARTS, DEPOT = working_vehicles.of([*styled_vehicles.FOR_ALL_MANKIND, *flying_vehicles.FOR_ALL_MANKIND], fig, f"{NS}.")
 
 
 def room(length, radius, profile):
@@ -240,7 +245,7 @@ class Build:
         name = name or self.name
         return {"format": "sse.design/1", "id": f"{NS}.{slug or self.slug}", "name": name, "class": self.cls, "about": about or self.about,
                 "made": {"build": {"format": "sse.build/1", "name": name, **({"fuels": self.fuels} if self.fuels else {}), **({"crew": crew} if crew else {}),
-                                   **({"cargo_t": self.cargo_t} if self.cargo_t else {}), "parts": self.built(day)}},
+                                   **({"cargo_t": self.cargo_t} if self.cargo_t else {}), "parts": self.built(day), **({"drives": DRIVES[self.slug]} if self.slug in DRIVES else {})}},
                 **({"states": [{"id": "turning", "name": "Turning for weight", "spin": {"felt_g": turns}, "to": [{"state": "still", "s": 1800}]},
                                {"id": "still", "name": "Held still", "to": [{"state": "turning", "s": 1800}]}]} if turns else {"states": states} if states else {}),
                 "year": year or self.year, **({"fit_out": {"crew": crew}} if crew else {})}
@@ -982,7 +987,7 @@ def build():
             "builds": {"assemblies": sorted(files)},
             "palette": {"parts": [*DEPOT_PARTS, *({**p, **({"form": tidy(OWN_FORMS[p["id"][len(NS) + 1:]]())} if p["id"][len(NS) + 1:] in OWN_FORMS else {})} for p in parts()), *DRESSED.values()]},
             "designs": [*designs, *DEPOT],
-            "base_vehicles": working_vehicles.parked(styled_vehicles.FOR_ALL_MANKIND, f"{NS}."),
+            "base_vehicles": working_vehicles.parked([*styled_vehicles.FOR_ALL_MANKIND, *flying_vehicles.FOR_ALL_MANKIND], f"{NS}."),
             "groups": groups(),
         }},
     }

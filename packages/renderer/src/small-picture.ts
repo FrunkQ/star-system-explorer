@@ -1,13 +1,13 @@
 // A small still picture of built models, drawn without the graphics card (BM1): the base maker shows each roll as it is
 // laid out, beside whatever the card is busy with. One sun, one fill, a depth buffer; the ground a plain colour with its
 // roads. The models are ground-built.ts's, so what is shown is what will stand there.
-import { wheelStand, type BuiltModel, type BuiltStand } from "./ground-built.ts";
+import { wheelStand, floatStand, type BuiltModel, type BuiltStand } from "./ground-built.ts";
 import type { BuiltWay } from "./ship-build.ts";
 import { WAY_HALF_M } from "./ground-tracks.ts";
 
 export interface SmallScene {
   /** Each model, its middle's place east and north, m. `space`: it floats, its long axis level. */
-  models: { model: Pick<BuiltModel, "positions" | "normals" | "colours" | "indices" | "bounds" | "wheels" | "formed">; east_m: number; north_m: number; /** One on wheels stands on them, its nose this way, degrees clockwise from north. */ faces_deg?: number }[];
+  models: { model: Pick<BuiltModel, "positions" | "normals" | "colours" | "indices" | "bounds" | "wheels" | "floats" | "formed">; east_m: number; north_m: number; /** One on wheels stands on them and a boat lies on its keel, its nose this way, degrees clockwise from north. */ faces_deg?: number }[];
   ways?: readonly BuiltWay[];
   space?: boolean;
   /** Linear colours, 0 to 1. */
@@ -30,7 +30,7 @@ export function smallPicture(s: SmallScene, wide: number, high: number, turn_deg
   const B = [Math.sin(a) * Math.cos(t), -Math.cos(a) * Math.cos(t), Math.sin(t)];
   const U = [B[1]! * R[2]! - B[2]! * R[1]!, B[2]! * R[0]! - B[0]! * R[2]!, B[0]! * R[1]! - B[1]! * R[0]!];
   // The build's x is up on the ground, its y east and z north; afloat it lies along the east.
-  const stands = new Map(s.models.flatMap((m): [SmallScene["models"][number], BuiltStand][] => (m.model.wheels && m.faces_deg !== undefined ? [[m, wheelStand(m.model.wheels, [m.east_m, m.north_m, 0], (m.faces_deg * Math.PI) / 180, [0, 0])]] : [])));
+  const stands = new Map(s.models.flatMap((m): [SmallScene["models"][number], BuiltStand][] => (m.faces_deg === undefined ? [] : m.model.wheels ? [[m, wheelStand(m.model.wheels, [m.east_m, m.north_m, 0], (m.faces_deg * Math.PI) / 180, [0, 0])]] : m.model.floats ? [[m, floatStand(m.model, m.model.floats, [m.east_m, m.north_m], (m.faces_deg * Math.PI) / 180, 0, null)]] : [])));
   const turned = (b: BuiltStand, x: number, y: number, z: number, from: readonly number[]) => [0, 1, 2].map((k) => from[k]! + b.axes[0][k]! * x + b.axes[1][k]! * y + b.axes[2][k]! * z) as [number, number, number];
   const put = (m: SmallScene["models"][number], x: number, y: number, z: number): [number, number, number] => (stands.has(m) ? turned(stands.get(m)!, x, y, z, stands.get(m)!.origin) : s.space ? [x + m.east_m, y + m.north_m, z] : [y + m.east_m, z + m.north_m, x - m.model.bounds[0][0]]);
   const on = (p: readonly number[]) => [p[0]! * R[0]! + p[1]! * R[1]! + p[2]! * R[2]!, p[0]! * U[0]! + p[1]! * U[1]! + p[2]! * U[2]!, p[0]! * B[0]! + p[1]! * B[1]! + p[2]! * B[2]!] as const;

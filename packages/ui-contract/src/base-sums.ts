@@ -214,8 +214,8 @@ export interface BaseDesignRules {
   fleet?: BaseFleetRules;
 }
 
-/** Where a base parks a vehicle: by a door, a garage or a landing pad, by its fuel, its pit or its works, or out on the ground. */
-export type FleetPlace = "door" | "gate" | "pad" | "fuel" | "pit" | "works" | "out";
+/** Where a base parks a vehicle: by a door, in a garage or beside its gate, by a landing pad, by its fuel, its pit or its works, out on the ground, or on the liquid beside it (base-shore.ts). */
+export type FleetPlace = "door" | "garage" | "gate" | "pad" | "fuel" | "pit" | "works" | "out" | "dock";
 /** A job a base has vehicles for (base-ships `base_design.fleet`): one for every so many people once there are `from`, up to `most`. */
 export interface FleetJob {
   id: string;
@@ -224,6 +224,8 @@ export interface FleetJob {
   from: number;
   most: number;
   by: FleetPlace;
+  /** The places its work is, the likeliest first, where that is more than `by`: each vehicle takes one nobody else stands at. */
+  at?: FleetPlace[];
   /** None at all where the base has nothing of that kind to park by. */
   only_there?: boolean;
   /** Only for these purposes. */
@@ -235,6 +237,8 @@ export interface BaseFleetRules {
   /** The looks vehicles come in, and how readily a base in each style of rooms has them. */
   looks: { id: string; styles: Record<string, number> }[];
   jobs: FleetJob[];
+  /** How many it has in all: one, and one more for every so many people, on land and afloat. */
+  after_first?: { land: number; afloat: number };
 }
 /** A vehicle a pack offers to bases (`provides.other.base_vehicles`), by its design. */
 export interface BaseVehicle {
