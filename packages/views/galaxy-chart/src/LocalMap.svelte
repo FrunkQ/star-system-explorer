@@ -213,19 +213,41 @@
     return { x, y, r, fit: Math.max(FILL * r, 1.2 * Math.max(0, ...own)) };
   });
   const reach = $derived(round.r);
+  const isTrue = $derived(style === "true");
+  const isWire = $derived(style === "wireframe");
+  // Where the hand has put it, until another way of seeing it is picked or the map holds more or less.
+  let own = $state<OrbitCam | null>(null);
+  /** A campaign system the camera is closing on: the wheel goes on into it (UR6). */
+  const INTO_PC = (1e6 * LEVEL_WIDTHS.find((l) => l.level === "local")!.down!) / 2 / Math.tan(FOV / 2);
+  const closing = $derived.by(() => {
+    if (!sky?.picture || !place || (!isTrue && !isWire)) return null;
+    const a = camAxes(paged ? pageCam : cam).f;
+    const at = paged ? inPc({ x: pageCam.pan[0], y: pageCam.pan[1], z: middle.z }) : ([cam.pan[0] + flown[0], cam.pan[1] + flown[1], flown[2]] as [number, number, number]);
+    const width = paged ? pageCam.dist / perPc : 2 * cam.dist * Math.tan(FOV / 2);
+    let best: { system: string; to: [number, number, number]; look: [number, number, number]; d: number } | null = null;
+    for (const s of systems) {
+      const q = inPc(s.position);
+      // A page's own heights are drawn stretched, or up it on the flat one, and how deep in it a thing is does not show.
+      const to: [number, number, number] = !paged ? q : flat ? [q[0], q[1] + q[2] * stretch, at[2]] : [q[0], q[1], at[2] + (q[2] - at[2]) * stretch];
+      const v = [to[0] - at[0], to[1] - at[1], to[2] - at[2]] as const;
+      const deep = paged ? v[0] * a[0] + v[1] * a[1] + v[2] * a[2] : 0;
+      const d = Math.hypot(v[0] - a[0] * deep, v[1] - a[1] * deep, v[2] - a[2] * deep);
+      if (d < 0.1 * width && (!best || d < best.d)) best = { system: s.system, to, look: [at[0] + a[0] * deep, at[1] + a[1] * deep, at[2] + a[2] * deep], d };
+    }
+    return best;
+  });
   /** Out to where our galaxy's level takes over, and a little past it. */
   const OUT_PC = (1.1e6 * LEVEL_WIDTHS.find((l) => l.level === "local")!.up!) / 2 / Math.tan(FOV / 2);
   /** Where the centre stands in our galaxy; until it is read, where the wheel that came in was closing on. */
   let met = $state.raw<readonly [number, number, number] | null>(null);
-  const onmet = (at: EyeAt) => void (at.goal && (met = [at.goal[0] * 1e6, at.goal[1] * 1e6, at.goal[2] * 1e6]));
+  const onmet = (at: EyeAt) => void (at.goal && (!at.system || at.system === sky?.centre) && (met = [at.goal[0] * 1e6, at.goal[1] * 1e6, at.goal[2] * 1e6]));
   const place = $derived<Pick<WayPlace, "pc"> | null>(sky?.place ?? (met && { pc: [...met] }));
   const goesOut = $derived(!!sky?.picture && !!place);
   /** Drawn on the page, with no camera of light: the hand is the page's (UR5b). */
   const paged = $derived(style !== "true" || !sky || gpu === false);
-  const limits = $derived({ pitch: 1.55, near: Math.min(NEAR_PC, reach / 20), far: goesOut ? OUT_PC : reach * 12 });
-  const fitted = $derived<OrbitCam>({ yaw: -Math.PI / 2 - (turn.yaw_deg * Math.PI) / 180, pitch: Math.min(limits.pitch, (turn.tilt_deg * Math.PI) / 180), dist: (round.fit * h) / Math.tan(FOV / 2) / short, pan: [round.x, round.y] });
-  // Where the hand has put it, until another way of seeing it is picked or the map holds more or less.
-  let own = $state<OrbitCam | null>(null);
+  const PITCH = 1.55;
+  const limits = $derived({ pitch: PITCH, near: closing ? 0.6 * INTO_PC : Math.min(NEAR_PC, reach / 20, own?.dist ?? Infinity), far: goesOut ? OUT_PC : reach * 12 });
+  const fitted = $derived<OrbitCam>({ yaw: -Math.PI / 2 - (turn.yaw_deg * Math.PI) / 180, pitch: Math.min(PITCH, (turn.tilt_deg * Math.PI) / 180), dist: (round.fit * h) / Math.tan(FOV / 2) / short, pan: [round.x, round.y] });
   // Where the point the camera goes round has been carried to by flying, pc from where it was framed: the shared
   // orbit goes round a point on the map's plane, and most stars are above or below it.
   let flown = $state<[number, number, number]>([0, 0, 0]);
@@ -238,10 +260,16 @@
   // goes over from that level's to what the card leaves clear.
   let carried = false;
   const ARRIVE_MS = 900;
-  function arrive(c: OrbitCam, at: [number, number, number]) {
+  /** Out of one of these systems it comes out at that one, where it stands here. */
+  const cameFrom = (id: string | undefined) => (id ? systems.find((s) => s.system === id)?.position : undefined) ?? null;
+  let homing: { to: [number, number, number]; system: string | null } | null = null;
+  function arrive(c: OrbitCam, at: [number, number, number], system?: string) {
+    const s = cameFrom(system);
+    const p = s && inPc(s);
+    homing = p ? { to: p, system: system! } : null;
     carried = true;
-    own = c;
-    flown = at;
+    own = p ? { ...c, pan: [p[0], p[1]] } : c;
+    flown = p ? [0, 0, p[2]] : at;
     comeOver();
   }
   // The same turn of the wheel that came in from our galaxy goes on to the centre system, wherever the hand is; after a
@@ -293,6 +321,20 @@
   const GLIDE_MS = 110;
   const PUSH_MS = 350;
   const AIM_PX = 40;
+  /** From about here in, parsecs across, no other system shows for miles: the wheel goes to the one in the picture wherever the hand is. */
+  const ALONE_PC = 3;
+  function inPicture(see: (q: [number, number, number]) => { x: number; y: number } | null): MapSystem | null {
+    const [x0, y0, bw, bh] = box4;
+    let best: MapSystem | null = null;
+    let near = Infinity;
+    for (const s of systems) {
+      const p = see(inPc(s.position));
+      if (!p || p.x < x0 || p.y < y0 || p.x > x0 + bw || p.y > y0 + bh) continue;
+      const d = Math.hypot(p.x - x0 - bw * centreAt[0], p.y - y0 - bh * centreAt[1]);
+      if (d < near) ((near = d), (best = s));
+    }
+    return best;
+  }
   /** What a flight goes toward: the nearest star to the hand, or what lies under it as far off as the camera looks. */
   function aim(e: { clientX: number; clientY: number }): { to: [number, number, number]; system: string | null } {
     const [x, y] = toDrawing(e);
@@ -304,13 +346,18 @@
       if (d < near) ((near = d), (best = { to: inPc(at), system }));
     };
     for (const s of systems) see(s.position, s.system);
-    for (const m of stars) see(m.at, null);
+    const alone = goesOut && cam.dist < ALONE_PC ? inPicture(onSky) : null;
+    // Right by a system, the stars behind it are no nearer for a whole turn of the wheel: one under the hand is not meant.
+    for (const m of stars) if (!alone || (onSky(inPc(m.at))?.d ?? Infinity) < 10 * cam.dist) see(m.at, null);
     if (best) return best;
+    if (alone) return { to: inPc(alone.position), system: alone.system };
     const { f, r, u } = cameraAxes(lens);
     const k = pixelScale(lens, w, h);
     const [a, b] = [(x - w * centreAt[0]) / k, -(y - h * centreAt[1]) / k];
     return { to: [0, 1, 2].map((i) => eye[i]! + (f[i]! + r[i]! * a + u[i]! * b) * cam.dist) as [number, number, number], system: null };
   }
+  /** Going back from `from` off to `to`: how much is left of how far to one side of the whole map it looks. None once that is in view. */
+  const goingBack = (from: number, to: number, whole: number) => (from < whole ? Math.max(0, (whole - to) / (whole - from)) : 0);
   /** Take `share` of the flight that is left. Everything draws in on the point it goes to, which keeps its place on the
    * picture; going back, the point the camera goes round returns to the middle. */
   function fly(share: number) {
@@ -323,7 +370,8 @@
     const at = [o.pan[0] + flown[0], o.pan[1] + flown[1], flown[2]];
     const home = [round.x, round.y, 0];
     const to = q < 1 ? (g.to ?? at) : home;
-    const k = q < 1 ? q : 1 / q;
+    // A system flown to comes to the middle on the way, for the wheel to go on into it.
+    const k = q < 1 ? (g.system && goesOut ? q * q : q) : goingBack(o.dist, dist, fitted.dist);
     flown = [0, 1, 2].map((i) => to[i]! + (at[i]! - to[i]!) * k - (i < 2 ? o.pan[i]! : 0)) as [number, number, number];
     own = { ...o, dist };
     if (goesOut) queueMicrotask(() => sky?.picture?.zoomed());
@@ -349,7 +397,7 @@
     }
     // The same flight goes on toward what it set out for while the notches keep coming.
     const same = glide && now - glide.at < 400 && glide.to && inward;
-    const t = same ? glide! : inward && turning !== null ? { to: [0, 0, 0] as [number, number, number], system: sky?.centre ?? null } : inward && e ? aim(e) : { to: null, system: null };
+    const t = same ? glide! : inward && turning !== null ? (homing ?? { to: [0, 0, 0] as [number, number, number], system: sky?.centre ?? null }) : inward && e ? aim(e) : { to: null, system: null };
     glide = { left: Math.log(factor) + (glide && Math.sign(glide.left) === Math.sign(Math.log(factor)) ? glide.left : 0), to: t.to, system: t.system, at: now };
     if (!gliding) {
       let was = now;
@@ -471,7 +519,19 @@
   const inGalaxy = $derived(sky && place ? starMapFrame(place.pc, perPc, [sky.at.x, sky.at.y, sky.at.z]) : null);
   /** The widest the page goes: as framed, or out to where our galaxy's level takes over and a little past it. */
   const widest = $derived(goesOut ? Math.max(wholePage.dist, 1.1e6 * LEVEL_WIDTHS.find((l) => l.level === "local")!.up! * perPc) : wholePage.dist);
-  const pageHolds = $derived({ pitch: 1.55, near: wholePage.dist / 40, far: widest });
+  const pageHolds = $derived({ pitch: 1.55, near: closing ? 0.6e6 * LEVEL_WIDTHS.find((l) => l.level === "local")!.down! * perPc : Math.min(wholePage.dist / 40, pageCam.dist), far: widest });
+  /** The campaign system nearest the hand on the page, within its reach. */
+  function systemAt(e: { clientX: number; clientY: number }): MapPoint | null {
+    const [x, y] = toDrawing(e);
+    let near = AIM_PX / zoom;
+    let best: MapPoint | null = null;
+    for (const s of systems) {
+      const p = at(s.position);
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (d < near) ((near = d), (best = s.position));
+    }
+    return best;
+  }
   const hand: PageAt["hand"] = {
     get: () => pageCam,
     set: (c) => (page = c),
@@ -487,12 +547,16 @@
       const e = wheelAt;
       wheelAt = null;
       const q = to.dist / c.dist;
-      const t = q < 1 ? (turning !== null && sky ? sky.at : e && planeAt(...toDrawing(e), middle.z)) : middle;
+      const into = q < 1 && goesOut && (isTrue || isWire) ? (turning !== null ? (cameFrom(homing?.system ?? undefined) ?? sky!.at) : ((e && systemAt(e)) || (c.dist / perPc < ALONE_PC ? (inPicture((q) => at({ x: onMap(q)[0], y: onMap(q)[1], z: onMap(q)[2] }))?.position ?? null) : null))) : null;
+      const drawn = into && at({ x: into.x, y: into.y, z: into.z });
+      const t = q < 1 ? (drawn ? planeAt(drawn.x, drawn.y, middle.z) : turning !== null && sky ? sky.at : e && planeAt(...toDrawing(e), middle.z)) : middle;
       if (!t) return to;
-      const k = q < 1 ? q : 1 / q;
+      // One of the systems comes to the middle on the way, for the wheel to go on into it.
+      const k = q < 1 ? (drawn ? q * q : q) : goingBack(c.dist, to.dist, wholePage.dist);
       return { ...to, pan: [t.x + (c.pan[0] - t.x) * k, t.y + (c.pan[1] - t.y) * k] };
     },
   };
+  const onMap = (p: readonly [number, number, number]): [number, number, number] => [p[0] * perPc + (sky?.at.x ?? 0), p[1] * perPc + (sky?.at.y ?? 0), p[2] * perPc + (sky?.at.z ?? 0)];
   let coming = $state.raw<EyeAt | null>(null);
   let onplaced: (() => void) | null = null;
   const front = $derived(sky?.picture ?? null);
@@ -507,8 +571,9 @@
       const p = pic.page(el, {
         level: "local",
         frame: () => inGalaxy,
-        look: () => [pageCam.pan[0], pageCam.pan[1], middle.z],
-        goal: () => null,
+        look: () => (closing ? onMap(closing.look) : [pageCam.pan[0], pageCam.pan[1], middle.z]),
+        goal: () => closing && onMap(closing.to),
+        system: () => closing?.system ?? null,
         arrive: (at) => ((coming = at), onmet(at)),
         hand,
         // Its place among the stars is read: what else there is fills in.
@@ -522,6 +587,12 @@
     if (!c || !f) return;
     untrack(() => {
       const o = orbitIn(f, c).cam;
+      const s = cameFrom(c.system);
+      homing = s ? { to: inPc(s), system: c.system! } : null;
+      // On the page's own middle plane, where the system is drawn.
+      const q = s && at(s);
+      const on = q && planeAt(q.x, q.y, middle.z);
+      if (on) o.pan = [on.x, on.y];
       page = flat ? { ...wholePage, dist: o.dist, pan: o.pan } : { ...o, pitch: Math.max(-pageHolds.pitch, Math.min(pageHolds.pitch, o.pitch)) };
       coming = null;
       comeOver();
@@ -684,8 +755,6 @@
     return out;
   });
   const ink = $derived(wireSvg(wire, (void style, wireInk(svg))));
-  const isTrue = $derived(style === "true");
-  const isWire = $derived(style === "wireframe");
   /** Names True leaves unwritten until they are rested on. */
   let rested = $state<string | null>(null);
   const named = (s: MapSystem) => names && (!isTrue || !s.unnamed || rested === s.system);
@@ -719,7 +788,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <figure class="map" class:true-look={isTrue} class:wire-look={isWire} class:armed={!!armed} bind:this={host} bind:clientWidth={w} bind:clientHeight={h} tabindex="0" onwheelcapture={onwheelfirst} data-map-light={style === "true" ? (gpu === true && lit ? "gpu" : gpu === false || !sky ? "dots" : "starting") : undefined}>
   {#if style === "true" && sky && gpu !== false && host}
-    <LocalSky session={sky.session} centre={sky.centre} near={sky.near} known={sky.known} {cam} from={flown} {limits} onzoom={flying} fov={FOV} width={w} height={h} middle={centreAt} target={host} camera={sky.camera} skyLight={sky.skyLight} sky={sky.on} {free} oncam={(c, at) => ((own = c), at && (flown = at))} onpress={onlit} onturned={() => onturned?.()} ongpu={(on) => (gpu = on)} onmetered={sky.onmetered} ontimes={sky.ontimes} onport={sky.onport} picture={sky.picture} place={place} onarrive={arrive} {onmet} />
+    <LocalSky session={sky.session} centre={sky.centre} near={sky.near} known={sky.known} {cam} from={flown} {limits} onzoom={flying} fov={FOV} width={w} height={h} middle={centreAt} target={host} camera={sky.camera} skyLight={sky.skyLight} sky={sky.on} {free} oncam={(c, at) => ((own = c), at && (flown = at))} onpress={onlit} onturned={() => onturned?.()} ongpu={(on) => (gpu = on)} onmetered={sky.onmetered} ontimes={sky.ontimes} onport={sky.onport} picture={sky.picture} place={place} {closing} onarrive={arrive} {onmet} />
     {#if picture && laidPicture}<img class="laid" src={picture.url} alt="" style="width: {PICTURE_PX}px; height: {PICTURE_PX * picture.aspect}px; opacity: {picture.opacity}; transform: {laidPicture}" data-map-picture />{/if}
   {/if}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -760,6 +829,7 @@
         </defs>
       {/if}
       <g class="grid" class:vector-glow={isWire && wire === "vector"} data-grid={grid} data-grid-lines={gridLines.thin.length} data-grid-thick={gridLines.thick.length} data-grid-fade={fadeIs} mask={fadeIs !== "even" ? `url(#${fadeId})` : undefined} style={isWire ? `stroke: ${ink.line.stroke}; color: ${ink.line.stroke}; stroke-opacity: ${ink.line.strokeOpacity * 0.5}` : undefined}>
+        {#if isWire && wire === "vector"}<path class="lines glow" d={asPath(gridLines.thin) + asPath(gridLines.thick)} />{/if}
         <path class="lines" d={asPath(gridLines.thin)} />
         <path class="lines thick" d={asPath(gridLines.thick)} />
         {#each gridLines.words as w, i ("w" + i)}{@const p = at(w.at)}{#if before(p.d)}<text class="grid-word gw-{w.kind}" x={w.along === "left" ? box4[0] + (EDGE_PX * ups) / zoom : p.x} y={w.along === "top" ? box4[1] + (16 * ups) / zoom : p.y} text-anchor="middle" style="font-size: {w.kind === 'hex' ? hexFont : w.kind === 'edge' ? 10 * k * Math.sqrt(1 / zoom) : 12 * k}px" data-grid-word={w.kind}>{w.text}</text>{/if}{/each}
@@ -937,8 +1007,10 @@
     letter-spacing: 0.04em;
   }
   /* Vector's lines glow like a beam on a screen. */
-  .grid.vector-glow {
-    filter: drop-shadow(0 0 1.5px currentColor);
+  /* Vector's lit lines: a wide faint stroke under each. A blur of a grid zoomed far into costs seconds a frame. */
+  .grid .lines.glow {
+    stroke-width: 4px;
+    opacity: 0.35;
   }
   .grid-word {
     fill: var(--sse-ink-muted);

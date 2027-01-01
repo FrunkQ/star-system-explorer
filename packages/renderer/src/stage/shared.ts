@@ -126,6 +126,7 @@ interface Part {
 
 export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: RecipeDoc; source: string }; /** The page's own canvases (classes kept); absent, the stage makes them. */ canvases?: { gpu: HTMLCanvasElement; plain: HTMLCanvasElement }; /** Frames run on (a level coming up). */ animate?(): boolean; /** Where the line of sight meets the picture (`StageCamera.centre`), whichever level is in front. */ centre?(): readonly [number, number] | undefined; onstatus?(s: StageStatus): void }): SharedPicture {
   const parts: Part[] = [];
+  let front: Part | null = null;
   let status: StageStatus | null = null;
   let disposed = false;
 
@@ -152,7 +153,10 @@ export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: R
     pixelRatio: "rest",
     // The card's own time: the work handed to it does not show what soft clouds cost to fill.
     timing: true,
-    rest: 0,
+    // The level in front says whether its picture is averaged at rest, what its clock is and what lies over it.
+    rest: () => (front ? front.o.rest as number | undefined : 0),
+    clock: () => front?.o.clock?.(),
+    covered: () => front?.o.covered?.(),
     quality: o.quality,
     animate: () => !!o.animate?.() || parts.some((p) => p.share().light > 0 && !!p.o.animate?.()),
     busy: () => parts.some((p) => (p.share().light > 0 || !p.ready) && !!p.o.busy?.()),
@@ -216,11 +220,12 @@ export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: R
     },
   });
 
-  function join(po: StageOptions, { share, front }: Pick<SharedSeat, "share" | "front">): Stage {
+  function join(po: StageOptions, { share, front: asFront }: Pick<SharedSeat, "share" | "front">): Stage {
     if (!po.frame) throw new Error("only a view that hands its scene over can join a shared picture");
-    const held = front && po.camera ? front(po.camera) : null;
+    const held = asFront && po.camera ? asFront(po.camera) : null;
     const p: Part = { o: po, share, ready: false, stamp: 0, checking: false, inFrame: false, last: null, waiting: [], drawn: [], posed: new Set(), moved: false };
     parts.push(p);
+    if (held) front = p;
     // Told on the next turn, as a stage of its own would: the view is still being set up.
     if (status) queueMicrotask(() => parts.includes(p) && status && po.onstatus?.(status));
     const cam: StageCameraSpec | null = po.camera ?? null;
@@ -300,6 +305,7 @@ export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: R
       dispose() {
         const i = parts.indexOf(p);
         if (i >= 0) parts.splice(i, 1);
+        if (front === p) front = null;
         for (const res of [...p.waiting.splice(0), ...p.drawn.splice(0)]) res();
         p.posed.clear();
         for (const off of unhook) off();

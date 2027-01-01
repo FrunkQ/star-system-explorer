@@ -19,6 +19,7 @@
   import SkyCard from "./SkyCard.svelte";
   import { CraftModels } from "./crafts-here.ts";
   import { CraftMoods, facesHere, spaceReadings, type MoodReader } from "../../../ui-contract/src/index.ts";
+  import { wayPlace, type LevelPicture, type WayPlace } from "../../../renderer/src/index.ts";
   import { poseOf, type FacePose, type PoseData } from "../../../renderer/src/index.ts";
   import { readHullTables, type HullTables, type SpaceModel } from "../../../renderer/src/index.ts";
   import { NO_FORMS, type FormHere } from "../../system-3d/src/forms.ts";
@@ -202,6 +203,21 @@
     cancel = pictureFrame(tick);
     return () => cancel();
   });
+  // UR6: in the one picture behind the levels the wheel goes on out to the stars round this system, once it is read where
+  // among them it stands. Opened by the wheel, it comes up with its sky behind it.
+  const onePicture = $derived((ctx.picture as LevelPicture | undefined) ?? null);
+  let place = $state.raw<WayPlace | null>(null);
+  $effect(() => {
+    const sys = scene.system;
+    void ctx.workspace.revision;
+    if (!onePicture || ctx.session.seat.authority !== "gm" || (shownView.style !== "true" && shownView.style !== "wireframe")) return void (place = null);
+    const asked = ctx.session.want(`way:place:${sys}`, 1, () => wayPlace(ctx.session, sys));
+    void asked.answer.then((p) => scene.system === sys && (place = p ?? null));
+    return asked.drop;
+  });
+  const SKY_WAIT_MS = 12_000;
+  const levels = $derived(onePicture && { picture: onePicture, system: scene.system, place, waits: () => !!shownView.sky && !keptSky && performance.now() - opened_ms < SKY_WAIT_MS });
+  const opened_ms = performance.now();
   const skyFrame = $derived(betweenStars ? null : (keptSky?.frame ?? null));
   const skyBase = $derived(keptSky ? { key: `${keptSky.key}|${keptSky.points.n}${betweenStars ? "|between" : ""}`, ...starsBehind(keptSky, skyFrame), ...(keptSky.galaxies ? { galaxies: galaxiesBehind(keptSky, skyFrame) } : {}) } : null);
   // Y5e: a star or galaxy pressed in the sky, for its card; let go when the system changes.
@@ -1072,7 +1088,7 @@
 {/if}
 {#if dims === "3d"}
   {#snippet in3d(band: string, base: boolean)}
-    <System3D {forms} {hullTables} onbetween={(is) => (betweenStars = is)} labels={!shownView.hud || namesOn} orbitLines={orbitsOn} wire={shownView.style === "wireframe" ? shownView.wire : null} bodies={bodies3d} bands={bands3d} heldOrbits={heldOrbits} shed={scene.shed ?? null} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} heatColours={!viewed.composite} trueLook={looksTrue} surfaces={surfacesShown} airs={airsShown} {umbras} {plumes} pairs={pairFlows.flows} aurorae={aurorae?.key.startsWith(`${scene.system}|`) ? aurorae.map : undefined} {starColour} {trueNote} progress={surfaceProgress} star={liveStar} starStands={scene.star_then?.stands_s ?? 0} {companionStars} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={shownView.sky ? (skyBehind ?? undefined) : undefined} onsky={(hit) => (skyHit = ctx.session.seat.authority === "gm" ? hit : null)} skyMark={skyHit && keptSky && looksTrue ? skyHit : null} long={shownView.exposure === "long"} skyLight={shownView.skyLight} behind={shownView.behind} exposure={looksTrue ? exposureScale(shownView.camera, metered3d?.auto_s, metered3d?.eye_scale) : 1} onmetered={(m) => ((metered3d = m), (ctx.workspace.metered = m))} onground={(g) => (groundView = g)} {groundDown} ondown={goDown} onport={onport3d} busy={() => !!reading?.inView} clock={ctx.workspace.clock ?? null} epoch_s={ctx.workspace.time ? Number(ctx.workspace.time.epoch_s) : undefined} ships={ctx.ships?.() ?? null} tracks={tracksOn} {course} {crafts} {craftsAt_s} onship={(c) => ctx.workspace.select(c)} pressFrames={framesOnPress ?? pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} zoomAsk={ctx.workspace.zoomAsk ?? null} onzoomask={() => (ctx.workspace.zoomAsk = null)} onzoom={(z) => (ctx.workspace.zoom = z)} onframing={(f) => (ctx.workspace.framing = f)} {cameraTools} covered={cover} />
+    <System3D levels={viewed.composite ? null : levels} {forms} {hullTables} onbetween={(is) => (betweenStars = is)} labels={!shownView.hud || namesOn} orbitLines={orbitsOn} wire={shownView.style === "wireframe" ? shownView.wire : null} bodies={bodies3d} bands={bands3d} heldOrbits={heldOrbits} shed={scene.shed ?? null} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} heatColours={!viewed.composite} trueLook={looksTrue} surfaces={surfacesShown} airs={airsShown} {umbras} {plumes} pairs={pairFlows.flows} aurorae={aurorae?.key.startsWith(`${scene.system}|`) ? aurorae.map : undefined} {starColour} {trueNote} progress={surfaceProgress} star={liveStar} starStands={scene.star_then?.stands_s ?? 0} {companionStars} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={shownView.sky ? (skyBehind ?? undefined) : undefined} onsky={(hit) => (skyHit = ctx.session.seat.authority === "gm" ? hit : null)} skyMark={skyHit && keptSky && looksTrue ? skyHit : null} long={shownView.exposure === "long"} skyLight={shownView.skyLight} behind={shownView.behind} exposure={looksTrue ? exposureScale(shownView.camera, metered3d?.auto_s, metered3d?.eye_scale) : 1} onmetered={(m) => ((metered3d = m), (ctx.workspace.metered = m))} onground={(g) => (groundView = g)} {groundDown} ondown={goDown} onport={onport3d} busy={() => !!reading?.inView} clock={ctx.workspace.clock ?? null} epoch_s={ctx.workspace.time ? Number(ctx.workspace.time.epoch_s) : undefined} ships={ctx.ships?.() ?? null} tracks={tracksOn} {course} {crafts} {craftsAt_s} onship={(c) => ctx.workspace.select(c)} pressFrames={framesOnPress ?? pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} zoomAsk={ctx.workspace.zoomAsk ?? null} onzoomask={() => (ctx.workspace.zoomAsk = null)} onzoom={(z) => (ctx.workspace.zoom = z)} onframing={(f) => (ctx.workspace.framing = f)} {cameraTools} covered={cover} />
   {/snippet}
   {#if viewed.composite}
     <!-- Composite (XO17): the system drawn once per band and laid into one picture. -->

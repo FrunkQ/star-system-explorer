@@ -32,7 +32,8 @@ export const LEVEL_WIDTHS: readonly { level: Level; down?: number; up?: number }
   { level: "filament", up: 330, down: 24 },
   { level: "nearby", up: 40, down: 0.2 },
   { level: "galaxy", up: 0.3, down: 3e-4 },
-  { level: "local", up: 4.5e-4 },
+  { level: "local", up: 4.5e-4, down: 2e-8 },
+  { level: "system", up: 3e-8 },
 ];
 /** Our galaxy's gas and glow are gone from behind the stars near home once the picture is this wide, Mpc (fudge UR5b-behind). */
 const BEHIND_TO = 2.5e-5;
@@ -46,8 +47,9 @@ const LET_GO_MS = 20_000;
 export interface EyeAt {
   eye: Vec3;
   look: Vec3;
-  /** As a level is come to: what the wheel was closing on. */
+  /** As a level is come to: what the wheel was closing on, and the system that is, where it is one. */
   goal?: Vec3;
+  system?: string;
 }
 
 /** The level a picture `width` Mpc across belongs to, coming from `level`. */
@@ -81,10 +83,18 @@ const fromOwn = (f: LevelFrame, v: Vec3): Vec3 => (f.axes ? turnBy(f.axes, v) : 
 /** The frame of a map of the stars about a place in our galaxy (`pc` from its centre), which stands at `at` on it: its axes
  * are the sky's there. `units` of the map to a parsec. */
 export function starMapFrame(pc: Vec3, units = 1, at: Vec3 = [0, 0, 0]): LevelFrame {
-  const axes = skyToGalaxy(pc);
-  const c = toOwn({ home: at, m_per_unit: 1, axes }, pc);
-  return { home: [at[0] - c[0] * units, at[1] - c[1] * units, at[2] - c[2] * units], m_per_unit: constant("pc") / units, axes };
+  return placeFrame(pc, skyToGalaxy(pc), constant("pc") / units, at);
 }
+/** The frame of a place in our galaxy (`pc` from its centre) told in axes of its own, standing at `at` in it. */
+export function placeFrame(pc: Vec3, axes: NonNullable<LevelFrame["axes"]>, m_per_unit: number, at: Vec3 = [0, 0, 0]): LevelFrame {
+  const c = toOwn({ home: at, m_per_unit, axes }, pc);
+  const units = constant("pc") / m_per_unit;
+  return { home: [at[0] - c[0] * units, at[1] - c[1] * units, at[2] - c[2] * units], m_per_unit, axes };
+}
+/** Which way is up on the star maps (the sky's north), in a frame's own axes. */
+export const skyUpIn = (f: LevelFrame): Vec3 => toOwn(f, [0, 0, -1]);
+/** How far off a level's outer end is, by this lens, in its own units, and a little past it. */
+export const outEnd = (level: Level, f: LevelFrame, fovY: number) => (((1.1 * LEVEL_WIDTHS.find((l) => l.level === level)!.up!) / 2 / Math.tan(fovY / 2)) * MPC_M) / f.m_per_unit;
 /** A camera told in space as one in a level's own frame: its orbit, and how far off that frame's plane what it looks at is. */
 export function orbitIn(f: LevelFrame, at: EyeAt): { cam: OrbitCam; lift: number } {
   const k = MPC_M / f.m_per_unit;
@@ -103,6 +113,8 @@ export interface SitAt {
   frame(): LevelFrame | null;
   /** What the wheel closes on going in, in its own units; null: it does not go in from here. Left out: home. */
   goal?(): Vec3 | null;
+  /** The system at its goal: the one the wheel goes in to, or is in. */
+  system?(): string | null;
   /** Where its line of sight meets the picture, shares of its width and height, where that is not the middle. */
   centre?(): readonly [number, number];
   /** What it looks at now, in its own units, where its camera's orbit does not say (the web, off its middle plane). */
@@ -139,8 +151,9 @@ interface Left {
   /** In the galaxy's axes. */
   camera: { forward: Vec3; up: Vec3; fovY: number; centre?: readonly [number, number]; /** Those its own scene is told in. */ axes?: LevelFrame["axes"] };
   at: EyeAt;
-  /** What the wheel was closing on, as `at` is told. */
+  /** What the wheel was closing on, as `at` is told, and the system there. */
   goal: Vec3;
+  system?: string;
   /** It stays behind the next level's own. */
   stays?: boolean;
 }
@@ -190,7 +203,7 @@ export function createLevelPicture(o: {
   /** The one set of performance settings every level is drawn by. */
   recipe: RecipeDoc;
   /** The wheel has gone past a level's end: open this one. False: it cannot be now, and the wheel ends here. */
-  oncross(to: Level, from: Level): boolean;
+  oncross(to: Level, from: Level, system?: string): boolean;
 }): LevelPicture {
   const doc = o.between.ownerDocument;
   const host = doc.createElement("div");
@@ -266,9 +279,12 @@ export function createLevelPicture(o: {
     if (inward && rank(to) > 1 && (!goal || Math.hypot(...sub(at.look, goal)) > 0.1 * width)) return;
     // Among the stars only from a level that says where among them.
     if (inward && to === "local" && from !== "galaxy") return;
+    // Into a system only from among the stars, and one of the campaign's.
+    const system = left ? left.system : (sitting?.at.system?.() ?? undefined);
+    if (inward && to === "system" && (from !== "local" || !system)) return;
     const was = leaving;
     leaving = to;
-    if (!keep(at) || !o.oncross(to, from)) return void ((leaving = was), !was && end());
+    if (!keep(at) || !o.oncross(to, from, system)) return void ((leaving = was), !was && end());
     clearTimeout(giveUp);
     giveUp = setTimeout(() => !sitting && drop(), GIVE_UP_MS);
   }
@@ -281,12 +297,14 @@ export function createLevelPicture(o: {
     // Read now: by the time its view is told to go, its place on the page has gone.
     box = sitting!.el.getBoundingClientRect();
     const goal = goalNow() ?? at.look;
+    const named = sitting!.at.system?.();
+    const system = named ? { system: named } : {};
     if (sitting!.page) {
       const d = sub(at.look, at.eye);
       const n = Math.hypot(...d) || 1;
       const still = stillOf(sitting!.el);
       const from = scaled(d, 1 / n);
-      left = { stage: null, still, light: false, camera: { forward: from, up: fromOwn(f, Math.abs(from[2]) > 0.998 ? [0, 1, 0] : [0, 0, 1]), fovY: sitting!.spec!.fovY() }, at, goal };
+      left = { stage: null, still, light: false, camera: { forward: from, up: fromOwn(f, Math.abs(from[2]) > 0.998 ? [0, 1, 0] : [0, 0, 1]), fovY: sitting!.spec!.fovY() }, at, goal, ...system };
       const w0 = widthOf(at, left.camera.fovY);
       stillAt = () => {
         const w = widthOf(left!.at, left!.camera.fovY);
@@ -306,9 +324,9 @@ export function createLevelPicture(o: {
     const camera: Left["camera"] = { ...(f.axes ? { axes: f.axes } : {}), forward: fromOwn(f, [...last.camera.forward] as Vec3), up: fromOwn(f, [...last.camera.up] as Vec3), fovY: last.camera.fovY, ...(last.camera.centre ? { centre: last.camera.centre } : {}) };
     const from = at.eye;
     // A cloud that a view writes afresh each frame is kept as it was.
-    const light = last.scene.look === "true" && !!clouds?.length;
+    const light = last.scene.look === "true" && (!!clouds?.length || !!scene.stars);
     const w0 = widthOf(at, camera.fovY);
-    const its = (light ? clouds! : []).map((c): LightCloud => (c.live ? { ...c, at: c.at.slice(), sigma: c.sigma.slice(), rgb: c.rgb.slice(), ...(c.shape ? { shape: c.shape.slice() } : {}), key: `${c.key}:left` } : c));
+    const its = (light ? (clouds ?? []) : []).map((c): LightCloud => (c.live ? { ...c, at: c.at.slice(), sigma: c.sigma.slice(), rgb: c.rgb.slice(), ...(c.shape ? { shape: c.shape.slice() } : {}), key: `${c.key}:left` } : c));
     // Our galaxy's own stars are the next level's too: its gas and glow are what stays behind them.
     const stays = light && sitting!.at.level === "galaxy" && leaving === "local";
     let me: Left | null = null;
@@ -325,12 +343,14 @@ export function createLevelPicture(o: {
             const b = c.turn ? turnedBy(by, -c.turn) : by;
             return { ...c, origin: [c.origin[0] + b[0], c.origin[1] + b[1], c.origin[2] + b[2]] as Vec3, ...(stays && c.points ? { alpha: (c.alpha ?? 1) * (1 - gone()) } : {}) };
           });
-          return { scene: { look: "true", items: [], rings: [], lightClouds, ...(scene.stars ? { stars: scene.stars } : {}), space: true, ground: scene.ground, ...(scene.finish ? { finish: scene.finish } : {}) }, camera: seen };
+          // A system left is its star alone by now: on the screen until the same one comes up among the others.
+          const items = gone() < 0.5 ? scene.items.map((i) => ({ ...i, rel: sub(i.rel as Vec3, by) })) : [];
+          return { scene: { look: "true", items, rings: [], ...(scene.light ? { light: scene.light } : {}), lightClouds, ...(scene.stars ? { stars: scene.stars } : {}), space: true, ground: scene.ground, ...(scene.finish ? { finish: scene.finish } : {}) }, camera: seen };
         },
       },
       { share: () => (me === behind ? { light: behindLight() * (leaving === "galaxy" && since !== null ? 1 - up() : 1), order: -1 } : { light: stays ? behindLight(me) : 1 - (since === null ? 0 : up()), order: 0 }) },
     );
-    left = me = { stage, still: null, light, camera, at, goal, stays };
+    left = me = { stage, still: null, light, camera, at, goal, stays, ...system };
     return true;
   }
 
@@ -373,10 +393,10 @@ export function createLevelPicture(o: {
 
   /** The camera as it was left, for a level seen by this lens. */
   function arriving(fovY: number | undefined): EyeAt {
-    const { at, camera, goal } = left!;
+    const { at, camera, goal, system } = left!;
     const k = fovY ? Math.tan(camera.fovY / 2) / Math.tan(fovY / 2) : 1;
     const d = sub(at.eye, at.look);
-    return { goal, look: at.look, eye: [at.look[0] + d[0] * k, at.look[1] + d[1] * k, at.look[2] + d[2] * k] };
+    return { goal, ...(system ? { system } : {}), look: at.look, eye: [at.look[0] + d[0] * k, at.look[1] + d[1] * k, at.look[2] + d[2] * k] };
   }
   function follow(at: EyeAt) {
     if (left) see(left, at);
@@ -419,7 +439,7 @@ export function createLevelPicture(o: {
         watch();
       },
       // The last level's own nearest, and the first's furthest.
-      limits: () => ({ pitch: 1.5, near: leaving === "local" ? 1e-6 : 3e-4, far: 5000 }),
+      limits: () => ({ pitch: 1.5, near: leaving === "system" ? 1e-9 : leaving === "local" ? 1e-6 : 3e-4, far: 5000 }),
       height: () => host.clientHeight,
       fovY: () => left!.camera.fovY,
     });

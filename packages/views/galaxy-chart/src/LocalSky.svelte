@@ -41,6 +41,7 @@
     place = null,
     onarrive,
     onmet,
+    closing = null,
   }: {
     session: ViewSession;
     /** The system the map is centred on: whose sky it is, and what the camera's pose is about. */
@@ -81,9 +82,11 @@
     picture?: LevelPicture | null;
     place?: Pick<WayPlace, "pc"> | null;
     /** The wheel brought the camera here from our galaxy. */
-    onarrive?: (c: OrbitCam, at: Vec3) => void;
+    onarrive?: (c: OrbitCam, at: Vec3, system?: string) => void;
     /** It is coming here from another level, as the picture tells it. */
     onmet?: (at: EyeAt) => void;
+    /** The campaign system the wheel is going in to, and where it is, pc about the centre. */
+    closing?: { system: string; to: Vec3 } | null;
   } = $props();
 
   let kept = $state.raw<KeptSky | null>(null);
@@ -115,12 +118,12 @@
   };
   // This frame in our galaxy's: the sky's axes at the place (ui-contract sky-axes.ts), parsecs about it.
   const inGalaxy = $derived(place ? starMapFrame(place.pc) : null);
-  let coming = $state.raw<{ eye: Vec3; look: Vec3 } | null>(null);
+  let coming = $state.raw<EyeAt | null>(null);
   $effect(() => {
     const [c, f] = [coming, inGalaxy];
     if (!c || !f) return;
     const { cam, lift } = orbitIn(f, c);
-    untrack(() => onarrive?.(cam, [0, 0, lift]));
+    untrack(() => onarrive?.(cam, [0, 0, lift], c.system));
     coming = null;
   });
   const poseFrame = () => ({ about: centre, m_per_unit: PC_M, fovY: fov, frame: "still" as const });
@@ -132,7 +135,8 @@
       level: "local",
       frame: () => inGalaxy,
       look: () => [cam.pan[0] + from[0], cam.pan[1] + from[1], from[2]],
-      goal: () => null,
+      goal: () => closing?.to ?? null,
+      system: () => closing?.system ?? null,
       centre: () => middle,
       arrive: (at) => ((coming = at), onmet?.(at)),
     });

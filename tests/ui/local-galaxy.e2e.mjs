@@ -21,7 +21,7 @@ try {
   const shot = async (n) => {
     if (!screens) return;
     mkdirSync(screens, { recursive: true });
-    await page.locator(".ys, .gal").first().screenshot({ path: `${screens}/${n}.png` });
+    await page.locator(".ys, .gal, .s3d").first().screenshot({ path: `${screens}/${n}.png` });
   };
   await page.goto(`http://localhost:${port}/#chart`);
   await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
@@ -221,6 +221,25 @@ try {
     await page.waitForFunction(() => document.querySelector("[data-between-levels]")?.hidden, null, { timeout: 60000 });
   };
   const here = ".ys [data-level-page='local'] [data-system]";
+  await wheelTo("out", "[data-galaxy-3d] [data-place-mark]");
+  await wheelTo("in", here);
+  // UR6: and on into the system under the hand and back out to the stars, with no press.
+  const into = ys.locator("svg a.sys", { hasText: "Anchor" });
+  const named = await into.getAttribute("data-system");
+  for (let i = 0; i < 90 && (await into.count()); i++) {
+    const m = await into.locator("circle").first().boundingBox().catch(() => null);
+    if (m) await page.mouse.move(m.x + m.width / 2, m.y + m.height / 2);
+    await page.mouse.wheel(0, -120);
+    await page.waitForTimeout(120);
+  }
+  await page.locator(".s3d").waitFor({ timeout: 60000 });
+  await page.waitForFunction(() => document.querySelector("[data-between-levels]")?.hidden, null, { timeout: 60000 });
+  assert.ok(decodeURIComponent(page.url()).includes(named), `the wheel goes in to the system under the hand: ${page.url()}`);
+  assert.equal(await page.locator("[data-level-picture]").count(), 1, "one picture");
+  await shot("5d-wheel-in-to-a-system");
+  await wheelTo("out", here);
+  const [back, sheet2] = [await into.boundingBox(), await map.boundingBox()];
+  assert.ok(back && back.x + back.width > sheet2.x && back.x < sheet2.x + sheet2.width, "and out of it again, at that system");
   await wheelTo("out", "[data-galaxy-3d] [data-place-mark]");
   await wheelTo("in", here);
   await view(page, "View style", "Chart");

@@ -1,7 +1,7 @@
 // UR4b: the wheel from one level to the next, in the one picture behind them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { closingIn, LEVEL_WIDTHS, levelOfWidth, orbitIn, pageHand, starMapFrame } from "../src/stage/level-picture.ts";
+import { closingIn, LEVEL_WIDTHS, levelOfWidth, orbitIn, outEnd, pageHand, placeFrame, skyUpIn, starMapFrame } from "../src/stage/level-picture.ts";
 import { camAxes, orbitCamEye, orbitCamLook, pageSlideCam, turnCam } from "../src/stage/control.ts";
 import { constant, turnBy, type Level, type Vec3 } from "../../ui-contract/src/index.ts";
 
@@ -21,6 +21,8 @@ test("one turn of the wheel goes through every level, in and out", () => {
   assert.deepEqual(turned("galaxy", 0.05, 600), ["galaxy", "nearby", "filament", "web"]);
   assert.deepEqual(turned("web", 600, 1e-5), ["web", "filament", "nearby", "galaxy", "local"]);
   assert.deepEqual(turned("local", 1e-5, 0.05), ["local", "galaxy"]);
+  assert.deepEqual(turned("web", 600, 1e-9), ["web", "filament", "nearby", "galaxy", "local", "system"]);
+  assert.deepEqual(turned("system", 1e-9, 1e-5), ["system", "local"]);
 });
 
 test("a hand at rest on a join never flicks between two levels", () => {
@@ -87,4 +89,22 @@ test("a picture leaning over still turns the way the hand goes across it (UR5b)"
     return -(f[0] * r[0] + f[1] * r[1] + f[2] * r[2]);
   };
   assert.ok(near(from, 20) > 0 && near({ ...from, roll: Math.PI }, 20) > 0);
+});
+
+test("a system told in axes of its own is the same place as on the star map, and its wheel goes out past the join (UR6)", () => {
+  const pc: Vec3 = [-6200, 5100, 18];
+  // Axes that are neither the galaxy's nor the sky's: turned a third of the way about the diagonal, x to y to z.
+  const axes = [[0, 0, 1], [1, 0, 0], [0, 1, 0]];
+  const au10 = 1.5e12;
+  const [f, map] = [placeFrame(pc, axes, au10), starMapFrame(pc)];
+  const look = pc.map((x) => x / 1e6) as Vec3;
+  const eye: Vec3 = [look[0] + 1e-8, look[1], look[2]];
+  const [own, out] = [orbitIn(f, { eye, look }), orbitIn(map, { eye, look })];
+  assert.ok(Math.hypot(...own.cam.pan, own.lift) * au10 < 1e-3 * constant("pc") * 1e-3, "the system is at its own middle");
+  assert.ok(Math.abs((own.cam.dist * au10) / (out.cam.dist * constant("pc")) - 1) < 1e-4, "as far off in both");
+  const up = skyUpIn(f);
+  assert.ok(turnBy(axes, up).every((x, i) => Math.abs(x - [0, 0, -1][i]!) < 1e-12), "the star map's north is the galaxy's down");
+  const fov = 0.8;
+  const width = (2 * outEnd("system", f, fov) * Math.tan(fov / 2) * au10) / (1e6 * constant("pc"));
+  assert.equal(levelOfWidth("system", width), "local");
 });

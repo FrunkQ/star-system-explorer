@@ -3634,8 +3634,8 @@
     if (levelPicture) c.picture = levelPicture;
     return c;
   };
-  function crossTo(to: Level): boolean {
-    const system = viewing?.system ?? "";
+  function crossTo(to: Level, _from?: Level, into?: string): boolean {
+    const system = (to === "system" ? into : null) ?? viewing?.system ?? "";
     const scale = LEVEL_SCALE[to];
     if (!session || !scale) return false;
     crossing = to;
