@@ -10,12 +10,17 @@ use serde_json::{json, Value as J};
 use sse_core::math as m;
 use sse_nav::hang::{self, Hull, Rough};
 
+/// Air that cools going up at this share of the dry lapse or more is taken to be overturning.
+const OVERTURNS: f64 = 0.9;
 /// Spacing and reach of the column of air read above the line's end, m.
 const COLUMN_STEP_M: f64 = 50.0;
 const COLUMN_STEPS: usize = 1200;
 /// Longest run told at once, s, and the longest line.
 const LONGEST_RUN_S: f64 = 120.0;
 const LONGEST_LINE_M: f64 = 100_000.0;
+/// Longest tow told at once, s, and how many moments of it.
+const LONGEST_TOW_S: f64 = 3600.0;
+const TOLD: f64 = 1200.0;
 
 fn block(id: &str, inputs: &[f64]) -> f64 {
     sse_physics::run(id, inputs).map_or(f64::NAN, |v| v[0])
@@ -32,7 +37,158 @@ fn within(name: &str, v: f64, lo: f64, hi: f64) -> Result<f64, Response> {
     }
 }
 
+/// A design as it stands now: its record, its mass with what it has aboard, and the most its engines push.
+struct Stands {
+    rec: J,
+    mass_kg: f64,
+    most_n: f64,
+}
+
 impl Kernel {
+    // plumbing: asks the ship's own sums, and adds up what she weighs.
+    fn stands(
+        &mut self,
+        design: String,
+        state: Option<String>,
+        aboard: Option<sse_nav::design::Aboard>,
+        at_s: Option<i64>,
+    ) -> Result<Stands, Response> {
+        let loaded = aboard.as_ref().is_some_and(|a| a.propellant_t.is_some());
+        let sums = match self.ship_sums(args::ShipSums {
+            design: Some(design),
+            state,
+            aboard,
+            at_s,
+            ship: None,
+            build: None,
+            year: None,
+            shell_m2: None,
+            waste_per_jet: None,
+            legs: None,
+            refuel: None,
+            reserve: None,
+            engine_n: None,
+            states: None,
+        })? {
+            Response::ShipSumsAre { sums } => sums,
+            _ => return Err(err("bad_value", "that design has no sums")),
+        };
+        let rec = &sums["record"];
+        let of = |v: &J| v.as_f64().unwrap_or(f64::NAN);
+        // Her stated load, or as full as she was built.
+        let mass_t = if loaded {
+            // A build's dry mass has its cargo in it; a stated ship's has not.
+            let cargo = if sums["totals"].is_null() {
+                rec["cargo_t"].as_f64()
+            } else {
+                None
+            };
+            of(&rec["dry_t"]) + cargo.unwrap_or(0.0) + rec["propellant_t"].as_f64().unwrap_or(0.0)
+        } else {
+            of(&rec["wet_t"])
+        };
+        let mass_kg = mass_t * 1000.0;
+        let most_n = of(&sums["totals"]["thrust_n"]);
+        Ok(Stands {
+            rec: rec.clone(),
+            mass_kg,
+            most_n,
+        })
+    }
+
+    /// `tow_line`: one craft towing another, or a lump, on a line in empty space.
+    // plumbing: gathers two designs and a line for the sums in sse-nav's `tow`.
+    pub(crate) fn tow_line(
+        &mut self,
+        args::TowLine {
+            design,
+            state,
+            aboard,
+            at_s,
+            load,
+            line,
+            throttle,
+            burn_s,
+            slack_m,
+            aside_m,
+            brakes_n,
+            meet_m,
+            run_s,
+        }: args::TowLine,
+    ) -> Result<Response, Response> {
+        let run_s = within("run_s", run_s, 1.0, LONGEST_TOW_S)?;
+        let burn_s = within("burn_s", burn_s, 0.0, run_s)?;
+        let throttle = within("throttle", throttle.unwrap_or(1.0), 0.0, 1.0)?;
+        within("line.length_m", line.length_m, 10.0, LONGEST_LINE_M)?;
+        within("line.radius_m", line.radius_m, 1e-4, 10.0)?;
+        within("line.density_kg_m3", line.density_kg_m3, 1.0, 1e5)?;
+        within("line.strength_j_kg", line.strength_j_kg, 1.0, 1e12)?;
+        let meet_m = within("meet_m", meet_m.unwrap_or(0.0), 0.0, line.length_m)?;
+        let slack_m = within(
+            "slack_m",
+            slack_m.unwrap_or(0.0),
+            0.0,
+            line.length_m - meet_m,
+        )?;
+        let aside_m = within(
+            "aside_m",
+            aside_m.unwrap_or(0.0),
+            -line.length_m,
+            line.length_m,
+        )?;
+        let brakes_n = within("brakes_n", brakes_n.unwrap_or(0.0), 0.0, 1e12)?;
+        let ship = self.stands(design, state, aboard, at_s)?;
+        let (load_kg, load_rec) = match (load.mass_t, load.design) {
+            (Some(t), None) => (within("load.mass_t", t, 0.001, 1e12)? * 1000.0, J::Null),
+            (None, Some(d)) => {
+                let l = self.stands(d, load.state, load.aboard, at_s)?;
+                (l.mass_kg, l.rec)
+            }
+            _ => {
+                return Err(err(
+                    "bad_value",
+                    "load says what is towed: a design, or a mass_t, and not both",
+                ))
+            }
+        };
+        let thrust_n = ship.most_n * throttle;
+        if !(thrust_n.is_finite() && ship.mass_kg > 0.0 && load_kg > 0.0) {
+            return Err(err(
+                "bad_value",
+                "one of the two has no mass, or she has no engine",
+            ));
+        }
+        let line = hang::Line {
+            end_mass_kg: load_kg,
+            ..line
+        };
+        let hs = &sse_nav::settings().descent.hang;
+        let f = sse_nav::tow::Tow {
+            thrust_n,
+            burn_s,
+            slack_m,
+            brakes_n,
+            aside_m,
+            meet_m,
+        };
+        let every_s = (run_s / TOLD).max(0.05);
+        let run = sse_nav::tow::towed(hs, ship.mass_kg, &line, &f, run_s, every_s);
+        let craft = |rec: &J, kg: f64, felt: f64| json!({"mass_t": kg / 1000.0, "felt_most_g": felt, "g_limit": rec["g_limit"]});
+        let most = |of: fn(&sse_nav::tow::TowMoment) -> f64| {
+            run.moments.iter().map(of).fold(0.0, f64::max)
+        };
+        // A snatch falls between two moments told: what it did to each is its pull over what each weighs.
+        let snatch = |kg: f64| run.pull_most_n / kg / sse_nav::G0;
+        Ok(Response::LineTows {
+            tow: json!({
+                "ship": craft(&ship.rec, ship.mass_kg, most(|q| q.felt_g).max(snatch(ship.mass_kg))),
+                "load": craft(&load_rec, load_kg, most(|q| q.load_felt_g).max(snatch(load_kg))),
+                "thrust_n": thrust_n,
+                "every_s": every_s,
+                "run": run,
+            }),
+        })
+    }
     // plumbing: gathers a world, its air and a design for the blocks that do the sums.
     pub(crate) fn hang_line(
         &mut self,
@@ -70,43 +226,12 @@ impl Kernel {
         within("hull.length_m", hull.length_m, 0.1, 1e5)?;
         within("hull.width_m", hull.width_m, 0.1, 1e5)?;
 
-        // The ship as she stands.
-        let loaded = aboard.as_ref().is_some_and(|a| a.propellant_t.is_some());
-        let sums = match self.ship_sums(args::ShipSums {
-            design: Some(design),
-            state,
-            aboard,
-            at_s,
-            ship: None,
-            build: None,
-            year: None,
-            shell_m2: None,
-            waste_per_jet: None,
-            legs: None,
-            refuel: None,
-            reserve: None,
-            engine_n: None,
-            states: None,
-        })? {
-            Response::ShipSumsAre { sums } => sums,
-            _ => return Err(err("bad_value", "that design has no sums")),
-        };
-        let rec = &sums["record"];
+        let Stands {
+            rec,
+            mass_kg,
+            most_n,
+        } = self.stands(design, state, aboard, at_s)?;
         let of = |v: &J| v.as_f64().unwrap_or(f64::NAN);
-        // Her stated load, or as full as she was built.
-        let mass_t = if loaded {
-            // A build's dry mass has its cargo in it; a stated ship's has not.
-            let cargo = if sums["totals"].is_null() {
-                rec["cargo_t"].as_f64()
-            } else {
-                None
-            };
-            of(&rec["dry_t"]) + cargo.unwrap_or(0.0) + rec["propellant_t"].as_f64().unwrap_or(0.0)
-        } else {
-            of(&rec["wet_t"])
-        };
-        let mass_kg = mass_t * 1000.0;
-        let most_n = of(&sums["totals"]["thrust_n"]);
 
         // The world's air, by its own mix where its gases are known.
         let mut c = if world.contains('/') {
@@ -212,7 +337,17 @@ impl Kernel {
         let rho = weighs(end_bar, t_k);
         let cp = sse_climate::air_heat::air_cp(&rules.settings.climate, &c, t_k);
         let depth_m = thins(t_k);
-        let rising = if kept > 0.0 {
+        // And heat from inside the world, where the air cools going up as fast as rising air does: it is rising air that
+        // carries it there.
+        let cools = (t_k - sky.t_at(end_bar * m::exp(-COLUMN_STEP_M / depth_m))) / COLUMN_STEP_M;
+        let steep = sse_climate::air_heat::dry_lapse(&rules.settings.climate, &c, t_k);
+        let within_w = if cools > OVERTURNS * steep {
+            c.internal_flux_w_m2.max(0.0)
+        } else {
+            0.0
+        };
+        let stirs = kept + within_w;
+        let rising = if stirs > 0.0 {
             block(
                 "sse.climate.rising_air_wind",
                 &[
@@ -221,7 +356,7 @@ impl Kernel {
                     rho,
                     cp,
                     0.0,
-                    kept,
+                    stirs,
                     rho * depth_m,
                     depth_m,
                     0.0,

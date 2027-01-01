@@ -8,7 +8,7 @@
 // The eye is at the origin and all is in metres from it, in the structure's own frame, till the last step.
 import { BoxGeometry, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Matrix4, Mesh, Vector3, Vector4, type PerspectiveCamera } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { Break, Discard, Fn, If, Loop, abs, attribute, clamp, cos, cross, dFdx, dFdy,
+import { Break, Discard, Fn, If, Loop, abs, atan, attribute, clamp, cos, cross, dFdx, dFdy,
   fwidth, dot, exp, exp2, float, floor, log2, fract, length, max, min, mix, normalize, positionGeometry, normalGeometry, pow, round, sign, sin, sqrt, step, select, uint, uniform, uniformArray, varying, vec2, vec3, vec4 } from "three/tsl";
 import { GLOW, MAX_CARVED, MAX_DISTRICTS, type HullDress, type HullTables, wear } from "./hull-dress.ts";
 import type { Cell, HullOps } from "./hull-ops.ts";
@@ -82,6 +82,9 @@ interface Set {
   lamp: N;
   glow: N;
   heat: N;
+  /** Light off a ring's floor onto its rim walls' inner sides, and its nights: how many, their share, their edge and where they start. */
+  floor: N;
+  nights: N;
   worn: N;
   windows: number;
 }
@@ -410,7 +413,15 @@ function skin(u: Set, standsAt: N, s: Spot): N {
     vis.mulAssign(sat(hid.oneMinus()));
   });
 
+  // A ring's rim walls stand square to its star: what lights their inner sides is the sunlit floor at their foot.
+  const about = s.p.sub(u.mid.xyz).toVar();
+  const inner = step(0.5, s.n.z.mul(sign(about.z)).negate()).mul(u.mid.w).toVar();
+  const turn = fract(atan(about.y, about.x).div(2 * Math.PI).sub(u.nights.w).mul(u.nights.x).add(0.5)).sub(0.5);
+  const day = select(u.nights.x.greaterThan(0.5), ramp(u.nights.y.sub(u.nights.z).div(2), u.nights.y.add(u.nights.z).div(2), abs(turn)), float(1));
+  const floorlit = u.floor.mul(inner).mul(day).mul(dot(n, sun).mul(-0.4).add(0.6)).toVar();
+
   // Lamps are put out where the sun is on them.
+  shine.mulAssign(float(1).sub(ramp(0.02, 0.1, floorlit.y).mul(0.9)));
   shine.mulAssign(float(1).sub(ramp(0.02, 0.2, vis.mul(max(dot(s.face, sun), 0))).mul(0.85).mul(isPort.oneMinus())));
 
   // Little sky is seen from the foot of a wall; a roof's edge is worn bright.
@@ -435,7 +446,7 @@ function skin(u: Set, standsAt: N, s: Spot): N {
   const bounce = dull.mul(u.colour).mul(clamp(up, 0, 1)).mul(vis.oneMinus().mul(0.12).add(s.wall.mul(0.22)));
   const star = dull.add(spec).mul(facing).mul(vis).mul(u.star);
   const below = dot(n, u.down).mul(0.5).add(0.5);
-  return star.add(bounce.mul(u.star).mul(open)).add(dull.add(f0.mul(metal)).mul(u.world).mul(below)).mul(open).add(shine).mul(STAR_LIGHT / Math.PI).add(u.heat);
+  return star.add(dull.mul(floorlit).mul(u.star)).add(bounce.mul(u.star).mul(open)).add(dull.add(f0.mul(metal)).mul(u.world).mul(below)).mul(open).add(shine).mul(STAR_LIGHT / Math.PI).add(u.heat);
 }
 
 const flat = (v: N): N => varying(v).setInterpolation("flat");
@@ -611,6 +622,8 @@ export interface GpuHull {
   round_star?: boolean;
   /** Light its skin gives off of its own warmth. */
   heat?: V3;
+  /** A ring's floor as a light on its rim walls, as a share of its star's, and its nights (Set.nights). */
+  floor?: { light: V3; nights: [number, number, number, number] };
   down: V3;
 }
 export interface HullDrawer {
@@ -655,6 +668,8 @@ export function createHulls(tables: HullTables, backend: "webgpu" | "webgl2"): H
       lamp: uniform(new Color(...w.style.lamp)),
       glow: uniform(GLOW),
       heat: uniform(new Vector3()),
+      floor: uniform(new Vector3()),
+      nights: uniform(new Vector4()),
       worn: uniform(w.worn),
       windows: backend === "webgpu" ? 1 : 0,
     };
@@ -758,6 +773,8 @@ export function createHulls(tables: HullTables, backend: "webgpu" | "webgl2"): H
         u.down.value.set(...into(t.down)).normalize();
         u.star.value = t.light.star;
         u.heat.value.set(...(t.heat ?? [0, 0, 0]));
+        u.floor.value.set(...(t.floor?.light ?? [0, 0, 0]));
+        u.nights.value.set(...(t.floor?.nights ?? [0, 0, 0, 0]));
         u.world.value.setRGB(...t.light.world);
         u.pixel.value = 1 / px_per_rad;
         basis.makeBasis(new Vector3(...t.axes[0]), new Vector3(...t.axes[1]), new Vector3(...t.axes[2])).scale(look.setScalar(t.per_m));

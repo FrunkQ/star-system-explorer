@@ -310,15 +310,16 @@
   // fades as the catalogue's galaxies fade in over it. Same cross-fade, the other way up (fudge GZ-F1).
   const NEARBY_MPC = NEARBY_REACHES.find((r) => r.id === "neighbourhood")!.mpc;
   const clusterAt = $derived(plan ? plan.path.findIndex((p) => p.rung === "cluster") : -1);
-  const webBehind = $derived(clusterAt > 0 && plan?.path[clusterAt - 1]?.rung === "web" && shown(clusterAt));
   // Our galaxy is drawn as itself from far off, while the galaxies nearby are still all round it: a point of light there,
   // grown by the zoom alone, so the galaxy the journey ends on is seen to be one of the web's. From its own seam on it is
-  // whole, and only its neighbours and the web behind them go.
+  // whole, and only its neighbours go.
   const galaxyAt = $derived(plan ? plan.path.findIndex((p) => p.rung === "galaxy") : -1);
   const arrives = $derived(clusterAt >= 0 && galaxyAt === clusterAt + 1 && shown(clusterAt) ? arrival(camOf(clusterAt)!.width_m) * upOf(galaxyAt) : 0);
   // The galaxy and its stars are one picture, on the first of the two levels passed: whichever is in front carries it.
   const starsAt = $derived(plan ? plan.path.findIndex((p) => p.rung === "stars") : -1);
   const discAt = $derived(galaxyAt >= 0 ? galaxyAt : starsAt);
+  /** It goes on behind our galaxy too, until the picture is in among its stars. */
+  const webBehind = $derived(clusterAt > 0 && plan?.path[clusterAt - 1]?.rung === "web" && !!frame && !roomShows && (shown(clusterAt) || (shown(discAt) || shown(starsAt)) && webSinks(frame.width_m) > 0));
   const isDisc = (i: number) => i >= 0 && (i === galaxyAt || i === starsAt);
   /** The disc's answers: each level its own, or both together where the journey starts among the stars. */
   const discSaid: { picture?: { ok: boolean; note: string }; stars?: { ok: boolean; note: string } } = {};
@@ -332,7 +333,7 @@
   // The levels are light on black, so a seam is a sum of light (GZB1): each layer is added to the ones below it
   // (`plus-lighter`), the incoming one weighted by how far the seam has gone and the outgoing one by what is left, so
   // the picture's light never dips or doubles and no layer's black ground hides another. The web behind the galaxies
-  // nearby goes when they go (at the galaxy's seam), never left lit after them.
+  // nearby stays when they go, behind our galaxy, and goes as the picture closes in among the stars (`webSinks`).
   const one = (i: number) => {
     const c = camOf(i);
     if (!c) return 0;
@@ -346,7 +347,7 @@
     return seam ? turnsAt((frame!.t - seam.fade[0]) / (seam.fade[1] - seam.fade[0]), far_m, aloneFrom(plan!, roomFirst)) : null;
   });
   const turnLight = (i: number) => {
-    if (webBehind && i === clusterAt - 1) return (camOf(clusterAt)?.opacity ?? 0) * webSinks(frame!.width_m);
+    if (webBehind && i === clusterAt - 1) return Math.min(1, (camOf(clusterAt)?.opacity ?? 0) + (discAt >= 0 ? own(discAt) : 0)) * webSinks(frame!.width_m);
     if (webBehind && i === clusterAt) return (1 - (camOf(clusterAt - 1)?.opacity ?? 0)) * (camOf(clusterAt)?.opacity ?? 0);
     if (i === discAt && turns) return 1 - turns.world;
     return own(i);
@@ -660,7 +661,7 @@
             {#if !mayRead(i)}
               <!-- Not read yet: its turn in the warm-up comes after the levels needed before it. -->
             {:else if e.rung === "web"}
-              <JourneyWeb {session} shared={seat(i)} eye_fov={EYE_FOV} fov={discFov * RAD} cam={turned(webBehind ? (camOf(i + 1) ?? camFor(i)) : (past(i) ?? camFor(i)))} matter={webLens === "matter"} onmatter={(is) => (matterIs = is)} ondrawn={() => (webDrawn = true)} onready={readyOf(i)} onplaces={(at) => (webPlaces = at)} fly={!reduced && i === 0} onway={(r) => t === 0 && (route = r)} inner={webBehind ? { radius_mpc: NEARBY_MPC, alpha: Math.max(camOf(i)?.opacity ?? 0, 1 - upOf(clusterAt)) } : null} />
+              <JourneyWeb {session} shared={seat(i)} eye_fov={EYE_FOV} fov={discFov * RAD} cam={turned(webBehind ? (camOf(i + 1) ?? past(i) ?? camFor(i)) : (past(i) ?? camFor(i)))} matter={webLens === "matter"} onmatter={(is) => (matterIs = is)} ondrawn={() => (webDrawn = true)} onready={readyOf(i)} onplaces={(at) => (webPlaces = at)} fly={!reduced && i === 0} onway={(r) => t === 0 && (route = r)} inner={webBehind ? { radius_mpc: NEARBY_MPC, alpha: Math.max(camOf(i)?.opacity ?? 0, 1 - upOf(clusterAt)) } : null} />
             {:else if e.rung === "cluster"}
               <JourneyNearby {session} exposure={longer} shared={seat(i)} eye_fov={EYE_FOV} fov={discFov * RAD} centre={middle} cam={past(i) ?? camFor(i) ?? { entry: i, rung: e.rung, width_m: e.stop_m, eye_dir: [0.85, 0, 0.52], up: [0, 0, 1], opacity: 1 }} handed={homeHanded} {webPlaces} {fromWeb} picture={pic === "coarse" ? "coarse" : "proper"} names={marked} given={galaxyNames} oncoarse={coarseOf(i)} onread={(ok) => readyOf(i)({ ok, note: ok ? "" : "the galaxies nearby could not be read" })} />
             {/if}

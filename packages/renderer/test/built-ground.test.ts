@@ -32,6 +32,20 @@ test("a ring with nights is gone to where it is noon", () => {
   assert.deepEqual(formMiddle({ ...f, nights: null } as never)!.at.map(Math.round), [100, 0, 0]);
 });
 
+test("a ring is gone to a second way: low beside its rim wall, looking along it, the star overhead", () => {
+  const band = { shape: "band", id: "floor", radius_m: 1e6, width_m: 1e4, wall_m: 10, thick_m: 1, turn_s: 0 };
+  const f = { parts: [band], per_m: 1, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], rel: [0, 0, 0], t_s: 0, nights: null };
+  const m = formMiddle(f as never)!.other!;
+  // Part way up the wall at the edge, and the eye stands inside the ring and over its floor.
+  assert.ok(m.at[2] === 5000 && m.at[0] < 1e6 && m.at[0] > 1e6 - 10);
+  const eye = m.at.map((v, i) => v + m.from![i]! * 30);
+  assert.ok(eye[2]! < 5000 && Math.hypot(eye[0]!, eye[1]!) < 1e6, String(eye));
+  assert.ok(Math.abs(m.from![1]!) > 0.8, "along the ring");
+  assert.ok(Math.abs(m.up![0] + 1) < 1e-9);
+  assert.ok(m.gap(eye as never) > 1 && m.gap(eye as never) < 13);
+  assert.equal(formMiddle({ ...f, parts: [{ ...band, wall_m: 0 }] } as never)!.other, undefined);
+});
+
 test("a sheet is gone to on its lit face, a cable at its foot on the day side", () => {
   const f = { per_m: 1, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], rel: [0, 0, 0], star: [1, 0, 0], t_s: 0 };
   const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
