@@ -2213,19 +2213,6 @@
          "src": "niemann2005",
          "note": "nitrogen with methane, by volume"
         },
-        "sea.liquid": {
-         "v": "ch4",
-         "unit": "substance",
-         "src": "hayes2016",
-         "note": "methane with ethane and nitrogen in it; the sheet's pure methane stands for it"
-        },
-        "hydrosphere.water_mass": {
-         "v": 3.9e+16,
-         "unit": "kg",
-         "src": "hayes2016",
-         "check": "unverified",
-         "note": "all its seas and lakes: about 70,000 km3 of liquid near 550 kg/m3; the field holds the sea's mass, whatever the liquid"
-        },
         "atmosphere.composition.n2": {
          "v": 0.9435,
          "unit": "1",
@@ -3128,12 +3115,6 @@
        "text": "Hauck, S. A. et al. 2013, JGR Planets 118, 1204: the curious case of Mercury's internal structure (core radius 2020 +/- 30 km)",
        "status": "unverified",
        "doi": "10.1002/jgre.20091"
-      },
-      {
-       "id": "hayes2016",
-       "text": "Hayes, A. G. 2016, Annual Review of Earth and Planetary Sciences 44, 57: the lakes and seas of Titan (methane seas, a small fraction of the methane in the air; the volume of about 70,000 km3 is from memory, not read again)",
-       "status": "unverified",
-       "doi": "10.1146/annurev-earth-060115-012247"
       },
       {
        "id": "hilton2006",
