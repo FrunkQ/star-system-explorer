@@ -7,7 +7,9 @@
 //! their own tracks; the year is the one climate's seasons.
 
 use crate::contract::*;
-use crate::formations::{amounts_to_something, distance_km, falls_as, position_at, t_at, Terrain};
+use crate::formations::{
+    amounts_to_something, distance_km, falls_as, position_at, t_at, Terrain, TRACE_MM_DAY,
+};
 use crate::rules::{Prepared, RuleBlock};
 use crate::Conditions;
 use serde::{Deserialize, Serialize};
@@ -142,6 +144,9 @@ pub struct PlaceWeather {
     /// Soonest first, over the next `ahead_days`.
     pub coming: Vec<Coming>,
     pub ahead_days: f64,
+    /// Where the next storm is, on a world where it seldom rains anywhere.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub storm_away: Option<StormAway>,
     pub year: Vec<SeasonHere>,
     /// Which entry of `year` the date falls in.
     pub season: usize,
@@ -300,6 +305,130 @@ fn coming(
     out
 }
 
+/// Optical depth of a storm's cloud, as a tropical storm's is (`formations.rs`).
+const STORM_DEPTH: f64 = 40.0;
+/// A storm covers a patch this wide, degrees.
+const STORM_DEG: f64 = 2.0;
+
+/// Where rain is too little to fall every day, what the ground gives up comes down all at once, seldom, in storms that
+/// each leave the same depth (`sse.weather.storm_rain`): that depth, mm, and the share of days with one the mean rain
+/// can feed. None where it rains often enough, or never.
+pub(crate) struct Seldom {
+    pub depth_mm: f64,
+    pub chance: f64,
+}
+
+pub(crate) fn seldom(
+    b: &RuleBlock,
+    c: &Conditions,
+    p: &crate::rules::Prepared,
+    lat: f64,
+    share: f64,
+) -> Option<Seldom> {
+    let cs = &b.settings.climate;
+    let of = &p.cond.as_ref()?.substance;
+    let sub = cs.substances.iter().find(|s| s.name == *of)?;
+    // On a world where it seldom rains anywhere the storms feed on the whole band's air, not on what each place gets.
+    let share = if rare_everywhere(p) { 1.0 } else { share };
+    let mean_m_s = share * p.core.lerp(&p.season.precip, lat).max(0.0) / p.core.liquid_kg_m3;
+    let mean_mm_day = mean_m_s * sse_core::sheet::DAY * 1000.0;
+    if mean_m_s <= 0.0 || mean_mm_day > TRACE_MM_DAY || !c.solid_surface {
+        return None;
+    }
+    let depth_m = sse_physics::run(
+        "sse.weather.storm_rain",
+        &[
+            sse_climate::air_heat::air_cp(cs, c, t_at(p, c, lat, p.phase)),
+            c.pressure_bar * 1e5,
+            c.gravity_m_s2,
+            sub.latent_j_kg,
+            p.core.liquid_kg_m3,
+            b.settings.falling.storm_warms_k,
+        ],
+    )
+    .ok()?[0];
+    let depth_mm = depth_m * 1000.0;
+    (depth_mm > TRACE_MM_DAY).then_some(Seldom {
+        depth_mm,
+        chance: mean_mm_day / depth_mm,
+    })
+}
+
+/// Whether the world's wettest belt this season has no more than a trace a day.
+fn rare_everywhere(p: &crate::rules::Prepared) -> bool {
+    let most = p.season.precip.iter().fold(0.0, |a: f64, x| a.max(*x));
+    most > 0.0 && most / p.core.liquid_kg_m3 * sse_core::sheet::DAY * 1000.0 <= TRACE_MM_DAY
+}
+
+// plumbing: the patches of ground storms come to, and one draw for each every day.
+/// A patch's row and column for a place.
+fn patch(lat: f64, lon: f64) -> (u64, u64) {
+    let row = m::floor((lat + 90.0) / STORM_DEG).min(180.0 / STORM_DEG - 1.0);
+    let col = m::floor((lon + 360.0).rem_euclid(360.0) / STORM_DEG);
+    (row.max(0.0) as u64, col as u64)
+}
+fn storm_draw(d: &sse_core::draw::Draws, (row, col): (u64, u64), day: i64) -> f64 {
+    d.unit(crate::formations::slot(
+        row * (360.0 / STORM_DEG) as u64 + col,
+        day,
+    ))
+}
+const STORMS: &str = "weather.storms.v1";
+
+/// The next of a dry world's seldom storms, the nearest of its first day with one.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+pub struct StormAway {
+    pub lat_deg: f64,
+    pub lon_deg: f64,
+    pub in_days: f64,
+    pub away_km: f64,
+}
+
+fn storm_away(
+    b: &RuleBlock,
+    c: &Conditions,
+    p: &crate::rules::Prepared,
+    day: f64,
+    at: (f64, f64),
+) -> Option<StormAway> {
+    if !rare_everywhere(p) {
+        return None;
+    }
+    let middle = |i: u64| (i as f64 + 0.5) * STORM_DEG;
+    let rows = (180.0 / STORM_DEG) as u64;
+    let cols = (360.0 / STORM_DEG) as u64;
+    let chance: Vec<f64> = (0..rows)
+        .map(|r| seldom(b, c, p, middle(r) - 90.0, 1.0).map_or(0.0, |s| s.chance))
+        .collect();
+    let d = crate::formations::draws(c, STORMS);
+    let today = m::floor(day) as i64;
+    for ahead in 0..=LOOK_AHEAD_DAYS as i64 {
+        let mut best: Option<StormAway> = None;
+        for (r, &chance) in chance.iter().enumerate().filter(|x| *x.1 > 0.0) {
+            for col in 0..cols {
+                if storm_draw(&d, (r as u64, col), today + ahead) >= chance {
+                    continue;
+                }
+                let (la, lo) = (middle(r as u64) - 90.0, middle(col));
+                let lo = if lo > 180.0 { lo - 360.0 } else { lo };
+                let away_km = distance_km(c, at, (la, lo));
+                if best.is_none_or(|x| away_km < x.away_km) {
+                    best = Some(StormAway {
+                        lat_deg: la,
+                        lon_deg: lo,
+                        in_days: ((today + ahead) as f64 - day).max(0.0),
+                        away_km,
+                    });
+                }
+            }
+        }
+        if best.is_some() {
+            return best;
+        }
+    }
+    None
+}
+
 /// The weather at a place on a date.
 #[allow(clippy::too_many_arguments)]
 pub fn place(
@@ -321,9 +450,7 @@ pub fn place(
         round: map.map(|t| (t, t.ground(at).0)),
     });
     let terrain = site.as_ref().map(|t| t as &dyn Terrain).or(map);
-    let cell = b.cell_at(c, &p, date, &systems, terrain, lat, lon);
-    let report =
-        crate::formations::report(&b.formations, &cell, c, &systems, date.day, b.provenance());
+    let mut cell = b.cell_at(c, &p, date, &systems, terrain, lat, lon);
     let height = ground.map_or(0.0, |g| if g.sea { 0.0 } else { g.height_m });
     let datum = match ground {
         Some(_) => season_t(&p, c, p.core.season_at(p.phase), lat, ground),
@@ -343,7 +470,24 @@ pub fn place(
     } else {
         1.0
     };
-    let mm_day = cell.precip_mm_day * share;
+    let mut mm_day = cell.precip_mm_day * share;
+    if !amounts_to_something(&cell.precip_kind, mm_day) {
+        let draws = crate::formations::draws(c, STORMS);
+        let today = storm_draw(&draws, patch(lat, lon), m::floor(date.day) as i64);
+        if let Some(storm) = seldom(b, c, &p, lat, share).filter(|s| today < s.chance) {
+            mm_day = storm.depth_mm;
+            let substance = p.cond.as_ref().map(|d| d.substance.clone());
+            let l = &mut cell.layers[1];
+            l.cloud_cover = 1.0;
+            l.cloud_type = "cumulonimbus".into();
+            l.condensate = substance.unwrap_or_default();
+            l.optical_depth = l.optical_depth.max(STORM_DEPTH);
+            l.base_m = 0.0;
+            cell.precip_kind = "rain".into();
+        }
+    }
+    let report =
+        crate::formations::report(&b.formations, &cell, c, &systems, date.day, b.provenance());
     let clouds: Vec<CloudHere> = cell
         .layers
         .iter()
@@ -425,6 +569,7 @@ pub fn place(
         now,
         coming: coming(b, c, &p, date, lat, lon, pins),
         ahead_days: LOOK_AHEAD_DAYS,
+        storm_away: storm_away(b, c, &p, date.day, (lat, lon)),
         year,
         season,
         provenance: b.provenance(),

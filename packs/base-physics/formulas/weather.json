@@ -4204,6 +4204,147 @@
    }
   },
   {
+   "id": "sse.weather.storm_rain",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "air_specific_heat",
+     "letter": "cp"
+    },
+    {
+     "port": "pressure",
+     "letter": "p"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "latent_heat",
+     "letter": "L"
+    },
+    {
+     "port": "liquid_density",
+     "letter": "rho"
+    },
+    {
+     "port": "storm_warms",
+     "letter": "dT"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "depth",
+     "letter": "D"
+    }
+   ],
+   "checks": [
+    {
+     "port": "air_specific_heat",
+     "min": 0,
+     "finite": true,
+     "says": "the air's heat capacity must be more than zero, got {}"
+    },
+    {
+     "port": "pressure",
+     "finite": true,
+     "says": "the air's pressure must be zero or more, got {}"
+    },
+    {
+     "port": "gravity",
+     "min": 0,
+     "finite": true,
+     "says": "gravity must be more than zero, got {}"
+    },
+    {
+     "port": "latent_heat",
+     "min": 0,
+     "finite": true,
+     "says": "latent heat must be more than zero, got {}"
+    },
+    {
+     "port": "liquid_density",
+     "min": 0,
+     "finite": true,
+     "says": "the liquid's density must be more than zero, got {}"
+    },
+    {
+     "port": "storm_warms",
+     "finite": true,
+     "says": "the warming must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Seeley, J. T. and Wordsworth, R. D. 2021, Episodic deluges in simulated hothouse climates, Nature 599, 74 (unverified): rain gathers into rare outbursts where the air takes long to get ready for the next. doi:10.1038/s41586-021-03919-z",
+    "Hueso, R. and Sánchez-Lavega, A. 2006, Methane storms on Saturn's moon Titan, Nature 442, 428 (unverified): modelled storms leave up to about 110 kg/m2 of methane. doi:10.1038/nature04933"
+   ],
+   "shown": "D = c_p (p/g) ΔT / (L ρ)",
+   "equation": {
+    "name": "How much rain one storm leaves",
+    "formula": "D = cp * p * dT / (g * L * rho)",
+    "inputs": {
+     "cp": {
+      "kind": "air.specific_heat",
+      "unit": "J kg-1 K-1",
+      "name": "the air's heat capacity"
+     },
+     "p": {
+      "kind": "atmosphere.surface_pressure",
+      "unit": "Pa",
+      "name": "the air's pressure at the ground"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "gravity at the ground"
+     },
+     "L": {
+      "kind": "material.latent_heat",
+      "unit": "J kg-1",
+      "name": "heat a kilogram of vapour gives up as it turns to liquid"
+     },
+     "rho": {
+      "kind": "material.density",
+      "unit": "kg m-3",
+      "name": "density of the liquid"
+     },
+     "dT": {
+      "kind": "weather.storm_warms",
+      "unit": "K",
+      "name": "how much a storm warms the air before it has run itself out"
+     }
+    },
+    "outputs": {
+     "D": {
+      "kind": "weather.rain_depth",
+      "unit": "m",
+      "name": "depth of liquid one storm leaves"
+     }
+    },
+    "source": {
+     "text": "Heat balance of a column of air; Seeley and Wordsworth 2021",
+     "doi": "10.1038/s41586-021-03919-z",
+     "where": "the heat a storm's rain gives the air it rises through"
+    },
+    "explain": {
+     "curious": "On Titan it hardly ever rains, and then it pours: years of slow drying off the ground come down in a single storm.",
+     "science": "Every kilogram that rains out leaves its heat in the air, and once the air is that much warmer nothing rises through it any more, so the storm ends. Where the ground gives up its liquid slowly, a place then waits for the next: the wait is this depth over the mean rain."
+    },
+    "examples": [
+     {
+      "cp": 1005.0,
+      "p": 100000.0,
+      "g": 5.0,
+      "L": 2500000.0,
+      "rho": 1000.0,
+      "dT": 0.5,
+      "D": 0.00402
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.weather.drop_splash",
    "version": "1.0.0",
    "cost": "trivial",

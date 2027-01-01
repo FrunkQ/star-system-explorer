@@ -664,6 +664,7 @@ pub(crate) fn read(
         if *haze {
             continue;
         }
+        let name = name.trim_end_matches(" cloud");
         push(
             &mut named,
             "deck-top",
@@ -696,6 +697,23 @@ pub(crate) fn read(
                 why,
             });
         };
+        // A third of the way down, where it is still thick: a stop to see it from.
+        let foot = way.dries_m.or(way.rows.last().map(|r| r.height_m));
+        if let Some(foot) = foot {
+            let z_m = way.base_m - (way.base_m - foot) / 3.0;
+            let a = way.at(z_m);
+            let kind = if a.flake > 0.5 { "snow" } else { "rain" };
+            mark(
+                "falls",
+                format!("In the {} {kind}", f.of),
+                z_m,
+                format!(
+                    "What falls out of the cloud above, {:.1} mm wide and falling at {:.1} m/s",
+                    a.width_m * 1000.0,
+                    a.fall_m_s
+                ),
+            );
+        }
         if let Some(z_m) = way.melts_m.filter(|z_m| *z_m < way.base_m) {
             mark(
                 "melts",

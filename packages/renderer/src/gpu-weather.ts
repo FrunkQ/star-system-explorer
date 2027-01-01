@@ -56,9 +56,9 @@ const SPLASH_N = 24;
 const SHAFT_STEPS = 12;
 const SHAFT_WIDER = 1.45;
 const SHAFTS_TO = 1.5;
-/** The streaks within a shaft: this many times finer than the deck's lumps, and from thinnest to thickest (fudge register, WX7-shafts). */
+/** The streaks within a shaft: this many times finer than the deck's lumps, and how far each way from the mean their thickness goes (fudge register, WX7-shafts). */
 const SHAFT_FINER = 9;
-const SHAFT_STREAKS = [0.35, 1.65] as const;
+const SHAFT_STREAKS = 0.9;
 
 /** What each tier draws at most: streaks and splashes. */
 export const DROPS_DRAWN = { streaks: 9000, splashes: 500 };
@@ -386,6 +386,8 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
           const flat: N = max(sqrt(level), float(1e-4)).toVar();
           const ring: N = float(SHAFTS_TO).div(uPer).mul(SHAFT_WIDER ** -SHAFT_STEPS).toVar();
           const end: N = from.add(len).toVar();
+          // Looked up into, they are seen end on and run together.
+          const streak: N = float(SHAFT_STREAKS).mul(float(1).sub(smoothstep(float(0.3), float(0.75), abs(d.z)))).toVar();
           const sum: N = vec2(0, 0).toVar();
           const done: N = from.toVar();
           Loop(SHAFT_STEPS, () => {
@@ -402,7 +404,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
             const e = float(1 + LUMP_HAIR).sub(share.mul(1 + 2 * LUMP_HAIR));
             const lump: N = smoothstep(e.sub(half), e.add(half), scattered(lumpsAt(xy, 1), float(1)));
             const fine: N = (texture(deckTex, lumpsAt(xy, SHAFT_FINER)).level(float(1)) as N).x;
-            const k: N = thickAt(high(t)).mul(mix(lump.mul(mix(float(SHAFT_STREAKS[0]), float(SHAFT_STREAKS[1]), fine)), share, blurred)).mul(stride).toVar();
+            const k: N = thickAt(high(t)).mul(mix(lump.mul(mix(streak.oneMinus(), streak.add(1), fine)), share, blurred)).mul(stride).toVar();
             sum.addAssign(vec2(k, k.mul(t)));
           });
           const rest: N = end.sub(done).toVar();

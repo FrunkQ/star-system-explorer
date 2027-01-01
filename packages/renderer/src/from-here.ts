@@ -151,16 +151,16 @@ export function deckAround(fh: FromHere, p_bar: number): FromHereDeck | null {
   return fh.decks.find((d) => !d.haze && p_bar >= d.top_bar && p_bar <= d.base_bar) ?? null;
 }
 
-/** What goes by an eye at a level, falling from the deck next above it: its name and its drops or flakes there. Null where nothing does. */
+/** What goes by an eye at a level on its way down: what falls, its deck, and its drops or flakes there. Null where nothing does. (It falls through whatever other cloud lies under its own.) */
 export function fallsPast(fh: FromHere, p_bar: number): { deck: FromHereDeck; kind: "rain" | "snow"; of: string; row: FallsRow } | null {
   const z = levelAt(fh, p_bar).z_m;
-  const over = nearestDeck(fh, z, 1);
-  const deck = over && !over.inside ? fh.decks[over.i]! : null;
-  const falls = deck?.falls;
-  if (!deck || !falls) return null;
-  const row = rowAt(falls.way, z);
-  const foot = falls.way.dries_m ?? falls.way.rows.at(-1)?.height_m ?? z;
-  return z > foot && row.left > 0 ? { deck, kind: row.flake > 0.5 ? "snow" : "rain", of: falls.of, row } : null;
+  for (const deck of fh.decks) {
+    const falls = deck.falls;
+    if (!falls || z >= deck.base_z_m || z <= (falls.way.dries_m ?? falls.way.rows.at(-1)!.height_m)) continue;
+    const row = rowAt(falls.way, z);
+    if (row.left > 0) return { deck, kind: row.flake > 0.5 ? "snow" : "rain", of: falls.of, row };
+  }
+  return null;
 }
 
 /** The star's light on a surface square to it at a level, for the star `mu0` from straight up: the overhead beam slanted. */

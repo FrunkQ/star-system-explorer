@@ -2,7 +2,7 @@
 
 use crate::contract::*;
 use crate::formations::distance_km;
-use crate::place::{place, reach_km, Ground, PlaceWeather};
+use crate::place::{place, reach_km, seldom, Ground, PlaceWeather};
 use crate::scenario::{block, fixture, fixtures};
 use crate::Conditions;
 
@@ -177,4 +177,44 @@ fn a_standing_storm_is_here_and_has_no_end() {
         .coming
         .iter()
         .all(|s| s.kind != "substellar-storm"));
+}
+
+#[test]
+fn a_dry_worlds_thin_rain_comes_in_storms_years_apart() {
+    let b = crate::scenario::block();
+    let c = crate::scenario::fixture("Titan");
+    let at =
+        |lat: f64, lon: f64, day: f64| place(&b, &c, Date { day }, lat, lon, None, &[], None).0;
+    // Nothing here today; the card says where it is raining, and there it pours.
+    let here = at(10.0, 20.0, 2770.0);
+    assert_eq!(here.now.falling, "none");
+    let s = here.storm_away.expect("somewhere on Titan");
+    let there = at(s.lat_deg, s.lon_deg, 2770.0 + s.in_days);
+    assert_eq!(
+        (there.now.falling.as_str(), there.now.falling_of.as_str()),
+        ("rain", "methane")
+    );
+    // Hueso and Sanchez-Lavega 2006: up to about 110 kg/m2 a storm.
+    let kg_m2 = there.now.falling_mm_day * 0.45;
+    assert!((80.0..140.0).contains(&kg_m2), "{kg_m2}");
+    assert!(there
+        .now
+        .clouds
+        .iter()
+        .any(|l| l.kind == "cumulonimbus" && l.base_m > 1000.0));
+    // Over a long time the storms bring the mean rain, no more: a few hundred to three thousand days between them anywhere.
+    let p = b.prepare(&c, Date { day: 2770.0 });
+    let wettest = (0..90)
+        .filter_map(|i| seldom(&b, &c, &p, 2.0 * i as f64 - 89.0, 1.0))
+        .map(|s| s.chance)
+        .fold(0.0, f64::max);
+    assert!((1.0e-4..3.0e-3).contains(&wettest), "{wettest}");
+    // Earth's rain is no such thing.
+    let e = crate::scenario::fixture("Earth");
+    assert!(
+        place(&b, &e, Date { day: 110.0 }, 10.0, 20.0, None, &[], None)
+            .0
+            .storm_away
+            .is_none()
+    );
 }

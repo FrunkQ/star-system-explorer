@@ -81414,6 +81414,147 @@
               {
                 "finite": true,
                 "min": 0,
+                "port": "air_specific_heat",
+                "says": "the air's heat capacity must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "port": "pressure",
+                "says": "the air's pressure must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "gravity",
+                "says": "gravity must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "latent_heat",
+                "says": "latent heat must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "liquid_density",
+                "says": "the liquid's density must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "port": "storm_warms",
+                "says": "the warming must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 0.00402,
+                  "L": 2500000.0,
+                  "cp": 1005.0,
+                  "dT": 0.5,
+                  "g": 5.0,
+                  "p": 100000.0,
+                  "rho": 1000.0
+                }
+              ],
+              "explain": {
+                "curious": "On Titan it hardly ever rains, and then it pours: years of slow drying off the ground come down in a single storm.",
+                "science": "Every kilogram that rains out leaves its heat in the air, and once the air is that much warmer nothing rises through it any more, so the storm ends. Where the ground gives up its liquid slowly, a place then waits for the next: the wait is this depth over the mean rain."
+              },
+              "formula": "D = cp * p * dT / (g * L * rho)",
+              "inputs": {
+                "L": {
+                  "kind": "material.latent_heat",
+                  "name": "heat a kilogram of vapour gives up as it turns to liquid",
+                  "unit": "J kg-1"
+                },
+                "cp": {
+                  "kind": "air.specific_heat",
+                  "name": "the air's heat capacity",
+                  "unit": "J kg-1 K-1"
+                },
+                "dT": {
+                  "kind": "weather.storm_warms",
+                  "name": "how much a storm warms the air before it has run itself out",
+                  "unit": "K"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "gravity at the ground",
+                  "unit": "m s-2"
+                },
+                "p": {
+                  "kind": "atmosphere.surface_pressure",
+                  "name": "the air's pressure at the ground",
+                  "unit": "Pa"
+                },
+                "rho": {
+                  "kind": "material.density",
+                  "name": "density of the liquid",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "How much rain one storm leaves",
+              "outputs": {
+                "D": {
+                  "kind": "weather.rain_depth",
+                  "name": "depth of liquid one storm leaves",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1038/s41586-021-03919-z",
+                "text": "Heat balance of a column of air; Seeley and Wordsworth 2021",
+                "where": "the heat a storm's rain gives the air it rises through"
+              }
+            },
+            "id": "sse.weather.storm_rain",
+            "inputs": [
+              {
+                "letter": "cp",
+                "port": "air_specific_heat"
+              },
+              {
+                "letter": "p",
+                "port": "pressure"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "L",
+                "port": "latent_heat"
+              },
+              {
+                "letter": "rho",
+                "port": "liquid_density"
+              },
+              {
+                "letter": "dT",
+                "port": "storm_warms"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "D",
+                "port": "depth"
+              }
+            ],
+            "references": [
+              "Seeley, J. T. and Wordsworth, R. D. 2021, Episodic deluges in simulated hothouse climates, Nature 599, 74 (unverified): rain gathers into rare outbursts where the air takes long to get ready for the next. doi:10.1038/s41586-021-03919-z",
+              "Hueso, R. and Sánchez-Lavega, A. 2006, Methane storms on Saturn's moon Titan, Nature 442, 428 (unverified): modelled storms leave up to about 110 kg/m2 of methane. doi:10.1038/nature04933"
+            ],
+            "shown": "D = c_p (p/g) ΔT / (L ρ)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
                 "port": "drop_width",
                 "says": "the drop's width must be more than zero, got {}"
               },
@@ -146693,6 +146834,20 @@
         "range": null
       },
       {
+        "description": "depth of liquid one storm leaves (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.rain_depth",
+        "range": null
+      },
+      {
         "description": "rain, in millimetres a day",
         "dim": [
           0,
@@ -146858,6 +147013,20 @@
           0
         ],
         "id": "weather.stir_horizon",
+        "range": null
+      },
+      {
+        "description": "how much a storm warms its air before it runs out (K)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "weather.storm_warms",
         "range": null
       },
       {

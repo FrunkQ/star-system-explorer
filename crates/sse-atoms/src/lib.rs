@@ -2141,6 +2141,8 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("weather.drop_width", "how wide a falling drop or flake is (m)"),
     ("weather.drop_reynolds", "a falling drop's Reynolds number in the air"),
     ("weather.drop_count", "falling drops in each cubic metre of air (m⁻³)"),
+    ("weather.storm_warms", "how much a storm warms its air before it runs out (K)"),
+    ("weather.rain_depth", "depth of liquid one storm leaves (m)"),
     ("weather.rain_rate", "depth of liquid falling on level ground each second (m/s)"),
     ("weather.extinction", "share of a sightline's light that falling drops take out each metre (m⁻¹)"),
     ("weather.splash", "how far past splashing a drop hits: above 1 it breaks up"),

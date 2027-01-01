@@ -236,7 +236,7 @@ fn seed() -> Seed {
 }
 
 /// Counter for day `k` in lane `lane`: unit draws use `base .. base + 64`.
-fn slot(lane: u64, k: i64) -> u64 {
+pub(crate) fn slot(lane: u64, k: i64) -> u64 {
     let day = (k + (1i64 << 35)).max(0) as u64 & ((1u64 << 36) - 1);
     ((lane << 36) | day) << 6
 }
@@ -246,7 +246,7 @@ fn nrm(d: &Draws, i: u64) -> f64 {
     d.normal((1u64 << 61) | (i & ((1u64 << 60) - 1)))
 }
 
-fn draws(c: &Conditions, stream: &str) -> Draws {
+pub(crate) fn draws(c: &Conditions, stream: &str) -> Draws {
     Draws::new(
         seed(),
         c.address.clone(),

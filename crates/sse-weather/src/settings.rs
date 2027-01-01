@@ -110,6 +110,8 @@ pub struct Falling {
     pub drizzle_share: f64,
     /// A snowflake's own density as a share of its liquid's: mostly air.
     pub flake_fill: f64,
+    /// How much a storm warms the air it rises through before it has run itself out, K.
+    pub storm_warms_k: f64,
     #[serde(default)]
     pub source: String,
 }
