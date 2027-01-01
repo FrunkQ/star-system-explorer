@@ -17,6 +17,7 @@ import type { ReferenceTile } from "./ReferenceTile";
 import type { RoleAudience } from "./RoleAudience";
 import type { SkyCone } from "./SkyCone";
 import type { StartFact } from "./StartFact";
+import type { StormAt } from "./StormAt";
 import type { SurfaceTile } from "./SurfaceTile";
 import type { TileRequest } from "./TileRequest";
 import type { ToldInstead } from "./ToldInstead";
@@ -264,6 +265,14 @@ at_s?: number, from_s?: number, to_s?: number, samples?: number, } | { "op": "re
  * whether the field is measured, computed, none or unresolved).
  */
 system?: string, at_s?: bigint, 
+/**
+ * Of an adopted system: the star's ejections that have reached its
+ * worlds (`read_activity` says which and when). While one blows past,
+ * its wind stands in for the everyday one, so the world's bubble
+ * shrinks and its aurora brightens and spreads; that world's answer
+ * carries the `storm`, with how long it lasts.
+ */
+storms?: Array<StormAt>, 
 /**
  * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
  */
@@ -960,7 +969,7 @@ dry_run?: boolean,
  * way keeps what its burns have used, by the rocket law at its exhaust speed, and `tanks` in the reply says
  * what is left. Without it the split is even by change of speed, and a tank the record never set is left alone.
  */
-ship?: unknown, writer?: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_figures", construct: string, at_s: bigint, ship?: unknown, light_to?: string, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_now", construct: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "ships_at", at_s: bigint, audience?: string, fixture?: string, nav?: unknown, system?: string, } | { "op": "hold_flights", source: string, system?: string, logs: unknown[], public?: boolean, 
+ship?: unknown, writer?: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_figures", construct: string, at_s: bigint, ship?: unknown, light_to?: string, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_now", construct: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "ships_at", at_s: bigint, audience?: string, fixture?: string, nav?: unknown, system?: string, follow?: string, } | { "op": "hold_flights", source: string, system?: string, logs: unknown[], public?: boolean, 
 /**
  * What the logs' dates count from: `"origin"` (default, universe
  * seconds) or `"present"` (seconds from the universe's present, as

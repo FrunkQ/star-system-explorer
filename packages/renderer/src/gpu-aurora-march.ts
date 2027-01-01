@@ -1,0 +1,185 @@
+// The look through an aurora on the GPU (AU3): aurora-curtains.ts's shape, stepped along each pixel's look, shared by
+// the globe's aurora (gpu-aurora.ts) and the ground's sky (gpu-aurora-sky.ts). A curtain is never drawn finer than a
+// pixel or than the gap between two steps across it: it keeps its light and loses its edge, so a far oval is a smooth
+// band and a near one shows its folds and rays.
+import { Vector3, Vector4 } from "three";
+import type { Node } from "three/webgpu";
+import { If, Loop, abs, acos, clamp, cos, dot, exp, float, floor, fract, length, max, min, mix, normalize, screenCoordinate, select, sin, smoothstep, sqrt, uniform, vec2, vec3 } from "three/tsl";
+import type { AuroraDrawLayer } from "./aurora.ts";
+import { CURTAINS_MAX, FOLDS, FWHM, LINES_MAX, MARCH_STEPS, OVALS_MAX, RAYS, SPREAD, STRETCHES, SWAY, WANDER, ovalsOf } from "./aurora-curtains.ts";
+
+type F = Node<"float">;
+type V3 = Node<"vec3">;
+
+export interface AuroraMarch {
+  /** The layers, the magnetic axis and the way to the star, both in the frame the look is given in. False: nothing to draw. */
+  set(layers: readonly AuroraDrawLayer[], axis: readonly number[], toSun: readonly number[]): boolean;
+  /** The shell's outer radius as last set, globe radii. */
+  high(): number;
+  uHigh: F;
+  /** Light along `d` from `p` (globe radii), for use inside an `Fn`; `seen(s)` is the smallest thing shown a distance s off. */
+  along(p: V3, d: V3, seen: (s: F) => F): V3;
+}
+
+const uTurn = uniform(0);
+/** Called before each drawing with its place in the mean at rest (finish.ts `accumulate`): each look takes the march's
+ * steps elsewhere, by the golden ratio, so the mean has no grain. */
+export function turnAuroraGrain(look: number | undefined): void {
+  uTurn.value = look !== undefined && look > 0 ? (look * 0.6180339887) % 1 : 0;
+}
+
+export function makeAuroraMarch(steps = MARCH_STEPS): AuroraMarch {
+  const uAxis = uniform(new Vector3(0, 0, 1));
+  const uMid = uniform(new Vector3(0, 0, 0));
+  const uSun = uniform(new Vector3(0, 0, 1));
+  const uLow = uniform(1.01);
+  const uHigh = uniform(1.05);
+  const O = Array.from({ length: OVALS_MAX }, () => ({
+    on: uniform(0),
+    diffuse: uniform(0),
+    colat: uniform(0.3),
+    width: uniform(0.1),
+    shift: uniform(0),
+    bias: uniform(0),
+    share: uniform(0),
+    curtain: uniform(0.01),
+    count: uniform(0),
+    contrast: uniform(0),
+    // Each line: base and depth, then its light.
+    lines: Array.from({ length: LINES_MAX }, () => ({ at: uniform(new Vector4(1, 1, 0, 0)), rgb: uniform(new Vector3(0, 0, 0)) })),
+  }));
+  let top = 1;
+
+  const along = (p: V3, d: V3, seen: (s: F) => F): V3 => {
+    const b = dot(p, d);
+    const pp = dot(p, p);
+    // (|p|² − r²) as a product keeps its figures near the shell, where the two are almost one.
+    const pl = sqrt(pp);
+    const over = (r: F) => b.mul(b).sub(pl.sub(r).mul(pl.add(r)));
+    const topD = over(uHigh);
+    const far = b.negate().add(sqrt(max(topD, 0)));
+    const near = max(b.negate().sub(sqrt(max(topD, 0))), 0);
+    const dip = over(uLow);
+    const root = sqrt(max(dip, 0));
+    const ground = b.lessThan(0).and(over(float(1)).greaterThan(0));
+    const clear = dip.lessThanEqual(0).or(b.negate().add(root).lessThan(near));
+    const m = clamp(b.negate(), near, far);
+    // Two stretches from the lowest point outward: on the near side and on the far side (none where the ground is in the way).
+    const a0 = select(clear, m, max(b.negate().sub(root), near)).toVar();
+    const z0 = near.toVar();
+    const a1 = select(clear, m, b.negate().add(root)).toVar();
+    const z1 = select(clear, far, select(ground, a1, far)).toVar();
+    const sum = vec3(0, 0, 0).toVar();
+    // A grain in place of the bands even steps would leave: steady while things move, turned for each look at rest.
+    const grain = fract(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))).mul(52.9829189).add(uTurn)).toVar();
+    const was = O.map(() => float(-1).toVar());
+    Loop({ start: 0, end: topD.greaterThan(0).select(steps * 2, 0).toInt(), type: "int", condition: "<" }, ({ i }: { i: Node<"int"> }) => {
+      const fi = float(i);
+      const side = floor(fi.div(steps));
+      const first = fi.sub(side.mul(steps)).toVar();
+      const u = first.add(grain).div(steps);
+      const a = mix(a0, a1, side);
+      const z = mix(z0, z1, side);
+      const run = z.sub(a);
+      const ds = abs(run).mul(u).mul(2 / steps).toVar();
+      If(ds.greaterThan(0), () => {
+        const s = a.add(run.mul(u).mul(u)).toVar();
+        const q = p.add(d.mul(s)).toVar();
+        const r = length(q).toVar();
+        const n = q.div(r).toVar();
+        const night = smoothstep(float(0.05), float(-0.12), dot(n, uSun)).toVar();
+        If(night.greaterThan(0), () => {
+          // The ground this place's field line stands over (a dipole's r = L sin²θ).
+          const na = dot(n, uAxis).toVar();
+          const sgn = select(na.lessThan(0), float(-1), float(1)).toVar();
+          const qp = n.sub(vec3(uAxis).mul(na)).div(sqrt(r)).toVar();
+          const f = qp.add(vec3(uAxis).mul(sgn.mul(sqrt(max(float(1).sub(dot(qp, qp)), 0))))).toVar();
+          const cosPhi = dot(qp, uMid).div(max(length(qp), 1e-6)).toVar();
+          const px = seen(s).toVar();
+          O.forEach((o, k) => {
+            If(o.on.greaterThan(0.5), () => {
+              const glow = float(1).toVar();
+              If(o.diffuse.lessThan(0.5), () => {
+                const centre = vec3(uAxis).mul(sgn.mul(cos(o.shift))).add(vec3(uMid).mul(sin(o.shift))).toVar();
+                const from = (v: V3) => acos(clamp(dot(normalize(v), centre), -1, 1)).sub(o.colat);
+                const c0 = from(f).toVar();
+                const t = c0.div(o.width.div(FWHM));
+                glow.assign(float(1).sub(o.share).mul(exp(t.mul(t).mul(-0.5))));
+                // Curtains only near their oval: the rest of the sky costs nothing more.
+                If(o.count.greaterThan(0.5).and(abs(c0).lessThan(o.width.mul(1.3))), () => {
+                  let g: V3 = f;
+                  for (const w of FOLDS) g = g.add(vec3(...w.to).mul(o.width.mul(w.a).mul(sin(dot(f, vec3(...w.dir)).mul(float(w.k).div(o.width)).add(w.p)))));
+                  const c = from(g).toVar();
+                  // Across the curtain: as wide as the steps since the last place need to run smoothly into each other, and a pixel.
+                  const gap = select(first.lessThan(0.5).or(was[k]!.lessThan(-0.99)), float(0), abs(c.sub(was[k]!))).mul(1.1);
+                  was[k]!.assign(c);
+                  const blur = sqrt(gap.mul(gap).add(px.mul(px))).toVar();
+                  const wide = sqrt(o.curtain.mul(o.curtain).add(blur.mul(blur).mul((FWHM * FWHM) / 4))).toVar();
+                  let rays: F = float(1);
+                  for (const w of RAYS) {
+                    const kr = float(w.k).div(o.curtain);
+                    const ks = kr.mul(px);
+                    rays = rays.mul(float(1).add(exp(ks.mul(ks).mul(-0.5)).mul(w.a).mul(sin(dot(f, vec3(...w.dir)).mul(kr).add(sin(dot(f, vec3(...STRETCHES[0]!.dir)).mul(kr.div(SWAY.over))).mul(SWAY.by))))));
+                  }
+                  const ribbons = float(0).toVar();
+                  for (let j = 0; j < CURTAINS_MAX; j++) {
+                    const at = o.width.mul(float(j + 0.5).div(o.count).sub(0.5).mul(SPREAD).add(sin(dot(f, vec3(...STRETCHES[1]!.dir)).mul(float(1.7).div(o.width)).add(2.4 * j)).mul(WANDER)));
+                    let m2: F = float(1);
+                    for (const w of STRETCHES) m2 = m2.mul(sin(dot(f, vec3(...w.dir)).mul(float(w.k).div(o.width)).add(1.9 * j + w.k)).mul(w.a).add(1));
+                    const x = c.sub(at).div(wide.div(FWHM));
+                    ribbons.addAssign(select(o.count.greaterThan(j + 0.5), m2.mul(exp(x.mul(x).mul(-0.5))), float(0)));
+                  }
+                  glow.addAssign(o.contrast.mul(o.curtain.div(wide)).mul(rays).mul(ribbons));
+                });
+                glow.mulAssign(o.bias.mul(cosPhi).add(1));
+              });
+              for (const l of o.lines) {
+                const y = max(r.sub(l.at.x).div(l.at.y), -4);
+                sum.addAssign(vec3(l.rgb).mul(glow.mul(night).mul(ds).mul(exp(y.negate().sub(exp(y.negate())))).div(l.at.y)));
+              }
+            });
+          });
+        });
+      });
+    });
+    return sum;
+  };
+
+  return {
+    along,
+    uHigh: float(uHigh),
+    high: () => top,
+    set(layers, axis, toSun) {
+      const { ovals, low, high } = ovalsOf(layers);
+      top = high;
+      uLow.value = low;
+      uHigh.value = high;
+      uAxis.value.set(axis[0]!, axis[1]!, axis[2]!);
+      uSun.value.set(toSun[0]!, toSun[1]!, toSun[2]!);
+      const sa = uSun.value.dot(uAxis.value);
+      uMid.value.copy(uAxis.value).multiplyScalar(sa).sub(uSun.value);
+      if (uMid.value.length() > 1e-6) uMid.value.normalize();
+      else uMid.value.set(0, 0, 0);
+      O.forEach((u, i) => {
+        const o = ovals[i];
+        u.on.value = o ? 1 : 0;
+        if (!o) return;
+        u.diffuse.value = o.diffuse ? 1 : 0;
+        u.colat.value = o.colatitude;
+        u.width.value = o.width;
+        u.shift.value = o.shift;
+        u.bias.value = o.bias;
+        u.share.value = o.share;
+        u.curtain.value = o.curtain;
+        u.count.value = o.count;
+        u.contrast.value = o.contrast;
+        u.lines.forEach((l, j) => {
+          const x = o.lines[j];
+          l.at.value.set(x?.base ?? 1, x?.depth ?? 1, 0, 0);
+          l.rgb.value.set(...(x?.rgb ?? [0, 0, 0]));
+        });
+      });
+      return ovals.length > 0;
+    },
+  };
+}

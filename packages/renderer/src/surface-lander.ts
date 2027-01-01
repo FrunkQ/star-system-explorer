@@ -21,8 +21,10 @@ import { streaming } from "./streaming.ts";
 import { disposeWireEdges } from "./wire-look.ts";
 import { LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO } from "../../ui-contract/src/index.ts";
 import type { ShipMesh, Surface } from "./ship-mesh.ts";
+import type { BuiltModel } from "./ground-built.ts";
 import { STOCK_LEG } from "./lander-rest.ts";
 import type { BellyShip, Cover, Livery, PosedShip } from "./belly-lander.ts";
+import { materialLook } from "./materials/gpu-material.ts";
 import { bareMetal, liveryPaint, standardLivery, type LiveryPaint } from "./livery.ts";
 import { hexToLinear, type Library } from "./materials/library.ts";
 import { CALM, type FacePose } from "./faces/face-look.ts";
@@ -36,6 +38,8 @@ export const LAMP_DOT = 0.0015;
 export interface LanderShip {
   mesh: ShipMesh;
   albedo: Partial<Record<Surface, readonly [number, number, number]>>;
+  /** Its parts drawn to a form of their own (ground-built.ts `formedParts`), which `mesh` then leaves out but for its size. */
+  formed?: BuiltModel["formed"];
   /** It comes down belly first and stands on its feet: drawn from this in place of `mesh`, its height feet to top, its nose east. */
   belly?: BellyShip;
   /** Where its own legs stand, (y, z) in its build, when it lands on its tail on them (lander-rest.ts `tailFeet`). */
@@ -597,6 +601,28 @@ export function createLander(paint: LanderPaint): LanderOnGround {
         const seams = ownPaint ? (ownPaint.hot() as Node<"float">) : float(1);
         lit.colorNode = mix(lit.colorNode as Node<"vec4">, finish(tiled), step(float(0), down)).add(paint.glow(uFace.mul(uBelly).mul(sternward(positionLocal.z)).mul(seams).mul(clamp(down, 0, 1).pow(4))).mul(vec4(1, 1, 1, 0)));
       }
+      const m = new Mesh(g, lit);
+      m.frustumCulled = false;
+      own.add(m);
+      ownParts.push({ mesh: m, lit });
+    }
+    for (const f of sh.formed ?? []) {
+      const n = f.positions.length / 3;
+      const turned = (v: Float32Array, at: (x: number, y: number, z: number) => [number, number, number]) => {
+        const o = new Float32Array(3 * n);
+        for (let i = 0; i < n; i++) o.set(at(v[3 * i]!, v[3 * i + 1]!, v[3 * i + 2]!), 3 * i);
+        return new BufferAttribute(o, 3);
+      };
+      const g = new BufferGeometry();
+      g.setAttribute("position", turned(f.positions, (x, y, z) => [y / len, z / len, (x - lo[0]) / len]));
+      g.setAttribute("normal", turned(f.normals, (x, y, z) => [y, z, x]));
+      g.setAttribute("albedo", new BufferAttribute(f.colours, 3));
+      g.setAttribute("uv", new BufferAttribute(f.uvs, 2));
+      const lit = new MeshBasicNodeMaterial({ side: DoubleSide });
+      const authored = attribute<"vec3">("albedo", "vec3");
+      const dressed = f.material && sh.library?.material(f.material) ? materialLook(sh.library, f.material, authored, attribute<"vec2">("uv", "vec2")) : null;
+      lit.colorNode = dressed ? finish(dressed.colour, dressed) : finish(authored);
+      if (sh.falls_on_belly) lit.colorNode = (lit.colorNode as Node<"vec4">).add(paint.glow(uFace.mul(uBelly).mul(sternward(positionLocal.z)).mul(clamp(attribute<"vec3">("normal", "vec3").y.negate(), 0, 1).pow(4))).mul(vec4(1, 1, 1, 0)));
       const m = new Mesh(g, lit);
       m.frustumCulled = false;
       own.add(m);

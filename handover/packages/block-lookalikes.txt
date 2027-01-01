@@ -86,3 +86,4 @@ crates/sse-cosmos/src/feed.rs::stands_up sse.float.stands_up one name for two th
 crates/sse-nav/src/base.rs::held_up sse.float.held_up picks the gas that fills a base floating in air; the block is a liquid's lift on what is under it
 crates/sse-formation/src/early.rs::caught sse.comet.caught one name for two things: the gas a young world catches from its disc (sse.atmosphere.captured_gas); the block is the share of comets a giant keeps
 crates/sse-nav/src/forms.rs::caught sse.comet.caught one name for two things: writes down the starlight a swarm or shell catches; the block is the share of comets a giant keeps
+crates/sse-weather/src/giants.rs::storm_wind sse.glow.storm_wind one name for two things: the winds round a giant planet's own storm, from its stream function; the block is the star's wind while an ejection blows past a world
