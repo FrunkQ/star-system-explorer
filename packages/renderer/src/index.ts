@@ -218,7 +218,7 @@ export { airMass, rayleighPhase, skyIrradiance, skyRadiance, sunAt, sunFromAxes,
 export { prepare, type Prepared } from "./surface.ts";
 export type { SurfaceFrame, SurfaceGpu, SurfaceMesh } from "./gpu-surface.ts";
 // Going down into a world with no ground ("From here" FH8, FH9 first cut).
-export { beamAt, billow, deckAround, drawInside, facing, levelAt, lightHere, lightWords, longExposure, pressureAt, readFromHere, skyTable } from "./from-here.ts";
+export { beamAt, billow, deckAround, drawInside, dropInk, facing, fallsPast, levelAt, lightHere, lightWords, longExposure, pressureAt, readFromHere, skyTable, strokesPast } from "./from-here.ts";
 export type { FromHere, FromHereDeck, FromHereLevel, FromHereNamed, InsideView, SkyTable } from "./from-here.ts";
 export { between, blinked, CALM, eyeNumbers, eyePaint, FACE_REACH, FACE_STYLES, FACE_STYLE_WORDS, facePicture, poseOf, type FacePose, type FaceStyle, type PoseData } from "./faces/face-look.ts";
 export { FACE_IRIS, FACE_LID, facePlaces, faceSheet, faceWorn, type FacePlace, type FaceWear } from "./faces/face-patch.ts";

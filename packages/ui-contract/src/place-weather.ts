@@ -38,9 +38,30 @@ export interface OutsideHere {
   hour?: number[];
 }
 
+/** What falls at one height on its way down (the kernel's way_down.rs): metres and seconds. */
+export interface FallsRow {
+  height_m: number;
+  width_m: number;
+  fall_m_s: number;
+  extinction_m: number;
+  /** Share of it still ice, 1 to 0. */
+  flake: number;
+  /** Share of it that has not dried up. */
+  left: number;
+}
+/** What falls on its way down from its cloud, highest row first. */
+export interface WayDown {
+  base_m: number;
+  /** Where its snow has all melted, and where it has all dried up; absent where neither happens. */
+  melts_m?: number;
+  dries_m?: number;
+  rows: FallsRow[];
+}
+
 /** The drops of what falls at a place, for the ground view's picture and sound: metres and seconds. */
 export interface Falls {
-  kind: "rain" | "drizzle" | "snow";
+  /** `virga` all dries up over the ground: its numbers are those it leaves its cloud with. */
+  kind: "rain" | "drizzle" | "snow" | "virga";
   of: string;
   /** Depth of liquid while it falls, mm an hour. */
   rate_mm_h: number;
@@ -59,6 +80,10 @@ export interface Falls {
   refractive_index?: number;
   /** Lightning flashes on a square metre each second while it falls. */
   flashes_m2_s?: number;
+  /** Share of the land round here it falls on at any one time. */
+  share?: number;
+  /** Heights over this ground. */
+  way?: WayDown;
 }
 
 /** One of the star's ejections on its way to the world (the kernel's `read_activity`, dated and aimed). */
@@ -328,7 +353,10 @@ function nowLines(p: PlaceWeather, over: number | null): WeatherLine[] {
   if (!air) return out;
   const gusts = n.gustiness >= 0.6 ? ", gusting hard" : n.gustiness >= 0.3 ? ", gusty" : "";
   out.push({ id: "wind", label: "Wind", says: n.wind_m_s < 0.5 ? "still" : `${speed(n.wind_m_s)} ${fromWords(n.wind_from_deg)}${gusts}` });
-  if (n.falling !== "none" && n.falling_mm_day > 0) out.push({ id: "falling", label: "Falling", says: `${fallingName(n.falling, n.falling_of)}, ${depth(n.falling_mm_day / 1000)} a day`, more: "As depth of liquid." });
+  const gone = n.falls?.kind === "virga" ? n.falls.way?.dries_m : undefined;
+  const left_as = gone !== undefined && (n.falls!.way!.rows[0]?.flake ?? 0) > 0.5 && n.falls!.way!.melts_m === undefined ? "snow" : "rain";
+  if (gone !== undefined) out.push({ id: "falling", label: "Falling", says: `Virga: ${fallingName(left_as, n.falling_of).toLowerCase()} that dries up ${length(gone)} above the ground`, more: "It falls out of the cloud in streaks and is gone before it lands: the air under the cloud is too dry, and the way down too long." });
+  else if (n.falling !== "none" && n.falling_mm_day > 0) out.push({ id: "falling", label: "Falling", says: `${fallingName(n.falling, n.falling_of)}, ${depth(n.falling_mm_day / 1000)} a day`, more: "As depth of liquid." });
   if (!n.clouds.length) out.push({ id: "cloud", label: "Cloud", says: "clear sky" });
   for (const [i, c] of n.clouds.entries()) {
     const deck = `${c.base_m > 1 ? length(c.base_m) : "the ground"} to ${length(c.top_m)} up`;

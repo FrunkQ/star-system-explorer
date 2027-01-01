@@ -44,6 +44,8 @@ const GROUND_SENDS_BACK: f64 = 0.1;
 /// passes 20 °C, the warmth of Earth's surface (FH design 6; comfort is a
 /// species' own data, never the norm).
 const WARM_C: f64 = 20.0;
+/// A drawn layer and a deck of the mix are one where their feet are this near, in natural logs of pressure.
+const SAME_DECK: f64 = 0.25;
 /// The colour channels' centre wavelengths (red, green, blue), nm, as the
 /// colour sum's: per-metre optics are read there.
 const CHANNEL_NM: [f64; 3] = [650.0, 550.0, 460.0];
@@ -106,6 +108,9 @@ pub(crate) struct DeckOut {
     pub albedo: [f64; 3],
     pub asymmetry: f64,
     pub haze: bool,
+    /// The snow or rain under it, where its own air says what falls.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub falls: Option<crate::falling::UnderDeck>,
 }
 
 #[derive(Serialize)]
@@ -579,6 +584,39 @@ pub(crate) fn read(
         let f = m::ln(pb / cuts[j]) / m::ln(cuts[j + 1] / cuts[j]);
         z[j] + f * (z[j + 1] - z[j])
     };
+    // The air at a height of this column, for what falls through it.
+    let air_at = |z_m: f64| -> (f64, f64) {
+        let j = z.partition_point(|x| *x > z_m).clamp(1, z.len() - 1);
+        let f = ((z[j - 1] - z_m) / (z[j - 1] - z[j]).max(1e-9)).clamp(0.0, 1.0);
+        let p = cuts[j - 1] * m::pow(cuts[j] / cuts[j - 1], f);
+        (t_at(p), p * BAR_PA)
+    };
+    let mixed = if over_ground.is_some() {
+        vec![]
+    } else {
+        sse_weather::giants::layout(&block.giants, c).decks
+    };
+    let falls_from = |base_bar: f64, top_m: f64, base_m: f64| {
+        // The deck the air's mix makes at this layer's foot: what is drawn there may go by another name (a haze on it).
+        let near = |d: &&sse_weather::giants::Deck| {
+            d.snow_kg_m2_s > 0.0 && m::ln(d.base_bar / base_bar).abs() < SAME_DECK
+        };
+        let deck = mixed.iter().find(near)?;
+        let made_of = block
+            .giants
+            .condensables
+            .iter()
+            .find(|k| k.vapour.is_some() && k.gases == deck.gases)?;
+        crate::falling::under_deck(
+            sheet,
+            &block.settings,
+            c,
+            deck,
+            made_of,
+            [top_m, base_m, *z.last()?],
+            &air_at,
+        )
+    };
     let mut decks = vec![];
     for (d, (name, haze)) in laid.iter().zip(&deck_names) {
         let mat = &book.materials[d.material];
@@ -596,6 +634,11 @@ pub(crate) fn read(
             albedo: ch.map(|w| mat.omega[w]),
             asymmetry: ch.map(|w| mat.asymmetry[w]).iter().sum::<f64>() / 3.0,
             haze: *haze,
+            falls: if *haze {
+                None
+            } else {
+                falls_from(d.base_bar, tz, bz)
+            },
         });
     }
 
@@ -641,6 +684,40 @@ pub(crate) fn read(
                 d.base_bar
             ),
         );
+    }
+    for f in decks.iter().filter_map(|d| d.falls.as_ref()) {
+        let (what, way) = (format!("{} {}", f.of, f.kind), &f.way);
+        let mut mark = |id: &str, label: String, z_m: f64, why: String| {
+            named.push(Named {
+                id: id.into(),
+                label,
+                p_bar: air_at(z_m).1 / BAR_PA,
+                z_m,
+                why,
+            });
+        };
+        if let Some(z_m) = way.melts_m.filter(|z_m| *z_m < way.base_m) {
+            mark(
+                "melts",
+                format!("The {what} melts"),
+                z_m,
+                format!(
+                    "Flakes falling out of the cloud are half melted here: the air is {:.0} K",
+                    air_at(z_m).0
+                ),
+            );
+        }
+        if let Some(z_m) = way.dries_m {
+            mark(
+                "dries-up",
+                format!("The {what} dries up"),
+                z_m,
+                format!(
+                    "The last of what falls out of the cloud, {:.1} km under it, turns back to vapour in warmer air that is not full of it",
+                    (way.base_m - z_m) / 1000.0
+                ),
+            );
+        }
     }
     let warm = sse_core::sheet::T0C + WARM_C;
     if t_at(TOP_BAR) < warm && t_at(bottom) >= warm {

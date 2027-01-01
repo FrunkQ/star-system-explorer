@@ -4,7 +4,7 @@
 // The page may come in more than one file (a part loaded only when wanted), so each is served by its own name.
 import "./chart-first.mjs";
 import { build } from "vite";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { basename, join } from "node:path";
@@ -31,6 +31,11 @@ try {
   const r = await p.evaluate(async () => (await import("/page.js")).run());
   const edge = { darkest: Math.min(...r.edge), brightest: Math.max(...r.edge) };
   console.log(`  ${r.backend}`, JSON.stringify({ edge, lamp: r.lamp, far: r.far, written: r.written, air: r.air, strike: r.strike, rain: r.rain }));
+  // Each row's darkest against its middle look: where shafts hang, some looks are dark and others are not.
+  const { side, gray } = r.virga;
+  const row = (elevation) => gray.slice(Math.round((elevation / 0.8) * side) * side, (Math.round((elevation / 0.8) * side) + 1) * side);
+  if (process.env.SSE_SEE) writeFileSync(process.env.SSE_SEE, Buffer.concat([Buffer.from(`P5 ${side} ${side} 255\n`), Buffer.from(Array.from({ length: side * side }, (_, i) => Math.min(255, 255 * Math.pow(Math.max(0, gray[(side - 1 - Math.floor(i / side)) * side + (i % side)]) / 1.1, 1 / 2.2))))]));
+  console.log("  virga", JSON.stringify([0.01, 0.05, 0.1, 0.2, 0.4, 0.7].map((e) => [e, Math.min(...row(e)), Math.max(...row(e))].map((x) => +x.toFixed(3)))), r.virga.landed, r.virga.flakes);
   const wrong = [];
   const ok = (yes, why) => yes || wrong.push(why);
   ok(edge.darkest > 0.85, "thin cloud at its far edge, before a sky as bright as the day, is about as bright, never a dark line");

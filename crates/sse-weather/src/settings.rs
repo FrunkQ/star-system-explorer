@@ -108,8 +108,6 @@ pub struct Falling {
     pub shower_share: f64,
     /// Drizzle's drops as a share of the rain's that carries as much.
     pub drizzle_share: f64,
-    /// A snowflake's width, m.
-    pub flake_width_m: f64,
     /// A snowflake's own density as a share of its liquid's: mostly air.
     pub flake_fill: f64,
     #[serde(default)]

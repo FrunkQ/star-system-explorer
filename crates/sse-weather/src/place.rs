@@ -27,6 +27,9 @@ pub struct Ground {
     pub height_m: f64,
     /// Under liquid.
     pub sea: bool,
+    /// Share of its band's yearly rain it gets (`sse_surface`'s rain, by place); none where the world's rain by place is
+    /// not known, and the band's is taken.
+    pub rain_share: Option<f64>,
 }
 
 /// The ground pressed on, standing in the world's own map where there is one: the map's coasts and slopes round it, at
@@ -86,7 +89,7 @@ pub struct Now {
     pub clouds: Vec<CloudHere>,
     /// Share of the sky the cloudiest layer covers, 0 to 1.
     pub cloud_cover: f64,
-    /// `none`, `rain`, `drizzle`, `snow`. A trace is `none` ([`TRACE_MM_DAY`]); `falling_mm_day` still says how much.
+    /// `none`, `rain`, `drizzle`, `snow`, of whatever `falling_of` says. A trace is `none` ([`TRACE_MM_DAY`]); `falling_mm_day` still says how much.
     pub falling: String,
     /// What it is made of (`water`, `methane`).
     pub falling_of: String,
@@ -145,18 +148,46 @@ pub struct PlaceWeather {
     pub provenance: Provenance,
 }
 
+/// Where a substance of the climate's melts, K; 0 for what never freezes.
+fn melts_at(b: &RuleBlock, name: &str) -> f64 {
+    b.settings
+        .climate
+        .substances
+        .iter()
+        .find(|s| s.name == name && !s.liquid_only)
+        .map_or(0.0, |s| if s.melt_k > 0.0 { s.melt_k } else { s.triple_k })
+}
+
 /// The temperature, K, and pressure, bar, at `height_m` where the datum
-/// holds `t0_k`: the surface track's own air profile (`sse_surface::cover::Air`).
+/// holds `t0_k`.
 fn at_height(b: &RuleBlock, c: &Conditions, t0_k: f64, height_m: f64) -> (f64, f64) {
     if c.pressure_bar <= 0.0 || !c.solid_surface || height_m == 0.0 {
         return (t0_k, c.pressure_bar.max(0.0));
     }
+    air_above(&b.settings.climate, c, (t0_k, c.pressure_bar), height_m)
+}
+
+/// How fast this world's air cools going up, K a km, as [`air_above`] has it.
+fn lapse_k_km(b: &RuleBlock, c: &Conditions, t_k: f64) -> f64 {
+    let (t, _) = air_above(&b.settings.climate, c, (t_k, c.pressure_bar), 1.0);
+    (t_k - t) * 1000.0
+}
+
+/// The air `height_m` above ground where it is `here` (K and bar): the surface
+/// track's own air profile (`sse_surface::cover::Air`).
+pub fn air_above(
+    cs: &sse_climate::ClimateSettings,
+    c: &Conditions,
+    here: (f64, f64),
+    height_m: f64,
+) -> (f64, f64) {
+    let (t0_k, pressure_bar) = here;
     let air = sse_surface::cover::Air {
-        pressure_bar: c.pressure_bar,
+        pressure_bar,
         t_surface_k: t0_k,
         gas: String::new(),
         molar_kg: c.mean_molar_kg,
-        cp_j_kg_k: sse_climate::air_heat::air_cp(&b.settings.climate, c, t0_k),
+        cp_j_kg_k: sse_climate::air_heat::air_cp(cs, c, t0_k),
         moist: c.liquid.is_some() && c.ocean_fraction > 0.0,
         giant: false,
     };
@@ -299,17 +330,38 @@ pub fn place(
         None => t_at(&p, c, lat, p.phase),
     };
     let (t_now, pressure) = at_height(b, c, datum + cell.temp_offset_k, height);
+    // Dry ground gets little of its band's rain, out of dry air.
+    let share = ground.and_then(|g| g.rain_share).unwrap_or(1.0);
+    let damp = if share < 1.0 {
+        sse_surface::rain::fullness(
+            &b.settings.climate,
+            &p.core,
+            lapse_k_km(b, c, t_now),
+            lat,
+            share,
+        )
+    } else {
+        1.0
+    };
+    let mm_day = cell.precip_mm_day * share;
     let clouds: Vec<CloudHere> = cell
         .layers
         .iter()
         .filter(|l| l.cloud_cover >= LEAST_COVER)
-        .map(|l| CloudHere {
-            kind: l.cloud_type.clone(),
-            of: l.condensate.clone(),
-            cover: l.cloud_cover,
-            base_m: b.cloud_base_m(c, &p, lat, cell.temp_offset_k, l),
-            top_m: l.top_m,
-            optical_depth: l.optical_depth,
+        .filter_map(|l| {
+            let base = b.cloud_base_over(c, &p, lat, cell.temp_offset_k, damp, l);
+            Some(CloudHere {
+                kind: l.cloud_type.clone(),
+                of: l.condensate.clone(),
+                cover: l.cloud_cover,
+                // Cloud high up came on the wind: only what rises off this ground is as dry as it is.
+                base_m: match base {
+                    None if damp < 1.0 && l.base_m <= 0.0 => return None,
+                    x => x.unwrap_or(l.base_m),
+                },
+                top_m: l.top_m,
+                optical_depth: l.optical_depth,
+            })
         })
         .collect();
     let airless = c.pressure_bar <= 0.0;
@@ -321,10 +373,10 @@ pub fn place(
         gustiness: cell.layers[0].turbulence,
         cloud_cover: report.cloud_cover,
         clouds,
-        falling: if !amounts_to_something(&cell.precip_kind, cell.precip_mm_day) {
+        falling: if !amounts_to_something(&cell.precip_kind, mm_day) {
             "none".into()
-        } else if c.liquid.as_deref() == Some("water") && cell.precip_mm_day > 0.0 {
-            falls_as(t_now, &cell.precip_kind).into()
+        } else if let (Some(d), true) = (&p.cond, mm_day > 0.0) {
+            falls_as(t_now, melts_at(b, &d.substance), &cell.precip_kind).into()
         } else {
             cell.precip_kind.clone()
         },
@@ -333,7 +385,7 @@ pub fn place(
             .as_ref()
             .map(|d| d.substance.clone())
             .unwrap_or_default(),
-        falling_mm_day: cell.precip_mm_day,
+        falling_mm_day: mm_day,
         visibility_km: report.visibility_km,
         flashes_m2_s: crate::formations::flashes_m2_s(&cell),
         in_the_air: cell
@@ -351,7 +403,7 @@ pub fn place(
         .iter()
         .map(|s| SeasonHere {
             temperature_k: at_height(b, c, season_t(&p, c, s, lat, ground), height).0,
-            falling_mm_day: p.core.lerp(&s.precip, lat).max(0.0) * sse_core::sheet::DAY
+            falling_mm_day: share * p.core.lerp(&s.precip, lat).max(0.0) * sse_core::sheet::DAY
                 / p.core.liquid_kg_m3
                 * 1000.0,
         })

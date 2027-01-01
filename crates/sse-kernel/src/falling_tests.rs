@@ -82,3 +82,45 @@ fn snow_drifts_and_dry_or_airless_places_have_nothing() {
     n.pressure_bar = 0.0;
     assert!(falls(&sheet, &s, &c, &n).is_none());
 }
+
+/// Earth's air over the same land with this share of its band's rain.
+fn earth_at(lat: f64, rain_share: f64) -> Now {
+    let g = sse_weather::place::Ground {
+        height_m: 100.0,
+        sea: false,
+        rain_share: Some(rain_share),
+    };
+    let c = scenario::fixture("Earth");
+    let day = sse_weather::Date { day: 110.0 };
+    sse_weather::place::place(&scenario::block(), &c, day, lat, 0.0, Some(g), &[], None)
+        .0
+        .now
+}
+
+#[test]
+fn rain_over_dry_ground_dries_up_on_its_way_down() {
+    let s = scenario::settings();
+    let sheet = sse_reference::Reference::base();
+    let c = scenario::fixture("Earth");
+    let wet = falls(&sheet, &s, &c, &earth_at(40.0, 1.0)).unwrap();
+    let dry = falls(&sheet, &s, &c, &earth_at(40.0, 0.1)).unwrap();
+    assert_eq!((wet.kind.as_str(), dry.kind.as_str()), ("rain", "virga"));
+    let (wet, dry) = (wet.way.unwrap(), dry.way.unwrap());
+    // Drier air has to rise farther before it makes cloud, and what falls out of that dries over the ground.
+    assert!(
+        dry.base_m > 3.0 * wet.base_m,
+        "{} {}",
+        dry.base_m,
+        wet.base_m
+    );
+    assert!(wet.dries_m.is_none() && wet.rows.last().unwrap().left > 0.9);
+    assert!(dry.dries_m.is_some_and(|z| z > 200.0 && z < dry.base_m));
+}
+
+#[test]
+fn methane_snow_and_rain_go_by_their_own_melting_point() {
+    use sse_weather::formations::falls_as;
+    assert_eq!(falls_as(94.0, 90.7, "methane rain"), "rain");
+    assert_eq!(falls_as(85.0, 90.7, "methane rain"), "snow");
+    assert_eq!(falls_as(275.0, 273.15, "drizzle"), "drizzle");
+}

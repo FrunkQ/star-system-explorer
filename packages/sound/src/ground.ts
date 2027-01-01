@@ -222,7 +222,7 @@ export function groundSound(ctx: AudioContext, out: AudioNode, small: boolean): 
       edges = p.hull ? onAHull(p.hull.radius_m * 2) : ABOUT_A_PERSON;
       wall.frequency.setTargetAtTime(p.hull ? WALL.hz : 20000, t, 0.05);
       outside.gain.setTargetAtTime(p.hull ? WALL.share : 1, t, 0.05);
-      if (p.falls && p.falls.kind !== "snow") startRain(p, p.falls);
+      if (p.falls && p.falls.kind !== "snow" && p.falls.kind !== "virga") startRain(p, p.falls);
     },
     caption() {
       if (!place) return "";

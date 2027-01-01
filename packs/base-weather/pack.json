@@ -106,13 +106,12 @@
      }
     ],
     "falling": {
-     "about": "What a day's weather does not say about what falls (WX1). The drops' widths, speeds, thickness and splash are blocks (sse.weather.largest_drop, rain_drop_width, drop_fall, rain_veil, drop_splash), read with the falling liquid's own density, surface tension and viscosity and this world's gravity and air.",
+     "about": "What a day's weather does not say about what falls (WX1). The drops' widths, speeds, thickness and splash are blocks (sse.weather.largest_drop, rain_drop_width, drop_fall, rain_veil, drop_splash), and where it melts or dries on its way down (drop_dries, flake_melts), read with the falling liquid's own density, surface tension and viscosity and this world's gravity and air.",
      "wet_share": 0.2,
      "shower_share": 0.05,
      "drizzle_share": 0.3,
-     "flake_width_m": 0.004,
      "flake_fill": 0.06,
-     "source": "stand-ins from Earth (docs/fudges.md, WX1-falling): a wet day's rain in about five hours, a thundery day's in little more than one; drizzle drops near 0.3 mm; a snowflake of a few millimetres, about 60 kg/m3"
+     "source": "stand-ins from Earth (docs/fudges.md, WX1-falling): a wet day's rain in about five hours, a thundery day's in little more than one; drizzle drops near 0.3 mm; a snowflake about 60 kg/m3, as wide as its drop's mass makes it (WX7)"
     },
     "sound": {
      "about": "What the sound blocks (sse.sound.*, base physics) read about each gas (AS2). vibrations_k: each way a molecule shakes, the temperature it wakes at (K, 1.438777 times its wavenumber in cm-1) and how many equal ways it has; bulk_over_shear: extra stickiness from molecules that spin; pairs: how long a gas takes to start shaking when bumped by another (pressure times time), measured.",

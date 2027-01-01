@@ -14,12 +14,14 @@ fn land(height_m: f64) -> Option<Ground> {
     Some(Ground {
         height_m,
         sea: false,
+        rain_share: None,
     })
 }
 
 const SEA: Option<Ground> = Some(Ground {
     height_m: 0.0,
     sea: true,
+    rain_share: None,
 });
 
 #[test]

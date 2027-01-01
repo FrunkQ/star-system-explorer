@@ -1544,6 +1544,10 @@
     {
      "port": "optical_depth",
      "letter": "tau"
+    },
+    {
+     "port": "snow_out",
+     "letter": "S"
     }
    ],
    "params": [
@@ -1594,10 +1598,10 @@
     "Ge, H., Li, C. et al. 2024, Heat-flux-limited cloud activity and vertical mixing in giant planet atmospheres with an application to Uranus and Neptune, Planetary Science Journal (read 1 Dec 2026: section 2.1, eqs 3 to 8). doi:10.3847/psj/ad0ed3",
     "Toledo, D., Rannou, P. et al. 2025, Methane precipitation in ice giant atmospheres, A&A (abstract read 1 Dec 2026: methane cloud opacity at 0.8 µm about 0.19 for Uranus and 0.35 for Neptune from a microphysical model). doi:10.1051/0004-6361/202452521"
    ],
-   "shown": "W = min(W_supply, F τ_c→p / L), τ = 3W / (2 ρ_p r_eff)",
+   "shown": "W = min(W_supply, F τ_c→p / L), τ = 3W / (2 ρ_p r_eff), S = W / τ_c→p",
    "equation": {
     "name": "How much cloud a giant keeps, on average",
-    "formula": "W = min(Ws, F * tc / L)\ntau = 3 * W / (2 * rho * r)",
+    "formula": "W = min(Ws, F * tc / L)\ntau = 3 * W / (2 * rho * r)\nS = W / tc",
     "inputs": {
      "Ws": {
       "kind": "weather.condensed_column",
@@ -1640,6 +1644,11 @@
       "kind": "particle.optical_depth",
       "unit": "1",
       "name": "the cloud's optical depth straight down"
+     },
+     "S": {
+      "kind": "weather.snow_out",
+      "unit": "kg m-2 s-1",
+      "name": "what falls out of the cloud, averaged over time and place"
      }
     },
     "source": {
@@ -1660,7 +1669,8 @@
       "r": 2e-05,
       "tc": 10000.0,
       "W": 0.007962962962962963,
-      "tau": 1.1944444444444444
+      "tau": 1.1944444444444444,
+      "S": 7.962962962962964e-07
      }
     ]
    }
@@ -3112,6 +3122,1083 @@
       "v": 5.6,
       "k": 0.0009359089547768794,
       "n": 235.6782349380317
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.air.gas_conductivity",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "viscosity",
+     "letter": "mu"
+    },
+    {
+     "port": "air_specific_heat",
+     "letter": "cp"
+    },
+    {
+     "port": "molar_mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "thermal_conductivity",
+     "letter": "k"
+    }
+   ],
+   "constants": {
+    "R": "sheet/R_gas"
+   },
+   "checks": [
+    {
+     "port": "viscosity",
+     "min": 0,
+     "finite": true,
+     "says": "the air's viscosity must be more than zero, got {}"
+    },
+    {
+     "port": "air_specific_heat",
+     "min": 0,
+     "finite": true,
+     "says": "the air's heat capacity must be more than zero, got {}"
+    },
+    {
+     "port": "molar_mass",
+     "min": 0,
+     "finite": true,
+     "says": "molar mass must be more than zero, got {}"
+    }
+   ],
+   "references": [
+    "Poling, B. E., Prausnitz, J. M. and O'Connell, J. P. 2001, The Properties of Gases and Liquids, 5th edn, McGraw-Hill, chapters 10 and 11. ISBN 978-0-07-011682-5, https://www.accessengineeringlibrary.com/content/book/9780070116825"
+   ],
+   "shown": "k = μ (c_p + 5R / 4M)",
+   "equation": {
+    "name": "How well the air carries heat",
+    "formula": "k = mu * (cp + 5 / 4 * R / M)",
+    "inputs": {
+     "mu": {
+      "kind": "atmosphere.viscosity",
+      "unit": "Pa s",
+      "name": "the air's viscosity"
+     },
+     "cp": {
+      "kind": "air.specific_heat",
+      "unit": "J kg-1 K-1",
+      "name": "the air's heat capacity"
+     },
+     "M": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "mean molar mass of the air"
+     },
+     "R": {
+      "kind": "constant.R_gas",
+      "unit": "J mol-1 K-1",
+      "name": "the gas constant"
+     }
+    },
+    "outputs": {
+     "k": {
+      "kind": "air.thermal_conductivity",
+      "unit": "W m-1 K-1",
+      "name": "how well the air carries heat"
+     }
+    },
+    "source": {
+     "text": "Poling, Prausnitz and O'Connell 2001, The Properties of Gases and Liquids, McGraw-Hill",
+     "where": "Eucken's relation, section 10-3",
+     "url": "https://www.accessengineeringlibrary.com/content/book/9780070116825"
+    },
+    "explain": {
+     "curious": "Hydrogen air steals warmth several times faster than ours does: its light molecules carry heat quickly.",
+     "science": "Eucken's relation between a gas's viscosity and its conductivity, with the energy of spin and shaking carried more slowly than that of flight."
+    },
+    "examples": [
+     {
+      "mu": 1.8e-05,
+      "cp": 1005.0,
+      "M": 0.029,
+      "k": 0.024540876169256823
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.air.vapour_diffusivity",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "temperature_number",
+     "letter": "T"
+    },
+    {
+     "port": "pressure_bar",
+     "letter": "p"
+    },
+    {
+     "port": "air_molar_mass_g",
+     "letter": "Ma"
+    },
+    {
+     "port": "vapour_molar_mass_g",
+     "letter": "Mv"
+    },
+    {
+     "port": "air_diameter",
+     "letter": "sa"
+    },
+    {
+     "port": "vapour_diameter",
+     "letter": "sv"
+    },
+    {
+     "port": "air_well_depth",
+     "letter": "ea"
+    },
+    {
+     "port": "vapour_well_depth",
+     "letter": "ev"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "diffusivity",
+     "letter": "D"
+    }
+   ],
+   "params": [
+    {
+     "param": "neufeld_a",
+     "letter": "a1",
+     "default": 1.06036,
+     "range": [
+      0.9,
+      1.2
+     ],
+     "description": "Neufeld et al.'s (1972) coefficient A of the collision integral for spreading"
+    },
+    {
+     "param": "neufeld_b",
+     "letter": "b1",
+     "default": 0.1561,
+     "range": [
+      0.1,
+      0.2
+     ],
+     "description": "Neufeld et al.'s (1972) coefficient B of the collision integral for spreading"
+    },
+    {
+     "param": "neufeld_c",
+     "letter": "a2",
+     "default": 0.193,
+     "range": [
+      0.1,
+      0.3
+     ],
+     "description": "Neufeld et al.'s (1972) coefficient C of the collision integral for spreading"
+    },
+    {
+     "param": "neufeld_d",
+     "letter": "b2",
+     "default": 0.47635,
+     "range": [
+      0.3,
+      0.6
+     ],
+     "description": "Neufeld et al.'s (1972) coefficient D of the collision integral for spreading"
+    },
+    {
+     "param": "neufeld_e",
+     "letter": "a3",
+     "default": 1.03587,
+     "range": [
+      0.9,
+      1.2
+     ],
+     "description": "Neufeld et al.'s (1972) coefficient E of the collision integral for spreading"
+    },
+    {
+     "param": "neufeld_f",
+     "letter": "b3",
+     "default": 1.52996,
+     "range": [
+      1.2,
+      1.8
+     ],
+     "description": "Neufeld et al.'s (1972) coefficient F of the collision integral for spreading"
+    },
+    {
+     "param": "neufeld_g",
+     "letter": "a4",
+     "default": 1.76474,
+     "range": [
+      1.5,
+      2.0
+     ],
+     "description": "Neufeld et al.'s (1972) coefficient G of the collision integral for spreading"
+    },
+    {
+     "param": "neufeld_h",
+     "letter": "b4",
+     "default": 3.89411,
+     "range": [
+      3.5,
+      4.3
+     ],
+     "description": "Neufeld et al.'s (1972) coefficient H of the collision integral for spreading"
+    },
+    {
+     "param": "chapman_enskog",
+     "letter": "c0",
+     "default": 2.66e-07,
+     "range": [
+      2.6e-07,
+      2.7e-07
+     ],
+     "description": "the Chapman-Enskog constant in m2/s for M in g/mol, T in K, p in bar and sigma in angstroms"
+    }
+   ],
+   "checks": [
+    {
+     "port": "temperature_number",
+     "min": 0,
+     "finite": true,
+     "says": "temperature must be more than zero, got {}"
+    },
+    {
+     "port": "pressure_bar",
+     "min": 0,
+     "finite": true,
+     "says": "pressure must be more than zero, got {}"
+    },
+    {
+     "port": "air_molar_mass_g",
+     "min": 0,
+     "finite": true,
+     "says": "the air's molar mass must be more than zero, got {}"
+    },
+    {
+     "port": "vapour_molar_mass_g",
+     "min": 0,
+     "finite": true,
+     "says": "the vapour's molar mass must be more than zero, got {}"
+    },
+    {
+     "port": "air_diameter",
+     "min": 0,
+     "finite": true,
+     "says": "the air's diameter must be more than zero, got {}"
+    },
+    {
+     "port": "vapour_diameter",
+     "min": 0,
+     "finite": true,
+     "says": "the vapour's diameter must be more than zero, got {}"
+    },
+    {
+     "port": "air_well_depth",
+     "min": 0,
+     "finite": true,
+     "says": "the air's well depth must be more than zero, got {}"
+    },
+    {
+     "port": "vapour_well_depth",
+     "min": 0,
+     "finite": true,
+     "says": "the vapour's well depth must be more than zero, got {}"
+    }
+   ],
+   "references": [
+    "Neufeld, P. D., Janzen, A. R. and Aziz, R. A. 1972, The Journal of Chemical Physics 57, 1100: empirical equations to calculate 16 of the transport collision integrals for the Lennard-Jones (12-6) potential. doi:10.1063/1.1678363",
+    "Poling, B. E., Prausnitz, J. M. and O'Connell, J. P. 2001, The Properties of Gases and Liquids, 5th edn, McGraw-Hill, chapters 10 and 11. ISBN 978-0-07-011682-5, https://www.accessengineeringlibrary.com/content/book/9780070116825"
+   ],
+   "shown": "D = 2.66e−7 T^3/2 / (p √M_av σ² Ω(T*)), M_av = 2 / (1/M_a + 1/M_v), σ = (σ_a + σ_v)/2, T* = T / √(ε_a ε_v)",
+   "equation": {
+    "name": "How fast a vapour spreads through air",
+    "formula": "s = (sa + sv) / 2\nm = 2 / (1 / Ma + 1 / Mv)\nts = T / sqrt(ea * ev)\nom = a1 * ts ^ (-b1) + a2 * exp(-b2 * ts) + a3 * exp(-b3 * ts) + a4 * exp(-b4 * ts)\nD = c0 * T ^ (3 / 2) / (p * sqrt(m) * s * s * om)",
+    "inputs": {
+     "T": {
+      "kind": "air.temperature_number",
+      "unit": "1",
+      "name": "the air's temperature, in kelvin"
+     },
+     "p": {
+      "kind": "air.pressure_bar",
+      "unit": "1",
+      "name": "the air's pressure, in bar"
+     },
+     "Ma": {
+      "kind": "air.molar_mass_g",
+      "unit": "1",
+      "name": "the air's molar mass, in grams per mole"
+     },
+     "Mv": {
+      "kind": "air.molar_mass_g",
+      "unit": "1",
+      "name": "the vapour's molar mass, in grams per mole"
+     },
+     "sa": {
+      "kind": "air.lj_sigma_angstrom",
+      "unit": "1",
+      "name": "the air's Lennard-Jones diameter, in angstroms"
+     },
+     "sv": {
+      "kind": "air.lj_sigma_angstrom",
+      "unit": "1",
+      "name": "the vapour's Lennard-Jones diameter, in angstroms"
+     },
+     "ea": {
+      "kind": "air.lj_well_depth",
+      "unit": "1",
+      "name": "the air's Lennard-Jones well depth over Boltzmann's constant, in kelvin"
+     },
+     "ev": {
+      "kind": "air.lj_well_depth",
+      "unit": "1",
+      "name": "the vapour's well depth over Boltzmann's constant, in kelvin"
+     },
+     "a1": {
+      "kind": "model.neufeld_a",
+      "unit": "1",
+      "name": "Neufeld's coefficient A for spreading"
+     },
+     "b1": {
+      "kind": "model.neufeld_b",
+      "unit": "1",
+      "name": "Neufeld's coefficient B for spreading"
+     },
+     "a2": {
+      "kind": "model.neufeld_c",
+      "unit": "1",
+      "name": "Neufeld's coefficient C for spreading"
+     },
+     "b2": {
+      "kind": "model.neufeld_d",
+      "unit": "1",
+      "name": "Neufeld's coefficient D for spreading"
+     },
+     "a3": {
+      "kind": "model.neufeld_e",
+      "unit": "1",
+      "name": "Neufeld's coefficient E for spreading"
+     },
+     "b3": {
+      "kind": "model.neufeld_f",
+      "unit": "1",
+      "name": "Neufeld's coefficient F for spreading"
+     },
+     "a4": {
+      "kind": "model.neufeld_g",
+      "unit": "1",
+      "name": "Neufeld's coefficient G for spreading"
+     },
+     "b4": {
+      "kind": "model.neufeld_h",
+      "unit": "1",
+      "name": "Neufeld's coefficient H for spreading"
+     },
+     "c0": {
+      "kind": "model.chapman_enskog_spread",
+      "unit": "1",
+      "name": "the Chapman-Enskog constant for spreading"
+     }
+    },
+    "outputs": {
+     "D": {
+      "kind": "air.vapour_diffusivity_number",
+      "unit": "1",
+      "name": "how fast the vapour spreads through the air, in m²/s (the fit is written in its own units)"
+     }
+    },
+    "source": {
+     "text": "Poling, Prausnitz and O'Connell 2001, The Properties of Gases and Liquids, McGraw-Hill",
+     "where": "eqs. 11-3.2 to 11-3.6",
+     "url": "https://www.accessengineeringlibrary.com/content/book/9780070116825"
+    },
+    "explain": {
+     "curious": "Thin air lets a smell or a mist spread fast; thick air holds it back. So drops dry slowly where the air is dense.",
+     "science": "Chapman-Enskog for two Lennard-Jones gases, with the collision integral of Neufeld et al. (1972) and the usual mixing rules. Polar vapours such as water spread a little faster than this says."
+    },
+    "examples": [
+     {
+      "T": 298.0,
+      "p": 1.0,
+      "Ma": 28.97,
+      "Mv": 18.015,
+      "sa": 3.7,
+      "sv": 2.641,
+      "ea": 79.0,
+      "ev": 809.1,
+      "a1": 1.06036,
+      "b1": 0.1561,
+      "a2": 0.193,
+      "b2": 0.47635,
+      "a3": 1.03587,
+      "b3": 1.52996,
+      "a4": 1.76474,
+      "b4": 3.89411,
+      "c0": 2.66e-07,
+      "D": 2.168062730591333e-05
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.matter.surface_tension_from_heat",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "latent_heat",
+     "letter": "L"
+    },
+    {
+     "port": "liquid_density",
+     "letter": "rho"
+    },
+    {
+     "port": "molar_mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "surface_tension",
+     "letter": "sigma"
+    }
+   ],
+   "params": [
+    {
+     "param": "surface_share",
+     "letter": "c",
+     "default": 0.16,
+     "range": [
+      0.05,
+      0.3
+     ],
+     "description": "the share of a molecule's boiling heat that it lacks at the surface (argon, nitrogen and methane lie close to it; water, with its hydrogen bonds, holds 0.10)"
+    }
+   ],
+   "constants": {
+    "NA": "sheet/N_A"
+   },
+   "checks": [
+    {
+     "port": "latent_heat",
+     "min": 0,
+     "finite": true,
+     "says": "latent heat must be more than zero, got {}"
+    },
+    {
+     "port": "liquid_density",
+     "min": 0,
+     "finite": true,
+     "says": "density must be more than zero, got {}"
+    },
+    {
+     "port": "molar_mass",
+     "min": 0,
+     "finite": true,
+     "says": "molar mass must be more than zero, got {}"
+    }
+   ],
+   "references": [
+    "Stefan, J. 1886, Ueber die Beziehung zwischen den Theorien der Capillarität und der Verdampfung, Annalen der Physik 265, 655 (unverified): a molecule at the surface lacks a fixed share of the heat that boils it off. doi:10.1002/andp.18862651211"
+   ],
+   "shown": "σ = c L ρ a, a = (M / ρ N_A)^1/3",
+   "equation": {
+    "name": "How strong a liquid's skin is, from its boiling heat",
+    "formula": "a = (M / (rho * NA)) ^ (1 / 3)\nsigma = c * L * rho * a",
+    "inputs": {
+     "L": {
+      "kind": "material.latent_heat",
+      "unit": "J kg-1",
+      "name": "heat to boil off a kilogram"
+     },
+     "rho": {
+      "kind": "material.density",
+      "unit": "kg m-3",
+      "name": "the liquid's density"
+     },
+     "M": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "the liquid's molar mass"
+     },
+     "c": {
+      "kind": "model.surface_share",
+      "unit": "1",
+      "name": "share of its boiling heat a molecule lacks at the surface"
+     },
+     "NA": {
+      "kind": "constant.N_A",
+      "unit": "mol-1",
+      "name": "Avogadro's number"
+     }
+    },
+    "outputs": {
+     "sigma": {
+      "kind": "material.surface_tension",
+      "unit": "N m-1",
+      "name": "the liquid's surface tension"
+     }
+    },
+    "source": {
+     "text": "Stefan 1886",
+     "doi": "10.1002/andp.18862651211",
+     "where": "the surface energy as a share of the heat of boiling"
+    },
+    "explain": {
+     "curious": "A liquid that is hard to boil has a strong skin, because the same pull between its molecules does both jobs.",
+     "science": "A molecule at the surface has fewer neighbours than one inside, so it lacks a share of the heat that would free it. Used only for a liquid whose surface tension nobody put on the data sheet."
+    },
+    "examples": [
+     {
+      "L": 510000.0,
+      "rho": 422.0,
+      "M": 0.01604,
+      "c": 0.16,
+      "sigma": 0.01371038382900148
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.drop_dries",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "drop_width",
+     "letter": "d"
+    },
+    {
+     "port": "reynolds",
+     "letter": "Re"
+    },
+    {
+     "port": "air_density",
+     "letter": "rhoa"
+    },
+    {
+     "port": "viscosity",
+     "letter": "mu"
+    },
+    {
+     "port": "thermal_conductivity",
+     "letter": "k"
+    },
+    {
+     "port": "diffusivity",
+     "letter": "D"
+    },
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "vapour_pressure",
+     "letter": "ev"
+    },
+    {
+     "port": "saturation_pressure",
+     "letter": "es"
+    },
+    {
+     "port": "latent_heat",
+     "letter": "L"
+    },
+    {
+     "port": "molar_mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "mass_loss",
+     "letter": "me"
+    },
+    {
+     "port": "ventilation",
+     "letter": "Sh"
+    }
+   ],
+   "params": [
+    {
+     "param": "ventilation_base",
+     "letter": "v0",
+     "default": 0.78,
+     "range": [
+      0.5,
+      1.0
+     ],
+     "description": "ventilation of a fast drop: the part that does not grow with speed (Beard and Pruppacher 1971)"
+    },
+    {
+     "param": "ventilation_slope",
+     "letter": "v1",
+     "default": 0.308,
+     "range": [
+      0.2,
+      0.4
+     ],
+     "description": "how the trade of a fast drop grows with its speed (Beard and Pruppacher 1971)"
+    },
+    {
+     "param": "ventilation_slow",
+     "letter": "v2",
+     "default": 0.108,
+     "range": [
+      0.05,
+      0.2
+     ],
+     "description": "how the trade of a slow drop grows with the square of its speed (Beard and Pruppacher 1971)"
+    },
+    {
+     "param": "ventilation_change",
+     "letter": "v3",
+     "default": 1.4,
+     "range": [
+      1.0,
+      2.0
+     ],
+     "description": "where the slow law gives way to the fast one (Beard and Pruppacher 1971)"
+    }
+   ],
+   "constants": {
+    "R": "sheet/R_gas"
+   },
+   "checks": [
+    {
+     "port": "drop_width",
+     "min": 0,
+     "finite": true,
+     "says": "the width must be more than zero, got {}"
+    },
+    {
+     "port": "reynolds",
+     "finite": true,
+     "says": "the Reynolds number must be zero or more, got {}"
+    },
+    {
+     "port": "air_density",
+     "min": 0,
+     "finite": true,
+     "says": "air density must be more than zero, got {}"
+    },
+    {
+     "port": "viscosity",
+     "min": 0,
+     "finite": true,
+     "says": "viscosity must be more than zero, got {}"
+    },
+    {
+     "port": "thermal_conductivity",
+     "min": 0,
+     "finite": true,
+     "says": "conductivity must be more than zero, got {}"
+    },
+    {
+     "port": "diffusivity",
+     "min": 0,
+     "finite": true,
+     "says": "diffusivity must be more than zero, got {}"
+    },
+    {
+     "port": "temperature",
+     "min": 0,
+     "finite": true,
+     "says": "temperature must be more than zero, got {}"
+    },
+    {
+     "port": "vapour_pressure",
+     "finite": true,
+     "says": "vapour pressure must be zero or more, got {}"
+    },
+    {
+     "port": "saturation_pressure",
+     "min": 0,
+     "finite": true,
+     "says": "saturation pressure must be more than zero, got {}"
+    },
+    {
+     "port": "latent_heat",
+     "min": 0,
+     "finite": true,
+     "says": "latent heat must be more than zero, got {}"
+    },
+    {
+     "port": "molar_mass",
+     "min": 0,
+     "finite": true,
+     "says": "molar mass must be more than zero, got {}"
+    }
+   ],
+   "references": [
+    "Mason, B. J. 1971, The Physics of Clouds, second edition, Clarendon Press, chapter 5 (unverified): a drop's growth or drying by heat and vapour together. ISBN 978-0-19-851603-3",
+    "Beard, K. V. and Pruppacher, H. R. 1971, A wind tunnel investigation of the rate of evaporation of small water drops falling at terminal velocity in air, J. Atmos. Sci. 28, 1455 (read through Loftus and Wordsworth 2021, eq. 12). doi:10.1175/1520-0469(1971)028<1455:AWTIOT>2.0.CO;2",
+    "Loftus, K. and Wordsworth, R. D. 2021, The physics of falling raindrops in diverse planetary atmospheres, J. Geophys. Res. Planets 126, e2020JE006653. arXiv:2102.09570, doi:10.1029/2020JE006653"
+   ],
+   "shown": "ṁ = π d Sh (1 − e/e_s) / [(L M/RT − 1) L/(k T) + R T/(M D e_s)]; X = √Re (μ/ρD)^1/3; Sh = 2 max(0.78 + 0.308 X, 1 + 0.108 min(X, 1.4)²)",
+   "equation": {
+    "name": "How fast a falling drop or flake dries",
+    "formula": "X = sqrt(Re) * (mu / (rhoa * D)) ^ (1 / 3)\nSh = 2 * max(v0 + v1 * X, 1 + v2 * min(X, v3) ^ 2)\nF = (L * M / (R * T) - 1) * L / (k * T) + R * T / (M * D * es)\nme = max(pi * d * Sh * (1 - ev / es) / F, 0)",
+    "inputs": {
+     "d": {
+      "kind": "weather.drop_width",
+      "unit": "m",
+      "name": "the drop's or flake's width"
+     },
+     "Re": {
+      "kind": "weather.drop_reynolds",
+      "unit": "1",
+      "name": "its Reynolds number as it falls"
+     },
+     "rhoa": {
+      "kind": "atmosphere.density",
+      "unit": "kg m-3",
+      "name": "density of the air"
+     },
+     "mu": {
+      "kind": "atmosphere.viscosity",
+      "unit": "Pa s",
+      "name": "the air's viscosity"
+     },
+     "k": {
+      "kind": "air.thermal_conductivity",
+      "unit": "W m-1 K-1",
+      "name": "how well the air carries heat"
+     },
+     "D": {
+      "kind": "air.vapour_diffusivity",
+      "unit": "m2 s-1",
+      "name": "how fast the vapour spreads through the air"
+     },
+     "T": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "the air's temperature"
+     },
+     "ev": {
+      "kind": "weather.vapour_pressure_pa",
+      "unit": "Pa",
+      "name": "pressure of the vapour already in the air"
+     },
+     "es": {
+      "kind": "weather.vapour_pressure_pa",
+      "unit": "Pa",
+      "name": "pressure of the vapour that would fill the air"
+     },
+     "L": {
+      "kind": "material.latent_heat",
+      "unit": "J kg-1",
+      "name": "heat to turn a kilogram of it to vapour"
+     },
+     "M": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "the vapour's molar mass"
+     },
+     "v0": {
+      "kind": "model.ventilation",
+      "unit": "1",
+      "name": "the part of a fast drop's trade that does not grow with speed"
+     },
+     "v1": {
+      "kind": "model.ventilation",
+      "unit": "1",
+      "name": "how a fast drop's trade grows with its speed"
+     },
+     "v2": {
+      "kind": "model.ventilation",
+      "unit": "1",
+      "name": "how a slow drop's trade grows with its speed"
+     },
+     "v3": {
+      "kind": "model.ventilation",
+      "unit": "1",
+      "name": "where the slow law gives way to the fast one"
+     },
+     "R": {
+      "kind": "constant.R_gas",
+      "unit": "J mol-1 K-1",
+      "name": "the gas constant"
+     }
+    },
+    "outputs": {
+     "me": {
+      "kind": "weather.drop_mass_rate",
+      "unit": "kg s-1",
+      "name": "how fast it dries away"
+     },
+     "Sh": {
+      "kind": "weather.ventilation",
+      "unit": "1",
+      "name": "how much faster it trades heat and vapour for falling (2 at rest)"
+     }
+    },
+    "source": {
+     "text": "Mason 1971, The Physics of Clouds; Loftus and Wordsworth 2021",
+     "doi": "10.1029/2020JE006653",
+     "where": "a drop's drying with the cold it makes for itself"
+    },
+    "explain": {
+     "curious": "Rain that falls into dry air can vanish before it lands. The drop chills itself as it dries, like sweat on skin, which slows it down.",
+     "science": "Heat has to reach the drop as fast as the vapour carries it off, so the two are solved together (one step about the air's own temperature). In very dry, hot air this falls a little short of the full answer. Falling fast thins the still air round the drop and speeds both."
+    },
+    "examples": [
+     {
+      "d": 0.0015,
+      "Re": 560.0,
+      "rhoa": 1.2,
+      "mu": 1.8e-05,
+      "k": 0.025,
+      "D": 2.2e-05,
+      "T": 290.0,
+      "ev": 970.0,
+      "es": 1940.0,
+      "L": 2500000.0,
+      "M": 0.018,
+      "v0": 0.78,
+      "v1": 0.308,
+      "v2": 0.108,
+      "v3": 1.4,
+      "me": 3.6737405130487034e-09,
+      "Sh": 14.390125910428168
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.flake_melts",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "drop_width",
+     "letter": "d"
+    },
+    {
+     "port": "ventilation",
+     "letter": "Sh"
+    },
+    {
+     "port": "thermal_conductivity",
+     "letter": "k"
+    },
+    {
+     "port": "diffusivity",
+     "letter": "D"
+    },
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "melting_temperature",
+     "letter": "Tm"
+    },
+    {
+     "port": "vapour_pressure",
+     "letter": "ev"
+    },
+    {
+     "port": "melting_vapour_pressure",
+     "letter": "em"
+    },
+    {
+     "port": "latent_heat",
+     "letter": "L"
+    },
+    {
+     "port": "latent_fusion",
+     "letter": "Lf"
+    },
+    {
+     "port": "molar_mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "melt_rate",
+     "letter": "mm"
+    }
+   ],
+   "constants": {
+    "R": "sheet/R_gas"
+   },
+   "checks": [
+    {
+     "port": "drop_width",
+     "min": 0,
+     "finite": true,
+     "says": "the width must be more than zero, got {}"
+    },
+    {
+     "port": "ventilation",
+     "finite": true,
+     "says": "ventilation must be zero or more, got {}"
+    },
+    {
+     "port": "thermal_conductivity",
+     "min": 0,
+     "finite": true,
+     "says": "conductivity must be more than zero, got {}"
+    },
+    {
+     "port": "diffusivity",
+     "min": 0,
+     "finite": true,
+     "says": "diffusivity must be more than zero, got {}"
+    },
+    {
+     "port": "temperature",
+     "min": 0,
+     "finite": true,
+     "says": "temperature must be more than zero, got {}"
+    },
+    {
+     "port": "melting_temperature",
+     "min": 0,
+     "finite": true,
+     "says": "the melting point must be more than zero, got {}"
+    },
+    {
+     "port": "vapour_pressure",
+     "finite": true,
+     "says": "vapour pressure must be zero or more, got {}"
+    },
+    {
+     "port": "melting_vapour_pressure",
+     "finite": true,
+     "says": "vapour pressure must be zero or more, got {}"
+    },
+    {
+     "port": "latent_heat",
+     "min": 0,
+     "finite": true,
+     "says": "latent heat must be more than zero, got {}"
+    },
+    {
+     "port": "latent_fusion",
+     "min": 0,
+     "finite": true,
+     "says": "the heat of melting must be more than zero, got {}"
+    },
+    {
+     "port": "molar_mass",
+     "min": 0,
+     "finite": true,
+     "says": "molar mass must be more than zero, got {}"
+    }
+   ],
+   "references": [
+    "Mason, B. J. 1956, On the melting of hailstones, Q. J. R. Meteorol. Soc. 82, 209 (unverified): heat from the air and from its vapour melts a falling stone. doi:10.1002/qj.49708235207",
+    "Beard, K. V. and Pruppacher, H. R. 1971, A wind tunnel investigation of the rate of evaporation of small water drops falling at terminal velocity in air, J. Atmos. Sci. 28, 1455 (read through Loftus and Wordsworth 2021, eq. 12). doi:10.1175/1520-0469(1971)028<1455:AWTIOT>2.0.CO;2"
+   ],
+   "shown": "ṁ = π d Sh [k (T − T_m) − L D M (e_m − e)/(R T_m)] / L_f",
+   "equation": {
+    "name": "How fast a falling flake melts",
+    "formula": "mm = max(pi * d * Sh * (k * (T - Tm) - L * D * M * (em - ev) / (R * Tm)) / Lf, 0)",
+    "inputs": {
+     "d": {
+      "kind": "weather.drop_width",
+      "unit": "m",
+      "name": "the flake's width"
+     },
+     "Sh": {
+      "kind": "weather.ventilation",
+      "unit": "1",
+      "name": "how much faster it trades heat and vapour for falling"
+     },
+     "k": {
+      "kind": "air.thermal_conductivity",
+      "unit": "W m-1 K-1",
+      "name": "how well the air carries heat"
+     },
+     "D": {
+      "kind": "air.vapour_diffusivity",
+      "unit": "m2 s-1",
+      "name": "how fast the vapour spreads through the air"
+     },
+     "T": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "the air's temperature"
+     },
+     "Tm": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "where the ice melts"
+     },
+     "ev": {
+      "kind": "weather.vapour_pressure_pa",
+      "unit": "Pa",
+      "name": "pressure of the vapour already in the air"
+     },
+     "em": {
+      "kind": "weather.vapour_pressure_pa",
+      "unit": "Pa",
+      "name": "pressure of the vapour over melting ice"
+     },
+     "L": {
+      "kind": "material.latent_heat",
+      "unit": "J kg-1",
+      "name": "heat to turn a kilogram of the melt to vapour"
+     },
+     "Lf": {
+      "kind": "material.latent_heat",
+      "unit": "J kg-1",
+      "name": "heat to melt a kilogram of it"
+     },
+     "M": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "the vapour's molar mass"
+     },
+     "R": {
+      "kind": "constant.R_gas",
+      "unit": "J mol-1 K-1",
+      "name": "the gas constant"
+     }
+    },
+    "outputs": {
+     "mm": {
+      "kind": "weather.drop_mass_rate",
+      "unit": "kg s-1",
+      "name": "how fast it melts"
+     }
+    },
+    "source": {
+     "text": "Mason 1956",
+     "doi": "10.1002/qj.49708235207",
+     "where": "the heat balance of a melting stone"
+    },
+    "explain": {
+     "curious": "Snow can reach the ground in air a few degrees above freezing, most of all in dry air: the flake cools itself by drying, and melting takes time.",
+     "science": "The warm air feeds heat to the flake, and damp air feeds more as its vapour condenses on the ice; dry air takes heat away. What is left over melts it."
+    },
+    "examples": [
+     {
+      "d": 0.0038,
+      "Sh": 10.0,
+      "k": 0.024,
+      "D": 2.2e-05,
+      "T": 275.0,
+      "Tm": 273.15,
+      "ev": 650.0,
+      "em": 611.7,
+      "L": 2500000.0,
+      "Lf": 334000.0,
+      "M": 0.018,
+      "mm": 2.1837151808468974e-08
      }
     ]
    }
