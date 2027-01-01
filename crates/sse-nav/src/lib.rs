@@ -44,6 +44,8 @@ pub mod jets;
 pub mod kepler;
 pub mod links;
 pub mod mix;
+mod moonlegs;
+pub mod moons;
 pub mod pair;
 pub mod part;
 pub mod places;
@@ -677,10 +679,13 @@ pub struct NavSystem {
     /// the stars, and this one's worlds with no orbit to fly to.
     #[serde(skip)]
     pub system_names: std::collections::BTreeMap<String, String>,
-    /// Its moons, only to place and name a craft that is at one. They are not among `bodies`, so no planner sees them:
-    /// times, fuel and how long a plan takes are the same with them or without.
+    /// Its moons, to place and name a craft that is at one. They are not among `bodies`, so a trip between planets is
+    /// planned the same with them or without.
     #[serde(skip)]
     pub moons: Option<MoonsKnown>,
+    /// The same moons as places to go (RM1): their size, mass and sources.
+    #[serde(skip)]
+    pub near: Vec<moons::NavMoon>,
 }
 fn one() -> f64 {
     1.0
@@ -705,16 +710,38 @@ impl NavSystem {
             &sse_light_door::inverse_square,
         )
     }
-    pub fn body(&self, address: &str) -> Option<&NavBody> {
+    /// A world that goes round the star.
+    pub fn held(&self, address: &str) -> Option<&NavBody> {
         self.bodies
             .iter()
             .find(|b| b.address == address || b.name.eq_ignore_ascii_case(address))
+    }
+    /// Anywhere a trip may go: a world that goes round the star, or one's moon.
+    pub fn body(&self, address: &str) -> Option<&NavBody> {
+        self.held(address).or_else(|| self.near_body(address))
+    }
+    /// A moon at a date: its planet's place and its own round it.
+    fn moon_then(&self, x: &moons::NavMoon, t: sse_core::time::Instant) -> Option<(V3, V3)> {
+        let (rp, vp) = self.at_date(self.held(&x.planet)?, t);
+        let (r, v) = self.round_planet(x, t)?;
+        Some((kepler::add(rp, r), kepler::add(vp, v)))
     }
     /// A body's position and velocity from the star's centre at universe
     /// time `t_s`. The two-body motion counts both masses (barycentre
     /// always), as the kernel's `orbits_at` does, so the chart and NAV put a
     /// world in the same place.
     pub fn at(&self, b: &NavBody, t_s: f64) -> (V3, V3) {
+        if let Some(x) = self.as_moon(b) {
+            // Its planet by the sum above; the moon itself by the whole second, where the chart draws it.
+            let whole = sse_core::time::Instant::from_seconds_f64(sse_core::math::round(t_s)).ok();
+            if let (Some(p), Some((r, v))) = (
+                self.held(&x.planet),
+                whole.and_then(|t| self.round_planet(x, t)),
+            ) {
+                let (rp, vp) = self.at(p, t_s);
+                return (kepler::add(rp, r), kepler::add(vp, v));
+            }
+        }
         let el = Elements {
             a_m: b.a_au * AU,
             e: b.e,
@@ -730,6 +757,9 @@ impl NavSystem {
     /// moves every second at any age. `t0_s` itself is read as the exact
     /// value of its double.
     pub fn at_date(&self, b: &NavBody, t: sse_core::time::Instant) -> (V3, V3) {
+        if let Some(rv) = self.as_moon(b).and_then(|x| self.moon_then(x, t)) {
+            return rv;
+        }
         if let Some(rv) = self.measured_at(b, t) {
             return rv;
         }
@@ -1058,6 +1088,8 @@ mod hop_tests;
 mod links_tests;
 #[cfg(test)]
 mod mission_tests;
+#[cfg(test)]
+mod moons_tests;
 #[cfg(test)]
 mod part_tests;
 #[cfg(test)]

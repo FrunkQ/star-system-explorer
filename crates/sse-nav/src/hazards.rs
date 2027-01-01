@@ -105,10 +105,16 @@ pub fn assess(
         });
     }
     let end_skip = (n / 16).max(1);
+    // A moon's end is its planet's too: the ship means to come near it.
+    let by =
+        |e: Option<&NavBody>, b: &NavBody| e.is_some_and(|e| sys.planet_of(e).address == b.address);
+    let one_planet = from
+        .zip(to)
+        .is_some_and(|(f, t)| sys.same_planet(f, t).is_some());
     for b in &sys.bodies {
         let mut best = (f64::INFINITY, 0.0);
         for (k, x) in samples.iter().enumerate() {
-            let at_end = (Some(b) == from && k < end_skip) || (Some(b) == to && k + end_skip >= n);
+            let at_end = (by(from, b) && k < end_skip) || (by(to, b) && k + end_skip >= n);
             if at_end {
                 continue;
             }
@@ -118,7 +124,14 @@ pub fn assess(
                 best = (d, x.tau);
             }
         }
-        let ends = Some(b) == from || Some(b) == to;
+        let ends = by(from, b) || by(to, b);
+        // How far out of the world the ship starts or stops: a moon's distance, or its surface.
+        let stands = [from, to]
+            .into_iter()
+            .flatten()
+            .filter(|e| sys.planet_of(e).address == b.address)
+            .map(|e| sys.as_moon(e).map_or(b.radius_m, |x| x.a_m))
+            .fold(f64::INFINITY, f64::min);
         if best.0 < hz.graze_radii * b.radius_m && !ends {
             reasons.push((
                 "graze".into(),
@@ -149,10 +162,11 @@ pub fn assess(
                     hours += dt_h;
                 }
             }
-            if ends {
+            // A trip that stays round this world has been followed through its belts above.
+            if ends && !one_planet {
                 let gm = GM_EARTH * b.mass_earth.max(1e-9);
                 let n = 64;
-                let (r0, r1) = (prof.inner_m.max(b.radius_m), prof.outer_m);
+                let (r0, r1) = (prof.inner_m.max(stands.min(prof.outer_m)), prof.outer_m);
                 if r1 > r0 {
                     for k in 0..n {
                         let r = r0 * m::pow(r1 / r0, (k as f64 + 0.5) / n as f64);
@@ -192,13 +206,32 @@ pub fn assess(
         let reach = belt_reach_radii(b, rs);
         let belts = reach.is_some();
         let reach = reach.unwrap_or(0.0);
-        let in_belts = best.0 < reach * b.radius_m || (ends && belts);
+        // Seconds of a trip round this world that are spent inside their reach.
+        let inside: f64 = samples
+            .windows(2)
+            .filter(|w| one_planet && norm(sub(w[0].r, sys.at(b, w[0].t).0)) < reach * b.radius_m)
+            .map(|w| w[1].tau - w[0].tau)
+            .sum();
+        let in_belts = if one_planet && ends {
+            inside > 0.0
+        } else if ends {
+            stands < reach * b.radius_m
+        } else {
+            best.0 < reach * b.radius_m
+        };
         if belts && in_belts {
             // Rough time inside: the belt diameter at the local speed, or one
             // crossing at escape speed when the course starts or ends here.
-            let hours = if ends {
+            let hours = if one_planet && ends {
+                inside / 3600.0
+            } else if ends {
                 let v_esc = m::sqrt(2.0 * GM_EARTH * b.mass_earth.max(1e-9) / b.radius_m.max(1.0));
-                reach * b.radius_m / v_esc.max(1.0) / 3600.0
+                let way = if stands > b.radius_m {
+                    reach * b.radius_m - stands
+                } else {
+                    reach * b.radius_m
+                };
+                way / v_esc.max(1.0) / 3600.0
             } else {
                 let v = samples
                     .iter()

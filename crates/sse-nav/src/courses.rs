@@ -3,6 +3,7 @@
 
 use crate::hazards::{assess, belt_reach_radii, Sample};
 use crate::kepler::{self, add, norm, scale, sub, V3};
+use crate::moons::end_burn_in;
 use crate::G0;
 use crate::{Burn, Course, Endpoint, NavBody, NavSettings, NavSystem, Refused, RouteRequest};
 use serde::{Deserialize, Serialize};
@@ -87,17 +88,17 @@ fn wrap(x: f64) -> f64 {
     }
 }
 
-struct Ctx<'a> {
-    s: &'a NavSettings,
-    sys: &'a NavSystem,
-    req: &'a RouteRequest,
-    base: f64,
-    to: &'a Endpoint,
+pub(crate) struct Ctx<'a> {
+    pub s: &'a NavSettings,
+    pub sys: &'a NavSystem,
+    pub req: &'a RouteRequest,
+    pub base: f64,
+    pub to: &'a Endpoint,
 }
 
 impl Ctx<'_> {
     #[allow(clippy::too_many_arguments)]
-    fn course(
+    pub(crate) fn course(
         &self,
         id: &str,
         kind: &str,
@@ -162,7 +163,7 @@ impl Ctx<'_> {
         }
     }
 
-    fn impulsive_burns(&self, dv_dep: f64, dv_arr: f64, tof: f64) -> Vec<Burn> {
+    pub(crate) fn impulsive_burns(&self, dv_dep: f64, dv_arr: f64, tof: f64) -> Vec<Burn> {
         let a = self.req.ship.accel_m_s2().max(1e-9);
         vec![
             Burn {
@@ -180,6 +181,32 @@ impl Ctx<'_> {
         ]
     }
 
+    /// A coast as offered, its two burns short kicks at the ends.
+    pub(crate) fn coast_course(
+        &self,
+        id: &str,
+        label: &str,
+        p: &Arc,
+        samples: Vec<Sample>,
+        why: Vec<String>,
+    ) -> Course {
+        let mut course = self.course(
+            id,
+            "lambert",
+            label,
+            p.td,
+            p.td + p.tof,
+            p.dep + p.arr,
+            self.req.ship.accel_g,
+            self.impulsive_burns(p.dep, p.arr, p.tof),
+            samples,
+            why,
+            false,
+        );
+        course.arrive_v_inf_m_s = p.v_inf;
+        course
+    }
+
     fn coast_samples(&self, r: V3, v: V3, depart: f64, tof: f64) -> Vec<Sample> {
         let n = self.s.samples;
         (0..n)
@@ -195,6 +222,131 @@ impl Ctx<'_> {
             })
             .collect()
     }
+}
+
+/// One coasting arc, and what it costs at each end.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Arc {
+    pub td: f64,
+    pub tof: f64,
+    pub dep: f64,
+    pub arr: f64,
+    /// Speed over escape at the destination before the arrival burn.
+    pub v_inf: f64,
+    pub r: V3,
+    pub v: V3,
+}
+
+/// The arcs of a window on a grid of departures and flight times (shares
+/// `fractions` of the Hohmann time `th`), the cheapest looked at closer.
+pub(crate) fn arcs(
+    s: &NavSettings,
+    t0: f64,
+    window: f64,
+    th: f64,
+    fractions: [f64; 2],
+    eval: &dyn Fn(f64, f64) -> Option<Arc>,
+) -> Vec<Arc> {
+    let nd = s.departures.max(1);
+    let nt = s.tofs.max(2);
+    let mut grid: Vec<Arc> = vec![];
+    let step_td = if nd > 1 {
+        window / (nd - 1) as f64
+    } else {
+        0.0
+    };
+    let step_tof = th * (fractions[1] - fractions[0]) / (nt - 1) as f64;
+    for i in 0..if window > 0.0 { nd } else { 1 } {
+        let td = t0 + step_td * i as f64;
+        for j in 0..nt {
+            let tof = th * fractions[0] + step_tof * j as f64;
+            if let Some(p) = eval(td, tof) {
+                grid.push(p);
+            }
+        }
+    }
+    // Refine the cheapest point: a 5 × 5 search around it, halving the steps.
+    if let Some(k) = (0..grid.len())
+        .min_by(|&a, &b| (grid[a].dep + grid[a].arr).total_cmp(&(grid[b].dep + grid[b].arr)))
+    {
+        let (mut td, mut tof) = (grid[k].td, grid[k].tof);
+        let mut best = grid[k].dep + grid[k].arr;
+        let (mut htd, mut htof) = (0.5 * step_td, 0.5 * step_tof);
+        for _ in 0..s.refine {
+            let (ctd, ctof) = (td, tof);
+            for a in -2i32..=2 {
+                for b in -2i32..=2 {
+                    let x = (ctd + htd * a as f64).clamp(t0, t0 + window);
+                    let y = ctof + htof * b as f64;
+                    if let Some(p) = eval(x, y) {
+                        let dv = p.dep + p.arr;
+                        if dv < best {
+                            best = dv;
+                            td = x;
+                            tof = y;
+                        }
+                    }
+                }
+            }
+            htd *= 0.5;
+            htof *= 0.5;
+        }
+        if let Some(p) = eval(td, tof) {
+            grid.push(p);
+        }
+    }
+    grid
+}
+
+/// How an arc is scored for an offer, and whether it must be within the fuel.
+type Score = fn(&Arc) -> f64;
+/// The three coasts offered: the cheapest of all, and the quickest and the
+/// best balanced within the fuel.
+pub(crate) const OFFERS: [(Score, bool, &str, &str); 3] = [
+    (
+        |p| p.dep + p.arr,
+        false,
+        "lambert-fuel",
+        "Save fuel: coast on a transfer orbit",
+    ),
+    (
+        |p| p.tof,
+        true,
+        "lambert-fast",
+        "Fastest coast within the fuel",
+    ),
+    (
+        |p| (p.dep + p.arr) * p.tof,
+        true,
+        "lambert-balanced",
+        "Balanced: time against fuel",
+    ),
+];
+
+pub(crate) type Offer = (Arc, &'static str, &'static str);
+
+/// The arcs of a grid that are offered, none twice.
+pub(crate) fn offered(grid: &[Arc], usable: f64) -> Vec<Offer> {
+    let mut seen: Vec<usize> = vec![];
+    let mut out = vec![];
+    for (score, need_budget, id, label) in OFFERS {
+        let mut best: Option<(f64, usize)> = None;
+        for (k, p) in grid.iter().enumerate() {
+            if need_budget && p.dep + p.arr > usable {
+                continue;
+            }
+            let sc = score(p);
+            if best.is_none_or(|b| sc < b.0) {
+                best = Some((sc, k));
+            }
+        }
+        let Some((_, k)) = best else { continue };
+        if !seen.contains(&k) {
+            seen.push(k);
+            out.push((grid[k], id, label));
+        }
+    }
+    out
 }
 
 /// Every candidate for one origin and destination (over the ship's fuel
@@ -219,12 +371,16 @@ pub(crate) fn candidates(
     let mut refused = vec![];
     let (r1, _, fb) = end_state(sys, &req.from, t0, t0);
     let (r2, _, tb) = end_state(sys, to, t0, t0);
+    if let Some(planet) = fb.zip(tb).and_then(|(f, t)| sys.same_planet(f, t)) {
+        return crate::moonlegs::round_planet(&c, t0, planet);
+    }
     let (n1, n2) = (norm(r1), norm(r2));
     let th = hohmann_time(mu, n1, n2);
     let window = req.window_days.max(0.0) * DAY;
 
     // The textbook transfer between the two orbits' sizes, at the best phase in the window.
-    if let (Some(f), Some(t)) = (fb, tb) {
+    let by_moon = |b: &&NavBody| sys.as_moon(b).is_none();
+    if let (Some(f), Some(t)) = (fb.filter(by_moon), tb.filter(by_moon)) {
         let (ra, rb) = (f.a_au * AU, t.a_au * AU);
         let tt = hohmann_time(mu, ra, rb);
         let (d1, d2) = hohmann_dv(mu, ra, rb);
@@ -281,147 +437,79 @@ pub(crate) fn candidates(
         out.push(course);
     }
 
-    // Lambert arcs on a grid.
-    let nd = s.departures.max(1);
-    let nt = s.tofs.max(2);
-    struct Pt {
-        td: f64,
-        tof: f64,
-        dep: f64,
-        arr: f64,
-        /// Speed over escape at the destination before the arrival burn.
-        v_inf: f64,
-        r: V3,
-        v: V3,
-    }
-    let eval = |td: f64, tof: f64| -> Option<Pt> {
+    // Lambert arcs on a grid. A moon's end goes by its planet here: where the
+    // moon is on its own lap is settled for the few arcs offered.
+    let coasting_end = |e: &Endpoint, t: f64| -> (V3, V3) {
+        match e {
+            Endpoint::Body(a) => {
+                let b = sys.body(a).expect("checked by plan");
+                sys.at(sys.planet_of(b), t)
+            }
+            Endpoint::State { .. } => {
+                let (r, v, _) = end_state(sys, e, t0, t);
+                (r, v)
+            }
+        }
+    };
+    let eval = |td: f64, tof: f64| -> Option<Arc> {
         if tof <= 0.0 {
             return None;
         }
-        let (ra, va, _) = end_state(sys, &req.from, t0, td);
-        let (rb, vb, _) = end_state(sys, to, t0, td + tof);
+        let (ra, va) = coasting_end(&req.from, td);
+        let (rb, vb) = coasting_end(to, td + tof);
         let (v1, v2) = kepler::lambert(ra, rb, tof, mu)?;
-        Some(Pt {
+        Some(Arc {
             td,
             tof,
-            dep: end_burn(s, fb, norm(sub(v1, va))),
-            arr: end_burn(s, tb, norm(sub(v2, vb))),
+            dep: end_burn_in(s, sys, fb, norm(sub(v1, va))),
+            arr: end_burn_in(s, sys, tb, norm(sub(v2, vb))),
             v_inf: norm(sub(v2, vb)),
             r: ra,
             v: v1,
         })
     };
-    let mut grid: Vec<Pt> = vec![];
-    let step_td = if nd > 1 {
-        window / (nd - 1) as f64
+    let moon_end = [fb, tb]
+        .into_iter()
+        .flatten()
+        .any(|b| sys.as_moon(b).is_some());
+    let grid = arcs(s, t0, window, th, s.tof_fractions, &eval);
+    let picks = if moon_end {
+        crate::moonlegs::settled(
+            s,
+            sys,
+            (fb, tb),
+            &grid,
+            t0,
+            usable,
+            &coasting_end,
+            (&req.from, to),
+        )
     } else {
-        0.0
+        offered(&grid, usable)
     };
-    let step_tof = th * (s.tof_fractions[1] - s.tof_fractions[0]) / (nt - 1) as f64;
-    for i in 0..nd {
-        let td = t0 + step_td * i as f64;
-        for j in 0..nt {
-            let tof = th * s.tof_fractions[0] + step_tof * j as f64;
-            if let Some(p) = eval(td, tof) {
-                grid.push(p);
-            }
-        }
-    }
-    // Refine the cheapest point: a 5 × 5 search around it, halving the steps.
-    if let Some(k) = (0..grid.len())
-        .min_by(|&a, &b| (grid[a].dep + grid[a].arr).total_cmp(&(grid[b].dep + grid[b].arr)))
-    {
-        let (mut td, mut tof) = (grid[k].td, grid[k].tof);
-        let mut best = grid[k].dep + grid[k].arr;
-        let (mut htd, mut htof) = (0.5 * step_td, 0.5 * step_tof);
-        for _ in 0..s.refine {
-            let (ctd, ctof) = (td, tof);
-            for a in -2i32..=2 {
-                for b in -2i32..=2 {
-                    let x = (ctd + htd * a as f64).clamp(t0, t0 + window);
-                    let y = ctof + htof * b as f64;
-                    if let Some(p) = eval(x, y) {
-                        let dv = p.dep + p.arr;
-                        if dv < best {
-                            best = dv;
-                            td = x;
-                            tof = y;
-                        }
-                    }
-                }
-            }
-            htd *= 0.5;
-            htof *= 0.5;
-        }
-        if let Some(p) = eval(td, tof) {
-            grid.push(p);
-        }
-    }
     if grid.is_empty() {
         refused.push(Refused {
             kind: "lambert".into(),
             why: "no coasting arc joins the two in the window".into(),
         });
-    } else {
-        let pick = |score: &dyn Fn(&Pt) -> f64, need_budget: bool| -> Option<usize> {
-            let mut best: Option<(f64, usize)> = None;
-            for (k, p) in grid.iter().enumerate() {
-                if need_budget && p.dep + p.arr > usable {
-                    continue;
-                }
-                let sc = score(p);
-                if best.is_none_or(|b| sc < b.0) {
-                    best = Some((sc, k));
-                }
-            }
-            best.map(|b| b.1)
-        };
-        let fuel = pick(&|p| p.dep + p.arr, false).expect("grid not empty");
-        let fast = pick(&|p| p.tof, true);
-        let bal = pick(&|p| (p.dep + p.arr) * p.tof, true);
-        let mut seen: Vec<usize> = vec![];
-        let picks = [
-            (
-                Some(fuel),
-                "lambert-fuel",
-                "Save fuel: coast on a transfer orbit",
-            ),
-            (fast, "lambert-fast", "Fastest coast within the fuel"),
-            (bal, "lambert-balanced", "Balanced: time against fuel"),
-        ];
-        for (k, id, label) in picks {
-            let Some(k) = k else { continue };
-            if seen.contains(&k) {
-                continue;
-            }
-            seen.push(k);
-            let p = &grid[k];
-            let dv = p.dep + p.arr;
-            let why = vec![format!(
-                "Lambert arc: leaves {:.0} days into the window, {:.0} days in flight ({:.2} × the Hohmann time); {:.2} km/s to leave, {:.2} km/s to arrive",
-                (p.td - t0) / DAY,
-                p.tof / DAY,
-                p.tof / th,
-                p.dep / 1000.0,
-                p.arr / 1000.0
-            )];
-            let samples = c.coast_samples(p.r, p.v, p.td, p.tof);
-            let mut course = c.course(
-                id,
-                "lambert",
-                label,
-                p.td,
-                p.td + p.tof,
-                dv,
-                req.ship.accel_g,
-                c.impulsive_burns(p.dep, p.arr, p.tof),
-                samples,
-                why,
-                false,
-            );
-            course.arrive_v_inf_m_s = p.v_inf;
-            out.push(course);
-        }
+    } else if picks.is_empty() {
+        refused.push(Refused {
+            kind: "lambert".into(),
+            why: "on no day found does the moon's own motion and its planet's pull let it coast"
+                .into(),
+        });
+    }
+    for (p, id, label) in &picks {
+        let why = vec![format!(
+            "Lambert arc: leaves {:.0} days into the window, {:.0} days in flight ({:.2} × the Hohmann time); {:.2} km/s to leave, {:.2} km/s to arrive",
+            (p.td - t0) / DAY,
+            p.tof / DAY,
+            p.tof / th,
+            p.dep / 1000.0,
+            p.arr / 1000.0
+        )];
+        let samples = c.coast_samples(p.r, p.v, p.td, p.tof);
+        out.push(c.coast_course(id, label, p, samples, why));
     }
 
     // Torch flights.
@@ -441,7 +529,7 @@ pub(crate) fn candidates(
         refused.extend(not);
     } else if req.ship.sustained && a > 0.0 {
         let (ra, va, _) = end_state(sys, &req.from, t0, t0);
-        let ends = end_burn(s, fb, 0.0) + end_burn(s, tb, 0.0);
+        let ends = end_burn_in(s, sys, fb, 0.0) + end_burn_in(s, sys, tb, 0.0);
         let mut last_dv = -1.0;
         for &frac in &s.torch_fractions {
             let budget = usable * frac;
@@ -610,7 +698,7 @@ pub(crate) fn candidates(
     if let Some(c) = spiral(&c, t0, window, max_share) {
         out.push(c);
     }
-    if req.flybys {
+    if req.flybys && !moon_end {
         let (f, r) = flybys(&c, t0, window, fb, tb);
         out.extend(f);
         refused.extend(r);
@@ -632,7 +720,7 @@ fn burns_from_drift(
     let usable = req.ship.usable_dv_m_s();
     let (ra, va, _) = end_state(sys, &req.from, t0, t0);
     // Entering the parking orbit once it moves with the world.
-    let enter = end_burn(s, tb, 0.0);
+    let enter = end_burn_in(s, sys, tb, 0.0);
     let task = |t: f64| {
         let (rb, vb, _) = end_state(sys, c.to, t0, t0 + t);
         crate::burns::Task {
@@ -1140,7 +1228,7 @@ fn flybys(
 }
 
 /// Speed of a circular parking orbit about a body, m/s (zero with no body).
-fn parking_speed(s: &NavSettings, b: Option<&NavBody>) -> f64 {
+pub(crate) fn parking_speed(s: &NavSettings, b: Option<&NavBody>) -> f64 {
     match b {
         Some(b) if b.mass_earth > 0.0 && b.radius_m > 0.0 => {
             m::sqrt(b.mu() / (b.radius_m * s.parking_radii))
@@ -1164,25 +1252,90 @@ fn spiral(c: &Ctx, t0: f64, window: f64, max_share: f64) -> Option<Course> {
         return None;
     };
     let (f, t) = (sys.body(fa)?, sys.body(ta)?);
+    if f.a_au <= 0.0 || t.a_au <= 0.0 {
+        return None;
+    }
+    let mu = sys.mu();
+    let (ra, rb) = (f.a_au * AU, t.a_au * AU);
+    let (d1, d2) = hohmann_dv(mu, ra, rb);
+    // From a moon it climbs away from the moon, then from the moon's planet.
+    let away = |b: &NavBody| {
+        let round = sys
+            .as_moon(b)
+            .map_or(0.0, |x| m::sqrt(sys.planet_of(b).mu() / x.a_m));
+        parking_speed(s, Some(b)) + round
+    };
+    let well = Well {
+        mu,
+        ra,
+        rb,
+        out_dv: away(f),
+        in_dv: away(t),
+        kicks: [
+            end_burn_in(s, sys, Some(f), d1),
+            end_burn_in(s, sys, Some(t), d2),
+        ],
+        near: [&f.name, &t.name],
+        from: &|x| Some(sys.at(f, x)),
+        to: &|x| Some(sys.at(t, x)),
+        lon: &longitude,
+        place: &|r, ang, sp| {
+            (
+                [r * m::cos(ang), r * m::sin(ang), 0.0],
+                [-sp * m::sin(ang), sp * m::cos(ang), 0.0],
+            )
+        },
+        carried: &|_| ([0.0; 3], [0.0; 3]),
+    };
+    spiral_in(c, &well, t0, window, max_share)
+}
+
+/// A place and how it moves, at a time.
+type PlaceAt<'a> = &'a dyn Fn(f64) -> Option<(V3, V3)>;
+
+/// What a spiral climbs in: the star's pull, or a planet's (RM1).
+pub(crate) struct Well<'a> {
+    pub mu: f64,
+    /// The two circles' sizes, m.
+    pub ra: f64,
+    pub rb: f64,
+    /// Climbing out of the world at the start and down to the one at the end, m/s.
+    pub out_dv: f64,
+    pub in_dv: f64,
+    /// The same trip's two short burns, m/s.
+    pub kicks: [f64; 2],
+    pub near: [&'a str; 2],
+    /// The worlds at the ends; none for a parking orbit round the middle, left and joined at any place on it.
+    pub from: PlaceAt<'a>,
+    pub to: PlaceAt<'a>,
+    /// The angle round the middle of a place, and the place and speed at a distance, an angle and a speed.
+    pub lon: &'a dyn Fn(V3) -> f64,
+    pub place: &'a dyn Fn(f64, f64, f64) -> (V3, V3),
+    /// Where the middle itself is, in the star's frame.
+    pub carried: &'a dyn Fn(f64) -> (V3, V3),
+}
+
+/// The spiral between two circles in one well.
+pub(crate) fn spiral_in(c: &Ctx, w: &Well, t0: f64, window: f64, max_share: f64) -> Option<Course> {
+    let (s, sys, req) = (c.s, c.sys, c.req);
+    let (mu, ra, rb) = (w.mu, w.ra, w.rb);
+    let [from_name, to_name] = w.near;
     let ship = &req.ship;
     let ve = ship.exhaust_km_s * 1000.0;
     let sail = ship.is_sail();
     // Thrust where the ship is: a sunlit drive by the starlight at `r` (the Sun's at 1 au is 1).
     let lum = sys.star_luminosity_lsun.max(0.0);
     let accel = |r: f64| ship.accel_at(lum * (AU / r) * (AU / r));
-    if ship.accel_m_s2() <= 0.0 || (ve <= 0.0 && !sail) || f.a_au <= 0.0 || t.a_au <= 0.0 {
+    if ship.accel_m_s2() <= 0.0 || (ve <= 0.0 && !sail) {
         return None;
     }
-    let mu = sys.mu();
-    let (ra, rb) = (f.a_au * AU, t.a_au * AU);
-    // Only when the textbook transfer's own burns would be long.
-    let (d1, d2) = hohmann_dv(mu, ra, rb);
-    let short = end_burn(s, Some(f), d1) / accel(ra) + end_burn(s, Some(t), d2) / accel(rb);
+    // Only when the same trip's own two burns would be long.
+    let short = w.kicks[0] / accel(ra) + w.kicks[1] / accel(rb);
     if short <= max_share * hohmann_time(mu, ra, rb) {
         return None;
     }
     let (v1, v2) = (m::sqrt(mu / ra), m::sqrt(mu / rb));
-    let (out_dv, in_dv) = (parking_speed(s, Some(f)), parking_speed(s, Some(t)));
+    let (out_dv, in_dv) = (w.out_dv, w.in_dv);
     let across = (v1 - v2).abs();
     let dv = out_dv + across + in_dv;
     // Time to spend Δv from x0 to x1 at distance r: thrust is constant (or follows the starlight), and the ship gets
@@ -1215,46 +1368,51 @@ fn spiral(c: &Ctx, t0: f64, window: f64, max_share: f64) -> Option<Course> {
     let t_across = tau;
     let t_in = dt(out_dv + across, dv, rb);
     // The far world must be alongside where the spiral ends: search the window.
-    let lon = |r: V3| m::atan2(r[1], r[0]);
+    let lon = w.lon;
     let n = 720u32;
     let mut best = (f64::INFINITY, t0);
     for k in 0..=n {
         let td = t0 + window * k as f64 / n as f64;
-        let (pa, _) = sys.at(f, td + t_out);
-        let (pb, _) = sys.at(t, td + t_out + t_across);
-        let err = wrap(lon(pb) - lon(pa) - theta).abs();
+        let (pa, pb) = ((w.from)(td + t_out), (w.to)(td + t_out + t_across));
+        // A parking orbit is left, or joined, wherever suits.
+        let err = match (pa, pb) {
+            (Some((pa, _)), Some((pb, _))) => wrap(lon(pb) - lon(pa) - theta).abs(),
+            _ => 0.0,
+        };
         if err < best.0 {
             best = (err, td);
         }
     }
     let td = best.1;
     let total = t_out + t_across + t_in;
-    let (pa, _) = sys.at(f, td + t_out);
-    let start = lon(pa);
+    let start = match ((w.from)(td + t_out), (w.to)(td + t_out + t_across)) {
+        (Some((pa, _)), _) => lon(pa),
+        (_, Some((pb, _))) => lon(pb) - theta,
+        _ => 0.0,
+    };
     let ns = s.samples.max(2);
     let samples: Vec<Sample> = (0..ns)
         .map(|k| {
             let tau = total * k as f64 / (ns - 1) as f64;
-            let (r, v) = if tau <= t_out {
-                sys.at(f, td + tau)
+            let held = if tau <= t_out {
+                (w.from)(td + tau)
             } else if tau >= t_out + t_across {
-                sys.at(t, td + tau)
+                (w.to)(td + tau)
             } else {
+                None
+            };
+            let (r, v) = held.unwrap_or_else(|| {
                 let x = tau - t_out;
                 let i = track.partition_point(|p| p.0 < x).min(track.len() - 1);
                 let (_, rr, th) = track[i];
-                let ang = start + th;
-                let sp = m::sqrt(mu / rr);
-                (
-                    [rr * m::cos(ang), rr * m::sin(ang), 0.0],
-                    [-sp * m::sin(ang), sp * m::cos(ang), 0.0],
-                )
-            };
+                (w.place)(rr, start + th, m::sqrt(mu / rr))
+            });
+            let (rc, vc) = (w.carried)(td + tau);
             Sample {
                 t: td + tau,
                 tau,
-                r,
-                v,
+                r: add(rc, r),
+                v: add(vc, v),
             }
         })
         .collect();
@@ -1264,7 +1422,7 @@ fn spiral(c: &Ctx, t0: f64, window: f64, max_share: f64) -> Option<Course> {
             at_s: 0.0,
             dv_m_s: out_dv,
             duration_s: t_out,
-            what: format!("spiral out of orbit about {}", f.name),
+            what: format!("spiral out of orbit about {}", from_name),
         });
     }
     burns.push(Burn {
@@ -1274,7 +1432,7 @@ fn spiral(c: &Ctx, t0: f64, window: f64, max_share: f64) -> Option<Course> {
         what: format!(
             "spiral {} to {}'s orbit",
             if rb > ra { "out" } else { "in" },
-            t.name
+            to_name
         ),
     });
     if in_dv > 0.0 {
@@ -1282,13 +1440,13 @@ fn spiral(c: &Ctx, t0: f64, window: f64, max_share: f64) -> Option<Course> {
             at_s: t_out + t_across,
             dv_m_s: in_dv,
             duration_s: t_in,
-            what: format!("spiral down into orbit about {}", t.name),
+            what: format!("spiral down into orbit about {}", to_name),
         });
     }
     let why = vec![
         format!(
             "slow spiral at {:.1e} g{}: thrusting the whole way, {:.0} days ({:.0} out of orbit about {}, {:.0} across, {:.0} down to {})",
-            ship.accel_g, if ship.sunlit { " at 1 au, falling with the starlight" } else { "" }, total / DAY, t_out / DAY, f.name, t_across / DAY, t_in / DAY, t.name
+            ship.accel_g, if ship.sunlit { " at 1 au, falling with the starlight" } else { "" }, total / DAY, t_out / DAY, from_name, t_across / DAY, t_in / DAY, to_name
         ),
         format!(
             "Δv about the differences of circular speeds (Edelbaum): {:.2} km/s to leave, {:.2} across, {:.2} to arrive",
@@ -1296,7 +1454,7 @@ fn spiral(c: &Ctx, t0: f64, window: f64, max_share: f64) -> Option<Course> {
         ),
         format!(
             "leaves {:.0} days into the window so {} is alongside at the end ({:.0}° off); orbits taken as circular and in one plane",
-            (td - t0) / DAY, t.name, best.0.to_degrees()
+            (td - t0) / DAY, to_name, best.0.to_degrees()
         ),
     ];
     Some(c.course(

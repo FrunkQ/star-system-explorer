@@ -101,7 +101,6 @@ fn from_system(
     ports: &[String],
     with_air: bool,
     seed: &sse_core::Seed,
-    with_moons: bool,
 ) -> Result<(NavSystem, Option<f64>), Response> {
     let ss = sse_surface::settings();
     let w = worlds_at(ch, seed, system, at_s, run, &ss)?;
@@ -225,20 +224,74 @@ fn from_system(
         structures: vec![],
         system_names: unplaced,
         moons: None,
+        near: vec![],
     };
     one_ephemeris(&mut sys, &w.facts, system, Some(seed));
     if !docks.is_empty() {
         sys.structures = structures(docks, &w.facts, system, sys.t0_s as i64, seed);
     }
-    if with_moons {
-        let held: Vec<(Address, String)> = sys
-            .bodies
-            .iter()
-            .filter_map(|b| Some((b.address.parse().ok()?, b.name.clone())))
-            .collect();
-        sys.moons = crate::orbits::MoonPlaces::read(&w.facts, system, Some(seed), &held)
-            .map(|m| sse_nav::MoonsKnown(std::rc::Rc::new(m)));
+    let held: Vec<(Address, String)> = sys
+        .bodies
+        .iter()
+        .filter_map(|b| Some((b.address.parse().ok()?, b.name.clone())))
+        .collect();
+    let Some(moons) = crate::orbits::MoonPlaces::read(&w.facts, system, Some(seed), &held) else {
+        return Ok((sys, t_read));
+    };
+    // RM1: each moon as a place to go, off the same body view as the worlds it goes round.
+    let now = sse_core::time::Instant::seconds(sys.t0_s as i64);
+    for (address, planet) in moons.all() {
+        use sse_nav::Moons as _;
+        let key = address.to_string();
+        let (Some(at), Some(host), Some(me)) =
+            (moons.at(&key, now), sys.held(&planet), view.get(address))
+        else {
+            continue;
+        };
+        let surface = w.bodies.iter().find(|b| b.address == *address);
+        let radius = surface
+            .map(|b| b.radius_earth * R_EARTH)
+            .or_else(|| me.radius_m());
+        let (Some(radius_m), Some(mass_earth)) = (
+            radius.filter(|r| *r > 0.0),
+            me.mass_kg()
+                .zip(earth_kg)
+                .map(|(kg, e)| kg / e)
+                .filter(|m| *m > 0.0),
+        ) else {
+            continue;
+        };
+        // How far out it is: half the long axis of the path it is on.
+        let (r, v) = (
+            sse_nav::kepler::norm(at.r_m),
+            sse_nav::kepler::norm(at.v_m_s),
+        );
+        let a_m = 1.0 / (2.0 / r - v * v / host.mu());
+        let body = NavBody {
+            address: key.clone(),
+            name: moons.name(&key).unwrap_or_else(|| key.clone()),
+            mass_earth,
+            radius_m,
+            port: ports.contains(&key),
+            stock: vec![],
+            sources: sources.remove(&key),
+            magnetic_moment_a_m2: me
+                .num("body.magnetic_moment")
+                .filter(|x| x.is_finite() && *x > 0.0),
+            belts: None,
+            air: surface.filter(|_| with_air).and_then(|b| air_of(&ss, b)),
+            day_s: me
+                .num("body.rotation_period")
+                .filter(|d| d.is_finite() && *d != 0.0),
+            ..host.clone()
+        };
+        sys.near.push(sse_nav::moons::NavMoon {
+            body,
+            planet,
+            a_m: if a_m.is_finite() && a_m > 0.0 { a_m } else { r },
+        });
     }
+    sys.moons = Some(sse_nav::MoonsKnown(std::rc::Rc::new(moons)));
     Ok((sys, t_read))
 }
 
@@ -753,16 +806,6 @@ pub(crate) struct Ask<'a> {
 
 /// The NAV system a source names, and the time it was read at (a system's).
 pub(crate) fn nav_system(source: Source) -> Result<(NavSystem, Option<f64>), Response> {
-    read_system(source, false)
-}
-
-/// As `nav_system`, with the system's moons too, for reading flight logs: a craft at a moon is placed there. A planner
-/// is never handed them.
-pub(crate) fn flight_system(source: Source) -> Result<NavSystem, Response> {
-    Ok(read_system(source, true)?.0)
-}
-
-fn read_system(source: Source, moons: bool) -> Result<(NavSystem, Option<f64>), Response> {
     Ok(match source {
         Source::Fixture(name) => (
             sse_nav::scenario::fixture(name).ok_or_else(|| {
@@ -782,7 +825,7 @@ fn read_system(source: Source, moons: bool) -> Result<(NavSystem, Option<f64>), 
             ports,
             air,
             seed,
-        } => from_system(ch, system, at_s, run, ports, air, seed, moons)?,
+        } => from_system(ch, system, at_s, run, ports, air, seed)?,
     })
 }
 
@@ -903,7 +946,6 @@ pub(crate) fn plan_voyage(source: Source, a: VoyageAsk) -> Result<serde_json::Va
     let ends =
         [Some(a.from), a.to].map(|p| p.and_then(|p| flux_at(&sys, &serde_json::Value::from(p))));
     let (ship, power) = powered(ship(&s, a.ship)?, a.engines, &ends, t0);
-    let places = sse_nav::insystem::places(&sys, &s.voyage.in_system);
     let home = sys
         .body(a.from)
         .map(|b| [b.a_au / sse_nav::insystem::AU_PER_PC, 0.0, 0.0])
@@ -926,6 +968,13 @@ pub(crate) fn plan_voyage(source: Source, a: VoyageAsk) -> Result<serde_json::Va
         settings: s.voyage.clone(),
     };
     let result = sse_nav::insystem::plan_in_system(&s, &sys, &ship, a.from, &goal, t0, &o);
+    // The worlds and belts, and the moons this voyage names or calls at.
+    let mut named = vec![a.from];
+    named.extend(a.to);
+    if let Ok((v, _)) = &result {
+        named.extend(v.legs.iter().map(|l| l.to.as_str()));
+    }
+    let places = sse_nav::insystem::places_with(&sys, &s.voyage.in_system, &named);
     let rows: Vec<serde_json::Value> = places
         .iter()
         .map(|p| {
@@ -952,6 +1001,7 @@ pub(crate) fn plan_voyage(source: Source, a: VoyageAsk) -> Result<serde_json::Va
         "refusals": refusals,
         "model": [
             "places: the system's bodies and belts; fuel where a world holds what the ship burns, or what it can make its fuel of, off the world's own makeup; at a belt by the pack's rules (ice beyond the snow line at 2.7 au times the square root of the star's luminosity, Ida and Lin 2004, https://arxiv.org/abs/astro-ph/0312144)",
+            "a moon is a place when it is named as an end, or when a ship that cannot get there otherwise can fill its tanks at one",
             "body to body: NAV's courses (Hohmann and Lambert transfers with their launch windows, torch courses), the quickest and the cheapest of each kept",
             "belts: Hohmann transfers or torch flights to the belt's middle radius, met anywhere on the ring with no window",
             "the same search as between the stars: fuel carried, refuel where fuel is known, the chosen measure minimised",

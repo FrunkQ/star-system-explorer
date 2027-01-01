@@ -4244,7 +4244,7 @@ fn ephemeris(
     let Some(w) = NavAsk::resolve(Some(&mut *u), fixture, inline, system, None)? else {
         return Ok(None);
     };
-    Ok(Some(nav::flight_system(w.source(Some(u), &[], false))?))
+    Ok(Some(nav::nav_system(w.source(Some(u), &[], false))?.0))
 }
 
 /// Two handlers stay beside the kernel for now, each because of a ledger kept by

@@ -107,6 +107,7 @@ fn ideal() -> NavSystem {
         structures: vec![],
         system_names: Default::default(),
         moons: None,
+        near: vec![],
     }
 }
 

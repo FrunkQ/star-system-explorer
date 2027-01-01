@@ -82,15 +82,27 @@ pub(crate) fn at_solved(c: &Course, p: &Piece, t_s: i64, eph: &dyn Ephemeris) ->
             to_off_m,
         } => {
             let t = Instant::seconds(t_s);
-            let Some((rb, vb, mu)) = eph.body(around, t) else {
+            let Some((rb, vb, mu)) = eph.place(around, t) else {
                 return done(None, None, to, "coasting");
             };
 
             let (r, v) = elements.state(mu, (t_s - elements.epoch_s) as f64);
             let off = lerp(*from_off_m, *to_off_m, f);
             // Round a world (TV2): the hyperbola out after the leaving burn, or in to the capture burn.
+            // On to a moon of the planet it is near (RM2).
+            let moon_here = || {
+                to.as_deref()
+                    .and_then(|m| eph.moon_round(&eph.moon(m)?))
+                    .is_some_and(|p| eph.name_of(&p) == eph.name_of(around))
+            };
             let how = if around == "star" {
                 "coasting".to_string()
+            } else if moon_here() {
+                if elements.e < 1.0 {
+                    format!("coasting round {}", eph.name_of(around))
+                } else {
+                    format!("falling in past {}", eph.name_of(around))
+                }
             } else if to.as_deref() == Some(around.as_str()) {
                 "falling in".to_string()
             } else if elements.e < 1.0 && dot(r, v) < -dot(v, v) {
@@ -143,10 +155,23 @@ pub(crate) fn at_solved(c: &Course, p: &Piece, t_s: i64, eph: &dyn Ephemeris) ->
             from_m,
             to_m,
             sweep_deg,
+            around,
+            normal,
             to,
         } => {
-            let (r, v) = spiral_at(*from_m, *to_m, *sweep_deg, eph.star_mu(), span, f);
-            done(Some(r), Some(v), to, "spiralling under low thrust")
+            let how = "spiralling under low thrust";
+            let Some(around) = around else {
+                let (r, v) = spiral_at(*from_m, *to_m, *sweep_deg, eph.star_mu(), span, f);
+                return done(Some(r), Some(v), to, how);
+            };
+            let Some((rb, vb, mu)) = eph.place(around, Instant::seconds(t_s)) else {
+                return done(None, None, to, how);
+            };
+            let flat = Flat::of(normal.unwrap_or([0.0, 0.0, 1.0]));
+            let (a, b) = (flat.lay(*from_m), flat.lay(*to_m));
+            let (r, v) = spiral_at(a, b, *sweep_deg, mu, span, f);
+            let (r, v) = (flat.stand(r), flat.stand(v));
+            done(Some(add(rb, r)), Some(add(vb, v)), to, how)
         }
         _ => done(None, None, &None, "travelling"),
     }
@@ -167,6 +192,29 @@ pub fn burns_of(c: &Course, span: f64) -> Option<crate::burns::TwoBurns> {
             second: *second_m_s2,
         }),
         _ => None,
+    }
+}
+
+/// A plane laid flat: its own x, y and z, to work in and come back from.
+pub(crate) struct Flat([V3; 3]);
+
+impl Flat {
+    pub(crate) fn of(normal: V3) -> Flat {
+        let z = unit(normal);
+        // Any way along it will do for x: the one nearest the x axis, or y where that is square to it.
+        let mut x = sub([1.0, 0.0, 0.0], scale(z, z[0]));
+        if norm(x) < 1e-6 {
+            x = sub([0.0, 1.0, 0.0], scale(z, z[1]));
+        }
+        let x = unit(x);
+        Flat([x, cross(z, x), z])
+    }
+    pub(crate) fn lay(&self, r: V3) -> V3 {
+        self.0.map(|a| dot(a, r))
+    }
+    pub(crate) fn stand(&self, r: V3) -> V3 {
+        let [x, y, z] = self.0;
+        add(add(scale(x, r[0]), scale(y, r[1])), scale(z, r[2]))
     }
 }
 
@@ -226,7 +274,7 @@ fn spiral_sweep(from: V3, to: V3, mu: f64, span: f64) -> f64 {
 /// departure world's motion, its miss closed across the flight. The arc is
 /// solved in the departure world's own plane, so a half-turn is not tipped
 /// out of it by the few degrees between the worlds' planes.
-fn coast(
+pub(crate) fn coast(
     r1: V3,
     normal: V3,
     r2: V3,
@@ -274,7 +322,7 @@ struct Drift {
 /// The plane of a coast from a drift: through the star and both ends, turned
 /// the prograde way (the way the planner's Lambert solver reads it). The
 /// drift's own plane, `r1` by `v1`, where the ends lie in line with the star.
-fn transfer_plane(r1: V3, r2: V3, v1: V3) -> V3 {
+pub(crate) fn transfer_plane(r1: V3, r2: V3, v1: V3) -> V3 {
     let n = cross(unit(r1), unit(r2));
     if norm(n) < 1e-9 {
         cross(r1, v1)
@@ -290,27 +338,30 @@ fn transfer_plane(r1: V3, r2: V3, v1: V3) -> V3 {
 /// `courses::end_burn` reads it), the world's GM, and the radius of its
 /// sphere of influence round the star, r (μ / μ★)^(2/5) (Laplace), where
 /// the flight's frame is handed over from the world to the star.
-struct End {
-    mu: f64,
-    radius: f64,
-    r_park: f64,
-    r_soi: f64,
+pub(crate) struct End {
+    pub mu: f64,
+    pub radius: f64,
+    pub r_park: f64,
+    pub r_soi: f64,
 }
 
-fn end_of(name: &str, at: V3, eph: &dyn Ephemeris, parking_radii: Option<f64>) -> Option<End> {
-    let pr = parking_radii?;
-    let radius = eph.radius_of(name)?;
-    let mu = eph.mu_of(name)?;
-    let (d, star) = (norm(at), eph.star_mu());
-    if !(mu > 0.0 && radius > 0.0 && d > 0.0 && star > 0.0 && pr > 0.0) {
-        return None;
+impl End {
+    /// The end `d` from the middle of what it goes round, whose pull is `host`.
+    pub(crate) fn new(mu: f64, radius: f64, parking_radii: f64, d: f64, host: f64) -> Option<End> {
+        if !(mu > 0.0 && radius > 0.0 && d > 0.0 && host > 0.0 && parking_radii > 0.0) {
+            return None;
+        }
+        Some(End {
+            mu,
+            radius,
+            r_park: radius * parking_radii,
+            r_soi: d * m::pow(mu / host, 0.4),
+        })
     }
-    Some(End {
-        mu,
-        radius,
-        r_park: radius * pr,
-        r_soi: d * m::pow(mu / star, 0.4),
-    })
+    /// The stand-in parking orbit where no flight sets its plane.
+    pub(crate) fn flat(&self, epoch_s: i64) -> OrbitElements {
+        flat_park(self.r_park, epoch_s)
+    }
 }
 
 /// A circular parking orbit in the ecliptic, measured from the x axis at
@@ -334,16 +385,16 @@ fn flat_park(r: f64, epoch_s: i64) -> OrbitElements {
 /// when leaving, incoming when arriving), in the plane through `v_inf`
 /// nearest the ecliptic. The burn at periapsis is along the motion, so it
 /// is the planner's own Oberth sum √(v∞² + 2μ/r) − √(μ/r).
-struct Hyp {
-    elements: OrbitElements,
+pub(crate) struct Hyp {
+    pub elements: OrbitElements,
     /// The circular parking orbit through periapsis, in the same plane.
-    parked: OrbitElements,
+    pub parked: OrbitElements,
     /// Seconds from periapsis to the sphere of influence.
-    soi_s: i64,
-    dv_m_s: f64,
+    pub soi_s: i64,
+    pub dv_m_s: f64,
 }
 
-fn hyperbola(v_inf: V3, e: &End, t_peri: i64, outgoing: bool) -> Option<Hyp> {
+pub(crate) fn hyperbola(v_inf: V3, e: &End, t_peri: i64, outgoing: bool) -> Option<Hyp> {
     let vi = norm(v_inf);
     if vi.is_nan() || vi < 1.0 || e.r_soi <= 2.0 * e.r_park {
         return None;
@@ -433,6 +484,15 @@ fn rv_at(eph: &dyn Ephemeris, name: &str, t: i64) -> V3 {
         .map_or([0.0; 3], |(r, _, _)| r)
 }
 
+/// Which way a moon goes round its planet: square to its path.
+fn orbit_normal(moon: &str, planet: &str, t: i64, eph: &dyn Ephemeris) -> Option<V3> {
+    let t = Instant::seconds(t);
+    let (r, v, _) = eph.place(moon, t)?;
+    let (rp, vp, _) = eph.body(planet, t)?;
+    let n = cross(sub(r, rp), sub(v, vp));
+    (norm(n) > 0.0).then(|| unit(n))
+}
+
 /// What a planned leg (a voyage leg as Voyages writes it: `from`, `to`,
 /// `course`, `wait_days`) becomes when solved (TV1, TV2): the wait in a
 /// parking orbit round the world it leaves (the planner's own parking rule,
@@ -482,20 +542,25 @@ pub fn solve_leg(
         Some(d) => (d.r_m, d.v_m_s),
         None => {
             let (r, v, _) = eph
-                .body(from, t0)
+                .place(from, t0)
                 .ok_or_else(|| format!("{from} is not in this system"))?;
             (r, v)
         }
     };
     let (r2, v2b, _) = eph
-        .body(to, t1)
+        .place(to, t1)
         .ok_or_else(|| format!("{to} is not in this system"))?;
     let tof = (end - depart) as f64;
     let ef = match drift {
         Some(_) => None,
-        None => end_of(from, r1, eph, parking_radii),
+        None => crate::moons::end_at(from, eph, parking_radii, depart),
     };
-    let et = end_of(to, r2, eph, parking_radii);
+    let et = crate::moons::end_at(to, eph, parking_radii, end);
+    // A moon at either end, and the planet the whole trip stays round where it does (RM2).
+    let by_moon = eph.moon(to).is_some() || (drift.is_none() && eph.moon(from).is_some());
+    let round = (by_moon && drift.is_none())
+        .then(|| crate::moons::one_planet(from, to, eph))
+        .flatten();
     if depart > p.from_s && drift.is_none() {
         let pr = parking_radii.ok_or("the stack gives no parking rule (base-nav parking_radii)")?;
         if ef.is_none() {
@@ -515,13 +580,32 @@ pub fn solve_leg(
     };
     // Where a parking orbit puts the craft at a date, in the star's frame.
     let on = |name: &str, el: &OrbitElements, e: &End, t: i64| -> Option<V3> {
-        let (rb, _, _) = eph.body(name, Instant::seconds(t))?;
+        let (rb, _, _) = eph.place(name, Instant::seconds(t))?;
         Some(add(rb, el.state(e.mu, (t - el.epoch_s) as f64).0))
     };
     let mut wait_el = ef.as_ref().map(|e| flat_park(e.r_park, p.from_s));
     let mut arrive_el = et.as_ref().map(|e| flat_park(e.r_park, end));
     let to_s = Some(to.to_string());
     let mut flights: Vec<Piece> = vec![];
+    // Flown straight or in a spiral round one planet, its parking orbit is left or joined on the side facing the moon.
+    if let (Some(planet), "torch" | "spiral") = (&round, kind) {
+        let near = |t: Instant, r: V3| eph.body(planet, t).map(|(p, _, _)| sub(r, p));
+        for (e, el, name, t, seen) in [
+            (&ef, &mut wait_el, from, depart, near(t1, r2)),
+            (&et, &mut arrive_el, to, end, near(t0, r1)),
+        ] {
+            let (Some(e), Some(r), None) = (e, seen, eph.moon(name)) else {
+                continue;
+            };
+            let moon = if name == from { to } else { from };
+            let Some(n) = orbit_normal(moon, planet, t, eph) else {
+                continue;
+            };
+            let r = scale(unit(r), e.r_park);
+            let v = scale(unit(cross(n, r)), m::sqrt(e.mu / e.r_park));
+            *el = elements_from_state(r, v, e.mu, t).or(*el);
+        }
+    }
     if tof > 0.0 {
         match kind {
             // It takes the craft as already going round the star in a circle, which a drift is not.
@@ -568,13 +652,50 @@ pub fn solve_leg(
                     (Some(e), Some(el)) => on(to, el, e, end).unwrap_or(r2),
                     _ => r2,
                 };
-                let course = Course::Spiral {
-                    from_m: a,
-                    to_m: b,
-                    sweep_deg: spiral_sweep(a, b, mu, tof),
-                    to: to_s.clone(),
+                let course = match &round {
+                    None => Course::Spiral {
+                        from_m: a,
+                        to_m: b,
+                        sweep_deg: spiral_sweep(a, b, mu, tof),
+                        around: None,
+                        normal: None,
+                        to: to_s.clone(),
+                    },
+                    Some(planet) => {
+                        let gone = || format!("{planet} is not in this system");
+                        let (p0, _, mp) = eph.body(planet, t0).ok_or_else(gone)?;
+                        let (p1, _, _) = eph.body(planet, t1).ok_or_else(gone)?;
+                        let moon = if eph.moon(from).is_some() { from } else { to };
+                        let n = orbit_normal(moon, planet, depart, eph)
+                            .ok_or("the moon gives no path")?;
+                        let (a, b) = (sub(a, p0), sub(b, p1));
+                        let flat = Flat::of(n);
+                        Course::Spiral {
+                            from_m: a,
+                            to_m: b,
+                            sweep_deg: spiral_sweep(flat.lay(a), flat.lay(b), mp, tof),
+                            around: Some(planet.clone()),
+                            normal: Some(n),
+                            to: to_s.clone(),
+                        }
+                    }
                 };
                 flights.push(piece(depart, Some(end), State::Course { course }, None));
+            }
+            // A moon's own pull, its planet's, and the star's where it goes that far (RM2).
+            k if by_moon && k != "flyby" => {
+                let f = crate::moons::fly(
+                    from,
+                    drift.as_ref().map(|_| (r1, v1b)),
+                    to,
+                    (depart, end),
+                    eph,
+                    parking_radii,
+                )?;
+                (wait_el, arrive_el) = (f.leaves.or(wait_el), f.reaches.or(arrive_el));
+                for x in f.stretches {
+                    flights.push(piece(x.from_s, Some(x.to_s), x.state(&to_s), x.words));
+                }
             }
             "flyby" => {
                 let via = leg
@@ -975,7 +1096,7 @@ pub fn solve_leg(
             let Some(q) = q else { continue };
             let rb = match (&drift, t == depart) {
                 (Some(_), true) => r1,
-                _ => eph.body(world, Instant::seconds(t)).ok_or("no world")?.0,
+                _ => eph.place(world, Instant::seconds(t)).ok_or("no world")?.0,
             };
             let want = e.as_ref().map_or(0.0, |e| e.r_park);
             let gap = (norm(sub(place(q, t)?, rb)) - want).abs();
@@ -1786,7 +1907,7 @@ impl FlightLog {
     /// a torch flight or a spiral flies straight from the orbit and is given
     /// no size (fudge register: "torch flights fly straight").
     pub fn end_burns(&self, eph: &dyn Ephemeris) -> Vec<TrackMark> {
-        let of = |q: &Piece, t: i64, eph: &dyn Ephemeris| {
+        let one = |q: &Piece, t: i64| {
             FlightLog {
                 construct: String::new(),
                 name: String::new(),
@@ -1796,7 +1917,6 @@ impl FlightLog {
             }
             .at(t, eph)
         };
-        let one = |q: &Piece, t: i64| of(q, t, eph);
         let conic = |s: &State| {
             matches!(
                 s,
@@ -1860,15 +1980,7 @@ impl FlightLog {
                 _ => continue,
             };
             let (x, y) = (one(a, t), one(b, t));
-            // A leg planned to or from a moon is flown to its planet: its burn is sized as it was planned.
-            let at_planet = eph.moon(world).is_some()
-                && matches!(&flight.state, State::Course { course: Course::Coast { around, .. } } if around == world);
-            let (u, v) = if at_planet {
-                let bare = PlanetsOnly(eph);
-                (of(a, t, &bare).v_m_s, of(b, t, &bare).v_m_s)
-            } else {
-                (x.v_m_s, y.v_m_s)
-            };
+            let (u, v) = (x.v_m_s, y.v_m_s);
             let dv = match (u, v) {
                 (Some(u), Some(v)) if conic(&flight.state) => Some(norm(sub(v, u))),
                 _ => None,
@@ -2114,18 +2226,6 @@ impl FlightLog {
     }
 }
 
-/// The bodies voyages are planned between, a moon answering as its planet.
-struct PlanetsOnly<'a>(&'a dyn Ephemeris);
-
-impl Ephemeris for PlanetsOnly<'_> {
-    fn body(&self, name: &str, t: Instant) -> Option<(V3, V3, f64)> {
-        self.0.body(name, t)
-    }
-    fn star_mu(&self) -> f64 {
-        self.0.star_mu()
-    }
-}
-
 /// An ephemeris that finds a body by its address, its name, or the last key
 /// of an address written for another copy of the system
 /// (`u:sol/sys:sun/body:earth` finds Earth wherever it is held), and a moon
@@ -2181,6 +2281,9 @@ impl Ephemeris for Lenient<'_> {
         self.inner.star_mu()
     }
     fn radius_of(&self, name: &str) -> Option<f64> {
+        if let Some(m) = self.moon(name) {
+            return self.inner.radius_of(&m);
+        }
         let (n, _) = self.resolve(name)?;
         self.inner.radius_of(&n)
     }
