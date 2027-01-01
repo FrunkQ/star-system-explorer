@@ -65,5 +65,7 @@ test("a card from inside a world's air keeps its seat, hour and second, and a da
   const { airSeatFrom } = await import("../src/bookmark.ts");
   const seat = { seat: "end", hour_deg: -40, t_s: 12.5 };
   assert.deepEqual(airSeatFrom({ ...seat, more: 1 }), seat);
-  for (const bad of [null, { ...seat, seat: "above" }, { ...seat, hour_deg: 200 }, { ...seat, t_s: -1 }, { ...seat, t_s: Number.NaN }]) assert.equal(airSeatFrom(bad), null);
+  const deep = { ...seat, seat: "beside", bar: 3.2, lat_deg: -20 };
+  assert.deepEqual(airSeatFrom(deep), deep);
+  for (const bad of [null, { ...seat, seat: "above" }, { ...seat, hour_deg: 200 }, { ...seat, t_s: -1 }, { ...seat, t_s: Number.NaN }, { ...seat, bar: 0 }, { ...seat, lat_deg: 91 }]) assert.equal(airSeatFrom(bad), null);
 });

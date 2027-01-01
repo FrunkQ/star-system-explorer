@@ -10,10 +10,11 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { bellyShip, builtModel, createStage, drawGlares, drawHung, nameInk, type NameInk, type SeenLamp, LOOK_DOWN, standOff, readFromHere, skyTable, drawInside, type Stage, type StageFrame, levelAt, pressureAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type OrbitCam, type SkyTable, type BuildRecipe, type BuiltModel } from "../../../renderer/src/index.ts";
-  import { dropInk, fallsPast, strokesPast } from "../../../renderer/src/from-here.ts";
+  import { dropInk, fallsPast } from "../../../renderer/src/from-here.ts";
   import { AIR_FILM_S, fallingName, heightOn, pictureNow, readPartsFile, say, sayNumber, shipChoices, type PartsPalette, type LineHangs, type ViewSession, stackPalette } from "../../../ui-contract/src/index.ts";
   import { afloatIn, type Afloat } from "./built-here.ts";
-  import { berth, drawnGoing, drawnThere, flown, heardThere, goingOf, stationOn, type Flyer, type Going } from "./air-going.ts";
+  import { heardThere, goingOf, stationOn, type Going } from "./air-going.ts";
+  import { AirCast, airPose, drawFalls, inkOf } from "./air-picture.ts";
   import { heldEye, paintHeld, rideEye, RIDE_S, type HeldAir, type HeldSeat, type HeldThing } from "./held-view.ts";
   import { AIR_FOV, heldPose, poseLook, readHeld, sunHeight } from "./held-read.ts";
   import HeldPanel from "./HeldPanel.svelte";
@@ -58,7 +59,7 @@
   // ── What floats there ─
   let afloat = $state.raw<Afloat[]>([]);
   let palette: PartsPalette | null = null;
-  const models = new Map<string, BuiltModel | null>();
+  const cast = new AirCast();
   /** The one the eye has gone to, stood off to its south. */
   let beside = $state<string | null>(null);
   $effect(() => {
@@ -69,7 +70,7 @@
     let on = true;
     void Promise.all([afloatIn(untrack(() => session), { system: sys, body: b, since_present_s: at, choices, goes: startAt && startWay ? { id: startAt, way: startWay } : null }), readPartsFile()]).then(([list, file]) => {
       if (!on) return;
-      palette = file ? stackPalette(file.palette, st.base) : null;
+      cast.palette = palette = file ? stackPalette(file.palette, st.base) : null;
       afloat = list;
       if (untrack(() => startAt) !== went) asked = untrack(() => startAt);
     });
@@ -79,15 +80,27 @@
   let went: string | null = null;
   /** The one asked for, until the air is read and the eye has gone to it. */
   let asked = $state<string | null>(null);
+  /** The view as a card kept it: how deep, where, when and which way. */
+  function asKept(from: { seat: AirSeat; pose: Pose }) {
+    hour = from.seat.hour_deg;
+    ({ yaw, pitch } = poseLook(from.pose));
+    exposure = from.pose.exposure.mode === "long" ? "long" : "as-lit";
+    if (from.seat.lat_deg !== undefined) readLat = lat = from.seat.lat_deg;
+    if (from.seat.bar !== undefined && fh) station = Math.min(Math.max(from.seat.bar, fh.levels[0]!.p_bar), fh.ends_bar);
+  }
+  $effect(() => {
+    if (fh && startAt === body && startFrom && went !== body) untrack(() => ((went = body), asKept(startFrom)));
+  });
   $effect(() => {
     const x = asked && fh ? afloat.find((q) => q.id === asked) : undefined;
     if (!x) return;
     untrack(() => {
       asked = null;
       went = x.id;
-      if (x.goes) return void (startWay ? watchGo(x) : goBeside(x));
+      if (x.goes) return void (startWay ? watchGo(x) : (goBeside(x), startFrom && asKept(startFrom)));
       station = Math.min(Math.max(x.p_bar, fh!.levels[0]!.p_bar), fh!.ends_bar);
       goBeside(x);
+      if (startFrom && !x.held) asKept(startFrom);
     });
   });
   const besideOne = $derived(afloat.find((x) => x.id === beside) ?? null);
@@ -119,29 +132,6 @@
   const filming = $derived(!!film && filmU < 1);
   /** Times faster than it flies, to two figures at most. */
   const times = $derived(film && filming ? Number(film.film.rate(filmU).toPrecision(2)) : 1);
-  function modelOf(x: Pick<Afloat, "id" | "model">): BuiltModel | null {
-    const key = `${x.id} ${JSON.stringify(x.model?.build ?? null)}`;
-    if (!models.has(key)) models.set(key, x.model?.build && palette ? builtModel(x.model.build as unknown as BuildRecipe, palette, {}, 48) : null);
-    return models.get(key)!;
-  }
-  const flyers = new Map<string, Flyer | null>();
-  /** What a craft is drawn as in the air. */
-  function flyerOf(x: Pick<Afloat, "id" | "model" | "belly">): Flyer | null {
-    const key = `${x.id} ${JSON.stringify(x.model?.build ?? null)}`;
-    if (!flyers.has(key)) {
-      const belly = x.belly && x.model?.build && palette ? bellyShip(x.model.build as unknown as BuildRecipe, x.belly, palette, 20) : null;
-      const tail = belly ? null : modelOf(x);
-      flyers.set(key, belly || tail ? { belly, tail } : null);
-    }
-    return flyers.get(key)!;
-  }
-  const names = new Map<BuiltModel, NameInk>();
-  function nameOf(m: BuiltModel): NameInk | null {
-    const l = m.lettered;
-    if (!l) return null;
-    if (!names.has(m)) names.set(m, nameInk(l.host, l.name, l.on));
-    return names.get(m)!;
-  }
 
   function goBeside(x: Afloat) {
     beside = x.id;
@@ -269,10 +259,18 @@
       else ({ yaw, pitch } = heldEye(things!, seat));
     });
   });
+  /** Anywhere in the air, beside something there or with nothing by, as a card keeps it. A film is of a way not flown yet, or of no one moment, so it has none. */
+  const plainSeat = $derived.by((): { pose: Pose; seat: () => AirSeat } | null => {
+    if (!fh || station === null || flying || film) return null;
+    const [f, x, p, la, hr] = [fh, besideOne, station, readLat, hour];
+    const hung = x ? cast.beside(f, x, afloat, p, goneS)[0] : undefined;
+    if (x && !hung) return null;
+    return { pose: airPose(x ? x.id : body, hung ? hung.at : null, yaw, pitch, exposure === "long", AIR_FOV), seat: () => ({ seat: "beside", hour_deg: hr, t_s: clockS(), ...(x?.goes ? {} : { bar: p }), lat_deg: la }) };
+  });
   // Told to the page, so a card taken here keeps it.
   $effect(() => {
     const [x, t] = [held, things];
-    const at = x && t && !flying && rode === null ? { pose: heldPose(x.id, t, seat, yaw, pitch, exposure === "long"), seat: () => ({ seat, hour_deg: hour, t_s: shaking ? clockS() % t.motion.loop_s : 0 }) } : null;
+    const at = x && t && !flying && rode === null ? { pose: heldPose(x.id, t, seat, yaw, pitch, exposure === "long"), seat: () => ({ seat, hour_deg: hour, t_s: shaking ? clockS() % t.motion.loop_s : 0 }) } : x ? null : plainSeat;
     untrack(() => onseat?.(at));
   });
   $effect(() => () => onseat?.(null));
@@ -358,20 +356,11 @@
   let beat: ReturnType<typeof setTimeout> | undefined;
   /** What falls past the eye, and its colour: drawn over the kept picture like the lamps, so it moves without a march. */
   const past = $derived(fh && station !== null ? fallsPast(fh, station) : null);
-  const ink = $derived(past && fh && station !== null ? `rgb(${dropInk(fh, station, mu0, exposure).map(Math.round).join()})` : "");
+  const ink = $derived(past && fh && station !== null ? inkOf(dropInk(fh, station, mu0, exposure)) : "");
   const falling = $derived(!!past && !reduced && !held);
   function strokes(g: CanvasRenderingContext2D, w: number, h: number) {
     if (!past) return;
-    g.save();
-    [g.strokeStyle, g.lineCap] = [ink, "round"];
-    for (const s of strokesPast(past, { yaw, pitch, fov: FOV }, reduced ? 0 : clockS(), w, h)) {
-      [g.globalAlpha, g.lineWidth] = [s.shows, s.wide];
-      g.beginPath();
-      g.moveTo(...s.a);
-      g.lineTo(...s.b);
-      g.stroke();
-    }
-    g.restore();
+    drawFalls(g, past, ink, { yaw, pitch, fov: FOV }, reduced ? 0 : clockS(), w, h);
   }
   function flash(g: CanvasRenderingContext2D, h: number) {
     // While something falls the kept picture serves every frame, until something else changes.
@@ -417,29 +406,9 @@
     const img = g.createImageData(f.width, f.height);
     const view = { yaw, pitch, fov: FOV, sun, sun_radius: sunRadius, exposure };
     drawInside(fh, table, view, f.width, f.height, img.data);
-    const model = besideOne && !besideOne.held ? modelOf(besideOne) : null;
-    if (besideOne && goes) {
-      const craft = flyerOf(besideOne);
-      const to = goes.to ? afloat.find((q) => q.id === goes.to) : undefined;
-      const base = to && modelOf(to);
-      const drawn = craft ? drawHung(fh, station, mu0, view, drawnGoing({ fh, way: goes, t_s: goneS, craft, station: to && base ? { model: base, z_m: to.z_m } : null }), f.width, f.height, img.data) : { pixels: 0, lamps: [] };
-      canvas!.dataset.afloatPixels = String(drawn.pixels);
-      lampsSeen = drawn.lamps;
-    } else if (besideOne?.stays) {
-      const craft = flyerOf(besideOne);
-      const drawn = craft ? drawHung(fh, station, mu0, view, drawnThere(craft, levelAt(fh, besideOne.p_bar).z_m - levelAt(fh, station).z_m), f.width, f.height, img.data) : { pixels: 0, lamps: [] };
-      canvas!.dataset.afloatPixels = String(drawn.pixels);
-      lampsSeen = drawn.lamps;
-    } else if (besideOne && model) {
-      // Its middle rides at its level: seen from over or under it while the eye is on its way.
-      const [e, n, foot] = standOff(model);
-      const at = [e, n, foot + levelAt(fh, besideOne.p_bar).z_m - levelAt(fh, station).z_m] as const;
-      const moored = (besideOne.docked ?? []).flatMap((d, i) => {
-        const m = flyerOf(d);
-        const b = m && berth(model, m, i);
-        return m && b ? [flown(m, [at[0] + b[0], at[1] + b[1], at[2] + b[2]])] : [];
-      });
-      const drawn = drawHung(fh, station, mu0, view, [{ model, name: nameOf(model), at }, ...moored], f.width, f.height, img.data);
+    const hung = besideOne && !besideOne.held ? cast.beside(fh, goes ? { ...besideOne, goes } : besideOne, afloat, station, goneS) : [];
+    if (hung.length) {
+      const drawn = drawHung(fh, station, mu0, view, hung, f.width, f.height, img.data);
       canvas!.dataset.afloatPixels = String(drawn.pixels);
       canvas!.dataset.afloatLamps = String(drawn.lamps.length);
       lampsSeen = drawn.lamps;
