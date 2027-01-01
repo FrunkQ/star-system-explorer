@@ -39,6 +39,7 @@ test("the Solar System's stories come from its own facts", async () => {
       "wild-orbit: Mercury",
       "wild-orbit: Pluto",
       "wrong-way-round: Halley's Comet",
+      "wrong-way-round: Phoebe",
       "wrong-way-round: Triton",
     ]);
     const venus = r.result.hits.find((h) => h.sifter === "world.backwards")!;

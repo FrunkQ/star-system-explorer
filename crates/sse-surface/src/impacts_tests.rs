@@ -193,6 +193,7 @@ fn chronicle_spikes_add_dated_craters() {
             efold_myr: 20.0,
             event: "upheaval event 7 (a stirred belt)".into(),
         }],
+        ground_age_s: None,
         source: "test spike".into(),
     };
     let (loud, _) = run_with(&s, "Venus", &spiked, None).unwrap();

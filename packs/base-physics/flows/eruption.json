@@ -1,0 +1,755 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.eruption",
+  "version": "0.2.0",
+  "hook": "surface.eruption",
+  "starts": [
+    {
+      "at": "vent.worked",
+      "when": {
+        "if": "range",
+        "field": "eruption.style",
+        "above": 0
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "name": "gas_temperature",
+      "kind": "atmosphere.temperature"
+    },
+    {
+      "name": "molar_mass",
+      "kind": "material.molar_mass"
+    },
+    {
+      "name": "gas_in_jet",
+      "kind": "eruption.gas_in_jet"
+    },
+    {
+      "name": "held_pressure",
+      "kind": "eruption.held_pressure"
+    },
+    {
+      "name": "pressure",
+      "kind": "atmosphere.surface_pressure"
+    },
+    {
+      "name": "grain_lag",
+      "kind": "eruption.grain_lag"
+    },
+    {
+      "name": "air_temperature",
+      "kind": "atmosphere.temperature"
+    },
+    {
+      "name": "air_molecule",
+      "kind": "atmosphere.mean_molecular_mass"
+    },
+    {
+      "name": "gravity",
+      "kind": "body.surface_gravity"
+    },
+    {
+      "name": "gas_flow",
+      "kind": "surface.vent_gas_flow"
+    },
+    {
+      "name": "radius",
+      "kind": "body.radius"
+    },
+    {
+      "name": "style",
+      "kind": "eruption.style"
+    },
+    {
+      "name": "cone",
+      "kind": "eruption.cone"
+    },
+    {
+      "name": "dust_share",
+      "kind": "eruption.dust_share"
+    },
+    {
+      "name": "grain_radius",
+      "kind": "eruption.grain_radius"
+    },
+    {
+      "name": "grain_bends",
+      "kind": "eruption.grain_bends"
+    },
+    {
+      "name": "grain_density",
+      "kind": "eruption.grain_density"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "rush",
+      "atom": "sse.surface.vent_gas_speed"
+    },
+    {
+      "id": "jet",
+      "atom": "sse.eruption.laden_jet"
+    },
+    {
+      "id": "air",
+      "atom": "sse.air.scale_height"
+    },
+    {
+      "id": "stifle",
+      "atom": "sse.surface.plume_stifling"
+    },
+    {
+      "id": "flight",
+      "atom": "sse.surface.plume_flight"
+    },
+    {
+      "id": "held",
+      "atom": "sse.eruption.jet_in_air"
+    },
+    {
+      "id": "plume",
+      "atom": "sse.eruption.plume"
+    },
+    {
+      "id": "dust",
+      "atom": "sse.eruption.dust_veil"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.gas_temperature",
+      "to": "rush.temperature"
+    },
+    {
+      "from": "in.molar_mass",
+      "to": "rush.molar_mass"
+    },
+    {
+      "from": "rush.gas_speed",
+      "to": "jet.gas_speed"
+    },
+    {
+      "from": "rush.grain_speed",
+      "to": "jet.slow_grain_speed"
+    },
+    {
+      "from": "in.gas_in_jet",
+      "to": "jet.gas_in_jet"
+    },
+    {
+      "from": "in.held_pressure",
+      "to": "jet.held_pressure"
+    },
+    {
+      "from": "in.pressure",
+      "to": "jet.pressure"
+    },
+    {
+      "from": "in.grain_lag",
+      "to": "jet.grain_lag"
+    },
+    {
+      "from": "in.air_temperature",
+      "to": "air.temperature"
+    },
+    {
+      "from": "in.air_molecule",
+      "to": "air.mean_mass"
+    },
+    {
+      "from": "in.gravity",
+      "to": "air.gravity"
+    },
+    {
+      "from": "in.pressure",
+      "to": "stifle.pressure"
+    },
+    {
+      "from": "air.h",
+      "to": "stifle.scale_height"
+    },
+    {
+      "from": "in.gas_flow",
+      "to": "stifle.gas_flow"
+    },
+    {
+      "from": "jet.jet_speed",
+      "to": "stifle.gas_speed"
+    },
+    {
+      "from": "jet.dust_speed",
+      "to": "flight.speed"
+    },
+    {
+      "from": "in.radius",
+      "to": "flight.radius"
+    },
+    {
+      "from": "in.gravity",
+      "to": "flight.gravity"
+    },
+    {
+      "from": "in.gas_flow",
+      "to": "held.gas_flow"
+    },
+    {
+      "from": "jet.jet_speed",
+      "to": "held.jet_speed"
+    },
+    {
+      "from": "in.pressure",
+      "to": "held.pressure"
+    },
+    {
+      "from": "air.h",
+      "to": "held.scale_height"
+    },
+    {
+      "from": "in.gravity",
+      "to": "held.gravity"
+    },
+    {
+      "from": "in.style",
+      "to": "plume.style"
+    },
+    {
+      "from": "stifle.stifling",
+      "to": "plume.stifling"
+    },
+    {
+      "from": "flight.height",
+      "to": "plume.height"
+    },
+    {
+      "from": "flight.ring_radius",
+      "to": "plume.ring_radius"
+    },
+    {
+      "from": "in.gravity",
+      "to": "plume.gravity"
+    },
+    {
+      "from": "held.air_top",
+      "to": "plume.air_top"
+    },
+    {
+      "from": "air.h",
+      "to": "plume.scale_height"
+    },
+    {
+      "from": "in.cone",
+      "to": "plume.cone"
+    },
+    {
+      "from": "in.gas_flow",
+      "to": "dust.gas_flow"
+    },
+    {
+      "from": "in.dust_share",
+      "to": "dust.dust_share"
+    },
+    {
+      "from": "plume.flight_time",
+      "to": "dust.flight_time"
+    },
+    {
+      "from": "plume.plume_ring",
+      "to": "dust.plume_ring"
+    },
+    {
+      "from": "in.grain_radius",
+      "to": "dust.grain_radius"
+    },
+    {
+      "from": "in.grain_bends",
+      "to": "dust.grain_bends"
+    },
+    {
+      "from": "in.grain_density",
+      "to": "dust.grain_density"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "plume.gas_speed",
+      "from": "rush.gas_speed"
+    },
+    {
+      "kind": "plume.grain_speed",
+      "from": "rush.grain_speed"
+    },
+    {
+      "kind": "eruption.dust_speed",
+      "from": "jet.dust_speed"
+    },
+    {
+      "kind": "surface.vent_gas_speed",
+      "from": "jet.jet_speed"
+    },
+    {
+      "kind": "eruption.plume_height",
+      "from": "plume.plume_height"
+    },
+    {
+      "kind": "eruption.plume_ring",
+      "from": "plume.plume_ring"
+    },
+    {
+      "kind": "eruption.flight_time",
+      "from": "plume.flight_time"
+    },
+    {
+      "kind": "eruption.adrift",
+      "from": "plume.adrift"
+    },
+    {
+      "kind": "eruption.dust_aloft",
+      "from": "dust.dust_aloft"
+    },
+    {
+      "kind": "eruption.veil_red",
+      "from": "dust.veil_red"
+    },
+    {
+      "kind": "eruption.veil_green",
+      "from": "dust.veil_green"
+    },
+    {
+      "kind": "eruption.veil_blue",
+      "from": "dust.veil_blue"
+    },
+    {
+      "kind": "eruption.onward",
+      "from": "dust.onward"
+    }
+  ],
+  "tests": [
+    {
+      "name": "Io's Pele throws a plume 300 to 500 km high (Voyager 300 km, Hubble 420 km, Galileo 460 km), with a thousand tonnes of dust or a little less aloft (Jessup and Spencer 2012)",
+      "inputs": {
+        "style": {
+          "value": 2.0,
+          "unit": "one"
+        },
+        "gas_temperature": {
+          "value": 1440.0,
+          "unit": "k"
+        },
+        "held_pressure": {
+          "value": 0.0,
+          "unit": "pa"
+        },
+        "gas_in_jet": {
+          "value": 0.675,
+          "unit": "one"
+        },
+        "gas_flow": {
+          "value": 11000.0,
+          "unit": "kg_s"
+        },
+        "dust_share": {
+          "value": 0.03,
+          "unit": "one"
+        },
+        "grain_radius": {
+          "value": 6.5e-08,
+          "unit": "m"
+        },
+        "grain_bends": {
+          "value": 1.5,
+          "unit": "one"
+        },
+        "grain_density": {
+          "value": 1980.0,
+          "unit": "kg_m3"
+        },
+        "grain_lag": {
+          "value": 0.0,
+          "unit": "one"
+        },
+        "cone": {
+          "value": 0.9599310885968813,
+          "unit": "one"
+        },
+        "molar_mass": {
+          "value": 0.064058,
+          "unit": "kg_mol"
+        },
+        "air_temperature": {
+          "value": 110.0,
+          "unit": "k"
+        },
+        "air_molecule": {
+          "value": 1.0637e-25,
+          "unit": "kg"
+        },
+        "gravity": {
+          "value": 1.796,
+          "unit": "m_s2"
+        },
+        "pressure": {
+          "value": 0.0001,
+          "unit": "pa"
+        },
+        "radius": {
+          "value": 1821600.0,
+          "unit": "m"
+        }
+      },
+      "expect": {
+        "eruption.plume_height": {
+          "value": 400000.0,
+          "unit": "m",
+          "tol": 100000.0
+        },
+        "eruption.dust_aloft": {
+          "value": 700000.0,
+          "unit": "kg",
+          "tol": 500000.0
+        }
+      }
+    },
+    {
+      "name": "Io's Prometheus: 50 to 150 km high (McEwen et al. 1998), with about a thousand tonnes of dust aloft (Geissler and McMillan 2008)",
+      "inputs": {
+        "style": {
+          "value": 1.0,
+          "unit": "one"
+        },
+        "gas_temperature": {
+          "value": 300.0,
+          "unit": "k"
+        },
+        "held_pressure": {
+          "value": 0.0,
+          "unit": "pa"
+        },
+        "gas_in_jet": {
+          "value": 1.0,
+          "unit": "one"
+        },
+        "gas_flow": {
+          "value": 11000.0,
+          "unit": "kg_s"
+        },
+        "dust_share": {
+          "value": 0.15,
+          "unit": "one"
+        },
+        "grain_radius": {
+          "value": 1e-07,
+          "unit": "m"
+        },
+        "grain_bends": {
+          "value": 1.5,
+          "unit": "one"
+        },
+        "grain_density": {
+          "value": 1980.0,
+          "unit": "kg_m3"
+        },
+        "grain_lag": {
+          "value": 0.0,
+          "unit": "one"
+        },
+        "cone": {
+          "value": 0.9599310885968813,
+          "unit": "one"
+        },
+        "molar_mass": {
+          "value": 0.064058,
+          "unit": "kg_mol"
+        },
+        "air_temperature": {
+          "value": 110.0,
+          "unit": "k"
+        },
+        "air_molecule": {
+          "value": 1.0637e-25,
+          "unit": "kg"
+        },
+        "gravity": {
+          "value": 1.796,
+          "unit": "m_s2"
+        },
+        "pressure": {
+          "value": 0.0001,
+          "unit": "pa"
+        },
+        "radius": {
+          "value": 1821600.0,
+          "unit": "m"
+        }
+      },
+      "expect": {
+        "eruption.plume_height": {
+          "value": 100000.0,
+          "unit": "m",
+          "tol": 50000.0
+        },
+        "eruption.dust_aloft": {
+          "value": 1000000.0,
+          "unit": "kg",
+          "tol": 700000.0
+        }
+      }
+    },
+    {
+      "name": "Prometheus under Venus's air throws nothing: the air stops it at the mouth",
+      "inputs": {
+        "style": {
+          "value": 1.0,
+          "unit": "one"
+        },
+        "gas_temperature": {
+          "value": 300.0,
+          "unit": "k"
+        },
+        "held_pressure": {
+          "value": 0.0,
+          "unit": "pa"
+        },
+        "gas_in_jet": {
+          "value": 1.0,
+          "unit": "one"
+        },
+        "gas_flow": {
+          "value": 11000.0,
+          "unit": "kg_s"
+        },
+        "dust_share": {
+          "value": 0.15,
+          "unit": "one"
+        },
+        "grain_radius": {
+          "value": 1e-07,
+          "unit": "m"
+        },
+        "grain_bends": {
+          "value": 1.5,
+          "unit": "one"
+        },
+        "grain_density": {
+          "value": 1980.0,
+          "unit": "kg_m3"
+        },
+        "grain_lag": {
+          "value": 0.0,
+          "unit": "one"
+        },
+        "cone": {
+          "value": 0.9599310885968813,
+          "unit": "one"
+        },
+        "molar_mass": {
+          "value": 0.064058,
+          "unit": "kg_mol"
+        },
+        "air_temperature": {
+          "value": 737.0,
+          "unit": "k"
+        },
+        "air_molecule": {
+          "value": 7.2e-26,
+          "unit": "kg"
+        },
+        "gravity": {
+          "value": 8.87,
+          "unit": "m_s2"
+        },
+        "pressure": {
+          "value": 9200000.0,
+          "unit": "pa"
+        },
+        "radius": {
+          "value": 6051800.0,
+          "unit": "m"
+        }
+      },
+      "expect": {
+        "eruption.plume_height": {
+          "value": 0.0,
+          "unit": "m",
+          "tol": 1.0
+        }
+      }
+    },
+    {
+      "name": "Enceladus: ice grains leave at 110 to 150 m/s (Sharma et al. 2023: 140 to 148) and rise about 70 km, with 25 to 166 tonnes of them aloft (Gao et al. 2015)",
+      "inputs": {
+        "style": {
+          "value": 3.0,
+          "unit": "one"
+        },
+        "gas_temperature": {
+          "value": 273.0,
+          "unit": "k"
+        },
+        "held_pressure": {
+          "value": 0.0,
+          "unit": "pa"
+        },
+        "gas_in_jet": {
+          "value": 1.0,
+          "unit": "one"
+        },
+        "gas_flow": {
+          "value": 200.0,
+          "unit": "kg_s"
+        },
+        "dust_share": {
+          "value": 0.1,
+          "unit": "one"
+        },
+        "grain_radius": {
+          "value": 3e-06,
+          "unit": "m"
+        },
+        "grain_bends": {
+          "value": 1.31,
+          "unit": "one"
+        },
+        "grain_density": {
+          "value": 920.0,
+          "unit": "kg_m3"
+        },
+        "grain_lag": {
+          "value": 1.0,
+          "unit": "one"
+        },
+        "cone": {
+          "value": 0.2181661564992912,
+          "unit": "one"
+        },
+        "molar_mass": {
+          "value": 0.01801528,
+          "unit": "kg_mol"
+        },
+        "air_temperature": {
+          "value": 75.0,
+          "unit": "k"
+        },
+        "air_molecule": {
+          "value": 2.99e-26,
+          "unit": "kg"
+        },
+        "gravity": {
+          "value": 0.113,
+          "unit": "m_s2"
+        },
+        "pressure": {
+          "value": 0.0,
+          "unit": "pa"
+        },
+        "radius": {
+          "value": 252100.0,
+          "unit": "m"
+        }
+      },
+      "expect": {
+        "eruption.dust_speed": {
+          "value": 130.0,
+          "unit": "m_s",
+          "tol": 20.0
+        },
+        "eruption.plume_height": {
+          "value": 75000.0,
+          "unit": "m",
+          "tol": 30000.0
+        },
+        "eruption.dust_aloft": {
+          "value": 50000.0,
+          "unit": "kg",
+          "tol": 25000.0
+        }
+      }
+    },
+    {
+      "name": "Triton: the thin air stops a geyser about 8 km up (Soderblom et al. 1990), where the wind takes it",
+      "inputs": {
+        "style": {
+          "value": 4.0,
+          "unit": "one"
+        },
+        "gas_temperature": {
+          "value": 42.25,
+          "unit": "k"
+        },
+        "held_pressure": {
+          "value": 14.0,
+          "unit": "pa"
+        },
+        "gas_in_jet": {
+          "value": 1.0,
+          "unit": "one"
+        },
+        "gas_flow": {
+          "value": 300.0,
+          "unit": "kg_s"
+        },
+        "dust_share": {
+          "value": 0.025,
+          "unit": "one"
+        },
+        "grain_radius": {
+          "value": 1e-06,
+          "unit": "m"
+        },
+        "grain_bends": {
+          "value": 1.5,
+          "unit": "one"
+        },
+        "grain_density": {
+          "value": 1000.0,
+          "unit": "kg_m3"
+        },
+        "grain_lag": {
+          "value": 0.0,
+          "unit": "one"
+        },
+        "cone": {
+          "value": 0.08726646259971647,
+          "unit": "one"
+        },
+        "molar_mass": {
+          "value": 0.028,
+          "unit": "kg_mol"
+        },
+        "air_temperature": {
+          "value": 38.0,
+          "unit": "k"
+        },
+        "air_molecule": {
+          "value": 4.652e-26,
+          "unit": "kg"
+        },
+        "gravity": {
+          "value": 0.779,
+          "unit": "m_s2"
+        },
+        "pressure": {
+          "value": 1.4,
+          "unit": "pa"
+        },
+        "radius": {
+          "value": 1353400.0,
+          "unit": "m"
+        }
+      },
+      "expect": {
+        "eruption.plume_height": {
+          "value": 8000.0,
+          "unit": "m",
+          "tol": 1500.0
+        },
+        "eruption.adrift": {
+          "value": 1.0,
+          "unit": "one",
+          "tol": 0.001
+        }
+      }
+    }
+  ]
+}

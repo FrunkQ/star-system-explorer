@@ -178,6 +178,10 @@ pub struct ImpactHistory {
     /// Background flux relative to the Moon's, before focusing.
     pub flux_scale: f64,
     pub spikes: Vec<Spike>,
+    /// IF4: how long ago its ground was last made anew, s, where its record
+    /// dates it: nothing older shows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ground_age_s: Option<f64>,
     pub source: String,
 }
 
@@ -187,6 +191,7 @@ impl ImpactHistory {
         ImpactHistory {
             flux_scale: 1.0,
             spikes: vec![],
+            ground_age_s: None,
             source: "lunar-type chronology, no chronicle spikes".into(),
         }
     }
@@ -502,6 +507,8 @@ pub struct CraterField {
     /// event that sent it.
     spikes: Vec<(crate::laws::Fixed, String)>,
     t_from: f64,
+    /// IF4: the date its record gives its ground, as `t_from`.
+    pub(crate) dated: Option<f64>,
     epoch: f64,
     atm_cut_km: f64,
     /// (from, to, regime, heat flow start, end): the timeline in Myr.
@@ -1245,11 +1252,17 @@ pub fn impacts(
         .or(spans.last())
         .map(|x| x.2.clone())
         .unwrap_or_default();
+    let dated = inputs
+        .history
+        .ground_age_s
+        .filter(|a| *a >= 0.0)
+        .map(|a| epoch - a / crate::creep::MYR_S);
     let holds = !is.no_surface.contains(&now_regime) && radius_km > 0.0;
     let t_from = spans
         .iter()
         .filter(|x| x.0 <= epoch && is.no_surface.contains(&x.2))
         .map(|x| x.1.min(epoch))
+        .chain(dated)
         .fold(0.0, f64::max);
     let focus = run(
         "sse.crater.impact_focusing",
@@ -1300,6 +1313,7 @@ pub fn impacts(
         flux: inputs.history.flux_scale * focus,
         spikes,
         t_from,
+        dated,
         epoch,
         atm_cut_km,
         spans,

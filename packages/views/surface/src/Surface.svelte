@@ -16,6 +16,8 @@
   import type { Arrive, Landmark, LivingLook, NavShip, Part, PartsPalette, PlacedLight, ShipNeeds, ShipState, SurfaceTile, ViewPort } from "../../../ui-contract/src/index.ts";
   import { SURFACE_MATERIALS, exposureScale, meteredAt, nextLightId, onGround } from "../../../ui-contract/src/index.ts";
   import { keepNear, nearFloor, nearTiles } from "../../body/src/finer-tiles.ts";
+  import { readEruptions, trueEruptions } from "../../body/src/true-store.ts";
+  import { eruptionDraw, plumesSeen, plumesSeenNote, type EruptionFacts } from "../../../renderer/src/index.ts";
   import type { GroundOptics, LevelPicture, StainHue } from "../../../renderer/src/index.ts";
   // The world's map tiles (a second or so) and its landmarks, kept per world for the page's life.
   const globes = new Map<string, SurfaceTile[]>();
@@ -4011,6 +4013,19 @@
     if (auroraPlan && auroraAsked && (day < from || day >= to)) untrack(() => auroraAsked!());
   });
   let auroraSays = $state("");
+  // VE2: the world's volcanoes at the date in view, their plumes standing over the site (eruptions.ts).
+  let eruptFacts = $state.raw<EruptionFacts | null>(null);
+  $effect(() => {
+    const [sys, a, tm] = [system, subject?.address, ctx?.workspace.time?.view_s];
+    void tm;
+    const c = ctx;
+    if (look !== "true" || !c || !sys || !a || !site || !world) return void (eruptFacts = null);
+    untrack(() => void readEruptions(c, sys, a, Number(seenSecond(c.workspace))).then(() => {
+      if (system === sys && subject?.address === a) eruptFacts = trueEruptions.get(`${sys}|${a}`) ?? null;
+    }));
+  });
+  const eruptSays = $derived(eruptFacts && world && site ? plumesSeenNote(plumesSeen(eruptFacts, world.radius_m, { lat_deg: site.lat, lon_deg: site.lon })) : "");
+  const eruptions = $derived(eruptFacts && world ? eruptionDraw(eruptFacts, { radius_m: world.radius_m, at_s: eruptFacts.at_s % 1e9, star: null, ground_k: 0 }) : null);
   const wrapDeg = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
   const sunHour = $derived(watching ? (show?.hour_deg ?? hour) : clock ? wrapDeg(clock.hour_deg + shift * 15) : hour);
   const sunDecl = $derived(watching ? (show?.decl_deg ?? 0) : (clock?.declination_deg ?? 0));
@@ -4197,7 +4212,7 @@
   const domeWakes = $derived(skyWakes === siteStars ? siteDome : null);
   // What the picture is drawn from: any change draws it again (frames that run on read the rest themselves).
   $effect(() => {
-    void [phase, look, shown.ev, shown.wire, shown.wireDetail, walk.x, walk.y, walk.yaw, walk.pitch, drone, hover, eyeM, sunHour, sunDecl, world, starLive, site, near, mid, far, plan, track, clockOfFilm, filmChoice, pace, flightS, openings, skyWakes, domeWakes, others.worlds, others.stills, others.eclipse, airNow, auroraPlan, seaNow, seaOptics, lamps, landerH, landerShip, modelText, faceText, things, roughness, w, h, carry, placed, lightParts, ctx?.workspace.clock?.rate, takeoff.standing, takeoff.plan, takeoff.flying, takeoff.u];
+    void [phase, look, eruptions, shown.ev, shown.wire, shown.wireDetail, walk.x, walk.y, walk.yaw, walk.pitch, drone, hover, eyeM, sunHour, sunDecl, world, starLive, site, near, mid, far, plan, track, clockOfFilm, filmChoice, pace, flightS, openings, skyWakes, domeWakes, others.worlds, others.stills, others.eclipse, airNow, auroraPlan, seaNow, seaOptics, lamps, landerH, landerShip, modelText, faceText, things, roughness, w, h, carry, placed, lightParts, ctx?.workspace.clock?.rate, takeoff.standing, takeoff.plan, takeoff.flying, takeoff.u];
     untrack(() => groundStage)?.invalidate();
   });
   // All read and laid for the date after the last frame of it was drawn: one more, so the page can say it is whole.
@@ -4716,6 +4731,7 @@
       ...(lookNow === "true" && siteShell ? { shell: siteShell } : {}),
       ...(lookNow === "true" ? { starSky: starLight, ...(nearAlbedo !== null ? { groundAlbedo: nearAlbedo } : {}) } : {}),
       ...(lookNow === "true" && auroraPlan?.layers.length && world.air && world.host_lsun && world.orbit_m ? { aurora: skyAurora(auroraPlan, world.host_lsun, world.orbit_m) } : {}),
+      ...(lookNow === "true" && site && eruptions?.plumes.length ? { eruptions: { draw: { ...eruptions, at_s: eruptions.at_s + flashTime }, site: { lat_deg: site.lat, lon_deg: site.lon } } } : {}),
       ...(screen ? { tube: { glass: screenGlass, rim: SHIP_SCREEN.rim, vector: oldScreens.vector } } : {}),
       ground: screen ? oldScreens.inks.ground : tok("--sse-ground"),
       ink: screen ? (display?.alert ? oldScreens.inks.alertPicture : oldScreens.inks.ink) : tok("--sse-ink"),
@@ -5181,6 +5197,7 @@
     {#if world && !world.air}No air: the sky is black and nothing dims the far ground.{:else}Sky from the kernel's air optics, its light scattered many times{hazeNow ? ", with today's dust and haze over the site from the weather, each colour scattered and absorbed by the grains" : ""}.{/if}
     {#if look === "true" && auroraSays}<span data-aurora-sky>{auroraSays}</span>{/if}
     {#if look === "true" && others.why.length}<span data-eclipse-sky>{others.why.join(" ")}</span>{/if}
+    {#if look === "true" && eruptSays}<span data-plumes-sky>{eruptSays}</span>{/if}
     {#if seaNow}{seaNow.line ?? ""}{seaNow.line ? "." : ""} {seaOptics ? `${seaWords(seaOptics.optics, seaOptics.missing)} ` : ""}{seaOptics?.optics.trains ? `The sea is drawn as the kernel's own ${seaOptics.optics.trains.length} wave trains for this liquid` : "The sea is drawn as a few wave trains of that height and period round the wind"}{seaOptics?.optics.whitecap_fraction ? `, white with froth over ${Math.round(seaOptics.optics.whitecap_fraction * 100)}% of it` : ""}; the tide stands {Math.abs(seaNow.tide_m).toFixed(2)} m {seaNow.tide_m >= 0 ? "above" : "below"} mean sea level.{/if}
     {#if watching}The sun stands where the game master's clock puts it, local time {localTime}.{:else if clock}The sun stands where {subject?.label}'s spin and its place on its orbit put it at the time in view: local time {localTime}{clock.solar_day_s === Infinity ? " (it keeps one face to its star)" : ""}, declination {sunDecl.toFixed(1)}°{shift ? `, moved ${shift > 0 ? "+" : ""}${shift} local h by hand` : ""}.{:else}The world's spin is not on record, so the hour is chosen by hand and the sun stands as at an equinox.{/if} Drawn on {reason}.{#if drawnHow}{" "}<span data-drawn-how>{drawnHow}{#if plantsFew && !lowered}{" "}At Light {isPhone() ? "no plant is drawn on its own, only their colour on the ground." : "only a few trees are drawn on their own; other plants are colour on the ground."}{/if}</span>{/if}
   </p>

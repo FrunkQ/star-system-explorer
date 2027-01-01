@@ -408,6 +408,23 @@
        "read_living_cover"
       ],
       "how": "GU3's ground character and landform table (sse-surface ground.rs, landforms.rs): closed sums from each sample's surface age and the world's air, climate and impact history, read at the date asked, so any date is read without the ones before it. It has no single pace: each number keeps its own e-folding (creep against the floor's size, rock breakdown, soil saturation)."
+     },
+     {
+      "id": "vent.eruption",
+      "says": "A volcano throwing gas and resting",
+      "shape": "line",
+      "anchor": "system.birth",
+      "tau": {
+       "marks": "the vent's own round: how long it throws at a time and how long it rests (sse.surface.vent_life, sse.eruption.spell)"
+      },
+      "marks": [
+       "a plume rises",
+       "a plume dies away"
+      ],
+      "ops": [
+       "read_eruptions"
+      ],
+      "how": "Each vent throws and rests in a steady round from its own draws (sse-surface vents.rs, flow sse.base.eruption-spell), so any date is read without the ones before it. Real ones are irregular (fudge ve1-steady-rounds)."
      }
     ]
    },

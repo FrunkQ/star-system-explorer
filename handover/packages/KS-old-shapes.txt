@@ -129,7 +129,7 @@ years crates/sse-surface/src/impacts.rs 67
 years crates/sse-surface/src/kept.rs 19
 years crates/sse-surface/src/landforms.rs 9
 years crates/sse-surface/src/lib.rs 81
-years crates/sse-surface/src/measured.rs 2
+years crates/sse-surface/src/measured.rs 1
 years crates/sse-surface/src/named.rs 31
 years crates/sse-surface/src/plates.rs 104
 years crates/sse-surface/src/rays.rs 3
@@ -140,7 +140,7 @@ years crates/sse-surface/src/stains.rs 4
 years crates/sse-surface/src/starlight.rs 7
 years crates/sse-surface/src/survey.rs 28
 years crates/sse-surface/src/tubes.rs 11
-years crates/sse-surface/src/vents.rs 24
+years crates/sse-surface/src/vents.rs 23
 years crates/sse-surface/src/wear.rs 50
 years crates/sse-surface/src/weathering.rs 6
 years crates/sse-time/src/aged_pairs.rs 10

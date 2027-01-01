@@ -72,6 +72,8 @@ pub const FAMILIES: &[&str] = &[
     "remnant",
     "redox",
     "dust",
+    // The faces of icy worlds (IF1).
+    "icy",
     "pulse",
     "flight",
     // One set of station sums (SS2).
@@ -106,6 +108,8 @@ pub const FAMILIES: &[&str] = &[
     "fly",
     // What an icy body does near its star (SB5).
     "comet",
+    // A volcanic vent at work, on any world hot enough inside (VE1).
+    "eruption",
     // Which plane a moon's orbit keeps to (MP1).
     "plane",
 ];

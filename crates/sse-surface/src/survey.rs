@@ -74,6 +74,15 @@ pub struct SurveyOptions {
     /// top layer's trailing and leading faces; none when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plasma: Option<crate::top_layer::Plasma>,
+    /// IF1: dark dust landing on a moon from space and from the small moons
+    /// outside it (`outer_dust::outer_dust`, worked out by the kernel from
+    /// the world's siblings); none when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outer_dust: Option<crate::outer_dust::OuterDust>,
+    /// IF4: how long ago its ground was last made anew, s, where its record
+    /// dates it (`surface.ground_age`); none: from its own heat alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ground_age_s: Option<f64>,
     /// L5: the world's kept vents (`vent` records read back by the kernel),
     /// drawn in place of the generated ones at the same key.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -356,7 +365,10 @@ fn chain(
     }
     let w = wear_world(s, &e, seed, h, &water, &climate, body.magma_end_myr);
     let atlas = Atlas::from_worn(s, &e, seed, h, &w, vec![]).with_measured(measured);
-    let hist = ImpactHistory::lunar();
+    let hist = ImpactHistory {
+        ground_age_s: opts.ground_age_s,
+        ..ImpactHistory::lunar()
+    };
     let flood = |d: [f64; 3], km: f64| atlas.flood_ground(d, km);
     let ii = ImpactInputs {
         history: &hist,
@@ -448,7 +460,9 @@ fn chain(
                 ..p
             }),
         )
-        .with_landforms(s, e.gravity_m_s2);
+        .with_ice_hops(s, body, &e, opts, seed)
+        .with_landforms(s, e.gravity_m_s2)
+        .with_frozen_air(s, &climate.climate.conditions);
     // L7: on a real world the zones and extremes read the measured land and heights, not the generated plate run.
     let climate_map = match atlas.measured() {
         Some(mw) => crate::climate_map::climate_map_over(

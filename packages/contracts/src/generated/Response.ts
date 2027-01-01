@@ -3,6 +3,7 @@ import type { BlockForm } from "./BlockForm";
 import type { CheckMove } from "./CheckMove";
 import type { Cost } from "./Cost";
 import type { DerivedValue } from "./DerivedValue";
+import type { Eruption } from "./Eruption";
 import type { EventSummary } from "./EventSummary";
 import type { FateClimate } from "./FateClimate";
 import type { FateEvent } from "./FateEvent";
@@ -11,6 +12,7 @@ import type { FigureGroup } from "./FigureGroup";
 import type { FigureRow } from "./FigureRow";
 import type { FlowStartsRow } from "./FlowStartsRow";
 import type { FlowValues } from "./FlowValues";
+import type { LavaFloor } from "./LavaFloor";
 import type { NodeFace } from "./NodeFace";
 import type { OpInfo } from "./OpInfo";
 import type { OwnRow } from "./OwnRow";
@@ -133,7 +135,16 @@ made_build?: string,
  * "keep as it was, or update" (docs/determinism.md). Newer: this
  * build is older than the one that wrote it.
  */
-made_epoch?: number, } | { "type": "galaxy_charted", chart: unknown, } | { "type": "galaxy_aftermath_read", aftermath: unknown, } | { "type": "galaxy_motion_read", motion: unknown, } | { "type": "galaxy_tails_read", tails: unknown, } | { "type": "galaxy_spin_read", spin: unknown, } | { "type": "scene_noded", node: unknown, } | { "type": "web_sliced", web: unknown, } | { "type": "sifted", scope: string, sifters: Array<string>, hits: unknown, audience?: string, skipped?: Array<string>, } | { "type": "window_viewed", view: unknown, } | { "type": "route_planned", plan: unknown, } | { "type": "ship_at_world_read", report: unknown, } | { "type": "jump_mapped", report: unknown, } | { "type": "frames_made", frames: unknown, } | { "type": "caves_surveyed", caves: unknown, } | { "type": "ground_read", ground: unknown, } | { "type": "dams_read", dams: unknown, } | { "type": "living_read", living: unknown, } | { "type": "descent_planned", descent: unknown, } | { "type": "craft_floated", float: unknown, } | { "type": "ascent_planned", ascent: unknown, } | { "type": "hop_planned", hop: unknown, } | { "type": "surface_surveyed", survey: unknown, } | { "type": "note_added", note_id: string, audience: "everyone" | "gm" | string[], 
+made_epoch?: number, } | { "type": "galaxy_charted", chart: unknown, } | { "type": "galaxy_aftermath_read", aftermath: unknown, } | { "type": "galaxy_motion_read", motion: unknown, } | { "type": "galaxy_tails_read", tails: unknown, } | { "type": "galaxy_spin_read", spin: unknown, } | { "type": "scene_noded", node: unknown, } | { "type": "web_sliced", web: unknown, } | { "type": "sifted", scope: string, sifters: Array<string>, hits: unknown, audience?: string, skipped?: Array<string>, } | { "type": "window_viewed", view: unknown, } | { "type": "route_planned", plan: unknown, } | { "type": "ship_at_world_read", report: unknown, } | { "type": "jump_mapped", report: unknown, } | { "type": "frames_made", frames: unknown, } | { "type": "caves_surveyed", caves: unknown, } | { "type": "ground_read", ground: unknown, } | { "type": "dams_read", dams: unknown, } | { "type": "living_read", living: unknown, } | { "type": "descent_planned", descent: unknown, } | { "type": "craft_floated", float: unknown, } | { "type": "ascent_planned", ascent: unknown, } | { "type": "hop_planned", hop: unknown, } | { "type": "surface_surveyed", survey: unknown, } | { "type": "eruptions_read", at_s: number, erupted_w: number, lava_k: number, crust_k: number, plumes: Array<Eruption>, floors: Array<LavaFloor>, 
+/**
+ * Vents that throw plumes but rest at the date.
+ */
+resting: number, 
+/**
+ * How long before and after the date the same plumes stand, s; none
+ * where nothing here ever changes.
+ */
+holds_s?: [number, number], why: Array<string>, } | { "type": "note_added", note_id: string, audience: "everyone" | "gm" | string[], 
 /**
  * The universe state hash: record activity never changes it.
  */

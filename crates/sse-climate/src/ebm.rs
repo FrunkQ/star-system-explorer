@@ -1120,6 +1120,36 @@ pub fn p_sat(sub: &Substance, t_k: f64) -> f64 {
     sub.triple_pa * m::exp(l_r * (1.0 / sub.triple_k - 1.0 / t_k))
 }
 
+/// IF3: the gas most of this air is made of, of those the pack follows, and
+/// where it freezes at its own pressure, K.
+pub fn main_gas_freezes<'a>(
+    s: &'a ClimateSettings,
+    c: &Conditions,
+) -> Option<(&'a Substance, f64)> {
+    let share = |x: &Substance| c.gases.get(&x.gas).copied().unwrap_or(0.0);
+    let most = |a: Option<&'a Substance>, x: &'a Substance| match a {
+        Some(b) if share(b) >= share(x) => a,
+        _ => Some(x),
+    };
+    let gas = s
+        .substances
+        .iter()
+        .filter(|x| share(x) > 0.0)
+        .fold(None, most)?;
+    let p_pa = share(gas) * c.pressure_bar * 1.0e5;
+    (p_pa > 0.0).then(|| (gas, frost_k(gas, p_pa)))
+}
+
+/// IF3: whether an air is what rises off its own ice (`sse.icy.air_from_ice`):
+/// its main gas freezes within a few degrees of the ground's own warmth.
+pub fn air_is_its_ices_breath(s: &ClimateSettings, c: &Conditions) -> bool {
+    c.solid_surface
+        && main_gas_freezes(s, c).is_some_and(|(_, frost)| {
+            sse_physics::run("sse.icy.air_from_ice", &[c.t_surface_k, frost])
+                .is_ok_and(|v| v[0] > 0.0)
+        })
+}
+
 /// The temperature at which `sub`'s vapour saturates at `p_pa`, K: the
 /// inverse of [`p_sat`] (bisection in ln T on the solid's curve, a fixed 60
 /// steps so every device agrees; closed form over the liquid).

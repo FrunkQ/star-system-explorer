@@ -277,14 +277,14 @@ export { DIFFERENTIAL_ROTATION, rateShare, spotsAt } from "./live-star.ts";
 export { meanColour, ringsAssumed, trueLook } from "./true-body.ts";
 export { trueStill, trueTurn, type TrueStill, type TrueTurn } from "./true-still.ts";
 export type { TrueBody, TrueLook } from "./true-body.ts";
-// Hot things glow in Visible and plumes above the limb (third audit R10 to R12, track TRUE).
+// Hot things glow in Visible (third audit R11 and R12, track TRUE), and eruptions stand over the ground (VE1 to VE3).
 export { PLANT_FIRE_K, flamesOver, type Flame } from "./gpu-fire.ts";
 export { groundThen, readerThen } from "./face-then.ts";
 export { airFactsThen, CHAR, FIRE_SMOKE, hazeUnder, readAirThen, seaStandsAt, steamSky, withSeaAt, type ThenAir } from "./ground-then.ts";
 export { daylightDilution, daylightFlux, drawnGlow, GLOW_FLOOR, hotGlow } from "./hot-glow.ts";
 export type { Daylight, HotGlow } from "./hot-glow.ts";
-export { plumeBrightness, plumeFacts, plumeGrains, plumeNote } from "./plumes.ts";
-export type { PlumeFacts } from "./plumes.ts";
+export { eruptionDraw, eruptionNote, eruptionsHold, plumesSeen, plumesSeenNote } from "./eruptions.ts";
+export type { EruptionDraw, EruptionFacts, PlumeSeen } from "./eruptions.ts";
 // Lava tube openings cut into the ground at a landing site (third audit, TRUE6).
 export { caveCut, caveOpenings, nearestOpening, openingLine } from "./cave-mouths.ts";
 export type { CaveOpening } from "./cave-mouths.ts";
