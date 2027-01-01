@@ -126,6 +126,7 @@ fn the_ground_and_the_sky_read_one_climate() {
             &sv.envelope,
             &seed,
             body.oceans,
+            body.age_gyr * 1e9 * sse_core::sheet::YR_JULIAN,
             &opts.extra(Some(rot)),
             &|| {
                 let orbit = sse_surface::detail::orbit_settings(&ss);

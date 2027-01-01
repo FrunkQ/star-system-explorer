@@ -114,6 +114,14 @@ test("players follow the GM on their own copies and see what their audience is t
     assert.deepEqual(phone.p.oldScreens, vector);
     assert.deepEqual(host.manifest().old_screens, vector);
 
+    // Whether films say how fast they run: on until the game master turns it off, and told the same way.
+    assert.equal(phone.p.speedMarks, true);
+    host.setState({ speed_marks: false });
+    await until(() => !phone.p.speedMarks, "the speed marks turned off");
+    assert.equal(host.manifest().speed_marks, false);
+    host.setState({ speed_marks: true });
+    await until(() => phone.p.speedMarks, "and on again");
+
     // What the table is shown (the landing run-through): nothing sent yet, then a place, then screens off; a late joiner
     // gets the latest on its manifest.
     assert.equal(phone.p.shown(), undefined);

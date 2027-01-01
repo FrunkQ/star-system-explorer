@@ -165,6 +165,7 @@ fn passed(g: &Galaxy, t: f64, m: f64, r: f64, v: f64, prograde: f64) -> Galaxy {
             births: vec![],
             infall_msun: m,
             half_kpc: 1.0,
+            spin: [0.0, 0.0, 1.0],
             own: None,
         }],
         ..Default::default()

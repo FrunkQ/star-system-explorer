@@ -61,12 +61,13 @@ const landUnderSea = (address: string | undefined) => !!address && seaWorlds.has
  * airless naming.
  */
 export function groundRowsOf(record: unknown, address?: string): GroundRowNames {
-  const r = record as { address?: unknown; ground?: { rows?: unknown; airless?: unknown }; sea?: unknown } | null | undefined;
+  const r = record as { address?: unknown; ground?: { rows?: unknown; airless?: unknown }; sea?: { lakes?: unknown } | null } | null | undefined;
   const rows = r?.ground?.rows;
   const given = address ?? (typeof r?.address === "string" ? r.address : undefined);
   const at = given === undefined ? undefined : worldOf(given);
   if (at && r?.ground) {
-    if (r.sea && r.ground.airless === false) seaWorlds.add(at);
+    // The land's mean the tones stand about is land an ocean rains on: a world with only lakes (Titan) keeps its own.
+    if (r.sea && r.sea.lakes !== true && r.ground.airless === false) seaWorlds.add(at);
     else seaWorlds.delete(at);
   }
   if (rows && typeof rows === "object") {

@@ -31,11 +31,11 @@
   import { designRefOf, facesHere, landingReadings, landingSpells, spellOn, whyFace, type FaceSpell, type LandingFace, type MoodReader } from "../../../ui-contract/src/index.ts";
   import { CALM, facePlaces, FacePlay, faceWorn, poseOf, type FaceWear, type LanderFace, type PoseData } from "../../../renderer/src/index.ts";
   import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, landerOverhead, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow, DEFAULT_LANDERS } from "../../../ui-contract/src/index.ts";
-  import { lightsSetting, padCleared, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckMeter, groundWeather, hullSeen, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, groundMarch, isPhone, levelCount, seedOf, siteFrame, localToDir, nearSea, swellSea, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, shotShare, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, handAt, RESTS_S, windsDown, WINDS_DOWN_S, bellNow, heatSeen, lateBlast, flownAt, gatesAhead, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, seenAt, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow, blastOf, dustNow, stoneRoom, feetAt, nozzlesAft, scarShapes, flipUp, flipTurn, tailFeet, tailSole, caveLooks, siteCloud, COVER_ICE, inTheWay, vehicleEdge, cellsHit, groundBack } from "../../../renderer/src/index.ts";
+  import { liquidDensity, liquidOfPatch, liquidOfRivers, type LiquidAt, type AfloatOver, columnsHit, columnsOf, farthestFrom, madeRound, mustSlow, airDensity, nextMiddle, stainTilesSteps, withGroundSteps, onPatch, together, lightsSetting, padCleared, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckMeter, groundWeather, hullSeen, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, groundMarch, isPhone, levelCount, seedOf, siteFrame, localToDir, nearSea, swellSea, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, shotShare, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, handAt, RESTS_S, windsDown, WINDS_DOWN_S, bellNow, heatSeen, lateBlast, flownAt, gatesAhead, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, seenAt, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow, blastOf, dustNow, stoneRoom, feetAt, nozzlesAft, scarShapes, flipUp, flipTurn, tailFeet, tailSole, caveLooks, siteCloud, COVER_ICE, inTheWay, vehicleEdge, cellsHit, groundBack } from "../../../renderer/src/index.ts";
   import { carriedStar, discRadiance, holdDisc, sunThrough, findShore, hotGlow, keepStar, keptStar, liveFace, readLiveStar, readPlaceAndStar, STAR_SETTLE_MS, starGiven, starKey, type LiveStar, type StarReader } from "../../../renderer/src/index.ts";
   import { cavesWithin, spotClear } from "../../../renderer/src/index.ts";
   // This world at another date of its star's life (GD2).
-  import { spanWords } from "../../../ui-contract/src/index.ts";
+  import { drain, inSlices, spanWords } from "../../../ui-contract/src/index.ts";
   import { glowOver, granulesShow, slingRoom, shellOver, FIRE_SMOKE, hazeUnder, PLANT_FIRE_K, flamesOver, readAirThen, seaStandsAt, steamSky, withSeaAt, type AirFacts, type Flame, type ThenAir, lookOf } from "../../../renderer/src/index.ts";
   import { dateWords, growsKey, growsUnder, worldAtDate, type SceneSubject, type WorldAtDate } from "../../../ui-contract/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
@@ -44,9 +44,10 @@
   import { BUILT_MOST, BUILT_REACH_M, builtFrom, builtRound, craftOverhead, type Overhead, whoLanded } from "./built-here.ts";
   import { BESIDE_M, besideSpot, stepNearer, putAhead, heldList, heldPins, heldPlaces, heldRound, packParts, type HeldPlace, heldAcross } from "./held-here.ts";
   import { dirtOf, onTheGround, standToWatch, bellyMean, Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, lampPoint, builtWay, clearedTo, clearing, covers, flashAt, standThings, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing, standOnDeck } from "../../../renderer/src/index.ts";
-  import { between, Drive, driveEye, drovePiece, standOf, toldDrive, tracksFor, type DrivePose } from "./driving.ts";
+  import { between, driveEye, Flight, takeControls, type Ride, drovePiece, standOf, toldDrive, tracksFor, type DrivePose } from "./driving.ts";
   import { stackPalette, epochSecond, lookAtSecond, packDesigns, packGroups, seenSecond, weatherDay, PRESENT_S, readPartsFile, shipChoices, sincePresent, type DesignGroup, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign, roughAir, type RoughAir, type RideSample } from "../../../ui-contract/src/index.ts";
   import GoDown from "./GoDown.svelte";
+  import { NO_SPEED, speedShown } from "../../../ui-contract/src/index.ts";
   import SurfaceMap, { paintWorld } from "./SurfaceMap.svelte";
   import FilmHud from "./FilmHud.svelte";
   import { displayView, landingAlarms, landingCraft, landingFigures, pathLeft, redAlert, RELIEF_WITHIN_M, reliefRange } from "../../../renderer/src/index.ts";
@@ -54,7 +55,7 @@
   import { ClimbDisplay, groundFrame, ShipFrame } from "../../ship-display/src/index.ts";
   import BuiltNames from "./BuiltNames.svelte";
   import { filterLayers } from "../../../skins/player/src/filters.ts";
-  import { crtGlass, curvedGlass, DAY_S, FilterChain, GlassSlider, InfoPanel, oldScreens, onPhone, opensFrom, reducedMotion, WeatherCard } from "../../../chart-grammar/src/index.ts";
+  import { crtGlass, curvedGlass, DAY_S, FilterChain, GlassSlider, InfoPanel, oldScreens, SpeedMark, onPhone, opensFrom, reducedMotion, WeatherCard } from "../../../chart-grammar/src/index.ts";
   import { hearHere } from "../../../sound/src/here.ts";
   import ListenPanel from "../../../sound/src/ListenPanel.svelte";
   import { landerHull } from "../../../sound/src/lander-hull.ts";
@@ -911,6 +912,23 @@
   const MID_HALF = 30000;
   /** How far from the landing the walk and the drone may go (the baked ground follows the eye wherever it is). */
   const WALK_HALF = 1900;
+  /** The middle of the ground drawn finely, m east and north of the site: it goes with whoever moves away (GV8, ground-ahead.ts). */
+  let middle: [number, number] = [0, 0];
+  /** The same for a test to read, once it has moved. */
+  let movedOn = $state("");
+  /** The near ground round that middle, once it lies beyond the site's own. */
+  let ahead: Patch | null = null;
+  /** The next middle, while its ground is read; and one whose ground could not be had. */
+  let asking: string | null = null;
+  let noMore: string | null = null;
+  /** The finest patch that holds a point, for whatever is read off the kernel's ground there. */
+  const patchAt = (x: number, y: number): Patch => {
+    if (onPatch(near!, x, y)) return near!;
+    if (ahead && onPatch(ahead, x, y)) return ahead;
+    if (mid && onPatch(mid, x, y)) return mid;
+    return far && onPatch(far, x, y) ? far : near!;
+  };
+  const clampWalk = (x: number, y: number): [number, number] => [Math.max(middle[0] - WALK_HALF, Math.min(middle[0] + WALK_HALF, x)), Math.max(middle[1] - WALK_HALF, Math.min(middle[1] + WALK_HALF, y))];
   /** The most the walk climbs in one go, m: out of a cave only where the ground is that close (a mouth, a ramp). */
   const CLIMB_M = 1.5;
   // The baked ground below the fact floor (GU2): the kernel's tiles round the site at the near level, and the clipmap
@@ -925,7 +943,7 @@
   let groundSays = $state("");
   // The kernel's ground character on the clip tiles and the landforms round the site (GU3's read), once read: the
   // baked ground is made again from them (until then it draws from the site's roughness alone).
-  type GroundChar = { seed: number; tiles: GroundCharacterTile[]; landforms: Landform[]; stamped: Landform[]; rivers: River[] };
+  type GroundChar = { seed: number; tiles: GroundCharacterTile[]; landforms: Landform[]; stamped: Landform[]; rivers: River[]; /** What runs and lies there, in the kernel's word. */ liquid?: string };
   let groundChar: GroundChar | null = null;
   let builtChar: GroundChar | null = null;
   let groundCharAsk = 0;
@@ -978,10 +996,16 @@
     const sub = subject;
     const at = site;
     const keys = clipTiles.map((t) => t.key);
-    if (!reads?.groundCharacter || !sub || !at || !keys.length) return;
+    if (!reads?.groundCharacter || !sub || !at || !keys.length || !world) return;
     charPending = true;
     try {
-      await readCharacterNow(ask, sub, at, keys, (a) => reads!.groundCharacter!(a));
+      // The landforms round the site, and round the ground's middle where that has gone further on.
+      const got = await characterOf(sub, latLonAt(0, 0), keys, () => ask === groundCharAsk);
+      const more = got && site && world && (middle[0] || middle[1]) ? await characterOf(sub, latLonAt(...middle), [], () => ask === groundCharAsk) : null;
+      if (!got || ask !== groundCharAsk) return;
+      groundChar = more ? { ...got, landforms: together(got.landforms, more.landforms), stamped: together(got.stamped, more.stamped), rivers: together(got.rivers, more.rivers) } : got;
+      // The baked ground is made again from it on the next frame.
+      groundStage?.invalidate();
     } finally {
       if (ask === groundCharAsk) {
         charPending = false;
@@ -989,25 +1013,75 @@
       }
     }
   }
-  async function readCharacterNow(ask: number, sub: NonNullable<typeof subject>, at: NonNullable<typeof site>, keys: typeof clipTiles[number]["key"][], read: NonNullable<NonNullable<typeof reads>["groundCharacter"]>) {
-    let seed = 0;
-    const tiles: GroundCharacterTile[] = [];
-    let landforms: Landform[] = [];
-    let stamped: Landform[] = [];
-    let rivers: River[] = [];
-    for (let i = 0; i < keys.length; i += 16) {
-      const r = await read({ system, body: sub.address, tiles: keys.slice(i, i + 16), ...(i === 0 ? { site: { lat_deg: at.lat, lon_deg: at.lon, radius_m: LANDFORM_RADIUS, min_size_m: LANDFORM_MIN } } : {}) });
-      if (ask !== groundCharAsk) return;
-      // A world with no ground character keeps the site's roughness: nothing else changes.
-      if (!r.ok) return;
-      seed = r.ground.place_seed;
-      tiles.push(...unpackGroundTiles(r.ground.tiles));
-      if (i === 0) ((landforms = r.ground.landforms?.landforms ?? []), (stamped = r.ground.landforms?.stamped ?? []), (rivers = (r.ground.rivers ?? []) as River[]));
-    }
-    groundChar = { seed, tiles, landforms, stamped, rivers };
-    // The baked ground is made again from it on the next frame.
-    groundStage?.invalidate();
+  /** A place on the ground, m east and north of the site, by its latitude and longitude. */
+  function latLonAt(x: number, y: number): { lat: number; lon: number } {
+    if (!x && !y) return { lat: site!.lat, lon: site!.lon };
+    const v = localToDir(siteFrame(site!.lat, site!.lon), x, y, world!.radius_m);
+    return { lat: (Math.asin(v[2]) * 180) / Math.PI, lon: (Math.atan2(v[1], v[0]) * 180) / Math.PI };
   }
+  /** The kernel's character of some tiles, with the landforms and rivers round a place; null where the world has none, or it is no longer wanted. */
+  async function characterOf(sub: NonNullable<typeof subject>, at: { lat: number; lon: number }, keys: SurfaceTile["key"][], wanted: () => boolean): Promise<GroundChar | null> {
+    let got: GroundChar | null = null;
+    for (let i = 0; i === 0 || i < keys.length; i += 16) {
+      const r = await reads!.groundCharacter!({ system, body: sub.address, tiles: keys.slice(i, i + 16), ...(i === 0 ? { site: { lat_deg: at.lat, lon_deg: at.lon, radius_m: LANDFORM_RADIUS, min_size_m: LANDFORM_MIN } } : {}) });
+      // A world with no ground character keeps the site's roughness: nothing else changes.
+      if (!wanted() || !r.ok) return null;
+      const tiles = unpackGroundTiles(r.ground.tiles);
+      const had = got as GroundChar | null;
+      const liquid = (r.ground as { liquid?: string }).liquid;
+      got = had ? { ...had, tiles: [...had.tiles, ...tiles] } : { seed: r.ground.place_seed, tiles, landforms: r.ground.landforms?.landforms ?? [], stamped: r.ground.landforms?.stamped ?? [], rivers: (r.ground.rivers ?? []) as River[], ...(liquid ? { liquid } : {}) };
+    }
+    return got;
+  }
+  /** One going `way` (m/s east and north) is at a spot: ask for the ground further on when it is needed, and lay it when it is all there. */
+  function lookAhead(x: number, y: number, way: readonly [number, number]) {
+    if (asking || !clip || !built || charPending || !near || !world || plantsBusy) return;
+    const to = nextMiddle(middle, [x, y], way, world.radius_m);
+    if (!to || to.join() === noMore) return;
+    asking = to.join();
+    void goOn(to).then((went) => {
+      if (!went) noMore = to.join();
+    }).finally(() => (asking = null));
+  }
+  async function goOn(to: [number, number]): Promise<boolean> {
+    const [sub, at, ask, laying, from] = [subject!, site!, groundCharAsk, near!, grows];
+    const still = () => site === at && subject === sub && near === laying && groundCharAsk === ask && grows === from;
+    let got = { tiles: [] as SurfaceTile[], look: null as LivingLook | null };
+    const n = await readGround(laying.level, clipReach(laying), () => 3, (tiles, look) => (got = { tiles, look }), to);
+    // Ground the kernel knows less well than the site's is another grid: it ends there.
+    if (!still()) return true;
+    if (typeof n === "string" || n.level !== laying.level || n.missing) return false;
+    const beyond = Math.max(Math.abs(to[0]), Math.abs(to[1])) + WALK_HALF + 600 > laying.half_m ? await readGround(laying.level, NEAR_HALF, () => laying.n, undefined, to) : null;
+    if (!still()) return true;
+    if (typeof beyond === "string") return false;
+    let char = groundChar;
+    if (char && reads?.groundCharacter) {
+      const name = (k: SurfaceTile["key"]) => `${k.face}/${k.level}/${k.x}/${k.y}`;
+      const have = new Map(char.tiles.map((t) => [name(t.key as SurfaceTile["key"]), t]));
+      const more = await characterOf(sub, latLonAt(...to), got.tiles.map((t) => t.key).filter((k) => !have.has(name(k))), still);
+      if (!still()) return true;
+      if (!more) return false;
+      // What lies round the site stays known; what was passed on the way is asked for again when one comes back.
+      siteChar ??= char;
+      const want = new Set(got.tiles.map((t) => name(t.key)));
+      char = { ...char, tiles: [...char.tiles.filter((t) => want.has(name(t.key as SurfaceTile["key"]))), ...more.tiles], landforms: together(siteChar.landforms, more.landforms), stamped: together(siteChar.stamped, more.stamped), rivers: together(siteChar.rivers, more.rivers) };
+    }
+    if (!still() || !layAhead) return true;
+    middle = to;
+    movedOn = to.map(Math.round).join();
+    ahead = beyond;
+    clipTiles = got.tiles;
+    if (got.look) clipLiving = got.look;
+    groundChar = builtChar = char;
+    await layAhead();
+    noMore = null;
+    groundStage?.invalidate();
+    return true;
+  }
+  /** The site's own landforms and rivers, once the ground has gone further on. */
+  let siteChar: GroundChar | null = null;
+  /** Lays what was read further on under the ground that is drawn (`buildMeshes`). */
+  let layAhead: (() => Promise<void>) | null = null;
   /** The ground over ±half about the site at a level (or the kernel's floor, when it names a coarser one), on a grid of `nFor(spacing)` points a side. */
   /** Where the sea stands at the date shown, m from today's level (ground-then.ts): minus infinity once it is gone. */
   let seaKept: { of: SurfaceTile[]; key: string; m: number } | null = null;
@@ -1017,14 +1091,17 @@
     return seaKept.m;
   }
   const seaZ = () => Math.max(-1e5, seaLevel());
-  async function readGround(level: number, half: number, nFor: (spacing_m: number) => number, keep?: (laid: SurfaceTile[], look: LivingLook | null) => void): Promise<Patch | string> {
+  async function readGround(level: number, half: number, nFor: (spacing_m: number) => number, keep?: (laid: SurfaceTile[], look: LivingLook | null) => void, about: [number, number] = [0, 0]): Promise<Patch | string> {
     const sub = subject!;
     const w = world!;
+    // One may leave the ground while it is read.
+    const at = site!;
     // DN1: tiles the way down already read (the near rung) are not read again, nor the floor found again.
     const nearKey = `${system}|${sub.address}`;
     let L = Math.min(level, nearFloor(nearKey) ?? level);
+    const c = latLonAt(...about);
     for (let tries = 0; tries < 3; tries++) {
-      const keys = patchKeys(site!.lat, site!.lon, half, L, w.radius_m, tiles![0]!.samples).slice(0, 24);
+      const keys = patchKeys(c.lat, c.lon, half, L, w.radius_m, tiles![0]!.samples).slice(0, 24);
       const held = nearTiles(nearKey);
       const have = keys.map((k) => held.get(`${k.face}/${k.level}/${k.x}/${k.y}`)).filter((t): t is SurfaceTile => !!t);
       const ask = keys.filter((k) => !held.has(`${k.face}/${k.level}/${k.x}/${k.y}`));
@@ -1041,10 +1118,10 @@
       // The finer ground in the globe's own colours (the sheet's measured rows, then what stains it, TRUE4), and stood on
       // the lump (RW16a).
       const optics = opticsOf.get(coloursKey);
-      const near = await grownNear(reads!, system, sub.address, withLiquid(optics ? stainTiles(withGround(r.tiles, optics), stainsOf.get(coloursKey) ?? []) : r.tiles, liquidOf(undefined, sub.address)), growsUnder(grows));
+      const near = await grownNear(reads!, system, sub.address, withLiquid(optics ? await inSlices(stainTilesSteps(await inSlices(withGroundSteps(r.tiles, optics)), stainsOf.get(coloursKey) ?? [])) : r.tiles, liquidOf(undefined, sub.address)), growsUnder(grows));
       const laid = near.tiles;
       keep?.(laid, near.look);
-      return readPatch(laid, site!.lat, site!.lon, w.radius_m, half, nFor(laid[0]!.spacing_m), seaZ(), w.figure ? smallBodyShape(w.figure, sub.address).mean : undefined);
+      return readPatch(laid, at.lat, at.lon, w.radius_m, half, nFor(laid[0]!.spacing_m), seaZ(), w.figure ? smallBodyShape(w.figure, sub.address).mean : undefined, about);
     }
     return "the kernel would not give tiles at any level asked";
   }
@@ -1068,7 +1145,7 @@
   async function readClip(n2: Patch): Promise<{ tiles: SurfaceTile[]; look: LivingLook | null }> {
     const clipHalf = clipReach(n2);
     let got = { tiles: [] as SurfaceTile[], look: null as LivingLook | null };
-    await readGround(n2.level, clipHalf, () => 3, (tiles, look) => (got = { tiles, look }));
+    await readGround(n2.level, clipHalf, () => 3, (tiles, look) => (got = { tiles, look }), middle);
     return got;
   }
   async function land(arrive?: Arrive) {
@@ -1084,6 +1161,8 @@
     if (typeof got === "string") return void ((groundFailed = got), (phase = "choose"));
     const { n2, b } = got;
     clipTiles = [];
+    middle = [0, 0];
+    movedOn = "";
     const finish = async () => {
       const ground = await readClip(n2);
       clipTiles = ground.tiles;
@@ -1115,6 +1194,10 @@
     near = n2;
     far = b;
     mid = got.mid;
+    middle = [0, 0];
+    movedOn = "";
+    ahead = siteChar = null;
+    noMore = null;
     built = false;
     groundChar = null;
     walk = { x: 0, y: 0, yaw: Math.PI / 2, pitch: -0.05 };
@@ -1251,6 +1334,10 @@
       const ground = typeof got === "string" ? null : await readClip(got.n2);
       if (run === plantRun && g === gen && at === site && near && typeof got !== "string" && ground) {
         near = got.n2;
+        if (ahead) {
+          const on = await readGround(got.n2.level, NEAR_HALF, () => got.n2.n, undefined, middle);
+          ahead = typeof on === "string" ? null : on;
+        }
         mid = got.mid;
         far = got.b;
         clipTiles = ground.tiles;
@@ -1610,7 +1697,7 @@
   }
   let watchesUp: { yaw: number; pitch: number } | null = null;
   function sendUp() {
-    if (wheel) void climbOut();
+    if (wheel) void climbOut(true);
     cargo.leave();
     // The game master watches her go, until they look elsewhere.
     watchesUp = { yaw: walk.yaw, pitch: walk.pitch };
@@ -1699,7 +1786,7 @@
   }
   /** The bare ground's own colour at a point; null on water. */
   function groundSoil(x = 0, y = 0): [number, number, number] | null {
-    const under = near ? patchPoint(near, x, y) : null;
+    const under = near ? patchPoint(patchAt(x, y), x, y) : null;
     return under && !wetCover(under.cover, under.depth) ? (groundColours({ ...under, plants: undefined }).albedo as [number, number, number]) : null;
   }
   const raining = $derived((weatherHere?.now.falling_mm_day ?? 0) > 1);
@@ -1728,6 +1815,22 @@
     const c = linear(thermalColour(LAMP_K));
     return { lit: L > 0, rgb: [c[0] * L, c[1] * L, c[2] * L], r_m: (lm) => glass * Math.sqrt(lm / Math.max(1, fl)) };
   }
+  // What floats (WC1): the sea, the lake or the river over a point as it is drawn, and what that liquid weighs, read once.
+  let weighs = $state.raw<{ name: string; kg_m3: number | null } | null>(null);
+  let runs: { of: GroundChar; dry: boolean; at: LiquidAt } | null = null;
+  function afloatAt(x: number, y: number): ReturnType<AfloatOver> {
+    if (!near || !subject || !site || !world) return null;
+    const name = liquidOf(undefined, subject.address)?.liquid ?? groundChar?.liquid;
+    if (!name) return null;
+    if (weighs?.name !== name) {
+      weighs = { name, kg_m3: null };
+      if ((reads as Partial<MatterReader> | undefined)?.readMatter) void liquidDensity(reads as unknown as Parameters<typeof liquidDensity>[0], name).then((kg_m3) => (weighs = { name, kg_m3 }), () => {});
+    }
+    if (groundChar && (runs?.of !== groundChar || runs.dry !== !!dry)) runs = { of: groundChar, dry: !!dry, at: liquidOfRivers(riversHere(), { lat_deg: site.lat, lon_deg: site.lon }, world.radius_m, true) };
+    const l = liquidOfPatch(near, x, y) ?? (groundChar ? runs!.at(x, y) : null);
+    // A player's screen that cannot read the sheet has a hull at the line it is drawn to.
+    return l && { ...l, ...(weighs?.kg_m3 ? { density: weighs.kg_m3 } : {}) };
+  }
   /** Set them on the ground as drawn now, again whenever it sharpens under one of them, and light their lamps at dusk. */
   function placeThings(lit: boolean) {
     if (!gpu || !near) return;
@@ -1739,11 +1842,11 @@
       const r = t.model.slab?.radius_m ?? t.model.legs?.radius_m ?? 0;
       return (r ? [[0, 0], [r, 0], [0, r], [-r, 0], [0, -r]] : [[0, 0]]).map(([dx, dy]) => Math.round(20 * bareGroundAt(t.at_m[0] + dx!, t.at_m[1] + dy!).z)).join("/");
     };
-    const key = `${hung ? "aboard|" : ""}${damsHere.map((d) => `${d.id}:${d.dam.crest_m}:${d.dam.water === "break"}:${clip ? clip.levelAt(...d.line[d.line.length >> 1]!) : -1}`)}|${builtText.length}|${things.length}|${lit}|${things.map((t) => `${t.id}:${clip ? clip.levelAt(...t.at_m) : -1}:${under(t)}`)}|${lightParts["floodlight"] ? 1 : 0}|${soil?.map((v) => Math.round(1e3 * v)) ?? ""}|${things.map((t) => (t.model.wheels ? Math.round(t.driven_m / 100) : ""))}|${raining && things.some((t) => t.model.wheels) ? 1 : 0}`;
+    const key = `${hung ? "aboard|" : ""}${damsHere.map((d) => `${d.id}:${d.dam.crest_m}:${d.dam.water === "break"}:${clip ? clip.levelAt(...d.line[d.line.length >> 1]!) : -1}`)}|${builtText.length}|${things.length}|${lit}|${things.map((t) => `${t.id}:${clip ? clip.levelAt(...t.at_m) : -1}:${under(t)}`)}|${lightParts["floodlight"] ? 1 : 0}|${soil?.map((v) => Math.round(1e3 * v)) ?? ""}|${things.map((t) => (t.model.wheels ? Math.round(t.driven_m / 100) : ""))}|${raining && things.some((t) => t.model.wheels) ? 1 : 0}|${things.map((t) => (t.model.floats ? Object.values(afloatAt(...t.at_m) ?? {}).map((v) => Math.round(20 * v)).join("/") : ""))}`;
     if (key === standsKey) return;
     standsKey = key;
     const half = near.half_m * 0.98;
-    stands = standThings(things.map(withDirt).filter((t) => Math.abs(t.at_m[0]) < half && Math.abs(t.at_m[1]) < half), (x, y) => bareGroundAt(x, y).z).map((s) => (driven?.id === s.thing.id && s.thing.model.wheels ? { ...s, stand: standOf(s.thing, driven) } : s));
+    stands = standThings(things.map(withDirt).filter((t) => Math.abs(t.at_m[0]) < half && Math.abs(t.at_m[1]) < half), (x, y) => bareGroundAt(x, y).z, afloatAt).map((s) => (driven?.id === s.thing.id && s.thing.model.wheels ? { ...s, stand: standOf(s.thing, driven) } : s));
     const walls = damsHere.map((d): (typeof stands)[number] => ({
       thing: { id: d.id, name: "dam", at_m: d.line[0]!, model: damModel(d.id, d.line, d.dam.crest_m, d.half_m, d.side, (x, y) => bareGroundAt(x, y).z, wallGone(d)), wrecked: false },
       stand: damStand(d.line, d.dam.crest_m, world!.radius_m),
@@ -1760,7 +1863,17 @@
   }
   // ── Driving (GV2) ──
   /** The vehicle this screen is driving. */
-  let wheel = $state.raw<Drive | null>(null);
+  let wheel = $state.raw<Ride | null>(null);
+  /** The controls in hand are of something that flies. */
+  const flying = $derived(wheel instanceof Flight);
+  /** Up and down, as the buttons on the screen are held. */
+  let lifting = 0;
+  const lift = (to: number) => {
+    lifting = to;
+    groundStage?.invalidate();
+  };
+  /** One who asked to get out in the air gets out once it is down. */
+  let outWhenDown = $state(false);
   /** Where the driven vehicle is this frame: this screen's own, or the game master's as it comes in. */
   let driven: DrivePose | null = null;
   /** How far it is from where it set out, m. */
@@ -1769,6 +1882,8 @@
   let driveSays = $state("");
   let driveBusy = $state(false);
   let braking = false;
+  /** Seconds its blades have turned. */
+  let bladesAt = 0;
   /** How near one must stand to a vehicle to climb aboard, m, from its middle: as near as one that was just put down (PUT_AHEAD_M). */
   const ABOARD_M = 80;
   /** The vehicle to climb aboard: the nearest that stands on its wheels. */
@@ -1777,12 +1892,14 @@
     const near_ = things.filter((t) => t.model.wheels && !t.wrecked).map((t) => ({ t, d: Math.hypot(t.at_m[0] - walk.x, t.at_m[1] - walk.y) })).filter((x) => x.d <= ABOARD_M);
     return near_.sort((a, b) => a.d - b.d)[0]?.t ?? null;
   });
+  /** Whether it flies: something of it turns or beats, or its design says so. */
+  const flier = (t: BuiltThing) => !!t.model.flies;
   const underDrive = (x: number, y: number) => standAt(solids, x, y, Number.isFinite(feet) ? feet : Infinity, groundAt(x, y).z);
   /** The squares each thing here stands in a vehicle's way over, read the first time one comes near it. */
   let inWay = new Map<string, Set<string>>();
   let inWayOf: unknown = null;
   function wayBlocked(t: BuiltThing, x: number, y: number, z: number, heading: number): boolean {
-    if (!near || Math.abs(x) > WALK_HALF || Math.abs(y) > WALK_HALF) return true;
+    if (!near || !madeAt(x, y)) return true;
     const [lo, hi] = t.model.bounds;
     const climbs = 0.6 * t.model.wheels![0]!.r_m;
     const tall = hi[2] - lo[2];
@@ -1804,9 +1921,37 @@
     // Standing rock, and water deeper than its axles.
     return edge.some(([a, b]) => blockedAt(solids, a, b, z, climbs, tall, 0) || tooDeep(t, a, b));
   }
+  /** How high what stands here is, over each square of the ground, for whatever flies among it. */
+  let columns = new Map<string, Map<string, number>>();
+  let columnsFor: unknown = null;
+  function airBlocked(t: BuiltThing, x: number, y: number, z: number, heading: number): boolean {
+    if (!near || !madeAt(x, y)) return true;
+    const [lo, hi] = t.model.bounds;
+    const edge = vehicleEdge({ along: (hi[0] - lo[0]) / 2, across: Math.max(-lo[1], hi[1]) }, x, y, heading);
+    const reach = Math.hypot(hi[0] - lo[0], hi[1] - lo[1]);
+    if (columnsFor !== things) (columns = new Map()), (columnsFor = things);
+    for (const s of stands) {
+      if (s.thing.id === t.id || Math.hypot(s.thing.at_m[0] - x, s.thing.at_m[1] - y) > reach + Math.hypot(...s.thing.model.bounds[1].map((v, k) => Math.max(v, -s.thing.model.bounds[0][k]!)))) continue;
+      let c = columns.get(s.thing.id);
+      if (!c) columns.set(s.thing.id, (c = columnsOf(s.thing.model, s.stand)));
+      if (columnsHit(c, edge, z + 0.3)) return true;
+    }
+    // The craft that brought one here, as wide and as high as it stands.
+    const rest = touched?.rest.at_m;
+    if (rest && !cargo.away && z < groundAt(rest[0], rest[1]).z + landerH + 1 && Math.hypot(rest[0] - x, rest[1] - y) < landerReach + reach / 2 && edge.some(([a, b]) => Math.hypot(a - rest[0], b - rest[1]) < landerReach)) return true;
+    return edge.some(([a, b]) => blockedAt(solids, a, b, z, 0.5, hi[2] - lo[2], 0));
+  }
+  /** Could a small craft be set down there: out of the water, and on no steeper a slope than its feet hold. */
+  function landsAt(t: BuiltThing, x: number, y: number): boolean {
+    if (tooDeep(t, x, y)) return false;
+    const g = (a: number, b: number) => underDrive(x + a, y + b);
+    return Math.hypot(g(1.5, 0) - g(-1.5, 0), g(0, 1.5) - g(0, -1.5)) / 3 < 0.36;
+  }
+  /** Is ground made there, to drive on or fly over? */
+  const madeAt = (x: number, y: number) => madeRound(middle, WALK_HALF, x, y);
   /** Is the water here deeper than its axles? */
   function tooDeep(t: BuiltThing, x: number, y: number): boolean {
-    const g = patchPoint(near!, x, y);
+    const g = patchPoint(patchAt(x, y), x, y);
     return wetCover(g.cover, g.depth) && g.depth > t.model.wheels![0]!.r_m;
   }
   /** A place on the drawn ground, as the record names places. */
@@ -1820,7 +1965,7 @@
     const b = t && standHere.find((x) => x.id === t.id);
     const pk = shipsPack;
     if (!t || !b || !pk || !world || !ctx || driveBusy) return;
-    if (tooDeep(t, t.at_m[0], t.at_m[1])) return void (driveSays = `${t.name} stands in water deeper than its axles: it cannot drive here.`);
+    if (!flier(t) && tooDeep(t, t.at_m[0], t.at_m[1])) return void (driveSays = `${t.name} stands in water deeper than its axles: it cannot drive here.`);
     driveBusy = true;
     driveSays = "";
     try {
@@ -1833,21 +1978,23 @@
       const mass_kg = 1000 * ((sums.ok ? (sums.sums.totals?.dry_t ?? 0) : 0) || own);
       if (!(mass_kg > 0)) return void (driveSays = "Its parts do not say what it weighs.");
       const p_pa = (worldNow!.pressure_bar ?? 0) * 1e5;
-      const molar = worldNow!.air?.mean_molar_mass ?? 0;
-      const drive = await Drive.start(ctx.session, {
+      const drive = await takeControls(ctx.session, {
         thing: t,
         placed: placedParts,
         mass_kg,
         faces_deg: ((Math.atan2(stands.find((s) => s.thing.id === t.id)?.stand.axes[0][0] ?? 0, stands.find((s) => s.thing.id === t.id)?.stand.axes[0][1] ?? 1) * 180) / Math.PI + 360) % 360,
         site: {
           gravity: world.gravity_m_s2 ?? plan?.gravity_m_s2 ?? 0,
-          air_density: p_pa > 0 && molar > 0 ? (p_pa * molar) / (constant("R_gas") * worldNow!.t_k) : 0,
+          air_density: airDensity(p_pa, worldNow!.air?.mean_molar_mass ?? 0, worldNow!.t_k),
+          air_pressure: p_pa,
           heightAt: underDrive,
           blocked: (x, y, z, h) => wayBlocked(t, x, y, z, h),
-          edgeAt: (x, y) => Math.max(Math.abs(x), Math.abs(y)) > WALK_HALF - 10,
+          inAir: (x, y, z, h) => airBlocked(t, x, y, z, h),
+          lands: (x, y) => landsAt(t, x, y),
+          edgeAt: (x, y) => !madeAt(x + 10, y) || !madeAt(x - 10, y) || !madeAt(x, y + 10) || !madeAt(x, y - 10),
           looseAt: (x, y) => clip?.looseAt(x, y) ?? 0,
           spotAt: (x, y) => spotOn(x, y),
-          iceAt: (x, y) => ((g) => SURFACE_MATERIALS[g.material] === "ice" || g.cover === COVER_ICE)(patchPoint(near!, x, y)),
+          iceAt: (x, y) => ((g) => SURFACE_MATERIALS[g.material] === "ice" || g.cover === COVER_ICE)(patchPoint(patchAt(x, y), x, y)),
         },
       });
       if (typeof drive === "string") return void (driveSays = drive);
@@ -1865,9 +2012,16 @@
     }
   }
   /** Get out: it stays where it stands, and the way it went is kept in its flight log. A pack's own craft is not ours to write about: it stays there while this site is up. */
-  async function climbOut() {
+  async function climbOut(now = false) {
     const d = wheel;
     if (!d || !world || !site) return;
+    // Nobody steps out of the air: it comes down first, unless the ground itself is being left.
+    if (d instanceof Flight && d.state.aloft && !now) {
+      d.settling = outWhenDown = true;
+      return;
+    }
+    outWhenDown = false;
+    lifting = 0;
     const way = d.end();
     const { x, y, heading } = d.state;
     const faces_deg = (heading * 180) / Math.PI;
@@ -1888,15 +2042,15 @@
     feet = Number.NaN;
     driveSays = "";
     if (d.state.gone_m < 1 || !subject || !ctx) return;
-    if (!foundHere.some((b) => b.id === d.id)) return void (driveSays = `${d.thing.name} comes from a pack's history, so this drive is not kept: it goes back to its place when you leave.`);
+    if (!foundHere.some((b) => b.id === d.id)) return void (driveSays = `${d.thing.name} comes from a pack's history, so this ${d instanceof Flight ? "flight" : "drive"} is not kept: it goes back to its place when you leave.`);
     const from_s = sincePresent(ctx.workspace.time?.view_s ?? PRESENT_S);
     const [f, R] = [siteFrame(site.lat, site.lon), world.radius_m];
     const latLon = (a: number, b: number): [number, number] => {
       const v = localToDir(f, a, b, R);
       return [(Math.asin(v[2]) * 180) / Math.PI, (Math.atan2(v[1], v[0]) * 180) / Math.PI];
     };
-    const said = await ctx.session.logFlight({ construct: d.id, at_s: from_s, piece: drovePiece({ from_s: Math.round(from_s), body: subject.address, way, faces_deg, used_j: d.state.used_j, latLon }) });
-    if (!said.ok) return void (driveSays = `The drive was not kept: ${said.message}`);
+    const said = await ctx.session.logFlight({ construct: d.id, at_s: from_s, piece: drovePiece({ from_s: Math.round(from_s), body: subject.address, way, ...(d instanceof Flight ? { up_m: d.ups } : {}), faces_deg, used_j: d.state.used_j, latLon }) });
+    if (!said.ok) return void (driveSays = `${d instanceof Flight ? "The flight" : "The drive"} was not kept: ${said.message}`);
     // The drive took its time: the date in view goes on by as much, to when it stopped.
     lookAtSecond(ctx.workspace, (ctx.workspace.time?.view_s ?? PRESENT_S) + BigInt(Math.ceil(way.at(-1)![0])));
     // Its tracks are kept where a change to the ground is, made when it stopped.
@@ -1924,8 +2078,10 @@
     if (!t?.model.wheels) return null;
     if (wheel) {
       const on = (...k: string[]) => k.some((x) => held.has(x));
-      const before = wheel.state.heading;
-      wheel.step({ go: (on("ArrowUp", "w") ? 1 : 0) - (on("ArrowDown", "s") ? 1 : 0), turn: (on("ArrowRight", "d") ? 1 : 0) - (on("ArrowLeft", "a") ? 1 : 0), brake: braking }, dt);
+      const { heading: before, speed, x, y } = wheel.state;
+      // It slows for ground that is not made yet, and goes on when it is.
+      const waits = mustSlow(middle, WALK_HALF, [x, y], [speed * Math.sin(before), speed * Math.cos(before)], flying ? 0.35 * (plan?.gravity_m_s2 ?? 9.8) : 1.5);
+      wheel.step({ go: waits ? 0 : (on("ArrowUp", "w") ? 1 : 0) - (on("ArrowDown", "s") ? 1 : 0), turn: (on("ArrowRight", "d") ? 1 : 0) - (on("ArrowLeft", "a") ? 1 : 0), brake: braking || waits, rise: lifting }, dt);
       walk.yaw -= wheel.state.heading - before;
       driven = { ...wheel.pose, ...(seat ? { seat: true } : {}) };
       const from = wheel.path[0];
@@ -1933,14 +2089,18 @@
       const words = wheel.words();
       if (words !== driveSays) driveSays = words;
       if (wheel.ruts !== liveRuts) liveRuts = wheel.ruts;
+      if (outWhenDown && wheel instanceof Flight && !wheel.state.aloft) queueMicrotask(() => void climbOut());
     } else if (show?.pose?.drive && show.pose.drive.id === driven!.id) driven = between(driven!, show.pose.drive, Math.min(1, dt / 0.25));
     feet = driven!.at[2];
     const s = stands.find((x) => x.thing.id === t.id);
     if (s) {
       s.stand = standOf(t, driven!);
       gpu?.moveBuilt(t.id, s.stand);
+      if (driven!.aloft) gpu?.flyBuilt(t.id, (bladesAt += dt));
     }
+    const went: [number, number] = [(driven!.at[0] - walk.x) / Math.max(dt, 1e-3), (driven!.at[1] - walk.y) / Math.max(dt, 1e-3)];
     [walk.x, walk.y] = [driven!.at[0], driven!.at[1]];
+    lookAhead(walk.x, walk.y, went);
     const eye = driveEye(t, driven!, walk.yaw, walk.pitch, wheel ? seat : !!driven!.seat, (x, y) => groundAt(x, y).z);
     return { eye, fwd: [Math.cos(walk.pitch) * Math.cos(walk.yaw), Math.cos(walk.pitch) * Math.sin(walk.yaw), Math.sin(walk.pitch)] };
   }
@@ -2008,7 +2168,7 @@
     gpu?.setGround(null);
   }
   function takeOff() {
-    if (wheel) void climbOut();
+    if (wheel) void climbOut(true);
     driven = null;
     phase = "choose";
     forgetScar();
@@ -2065,8 +2225,7 @@
     return g;
   };
   const bareGroundAt = (x: number, y: number) => {
-    const p = near!;
-    const g = patchPoint(p, x, y);
+    const g = patchPoint(patchAt(x, y), x, y);
     g.kernel_z = g.z;
     if (wetCover(g.cover, g.depth)) return g;
     const baked = clip ? clip.heightAt(x, y) : Number.NaN;
@@ -2199,7 +2358,7 @@
         if (!o.held) return;
         // A pose (or its travel) moves the walker too; a drag carries the eye unchanged.
         const [x, y] = o.held.eye;
-        if (x !== walk.x || y !== walk.y) ((walk.x = Math.max(-WALK_HALF, Math.min(WALK_HALF, x))), (walk.y = Math.max(-WALK_HALF, Math.min(WALK_HALF, y))));
+        if (x !== walk.x || y !== walk.y) ([walk.x, walk.y] = clampWalk(x, y));
         walk.yaw = o.held.head.yaw;
         walk.pitch = Math.max(-1.4, Math.min(1.4, o.held.head.pitch));
       },
@@ -2231,7 +2390,7 @@
         if (!(u > 0.999)) return "the pose stands too far from this landing site to walk to";
         const x = (R * dot3(d, f.east)) / u;
         const y = (R * dot3(d, f.north)) / u;
-        if (Math.abs(x) > WALK_HALF || Math.abs(y) > WALK_HALF) return "the pose stands outside the ground that can be walked here";
+        if (!madeAt(x, y)) return "the pose stands outside the ground that can be walked here";
         let head = { yaw: walk.yaw, pitch: walk.pitch };
         if (p.look && "dir" in p.look) {
           const l = p.look.dir;
@@ -3146,7 +3305,7 @@
           ...(world!.figure ? { lump: smallBodyShape(world!.figure, subject!.address).mean } : {}),
           beyond: (d) => {
             const [x, y] = local(d);
-            const g = patchPoint(Math.abs(x) < nr.half_m && Math.abs(y) < nr.half_m ? nr : nm && Math.abs(x) < nm.half_m && Math.abs(y) < nm.half_m ? nm : nf, x, y);
+            const g = patchPoint(patchAt(x, y), x, y);
             return { z: g.cover !== 0 ? g.z - g.depth : g.z, cover: g.cover, depth: g.depth, material: g.material, albedo: g.albedo, ...(g.bare ? { bare: g.bare } : {}), ...(g.plants ? { plants: g.plants } : {}) };
           },
           detail: { roughness_m: charPending ? 0 : roughness },
@@ -3154,6 +3313,7 @@
           // Standing rock is drawn as itself (ground-standing.ts), never as a stamp in the height map.
           ...(groundChar ? { character: groundChar.tiles, landforms: groundChar.landforms.filter((f) => !standsAsRock(f)), stamped: groundChar.stamped, rivers: riversHere() } : {}),
           reach_m: WALK_HALF,
+          middle,
           works: drawnWorks,
           drowned,
           holes: holeList,
@@ -3166,12 +3326,12 @@
     // The caves as true 3D pieces: walls meet the drawn ground where it is baked, else the kernel's.
     const surfaceZ = (x: number, y: number) => {
       const b = clip ? clip.heightAt(x, y) : Number.NaN;
-      return Number.isFinite(b) ? b : patchPoint(nr, x, y).z;
+      return Number.isFinite(b) ? b : patchPoint(patchAt(x, y), x, y).z;
     };
-    const rockAt = (x: number, y: number) => groundColours(patchPoint(nr, x, y)).albedo as [number, number, number];
+    const rockAt = (x: number, y: number) => groundColours(patchPoint(patchAt(x, y), x, y)).albedo as [number, number, number];
     // An opening's rim cuts through the kernel's loose top layer, which slumps back at its angle of repose.
     const airy = (worldNow!.pressure_bar ?? 0) > 0;
-    const looseAt = (x: number, y: number) => ({ depth_m: clip ? clip.looseAt(x, y) : 0, tan: looseReposeTan(patchPoint(nr, x, y).material, airy) });
+    const looseAt = (x: number, y: number) => ({ depth_m: clip ? clip.looseAt(x, y) : 0, tan: looseReposeTan(patchPoint(patchAt(x, y), x, y).material, airy) });
     // Its broken rock faces bend by the ground's own roughness law (the site's roughness at the kernel's fact floor).
     const rough = { sigma_m: charPending ? 0 : roughness, baseline_m: nr.spacing_m, hurst: (MATERIAL_SHAPE[patchPoint(nr, 0, 0).material] ?? MATERIAL_SHAPE[0]!).hurst };
     // Only the caves this tier's baked ground can reach, each shaped once. They hang from the kernel's ground (nothing is
@@ -3189,10 +3349,11 @@
     }
     const cut: CaveGround = { groundZ: surfaceZ, rockAt, radius_m: R, loose: looseAt, rough };
     // The landforms that are rock with true faces (towers, stacks, hoodoos, buttes, fins and their arches, cliff faces).
-    const standing = clip && groundChar ? landformSolids(groundChar.landforms, (la, lo) => {
+    const rocksStanding = () => clip && groundChar ? landformSolids(groundChar.landforms, (la, lo) => {
       const [a, o] = [(la * Math.PI) / 180, (lo * Math.PI) / 180];
       return local([Math.cos(a) * Math.cos(o), Math.cos(a) * Math.sin(o), Math.sin(a)]);
     }, surfaceZ, rockAt, R, (worldNow!.pressure_bar ?? 0) > 0) : null;
+    let standing = rocksStanding();
     clipTier = clip ? tier : null;
     gpu.setGround(clip, groundMarch(tier, isPhone()));
     // True draws standing rock in the ground's own material (gpu-standing.ts); the other looks keep the mesh below.
@@ -3207,7 +3368,7 @@
         const y = o.positions[i * 3 + 1]!;
         const now_ = clip?.recipeAt(x, y) ?? -1;
         const baked = now_ >= 0 ? now_ : was ? was.recipeAt(x, y) : -1;
-        k[i] = baked >= 0 ? baked : recipeOf({ material: ((m) => (m < 0 ? 1 : m))(patchPoint(nr, x, y).material), era: 12, snow: 0, dust: 0, air: airy }).a;
+        k[i] = baked >= 0 ? baked : recipeOf({ material: ((m) => (m < 0 ? 1 : m))(patchPoint(patchAt(x, y), x, y).material), era: 12, snow: 0, dust: 0, air: airy }).a;
       }
       return k;
     };
@@ -3236,69 +3397,97 @@
     layCaves(false);
     // The far ground leaves a hole where the baked ground's coarsest level always covers it, wherever the eye walks.
     const covered = clip ? ((n - 1) / 2) * nr.spacing_m - WALK_HALF : 0;
-    // The rivers' water over their carved channels (GU3c's rivers), drawn where the baked ground is.
-    const riversDrawn = groundChar?.rivers.length ? riverMesh(riversHere(), local, R, world!.gravity_m_s2 ?? plan?.gravity_m_s2 ?? 9.8, liquidOf(undefined, subject!.address) ?? undefined) : null;
-    // The coarser ground's cells (the middle ground's, or the far's with none) chord across valleys, so where it overlaps
-    // the baked ground it would stand above a valley floor as a flat sheet (seen on the RTX 4070 once WebGPU drew it,
-    // 11 Dec 2026). Inside the radius the baked ground always covers, it is laid below the lowest near ground, out of
-    // sight under the baked ground; it rises to its own heights by the hole's edge.
-    const nc = nm ?? nf;
-    const sinkR = clip ? Math.max(0, covered - nc.step_m) : 0;
-    let lowZ = Number.POSITIVE_INFINITY;
-    if (sinkR > 0)
-      for (let a = -32; a <= 32; a++) for (let b = -32; b <= 32; b++) lowZ = Math.min(lowZ, patchPoint(nr, (a / 32) * Math.min(covered, nr.half_m), (b / 32) * Math.min(covered, nr.half_m)).z);
-    // Below the true 3D pieces too: a cave's cut shows what lies under the baked ground, so the sheet goes under the
-    // deepest of them where it is sunk (laid only under the kernel's ground it crossed a pit part way down).
-    if (sinkR > 0)
-      for (const sd of solids)
-        for (let i = 0; i < sd.mesh.positions.length; i += 3)
-          if (Math.hypot(sd.mesh.positions[i]!, sd.mesh.positions[i + 1]!) <= sinkR) lowZ = Math.min(lowZ, sd.mesh.positions[i + 2]!);
-    // And below the floor of anything dug here, or that the tools could dig next.
-    lowZ -= builtDeep * DEEP_STEP;
-    const bakedHalf = clip ? ((n - 1) / 2) * nr.spacing_m : 0;
-    /** The lowest a finer patch lies within `reach` metres of a point, as a height at that point (the world's curve taken out). */
-    const lowestNear = (fine: Patch, x: number, y: number, reach: number) => {
-      const drop = curveDrop(Math.hypot(x, y), R);
-      let low = Number.POSITIVE_INFINITY;
-      for (let a = -4; a <= 4; a++)
-        for (let b = -4; b <= 4; b++) {
-          const [u, v] = [x + (a / 4) * reach, y + (b / 4) * reach];
-          if (Math.abs(u) <= fine.half_m && Math.abs(v) <= fine.half_m) low = Math.min(low, groundHeightAt(fine, u, v) - curveDrop(Math.hypot(u, v), R) + drop);
+    /** What is laid again when the ground goes further on: the coarser ground, open where the baked ground is, and what lies on it. */
+    function* layCoarse(again = false): Generator<void, Parameters<NonNullable<typeof gpu>["swapMeshes"]>[0], void> {
+      const [cx, cy] = middle;
+      // The rivers' water over their carved channels (GU3c's rivers), drawn where the baked ground is.
+      const riversDrawn = groundChar?.rivers.length ? riverMesh(riversHere(), local, R, world!.gravity_m_s2 ?? plan?.gravity_m_s2 ?? 9.8, liquidOf(undefined, subject!.address) ?? undefined) : null;
+      // The coarser ground's cells (the middle ground's, or the far's with none) chord across valleys, so where it overlaps
+      // the baked ground it would stand above a valley floor as a flat sheet (seen on the RTX 4070 once WebGPU drew it,
+      // 11 Dec 2026). Inside the radius the baked ground always covers, it is laid below the lowest near ground, out of
+      // sight under the baked ground; it rises to its own heights by the hole's edge.
+      const nc = nm ?? nf;
+      const sinkR = clip ? Math.max(0, covered - nc.step_m) : 0;
+      let lowZ = Number.POSITIVE_INFINITY;
+      if (sinkR > 0)
+        for (let a = -32; a <= 32; a++) for (let b = -32; b <= 32; b++) {
+          const [x, y] = [cx + (a / 32) * Math.min(covered, nr.half_m), cy + (b / 32) * Math.min(covered, nr.half_m)];
+          lowZ = Math.min(lowZ, patchPoint(patchAt(x, y), x, y).z);
         }
-      return low;
-    };
-    const sunk = (q: Patch) => (x: number, y: number) => {
-      const p = { ...patchPoint(q, x, y) };
-      // The far ground starts under the middle ground's rim, by the lowest of it within a far cell, so no line of sight
-      // slips between the two (a pale sliver of sky on a far slope, RTX 4070, 26 Dec 2026).
-      const out = Math.max(Math.abs(x), Math.abs(y));
-      if (q === nc && sinkR > 0 && Math.hypot(x, y) <= sinkR && Number.isFinite(lowZ)) return { ...p, z: Math.min(p.z, lowZ - 20) };
-      if (q === nf && nm && out < nm.half_m - nf.step_m / 2 && out > nm.half_m - 4 * nf.step_m) p.z = Math.min(p.z, lowestNear(nm, x, y, q.step_m));
-      // So does whichever lies round the baked ground: across a valley at its rim the sheet's cells stood as a flat lid.
-      else if (q === nc && clip && out <= bakedHalf) p.z = Math.min(p.z, lowestNear(nr, x, y, q.step_m));
-      return p;
-    };
-    // Rings, finest drawn over coarser where they overlap (a higher layer): the near ground (3D, or every look with no
-    // baked ground), the middle ground, the far ground; each coarser one leaves a hole where the finer always covers.
-    const innerHole = (q: Patch) => (clip ? Math.max(0, covered - 2 * q.step_m) : NEAR_HALF - 2 * q.step_m);
+      // Below the true 3D pieces too: a cave's cut shows what lies under the baked ground, so the sheet goes under the
+      // deepest of them where it is sunk (laid only under the kernel's ground it crossed a pit part way down).
+      if (sinkR > 0)
+        for (const sd of solids)
+          for (let i = 0; i < sd.mesh.positions.length; i += 3)
+            if (Math.hypot(sd.mesh.positions[i]! - cx, sd.mesh.positions[i + 1]! - cy) <= sinkR) lowZ = Math.min(lowZ, sd.mesh.positions[i + 2]!);
+      // And below the floor of anything dug here, or that the tools could dig next.
+      lowZ -= builtDeep * DEEP_STEP;
+      /** The lowest a finer patch lies within `reach` metres of a point, as a height at that point (the world's curve taken out). */
+      const lowestNear = (fine: Patch, x: number, y: number, reach: number) => {
+        const drop = curveDrop(Math.hypot(x, y), R);
+        let low = Number.POSITIVE_INFINITY;
+        for (let a = -4; a <= 4; a++)
+          for (let b = -4; b <= 4; b++) {
+            const [u, v] = [x + (a / 4) * reach, y + (b / 4) * reach];
+            if (onPatch(fine, u, v)) low = Math.min(low, groundHeightAt(fine, u, v) - curveDrop(Math.hypot(u, v), R) + drop);
+          }
+        return low;
+      };
+      const sunk = (q: Patch) => (x: number, y: number) => {
+        const p = { ...patchPoint(q, x, y) };
+        // The far ground starts under the middle ground's rim, by the lowest of it within a far cell, so no line of sight
+        // slips between the two (a pale sliver of sky on a far slope, RTX 4070, 26 Dec 2026).
+        const out = Math.max(Math.abs(x), Math.abs(y));
+        if (q === nc && sinkR > 0 && Math.hypot(x - cx, y - cy) <= sinkR && Number.isFinite(lowZ)) return { ...p, z: Math.min(p.z, lowZ - 20) };
+        if (q === nf && nm && out < nm.half_m - nf.step_m / 2 && out > nm.half_m - 4 * nf.step_m) p.z = Math.min(p.z, lowestNear(nm, x, y, q.step_m));
+        // So does whichever lies round the baked ground: across a valley at its rim the sheet's cells stood as a flat lid.
+        else if (q === nc && clip && Math.max(Math.abs(x - cx), Math.abs(y - cy)) <= bakedHalf) p.z = Math.min(p.z, lowestNear(patchAt(x, y), x, y, q.step_m));
+        return p;
+      };
+      // Rings, finest drawn over coarser where they overlap (a higher layer): the near ground (3D, or every look with no
+      // baked ground), the middle ground, the far ground; each coarser one leaves a hole where the finer always covers.
+      const innerHole = (q: Patch) => (clip ? Math.max(0, covered - 2 * q.step_m) : NEAR_HALF - 2 * q.step_m);
+      const open = { hole_about: middle };
+      const out: Parameters<NonNullable<typeof gpu>["swapMeshes"]>[0] = [];
+      // Under a middle ground the far ground's hole never moves.
+      if (!again || !nm) out.push({ ...groundMesh("far", nf.n, nf.half_m, nm ? nm.half_m - 2 * nf.step_m : innerHole(nf), R, sunk(nf), 0, undefined, nm ? {} : open), sheet: nf.step_m });
+      yield;
+      if (nm) out.push({ ...groundMesh("mid", nm.n, nm.half_m, innerHole(nm), R, sunk(nm), 1, undefined, open), sheet: nm.step_m });
+      yield;
+      // As far as the baked ground lies with the walker at the edge of the ground that can be walked.
+      if (clip) {
+        // True's water stands in waves near the middle; every other look has it level.
+        const sea = nearSea(nr, nc, bakedHalf + WALK_HALF, R, { about: middle, at: patchAt });
+        yield;
+        const { rest, near: waves } = swellSea(sea, nr.step_m, cx, cy, middle);
+        // With no water here the waves of where one came from go.
+        out.push({ ...rest, looks: ["true", "wireframe"] }, waves ? { ...waves, looks: ["true"] } : { ...sea, key: "swell", indices: new Uint32Array(0) });
+      }
+      if (clip && riversDrawn) out.push({ ...riversDrawn, looks: ["true", "wireframe"] });
+      yield;
+      if (ahead) out.push({ ...groundMesh("ahead", ahead.n, ahead.half_m, 0, R, (x, y) => patchPoint(patchAt(x, y), x, y), nm ? 2 : 1, undefined, { about: middle }), looks: clip ? ["3d"] : ["true", "3d", "wireframe"] });
+      return out;
+    }
+    const bakedHalf = clip ? ((n - 1) / 2) * nr.spacing_m : 0;
     gpu.setLand(farLandTable((x, y) => groundHeightAt(Math.abs(x) < nr.half_m && Math.abs(y) < nr.half_m ? nr : nm && Math.abs(x) < nm.half_m && Math.abs(y) < nm.half_m ? nm : nf, x, y), [nf.half_m, nm ? nm.half_m : nf.half_m / 4, nr.half_m], R));
-    // True's water stands in waves near the site; every other look has it level.
-    const seaPieces = (sea: ReturnType<typeof nearSea>, step_m: number) => {
-      const { rest, near } = swellSea(sea, step_m);
-      return [{ ...rest, looks: ["true", "wireframe"] as ("true" | "wireframe")[] }, ...(near ? [{ ...near, looks: ["true"] as ("true" | "wireframe")[] }] : [])];
-    };
     const nearMesh = groundMesh("near", nr.n, nr.half_m, 0, R, (x, y) => patchPoint(nr, x, y), nm ? 2 : 1);
     gpu.setMeshes([
       ...wideGround(R),
-      { ...groundMesh("far", nf.n, nf.half_m, nm ? nm.half_m - 2 * nf.step_m : innerHole(nf), R, sunk(nf)), sheet: nf.step_m },
-      ...(nm ? [{ ...groundMesh("mid", nm.n, nm.half_m, innerHole(nm), R, sunk(nm), 1), sheet: nm.step_m }] : []),
+      ...drain(layCoarse()),
       clip ? { ...nearMesh, looks: ["3d"] } : nearMesh,
-      // As far as the baked ground lies with the walker at the edge of the ground that can be walked.
-      ...(clip ? seaPieces(nearSea(nr, nc, bakedHalf + WALK_HALF, R), nr.step_m) : []),
-      ...(clip && riversDrawn ? [{ ...riversDrawn, looks: ["true", "wireframe"] as ("true" | "wireframe")[] }] : []),
       // True draws the caves in the ground's own material (above); the other looks keep the mesh here.
       ...solids.map((sd) => ({ ...sd.mesh, looks: ["wireframe"] as ("true" | "wireframe")[] })),
     ]);
+    layAhead = async () => {
+      const mine = clip;
+      // The page keeps drawing while the coarser ground is laid out; then all of it changes at once.
+      const coarse = await inSlices(layCoarse(true));
+      if (!clip || clip !== mine || !gpu) return;
+      clip.feed({ tiles: clipTiles, middle, ...(clipLiving ? { living: clipLiving } : {}), ...(groundChar ? { character: groundChar.tiles, landforms: groundChar.landforms.filter((f) => !standsAsRock(f)), stamped: groundChar.stamped, rivers: riversHere() } : {}) });
+      standing = rocksStanding();
+      layCaves?.(true);
+      gpu.swapMeshes(coarse);
+    };
     ((workedDrawn = []), (workedOut = ""), (lakesDrawn = new Map()));
     bedsBuilt = bedsKey;
     layWorked();
@@ -3593,6 +3782,9 @@
   const nearTime = $derived(TIMES.find((t) => Math.min(Math.abs(localHour - t.local), 24 - Math.abs(localHour - t.local)) < 0.5)?.id ?? null);
   let flyU = $state(0);
   let playRateNow = $state(1);
+  let flySpeed = $state.raw(NO_SPEED);
+  /** How fast the film on this picture runs, as its speed mark shows it: 1 at true speed, or with no film running. */
+  const filmSpeed = $derived(phase === "flying" ? flySpeed.rate : takeoff.flying ? takeoff.speed.rate : 1);
 
   // ── The table's view of this landing (the landing run-through) ──────────────────────────────
   // The GM's screen keeps the shell's copy up to date, a few times a second at most; nothing reaches the table until
@@ -3724,7 +3916,7 @@
     // rest. Counted as moving all the same, a coast was drawn again for ever and never sharpened (29 Dec 2026).
     // A film steps the clocks itself: between its pictures nothing moves, so each comes to rest and its edges are smoothed.
     if (phase === "down" && clockFilmed !== null && (starFilmed !== null || !starStirs)) return bakingNow;
-    const on = opening() || phase === "flying" || takeoff.flying || rising || (phase === "down" && (cargo.letting(pictureNow()) || (starStirs && pictureWhole) || WALK_KEYS.some((k) => held.has(k)) || !!wheel?.moving || (watching && !!driven) || (!!seaNow && !stopped()) || (look === "true" && !!skyHere?.falls) || !!lightningHere || (!!faceOn && look === "true" && !reducedMotion()) || (landerLit && !calm && !stopped() && look === "true" && (landerShip?.belly?.lamps ?? landerShip?.lamps ?? []).some((l) => l.flash_s)) || (builtLit && !calm && !stopped() && look === "true" && stands.some((s) => !s.thing.wrecked && s.thing.model.lamps.some((l) => l.flash_s))) || (!stopped() && look === "true" && !!clip?.s.rivers?.some((r) => r.state === "flowing")) || bakingNow));
+    const on = opening() || phase === "flying" || takeoff.flying || rising || (phase === "down" && (cargo.letting(pictureNow()) || (starStirs && pictureWhole) || WALK_KEYS.some((k) => held.has(k)) || !!wheel?.moving || (flying && lifting > 0) || (watching && !!driven) || (!!seaNow && !stopped()) || (look === "true" && !!skyHere?.falls) || !!lightningHere || (!!faceOn && look === "true" && !reducedMotion()) || (landerLit && !calm && !stopped() && look === "true" && (landerShip?.belly?.lamps ?? landerShip?.lamps ?? []).some((l) => l.flash_s)) || (builtLit && !calm && !stopped() && look === "true" && stands.some((s) => !s.thing.wrecked && s.thing.model.lamps.some((l) => l.flash_s))) || (!stopped() && look === "true" && !!clip?.s.rivers?.some((r) => r.state === "flowing")) || bakingNow));
     if (!on) last = 0;
     return on;
   }
@@ -3899,6 +4091,7 @@
       flyT = t;
       const rate = playRate(clockOfFilm, flyU, flightS, pace);
       if (Math.abs(rate - playRateNow) > 0.05 * playRateNow || (rate === 0) !== (playRateNow === 0)) playRateNow = rate;
+      flySpeed = speedShown(flySpeed, rate, now / 1000, id);
       // Seen from the ground she is watched a little longer: cut at the touch, the landing had no end.
       const rests = flyU < 1 ? 0 : rested_s + watched_s;
       if (rests !== rested_s) rested_s = rests;
@@ -3914,6 +4107,7 @@
     } else if (watching) {
       const gz = groundAt(walk.x, walk.y).z;
       if (!Number.isFinite(feet)) feet = gz;
+      lookAhead(walk.x, walk.y, [0, 0]);
       const under = show?.pose?.below_m;
       feet = drone ? gz : under ? standAt(solids, walk.x, walk.y, gz - under, gz) : standAt(solids, walk.x, walk.y, feet, gz, Infinity);
       eye = [walk.x, walk.y, feet + (drone ? 40 : eyeM)];
@@ -3927,13 +4121,14 @@
       const ahead = down("ArrowUp", "w") - down("ArrowDown", "s");
       if (!Number.isFinite(feet)) feet = groundAt(walk.x, walk.y).z;
       // The walk ends at the ground's edge; someone put down past it walks on from there, never pulled back in.
-      const edge = (to: number, from: number) => Math.max(-Math.max(WALK_HALF, -from), Math.min(Math.max(WALK_HALF, from), to));
+      const edge = (to: number, from: number, m: number) => Math.max(m - Math.max(WALK_HALF, m - from), Math.min(m + Math.max(WALK_HALF, from - m), to));
+      lookAhead(walk.x, walk.y, [Math.cos(walk.yaw) * speed * ahead, Math.sin(walk.yaw) * speed * ahead]);
       const steps = Math.ceil(Math.max(Math.abs(turns), Math.abs(ahead)) / 0.1);
       for (let i = 0; i < steps; i++) {
         walk.yaw += (1.4 * turns) / steps;
         if (!ahead) continue;
-        const nx = edge(walk.x + (Math.cos(walk.yaw) * speed * ahead) / steps, walk.x);
-        const ny = edge(walk.y + (Math.sin(walk.yaw) * speed * ahead) / steps, walk.y);
+        const nx = edge(walk.x + (Math.cos(walk.yaw) * speed * ahead) / steps, walk.x, middle[0]);
+        const ny = edge(walk.y + (Math.sin(walk.yaw) * speed * ahead) / steps, walk.y, middle[1]);
         // Into a cave the walk follows its floor (dropping in at an opening); a wall higher than a step stops it.
         const to = drone ? groundAt(nx, ny).z : standAt(solids, nx, ny, feet, groundAt(nx, ny).z);
         // Standing rock is gone round, or under where it clears a body; a cliff is not walked up.
@@ -3965,12 +4160,10 @@
   /** The drawn ground's height anywhere it is drawn (the baked ground, else the near, middle or far ground), NaN beyond. */
   function heightFar(x: number, y: number): number {
     if (!near || !far) return Number.NaN;
-    if (Math.abs(x) < near.half_m && Math.abs(y) < near.half_m) {
-      const b = clip ? clip.heightAt(x, y) : Number.NaN;
-      return Number.isFinite(b) ? b : patchPoint(near, x, y).z;
-    }
-    if (mid && Math.abs(x) < mid.half_m && Math.abs(y) < mid.half_m) return patchPoint(mid, x, y).z;
-    return Math.abs(x) < far.half_m && Math.abs(y) < far.half_m ? patchPoint(far, x, y).z : Number.NaN;
+    if (!onPatch(far, x, y)) return Number.NaN;
+    const p = patchAt(x, y);
+    const b = clip && (p === near || p === ahead) ? clip.heightAt(x, y) : Number.NaN;
+    return Number.isFinite(b) ? b : patchPoint(p, x, y).z;
   }
   /** No GPU: the ground's lines (the stage's plain picture). */
   function paintGround(g: CanvasRenderingContext2D, f: StageFrame) {
@@ -4352,7 +4545,10 @@
   function groundKey(e: KeyboardEvent) {
     if (!watching && (e.key === "l" || e.key === "L")) carry = !carry;
     if (!wheel) return;
-    if (e.key === " ") ((braking = true), e.preventDefault());
+    // In the air space climbs and C comes down; on the ground space brakes.
+    if (flying && (e.key === " " || e.key === "PageUp")) (lift(1), e.preventDefault());
+    else if (flying && (e.key === "c" || e.key === "C" || e.key === "PageDown")) (lift(-1), e.preventDefault());
+    else if (e.key === " ") ((braking = true), e.preventDefault());
     if (e.key === "Escape") (e.stopPropagation(), void climbOut());
   }
   const press = (k: string, on: boolean) => groundStage?.control?.press(k, on);
@@ -4714,7 +4910,7 @@
   </p>
 {/snippet}
 
-<section class="surface" class:framed bind:this={host} data-surface data-aboard={hung ? cargo.has?.id : undefined} data-lander-gone={cargo.away || undefined} data-driven-m={wheel ? drivenFar : undefined} data-dirt={dirtShown || undefined} data-ground-laid={groundLaid} data-ground-laying={(groundLevels > 0 && !groundStill) || undefined} data-true-sky={siteStars ? (skyWhole ? "whole" : "filling") : undefined} data-face={faceShown || undefined} data-shot={phase === "flying" ? shotOn.id : takeoff.flying ? takeoff.shot.id : undefined} data-film-now={filmNow ?? ascentNow} data-rocket={takeoff.standing ? (takeoff.flying ? "leaving" : takeoff.gone ? "gone" : takeoff.plan ? "ready" : "standing") : undefined} data-rocket-drawn={takeoff.drawn ? "yes" : undefined} data-then={then ? dateKey : undefined} data-star-rate={starLive ? starRate : undefined} data-then-read={then ? kFor : undefined} data-then-sea={then ? then.sea_left : undefined} data-then-k={then_k ? Math.round(then_k) : undefined} data-place={site ? `${site.lat},${site.lon},${Math.round(headingNow)}` : undefined} data-dam-water={Object.values(damsKept).map((d) => d.water ?? "held").join() || undefined} data-ruts={drawnWorks.filter((w) => w.ruts_m !== undefined).length || undefined} data-dams={Object.keys(damsKept).length || undefined} data-land-whole={pictureWhole ? "whole" : "part"} data-watching={watching || undefined} data-phase={phase} data-look={look} data-cloud-from={cloudPatch ? "orbit" : patchLaying ? "laying" : skyHere?.deck ? "site" : undefined} data-growth={growthRead || undefined} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-still={(phase === "down" && groundStill) || undefined} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-ground-rocks={groundRocks || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-nebulae={siteDome && keptSky?.nebulae ? keptSky.nebulae.n : undefined} data-exposure={Math.round(seenExposure)} data-lamps-drawn={lampsDrawn || undefined} data-lander-drawn={landerShown || undefined} data-lander-rest={restMark || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined} data-cave-near={caveNear ? `${caveNear.o.kind}|${Math.round((caveNear.o.ax + caveNear.o.bx) / 2)},${Math.round((caveNear.o.ay + caveNear.o.by) / 2)}|${Math.round(caveNear.o.width_m)}` : undefined} data-cave-openings={openings.length || undefined}  data-cave-solids={solids.length || undefined}  data-below={below || undefined} data-built={builtShown || undefined} data-built-at={builtAt || undefined} data-built-lit={builtLitShown || undefined} data-deck={deckHere?.deck.name}>
+<section class="surface" class:framed bind:this={host} data-surface data-aboard={hung ? cargo.has?.id : undefined} data-lander-gone={cargo.away || undefined} data-driven-m={wheel ? drivenFar : undefined} data-ground-ahead={movedOn || undefined} data-dirt={dirtShown || undefined} data-ground-laid={groundLaid} data-ground-laying={(groundLevels > 0 && !groundStill) || undefined} data-true-sky={siteStars ? (skyWhole ? "whole" : "filling") : undefined} data-face={faceShown || undefined} data-shot={phase === "flying" ? shotOn.id : takeoff.flying ? takeoff.shot.id : undefined} data-film-now={filmNow ?? ascentNow} data-rocket={takeoff.standing ? (takeoff.flying ? "leaving" : takeoff.gone ? "gone" : takeoff.plan ? "ready" : "standing") : undefined} data-rocket-drawn={takeoff.drawn ? "yes" : undefined} data-then={then ? dateKey : undefined} data-star-rate={starLive ? starRate : undefined} data-then-read={then ? kFor : undefined} data-then-sea={then ? then.sea_left : undefined} data-then-k={then_k ? Math.round(then_k) : undefined} data-place={site ? `${site.lat},${site.lon},${Math.round(headingNow)}` : undefined} data-dam-water={Object.values(damsKept).map((d) => d.water ?? "held").join() || undefined} data-ruts={drawnWorks.filter((w) => w.ruts_m !== undefined).length || undefined} data-dams={Object.keys(damsKept).length || undefined} data-land-whole={pictureWhole ? "whole" : "part"} data-watching={watching || undefined} data-phase={phase} data-look={look} data-cloud-from={cloudPatch ? "orbit" : patchLaying ? "laying" : skyHere?.deck ? "site" : undefined} data-growth={growthRead || undefined} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-still={(phase === "down" && groundStill) || undefined} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-ground-rocks={groundRocks || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-nebulae={siteDome && keptSky?.nebulae ? keptSky.nebulae.n : undefined} data-exposure={Math.round(seenExposure)} data-lamps-drawn={lampsDrawn || undefined} data-lander-drawn={landerShown || undefined} data-lander-rest={restMark || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined} data-cave-near={caveNear ? `${caveNear.o.kind}|${Math.round((caveNear.o.ax + caveNear.o.bx) / 2)},${Math.round((caveNear.o.ay + caveNear.o.by) / 2)}|${Math.round(caveNear.o.width_m)}` : undefined} data-cave-openings={openings.length || undefined}  data-cave-solids={solids.length || undefined}  data-below={below || undefined} data-built={builtShown || undefined} data-built-at={builtAt || undefined} data-built-lit={builtLitShown || undefined} data-deck={deckHere?.deck.name}>
   <div class="picture" bind:clientWidth={picW} bind:clientHeight={picH}>
   {#if watching && !show}
     <p class="quiet" data-surface-waiting>Waiting for the game master to send a landing.</p>
@@ -4766,7 +4962,7 @@
   {/if}
   {#if tiles}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-    <div class="stage" bind:this={groundEl} class:hidden={!grounded} style:background={screenGlass > 0 ? SHIP_SCREEN.rim : undefined} style:right={framed ? `${cardRoom}px` : undefined} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={groundDown} onpointerup={groundUp} onkeydown={groundKey} onkeyup={(e) => e.key === " " && (braking = false)} onwheel={hoverWheel} data-ground>
+    <div class="stage" bind:this={groundEl} class:hidden={!grounded} style:background={screenGlass > 0 ? SHIP_SCREEN.rim : undefined} style:right={framed ? `${cardRoom}px` : undefined} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={groundDown} onpointerup={groundUp} onkeydown={groundKey} onkeyup={(e) => (e.key === " " && (braking = false), (" cC".includes(e.key) || e.key.startsWith("Page")) && lift(0))} onwheel={hoverWheel} data-ground>
       <!-- The picture and what is drawn on it, bent together by the ship's screen's glass. Nothing in it is pressed on the way down. -->
       <div class="tube" class:crt={screenGlass > 0 && using === "canvas"} use:curvedGlass={{ strength: using === "canvas" ? screenGlass : 0 }}>
       <canvas bind:this={canvas} class:hidden={using === "canvas"} data-quality={quality || undefined}></canvas>
@@ -4797,6 +4993,7 @@
       {/if}
       </div>
       </div>
+      <div style:--speed-mark-right={(phase === "flying" ? !display : !!takeoff.now && !climbOn) && el("landing") ? "calc(min(260px, 40%) + 32px)" : undefined}><SpeedMark rate={filmSpeed} height={h} drawn={look !== "true" && shown.wire !== "vector" && !(phase === "flying" && shotOn.screen) && !climbOn} /></div>
       {#if then?.gone && subject}
         <!-- GD1: a look ahead took the world itself. -->
         <p class="gone" role="status" data-then-gone={then.gone}>{then.gone === "swallowed" ? `${starName} has swallowed ${subject.label}. There is no ground left to stand on.` : `${subject.label} has left ${starName} for the dark between the stars.`}</p>
@@ -4889,12 +5086,17 @@
           <button onpointerdown={() => press("ArrowDown", true)} onpointerup={() => press("ArrowDown", false)} onpointerleave={() => press("ArrowDown", false)} aria-label="Walk back">▼</button>
           <button onpointerdown={() => press("ArrowRight", true)} onpointerup={() => press("ArrowRight", false)} onpointerleave={() => press("ArrowRight", false)} aria-label="Turn right">▶</button>
           {#if wheel}
-            <button onpointerdown={() => (braking = true)} onpointerup={() => (braking = false)} onpointerleave={() => (braking = false)} title="Brake (space)" data-drive-brake>Brake</button>
+            {#if flying}
+              <button onpointerdown={() => lift(1)} onpointerup={() => lift(0)} onpointerleave={() => lift(0)} title="Climb (space)" data-fly-up>Up</button>
+              <button onpointerdown={() => lift(-1)} onpointerup={() => lift(0)} onpointerleave={() => lift(0)} title="Come down (C)" data-fly-down>Down</button>
+            {:else}
+              <button onpointerdown={() => (braking = true)} onpointerup={() => (braking = false)} onpointerleave={() => (braking = false)} title="Brake (space)" data-drive-brake>Brake</button>
+            {/if}
             <label title="See it as the driver does"><input type="checkbox" bind:checked={seat} data-drive-seat /> From the seat</label>
             <label title="The vehicle's own lamps, lit once the sun is down"><input type="checkbox" bind:checked={lamps} data-lamps /> Lamps</label>
-            <button onclick={() => void climbOut()} title="Leave it here (Escape)" data-drive-out>Get out</button>
+            <button onclick={() => void climbOut()} title={flying ? "It comes down where it is, and you step out (Escape)" : "Leave it here (Escape)"} disabled={outWhenDown} data-drive-out>{outWhenDown ? "Coming down" : "Get out"}</button>
           {:else}
-          {#if aboard}<button onclick={() => void climbAboard()} disabled={driveBusy} title="Take the wheel: the arrow keys drive it" data-drive>Drive {aboard.name}</button>{/if}
+          {#if aboard}<button onclick={() => void climbAboard()} disabled={driveBusy} title={flier(aboard) ? "Take the controls: the arrow keys fly it, space climbs, C comes down" : "Take the wheel: the arrow keys drive it"} data-drive>{flier(aboard) ? "Fly" : "Drive"} {aboard.name}</button>{/if}
           <label><input type="checkbox" bind:checked={drone} data-drone /> Drone</label>
           <!-- With the tools in hand only the walk stays beside them, so they cover less of the ground being shaped. -->
           {#if !(toolsOut && mayShape)}
