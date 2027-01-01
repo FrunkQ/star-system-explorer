@@ -281,7 +281,29 @@ pub fn places_for(
     let mu = b.mu();
     let r_body = b.radius_m.max(1.0);
     let r_park = s.parking_radii.max(1.0) * r_body;
-    let hill = b.hill_m(sys.star_mass_msun);
+    // What it goes round: the star, or a moon's planet.
+    let moon = sys.as_moon(b);
+    let (host, host_kg, a) = match moon {
+        Some(x) => {
+            let p = sys.planet_of(b);
+            (p.name.clone(), p.mass_earth * M_EARTH_KG, x.a_m)
+        }
+        None => (
+            "the star".to_string(),
+            sys.star_mass_msun * M_SUN_KG,
+            b.a_au * AU,
+        ),
+    };
+    let hill = match moon {
+        Some(_) => {
+            let [h] = crate::sums::run(
+                "sse.orbit.hill_radius",
+                &[a, 0.0, b.mass_earth * M_EARTH_KG, host_kg],
+            );
+            h
+        }
+        None => b.hill_m(sys.star_mass_msun),
+    };
     let r_high = (ps.high_hill_share * hill).max(r_park);
     // The trip there for each aim, priced once on one chart (or, already
     // here, the ship as it is).
@@ -464,22 +486,21 @@ pub fn places_for(
         r_high,
         orbit_verdict(r_high, "high orbit"),
     ));
-    // Lagrange points of the world and its star.
-    let ratio = sys.star_mass_msun * M_SUN_KG / (b.mass_earth * M_EARTH_KG).max(1.0);
-    let a = b.a_au * AU;
-    let q = m::cbrt(b.mass_earth * M_EARTH_KG / (3.0 * sys.star_mass_msun * M_SUN_KG));
+    // Lagrange points of the world and what it goes round.
+    let ratio = host_kg / (b.mass_earth * M_EARTH_KG).max(1.0);
+    let q = m::cbrt(b.mass_earth * M_EARTH_KG / (3.0 * host_kg));
     for (lp, dist, words) in [
-        ("L1", a * q, "toward the star"),
-        ("L2", a * q, "away from the star"),
-        ("L3", 2.0 * a, "on the far side of the star"),
-        ("L4", a, "60° ahead on the orbit"),
-        ("L5", a, "60° behind on the orbit"),
+        ("L1", a * q, format!("toward {host}")),
+        ("L2", a * q, format!("away from {host}")),
+        ("L3", 2.0 * a, format!("on the far side of {host}")),
+        ("L4", a, "60° ahead on the orbit".to_string()),
+        ("L5", a, "60° behind on the orbit".to_string()),
     ] {
         let wide = lp == "L4" || lp == "L5";
         let mut notes = vec![];
         let verdict = if wide && ratio <= ps.l45_mass_ratio {
             no(format!(
-                "{lp} does not hold: the star is only {ratio:.0} times {}'s mass (more than {:.0} is needed)",
+                "{lp} does not hold: {host} is only {ratio:.0} times {}'s mass (more than {:.0} is needed)",
                 b.name, ps.l45_mass_ratio
             ))
         } else {

@@ -1647,7 +1647,7 @@ impl Told<'_> {
         if w == "star" {
             return false;
         }
-        match self.nav.body(w) {
+        match self.nav.held(w) {
             Some(b) => b.address.starts_with("u:") && !shown(&b.address),
             // A moon called by its name.
             None if self.eph.moon(w).is_some() => self
@@ -1659,7 +1659,7 @@ impl Told<'_> {
                 Some((_, true)) => true,
                 Some((n, _)) if n != "star" => self
                     .nav
-                    .body(&n)
+                    .held(&n)
                     .is_some_and(|b| b.address.starts_with("u:") && !shown(&b.address)),
                 _ => false,
             },
@@ -2449,7 +2449,7 @@ pub(crate) fn ships_at(
             // Published history at a world this audience has not been shown is not told, nor counted.
             let kept_back = |w: &str| {
                 told.as_ref().is_some_and(|t| {
-                    let planet = eph.resolve(w).and_then(|(n, _)| nav.body(&n));
+                    let planet = eph.resolve(w).and_then(|(n, _)| nav.held(&n));
                     eph.moon(w).is_some_and(|m| t.hidden(&m))
                         || planet.is_some_and(|b| t.hidden(&b.address))
                 })
@@ -2501,7 +2501,7 @@ pub(crate) fn ships_at(
                         let beside = v["near"]["with"].as_str().map(str::to_string);
                         if let Some(w) = beside.and_then(|w| {
                             eph.moon(&w)
-                                .or_else(|| Some(nav.body(&eph.resolve(&w)?.0)?.address.clone()))
+                                .or_else(|| Some(nav.held(&eph.resolve(&w)?.0)?.address.clone()))
                         }) {
                             v["near"]["with"] = w.into();
                         }
@@ -2558,7 +2558,7 @@ impl crate::Kernel {
     ) -> Result<(sse_nav::NavSystem, Option<String>), Response> {
         let u = self.universe()?;
         let w = crate::NavAsk::need(Some(&mut *u), fixture, nav, system, None)?;
-        let mut s = crate::nav::flight_system(w.source(Some(u), &[], false))?;
+        let mut s = crate::nav::nav_system(w.source(Some(u), &[], false))?.0;
         s.system_names.extend(system_names(u));
         let key = match &w {
             crate::NavAsk::Fixture(f) => Some(format!("fixture:{f}")),
@@ -2595,6 +2595,7 @@ impl crate::Kernel {
                     structures: vec![],
                     system_names: system_names(self.universe()?),
                     moons: None,
+                    near: vec![],
                 },
                 Some("between-stars".into()),
             ));
@@ -2604,6 +2605,25 @@ impl crate::Kernel {
 }
 
 // ------------------------------------------------------- TV2: where it is now
+
+/// Whether a log flies to or from `w` as a moon, or a moon of it.
+fn moons_planet(log: &FlightLog, w: &str, eph: &dyn Ephemeris) -> bool {
+    log.pieces.iter().any(|q| {
+        let n = match &q.state {
+            State::Orbit { around, .. } => Some(around),
+            State::Course {
+                course: Course::TwoBurns { to, .. },
+            } => to.as_ref(),
+            _ => None,
+        };
+        n.and_then(|n| eph.moon(n)).is_some_and(|m| {
+            eph.name_of(&m) == eph.name_of(w)
+                || eph
+                    .moon_round(&m)
+                    .is_some_and(|p| eph.name_of(&p) == eph.name_of(w))
+        })
+    })
+}
 
 /// The stage a piece puts a craft in, for the flight computer: parked,
 /// landed, docked or mounted at a place; coasting, burning or falling in
@@ -3567,15 +3587,23 @@ pub(crate) fn cancel_outcome(
             let around = match &p.state {
                 State::Course {
                     course: Course::Coast { around, .. },
-                } if around != "star" => match eph.moon(around) {
-                    // A leg planned to a moon is flown to its planet.
-                    Some(m) => eph.moon_round(&m),
-                    None => Some(around.clone()),
-                },
+                } if around != "star" => Some(around.clone()),
+                State::Course {
+                    course: Course::Spiral { around, .. },
+                } => around.clone(),
+                // Under steady burns to or from a moon it may still be in its planet's hold.
+                State::Course {
+                    course: Course::TwoBurns { .. },
+                } => log
+                    .pieces
+                    .iter()
+                    .position(|q| q == p)
+                    .map(|i| sse_nav::push::beside(log, i, r, t_s, eph))
+                    .filter(|w| w != "star" && moons_planet(log, w, eph)),
                 _ => None,
             };
             let (centre, name) = match &around {
-                Some(w) => (eph.body(w, Instant::seconds(t_s)), w.clone()),
+                Some(w) => (eph.place(w, Instant::seconds(t_s)), w.clone()),
                 None => (
                     Some(([0.0; 3], [0.0; 3], eph.star_mu())),
                     "star".to_string(),

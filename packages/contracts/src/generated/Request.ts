@@ -910,6 +910,16 @@ aloft_bar?: number,
  */
 fill?: string, 
 /**
+ * Something already made that hangs under the envelope (DV2), t: a
+ * station or a ship given one; with no people asked for, that alone.
+ */
+hangs_t?: number, 
+/**
+ * What craft may weigh, docked to it at once, t: its envelope holds
+ * them up as well.
+ */
+docks_t?: number, 
+/**
  * What its dishes are for (BM7), ids of the rules' `radio.links`: who
  * it talks to and what it listens for. The answer's `links` say how
  * many dishes each takes and how wide; one whose distance is a share

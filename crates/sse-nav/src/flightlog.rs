@@ -180,6 +180,13 @@ pub enum Course {
         from_m: V3,
         to_m: V3,
         sweep_deg: f64,
+        /// The planet it climbs or falls round, between its moons (RM2):
+        /// the places are then measured from its middle, and the circles lie
+        /// square to `normal`. Absent: round the star, in the ecliptic.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        around: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        normal: Option<V3>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         to: Option<String>,
     },
@@ -639,7 +646,7 @@ pub trait Ephemeris {
         None
     }
     /// The moon `name` means, by its own address, where the ephemeris knows one and `name` is no body of its own.
-    /// `body` never answers for it, so no voyage is planned differently because a moon is known.
+    /// `body` never answers for it: `place` does.
     fn moon(&self, _name: &str) -> Option<String> {
         None
     }
@@ -701,7 +708,7 @@ impl Ephemeris for NavSystem {
         if self.is_star(name) {
             return Some(([0.0; 3], [0.0; 3], self.mu()));
         }
-        let b = NavSystem::body(self, name)?;
+        let b = self.held(name)?;
         let (r, v) = self.at_date(b, t);
         Some((r, v, b.mu()))
     }
@@ -715,7 +722,7 @@ impl Ephemeris for NavSystem {
         crate::docks::held(&self.structures, to, port, t_s)
     }
     fn moon(&self, name: &str) -> Option<String> {
-        if self.is_star(name) || NavSystem::body(self, name).is_some() {
+        if self.is_star(name) || self.held(name).is_some() {
             return None;
         }
         self.moons.as_ref()?.0.find(name)
@@ -725,7 +732,7 @@ impl Ephemeris for NavSystem {
     }
     fn moon_at(&self, address: &str, t: Instant) -> Option<(V3, V3, f64)> {
         let m = self.moons.as_ref()?.0.at(address, t)?;
-        let (r, v) = self.at_date(NavSystem::body(self, &m.planet)?, t);
+        let (r, v) = self.at_date(self.held(&m.planet)?, t);
         Some((add(r, m.r_m), add(v, m.v_m_s), m.mu))
     }
     fn name_of(&self, name: &str) -> String {
@@ -739,7 +746,7 @@ impl Ephemeris for NavSystem {
                 .and_then(|k| k.0.name(&m))
                 .map_or(m, |n| said(&n));
         }
-        NavSystem::body(self, name)
+        self.held(name)
             .map(|b| &b.name)
             .or_else(|| self.system_names.get(name))
             .map_or_else(|| name.to_string(), String::clone)

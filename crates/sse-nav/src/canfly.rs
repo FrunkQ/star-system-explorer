@@ -387,7 +387,7 @@ pub fn can_fly(
             }
         }
         if can != "no" && st.refuel {
-            let places = crate::insystem::places(sys, &s.voyage.in_system);
+            let places = crate::insystem::places_with(sys, &s.voyage.in_system, &[&st.to]);
             let id = sys
                 .body(&st.to)
                 .map_or(st.to.clone(), |b| b.address.clone());

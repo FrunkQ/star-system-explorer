@@ -4237,3 +4237,123 @@ fn a_route_refuels_and_resupplies_out_of_the_world_it_stops_at() {
     assert_eq!(r["type"], "flown", "{r:.900}");
     assert!(r["verdict"]["stops"][0]["refuel"].is_null());
 }
+
+/// RM3: a round that stops at moons: from Europa to Ganymede to fill up on its
+/// ice, home again, then out to Titan, every leg on the fuel it was planned
+/// with and ending round the moon itself.
+#[test]
+fn a_round_stops_at_moons_and_fills_up_at_one() {
+    let mut more: Vec<serde_json::Value> = [
+        "base-nav",
+        "base-resources",
+        "base-manifest",
+        "base-ship-roles",
+    ]
+    .iter()
+    .map(|n| {
+        let at = root().join(format!("packs/{n}/pack.json"));
+        serde_json::from_str(&std::fs::read_to_string(at).unwrap()).unwrap()
+    })
+    .collect();
+    more.push(serde_json::json!({
+        "format": "sse.pack/2", "id": "test.tug", "version": "0.1.0", "kind": ["game-system"],
+        "kernel_range": "^0.1", "licence": "Apache-2.0",
+        "provides": {"other": {"templates": {"templates": [
+            {"id": "test.tug", "kind": "ship", "label": "Tug",
+             "facts": {"construct.nav_ship": "nuclear-thermal"}}
+        ]}}}
+    }));
+    let mut k = open_sol_with(&more, &[]);
+    let t0 = 788_918_400_i64;
+    let [europa, ganymede, titan] =
+        ["Europa", "Ganymede", "Titan"].map(|n| world(&mut k, n)["address"].clone());
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "create", "template": "test.tug", "under": SOL, "name": "Tug", "at_s": 0}),
+    );
+    let ship = r["address"].as_str().unwrap().to_string();
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "fly", "construct": ship, "from": europa, "system": SOL,
+            "stops": [{"to": ganymede, "do": "refuel"}, {"to": europa}], "depart_s": t0, "at_s": t0}),
+    );
+    assert_eq!(r["type"], "flown", "{r:.1200}");
+    let verdict = &r["verdict"]["stops"];
+    assert_eq!(verdict[0]["refuel"]["answer"], "yes", "{verdict:.1200}");
+    let days = verdict[0]["days"].as_f64().unwrap();
+    assert!((1.0..20.0).contains(&days), "{days}");
+    let flight = &r["flight"]["legs"];
+    let there = flight[0]["to_s"].as_i64().unwrap();
+    // It is at the moon, by the sums the chart draws the moon with.
+    let at = |k: &mut crate::Kernel, t: i64| {
+        let r = send(
+            k,
+            serde_json::json!({"op": "ships_at", "system": SOL, "at_s": t, "follow": ship}),
+        );
+        r["ships"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["construct"] == ship.as_str())
+            .unwrap_or_else(|| panic!("{r:.900}"))
+            .clone()
+    };
+    let s = at(&mut k, there + 3600);
+    assert_eq!(s["with"], ganymede, "{s:.900}");
+    let on = at(&mut k, there - 86_400);
+    assert!(
+        on["words"]
+            .as_str()
+            .unwrap()
+            .contains("coasting round Jupiter on its way to Ganymede"),
+        "{on:.900}"
+    );
+    // Titan is another planet's moon: the same finder reaches it, or says what stops it.
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "plan_voyage", "scale": "system", "system": SOL, "ship": "fusion-torch",
+            "from": europa, "to": titan, "depart_s": t0}),
+    );
+    assert_eq!(
+        r["voyage"]["voyage"]["legs"][0]["to"], titan,
+        "{:.2500}",
+        r["voyage"]["refusals"]
+    );
+
+    // A repeating round leaves from where the ship is, never from its last stop.
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "create", "template": "test.tug", "under": SOL, "name": "Round", "at_s": 0}),
+    );
+    let round = r["address"].as_str().unwrap().to_string();
+    for (kind, v) in [
+        ("orders.home", ganymede.clone()),
+        (
+            "orders.stops",
+            serde_json::json!([{"to": europa, "do": "refuel"}, {"to": titan}]),
+        ),
+        ("orders.repeat", serde_json::json!("loop")),
+        ("orders.horizon", serde_json::json!(1)),
+        ("orders.ship_role", serde_json::json!("route")),
+    ] {
+        let r = send(
+            &mut k,
+            serde_json::json!({"op": "set_kept", "address": round, "kind": kind, "value": v, "at_s": t0}),
+        );
+        assert_eq!(r["type"], "kept_set", "{r:.900}");
+    }
+    let a = send(
+        &mut k,
+        serde_json::json!({"op": "attach_program", "address": round, "program": "route", "at_s": t0}),
+    );
+    let now = send(
+        &mut k,
+        serde_json::json!({"op": "set_campaign_now", "at_s": t0}),
+    );
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "record", "address": round}),
+    );
+    let from = format!("from {}", ganymede.as_str().unwrap());
+    assert!(r.to_string().contains(&from), "{a:.900} {now:.1500}");
+}

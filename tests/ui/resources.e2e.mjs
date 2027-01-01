@@ -4,7 +4,7 @@
 // Usage: node tests/ui/resources.e2e.mjs [--screens DIR]
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { desk as chooseDesk, more, view } from "./nav.mjs";
+import { desk as chooseDesk, kernelAsk, more, view } from "./nav.mjs";
 import { chromium, cli, collectErrors, drive, serve, shooter, startAt } from "./harness.mjs";
 
 const { screens } = cli();
@@ -90,21 +90,30 @@ try {
   await refuel.locator("[data-refuel-open]").click({ timeout: 60000 });
   await refuel.locator("[data-refuel-way], [data-refuel-none], [role=alert]").first().waitFor({ timeout: 60000 });
   console.log("refuel card:", (await refuel.innerText()).replace(/\s+/g, " "));
+  // The nearest six with enough, the moons beside it among them; the rest a press away.
+  const named = async () => (await refuel.locator("[data-refuel-way]").allInnerTexts()).join(", ").split(", ");
+  assert.equal((await named()).length, 6);
   assert.match(await refuel.innerText(), /Europa/);
+  assert.doesNotMatch(await refuel.innerText(), /Triton/);
   await refuel.scrollIntoViewIfNeeded();
   await shot(page, "5-ship-card");
+  await refuel.locator("[data-refuel-all]").click();
+  assert.ok((await named()).includes("Triton"));
+  await refuel.locator("[data-refuel-all]").click();
   await refuel.locator("[data-refuel-light]").click();
   await page.waitForFunction(() => /Where Cold Comfort can refuel/.test(document.querySelector("[data-lit-key]")?.textContent ?? ""), null, { timeout: 30000 });
   assert.match(await key.innerText(), /Full tanks\s*\d/);
   await shot(page, "6-refuel-lit");
 
-  // RF3: standing orders. Saturn and back, filling up at each where it can; started, it is on its way, and says so.
+  // RF3, RF4: standing orders. A round of two moons, Europa and Titan, filling up at Europa and wherever else it can;
+  // started, it is on its way, and says so.
   const orders = page.locator("[data-ship-card] [data-orders]");
   await orders.locator("[data-orders-open]").click();
   await orders.locator("[data-orders-words]").waitFor({ timeout: 30000 });
   assert.match(await orders.locator("[data-orders-words]").innerText(), /no orders/);
-  for (const n of ["Saturn", "Jupiter"]) await orders.locator("[data-stop-add]").selectOption({ label: n });
+  for (const n of ["Europa", "Titan"]) await orders.locator("[data-stop-add]").selectOption({ label: n });
   assert.equal(await orders.locator("[data-stop]").count(), 2);
+  await orders.locator("[data-stop] [data-stop-refuel]").first().check();
   await orders.locator("[data-orders-loop]").check();
   await orders.scrollIntoViewIfNeeded();
   await shot(page, "7-orders");
@@ -114,6 +123,17 @@ try {
   assert.match(await orders.locator("[data-orders-words]").innerText(), /Flying its round/);
   assert.equal(await orders.locator("[data-orders-start]").count(), 0, "orders as they are flown need no starting");
   await shot(page, "8-orders-flying");
+  // It left from Jupiter, where it was put, and filled up at the moon.
+  let kept = "";
+  for (const w of page.workers().filter((x) => /kernel/.test(x.url()))) {
+    const now = await kernelAsk([w], { op: "campaign_now" });
+    if (now.type !== "campaign_now_is") continue;
+    const { ships } = await kernelAsk([w], { op: "ships_at", system: jupiter.replace(/\/body:.*/, ""), at_s: Number(now.at_s) + 128 });
+    const ship = ships.find((x) => x.name === "Cold Comfort").construct;
+    kept += JSON.stringify(await kernelAsk([w], { op: "record", address: ship }));
+  }
+  assert.ok(kept.includes(`from ${jupiter}"`), kept.slice(0, 3000));
+  assert.match(kept, /refuelled at Europa/);
   assert.deepEqual(errors, []);
   console.log("resources e2e: amounts on the card in words, lit on the map by how much there is, likely mines on the world's own map");
 } catch (e) {

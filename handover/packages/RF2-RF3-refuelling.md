@@ -27,6 +27,7 @@ yes to all five steps. 19:15 UTC: one master element list, "just adding data to 
 - Why a ship cannot go on is kept as `orders.stuck` and said on its card.
 - A program that only flies standing orders needs no seat and no template: `orders.ship_role` naming it is enough, so any ship a GM has made can have orders.
   `base-ship-roles` is in the app's own stack.
+- A round that repeats leaves from where the ship is. Before, its first trip always started at its last stop, so a ship told to go round jumped there first.
 - On a ship's card: Standing orders (this was RO3): stops, days, must refuel, top up where it can, go round again, start, stop after this trip.
 
 ## Gaps or ice (after the coordinator's note, 20:05 UTC)
@@ -37,7 +38,7 @@ No world is named. Amalthea, Janus, Mimas, Enceladus, Ceres and Europa read as b
 
 ## Left, known
 
-- The planner goes between worlds round the star and has never been handed moons, so an order cannot name Europa or Titan, though those are where most fuel is.
+- The planner here goes only between worlds round the star. Moons, where most fuel is, came next: `RF4-rounds-to-moons.md`.
 - Nothing aboard is used up as days pass (life support days are read, not spent), so stores fall only when something takes from them.
 - Food is never made. A store with no unit of mass is left alone.
 - What has been taken from a world lowers its amounts on the card, and not yet what a ship is told it can take there; it would matter only on a tiny body.

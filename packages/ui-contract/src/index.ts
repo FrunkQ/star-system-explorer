@@ -43,7 +43,7 @@ export type { Mark, Binding, Channel, Shape, Pattern, Scale, SymbologyDoc, Marke
 export { parseV3Palette, symbologyFromV3Palette, coloursFromV3Save, withV3TagColours, objectColourSummary, campaignCopy, v3SaveText } from "./v3-colours.ts";
 export type { V3TokenMap, V3ImportLine, V3PaletteImport, V3ObjectColour, V3SaveColours } from "./v3-colours.ts";
 export type { SystemScene, SceneSubject, SceneFact, SceneEvent, FactSource, StarThen, ShedShell } from "./scene.ts";
-export { KM_PER_AU, primaryOf, childrenOf, systemOrder, frameFor, isShell } from "./scene.ts";
+export { KM_PER_AU, primaryOf, childrenOf, moonsIn, systemOrder, frameFor, isShell } from "./scene.ts";
 export { describeFact, wordsFor, fact, isName, subjectName, parentOf, sentence, checkPlayerScene } from "./player-scene.ts";
 export type { PlayerScene, PlayerSubject, PlayerFact, Vocab, FieldWords, FactText } from "./player-scene.ts";
 export { packSummary, previewStack, stackPacks, checkPackDoc, heldVersion, sourceLink, percentWords, reportWords, unitWords } from "./packs-edit.ts";
@@ -410,7 +410,7 @@ export type { DraftStep, PlanHere, PlanWorld } from "./plan-kind.ts";
 export { fieldText, readField, readYmd } from "./field-text.ts";
 export { CAMPAIGN_TAGS, declOf, findWords, groupAsk, groupOf, keepRule, knownWords, litChoices, litMarks, litSystems, newTagId, offers, ownRules, packName, plainTag, ruleWords, removeTag, sameLit, sameTag, saidOf, setTag, setTagKnown, tagColour, tagCounts, tagLabel, tagRoles, tagsAsPack, tagsWithin, typeTag, tagWhyWords, tellRole, TAG_PALETTE } from "./tags.ts";
 export { ROUTE, ordersOf, ordersWords, type OrderStop, type ShipOrders } from "./orders.ts";
-export { amountWords, litRefuel, litResource, refuelWhyNot, refuelWords, resourceFamilies, siteHolds, siteName, sitesToShow } from "./resources.ts";
+export { amountWords, litRefuel, litResource, REFUEL_SHORTLIST, refuelNearest, refuelWhyNot, refuelWords, resourceFamilies, siteHolds, siteName, sitesToShow } from "./resources.ts";
 export type { OrePlace, RefuelHere, ResourceAmount, WorldResources } from "./resources.ts";
 export type { LitMarks, LitTags, TagDecl, TagGroup, TagKnown, TagOffer, TagOn, TagRole, TagsRead, TagThing } from "./tags.ts";
 export type { OwnRule } from "./own-tag-rules.ts";

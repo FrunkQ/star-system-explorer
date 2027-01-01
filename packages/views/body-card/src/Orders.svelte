@@ -4,7 +4,7 @@
   the kernel's `route`, which flies them as the date moves and says here, in words, when it cannot go on.
 -->
 <script lang="ts">
-  import { childrenOf, ordersWords, primaryOf, type OrderStop, type ShipNow, type ShipOrders, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { childrenOf, moonsIn, ordersWords, primaryOf, type OrderStop, type ShipNow, type ShipOrders, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
 
   let { ctx, scene, ship }: { ctx: ViewContext; scene: SystemScene; ship: ShipNow } = $props();
 
@@ -20,10 +20,11 @@
   let busy = $state(false);
   let note = $state<string | null>(null);
 
-  // The flight computer goes between worlds round the star, so those are the places an order can name.
-  const places = $derived(childrenOf(scene, primaryOf(scene)?.address ?? ""));
+  // The flight computer goes between the worlds round the star and their moons: each world, then its moons (RF4).
+  const worlds = $derived(childrenOf(scene, primaryOf(scene)?.address ?? "").map((world) => ({ world, moons: moonsIn(scene, world.address) })));
+  const places = $derived(worlds.flatMap((w) => [w.world, ...w.moons]));
   const name = (a: string) => scene.subjects.find((s) => s.address === a)?.label ?? "a place not on this map";
-  /** The world it is at, or that world's planet; none while it is under way. */
+  /** The world or moon it is at; none while it is under way. */
   const at = $derived.by(() => {
     if (!["orbit", "landed", "docked"].includes(ship.kind)) return null;
     let b = scene.subjects.find((s) => s.address === (ship.near?.with ?? ship.with));
@@ -87,7 +88,10 @@
         <label for="{id}-to">Then go to</label>
         <select id="{id}-to" bind:value={adding} onchange={add} data-stop-add>
           <option value="">Choose a place</option>
-          {#each places as p (p.address)}<option value={p.address}>{p.label}</option>{/each}
+          {#each worlds as w (w.world.address)}
+            <option value={w.world.address}>{w.world.label}</option>
+            {#if w.moons.length}<optgroup label="Moons of {w.world.label}">{#each w.moons as p (p.address)}<option value={p.address}>{p.label}</option>{/each}</optgroup>{/if}
+          {/each}
         </select>
       </div>
       {#if stops.length}<label><input type="checkbox" bind:checked={topUp} data-orders-topup /> Top up at any stop where it can</label>{/if}

@@ -1,7 +1,7 @@
 // RF1: what a world holds, in words and as marks on the map.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { amountWords, litRefuel, litResource, refuelWhyNot, refuelWords, resourceFamilies, siteHolds, sitesToShow, type OrePlace, type WorldResources } from "../src/resources.ts";
+import { amountWords, litRefuel, litResource, refuelNearest, refuelWhyNot, refuelWords, resourceFamilies, siteHolds, sitesToShow, type OrePlace, type WorldResources } from "../src/resources.ts";
 
 const w = (body: string, held: number, more: object = {}): WorldResources => ({ body, label: body, kinds: [{ id: "iron", name: "Iron", family: "Metals", held_kg: held, ...more }, { id: "metal", name: "All of it", held_kg: 9 }] });
 
@@ -45,4 +45,14 @@ test("where a ship can refuel: worlds under how, lit by full or some, and those 
   assert.equal(m.title, "Where Long Haul can refuel");
   assert.deepEqual(m.key.map((k) => [k.label, k.count]), [["Full tanks", 2], ["Some fuel", 1], ["Not known", 1]]);
   assert.deepEqual([...m.marks.keys()], ["a", "c", "b"]);
+});
+
+test("the places to fill up at come nearest first: round the planet it is at, then by the gap between paths, full tanks before some", () => {
+  const r = (body: string, answer: "yes" | "some" | "no"): WorldResources => ({ ...w(body, 1), refuel: { answer, words: "ice", most_kg: 0, full_kg: 1 } });
+  const s = (address: string, parent: string | undefined, a_au: number) => ({ address, kind: "planet", label: address, parent, orbit: { a_au, phase_deg: 0 } });
+  const scene = { subjects: [s("sun", undefined, 0), s("mars", "sun", 1.5), s("ceres", "sun", 2.8), s("jupiter", "sun", 5.2), s("europa", "jupiter", 0.0045), s("ganymede", "jupiter", 0.0072), s("callisto", "jupiter", 0.0126), s("titan", "saturn", 0.008), s("saturn", "sun", 9.5)] };
+  const all = [r("titan", "yes"), r("callisto", "yes"), r("mars", "some"), r("ceres", "yes"), r("europa", "yes"), r("ganymede", "no")];
+  const order = (ship: { with?: string; r_m: number[] }) => refuelNearest(scene, all, ship).map((x) => x.body);
+  assert.deepEqual(order({ with: "ganymede", r_m: [0, 0, 0] }), ["europa", "callisto", "ceres", "titan", "mars"]);
+  assert.deepEqual(order({ r_m: [3 * 1.495978707e11, 0, 0] }), ["ceres", "europa", "callisto", "titan", "mars"]);
 });

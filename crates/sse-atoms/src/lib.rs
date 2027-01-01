@@ -1656,6 +1656,12 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("flight.levelling_time", "time a craft's steering takes to level its path"),
     ("flight.lift_share", "a craft's upward lift over its drag"),
     // Steady burns from a drift (VS2).
+    ("flight.pull_strength", "the pull of a world: the gravitational constant times its mass"),
+    ("flight.distance_out", "distance of a craft from the middle of the world it goes round"),
+    ("flight.excess_speed", "speed a craft has left once clear of a world"),
+    ("flight.way_cosine", "cosine of the angle between a craft's way out and the line from the world"),
+    ("flight.lowest", "closest a craft's path comes to a world's middle"),
+    ("flight.turned", "angle a craft has gone round a world"),
     ("flight.miss", "how far off a ship would be if it only drifted"),
     ("flight.speed_change", "change of speed a course asks for, along one direction"),
     ("flight.flight_time", "time a flight takes"),

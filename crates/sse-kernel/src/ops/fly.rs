@@ -711,10 +711,10 @@ impl Kernel {
         let place = |v: &serde_json::Value| v["to"].as_str().map(str::to_string);
         let from = if made > 0 {
             place(&order_stop(&stops[(made - 1) % n]))
-        } else if looped {
-            place(&order_stop(&stops[n - 1]))
         } else {
-            home
+            // The first trip leaves from where the ship is (`orders.home`, which
+            // the card writes); a round that says nothing of it starts at its end.
+            home.or_else(|| looped.then(|| place(&order_stop(&stops[n - 1]))).flatten())
         }
         .ok_or_else(|| {
             err(
