@@ -111,32 +111,11 @@ fn the_sun_has_about_the_comets_it_has() {
         a_century(&a, Came::Caught, NOW),
         a_century(&a, Came::Handed, NOW),
     );
-    eprintln!("within {au:.2} AU, a century: new {new:.1}, caught {caught:.2}, handed {handed:.2}");
     assert!((10.0..80.0).contains(&new), "{new}");
     assert!((0.1..2.0).contains(&caught), "{caught}");
     assert!((1.0..5.0).contains(&handed), "{handed}");
-    let t = std::time::Instant::now();
     let near = a.near(NOW, years(2), 1000);
-    eprintln!("{} near in {:?}", near.len(), t.elapsed());
-    for x in near.iter().take(8) {
-        eprintln!(
-            "{} {:.1} km q {:.2} a {:.1} e {:.5} P {:.1} y, {:.2} AU now",
-            x.address,
-            x.diameter_km,
-            x.nearest_m / s.comet.au_m,
-            x.a_m / s.comet.au_m,
-            x.e,
-            x.period_s / JULIAN_YEAR,
-            x.distance_m(NOW) / s.comet.au_m
-        );
-    }
     let of = |c: Came| near.iter().filter(|x| x.came == c).count();
-    eprintln!(
-        "new {} caught {} handed {}",
-        of(Came::New),
-        of(Came::Caught),
-        of(Came::Handed)
-    );
     assert!(
         (20..1000).contains(&of(Came::Handed)),
         "{}",
@@ -227,7 +206,8 @@ fn a_comet_from_far_off_comes_in_on_time() {
         .unwrap();
     assert!((x.distance_m(x.first_s) / x.nearest_m - 1.0).abs() < 1e-6);
     // Barker: t = sqrt(2 q³ / GM) (D + D³/3), r = q (1 + D²); at D = 1, r = 2q.
-    let t = (2.0 * x.nearest_m.powi(3) / 1.327_124_4e20).sqrt() * (4.0 / 3.0);
+    let q = x.nearest_m;
+    let t = (2.0 * q * q * q / 1.327_124_4e20).sqrt() * (4.0 / 3.0);
     for at in [x.first_s + t as i64, x.first_s - t as i64] {
         let r = x.distance_m(at) / x.nearest_m;
         assert!((r - 2.0).abs() < 1e-3, "{r}");

@@ -294,7 +294,7 @@ impl Kernel {
         why: sse_resolve::Keep,
     ) -> Result<Response, Response> {
         let state = self.latest()?;
-        let (event_id, state) = self.keep_all(&state, std::slice::from_ref(&thing), why)?;
+        let (event_id, state) = self.keep_all(&state, std::slice::from_ref(thing), why)?;
         let t = sse_resolve::kept(&state, a)
             .ok_or_else(|| err("bad_record", format!("{a}: kept but not readable")))?;
         Ok(Response::ThingKept {

@@ -249,6 +249,9 @@ impl Laws {
     }
 }
 
+/// A supply over one season: how it comes, its cloud, and which season.
+type Season = (Came, *const Cloud, i64);
+
 /// A system's comets, ready to be asked about any date.
 pub struct Arrivals<'a> {
     sky: &'a Sky<'a>,
@@ -271,7 +274,7 @@ pub struct Arrivals<'a> {
     latent: f64,
     slope: f64,
     /// The last rate worked out, and which supply and season it was for.
-    last_rate: std::cell::Cell<Option<((Came, *const Cloud, i64), f64)>>,
+    last_rate: std::cell::Cell<Option<(Season, f64)>>,
 }
 
 impl<'a> Arrivals<'a> {

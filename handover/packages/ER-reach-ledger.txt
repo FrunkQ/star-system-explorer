@@ -119,7 +119,7 @@ untested read_photometry
 untested read_reach
 untested read_spectrum
 untested record
-untested rename
+quiet rename # writes a name to the record (and, for a body of a belt, the body); answers only that it was written, no physics number
 untested resolved_system
 untested restore
 untested retire

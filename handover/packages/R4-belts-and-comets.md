@@ -41,6 +41,10 @@ Generated systems: Sun-like ones with giants get a few new ones a century within
   Tremaine 1999: what is left is stuck beside resonances and falls as about time to the 4/3).
 - A comet's orbit can be 25,000 AU. Nothing out of a cloud stretches the chart or the 3D frame (`isCloudBody`).
 - A comet is dated from its visit to the star nearest in time: a far phase loses too much in the writing.
+- Dates are whole seconds (`arrivals.rs`): a date today as a floating number is only good to 64 seconds.
+- A giant close to its star catches only comets that cross its own path; asking it to catch those beyond gave orbits with negative eccentricity.
+- A comet round one star of a wide double is lit from where that star is, not from the middle of the pair (`comet.rs::places`).
+- The rate of each supply is worked out once per 32,000 years and the galaxy's share once per 1,000, or every date asked for costs seconds.
 
 ## Owed
 
