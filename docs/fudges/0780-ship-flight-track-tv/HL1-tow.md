@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| HL1-tow | `crates/sse-nav/src/tow.rs`, `tow_pieces` 24 in `nav.descent.hang` | Two craft on a tow line are points that hold their heading, made fast at the nose and tail; the line's stretch is `HL1-line-and-hull-in-air`'s; her exhaust pushes on neither the line nor what is behind her; no world pulls on them differently | How each would turn needs its steering, and how a plume spreads in empty space onto something behind it is not written | Each as a turning body held by its own thrusters; the plume's push and heat on what is in it; the tide between the two ends round a world | stand-in |

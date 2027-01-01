@@ -522,7 +522,7 @@ pub(crate) fn motion(
         let path: Vec<_> = path.collect();
         Some(serde_json::json!({
             "address": s.from, "fate": fate, "fell_s": seconds(fell),
-            "ends_s": seconds(end), "half_kpc": s.half_kpc, "stars_msun": stars, "path": path,
+            "ends_s": seconds(end), "half_kpc": s.half_kpc, "spin": s.spin.map(four_figures), "stars_msun": stars, "path": path,
         }))
     });
     let whole: Vec<_> = whole.collect();
@@ -855,7 +855,7 @@ pub(crate) fn galaxy_node(a: LightAsk) -> Result<serde_json::Value, Response> {
             sats_json.push(serde_json::json!({
                 "part": "satellite", "address": s.from,
                 "at_kpc": pos, "velocity_kms": kms, "stars_kept": kept,
-                "half_kpc": s.half_kpc, "dark_msun": dark,
+                "half_kpc": s.half_kpc, "spin": s.spin.map(four_figures), "dark_msun": dark,
                 "light": p.json(&grid, eye)?,
             }));
         }

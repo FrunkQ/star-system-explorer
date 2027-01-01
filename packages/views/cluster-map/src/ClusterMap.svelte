@@ -8,11 +8,12 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
+  import type { LevelPicture } from "../../../renderer/src/index.ts";
   import Nearby from "./Nearby.svelte";
   import { CLUSTER_CONTROLS } from "./controls.ts";
-  import { DEFAULT_VIEW, announcePlace, canNameGalaxy, cellHalo, cellId, cellName, galaxyLabel, hudOn, nameGalaxy, partShows, viewOptions, type GalaxyNames, type HomeGalaxy, type Json, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { DEFAULT_VIEW, announcePlace, canNameGalaxy, cellHalo, cellId, cellName, exposureScale, galaxyLabel, hudOn, nameGalaxy, partShows, viewOptions, type GalaxyNames, type HomeGalaxy, type Json, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
 
-  let { ctx, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
+  let { ctx, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
   // A link naming one galaxy opens with it picked (a halo's address); otherwise the GM's pick when it is a galaxy.
   const first = untrack(() => {
     const p = String(params.place ?? "");
@@ -73,7 +74,12 @@
     {first}
     {homeAt}
     {given}
-    home={home?.halo ?? null}
+    {home}
+    picture={(ctx.picture as LevelPicture | undefined) ?? null}
+    exposure={exposureScale(shown.camera, null)}
+    reframe={shown.framed}
+    onturned={() => ctx.workspace.turned?.()}
+    {onport}
     onname={canNameGalaxy(ctx.session, ctx.workspace) ? (a, t) => nameGalaxy(ctx.session, ctx.workspace, a, t, given, home?.halo ?? null) : undefined}
     readOnly={!!ctx.workspace.desk && !partShows("ruler", ctx.workspace.desk)}
     onframe={(f) => (ctx.workspace.frame = { ...f, home: () => homeAt++ })}

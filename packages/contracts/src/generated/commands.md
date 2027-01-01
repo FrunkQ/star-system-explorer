@@ -2316,6 +2316,30 @@ SS1: the one set of ship sums. Give `ship` (a stock id or a record) or `build` (
 | `states` | list of State | optional | YD19: named states given beside a `build` that is not kept yet, each summed as a design's are. |
 | `state` | text | optional | YD19: the state it is in: the sums are of the build as it stands there, with what it let go gone. |
 
+## `tow_line`
+
+HL1: one craft towing another, or a lump of stated mass, on a line in empty space: the snatch as slack is taken up, the pull while she burns, and what she tows coming on after her once she stops, until it meets her, the line parts or `run_s` is out.
+
+- light, reads; needs seat; settling
+- Answers: `line_tows`
+- Edge: a string of weights between two craft stepped through run_s
+
+| argument | type | | what |
+|---|---|---|---|
+| `design` | text | required | The one that pulls, a kept or a pack's design, and the state she is in. |
+| `state` | text | optional |  |
+| `aboard` | Aboard | optional | What she has aboard now. |
+| `at_s` | date (universe seconds) | optional |  |
+| `load` | TowLoad | required | What is towed: a design as it stands, or a mass. |
+| `line` | Line | required | The line; what is on its end is `load`'s. |
+| `throttle` | number | optional | Share of her engines' most, 0 to 1; absent, all of it. |
+| `burn_s` | number (seconds) | required |  |
+| `slack_m` | number (metres) | optional | Line lying loose between them at the start, m. |
+| `aside_m` | number (metres) | optional | How far off her line of flight what she tows starts, m. |
+| `brakes_n` | number | optional | How hard what she tows holds itself back once she stops, N. |
+| `meet_m` | number (metres) | optional | How near the line's two ends may come before the craft touch, m. |
+| `run_s` | number (seconds) | required |  |
+
 ## `hang_line`
 
 HL1: a ship held low over a world on her engines, leaning the way she flies, with a line let down into its air: the speed her lean goes with, how the line lies and how hard it pulls, what stirs the air there, and with `run_s` that many seconds of how they shake (moments of rock, jolt and pull, and the line's shapes).

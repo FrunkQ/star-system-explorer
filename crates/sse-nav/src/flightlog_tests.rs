@@ -299,14 +299,14 @@ fn a_landing_names_its_place_by_address_or_not_at_all() {
 
 #[test]
 fn a_drive_is_read_along_its_way_and_ends_where_it_stands() {
-    use crate::flightlog::{drive_fault, driven};
+    use crate::flightlog::{drive_fault, driven, flown_m};
     // North for ten seconds, then east over the edge of the map.
     let way = [
         [0.0, 0.0, 179.999],
         [10.0, 0.002, 179.999],
         [30.0, 0.002, -179.999],
     ];
-    assert_eq!(drive_fault(&way), None);
+    assert_eq!(drive_fault(&way, &[]), None);
     let near = |a: [f64; 3], b: [f64; 3]| {
         for (x, y) in a.iter().zip(b) {
             assert!((x - y).abs() < 1e-6, "{a:?} {b:?}");
@@ -319,7 +319,14 @@ fn a_drive_is_read_along_its_way_and_ends_where_it_stands() {
     assert_eq!(driven(&way, 30.0), None, "it is there");
     assert_eq!(driven(&[], 5.0), None);
     // One that goes nowhere, or back in time, is refused.
-    assert!(drive_fault(&way[..1]).is_some());
-    assert!(drive_fault(&[way[1], way[0]]).is_some());
-    assert!(drive_fault(&[way[0], [f64::NAN, 0.0, 0.0]]).is_some());
+    assert!(drive_fault(&way[..1], &[]).is_some());
+    assert!(drive_fault(&[way[1], way[0]], &[]).is_some());
+    assert!(drive_fault(&[way[0], [f64::NAN, 0.0, 0.0]], &[]).is_some());
+    // A flight keeps its height at each point; one with a height missing is no flight.
+    let up: Vec<f64> = (0..way.len()).map(|i| 10.0 * i as f64).collect();
+    assert_eq!(drive_fault(&way, &up), None);
+    assert!(drive_fault(&way, &up[1..]).is_some());
+    let half = (way[0][0] + way[1][0]) / 2.0;
+    assert_eq!(flown_m(&way, &up, half), Some(5.0));
+    assert_eq!(flown_m(&way, &[], half), None);
 }

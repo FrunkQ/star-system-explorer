@@ -1,0 +1,39 @@
+{
+ "construct": "fam-helios-mars-base-drives-1",
+ "name": "Helios Mars base Hare",
+ "about": "Hare open buggy of Helios Mars base, there from 1995 Feb 20. That it has one, and where it is parked, is ours.",
+ "gcat": "FAM-helios-mars-base-drives-1",
+ "pieces": [
+  {
+   "from_s": -153446400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:mars",
+    "lat_deg": -10.1504369,
+    "lon_deg": -72.5000771,
+    "faces_deg": 182
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "parked by the base",
+   "to_s": -150076800
+  },
+  {
+   "from_s": -150076800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:mars",
+    "lat_deg": -10.1504369,
+    "lon_deg": -72.5000771,
+    "faces_deg": 182,
+    "wrecked": "buried by a landslide off Gagarin Ridge"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "lost with the base"
+  }
+ ],
+ "events": []
+}
