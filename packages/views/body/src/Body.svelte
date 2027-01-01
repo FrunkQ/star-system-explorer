@@ -9,7 +9,7 @@
   Cutaway is a way of looking in the level's list. Nothing here invents terrain: no tiles, no globe.
 -->
 <script module lang="ts">
-  import type { ClimateSummary, Landmark, PointOfInterest, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
+  import type { ClimateSummary, Landmark, PointOfInterest, ViewPort, ViewStyle, WireLook } from "../../../ui-contract/src/index.ts";
   // The climate comes only when asked for (a quick survey, about half a second); kept per system, body and date.
   const climates = new Map<string, ClimateSummary>();
   const CLIMATES_KEPT = 40;
@@ -272,11 +272,22 @@
   let mapBusy = $state(false);
   let mapFailed = $state<string | null>(null);
   let mapOn = $state<MapOverlay[]>(["places", "zones", "currents", "storms"]);
+  /** The style the card's "Show the map" was pressed from. */
+  let mapFrom: ViewStyle | null = null;
   /** Lay the world flat, or turn it again: the Chart button's own two faces, pressed from the card. */
   function openMap(overlays?: MapOverlay[]) {
     if (overlays) mapOn = overlays;
-    if (!mapOpen || !overlays) ws.pickView?.(pickChart(ws.view ?? DEFAULT_VIEW, bodyControlsFor(subject?.kind)));
+    if (mapOpen && overlays) return;
+    const v = ws.view ?? DEFAULT_VIEW;
+    // Back from the map is back to the style it was opened from (True, say), or the turned chart.
+    const from = mapOpen ? null : shownView.style;
+    ws.pickView?.(mapOpen && mapFrom ? { ...v, style: mapFrom } : pickChart(v, bodyControlsFor(subject?.kind)));
+    mapFrom = from;
   }
+  // Left any other way, the map forgets where it was opened from.
+  $effect(() => {
+    if (!mapOpen) mapFrom = null;
+  });
   $effect(() => {
     void worldKey;
     if (overlaid && has) untrack(() => void readMap());

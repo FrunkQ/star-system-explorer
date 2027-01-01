@@ -165,6 +165,13 @@ try {
     await pm.waitFor({ timeout: 10000 });
     await gm.locator("[data-map-close]").click();
     assert.equal(await pm.count(), 0);
+    // From another style, Back goes back to that style.
+    await view(gm, "View style", "Wireframe");
+    await gm.locator("[data-map-toggle]").click();
+    await pm.waitFor({ timeout: 10000 });
+    await gm.locator("[data-map-close]").click();
+    await gm.waitForFunction(() => document.querySelector("[data-frame-chips]")?.getAttribute("data-style") === "wireframe", null, { timeout: 10000 });
+    await view(gm, "View style", "3D");
     assert.equal(await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash"), hashBefore, "reading the climate never changes the state hash");
 
     // The giants in True wear their colour seen from above (the kernel's seen_rgb, laid on as a face over the grey cloud
