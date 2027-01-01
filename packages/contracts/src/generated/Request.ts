@@ -17,6 +17,7 @@ import type { ReferenceTile } from "./ReferenceTile";
 import type { RoleAudience } from "./RoleAudience";
 import type { SkyCone } from "./SkyCone";
 import type { StartFact } from "./StartFact";
+import type { StormAt } from "./StormAt";
 import type { SurfaceTile } from "./SurfaceTile";
 import type { TileRequest } from "./TileRequest";
 import type { ToldInstead } from "./ToldInstead";
@@ -248,7 +249,7 @@ range_bands?: unknown[], } | { "op": "read_air_optics", airs: unknown[], wavelen
 /**
  * BX2: keys where on the orbit a death falls and its kick ("sse4" if left out).
  */
-seed?: string, } | { "op": "read_novae", node: unknown, from_myr: number, to_myr: number, z?: number, seed?: string, limit?: number, } | { "op": "pair_flow", node: unknown, age_myr: number, z?: number, seed?: string, } | { "op": "pair_now", pairs: unknown[], } | { "op": "read_white_dwarf", mass_msun: number, z?: number, ages_myr: Array<number>, address: string, belt?: unknown, seed?: string, } | { "op": "read_neutron_star", mass_msun: number, z?: number, ages_myr: Array<number>, address: string, glitches?: unknown, bursts?: unknown, seed?: string, } | { "op": "read_scattering", items: unknown[], } | { "op": "read_shadow_light", items: unknown[], } | { "op": "formation_record", system: string, } | { "op": "describe_star", mass_msun: number, age_yr: number, feh?: number, } | { "op": "star_zones", luminosity_w: number, teff_k: number, offered?: unknown, } | { "op": "fog_of_war", seats: unknown[], } | { "op": "read_limb", discs: unknown[], } | { "op": "effect_at_range", asks: unknown[], } | { "op": "hazard_map", asks: unknown[], fixture?: string, body?: string, ship?: unknown, line?: string, } | { "op": "read_spectrum", targets: unknown[], observer?: unknown, } | { "op": "read_activity", stars: unknown[], seed?: string, 
+seed?: string, } | { "op": "read_novae", node: unknown, from_myr: number, to_myr: number, z?: number, seed?: string, limit?: number, } | { "op": "pair_flow", node: unknown, age_myr: number, z?: number, seed?: string, } | { "op": "pair_now", pairs: unknown[], } | { "op": "read_white_dwarf", mass_msun: number, z?: number, ages_myr: Array<number>, address: string, belt?: unknown, seed?: string, } | { "op": "read_neutron_star", mass_msun: number, z?: number, ages_myr: Array<number>, address: string, glitches?: unknown, bursts?: unknown, seed?: string, } | { "op": "read_scattering", items: unknown[], } | { "op": "read_shadow_light", items: unknown[], } | { "op": "read_eclipse", items: unknown[], } | { "op": "formation_record", system: string, } | { "op": "describe_star", mass_msun: number, age_yr: number, feh?: number, } | { "op": "star_zones", luminosity_w: number, teff_k: number, offered?: unknown, } | { "op": "fog_of_war", seats: unknown[], } | { "op": "read_limb", discs: unknown[], } | { "op": "effect_at_range", asks: unknown[], } | { "op": "hazard_map", asks: unknown[], fixture?: string, body?: string, ship?: unknown, line?: string, } | { "op": "read_spectrum", targets: unknown[], observer?: unknown, } | { "op": "read_activity", stars: unknown[], seed?: string, 
 /**
  * A date in seconds: a whole number is read exactly (TP1).
  */
@@ -264,6 +265,14 @@ at_s?: number, from_s?: number, to_s?: number, samples?: number, } | { "op": "re
  * whether the field is measured, computed, none or unresolved).
  */
 system?: string, at_s?: bigint, 
+/**
+ * Of an adopted system: the star's ejections that have reached its
+ * worlds (`read_activity` says which and when). While one blows past,
+ * its wind stands in for the everyday one, so the world's bubble
+ * shrinks and its aurora brightens and spreads; that world's answer
+ * carries the `storm`, with how long it lasts.
+ */
+storms?: Array<StormAt>, 
 /**
  * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
  */

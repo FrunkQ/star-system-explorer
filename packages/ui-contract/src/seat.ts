@@ -47,6 +47,8 @@ export interface ShownPlace extends ViewRecord {
    * screen gets its levels ready, says so to the GM (a `ready` on the wire), and waits for `play`.
    */
   travel?: Approach;
+  /** A tab of this role's console to open in front (CN1, console.ts), by its id; one the role has not got opens nothing. */
+  console?: string;
   /** The GM pressed Play on this travelogue (TL5): every screen starts it together. Absent, the screens wait. */
   play?: number;
 }
@@ -184,6 +186,10 @@ export interface Seat {
    * everyone clears it.
    */
   shown?: Shown;
+  /** What is on this seat's console (CN1), each entry as its audience may have it. Like `shown`, sent and never saved with the seat. */
+  console?: import("./console.ts").ConsoleEntry[];
+  /** Changes with every send to this seat, so a tab the player opened gives way even to the same place sent again. Only with a console. */
+  turn?: string;
 }
 
 export type Decision = { action: "apply" } | { action: "ask_gm" } | { action: "refuse"; reason: string };

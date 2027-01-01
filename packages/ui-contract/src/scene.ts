@@ -91,6 +91,8 @@ export interface SceneSubject {
   };
   /** A world's axial tilt to its orbit, radians, when the universe holds it (its rings lie in its equator). */
   tilt_rad?: number;
+  /** The share of its star's light a world sends back (its Bond albedo), when the universe holds it. */
+  bond_albedo?: number;
   /** The tides hold one face to its host (or its star): its day is its orbit, and a lineup keeps it still. */
   locked?: true;
   /** A star: what its own air lets out of its glow (light.ts `LightLeft`), where that is not all of it. */
