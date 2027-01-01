@@ -29,3 +29,9 @@ height the rockets fire at, and only for a craft that has such rockets, so no ot
 Not done: blades are as good as they are at the ground all the way down (they start at most a kilometre or so up); their battery is not counted;
 they take no time to spin up; the two of a pair are drawn turning the same way; they raise no dust. Soyuz's push is worked out from its 9 kg of
 charge and Shenzhou's burn time, and most of Dragonfly's figures are from memory or from a search: NASA's report server did not answer, so they say "unverified".
+
+**Strong, long rockets off small worlds.** A Saturn V leaving the Moon or Mercury ended short of orbit at every fuel load. While it drifted up with
+its engines stopped, its nose stayed along its steep way, and it lit them again still pointing up. A rocket 110 m long swings about one degree a
+second, so it climbed hard for a minute and passed its orbit. Now it turns level while it drifts, as far off the wind as it can bear, and waits to
+light until its nose has come round (`ascent.rs`, test `a_saturn_v_leaves_the_moon_and_mercury`). From the Moon it reaches 14 by 16 km for
+1,885 m/s, from Mercury 12 by 18 km for 3,326 m/s. Only climbs that stop and drift are touched; Apollo 11's own climb is the same.

@@ -16,8 +16,7 @@ examples". Say "liquid", not "water".
 | LA6 parachutes on any craft, a shield and shell dropped on the way, airbags and a sky crane; Pathfinder and Curiosity as they came in | built | [log](../packages/LA6-onto-mars.md) |
 | LA7 blades that hold a craft up, and rockets in the last metre; Dragonfly, Soyuz, Shenzhou | built | [log](../packages/LA7-blades-and-last-rockets.md) |
 
-Known gap: the Saturn V leaving the Moon or Mercury ends short of orbit. Its first stage is far too strong there and it
-overshoots.
+The Saturn V leaves the Moon and Mercury too: the LA7 log, at its end.
 
 Floating, splashdowns and launches from a liquid belong to the thread "Float and launch craft on water". It reads
 `crates/sse-nav/src/figures.rs` (outline, closed volume, middle of mass full and empty) and owns the liquid branch of the

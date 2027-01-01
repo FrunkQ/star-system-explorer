@@ -1186,8 +1186,11 @@ impl Flight<'_> {
             let want = if held || z < clear {
                 up
             } else if drift == Drift::Drifting {
-                // Nose along its way, ready to light again level.
-                m::atan2(c.w, c.u)
+                // Nose brought level while it drifts, as far off the wind as it can
+                // bear: a long rocket swings slowly, and one lit again while still
+                // pointing up would climb hard past its orbit.
+                let off = p.side_load_pa / a.q.max(1.0);
+                0.0_f64.clamp(a.path - off, a.path + off)
             } else if way.drift && drift == Drift::Climbing && said_q && a.q < p.steer_q_pa {
                 m::atan2(c.w, c.u)
             } else if drift == Drift::Closing
@@ -1352,7 +1355,9 @@ impl Flight<'_> {
                     let down = self.s.gravity_m_s2 * (self.s.radius_m / r) * (self.s.radius_m / r)
                         - c.u * c.u / r;
                     let go = self.time_to_go(&live, mass, t, (wanted - c.u).max(0.0));
-                    if c.w <= 0.0 || c.w / down.max(1e-6) <= 0.5 * go {
+                    // Not before its nose has come round, or the burn starts by climbing.
+                    let round = pitch <= want + turn * dt;
+                    if c.w <= 0.0 || round && c.w / down.max(1e-6) <= 0.5 * go {
                         drift = Drift::Closing;
                         say(t, "lit", "engines lit again to close the orbit".into());
                     }
