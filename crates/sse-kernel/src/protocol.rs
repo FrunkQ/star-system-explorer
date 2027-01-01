@@ -7319,7 +7319,9 @@ pub enum Request {
     /// what is left out stays as it is. `group` is a group's id, and with
     /// `group_label` a new one is made (an empty id takes the tag out of its
     /// group). `gone` takes the tag off the list of tags on offer: a thing
-    /// still carrying it keeps it. A pack's own tag is the pack's to change.
+    /// still carrying it keeps it. `carries` is what it carries besides a
+    /// colour (`image`); an empty text, or colour, goes back to its group's.
+    /// A pack's own tag is the pack's to change, all but what it wears.
     #[op(
         trivial,
         writes,
@@ -7341,6 +7343,9 @@ pub enum Request {
         colour: Option<String>,
         #[serde(default)]
         #[ts(optional)]
+        carries: Option<BTreeMap<String, String>>,
+        #[serde(default)]
+        #[ts(optional)]
         group: Option<String>,
         #[serde(default)]
         #[ts(optional)]
@@ -7348,6 +7353,27 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         gone: Option<bool>,
+    },
+    /// TG16: the colour a tag group gives its tags, and whatever else it
+    /// gives them to carry (`image`: `asset:<id>` or `builtin:<id>`), where a
+    /// tag has none of its own. Any group, a pack's too; what is left out
+    /// stays, and an empty text takes one away.
+    #[op(
+        trivial,
+        writes,
+        door = "shared",
+        touches = "record",
+        answers = "tag_group_edited",
+        edge = "one record event"
+    )]
+    EditTagGroup {
+        id: String,
+        #[serde(default)]
+        #[ts(optional)]
+        colour: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        carries: Option<BTreeMap<String, String>>,
     },
     /// The master data sheet (MP1, `provides.reference`): with `table` and
     /// `id`, one row with its sources, the packs that set it and its
@@ -8629,6 +8655,11 @@ pub enum Response {
         parts: u32,
         #[ts(type = "unknown")]
         copy: serde_json::Value,
+        /// The campaign's own pictures its tags carry (`asset:<id>`), only
+        /// for the tags in the copy: the bytes go beside it (TG16).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(optional, as = "Option<Vec<String>>")]
+        images: Vec<String>,
     },
     /// `take_copy`: the copy now held, and the worlds on it whose faces may
     /// be drawn (nothing a face shows is kept from this audience). `touched`
@@ -9971,6 +10002,12 @@ pub enum Response {
     TagEdited {
         #[ts(type = "unknown")]
         tag: serde_json::Value,
+        state_hash: String,
+    },
+    /// `edit_tag_group`: the group as it now stands.
+    TagGroupEdited {
+        #[ts(type = "unknown")]
+        group: serde_json::Value,
         state_hash: String,
     },
     /// `dressing`: candidates `[{id, world, rule, pack, template, label,

@@ -55,6 +55,7 @@
     {"id": "campaign.now", "shape": "number", "unit": "s", "on": ["u"], "stability": "settled", "describes": "the campaign clock"},
     {"id": "campaign.tag_decl.**", "shape": "text", "on": ["u"], "stability": "internal", "describes": "a campaign's own tag declaration (JSON text)"},
     {"id": "campaign.tag_group.**", "shape": "text", "on": ["u"], "stability": "internal", "describes": "a campaign's own tag group (JSON text)"},
+    {"id": "campaign.tag_look.**", "shape": "text", "on": ["u"], "stability": "internal", "describes": "what the GM gave a tag group, or a pack's own tag, to carry: its colour, its image (JSON text)"},
     {"id": "cave.depth", "shape": "number", "unit": "m", "on": ["feature"], "stability": "settling", "describes": "how far a cave runs below the ground at its deepest", "owner": "collapse engine"},
     {"id": "cave.length", "shape": "number", "unit": "m", "on": ["feature"], "stability": "settling", "describes": "length of a cave passage", "owner": "collapse engine"},
     {"id": "cave.openings", "shape": "number", "unit": "1", "on": ["feature"], "stability": "settling", "describes": "how many places a cave opens to the ground", "owner": "collapse engine"},

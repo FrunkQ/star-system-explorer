@@ -207,3 +207,10 @@ test("the box over the ground says the air at this place as its card does, and t
   assert.equal(outsideFigures(day, world, 12), "no air, ground 117 °C");
   assert.equal(outsideFigures(day, world, 0), "no air, ground −173 °C");
 });
+
+test("where it seldom rains the card says where the next storm is; players are not told", () => {
+  const titan: PlaceWeather = { ...at(0), solar_day_days: 15.9, ahead_days: 10, coming: [], storm_away: { lat_deg: -71, lon_deg: 161, in_days: 2, away_km: 1234 } };
+  assert.match(weatherWords(titan).calm, /seldom rains.*comes in .*1,?2\d\d km away at 71° south, 161° east/);
+  assert.match(weatherWords({ ...titan, storm_away: { ...titan.storm_away!, in_days: 0 } }).calm, /nearest storm is today/);
+  assert.equal(placeWeatherForPlayers(titan, false).storm_away, undefined);
+});
