@@ -48,3 +48,7 @@ within half a degree and a third as far from the eye as our galaxy. The kernel's
 **Next:** the Web, Galaxies nearby and Galaxy screens themselves on the one picture, with the wheel crossing from one to the
 next both ways, for the GM and the players. That is where the page shrinks: `galaxyTypePicture` and each screen's own
 renderer go.
+
+**Mended 1 Jan 2027** after the film's first look on the PC: the web's galaxies stood as white dots on our galaxy's disc, its dark lanes
+too. Only clouds with dust among them are drawn in layers; all other light was drawn after them. A wider level with no dust of its own
+is now drawn first (`LightCloud.behind`, `stage/shared.ts`), so the disc's dust dims it. Unit tested; to be looked at on the PC.

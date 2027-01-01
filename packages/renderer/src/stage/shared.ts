@@ -80,11 +80,14 @@ export function togetherAs(parts: readonly Drawn[]): { scene: StageScene; camera
   if (parts.length === 1 && front.light >= 1) return { scene: front.scene, camera: front.camera };
   const finish = sharedFinish(parts.map((p) => ({ light: p.light, ...(p.scene.finish ? { finish: p.scene.finish } : {}) })));
   // The front one's clouds first: those with dust among them are put in order by their place in the list.
-  const lightClouds = [...parts].reverse().flatMap(({ scene, light, camera }) => {
+  // A wider level's, with no dust of its own, is all behind the front one's: its dust dims them.
+  const lightClouds = [...parts].reverse().flatMap((part) => {
+    const { scene, light, camera } = part;
+    const behind = part !== front && !scene.lightClouds?.some((c) => c.dust);
     const lies = turnBetween(camera.axes, front.camera.axes);
     // The camera's compensation is each level's own until they share one lens bar: in the light, as the finish has one.
     const ev = scene.finish?.exposure ?? 1;
-    return (scene.lightClouds ?? []).map((c) => ({ ...c, scale: c.scale * ev, alpha: (c.alpha ?? 1) * light, ...(lies ? { lies } : {}) }));
+    return (scene.lightClouds ?? []).map((c) => ({ ...c, scale: c.scale * ev, alpha: (c.alpha ?? 1) * light, ...(lies ? { lies } : {}), ...(behind ? { behind } : {}) }));
   });
   const shown = parts.filter((p) => p.light > 0);
   const { finish: _own, lightClouds: _its, stars: _sky, ...base } = front.scene;

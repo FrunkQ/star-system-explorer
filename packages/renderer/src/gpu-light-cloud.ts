@@ -153,6 +153,8 @@ export interface LightCloud {
   /** How the cloud's axes (after `turn`) lie in the scene's, as three rows, where they are not the same: a level told in
    * other axes than the one in front (stage/shared.ts). */
   lies?: readonly (readonly number[])[];
+  /** It lies behind every cloud here that has dust in it: drawn first, so that dust dims it (a wider level's, stage/shared.ts). */
+  behind?: boolean;
   /** Light and dark clouds on their way to being drawn elsewhere: the share of each that goes, for three causes (three
    * numbers each emitter, 0..1, part of what `key` names), and how far along each cause is now. A share told below nought is
    * of a second kind of light (a galaxy's young stars), each cause as far along with those as `young` says. */
@@ -644,6 +646,8 @@ export function makeLightClouds(): LightClouds {
           if (!o) continue;
           // Layered clouds before anything else drawn see-through, one cloud after another as they are listed.
           if (o.userData.layered) o.renderOrder = -1 + 0.12 * Math.min(turn, 7) + ((o.userData.layer as number) + 1) / 100;
+          // After the sky's dome, before the first layer of any dust.
+          else o.renderOrder = c.behind ? -1.5 : 0;
           const [x, y] = turnedBy(c.origin, c.turn ?? 0);
           o.position.set(-x, -y, -c.origin[2]);
           o.rotation.set(0, 0, c.turn ?? 0);

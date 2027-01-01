@@ -74,3 +74,11 @@ test("a level told in other axes than the one in front is turned into its", () =
   assert.deepEqual(told.scene.stars!.lies, [[0, 1, 0], [1, 0, 0], [0, 0, -1]]);
   assert.equal(togetherAs([back, front])!.scene.lightClouds![1]!.lies, undefined);
 });
+
+test("a wider level's light is drawn before the dust of the one in front of it, and a level with dust of its own keeps its layers", () => {
+  const dust = { at: new Float32Array(3), sigma: new Float32Array(1), depth: new Float32Array(3), shape: new Float32Array(6) };
+  const of = (key: string, dusty: boolean) => ({ ...part(key, 1), scene: { ...part(key, 1).scene, lightClouds: [{ key, at: new Float32Array(3), sigma: new Float32Array(1), rgb: new Float32Array(3), origin: [0, 0, 0] as [number, number, number], scale: 1, pixel_sr: 1, ...(dusty ? { dust } : {}) }] } });
+  const flags = (a: boolean, b: boolean) => Object.fromEntries(togetherAs([of("web", a), of("disc", b)])!.scene.lightClouds!.map((c) => [c.key, !!c.behind]));
+  assert.deepEqual(flags(false, true), { disc: false, web: true });
+  assert.deepEqual(flags(true, true), { disc: false, web: false });
+});
