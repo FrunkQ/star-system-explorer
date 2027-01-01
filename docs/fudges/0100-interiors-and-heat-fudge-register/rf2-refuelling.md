@@ -1,0 +1,6 @@
+| Where | Instead of the physics | Why (as the code/log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| base-nav `nav.voyage.refuel.kinds.air.air_from_bar` (RF2) | An air thinner than 0.001 bar is too little to scoop | An estimate, no source: Mars (0.006 bar) counts, Triton (0.00002 bar) does not | The scoop's area and speed, and the air's density | Stand-in |
+| sse-nav refuel.rs, several fuels and no shares given (RF2) | Tanks are split evenly between the fuels | Even until the ship says | The design's own `fuel_shares` | Stand-in |
+| base-nav `nav.voyage.refuel_days`, used for a route's stops (RF3) | Filling the tanks takes 2 days anywhere | The trip planner's own figure, kept the same so a route and a trip agree | The mass made over what the plant makes an hour, from its power; no part carries a rate yet (RO4w) | Stand-in |
+| sse-surface ice_ground.rs `water_share`, as Resources reads it (RF1) | A small moon's low density is read as ice | Phobos and Deimos are warm and rubble-like: their low density can be empty space between rocks, and they may hold no ice | How much empty space a body's gravity leaves, and whether ice lasts at its temperature | Known wrong for those two, open |

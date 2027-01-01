@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { litMarks, litRefuel, litResource, navFor, type PlayerSubject, type WorldResources, setPictureBudget, pictureBudgetFor, knownAt, stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, DEFAULT_VIEW, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, levelOfPlace, type Level, LEVEL_SCALE, WHOLE_WEB_ID, FILAMENT_WEB_ID, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, viewByLevel, VIEW_BY_LEVEL, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingMoved, landingTitle, orbitTitle, ORBIT_SCREEN, safeHref, besideable } from "../../ui-contract/src/index.ts";
+  import { litMarks, litRefuel, litResource, navFor, subjectName, type WorldResources, setPictureBudget, pictureBudgetFor, knownAt, stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, DEFAULT_VIEW, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, levelOfPlace, type Level, LEVEL_SCALE, WHOLE_WEB_ID, FILAMENT_WEB_ID, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, viewByLevel, VIEW_BY_LEVEL, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingMoved, landingTitle, orbitTitle, ORBIT_SCREEN, safeHref, besideable } from "../../ui-contract/src/index.ts";
   import { PLACE_SCREENS } from "./documents/scales.ts";
   import FlightFollower from "./run/FlightFollower.svelte";
   import { applyEdits, applySetup, type AtomInfo, type SifterDoc, enterFacts, observeOf, type AuthoredFacts, checkScreen, deriveScene, gmSeat, redoEdit, subjectOf, systemOrder, undoEdit, type CheckedScreen, type DerivationDoc, type ScreenDoc, type SystemScene, type ViewHandle, type ViewModule, type ViewContext, type ViewSession } from "../../ui-contract/src/index.ts";
@@ -2052,17 +2052,22 @@
   });
   // RF1: what this system's worlds hold, read while a resource is lit.
   let litWorlds = $state.raw<WorldResources[] | null>(null);
+  let litShip = $state("");
   $effect(() => {
     void ws.revision;
     const [s, kind, system] = [session, ws.litResource, scene.system];
-    const craft = ws.litRefuel ? scene.subjects.find((x) => x.address === ws.litRefuel) : null;
-    if (!s?.inventory || (!kind && !craft)) return void (litWorlds = null);
+    const ship = ws.litRefuel;
+    if (!s?.inventory || (!kind && !ship)) return void (litWorlds = null);
     let live = true;
     litWorlds = null;
     void (async () => {
-      const nav = craft ? await navFor(s, craft as unknown as PlayerSubject) : undefined;
-      const r = craft && !nav ? null : await s.inventory!(system, undefined, nav ?? undefined);
-      if (live) litWorlds = r?.ok ? r.worlds : [];
+      const known = ship ? await s.scene(ship.slice(0, ship.lastIndexOf("/"))) : null;
+      const craft = known?.ok ? known.scene.subjects.find((x) => x.address === ship) : undefined;
+      const nav = craft ? await navFor(s, craft) : undefined;
+      const r = ship && !nav ? null : await s.inventory!(system, undefined, nav ?? undefined);
+      if (!live) return;
+      litShip = craft ? subjectName(craft) : "this ship";
+      litWorlds = r?.ok ? r.worlds : [];
     })();
     return () => (live = false);
   });
@@ -3982,7 +3987,7 @@
     <div class="middle">
       {#if ws.tags && ws.litTags && ws.screen !== "tags"}<LitKey marks={litMarks(ws.tags, ws.litTags)} systems={[base.system, ...adoptedSystems.map((a) => a.system)]} onoff={() => void drive("light_tags")} />{/if}
       {#if litWorlds && ws.litResource}<LitKey marks={litResource(litWorlds, ws.litResource)} systems={[]} onoff={() => void drive("light_resource")} />{/if}
-      {#if litWorlds && ws.litRefuel}<LitKey marks={litRefuel(litWorlds, scene.subjects.find((x) => x.address === ws.litRefuel)?.label ?? "this ship")} systems={[]} onoff={() => void drive("light_refuel")} />{/if}
+      {#if litWorlds && ws.litRefuel}<LitKey marks={litRefuel(litWorlds, litShip)} systems={[]} onoff={() => void drive("light_refuel")} />{/if}
       <div class="between" bind:this={between} data-between-levels hidden></div>
       {#key ws.screen}
       <Stage

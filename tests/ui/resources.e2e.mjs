@@ -4,7 +4,7 @@
 // Usage: node tests/ui/resources.e2e.mjs [--screens DIR]
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { chooseDesk, more, view } from "./nav.mjs";
+import { desk as chooseDesk, more, view } from "./nav.mjs";
 import { chromium, cli, collectErrors, drive, serve, shooter, startAt } from "./harness.mjs";
 
 const { screens } = cli();
@@ -97,11 +97,29 @@ try {
   await page.waitForFunction(() => /Where Cold Comfort can refuel/.test(document.querySelector("[data-lit-key]")?.textContent ?? ""), null, { timeout: 30000 });
   assert.match(await key.innerText(), /Full tanks\s*\d/);
   await shot(page, "6-refuel-lit");
+
+  // RF3: standing orders. Saturn and back, filling up at each where it can; started, it is on its way, and says so.
+  const orders = page.locator("[data-ship-card] [data-orders]");
+  await orders.locator("[data-orders-open]").click();
+  await orders.locator("[data-orders-words]").waitFor({ timeout: 30000 });
+  assert.match(await orders.locator("[data-orders-words]").innerText(), /no orders/);
+  for (const n of ["Saturn", "Jupiter"]) await orders.locator("[data-stop-add]").selectOption({ label: n });
+  assert.equal(await orders.locator("[data-stop]").count(), 2);
+  await orders.locator("[data-orders-loop]").check();
+  await orders.scrollIntoViewIfNeeded();
+  await shot(page, "7-orders");
+  await orders.locator("[data-orders-start]").click();
+  await page.waitForFunction(() => !/not started|no orders/.test(document.querySelector("[data-orders-words]")?.textContent ?? "not started"), null, { timeout: 60000 });
+  console.log("orders card:", (await orders.innerText()).replace(/\s+/g, " "));
+  assert.match(await orders.locator("[data-orders-words]").innerText(), /Flying its round/);
+  assert.equal(await orders.locator("[data-orders-start]").count(), 0, "orders as they are flown need no starting");
+  await shot(page, "8-orders-flying");
   assert.deepEqual(errors, []);
   console.log("resources e2e: amounts on the card in words, lit on the map by how much there is, likely mines on the world's own map");
 } catch (e) {
   failed = true;
   console.error(e);
+  console.error("key says:", await browser?.contexts()[0]?.pages()[0]?.locator("[data-lit-key]").allInnerTexts().catch(() => ""));
   const p = browser?.contexts()[0]?.pages()[0];
   console.error("card says:", await p?.locator("[data-resources]").allInnerTexts().catch(() => ""));
   if (screens && p) await p.screenshot({ path: `${screens}/failed.png` });

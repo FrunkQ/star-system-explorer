@@ -31,7 +31,9 @@
     return b ?? null;
   });
   const wanted = $derived(stops.map((s): OrderStop => ({ ...s, do: s.do === "refuel" ? "refuel" : topUp ? "refuel_if_can" : undefined })).map((s) => JSON.parse(JSON.stringify(s)) as OrderStop));
-  const edited = $derived(!orders || JSON.stringify([wanted, loop]) !== JSON.stringify([orders.stops, orders.loop]));
+  // The record keeps a stop's fields in its own order, so they are compared one by one.
+  const same = (a: readonly OrderStop[], b: readonly OrderStop[]) => a.length === b.length && a.every((s, i) => s.to === b[i]!.to && s.do === b[i]!.do && (s.hold_days ?? 0) === (b[i]!.hold_days ?? 0));
+  const edited = $derived(!orders || loop !== orders.loop || !same(wanted, orders.stops));
 
   async function read() {
     const now = ws.time?.now_s;
@@ -75,7 +77,7 @@
         {#each stops as s, i (i)}
           <li data-stop={s.to}>
             <strong>{name(s.to)}</strong>
-            <button type="button" class="fold" aria-label={`Take ${name(s.to)} off its orders`} data-stop-off onclick={() => stops.splice(i, 1)}>Take off</button>
+            <button type="button" class="fold" aria-label={`Remove ${name(s.to)} from its orders`} data-stop-off onclick={() => stops.splice(i, 1)}>Remove</button>
             <label><input type="checkbox" checked={s.do === "refuel"} data-stop-refuel onchange={(e) => (e.currentTarget.checked ? (s.do = "refuel") : delete s.do)} /> Refuel and resupply here before going on</label>
             <label>Stay <input type="number" min="0" step="1" value={s.hold_days ?? 0} data-stop-days onchange={(e) => (s.hold_days = Math.max(0, Number(e.currentTarget.value) || 0))} /> days</label>
           </li>
@@ -106,6 +108,7 @@
 <style>
   section {
     margin: 8px 0;
+    padding: 0 18px;
     font-size: 14px;
   }
   .fold {

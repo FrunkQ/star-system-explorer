@@ -1098,7 +1098,7 @@ RW16a: the shape of any body below the size at which it pulls itself round (a sm
 
 ## `read_inventory`
 
-Natural resource inventory (TG11, MP8b): for each world of `system` (or `body`), the kilograms of each resource kind in `kinds` (pack kinds from `provides.other.resources`, or any element id or `h2o` straight from the sheet; left out, every pack kind) within the kind's reach (crust, sea, air, surface or whole), read off `read_composition` at Survey. No dice; no surface stage runs.
+Natural resource inventory (TG11, MP8b): for each world of `system` (or `body`), the kilograms of each resource kind in `kinds` (pack kinds from `provides.other.resources`, or any element id or `h2o` straight from the sheet; left out, every pack kind) within the kind's reach (crust, sea, air, surface or whole), read off `read_composition` at Survey. No dice; no surface stage runs. With a `ship` (RF2), each world also says whether it could fill its tanks there (`refuel`: answer, how or why not, the most aboard in kg).
 
 - trivial, reads; needs seat; settling
 - Answers: `inventory_read`
@@ -1110,6 +1110,7 @@ Natural resource inventory (TG11, MP8b): for each world of `system` (or `body`),
 | `body` | text | optional |  |
 | `kinds` | list of text | optional |  |
 | `at_s` | date (universe seconds) | optional |  |
+| `ship` | ship (a template id, or a Ship) | optional |  |
 
 ## `read_photometry`
 
@@ -2617,7 +2618,7 @@ TV10: planned legs (flight-log pieces whose course is a voyage leg, as `plan_voy
 
 ## `fly`
 
-RO1 (ship roles design 4.2): fly a construct through `stops` in one step. Each leg is planned as `plan_route` plans it (the drive's course from the planner's candidates), the whole itinerary is judged by `can_fly`, and the legs are written by the same code as `commit_flight`, back to back: a stop's hold is its `hold_days` stretched by the ship's slack (1 less `ship.discipline`, from the ship, else its `ship.owner`, else 0.5) times a keyed draw on the universe seed, the ship's address and its stop count. Only stopped time stretches. A no from `can_fly`, or a leg longer than `max_leg_days`, flies nothing and says why. The answer is `commit_flight`'s flight, the verdict and each stop's hold.
+RO1 (ship roles design 4.2): fly a construct through `stops` in one step. Each leg is planned as `plan_route` plans it (the drive's course from the planner's candidates), the whole itinerary is judged by `can_fly`, and the legs are written by the same code as `commit_flight`, back to back: a stop's hold is its `hold_days` stretched by the ship's slack (1 less `ship.discipline`, from the ship, else its `ship.owner`, else 0.5) times a keyed draw on the universe seed, the ship's address and its stop count. Only stopped time stretches. A stop with `do: "refuel"` (RF3) fills the tanks (to `amount_t` tonnes, else full) and makes up the stores aboard from what the world there holds and the ship has the gear to use, over the pack's refuelling days; the world's own amounts go down by what was used. Where it cannot, that is a no (`refuel_if_can`: it goes on without). A no from `can_fly`, or a leg longer than `max_leg_days`, flies nothing and says why. The answer is `commit_flight`'s flight, the verdict and each stop's hold.
 
 - medium, writes (shared); touches flights, system, record; needs gm; settling
 - Answers: `flown`
@@ -3127,7 +3128,7 @@ The stack's programs (`provides.other.programs`, J6), the campaign's limit and t
 
 ## `attach_program`
 
-Start `program` on `address` (an object whose template lists it), driving `seat` (a program seat naming that program). GM machine only.
+Start `program` on `address` (an object whose template lists it), driving `seat` (a program seat naming that program). A program that only flies standing orders needs no `seat`, and runs on anything whose `orders.ship_role` names it (RF3). GM machine only.
 
 - trivial, writes (shared); touches system, record; needs gm; settling
 - Answers: `program_attached`
@@ -3137,7 +3138,7 @@ Start `program` on `address` (an object whose template lists it), driving `seat`
 |---|---|---|---|
 | `address` | address | required |  |
 | `program` | text | required |  |
-| `seat` | text | required |  |
+| `seat` | text | optional |  |
 | `at_s` | date (universe seconds) | required |  |
 
 ## `detach_program`

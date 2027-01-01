@@ -51,6 +51,7 @@
 <style>
   section {
     margin: 8px 0;
+    padding: 0 18px;
     font-size: 14px;
   }
   .fold {
