@@ -77,4 +77,16 @@ less than real for now?".
 - `SA1-layer-one-height`: no deep cold pools, no valleys. `SA1-chill-laid-on-top`: snow does not feel the chill.
 - Far-north summers are too cool and North America's winters still too mild.
 
-STOREDANSWERS
+## Stored answers that move
+
+Recorded with HA1 on main 977744ed3 (auroras in). HA1's log lists its own; these are the rest.
+
+- Core: 161 (Earth's survey: a settlement takes another site), 280 and 287 (Earth's climate by belts: rain and cloud by under
+  1%), 283 (Earth's report), 282 (Titan's field, in the seventh figure).
+- `ground` 6 and 16: Earth's ground by 0.001 to 0.005 K. `landforms` 14 and 15, `living` 3 and 8, `light` 6, `groundworks` 18
+  (a lake 0.16 m lower): Earth, small.
+- `floating` 3 and 4, and the sea under 7: water denser in the seventh figure.
+- `place-weather` 1 to 3: Earth's sky on the day read is cloudier (0.38 to 0.55, 0.961 to 0.962); 5: Titan, 0.00003 K.
+- `sound` 1 and 3: Earth's air carries sound 0.2 m/s slower, a third of a kelvin cooler; Titan in the eighth figure.
+- `surface-cover.json`, `surface-wear.json` where they hold Earth, Titan or the test worlds with seas.
+- `weather.json`, `weather-swap.json`, `weather-storms.json`: the weather run over the new climate.
