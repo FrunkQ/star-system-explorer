@@ -12,7 +12,8 @@ use sse_core::math as m;
 #[derive(Clone, PartialEq, Debug)]
 pub struct AirAbove {
     air: Air,
-    lapse_k_m: f64,
+    /// How fast the churned air cools as it climbs, as the air's own law gives it.
+    lapse_k_km: f64,
     gravity_m_s2: f64,
     /// Where the churning stops: its height (m) and pressure (bar).
     churned_m: f64,
@@ -39,7 +40,7 @@ impl AirAbove {
         }
         let mut out = AirAbove {
             air: air.clone(),
-            lapse_k_m: air.churned_lapse_k_km(s, g) / 1000.0,
+            lapse_k_km: air.churned_lapse_k_km(s, g),
             gravity_m_s2: g,
             churned_m: 0.0,
             churned_bar: air.pressure_bar,
@@ -102,8 +103,8 @@ impl AirAbove {
     /// How high the churned air cools to `t_k`; the ground where it never does.
     // plumbing: the straight line of `sse.surface.air_column`, read backward
     fn height_of(&self, t_k: f64) -> f64 {
-        if self.lapse_k_m > 0.0 {
-            ((self.air.t_surface_k - t_k) / self.lapse_k_m).max(0.0)
+        if self.lapse_k_km > 0.0 {
+            ((self.air.t_surface_k - t_k) / (self.lapse_k_km / 1000.0)).max(0.0)
         } else {
             0.0
         }
@@ -116,7 +117,7 @@ impl AirAbove {
             a.t_surface_k,
             a.pressure_bar,
             a.molar_kg,
-            self.lapse_k_m,
+            self.lapse_k_km / 1000.0,
             self.gravity_m_s2,
             0.0,
             z_m,
