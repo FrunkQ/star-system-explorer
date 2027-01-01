@@ -59,10 +59,13 @@
     if (!made || !down || !ref || !host || !session.changeFlight) return;
     busy = true;
     note = null;
-    note = await held(made, down.length_m, ref, host).catch((e) => String(e instanceof Error ? e.message : e));
+    const [m, long_m, design, at] = [made, down.length_m, ref, host];
+    // A person pressed for it: ahead of the reads the page makes for itself.
+    const go = (s: ViewSession) => held(s, m, long_m, design, at);
+    note = await (session.urgently ? session.urgently(go) : go(session)).catch((e) => String(e instanceof Error ? e.message : e));
     busy = false;
   }
-  async function held(m: NonNullable<typeof made>, length_m: number, design: string, at: SceneSubject): Promise<string> {
+  async function held(session: ViewSession, m: NonNullable<typeof made>, length_m: number, design: string, at: SceneSubject): Promise<string> {
     const [file, sums, now] = await Promise.all([readPartsFile(), session.shipSums({ design, ...(stands ? { state: stands.id } : {}) }), session.campaignNow()]);
     const palette = file ? stackPalette(file.palette, session.stack().base) : null;
     const parts = palette ? partsLetDown(m.build, palette, stands) : null;
