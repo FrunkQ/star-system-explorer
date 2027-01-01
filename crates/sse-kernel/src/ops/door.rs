@@ -389,6 +389,7 @@ impl Kernel {
         };
         let manifest_id = u.manifest().id().hex();
         self.universe = Some(u);
+        sse_physics::starts::forget_tags(&self.physics);
         Ok(Response::UniverseOpened {
             root: root.to_string(),
             manifest_id,
@@ -565,6 +566,7 @@ impl Kernel {
                     facts.unwrap_or_default(),
                 )?;
                 if v.gives.is_empty() {
+                    sse_physics::starts::note_tags(f, p.id, thing.as_deref().unwrap_or(""), vec![]);
                     return Ok(Response::Derived {
                         values: BTreeMap::new(),
                         work_units: 0,
@@ -585,6 +587,10 @@ impl Kernel {
             .eval_with(&cx, &ins, &typed, &sse_flow::Env::empty())
             .map_err(|e| err("eval", e.to_string()))?;
         sse_physics::starts::note(&flow, point, thing.as_deref().unwrap_or(""));
+        // A bench trying values out says nothing of the world itself.
+        if point != sse_physics::starts::ASKED {
+            sse_physics::starts::note_tags(f, point, thing.as_deref().unwrap_or(""), ev.tags());
+        }
         let pack = &stack.flows[&flow].pack;
         let values = f
             .published_kinds()
@@ -964,7 +970,7 @@ impl Kernel {
     /// it there and who knows it, beside every declaration in force.
     pub(crate) fn tags_in(
         &mut self,
-        args::TagsIn { scope }: args::TagsIn,
+        args::TagsIn { scope, at_s }: args::TagsIn,
     ) -> Result<Response, Response> {
         let stack_tags = self.observe.tags.clone();
         let plain: sse_observe::Disclosure =
@@ -986,10 +992,20 @@ impl Kernel {
         // Labels are read as the last word on each thing, as who knows it is.
         let at = UniverseTime::seconds(i64::MAX);
         let mut state = u.chronicle.state_at(at);
+        let written: std::collections::BTreeSet<Address> = state.facts.keys().cloned().collect();
         withdraw::drop_withdrawn(&mut state.facts);
         let kept = u.record.state_at(at).facts;
+        let said = self.flow_tags(at_s.unwrap_or(i64::MAX));
+        // A thing nobody has written of may carry a flow's tag all the same;
+        // one that was withdrawn stays away.
+        for a in said.keys().filter_map(|a| a.parse::<Address>().ok()) {
+            if u.root.contains(&a) && !written.contains(&a) {
+                state.facts.entry(a).or_default();
+            }
+        }
         let mut things = serde_json::Map::new();
         for (a, f) in state.facts.iter().filter(|(a, _)| scope.contains(a)) {
+            let of = said.get(&a.to_string());
             let authored = sse_sift::authored_tags(f);
             let mut facts = f.clone();
             facts.extend(kept.get(a).cloned().unwrap_or_default());
@@ -1012,48 +1028,61 @@ impl Kernel {
                     (!who.contains('.')).then_some((who, tag, told))
                 })
                 .collect();
-            let on: Vec<serde_json::Value> = self
-                .observe
-                .rules
-                .apply_authored(&subject, &BTreeMap::new(), &authored, Some(&u.seed))
-                .into_values()
-                .map(|t| {
-                    let own =
-                        match f.get(&format!("{}{}", sse_observe::scene::TAG_TIER_PREFIX, t.tag)) {
+            let (rules, seed) = (&self.observe.rules, Some(&u.seed));
+            let on: Vec<serde_json::Value> =
+                crate::flow_tags::tags_on(rules, &subject, &authored, seed, of)
+                    .into_values()
+                    .map(|t| {
+                        let own = match f.get(&format!(
+                            "{}{}",
+                            sse_observe::scene::TAG_TIER_PREFIX,
+                            t.tag
+                        )) {
                             Some(Value::Text(x)) if disclosure.ladder.rank(x).is_some() => Some(x),
                             _ => None,
                         };
-                    let mut j = serde_json::json!({
-                        "tag": t.tag,
-                        "by": if t.rule == sse_sift::rules::AUTHORED { "gm" } else { "rule" },
-                        "tier": own.map_or(disclosure.tag_tier(&t.tag), |x| x.as_str()),
-                    });
-                    if own.is_some() {
-                        j["set_tier"] = true.into();
-                    }
-                    // Who was told of it, or kept from it, apart from the rest.
-                    let to: serde_json::Map<String, serde_json::Value> = excepted
-                        .iter()
-                        .filter(|(_, tag, _)| *tag == t.tag)
-                        .map(|(who, _, told)| (who.to_string(), (*told).into()))
-                        .collect();
-                    if !to.is_empty() {
-                        j["told"] = to.into();
-                    }
-                    if t.rule != sse_sift::rules::AUTHORED {
-                        j["rule"] = t.rule.into();
-                        j["why"] = serde_json::to_value(&t.evidence).expect("plain data");
-                    }
-                    j
-                })
-                .collect();
+                        let mut j = serde_json::json!({
+                            "tag": t.tag,
+                            "by": if t.rule == sse_sift::rules::AUTHORED { "gm" } else { "rule" },
+                            "tier": own.map_or(disclosure.tag_tier(&t.tag), |x| x.as_str()),
+                        });
+                        if own.is_some() {
+                            j["set_tier"] = true.into();
+                        }
+                        // Who was told of it, or kept from it, apart from the rest.
+                        let to: serde_json::Map<String, serde_json::Value> = excepted
+                            .iter()
+                            .filter(|(_, tag, _)| *tag == t.tag)
+                            .map(|(who, _, told)| (who.to_string(), (*told).into()))
+                            .collect();
+                        if !to.is_empty() {
+                            j["told"] = to.into();
+                        }
+                        let flow = t.rule.strip_prefix(crate::flow_tags::BY_FLOW);
+                        if let Some(flow) = flow {
+                            j["by"] = "flow".into();
+                            j["flow"] = flow.into();
+                            let when = of
+                                .into_iter()
+                                .flatten()
+                                .find(|x| x.flow == flow && x.said.tag == t.tag);
+                            j["at_s"] = when.map(|x| x.at_s).into();
+                            let said = when.filter(|x| x.said.value.is_some());
+                            if let Some(x) = said {
+                                j["dim"] = x.said.dim.clone().into();
+                            }
+                        }
+                        if t.rule != sse_sift::rules::AUTHORED {
+                            if flow.is_none() {
+                                j["rule"] = t.rule.clone().into();
+                            }
+                            j["why"] = serde_json::to_value(&t.evidence).expect("plain data");
+                        }
+                        j
+                    })
+                    .collect();
             // A tag taken off a thing no rule would put it on is simply not there.
-            let ruled = self.observe.rules.apply_authored(
-                &subject,
-                &BTreeMap::new(),
-                &BTreeMap::new(),
-                Some(&u.seed),
-            );
+            let ruled = crate::flow_tags::tags_on(rules, &subject, &BTreeMap::new(), seed, of);
             let held: Vec<&String> = authored
                 .iter()
                 .filter(|(t, on)| !**on && ruled.contains_key(*t))

@@ -1,7 +1,7 @@
 // TG10: what the screens make of the kernel's one read of the tags.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tagRoles, tellRole, setTagKnown, findWords, groupAsk, knownWords, litChoices, litMarks, litSystems, matchesQuery, newTagId, offers, saidOf, sameTag, tagColour, tagCounts, tagLabel, tagsAsPack, tagsWithin, typeTag, removeTag, ruleWords, tagWhyWords, type TagsRead } from "../src/index.ts";
+import { tagRoles, tellRole, setTagKnown, findWords, groupAsk, knownWords, litChoices, litMarks, litSystems, matchesQuery, newTagId, offers, saidOf, sameTag, tagColour, tagCounts, tagLabel, tagsAsPack, tagsWithin, typeTag, removeTag, ruleWords, tagBlocks, draftTagBlock, dropTagBlock, tagForFlow, tagWhyWords, type TagsRead } from "../src/index.ts";
 import { withYours } from "../src/making.ts";
 import type { OwnRule } from "../src/own-tag-rules.ts";
 import type { PackDoc } from "../src/physics.ts";
@@ -141,4 +141,31 @@ test("one role is told of a tag, or kept from it; telling everyone or no one tak
   sent.length = 0;
   await setTagKnown(s, ws, read, a, on, "all").catch(() => null);
   assert.deepEqual([sent[0]!.kind, sent[0]!.audience, sent[0]!.landmark], ["set_known", "nav", null]);
+});
+
+test("a flow's tag block is drafted, changed and taken out as edits of the one draft", () => {
+  const doc = { id: "f", nodes: [{ id: "law", atom: "x" }, { id: "t", atom: "tag.add", params: { above: 1 }, config: { tag: "plain", unit: "km" } }], wires: [{ from: "law.y", to: "t.value" }], inputs: [], publishes: [] };
+  assert.deepEqual(tagBlocks(doc), [{ node: "t", tag: "plain", off: false, from: "law.y", above: 1 }]);
+  const ws = { notePhysics() {} } as never as { changes?: { draft: { items: unknown[] } | null } } & Parameters<typeof draftTagBlock>[1];
+  const s = { flowDoc: () => ({ doc, pack: "p" }) } as never;
+  // Changed: the pack's own unit stays.
+  draftTagBlock(s, ws, "f", { node: "t", tag: "old", off: true, from: "law.y", above: 3 });
+  const changed = [{ do: "remove_node", id: "t" }, { do: "add_node", id: "t", atom: "tag.remove", params: { above: 3 }, config: { tag: "old", unit: "km" } }, { do: "wire", from: "law.y", to: "t.value" }];
+  assert.deepEqual(ws.changes!.draft!.items, [{ flow: "f", edits: changed }]);
+  // Two new ones of one name keep apart, and leave the first alone.
+  assert.equal(draftTagBlock(s, ws, "f", { tag: "owner.Red", off: false, from: "law.y", above: 0 }), "tag-Red");
+  assert.equal(draftTagBlock(s, ws, "f", { tag: "owner.Red", off: false, from: "law.y", above: 9 }), "tag-Red-2");
+  assert.equal((ws.changes!.draft!.items[0] as { edits: unknown[] }).edits.length, 7);
+  dropTagBlock(ws, "f", "t");
+  assert.deepEqual((ws.changes!.draft!.items[0] as { edits: { do: string; id?: string }[] }).edits.filter((e) => e.id === "t"), [{ do: "remove_node", id: "t" }]);
+});
+
+test("a flow may put on a tag a pack declares, by its label, or a new one of the campaign's", async () => {
+  const made: unknown[] = [];
+  const s = { editTag: async (t: unknown) => (made.push(t), { ok: true }) } as never;
+  assert.deepEqual(await tagForFlow(s, read, "Water"), { ok: true, id: "resource.water" });
+  assert.equal(made.length, 0);
+  assert.deepEqual(await tagForFlow(s, read, "#Long year"), { ok: true, id: "long-year" });
+  assert.equal(made.length, 1);
+  assert.equal((await tagForFlow(s, read, "  ")).ok, false);
 });

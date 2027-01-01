@@ -282,6 +282,21 @@ pub fn references(ms: &[sse_pack::PackManifest]) -> Vec<TagRef> {
             };
             walk(&j, &p.id, reader, key.to_string(), None, &mut out);
         }
+        // What a flow's tag blocks put on or take off. The campaign's own
+        // flows name the campaign's own tags, whose list is in the record.
+        if crate::block_maker::is_campaign_pack(&p.id) {
+            continue;
+        }
+        for f in &p.provides.flows {
+            for tag in f.nodes.iter().filter_map(sse_flow::tags::tag_of) {
+                out.push(TagRef {
+                    pack: p.id.clone(),
+                    reader: "flow",
+                    item: f.id.clone(),
+                    tag: tag.to_string(),
+                });
+            }
+        }
     }
     out
 }

@@ -404,6 +404,6 @@ export type { PageKindHolds } from "./page-kind.ts";
 export { keptPlan, planDraftFaults, planDrawn, planKind, planTells, settlePlan } from "./plan-kind.ts";
 export type { DraftStep, PlanHere, PlanWorld } from "./plan-kind.ts";
 export { fieldText, readField, readYmd } from "./field-text.ts";
-export { CAMPAIGN_TAGS, declOf, findWords, groupAsk, groupOf, keepRule, knownWords, litChoices, litMarks, litSystems, newTagId, offers, ownRules, packName, plainTag, ruleWords, removeTag, sameLit, sameTag, saidOf, setTag, setTagKnown, tagColour, tagCounts, tagLabel, tagRoles, tagsAsPack, tagsWithin, typeTag, tagWhyWords, tellRole, TAG_PALETTE } from "./tags.ts";
+export { CAMPAIGN_TAGS, declOf, findWords, groupAsk, groupOf, keepRule, knownWords, litChoices, litMarks, litSystems, newTagId, offers, ownRules, packName, plainTag, ruleWords, removeTag, sameLit, sameTag, saidOf, setTag, setTagKnown, tagColour, tagCounts, tagForFlow, tagLabel, tagRoles, tagsAsPack, tagsWithin, typeTag, tagWhyWords, tellRole, TAG_PALETTE } from "./tags.ts";
 export type { LitMarks, LitTags, TagDecl, TagGroup, TagKnown, TagOffer, TagOn, TagRole, TagsRead, TagThing } from "./tags.ts";
 export type { OwnRule } from "./own-tag-rules.ts";
