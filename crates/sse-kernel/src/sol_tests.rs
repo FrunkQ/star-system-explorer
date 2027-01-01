@@ -1771,6 +1771,62 @@ fn only_worlds_hot_inside_erupt_and_air_stops_plumes() {
     assert!(up(&venus).is_empty(), "{venus}");
 }
 
+/// VE3: the same eruption with water and with nitrogen ice for lava. Each
+/// range is a spacecraft's own measurement.
+#[test]
+fn a_hidden_sea_and_sunlit_ice_erupt_too() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let at = |name: &str| {
+        let mut all = r["facts"].as_object().unwrap().iter();
+        all.find(|(_, f)| f["name"] == name).unwrap().0.clone()
+    };
+    let now = crate::clock::present_s();
+    let mut read = |name: &str, s: i64| {
+        send(
+            &mut k,
+            serde_json::json!({"op":"read_eruptions","system":SOL,"body":at(name),"at_s":s}),
+        )
+    };
+    let yr = 31_557_600;
+    let up = |r: &serde_json::Value| r["plumes"].as_array().unwrap().clone();
+    let n = |p: &serde_json::Value, k: &str| p[k].as_f64().unwrap();
+    // Enceladus, at its south pole: 100 to 300 kg of vapour a second (Hansen
+    // et al. 2011), 25 to 166 tonnes of ice aloft (Gao et al. 2015), tens of
+    // kilometres high, and always there.
+    let e = read("Enceladus", now);
+    let jets = up(&e);
+    let all = |k: &str| jets.iter().map(|p| n(p, k)).sum::<f64>();
+    assert!((1e2..3.2e2).contains(&all("gas_kg_s")), "{e}");
+    assert!((2.5e4..1.7e5).contains(&all("dust_kg")), "{e}");
+    for p in &jets {
+        assert_eq!(p["kind"], "ocean");
+        assert!(p["dir"][2].as_f64().unwrap() < -0.9, "{p}");
+        assert!((5e4..1.2e5).contains(&n(p, "height_m")), "{p}");
+    }
+    assert!(e["holds_s"].is_null() && e["floors"].as_array().unwrap().is_empty());
+    // Triton in 1989, as Voyager passed (the present is January 2000): a few
+    // geysers on its sunlit southern ice, about 8 km high, held up by its thin
+    // air and taken by its wind, with up to several hundred kilograms of gas
+    // and up to 10 of dark dust a second (Soderblom et al. 1990).
+    let t = up(&read("Triton", now - 10 * yr));
+    assert!((1..=6).contains(&t.len()), "{t:?}");
+    for p in &t {
+        assert_eq!(p["kind"], "sunlit");
+        assert!(p["dir"][2].as_f64().unwrap() < -0.5, "{p}");
+        assert!((5e3..1.1e4).contains(&n(p, "height_m")), "{p}");
+        assert!((4e1..6e2).contains(&n(p, "gas_kg_s")), "{p}");
+        assert!(p["drift_m_s"].is_array() && n(p, "whiteness") < 1.0, "{p}");
+    }
+    // Sixty years on the Sun stands over its equator, too low to wake any.
+    assert!(up(&read("Triton", now + 60 * yr)).is_empty());
+    // Dead ice throws nothing.
+    assert!(up(&read("Callisto", now)).is_empty());
+}
+
 #[test]
 fn ios_vents_are_kept_facts_and_lay_plume_rings() {
     let mut k = open_sol(&[]);

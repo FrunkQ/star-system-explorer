@@ -358,6 +358,10 @@
      "letter": "V"
     },
     {
+     "port": "held_pressure",
+     "letter": "B"
+    },
+    {
      "port": "gas_in_jet",
      "letter": "y"
     },
@@ -454,7 +458,7 @@
    "shown": "magma gas where u < p; else frost boiled by lava where T_g < 130 K and w < f; else none",
    "equation": {
     "name": "Where a volcano's gas comes from, and how hot it is",
-    "formula": "s = if 2 * q < 1 then 0 else (if u < p then 2 else (if t < F and w < f then 1 else 0))\nV = if s > 1 then T else A + x * (C - A)\ny = if s > 1 then l + x * (n - l) else 1\nM = if s > 0 and s < 2 then h * P / J else G\nk = if s > 1 then d else (if s > 0 then b else 0)\nr = if s > 1 then i else j",
+    "formula": "s = if 2 * q < 1 then 0 else (if u < p then 2 else (if t < F and w < f then 1 else 0))\nV = if s > 1 then T else A + x * (C - A)\ny = if s > 1 then l + x * (n - l) else 1\nM = if s > 0 and s < 2 then h * P / J else G\nk = if s > 1 then d else (if s > 0 then b else 0)\nr = if s > 1 then i else j\nB = 0 * o",
     "inputs": {
      "q": {
       "kind": "eruption.sulphurous",
@@ -516,6 +520,11 @@
       "unit": "J kg-1",
       "name": "heat that boils a kilogram of it"
      },
+     "o": {
+      "kind": "model.one_pascal",
+      "unit": "Pa",
+      "name": "gives the pressure its unit"
+     },
      "i": {
       "kind": "model.magma_grain",
       "unit": "m",
@@ -566,12 +575,17 @@
      "s": {
       "kind": "eruption.style",
       "unit": "1",
-      "name": "2: hot gas from the magma, as at Pele. 1: frost boiled by lava, as at Prometheus. 0: no jet"
+      "name": "2: hot gas from the magma, as at Pele. 1: frost boiled by lava, as at Prometheus. 3: water under ice. 4: ice warmed by sunlight. 0: no jet"
      },
      "V": {
       "kind": "atmosphere.temperature",
       "unit": "K",
       "name": "how hot the gas is before it rushes out"
+     },
+     "B": {
+      "kind": "eruption.held_pressure",
+      "unit": "Pa",
+      "name": "how hard the gas presses before it gets out; 0 where that is far harder than the air and is not worked out"
      },
      "y": {
       "kind": "eruption.gas_in_jet",
@@ -623,6 +637,7 @@
       "M": 10000.0,
       "k": 0.07,
       "r": 6.5e-08,
+      "B": 0.0,
       "tolerance": 1e-06
      },
      {
@@ -644,6 +659,7 @@
       "M": 11253.657438667567,
       "k": 0.15,
       "r": 1e-07,
+      "B": 0.0,
       "tolerance": 1e-06
      },
      {
@@ -665,6 +681,7 @@
       "M": 500.0,
       "k": 0.0,
       "r": 1e-07,
+      "B": 0.0,
       "tolerance": 1e-06
      },
      {
@@ -686,6 +703,7 @@
       "M": 10000.0,
       "k": 0.0,
       "r": 1e-07,
+      "B": 0.0,
       "tolerance": 1e-06
      }
     ]
@@ -700,7 +718,1149 @@
      "value": 1e-07,
      "grade": "measured",
      "source": "Geissler and McMillan 2008: about 100 nm"
+    },
+    "o": {
+     "value": 1.0,
+     "grade": "derived",
+     "source": "one of the unit itself"
     }
+   }
+  },
+  {
+   "id": "sse.eruption.frost_grains",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "style",
+     "letter": "s"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "grain_bends",
+     "letter": "N"
+    },
+    {
+     "port": "grain_density",
+     "letter": "D"
+    },
+    {
+     "port": "grain_lag",
+     "letter": "H"
+    },
+    {
+     "port": "cone",
+     "letter": "O"
+    },
+    {
+     "port": "whiteness",
+     "letter": "W"
+    }
+   ],
+   "params": [
+    {
+     "param": "cone",
+     "letter": "a",
+     "default": 0.9599310885968813,
+     "range": [
+      0.01,
+      1.5
+     ],
+     "description": "How far from straight up the grains are thrown: angles from 0 to 55 degrees match Voyager's pictures of Prometheus."
+    }
+   ],
+   "references": [
+    "McEwen, A. S. and Soderblom, L. A. 1983, Icarus 55, 191: two classes of volcanic plumes on Io: the plumes of Io are frost carried by its own gas. doi:10.1016/0019-1035(83)90075-1"
+   ],
+   "shown": "sulphur dioxide frost, carried along by the gas, in a wide fan",
+   "equation": {
+    "name": "What the dust of a lava-driven plume is",
+    "formula": "N = e\nD = m\nH = 0 + 0 * s\nO = if s > 0 then a else 0\nW = w",
+    "inputs": {
+     "s": {
+      "kind": "eruption.style",
+      "unit": "1",
+      "name": "how the vent throws gas: 0 for not at all"
+     },
+     "e": {
+      "kind": "eruption.grain_bends",
+      "unit": "1",
+      "name": "how strongly sulphur dioxide ice bends light"
+     },
+     "m": {
+      "kind": "eruption.grain_density",
+      "unit": "kg m-3",
+      "name": "density of sulphur dioxide ice"
+     },
+     "a": {
+      "kind": "eruption.cone",
+      "unit": "1",
+      "name": "radians: how far from straight up the grains are thrown"
+     },
+     "w": {
+      "kind": "eruption.whiteness",
+      "unit": "1",
+      "name": "share of the light it meets that a grain of sulphur dioxide ice throws on"
+     }
+    },
+    "outputs": {
+     "N": {
+      "kind": "eruption.grain_bends",
+      "unit": "1",
+      "name": "how strongly the grains bend light"
+     },
+     "D": {
+      "kind": "eruption.grain_density",
+      "unit": "kg m-3",
+      "name": "density of a grain"
+     },
+     "H": {
+      "kind": "eruption.grain_lag",
+      "unit": "1",
+      "name": "1 where the grains leave slower than the gas, 0 where they keep up with it"
+     },
+     "O": {
+      "kind": "eruption.cone",
+      "unit": "1",
+      "name": "radians: how far from straight up the grains are thrown"
+     },
+     "W": {
+      "kind": "eruption.whiteness",
+      "unit": "1",
+      "name": "share of the light it meets that a grain throws on: 1 for clear ice, less for soot"
+     }
+    },
+    "source": {
+     "text": "McEwen, A. S. and Soderblom, L. A. 1983, Icarus 55, 191: two classes of volcanic plumes on Io",
+     "doi": "10.1016/0019-1035(83)90075-1",
+     "where": "what the plumes are made of"
+    },
+    "explain": {
+     "curious": "The dust over Io's volcanoes is frost: sulphur dioxide that freezes as the gas spreads out into space.",
+     "science": "The frost freezes out of the gas itself and moves with it."
+    },
+    "examples": [
+     {
+      "s": 2.0,
+      "N": 1.5,
+      "D": 1980.0,
+      "H": 0,
+      "O": 0.9599310885968813,
+      "W": 1.0,
+      "tolerance": 1e-06
+     },
+     {
+      "s": 0.0,
+      "N": 1.5,
+      "D": 1980.0,
+      "H": 0,
+      "O": 0.0,
+      "W": 1.0,
+      "tolerance": 1e-06
+     }
+    ]
+   },
+   "models": {
+    "e": {
+     "value": 1.5,
+     "grade": "measured",
+     "source": "sulphur dioxide ice in visible light, the sheet's so2-frost (Schmitt et al. 1994)"
+    },
+    "m": {
+     "value": 1980.0,
+     "grade": "measured",
+     "source": "sulphur dioxide ice at 77 K, the sheet's so2 (SSHADE)"
+    },
+    "w": {
+     "value": 1.0,
+     "grade": "measured",
+     "source": "clean sulphur dioxide frost takes up next to no visible light (Schmitt et al. 1994)"
+    }
+   }
+  },
+  {
+   "id": "sse.eruption.sea_grains",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "style",
+     "letter": "s"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "grain_bends",
+     "letter": "N"
+    },
+    {
+     "port": "grain_density",
+     "letter": "D"
+    },
+    {
+     "port": "grain_lag",
+     "letter": "H"
+    },
+    {
+     "port": "cone",
+     "letter": "O"
+    },
+    {
+     "port": "whiteness",
+     "letter": "W"
+    }
+   ],
+   "params": [
+    {
+     "param": "cone",
+     "letter": "a",
+     "default": 0.2181661564992912,
+     "range": [
+      0.01,
+      1.5
+     ],
+     "description": "How far from straight up the grains are thrown: Enceladus's jets spread 10 to 15 degrees (Porco et al. 2014)."
+    }
+   ],
+   "references": [
+    "Schmidt, J. et al. 2008, Nature 451, 685: slow dust in Enceladus' plume from condensation and wall collisions in tiger stripe fractures: grains leave far slower than the vapour. doi:10.1038/nature06491"
+   ],
+   "shown": "water ice, held back by the crack's walls, in a narrow fan",
+   "equation": {
+    "name": "What the grains of an ice moon's jets are",
+    "formula": "N = e\nD = m\nH = 1 + 0 * s\nO = if s > 0 then a else 0\nW = w",
+    "inputs": {
+     "s": {
+      "kind": "eruption.style",
+      "unit": "1",
+      "name": "how the vent throws gas: 0 for not at all"
+     },
+     "e": {
+      "kind": "eruption.grain_bends",
+      "unit": "1",
+      "name": "how strongly water ice bends light"
+     },
+     "m": {
+      "kind": "eruption.grain_density",
+      "unit": "kg m-3",
+      "name": "density of water ice"
+     },
+     "a": {
+      "kind": "eruption.cone",
+      "unit": "1",
+      "name": "radians: how far from straight up the grains are thrown"
+     },
+     "w": {
+      "kind": "eruption.whiteness",
+      "unit": "1",
+      "name": "share of the light it meets that a grain of water ice throws on"
+     }
+    },
+    "outputs": {
+     "N": {
+      "kind": "eruption.grain_bends",
+      "unit": "1",
+      "name": "how strongly the grains bend light"
+     },
+     "D": {
+      "kind": "eruption.grain_density",
+      "unit": "kg m-3",
+      "name": "density of a grain"
+     },
+     "H": {
+      "kind": "eruption.grain_lag",
+      "unit": "1",
+      "name": "1 where the grains leave slower than the gas, 0 where they keep up with it"
+     },
+     "O": {
+      "kind": "eruption.cone",
+      "unit": "1",
+      "name": "radians: how far from straight up the grains are thrown"
+     },
+     "W": {
+      "kind": "eruption.whiteness",
+      "unit": "1",
+      "name": "share of the light it meets that a grain throws on: 1 for clear ice, less for soot"
+     }
+    },
+    "source": {
+     "text": "Schmidt, J. et al. 2008, Nature 451, 685: slow dust in Enceladus' plume from condensation and wall collisions in tiger stripe fractures",
+     "doi": "10.1038/nature06491",
+     "where": "collisions with the walls of the crack"
+    },
+    "explain": {
+     "curious": "The snow over Enceladus starts as steam in a crack. Each flake keeps bumping the walls on its way out, so the steam leaves it far behind.",
+     "science": "Grains grow in the crack and hit its walls, and each hit takes speed the gas has too little room to give back."
+    },
+    "examples": [
+     {
+      "s": 2.0,
+      "N": 1.31,
+      "D": 920.0,
+      "H": 1,
+      "O": 0.2181661564992912,
+      "W": 1.0,
+      "tolerance": 1e-06
+     },
+     {
+      "s": 0.0,
+      "N": 1.31,
+      "D": 920.0,
+      "H": 1,
+      "O": 0.0,
+      "W": 1.0,
+      "tolerance": 1e-06
+     }
+    ]
+   },
+   "models": {
+    "e": {
+     "value": 1.31,
+     "grade": "measured",
+     "source": "water ice in visible light (Warren and Brandt 2008, doi:10.1029/2007jd009744)"
+    },
+    "m": {
+     "value": 920.0,
+     "grade": "measured",
+     "source": "water ice, 917 to 934 kg a cubic metre"
+    },
+    "w": {
+     "value": 1.0,
+     "grade": "measured",
+     "source": "clean water ice takes up next to no visible light (Warren and Brandt 2008)"
+    }
+   }
+  },
+  {
+   "id": "sse.eruption.dark_grains",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "style",
+     "letter": "s"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "grain_bends",
+     "letter": "N"
+    },
+    {
+     "port": "grain_density",
+     "letter": "D"
+    },
+    {
+     "port": "grain_lag",
+     "letter": "H"
+    },
+    {
+     "port": "cone",
+     "letter": "O"
+    },
+    {
+     "port": "whiteness",
+     "letter": "W"
+    }
+   ],
+   "params": [
+    {
+     "param": "cone",
+     "letter": "a",
+     "default": 0.08726646259971647,
+     "range": [
+      0.01,
+      1.5
+     ],
+     "description": "How far from straight up the dust is thrown: Triton's columns are a kilometre or less wide and eight high (Soderblom et al. 1990)."
+    }
+   ],
+   "references": [
+    "Soderblom, L. A. et al. 1990, Science 250, 410: Triton's geyser-like plumes, discovery and basic characterization: dark columns, a kilometre wide at most. doi:10.1126/science.250.4979.410"
+   ],
+   "shown": "dark dust from under the ice, in a straight column",
+   "equation": {
+    "name": "What the dust of a sunlit geyser is",
+    "formula": "N = e\nD = m\nH = 0 + 0 * s\nO = if s > 0 then a else 0\nW = w",
+    "inputs": {
+     "s": {
+      "kind": "eruption.style",
+      "unit": "1",
+      "name": "how the vent throws gas: 0 for not at all"
+     },
+     "e": {
+      "kind": "eruption.grain_bends",
+      "unit": "1",
+      "name": "how strongly dark organic dust bends light"
+     },
+     "m": {
+      "kind": "eruption.grain_density",
+      "unit": "kg m-3",
+      "name": "density of dark organic dust"
+     },
+     "a": {
+      "kind": "eruption.cone",
+      "unit": "1",
+      "name": "radians: how far from straight up the grains are thrown"
+     },
+     "w": {
+      "kind": "eruption.whiteness",
+      "unit": "1",
+      "name": "share of the light it meets that a grain of dark organic dust throws on"
+     }
+    },
+    "outputs": {
+     "N": {
+      "kind": "eruption.grain_bends",
+      "unit": "1",
+      "name": "how strongly the grains bend light"
+     },
+     "D": {
+      "kind": "eruption.grain_density",
+      "unit": "kg m-3",
+      "name": "density of a grain"
+     },
+     "H": {
+      "kind": "eruption.grain_lag",
+      "unit": "1",
+      "name": "1 where the grains leave slower than the gas, 0 where they keep up with it"
+     },
+     "O": {
+      "kind": "eruption.cone",
+      "unit": "1",
+      "name": "radians: how far from straight up the grains are thrown"
+     },
+     "W": {
+      "kind": "eruption.whiteness",
+      "unit": "1",
+      "name": "share of the light it meets that a grain throws on: 1 for clear ice, less for soot"
+     }
+    },
+    "source": {
+     "text": "Soderblom, L. A. et al. 1990, Science 250, 410: Triton's geyser-like plumes, discovery and basic characterization",
+     "doi": "10.1126/science.250.4979.410",
+     "where": "the columns' look"
+    },
+    "explain": {
+     "curious": "Triton's geysers are dark against its pink snow: they carry soot up from under the ice.",
+     "science": "The dust is fine enough for the gas to carry it at its own speed."
+    },
+    "examples": [
+     {
+      "s": 2.0,
+      "N": 1.5,
+      "D": 1000.0,
+      "H": 0,
+      "O": 0.08726646259971647,
+      "W": 0.6,
+      "tolerance": 1e-06
+     },
+     {
+      "s": 0.0,
+      "N": 1.5,
+      "D": 1000.0,
+      "H": 0,
+      "O": 0.0,
+      "W": 0.6,
+      "tolerance": 1e-06
+     }
+    ]
+   },
+   "models": {
+    "e": {
+     "value": 1.5,
+     "grade": "assumed",
+     "source": "dark organic dust, 1.5 to 1.7"
+    },
+    "m": {
+     "value": 1000.0,
+     "grade": "assumed",
+     "source": "loose organic dust"
+    },
+    "w": {
+     "value": 0.6,
+     "grade": "assumed",
+     "source": "a soot grain this size takes in the light that falls on it and still turns aside as much again past its edge"
+    }
+   }
+  },
+  {
+   "id": "sse.eruption.cracked_sea",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "water_layer",
+     "letter": "w"
+    },
+    {
+     "port": "ice_mean",
+     "letter": "d"
+    },
+    {
+     "port": "cracks_reach",
+     "letter": "c"
+    },
+    {
+     "port": "ice_thinnest",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "sea",
+     "letter": "o"
+    },
+    {
+     "port": "cracks",
+     "letter": "k"
+    },
+    {
+     "port": "strength",
+     "letter": "z"
+    }
+   ],
+   "references": [
+    "Schmidt, J. et al. 2008, Nature 451, 685: slow dust in Enceladus' plume from condensation and wall collisions in tiger stripe fractures: the vapour comes from liquid water near its triple point, through cracks. doi:10.1038/nature06491",
+    "Rudolph, M. L. et al. 2022, Geophys. Res. Lett. 49: cooling crusts create concomitant cryovolcanic cracks. https://doi.org/10.1029/2021gl094421"
+   ],
+   "shown": "sea = (w/d)⁴ / (1 + (w/d)⁴), cracks = (c/t)⁴ / (1 + (c/t)⁴), strength = sea × cracks",
+   "equation": {
+    "name": "How surely a sea under ice reaches the sky",
+    "formula": "a = w / d\nb = c / t\ne = a * a * a * a\nf = b * b * b * b\no = e / (1 + e)\nk = f / (1 + f)\nz = o * k",
+    "inputs": {
+     "w": {
+      "kind": "layer.thickness",
+      "unit": "m",
+      "name": "how deep the world's water lies, ice and sea together"
+     },
+     "d": {
+      "kind": "layer.thickness",
+      "unit": "m",
+      "name": "how thick the ice is on average"
+     },
+     "c": {
+      "kind": "layer.thickness",
+      "unit": "m",
+      "name": "the thickest ice that cracks can cross"
+     },
+     "t": {
+      "kind": "layer.thickness",
+      "unit": "m",
+      "name": "how thick the ice is where it is thinnest"
+     }
+    },
+    "outputs": {
+     "o": {
+      "kind": "eruption.sea_below",
+      "unit": "1",
+      "name": "how surely liquid lies under the ice"
+     },
+     "k": {
+      "kind": "eruption.cracks_cross",
+      "unit": "1",
+      "name": "how surely cracks cross the ice where it is thinnest"
+     },
+     "z": {
+      "kind": "surface.plume_strength",
+      "unit": "1",
+      "name": "how strongly it erupts, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "Schmidt, J. et al. 2008, Nature 451, 685: slow dust in Enceladus' plume from condensation and wall collisions in tiger stripe fractures",
+     "doi": "10.1038/nature06491",
+     "where": "liquid water below the south pole"
+    },
+    "explain": {
+     "curious": "It takes two things to make an ice moon spout: a sea under the ice, and a crack that goes all the way down to it.",
+     "science": "Ice thinner than the water layer leaves liquid under it, and ice thinner than cracks can reach lets it out. Each answer slides smoothly from no to yes, half where the two are equal, and the two are taken as independent."
+    },
+    "examples": [
+     {
+      "w": 65000.0,
+      "d": 30000.0,
+      "c": 15000.0,
+      "t": 8000.0,
+      "o": 0.95659309374686,
+      "k": 0.9251475667476837,
+      "z": 0.8849897730475464,
+      "tolerance": 1e-06
+     },
+     {
+      "w": 100000.0,
+      "d": 150000.0,
+      "c": 15000.0,
+      "t": 100000.0,
+      "o": 0.1649484536082474,
+      "k": 0.0005059938406181871,
+      "z": 8.346290154526796e-05,
+      "tolerance": 1e-06
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.eruption.water_jet",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "strength",
+     "letter": "z"
+    },
+    {
+     "port": "triple_point",
+     "letter": "T"
+    },
+    {
+     "port": "vapour",
+     "letter": "G"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "style",
+     "letter": "s"
+    },
+    {
+     "port": "gas_temperature",
+     "letter": "V"
+    },
+    {
+     "port": "held_pressure",
+     "letter": "B"
+    },
+    {
+     "port": "gas_in_jet",
+     "letter": "y"
+    },
+    {
+     "port": "gas_flow",
+     "letter": "M"
+    },
+    {
+     "port": "dust_share",
+     "letter": "k"
+    },
+    {
+     "port": "grain_radius",
+     "letter": "r"
+    }
+   ],
+   "params": [
+    {
+     "param": "dust_share",
+     "letter": "b",
+     "default": 0.1,
+     "range": [
+      0.0,
+      1.0
+     ],
+     "description": "Ice grains for each kilogram of vapour. Cassini: more than 0.06 (Porco et al. 2017), 0.07 if the grains are fluffy (Gao et al. 2015), 0.35 to 0.7 if they are solid (Ingersoll and Ewald 2011)."
+    },
+    {
+     "param": "grain_radius",
+     "letter": "i",
+     "default": 3e-06,
+     "range": [
+      1e-08,
+      0.001
+     ],
+     "description": "Radius of the grains that carry most of the light: about 3 microns (Ingersoll and Ewald 2011)."
+    },
+    {
+     "param": "least",
+     "letter": "f",
+     "default": 0.01,
+     "range": [
+      0.0,
+      1.0
+     ],
+     "description": "Weaker than this, nothing is seen to erupt."
+    }
+   ],
+   "references": [
+    "Porco, C. C. et al. 2017, Astrobiology 17, 876: could it be snowing microbes on Enceladus?: 29 kg of ice a second, and at least 0.06 of it for each kilogram of vapour. doi:10.1089/ast.2017.1665",
+    "Gao, P. et al. 2015, Icarus 264, 227: aggregate particles in the plumes of Enceladus: 25 to 166 tonnes of ice in the plume at once. doi:10.1016/j.icarus.2015.09.030",
+    "Schmidt, J. et al. 2008, Nature 451, 685: slow dust in Enceladus' plume from condensation and wall collisions in tiger stripe fractures: grains leave far slower than the vapour. doi:10.1038/nature06491"
+   ],
+   "shown": "gas at the liquid's triple point; grains 0.1 of it by mass, held back by the crack's walls",
+   "equation": {
+    "name": "What comes out of a crack over a hidden sea",
+    "formula": "s = if z < f then 0 else 3\nV = T\nB = 0 * o\ny = 1\nM = G\nk = b\nr = i",
+    "inputs": {
+     "z": {
+      "kind": "surface.plume_strength",
+      "unit": "1",
+      "name": "how strongly it erupts, 0 to 1"
+     },
+     "T": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "the liquid's triple point, where it boils and freezes at once"
+     },
+     "G": {
+      "kind": "plume.vapour_rate",
+      "unit": "kg s-1",
+      "name": "how much vapour leaves each second"
+     },
+     "b": {
+      "kind": "eruption.dust_share",
+      "unit": "1",
+      "name": "ice for each kilogram of vapour"
+     },
+     "i": {
+      "kind": "eruption.grain_radius",
+      "unit": "m",
+      "name": "radius of the grains"
+     },
+     "f": {
+      "kind": "surface.plume_strength",
+      "unit": "1",
+      "name": "the weakest seen"
+     },
+     "o": {
+      "kind": "model.one_pascal",
+      "unit": "Pa",
+      "name": "gives the pressure its unit"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "eruption.style",
+      "unit": "1",
+      "name": "2: hot gas from the magma, as at Pele. 1: frost boiled by lava, as at Prometheus. 3: water under ice. 4: ice warmed by sunlight. 0: no jet"
+     },
+     "V": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "how hot the gas is before it rushes out"
+     },
+     "B": {
+      "kind": "eruption.held_pressure",
+      "unit": "Pa",
+      "name": "how hard the gas presses before it gets out; 0 where that is far harder than the air and is not worked out"
+     },
+     "y": {
+      "kind": "eruption.gas_in_jet",
+      "unit": "1",
+      "name": "gas in the jet, by mass; the rest is lava drops"
+     },
+     "M": {
+      "kind": "surface.vent_gas_flow",
+      "unit": "kg s-1",
+      "name": "gas the vent throws each second"
+     },
+     "k": {
+      "kind": "eruption.dust_share",
+      "unit": "1",
+      "name": "fine dust for each kilogram of gas"
+     },
+     "r": {
+      "kind": "eruption.grain_radius",
+      "unit": "m",
+      "name": "radius of that dust's grains"
+     }
+    },
+    "source": {
+     "text": "Porco, C. C. et al. 2017, Astrobiology 17, 876: could it be snowing microbes on Enceladus?",
+     "doi": "10.1089/ast.2017.1665",
+     "where": "the ice's rate and its share of the vapour"
+    },
+    "explain": {
+     "curious": "Open a crack down to a sea with no air above it and the water boils and freezes in the same breath. Out come steam and a fine snow.",
+     "science": "The vapour leaves from water at its triple point. Its grains form in the crack and keep bumping its walls, so they leave much slower than the vapour."
+    },
+    "examples": [
+     {
+      "z": 0.77,
+      "T": 273.16,
+      "G": 190.0,
+      "s": 3.0,
+      "V": 273.16,
+      "B": 0.0,
+      "y": 1.0,
+      "M": 190.0,
+      "k": 0.1,
+      "r": 3e-06,
+      "tolerance": 1e-06
+     },
+     {
+      "z": 0.001,
+      "T": 273.16,
+      "G": 0.2,
+      "s": 0.0,
+      "V": 273.16,
+      "B": 0.0,
+      "y": 1.0,
+      "M": 0.2,
+      "k": 0.1,
+      "r": 3e-06,
+      "tolerance": 1e-06
+     }
+    ]
+   },
+   "models": {
+    "o": {
+     "value": 1.0,
+     "grade": "derived",
+     "source": "one of the unit itself"
+    }
+   }
+  },
+  {
+   "id": "sse.eruption.sunlit_ice",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "sunlight",
+     "letter": "F"
+    },
+    {
+     "port": "ice_depth",
+     "letter": "d"
+    },
+    {
+     "port": "ice_temperature",
+     "letter": "t"
+    },
+    {
+     "port": "boil_heat",
+     "letter": "J"
+    },
+    {
+     "port": "molar_mass",
+     "letter": "M"
+    },
+    {
+     "port": "pressure",
+     "letter": "p"
+    },
+    {
+     "port": "catch_draw",
+     "letter": "x"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "style",
+     "letter": "s"
+    },
+    {
+     "port": "gas_temperature",
+     "letter": "V"
+    },
+    {
+     "port": "held_pressure",
+     "letter": "Y"
+    },
+    {
+     "port": "gas_in_jet",
+     "letter": "y"
+    },
+    {
+     "port": "gas_flow",
+     "letter": "G"
+    },
+    {
+     "port": "dust_share",
+     "letter": "k"
+    },
+    {
+     "port": "grain_radius",
+     "letter": "r"
+    },
+    {
+     "port": "warming",
+     "letter": "W"
+    }
+   ],
+   "constants": {
+    "R": "sheet/R_gas"
+   },
+   "params": [
+    {
+     "param": "gets_in",
+     "letter": "a",
+     "default": 0.5,
+     "range": [
+      0.0,
+      1.0
+     ],
+     "description": "Share of the sunlight that goes down through clear ice to dark ground under it. The rest is thrown back."
+    },
+    {
+     "param": "clear_depth",
+     "letter": "D",
+     "default": 2.0,
+     "range": [
+      0.01,
+      100.0
+     ],
+     "description": "How deep such ice stays clear: Voyager's team asks for a metre or two or more."
+    },
+    {
+     "param": "conducts",
+     "letter": "c",
+     "default": 0.2,
+     "range": [
+      0.01,
+      10.0
+     ],
+     "description": "How well the ice carries heat. Frozen nitrogen carries it about as badly as wood."
+    },
+    {
+     "param": "least_catch",
+     "letter": "l",
+     "default": 3000.0,
+     "range": [
+      1.0,
+      100000.0
+     ],
+     "description": "How far round the smallest vent the gas is gathered, seeping sideways under the ice."
+    },
+    {
+     "param": "most_catch",
+     "letter": "h",
+     "default": 9000.0,
+     "range": [
+      1.0,
+      100000.0
+     ],
+     "description": "The same for the greatest. Several hundred kilograms a second need the sunlight of a patch this wide."
+    },
+    {
+     "param": "breaks_at",
+     "letter": "n",
+     "default": 7.0,
+     "range": [
+      1.0,
+      1000.0
+     ],
+     "description": "How many times harder than the air the gas must press to break through. About 3.5 K of warming does it on Triton."
+    },
+    {
+     "param": "dust_share",
+     "letter": "b",
+     "default": 0.025,
+     "range": [
+      0.0,
+      1.0
+     ],
+     "description": "Dark dust for each kilogram of gas: 10 kg a second in several hundred (Soderblom et al. 1990)."
+    },
+    {
+     "param": "grain_radius",
+     "letter": "i",
+     "default": 1e-06,
+     "range": [
+      1e-08,
+      0.001
+     ],
+     "description": "Radius of the dust's grains."
+    }
+   ],
+   "references": [
+    "Soderblom, L. A. et al. 1990, Science 250, 410: Triton's geyser-like plumes, discovery and basic characterization: columns 8 km high, dark clouds trailing over 100 km; up to 10 kg of dust and several hundred or more of nitrogen a second; less than 4 K of warming is plenty. doi:10.1126/science.250.4979.410",
+    "Brown, R. H. et al. 1990, Science 250, 431: energy sources for Triton's geyser-like plumes: sunlight trapped under clear ice of low conductivity can drive them. doi:10.1126/science.250.4979.431",
+    "Smith, B. A. et al. 1989, Science 246, 1422: Voyager 2 at Neptune, imaging science results: the gas under a clear layer of a metre or two. doi:10.1126/science.246.4936.1422"
+   ],
+   "shown": "ΔT = a F d / k, p_v = p exp(L M/R (1/T − 1/(T + ΔT))), Ṁ = π r² a F / L",
+   "equation": {
+    "name": "How sunlight under clear ice makes a geyser",
+    "formula": "I = a * F\nW = I * min(d, D) / c\nV = t + W\nY = p * exp(J * M / R * (1 / t - 1 / V))\nC = l * (h / l) ^ x\nG = pi * C * C * I / J\ns = if Y > n * p then 4 else 0\ny = 1\nk = b\nr = i",
+    "inputs": {
+     "F": {
+      "kind": "eruption.sunlight",
+      "unit": "W m-2",
+      "name": "sunlight on the ground there, over a whole day"
+     },
+     "d": {
+      "kind": "eruption.ice_depth",
+      "unit": "m",
+      "name": "how deep the ice lies"
+     },
+     "t": {
+      "kind": "climate.surface_temperature",
+      "unit": "K",
+      "name": "how warm the ice's top is"
+     },
+     "J": {
+      "kind": "material.latent_heat",
+      "unit": "J kg-1",
+      "name": "heat that turns a kilogram of it to gas"
+     },
+     "M": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "how heavy a mole of it is"
+     },
+     "p": {
+      "kind": "atmosphere.surface_pressure",
+      "unit": "Pa",
+      "name": "how hard the air presses"
+     },
+     "x": {
+      "kind": "surface.vent_draw",
+      "unit": "1",
+      "name": "the vent's own draw, 0 to 1, for how wide a patch feeds it"
+     },
+     "R": {
+      "kind": "constant.R_gas",
+      "unit": "J mol-1 K-1",
+      "name": "gas constant"
+     },
+     "a": {
+      "kind": "eruption.gets_in",
+      "unit": "1",
+      "name": "sunlight that gets in"
+     },
+     "D": {
+      "kind": "eruption.ice_depth",
+      "unit": "m",
+      "name": "deepest clear ice"
+     },
+     "c": {
+      "kind": "eruption.ice_conducts",
+      "unit": "W m-1 K-1",
+      "name": "how well the ice carries heat"
+     },
+     "l": {
+      "kind": "eruption.catch_radius",
+      "unit": "m",
+      "name": "the smallest patch"
+     },
+     "h": {
+      "kind": "eruption.catch_radius",
+      "unit": "m",
+      "name": "the greatest patch"
+     },
+     "n": {
+      "kind": "eruption.breaks_at",
+      "unit": "1",
+      "name": "pressure over the air's that breaks the ice"
+     },
+     "b": {
+      "kind": "eruption.dust_share",
+      "unit": "1",
+      "name": "dust for each kilogram of gas"
+     },
+     "i": {
+      "kind": "eruption.grain_radius",
+      "unit": "m",
+      "name": "radius of the dust's grains"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "eruption.style",
+      "unit": "1",
+      "name": "2: hot gas from the magma, as at Pele. 1: frost boiled by lava, as at Prometheus. 3: water under ice. 4: ice warmed by sunlight. 0: no jet"
+     },
+     "V": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "how hot the gas is before it rushes out"
+     },
+     "Y": {
+      "kind": "eruption.held_pressure",
+      "unit": "Pa",
+      "name": "how hard the gas presses before it gets out; 0 where that is far harder than the air and is not worked out"
+     },
+     "y": {
+      "kind": "eruption.gas_in_jet",
+      "unit": "1",
+      "name": "gas in the jet, by mass; the rest is lava drops"
+     },
+     "G": {
+      "kind": "surface.vent_gas_flow",
+      "unit": "kg s-1",
+      "name": "gas the vent throws each second"
+     },
+     "k": {
+      "kind": "eruption.dust_share",
+      "unit": "1",
+      "name": "fine dust for each kilogram of gas"
+     },
+     "r": {
+      "kind": "eruption.grain_radius",
+      "unit": "m",
+      "name": "radius of that dust's grains"
+     },
+     "W": {
+      "kind": "eruption.warming",
+      "unit": "K",
+      "name": "how much warmer the ground under the ice is than its top"
+     }
+    },
+    "source": {
+     "text": "Soderblom, L. A. et al. 1990, Science 250, 410: Triton's geyser-like plumes, discovery and basic characterization",
+     "doi": "10.1126/science.250.4979.410",
+     "where": "the geyser's budget"
+    },
+    "explain": {
+     "curious": "Triton is among the coldest places ever seen, yet it has geysers. Weak sunlight shines through clear nitrogen ice and warms the dark ground under it by about four degrees. That is enough to burst out.",
+     "science": "Clear ice works like a greenhouse: light gets in, and the heat has to soak out through ice that conducts badly. The ice's own vapour pressure rises steeply with warmth, so a few degrees make it press many times harder than the air. All the sunlight caught round the vent goes into turning ice to gas."
+    },
+    "examples": [
+     {
+      "F": 0.8,
+      "d": 2.0,
+      "t": 38.0,
+      "J": 250000.0,
+      "M": 0.0280134,
+      "p": 1.4,
+      "x": 0.7,
+      "s": 4.0,
+      "V": 42.0,
+      "y": 1.0,
+      "G": 210.61151947519184,
+      "k": 0.025,
+      "r": 1e-06,
+      "Y": 11.55968205123395,
+      "W": 4.0,
+      "tolerance": 1e-06
+     },
+     {
+      "F": 0.3,
+      "d": 2.0,
+      "t": 38.0,
+      "J": 250000.0,
+      "M": 0.0280134,
+      "p": 1.4,
+      "x": 0.2,
+      "s": 0.0,
+      "V": 39.5,
+      "y": 1.0,
+      "G": 26.326439934398987,
+      "k": 0.025,
+      "r": 1e-06,
+      "Y": 3.248588092338284,
+      "W": 1.5,
+      "tolerance": 1e-06
+     },
+     {
+      "F": 0.8,
+      "d": 0.05,
+      "t": 38.0,
+      "J": 250000.0,
+      "M": 0.0280134,
+      "p": 1.4,
+      "x": 0.5,
+      "s": 0.0,
+      "V": 38.1,
+      "y": 1.0,
+      "G": 135.7168026350791,
+      "k": 0.025,
+      "r": 1e-06,
+      "Y": 1.4838659505546536,
+      "W": 0.10000000000000142,
+      "tolerance": 1e-06
+     }
+    ]
    }
   },
   {
@@ -713,11 +1873,31 @@
      "letter": "v"
     },
     {
+     "port": "slow_grain_speed",
+     "letter": "u"
+    },
+    {
      "port": "gas_in_jet",
      "letter": "y"
+    },
+    {
+     "port": "held_pressure",
+     "letter": "B"
+    },
+    {
+     "port": "pressure",
+     "letter": "p"
+    },
+    {
+     "port": "grain_lag",
+     "letter": "H"
     }
    ],
    "outputs": [
+    {
+     "port": "dust_speed",
+     "letter": "w"
+    },
     {
      "port": "jet_speed",
      "letter": "j"
@@ -725,22 +1905,48 @@
    ],
    "references": [
     "Spencer, J. R. et al. 1997, Geophys. Res. Lett. 24, 2471: the Pele plume (Io), observations with the Hubble Space Telescope: Pele's plume stood 420 km high in 1996. doi:10.1029/97gl02592",
-    "Zhang, J. et al. 2003, Icarus 163, 182: simulation of gas dynamics and radiation in volcanic plumes on Io: a laden, cooler vent matches Pele's height and ring. doi:10.1016/s0019-1035(03)00050-2"
+    "Zhang, J. et al. 2003, Icarus 163, 182: simulation of gas dynamics and radiation in volcanic plumes on Io: a laden, cooler vent matches Pele's height and ring. doi:10.1016/s0019-1035(03)00050-2",
+    "Sharma, H. et al. 2023, Planet. Sci. J. 4, 108: new insights into variations in Enceladus plume particle launch velocities from Cassini-VIMS spectral data: Enceladus's grains leave at 140 to 148 m/s, its vapour at several hundred or more. doi:10.3847/psj/acd5d4"
    ],
-   "shown": "v_jet = v √y",
+   "shown": "v_jet = v √y √(1 − (p/p_v)^((γ−1)/γ))",
    "equation": {
-    "name": "How a load of lava drops slows a volcano's jet",
-    "formula": "j = v * sqrt(y)",
+    "name": "How fast a jet leaves, held back by what it carries and by the air",
+    "formula": "f = if B > 0 * B then sqrt(max(1 - (p / max(B, p)) ^ ((g - 1) / g), 0)) else 1\nj = v * sqrt(y) * f\nw = if 2 * H > 1 then u * sqrt(y) * f else j",
     "inputs": {
      "v": {
       "kind": "plume.gas_speed",
       "unit": "m s-1",
-      "name": "how fast the gas would leave by itself"
+      "name": "how fast the gas would leave by itself, into nothing"
+     },
+     "u": {
+      "kind": "plume.grain_speed",
+      "unit": "m s-1",
+      "name": "how fast grains leave that bump along a crack's walls"
      },
      "y": {
       "kind": "eruption.gas_in_jet",
       "unit": "1",
       "name": "gas in the jet, by mass"
+     },
+     "B": {
+      "kind": "eruption.held_pressure",
+      "unit": "Pa",
+      "name": "how hard the gas presses before it gets out; 0 for far harder than the air"
+     },
+     "p": {
+      "kind": "atmosphere.surface_pressure",
+      "unit": "Pa",
+      "name": "how hard the air presses"
+     },
+     "H": {
+      "kind": "eruption.grain_lag",
+      "unit": "1",
+      "name": "1 where the grains leave slower than the gas"
+     },
+     "g": {
+      "kind": "model.heat_ratio",
+      "unit": "1",
+      "name": "heat capacity of the gas at steady pressure over steady volume"
      }
     },
     "outputs": {
@@ -748,6 +1954,11 @@
       "kind": "surface.vent_gas_speed",
       "unit": "m s-1",
       "name": "how fast the jet leaves the vent"
+     },
+     "w": {
+      "kind": "eruption.dust_speed",
+      "unit": "m s-1",
+      "name": "how fast its dust leaves"
      }
     },
     "source": {
@@ -757,22 +1968,187 @@
     },
     "explain": {
      "curious": "A fountain of pure gas from Pele would fly 700 kilometres up. It carries drops of lava with it, and they hold it back to 300 or 400.",
-     "science": "The gas's energy of motion is shared with the drops it drags along, which are too coarse to give it their heat in the moment they spend in the throat."
+     "science": "The gas's energy of motion is shared with the drops it drags along, which are too coarse to give it their heat in the moment they spend in the throat. Gas that presses only a few times harder than the air outside spreads less, so it leaves slower than it would into nothing."
     },
     "examples": [
      {
       "v": 1290.0,
+      "u": 155.0,
       "y": 0.675,
+      "B": 0.0,
+      "p": 0.0001,
+      "H": 0.0,
       "j": 1059.8431487724965,
+      "w": 1059.8431487724965,
       "tolerance": 1e-06
      },
      {
-      "v": 580.0,
+      "v": 1004.0,
+      "u": 120.5,
       "y": 1.0,
-      "j": 580.0,
+      "B": 0.0,
+      "p": 0.0,
+      "H": 1.0,
+      "j": 1004.0,
+      "w": 120.5,
+      "tolerance": 1e-06
+     },
+     {
+      "v": 316.0,
+      "u": 38.0,
+      "y": 1.0,
+      "B": 11.5,
+      "p": 1.4,
+      "H": 0.0,
+      "j": 202.1690887980638,
+      "w": 202.1690887980638,
       "tolerance": 1e-06
      }
     ]
+   },
+   "models": {
+    "g": {
+     "value": 1.3333333333333333,
+     "grade": "assumed",
+     "source": "the same as the gas speed's own (sse.surface.vent_gas_speed)"
+    }
+   }
+  },
+  {
+   "id": "sse.eruption.jet_in_air",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "gas_flow",
+     "letter": "M"
+    },
+    {
+     "port": "jet_speed",
+     "letter": "v"
+    },
+    {
+     "port": "pressure",
+     "letter": "p"
+    },
+    {
+     "port": "scale_height",
+     "letter": "H"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "air_top",
+     "letter": "T"
+    }
+   ],
+   "references": [
+    "Papanicolaou, P. and Stamoulis, G. 2020, Fluids 5, 232: vertical round buoyant jets and fountains in a linearly, density-stratified fluid: the top at 3.5 times the fourth root of the jet's push over how stiffly the air is layered. doi:10.3390/fluids5040232",
+    "Soderblom, L. A. et al. 1990, Science 250, 410: Triton's geyser-like plumes, discovery and basic characterization: Triton's columns stop 8 km up and drift off as clouds. doi:10.1126/science.250.4979.410"
+   ],
+   "shown": "z = 3.5 (Ṁ v / ρ N²)^¼, N² = (γ−1)/γ · g/H",
+   "equation": {
+    "name": "How high the air lets a jet climb",
+    "formula": "d = max(p, e) / (g * H)\nq = M * v / d / ((n - 1) / n * g / H)\nT = a * sqrt(sqrt(q))",
+    "inputs": {
+     "M": {
+      "kind": "surface.vent_gas_flow",
+      "unit": "kg s-1",
+      "name": "gas the vent throws each second"
+     },
+     "v": {
+      "kind": "surface.vent_gas_speed",
+      "unit": "m s-1",
+      "name": "how fast the jet leaves the vent"
+     },
+     "p": {
+      "kind": "atmosphere.surface_pressure",
+      "unit": "Pa",
+      "name": "how hard the air presses"
+     },
+     "H": {
+      "kind": "atmosphere.scale_height",
+      "unit": "m",
+      "name": "the height over which the air thins to a third"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "surface gravity"
+     },
+     "e": {
+      "kind": "model.least_air",
+      "unit": "Pa",
+      "name": "air thinner than this counts as this much, so it does not divide by nothing"
+     },
+     "n": {
+      "kind": "model.heat_ratio",
+      "unit": "1",
+      "name": "heat capacity of the air at steady pressure over steady volume"
+     },
+     "a": {
+      "kind": "model.jet_top",
+      "unit": "1",
+      "name": "the top, over the fourth root"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "eruption.air_top",
+      "unit": "m",
+      "name": "the highest the jet gets before the air stops it"
+     }
+    },
+    "source": {
+     "text": "Papanicolaou, P. and Stamoulis, G. 2020, Fluids 5, 232: vertical round buoyant jets and fountains in a linearly, density-stratified fluid",
+     "doi": "10.3390/fluids5040232",
+     "where": "section 6"
+    },
+    "explain": {
+     "curious": "Blow smoke at the ceiling of a cold, still room and it stops partway, then spreads out flat. Triton's geysers do that eight kilometres up.",
+     "science": "A jet drags air along as it climbs, so it slows, and air from below is heavier than the air it reaches. Both stop it at a height that goes as the fourth root of the jet's push. The air is taken as one temperature all the way up."
+    },
+    "examples": [
+     {
+      "M": 300.0,
+      "v": 200.0,
+      "p": 1.4,
+      "H": 14400.0,
+      "g": 0.779,
+      "T": 8265.556619314808,
+      "tolerance": 1e-06
+     },
+     {
+      "M": 20.0,
+      "v": 200.0,
+      "p": 1.4,
+      "H": 14400.0,
+      "g": 0.779,
+      "T": 4200.0,
+      "tolerance": 1e-06
+     }
+    ]
+   },
+   "models": {
+    "e": {
+     "value": 1e-12,
+     "grade": "assumed",
+     "source": "far thinner than any air a jet would feel"
+    },
+    "n": {
+     "value": 1.4,
+     "grade": "derived",
+     "source": "a gas of two-atom molecules"
+    },
+    "a": {
+     "value": 3.5,
+     "grade": "measured",
+     "source": "Papanicolaou and Stamoulis 2020"
+    }
    }
   },
   {
@@ -799,6 +2175,18 @@
     {
      "port": "gravity",
      "letter": "g"
+    },
+    {
+     "port": "air_top",
+     "letter": "T"
+    },
+    {
+     "port": "scale_height",
+     "letter": "L"
+    },
+    {
+     "port": "cone",
+     "letter": "O"
     }
    ],
    "outputs": [
@@ -813,15 +2201,20 @@
     {
      "port": "flight_time",
      "letter": "t"
+    },
+    {
+     "port": "adrift",
+     "letter": "A"
     }
    ],
    "references": [
-    "McEwen, A. S. and Soderblom, L. A. 1983, Icarus 55, 191: two classes of volcanic plumes on Io: plumes fly freely where there is almost no air. doi:10.1016/0019-1035(83)90075-1"
+    "McEwen, A. S. and Soderblom, L. A. 1983, Icarus 55, 191: two classes of volcanic plumes on Io: plumes fly freely where there is almost no air. doi:10.1016/0019-1035(83)90075-1",
+    "Soderblom, L. A. et al. 1990, Science 250, 410: Triton's geyser-like plumes, discovery and basic characterization: Triton's columns, a kilometre wide at most, stop 8 km up in its thin air and drift. doi:10.1126/science.250.4979.410"
    ],
-   "shown": "H = h where the vent throws a jet the air cannot stop, t = 2 √(2H/g)",
+   "shown": "H = h where nothing stops the jet, the air's own limit where that lies in the thick of the air; t = 2 √(2H/g)",
    "equation": {
     "name": "What stands over a volcano: how high, how wide and for how long each grain flies",
-    "formula": "H = if s > 0 and S < 1 then h else 0 * h\nK = if s > 0 and S < 1 then r else 0 * r\nt = 2 * sqrt(2 * H / g)",
+    "formula": "u = if s > 0 and (S < 1 or s > 2) then 1 else 0\nA = if u > 0 and s > 2 and T < min(h, L) then 1 else 0\nH = if u > 0 then (if A > 0 then T else h) else 0 * h\nK = if u > 0 then (if A > 0 then e * T else r * (if 4 * O < pi then sin(2 * O) else 1)) else 0 * r\nt = 2 * sqrt(2 * H / g)",
     "inputs": {
      "s": {
       "kind": "eruption.style",
@@ -831,7 +2224,7 @@
      "S": {
       "kind": "surface.plume_stifling",
       "unit": "1",
-      "name": "the air's push over the jet's: 1 or more stops it"
+      "name": "the air's push over the jet's: 1 or more stops a hot jet, whose ash column the weather makes"
      },
      "h": {
       "kind": "surface.plume_height",
@@ -841,12 +2234,32 @@
      "r": {
       "kind": "surface.plume_ring_radius",
       "unit": "m",
-      "name": "how far out it would land"
+      "name": "how far out it would land, thrown every way"
      },
      "g": {
       "kind": "body.surface_gravity",
       "unit": "m s-2",
       "name": "surface gravity"
+     },
+     "T": {
+      "kind": "eruption.air_top",
+      "unit": "m",
+      "name": "the highest the jet gets before the air stops it"
+     },
+     "L": {
+      "kind": "atmosphere.scale_height",
+      "unit": "m",
+      "name": "the height over which the air thins to a third: a jet that gets past it is out of the air"
+     },
+     "O": {
+      "kind": "eruption.cone",
+      "unit": "1",
+      "name": "radians: how far from straight up the grains are thrown"
+     },
+     "e": {
+      "kind": "model.jet_spread",
+      "unit": "1",
+      "name": "how fast a jet in air widens as it climbs"
      }
     },
     "outputs": {
@@ -858,12 +2271,17 @@
      "K": {
       "kind": "eruption.plume_ring",
       "unit": "m",
-      "name": "how far out it lands (0: none)"
+      "name": "how far out it lands, or how wide it has grown where the air holds it up (0: none)"
      },
      "t": {
       "kind": "eruption.flight_time",
       "unit": "s",
-      "name": "how long a grain is in the air"
+      "name": "how long a grain takes up and down"
+     },
+     "A": {
+      "kind": "eruption.adrift",
+      "unit": "1",
+      "name": "1 where the air holds the plume up and the wind takes it"
      }
     },
     "source": {
@@ -873,7 +2291,7 @@
     },
     "explain": {
      "curious": "On Io a grain thrown from a volcano takes over ten minutes to come down.",
-     "science": "No jet, or air that pushes back harder than the jet, means no plume. The flight is straight up and down under the gravity at the ground, a little short for the tallest plumes."
+     "science": "Where there is next to no air the grains fly free, straight up and down under the gravity at the ground, a little short for the tallest plumes. Thin air can stop a cold jet partway: it comes to rest and the wind takes it. Thick air stops a hot jet at its mouth."
     },
     "examples": [
      {
@@ -882,9 +2300,13 @@
       "h": 360000.0,
       "r": 720000.0,
       "g": 1.796,
+      "T": 150000.0,
+      "L": 8000.0,
+      "O": 0.9599310885968813,
       "H": 360000.0,
       "K": 720000.0,
       "t": 1266.3188675793817,
+      "A": 0.0,
       "tolerance": 1e-06
      },
      {
@@ -893,23 +2315,53 @@
       "h": 90000.0,
       "r": 180000.0,
       "g": 1.796,
+      "T": 1000.0,
+      "L": 8000.0,
+      "O": 0.9599310885968813,
       "H": 0.0,
       "K": 0.0,
       "t": 0.0,
+      "A": 0.0,
       "tolerance": 1e-06
      },
      {
-      "s": 0.0,
+      "s": 3.0,
       "S": 0.0,
-      "h": 90000.0,
-      "r": 180000.0,
-      "g": 1.796,
-      "H": 0.0,
-      "K": 0.0,
-      "t": 0.0,
+      "h": 73000.0,
+      "r": 150000.0,
+      "g": 0.113,
+      "T": 1000000000.0,
+      "L": 30000.0,
+      "O": 0.2181661564992912,
+      "H": 73000.0,
+      "K": 63392.739261104914,
+      "t": 2273.3547001997626,
+      "A": 0.0,
+      "tolerance": 1e-06
+     },
+     {
+      "s": 4.0,
+      "S": 50.0,
+      "h": 26000.0,
+      "r": 52000.0,
+      "g": 0.779,
+      "T": 8000.0,
+      "L": 14400.0,
+      "O": 0.08726646259971647,
+      "H": 8000.0,
+      "K": 800.0,
+      "t": 286.62974556000745,
+      "A": 1.0,
       "tolerance": 1e-06
      }
     ]
+   },
+   "models": {
+    "e": {
+     "value": 0.1,
+     "grade": "measured",
+     "source": "any jet in still air widens by about a tenth of the way it has gone (Papanicolaou and List 1988, doi:10.1017/S0022112088001600)"
+    }
    }
   },
   {
@@ -936,6 +2388,14 @@
     {
      "port": "grain_radius",
      "letter": "r"
+    },
+    {
+     "port": "grain_bends",
+     "letter": "e"
+    },
+    {
+     "port": "grain_density",
+     "letter": "d"
     }
    ],
    "outputs": [
@@ -954,17 +2414,22 @@
     {
      "port": "veil_blue",
      "letter": "B"
+    },
+    {
+     "port": "onward",
+     "letter": "G"
     }
    ],
    "references": [
     "Geissler, P. E. and McMillan, M. T. 2008, Icarus 197, 505: Galileo observations of volcanic plumes on Io: about a thousand tonnes of dust in each Prometheus-type plume. doi:10.1016/j.icarus.2008.05.005",
     "Jessup, K. L. and Spencer, J. R. 2012, Icarus 218, 378: characterizing Io's Pele, Tvashtar and Pillan plumes, lessons learned from Hubble: one thousand to ten thousand tonnes of dust in Pele-type plumes, bluest in the shortest light. doi:10.1016/j.icarus.2011.11.013",
-    "van de Hulst, H. C. 1957, Light Scattering by Small Particles, Wiley: a small clear grain scatters as the fourth power of its size over the wavelength. https://archive.org/details/lightscatteringb0000hulst"
+    "Porco, C. C. et al. 2017, Astrobiology 17, 876: could it be snowing microbes on Enceladus?: one part in a thousand of the light is turned aside 50 km over Enceladus. doi:10.1089/ast.2017.1665",
+    "van de Hulst, H. C. 1957, Light Scattering by Small Particles, Wiley: a small clear grain scatters as the fourth power of its size over the wavelength, a large one twice its own shadow. https://archive.org/details/lightscatteringb0000hulst"
    ],
-   "shown": "D = k Ṁ t, τ = 3 Q D / (4 ρ r · πK²), Q = Qᵣ/(1 + Qᵣ/3.5), Qᵣ = (8/3)(2πr/λ)⁴ ((n²−1)/(n²+2))²",
+   "shown": "D = k Ṁ t, τ = 3 Q D / (4 ρ r · πK²), Q = Qᵣ/(1 + Qᵣ/q), Qᵣ = (8/3)(2πr/λ)⁴ ((n²−1)/(n²+2))²",
    "equation": {
     "name": "How much light a volcano's dust catches",
-    "formula": "D = k * M * t\nz = (e * e - 1) / (e * e + 2)\ny = 8 * z * z / 3\nw = 2 * pi * r\nS = if K > 0 * K then 3 * D / (4 * d * r * pi * K * K) else 0 * D / (d * r * r * r)\nf = y * (w / a) ^ 4\ng = y * (w / b) ^ 4\nh = y * (w / c) ^ 4\nR = S * f / (1 + f / q)\nN = S * g / (1 + g / q)\nB = S * h / (1 + h / q)",
+    "formula": "D = k * M * t\nz = (e * e - 1) / (e * e + 2)\ny = 8 * z * z / 3\nw = 2 * pi * r\nx = w / b\nj = x * (e - 1) / 4\nq = l + m / (1 + j * j)\nS = if K > 0 * K then 3 * D / (4 * d * r * pi * K * K) else 0 * D / (d * r * r * r)\nf = y * (w / a) ^ 4\ng = y * (w / b) ^ 4\nh = y * (w / c) ^ 4\nR = S * f / (1 + f / q)\nN = S * g / (1 + g / q)\nB = S * h / (1 + h / q)\nG = o * x * x / (p + x * x)",
     "inputs": {
      "M": {
       "kind": "surface.vent_gas_flow",
@@ -992,19 +2457,34 @@
       "name": "radius of the grains"
      },
      "e": {
-      "kind": "model.grain_index",
+      "kind": "eruption.grain_bends",
       "unit": "1",
       "name": "how strongly the grains bend light"
      },
      "d": {
-      "kind": "material.density",
+      "kind": "eruption.grain_density",
       "unit": "kg m-3",
       "name": "density of a grain"
      },
-     "q": {
-      "kind": "model.grain_most",
+     "l": {
+      "kind": "model.grain_large",
       "unit": "1",
-      "name": "the most light a grain of any size turns aside, over its own shadow"
+      "name": "the light a large grain turns aside, over its own shadow"
+     },
+     "m": {
+      "kind": "model.grain_more",
+      "unit": "1",
+      "name": "how much more one about as wide as the light's wave does"
+     },
+     "o": {
+      "kind": "model.most_onward",
+      "unit": "1",
+      "name": "how strongly a large grain throws light onward"
+     },
+     "p": {
+      "kind": "model.onward_half",
+      "unit": "1",
+      "name": "how soon a grain does, by the square of its girth over the light's wave"
      },
      "a": {
       "kind": "model.red_wavelength",
@@ -1042,6 +2522,11 @@
       "kind": "eruption.veil_blue",
       "unit": "1",
       "name": "the same for blue light"
+     },
+     "G": {
+      "kind": "eruption.onward",
+      "unit": "1",
+      "name": "how strongly the grains throw light onward: 0 every way alike, near 1 straight on"
      }
     },
     "source": {
@@ -1051,7 +2536,7 @@
     },
     "explain": {
      "curious": "A volcano on Io keeps a thousand tonnes of dust in the air, spread so thin that you look straight through it. It shows best against black space, and bluish, like cigarette smoke.",
-     "science": "The dust in flight is its supply times the time each grain flies. Clear grains far smaller than the light's wavelength scatter as 1/λ⁴; the limit for larger ones is joined on smoothly. Within a few tens of parts in a hundred of the exact (Mie) answer at these sizes."
+     "science": "The dust in flight is its supply times the time each grain flies. Clear grains far smaller than the light's wavelength scatter as 1/λ⁴; large ones turn aside twice the light that falls on them, all colours alike, and throw most of it onward. The two are joined smoothly, within a few tens of parts in a hundred of the exact (Mie) answer."
     },
     "examples": [
      {
@@ -1060,10 +2545,13 @@
       "t": 1260.0,
       "K": 720000.0,
       "r": 6.5e-08,
+      "e": 1.5,
+      "d": 1980.0,
       "D": 378000.0,
-      "R": 6.187430954302023e-05,
-      "N": 9.299854014632755e-05,
-      "B": 0.0001786587449480538,
+      "R": 6.187133826259943e-05,
+      "N": 9.299182794952314e-05,
+      "B": 0.00017863397460017724,
+      "G": 0.14503248544277686,
       "tolerance": 1e-06
      },
      {
@@ -1072,10 +2560,13 @@
       "t": 630.0,
       "K": 180000.0,
       "r": 1e-07,
+      "e": 1.5,
+      "d": 1980.0,
       "D": 1039500.0,
-      "R": 0.009350950866537127,
-      "N": 0.013664707437583171,
-      "B": 0.0243886372914206,
+      "R": 0.009345375093910764,
+      "N": 0.01365280393598942,
+      "B": 0.02435074487263061,
+      "G": 0.2715074305207744,
       "tolerance": 1e-06
      },
      {
@@ -1084,29 +2575,52 @@
       "t": 0.0,
       "K": 0.0,
       "r": 1e-07,
+      "e": 1.5,
+      "d": 1980.0,
       "D": 0.0,
       "R": 0.0,
       "N": 0.0,
       "B": 0.0,
+      "G": 0.2715074305207744,
+      "tolerance": 1e-06
+     },
+     {
+      "M": 200.0,
+      "k": 0.1,
+      "t": 2500.0,
+      "K": 90000.0,
+      "r": 3e-06,
+      "e": 1.31,
+      "d": 920.0,
+      "D": 50000.0,
+      "R": 0.0011672713837491606,
+      "N": 0.001167280968255266,
+      "B": 0.0011672901039856529,
+      "G": 0.7485342407612605,
       "tolerance": 1e-06
      }
     ]
    },
    "models": {
-    "e": {
+    "l": {
+     "value": 2.0,
+     "grade": "derived",
+     "source": "van de Hulst 1957: the limit for a large grain"
+    },
+    "m": {
      "value": 1.5,
-     "grade": "measured",
-     "source": "sulphur dioxide ice in visible light, the sheet's so2-frost (Schmitt et al. 1994)"
-    },
-    "d": {
-     "value": 1980.0,
-     "grade": "measured",
-     "source": "sulphur dioxide ice at 77 K, the sheet's so2 (SSHADE)"
-    },
-    "q": {
-     "value": 3.5,
      "grade": "assumed",
-     "source": "the first and highest peak of the exact (Mie) curve is near 4 and large grains settle at 2"
+     "source": "the first and highest peak of the exact (Mie) curve is near 4"
+    },
+    "o": {
+     "value": 0.75,
+     "grade": "assumed",
+     "source": "micron ice grains, 0.6 to 0.8 (Hedman et al. 2009, doi:10.1088/0004-637x/693/2/1749)"
+    },
+    "p": {
+     "value": 2.3,
+     "grade": "assumed",
+     "source": "joins that to the exact answer near 0.2 for grains a fifth of a micron across"
     },
     "a": {
      "value": 6.1e-07,
@@ -1311,6 +2825,16 @@
       100.0
      ],
      "description": "How long a vent that boils frost rests between spells, over how long it throws."
+    },
+    {
+     "param": "sun_rest",
+     "letter": "c",
+     "default": 40.0,
+     "range": [
+      0.0,
+      10000.0
+     ],
+     "description": "The same for a vent that sunlight drives: Voyager saw about 120 streaks laid by old ones on Triton, and two to four throwing."
     }
    ],
    "references": [
@@ -1320,7 +2844,7 @@
    "shown": "on where |ψ| < π/(1 + r), ψ = 2π (t/C + u) wrapped, C = L (1 + r)",
    "equation": {
     "name": "Whether a volcano is throwing gas today or resting",
-    "formula": "n = if s > 1 then a else b\nC = L * (1 + n)\nw = 2 * pi * (o / C + u)\ny = atan2(sin(w), cos(w))\nh = pi / (1 + n)\nN = if s > 0 and abs(y) < h then 1 else 0\nG = C * (if N > 0 then y + h else (if y > 0 then y - h else y + 2 * pi - h)) / (2 * pi)\nE = C * (if N > 0 then h - y else (if y > 0 then 2 * pi - h - y else 0 - h - y)) / (2 * pi)",
+    "formula": "n = if s > 3 then c else (if s > 2 then 0 else (if s > 1 then a else b))\nC = L * (1 + n)\nw = 2 * pi * (o / C + u)\ny = atan2(sin(w), cos(w))\nh = pi / (1 + n)\nN = if s > 0 and abs(y) < h then 1 else 0\nG = C * (if N > 0 then y + h else (if y > 0 then y - h else y + 2 * pi - h)) / (2 * pi)\nE = C * (if N > 0 then h - y else (if y > 0 then 2 * pi - h - y else 0 - h - y)) / (2 * pi)",
     "inputs": {
      "o": {
       "kind": "eruption.date",
@@ -1351,6 +2875,11 @@
       "kind": "eruption.rest_share",
       "unit": "1",
       "name": "rest over spell, boiled frost"
+     },
+     "c": {
+      "kind": "eruption.rest_share",
+      "unit": "1",
+      "name": "rest over spell, ice warmed by sunlight"
      }
     },
     "outputs": {

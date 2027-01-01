@@ -1895,6 +1895,732 @@
       },
       {
         "format": "sse.flow/1",
+        "hook": "surface.eruption-lava",
+        "id": "sse.base.eruption-lava",
+        "inputs": [
+          {
+            "kind": "interior.mantle_temperature",
+            "name": "mantle_temperature"
+          },
+          {
+            "kind": "surface.vent_power",
+            "name": "power"
+          },
+          {
+            "kind": "climate.surface_temperature",
+            "name": "ground_temperature"
+          },
+          {
+            "kind": "surface.vent_half_power",
+            "name": "half_power"
+          },
+          {
+            "kind": "eruption.sulphurous",
+            "name": "sulphurous"
+          },
+          {
+            "kind": "surface.vent_draw",
+            "name": "style_draw"
+          },
+          {
+            "kind": "surface.vent_draw",
+            "name": "frost_draw"
+          },
+          {
+            "kind": "surface.vent_draw",
+            "name": "throat_draw"
+          },
+          {
+            "kind": "eruption.frost_triple_point",
+            "name": "frost_melts"
+          },
+          {
+            "kind": "material.critical_temperature",
+            "name": "frost_critical"
+          },
+          {
+            "kind": "material.latent_heat",
+            "name": "frost_heat"
+          },
+          {
+            "kind": "surface.lava_flux",
+            "name": "floor_flux"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.eruption.lava_temperature",
+            "id": "melt"
+          },
+          {
+            "atom": "sse.eruption.lava_out",
+            "id": "lava"
+          },
+          {
+            "atom": "sse.surface.vent_degassing_chance",
+            "id": "chance"
+          },
+          {
+            "atom": "sse.eruption.gas_source",
+            "id": "gas"
+          },
+          {
+            "atom": "sse.eruption.frost_grains",
+            "id": "frost"
+          },
+          {
+            "atom": "sse.surface.lava_lake_radius",
+            "id": "floor"
+          },
+          {
+            "atom": "sse.eruption.glow",
+            "id": "glow"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "gas.style",
+            "kind": "eruption.style"
+          },
+          {
+            "from": "gas.gas_temperature",
+            "kind": "atmosphere.temperature"
+          },
+          {
+            "from": "gas.held_pressure",
+            "kind": "eruption.held_pressure"
+          },
+          {
+            "from": "gas.gas_in_jet",
+            "kind": "eruption.gas_in_jet"
+          },
+          {
+            "from": "gas.gas_flow",
+            "kind": "surface.vent_gas_flow"
+          },
+          {
+            "from": "gas.dust_share",
+            "kind": "eruption.dust_share"
+          },
+          {
+            "from": "gas.grain_radius",
+            "kind": "eruption.grain_radius"
+          },
+          {
+            "from": "frost.grain_bends",
+            "kind": "eruption.grain_bends"
+          },
+          {
+            "from": "frost.grain_density",
+            "kind": "eruption.grain_density"
+          },
+          {
+            "from": "frost.grain_lag",
+            "kind": "eruption.grain_lag"
+          },
+          {
+            "from": "frost.cone",
+            "kind": "eruption.cone"
+          },
+          {
+            "from": "frost.whiteness",
+            "kind": "eruption.whiteness"
+          },
+          {
+            "from": "melt.lava_temperature",
+            "kind": "eruption.lava_temperature"
+          },
+          {
+            "from": "lava.lava_flow",
+            "kind": "eruption.lava_flow"
+          },
+          {
+            "from": "floor.radius",
+            "kind": "surface.patera_radius"
+          },
+          {
+            "from": "glow.glowing_area",
+            "kind": "eruption.glowing_area"
+          },
+          {
+            "from": "glow.crust_temperature",
+            "kind": "eruption.crust_temperature"
+          }
+        ],
+        "starts": [
+          {
+            "at": "vent.worked",
+            "when": {
+              "above": 0,
+              "field": "surface.vent_power",
+              "if": "range"
+            }
+          }
+        ],
+        "tests": [
+          {
+            "expect": {
+              "eruption.style": {
+                "tol": 0.001,
+                "unit": "one",
+                "value": 2.0
+              },
+              "surface.vent_gas_flow": {
+                "tol": 3000.0,
+                "unit": "kg_s",
+                "value": 11000.0
+              }
+            },
+            "inputs": {
+              "floor_flux": {
+                "unit": "w_m2",
+                "value": 300.0
+              },
+              "frost_critical": {
+                "unit": "k",
+                "value": 430.64
+              },
+              "frost_draw": {
+                "unit": "one",
+                "value": 0.5
+              },
+              "frost_heat": {
+                "unit": "j_kg",
+                "value": 444300.0
+              },
+              "frost_melts": {
+                "unit": "k",
+                "value": 197.7
+              },
+              "ground_temperature": {
+                "unit": "k",
+                "value": 110.0
+              },
+              "half_power": {
+                "unit": "w",
+                "value": 20000000000000.0
+              },
+              "mantle_temperature": {
+                "unit": "k",
+                "value": 1984.0
+              },
+              "power": {
+                "unit": "w",
+                "value": 2200000000000.0
+              },
+              "style_draw": {
+                "unit": "one",
+                "value": 0.05
+              },
+              "sulphurous": {
+                "unit": "one",
+                "value": 1.0
+              },
+              "throat_draw": {
+                "unit": "one",
+                "value": 0.5
+              }
+            },
+            "name": "Io's Pele: 2.2 TW of lava boils out about 11 tonnes of hot magma gas a second (Zhang et al. 2003)"
+          },
+          {
+            "expect": {
+              "eruption.style": {
+                "tol": 0.001,
+                "unit": "one",
+                "value": 1.0
+              }
+            },
+            "inputs": {
+              "floor_flux": {
+                "unit": "w_m2",
+                "value": 300.0
+              },
+              "frost_critical": {
+                "unit": "k",
+                "value": 430.64
+              },
+              "frost_draw": {
+                "unit": "one",
+                "value": 0.01
+              },
+              "frost_heat": {
+                "unit": "j_kg",
+                "value": 444300.0
+              },
+              "frost_melts": {
+                "unit": "k",
+                "value": 197.7
+              },
+              "ground_temperature": {
+                "unit": "k",
+                "value": 110.0
+              },
+              "half_power": {
+                "unit": "w",
+                "value": 20000000000000.0
+              },
+              "mantle_temperature": {
+                "unit": "k",
+                "value": 1984.0
+              },
+              "power": {
+                "unit": "w",
+                "value": 100000000000.0
+              },
+              "style_draw": {
+                "unit": "one",
+                "value": 0.5
+              },
+              "sulphurous": {
+                "unit": "one",
+                "value": 1.0
+              },
+              "throat_draw": {
+                "unit": "one",
+                "value": 0.5
+              }
+            },
+            "name": "Io's Prometheus: a smaller vent's lava runs over frost and boils it"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.mantle_temperature",
+            "to": "melt.mantle_temperature"
+          },
+          {
+            "from": "in.power",
+            "to": "lava.power"
+          },
+          {
+            "from": "melt.lava_temperature",
+            "to": "lava.lava_temperature"
+          },
+          {
+            "from": "in.ground_temperature",
+            "to": "lava.ground_temperature"
+          },
+          {
+            "from": "in.power",
+            "to": "chance.power"
+          },
+          {
+            "from": "in.half_power",
+            "to": "chance.half_power"
+          },
+          {
+            "from": "in.sulphurous",
+            "to": "gas.sulphurous"
+          },
+          {
+            "from": "chance.chance",
+            "to": "gas.chance"
+          },
+          {
+            "from": "in.style_draw",
+            "to": "gas.style_draw"
+          },
+          {
+            "from": "in.frost_draw",
+            "to": "gas.frost_draw"
+          },
+          {
+            "from": "in.throat_draw",
+            "to": "gas.throat_draw"
+          },
+          {
+            "from": "in.power",
+            "to": "gas.power"
+          },
+          {
+            "from": "melt.lava_temperature",
+            "to": "gas.lava_temperature"
+          },
+          {
+            "from": "in.ground_temperature",
+            "to": "gas.ground_temperature"
+          },
+          {
+            "from": "lava.magma_gas",
+            "to": "gas.magma_gas"
+          },
+          {
+            "from": "in.frost_melts",
+            "to": "gas.frost_melts"
+          },
+          {
+            "from": "in.frost_critical",
+            "to": "gas.frost_critical"
+          },
+          {
+            "from": "in.frost_heat",
+            "to": "gas.frost_heat"
+          },
+          {
+            "from": "gas.style",
+            "to": "frost.style"
+          },
+          {
+            "from": "in.power",
+            "to": "floor.power"
+          },
+          {
+            "from": "in.floor_flux",
+            "to": "floor.flux"
+          },
+          {
+            "from": "in.power",
+            "to": "glow.power"
+          },
+          {
+            "from": "melt.lava_temperature",
+            "to": "glow.lava_temperature"
+          },
+          {
+            "from": "in.floor_flux",
+            "to": "glow.floor_flux"
+          },
+          {
+            "from": "in.ground_temperature",
+            "to": "glow.ground_temperature"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
+        "hook": "surface.eruption-ocean",
+        "id": "sse.base.eruption-ocean",
+        "inputs": [
+          {
+            "kind": "body.internal_heat_flux",
+            "name": "heat_flow"
+          },
+          {
+            "kind": "layer.top_temperature",
+            "name": "ground_temperature"
+          },
+          {
+            "kind": "layer.base_temperature",
+            "name": "ice_melts"
+          },
+          {
+            "kind": "body.internal_heat_flux",
+            "name": "tidal_heat"
+          },
+          {
+            "kind": "layer.thickness",
+            "name": "water_layer"
+          },
+          {
+            "kind": "layer.thickness",
+            "name": "cracks_reach"
+          },
+          {
+            "kind": "body.radius",
+            "name": "radius"
+          },
+          {
+            "kind": "surface.latent_heat",
+            "name": "boil_heat"
+          },
+          {
+            "kind": "atmosphere.temperature",
+            "name": "triple_point"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.heat.ice_shell_thickness",
+            "id": "shell"
+          },
+          {
+            "atom": "sse.surface.polar_heat",
+            "id": "poles"
+          },
+          {
+            "atom": "sse.heat.ice_shell_thickness",
+            "id": "thin"
+          },
+          {
+            "atom": "sse.eruption.cracked_sea",
+            "id": "open"
+          },
+          {
+            "atom": "sse.surface.vapour_rate",
+            "id": "boil"
+          },
+          {
+            "atom": "sse.eruption.water_jet",
+            "id": "jet"
+          },
+          {
+            "atom": "sse.eruption.sea_grains",
+            "id": "ice"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "jet.style",
+            "kind": "eruption.style"
+          },
+          {
+            "from": "jet.gas_temperature",
+            "kind": "atmosphere.temperature"
+          },
+          {
+            "from": "jet.held_pressure",
+            "kind": "eruption.held_pressure"
+          },
+          {
+            "from": "jet.gas_in_jet",
+            "kind": "eruption.gas_in_jet"
+          },
+          {
+            "from": "jet.gas_flow",
+            "kind": "surface.vent_gas_flow"
+          },
+          {
+            "from": "jet.dust_share",
+            "kind": "eruption.dust_share"
+          },
+          {
+            "from": "jet.grain_radius",
+            "kind": "eruption.grain_radius"
+          },
+          {
+            "from": "ice.grain_bends",
+            "kind": "eruption.grain_bends"
+          },
+          {
+            "from": "ice.grain_density",
+            "kind": "eruption.grain_density"
+          },
+          {
+            "from": "ice.grain_lag",
+            "kind": "eruption.grain_lag"
+          },
+          {
+            "from": "ice.cone",
+            "kind": "eruption.cone"
+          },
+          {
+            "from": "ice.whiteness",
+            "kind": "eruption.whiteness"
+          },
+          {
+            "from": "open.strength",
+            "kind": "surface.plume_strength"
+          },
+          {
+            "from": "open.sea",
+            "kind": "eruption.sea_below"
+          },
+          {
+            "from": "open.cracks",
+            "kind": "eruption.cracks_cross"
+          }
+        ],
+        "starts": [
+          {
+            "at": "vent.worked",
+            "when": {
+              "above": 0,
+              "field": "body.internal_heat_flux",
+              "if": "range"
+            }
+          }
+        ],
+        "tests": [
+          {
+            "expect": {
+              "eruption.style": {
+                "tol": 0.001,
+                "unit": "one",
+                "value": 3.0
+              },
+              "surface.vent_gas_flow": {
+                "tol": 120.0,
+                "unit": "kg_s",
+                "value": 200.0
+              }
+            },
+            "inputs": {
+              "boil_heat": {
+                "unit": "j_kg",
+                "value": 2500000.0
+              },
+              "cracks_reach": {
+                "unit": "m",
+                "value": 15000.0
+              },
+              "ground_temperature": {
+                "unit": "k",
+                "value": 75.0
+              },
+              "heat_flow": {
+                "unit": "w_m2",
+                "value": 0.02
+              },
+              "ice_melts": {
+                "unit": "k",
+                "value": 273.15
+              },
+              "radius": {
+                "unit": "m",
+                "value": 252100.0
+              },
+              "tidal_heat": {
+                "unit": "w_m2",
+                "value": 0.0195
+              },
+              "triple_point": {
+                "unit": "k",
+                "value": 273.16
+              },
+              "water_layer": {
+                "unit": "m",
+                "value": 65000.0
+              }
+            },
+            "name": "Enceladus: about 200 kg of vapour a second through its south pole's cracks (Hansen et al. 2011)"
+          },
+          {
+            "expect": {
+              "eruption.style": {
+                "tol": 0.001,
+                "unit": "one",
+                "value": 0.0
+              }
+            },
+            "inputs": {
+              "boil_heat": {
+                "unit": "j_kg",
+                "value": 2500000.0
+              },
+              "cracks_reach": {
+                "unit": "m",
+                "value": 15000.0
+              },
+              "ground_temperature": {
+                "unit": "k",
+                "value": 75.0
+              },
+              "heat_flow": {
+                "unit": "w_m2",
+                "value": 0.001
+              },
+              "ice_melts": {
+                "unit": "k",
+                "value": 273.15
+              },
+              "radius": {
+                "unit": "m",
+                "value": 252100.0
+              },
+              "tidal_heat": {
+                "unit": "w_m2",
+                "value": 0.0
+              },
+              "triple_point": {
+                "unit": "k",
+                "value": 273.16
+              },
+              "water_layer": {
+                "unit": "m",
+                "value": 65000.0
+              }
+            },
+            "name": "The same moon with no tides: its ice is too thick for cracks to cross, and nothing comes out"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.heat_flow",
+            "to": "shell.heat_flow"
+          },
+          {
+            "from": "in.ground_temperature",
+            "to": "shell.surface_temperature"
+          },
+          {
+            "from": "in.ice_melts",
+            "to": "shell.base_temperature"
+          },
+          {
+            "from": "in.heat_flow",
+            "to": "poles.heat_flow"
+          },
+          {
+            "from": "in.tidal_heat",
+            "to": "poles.tidal_heat"
+          },
+          {
+            "from": "poles.polar_heat",
+            "to": "thin.heat_flow"
+          },
+          {
+            "from": "in.ground_temperature",
+            "to": "thin.surface_temperature"
+          },
+          {
+            "from": "in.ice_melts",
+            "to": "thin.base_temperature"
+          },
+          {
+            "from": "in.water_layer",
+            "to": "open.water_layer"
+          },
+          {
+            "from": "shell.thickness",
+            "to": "open.ice_mean"
+          },
+          {
+            "from": "in.cracks_reach",
+            "to": "open.cracks_reach"
+          },
+          {
+            "from": "thin.thickness",
+            "to": "open.ice_thinnest"
+          },
+          {
+            "from": "in.radius",
+            "to": "boil.radius"
+          },
+          {
+            "from": "in.heat_flow",
+            "to": "boil.heat_flow"
+          },
+          {
+            "from": "open.strength",
+            "to": "boil.strength"
+          },
+          {
+            "from": "in.boil_heat",
+            "to": "boil.latent_heat"
+          },
+          {
+            "from": "open.strength",
+            "to": "jet.strength"
+          },
+          {
+            "from": "in.triple_point",
+            "to": "jet.triple_point"
+          },
+          {
+            "from": "boil.vapour",
+            "to": "jet.vapour"
+          },
+          {
+            "from": "jet.style",
+            "to": "ice.style"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
         "hook": "surface.eruption-spell",
         "id": "sse.base.eruption-spell",
         "inputs": [
@@ -2002,56 +2728,268 @@
       },
       {
         "format": "sse.flow/1",
-        "hook": "surface.eruption",
-        "id": "sse.base.eruption",
+        "hook": "surface.eruption-sunlit",
+        "id": "sse.base.eruption-sunlit",
         "inputs": [
           {
-            "kind": "interior.mantle_temperature",
-            "name": "mantle_temperature"
+            "kind": "eruption.sunlight",
+            "name": "sunlight"
           },
           {
-            "kind": "surface.vent_power",
-            "name": "power"
+            "kind": "eruption.ice_depth",
+            "name": "ice_depth"
           },
           {
             "kind": "climate.surface_temperature",
-            "name": "ground_temperature"
-          },
-          {
-            "kind": "surface.vent_half_power",
-            "name": "half_power"
-          },
-          {
-            "kind": "eruption.sulphurous",
-            "name": "sulphurous"
-          },
-          {
-            "kind": "surface.vent_draw",
-            "name": "style_draw"
-          },
-          {
-            "kind": "surface.vent_draw",
-            "name": "frost_draw"
-          },
-          {
-            "kind": "surface.vent_draw",
-            "name": "throat_draw"
-          },
-          {
-            "kind": "eruption.frost_triple_point",
-            "name": "frost_melts"
-          },
-          {
-            "kind": "material.critical_temperature",
-            "name": "frost_critical"
+            "name": "ice_temperature"
           },
           {
             "kind": "material.latent_heat",
-            "name": "frost_heat"
+            "name": "boil_heat"
           },
           {
             "kind": "material.molar_mass",
             "name": "molar_mass"
+          },
+          {
+            "kind": "atmosphere.surface_pressure",
+            "name": "pressure"
+          },
+          {
+            "kind": "surface.vent_draw",
+            "name": "catch_draw"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.eruption.sunlit_ice",
+            "id": "warm"
+          },
+          {
+            "atom": "sse.eruption.dark_grains",
+            "id": "dust"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "warm.style",
+            "kind": "eruption.style"
+          },
+          {
+            "from": "warm.gas_temperature",
+            "kind": "atmosphere.temperature"
+          },
+          {
+            "from": "warm.held_pressure",
+            "kind": "eruption.held_pressure"
+          },
+          {
+            "from": "warm.gas_in_jet",
+            "kind": "eruption.gas_in_jet"
+          },
+          {
+            "from": "warm.gas_flow",
+            "kind": "surface.vent_gas_flow"
+          },
+          {
+            "from": "warm.dust_share",
+            "kind": "eruption.dust_share"
+          },
+          {
+            "from": "warm.grain_radius",
+            "kind": "eruption.grain_radius"
+          },
+          {
+            "from": "dust.grain_bends",
+            "kind": "eruption.grain_bends"
+          },
+          {
+            "from": "dust.grain_density",
+            "kind": "eruption.grain_density"
+          },
+          {
+            "from": "dust.grain_lag",
+            "kind": "eruption.grain_lag"
+          },
+          {
+            "from": "dust.cone",
+            "kind": "eruption.cone"
+          },
+          {
+            "from": "dust.whiteness",
+            "kind": "eruption.whiteness"
+          },
+          {
+            "from": "warm.warming",
+            "kind": "eruption.warming"
+          }
+        ],
+        "starts": [
+          {
+            "at": "vent.worked",
+            "when": {
+              "above": 0,
+              "field": "eruption.sunlight",
+              "if": "range"
+            }
+          }
+        ],
+        "tests": [
+          {
+            "expect": {
+              "atmosphere.temperature": {
+                "tol": 1.0,
+                "unit": "k",
+                "value": 42.0
+              },
+              "eruption.style": {
+                "tol": 0.001,
+                "unit": "one",
+                "value": 4.0
+              },
+              "surface.vent_gas_flow": {
+                "tol": 150.0,
+                "unit": "kg_s",
+                "value": 300.0
+              }
+            },
+            "inputs": {
+              "boil_heat": {
+                "unit": "j_kg",
+                "value": 250000.0
+              },
+              "catch_draw": {
+                "unit": "one",
+                "value": 0.8
+              },
+              "ice_depth": {
+                "unit": "m",
+                "value": 3.0
+              },
+              "ice_temperature": {
+                "unit": "k",
+                "value": 38.0
+              },
+              "molar_mass": {
+                "unit": "kg_mol",
+                "value": 0.0280134
+              },
+              "pressure": {
+                "unit": "pa",
+                "value": 1.4
+              },
+              "sunlight": {
+                "unit": "w_m2",
+                "value": 0.85
+              }
+            },
+            "name": "Triton: weak sunlight under clear nitrogen ice warms the ground by about 4 degrees, which drives out several hundred kilograms of gas a second (Soderblom et al. 1990)"
+          },
+          {
+            "expect": {
+              "eruption.style": {
+                "tol": 0.001,
+                "unit": "one",
+                "value": 0.0
+              }
+            },
+            "inputs": {
+              "boil_heat": {
+                "unit": "j_kg",
+                "value": 250000.0
+              },
+              "catch_draw": {
+                "unit": "one",
+                "value": 0.8
+              },
+              "ice_depth": {
+                "unit": "m",
+                "value": 3.0
+              },
+              "ice_temperature": {
+                "unit": "k",
+                "value": 38.0
+              },
+              "molar_mass": {
+                "unit": "kg_mol",
+                "value": 0.0280134
+              },
+              "pressure": {
+                "unit": "pa",
+                "value": 1.4
+              },
+              "sunlight": {
+                "unit": "w_m2",
+                "value": 0.085
+              }
+            },
+            "name": "A tenth of the sunlight does not break the ice"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.sunlight",
+            "to": "warm.sunlight"
+          },
+          {
+            "from": "in.ice_depth",
+            "to": "warm.ice_depth"
+          },
+          {
+            "from": "in.ice_temperature",
+            "to": "warm.ice_temperature"
+          },
+          {
+            "from": "in.boil_heat",
+            "to": "warm.boil_heat"
+          },
+          {
+            "from": "in.molar_mass",
+            "to": "warm.molar_mass"
+          },
+          {
+            "from": "in.pressure",
+            "to": "warm.pressure"
+          },
+          {
+            "from": "in.catch_draw",
+            "to": "warm.catch_draw"
+          },
+          {
+            "from": "warm.style",
+            "to": "dust.style"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
+        "hook": "surface.eruption",
+        "id": "sse.base.eruption",
+        "inputs": [
+          {
+            "kind": "atmosphere.temperature",
+            "name": "gas_temperature"
+          },
+          {
+            "kind": "material.molar_mass",
+            "name": "molar_mass"
+          },
+          {
+            "kind": "eruption.gas_in_jet",
+            "name": "gas_in_jet"
+          },
+          {
+            "kind": "eruption.held_pressure",
+            "name": "held_pressure"
+          },
+          {
+            "kind": "atmosphere.surface_pressure",
+            "name": "pressure"
+          },
+          {
+            "kind": "eruption.grain_lag",
+            "name": "grain_lag"
           },
           {
             "kind": "atmosphere.temperature",
@@ -2066,35 +3004,39 @@
             "name": "gravity"
           },
           {
-            "kind": "atmosphere.surface_pressure",
-            "name": "pressure"
+            "kind": "surface.vent_gas_flow",
+            "name": "gas_flow"
           },
           {
             "kind": "body.radius",
             "name": "radius"
           },
           {
-            "kind": "surface.lava_flux",
-            "name": "floor_flux"
+            "kind": "eruption.style",
+            "name": "style"
+          },
+          {
+            "kind": "eruption.cone",
+            "name": "cone"
+          },
+          {
+            "kind": "eruption.dust_share",
+            "name": "dust_share"
+          },
+          {
+            "kind": "eruption.grain_radius",
+            "name": "grain_radius"
+          },
+          {
+            "kind": "eruption.grain_bends",
+            "name": "grain_bends"
+          },
+          {
+            "kind": "eruption.grain_density",
+            "name": "grain_density"
           }
         ],
         "nodes": [
-          {
-            "atom": "sse.eruption.lava_temperature",
-            "id": "melt"
-          },
-          {
-            "atom": "sse.eruption.lava_out",
-            "id": "lava"
-          },
-          {
-            "atom": "sse.surface.vent_degassing_chance",
-            "id": "chance"
-          },
-          {
-            "atom": "sse.eruption.gas_source",
-            "id": "gas"
-          },
           {
             "atom": "sse.surface.vent_gas_speed",
             "id": "rush"
@@ -2116,38 +3058,30 @@
             "id": "flight"
           },
           {
+            "atom": "sse.eruption.jet_in_air",
+            "id": "held"
+          },
+          {
             "atom": "sse.eruption.plume",
             "id": "plume"
           },
           {
             "atom": "sse.eruption.dust_veil",
             "id": "dust"
-          },
-          {
-            "atom": "sse.surface.lava_lake_radius",
-            "id": "floor"
-          },
-          {
-            "atom": "sse.eruption.glow",
-            "id": "glow"
           }
         ],
         "publishes": [
           {
-            "from": "gas.style",
-            "kind": "eruption.style"
+            "from": "rush.gas_speed",
+            "kind": "plume.gas_speed"
           },
           {
-            "from": "melt.lava_temperature",
-            "kind": "eruption.lava_temperature"
+            "from": "rush.grain_speed",
+            "kind": "plume.grain_speed"
           },
           {
-            "from": "lava.lava_flow",
-            "kind": "eruption.lava_flow"
-          },
-          {
-            "from": "gas.gas_flow",
-            "kind": "surface.vent_gas_flow"
+            "from": "jet.dust_speed",
+            "kind": "eruption.dust_speed"
           },
           {
             "from": "jet.jet_speed",
@@ -2166,6 +3100,10 @@
             "kind": "eruption.flight_time"
           },
           {
+            "from": "plume.adrift",
+            "kind": "eruption.adrift"
+          },
+          {
             "from": "dust.dust_aloft",
             "kind": "eruption.dust_aloft"
           },
@@ -2182,16 +3120,8 @@
             "kind": "eruption.veil_blue"
           },
           {
-            "from": "floor.radius",
-            "kind": "surface.patera_radius"
-          },
-          {
-            "from": "glow.glowing_area",
-            "kind": "eruption.glowing_area"
-          },
-          {
-            "from": "glow.crust_temperature",
-            "kind": "eruption.crust_temperature"
+            "from": "dust.onward",
+            "kind": "eruption.onward"
           }
         ],
         "starts": [
@@ -2199,7 +3129,7 @@
             "at": "vent.worked",
             "when": {
               "above": 0,
-              "field": "surface.vent_power",
+              "field": "eruption.style",
               "if": "range"
             }
           }
@@ -2208,7 +3138,7 @@
           {
             "expect": {
               "eruption.dust_aloft": {
-                "tol": 400000.0,
+                "tol": 500000.0,
                 "unit": "kg",
                 "value": 700000.0
               },
@@ -2216,16 +3146,6 @@
                 "tol": 100000.0,
                 "unit": "m",
                 "value": 400000.0
-              },
-              "eruption.style": {
-                "tol": 0.001,
-                "unit": "one",
-                "value": 2.0
-              },
-              "surface.vent_gas_flow": {
-                "tol": 3000.0,
-                "unit": "kg_s",
-                "value": 11000.0
               }
             },
             "inputs": {
@@ -2237,49 +3157,53 @@
                 "unit": "k",
                 "value": 110.0
               },
-              "floor_flux": {
-                "unit": "w_m2",
-                "value": 300.0
-              },
-              "frost_critical": {
-                "unit": "k",
-                "value": 430.64
-              },
-              "frost_draw": {
+              "cone": {
                 "unit": "one",
-                "value": 0.5
+                "value": 0.9599310885968813
               },
-              "frost_heat": {
-                "unit": "j_kg",
-                "value": 444300.0
+              "dust_share": {
+                "unit": "one",
+                "value": 0.03
               },
-              "frost_melts": {
+              "gas_flow": {
+                "unit": "kg_s",
+                "value": 11000.0
+              },
+              "gas_in_jet": {
+                "unit": "one",
+                "value": 0.675
+              },
+              "gas_temperature": {
                 "unit": "k",
-                "value": 197.7
+                "value": 1440.0
+              },
+              "grain_bends": {
+                "unit": "one",
+                "value": 1.5
+              },
+              "grain_density": {
+                "unit": "kg_m3",
+                "value": 1980.0
+              },
+              "grain_lag": {
+                "unit": "one",
+                "value": 0.0
+              },
+              "grain_radius": {
+                "unit": "m",
+                "value": 6.5e-8
               },
               "gravity": {
                 "unit": "m_s2",
                 "value": 1.796
               },
-              "ground_temperature": {
-                "unit": "k",
-                "value": 110.0
-              },
-              "half_power": {
-                "unit": "w",
-                "value": 20000000000000.0
-              },
-              "mantle_temperature": {
-                "unit": "k",
-                "value": 1984.0
+              "held_pressure": {
+                "unit": "pa",
+                "value": 0.0
               },
               "molar_mass": {
                 "unit": "kg_mol",
                 "value": 0.064058
-              },
-              "power": {
-                "unit": "w",
-                "value": 2200000000000.0
               },
               "pressure": {
                 "unit": "pa",
@@ -2289,20 +3213,12 @@
                 "unit": "m",
                 "value": 1821600.0
               },
-              "style_draw": {
+              "style": {
                 "unit": "one",
-                "value": 0.05
-              },
-              "sulphurous": {
-                "unit": "one",
-                "value": 1.0
-              },
-              "throat_draw": {
-                "unit": "one",
-                "value": 0.5
+                "value": 2.0
               }
             },
-            "name": "Io's Pele: 2.2 TW of lava throws a plume 300 to 500 km high (Voyager 300 km, Hubble 420 km, Galileo 460 km), with about 11 tonnes of gas a second (Zhang et al. 2003) and a thousand tonnes of dust or a little less aloft (Jessup and Spencer 2012)"
+            "name": "Io's Pele throws a plume 300 to 500 km high (Voyager 300 km, Hubble 420 km, Galileo 460 km), with a thousand tonnes of dust or a little less aloft (Jessup and Spencer 2012)"
           },
           {
             "expect": {
@@ -2315,11 +3231,6 @@
                 "tol": 50000.0,
                 "unit": "m",
                 "value": 100000.0
-              },
-              "eruption.style": {
-                "tol": 0.001,
-                "unit": "one",
-                "value": 1.0
               }
             },
             "inputs": {
@@ -2331,49 +3242,53 @@
                 "unit": "k",
                 "value": 110.0
               },
-              "floor_flux": {
-                "unit": "w_m2",
+              "cone": {
+                "unit": "one",
+                "value": 0.9599310885968813
+              },
+              "dust_share": {
+                "unit": "one",
+                "value": 0.15
+              },
+              "gas_flow": {
+                "unit": "kg_s",
+                "value": 11000.0
+              },
+              "gas_in_jet": {
+                "unit": "one",
+                "value": 1.0
+              },
+              "gas_temperature": {
+                "unit": "k",
                 "value": 300.0
               },
-              "frost_critical": {
-                "unit": "k",
-                "value": 430.64
-              },
-              "frost_draw": {
+              "grain_bends": {
                 "unit": "one",
-                "value": 0.01
+                "value": 1.5
               },
-              "frost_heat": {
-                "unit": "j_kg",
-                "value": 444300.0
+              "grain_density": {
+                "unit": "kg_m3",
+                "value": 1980.0
               },
-              "frost_melts": {
-                "unit": "k",
-                "value": 197.7
+              "grain_lag": {
+                "unit": "one",
+                "value": 0.0
+              },
+              "grain_radius": {
+                "unit": "m",
+                "value": 1e-7
               },
               "gravity": {
                 "unit": "m_s2",
                 "value": 1.796
               },
-              "ground_temperature": {
-                "unit": "k",
-                "value": 110.0
-              },
-              "half_power": {
-                "unit": "w",
-                "value": 20000000000000.0
-              },
-              "mantle_temperature": {
-                "unit": "k",
-                "value": 1984.0
+              "held_pressure": {
+                "unit": "pa",
+                "value": 0.0
               },
               "molar_mass": {
                 "unit": "kg_mol",
                 "value": 0.064058
-              },
-              "power": {
-                "unit": "w",
-                "value": 100000000000.0
               },
               "pressure": {
                 "unit": "pa",
@@ -2383,20 +3298,12 @@
                 "unit": "m",
                 "value": 1821600.0
               },
-              "style_draw": {
-                "unit": "one",
-                "value": 0.5
-              },
-              "sulphurous": {
+              "style": {
                 "unit": "one",
                 "value": 1.0
-              },
-              "throat_draw": {
-                "unit": "one",
-                "value": 0.5
               }
             },
-            "name": "Io's Prometheus: lava over frost throws a plume 50 to 150 km high (McEwen et al. 1998), with about a thousand tonnes of dust aloft (Geissler and McMillan 2008)"
+            "name": "Io's Prometheus: 50 to 150 km high (McEwen et al. 1998), with about a thousand tonnes of dust aloft (Geissler and McMillan 2008)"
           },
           {
             "expect": {
@@ -2415,49 +3322,53 @@
                 "unit": "k",
                 "value": 737.0
               },
-              "floor_flux": {
-                "unit": "w_m2",
+              "cone": {
+                "unit": "one",
+                "value": 0.9599310885968813
+              },
+              "dust_share": {
+                "unit": "one",
+                "value": 0.15
+              },
+              "gas_flow": {
+                "unit": "kg_s",
+                "value": 11000.0
+              },
+              "gas_in_jet": {
+                "unit": "one",
+                "value": 1.0
+              },
+              "gas_temperature": {
+                "unit": "k",
                 "value": 300.0
               },
-              "frost_critical": {
-                "unit": "k",
-                "value": 430.64
-              },
-              "frost_draw": {
+              "grain_bends": {
                 "unit": "one",
-                "value": 0.5
+                "value": 1.5
               },
-              "frost_heat": {
-                "unit": "j_kg",
-                "value": 444300.0
+              "grain_density": {
+                "unit": "kg_m3",
+                "value": 1980.0
               },
-              "frost_melts": {
-                "unit": "k",
-                "value": 197.7
+              "grain_lag": {
+                "unit": "one",
+                "value": 0.0
+              },
+              "grain_radius": {
+                "unit": "m",
+                "value": 1e-7
               },
               "gravity": {
                 "unit": "m_s2",
                 "value": 8.87
               },
-              "ground_temperature": {
-                "unit": "k",
-                "value": 737.0
-              },
-              "half_power": {
-                "unit": "w",
-                "value": 20000000000000.0
-              },
-              "mantle_temperature": {
-                "unit": "k",
-                "value": 1984.0
+              "held_pressure": {
+                "unit": "pa",
+                "value": 0.0
               },
               "molar_mass": {
                 "unit": "kg_mol",
                 "value": 0.064058
-              },
-              "power": {
-                "unit": "w",
-                "value": 2200000000000.0
               },
               "pressure": {
                 "unit": "pa",
@@ -2467,98 +3378,193 @@
                 "unit": "m",
                 "value": 6051800.0
               },
-              "style_draw": {
+              "style": {
                 "unit": "one",
-                "value": 0.05
+                "value": 1.0
+              }
+            },
+            "name": "Prometheus under Venus's air throws nothing: the air stops it at the mouth"
+          },
+          {
+            "expect": {
+              "eruption.dust_aloft": {
+                "tol": 25000.0,
+                "unit": "kg",
+                "value": 50000.0
               },
-              "sulphurous": {
+              "eruption.dust_speed": {
+                "tol": 20.0,
+                "unit": "m_s",
+                "value": 130.0
+              },
+              "eruption.plume_height": {
+                "tol": 30000.0,
+                "unit": "m",
+                "value": 75000.0
+              }
+            },
+            "inputs": {
+              "air_molecule": {
+                "unit": "kg",
+                "value": 2.99e-26
+              },
+              "air_temperature": {
+                "unit": "k",
+                "value": 75.0
+              },
+              "cone": {
+                "unit": "one",
+                "value": 0.2181661564992912
+              },
+              "dust_share": {
+                "unit": "one",
+                "value": 0.1
+              },
+              "gas_flow": {
+                "unit": "kg_s",
+                "value": 200.0
+              },
+              "gas_in_jet": {
                 "unit": "one",
                 "value": 1.0
               },
-              "throat_draw": {
+              "gas_temperature": {
+                "unit": "k",
+                "value": 273.16
+              },
+              "grain_bends": {
                 "unit": "one",
-                "value": 0.5
+                "value": 1.31
+              },
+              "grain_density": {
+                "unit": "kg_m3",
+                "value": 920.0
+              },
+              "grain_lag": {
+                "unit": "one",
+                "value": 1.0
+              },
+              "grain_radius": {
+                "unit": "m",
+                "value": 3e-6
+              },
+              "gravity": {
+                "unit": "m_s2",
+                "value": 0.113
+              },
+              "held_pressure": {
+                "unit": "pa",
+                "value": 0.0
+              },
+              "molar_mass": {
+                "unit": "kg_mol",
+                "value": 0.01801528
+              },
+              "pressure": {
+                "unit": "pa",
+                "value": 0.0
+              },
+              "radius": {
+                "unit": "m",
+                "value": 252100.0
+              },
+              "style": {
+                "unit": "one",
+                "value": 3.0
               }
             },
-            "name": "The same vent under Venus's air throws nothing: the air stops it at the mouth"
+            "name": "Enceladus: ice grains leave at 110 to 150 m/s (Sharma et al. 2023: 140 to 148) and rise about 70 km, with 25 to 166 tonnes of them aloft (Gao et al. 2015)"
+          },
+          {
+            "expect": {
+              "eruption.adrift": {
+                "tol": 0.001,
+                "unit": "one",
+                "value": 1.0
+              },
+              "eruption.plume_height": {
+                "tol": 1500.0,
+                "unit": "m",
+                "value": 8000.0
+              }
+            },
+            "inputs": {
+              "air_molecule": {
+                "unit": "kg",
+                "value": 4.652e-26
+              },
+              "air_temperature": {
+                "unit": "k",
+                "value": 38.0
+              },
+              "cone": {
+                "unit": "one",
+                "value": 0.08726646259971647
+              },
+              "dust_share": {
+                "unit": "one",
+                "value": 0.025
+              },
+              "gas_flow": {
+                "unit": "kg_s",
+                "value": 300.0
+              },
+              "gas_in_jet": {
+                "unit": "one",
+                "value": 1.0
+              },
+              "gas_temperature": {
+                "unit": "k",
+                "value": 42.25
+              },
+              "grain_bends": {
+                "unit": "one",
+                "value": 1.5
+              },
+              "grain_density": {
+                "unit": "kg_m3",
+                "value": 1000.0
+              },
+              "grain_lag": {
+                "unit": "one",
+                "value": 0.0
+              },
+              "grain_radius": {
+                "unit": "m",
+                "value": 1e-6
+              },
+              "gravity": {
+                "unit": "m_s2",
+                "value": 0.779
+              },
+              "held_pressure": {
+                "unit": "pa",
+                "value": 14.0
+              },
+              "molar_mass": {
+                "unit": "kg_mol",
+                "value": 0.0280134
+              },
+              "pressure": {
+                "unit": "pa",
+                "value": 1.4
+              },
+              "radius": {
+                "unit": "m",
+                "value": 1353400.0
+              },
+              "style": {
+                "unit": "one",
+                "value": 4.0
+              }
+            },
+            "name": "Triton: the thin air stops a geyser about 8 km up (Soderblom et al. 1990), where the wind takes it"
           }
         ],
-        "version": "0.1.0",
+        "version": "0.2.0",
         "wires": [
           {
-            "from": "in.mantle_temperature",
-            "to": "melt.mantle_temperature"
-          },
-          {
-            "from": "in.power",
-            "to": "lava.power"
-          },
-          {
-            "from": "melt.lava_temperature",
-            "to": "lava.lava_temperature"
-          },
-          {
-            "from": "in.ground_temperature",
-            "to": "lava.ground_temperature"
-          },
-          {
-            "from": "in.power",
-            "to": "chance.power"
-          },
-          {
-            "from": "in.half_power",
-            "to": "chance.half_power"
-          },
-          {
-            "from": "in.sulphurous",
-            "to": "gas.sulphurous"
-          },
-          {
-            "from": "chance.chance",
-            "to": "gas.chance"
-          },
-          {
-            "from": "in.style_draw",
-            "to": "gas.style_draw"
-          },
-          {
-            "from": "in.frost_draw",
-            "to": "gas.frost_draw"
-          },
-          {
-            "from": "in.throat_draw",
-            "to": "gas.throat_draw"
-          },
-          {
-            "from": "in.power",
-            "to": "gas.power"
-          },
-          {
-            "from": "melt.lava_temperature",
-            "to": "gas.lava_temperature"
-          },
-          {
-            "from": "in.ground_temperature",
-            "to": "gas.ground_temperature"
-          },
-          {
-            "from": "lava.magma_gas",
-            "to": "gas.magma_gas"
-          },
-          {
-            "from": "in.frost_melts",
-            "to": "gas.frost_melts"
-          },
-          {
-            "from": "in.frost_critical",
-            "to": "gas.frost_critical"
-          },
-          {
-            "from": "in.frost_heat",
-            "to": "gas.frost_heat"
-          },
-          {
-            "from": "gas.gas_temperature",
+            "from": "in.gas_temperature",
             "to": "rush.temperature"
           },
           {
@@ -2570,8 +3576,24 @@
             "to": "jet.gas_speed"
           },
           {
-            "from": "gas.gas_in_jet",
+            "from": "rush.grain_speed",
+            "to": "jet.slow_grain_speed"
+          },
+          {
+            "from": "in.gas_in_jet",
             "to": "jet.gas_in_jet"
+          },
+          {
+            "from": "in.held_pressure",
+            "to": "jet.held_pressure"
+          },
+          {
+            "from": "in.pressure",
+            "to": "jet.pressure"
+          },
+          {
+            "from": "in.grain_lag",
+            "to": "jet.grain_lag"
           },
           {
             "from": "in.air_temperature",
@@ -2594,7 +3616,7 @@
             "to": "stifle.scale_height"
           },
           {
-            "from": "gas.gas_flow",
+            "from": "in.gas_flow",
             "to": "stifle.gas_flow"
           },
           {
@@ -2602,7 +3624,7 @@
             "to": "stifle.gas_speed"
           },
           {
-            "from": "jet.jet_speed",
+            "from": "jet.dust_speed",
             "to": "flight.speed"
           },
           {
@@ -2614,7 +3636,27 @@
             "to": "flight.gravity"
           },
           {
-            "from": "gas.style",
+            "from": "in.gas_flow",
+            "to": "held.gas_flow"
+          },
+          {
+            "from": "jet.jet_speed",
+            "to": "held.jet_speed"
+          },
+          {
+            "from": "in.pressure",
+            "to": "held.pressure"
+          },
+          {
+            "from": "air.h",
+            "to": "held.scale_height"
+          },
+          {
+            "from": "in.gravity",
+            "to": "held.gravity"
+          },
+          {
+            "from": "in.style",
             "to": "plume.style"
           },
           {
@@ -2634,11 +3676,23 @@
             "to": "plume.gravity"
           },
           {
-            "from": "gas.gas_flow",
+            "from": "held.air_top",
+            "to": "plume.air_top"
+          },
+          {
+            "from": "air.h",
+            "to": "plume.scale_height"
+          },
+          {
+            "from": "in.cone",
+            "to": "plume.cone"
+          },
+          {
+            "from": "in.gas_flow",
             "to": "dust.gas_flow"
           },
           {
-            "from": "gas.dust_share",
+            "from": "in.dust_share",
             "to": "dust.dust_share"
           },
           {
@@ -2650,32 +3704,16 @@
             "to": "dust.plume_ring"
           },
           {
-            "from": "gas.grain_radius",
+            "from": "in.grain_radius",
             "to": "dust.grain_radius"
           },
           {
-            "from": "in.power",
-            "to": "floor.power"
+            "from": "in.grain_bends",
+            "to": "dust.grain_bends"
           },
           {
-            "from": "in.floor_flux",
-            "to": "floor.flux"
-          },
-          {
-            "from": "in.power",
-            "to": "glow.power"
-          },
-          {
-            "from": "melt.lava_temperature",
-            "to": "glow.lava_temperature"
-          },
-          {
-            "from": "in.floor_flux",
-            "to": "glow.floor_flux"
-          },
-          {
-            "from": "in.ground_temperature",
-            "to": "glow.ground_temperature"
+            "from": "in.grain_density",
+            "to": "dust.grain_density"
           }
         ]
       },
@@ -122356,6 +123394,7 @@
               "examples": [
                 {
                   "A": 197.7,
+                  "B": 0.0,
                   "C": 430.64,
                   "G": 10000.0,
                   "J": 444300.0,
@@ -122377,6 +123416,7 @@
                 },
                 {
                   "A": 197.7,
+                  "B": 0.0,
                   "C": 430.64,
                   "G": 500.0,
                   "J": 444300.0,
@@ -122398,6 +123438,7 @@
                 },
                 {
                   "A": 197.7,
+                  "B": 0.0,
                   "C": 430.64,
                   "G": 500.0,
                   "J": 444300.0,
@@ -122419,6 +123460,7 @@
                 },
                 {
                   "A": 197.7,
+                  "B": 0.0,
                   "C": 430.64,
                   "G": 10000.0,
                   "J": 444300.0,
@@ -122443,7 +123485,7 @@
                 "curious": "Io has two kinds of volcanic fountain. The giants blast sulphur gas straight out of white-hot magma. The small ones are more like a geyser: lava creeps over frozen sulphur dioxide and boils it.",
                 "science": "A strong vent is likelier to degas at its mouth, so its gas is as hot as the lava and carries drops of it. A weaker one on cold ground may run over frost, which boils somewhere between its triple point and its critical point, the only range where it is a liquid. Dust shares and grain sizes are from Hubble and Galileo."
               },
-              "formula": "s = if 2 * q < 1 then 0 else (if u < p then 2 else (if t < F and w < f then 1 else 0))\nV = if s > 1 then T else A + x * (C - A)\ny = if s > 1 then l + x * (n - l) else 1\nM = if s > 0 and s < 2 then h * P / J else G\nk = if s > 1 then d else (if s > 0 then b else 0)\nr = if s > 1 then i else j",
+              "formula": "s = if 2 * q < 1 then 0 else (if u < p then 2 else (if t < F and w < f then 1 else 0))\nV = if s > 1 then T else A + x * (C - A)\ny = if s > 1 then l + x * (n - l) else 1\nM = if s > 0 and s < 2 then h * P / J else G\nk = if s > 1 then d else (if s > 0 then b else 0)\nr = if s > 1 then i else j\nB = 0 * o",
               "inputs": {
                 "A": {
                   "kind": "eruption.frost_triple_point",
@@ -122520,6 +123562,11 @@
                   "name": "gas in the least laden jet",
                   "unit": "1"
                 },
+                "o": {
+                  "kind": "model.one_pascal",
+                  "name": "gives the pressure its unit",
+                  "unit": "Pa"
+                },
                 "p": {
                   "kind": "surface.vent_degassing_chance",
                   "name": "the chance the vent degasses at its mouth",
@@ -122553,6 +123600,11 @@
               },
               "name": "Where a volcano's gas comes from, and how hot it is",
               "outputs": {
+                "B": {
+                  "kind": "eruption.held_pressure",
+                  "name": "how hard the gas presses before it gets out; 0 where that is far harder than the air and is not worked out",
+                  "unit": "Pa"
+                },
                 "M": {
                   "kind": "surface.vent_gas_flow",
                   "name": "gas the vent throws each second",
@@ -122575,7 +123627,7 @@
                 },
                 "s": {
                   "kind": "eruption.style",
-                  "name": "2: hot gas from the magma, as at Pele. 1: frost boiled by lava, as at Prometheus. 0: no jet",
+                  "name": "2: hot gas from the magma, as at Pele. 1: frost boiled by lava, as at Prometheus. 3: water under ice. 4: ice warmed by sunlight. 0: no jet",
                   "unit": "1"
                 },
                 "y": {
@@ -122651,6 +123703,11 @@
                 "grade": "measured",
                 "source": "Geissler and McMillan 2008: about 100 nm",
                 "value": 1e-7
+              },
+              "o": {
+                "grade": "derived",
+                "source": "one of the unit itself",
+                "value": 1.0
               }
             },
             "outputs": [
@@ -122661,6 +123718,10 @@
               {
                 "letter": "V",
                 "port": "gas_temperature"
+              },
+              {
+                "letter": "B",
+                "port": "held_pressure"
               },
               {
                 "letter": "y",
@@ -122764,27 +123825,1210 @@
             "equation": {
               "examples": [
                 {
-                  "j": 1059.8431487724965,
+                  "D": 1980.0,
+                  "H": 0,
+                  "N": 1.5,
+                  "O": 0.9599310885968813,
+                  "W": 1.0,
+                  "s": 2.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "D": 1980.0,
+                  "H": 0,
+                  "N": 1.5,
+                  "O": 0.0,
+                  "W": 1.0,
+                  "s": 0.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "The dust over Io's volcanoes is frost: sulphur dioxide that freezes as the gas spreads out into space.",
+                "science": "The frost freezes out of the gas itself and moves with it."
+              },
+              "formula": "N = e\nD = m\nH = 0 + 0 * s\nO = if s > 0 then a else 0\nW = w",
+              "inputs": {
+                "a": {
+                  "kind": "eruption.cone",
+                  "name": "radians: how far from straight up the grains are thrown",
+                  "unit": "1"
+                },
+                "e": {
+                  "kind": "eruption.grain_bends",
+                  "name": "how strongly sulphur dioxide ice bends light",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "eruption.grain_density",
+                  "name": "density of sulphur dioxide ice",
+                  "unit": "kg m-3"
+                },
+                "s": {
+                  "kind": "eruption.style",
+                  "name": "how the vent throws gas: 0 for not at all",
+                  "unit": "1"
+                },
+                "w": {
+                  "kind": "eruption.whiteness",
+                  "name": "share of the light it meets that a grain of sulphur dioxide ice throws on",
+                  "unit": "1"
+                }
+              },
+              "name": "What the dust of a lava-driven plume is",
+              "outputs": {
+                "D": {
+                  "kind": "eruption.grain_density",
+                  "name": "density of a grain",
+                  "unit": "kg m-3"
+                },
+                "H": {
+                  "kind": "eruption.grain_lag",
+                  "name": "1 where the grains leave slower than the gas, 0 where they keep up with it",
+                  "unit": "1"
+                },
+                "N": {
+                  "kind": "eruption.grain_bends",
+                  "name": "how strongly the grains bend light",
+                  "unit": "1"
+                },
+                "O": {
+                  "kind": "eruption.cone",
+                  "name": "radians: how far from straight up the grains are thrown",
+                  "unit": "1"
+                },
+                "W": {
+                  "kind": "eruption.whiteness",
+                  "name": "share of the light it meets that a grain throws on: 1 for clear ice, less for soot",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/0019-1035(83)90075-1",
+                "text": "McEwen, A. S. and Soderblom, L. A. 1983, Icarus 55, 191: two classes of volcanic plumes on Io",
+                "where": "what the plumes are made of"
+              }
+            },
+            "id": "sse.eruption.frost_grains",
+            "inputs": [
+              {
+                "letter": "s",
+                "port": "style"
+              }
+            ],
+            "models": {
+              "e": {
+                "grade": "measured",
+                "source": "sulphur dioxide ice in visible light, the sheet's so2-frost (Schmitt et al. 1994)",
+                "value": 1.5
+              },
+              "m": {
+                "grade": "measured",
+                "source": "sulphur dioxide ice at 77 K, the sheet's so2 (SSHADE)",
+                "value": 1980.0
+              },
+              "w": {
+                "grade": "measured",
+                "source": "clean sulphur dioxide frost takes up next to no visible light (Schmitt et al. 1994)",
+                "value": 1.0
+              }
+            },
+            "outputs": [
+              {
+                "letter": "N",
+                "port": "grain_bends"
+              },
+              {
+                "letter": "D",
+                "port": "grain_density"
+              },
+              {
+                "letter": "H",
+                "port": "grain_lag"
+              },
+              {
+                "letter": "O",
+                "port": "cone"
+              },
+              {
+                "letter": "W",
+                "port": "whiteness"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.9599310885968813,
+                "description": "How far from straight up the grains are thrown: angles from 0 to 55 degrees match Voyager's pictures of Prometheus.",
+                "letter": "a",
+                "param": "cone",
+                "range": [
+                  0.01,
+                  1.5
+                ]
+              }
+            ],
+            "references": [
+              "McEwen, A. S. and Soderblom, L. A. 1983, Icarus 55, 191: two classes of volcanic plumes on Io: the plumes of Io are frost carried by its own gas. doi:10.1016/0019-1035(83)90075-1"
+            ],
+            "shown": "sulphur dioxide frost, carried along by the gas, in a wide fan",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 920.0,
+                  "H": 1,
+                  "N": 1.31,
+                  "O": 0.2181661564992912,
+                  "W": 1.0,
+                  "s": 2.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "D": 920.0,
+                  "H": 1,
+                  "N": 1.31,
+                  "O": 0.0,
+                  "W": 1.0,
+                  "s": 0.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "The snow over Enceladus starts as steam in a crack. Each flake keeps bumping the walls on its way out, so the steam leaves it far behind.",
+                "science": "Grains grow in the crack and hit its walls, and each hit takes speed the gas has too little room to give back."
+              },
+              "formula": "N = e\nD = m\nH = 1 + 0 * s\nO = if s > 0 then a else 0\nW = w",
+              "inputs": {
+                "a": {
+                  "kind": "eruption.cone",
+                  "name": "radians: how far from straight up the grains are thrown",
+                  "unit": "1"
+                },
+                "e": {
+                  "kind": "eruption.grain_bends",
+                  "name": "how strongly water ice bends light",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "eruption.grain_density",
+                  "name": "density of water ice",
+                  "unit": "kg m-3"
+                },
+                "s": {
+                  "kind": "eruption.style",
+                  "name": "how the vent throws gas: 0 for not at all",
+                  "unit": "1"
+                },
+                "w": {
+                  "kind": "eruption.whiteness",
+                  "name": "share of the light it meets that a grain of water ice throws on",
+                  "unit": "1"
+                }
+              },
+              "name": "What the grains of an ice moon's jets are",
+              "outputs": {
+                "D": {
+                  "kind": "eruption.grain_density",
+                  "name": "density of a grain",
+                  "unit": "kg m-3"
+                },
+                "H": {
+                  "kind": "eruption.grain_lag",
+                  "name": "1 where the grains leave slower than the gas, 0 where they keep up with it",
+                  "unit": "1"
+                },
+                "N": {
+                  "kind": "eruption.grain_bends",
+                  "name": "how strongly the grains bend light",
+                  "unit": "1"
+                },
+                "O": {
+                  "kind": "eruption.cone",
+                  "name": "radians: how far from straight up the grains are thrown",
+                  "unit": "1"
+                },
+                "W": {
+                  "kind": "eruption.whiteness",
+                  "name": "share of the light it meets that a grain throws on: 1 for clear ice, less for soot",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1038/nature06491",
+                "text": "Schmidt, J. et al. 2008, Nature 451, 685: slow dust in Enceladus' plume from condensation and wall collisions in tiger stripe fractures",
+                "where": "collisions with the walls of the crack"
+              }
+            },
+            "id": "sse.eruption.sea_grains",
+            "inputs": [
+              {
+                "letter": "s",
+                "port": "style"
+              }
+            ],
+            "models": {
+              "e": {
+                "grade": "measured",
+                "source": "water ice in visible light (Warren and Brandt 2008, doi:10.1029/2007jd009744)",
+                "value": 1.31
+              },
+              "m": {
+                "grade": "measured",
+                "source": "water ice, 917 to 934 kg a cubic metre",
+                "value": 920.0
+              },
+              "w": {
+                "grade": "measured",
+                "source": "clean water ice takes up next to no visible light (Warren and Brandt 2008)",
+                "value": 1.0
+              }
+            },
+            "outputs": [
+              {
+                "letter": "N",
+                "port": "grain_bends"
+              },
+              {
+                "letter": "D",
+                "port": "grain_density"
+              },
+              {
+                "letter": "H",
+                "port": "grain_lag"
+              },
+              {
+                "letter": "O",
+                "port": "cone"
+              },
+              {
+                "letter": "W",
+                "port": "whiteness"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.2181661564992912,
+                "description": "How far from straight up the grains are thrown: Enceladus's jets spread 10 to 15 degrees (Porco et al. 2014).",
+                "letter": "a",
+                "param": "cone",
+                "range": [
+                  0.01,
+                  1.5
+                ]
+              }
+            ],
+            "references": [
+              "Schmidt, J. et al. 2008, Nature 451, 685: slow dust in Enceladus' plume from condensation and wall collisions in tiger stripe fractures: grains leave far slower than the vapour. doi:10.1038/nature06491"
+            ],
+            "shown": "water ice, held back by the crack's walls, in a narrow fan",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 1000.0,
+                  "H": 0,
+                  "N": 1.5,
+                  "O": 0.08726646259971647,
+                  "W": 0.6,
+                  "s": 2.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "D": 1000.0,
+                  "H": 0,
+                  "N": 1.5,
+                  "O": 0.0,
+                  "W": 0.6,
+                  "s": 0.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Triton's geysers are dark against its pink snow: they carry soot up from under the ice.",
+                "science": "The dust is fine enough for the gas to carry it at its own speed."
+              },
+              "formula": "N = e\nD = m\nH = 0 + 0 * s\nO = if s > 0 then a else 0\nW = w",
+              "inputs": {
+                "a": {
+                  "kind": "eruption.cone",
+                  "name": "radians: how far from straight up the grains are thrown",
+                  "unit": "1"
+                },
+                "e": {
+                  "kind": "eruption.grain_bends",
+                  "name": "how strongly dark organic dust bends light",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "eruption.grain_density",
+                  "name": "density of dark organic dust",
+                  "unit": "kg m-3"
+                },
+                "s": {
+                  "kind": "eruption.style",
+                  "name": "how the vent throws gas: 0 for not at all",
+                  "unit": "1"
+                },
+                "w": {
+                  "kind": "eruption.whiteness",
+                  "name": "share of the light it meets that a grain of dark organic dust throws on",
+                  "unit": "1"
+                }
+              },
+              "name": "What the dust of a sunlit geyser is",
+              "outputs": {
+                "D": {
+                  "kind": "eruption.grain_density",
+                  "name": "density of a grain",
+                  "unit": "kg m-3"
+                },
+                "H": {
+                  "kind": "eruption.grain_lag",
+                  "name": "1 where the grains leave slower than the gas, 0 where they keep up with it",
+                  "unit": "1"
+                },
+                "N": {
+                  "kind": "eruption.grain_bends",
+                  "name": "how strongly the grains bend light",
+                  "unit": "1"
+                },
+                "O": {
+                  "kind": "eruption.cone",
+                  "name": "radians: how far from straight up the grains are thrown",
+                  "unit": "1"
+                },
+                "W": {
+                  "kind": "eruption.whiteness",
+                  "name": "share of the light it meets that a grain throws on: 1 for clear ice, less for soot",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1126/science.250.4979.410",
+                "text": "Soderblom, L. A. et al. 1990, Science 250, 410: Triton's geyser-like plumes, discovery and basic characterization",
+                "where": "the columns' look"
+              }
+            },
+            "id": "sse.eruption.dark_grains",
+            "inputs": [
+              {
+                "letter": "s",
+                "port": "style"
+              }
+            ],
+            "models": {
+              "e": {
+                "grade": "assumed",
+                "source": "dark organic dust, 1.5 to 1.7",
+                "value": 1.5
+              },
+              "m": {
+                "grade": "assumed",
+                "source": "loose organic dust",
+                "value": 1000.0
+              },
+              "w": {
+                "grade": "assumed",
+                "source": "a soot grain this size takes in the light that falls on it and still turns aside as much again past its edge",
+                "value": 0.6
+              }
+            },
+            "outputs": [
+              {
+                "letter": "N",
+                "port": "grain_bends"
+              },
+              {
+                "letter": "D",
+                "port": "grain_density"
+              },
+              {
+                "letter": "H",
+                "port": "grain_lag"
+              },
+              {
+                "letter": "O",
+                "port": "cone"
+              },
+              {
+                "letter": "W",
+                "port": "whiteness"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.08726646259971647,
+                "description": "How far from straight up the dust is thrown: Triton's columns are a kilometre or less wide and eight high (Soderblom et al. 1990).",
+                "letter": "a",
+                "param": "cone",
+                "range": [
+                  0.01,
+                  1.5
+                ]
+              }
+            ],
+            "references": [
+              "Soderblom, L. A. et al. 1990, Science 250, 410: Triton's geyser-like plumes, discovery and basic characterization: dark columns, a kilometre wide at most. doi:10.1126/science.250.4979.410"
+            ],
+            "shown": "dark dust from under the ice, in a straight column",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "c": 15000.0,
+                  "d": 30000.0,
+                  "k": 0.9251475667476837,
+                  "o": 0.95659309374686,
+                  "t": 8000.0,
                   "tolerance": 1e-6,
+                  "w": 65000.0,
+                  "z": 0.8849897730475464
+                },
+                {
+                  "c": 15000.0,
+                  "d": 150000.0,
+                  "k": 0.0005059938406181871,
+                  "o": 0.1649484536082474,
+                  "t": 100000.0,
+                  "tolerance": 1e-6,
+                  "w": 100000.0,
+                  "z": 0.00008346290154526796
+                }
+              ],
+              "explain": {
+                "curious": "It takes two things to make an ice moon spout: a sea under the ice, and a crack that goes all the way down to it.",
+                "science": "Ice thinner than the water layer leaves liquid under it, and ice thinner than cracks can reach lets it out. Each answer slides smoothly from no to yes, half where the two are equal, and the two are taken as independent."
+              },
+              "formula": "a = w / d\nb = c / t\ne = a * a * a * a\nf = b * b * b * b\no = e / (1 + e)\nk = f / (1 + f)\nz = o * k",
+              "inputs": {
+                "c": {
+                  "kind": "layer.thickness",
+                  "name": "the thickest ice that cracks can cross",
+                  "unit": "m"
+                },
+                "d": {
+                  "kind": "layer.thickness",
+                  "name": "how thick the ice is on average",
+                  "unit": "m"
+                },
+                "t": {
+                  "kind": "layer.thickness",
+                  "name": "how thick the ice is where it is thinnest",
+                  "unit": "m"
+                },
+                "w": {
+                  "kind": "layer.thickness",
+                  "name": "how deep the world's water lies, ice and sea together",
+                  "unit": "m"
+                }
+              },
+              "name": "How surely a sea under ice reaches the sky",
+              "outputs": {
+                "k": {
+                  "kind": "eruption.cracks_cross",
+                  "name": "how surely cracks cross the ice where it is thinnest",
+                  "unit": "1"
+                },
+                "o": {
+                  "kind": "eruption.sea_below",
+                  "name": "how surely liquid lies under the ice",
+                  "unit": "1"
+                },
+                "z": {
+                  "kind": "surface.plume_strength",
+                  "name": "how strongly it erupts, 0 to 1",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1038/nature06491",
+                "text": "Schmidt, J. et al. 2008, Nature 451, 685: slow dust in Enceladus' plume from condensation and wall collisions in tiger stripe fractures",
+                "where": "liquid water below the south pole"
+              }
+            },
+            "id": "sse.eruption.cracked_sea",
+            "inputs": [
+              {
+                "letter": "w",
+                "port": "water_layer"
+              },
+              {
+                "letter": "d",
+                "port": "ice_mean"
+              },
+              {
+                "letter": "c",
+                "port": "cracks_reach"
+              },
+              {
+                "letter": "t",
+                "port": "ice_thinnest"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "o",
+                "port": "sea"
+              },
+              {
+                "letter": "k",
+                "port": "cracks"
+              },
+              {
+                "letter": "z",
+                "port": "strength"
+              }
+            ],
+            "references": [
+              "Schmidt, J. et al. 2008, Nature 451, 685: slow dust in Enceladus' plume from condensation and wall collisions in tiger stripe fractures: the vapour comes from liquid water near its triple point, through cracks. doi:10.1038/nature06491",
+              "Rudolph, M. L. et al. 2022, Geophys. Res. Lett. 49: cooling crusts create concomitant cryovolcanic cracks. https://doi.org/10.1029/2021gl094421"
+            ],
+            "shown": "sea = (w/d)⁴ / (1 + (w/d)⁴), cracks = (c/t)⁴ / (1 + (c/t)⁴), strength = sea × cracks",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "B": 0.0,
+                  "G": 190.0,
+                  "M": 190.0,
+                  "T": 273.16,
+                  "V": 273.16,
+                  "k": 0.1,
+                  "r": 3e-6,
+                  "s": 3.0,
+                  "tolerance": 1e-6,
+                  "y": 1.0,
+                  "z": 0.77
+                },
+                {
+                  "B": 0.0,
+                  "G": 0.2,
+                  "M": 0.2,
+                  "T": 273.16,
+                  "V": 273.16,
+                  "k": 0.1,
+                  "r": 3e-6,
+                  "s": 0.0,
+                  "tolerance": 1e-6,
+                  "y": 1.0,
+                  "z": 0.001
+                }
+              ],
+              "explain": {
+                "curious": "Open a crack down to a sea with no air above it and the water boils and freezes in the same breath. Out come steam and a fine snow.",
+                "science": "The vapour leaves from water at its triple point. Its grains form in the crack and keep bumping its walls, so they leave much slower than the vapour."
+              },
+              "formula": "s = if z < f then 0 else 3\nV = T\nB = 0 * o\ny = 1\nM = G\nk = b\nr = i",
+              "inputs": {
+                "G": {
+                  "kind": "plume.vapour_rate",
+                  "name": "how much vapour leaves each second",
+                  "unit": "kg s-1"
+                },
+                "T": {
+                  "kind": "atmosphere.temperature",
+                  "name": "the liquid's triple point, where it boils and freezes at once",
+                  "unit": "K"
+                },
+                "b": {
+                  "kind": "eruption.dust_share",
+                  "name": "ice for each kilogram of vapour",
+                  "unit": "1"
+                },
+                "f": {
+                  "kind": "surface.plume_strength",
+                  "name": "the weakest seen",
+                  "unit": "1"
+                },
+                "i": {
+                  "kind": "eruption.grain_radius",
+                  "name": "radius of the grains",
+                  "unit": "m"
+                },
+                "o": {
+                  "kind": "model.one_pascal",
+                  "name": "gives the pressure its unit",
+                  "unit": "Pa"
+                },
+                "z": {
+                  "kind": "surface.plume_strength",
+                  "name": "how strongly it erupts, 0 to 1",
+                  "unit": "1"
+                }
+              },
+              "name": "What comes out of a crack over a hidden sea",
+              "outputs": {
+                "B": {
+                  "kind": "eruption.held_pressure",
+                  "name": "how hard the gas presses before it gets out; 0 where that is far harder than the air and is not worked out",
+                  "unit": "Pa"
+                },
+                "M": {
+                  "kind": "surface.vent_gas_flow",
+                  "name": "gas the vent throws each second",
+                  "unit": "kg s-1"
+                },
+                "V": {
+                  "kind": "atmosphere.temperature",
+                  "name": "how hot the gas is before it rushes out",
+                  "unit": "K"
+                },
+                "k": {
+                  "kind": "eruption.dust_share",
+                  "name": "fine dust for each kilogram of gas",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "eruption.grain_radius",
+                  "name": "radius of that dust's grains",
+                  "unit": "m"
+                },
+                "s": {
+                  "kind": "eruption.style",
+                  "name": "2: hot gas from the magma, as at Pele. 1: frost boiled by lava, as at Prometheus. 3: water under ice. 4: ice warmed by sunlight. 0: no jet",
+                  "unit": "1"
+                },
+                "y": {
+                  "kind": "eruption.gas_in_jet",
+                  "name": "gas in the jet, by mass; the rest is lava drops",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1089/ast.2017.1665",
+                "text": "Porco, C. C. et al. 2017, Astrobiology 17, 876: could it be snowing microbes on Enceladus?",
+                "where": "the ice's rate and its share of the vapour"
+              }
+            },
+            "id": "sse.eruption.water_jet",
+            "inputs": [
+              {
+                "letter": "z",
+                "port": "strength"
+              },
+              {
+                "letter": "T",
+                "port": "triple_point"
+              },
+              {
+                "letter": "G",
+                "port": "vapour"
+              }
+            ],
+            "models": {
+              "o": {
+                "grade": "derived",
+                "source": "one of the unit itself",
+                "value": 1.0
+              }
+            },
+            "outputs": [
+              {
+                "letter": "s",
+                "port": "style"
+              },
+              {
+                "letter": "V",
+                "port": "gas_temperature"
+              },
+              {
+                "letter": "B",
+                "port": "held_pressure"
+              },
+              {
+                "letter": "y",
+                "port": "gas_in_jet"
+              },
+              {
+                "letter": "M",
+                "port": "gas_flow"
+              },
+              {
+                "letter": "k",
+                "port": "dust_share"
+              },
+              {
+                "letter": "r",
+                "port": "grain_radius"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.1,
+                "description": "Ice grains for each kilogram of vapour. Cassini: more than 0.06 (Porco et al. 2017), 0.07 if the grains are fluffy (Gao et al. 2015), 0.35 to 0.7 if they are solid (Ingersoll and Ewald 2011).",
+                "letter": "b",
+                "param": "dust_share",
+                "range": [
+                  0.0,
+                  1.0
+                ]
+              },
+              {
+                "default": 3e-6,
+                "description": "Radius of the grains that carry most of the light: about 3 microns (Ingersoll and Ewald 2011).",
+                "letter": "i",
+                "param": "grain_radius",
+                "range": [
+                  1e-8,
+                  0.001
+                ]
+              },
+              {
+                "default": 0.01,
+                "description": "Weaker than this, nothing is seen to erupt.",
+                "letter": "f",
+                "param": "least",
+                "range": [
+                  0.0,
+                  1.0
+                ]
+              }
+            ],
+            "references": [
+              "Porco, C. C. et al. 2017, Astrobiology 17, 876: could it be snowing microbes on Enceladus?: 29 kg of ice a second, and at least 0.06 of it for each kilogram of vapour. doi:10.1089/ast.2017.1665",
+              "Gao, P. et al. 2015, Icarus 264, 227: aggregate particles in the plumes of Enceladus: 25 to 166 tonnes of ice in the plume at once. doi:10.1016/j.icarus.2015.09.030",
+              "Schmidt, J. et al. 2008, Nature 451, 685: slow dust in Enceladus' plume from condensation and wall collisions in tiger stripe fractures: grains leave far slower than the vapour. doi:10.1038/nature06491"
+            ],
+            "shown": "gas at the liquid's triple point; grains 0.1 of it by mass, held back by the crack's walls",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "R": "sheet/R_gas"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 0.8,
+                  "G": 210.61151947519184,
+                  "J": 250000.0,
+                  "M": 0.0280134,
+                  "V": 42.0,
+                  "W": 4.0,
+                  "Y": 11.55968205123395,
+                  "d": 2.0,
+                  "k": 0.025,
+                  "p": 1.4,
+                  "r": 1e-6,
+                  "s": 4.0,
+                  "t": 38.0,
+                  "tolerance": 1e-6,
+                  "x": 0.7,
+                  "y": 1.0
+                },
+                {
+                  "F": 0.3,
+                  "G": 26.326439934398987,
+                  "J": 250000.0,
+                  "M": 0.0280134,
+                  "V": 39.5,
+                  "W": 1.5,
+                  "Y": 3.248588092338284,
+                  "d": 2.0,
+                  "k": 0.025,
+                  "p": 1.4,
+                  "r": 1e-6,
+                  "s": 0.0,
+                  "t": 38.0,
+                  "tolerance": 1e-6,
+                  "x": 0.2,
+                  "y": 1.0
+                },
+                {
+                  "F": 0.8,
+                  "G": 135.7168026350791,
+                  "J": 250000.0,
+                  "M": 0.0280134,
+                  "V": 38.1,
+                  "W": 0.10000000000000142,
+                  "Y": 1.4838659505546536,
+                  "d": 0.05,
+                  "k": 0.025,
+                  "p": 1.4,
+                  "r": 1e-6,
+                  "s": 0.0,
+                  "t": 38.0,
+                  "tolerance": 1e-6,
+                  "x": 0.5,
+                  "y": 1.0
+                }
+              ],
+              "explain": {
+                "curious": "Triton is among the coldest places ever seen, yet it has geysers. Weak sunlight shines through clear nitrogen ice and warms the dark ground under it by about four degrees. That is enough to burst out.",
+                "science": "Clear ice works like a greenhouse: light gets in, and the heat has to soak out through ice that conducts badly. The ice's own vapour pressure rises steeply with warmth, so a few degrees make it press many times harder than the air. All the sunlight caught round the vent goes into turning ice to gas."
+              },
+              "formula": "I = a * F\nW = I * min(d, D) / c\nV = t + W\nY = p * exp(J * M / R * (1 / t - 1 / V))\nC = l * (h / l) ^ x\nG = pi * C * C * I / J\ns = if Y > n * p then 4 else 0\ny = 1\nk = b\nr = i",
+              "inputs": {
+                "D": {
+                  "kind": "eruption.ice_depth",
+                  "name": "deepest clear ice",
+                  "unit": "m"
+                },
+                "F": {
+                  "kind": "eruption.sunlight",
+                  "name": "sunlight on the ground there, over a whole day",
+                  "unit": "W m-2"
+                },
+                "J": {
+                  "kind": "material.latent_heat",
+                  "name": "heat that turns a kilogram of it to gas",
+                  "unit": "J kg-1"
+                },
+                "M": {
+                  "kind": "material.molar_mass",
+                  "name": "how heavy a mole of it is",
+                  "unit": "kg mol-1"
+                },
+                "R": {
+                  "kind": "constant.R_gas",
+                  "name": "gas constant",
+                  "unit": "J mol-1 K-1"
+                },
+                "a": {
+                  "kind": "eruption.gets_in",
+                  "name": "sunlight that gets in",
+                  "unit": "1"
+                },
+                "b": {
+                  "kind": "eruption.dust_share",
+                  "name": "dust for each kilogram of gas",
+                  "unit": "1"
+                },
+                "c": {
+                  "kind": "eruption.ice_conducts",
+                  "name": "how well the ice carries heat",
+                  "unit": "W m-1 K-1"
+                },
+                "d": {
+                  "kind": "eruption.ice_depth",
+                  "name": "how deep the ice lies",
+                  "unit": "m"
+                },
+                "h": {
+                  "kind": "eruption.catch_radius",
+                  "name": "the greatest patch",
+                  "unit": "m"
+                },
+                "i": {
+                  "kind": "eruption.grain_radius",
+                  "name": "radius of the dust's grains",
+                  "unit": "m"
+                },
+                "l": {
+                  "kind": "eruption.catch_radius",
+                  "name": "the smallest patch",
+                  "unit": "m"
+                },
+                "n": {
+                  "kind": "eruption.breaks_at",
+                  "name": "pressure over the air's that breaks the ice",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "atmosphere.surface_pressure",
+                  "name": "how hard the air presses",
+                  "unit": "Pa"
+                },
+                "t": {
+                  "kind": "climate.surface_temperature",
+                  "name": "how warm the ice's top is",
+                  "unit": "K"
+                },
+                "x": {
+                  "kind": "surface.vent_draw",
+                  "name": "the vent's own draw, 0 to 1, for how wide a patch feeds it",
+                  "unit": "1"
+                }
+              },
+              "name": "How sunlight under clear ice makes a geyser",
+              "outputs": {
+                "G": {
+                  "kind": "surface.vent_gas_flow",
+                  "name": "gas the vent throws each second",
+                  "unit": "kg s-1"
+                },
+                "V": {
+                  "kind": "atmosphere.temperature",
+                  "name": "how hot the gas is before it rushes out",
+                  "unit": "K"
+                },
+                "W": {
+                  "kind": "eruption.warming",
+                  "name": "how much warmer the ground under the ice is than its top",
+                  "unit": "K"
+                },
+                "Y": {
+                  "kind": "eruption.held_pressure",
+                  "name": "how hard the gas presses before it gets out; 0 where that is far harder than the air and is not worked out",
+                  "unit": "Pa"
+                },
+                "k": {
+                  "kind": "eruption.dust_share",
+                  "name": "fine dust for each kilogram of gas",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "eruption.grain_radius",
+                  "name": "radius of that dust's grains",
+                  "unit": "m"
+                },
+                "s": {
+                  "kind": "eruption.style",
+                  "name": "2: hot gas from the magma, as at Pele. 1: frost boiled by lava, as at Prometheus. 3: water under ice. 4: ice warmed by sunlight. 0: no jet",
+                  "unit": "1"
+                },
+                "y": {
+                  "kind": "eruption.gas_in_jet",
+                  "name": "gas in the jet, by mass; the rest is lava drops",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1126/science.250.4979.410",
+                "text": "Soderblom, L. A. et al. 1990, Science 250, 410: Triton's geyser-like plumes, discovery and basic characterization",
+                "where": "the geyser's budget"
+              }
+            },
+            "id": "sse.eruption.sunlit_ice",
+            "inputs": [
+              {
+                "letter": "F",
+                "port": "sunlight"
+              },
+              {
+                "letter": "d",
+                "port": "ice_depth"
+              },
+              {
+                "letter": "t",
+                "port": "ice_temperature"
+              },
+              {
+                "letter": "J",
+                "port": "boil_heat"
+              },
+              {
+                "letter": "M",
+                "port": "molar_mass"
+              },
+              {
+                "letter": "p",
+                "port": "pressure"
+              },
+              {
+                "letter": "x",
+                "port": "catch_draw"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "s",
+                "port": "style"
+              },
+              {
+                "letter": "V",
+                "port": "gas_temperature"
+              },
+              {
+                "letter": "Y",
+                "port": "held_pressure"
+              },
+              {
+                "letter": "y",
+                "port": "gas_in_jet"
+              },
+              {
+                "letter": "G",
+                "port": "gas_flow"
+              },
+              {
+                "letter": "k",
+                "port": "dust_share"
+              },
+              {
+                "letter": "r",
+                "port": "grain_radius"
+              },
+              {
+                "letter": "W",
+                "port": "warming"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.5,
+                "description": "Share of the sunlight that goes down through clear ice to dark ground under it. The rest is thrown back.",
+                "letter": "a",
+                "param": "gets_in",
+                "range": [
+                  0.0,
+                  1.0
+                ]
+              },
+              {
+                "default": 2.0,
+                "description": "How deep such ice stays clear: Voyager's team asks for a metre or two or more.",
+                "letter": "D",
+                "param": "clear_depth",
+                "range": [
+                  0.01,
+                  100.0
+                ]
+              },
+              {
+                "default": 0.2,
+                "description": "How well the ice carries heat. Frozen nitrogen carries it about as badly as wood.",
+                "letter": "c",
+                "param": "conducts",
+                "range": [
+                  0.01,
+                  10.0
+                ]
+              },
+              {
+                "default": 3000.0,
+                "description": "How far round the smallest vent the gas is gathered, seeping sideways under the ice.",
+                "letter": "l",
+                "param": "least_catch",
+                "range": [
+                  1.0,
+                  100000.0
+                ]
+              },
+              {
+                "default": 9000.0,
+                "description": "The same for the greatest. Several hundred kilograms a second need the sunlight of a patch this wide.",
+                "letter": "h",
+                "param": "most_catch",
+                "range": [
+                  1.0,
+                  100000.0
+                ]
+              },
+              {
+                "default": 7.0,
+                "description": "How many times harder than the air the gas must press to break through. About 3.5 K of warming does it on Triton.",
+                "letter": "n",
+                "param": "breaks_at",
+                "range": [
+                  1.0,
+                  1000.0
+                ]
+              },
+              {
+                "default": 0.025,
+                "description": "Dark dust for each kilogram of gas: 10 kg a second in several hundred (Soderblom et al. 1990).",
+                "letter": "b",
+                "param": "dust_share",
+                "range": [
+                  0.0,
+                  1.0
+                ]
+              },
+              {
+                "default": 1e-6,
+                "description": "Radius of the dust's grains.",
+                "letter": "i",
+                "param": "grain_radius",
+                "range": [
+                  1e-8,
+                  0.001
+                ]
+              }
+            ],
+            "references": [
+              "Soderblom, L. A. et al. 1990, Science 250, 410: Triton's geyser-like plumes, discovery and basic characterization: columns 8 km high, dark clouds trailing over 100 km; up to 10 kg of dust and several hundred or more of nitrogen a second; less than 4 K of warming is plenty. doi:10.1126/science.250.4979.410",
+              "Brown, R. H. et al. 1990, Science 250, 431: energy sources for Triton's geyser-like plumes: sunlight trapped under clear ice of low conductivity can drive them. doi:10.1126/science.250.4979.431",
+              "Smith, B. A. et al. 1989, Science 246, 1422: Voyager 2 at Neptune, imaging science results: the gas under a clear layer of a metre or two. doi:10.1126/science.246.4936.1422"
+            ],
+            "shown": "ΔT = a F d / k, p_v = p exp(L M/R (1/T − 1/(T + ΔT))), Ṁ = π r² a F / L",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "B": 0.0,
+                  "H": 0.0,
+                  "j": 1059.8431487724965,
+                  "p": 0.0001,
+                  "tolerance": 1e-6,
+                  "u": 155.0,
                   "v": 1290.0,
+                  "w": 1059.8431487724965,
                   "y": 0.675
                 },
                 {
-                  "j": 580.0,
+                  "B": 0.0,
+                  "H": 1.0,
+                  "j": 1004.0,
+                  "p": 0.0,
                   "tolerance": 1e-6,
-                  "v": 580.0,
+                  "u": 120.5,
+                  "v": 1004.0,
+                  "w": 120.5,
+                  "y": 1.0
+                },
+                {
+                  "B": 11.5,
+                  "H": 0.0,
+                  "j": 202.1690887980638,
+                  "p": 1.4,
+                  "tolerance": 1e-6,
+                  "u": 38.0,
+                  "v": 316.0,
+                  "w": 202.1690887980638,
                   "y": 1.0
                 }
               ],
               "explain": {
                 "curious": "A fountain of pure gas from Pele would fly 700 kilometres up. It carries drops of lava with it, and they hold it back to 300 or 400.",
-                "science": "The gas's energy of motion is shared with the drops it drags along, which are too coarse to give it their heat in the moment they spend in the throat."
+                "science": "The gas's energy of motion is shared with the drops it drags along, which are too coarse to give it their heat in the moment they spend in the throat. Gas that presses only a few times harder than the air outside spreads less, so it leaves slower than it would into nothing."
               },
-              "formula": "j = v * sqrt(y)",
+              "formula": "f = if B > 0 * B then sqrt(max(1 - (p / max(B, p)) ^ ((g - 1) / g), 0)) else 1\nj = v * sqrt(y) * f\nw = if 2 * H > 1 then u * sqrt(y) * f else j",
               "inputs": {
+                "B": {
+                  "kind": "eruption.held_pressure",
+                  "name": "how hard the gas presses before it gets out; 0 for far harder than the air",
+                  "unit": "Pa"
+                },
+                "H": {
+                  "kind": "eruption.grain_lag",
+                  "name": "1 where the grains leave slower than the gas",
+                  "unit": "1"
+                },
+                "g": {
+                  "kind": "model.heat_ratio",
+                  "name": "heat capacity of the gas at steady pressure over steady volume",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "atmosphere.surface_pressure",
+                  "name": "how hard the air presses",
+                  "unit": "Pa"
+                },
+                "u": {
+                  "kind": "plume.grain_speed",
+                  "name": "how fast grains leave that bump along a crack's walls",
+                  "unit": "m s-1"
+                },
                 "v": {
                   "kind": "plume.gas_speed",
-                  "name": "how fast the gas would leave by itself",
+                  "name": "how fast the gas would leave by itself, into nothing",
                   "unit": "m s-1"
                 },
                 "y": {
@@ -122793,11 +125037,16 @@
                   "unit": "1"
                 }
               },
-              "name": "How a load of lava drops slows a volcano's jet",
+              "name": "How fast a jet leaves, held back by what it carries and by the air",
               "outputs": {
                 "j": {
                   "kind": "surface.vent_gas_speed",
                   "name": "how fast the jet leaves the vent",
+                  "unit": "m s-1"
+                },
+                "w": {
+                  "kind": "eruption.dust_speed",
+                  "name": "how fast its dust leaves",
                   "unit": "m s-1"
                 }
               },
@@ -122814,11 +125063,38 @@
                 "port": "gas_speed"
               },
               {
+                "letter": "u",
+                "port": "slow_grain_speed"
+              },
+              {
                 "letter": "y",
                 "port": "gas_in_jet"
+              },
+              {
+                "letter": "B",
+                "port": "held_pressure"
+              },
+              {
+                "letter": "p",
+                "port": "pressure"
+              },
+              {
+                "letter": "H",
+                "port": "grain_lag"
               }
             ],
+            "models": {
+              "g": {
+                "grade": "assumed",
+                "source": "the same as the gas speed's own (sse.surface.vent_gas_speed)",
+                "value": 1.3333333333333333
+              }
+            },
             "outputs": [
+              {
+                "letter": "w",
+                "port": "dust_speed"
+              },
               {
                 "letter": "j",
                 "port": "jet_speed"
@@ -122826,9 +125102,10 @@
             ],
             "references": [
               "Spencer, J. R. et al. 1997, Geophys. Res. Lett. 24, 2471: the Pele plume (Io), observations with the Hubble Space Telescope: Pele's plume stood 420 km high in 1996. doi:10.1029/97gl02592",
-              "Zhang, J. et al. 2003, Icarus 163, 182: simulation of gas dynamics and radiation in volcanic plumes on Io: a laden, cooler vent matches Pele's height and ring. doi:10.1016/s0019-1035(03)00050-2"
+              "Zhang, J. et al. 2003, Icarus 163, 182: simulation of gas dynamics and radiation in volcanic plumes on Io: a laden, cooler vent matches Pele's height and ring. doi:10.1016/s0019-1035(03)00050-2",
+              "Sharma, H. et al. 2023, Planet. Sci. J. 4, 108: new insights into variations in Enceladus plume particle launch velocities from Cassini-VIMS spectral data: Enceladus's grains leave at 140 to 148 m/s, its vapour at several hundred or more. doi:10.3847/psj/acd5d4"
             ],
-            "shown": "v_jet = v √y",
+            "shown": "v_jet = v √y √(1 − (p/p_v)^((γ−1)/γ))",
             "version": "1.0.0"
           },
           {
@@ -122836,9 +125113,150 @@
             "equation": {
               "examples": [
                 {
+                  "H": 14400.0,
+                  "M": 300.0,
+                  "T": 8265.556619314808,
+                  "g": 0.779,
+                  "p": 1.4,
+                  "tolerance": 1e-6,
+                  "v": 200.0
+                },
+                {
+                  "H": 14400.0,
+                  "M": 20.0,
+                  "T": 4200.0,
+                  "g": 0.779,
+                  "p": 1.4,
+                  "tolerance": 1e-6,
+                  "v": 200.0
+                }
+              ],
+              "explain": {
+                "curious": "Blow smoke at the ceiling of a cold, still room and it stops partway, then spreads out flat. Triton's geysers do that eight kilometres up.",
+                "science": "A jet drags air along as it climbs, so it slows, and air from below is heavier than the air it reaches. Both stop it at a height that goes as the fourth root of the jet's push. The air is taken as one temperature all the way up."
+              },
+              "formula": "d = max(p, e) / (g * H)\nq = M * v / d / ((n - 1) / n * g / H)\nT = a * sqrt(sqrt(q))",
+              "inputs": {
+                "H": {
+                  "kind": "atmosphere.scale_height",
+                  "name": "the height over which the air thins to a third",
+                  "unit": "m"
+                },
+                "M": {
+                  "kind": "surface.vent_gas_flow",
+                  "name": "gas the vent throws each second",
+                  "unit": "kg s-1"
+                },
+                "a": {
+                  "kind": "model.jet_top",
+                  "name": "the top, over the fourth root",
+                  "unit": "1"
+                },
+                "e": {
+                  "kind": "model.least_air",
+                  "name": "air thinner than this counts as this much, so it does not divide by nothing",
+                  "unit": "Pa"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "surface gravity",
+                  "unit": "m s-2"
+                },
+                "n": {
+                  "kind": "model.heat_ratio",
+                  "name": "heat capacity of the air at steady pressure over steady volume",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "atmosphere.surface_pressure",
+                  "name": "how hard the air presses",
+                  "unit": "Pa"
+                },
+                "v": {
+                  "kind": "surface.vent_gas_speed",
+                  "name": "how fast the jet leaves the vent",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How high the air lets a jet climb",
+              "outputs": {
+                "T": {
+                  "kind": "eruption.air_top",
+                  "name": "the highest the jet gets before the air stops it",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.3390/fluids5040232",
+                "text": "Papanicolaou, P. and Stamoulis, G. 2020, Fluids 5, 232: vertical round buoyant jets and fountains in a linearly, density-stratified fluid",
+                "where": "section 6"
+              }
+            },
+            "id": "sse.eruption.jet_in_air",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "gas_flow"
+              },
+              {
+                "letter": "v",
+                "port": "jet_speed"
+              },
+              {
+                "letter": "p",
+                "port": "pressure"
+              },
+              {
+                "letter": "H",
+                "port": "scale_height"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              }
+            ],
+            "models": {
+              "a": {
+                "grade": "measured",
+                "source": "Papanicolaou and Stamoulis 2020",
+                "value": 3.5
+              },
+              "e": {
+                "grade": "assumed",
+                "source": "far thinner than any air a jet would feel",
+                "value": 1e-12
+              },
+              "n": {
+                "grade": "derived",
+                "source": "a gas of two-atom molecules",
+                "value": 1.4
+              }
+            },
+            "outputs": [
+              {
+                "letter": "T",
+                "port": "air_top"
+              }
+            ],
+            "references": [
+              "Papanicolaou, P. and Stamoulis, G. 2020, Fluids 5, 232: vertical round buoyant jets and fountains in a linearly, density-stratified fluid: the top at 3.5 times the fourth root of the jet's push over how stiffly the air is layered. doi:10.3390/fluids5040232",
+              "Soderblom, L. A. et al. 1990, Science 250, 410: Triton's geyser-like plumes, discovery and basic characterization: Triton's columns stop 8 km up and drift off as clouds. doi:10.1126/science.250.4979.410"
+            ],
+            "shown": "z = 3.5 (Ṁ v / ρ N²)^¼, N² = (γ−1)/γ · g/H",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 0.0,
                   "H": 360000.0,
                   "K": 720000.0,
+                  "L": 8000.0,
+                  "O": 0.9599310885968813,
                   "S": 0.01,
+                  "T": 150000.0,
                   "g": 1.796,
                   "h": 360000.0,
                   "r": 720000.0,
@@ -122847,9 +125265,13 @@
                   "tolerance": 1e-6
                 },
                 {
+                  "A": 0.0,
                   "H": 0.0,
                   "K": 0.0,
+                  "L": 8000.0,
+                  "O": 0.9599310885968813,
                   "S": 3.0,
+                  "T": 1000.0,
                   "g": 1.796,
                   "h": 90000.0,
                   "r": 180000.0,
@@ -122858,26 +125280,65 @@
                   "tolerance": 1e-6
                 },
                 {
-                  "H": 0.0,
-                  "K": 0.0,
+                  "A": 0.0,
+                  "H": 73000.0,
+                  "K": 63392.739261104914,
+                  "L": 30000.0,
+                  "O": 0.2181661564992912,
                   "S": 0.0,
-                  "g": 1.796,
-                  "h": 90000.0,
-                  "r": 180000.0,
-                  "s": 0.0,
-                  "t": 0.0,
+                  "T": 1000000000.0,
+                  "g": 0.113,
+                  "h": 73000.0,
+                  "r": 150000.0,
+                  "s": 3.0,
+                  "t": 2273.3547001997626,
+                  "tolerance": 1e-6
+                },
+                {
+                  "A": 1.0,
+                  "H": 8000.0,
+                  "K": 800.0,
+                  "L": 14400.0,
+                  "O": 0.08726646259971647,
+                  "S": 50.0,
+                  "T": 8000.0,
+                  "g": 0.779,
+                  "h": 26000.0,
+                  "r": 52000.0,
+                  "s": 4.0,
+                  "t": 286.62974556000745,
                   "tolerance": 1e-6
                 }
               ],
               "explain": {
                 "curious": "On Io a grain thrown from a volcano takes over ten minutes to come down.",
-                "science": "No jet, or air that pushes back harder than the jet, means no plume. The flight is straight up and down under the gravity at the ground, a little short for the tallest plumes."
+                "science": "Where there is next to no air the grains fly free, straight up and down under the gravity at the ground, a little short for the tallest plumes. Thin air can stop a cold jet partway: it comes to rest and the wind takes it. Thick air stops a hot jet at its mouth."
               },
-              "formula": "H = if s > 0 and S < 1 then h else 0 * h\nK = if s > 0 and S < 1 then r else 0 * r\nt = 2 * sqrt(2 * H / g)",
+              "formula": "u = if s > 0 and (S < 1 or s > 2) then 1 else 0\nA = if u > 0 and s > 2 and T < min(h, L) then 1 else 0\nH = if u > 0 then (if A > 0 then T else h) else 0 * h\nK = if u > 0 then (if A > 0 then e * T else r * (if 4 * O < pi then sin(2 * O) else 1)) else 0 * r\nt = 2 * sqrt(2 * H / g)",
               "inputs": {
+                "L": {
+                  "kind": "atmosphere.scale_height",
+                  "name": "the height over which the air thins to a third: a jet that gets past it is out of the air",
+                  "unit": "m"
+                },
+                "O": {
+                  "kind": "eruption.cone",
+                  "name": "radians: how far from straight up the grains are thrown",
+                  "unit": "1"
+                },
                 "S": {
                   "kind": "surface.plume_stifling",
-                  "name": "the air's push over the jet's: 1 or more stops it",
+                  "name": "the air's push over the jet's: 1 or more stops a hot jet, whose ash column the weather makes",
+                  "unit": "1"
+                },
+                "T": {
+                  "kind": "eruption.air_top",
+                  "name": "the highest the jet gets before the air stops it",
+                  "unit": "m"
+                },
+                "e": {
+                  "kind": "model.jet_spread",
+                  "name": "how fast a jet in air widens as it climbs",
                   "unit": "1"
                 },
                 "g": {
@@ -122892,7 +125353,7 @@
                 },
                 "r": {
                   "kind": "surface.plume_ring_radius",
-                  "name": "how far out it would land",
+                  "name": "how far out it would land, thrown every way",
                   "unit": "m"
                 },
                 "s": {
@@ -122903,6 +125364,11 @@
               },
               "name": "What stands over a volcano: how high, how wide and for how long each grain flies",
               "outputs": {
+                "A": {
+                  "kind": "eruption.adrift",
+                  "name": "1 where the air holds the plume up and the wind takes it",
+                  "unit": "1"
+                },
                 "H": {
                   "kind": "eruption.plume_height",
                   "name": "how high the plume stands (0: none)",
@@ -122910,12 +125376,12 @@
                 },
                 "K": {
                   "kind": "eruption.plume_ring",
-                  "name": "how far out it lands (0: none)",
+                  "name": "how far out it lands, or how wide it has grown where the air holds it up (0: none)",
                   "unit": "m"
                 },
                 "t": {
                   "kind": "eruption.flight_time",
-                  "name": "how long a grain is in the air",
+                  "name": "how long a grain takes up and down",
                   "unit": "s"
                 }
               },
@@ -122946,8 +125412,27 @@
               {
                 "letter": "g",
                 "port": "gravity"
+              },
+              {
+                "letter": "T",
+                "port": "air_top"
+              },
+              {
+                "letter": "L",
+                "port": "scale_height"
+              },
+              {
+                "letter": "O",
+                "port": "cone"
               }
             ],
+            "models": {
+              "e": {
+                "grade": "measured",
+                "source": "any jet in still air widens by about a tenth of the way it has gone (Papanicolaou and List 1988, doi:10.1017/S0022112088001600)",
+                "value": 0.1
+              }
+            },
             "outputs": [
               {
                 "letter": "H",
@@ -122960,12 +125445,17 @@
               {
                 "letter": "t",
                 "port": "flight_time"
+              },
+              {
+                "letter": "A",
+                "port": "adrift"
               }
             ],
             "references": [
-              "McEwen, A. S. and Soderblom, L. A. 1983, Icarus 55, 191: two classes of volcanic plumes on Io: plumes fly freely where there is almost no air. doi:10.1016/0019-1035(83)90075-1"
+              "McEwen, A. S. and Soderblom, L. A. 1983, Icarus 55, 191: two classes of volcanic plumes on Io: plumes fly freely where there is almost no air. doi:10.1016/0019-1035(83)90075-1",
+              "Soderblom, L. A. et al. 1990, Science 250, 410: Triton's geyser-like plumes, discovery and basic characterization: Triton's columns, a kilometre wide at most, stop 8 km up in its thin air and drift. doi:10.1126/science.250.4979.410"
             ],
-            "shown": "H = h where the vent throws a jet the air cannot stop, t = 2 √(2H/g)",
+            "shown": "H = h where nothing stops the jet, the air's own limit where that lies in the thick of the air; t = 2 √(2H/g)",
             "version": "1.0.0"
           },
           {
@@ -122973,24 +125463,30 @@
             "equation": {
               "examples": [
                 {
-                  "B": 0.0001786587449480538,
+                  "B": 0.00017863397460017724,
                   "D": 378000.0,
+                  "G": 0.14503248544277686,
                   "K": 720000.0,
                   "M": 10000.0,
-                  "N": 0.00009299854014632755,
-                  "R": 0.00006187430954302023,
+                  "N": 0.00009299182794952314,
+                  "R": 0.00006187133826259943,
+                  "d": 1980.0,
+                  "e": 1.5,
                   "k": 0.03,
                   "r": 6.5e-8,
                   "t": 1260.0,
                   "tolerance": 1e-6
                 },
                 {
-                  "B": 0.0243886372914206,
+                  "B": 0.02435074487263061,
                   "D": 1039500.0,
+                  "G": 0.2715074305207744,
                   "K": 180000.0,
                   "M": 11000.0,
-                  "N": 0.013664707437583171,
-                  "R": 0.009350950866537127,
+                  "N": 0.01365280393598942,
+                  "R": 0.009345375093910764,
+                  "d": 1980.0,
+                  "e": 1.5,
                   "k": 0.15,
                   "r": 1e-7,
                   "t": 630.0,
@@ -122999,21 +125495,39 @@
                 {
                   "B": 0.0,
                   "D": 0.0,
+                  "G": 0.2715074305207744,
                   "K": 0.0,
                   "M": 11000.0,
                   "N": 0.0,
                   "R": 0.0,
+                  "d": 1980.0,
+                  "e": 1.5,
                   "k": 0.15,
                   "r": 1e-7,
                   "t": 0.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "B": 0.0011672901039856529,
+                  "D": 50000.0,
+                  "G": 0.7485342407612605,
+                  "K": 90000.0,
+                  "M": 200.0,
+                  "N": 0.001167280968255266,
+                  "R": 0.0011672713837491606,
+                  "d": 920.0,
+                  "e": 1.31,
+                  "k": 0.1,
+                  "r": 3e-6,
+                  "t": 2500.0,
                   "tolerance": 1e-6
                 }
               ],
               "explain": {
                 "curious": "A volcano on Io keeps a thousand tonnes of dust in the air, spread so thin that you look straight through it. It shows best against black space, and bluish, like cigarette smoke.",
-                "science": "The dust in flight is its supply times the time each grain flies. Clear grains far smaller than the light's wavelength scatter as 1/λ⁴; the limit for larger ones is joined on smoothly. Within a few tens of parts in a hundred of the exact (Mie) answer at these sizes."
+                "science": "The dust in flight is its supply times the time each grain flies. Clear grains far smaller than the light's wavelength scatter as 1/λ⁴; large ones turn aside twice the light that falls on them, all colours alike, and throw most of it onward. The two are joined smoothly, within a few tens of parts in a hundred of the exact (Mie) answer."
               },
-              "formula": "D = k * M * t\nz = (e * e - 1) / (e * e + 2)\ny = 8 * z * z / 3\nw = 2 * pi * r\nS = if K > 0 * K then 3 * D / (4 * d * r * pi * K * K) else 0 * D / (d * r * r * r)\nf = y * (w / a) ^ 4\ng = y * (w / b) ^ 4\nh = y * (w / c) ^ 4\nR = S * f / (1 + f / q)\nN = S * g / (1 + g / q)\nB = S * h / (1 + h / q)",
+              "formula": "D = k * M * t\nz = (e * e - 1) / (e * e + 2)\ny = 8 * z * z / 3\nw = 2 * pi * r\nx = w / b\nj = x * (e - 1) / 4\nq = l + m / (1 + j * j)\nS = if K > 0 * K then 3 * D / (4 * d * r * pi * K * K) else 0 * D / (d * r * r * r)\nf = y * (w / a) ^ 4\ng = y * (w / b) ^ 4\nh = y * (w / c) ^ 4\nR = S * f / (1 + f / q)\nN = S * g / (1 + g / q)\nB = S * h / (1 + h / q)\nG = o * x * x / (p + x * x)",
               "inputs": {
                 "K": {
                   "kind": "eruption.plume_ring",
@@ -123041,12 +125555,12 @@
                   "unit": "m"
                 },
                 "d": {
-                  "kind": "material.density",
+                  "kind": "eruption.grain_density",
                   "name": "density of a grain",
                   "unit": "kg m-3"
                 },
                 "e": {
-                  "kind": "model.grain_index",
+                  "kind": "eruption.grain_bends",
                   "name": "how strongly the grains bend light",
                   "unit": "1"
                 },
@@ -123055,9 +125569,24 @@
                   "name": "fine dust for each kilogram of gas",
                   "unit": "1"
                 },
-                "q": {
-                  "kind": "model.grain_most",
-                  "name": "the most light a grain of any size turns aside, over its own shadow",
+                "l": {
+                  "kind": "model.grain_large",
+                  "name": "the light a large grain turns aside, over its own shadow",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "model.grain_more",
+                  "name": "how much more one about as wide as the light's wave does",
+                  "unit": "1"
+                },
+                "o": {
+                  "kind": "model.most_onward",
+                  "name": "how strongly a large grain throws light onward",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "model.onward_half",
+                  "name": "how soon a grain does, by the square of its girth over the light's wave",
                   "unit": "1"
                 },
                 "r": {
@@ -123082,6 +125611,11 @@
                   "kind": "eruption.dust_aloft",
                   "name": "dust in the air at once",
                   "unit": "kg"
+                },
+                "G": {
+                  "kind": "eruption.onward",
+                  "name": "how strongly the grains throw light onward: 0 every way alike, near 1 straight on",
+                  "unit": "1"
                 },
                 "N": {
                   "kind": "eruption.veil_green",
@@ -123121,6 +125655,14 @@
               {
                 "letter": "r",
                 "port": "grain_radius"
+              },
+              {
+                "letter": "e",
+                "port": "grain_bends"
+              },
+              {
+                "letter": "d",
+                "port": "grain_density"
               }
             ],
             "models": {
@@ -123139,20 +125681,25 @@
                 "source": "where a screen's blue lies",
                 "value": 4.65e-7
               },
-              "d": {
-                "grade": "measured",
-                "source": "sulphur dioxide ice at 77 K, the sheet's so2 (SSHADE)",
-                "value": 1980.0
+              "l": {
+                "grade": "derived",
+                "source": "van de Hulst 1957: the limit for a large grain",
+                "value": 2.0
               },
-              "e": {
-                "grade": "measured",
-                "source": "sulphur dioxide ice in visible light, the sheet's so2-frost (Schmitt et al. 1994)",
+              "m": {
+                "grade": "assumed",
+                "source": "the first and highest peak of the exact (Mie) curve is near 4",
                 "value": 1.5
               },
-              "q": {
+              "o": {
                 "grade": "assumed",
-                "source": "the first and highest peak of the exact (Mie) curve is near 4 and large grains settle at 2",
-                "value": 3.5
+                "source": "micron ice grains, 0.6 to 0.8 (Hedman et al. 2009, doi:10.1088/0004-637x/693/2/1749)",
+                "value": 0.75
+              },
+              "p": {
+                "grade": "assumed",
+                "source": "joins that to the exact answer near 0.2 for grains a fifth of a micron across",
+                "value": 2.3
               }
             },
             "outputs": [
@@ -123171,14 +125718,19 @@
               {
                 "letter": "B",
                 "port": "veil_blue"
+              },
+              {
+                "letter": "G",
+                "port": "onward"
               }
             ],
             "references": [
               "Geissler, P. E. and McMillan, M. T. 2008, Icarus 197, 505: Galileo observations of volcanic plumes on Io: about a thousand tonnes of dust in each Prometheus-type plume. doi:10.1016/j.icarus.2008.05.005",
               "Jessup, K. L. and Spencer, J. R. 2012, Icarus 218, 378: characterizing Io's Pele, Tvashtar and Pillan plumes, lessons learned from Hubble: one thousand to ten thousand tonnes of dust in Pele-type plumes, bluest in the shortest light. doi:10.1016/j.icarus.2011.11.013",
-              "van de Hulst, H. C. 1957, Light Scattering by Small Particles, Wiley: a small clear grain scatters as the fourth power of its size over the wavelength. https://archive.org/details/lightscatteringb0000hulst"
+              "Porco, C. C. et al. 2017, Astrobiology 17, 876: could it be snowing microbes on Enceladus?: one part in a thousand of the light is turned aside 50 km over Enceladus. doi:10.1089/ast.2017.1665",
+              "van de Hulst, H. C. 1957, Light Scattering by Small Particles, Wiley: a small clear grain scatters as the fourth power of its size over the wavelength, a large one twice its own shadow. https://archive.org/details/lightscatteringb0000hulst"
             ],
-            "shown": "D = k Ṁ t, τ = 3 Q D / (4 ρ r · πK²), Q = Qᵣ/(1 + Qᵣ/3.5), Qᵣ = (8/3)(2πr/λ)⁴ ((n²−1)/(n²+2))²",
+            "shown": "D = k Ṁ t, τ = 3 Q D / (4 ρ r · πK²), Q = Qᵣ/(1 + Qᵣ/q), Qᵣ = (8/3)(2πr/λ)⁴ ((n²−1)/(n²+2))²",
             "version": "1.0.0"
           },
           {
@@ -123370,7 +125922,7 @@
                 "curious": "Visit Io a month later and the skyline has changed. One giant has gone quiet and another has woken.",
                 "science": "Each vent throws and rests in a steady round of its own. Real ones are irregular; what is right is how long a spell lasts and how many vents throw at once. The lava goes on giving off its heat between spells."
               },
-              "formula": "n = if s > 1 then a else b\nC = L * (1 + n)\nw = 2 * pi * (o / C + u)\ny = atan2(sin(w), cos(w))\nh = pi / (1 + n)\nN = if s > 0 and abs(y) < h then 1 else 0\nG = C * (if N > 0 then y + h else (if y > 0 then y - h else y + 2 * pi - h)) / (2 * pi)\nE = C * (if N > 0 then h - y else (if y > 0 then 2 * pi - h - y else 0 - h - y)) / (2 * pi)",
+              "formula": "n = if s > 3 then c else (if s > 2 then 0 else (if s > 1 then a else b))\nC = L * (1 + n)\nw = 2 * pi * (o / C + u)\ny = atan2(sin(w), cos(w))\nh = pi / (1 + n)\nN = if s > 0 and abs(y) < h then 1 else 0\nG = C * (if N > 0 then y + h else (if y > 0 then y - h else y + 2 * pi - h)) / (2 * pi)\nE = C * (if N > 0 then h - y else (if y > 0 then 2 * pi - h - y else 0 - h - y)) / (2 * pi)",
               "inputs": {
                 "L": {
                   "kind": "eruption.spell_length",
@@ -123385,6 +125937,11 @@
                 "b": {
                   "kind": "eruption.rest_share",
                   "name": "rest over spell, boiled frost",
+                  "unit": "1"
+                },
+                "c": {
+                  "kind": "eruption.rest_share",
+                  "name": "rest over spell, ice warmed by sunlight",
                   "unit": "1"
                 },
                 "o": {
@@ -123479,6 +126036,16 @@
                 "range": [
                   0.0,
                   100.0
+                ]
+              },
+              {
+                "default": 40.0,
+                "description": "The same for a vent that sunlight drives: Voyager saw about 120 streaks laid by old ones on Triton, and two to four throwing.",
+                "letter": "c",
+                "param": "sun_rest",
+                "range": [
+                  0.0,
+                  10000.0
                 ]
               }
             ],
@@ -131308,6 +133875,62 @@
         "range": null
       },
       {
+        "description": "1 where the air holds a plume up and the wind takes it",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.adrift",
+        "range": null
+      },
+      {
+        "description": "the highest a jet gets before the air stops it",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.air_top",
+        "range": null
+      },
+      {
+        "description": "how far from straight up a vent throws its grains",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.cone",
+        "range": null
+      },
+      {
+        "description": "how surely cracks cross the ice where it is thinnest",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.cracks_cross",
+        "range": null
+      },
+      {
         "description": "how warm the crust over the rest is",
         "dim": [
           0,
@@ -131361,6 +133984,20 @@
           0
         ],
         "id": "eruption.dust_share",
+        "range": null
+      },
+      {
+        "description": "how fast a jet's dust leaves",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.dust_speed",
         "range": null
       },
       {
@@ -131420,6 +134057,48 @@
         "range": null
       },
       {
+        "description": "how strongly a plume's grains bend light",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.grain_bends",
+        "range": null
+      },
+      {
+        "description": "density of a plume's grain",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.grain_density",
+        "range": null
+      },
+      {
+        "description": "1 where a jet's grains leave slower than its gas",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.grain_lag",
+        "range": null
+      },
+      {
         "description": "radius of that dust's grains",
         "dim": [
           1,
@@ -131431,6 +134110,34 @@
           0
         ],
         "id": "eruption.grain_radius",
+        "range": null
+      },
+      {
+        "description": "how hard a vent's gas presses before it gets out (0: far harder than the air)",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.held_pressure",
+        "range": null
+      },
+      {
+        "description": "how deep the ice over a vent lies",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.ice_depth",
         "range": null
       },
       {
@@ -131490,6 +134197,20 @@
         "range": null
       },
       {
+        "description": "how strongly a plume's grains throw light onward: 0 every way alike, near 1 straight on",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.onward",
+        "range": null
+      },
+      {
         "description": "how high a volcano's plume stands (0: none)",
         "dim": [
           1,
@@ -131515,6 +134236,20 @@
           0
         ],
         "id": "eruption.plume_ring",
+        "range": null
+      },
+      {
+        "description": "how surely liquid lies under the ice",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.sea_below",
         "range": null
       },
       {
@@ -131546,7 +134281,7 @@
         "range": null
       },
       {
-        "description": "how a vent throws gas: 2 hot gas from the magma, 1 frost boiled by lava, 0 not at all",
+        "description": "how a vent throws gas: 1 frost boiled by lava, 2 hot gas from the magma, 3 water under ice, 4 ice warmed by sunlight, 0 not at all",
         "dim": [
           0,
           0,
@@ -131571,6 +134306,20 @@
           0
         ],
         "id": "eruption.sulphurous",
+        "range": null
+      },
+      {
+        "description": "sunlight on a vent's ground, over a whole day",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.sunlight",
         "range": null
       },
       {
@@ -131641,6 +134390,34 @@
           0
         ],
         "id": "eruption.veil_red",
+        "range": null
+      },
+      {
+        "description": "how much warmer the ground under clear ice is than its top",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "eruption.warming",
+        "range": null
+      },
+      {
+        "description": "share of the light it meets that a plume's grain throws on",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.whiteness",
         "range": null
       },
       {

@@ -1820,6 +1820,12 @@
          "note": "tidal friction in the unconsolidated, water-filled rock core makes most of the heat",
          "check": "unverified"
         },
+        "surface.jets_pole": {
+          "v": -1.0,
+          "unit": "1",
+          "src": "howett2011",
+          "note": "its warm cracks and their jets are round the south pole"
+        },
         "spin.model": {
          "v": "iau-wgccre:enceladus",
          "unit": "model",
@@ -2700,6 +2706,12 @@
          "unit": "s",
          "src": "schenkzahnle2007",
          "note": "under 50 million years everywhere and probably under 10 million: it has hardly any craters"
+        },
+        "body.obliquity": {
+          "v": 129.1,
+          "unit": "deg",
+          "src": "archinal2018",
+          "note": "from its spin axis to the pole of Neptune's path round the Sun in 2027, worked out from its published pole: what its seasons go by. It sways between about 129 and 174 degrees in 690 years as its orbit turns; above 90 means it spins backwards"
         },
         "spin.model": {
          "v": "iau-wgccre:triton",

@@ -7755,15 +7755,18 @@ pub struct SurfaceTile {
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct Eruption {
-    /// Its vent, the thing `feature:<id>` on the world.
+    /// Its vent: a volcano's is the thing `feature:<id>` on the world.
     pub id: String,
-    /// `pele` (hot magma gas) or `prometheus` (frost boiled by lava).
+    /// `pele` (hot magma gas), `prometheus` (frost boiled by lava), `ocean`
+    /// (a sea under ice, VE3) or `sunlit` (ice warmed by sunlight, VE3).
     pub kind: String,
     /// Where it stands, a unit vector in the world's own frame (+z north).
     pub dir: [f64; 3],
+    /// A volcano's heat, W; 0 for a cold vent.
     pub power_w: f64,
     pub height_m: f64,
-    /// How far out it lands, m along the ground.
+    /// How far out it lands, m along the ground; how wide it has grown where
+    /// the air holds it up.
     pub ring_m: f64,
     pub jet_m_s: f64,
     /// How long a grain is in the air, s.
@@ -7773,6 +7776,19 @@ pub struct Eruption {
     /// light it turns aside on average, looked down on.
     pub dust_kg: f64,
     pub veil: [f64; 3],
+    /// Its grains: how far from straight up they are thrown, degrees, how
+    /// strongly they throw light onward (0 to 1), the share of light each
+    /// throws on, and whether they leave slower than the gas and at every
+    /// speed up to their own (jets through a crack).
+    pub cone_deg: f64,
+    pub onward: f64,
+    pub whiteness: f64,
+    pub slow: bool,
+    /// Where the air holds it up and the wind takes it: how fast its top
+    /// drifts to the east and north, m/s.
+    #[serde(default)]
+    #[ts(optional)]
+    pub drift_m_s: Option<[f64; 2]>,
     /// How long it has been throwing and how long it will go on, s.
     pub since_s: f64,
     pub until_s: f64,

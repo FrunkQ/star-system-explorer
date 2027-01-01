@@ -328,6 +328,22 @@ impl FrozenAir {
         }
     }
 
+    /// How much of its air's own ice lies at a place, kg/m²: the plain's own
+    /// depth where it covers the ground, else a winter's frost where winter
+    /// brings a night (`height_m`, `rough` as for [`FrozenAir::rgb`]).
+    // plumbing: picks between two depths worked out already.
+    pub fn ice_kg_m2(&self, dc: [f64; 3], height_m: f64, rough: Option<f64>) -> f64 {
+        let n = dc[2].abs().min(1.0) * NIGHTS as f64;
+        let frost = self.chain.winter_kg_m2 * self.night[m::round(n) as usize];
+        // (Ground it fills stands at its top, the middle of its shore.)
+        if self.plain_at(height_m, rough) > 0.45 {
+            // The plain is hundreds of metres deep: any figure past the clear layer.
+            frost.max(1.0e5)
+        } else {
+            frost
+        }
+    }
+
     /// Reflectance at 650, 550 and 450 nm of the ground at `dc`, `height_m`
     /// high and, on a measured map, this rough; `snow` is how much of it
     /// lying frost hides now.

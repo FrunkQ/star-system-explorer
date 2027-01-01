@@ -1898,6 +1898,7 @@ pub(crate) fn bodies_from_facts(
                     }
                 }),
             spin_held: set_days.contains(a),
+            jets_pole: r.get("surface.jets_pole").and_then(as_f64),
             // Measured light elements in the core, where the catalogue has them (HF7.2).
             core_light_fraction: r
                 .get("interior.core_light_fraction")

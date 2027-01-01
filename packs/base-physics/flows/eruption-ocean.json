@@ -1,0 +1,331 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.eruption-ocean",
+  "version": "0.1.0",
+  "hook": "surface.eruption-ocean",
+  "starts": [
+    {
+      "at": "vent.worked",
+      "when": {
+        "if": "range",
+        "field": "body.internal_heat_flux",
+        "above": 0
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "name": "heat_flow",
+      "kind": "body.internal_heat_flux"
+    },
+    {
+      "name": "ground_temperature",
+      "kind": "layer.top_temperature"
+    },
+    {
+      "name": "ice_melts",
+      "kind": "layer.base_temperature"
+    },
+    {
+      "name": "tidal_heat",
+      "kind": "body.internal_heat_flux"
+    },
+    {
+      "name": "water_layer",
+      "kind": "layer.thickness"
+    },
+    {
+      "name": "cracks_reach",
+      "kind": "layer.thickness"
+    },
+    {
+      "name": "radius",
+      "kind": "body.radius"
+    },
+    {
+      "name": "boil_heat",
+      "kind": "surface.latent_heat"
+    },
+    {
+      "name": "triple_point",
+      "kind": "atmosphere.temperature"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "shell",
+      "atom": "sse.heat.ice_shell_thickness"
+    },
+    {
+      "id": "poles",
+      "atom": "sse.surface.polar_heat"
+    },
+    {
+      "id": "thin",
+      "atom": "sse.heat.ice_shell_thickness"
+    },
+    {
+      "id": "open",
+      "atom": "sse.eruption.cracked_sea"
+    },
+    {
+      "id": "boil",
+      "atom": "sse.surface.vapour_rate"
+    },
+    {
+      "id": "jet",
+      "atom": "sse.eruption.water_jet"
+    },
+    {
+      "id": "ice",
+      "atom": "sse.eruption.sea_grains"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.heat_flow",
+      "to": "shell.heat_flow"
+    },
+    {
+      "from": "in.ground_temperature",
+      "to": "shell.surface_temperature"
+    },
+    {
+      "from": "in.ice_melts",
+      "to": "shell.base_temperature"
+    },
+    {
+      "from": "in.heat_flow",
+      "to": "poles.heat_flow"
+    },
+    {
+      "from": "in.tidal_heat",
+      "to": "poles.tidal_heat"
+    },
+    {
+      "from": "poles.polar_heat",
+      "to": "thin.heat_flow"
+    },
+    {
+      "from": "in.ground_temperature",
+      "to": "thin.surface_temperature"
+    },
+    {
+      "from": "in.ice_melts",
+      "to": "thin.base_temperature"
+    },
+    {
+      "from": "in.water_layer",
+      "to": "open.water_layer"
+    },
+    {
+      "from": "shell.thickness",
+      "to": "open.ice_mean"
+    },
+    {
+      "from": "in.cracks_reach",
+      "to": "open.cracks_reach"
+    },
+    {
+      "from": "thin.thickness",
+      "to": "open.ice_thinnest"
+    },
+    {
+      "from": "in.radius",
+      "to": "boil.radius"
+    },
+    {
+      "from": "in.heat_flow",
+      "to": "boil.heat_flow"
+    },
+    {
+      "from": "open.strength",
+      "to": "boil.strength"
+    },
+    {
+      "from": "in.boil_heat",
+      "to": "boil.latent_heat"
+    },
+    {
+      "from": "open.strength",
+      "to": "jet.strength"
+    },
+    {
+      "from": "in.triple_point",
+      "to": "jet.triple_point"
+    },
+    {
+      "from": "boil.vapour",
+      "to": "jet.vapour"
+    },
+    {
+      "from": "jet.style",
+      "to": "ice.style"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "eruption.style",
+      "from": "jet.style"
+    },
+    {
+      "kind": "atmosphere.temperature",
+      "from": "jet.gas_temperature"
+    },
+    {
+      "kind": "eruption.held_pressure",
+      "from": "jet.held_pressure"
+    },
+    {
+      "kind": "eruption.gas_in_jet",
+      "from": "jet.gas_in_jet"
+    },
+    {
+      "kind": "surface.vent_gas_flow",
+      "from": "jet.gas_flow"
+    },
+    {
+      "kind": "eruption.dust_share",
+      "from": "jet.dust_share"
+    },
+    {
+      "kind": "eruption.grain_radius",
+      "from": "jet.grain_radius"
+    },
+    {
+      "kind": "eruption.grain_bends",
+      "from": "ice.grain_bends"
+    },
+    {
+      "kind": "eruption.grain_density",
+      "from": "ice.grain_density"
+    },
+    {
+      "kind": "eruption.grain_lag",
+      "from": "ice.grain_lag"
+    },
+    {
+      "kind": "eruption.cone",
+      "from": "ice.cone"
+    },
+    {
+      "kind": "eruption.whiteness",
+      "from": "ice.whiteness"
+    },
+    {
+      "kind": "surface.plume_strength",
+      "from": "open.strength"
+    },
+    {
+      "kind": "eruption.sea_below",
+      "from": "open.sea"
+    },
+    {
+      "kind": "eruption.cracks_cross",
+      "from": "open.cracks"
+    }
+  ],
+  "tests": [
+    {
+      "name": "Enceladus: about 200 kg of vapour a second through its south pole's cracks (Hansen et al. 2011)",
+      "inputs": {
+        "radius": {
+          "value": 252100.0,
+          "unit": "m"
+        },
+        "heat_flow": {
+          "value": 0.02,
+          "unit": "w_m2"
+        },
+        "tidal_heat": {
+          "value": 0.0195,
+          "unit": "w_m2"
+        },
+        "ground_temperature": {
+          "value": 75.0,
+          "unit": "k"
+        },
+        "ice_melts": {
+          "value": 273.15,
+          "unit": "k"
+        },
+        "water_layer": {
+          "value": 65000.0,
+          "unit": "m"
+        },
+        "cracks_reach": {
+          "value": 15000.0,
+          "unit": "m"
+        },
+        "triple_point": {
+          "value": 273.16,
+          "unit": "k"
+        },
+        "boil_heat": {
+          "value": 2500000.0,
+          "unit": "j_kg"
+        }
+      },
+      "expect": {
+        "eruption.style": {
+          "value": 3.0,
+          "unit": "one",
+          "tol": 0.001
+        },
+        "surface.vent_gas_flow": {
+          "value": 200.0,
+          "unit": "kg_s",
+          "tol": 120.0
+        }
+      }
+    },
+    {
+      "name": "The same moon with no tides: its ice is too thick for cracks to cross, and nothing comes out",
+      "inputs": {
+        "radius": {
+          "value": 252100.0,
+          "unit": "m"
+        },
+        "heat_flow": {
+          "value": 0.001,
+          "unit": "w_m2"
+        },
+        "tidal_heat": {
+          "value": 0.0,
+          "unit": "w_m2"
+        },
+        "ground_temperature": {
+          "value": 75.0,
+          "unit": "k"
+        },
+        "ice_melts": {
+          "value": 273.15,
+          "unit": "k"
+        },
+        "water_layer": {
+          "value": 65000.0,
+          "unit": "m"
+        },
+        "cracks_reach": {
+          "value": 15000.0,
+          "unit": "m"
+        },
+        "triple_point": {
+          "value": 273.16,
+          "unit": "k"
+        },
+        "boil_heat": {
+          "value": 2500000.0,
+          "unit": "j_kg"
+        }
+      },
+      "expect": {
+        "eruption.style": {
+          "value": 0.0,
+          "unit": "one",
+          "tol": 0.001
+        }
+      }
+    }
+  ]
+}

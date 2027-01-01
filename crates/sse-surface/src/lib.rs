@@ -28,6 +28,7 @@ pub mod detail;
 pub mod flood;
 pub mod frames;
 pub mod fresh_ice;
+pub mod eruption;
 pub mod frozen_air;
 pub mod giant_field;
 pub mod ground;
@@ -485,6 +486,10 @@ pub struct Body {
     /// tides would have done ([`keeps_one_face`]).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub spin_held: bool,
+    /// Which pole its hidden sea jets from, where somebody has seen (1 the
+    /// north, -1 the south); none: a draw.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jets_pole: Option<f64>,
     /// Light elements in the core (S, O, Si, C, H), mass fraction (MF1); the
     /// core settings' default when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]

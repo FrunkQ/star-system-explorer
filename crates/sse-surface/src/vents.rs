@@ -16,7 +16,8 @@
 //!    large share; Loki is about a tenth of Io's), taken until their powers
 //!    add up to the budget. Everything a vent is comes from its own place
 //!    hash, so a vent is the same whichever was looked at first.
-//! 3. **What a vent does** is the flow `sse.base.eruption`, run once a vent
+//! 3. **What a vent does** is two flows, `sse.base.eruption-lava` and then
+//!    `sse.base.eruption` (every vent's, [`crate::eruption`]), run once a vent
 //!    at the start point `vent.worked` (VE1), every link a block a GM can open
 //!    and change: how hot the lava is from how hot the mantle is, how much
 //!    lava and gas the heat carries out, where the gas comes from (hot magma
@@ -33,6 +34,7 @@
 //! a fudge register row.
 
 use crate::atlas::{direction, face_of};
+use crate::eruption::{self, Source};
 use crate::place_hash::{fold, unit};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
@@ -46,9 +48,8 @@ pub const VENTS_VERSION: &str = "surface-vents-v1";
 /// The place32 salt of the vent level's key (`levels.json`).
 pub const SALT: &str = "VENT";
 
-/// What the vents call their two flows by, kept with the physics in force.
-const ERUPTION: &str = "surface.eruption";
-const SPELL: &str = "surface.eruption-spell";
+/// What the vents call their flow by, kept with the physics in force.
+const LAVA: &str = "surface.eruption-lava";
 
 /// The kinds a vent is, as `vent.kind` records them.
 pub const KINDS: [&str; 3] = ["pele", "prometheus", "quiet"];
@@ -204,7 +205,7 @@ pub struct Vent {
     pub work: Work,
 }
 
-/// What a vent's eruption is: the flow `sse.base.eruption`'s answers.
+/// What a vent's eruption is: its two flows' answers.
 #[derive(Clone, Copy, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct Work {
     pub lava_k: f64,
@@ -217,6 +218,11 @@ pub struct Work {
     /// Share of red, green and blue light its dust turns aside, on average
     /// over the plume looked down on.
     pub veil: [f64; 3],
+    /// How strongly its grains throw light onward, how far from straight up
+    /// they are thrown (radians), and the share of light each throws on.
+    pub onward: f64,
+    pub cone: f64,
+    pub whiteness: f64,
     /// Bare lava that glows at `lava_k`, m², and how warm the crust over the
     /// rest of its floor is, K.
     pub glow_m2: f64,
@@ -247,20 +253,8 @@ impl Vent {
             return None;
         }
         let style = KINDS.len() - 1 - KINDS.iter().position(|k| *k == self.kind)?;
-        let flow = starts::base(SPELL, VENT_WORKED, "eruption.throwing");
-        let given = [
-            ("date", from_present_s),
-            ("spell", self.span_s()[1].max(1.0)),
-            ("round_draw", self.work.round),
-            ("style", style as f64),
-        ];
-        let given = given.map(|(k, v)| (k.to_string(), v)).into();
-        let run = flow.run(&given, &[], &self.id).ok()?;
-        Some(Spell {
-            throwing: run.published("eruption.throwing")? > 0.5,
-            since_s: run.published("eruption.since")?,
-            until_s: run.published("eruption.until")?,
-        })
+        let spell_s = self.span_s()[1];
+        crate::eruption::spell(from_present_s, spell_s, self.work.round, style as f64, &self.id)
     }
 }
 
@@ -318,17 +312,17 @@ pub fn place(s: &VentSettings, b: u32, key: [u32; 3]) -> [f64; 3] {
     direction(key[0] as u8, u.clamp(-1.0, 1.0), v.clamp(-1.0, 1.0))
 }
 
-/// What a vent is from its power and its own draws (the flow
-/// `sse.base.eruption`): its kind, how high its plume stands and where it
-/// lands, its floor's radius and the rest of its [`Work`]. `draws`: for its
-/// style, for frost under its lava, and for its throat.
+/// What a vent is from its power and its own draws (the flows
+/// `sse.base.eruption-lava` and `sse.base.eruption`): its kind, how high its
+/// plume stands and where it lands, its floor's radius and the rest of its
+/// [`Work`]. `draws`: for its style, for frost under its lava, and for its
+/// throat.
 fn erupt(
     s: &VentSettings,
     i: &VentInputs,
     power_w: f64,
     draws: [f64; 3],
 ) -> Option<(&'static str, f64, f64, f64, Work)> {
-    let n_a = sse_physics::constant_or_base("N_A")?;
     let sheet = sse_physics::sheet_with("substances");
     let so2 = sheet.row("substances", "so2")?;
     let frost = |path: &[&str]| sse_physics::row_number(so2, path);
@@ -344,20 +338,21 @@ fn erupt(
         ("frost_melts", frost(&["phases", "triple_point_k"])?),
         ("frost_critical", frost(&["phases", "critical_point_k"])?),
         ("frost_heat", frost(&["phases", "latent_vaporisation"])?),
-        ("molar_mass", sheet.molar_mass_kg_mol("so2")?),
-        ("air_temperature", i.t_surface_k.max(1.0)),
-        ("air_molecule", i.air_molar_kg.max(1e-3) / n_a),
-        ("gravity", i.gravity_m_s2),
-        ("pressure", i.pressure_pa.max(0.0)),
-        ("radius", i.radius_m),
         ("floor_flux", s.floor_flux_w_m2),
     ];
     let given = given.map(|(k, v)| (k.to_string(), v)).into();
-    let flow = starts::base(ERUPTION, VENT_WORKED, "eruption.style");
+    let flow = starts::base(LAVA, VENT_WORKED, "eruption.lava_temperature");
     let run = flow.run(&given, &[], "").ok()?;
-    let of = |k: &str| run.published(k).filter(|x| x.is_finite());
-    let height = of("eruption.plume_height").unwrap_or(0.0);
-    let style = of("eruption.style").filter(|_| height > 0.0).unwrap_or(0.0);
+    let source = Source::of(&run)?;
+    let over = eruption::Over {
+        radius_m: i.radius_m,
+        gravity_m_s2: i.gravity_m_s2,
+        pressure_pa: i.pressure_pa,
+        air_k: i.t_surface_k,
+        air_molar_kg: i.air_molar_kg,
+    };
+    let up = eruption::plume(&source, sheet.molar_mass_kg_mol("so2")?, &over).unwrap_or_default();
+    let style = if up.height_m > 0.0 { source.style } else { 0.0 };
     let kind = if style > 1.5 {
         KINDS[0]
     } else if style > 0.5 {
@@ -365,20 +360,23 @@ fn erupt(
     } else {
         KINDS[2]
     };
-    let n = |k: &str| of(k).unwrap_or(0.0);
+    let n = |k: &str| run.published(k).filter(|x| x.is_finite()).unwrap_or(0.0);
     Some((
         kind,
-        height,
-        n("eruption.plume_ring"),
+        up.height_m,
+        up.ring_m,
         n("surface.patera_radius"),
         Work {
             lava_k: n("eruption.lava_temperature"),
             lava_kg_s: n("eruption.lava_flow"),
-            gas_kg_s: n("surface.vent_gas_flow"),
-            jet_m_s: n("surface.vent_gas_speed"),
-            flight_s: n("eruption.flight_time"),
-            dust_kg: n("eruption.dust_aloft"),
-            veil: ["red", "green", "blue"].map(|c| n(&format!("eruption.veil_{c}"))),
+            gas_kg_s: source.gas_kg_s,
+            jet_m_s: up.jet_m_s,
+            flight_s: up.flight_s,
+            dust_kg: up.dust_kg,
+            veil: up.veil,
+            onward: up.onward,
+            cone: source.cone,
+            whiteness: source.whiteness,
             glow_m2: n("eruption.glowing_area"),
             crust_k: n("eruption.crust_temperature"),
             round: 0.0,

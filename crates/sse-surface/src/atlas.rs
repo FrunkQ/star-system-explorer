@@ -1603,7 +1603,7 @@ impl Atlas {
     }
 
     /// IF3: how rough measured ground is, 0 to 1; None where no map reaches.
-    fn seen_rough(&self, d: [f64; 3]) -> Option<f64> {
+    pub(crate) fn seen_rough(&self, d: [f64; 3]) -> Option<f64> {
         let mw = self.measured.as_ref()?;
         (mw.seen(d) >= 0.5).then(|| mw.crater_share(d))
     }

@@ -337,6 +337,7 @@
     {"id": "surface.heights", "shape": "text", "on": ["body"], "stability": "settling", "describes": "id of a real world's measured heights in the measured-ground table", "owner": "real ground"},
     {"id": "surface.has_sea", "shape": "flag", "on": ["body"], "stability": "settling", "describes": "has a sea, open or frozen over"},
     {"id": "surface.ice_fraction", "shape": "number", "unit": "1", "on": ["body"], "stability": "settled", "describes": "share of the surface under ice"},
+    {"id": "surface.jets_pole", "shape": "number", "unit": "1", "on": ["body"], "stability": "settling", "describes": "which pole a hidden sea jets from, where somebody has seen: 1 the north, -1 the south"},
     {"id": "surface.liquid", "shape": "choice", "on": ["body"], "stability": "settling", "describes": "what the surface liquid is (water, methane, ...)"},
     {"id": "surface.liquid_fraction", "shape": "number", "unit": "1", "on": ["body"], "stability": "settled", "describes": "share of the surface under liquid"},
     {"id": "surface.present", "shape": "flag", "on": ["body"], "stability": "settling", "describes": "has a surface, not cloud all the way down"},

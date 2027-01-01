@@ -13,7 +13,7 @@
 //!    thin shell is focused at the poles, and the shell thins there in
 //!    response (Beuthe 2019; Čadek et al. 2016 find Enceladus's south polar
 //!    shell about four times thinner than its mean). Radiogenic heat is not
-//!    focused. The crack-through strength is [`crate::shell_activity`] at
+//!    focused. The crack-through strength is as [`crate::shell_activity`] at
 //!    the polar heat flow.
 //! 3. **How fast it leaves.** Vapour from water at its triple point expands
 //!    into vacuum at the adiabatic limit v = √(2γ/(γ−1) · R T / M), γ = 4/3
@@ -32,19 +32,18 @@
 //! 2006 put Enceladus's hot spot at its pole by reorientation). A catalogue
 //! may say which.
 //!
-//! Solar-driven nitrogen geysers (Triton) are a different engine and are
-//! not here yet.
+//! Every link is a block of two flows a GM can open and change (VE3): see
+//! `eruption.rs`, which also has the geysers sunlight drives (Triton).
 
+use crate::eruption::{self, Over, Source};
 use crate::laws;
-use crate::{shell_activity, Body, SurfaceEnvelope, M_EARTH_KG, R_EARTH_M, T_MELT_ICE_K};
+use crate::{Body, SurfaceEnvelope, M_EARTH_KG, R_EARTH_M, T_MELT_ICE_K};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
 use sse_core::math as m;
+use sse_physics::starts::{self, VENT_WORKED};
 
 pub const PLUMES_VERSION: &str = "surface-plumes-v1";
-
-/// Under this strength nothing erupts that a picture or a card would show.
-pub const PLUME_FLOOR: f64 = 0.01;
 
 pub(crate) const M_H2O: f64 = sse_core::sheet::molar_mass::H2O;
 pub(crate) const T_TRIPLE: f64 = sse_core::sheet::triple_point_k::H2O;
@@ -76,9 +75,22 @@ pub struct Plumes {
     pub why: Vec<String>,
 }
 
+/// What its one plume is before it is shared out among its jets.
+#[derive(Clone, Debug)]
+pub struct Work {
+    pub source: crate::eruption::Source,
+    pub plume: crate::eruption::Plume,
+}
+
 /// A world's plumes, or None when nothing erupts (no ice over water, no
 /// ocean, or a shell too thick for cracks to cross at its pole).
 pub fn plumes(b: &Body, env: &SurfaceEnvelope, seed: &Seed) -> Option<Plumes> {
+    worked(b, env, seed).map(|x| x.0)
+}
+
+/// [`plumes`] with what the eruption's flows say of it: `sse.base.eruption-ocean`
+/// for what comes out, `sse.base.eruption` for what stands over it.
+pub fn worked(b: &Body, env: &SurfaceEnvelope, seed: &Seed) -> Option<(Plumes, Work)> {
     let r = b.radius_earth * R_EARTH_M;
     let mass = b.mass_earth * M_EARTH_KG;
     let t_s = env.t_surface_now_k;
@@ -91,28 +103,47 @@ pub fn plumes(b: &Body, env: &SurfaceEnvelope, seed: &Seed) -> Option<Plumes> {
     if b.deep_envelope || r <= 0.0 || mass <= 0.0 || w <= 0.0 || q <= 0.0 || t_s >= T_MELT_ICE_K {
         return None;
     }
-    // 1. The water layer as an outer shell of ice density over the rest.
+    // 1, 2 and 5. A sea under the ice, cracks that reach it at the pole, and
+    // the vapour its heat boils off.
     let layer = crate::water_layer_m(b);
+    let given = [
+        ("radius", r),
+        ("heat_flow", q),
+        ("tidal_heat", env.tidal_w_m2.clamp(0.0, q)),
+        ("ground_temperature", t_s.max(1.0)),
+        ("ice_melts", T_MELT_ICE_K),
+        ("water_layer", layer),
+        ("cracks_reach", crate::CRACK_THROUGH_M),
+        ("triple_point", T_TRIPLE),
+        ("boil_heat", L_VAP),
+    ];
+    let given = given.map(|(k, v)| (k.to_string(), v)).into();
+    let flow = starts::base("surface.eruption-ocean", VENT_WORKED, "surface.plume_strength");
+    let run = flow.run(&given, &[], &b.address.to_string()).ok()?;
+    let of = |k: &str| run.published(k).filter(|x| x.is_finite());
+    let (strength, ocean, crack) = (
+        of("surface.plume_strength")?,
+        of("eruption.sea_below")?,
+        of("eruption.cracks_cross")?,
+    );
+    let source = Source::of(&run).filter(|s| s.style > 0.0)?;
     let d_mean = crate::ice_shell_m(t_s, q);
-    let ocean = crate::ocean_under_ice(layer, t_s, q);
-    // 2. Cracks through the polar shell: only the tidal share is focused.
-    let tidal = env.tidal_w_m2.clamp(0.0, q);
     let polar = laws::held("sse.surface.polar_heat");
-    let q_pole = laws::ask(&polar, &[q, tidal]);
-    let crack = shell_activity(t_s, q_pole);
-    let strength = ocean * crack;
-    if strength < PLUME_FLOOR {
-        return None;
-    }
-    // 3. Speeds.
-    let vent = laws::held("sse.surface.vent_gas_speed");
-    let [gas, grain] = laws::ask_all(&vent, &[T_TRIPLE, M_H2O]);
+    let q_pole = laws::ask(&polar, &[q, env.tidal_w_m2.clamp(0.0, q)]);
+    // 3 and 4. Speeds and height, by the flow every vent's plume takes; the
+    // grains' speed by themselves where no plume stands because they escape.
+    let over = Over {
+        radius_m: r,
+        gravity_m_s2: env.gravity_m_s2,
+        pressure_pa: 0.0,
+        air_k: t_s,
+        air_molar_kg: M_H2O,
+    };
+    let plume = eruption::plume(&source, M_H2O, &over)?;
+    let (gas, grain) = (plume.gas_m_s, plume.dust_m_s);
     let esc = laws::run("sse.planet.escape_velocity", &[mass, r]);
-    // 4. Height, by the flight every vent's plume takes; none where it escapes.
-    let up = laws::run("sse.surface.plume_flight", &[grain, r, env.gravity_m_s2]);
-    let grain_height_m = (grain < esc && up > 0.0).then_some(up);
-    // 5. Rate.
-    let vapour_kg_s = laws::run("sse.surface.vapour_rate", &[r, q, strength, L_VAP]);
+    let grain_height_m = (grain < esc && plume.height_m > 0.0).then_some(plume.height_m);
+    let vapour_kg_s = source.gas_kg_s;
     // The focusing itself: what the pole gets of one watt of tidal heat.
     let focus = laws::ask(&polar, &[1.0, 1.0]);
     let cap_deg = m::acos(1.0 - 1.0 / focus) * 180.0 / m::PI;
@@ -121,7 +152,12 @@ pub fn plumes(b: &Body, env: &SurfaceEnvelope, seed: &Seed) -> Option<Plumes> {
         b.address.clone(),
         Stream::new("surface.plumes.pole.v1").expect("stream name"),
     );
-    let pole = if d.unit(0) < 0.5 { -1 } else { 1 };
+    let pole = match b.jets_pole {
+        Some(x) if x < 0.0 => -1,
+        Some(_) => 1,
+        None if d.unit(0) < 0.5 => -1,
+        None => 1,
+    };
     let km = |x: f64| x / 1000.0;
     let mut why = vec![
         format!(
@@ -153,7 +189,7 @@ pub fn plumes(b: &Body, env: &SurfaceEnvelope, seed: &Seed) -> Option<Plumes> {
         why.push("The gas escapes and feeds a torus along the orbit.".into());
     }
     why.push(format!("About {vapour_kg_s:.0} kg of vapour a second."));
-    Some(Plumes {
+    let said = Plumes {
         strength,
         ocean,
         crack,
@@ -169,7 +205,8 @@ pub fn plumes(b: &Body, env: &SurfaceEnvelope, seed: &Seed) -> Option<Plumes> {
         gas_escapes: gas >= esc,
         vapour_kg_s,
         why,
-    })
+    };
+    Some((said, Work { source, plume }))
 }
 
 #[cfg(test)]
