@@ -259,7 +259,8 @@ impl Kernel {
             .and_then(|(a, _)| slot::pinned(&state, &a).map(|pin| (a, pin)));
         let (seed, root, home) = (u.seed, u.root.clone(), u.home());
         let pc = sse_core::sheet::PC;
-        let msun_pc3 = sse_core::sheet::M_SUN / (pc * pc * pc);
+        let m_sun = small::in_force("M_sun");
+        let msun_pc3 = m_sun / (pc * pc * pc);
         // The galaxy's share of it is the same for a thousand years, and is kept: a page asks again every month it shows.
         let at_s = at_s.div_euclid(SKY_S) * SKY_S;
         let key = sse_core::ContentHash::of(&(
@@ -307,7 +308,7 @@ impl Kernel {
                         at_s: clock::present_s() + (h.after(now) * clock::MYR_S) as i64,
                         distance_m: b * pc,
                         speed_m_s: v * 1e3,
-                        mass_kg: msun * sse_core::sheet::M_SUN,
+                        mass_kg: msun * m_sun,
                     })
                 });
                 Ok(small::Sky {

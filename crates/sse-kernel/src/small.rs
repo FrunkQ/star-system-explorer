@@ -18,6 +18,11 @@ use sse_small::dust::Planet;
 use sse_small::{Host, Makeup, Member, Pins, Settings};
 use std::collections::BTreeMap;
 
+/// A sheet constant of the physics in force.
+pub(crate) fn in_force(id: &str) -> f64 {
+    sse_physics::constant_or_base(id).unwrap_or(f64::NAN)
+}
+
 /// The base pack's numbers, read once (parsing the sheet for grain
 /// densities is the slow part).
 /// The small-body settings in force: the stack's `small_bodies` block and
@@ -300,8 +305,8 @@ fn round_it(run: &SystemRun, p: &Part, facts: &Facts) -> (Vec<Planet>, Vec<(f64,
         let worlds = p.l.worlds.iter().map(|w| Planet {
             name: w.id.clone(),
             a_au: w.a_au,
-            mass_kg: w.mass_earth() * sse_core::sheet::M_EARTH,
-            radius_m: w.radius_earth() * sse_core::sheet::R_EARTH_MEAN,
+            mass_kg: w.mass_earth() * in_force("M_earth"),
+            radius_m: w.radius_earth() * in_force("R_earth_mean"),
         });
         planets = worlds.collect();
     }
@@ -500,7 +505,7 @@ pub(crate) fn members(
             j
         })
         .collect();
-    let mass_kg = c.mass_earth() * sse_core::sheet::M_EARTH;
+    let mass_kg = c.mass_earth() * in_force("M_earth");
     Ok(serde_json::json!({
         "cloud": cloud.to_string(),
         "kind": c.kind,
