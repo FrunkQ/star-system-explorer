@@ -26,6 +26,7 @@ pub mod computer;
 pub mod courses;
 pub mod descent;
 pub mod design;
+pub mod dive;
 pub mod docks;
 pub mod drift;
 pub mod endurance;
@@ -1046,6 +1047,8 @@ mod blast_tests;
 mod burns_tests;
 #[cfg(test)]
 mod descent_tests;
+#[cfg(test)]
+mod dive_tests;
 #[cfg(test)]
 mod entry_tests;
 #[cfg(test)]

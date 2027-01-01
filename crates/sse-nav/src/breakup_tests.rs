@@ -260,3 +260,26 @@ fn show() {
         }
     }
 }
+
+/// The pressure it is said to give way at is the one the joint sums break at.
+#[test]
+fn a_hull_gives_way_at_the_pressure_it_says() {
+    let rules = rules();
+    let mut s = ship("hydrogen-oxygen", 40.0);
+    for push in [0.0, 9.0] {
+        let q = s.squeeze(&rules, push).unwrap();
+        assert!(0.0 < q.rated_pa && q.rated_pa < q.breaks_pa, "{q:?}");
+        for (pa, share) in [(0.0, 0.0), (q.breaks_pa, 1.0)] {
+            s.outside_pa = pa;
+            let first = &s.limits(&rules, Some(push)).joints[0];
+            assert!(first.share >= share - 1e-9, "{first:?}");
+            if share > 0.0 {
+                assert!((first.share - share).abs() < 1e-9);
+                assert_eq!(first.key, q.joint);
+            }
+        }
+    }
+    // A cabin built for one atmosphere with nothing pushing it bears twice that, times its margin.
+    s.bodies.truncate(1);
+    assert!(s.squeeze(&rules, 0.0).is_none());
+}

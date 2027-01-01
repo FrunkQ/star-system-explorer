@@ -167,6 +167,17 @@ pub struct Limits {
     pub joints: Vec<Joint>,
 }
 
+/// The most outside pressure a hull bears before its weakest joint is at its limit, Pa.
+#[derive(Clone, PartialEq, Debug, Serialize)]
+pub struct Squeeze {
+    /// What its makers say: the figure its crew know.
+    pub rated_pa: f64,
+    /// Where it really gives way.
+    pub breaks_pa: f64,
+    /// The joint that goes first.
+    pub joint: String,
+}
+
 /// A joint that parted, or a tank that burst, and when.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Step {
@@ -777,6 +788,33 @@ impl Ship {
             breaks_m_s2: first(1.0),
             joints,
         }
+    }
+
+    // plumbing: the load block turned round for the pressure; it is a straight line in it
+    /// How much air or liquid may press on it from outside while it is pushed at
+    /// `push` m/s² (its own weight, standing still on its engines). None for a
+    /// ship with no joints to judge by. Below zero never: a push that breaks it
+    /// in space leaves nothing for the outside.
+    pub fn squeeze(&self, rules: &Rules, push: f64) -> Option<Squeeze> {
+        let of = self.all();
+        let by = Push::Outside(push);
+        let most = |f: f64| {
+            self.strengths(rules)
+                .iter()
+                .filter_map(|(k, (n, _))| {
+                    let c = self.carries(k, &of, 1.0)?;
+                    let bare = c.load(by, 0.0);
+                    let an_atm = c.load(by, cabin_pa()) - bare;
+                    Some(((n / f - bare) / an_atm * cabin_pa(), k.clone()))
+                })
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+        };
+        let (breaks, joint) = most(1.0)?;
+        Some(Squeeze {
+            rated_pa: most(rules.breaking_factor)?.0.max(0.0),
+            breaks_pa: breaks.max(0.0),
+            joint,
+        })
     }
 
     /// The most its makers say it may be pushed with its tanks dry, m/s², when
