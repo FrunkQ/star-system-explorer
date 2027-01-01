@@ -413,6 +413,28 @@ test("the companions and streams stand apart from the galaxy's own light, and st
   assert.equal(mixed.own, mixed.sigma.length);
 });
 
+test("a companion lies as the axis the kernel turns it about has it, a disc or a dwarf", () => {
+  const n = [0.6, 0, 0.8];
+  for (const seen_w of [3e33, 3e34]) {
+    const it = { ...sat, spin: n, light: part(seen_w, [1, 0.85, 0.7]) } as GalaxyLightPart;
+    const c = galaxyLightCloud(chartOf([]), { ...light().light, children: [...rings, it, bulge] } as GalaxyLight, "visible");
+    const from = c.apart[0]!.from;
+    // How far its light spreads along that axis, and along one across it.
+    const wide = (a: readonly number[]) => {
+      let [w, all] = [0, 0];
+      for (let i = from; i < c.apart[0]!.to; i++) {
+        const [xx, yy, zz, xy, xz, yz] = c.shape.subarray(6 * i, 6 * i + 6) as unknown as [number, number, number, number, number, number];
+        const off = [0, 1, 2].reduce((t, k) => t + (c.at[3 * i + k]! - [60, -20, 10][k]!) * a[k]!, 0);
+        w += c.lum[i]! * (off * off + xx * a[0]! ** 2 + yy * a[1]! ** 2 + zz * a[2]! ** 2 + 2 * (xy * a[0]! * a[1]! + xz * a[0]! * a[2]! + yz * a[1]! * a[2]!));
+        all += c.lum[i]!;
+      }
+      return Math.sqrt(w / all);
+    };
+    const [thick, across] = [wide(n), Math.min(wide([0, 1, 0]), wide([0.8, 0, -0.6]))];
+    assert.ok(thick < 0.75 * across, `${c.apart[0]!.kind}: ${thick} through, ${across} across`);
+  }
+});
+
 test("a barred galaxy with no arms keeps its bar, laid the way the kernel says (GA1)", () => {
   const chart = { ...chartOf([]), arms: [], arm_contrast: 0, barred: true };
   // How far the light inside 3 kpc reaches along the bar's way over across it: 1 when round.
