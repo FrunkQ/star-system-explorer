@@ -23,7 +23,29 @@ export const FIGURE_FIELDS: Readonly<Record<string, FieldFigure>> = {
   "planet.surface_temperature": { kind: "temperature" },
   "surface.liquid_fraction": { kind: "share" },
   "interior.core_mass_fraction": { kind: "share" },
+  "interior.water_mass_fraction": { kind: "share" },
+  "body.surface_gravity": { kind: "gravity" },
+  "body.bulk_density": { kind: "density" },
+  "body.escape_velocity": { kind: "speed" },
+  "body.rotation_period": { kind: "time" },
+  "body.obliquity": { kind: "angle" },
+  "body.albedo": { kind: "share" },
+  "body.radius_inner": { kind: "length", what: "orbit" },
+  "body.radius_outer": { kind: "length", what: "orbit" },
+  "orbit.inclination": { kind: "angle" },
+  "surface.ice_fraction": { kind: "share" },
+  "hydrosphere.water_mass": { kind: "mass", what: "water" },
+  "star.effective_temperature": { kind: "temperature" },
+  "star.metallicity_z": { kind: "share" },
+  "system.age": { kind: "time" },
+  "construct.length": { kind: "length", what: "size" },
+  "construct.mass": { kind: "mass", what: "mass" },
+  "construct.cargo_capacity": { kind: "mass" },
+  "construct.power": { kind: "power" },
 };
+
+/** Pure numbers with no quantity behind them (an eccentricity): said by the vocabulary's own digits, no unit. */
+export const RATIO_FIELDS: readonly string[] = ["orbit.eccentricity", "star.feh", "ring.optical_depth"];
 
 /**
  * The same figure on the GM's card (AT8): the system scene names its lines in display units ("year_d", "surface_k"),
@@ -37,6 +59,9 @@ export const CARD_FIELDS: Readonly<Record<string, readonly string[]>> = {
   "orbit.semi_major_axis": ["orbit.semi_major_axis", "a_au"],
   "orbit.period": ["orbit.period", "year_d"],
   "planet.surface_temperature": ["planet.surface_temperature", "surface_k"],
+  "star.effective_temperature": ["star.effective_temperature", "teff_k"],
+  "body.rotation_period": ["body.rotation_period", "day_h"],
+  "orbit.eccentricity": ["orbit.eccentricity", "eccentricity"],
 };
 
 /** The card lines that may carry a figure field, in order: the table's, else the field itself. */
@@ -45,14 +70,15 @@ export function cardFieldsOf(field: string): readonly string[] {
 }
 
 /** Fields that are counts: said as a whole number, no unit. */
-export const COUNT_FIELDS: readonly string[] = ["settlements.count"];
+export const COUNT_FIELDS: readonly string[] = ["settlements.count", "settlements.population", "society.tech_level", "construct.crew_max", "station.crew"];
 
 /** Text fields an edition may name (their words come from the vocabulary layer). */
-export const TEXT_FIELDS: readonly string[] = ["name", "body.kind", "class", "body.size_label", "body.colour", "star.spectral_type", "atmosphere.composition_label", "surface.class", "story.hazards", "story.resources"];
+export const TEXT_FIELDS: readonly string[] = ["name", "body.kind", "class", "body.size_label", "body.colour", "star.spectral_type", "atmosphere.composition_label", "atmosphere.makeup", "surface.class", "story.hazards", "story.resources",
+  "description", "star.phase", "sea.liquid", "life.present", "life.stage", "life.survey.summary", "life.survey.hazard", "interior.subsurface_ocean", "settlements.label", "society.starport", "construct.design"];
 
 /** True when an edition may name this field: catalogued here, or a story line. */
 export function isCatalogued(field: string): boolean {
-  return field in FIGURE_FIELDS || COUNT_FIELDS.includes(field) || TEXT_FIELDS.includes(field) || field.startsWith("story.");
+  return field in FIGURE_FIELDS || COUNT_FIELDS.includes(field) || RATIO_FIELDS.includes(field) || TEXT_FIELDS.includes(field) || field.startsWith("story.");
 }
 
 /** The figures engine's scale class for a subject, from what the audience knows of its kind and class. */
@@ -61,6 +87,8 @@ export function classOf(s: PlayerSubject): string {
   const c = fact(s, "class")?.value;
   if (k === "star") return "star";
   if (k === "moon") return "moon";
+  if (k === "ring") return "ring";
+  if (k === "belt" || k === "system") return "system";
   if (k === "station" || k === "ship" || k === "vehicle" || k === "construct") return "construct";
   if (typeof c === "string" && /giant|jupiter|neptune|puff|brown-dwarf/.test(c)) return "giant";
   return "planet";
@@ -90,9 +118,12 @@ function countText(n: number): string {
 export function showFact(s: PlayerSubject, field: string, opts: SayIn): FactShown {
   const f: PlayerFact | undefined = fact(s, field);
   if (!f || (f.value === undefined && !f.band)) return { state: "gap" };
+  if (typeof f.value === "boolean") return { state: "known", text: wordsFor(opts.vocab, field).values?.[String(f.value)] ?? (f.value ? "yes" : "no") };
   const fig = FIGURE_FIELDS[field];
-  const about: About = { class: classOf(s), ...(fig?.what ? { what: fig.what } : {}) };
-  const sayOpts = { depth: opts.depth ?? "science" };
+  // A star's figure on its system's page (worked.ts, `of`) is said as the star's own.
+  const about: About = { class: "of" in f ? "star" : classOf(s), ...(fig?.what ? { what: fig.what } : {}) };
+  // A book never says "about": its figures are rounded, and a reader takes that as read (Alex, 1 Jan 2027).
+  const sayOpts = { depth: opts.depth ?? "science", about: false };
   if (fig && f.band) {
     const lo = say(f.band[0], fig.kind, about, sayOpts);
     const hi = say(f.band[1], fig.kind, about, { ...sayOpts, hold: lo.rung });
@@ -109,7 +140,10 @@ export function showFact(s: PlayerSubject, field: string, opts: SayIn): FactShow
   return { state: "known", text: describeFact(opts.vocab, f).text };
 }
 
-/** The label a line has: the edition's `line.<field>` word, else the vocabulary's. */
-export function lineLabel(labels: Record<string, string>, vocab: Vocab, field: string): string {
-  return labels[`line.${field}`] ?? wordsFor(vocab, field).label;
+/**
+ * The label a line has: the edition's `line.<field>` word, else the vocabulary's. A page kind may have its own word for
+ * a field (`orbit.period@moon`: a moon's time round is no year).
+ */
+export function lineLabel(labels: Record<string, string>, vocab: Vocab, field: string, kind = ""): string {
+  return labels[`line.${field}@${kind}`] ?? labels[`line.${field}`] ?? vocab.fields[`${field}@${kind}`]?.label ?? wordsFor(vocab, field).label;
 }

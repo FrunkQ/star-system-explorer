@@ -151,6 +151,8 @@ export interface Piece {
   band?: { slope0: number; slope1: number; lid0: boolean; lid1: boolean; round: number };
   /** Drawn in a colour of its own, not the part's paint: glass and openings, or frames and legs. */
   tone?: RoomTone;
+  /** It is a window: a picture that lights the room behind it does so here (lit-rooms.ts). */
+  pane?: boolean;
   /** That tone's own colour (#rrggbb), where the way it is built gives one. */
   hue?: string;
   /** A panel's half thickness, metres, where it is paint on what lies under it. Missing is the build's own plate. */

@@ -73,6 +73,7 @@ try {
   const figText = (loc) => loc.evaluateAll((els) => els.map((e) => { const c = e.cloneNode(true); c.querySelectorAll("sup").forEach((x) => x.remove()); return c.textContent.trim(); }));
   const figures = () => figText(gm.locator(`${live} .fig`));
   const surveyFigs = await figures();
+  assert.ok(!surveyFigs.some((f) => /^about /.test(f)), "a book does not say about (Alex, 1 Jan 2027)");
 
   // AT8: every number keeps its Why. The Survey atlas marks each figure and ends the page with "How we know", a note
   // for every mark; pressing a figure opens its Why, starting with how it is known.
@@ -158,6 +159,25 @@ try {
   assert.equal(await lh.locator("pre").count(), 0, "a logo replaces the drawn one");
   assert.match(await lh.innerText(), /KEL-KES-02\/TARN/);
   await shot(gm, "atlas-company-logo-desk");
+  // AT17: the GM's own logo. Uploaded here, it is kept with the universe, named, and offered in the list.
+  const big = await gm.evaluate(async () => { const c = document.createElement("canvas"); c.width = 1200; c.height = 600; const g = c.getContext("2d"); g.fillStyle = "#a3281f"; g.fillRect(100, 100, 1000, 400); return c.toDataURL("image/png").split(",")[1]; });
+  await atlas.locator("[data-logo-file]").setInputFiles({ name: "red-star_freight.png", mimeType: "image/png", buffer: Buffer.from(big, "base64") });
+  const mine = lh.getByRole("img", { name: "Red star freight" });
+  await mine.waitFor();
+  assert.deepEqual(await mine.evaluate(async (i) => (await i.decode(), [i.naturalWidth, i.naturalHeight])), [400, 200], "drawn down to fit a brand");
+  await atlas.locator("[data-logo-name]").fill("Red Star Freight Co");
+  await atlas.locator("[data-logo-name]").press("Enter");
+  await lh.getByRole("img", { name: "Red Star Freight Co" }).waitFor();
+  await shot(gm, "atlas-company-own-logo-desk");
+  await atlas.locator("[data-logo-file]").setInputFiles({ name: "not-a-picture.png", mimeType: "image/png", buffer: Buffer.from("hello") });
+  await atlas.getByRole("alert").filter({ hasText: "could not be used as a logo" }).waitFor();
+  await paperPick.selectOption("sse");
+  await paperPick.selectOption({ label: "Red Star Freight Co" });
+  await lh.getByRole("img", { name: "Red Star Freight Co" }).waitFor();
+  assert.match(await gm.evaluate(() => new Promise((ok) => { const r = indexedDB.open("sse-media"); r.onsuccess = () => { const q = r.result.transaction("photographs").objectStore("photographs").getAll(); q.onsuccess = () => (r.result.close(), ok(q.result.filter((a) => a.kind === "logo").map((a) => a.name).join())); }; })), /^Red Star Freight Co$/, "kept in the universe's own store");
+  await atlas.getByRole("button", { name: /^Remove Red Star/ }).click();
+  await lh.locator("pre").waitFor();
+  await paperPick.selectOption("kelido");
   await paperPick.selectOption("");
   assert.equal(await lh.locator("pre").innerText(), art, "the same name draws the same art again");
 
@@ -186,10 +206,15 @@ try {
     await gm.pdf({ path: `${pdfs}/${n}.pdf`, preferCSSPageSize: true, printBackground: true });
     await gm.emulateMedia({ media: "screen" });
   };
-  for (const [name, id] of [["Survey atlas", "survey"], ["The Guide", "guide"], ["Company", "company"]]) {
+  for (const [name, id] of [["Survey atlas", "survey"], ["The Guide", "guide"], ["Company", "company"], ["Scientific", "scientific"], ["Real estate", "estate"]]) {
     await edition.getByRole("button", { name }).click();
     await gm.waitForFunction((x) => document.querySelector("[data-atlas-edition]")?.getAttribute("data-atlas-edition") === x, `sse.edition.${id}`);
     if (await gm.locator("[data-atlas-cover]").count()) await gm.locator("[data-atlas-cover]").click();
+    // AT17: Scientific adds lines and Real estate leaves gaps out, so each is held to its own page on screen; that no
+    // edition changes a figure is held line by line in ui-contract/test/atlas-reports.test.ts.
+    const own = id === "scientific" || id === "estate" ? await figText(atlas.locator(`${live} .fig`)) : surveyFigs;
+    assert.ok(own.length > 0, `${name}: the page has figures`);
+    if (own !== surveyFigs) await shot(gm, `atlas-${id}-desk`);
     const n = (await prints()).length + 1;
     await atlas.getByRole("button", { name: "Print this page" }).click();
     await gm.waitForFunction((x) => window.__prints.length === x, n);
@@ -199,9 +224,11 @@ try {
     if (id === "survey") assert.ok((await gm.locator(".atlas-print[data-kept-print] [data-atlas-sources] li").count()) > 0, "the printed Survey page carries How we know");
     assert.ok((await gm.locator(".atlas-print[data-kept-print] [data-pencil]").count()) > 0, `${name}: the GM's printed copy keeps its pencil`);
     if (id === "company") assert.ok((await gm.locator(".atlas-print[data-kept-print] [data-atlas-source]").count()) > 0, "the printed Company page has its Source lines");
-    assert.deepEqual(keptFigs, surveyFigs, `${name}: the printed figures are the page's own`);
+    assert.deepEqual(keptFigs, own, `${name}: the printed figures are the page's own`);
     await pdf(`atlas-tarn-${id}`);
   }
+  await edition.getByRole("button", { name: "Company" }).click();
+  await gm.waitForFunction(() => document.querySelector("[data-atlas-edition]")?.getAttribute("data-atlas-edition") === "sse.edition.company");
   assert.equal(await gm.locator(".atlas-print:not([data-kept-print])").count(), 0, "the print pages go once printing is over");
   // Print… (14A note 7): the print view shows every page as a small sheet with a tick box, all ticked; quick picks,
   // a running count, Ink and Paper. The whole atlas on Letter, then black and white, then one chapter.
@@ -215,8 +242,8 @@ try {
   await view.getByRole("group", { name: "Paper" }).getByRole("button", { name: "Letter" }).click();
   await shot(gm, "atlas-print-view-desk");
   await view.getByRole("button", { name: "Print", exact: true }).click();
-  await gm.waitForFunction(() => window.__prints.length === 4);
-  const whole = (await prints())[3];
+  await gm.waitForFunction(() => window.__prints.length === 6);
+  const whole = (await prints())[5];
   assert.equal(whole.pages, gmPages, "the whole atlas prints every page in the book");
   assert.match(whole.size, /size: letter/);
   await pdf("atlas-whole-company");
@@ -232,8 +259,8 @@ try {
   assert.ok((await view.locator(".ink-bw").count()) === gmPages, "the thumbnails redraw in black and white");
   await shot(gm, "atlas-print-view-bw-desk");
   await view.getByRole("button", { name: "Print", exact: true }).click();
-  await gm.waitForFunction(() => window.__prints.length === 5);
-  assert.equal((await prints())[4].pages, 2, "only the ticked pages print");
+  await gm.waitForFunction(() => window.__prints.length === 7);
+  assert.equal((await prints())[6].pages, 2, "only the ticked pages print");
   assert.equal(await gm.locator(".atlas-print[data-kept-print]").getAttribute("data-atlas-ink"), "bw", "black and white prints in one ink");
   await pdf("atlas-two-company-bw");
   // Only the page I was on.
@@ -309,6 +336,16 @@ try {
   const wideGuide = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(wideGuide <= 1, `the Guide fits the phone (${wideGuide}px)`);
   await shot(phone, "atlas-guide-phone");
+  // AT17: the Scientific and Real estate books fit a phone too.
+  for (const [name, id] of [["Scientific", "scientific"], ["Real estate", "estate"]]) {
+    await pa.getByRole("group", { name: "Edition" }).getByRole("button", { name }).click();
+    await phone.waitForFunction((x) => document.querySelector("[data-atlas-edition]")?.getAttribute("data-atlas-edition") === x, `sse.edition.${id}`);
+    const over = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(over <= 1, `${name} fits the phone (${over}px)`);
+    const bar = await pa.getByRole("group", { name: "Edition" }).evaluate((e) => Math.ceil(e.getBoundingClientRect().right) - window.innerWidth);
+    assert.ok(bar <= 0, `all five editions are on the phone's screen (${bar}px)`);
+    await shot(phone, `atlas-${id}-phone`);
+  }
 
   assert.deepEqual(errors, []);
   await browser.close();

@@ -82,6 +82,7 @@ export function editionTarget(host: AtlasHost): OracTarget<{ doc: EditionDoc; re
     what: "An Atlas edition: how the Atlas reads and looks for a role (words, order of sections, look, gap style, margin notes, letterhead, cover). It never decides a fact: figures come from the page. Start from a shipped one with extends and change only what differs. Read one first (need edition:<id>) and the guide (need guide:interfaces).",
     form: [
       '{"schema": "sse.edition/1", "id": "mine.<lower-case-id>", "name": "<name>", "description": "<one line people choose by>", "extends": "<edition id>", "look": "<look>", "vocab": "plain" | "guide", "gaps": "plain" | "voice" | "bar" | "omit", "voice": {"labels": {"<section or line.<field>>": "<words>"}, "gap": "<words for a gap>"}, "letterhead": {"use": "brand" | "masthead" | "none", "lines": ["<words with {slots}>"], "stamp": "<words>"}, "margin": {"sets": ["<note set id>"], "max": <n>}, "templates": {"world": [{"key": "<section>", "lines": ["<field>"]}]}}',
+      'Also optional: "order": {"world": ["<section>"]} puts those sections first, "adds": {"world": {"<section>": ["<field>"]}} adds lines to the sections it starts from, "numbered": true numbers the headings.',
       "Never type a figure (a number with a unit) into an edition's words. Slots go only in letterhead, stamp and print lines: {brand.name}, {brand.motto}, {audience}, {date}, {place}, {chapter}, {doc.number}, {page}, {pages}.",
     ].join("\n"),
     async check(doc) {
