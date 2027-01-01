@@ -386,7 +386,7 @@
       {#key subject.address}<Tags {ctx} address={subject.address} label={subject.label} {cls} />{/key}
       <!-- The handles (track ED): what you can set, one row; Build moves them, Explore shows them; Run has none. -->
       {#if ws.desk !== "run" && ctx.session.seat.authority === "gm"}<Handles {ctx} {scene} {subject} below={facts} />{:else}{@render facts()}{/if}
-      {#if subject.kind === "belt" && subject.address.includes("/cloud:") && ctx.session.seat.authority === "gm" && ws.desk !== "run"}{#key subject.address}<SmallBodies {ctx} system={scene.system} clouds={subject.clouds ?? [subject.address]} shell={subject.shape === "sphere"} labels={scene.subjects} />{/key}{/if}
+      {#if subject.kind === "belt" && subject.address.includes("/cloud:") && ctx.session.seat.authority === "gm" && ws.desk !== "run"}{#key subject.address}<SmallBodies {ctx} system={scene.system} clouds={subject.clouds ?? [subject.address]} shell={!!subject.clouds} labels={scene.subjects} />{/key}{/if}
       {#if own.length}
         <section class="own" aria-label="From your physics">
           <h3>From your physics</h3>

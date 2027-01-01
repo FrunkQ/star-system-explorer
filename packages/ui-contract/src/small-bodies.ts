@@ -3,6 +3,7 @@
 // that one near its star, or due soon, shows without anyone picking it. Which there are, where they go and what they
 // are made of is the kernel's (`belt_members`, `comets_near`); this file turns the answers into what the screens draw.
 import { PRESENCE } from "./edit.ts";
+import { roundTo, sayNumber } from "./figures.ts";
 import { smallLabel, sceneFromResolved, type SystemResolved } from "./make.ts";
 import { readName } from "./rename.ts";
 import type { Json } from "./json.ts";
@@ -84,10 +85,10 @@ const YEAR_S = constant("yr_julian");
 /** A span of time in round words: "7 years", "1,200 years", "3.4 million years". */
 export function yearsWords(s: number): string {
   const y = Math.abs(s) / YEAR_S;
-  if (y >= 1e6) return `${Number((y / 1e6).toPrecision(2))} million years`;
+  if (y >= 1e6) return `${sayNumber(y / 1e6, 2)} million years`;
   const months = Math.max(1, Math.round(y * 12));
   if (y < 1.5) return months === 1 ? "a month" : `${months} months`;
-  return `${Number(y.toPrecision(2)).toLocaleString("en-GB")} years`;
+  return `${sayNumber(y, 2)} years`;
 }
 
 /** What a comet is, in one line: where it came from and when it is back. */
@@ -179,7 +180,7 @@ export interface PassTyped {
 }
 const LY_M = constant("c") * YEAR_S;
 const SUN_KG = constant("M_sun");
-export const passTyped = (p: StarPass, now_s: number): PassTyped => ({ years: Number(((p.at_s - now_s) / YEAR_S).toPrecision(3)), ly: Number((p.distance_m / LY_M).toPrecision(3)), km_s: Number((p.speed_m_s / 1000).toPrecision(3)), suns: Number((p.mass_kg / SUN_KG).toPrecision(3)) });
+export const passTyped = (p: StarPass, now_s: number): PassTyped => ({ years: roundTo((p.at_s - now_s) / YEAR_S, 3), ly: roundTo(p.distance_m / LY_M, 3), km_s: roundTo(p.speed_m_s / 1000, 3), suns: roundTo(p.mass_kg / SUN_KG, 3) });
 
 /** When a star went by, or will, in words. */
 export function passWords(p: StarPass, now_s: number): string {
