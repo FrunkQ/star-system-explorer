@@ -521,7 +521,8 @@ export function boardWire(
 export interface TablePort {
   readonly state: {
     board: Board;
-    roles: readonly { id: string; label: string; sealed: boolean; audience?: string }[];
+    /** `audience` is the role's own, who a reveal to it is told to; `also` the other roles its screen plays (CN2), by id. */
+    roles: readonly { id: string; label: string; sealed: boolean; audience?: string; also?: readonly string[] }[];
     /** Screens connected now (players' pages that said hello and have not gone). */
     players: number;
     /** The players' link once on air, else null. */

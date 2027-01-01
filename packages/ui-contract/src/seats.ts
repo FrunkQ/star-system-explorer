@@ -4,12 +4,12 @@
 // empires at one table can know different things about the same system.
 // A seat is a place at the table: whose knowledge it shows, which screens it
 // opens, what it may ask for and what applies without asking.
-import { EVERYONE, GM, PLAYERS } from "./access.ts";
+import { EVERYONE, GM, PLAYERS, joinAudiences } from "./access.ts";
 import { embedOrigin } from "./embed.ts";
 import { checkBrand, type SeatBrand } from "./brand.ts";
 import type { Intent, IntentKind } from "./intent.ts";
 import { INTENT_KINDS } from "./intent.ts";
-import { sharedTableSeat, type Seat } from "./seat.ts";
+import { EVERY_ROLE, sharedTableSeat, type Seat } from "./seat.ts";
 import type { ObserveSetup } from "./data-views.ts";
 
 export { EVERYONE };
@@ -74,7 +74,7 @@ export function grantField(audience: string): string {
  */
 export const mintSeatId = (base: string): string => `${base}-${Array.from(crypto.getRandomValues(new Uint8Array(3)), (b) => b.toString(16).padStart(2, "0")).join("")}`;
 
-export function addSeat(p: SeatPlan, o: { label: string; fog?: { starts_with: string; discovered_view: string }; names?: boolean; autoNames?: string[]; screens?: string[]; sealed?: boolean; embedOrigins?: string[]; brand?: SeatBrand; audience?: string }, mint: (base: string) => string = mintSeatId): SeatPlan {
+export function addSeat(p: SeatPlan, o: { label: string; fog?: { starts_with: string; discovered_view: string }; names?: boolean; autoNames?: string[]; screens?: string[]; sealed?: boolean; embedOrigins?: string[]; brand?: SeatBrand; audience?: string; roles?: string[]; plays?: Seat["plays"]; withTable?: boolean }, mint: (base: string) => string = mintSeatId): SeatPlan {
   const base = mint(slug(o.label));
   let id = base;
   const taken = new Set([...p.seats.map((s) => s.id), ...p.audiences.map((a) => a.id), ...RESERVED]);
@@ -92,6 +92,9 @@ export function addSeat(p: SeatPlan, o: { label: string; fog?: { starts_with: st
     ...(o.names && o.autoNames?.length ? { auto_approve: [{ intent: "set_value" as const, scope: [...o.autoNames], fields: ["name"] }] } : {}),
     sealed: o.sealed === true,
     ...(o.screens?.length ? { screens: [...o.screens] } : {}),
+    ...(o.withTable && !shared ? { with_table: true as const } : {}),
+    ...(o.roles?.length ? { roles: [...o.roles] } : {}),
+    ...(o.plays?.length && !o.sealed ? { plays: o.plays === EVERY_ROLE ? EVERY_ROLE : [...o.plays] } : {}),
     ...(o.embedOrigins?.length ? { embed_origins: [...o.embedOrigins] } : {}),
     ...(o.brand ? { brand: { ...o.brand } } : {}),
   };
@@ -121,6 +124,34 @@ export interface SeatChange {
    * sealed role.
    */
   fullControl?: boolean;
+  /** The other roles its screen plays too (CN2); empty or null: its own alone. */
+  plays?: Seat["plays"] | null;
+}
+
+/** May this seat's role be played on another role's screen: a player's own, neither the open table nor sealed. */
+const playable = (s: Seat): boolean => s.authority === "player" && !s.sealed && s.id !== "table" && s.plays !== EVERY_ROLE;
+
+/** The other roles a seat's screen plays too, in the order the table has them. Roles those play are not added. */
+export function alsoPlays(p: Pick<SeatPlan, "seats">, seat: Pick<Seat, "id" | "plays" | "sealed" | "authority">): Seat[] {
+  if (!seat.plays || seat.sealed || seat.authority === "gm") return [];
+  return p.seats.filter((s) => s.id !== seat.id && playable(s) && (seat.plays === EVERY_ROLE || seat.plays!.includes(s.id)));
+}
+
+/** The seat as its screen is: a member of the crew knows what the table does too, and one that plays several roles knows what any of them knows, and may do what any of them may. */
+export function asPlayed(p: Pick<SeatPlan, "seats">, seat: Seat): Seat {
+  const parts = alsoPlays(p, seat);
+  const all = [seat, ...parts];
+  const table = seat.authority === "player" && all.some((s) => s.with_table);
+  if (!parts.length && !table) return seat;
+  const auto = all.flatMap((s) => s.auto_approve ?? []);
+  const roles = [...new Set(all.flatMap((s) => s.roles ?? []))];
+  return {
+    ...seat,
+    audience: joinAudiences([...(table ? [EVERYONE] : []), ...all.map((s) => s.audience)]),
+    may_send: [...new Set(all.flatMap((s) => s.may_send))],
+    ...(auto.length ? { auto_approve: auto } : {}),
+    ...(roles.length ? { roles } : {}),
+  };
 }
 
 /** Change a seat from its role card. Its own audience takes the new name too; the table keeps its id. */
@@ -167,6 +198,11 @@ export function updateSeat(p: SeatPlan, id: string, c: SeatChange): SeatPlan {
     if (c.screen) n.screens = [c.screen];
     else delete n.screens;
   }
+  if (c.plays !== undefined) {
+    if (c.plays?.length && !seat.sealed && n.authority === "player") n.plays = c.plays === EVERY_ROLE ? EVERY_ROLE : [...c.plays];
+    else delete n.plays;
+  }
+  if (n.authority === "gm") delete n.plays;
   const audiences = c.label?.trim() && seat.audience === seat.id ? p.audiences.map((a) => (a.id === seat.audience ? { ...a, label: c.label!.trim() } : a)) : p.audiences;
   return { ...p, audiences, seats: p.seats.map((s) => (s.id === id ? n : s)) };
 }
@@ -201,7 +237,12 @@ export function oneLayoutPerRole(p: SeatPlan, label: (screen: string) => string 
 export function removeSeat(p: SeatPlan, id: string): SeatPlan {
   const seat = p.seats.find((s) => s.id === id);
   if (!seat || id === "table") return p;
-  const seats = p.seats.filter((s) => s.id !== id);
+  const seats = p.seats.filter((s) => s.id !== id).map((s) => {
+    if (!Array.isArray(s.plays) || !s.plays.includes(id)) return s;
+    const { plays, ...rest } = s;
+    const left = plays.filter((x) => x !== id);
+    return left.length ? { ...rest, plays: left } : rest;
+  });
   const audiences = p.audiences.filter((a) => a.id === EVERYONE || a.id !== seat.audience || seats.some((s) => s.audience === a.id));
   return { ...p, audiences, seats };
 }
@@ -234,6 +275,10 @@ export function checkSeats(p: SeatPlan, ctx: { views?: string[]; screens?: strin
     for (const k of s.may_send) if (!INTENT_KINDS.includes(k as IntentKind)) out.push(`seat ${s.label}: unknown intent ${k}`);
     for (const a of s.auto_approve ?? []) if (!s.may_send.includes(a.intent)) out.push(`seat ${s.label}: applies ${a.intent} without asking but may not send it`);
     for (const sc of s.screens ?? []) if (ctx.screens && !ctx.screens.includes(sc)) out.push(`seat ${s.label}: no screen ${sc}`);
+    if (s.plays !== undefined) {
+      if (s.sealed) out.push(`seat ${s.label}: a sealed role plays only itself`);
+      if (s.plays !== EVERY_ROLE && !(Array.isArray(s.plays) && s.plays.every((x) => x !== s.id && p.seats.some((y) => y.id === x)))) out.push(`seat ${s.label}: it plays a role that is not there`);
+    }
     if (s.sealed && s.id === "table") out.push("the table cannot be sealed: it is the open link");
     if (s.brand) for (const b of checkBrand(s.brand)) out.push(`seat ${s.label}: ${b}`);
     if (s.kit !== undefined && !KIT_ID.test(s.kit)) out.push(`seat ${s.label}: ${JSON.stringify(s.kit)} is not a kit id`);

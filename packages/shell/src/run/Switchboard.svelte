@@ -13,7 +13,7 @@
   import OnThisComputer from "./OnThisComputer.svelte";
   import { kept, openKept } from "./displays.svelte.ts";
   import GroundPick from "./GroundPick.svelte";
-  import { SHIPPED_LAYOUTS, SYSTEM_INSTRUMENT, cardLabel, outputLink, addCard, addPreset, makeCard, back, drive, setFreedom, freedomOf, FREEDOMS, FREEDOM_WORDS, FREEDOM_GIVES, type Freedom, emptyPlaybook, findPage, findPreset, hold, holdAll, lift, moveScreen, presetsInView, rejoin, release, releaseAll, resolve, send, swapScreens, type Board, type Dest, type HoldCard, type HoldKind, holdKind, holdText, withWords, type Playbook as PlaybookDoc, type Preset, type Shown, type TablePort, type ViewSession, type Workspace, knownAt, readyWords, emptyConsoles, putOn, takeOff, keepFrom, audiencesOf, itemTitle, keepTable, updatePreset, showOf, wholeTable, type ConsoleItem, type Waiting } from "../../../ui-contract/src/index.ts";
+  import { SHIPPED_LAYOUTS, SYSTEM_INSTRUMENT, cardLabel, outputLink, addCard, addPreset, makeCard, back, drive, setFreedom, freedomOf, FREEDOMS, FREEDOM_WORDS, FREEDOM_GIVES, type Freedom, emptyPlaybook, findPage, findPreset, hold, holdAll, lift, moveScreen, presetsInView, rejoin, release, releaseAll, resolve, send, swapScreens, type Board, type Dest, type HoldCard, type HoldKind, holdKind, holdText, withWords, type Playbook as PlaybookDoc, type Preset, type Shown, type TablePort, type ViewSession, type Workspace, knownAt, readyWords, emptyConsoles, putOn, takeOff, keepFrom, audiencesOf, itemTitle, keepTable, updatePreset, showOf, wholeTable, EVERY_ROLE, type ConsoleItem, type Waiting } from "../../../ui-contract/src/index.ts";
   import Playbook from "./Playbook.svelte";
   import PresetMonitor from "./PresetMonitor.svelte";
   import ConsoleRow from "./ConsoleRow.svelte";
@@ -208,6 +208,10 @@
   }
   // The role card (PB7): undefined closed, null adding a role, else the role open.
   let card = $state<string | null | undefined>(undefined);
+  // A game for one (CN2): the table's own screen plays every role there is.
+  const solo = $derived(table.seats?.plan().seats.find((s) => s.id === "table")?.plays === EVERY_ROLE);
+  const labelOf = (id: string) => st.roles.find((r) => r.id === id)?.label ?? id;
+  const playedOn = (id: string) => st.roles.find((r) => r.also?.includes(id) && Object.values(board.screens).some((s) => s.role === r.id))?.label;
   // A role's layout (PB13): its name on the heading opens the list and the editor.
   let layoutOf = $state<string | null>(null);
   const layoutWords = (role: string) => {
@@ -500,11 +504,11 @@
           {#if kept.length && !otc}<button type="button" data-open-my-screens title={kept.map((k) => k.name).join(", ")} onclick={async () => (myScreens = await openKept((r) => table.links(r)[0]?.href, (id) => st.roles.find((r) => r.id === id)?.label))}>Open my screens ({kept.length})</button>{/if}
         {/if}
         {#if ws && st.roles.length > 1}<button type="button" data-keep-setup onclick={() => keepSetup()} title="One preset that puts every screen back as it is now">Keep this set-up</button>{/if}
-        {#if table.seats}<button type="button" data-add-role aria-expanded={card === null} onclick={() => (card = card === null ? undefined : null)}>+ Add a role</button>{:else if onopenseats}<button type="button" data-open-seats onclick={onopenseats}>Roles…</button>{/if}
+        {#if table.seats}<button type="button" data-add-role aria-expanded={card === null} onclick={() => (card = card === null ? undefined : null)}>+ Add a role</button>{#if solo || st.roles.some((r) => r.id !== "table" && !r.sealed)}<button type="button" data-solo aria-pressed={solo} title="A game for one: the players' own link gets a tab for each role, and knows what any of them knows" onclick={() => table.seats?.update("table", { plays: solo ? null : EVERY_ROLE })}>One player, every role</button>{/if}{:else if onopenseats}<button type="button" data-open-seats onclick={onopenseats}>Roles…</button>{/if}
       </header>
       {#if myScreens && !otc}<p class="sub" data-my-screens-said>{myScreens}</p>{/if}
       {#if otc && st.link}<OnThisComputer roles={st.roles} linkOf={(r) => table.links(r)[0]?.href} onclose={() => (otc = false)} />{/if}
-      {#if card === null && table.seats}<RoleCard {table} seats={table.seats} role={null} onclose={() => (card = undefined)} />{/if}
+      {#if card === null && table.seats}<RoleCard {table} {ws} seats={table.seats} role={null} onclose={() => (card = undefined)} />{/if}
 
       <div class="everyone" class:layer={board.over.length > 0} data-dest="everyone" data-role="" role="button" tabindex="0" onclick={pressDest} onkeydown={(e) => (e.key === "Enter" || e.key === " ") && pressDest(e)}>
         <span><b>Everyone</b> · <span data-dest-shows>{board.over.length ? `${words(board.over[board.over.length - 1]!)}, over the set-up` : evText}{@render less("everyone")}</span></span>
@@ -523,7 +527,7 @@
         <section class="role" data-role-id={r.id}>
           <div class="rhead" class:held={sh.held} data-dest={`role:${r.id}`} data-role={r.id} role="button" tabindex="0" onclick={pressDest} onkeydown={(e) => (e.key === "Enter" || e.key === " ") && pressDest(e)}>
             <span
-              >{#if table.seats}<button type="button" class="rname" data-role-open={r.id} aria-expanded={card === r.id} title="The role card: name, what it knows, layout, links and more" onclick={(e) => armed || (e.stopPropagation(), (card = card === r.id ? undefined : r.id))}><b>{r.label}</b></button>{:else}<b>{r.label}</b>{/if}{#if r.sealed}<span class="sub"> · sealed</span>{/if}{#if board.redirects[r.id]}<span class="sub" data-redirected> · to {roles.find((x) => x.id === board.redirects[r.id])?.label ?? board.redirects[r.id]}'s screens</span>{/if}{#if asks(r.id)}<span class="asks" data-role-asks={r.id} title="Requests waiting: open the role card">{asks(r.id)} asking</span>{/if}{#if table.seats && !r.sealed}<button type="button" class="lchip" data-role-layout-chip={r.id} aria-expanded={layoutOf === r.id} title="The layout this role's screens open" onclick={(e) => armed || (e.stopPropagation(), (layoutOf = layoutOf === r.id ? null : r.id))}>{layoutWords(r.id)} ▾</button>{/if}</span
+              >{#if table.seats}<button type="button" class="rname" data-role-open={r.id} aria-expanded={card === r.id} title="The role card: name, what it knows, layout, links and more" onclick={(e) => armed || (e.stopPropagation(), (card = card === r.id ? undefined : r.id))}><b>{r.label}</b></button>{:else}<b>{r.label}</b>{/if}{#if r.sealed}<span class="sub"> · sealed</span>{/if}{#if r.also?.length}<span class="sub" data-also-plays>&nbsp;· also plays {r.id === "table" && solo ? "every role" : r.also.map(labelOf).join(", ")}</span>{/if}{#if board.redirects[r.id]}<span class="sub" data-redirected> · to {roles.find((x) => x.id === board.redirects[r.id])?.label ?? board.redirects[r.id]}'s screens</span>{/if}{#if asks(r.id)}<span class="asks" data-role-asks={r.id} title="Requests waiting: open the role card">{asks(r.id)} asking</span>{/if}{#if table.seats && !r.sealed}<button type="button" class="lchip" data-role-layout-chip={r.id} aria-expanded={layoutOf === r.id} title="The layout this role's screens open" onclick={(e) => armed || (e.stopPropagation(), (layoutOf = layoutOf === r.id ? null : r.id))}>{layoutWords(r.id)} ▾</button>{/if}</span
             >
             <span class="sub" data-dest-shows>{own ? sh.text : sh.held ? sh.text : `with Everyone`}{#if own}{@render less(`role:${r.id}`)}{/if}</span>
             <span class="acts">
@@ -536,7 +540,7 @@
           </div>
           <!-- One role alone has Everyone's; a sealed role's players are sent nothing by name. -->
           {#if roles.length > 1 && !r.sealed}{@render consoleOf(r.id, r.label)}{/if}
-          {#if card === r.id && table.seats}<RoleCard {table} seats={table.seats} role={r.id} onclose={() => (card = undefined)} />{/if}
+          {#if card === r.id && table.seats}<RoleCard {table} {ws} seats={table.seats} role={r.id} onclose={() => (card = undefined)} />{/if}
           {#if layoutOf === r.id && table.seats}<LayoutPicker seats={table.seats} role={r.id} {ws} {session} {live} onclose={() => (layoutOf = null)} />{/if}
           {#each r.screens as [id, s] (id)}
             {@const mineLine = board.lines[`screen:${id}`]}
@@ -553,7 +557,7 @@
               </span>
             </div>
           {:else}
-            <p class="sub none">No screen tonight.{#if st.link} {#each table.links(r.id).slice(0, 1) as l (l.href)}<a href={l.href} target="_blank" rel="noopener" data-role-link={r.id}>Open one</a>{/each}{/if}</p>
+            <p class="sub none">{#if playedOn(r.id)}<span data-played-on>On {playedOn(r.id)}'s screen.&nbsp;</span>{:else}No screen tonight.&nbsp;{/if}{#if st.link} {#each table.links(r.id).slice(0, 1) as l (l.href)}<a href={l.href} target="_blank" rel="noopener" data-role-link={r.id}>Open one</a>{/each}{/if}</p>
           {/each}
           {#if st.link}
             {@const join = table.links(r.id)[0]?.href}
@@ -571,7 +575,7 @@
       {#if ws && session && table.seats && (bare || consoles.example || exampleBusy)}
         <p class="sub example" data-example-table>
           {#if exampleBusy}Setting the table…
-          {:else if consoles.example}This is the example table. Press 1, 2 and 3, and open a tab. <button type="button" data-example-clear onclick={() => example(clearExample)}>Clear the example</button>
+          {:else if consoles.example}This is the example table. Press 1, 2 and 3, and open a tab. For a game for one, press One player, every role. <button type="button" data-example-clear onclick={() => example(clearExample)}>Clear the example</button>
           {:else}See what a full table can do: three players, each with their own. <button type="button" data-example-set onclick={() => example(setUpExample)}>Show me an example</button>{/if}
           {#if exampleSaid}<span role="status">{exampleSaid}</span>{/if}
         </p>

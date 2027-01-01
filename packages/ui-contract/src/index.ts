@@ -12,8 +12,10 @@ export { ASSETS, ASSET_KINDS, assetId, assetsSection, clearAssets, getAsset, isA
 export { isGzip, gzip, gunzip, gzipText, gunzipText, fileText } from "./zip.ts";
 export { PACKED_EVENTS, KEPT_EVENTS, packExport, unpackExport, packEvents, unpackEvents, exportEvents, isPacked, isKeptEvents, toBase64, fromBase64, type PackedEvents, type KeptEvents } from "./chronicle-pack.ts";
 export { audienceOf, gmSeat, tableSeat, sharedTableSeat, within, waitingLineFits, photoFor, isSentPhoto, sendOf, PHOTO_MOST_CHARS } from "./seat.ts";
-export type { Seat, AutoApprove, Decision, HeldGround, ShownPlace, SentPhoto } from "./seat.ts";
-export { EVERYONE, defaultPlan, isDefaultPlan, slug, grantField, addSeat, updateSeat, oneLayoutPerRole, removeSeat, checkSeats, startIntents, discoverIntent, joinLink, seatKeyOf, withEmbed, outputLink, sealedLink, fogViews } from "./seats.ts";
+export { EVERY_ROLE } from "./seat.ts";
+export { READY_ROLES, readyMade, readyTag, type ReadyRole } from "./ready-roles.ts";
+export type { Seat, SeatPart, AutoApprove, Decision, HeldGround, ShownPlace, SentPhoto } from "./seat.ts";
+export { EVERYONE, defaultPlan, isDefaultPlan, slug, grantField, addSeat, updateSeat, alsoPlays, asPlayed, oneLayoutPerRole, removeSeat, checkSeats, startIntents, discoverIntent, joinLink, seatKeyOf, withEmbed, outputLink, sealedLink, fogViews } from "./seats.ts";
 export type { Audience, SeatChange, SeatPlan } from "./seats.ts";
 export { SPLITS, isSplit, displayLink, partLinks, displaysFrom, displayMap, screenKey, landingViewKey, KEPT_SCREENS, keptScreensFrom, keepScreen, forgetScreen, placeKept } from "./displays.ts";
 export type { Split, Display, KeptScreen } from "./displays.ts";

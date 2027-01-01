@@ -1,6 +1,6 @@
 // The table as the Switchboard sees it (PB2, ui-contract `TablePort`), made from the shell's share. PB7 adds the
 // roles themselves for the role card (`seats`), which replaced the Seats dialog.
-import { STATE_FIELD, craftStateOf, fogViews, observeOf, type SceneSubject, type SeatPort, type Shown, type TablePort, type ViewSession } from "../../../ui-contract/src/index.ts";
+import { STATE_FIELD, alsoPlays, craftStateOf, fogViews, observeOf, type SceneSubject, type SeatPort, type Shown, type TablePort, type ViewSession } from "../../../ui-contract/src/index.ts";
 import type { Share } from "../share.svelte.ts";
 
 export interface SeatContext {
@@ -20,7 +20,7 @@ export function tablePort(share: Share, live: () => Shown, seatCtx?: SeatContext
       const st = share.state;
       return {
         board: st.board,
-        roles: st.plan.seats.filter((x) => x.authority !== "gm").map((x) => ({ id: x.id, label: x.id === "table" ? "Table" : x.label, sealed: x.sealed, audience: x.audience })),
+        roles: st.plan.seats.filter((x) => x.authority !== "gm").map((x) => ({ id: x.id, label: x.id === "table" ? "Table" : x.label, sealed: x.sealed, audience: x.audience, ...(x.plays ? { also: alsoPlays(st.plan, x).map((p) => p.id) } : {}) })),
         players: st.players,
         link: st.link,
         can_undo: st.can_undo,
