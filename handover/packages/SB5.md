@@ -53,6 +53,11 @@ Mended on the way: a belt member handed to the chain had its orbit's angles in d
 Checks: `any_small_icy_body_sent_near_the_star_becomes_a_comet`, and `comet-by-hand.test.ts`, which adds one as the Edit
 screen does. This PR also carries PR 1606's mend for Titan's low ground, unchanged.
 
+Mended after the join with PR 1589 (1 Jan 2027): the line of Halley's path missed Halley. `motionsFrom` divided by the
+difference of two universe times, which a JavaScript number holds only to 64 s, so every velocity came out 6% low; it now
+uses the minute that was asked for. `stretchedPath` also takes the speed from the orbit's size, so the ellipse goes
+through the body (`system3d-stretched-orbit.test.ts`). Tilted orbits (MP1) keep `wayOf`; stretched ones stand at `r_m`.
+
 Pictures: project files `sse4/handover-screens/SB5-screens/`. Fudges: `docs/fudges/0720-small-bodies-track-sb/` (COMET-*, SB-comet-*, F-SB5-*).
 
 ## Owed

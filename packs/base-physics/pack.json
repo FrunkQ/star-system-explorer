@@ -2309,7 +2309,7 @@
         "publishes": [
           {
             "from": "leaves.gas_speed",
-            "kind": "plume.gas_speed"
+            "kind": "comet.gas_speed"
           },
           {
             "from": "reaches.reach",
@@ -2368,7 +2368,7 @@
                 "unit": "kg_s",
                 "value": 63000.0
               },
-              "plume.gas_speed": {
+              "comet.gas_speed": {
                 "tol": 5.0,
                 "unit": "m_s",
                 "value": 849.0
@@ -139229,6 +139229,20 @@
           0
         ],
         "id": "comet.gas_rate",
+        "range": null
+      },
+      {
+        "description": "how fast gas leaves a comet's ice",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.gas_speed",
         "range": null
       },
       {

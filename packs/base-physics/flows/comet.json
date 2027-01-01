@@ -199,7 +199,7 @@
  ],
  "publishes": [
   {
-   "kind": "plume.gas_speed",
+   "kind": "comet.gas_speed",
    "from": "leaves.gas_speed"
   },
   {
@@ -289,7 +289,7 @@
     }
    },
    "expect": {
-    "plume.gas_speed": {
+    "comet.gas_speed": {
      "value": 849.0,
      "unit": "m_s",
      "tol": 5.0

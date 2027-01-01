@@ -100,6 +100,12 @@ export function stretchedPath(r: V3 | undefined, v: V3 | undefined, a_m: number 
   if (!r || !v || !(a_m && a_m > 0) || !(period_s && period_s > 0)) return null;
   const mu = (4 * Math.PI * Math.PI * a_m ** 3) / period_s ** 2;
   const d = Math.hypot(...r);
+  // Its speed here is what an orbit of this size has at this distance, so the ellipse goes through where the body stands:
+  // one read off two places a minute apart is a little out, and near the star a little moves the whole path.
+  const was = Math.hypot(...v);
+  const fast = mu * (2 / d - 1 / a_m);
+  if (!(d > 0 && was > 0 && fast > 0)) return null;
+  v = v.map((c) => (c * Math.sqrt(fast)) / was) as V3;
   const h: V3 = [r[1] * v[2] - r[2] * v[1], r[2] * v[0] - r[0] * v[2], r[0] * v[1] - r[1] * v[0]];
   const H = Math.hypot(...h);
   if (!(d > 0 && H > 0)) return null;

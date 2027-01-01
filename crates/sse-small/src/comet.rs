@@ -434,7 +434,7 @@ impl<'a> Waking<'a> {
         let of = |k: &str| run.published(k).unwrap_or(0.0);
         out.active = true;
         out.dominant = Some(lead.id.clone());
-        out.gas_speed_m_s = of("plume.gas_speed");
+        out.gas_speed_m_s = of("comet.gas_speed");
         out.coma_km = of("comet.coma_radius") / 1000.0;
         out.dust_kg_s = of("comet.dust_rate");
         out.largest_grain_m = of("comet.largest_grain");

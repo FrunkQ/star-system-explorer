@@ -2742,7 +2742,7 @@ pub fn units() -> Vec<sse_core::quantity::Unit> {
 
 /// Kinds no port has: what a flow publishes a shared block's answer as, where
 /// another flow already publishes the port's own kind.
-const PUBLISHED_AS: [(&str, Dimension, &str); 2] = [
+const PUBLISHED_AS: [(&str, Dimension, &str); 3] = [
     (
         "built.ground_gravity",
         Dimension::ACCELERATION,
@@ -2752,6 +2752,11 @@ const PUBLISHED_AS: [(&str, Dimension, &str); 2] = [
         "built.leave_speed",
         Dimension::VELOCITY,
         "speed that leaves a built world for good",
+    ),
+    (
+        "comet.gas_speed",
+        Dimension::VELOCITY,
+        "how fast gas leaves a comet's ice",
     ),
 ];
 
