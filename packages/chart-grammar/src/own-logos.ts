@@ -12,7 +12,7 @@ export interface OwnLogo {
   logo: string;
 }
 
-const dataUri = (b: Blob): Promise<string> =>
+export const dataUri = (b: Blob): Promise<string> =>
   new Promise((ok, no) => {
     const r = new FileReader();
     r.onload = () => ok(String(r.result));
