@@ -272,7 +272,23 @@ branch?: string, } | { "op": "read_composition", system: string, body?: string, 
  * SB4: distance from the star for an icy body's activity, AU
  * (where its orbit puts it, the answer's `place`, when left out).
  */
-r_au?: number, } | { "op": "ring_structure", system?: string, cloud?: string, ask?: unknown, variant?: bigint, samples?: number, window?: [number, number], 
+r_au?: number, } | { "op": "comet_light", 
+/**
+ * The system it is in.
+ */
+system: string, 
+/**
+ * The body: a world's address, or a belt member's (`<cloud>/obj:<k>`).
+ */
+body: string, 
+/**
+ * The date (the campaign's now when left out).
+ */
+at_s?: number, 
+/**
+ * Facts of a body that is not in the record, by name. With no date for its orbit it is at its closest to the star.
+ */
+facts?: Record<string, number | string>, } | { "op": "ring_structure", system?: string, cloud?: string, ask?: unknown, variant?: bigint, samples?: number, window?: [number, number], 
 /**
  * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
  */

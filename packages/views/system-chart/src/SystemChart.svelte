@@ -213,7 +213,7 @@
   /** A place (metres, the system's frame) from above: at its whole distance on the chart's scale. */
   const fromAbove = (m: readonly [number, number, number]): [number, number] => polar(cx, cy, rr(Math.hypot(...m) / AU_M), (Math.atan2(m[1], m[0]) * 180) / Math.PI);
   const pos = (s: SceneSubject): [number, number] => (paths.has(s.address) && s.orbit!.r_m ? fromAbove(s.orbit!.r_m) : polar(cx, cy, rr(aOf(s)), s.orbit!.phase_deg));
-  const pathLine = (p: StretchedPath) => `M${p.points_m.map((m) => fromAbove(m).map((x) => x.toFixed(1)).join(",")).join("L")}Z`;
+  const pathLine = (p: StretchedPath) => `M${p.points_m.map((m) => fromAbove(m).map((x) => Math.round(10 * x) / 10).join(",")).join("L")}Z`;
   // Ships (TV5), as the shell reads them for this system at the date shown; placed by the same log-radial scale as the
   // worlds: the distance from the star on the chart's scale, at the angle round it the kernel gives.
   const shipsHere = $derived(frame ? null : (ctx.ships?.() ?? null));

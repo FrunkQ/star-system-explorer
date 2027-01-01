@@ -217,12 +217,7 @@ fn a_dust_tail_lies_away_from_the_star_and_lags_behind() {
         assert!(dot(&p.at_m, out) > 0.0, "{p:?}");
     }
     // The tail of ions lies within a few degrees of straight away, the oldest dust well behind it.
-    let ion = l
-        .puffs
-        .iter()
-        .filter(|p| p.of == "co+")
-        .next_back()
-        .unwrap();
+    let ion = l.puffs.iter().rfind(|p| p.of == "co+").unwrap();
     let slant = |p: &[f64; 3]| {
         let d = m::sqrt(p[0] * p[0] + p[1] * p[1]);
         m::acos(dot(p, out) / d).to_degrees()

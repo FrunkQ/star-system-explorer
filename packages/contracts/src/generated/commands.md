@@ -1035,6 +1035,21 @@ SB2: one member of a system's belt, ring or cloud resolved into a definite body 
 | `rank` | integer | optional |  |
 | `r_au` | number (AU) | optional | SB4: distance from the star for an icy body's activity, AU (where its orbit puts it, the answer's `place`, when left out). |
 
+## `comet_light`
+
+SB5: what an icy body looks like at a date: whether its ice is awake and what it gives off, and its coma, dust tail and gas tail as soft clouds of light. Any body with ice, a size, a mass and an orbit, round any star: a world of the record or a belt member by its address, or a body not in the record by giving its `facts`. Nothing is stored.
+
+- light, reads; needs seat; settling
+- Answers: `comet_lit`
+- Edge: one body: the comet chain at fourteen moments of its past and a few hundred steps of falling dust
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | required | The system it is in. |
+| `body` | text | required | The body: a world's address, or a belt member's (`<cloud>/obj:<k>`). |
+| `at_s` | date (universe seconds) | optional | The date (the campaign's now when left out). |
+| `facts` | map | optional | Facts of a body that is not in the record, by name. With no date for its orbit it is at its closest to the star. |
+
 ## `ring_structure`
 
 VP-R3: one ring, whole (sse-small ring.rs): its zones, the marks its moons leave (edges, gaps, density-wave trains), optical depth across it and its grains' colour from what they are made of. Give `ask` (sse-small `RingAsk` {key, variant, host {mass_kg, radius_m, j2?, flattening?, rotation_period_s?}, sculptors [{id, name, a_m, mass_kg}], ring {inner_m, outer_m, mass_kg?, makeup?, grain_radius_m?, contaminant?, zones [{name?, inner_m, outer_m, tau?, tau_range?, albedo?, share?, makeup?, contaminant?, contaminant_grain_m?, source?}]}, samples?, window?}); or `system` and `cloud` for a ring formation made (the kernel builds the ask from the run). `variant` 0 is the generator's pick; others are other plausible rings from the same inputs. Nothing is stored.
