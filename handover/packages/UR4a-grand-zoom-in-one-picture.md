@@ -48,3 +48,18 @@ within half a degree and a third as far from the eye as our galaxy. The kernel's
 **Next:** the Web, Galaxies nearby and Galaxy screens themselves on the one picture, with the wheel crossing from one to the
 next both ways, for the GM and the players. That is where the page shrinks: `galaxyTypePicture` and each screen's own
 renderer go.
+
+**Mended 1 Jan 2027** after the film's first look on the PC: the web's galaxies stood as white dots on our galaxy's disc, its dark lanes
+too. Only clouds with dust among them are drawn in layers; all other light was drawn after them. A wider level with no dust of its own
+is now drawn first (`LightCloud.behind`, `stage/shared.ts`), so the disc's dust dims it. Unit tested; to be looked at on the PC.
+
+**Mended 1 Jan 2027, the web's glow halving in one frame** (1.69 s into the film on the PC, 21.3 to 12.3 of 255). The web by its light is
+no long exposure's print; the galaxies nearby are. The print's harder contrast came in whole with their first trace of light. The print
+now comes in as far as the levels printed so are up (`FinishFrame.print`, `sharedFinish`); once one is all there nothing has changed.
+Measured with `out-and-in.mjs` at 480 by 270 in software: 24.3 to 12.0 before; after, no step over 0.2 from 1.6 to 1.9 s. Unit tested.
+
+**Mended 1 Jan 2027, the web's galaxies as dots over our disc** (9 to 11 s of the film, measured on the PC at 4K). Each was drawn at the
+web's own exposure, set for its faint glow, about three times brighter than the disc it shone through. Over the disc they are now at the
+disc's exposure, as in a composite photograph (`LightCloud.veil`, fudge UR6-sky-over-a-disc). Tried first and dropped: all of them at the
+disc's exposure, which emptied the sky in 0.3 s. At full quality, in software, the sky round the disc is the same to one part in 255.
+Compare two builds with `out-and-in.mjs --quality full`: left to itself the quality setting drew one at a lower size, with larger dots.

@@ -106,6 +106,8 @@ pub const FAMILIES: &[&str] = &[
     "fly",
     // What an icy body does near its star (SB5).
     "comet",
+    // Which plane a moon's orbit keeps to (MP1).
+    "plane",
 ];
 
 /// The base pack's formulas, by family, as the built-in base pack carries

@@ -72,7 +72,7 @@ try {
   await gm.waitForFunction(() => !document.querySelector("main.stage[data-branch]"));
   await gm.waitForTimeout(3000);
   await says(/^Mars: all under ice$/, "kept");
-  // Keeping it makes it the campaign's, which is read afresh; the last climate stays up until that one is in.
+  // The campaign's climate stays up until this one is in, as above: two seconds here, past the pause on a slow machine.
   for (let n = 0; n < 100 && (await climate()) !== tried; n++) await gm.waitForTimeout(200);
   assert.equal(await climate(), tried, "kept, the climate is the one that was tried");
 

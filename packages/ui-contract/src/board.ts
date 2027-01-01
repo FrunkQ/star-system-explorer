@@ -117,7 +117,13 @@ export interface Board {
   freedom?: Partial<Record<Dest, Freedom>>;
   /** The destination the GM is driving, at Watch until let go: as the GM moves, it follows (5.3). */
   driving?: Dest;
+  /** How many sends each destination has had tonight (CN1): the same place sent twice is two sends, and a screen that has gone to a tab of its own comes back for the second. */
+  sent?: Partial<Record<Dest, number>>;
+  /** A preset that set the whole board at once (CN1), and the board it took the place of. */
+  staged?: { from: string; before: StagedBefore };
 }
+/** What a whole-board preset puts back. */
+export type StagedBefore = Pick<Board, "over" | "over_from" | "lines" | "staged" | "sent">;
 
 /** The board at the start of a share: the table sees `floor`, nothing else is set. */
 export function emptyBoard(floor: Shown): Board {
@@ -168,6 +174,7 @@ export function send(b: Board, dest: Dest, source: Shown, from?: string): Board 
   const to = landing(n, dest);
   const src = clone(source);
   const tag = from ? { from } : {};
+  n.sent = { ...n.sent, [to]: (n.sent?.[to] ?? 0) + 1 };
   if (to === "everyone") {
     if (!n.over.length && !hasOwn(n)) {
       const was = n.lines.everyone;
@@ -179,6 +186,40 @@ export function send(b: Board, dest: Dest, source: Shown, from?: string): Board 
   const prior = was && !was.for_hold ? { source: was.source, ...(was.from ? { from: was.from } : {}), ...(was.before !== undefined ? { before: was.before } : {}) } : null;
   n.lines[to] = { source: src, ...tag, ...(was?.held ? { held: was.held } : {}), before: prior };
   return n;
+}
+
+/** How many whole-board presets deep "press again" goes back. */
+const STAGED_MOST = 4;
+/**
+ * Set every screen at once (CN1): `lines` is what Everyone and each role show; a role left out goes with Everyone, and
+ * layers and screens' own lines come off. The board it replaces is kept for `unstage`.
+ */
+export function stage(b: Board, lines: Partial<Record<Dest, Line>>, from: string): Board {
+  const n = clone(b);
+  const was = n.staged?.from === from && stagedUp(n, from) ? n.staged.before : before(n);
+  const everyone = lines.everyone ?? n.lines.everyone;
+  delete n.over_from;
+  return { ...n, over: [], lines: { ...clone(lines), ...(everyone ? { everyone: clone(everyone) } : {}) }, sent: { ...n.sent, everyone: (n.sent?.everyone ?? 0) + 1 }, staged: { from, before: was } };
+}
+function before(b: Board): StagedBefore {
+  const cut = (s: Board["staged"], depth: number): Board["staged"] => {
+    if (!s || depth <= 0) return undefined;
+    const deeper = cut(s.before.staged, depth - 1);
+    const { staged: _s, ...rest } = s.before;
+    return { from: s.from, before: { ...rest, ...(deeper ? { staged: deeper } : {}) } };
+  };
+  const staged = cut(b.staged, STAGED_MOST - 1);
+  return { over: b.over, ...(b.over_from ? { over_from: b.over_from } : {}), lines: b.lines, ...(b.sent ? { sent: b.sent } : {}), ...(staged ? { staged } : {}) };
+}
+/** Is the board still as that preset set it: nothing sent, held or lifted since. */
+export function stagedUp(b: Board, from: string): boolean {
+  return b.staged?.from === from && !b.over.length && Object.values(b.lines).every((l) => !l || l.from === from);
+}
+/** Put back the board a whole-board preset replaced. */
+export function unstage(b: Board): Board {
+  if (!b.staged) return b;
+  const { staged, over_from: _o, sent: _n, ...rest } = clone(b);
+  return { ...rest, ...staged!.before };
 }
 
 /** Take the top Everyone layer off (5.4): every screen returns to what it had. */
@@ -518,6 +559,8 @@ export interface TablePort {
   play?(): void;
   /** The roles themselves, for the role card (PB7). Absent: the board can route but not change roles. */
   seats?: SeatPort;
+  /** What waits on each console entry, by its id (console.ts): things its role has not been told of. */
+  waits?(): Readonly<Record<string, readonly import("./console.ts").Waiting[]>>;
 }
 
 /** What the role card needs of the table (PB7): the seat plan and the ways to change it. */

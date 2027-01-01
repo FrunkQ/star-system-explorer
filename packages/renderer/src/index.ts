@@ -36,7 +36,7 @@ export { decksAreFor, type CloudDecks } from "./cloud-cover.ts";
 // VP-A3: the air's look-up tables (Hillaire 2020) for its rim and terminator in True.
 export { airLuts, airShapeOf, AIR_LUT_REFS, type AirLuts, type AirShape } from "./air-luts.ts";
 // GU1: the sky and light at the ground on the shared tables, with the dust in the air at the site.
-export { adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, discRadiance, holdDisc, sunThrough, groundAir, hazeAt, grainPhase, GROUND_AIR_REFS, type GroundAir, type ViewSample } from "./ground-air.ts";
+export { adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, discRadiance, CORONA_WHITE_AT, holdCorona, holdDisc, holdWorld, trueDisc, sunThrough, groundAir, hazeAt, grainPhase, GROUND_AIR_REFS, type GroundAir, type ViewSample } from "./ground-air.ts";
 export { AUTO_DIM_FLOOR, AUTO_RANGE, CAMERA_REFS, centreWeight, meterLuminance, type MeterLook } from "./camera.ts";
 // VP3 part 5: bare ground in its measured colour (data sheet reflectance rows, kernel SW1 maturity), ground-optics.ts.
 export { bandsOf, groundReflectance, groundRowsOf, readGroundOptics, reflectanceAt, withGround, withGroundSteps, GROUND_BANDS_NM, GROUND_ROWS, type GroundOptics, type GroundRowNames, type MatterReader, type ReflectanceTable } from "./ground-optics.ts";
@@ -71,7 +71,7 @@ export type { GlobeRun, GlobeRunOptions, GlobeStatus } from "./runtime.ts";
 // stills (stage/stage.ts). three.js loads only when a stage starts its GPU.
 export { createStage, type RestStep, type Stage, type StageBackend, type StageCameraSpec, type StageDevice, type StageFrame, type Insets, type StageOptions, type StageScene, type StageStatus } from "./stage/stage.ts";
 export { createSharedPicture, sharedFinish, togetherAs, type Share, type SharedPicture, type SharedSeat } from "./stage/shared.ts";
-export { closingIn, createLevelPicture, CROSS_MS, LEVEL_WIDTHS, levelOfWidth, type EyeAt, type LevelPicture, type SitAt } from "./stage/level-picture.ts";
+export { closingIn, createLevelPicture, CROSS_MS, starMapFrame, placeFrame, skyUpIn, outEnd, orbitIn, LEVEL_WIDTHS, levelOfWidth, pageHand, type EyeAt, type LevelFrame, type LevelPicture, type PageAt, type SitAt } from "./stage/level-picture.ts";
 import type { StageDevice } from "./stage/stage.ts";
 export { cameraAxes, clearCentre, coverOf, sameCover, discPx, pickItem, pixelScale, projectPoint, type StageCamera } from "./stage/project.ts";
 export { drawStill, withStills, STILL_IDLE_MS, type Still, type StillOptions, type StillScene } from "./stage/stills.ts";
@@ -269,7 +269,7 @@ export async function surfaceLayer(d: StageDevice) {
 // The size comparison's turning globes (3D, True, Wireframe).
 export { circleSteps, globeFrame, graticule, bodySeconds, hoursPerSecond, nearSide, ringEdge, SECONDS_PER_TURN, spinAt } from "./lineup-3d.ts";
 export type { Frame as GlobeFrame, GlobeLine, LineupView } from "./lineup-3d.ts";
-export { linesRgb } from "./line-colour.ts";
+export { linearCss, linesRgb } from "./line-colour.ts";
 export { shellCloud, shellLight, shellLuminance, shellNote, shellOver, SHELL_BRIGHTEST, type ShellSky } from "./star-nebula.ts";
 export { baumbach, CORONA_DECADES, CORONA_REFERENCES, coronaShape, cycleActivity, drawCorona, narrateCorona } from "./star-corona.ts";
 export { DIFFERENTIAL_ROTATION, rateShare, spotsAt } from "./live-star.ts";
@@ -309,6 +309,11 @@ export { COMET_NIT, cometCloud, cometDrawn, cometNote, cometReach_m, hasLight, h
 export type { CometActivity, CometDrawn, CometLight, CometPuff } from "./comet.ts";
 export { loadSystemAurorae, type AuroraSystemReader } from "./true-aurora.ts";
 export type { SmallFigure, SmallLobe, SmallMesh } from "./small-body.ts";
+// The other worlds over a landing site, and an eclipse's light there (ground-worlds.ts).
+export { coronaAt, eclipseAsk, eclipseLight, siteTurnFromAxes, skyLeftAlong, turned, turnedBack, WORLD_PICTURE_PX, worldsOverSite } from "./ground-worlds.ts";
+export type { EclipseLight, EclipseRead, SiteSky, SiteTurn, SiteWorld } from "./ground-worlds.ts";
+export { drawWorldStill, STILL_LIGHT, stillSize, type WorldStill, type WorldStillAsk } from "./ground-world-stills.ts";
+export { MOST_WORLDS, type DrawnWorld } from "./gpu-ground-worlds.ts";
 // The stars over a landing site and the eye's adaptation (night-sky.ts).
 export { ADAPT_RANGE, adaptedExposure, NIGHT_SKY_LUX, homeShare, nightSkyAlong, nightSkyOnGround, siteSkyTurn, starsOnGround, starsOverSite } from "./night-sky.ts";
 export type { SiteSkyFrame, SiteSkyStar, SiteStar } from "./night-sky.ts";
@@ -325,6 +330,7 @@ export { CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, CLOSE_REACH, STAR_CLOSE_SHARE, closeM
 // The shared finish (VP1) and the sky's stars behind True (VP2).
 export { startFinish, type Finish, type FinishFrame } from "./finish.ts";
 export { GLARE_FLOOR_DEG, glareLadder, glareShare, glareTotal, rungScale, type GlareRung } from "./finish-glare.ts";
+export { lookProjection, pressSky, SKY_PRESS_REACH_PX, type SkyPress } from "./sky-press.ts";
 export { adaptingWeights, galaxiesBehind, LONG_STARS, longGain, seenLights, skyLight, starsBehind, starTint, type SeenLight } from "./stars-behind.ts";
 export { localField, localLight, nearExposure, skyGainOf, NEAR_CLIP, type LocalField, type LocalLight, type NearStar } from "./local-stars.ts";
 export { readWayStars, wayClouds, wayExposure, wayGasScale, targetLight, wayLeast, wayMeter, wayPlace, wayPointers, wayStars, WAY_EYES_PC, WAY_LIMIT, WAY_NEAR_PC, type SeenFromPlace, type WayFrame, type WayNamed, type WayPlace, type WayPointer, type WayStars, type WayTarget } from "./way-stars.ts";

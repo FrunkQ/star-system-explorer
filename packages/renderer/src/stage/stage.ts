@@ -155,7 +155,7 @@ export interface StageOptions {
   /** Place the view by the device's speed and walk the recipe's degrade order (TrueRun); absent, drawn plain. */
   quality?: { recipe: RecipeDoc; source: string; tier?: TrueSettings["tier"] };
   /** Frames averaged at rest through the finish; absent, the tier's (16 on the GPU), 0 for none. */
-  rest?: number;
+  rest?: number | (() => number | undefined);
   /** "canvas2d" forces the plain picture (the person's tier choice); "auto" tries the GPU first. */
   backend?: "auto" | "canvas2d";
   /** With no GPU: "paint" draws the plain picture (the level's `paint2d`, else the generic one); "none" tells `onnogpu` and stops. */
@@ -665,8 +665,9 @@ export function createStage(o: StageOptions): Stage {
   const scene_has_finish = () => (layered ? !!device && !!o.sharpens?.() : !!lastFrame?.scene.finish);
   /** This picture sharpens on the rest layer (no finish on it, or the 2D picture), not in the finish's mean. */
   const layerMode = () => !layered && !!o.restLayer && (backend === "canvas2d" || !scene_has_finish());
+  const restAsked = () => (typeof o.rest === "function" ? o.rest() : o.rest);
   const restFramesWanted = () =>
-    backend === "canvas2d" ? (o.restLayer ? (o.rest ?? REST_FRAMES.canvas) : 0) : (o.rest ?? REST_FRAMES[run?.settings().tier ?? "gpu-basic"]);
+    backend === "canvas2d" ? (o.restLayer ? (restAsked() ?? REST_FRAMES.canvas) : 0) : (restAsked() ?? REST_FRAMES[run?.settings().tier ?? "gpu-basic"]);
   /** The live canvas says where rest stands (`data-rest`), whichever way it sharpens. */
   const markRest = () => {
     const live = backend === "canvas2d" ? canvas2d : canvas;

@@ -72,8 +72,9 @@ export interface OrbitCam {
   yaw: number;
   pitch: number;
   dist: number;
-  /** Slide along the plane (display units), the centre the camera circles moved by this much. */
-  pan: [number, number];
+  /** Slide along the plane (display units), the centre the camera circles moved by this much; and how far that centre is
+   * above the plane, for a body drawn off it (absent: on it). */
+  pan: [number, number, number?];
   /** Look around and Fly: the eye held here and the head turned this way. Absent or null: it orbits. */
   held?: { eye: Vec3; head: Head } | null;
   fov?: number;
@@ -124,7 +125,11 @@ export function camAxes(o: OrbitCam): { f: Vec3; u: Vec3; r: Vec3 } {
  * the limit, as the views without a roll need.
  */
 export function turnCam(from: OrbitCam, dx: number, dy: number, lim: Pick<CamLimits, "pitch">): OrbitCam {
-  if (lim.pitch < Math.PI / 2) return { ...from, yaw: from.yaw - dx * TURN_PER_PX, pitch: clamp(from.pitch + dy * TURN_PER_PX, -lim.pitch, lim.pitch) };
+  if (lim.pitch < Math.PI / 2) {
+    // A picture leaning over turns the way the hand goes across it all the same.
+    const [c, s] = from.roll ? [Math.cos(from.roll), Math.sin(from.roll)] : [1, 0];
+    return { ...from, yaw: from.yaw - (dx * c + dy * s) * TURN_PER_PX, pitch: clamp(from.pitch + (dy * c - dx * s) * TURN_PER_PX, -lim.pitch, lim.pitch) };
+  }
   const n0: Vec3 = [Math.cos(from.pitch) * Math.cos(from.yaw), Math.cos(from.pitch) * Math.sin(from.yaw), Math.sin(from.pitch)];
   let f: Vec3 = [-n0[0], -n0[1], -n0[2]];
   let u = unit(upOfRoll(f, from.roll ?? 0));
@@ -149,13 +154,19 @@ export function slideCam(from: OrbitCam, dx: number, dy: number, height_px: numb
   const k = from.dist / Math.max(1, height_px);
   const c = Math.cos(from.yaw);
   const s = Math.sin(from.yaw);
-  return { ...from, pan: [from.pan[0] + (dx * s + dy * c) * k, from.pan[1] + (-dx * c + dy * s) * k] };
+  return { ...from, pan: [from.pan[0] + (dx * s + dy * c) * k, from.pan[1] + (-dx * c + dy * s) * k, from.pan[2] ?? 0] };
 }
 
 /** Slide across the screen (a model's camera, whose `pan` is in framed radii across the picture, scaled by the zoom
  * where it is drawn): the picture follows the hand, a framed radius for half the view's height. */
 export function screenSlideCam(from: OrbitCam, dx: number, dy: number, height_px: number): OrbitCam {
   const k = 2 / Math.max(1, height_px);
+  return { ...from, pan: [from.pan[0] - dx * k, from.pan[1] + dy * k] };
+}
+
+/** Slide a page seen from straight above, north up: it follows the hand, a pixel for a pixel. */
+export function pageSlideCam(from: OrbitCam, dx: number, dy: number, fovY: number, height_px: number): OrbitCam {
+  const k = (2 * from.dist * Math.tan(fovY / 2)) / Math.max(1, height_px);
   return { ...from, pan: [from.pan[0] - dx * k, from.pan[1] + dy * k] };
 }
 
@@ -274,7 +285,7 @@ export function zoomOf(o: OrbitCam, factor: number, lim: CamLimits, fovY = 0.8):
 
 /** Where the orbiting eye stands round the (slid) centre, z up: x toward yaw 0 on the plane. */
 function orbitEye(o: Pick<OrbitCam, "yaw" | "pitch" | "dist" | "pan">): Vec3 {
-  return [o.pan[0] + o.dist * Math.cos(o.pitch) * Math.cos(o.yaw), o.pan[1] + o.dist * Math.cos(o.pitch) * Math.sin(o.yaw), o.dist * Math.sin(o.pitch)];
+  return [o.pan[0] + o.dist * Math.cos(o.pitch) * Math.cos(o.yaw), o.pan[1] + o.dist * Math.cos(o.pitch) * Math.sin(o.yaw), (o.pan[2] ?? 0) + o.dist * Math.sin(o.pitch)];
 }
 
 /** Where the eye is: held, or round the slid centre. */
@@ -286,12 +297,12 @@ export function orbitCamEye(o: Pick<OrbitCam, "yaw" | "pitch" | "dist" | "pan" |
 export function orbitCamSight(o: OrbitCam): Vec3 {
   if (o.held) return lookOfHead(o.held.head);
   const e = orbitEye(o);
-  return unit([o.pan[0] - e[0], o.pan[1] - e[1], -e[2]]);
+  return unit([o.pan[0] - e[0], o.pan[1] - e[1], (o.pan[2] ?? 0) - e[2]]);
 }
 
 /** The point the camera looks at: the slid centre, or `dist` ahead of the held head. */
 export function orbitCamLook(o: OrbitCam): Vec3 {
-  if (!o.held) return [o.pan[0], o.pan[1], 0];
+  if (!o.held) return [o.pan[0], o.pan[1], o.pan[2] ?? 0];
   const d = lookOfHead(o.held.head);
   const k = Math.max(1e-9, o.dist);
   return [o.held.eye[0] + d[0] * k, o.held.eye[1] + d[1] * k, o.held.eye[2] + d[2] * k];
@@ -343,7 +354,7 @@ export function betweenCams(a: OrbitCam, b: OrbitCam, u: number): OrbitCam {
     yaw: turn(a.yaw, b.yaw),
     pitch: lerp(a.pitch, b.pitch),
     dist: ratio(a.dist, b.dist),
-    pan: [lerp(a.pan[0], b.pan[0]), lerp(a.pan[1], b.pan[1])],
+    pan: [lerp(a.pan[0], b.pan[0]), lerp(a.pan[1], b.pan[1]), lerp(a.pan[2] ?? 0, b.pan[2] ?? 0)],
   };
   if (a.fov !== undefined || b.fov !== undefined) out.fov = ratio(a.fov ?? b.fov!, b.fov ?? a.fov!);
   if (a.roll !== undefined || b.roll !== undefined) out.roll = lerp(a.roll ?? 0, b.roll ?? 0);
@@ -375,6 +386,8 @@ export interface CamInput {
   wheel?: boolean;
   /** How a slide moves the camera: across the frame's plane (an orbit view), or across the screen (a model). */
   slide?: "plane" | "screen";
+  /** A page seen from straight above: any drag slides it, none turns it. */
+  flat?(): boolean;
   /** Elements over the picture that scroll themselves: the wheel passes them by (it still zooms over a pin). */
   scrolls?: string;
   /** The hand may move the camera now (false while a journey or the port carries it): drag, wheel and keys pass by. */
@@ -512,7 +525,7 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     }
     // Shift, two fingers or the middle button slide.
-    from = { x: e.clientX, y: e.clientY, o: io.get(), slide: e.shiftKey || e.button === 1 || touches.size >= 2, moved: false, right: e.button === 2 };
+    from = { x: e.clientX, y: e.clientY, o: io.get(), slide: !!io.flat?.() || e.shiftKey || e.button === 1 || touches.size >= 2, moved: false, right: e.button === 2 };
     try {
       el.setPointerCapture(e.pointerId);
     } catch {
@@ -572,6 +585,7 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
       return io.set(steerByDrag(from.o, dx, dy, io.fovY(), io.height()));
     }
     if (from.o.held) return io.set(lookCam(from.o, dx, dy, io.fovY(), io.height(), vert(from.o)));
+    if (io.flat?.()) return io.set(pageSlideCam(from.o, dx, dy, io.fovY(), io.height()));
     if (from.slide || touches.size >= 2) return io.set((io.slide === "screen" ? screenSlideCam : slideCam)(from.o, dx, dy, io.height()));
     io.set(turnCam(from.o, dx, dy, io.limits()));
   };

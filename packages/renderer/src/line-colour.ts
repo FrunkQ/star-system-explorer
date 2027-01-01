@@ -65,3 +65,9 @@ export function linesRgb(lines: readonly { at_m: number; power_w: number }[]): [
   }
   return toRgb(X, Y, Z);
 }
+
+/** A linear colour as a CSS rgb() colour. */
+export function linearCss(c: readonly [number, number, number]): string {
+  const enc = (v: number) => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.max(0, v) ** (1 / 2.4) - 0.055));
+  return `rgb(${enc(c[0])}, ${enc(c[1])}, ${enc(c[2])})`;
+}
