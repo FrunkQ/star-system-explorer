@@ -299,6 +299,20 @@ try {
   await page.locator('[data-lit-key] [data-tag-mute="names"]').click();
   await player.waitForFunction(() => [...document.querySelectorAll("ul.tags li")].some((l) => l.querySelector("[data-tag-picture]") && !l.textContent.trim()), null, { timeout: 30000 });
   await shot(player, "11-a-player-names-muted");
+  // The group unticked for this world: it is on no card, no map and no player's screen; ticked again, it is back.
+  await go(page, "tags");
+  await page.locator('[data-your-tags] [data-tag-group-on="owner"]').click();
+  await player.waitForFunction(() => !document.querySelector("ul.tags [data-tag-picture]"), null, { timeout: 30000 });
+  await page.waitForFunction(() => !document.querySelector('[data-tag-group-block="owner"]') && !document.querySelector('[data-light-group="owner"]'), null, { timeout: 30000 });
+  await shot(page, "12-a-group-turned-off");
+  await go(page, "system");
+  assert.equal(await page.locator("[data-lit-key]").count(), 0);
+  await page.locator('svg .body[aria-label^="Tarn"] .hit').first().click();
+  await page.locator("[data-tags]").first().waitFor({ timeout: 30000 });
+  assert.equal(await tags.locator("[data-tag]", { hasText: "Blue Fleet" }).count(), 0);
+  await go(page, "tags");
+  await page.locator('[data-your-tags] [data-tag-group-on="owner"]').click();
+  await player.waitForFunction(() => document.querySelector("ul.tags [data-tag-picture]"), null, { timeout: 30000 });
   await player.close();
   assert.deepEqual(errors, []);
   console.log("tags e2e: a tag typed, told to everyone or to one role, and taken off; a pack's label with why, held off and put back; found by #; a group lit in each tag's colour; renamed, coloured and removed in Your tags; an automatic tag made and undone; saved as a pack");

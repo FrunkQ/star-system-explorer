@@ -699,7 +699,7 @@ export interface ViewSession {
   /** TG10: the words for every tag this seat's packs and its copy of the campaign name, by tag id: what a player reads. */
   tagWords?(): Promise<Record<string, string>>;
   /** TG16: what this screen knows its tags wear, by tag: a colour, and the name of a picture. */
-  tagLooks?(): Promise<Record<string, { colour?: string; image?: string; mute?: string }>>;
+  tagLooks?(): Promise<Record<string, { colour?: string; image?: string; mute?: string; off?: true }>>;
   /** TG16: the colour a tag group gives its tags, and what else they carry; an empty text takes one away. GM only. */
   editTagGroup(g: { id: string; colour?: string; carries?: Record<string, string> }): Promise<{ ok: true } | { ok: false; message: string }>;
   /** TG10: name, colour, group or take off the list one of the campaign's own tags (kernel `edit_tag`); what is left out stays. */
@@ -2547,17 +2547,18 @@ export class Session implements ViewSession {
     return Object.fromEntries([...packs, ...(r.type === "campaign_tags_listed" ? of((r.pack as { tags?: unknown } | undefined)?.tags) : [])]);
   }
 
-  async tagLooks(): Promise<Record<string, { colour?: string; image?: string; mute?: string }>> {
+  async tagLooks(): Promise<Record<string, { colour?: string; image?: string; mute?: string; off?: true }>> {
     type Look = { colour?: string; carries?: Record<string, string> };
     type Block = { groups?: (Look & { id: string })[]; tags?: (Look & { id: string; group?: string })[] };
     const r = await this.#call({ op: "campaign_tags" });
     const own = r.type === "campaign_tags_listed" ? (r.pack as { tags?: Block; worn?: Record<string, Look> } | undefined) : undefined;
     const blocks = [...this.stack().base.flatMap((p) => (p.provides as { other?: { tags?: Block } } | undefined)?.other?.tags ?? []), ...(own?.tags ? [own.tags] : [])];
     const groups = new Map(blocks.flatMap((b) => b.groups ?? []).map((g) => [g.id, g]));
-    const out: Record<string, { colour?: string; image?: string; mute?: string }> = {};
+    const out: Record<string, { colour?: string; image?: string; mute?: string; off?: true }> = {};
     const put = (id: string, t: Look, g?: Look) => {
       const [colour, image, mute] = [t.colour ?? g?.colour, t.carries?.image ?? g?.carries?.image, t.carries?.mute ?? g?.carries?.mute];
-      if (colour || image || mute) out[id] = { ...(colour ? { colour } : {}), ...(image ? { image } : {}), ...(mute ? { mute } : {}) };
+      const off = (t.carries?.off ?? g?.carries?.off) === "yes";
+      if (colour || image || mute || off) out[id] = { ...(off ? { off: true as const } : {}), ...(colour ? { colour } : {}), ...(image ? { image } : {}), ...(mute ? { mute } : {}) };
     };
     for (const t of blocks.flatMap((b) => b.tags ?? [])) put(t.id, t, groups.get(t.group ?? t.id.split(".")[0]!));
     for (const [id, l] of Object.entries(own?.worn ?? {})) put(id, l);

@@ -7,10 +7,11 @@
   import { untrack } from "svelte";
   import ConditionRows from "../../../views/flow-editor/src/ConditionRows.svelte";
   import TagLook from "../../../chart-grammar/src/TagLook.svelte";
+  import TagGroups from "../../../chart-grammar/src/TagGroups.svelte";
   import TagShow from "../../../chart-grammar/src/TagShow.svelte";
   import TagMark from "../../../chart-grammar/src/TagMark.svelte";
   import { offerBytes } from "../campaign-store.ts";
-  import { CAMPAIGN_TAGS, deskTries, groupAsk, groupOf, keepRule, litChoices, newTagId, ownRules, packName, removeTag, ruleWords, sameLit, sameTag, tagColour, tagCounts, tagImage, tagLabel, tagsAsPack, type OwnRule, type SystemScene, type TagDecl, type TagGroup, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { CAMPAIGN_TAGS, deskTries, groupAsk, groupOf, keepRule, litChoices, newTagId, ownRules, packName, removeTag, ruleWords, sameLit, sameTag, tagColour, tagCounts, tagImage, tagLabel, tagsAsPack, wholeRead, type OwnRule, type SystemScene, type TagDecl, type TagGroup, type ViewContext } from "../../../ui-contract/src/index.ts";
   import type { Json } from "../../../ui-contract/src/index.ts";
 
   let { ctx, scene }: { ctx: ViewContext; scene: SystemScene } = $props();
@@ -93,7 +94,7 @@
     if (!f.when) return void (why = "Say what it looks at: add a condition");
     const g = groupAsk(r, f.group);
     const group = !g ? undefined : (() => {
-      const have = r.groups.find((x) => x.id === g.group);
+      const have = wholeRead(r).groups.find((x) => x.id === g.group);
       if (!have) return { id: g.group, label: g.group_label! };
       const { pack: _, ...x } = have;
       return x;
@@ -126,6 +127,10 @@
       </div>
       {#if ws.litTags}<p class="quiet">Lit until you turn it off. Go to a system or the map of systems to see it.</p>{/if}
     {/if}
+
+    <h3>Groups in this world</h3>
+    <p class="quiet">Untick one and it appears nowhere, here or on players' screens. Its tags stay where they are, and a flow that starts on one still runs.</p>
+    <TagGroups {read} session={ctx.session} disabled={!edits} />
 
     <h3>Put on by hand</h3>
     {#if mine.length}

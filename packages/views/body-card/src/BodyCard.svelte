@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
+  import { groupOf, groupOff } from "../../../ui-contract/src/index.ts";
   import { constant, sayNumber, drawnInside, heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, ownRowsOf, ownValues, setValues, say, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, knownAt, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
   import PlayerCard from "../../player-stack/src/PlayerCard.svelte";
   import { Card, CardField, KnownTo, NameField, Stamp, ageWords, opensFrom, starsOf } from "../../../chart-grammar/src/index.ts";
@@ -226,7 +227,7 @@
       .then((r) => r.json())
       .then((v) => (vocab = v));
   });
-  const pctx = $derived<PlayerContext | null>(vocab && theirs ? { params: { density: rule.density === "full" ? "full" : "compact" }, vocab: { ...vocab, tags: { ...Object.fromEntries((ws.tags?.tags ?? []).map((t) => [t.id, t.label])), ...vocab.tags } }, selection: () => theirs, select: () => {} } : null);
+  const pctx = $derived<PlayerContext | null>(vocab && theirs ? { params: { density: rule.density === "full" ? "full" : "compact" }, vocab: { ...vocab, tags: { ...Object.fromEntries((ws.tags?.tags ?? []).map((t) => [t.id, t.label])), ...vocab.tags }, tag_looks: Object.fromEntries((ws.tags?.whole?.tags ?? []).flatMap((t) => (groupOff(groupOf(ws.tags!.whole!, t.id)) ? [[t.id, { off: true as const }]] : []))) }, selection: () => theirs, select: () => {} } : null);
   let why = $state<string | null>(null);
   let note = $state<string | null>(null);
   $effect(() => {

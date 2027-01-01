@@ -1,7 +1,7 @@
 // TG10: what the screens make of the kernel's one read of the tags.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tagRoles, tellRole, setTagKnown, findWords, groupAsk, knownWords, litChoices, litMarks, litSystems, matchesQuery, newTagId, offers, saidOf, sameTag, tagColour, tagCounts, tagLabel, tagsAsPack, tagsWithin, typeTag, removeTag, ruleWords, tagWhyWords, carried, dressTag, badgesOfSystems, muteGroup, tagMutes, imageRefs, packLook, tagImage, type TagsRead } from "../src/index.ts";
+import { tagRoles, tellRole, setTagKnown, findWords, groupAsk, knownWords, litChoices, litMarks, litSystems, matchesQuery, newTagId, offers, saidOf, sameTag, tagColour, tagCounts, tagLabel, tagsAsPack, tagsWithin, typeTag, removeTag, ruleWords, tagWhyWords, carried, dressTag, badgesOfSystems, canLight, shownTags, muteGroup, tagMutes, imageRefs, packLook, tagImage, type TagsRead } from "../src/index.ts";
 import { withYours } from "../src/making.ts";
 import type { OwnRule } from "../src/own-tag-rules.ts";
 import type { PackDoc } from "../src/physics.ts";
@@ -213,4 +213,18 @@ test("tags shared as a pack take their pictures with them, and a pack's own look
   assert.deepEqual(p.provides.other.tags.groups[0]!.carries, { style: "glass towers", image: "builtin:seal" });
   assert.equal(packLook([p as unknown as PackDoc], { tag: "owner.Earth" }).colour, "#2244cc");
   assert.deepEqual(packLook([], { tag: "owner.Earth" }), {});
+});
+
+test("a group turned off appears nowhere a screen reads, and is still there to be turned on", async () => {
+  const off: TagsRead = { ...dressed, groups: dressed.groups.map((g) => (g.id === "owner" ? { ...g, carries: { ...g.carries, off: "yes" } } : g)) };
+  const r = shownTags(off);
+  assert.equal(shownTags(dressed), dressed, "nothing off: the read as it is");
+  assert.equal(r.groups.some((g) => g.id === "owner") || r.tags.some((t) => t.id.startsWith("owner.")) || JSON.stringify(r.things).includes("owner."), false);
+  assert.equal(litChoices(r).some((c) => c.group === "owner"), false);
+  assert.deepEqual(offers(r, `${S}/body:b`, "Earth"), []);
+  assert.equal(canLight(r, { group: "owner" }) || canLight(r, { tag: "owner.Earth" }), false);
+  assert.equal(r.whole, off);
+  // Typing one of its tags says where it went, and makes no second one.
+  const s = { seat: { authority: "gm" }, editTag: async () => assert.fail("made"), send: async () => assert.fail("put on") } as never;
+  for (const [words, group] of [["Earth", ""], ["Ceres", "Political control"]] as const) assert.match((await typeTag(s, { desk: "build" } as never, r, `${S}/body:b`, words, group))!, /turned off in this world/);
 });

@@ -658,7 +658,7 @@
       const held = await tagPictures(mine.flatMap(([, l]) => l.image ?? []), Object.fromEntries(Object.entries(sent).map(([ref, src]) => [ref, { src }])));
       const next = Object.fromEntries(mine.map(([t, l]) => {
         const picture = refPicture({ things: {}, tags: [], groups: [], tiers: [], images: held }, l.image);
-        return [t, { ...(l.colour && /^#[0-9a-f]{3,6}$/i.test(l.colour) ? { colour: l.colour } : {}), ...(picture ? { picture } : {}), ...(l.mute ? { mute: l.mute } : {}) }];
+        return [t, { ...(l.colour && /^#[0-9a-f]{3,6}$/i.test(l.colour) ? { colour: l.colour } : {}), ...(picture ? { picture } : {}), ...(l.mute ? { mute: l.mute } : {}), ...(l.off ? { off: true as const } : {}) }];
       }));
       if (JSON.stringify(next) !== JSON.stringify(tagLooks)) tagLooks = next;
     });

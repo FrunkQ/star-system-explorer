@@ -36,6 +36,8 @@ export interface TagsRead {
   tiers: string[];
   /** The pictures the tags name, by what names them (`asset:<id>`, `builtin:<id>`): filled in by whoever holds them, never by the kernel. */
   images?: Record<string, TagPicture>;
+  /** The same read with the groups that are turned off in it, where any is (`shownTags`). */
+  whole?: TagsRead;
 }
 /** A picture ready to draw: a flag, a company's symbol. */
 export interface TagPicture {
@@ -103,6 +105,31 @@ export async function muteGroup(s: ViewSession, g: TagGroup, muted: ReadonlySet<
   const r = await s.editTagGroup({ id: g.id, carries: { [TAG_MUTE]: said || (g.pack === CAMPAIGN_TAGS ? "" : "none") } });
   return r.ok ? null : r.message;
 }
+/** The kind a group turned off is marked under: it appears nowhere, and nothing else changes (TG16, Alex 1 Jan 2027). */
+export const TAG_OFF = "off";
+export const groupOff = (g: Pick<TagGroup, "carries"> | undefined): boolean => g?.carries?.[TAG_OFF] === "yes";
+/** Show a group of tags in this world again, or put it out of sight everywhere. */
+export async function turnGroup(s: ViewSession, g: TagGroup, on: boolean): Promise<string | null> {
+  // A pack's group may come turned off, so "no" has to be said there.
+  const r = await s.editTagGroup({ id: g.id, carries: { [TAG_OFF]: on ? (g.pack === CAMPAIGN_TAGS ? "" : "no") : "yes" } });
+  return r.ok ? null : r.message;
+}
+export const wholeRead = (r: TagsRead): TagsRead => r.whole ?? r;
+/** A read as every screen takes it: nothing of a group that is turned off. Only what is shown: the tags stay on things,
+ * in the kernel, where a flow that starts on one still finds it. */
+export function shownTags(r: TagsRead): TagsRead {
+  if (!r.groups.some(groupOff)) return r;
+  const off = (tag: string) => groupOff(groupOf(r, tag));
+  const things = Object.entries(r.things).flatMap(([a, t]): [string, TagThing][] => {
+    const on = t.on.filter((x) => !off(x.tag));
+    const held = t.held?.filter((x) => !off(x));
+    const { held: _, ...rest } = t;
+    return on.length || held?.length ? [[a, { ...rest, on, ...(held?.length ? { held } : {}) }]] : [];
+  });
+  return { ...r, things: Object.fromEntries(things), tags: r.tags.filter((t) => !off(t.id)), groups: r.groups.filter((g) => !groupOff(g)), whole: r };
+}
+/** Whether what is lit is still to be seen: its group may have been turned off since. */
+export const canLight = (r: TagsRead, lit: LitTags): boolean => !r.whole || ("group" in lit ? r.groups.some((g) => g.id === lit.group) : !groupOff(groupOf(r.whole, lit.tag)));
 /** Every picture the tags of a read name that has to be fetched. */
 export const imageRefs = (r: Pick<TagsRead, "tags" | "groups">): string[] => [...new Set([...r.tags, ...r.groups].flatMap((x) => x.carries?.[TAG_IMAGE] ?? []).filter((x) => !x.startsWith("data:")))];
 
@@ -208,7 +235,7 @@ export function offers(r: TagsRead, address: string, typed: string, most = 8): T
 const slug = (words: string) => words.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
 export function newTagId(r: TagsRead, label: string, group?: string): string {
   const base = `${group ? `${group}.` : ""}${slug(label) || "tag"}`;
-  const taken = new Set(r.tags.map((t) => t.id));
+  const taken = new Set(wholeRead(r).tags.map((t) => t.id));
   for (let n = 1; ; n++) {
     const id = n === 1 ? base : `${base}-${n}`;
     if (!taken.has(id)) return id;
@@ -218,11 +245,11 @@ export function newTagId(r: TagsRead, label: string, group?: string): string {
 export function groupAsk(r: TagsRead, words: string): { group: string; group_label?: string } | null {
   const w = words.trim();
   if (!w) return null;
-  const have = r.groups.find((g) => g.label.toLowerCase() === w.toLowerCase());
+  const have = wholeRead(r).groups.find((g) => g.label.toLowerCase() === w.toLowerCase());
   if (have) return { group: have.id };
   const base = slug(w) || "group";
   // "trade" is kept for the economy pack (kernel tags.rs).
-  const taken = new Set([...r.groups.map((g) => g.id), "trade"]);
+  const taken = new Set([...wholeRead(r).groups.map((g) => g.id), "trade"]);
   let id = base;
   for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
   return { group: id, group_label: w };
@@ -254,7 +281,9 @@ export async function typeTag(s: ViewSession, ws: Workspace, r: TagsRead, addres
   if (!label) return "Type a tag's name first";
   if (label.length > 64) return "A tag's name is 64 letters at most";
   const g = groupAsk(r, group);
-  const have = sameTag(r, label, g?.group);
+  const have = sameTag(r, label, g?.group) ?? sameTag(wholeRead(r), label, g?.group);
+  const unseen = groupOf(wholeRead(r), have?.id ?? "") ?? wholeRead(r).groups.find((x) => x.id === g?.group);
+  if (groupOff(unseen)) return `${unseen!.label} is turned off in this world: tick it in Your tags first`;
   if (have?.source === "derived") return `${have.label} is worked out by a pack from the world's facts: give yours another name`;
   const id = have?.id ?? newTagId(r, label, g?.group);
   if (!have || have.gone) {
@@ -420,13 +449,14 @@ export const packName = (packs: readonly PackDoc[], id: string | undefined): str
 };
 
 /** The campaign's own tags, and its automatic ones, as a pack to give to somebody else. */
-export function tagsAsPack(r: TagsRead, rules: readonly OwnRule[], title: string): PackDoc {
+export function tagsAsPack(read: TagsRead, rules: readonly OwnRule[], title: string): PackDoc {
+  const r = wholeRead(read);
   const own = ownDeclarations(rules);
   // A pack is a file of its own, so a picture goes in it whole, not as a name only this campaign knows.
   const clean = <T extends { pack: string; carries?: Carries }>({ pack: _, carries, ...x }: T) => {
     const ref = carries?.[TAG_IMAGE];
     const picture = ref?.startsWith("asset:") ? refPicture(r, ref)?.src : ref;
-    const { [TAG_IMAGE]: _ref, ...rest } = carries ?? {};
+    const { [TAG_IMAGE]: _ref, [TAG_OFF]: _off, ...rest } = carries ?? {};
     const all = { ...rest, ...(picture ? { [TAG_IMAGE]: picture } : {}) };
     return { ...x, ...(Object.keys(all).length ? { carries: all } : {}) } as unknown as Json;
   };
