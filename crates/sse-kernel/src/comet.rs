@@ -24,7 +24,7 @@ fn num(row: &Row, k: &str) -> Option<f64> {
 
 /// A belt member or a designed body as a row of facts. `shares` are its
 /// ices, in the settings' order.
-// plumbing: writes values down under their names.
+// plumbing: writes values down under their names, angles in the record's radians.
 pub(crate) fn row_of(m: &sse_small::Member, shares: &[f64], s: &Settings) -> Row {
     let mut r: Row = [
         ("body.radius", m.diameter_km * 500.0),
@@ -33,10 +33,13 @@ pub(crate) fn row_of(m: &sse_small::Member, shares: &[f64], s: &Settings) -> Row
         ("makeup.ice", m.makeup.ice),
         ("orbit.semi_major_axis", m.orbit.a_au * s.comet.au_m),
         ("orbit.eccentricity", m.orbit.e),
-        ("orbit.inclination", m.orbit.i_deg),
-        ("orbit.ascending_node", m.orbit.node_deg),
-        ("orbit.argument_of_periapsis", m.orbit.peri_deg),
-        ("orbit.mean_anomaly_at_epoch", m.orbit.mean_anomaly_deg),
+        ("orbit.inclination", m.orbit.i_deg.to_radians()),
+        ("orbit.ascending_node", m.orbit.node_deg.to_radians()),
+        ("orbit.argument_of_periapsis", m.orbit.peri_deg.to_radians()),
+        (
+            "orbit.mean_anomaly_at_epoch",
+            m.orbit.mean_anomaly_deg.to_radians(),
+        ),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_string(), Value::Float(v)))

@@ -49,6 +49,10 @@ A body added by hand carries a mass and a size but no makeup. How icy it is then
 same block the ground uses (`sse.surface.ice_share_from_density`), so any light small body on a long loop is a comet
 near its star (Alex, 1 Jan 2027: "a user could add any small icy object on a crazy loop").
 
+Mended on the way: a belt member handed to the chain had its orbit's angles in degrees where the record keeps radians.
+Checks: `any_small_icy_body_sent_near_the_star_becomes_a_comet`, and `comet-by-hand.test.ts`, which adds one as the Edit
+screen does. This PR also carries PR 1606's mend for Titan's low ground, unchanged.
+
 Pictures: project files `sse4/handover-screens/SB5-screens/`. Fudges: `docs/fudges/0720-small-bodies-track-sb/` (COMET-*, SB-comet-*, F-SB5-*).
 
 ## Owed
