@@ -46,8 +46,8 @@ pub const PLUMES_VERSION: &str = "surface-plumes-v1";
 /// Under this strength nothing erupts that a picture or a card would show.
 pub const PLUME_FLOOR: f64 = 0.01;
 
-const M_H2O: f64 = sse_core::sheet::molar_mass::H2O;
-const T_TRIPLE: f64 = sse_core::sheet::triple_point_k::H2O;
+pub(crate) const M_H2O: f64 = sse_core::sheet::molar_mass::H2O;
+pub(crate) const T_TRIPLE: f64 = sse_core::sheet::triple_point_k::H2O;
 const L_VAP: f64 = sse_core::sheet::latent_vaporisation::H2O;
 
 /// A world's vapour plumes now.

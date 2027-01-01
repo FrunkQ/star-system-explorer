@@ -139,6 +139,39 @@ pub const DECLARED: &[(&str, Reach)] = &[
     // RB6 surface: the height map.
     ("sse.surface.bump_height", Reach::Follows(&[])),
     ("sse.surface.unseen_height", Reach::Follows(&[])),
+    // Icy faces: dark dust and ice that hops.
+    ("sse.icy.dust_arrival", Reach::Follows(&[])),
+    ("sse.icy.dust_caught", Reach::Follows(&[])),
+    ("sse.icy.dust_here", Reach::Follows(&[])),
+    ("sse.icy.dust_share_step", Reach::Follows(&[])),
+    ("sse.icy.ejecta_yield", Reach::Follows(&[])),
+    ("sse.icy.hour_warmth", Reach::Follows(&["sigma_SB"])),
+    ("sse.icy.ice_leaving", Reach::Follows(&[])),
+    ("sse.icy.swarm_area", Reach::Follows(&[])),
+    // Icy faces: dark dust and ice that hops.
+    ("sse.icy.dust_thrown_off", Reach::Follows(&[])),
+    // Icy faces: dark dust and ice that hops.
+    ("sse.icy.dug_up", Reach::Follows(&[])),
+    // Icy faces: dark dust and ice that hops.
+    ("sse.icy.swarm_past", Reach::Follows(&[])),
+    // Icy faces: a floating shell cracked by its daily tide.
+    ("sse.icy.crack_opens", Reach::Follows(&[])),
+    ("sse.icy.crack_stain", Reach::Follows(&[])),
+    ("sse.icy.daily_stretch", Reach::Follows(&[])),
+    ("sse.icy.shell_pull", Reach::Follows(&[])),
+    // Icy faces: a floating shell cracked by its daily tide.
+    ("sse.icy.shell_stretch", Reach::Follows(&[])),
+    // Icy faces: a floating shell cracked by its daily tide.
+    ("sse.icy.moon_lean", Reach::Follows(&[])),
+    // Icy faces: air that is its own ice's vapour.
+    ("sse.icy.air_from_ice", Reach::Follows(&[])),
+    ("sse.icy.haze_fall", Reach::Follows(&[])),
+    ("sse.icy.ice_store", Reach::Follows(&[])),
+    ("sse.icy.plain_apron", Reach::Follows(&[])),
+    ("sse.icy.plain_haze", Reach::Follows(&[])),
+    ("sse.icy.plain_share", Reach::Follows(&[])),
+    ("sse.icy.winter_ice", Reach::Follows(&["sigma_SB"])),
+    ("sse.icy.winter_night", Reach::Follows(&[])),
     // RB5: laws that had slipped into Rust, held in force where the engine runs them.
     ("sse.orbit.pair_eccentricity", Reach::Follows(&[])),
     ("sse.orbit.separation_after_drain", Reach::Follows(&[])),

@@ -2532,6 +2532,7 @@ fn fresh_ice_keeps_icy_ground_bright() {
         serde_json::json!({"op":"resolved_system","system":SOL}),
     );
     let facts = r["facts"].as_object().unwrap().clone();
+    let mut faces = std::collections::BTreeMap::new();
     let mut mean = |name: &str| -> Option<(f64, Option<f64>, f64)> {
         let (a, f) = facts.iter().find(|(_, f)| f["name"] == name)?;
         let tiles: Vec<serde_json::Value> = (0..6)
@@ -2542,7 +2543,11 @@ fn fresh_ice_keeps_icy_ground_bright() {
             serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles}),
         );
         let (mut al, mut n) = (0.0, 0.0);
-        for tile in t["tiles"].as_array()? {
+        let mut sides = [0.0; 6];
+        for (face, tile) in t["tiles"].as_array()?.iter().enumerate() {
+            let all = tile["albedo"].as_array().unwrap();
+            let sum: f64 = all.iter().map(|x| x.as_f64().unwrap()).sum();
+            sides[face] = sum / 1000.0 / all.len() as f64;
             for (i, x) in tile["albedo"].as_array().unwrap().iter().enumerate() {
                 if tile["cover"][i] != 0 {
                     continue;
@@ -2551,6 +2556,7 @@ fn fresh_ice_keeps_icy_ground_bright() {
                 n += 1.0;
             }
         }
+        faces.insert(name.to_string(), sides);
         let fresh = t["surfaces"]
             .as_array()
             .unwrap()
@@ -2599,7 +2605,21 @@ fn fresh_ice_keeps_icy_ground_bright() {
     assert!(got["Umbriel"] < 0.35, "{}", rows.join("\n"));
     // The E ring reaches Tethys; by Iapetus it is gone.
     assert!(got["Tethys"] > 0.7, "{}", rows.join("\n"));
-    assert!(got["Iapetus"] < 0.35, "{}", rows.join("\n"));
+    // IF1: Iapetus is black in front, where it meets Phoebe's dust, and its
+    // ice has gone to the back and the poles. (It was one even dark moon,
+    // under 0.35 all over, before its dust and its ice moved.) Measured:
+    // about 0.05 and 0.6 (Spencer and Denk 2010).
+    let side = |v: [f64; 3]| faces["Iapetus"][sse_surface::atlas::face_of(v).0 as usize];
+    let (front, back) = (side([0.0, -1.0, 0.0]), side([0.0, 1.0, 0.0]));
+    assert!(front < 0.2 && back > 0.5, "front {front}, back {back}");
+    // IF3: nitrogen ice and frost keep Pluto and Triton bright: their
+    // measured geometric albedos are 0.52 and 0.72. Stained or sooty ground
+    // all over reads under 0.35.
+    assert!((0.42..0.65).contains(&got["Pluto"]), "{}", rows.join("\n"));
+    assert!(got["Triton"] > 0.65, "{}", rows.join("\n"));
+    // A moon whose dust comes from no one side keeps its two sides alike.
+    let r = faces["Rhea"];
+    assert!(r.iter().all(|x| (x - r[0]).abs() < 0.1), "{r:?}");
 }
 
 /// GH1: the giants' weather reads their measured own heat (Voyager energy
@@ -2994,6 +3014,76 @@ fn giants_colours_come_from_their_gas_mix() {
     );
 }
 
+/// IF3: Pluto's bright plain of nitrogen ice lies where New Horizons saw it,
+/// between a red-brown belt and pale land; Triton is pale and a little pink.
+/// Both read one chain, `sse.base.frozen-air`, and no other world of ours
+/// has such an air. (Before it both were one even brown-grey.)
+#[test]
+fn pluto_and_triton_wear_their_own_airs_ice() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let facts = r["facts"].as_object().unwrap().clone();
+    let of = |w: &str| {
+        let f = facts.iter().find(|(_, f)| f["name"] == w);
+        f.unwrap_or_else(|| panic!("{w}")).0.clone()
+    };
+    let mut look = |w: &str| {
+        let a = of(w);
+        let tiles: Vec<serde_json::Value> = (0..6)
+            .map(|face| serde_json::json!({"body":a,"face":face,"level":0,"x":0,"y":0}))
+            .collect();
+        let t = send(
+            &mut k,
+            serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles}),
+        );
+        let sf = t["surfaces"].as_array().unwrap().iter();
+        let sf = sf.clone().find(|s| s["address"] == a.as_str()).cloned();
+        (sf.unwrap(), t["tiles"].clone())
+    };
+    // Red, green and blue of 1000 at a place on the globe's own tiles.
+    let at = |tiles: &serde_json::Value, lat: f64, lon: f64| -> [f64; 3] {
+        let (la, lo) = (lat.to_radians(), lon.to_radians());
+        let (c, s) = (sse_core::math::cos, sse_core::math::sin);
+        let d = [c(la) * c(lo), c(la) * s(lo), s(la)];
+        let (face, u, v) = sse_surface::atlas::face_of(d);
+        let t = &tiles[face as usize];
+        let top = t["top_rgb"].as_array().unwrap();
+        let n = ((top.len() / 3) as f64).sqrt() as usize;
+        let i = |x: f64| (((x + 1.0) / 2.0 * n as f64) as usize).min(n - 1);
+        let q = i(v) * n + i(u);
+        [0, 1, 2].map(|c| top[3 * q + c].as_f64().unwrap())
+    };
+    let (sf, tiles) = look("Pluto");
+    let share = sf["frozen_air"]["plain_share"].as_f64().unwrap();
+    assert!((0.03..0.06).contains(&share), "{share}");
+    // Sputnik Planitia, the belt far from it, and the north.
+    let (plain, belt, north) = (
+        at(&tiles, 22.0, 176.0),
+        at(&tiles, 0.0, 60.0),
+        at(&tiles, 70.0, 60.0),
+    );
+    let told = format!("plain {plain:?} belt {belt:?} north {north:?}");
+    assert!(plain[1] > 850.0, "{told}");
+    assert!(belt[1] < 300.0 && belt[0] > 1.5 * belt[2], "{told}");
+    assert!(north[1] > 650.0 && north[1] < plain[1], "{told}");
+    // The stain that covered it all is not laid a second time.
+    let stains = sf["stains"].to_string();
+    assert!(!stains.contains("tholin"), "{stains}");
+    let (sf, tiles) = look("Triton");
+    assert!(sf["frozen_air"].is_object());
+    for lon in [0.0, 90.0, 180.0, 270.0] {
+        let c = at(&tiles, 5.0, lon);
+        assert!(c[1] > 700.0 && c[0] > 0.97 * c[2], "{lon}: {c:?}");
+    }
+    for w in ["Mars", "Io", "Titan", "Callisto", "Charon"] {
+        let sf = look(w).0;
+        assert!(sf["frozen_air"].is_null(), "{w}: {}", sf["frozen_air"]);
+    }
+}
+
 /// PQ10a: the top layer of open airless ice, per world: what radiation has
 /// made of the organics its fresh ice carries, and the colour that gives.
 /// Printed for the eye; gated only where the physics holds today (the belts
@@ -3082,7 +3172,9 @@ fn top_layer_colours_icy_ground() {
             rgb(2),
             tiles_rb
         ));
-        got.insert(w, (tl.clone(), n, tiles_rb));
+        let mut tl = tl.clone();
+        tl["lines_red"] = sf["tide_cracks"]["stain_red_share"].clone();
+        got.insert(w, (tl, n, tiles_rb));
     }
     let table = rows.join("\n");
     println!("{table}");
@@ -3095,9 +3187,11 @@ fn top_layer_colours_icy_ground() {
     }
     // Jupiter's particles redden Europa's ice; Callisto, far out with
     // little energy and almost no fresh ice to carry organics, far less.
+    // IF2: Europa's slow spray lands beside its cracks, so the red is there.
     let red = |w: &str| {
         got[w].0["shares"]["red"].as_f64().unwrap_or(0.0)
             + got[w].0["shares"]["dark"].as_f64().unwrap_or(0.0)
+            + got[w].0["lines_red"].as_f64().unwrap_or(0.0)
     };
     assert!(red("Europa") > 0.0, "{table}");
     assert!(red("Callisto") < red("Europa") / 100.0, "{table}");

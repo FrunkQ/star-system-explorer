@@ -2681,6 +2681,343 @@
       },
       {
         "format": "sse.flow/1",
+        "hook": "ice.frozen_air",
+        "id": "sse.base.frozen-air",
+        "inputs": [
+          {
+            "kind": "climate.surface_temperature",
+            "name": "temperature"
+          },
+          {
+            "kind": "climate.surface_temperature",
+            "name": "frost"
+          },
+          {
+            "kind": "body.surface_gravity",
+            "name": "gravity"
+          },
+          {
+            "kind": "icy.sunlight",
+            "name": "sunlight"
+          },
+          {
+            "kind": "icy.air_share",
+            "name": "methane"
+          },
+          {
+            "kind": "icy.time_step",
+            "name": "year"
+          },
+          {
+            "kind": "icy.latent_heat",
+            "name": "latent"
+          },
+          {
+            "kind": "material.molar_mass",
+            "name": "gas"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.icy.air_from_ice",
+            "id": "breath"
+          },
+          {
+            "atom": "sse.icy.ice_store",
+            "id": "store"
+          },
+          {
+            "atom": "sse.icy.plain_share",
+            "id": "plain"
+          },
+          {
+            "atom": "sse.icy.haze_fall",
+            "id": "haze"
+          },
+          {
+            "atom": "sse.icy.plain_haze",
+            "id": "top"
+          },
+          {
+            "atom": "sse.icy.winter_ice",
+            "id": "winter"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "breath.breath",
+            "kind": "icy.air_from_ice"
+          },
+          {
+            "from": "store.depth",
+            "kind": "icy.ice_thickness"
+          },
+          {
+            "from": "plain.share",
+            "kind": "icy.plain_part"
+          },
+          {
+            "from": "haze.fall",
+            "kind": "icy.haze_rate"
+          },
+          {
+            "from": "haze.dark",
+            "kind": "icy.air_share"
+          },
+          {
+            "from": "top.share",
+            "kind": "icy.haze_share"
+          },
+          {
+            "from": "winter.winter",
+            "kind": "icy.ice_mass"
+          },
+          {
+            "from": "winter.left",
+            "kind": "icy.methane_left"
+          },
+          {
+            "from": "winter.haze",
+            "kind": "icy.haze_mass"
+          }
+        ],
+        "starts": [
+          {
+            "at": "world.resolved",
+            "when": {
+              "if": "all",
+              "of": [
+                {
+                  "above": 0,
+                  "below": 10,
+                  "field": "atmosphere.surface_pressure",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "body.surface_gravity",
+                  "if": "range"
+                }
+              ]
+            }
+          }
+        ],
+        "tests": [
+          {
+            "expect": {
+              "icy.air_from_ice": {
+                "tol": 0.1,
+                "unit": "one",
+                "value": 0.88
+              },
+              "icy.haze_rate": {
+                "tol": 3e-14,
+                "unit": "kg_m2_sec",
+                "value": 1.2e-13
+              },
+              "icy.ice_mass": {
+                "tol": 200,
+                "unit": "kg_m2",
+                "value": 1400
+              },
+              "icy.plain_part": {
+                "tol": 0.012,
+                "unit": "one",
+                "value": 0.045
+              }
+            },
+            "inputs": {
+              "frost": {
+                "unit": "k",
+                "value": 37.4
+              },
+              "gas": {
+                "unit": "kg_mol",
+                "value": 0.028
+              },
+              "gravity": {
+                "unit": "m_s2",
+                "value": 0.62
+              },
+              "latent": {
+                "unit": "j_kg",
+                "value": 250000.0
+              },
+              "methane": {
+                "unit": "one",
+                "value": 0.005
+              },
+              "sunlight": {
+                "unit": "w_m2",
+                "value": 0.87
+              },
+              "temperature": {
+                "unit": "k",
+                "value": 38
+              },
+              "year": {
+                "unit": "s",
+                "value": 7820000000.0
+              }
+            },
+            "name": "Pluto: its plain covers about a twentieth of it, as Sputnik Planitia does (White et al. 2017)"
+          },
+          {
+            "expect": {
+              "icy.air_from_ice": {
+                "tol": 0.1,
+                "unit": "one",
+                "value": 0.9
+              },
+              "icy.air_share": {
+                "tol": 0.02,
+                "unit": "one",
+                "value": 0.05
+              }
+            },
+            "inputs": {
+              "frost": {
+                "unit": "k",
+                "value": 37.5
+              },
+              "gas": {
+                "unit": "kg_mol",
+                "value": 0.028
+              },
+              "gravity": {
+                "unit": "m_s2",
+                "value": 0.78
+              },
+              "latent": {
+                "unit": "j_kg",
+                "value": 250000.0
+              },
+              "methane": {
+                "unit": "one",
+                "value": 0.0001
+              },
+              "sunlight": {
+                "unit": "w_m2",
+                "value": 1.5
+              },
+              "temperature": {
+                "unit": "k",
+                "value": 38
+              },
+              "year": {
+                "unit": "s",
+                "value": 5200000000.0
+              }
+            },
+            "name": "Triton: the same ice, and hardly any of its haze is brown"
+          },
+          {
+            "expect": {
+              "icy.air_from_ice": {
+                "tol": 0.001,
+                "unit": "one",
+                "value": 0
+              }
+            },
+            "inputs": {
+              "frost": {
+                "unit": "k",
+                "value": 37.4
+              },
+              "gas": {
+                "unit": "kg_mol",
+                "value": 0.028
+              },
+              "gravity": {
+                "unit": "m_s2",
+                "value": 0.62
+              },
+              "latent": {
+                "unit": "j_kg",
+                "value": 250000.0
+              },
+              "methane": {
+                "unit": "one",
+                "value": 0.005
+              },
+              "sunlight": {
+                "unit": "w_m2",
+                "value": 0.87
+              },
+              "temperature": {
+                "unit": "k",
+                "value": 60
+              },
+              "year": {
+                "unit": "s",
+                "value": 7820000000.0
+              }
+            },
+            "name": "A cold world whose air is far too thin to freeze at its temperature keeps none"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.temperature",
+            "to": "breath.ground"
+          },
+          {
+            "from": "in.frost",
+            "to": "breath.frost"
+          },
+          {
+            "from": "in.gravity",
+            "to": "store.gravity"
+          },
+          {
+            "from": "store.depth",
+            "to": "plain.depth"
+          },
+          {
+            "from": "in.sunlight",
+            "to": "haze.sunlight"
+          },
+          {
+            "from": "in.methane",
+            "to": "haze.methane"
+          },
+          {
+            "from": "haze.fall",
+            "to": "top.fall"
+          },
+          {
+            "from": "haze.dark",
+            "to": "top.dark"
+          },
+          {
+            "from": "in.frost",
+            "to": "winter.frost"
+          },
+          {
+            "from": "in.year",
+            "to": "winter.year"
+          },
+          {
+            "from": "in.latent",
+            "to": "winter.latent"
+          },
+          {
+            "from": "in.gas",
+            "to": "winter.gas"
+          },
+          {
+            "from": "in.methane",
+            "to": "winter.methane"
+          },
+          {
+            "from": "haze.fall",
+            "to": "winter.fall"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
         "hook": "galaxy.turning",
         "id": "sse.base.galaxy-turning",
         "inputs": [
@@ -3654,6 +3991,164 @@
           {
             "from": "in.reflectance",
             "to": "light.reflectance"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
+        "hook": "moon.dust",
+        "id": "sse.base.moon-dust",
+        "inputs": [
+          {
+            "kind": "icy.host_pull",
+            "name": "host_pull"
+          },
+          {
+            "kind": "orbit.semi_major_axis",
+            "name": "distance"
+          },
+          {
+            "kind": "body.density",
+            "name": "density"
+          },
+          {
+            "kind": "icy.target_area",
+            "name": "area"
+          },
+          {
+            "kind": "dust.encounter_speed",
+            "name": "escape_speed"
+          },
+          {
+            "kind": "surface.layer_supply",
+            "name": "infall"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.icy.dust_arrival",
+            "id": "arrive"
+          },
+          {
+            "atom": "sse.icy.ejecta_yield",
+            "id": "throw"
+          },
+          {
+            "atom": "sse.icy.dust_thrown_off",
+            "id": "lose"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "lose.thrown",
+            "kind": "dust.mass_inflow"
+          }
+        ],
+        "starts": [
+          {
+            "at": "world.resolved",
+            "when": {
+              "if": "all",
+              "of": [
+                {
+                  "above": 0,
+                  "field": "icy.host_pull",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "orbit.semi_major_axis",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "icy.target_area",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "body.density",
+                  "if": "range"
+                }
+              ]
+            }
+          }
+        ],
+        "tests": [
+          {
+            "expect": {
+              "dust.mass_inflow": {
+                "tol": 0.0002,
+                "unit": "kg_s",
+                "value": 0.0004
+              }
+            },
+            "inputs": {
+              "area": {
+                "unit": "m2",
+                "value": 35570000000.0
+              },
+              "density": {
+                "unit": "kg_m3",
+                "value": 1647.0
+              },
+              "distance": {
+                "unit": "km",
+                "value": 12929400.0
+              },
+              "escape_speed": {
+                "unit": "m_s",
+                "value": 102.0
+              },
+              "host_pull": {
+                "unit": "m3_s2",
+                "value": 3.793e+16
+              },
+              "infall": {
+                "unit": "kg_m2_sec",
+                "value": 1.364e-16
+              }
+            },
+            "name": "Phoebe: some grams a second of its own ground reach the ring it feeds (Verbiscer et al. 2009)"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.host_pull",
+            "to": "arrive.host_pull"
+          },
+          {
+            "from": "in.distance",
+            "to": "arrive.distance"
+          },
+          {
+            "from": "in.density",
+            "to": "throw.density"
+          },
+          {
+            "from": "arrive.speed",
+            "to": "throw.speed"
+          },
+          {
+            "from": "in.infall",
+            "to": "lose.infall"
+          },
+          {
+            "from": "arrive.focus",
+            "to": "lose.focus"
+          },
+          {
+            "from": "throw.yield",
+            "to": "lose.yield"
+          },
+          {
+            "from": "in.area",
+            "to": "lose.area"
+          },
+          {
+            "from": "in.escape_speed",
+            "to": "lose.escape_speed"
           }
         ]
       },
@@ -5592,6 +6087,261 @@
           {
             "from": "in.mass",
             "to": "push.mass"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
+        "hook": "ice.tide_cracks",
+        "id": "sse.base.tide-cracks",
+        "inputs": [
+          {
+            "kind": "orbit.host_mass",
+            "name": "host_mass"
+          },
+          {
+            "kind": "body.mass",
+            "name": "mass"
+          },
+          {
+            "kind": "body.radius",
+            "name": "radius"
+          },
+          {
+            "kind": "orbit.semi_major_axis",
+            "name": "semi_major_axis"
+          },
+          {
+            "kind": "orbit.eccentricity",
+            "name": "eccentricity"
+          },
+          {
+            "kind": "body.surface_gravity",
+            "name": "gravity"
+          },
+          {
+            "kind": "icy.pull_share",
+            "name": "peak"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.icy.daily_stretch",
+            "id": "stretch"
+          },
+          {
+            "atom": "sse.icy.crack_opens",
+            "id": "crack"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "stretch.stretch",
+            "kind": "icy.stretch"
+          },
+          {
+            "from": "stretch.pull",
+            "kind": "icy.stress"
+          },
+          {
+            "from": "crack.depth",
+            "kind": "icy.crack_depth"
+          },
+          {
+            "from": "crack.opens",
+            "kind": "icy.opens"
+          }
+        ],
+        "starts": [
+          {
+            "at": "world.resolved",
+            "when": {
+              "if": "all",
+              "of": [
+                {
+                  "above": 0,
+                  "field": "body.mass",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "orbit.semi_major_axis",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "orbit.eccentricity",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "body.surface_gravity",
+                  "if": "range"
+                }
+              ]
+            }
+          }
+        ],
+        "tests": [
+          {
+            "expect": {
+              "icy.crack_depth": {
+                "tol": 10.0,
+                "unit": "m",
+                "value": 36.0
+              },
+              "icy.opens": {
+                "tol": 0.7,
+                "unit": "one",
+                "value": 4.2
+              }
+            },
+            "inputs": {
+              "eccentricity": {
+                "unit": "one",
+                "value": 0.0094
+              },
+              "gravity": {
+                "unit": "m_s2",
+                "value": 1.315
+              },
+              "host_mass": {
+                "unit": "kg",
+                "value": 1.898e+27
+              },
+              "mass": {
+                "unit": "kg",
+                "value": 4.8e+22
+              },
+              "peak": {
+                "unit": "one",
+                "value": 1.69
+              },
+              "radius": {
+                "unit": "km",
+                "value": 1560.8
+              },
+              "semi_major_axis": {
+                "unit": "km",
+                "value": 670900.0
+              }
+            },
+            "name": "Europa: the daily tide opens cracks some tens of metres deep (Lee et al. 2005; Hoppa et al. 1999)"
+          },
+          {
+            "expect": {
+              "icy.opens": {
+                "tol": 40.0,
+                "unit": "one",
+                "value": 223.0
+              }
+            },
+            "inputs": {
+              "eccentricity": {
+                "unit": "one",
+                "value": 0.0047
+              },
+              "gravity": {
+                "unit": "m_s2",
+                "value": 0.113
+              },
+              "host_mass": {
+                "unit": "kg",
+                "value": 5.683e+26
+              },
+              "mass": {
+                "unit": "kg",
+                "value": 1.08e+20
+              },
+              "peak": {
+                "unit": "one",
+                "value": 1.69
+              },
+              "radius": {
+                "unit": "km",
+                "value": 252.1
+              },
+              "semi_major_axis": {
+                "unit": "km",
+                "value": 238040.0
+              }
+            },
+            "name": "Enceladus: a pull of some hundreds of kilopascals in the thin shell model opens it easily"
+          },
+          {
+            "expect": {
+              "icy.opens": {
+                "tol": 0.1,
+                "unit": "one",
+                "value": 0.0
+              }
+            },
+            "inputs": {
+              "eccentricity": {
+                "unit": "one",
+                "value": 0.0013
+              },
+              "gravity": {
+                "unit": "m_s2",
+                "value": 1.428
+              },
+              "host_mass": {
+                "unit": "kg",
+                "value": 1.898e+27
+              },
+              "mass": {
+                "unit": "kg",
+                "value": 1.482e+23
+              },
+              "peak": {
+                "unit": "one",
+                "value": 1.69
+              },
+              "radius": {
+                "unit": "km",
+                "value": 2634.1
+              },
+              "semi_major_axis": {
+                "unit": "km",
+                "value": 1070400.0
+              }
+            },
+            "name": "Ganymede: a rounder orbit, and its shell is not cracked by today's tide"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.host_mass",
+            "to": "stretch.host_mass"
+          },
+          {
+            "from": "in.mass",
+            "to": "stretch.mass"
+          },
+          {
+            "from": "in.radius",
+            "to": "stretch.radius"
+          },
+          {
+            "from": "in.semi_major_axis",
+            "to": "stretch.distance"
+          },
+          {
+            "from": "in.eccentricity",
+            "to": "stretch.eccentricity"
+          },
+          {
+            "from": "stretch.pull",
+            "to": "crack.pull"
+          },
+          {
+            "from": "in.peak",
+            "to": "crack.peak"
+          },
+          {
+            "from": "in.gravity",
+            "to": "crack.gravity"
           }
         ]
       }
@@ -92445,6 +93195,3143 @@
         "format": "sse.formulas/1"
       },
       {
+        "about": "The faces of icy worlds: dark dust swept up, ice that hops from warm ground to cold, shells cracked by tides, and ices that flow.",
+        "atoms": [
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 228056206904.24557,
+                  "D": 3000.0,
+                  "N": 120.0
+                }
+              ],
+              "explain": {
+                "curious": "Saturn has well over a hundred small outer moons. The ones too small to see add up to a bigger target than the ones we can.",
+                "science": "The cross-section of a power-law crowd, summed from the counted width down to the smallest piece."
+              },
+              "formula": "A = pi / 4 * N * D ^ 2 * q / (q - 2) * (max(D / d, 1) ^ (q - 2) - 1)",
+              "inputs": {
+                "D": {
+                  "kind": "icy.moon_width",
+                  "name": "the width they were counted down to",
+                  "unit": "m"
+                },
+                "N": {
+                  "kind": "icy.moon_count",
+                  "name": "how many there are at least this wide",
+                  "unit": "1"
+                },
+                "d": {
+                  "kind": "icy.moon_width",
+                  "name": "the smallest piece counted",
+                  "unit": "m"
+                },
+                "q": {
+                  "kind": "model.steepness",
+                  "name": "how steeply the number grows for smaller ones, by width",
+                  "unit": "1"
+                }
+              },
+              "name": "How big a target a swarm of small moons is",
+              "outputs": {
+                "A": {
+                  "kind": "icy.target_area",
+                  "name": "the face of all the smaller ones together",
+                  "unit": "m2"
+                }
+              },
+              "source": {
+                "doi": "10.3847/PSJ/ac0979",
+                "text": "Ashton, E., Gladman, B. and Beaudoin, M. 2021, Planetary Science Journal 2, 158: evidence for a recent collision in Saturn's irregular moon population",
+                "where": "150 ± 30 moons of Saturn wider than 2.8 km; the slope is that of a swarm grinding itself down (Dohnanyi 1969), less steep than the measured one just above that width; the smallest piece is a choice (fudge IF1-swarm-smallest)"
+              }
+            },
+            "id": "sse.icy.swarm_area",
+            "inputs": [
+              {
+                "letter": "N",
+                "port": "count"
+              },
+              {
+                "letter": "D",
+                "port": "width"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "A",
+                "port": "area"
+              }
+            ],
+            "params": [
+              {
+                "default": 1.0,
+                "description": "the smallest piece counted",
+                "letter": "d",
+                "param": "smallest",
+                "range": [
+                  0.01,
+                  1000
+                ]
+              },
+              {
+                "default": 2.5,
+                "description": "how steeply the number grows for smaller ones, by width",
+                "letter": "q",
+                "param": "steepness",
+                "range": [
+                  2.05,
+                  4
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "width",
+                "says": "the width"
+              }
+            ],
+            "references": [
+              "Ashton, E., Gladman, B. and Beaudoin, M. 2021, Planetary Science Journal 2, 158: evidence for a recent collision in Saturn's irregular moon population. doi:10.3847/PSJ/ac0979"
+            ],
+            "shown": "A = (π/4) N D² · q/(q−2) · ((D/d)^(q−2) − 1)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "a": 13000000000.0,
+                  "k": 1.315347173108125,
+                  "m": 3.79e+16,
+                  "v": 5218.826864933713
+                }
+              ],
+              "explain": {
+                "curious": "A planet's pull gathers dust from all around and speeds it up, so moons close in are hit more often and harder.",
+                "science": "Energy of a fall from far away plus the moon's own orbital speed squared; gravity's focusing of a wide stream."
+              },
+              "formula": "w2 = m / a\nv = sqrt(u * u + 3 * w2)\nk = 1 + 2 * w2 / (u * u)",
+              "inputs": {
+                "a": {
+                  "kind": "orbit.semi_major_axis",
+                  "name": "how far from the planet it goes round",
+                  "unit": "m"
+                },
+                "m": {
+                  "kind": "icy.host_pull",
+                  "name": "how hard its planet pulls",
+                  "unit": "m3 s-2"
+                },
+                "u": {
+                  "kind": "dust.encounter_speed",
+                  "name": "how fast the dust comes in from far away",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How fast dust from space hits a moon",
+              "outputs": {
+                "k": {
+                  "kind": "icy.focus",
+                  "name": "how many times more dust falls there than far from the planet",
+                  "unit": "1"
+                },
+                "v": {
+                  "kind": "dust.encounter_speed",
+                  "name": "how fast the dust hits it",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1126/sciadv.adf8537",
+                "text": "Kempf, S. et al. 2023, Science Advances 9, eadf8537: micrometeoroid infall onto Saturn's rings",
+                "where": "4.3 km/s is the commonest speed Cassini measured at Saturn; used at every planet (fudge IF1-entry-speed)"
+              }
+            },
+            "id": "sse.icy.dust_arrival",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "host_pull"
+              },
+              {
+                "letter": "a",
+                "port": "distance"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "v",
+                "port": "speed"
+              },
+              {
+                "letter": "k",
+                "port": "focus"
+              }
+            ],
+            "params": [
+              {
+                "default": 4300.0,
+                "description": "how fast the dust comes in from far away",
+                "letter": "u",
+                "param": "entry_speed",
+                "range": [
+                  500,
+                  70000
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "distance",
+                "says": "the distance"
+              }
+            ],
+            "references": [
+              "Kempf, S. et al. 2023, Science Advances 9, eadf8537: micrometeoroid infall onto Saturn's rings. doi:10.1126/sciadv.adf8537"
+            ],
+            "shown": "v = √(v∞² + 3GM/a), k = 1 + 2GM/(a v∞²)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "Y": 60.77957470558977,
+                  "p": 1640.0,
+                  "v": 5200.0
+                }
+              ],
+              "explain": {
+                "curious": "A speck of dust at five kilometres a second blows out about sixty times its own weight.",
+                "science": "A fit to laboratory craters in ice and rock: the hole grows with a little more than the grain's energy."
+              },
+              "formula": "s = clamp(r * (p - i) / (max(p, i) * (r - i)), 0, 1)\nY = c * b ^ s / ((1 - s) * o / i + s * o / r) * (g / j) ^ x * (v / l) ^ y",
+              "inputs": {
+                "b": {
+                  "kind": "model.rock_factor",
+                  "name": "how much less solid rock throws up than ice",
+                  "unit": "1"
+                },
+                "c": {
+                  "kind": "model.fit",
+                  "name": "the size of the law, fitted in the laboratory",
+                  "unit": "1"
+                },
+                "g": {
+                  "kind": "icy.grain_mass",
+                  "name": "mass of the grain that does most of the work",
+                  "unit": "kg"
+                },
+                "i": {
+                  "kind": "body.density",
+                  "name": "density of ice",
+                  "unit": "kg m-3"
+                },
+                "j": {
+                  "kind": "icy.grain_mass",
+                  "name": "one kilogram, to take a power against",
+                  "unit": "kg"
+                },
+                "l": {
+                  "kind": "dust.encounter_speed",
+                  "name": "one metre a second, to take a power against",
+                  "unit": "m s-1"
+                },
+                "o": {
+                  "kind": "body.density",
+                  "name": "one kilogram a cubic metre, to take a power against",
+                  "unit": "kg m-3"
+                },
+                "p": {
+                  "kind": "body.density",
+                  "name": "how dense the moon is",
+                  "unit": "kg m-3"
+                },
+                "r": {
+                  "kind": "body.density",
+                  "name": "density of rock",
+                  "unit": "kg m-3"
+                },
+                "v": {
+                  "kind": "dust.encounter_speed",
+                  "name": "how fast the dust hits it",
+                  "unit": "m s-1"
+                },
+                "x": {
+                  "kind": "model.mass_power",
+                  "name": "how the throw grows with the grain's mass",
+                  "unit": "1"
+                },
+                "y": {
+                  "kind": "model.speed_power",
+                  "name": "how the throw grows with speed",
+                  "unit": "1"
+                }
+              },
+              "name": "How much ground one grain of dust throws up",
+              "outputs": {
+                "Y": {
+                  "kind": "icy.ejecta_yield",
+                  "name": "mass thrown up for each kilogram of dust that lands",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1006/icar.2001.6707",
+                "text": "Koschny, D. and Grün, E. 2001, Icarus 154, 391: impacts into ice-silicate mixtures, crater morphologies, volumes, depth-to-diameter ratios, and yield",
+                "where": "as written by Chen et al. 2024; fitted to laboratory shots into ice with up to a fifth rock, and carried beyond that to rockier moons"
+              }
+            },
+            "id": "sse.icy.ejecta_yield",
+            "inputs": [
+              {
+                "letter": "p",
+                "port": "density"
+              },
+              {
+                "letter": "v",
+                "port": "speed"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "Y",
+                "port": "yield"
+              }
+            ],
+            "params": [
+              {
+                "default": 927.0,
+                "description": "density of ice",
+                "letter": "i",
+                "param": "ice_density",
+                "range": [
+                  800,
+                  1000
+                ]
+              },
+              {
+                "default": 2800.0,
+                "description": "density of rock",
+                "letter": "r",
+                "param": "rock_density",
+                "range": [
+                  2000,
+                  4000
+                ]
+              },
+              {
+                "default": 1e-8,
+                "description": "mass of the grain that does most of the work",
+                "letter": "g",
+                "param": "grain_mass",
+                "range": [
+                  1e-15,
+                  1
+                ]
+              },
+              {
+                "default": 2.85e-8,
+                "description": "the size of the law, fitted in the laboratory",
+                "letter": "c",
+                "param": "fit",
+                "range": [
+                  1e-10,
+                  1e-6
+                ]
+              },
+              {
+                "default": 0.0149,
+                "description": "how much less solid rock throws up than ice",
+                "letter": "b",
+                "param": "rock_factor",
+                "range": [
+                  0.0001,
+                  1
+                ]
+              },
+              {
+                "default": 0.23,
+                "description": "how the throw grows with the grain's mass",
+                "letter": "x",
+                "param": "mass_power",
+                "range": [
+                  0,
+                  1
+                ]
+              },
+              {
+                "default": 2.46,
+                "description": "how the throw grows with speed",
+                "letter": "y",
+                "param": "speed_power",
+                "range": [
+                  1,
+                  4
+                ]
+              },
+              {
+                "default": 1,
+                "description": "one kilogram, to take a power against",
+                "letter": "j",
+                "param": "one_kilogram",
+                "range": [
+                  1,
+                  1
+                ]
+              },
+              {
+                "default": 1,
+                "description": "one metre a second, to take a power against",
+                "letter": "l",
+                "param": "one_speed",
+                "range": [
+                  1,
+                  1
+                ]
+              },
+              {
+                "default": 1,
+                "description": "one kilogram a cubic metre, to take a power against",
+                "letter": "o",
+                "param": "one_density",
+                "range": [
+                  1,
+                  1
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "density",
+                "says": "the density"
+              }
+            ],
+            "references": [
+              "Koschny, D. and Grün, E. 2001, Icarus 154, 391: impacts into ice-silicate mixtures, crater morphologies, volumes, depth-to-diameter ratios, and yield. doi:10.1006/icar.2001.6707",
+              "Chen, Z., Yang, K. and Liu, X. 2024, Monthly Notices of the Royal Astronomical Society 527, 11327: life of dust originating from the irregular satellites of Jupiter. doi:10.1093/mnras/stad3829"
+            ],
+            "shown": "Y = 2.85×10⁻⁸ · 0.0149^s · [(1−s)/ρᵢ + s/ρᵣ]⁻¹ · m^0.23 · v^2.46",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "R": 730000.0,
+                  "e": 9.267927724808722e-19,
+                  "f": 4.412795665305819e-16,
+                  "i": 3.05,
+                  "l": 0.000038712536417572895,
+                  "m": 0.003
+                }
+              ],
+              "explain": {
+                "curious": "Dust from Saturn's far moon Phoebe runs the wrong way round. Iapetus drives into it head on, like a windscreen into flies.",
+                "science": "Starlight drags the dust inward slowly, so a big moon gets many chances to sweep it up. Dust on a backward orbit meets the front."
+              },
+              "formula": "h = 1 - exp(-(R / s) ^ 2)\nc = h * m\nl = m - c\nq = c / (4 * pi * R * R)\nf = q * (1 - cos(i)) / 2\ne = q - f",
+              "inputs": {
+                "R": {
+                  "kind": "body.radius",
+                  "name": "how big the moon is",
+                  "unit": "m"
+                },
+                "i": {
+                  "kind": "icy.orbit_tilt",
+                  "name": "how far the dust's orbit is tipped from the moon's: half a turn is straight against it",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "dust.mass_inflow",
+                  "name": "dust drifting in towards it",
+                  "unit": "kg s-1"
+                },
+                "s": {
+                  "kind": "body.radius",
+                  "name": "the size of moon that catches about two thirds of what drifts by",
+                  "unit": "m"
+                }
+              },
+              "name": "How much dust from outer moons a moon sweeps up",
+              "outputs": {
+                "e": {
+                  "kind": "surface.layer_supply",
+                  "name": "landing all round",
+                  "unit": "kg m-2 s-1"
+                },
+                "f": {
+                  "kind": "surface.layer_supply",
+                  "name": "landing on its front, spread over the whole moon",
+                  "unit": "kg m-2 s-1"
+                },
+                "l": {
+                  "kind": "dust.mass_inflow_left",
+                  "name": "dust that gets past it",
+                  "unit": "kg s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.icarus.2011.06.027",
+                "text": "Tamayo, D., Burns, J. A., Hamilton, D. P. and Hedman, M. M. 2011, Icarus 215, 260: finding the trigger to Iapetus' odd global albedo pattern",
+                "where": "nearly all grains over 10 micrometres from Phoebe strike Iapetus, few strike Hyperion; the size in between is set by those two (fudge IF1-catch)"
+              }
+            },
+            "id": "sse.icy.dust_caught",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "inflow"
+              },
+              {
+                "letter": "R",
+                "port": "radius"
+              },
+              {
+                "letter": "i",
+                "port": "tilt"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "f",
+                "port": "front"
+              },
+              {
+                "letter": "e",
+                "port": "even"
+              },
+              {
+                "letter": "l",
+                "port": "left"
+              }
+            ],
+            "params": [
+              {
+                "default": 350000.0,
+                "description": "the size of moon that catches about two thirds of what drifts by",
+                "letter": "s",
+                "param": "sure_size",
+                "range": [
+                  10000.0,
+                  5000000.0
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "radius",
+                "says": "the radius"
+              }
+            ],
+            "references": [
+              "Tamayo, D., Burns, J. A., Hamilton, D. P. and Hedman, M. M. 2011, Icarus 215, 260: finding the trigger to Iapetus' odd global albedo pattern. doi:10.1016/j.icarus.2011.06.027"
+            ],
+            "shown": "caught = m (1 − e^−(R/s)²), head-on share (1 − cos i)/2",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 1.4e-16,
+                  "c": 0.5,
+                  "e": 1e-17,
+                  "f": 4e-16,
+                  "n": 1.0,
+                  "s": 1.01367693332321e-15,
+                  "w": 3270.0
+                }
+              ],
+              "explain": {
+                "curious": "Run in the rain and your chest gets wetter than your back. Moons that keep one face forward are the same.",
+                "science": "A moving target sweeps more from ahead. Dust from backward outer moons comes almost straight at the front."
+              },
+              "formula": "k = w / sqrt(2 * w * w + u * u) * n\ns = F * (1 + k * c) ^ 2 / (1 + k * k / 3) + 4 * f * n * max(c, 0) + (1 - n) * f + e",
+              "inputs": {
+                "F": {
+                  "kind": "surface.layer_supply",
+                  "name": "dust from space, averaged over the moon",
+                  "unit": "kg m-2 s-1"
+                },
+                "c": {
+                  "kind": "icy.place_cosine",
+                  "name": "how near the place is to the front of the moon, 1 at the very front",
+                  "unit": "1"
+                },
+                "e": {
+                  "kind": "surface.layer_supply",
+                  "name": "dust from outer moons landing all round",
+                  "unit": "kg m-2 s-1"
+                },
+                "f": {
+                  "kind": "surface.layer_supply",
+                  "name": "dust from outer moons met head on, averaged over the moon",
+                  "unit": "kg m-2 s-1"
+                },
+                "n": {
+                  "kind": "icy.forward_share",
+                  "name": "1 if it always keeps the same side forward, 0 if it turns",
+                  "unit": "1"
+                },
+                "u": {
+                  "kind": "dust.encounter_speed",
+                  "name": "how fast the dust comes in from far away",
+                  "unit": "m s-1"
+                },
+                "w": {
+                  "kind": "dust.encounter_speed",
+                  "name": "how fast the moon goes round its planet",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How much dark dust lands at one place on a moon",
+              "outputs": {
+                "s": {
+                  "kind": "surface.layer_supply",
+                  "name": "dust landing there",
+                  "unit": "kg m-2 s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/S0019-1035(03)00048-4",
+                "text": "Zahnle, K., Schenk, P., Levison, H. and Dones, L. 2003, Icarus 163, 263: cratering rates in the outer Solar System",
+                "where": "the front-to-back law for bodies coming in from all sides, with the square for mass swept; the head-on dust lands as the cosine from the front (Tamayo et al. 2011)"
+              }
+            },
+            "id": "sse.icy.dust_here",
+            "inputs": [
+              {
+                "letter": "c",
+                "port": "cosine"
+              },
+              {
+                "letter": "F",
+                "port": "infall"
+              },
+              {
+                "letter": "w",
+                "port": "orbit_speed"
+              },
+              {
+                "letter": "f",
+                "port": "front"
+              },
+              {
+                "letter": "e",
+                "port": "even"
+              },
+              {
+                "letter": "n",
+                "port": "keeps_face"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "s",
+                "port": "landing"
+              }
+            ],
+            "params": [
+              {
+                "default": 4300.0,
+                "description": "how fast the dust comes in from far away",
+                "letter": "u",
+                "param": "entry_speed",
+                "range": [
+                  500,
+                  70000
+                ]
+              }
+            ],
+            "references": [
+              "Zahnle, K., Schenk, P., Levison, H. and Dones, L. 2003, Icarus 163, 263: cratering rates in the outer Solar System. doi:10.1016/S0019-1035(03)00048-4",
+              "Tamayo, D., Burns, J. A., Hamilton, D. P. and Hedman, M. M. 2011, Icarus 215, 260: finding the trigger to Iapetus' odd global albedo pattern. doi:10.1016/j.icarus.2011.06.027"
+            ],
+            "shown": "s = F(1 + k cosβ)²/(1 + k²/3) + 4f cosβ + e",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "s": "constants/sigma_SB"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "P": 6850000.0,
+                  "R": 0.3,
+                  "S": 15.0,
+                  "T": 114.19881895324771,
+                  "d": 0.1,
+                  "h": 0.8,
+                  "l": 0.2
+                }
+              ],
+              "explain": {
+                "curious": "Iapetus turns once in 79 days. Its long noon warms dark ground enough for ice to creep away.",
+                "science": "The mean of the day's light, with the swing about it held back by the heat the ground stores."
+              },
+              "formula": "a = S * max(1 - q * R, 0)\nu0 = sin(l) * sin(d)\nv0 = cos(l) * cos(d)\nh0 = pi / 2 + asin(clamp(u0 / max(v0, z), -1, 1))\nm = a * max(h0 * u0 + v0 * sin(h0), 0) / pi\nn = a * max(u0 + v0 * h, 0)\nB = max(m / (e * s), o)\nH = k * w * sqrt(2 * pi * u / P) / (4 * e * s * B ^ (3 / 4))\nT = (max(m + (n - m) / sqrt(1 + 2 * H + 2 * H * H), 0) / (e * s)) ^ (1 / 4)",
+              "inputs": {
+                "P": {
+                  "kind": "body.rotation_period",
+                  "name": "how long its day is",
+                  "unit": "s"
+                },
+                "R": {
+                  "kind": "icy.reflects",
+                  "name": "how much of the light it reflects",
+                  "unit": "1"
+                },
+                "S": {
+                  "kind": "base.noon_sunlight",
+                  "name": "light from the star, face on",
+                  "unit": "W m-2"
+                },
+                "d": {
+                  "kind": "icy.latitude",
+                  "name": "the latitude the star stands over that season",
+                  "unit": "1"
+                },
+                "e": {
+                  "kind": "model.glow",
+                  "name": "how well it glows its heat away",
+                  "unit": "1"
+                },
+                "h": {
+                  "kind": "icy.sunlit",
+                  "name": "the hour as a cosine: 1 at noon, -1 at midnight",
+                  "unit": "1"
+                },
+                "k": {
+                  "kind": "model.inertia",
+                  "name": "how slowly the ground warms and cools, its thermal inertia in J m-2 K-1 s-1/2",
+                  "unit": "1"
+                },
+                "l": {
+                  "kind": "icy.latitude",
+                  "name": "how far from the equator it is",
+                  "unit": "1"
+                },
+                "o": {
+                  "kind": "icy.warmth4",
+                  "name": "the coldest it is worked out for",
+                  "unit": "K4"
+                },
+                "q": {
+                  "kind": "model.bond_share",
+                  "name": "how the light reflected every way goes with the light reflected straight back",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "constant.sigma_SB",
+                  "name": "Stefan-Boltzmann constant",
+                  "unit": "W m-2 K-4"
+                },
+                "u": {
+                  "kind": "icy.time_step",
+                  "name": "one second, to take a root against",
+                  "unit": "s"
+                },
+                "w": {
+                  "kind": "model.one_inertia",
+                  "name": "what gives the thermal inertia its unit",
+                  "unit": "W m-2 K-1"
+                },
+                "z": {
+                  "kind": "model.tiny",
+                  "name": "the smallest number it divides by",
+                  "unit": "1"
+                }
+              },
+              "name": "How warm icy ground is at one hour of its day",
+              "outputs": {
+                "T": {
+                  "kind": "climate.surface_temperature",
+                  "name": "how warm the ground is then",
+                  "unit": "K"
+                }
+              },
+              "source": {
+                "doi": "10.1126/science.1177132",
+                "text": "Spencer, J. R. and Denk, T. 2010, Science 327, 432: formation of Iapetus' extreme albedo dichotomy by exogenically triggered thermal ice migration",
+                "where": "the answer of ground that stores heat to one daily wave, in place of a step by step sum; soft icy soil of 10 to 30 in the usual units (fudge IF1-hour-warmth)"
+              }
+            },
+            "id": "sse.icy.hour_warmth",
+            "inputs": [
+              {
+                "letter": "S",
+                "port": "sunlight"
+              },
+              {
+                "letter": "R",
+                "port": "reflects"
+              },
+              {
+                "letter": "l",
+                "port": "latitude"
+              },
+              {
+                "letter": "d",
+                "port": "season"
+              },
+              {
+                "letter": "h",
+                "port": "hour"
+              },
+              {
+                "letter": "P",
+                "port": "day"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "T",
+                "port": "temperature"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.75,
+                "description": "how the light reflected every way goes with the light reflected straight back",
+                "letter": "q",
+                "param": "bond_share",
+                "range": [
+                  0.2,
+                  1.5
+                ]
+              },
+              {
+                "default": 0.9,
+                "description": "how well it glows its heat away",
+                "letter": "e",
+                "param": "glow",
+                "range": [
+                  0.5,
+                  1
+                ]
+              },
+              {
+                "default": 20.0,
+                "description": "how slowly the ground warms and cools, its thermal inertia in J m-2 K-1 s-1/2",
+                "letter": "k",
+                "param": "inertia",
+                "range": [
+                  1,
+                  3000
+                ]
+              },
+              {
+                "default": 1,
+                "description": "what gives the thermal inertia its unit",
+                "letter": "w",
+                "param": "one_inertia",
+                "range": [
+                  1,
+                  1
+                ]
+              },
+              {
+                "default": 1,
+                "description": "one second, to take a root against",
+                "letter": "u",
+                "param": "one_second",
+                "range": [
+                  1,
+                  1
+                ]
+              },
+              {
+                "default": 1e-9,
+                "description": "the smallest number it divides by",
+                "letter": "z",
+                "param": "tiny",
+                "range": [
+                  1e-12,
+                  1e-6
+                ]
+              },
+              {
+                "default": 1.0,
+                "description": "the coldest it is worked out for",
+                "letter": "o",
+                "param": "least",
+                "range": [
+                  1,
+                  1
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "day",
+                "says": "the day"
+              }
+            ],
+            "references": [
+              "Spencer, J. R. and Denk, T. 2010, Science 327, 432: formation of Iapetus' extreme albedo dichotomy by exogenically triggered thermal ice migration. doi:10.1126/science.1177132"
+            ],
+            "shown": "εσT⁴ = m + (n − m)/√(1 + 2Θ + 2Θ²), Θ = Γ√ω/(4εσT̄³), n = S(1 − A)(sin φ sin δ + cos φ cos δ cos h)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "Q": "sheet/R_gas"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "E": 1.694488410510085e-12,
+                  "M": 0.018,
+                  "R": 730000.0,
+                  "T": 120.0,
+                  "g": 0.22,
+                  "h": 503906.82534262055,
+                  "p": 1e-9,
+                  "r": 0.6902833223871514
+                }
+              ],
+              "explain": {
+                "curious": "On a small cold moon a water molecule that leaves the ground flies hundreds of kilometres before it lands again.",
+                "science": "Free escape of vapour from ice, and the range of a throw under the world's own gravity."
+              },
+              "formula": "E = p * sqrt(M / (2 * pi * Q * T))\nh = 2 * Q * T / (M * g)\nr = h / R",
+              "inputs": {
+                "M": {
+                  "kind": "material.molar_mass",
+                  "name": "how heavy a mole of it is",
+                  "unit": "kg mol-1"
+                },
+                "Q": {
+                  "kind": "constant.R_gas",
+                  "name": "gas constant",
+                  "unit": "J mol-1 K-1"
+                },
+                "R": {
+                  "kind": "body.radius",
+                  "name": "how big the world is",
+                  "unit": "m"
+                },
+                "T": {
+                  "kind": "climate.surface_temperature",
+                  "name": "how warm the ice is",
+                  "unit": "K"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "how hard the world pulls",
+                  "unit": "m s-2"
+                },
+                "p": {
+                  "kind": "material.vapour_pressure",
+                  "name": "the push of vapour over the ice",
+                  "unit": "Pa"
+                }
+              },
+              "name": "How fast ice turns to vapour and how far it jumps",
+              "outputs": {
+                "E": {
+                  "kind": "icy.ice_rate",
+                  "name": "ice leaving each square metre",
+                  "unit": "kg m-2 s-1"
+                },
+                "h": {
+                  "kind": "icy.hop",
+                  "name": "how far a molecule jumps before it lands",
+                  "unit": "m"
+                },
+                "r": {
+                  "kind": "icy.hop_share",
+                  "name": "that jump against the world's radius",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1126/science.1177132",
+                "text": "Spencer, J. R. and Denk, T. 2010, Science 327, 432: formation of Iapetus' extreme albedo dichotomy by exogenically triggered thermal ice migration",
+                "where": "ice leaves freely into empty space (Hertz and Knudsen); a molecule thrown at 45 degrees with the usual heat speed"
+              }
+            },
+            "id": "sse.icy.ice_leaving",
+            "inputs": [
+              {
+                "letter": "p",
+                "port": "vapour_pressure"
+              },
+              {
+                "letter": "T",
+                "port": "temperature"
+              },
+              {
+                "letter": "M",
+                "port": "molar_mass"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "R",
+                "port": "radius"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "E",
+                "port": "leaving"
+              },
+              {
+                "letter": "h",
+                "port": "hop"
+              },
+              {
+                "letter": "r",
+                "port": "hop_share"
+              }
+            ],
+            "positive": [
+              {
+                "port": "temperature",
+                "says": "the temperature"
+              },
+              {
+                "port": "gravity",
+                "says": "the gravity"
+              },
+              {
+                "port": "radius",
+                "says": "the radius"
+              }
+            ],
+            "references": [
+              "Spencer, J. R. and Denk, T. 2010, Science 327, 432: formation of Iapetus' extreme albedo dichotomy by exogenically triggered thermal ice migration. doi:10.1126/science.1177132"
+            ],
+            "shown": "E = p√(M/2πRT), hop = v²/g, v² = 2RT/M",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 0.5,
+                  "b": 0.3,
+                  "d": 1e-15,
+                  "g": 8e-15,
+                  "n": 5e-16,
+                  "t": 100000000000000.0,
+                  "x": 0.34519494278417956,
+                  "x0": 0.1
+                }
+              ],
+              "explain": {
+                "curious": "Dark ground gets warm, so its ice leaves, so it gets darker still. Bright ground stays cold and collects the ice.",
+                "science": "The balance of a layer of ground: dust in, ice out or in, and ground from below stirred over it."
+              },
+              "formula": "a = d + g * b\nk = g + d - n\nj = if abs(k) < z then z else k\ny = a / j\ne = exp(clamp(-j * t / M, -30, 30))\nx = clamp(y + (x0 - y) * e, 0, 1)",
+              "inputs": {
+                "M": {
+                  "kind": "model.mixed_column",
+                  "name": "how much ground the layer holds",
+                  "unit": "kg m-2"
+                },
+                "b": {
+                  "kind": "surface.layer_share",
+                  "name": "dust's share of the ground below",
+                  "unit": "1"
+                },
+                "d": {
+                  "kind": "surface.layer_supply",
+                  "name": "dark dust landing",
+                  "unit": "kg m-2 s-1"
+                },
+                "g": {
+                  "kind": "surface.layer_supply",
+                  "name": "ground from below thrown over it by impacts",
+                  "unit": "kg m-2 s-1"
+                },
+                "n": {
+                  "kind": "icy.ice_rate",
+                  "name": "ice lost to vapour, less what comes down (below zero: ice gained)",
+                  "unit": "kg m-2 s-1"
+                },
+                "t": {
+                  "kind": "icy.time_step",
+                  "name": "how much later",
+                  "unit": "s"
+                },
+                "x0": {
+                  "kind": "surface.layer_share",
+                  "name": "dust's share of the layer now",
+                  "unit": "1"
+                },
+                "z": {
+                  "kind": "surface.layer_supply",
+                  "name": "the smallest rate told apart from none",
+                  "unit": "kg m-2 s-1"
+                }
+              },
+              "name": "How dusty the ground is a little later",
+              "outputs": {
+                "x": {
+                  "kind": "surface.layer_share",
+                  "name": "dust's share of the layer then",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1126/science.1177132",
+                "text": "Spencer, J. R. and Denk, T. 2010, Science 327, 432: formation of Iapetus' extreme albedo dichotomy by exogenically triggered thermal ice migration",
+                "where": "ice leaves and dust stays, so dark ground warms, loses more ice and gets darker: a runaway"
+              }
+            },
+            "id": "sse.icy.dust_share_step",
+            "inputs": [
+              {
+                "letter": "x0",
+                "port": "share"
+              },
+              {
+                "letter": "d",
+                "port": "dust"
+              },
+              {
+                "letter": "n",
+                "port": "lost"
+              },
+              {
+                "letter": "g",
+                "port": "stirred"
+              },
+              {
+                "letter": "b",
+                "port": "below"
+              },
+              {
+                "letter": "t",
+                "port": "time"
+              },
+              {
+                "letter": "M",
+                "port": "layer"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "x",
+                "port": "share_later"
+              }
+            ],
+            "params": [
+              {
+                "default": 1e-30,
+                "description": "the smallest rate told apart from none",
+                "letter": "z",
+                "param": "least",
+                "range": [
+                  1e-40,
+                  1e-20
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "layer",
+                "says": "the layer"
+              }
+            ],
+            "references": [
+              "Spencer, J. R. and Denk, T. 2010, Science 327, 432: formation of Iapetus' extreme albedo dichotomy by exogenically triggered thermal ice migration. doi:10.1126/science.1177132"
+            ],
+            "shown": "M dx/dt = d + g b − (g + d − n) x",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 250000000000.0,
+                  "F": 1.4e-16,
+                  "Y": 60.0,
+                  "k": 1.3,
+                  "m": 0.0027300000000000002,
+                  "w": 100.0
+                }
+              ],
+              "explain": {
+                "curious": "Dust kicked up on a big moon falls back. On a moon a few kilometres wide nearly all of it is lost to space for good.",
+                "science": "Dust landing times the throw it makes, times the share thrown faster than the moon can hold."
+              },
+              "formula": "e = min((o / max(w, z)) ^ p, 1)\nm = F * k * Y * A * e",
+              "inputs": {
+                "A": {
+                  "kind": "icy.target_area",
+                  "name": "the face the moon or swarm turns to the dust",
+                  "unit": "m2"
+                },
+                "F": {
+                  "kind": "surface.layer_supply",
+                  "name": "dust from space reaching that part of the sky",
+                  "unit": "kg m-2 s-1"
+                },
+                "Y": {
+                  "kind": "icy.ejecta_yield",
+                  "name": "mass thrown up for each kilogram that lands",
+                  "unit": "1"
+                },
+                "k": {
+                  "kind": "icy.focus",
+                  "name": "how many times more of it the planet's pull gathers",
+                  "unit": "1"
+                },
+                "o": {
+                  "kind": "dust.encounter_speed",
+                  "name": "the slowest speed the ground is thrown up at",
+                  "unit": "m s-1"
+                },
+                "p": {
+                  "kind": "model.speed_fall",
+                  "name": "how fast the share thrown faster falls with speed",
+                  "unit": "1"
+                },
+                "w": {
+                  "kind": "dust.encounter_speed",
+                  "name": "how fast a thing must go to leave it for good",
+                  "unit": "m s-1"
+                },
+                "z": {
+                  "kind": "dust.encounter_speed",
+                  "name": "the least escape speed, so a pebble does not divide by nothing",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How much dust a small moon loses to the space around its planet",
+              "outputs": {
+                "m": {
+                  "kind": "dust.mass_inflow",
+                  "name": "dust lost to space each second",
+                  "unit": "kg s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1051/0004-6361/202140810",
+                "text": "Yang, K., Schmidt, J., Feng, W. and Liu, X. 2022, Astronomy and Astrophysics 659, A120: distribution of dust ejected from the lunar surface into the Earth-Moon system",
+                "where": "the slowest speed is the one measured over the Moon and the fall with speed is for loose ground, as used by Yang et al. 2022"
+              }
+            },
+            "id": "sse.icy.dust_thrown_off",
+            "inputs": [
+              {
+                "letter": "F",
+                "port": "infall"
+              },
+              {
+                "letter": "k",
+                "port": "focus"
+              },
+              {
+                "letter": "Y",
+                "port": "yield"
+              },
+              {
+                "letter": "A",
+                "port": "area"
+              },
+              {
+                "letter": "w",
+                "port": "escape_speed"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "m",
+                "port": "thrown"
+              }
+            ],
+            "params": [
+              {
+                "default": 130.0,
+                "description": "the slowest speed the ground is thrown up at",
+                "letter": "o",
+                "param": "slowest",
+                "range": [
+                  1,
+                  3000
+                ]
+              },
+              {
+                "default": 1.2,
+                "description": "how fast the share thrown faster falls with speed",
+                "letter": "p",
+                "param": "speed_fall",
+                "range": [
+                  0.5,
+                  3
+                ]
+              },
+              {
+                "default": 0.001,
+                "description": "the least escape speed, so a pebble does not divide by nothing",
+                "letter": "z",
+                "param": "least",
+                "range": [
+                  1e-6,
+                  1
+                ]
+              }
+            ],
+            "references": [
+              "Yang, K., Schmidt, J., Feng, W. and Liu, X. 2022, Astronomy and Astrophysics 659, A120: distribution of dust ejected from the lunar surface into the Earth-Moon system. doi:10.1051/0004-6361/202140810"
+            ],
+            "shown": "m = F k Y A · min(1, (v₀/v_esc)^1.2)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 2e-16,
+                  "f": 1.4e-16,
+                  "g": 1.0396825396825398e-15
+                }
+              ],
+              "explain": {
+                "curious": "Every small crater digs through the dust and throws clean ice on top. Without that, old icy moons would all be black.",
+                "science": "A turned-over depth of ice spread over its time, more where more falls."
+              },
+              "formula": "g = o * d / t * F / max(f, z)",
+              "inputs": {
+                "F": {
+                  "kind": "surface.layer_supply",
+                  "name": "dust hitting this moon, which goes with all that hits it",
+                  "unit": "kg m-2 s-1"
+                },
+                "d": {
+                  "kind": "icy.turned_depth",
+                  "name": "how deep the ground is turned over in that time",
+                  "unit": "m"
+                },
+                "f": {
+                  "kind": "surface.layer_supply",
+                  "name": "dust hitting the moon the depth was found for",
+                  "unit": "kg m-2 s-1"
+                },
+                "o": {
+                  "kind": "body.density",
+                  "name": "density of ice",
+                  "unit": "kg m-3"
+                },
+                "t": {
+                  "kind": "icy.time_step",
+                  "name": "how long that takes",
+                  "unit": "s"
+                },
+                "z": {
+                  "kind": "surface.layer_supply",
+                  "name": "the smallest infall told apart from none",
+                  "unit": "kg m-2 s-1"
+                }
+              },
+              "name": "How fast impacts bring clean ice up through the dust",
+              "outputs": {
+                "g": {
+                  "kind": "surface.layer_supply",
+                  "name": "clean ice brought up for each square metre",
+                  "unit": "kg m-2 s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.icarus.2011.06.015",
+                "text": "Kimura, J. et al. 2011, Icarus 214, 596: sublimation's impact on temporal change of albedo dichotomy on Iapetus",
+                "where": "about ten centimetres turned over in four thousand million years, found for Iapetus and in step with radar; taken to go with the dust that falls (fudge IF1-dug-up)"
+              }
+            },
+            "id": "sse.icy.dug_up",
+            "inputs": [
+              {
+                "letter": "F",
+                "port": "infall"
+              },
+              {
+                "letter": "f",
+                "port": "usual_infall"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "g",
+                "port": "dug_up"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.1,
+                "description": "how deep the ground is turned over in that time",
+                "letter": "d",
+                "param": "depth",
+                "range": [
+                  0.001,
+                  10
+                ]
+              },
+              {
+                "default": 1.26e+17,
+                "description": "how long that takes",
+                "letter": "t",
+                "param": "time",
+                "range": [
+                  1000000000000000.0,
+                  1e+18
+                ]
+              },
+              {
+                "default": 917.0,
+                "description": "density of ice",
+                "letter": "o",
+                "param": "density",
+                "range": [
+                  300,
+                  1000
+                ]
+              },
+              {
+                "default": 1e-30,
+                "description": "the smallest infall told apart from none",
+                "letter": "z",
+                "param": "least",
+                "range": [
+                  1e-40,
+                  1e-20
+                ]
+              }
+            ],
+            "references": [
+              "Kimura, J. et al. 2011, Icarus 214, 596: sublimation's impact on temporal change of albedo dichotomy on Iapetus. doi:10.1016/j.icarus.2011.06.015"
+            ],
+            "shown": "g = ρ d/t · F/F₀",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "a": 7e+16,
+                  "k": 1.9562841530054644,
+                  "t": 1.42e+17
+                }
+              ],
+              "explain": {
+                "curious": "The far small moons of the giant planets are what is left of great swarms that have been smashing each other up for billions of years. Most of their dust fell long ago.",
+                "science": "A crowd that grinds itself down shrinks as one over time: fewer moons, fewer crashes."
+              },
+              "formula": "k = min((c + t) / (c + max(t - a, 0)), m)",
+              "inputs": {
+                "a": {
+                  "kind": "icy.time_step",
+                  "name": "how long ago to look",
+                  "unit": "s"
+                },
+                "c": {
+                  "kind": "icy.time_step",
+                  "name": "how long it took to lose its first half by collisions",
+                  "unit": "s"
+                },
+                "m": {
+                  "kind": "model.most",
+                  "name": "the most times more that can reach the moons: past it the grains smash each other before they drift in",
+                  "unit": "1"
+                },
+                "t": {
+                  "kind": "icy.time_step",
+                  "name": "how long the swarm has been grinding itself down",
+                  "unit": "s"
+                }
+              },
+              "name": "How many times bigger a swarm of small moons was long ago",
+              "outputs": {
+                "k": {
+                  "kind": "icy.swarm_times",
+                  "name": "how many times more dust it gave then",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1111/j.1365-2966.2010.18041.x",
+                "text": "Kennedy, G. M. and Wyatt, M. C. 2011, Monthly Notices of the Royal Astronomical Society 412, 2137: collisional evolution of irregular satellite swarms: detectable dust around Solar system and extrasolar planets",
+                "where": "the swarms have lost about 99% of what they were caught with in 3.9 billion years (Bottke et al. 2010), which gives a grinding time of 39 million years; the dust goes with the mass left. Past an optical depth of about 2.5e-7 a ten micrometre grain meets another before starlight drags it in; Saturn's far ring is at 2e-8 now (Verbiscer et al. 2009), so twelve times (fudge IF1-swarm-past)"
+              }
+            },
+            "id": "sse.icy.swarm_past",
+            "inputs": [
+              {
+                "letter": "t",
+                "port": "age"
+              },
+              {
+                "letter": "a",
+                "port": "ago"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "k",
+                "port": "times"
+              }
+            ],
+            "params": [
+              {
+                "default": 1200000000000000.0,
+                "description": "how long it took to lose its first half by collisions",
+                "letter": "c",
+                "param": "grind_time",
+                "range": [
+                  1000000000000.0,
+                  1e+18
+                ]
+              },
+              {
+                "default": 12.0,
+                "description": "the most times more that can reach the moons: past it the grains smash each other before they drift in",
+                "letter": "m",
+                "param": "most",
+                "range": [
+                  1,
+                  1000
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "age",
+                "says": "the age"
+              }
+            ],
+            "references": [
+              "Kennedy, G. M. and Wyatt, M. C. 2011, Monthly Notices of the Royal Astronomical Society 412, 2137: collisional evolution of irregular satellite swarms: detectable dust around Solar system and extrasolar planets. doi:10.1111/j.1365-2966.2010.18041.x",
+              "Bottke, W. F., Nesvorný, D., Vokrouhlický, D. and Morbidelli, A. 2010, Astronomical Journal 139, 994: the irregular satellites: the most collisionally evolved populations in the Solar System. doi:10.1088/0004-6256/139/3/994",
+              "Verbiscer, A. J., Skrutskie, M. F. and Hamilton, D. P. 2009, Nature 461, 1098: Saturn's largest ring. doi:10.1038/nature08515"
+            ],
+            "shown": "k = min((τ + t)/(τ + t − ago), m)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 1.9e+27,
+                  "R": 1560800.0,
+                  "a": 670900000.0,
+                  "e": 0.0094,
+                  "m": 4.8e+22,
+                  "s": 52340.701347172675,
+                  "u": 8.77479770812751
+                }
+              ],
+              "explain": {
+                "curious": "Europa's ice rises and falls about thirty metres every three and a half days. That is what cracks it.",
+                "science": "The height an eccentric orbit's tide asks for, met by a thin shell on water, and Hooke's law."
+              },
+              "formula": "u = e * h * M / m * (R / a) ^ 3 * R\ns = 2 * y * (1 + n) * u / R",
+              "inputs": {
+                "M": {
+                  "kind": "body.mass",
+                  "name": "how heavy the world it goes round is",
+                  "unit": "kg"
+                },
+                "R": {
+                  "kind": "body.radius",
+                  "name": "how big it is",
+                  "unit": "m"
+                },
+                "a": {
+                  "kind": "orbit.semi_major_axis",
+                  "name": "how far apart they are",
+                  "unit": "m"
+                },
+                "e": {
+                  "kind": "orbit.eccentricity",
+                  "name": "how far from a circle its orbit is",
+                  "unit": "1"
+                },
+                "h": {
+                  "kind": "model.bulge",
+                  "name": "how far a thin shell over an ocean rises against the height the tide asks for",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "body.mass",
+                  "name": "how heavy it is",
+                  "unit": "kg"
+                },
+                "n": {
+                  "kind": "model.squeeze",
+                  "name": "how much ice thins when it is stretched",
+                  "unit": "1"
+                },
+                "y": {
+                  "kind": "icy.shell_rigidity",
+                  "name": "how stiff the ice is",
+                  "unit": "Pa"
+                }
+              },
+              "name": "How hard the daily tide pulls on a floating ice shell",
+              "outputs": {
+                "s": {
+                  "kind": "icy.stress",
+                  "name": "the measure of the pull in the shell",
+                  "unit": "Pa"
+                },
+                "u": {
+                  "kind": "icy.stretch",
+                  "name": "the tide's measure: the ground under the planet rises and falls three times this",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.icarus.2014.10.027",
+                "text": "Beuthe, M. 2015, Icarus 248, 109: tides on Europa, the membrane paradigm",
+                "where": "the shell is thin and rides its ocean, so it follows the water's tide; the whole-day swing of a stretched orbit only"
+              }
+            },
+            "id": "sse.icy.daily_stretch",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "host_mass"
+              },
+              {
+                "letter": "m",
+                "port": "mass"
+              },
+              {
+                "letter": "R",
+                "port": "radius"
+              },
+              {
+                "letter": "a",
+                "port": "distance"
+              },
+              {
+                "letter": "e",
+                "port": "eccentricity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "u",
+                "port": "stretch"
+              },
+              {
+                "letter": "s",
+                "port": "pull"
+              }
+            ],
+            "params": [
+              {
+                "default": 1.2,
+                "description": "how far a thin shell over an ocean rises against the height the tide asks for",
+                "letter": "h",
+                "param": "bulge",
+                "range": [
+                  0.1,
+                  2.5
+                ]
+              },
+              {
+                "default": 3500000000.0,
+                "description": "how stiff the ice is",
+                "letter": "y",
+                "param": "rigidity",
+                "range": [
+                  100000000.0,
+                  100000000000.0
+                ]
+              },
+              {
+                "default": 0.33,
+                "description": "how much ice thins when it is stretched",
+                "letter": "n",
+                "param": "squeeze",
+                "range": [
+                  0,
+                  0.5
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "distance",
+                "says": "the distance"
+              },
+              {
+                "port": "mass",
+                "says": "the mass"
+              }
+            ],
+            "references": [
+              "Beuthe, M. 2015, Icarus 248, 109: tides on Europa, the membrane paradigm. doi:10.1016/j.icarus.2014.10.027"
+            ],
+            "shown": "u = e h₂ (M/m)(R/a)³ R, s = E u/R",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 1.2,
+                  "B": -0.3,
+                  "C": 0.4,
+                  "g": 0.3007518796992481,
+                  "j": 0.5639097744360901,
+                  "m": 1.3107395354056783
+                }
+              ],
+              "explain": {
+                "curious": "Ice cracks across the way it is pulled hardest, like a slice of cheese.",
+                "science": "Stretch along two lines gives pull along both; the strongest direction lies between them."
+              },
+              "formula": "k = 1 / (1 - n * n)\nj = k * (1 - n) * (A - B) / 2\ng = C / (1 + n)\nm = k * (1 + n) * (A + B) / 2 + sqrt(j * j + g * g)",
+              "inputs": {
+                "A": {
+                  "kind": "icy.pull_share",
+                  "name": "stretch along east",
+                  "unit": "1"
+                },
+                "B": {
+                  "kind": "icy.pull_share",
+                  "name": "stretch along north",
+                  "unit": "1"
+                },
+                "C": {
+                  "kind": "icy.pull_share",
+                  "name": "stretch on the slant",
+                  "unit": "1"
+                },
+                "n": {
+                  "kind": "model.squeeze",
+                  "name": "how much ice thins when it is stretched",
+                  "unit": "1"
+                }
+              },
+              "name": "How hard a stretched shell is pulled, and which way",
+              "outputs": {
+                "g": {
+                  "kind": "icy.pull_share",
+                  "name": "the pull on the slant",
+                  "unit": "1"
+                },
+                "j": {
+                  "kind": "icy.pull_share",
+                  "name": "half of the east pull less the north pull",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "icy.pull_share",
+                  "name": "the hardest pull there, in the tide's measure",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.icarus.2008.11.002",
+                "text": "Wahr, J. et al. 2009, Icarus 200, 188: modeling stresses on satellites due to nonsynchronous rotation and orbital eccentricity using gravitational potential theory",
+                "where": "Hooke's law for a thin sheet free at top and bottom; the crack runs square to the hardest pull"
+              }
+            },
+            "id": "sse.icy.shell_pull",
+            "inputs": [
+              {
+                "letter": "A",
+                "port": "east"
+              },
+              {
+                "letter": "B",
+                "port": "north"
+              },
+              {
+                "letter": "C",
+                "port": "slant"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "m",
+                "port": "most"
+              },
+              {
+                "letter": "j",
+                "port": "across"
+              },
+              {
+                "letter": "g",
+                "port": "along"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.33,
+                "description": "how much ice thins when it is stretched",
+                "letter": "n",
+                "param": "squeeze",
+                "range": [
+                  0,
+                  0.5
+                ]
+              }
+            ],
+            "references": [
+              "Wahr, J. et al. 2009, Icarus 200, 188: modeling stresses on satellites due to nonsynchronous rotation and orbital eccentricity using gravitational potential theory. doi:10.1016/j.icarus.2008.11.002"
+            ],
+            "shown": "σ = [(1 − ν)ε + ν tr ε]/(1 − ν²), most = mean + √(half difference² + slant²)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "d": 35.60789500128039,
+                  "g": 1.315,
+                  "k": 4.13100401247061,
+                  "s": 52000.0,
+                  "z": 1.69
+                }
+              ],
+              "explain": {
+                "curious": "Europa's daily pull is weaker than a bicycle tyre's, yet over and over it splits ice a hundred metres down.",
+                "science": "A pull that opens a crack against a weight that grows with depth, set against how tough ice is."
+              },
+              "formula": "w = s * z\nd = w / (3 * r * b * g)\nk = sqrt((2 / 3 * w) ^ 2 * pi * d / K)",
+              "inputs": {
+                "K": {
+                  "kind": "icy.toughness2",
+                  "name": "the ice's toughness times itself",
+                  "unit": "Pa2 m"
+                },
+                "b": {
+                  "kind": "model.bearing",
+                  "name": "the weight that closes a crack in ice with pores near its top",
+                  "unit": "1"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "how hard the world pulls",
+                  "unit": "m s-2"
+                },
+                "r": {
+                  "kind": "body.density",
+                  "name": "how dense the ice is",
+                  "unit": "kg m-3"
+                },
+                "s": {
+                  "kind": "icy.stress",
+                  "name": "the measure of the pull in the shell",
+                  "unit": "Pa"
+                },
+                "z": {
+                  "kind": "icy.pull_share",
+                  "name": "the hardest pull anywhere in the day, in that measure",
+                  "unit": "1"
+                }
+              },
+              "name": "Whether the daily tide can open a crack",
+              "outputs": {
+                "d": {
+                  "kind": "icy.crack_depth",
+                  "name": "how deep the crack cuts before the ice's weight closes it",
+                  "unit": "m"
+                },
+                "k": {
+                  "kind": "icy.opens",
+                  "name": "the pull at its tip against the ice's toughness",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.icarus.2005.07.003",
+                "text": "Lee, S., Pappalardo, R. T. and Makris, N. C. 2005, Icarus 177, 367: mechanics of tidally driven fractures in Europa's ice shell",
+                "where": "a crack grows down until the weight of the ice beside it closes it; a toughness of 0.15 MPa m^1/2. At one and over it opens: on Europa from about 34 kPa, as cycloids ask (Hoppa et al. 1999)"
+              }
+            },
+            "id": "sse.icy.crack_opens",
+            "inputs": [
+              {
+                "letter": "s",
+                "port": "pull"
+              },
+              {
+                "letter": "z",
+                "port": "peak"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "d",
+                "port": "depth"
+              },
+              {
+                "letter": "k",
+                "port": "opens"
+              }
+            ],
+            "params": [
+              {
+                "default": 920.0,
+                "description": "how dense the ice is",
+                "letter": "r",
+                "param": "density",
+                "range": [
+                  800,
+                  1000
+                ]
+              },
+              {
+                "default": 0.68,
+                "description": "the weight that closes a crack in ice with pores near its top",
+                "letter": "b",
+                "param": "bearing",
+                "range": [
+                  0.1,
+                  1
+                ]
+              },
+              {
+                "default": 22500000000.0,
+                "description": "the ice's toughness times itself",
+                "letter": "K",
+                "param": "toughness",
+                "range": [
+                  100000000.0,
+                  1000000000000.0
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "gravity",
+                "says": "the gravity"
+              }
+            ],
+            "references": [
+              "Lee, S., Pappalardo, R. T. and Makris, N. C. 2005, Icarus 177, 367: mechanics of tidally driven fractures in Europa's ice shell. doi:10.1016/j.icarus.2005.07.003"
+            ],
+            "shown": "d = σ/(3 · 0.68ρg), k = (2/3)σ√(πd)/K_c",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "g": 1.315,
+                  "o": 0.00025,
+                  "q": 0.3,
+                  "v": 121.0,
+                  "w": 11133.84030418251,
+                  "y": 0.020999999999999998
+                }
+              ],
+              "explain": {
+                "curious": "The brown along Europa's cracks is stuff from its ocean, thrown out as spray and baked by radiation.",
+                "science": "The range of a throw, and what is left when the ice around it has gone."
+              },
+              "formula": "w = v * v / g\ny = clamp(o * f * (1 - q), 0, 1)",
+              "inputs": {
+                "f": {
+                  "kind": "model.left_behind",
+                  "name": "how many times richer in stain the ground beside a crack gets as its ice leaves",
+                  "unit": "1"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "how hard the world pulls",
+                  "unit": "m s-2"
+                },
+                "o": {
+                  "kind": "icy.stain_share",
+                  "name": "how much of the ocean's spray is stain",
+                  "unit": "1"
+                },
+                "q": {
+                  "kind": "icy.stain_share",
+                  "name": "how old the crack is against the ground",
+                  "unit": "1"
+                },
+                "v": {
+                  "kind": "dust.encounter_speed",
+                  "name": "how fast grains leave the crack",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How wide and how dark the stain beside a crack is",
+              "outputs": {
+                "w": {
+                  "kind": "icy.stain_width",
+                  "name": "how far grains land from the crack",
+                  "unit": "m"
+                },
+                "y": {
+                  "kind": "icy.stain_share",
+                  "name": "how much of the ground there is stain",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1006/icar.1999.6254",
+                "text": "Fagents, S. A. et al. 2000, Icarus 144, 54: cryomagmatic mechanisms for the formation of Rhadamanthys Linea, triple band margins, and other low-albedo features on Europa",
+                "where": "grains thrown at forty-five degrees land within v squared over g; warm ice beside the crack leaves and its organics stay (the hundred and twenty times is a choice: fudge IF2-left-behind)"
+              }
+            },
+            "id": "sse.icy.crack_stain",
+            "inputs": [
+              {
+                "letter": "v",
+                "port": "grain_speed"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "o",
+                "port": "ocean_share"
+              },
+              {
+                "letter": "q",
+                "port": "age"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "w",
+                "port": "reach"
+              },
+              {
+                "letter": "y",
+                "port": "stain"
+              }
+            ],
+            "params": [
+              {
+                "default": 120.0,
+                "description": "how many times richer in stain the ground beside a crack gets as its ice leaves",
+                "letter": "f",
+                "param": "left_behind",
+                "range": [
+                  1,
+                  1000
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "gravity",
+                "says": "the gravity"
+              }
+            ],
+            "references": [
+              "Fagents, S. A. et al. 2000, Icarus 144, 54: cryomagmatic mechanisms for the formation of Rhadamanthys Linea, triple band margins, and other low-albedo features on Europa. doi:10.1006/icar.1999.6254"
+            ],
+            "shown": "w = v²/g, y = o f (1 − q)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": -0.060593245778612026,
+                  "B": 0.9274595121951218,
+                  "C": 0.10788720450281429,
+                  "a": -0.5,
+                  "b": 0.6,
+                  "c": 0.5,
+                  "d": -0.4,
+                  "f": -0.3,
+                  "s": 0.866,
+                  "x": 0.6,
+                  "y": 0.5
+                }
+              ],
+              "explain": {
+                "curious": "The stretch swings round through each orbit, so a crack that grows as it swings is drawn in arcs.",
+                "science": "The stretch of a sphere's skin by a bulge that swells, shrinks and rocks from side to side."
+              },
+              "formula": "q = 3 * c * (3 * x * x - 1) / 2 + 6 * s * x * y\nV = (1 + n) / (5 + n)\nA = V * (c * (9 * a * a - 3) + 12 * s * a * b - 2 * q) + q\nB = V * (c * (9 * d * d - 3) + 12 * s * d * f - 2 * q) + q\nC = V * (9 * c * a * d + 6 * s * (a * f + b * d))",
+              "inputs": {
+                "a": {
+                  "kind": "icy.direction_part",
+                  "name": "its east, toward the planet",
+                  "unit": "1"
+                },
+                "b": {
+                  "kind": "icy.direction_part",
+                  "name": "its east, backward along the orbit",
+                  "unit": "1"
+                },
+                "c": {
+                  "kind": "icy.direction_part",
+                  "name": "cosine of how far round its orbit it is from closest",
+                  "unit": "1"
+                },
+                "d": {
+                  "kind": "icy.direction_part",
+                  "name": "its north, toward the planet",
+                  "unit": "1"
+                },
+                "f": {
+                  "kind": "icy.direction_part",
+                  "name": "its north, backward along the orbit",
+                  "unit": "1"
+                },
+                "n": {
+                  "kind": "model.squeeze",
+                  "name": "how much ice thins when it is stretched",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "icy.direction_part",
+                  "name": "sine of the same",
+                  "unit": "1"
+                },
+                "x": {
+                  "kind": "icy.direction_part",
+                  "name": "how far the place is turned toward the planet",
+                  "unit": "1"
+                },
+                "y": {
+                  "kind": "icy.direction_part",
+                  "name": "how far the place is turned backward along the orbit",
+                  "unit": "1"
+                }
+              },
+              "name": "How the daily tide stretches the ice at one place",
+              "outputs": {
+                "A": {
+                  "kind": "icy.pull_share",
+                  "name": "stretch along east, in the tide's measure",
+                  "unit": "1"
+                },
+                "B": {
+                  "kind": "icy.pull_share",
+                  "name": "stretch along north",
+                  "unit": "1"
+                },
+                "C": {
+                  "kind": "icy.pull_share",
+                  "name": "stretch on the slant",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.icarus.2008.11.002",
+                "text": "Wahr, J. et al. 2009, Icarus 200, 188: modeling stresses on satellites due to nonsynchronous rotation and orbital eccentricity using gravitational potential theory",
+                "where": "a thin shell following a tide of degree two, in the limit where the ocean holds it up (Beuthe 2015)"
+              }
+            },
+            "id": "sse.icy.shell_stretch",
+            "inputs": [
+              {
+                "letter": "x",
+                "port": "toward"
+              },
+              {
+                "letter": "y",
+                "port": "behind"
+              },
+              {
+                "letter": "a",
+                "port": "east_toward"
+              },
+              {
+                "letter": "b",
+                "port": "east_behind"
+              },
+              {
+                "letter": "d",
+                "port": "north_toward"
+              },
+              {
+                "letter": "f",
+                "port": "north_behind"
+              },
+              {
+                "letter": "c",
+                "port": "orbit_cos"
+              },
+              {
+                "letter": "s",
+                "port": "orbit_sin"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "A",
+                "port": "east"
+              },
+              {
+                "letter": "B",
+                "port": "north"
+              },
+              {
+                "letter": "C",
+                "port": "slant"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.33,
+                "description": "how much ice thins when it is stretched",
+                "letter": "n",
+                "param": "squeeze",
+                "range": [
+                  0,
+                  0.5
+                ]
+              }
+            ],
+            "references": [
+              "Wahr, J. et al. 2009, Icarus 200, 188: modeling stresses on satellites due to nonsynchronous rotation and orbital eccentricity using gravitational potential theory. doi:10.1016/j.icarus.2008.11.002",
+              "Beuthe, M. 2015, Icarus 248, 109: tides on Europa, the membrane paradigm. doi:10.1016/j.icarus.2014.10.027"
+            ],
+            "shown": "ε = V(∇∇Y) + Y, Y = 3 cos M (3x² − 1)/2 + 6 sin M x y, V = (1 + ν)/(5 + ν)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 1430000000000.0,
+                  "M": 5.68e+26,
+                  "Q": 236000000000000.0,
+                  "S": 2e+30,
+                  "a": 3560000000.0,
+                  "l": 0.1862175339240396,
+                  "o": 0.466
+                }
+              ],
+              "explain": {
+                "curious": "Iapetus is so far out that the Sun has pulled its orbit halfway toward Saturn's own path.",
+                "science": "The plane a moon's orbit keeps to on average, between its planet's equator and its path round the star."
+              },
+              "formula": "r = Q / (a * a) * (A / a) ^ 3 * M / S\nf = atan2(sin(2 * o), cos(2 * o) + 2 * r) / 2\nl = o - f",
+              "inputs": {
+                "A": {
+                  "kind": "orbit.semi_major_axis",
+                  "name": "how far the planet is from its star",
+                  "unit": "m"
+                },
+                "M": {
+                  "kind": "body.mass",
+                  "name": "how heavy the planet is",
+                  "unit": "kg"
+                },
+                "Q": {
+                  "kind": "icy.squash",
+                  "name": "the planet's bulge times its radius squared, with half of each inner moon's share of its mass times its distance squared",
+                  "unit": "m2"
+                },
+                "S": {
+                  "kind": "body.mass",
+                  "name": "how heavy the star is",
+                  "unit": "kg"
+                },
+                "a": {
+                  "kind": "orbit.semi_major_axis",
+                  "name": "how far the moon is from the planet",
+                  "unit": "m"
+                },
+                "o": {
+                  "kind": "icy.latitude",
+                  "name": "how far the planet leans on its path",
+                  "unit": "1"
+                }
+              },
+              "name": "How far a moon's orbit leans from its star",
+              "outputs": {
+                "l": {
+                  "kind": "icy.latitude",
+                  "name": "how far the moon's year tips it toward and away from its star",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1088/0004-6256/137/3/3706",
+                "text": "Tremaine, S., Touma, J. and Namouni, F. 2009, Astronomical Journal 137, 3706: satellite dynamics on the Laplace surface",
+                "where": "close moons keep to the planet's waist, far ones to its path round the star; a moon's own tilt about that middle plane is left out"
+              }
+            },
+            "id": "sse.icy.moon_lean",
+            "inputs": [
+              {
+                "letter": "o",
+                "port": "planet_lean"
+              },
+              {
+                "letter": "Q",
+                "port": "squash"
+              },
+              {
+                "letter": "a",
+                "port": "distance"
+              },
+              {
+                "letter": "A",
+                "port": "planet_distance"
+              },
+              {
+                "letter": "M",
+                "port": "planet_mass"
+              },
+              {
+                "letter": "S",
+                "port": "star_mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "l",
+                "port": "lean"
+              }
+            ],
+            "positive": [
+              {
+                "port": "distance",
+                "says": "the distance"
+              },
+              {
+                "port": "star_mass",
+                "says": "the star's mass"
+              }
+            ],
+            "references": [
+              "Tremaine, S., Touma, J. and Namouni, F. 2009, Astronomical Journal 137, 3706: satellite dynamics on the Laplace surface. doi:10.1088/0004-6256/137/3/3706"
+            ],
+            "shown": "tan 2φ = sin 2ε/(cos 2ε + 2 r_L⁵/a⁵), lean = ε − φ",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "f": 37.4,
+                  "t": 39.0,
+                  "y": 0.6799999999999997
+                }
+              ],
+              "explain": {
+                "curious": "Pluto's air is nitrogen that rose off nitrogen ice. Cool the ice and the air falls back as frost.",
+                "science": "Ice and its own vapour agree on one pressure for each temperature."
+              },
+              "formula": "y = clamp((f + m - t) / m, 0, 1)",
+              "inputs": {
+                "f": {
+                  "kind": "climate.surface_temperature",
+                  "name": "where the air's main gas freezes at the air's own pressure",
+                  "unit": "K"
+                },
+                "m": {
+                  "kind": "climate.surface_temperature",
+                  "name": "how far above freezing the ground may be on average and still keep ice in its cold places",
+                  "unit": "K"
+                },
+                "t": {
+                  "kind": "climate.surface_temperature",
+                  "name": "how warm the ground is",
+                  "unit": "K"
+                }
+              },
+              "name": "Whether a thin air is the breath of its own ice",
+              "outputs": {
+                "y": {
+                  "kind": "icy.air_from_ice",
+                  "name": "above 0: the gas lies frozen on the ground, and the air is what rises off it",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1038/nature19337",
+                "text": "Bertrand, T. and Forget, F. 2016, Nature 540, 86: observed glacier and volatile distribution on Pluto from atmosphere-topography processes",
+                "where": "a world whose average ground is within a few degrees of its air's freezing point must keep that gas as ice somewhere; the five degrees is a choice (fudge IF3-margin)"
+              }
+            },
+            "id": "sse.icy.air_from_ice",
+            "inputs": [
+              {
+                "letter": "t",
+                "port": "ground"
+              },
+              {
+                "letter": "f",
+                "port": "frost"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "y",
+                "port": "breath"
+              }
+            ],
+            "params": [
+              {
+                "default": 5.0,
+                "description": "how far above freezing the ground may be on average and still keep ice in its cold places",
+                "letter": "m",
+                "param": "margin",
+                "range": [
+                  0.5,
+                  20
+                ]
+              }
+            ],
+            "references": [
+              "Bertrand, T. and Forget, F. 2016, Nature 540, 86: observed glacier and volatile distribution on Pluto from atmosphere-topography processes. doi:10.1038/nature19337"
+            ],
+            "shown": "y = (T_frost + m − T)/m, kept to 0…1",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "d": 186.7572156196944,
+                  "g": 0.62,
+                  "m": 177419.35483870967
+                }
+              ],
+              "explain": {
+                "curious": "All of Pluto's nitrogen ice, turned to gas, would press about as hard as our own air does.",
+                "science": "An air's weight on each square metre is its pressure over gravity."
+              },
+              "formula": "m = p / g\nd = m / r",
+              "inputs": {
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "how hard the world pulls",
+                  "unit": "m s-2"
+                },
+                "p": {
+                  "kind": "atmosphere.surface_pressure",
+                  "name": "how hard it would press if it were all air",
+                  "unit": "Pa"
+                },
+                "r": {
+                  "kind": "body.density",
+                  "name": "how dense the ice is",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "How much of its air's gas a cold world keeps as ice",
+              "outputs": {
+                "d": {
+                  "kind": "icy.ice_thickness",
+                  "name": "how deep that would lie",
+                  "unit": "m"
+                },
+                "m": {
+                  "kind": "icy.ice_mass",
+                  "name": "ice for each square metre, if it were spread evenly",
+                  "unit": "kg m-2"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.icarus.2018.05.007",
+                "text": "Glein, C. R. and Waite, J. H. 2018, Icarus 313, 79: primordial N2 provides a cosmochemical explanation for the existence of Sputnik Planitia, Pluto",
+                "where": "Pluto's great ice plain holds nitrogen worth an air of about 0.4 to 3 bar; the middle of that is used for every world whose air is its own ice's vapour (fudge IF3-store)"
+              }
+            },
+            "id": "sse.icy.ice_store",
+            "inputs": [
+              {
+                "letter": "g",
+                "port": "gravity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "m",
+                "port": "mass"
+              },
+              {
+                "letter": "d",
+                "port": "depth"
+              }
+            ],
+            "params": [
+              {
+                "default": 110000.0,
+                "description": "how hard it would press if it were all air",
+                "letter": "p",
+                "param": "as_air",
+                "range": [
+                  1000.0,
+                  10000000.0
+                ]
+              },
+              {
+                "default": 950.0,
+                "description": "how dense the ice is",
+                "letter": "r",
+                "param": "density",
+                "range": [
+                  300,
+                  2000
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "gravity",
+                "says": "the gravity"
+              }
+            ],
+            "references": [
+              "Glein, C. R. and Waite, J. H. 2018, Icarus 313, 79: primordial N2 provides a cosmochemical explanation for the existence of Sputnik Planitia, Pluto. doi:10.1016/j.icarus.2018.05.007"
+            ],
+            "shown": "D = P/(g ρ)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "a": 0.042222222222222223,
+                  "d": 190.0
+                }
+              ],
+              "explain": {
+                "curious": "Ice that flows pools in the lowest ground, as water would.",
+                "science": "The same ice, heaped where it is deep instead of spread evenly."
+              },
+              "formula": "a = min(d / z, 1)",
+              "inputs": {
+                "d": {
+                  "kind": "icy.ice_thickness",
+                  "name": "how deep the ice would lie spread evenly",
+                  "unit": "m"
+                },
+                "z": {
+                  "kind": "icy.ice_thickness",
+                  "name": "how deep the ice stands in the plain",
+                  "unit": "m"
+                }
+              },
+              "name": "How much of a world its great ice plain covers",
+              "outputs": {
+                "a": {
+                  "kind": "icy.plain_part",
+                  "name": "how much of the world the plain covers",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1038/nature18289",
+                "text": "McKinnon, W. B. et al. 2016, Nature 534, 82: convection in a volatile nitrogen-ice-rich layer drives Pluto's geological vigour",
+                "where": "for a measured map, which shows the top of the ice and not its floor: Pluto's plain is three to six kilometres deep (fudge IF3-fill). Made ground needs no such figure: its hollows are filled until the ice runs out"
+              }
+            },
+            "id": "sse.icy.plain_share",
+            "inputs": [
+              {
+                "letter": "d",
+                "port": "depth"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "a",
+                "port": "share"
+              }
+            ],
+            "params": [
+              {
+                "default": 4500.0,
+                "description": "how deep the ice stands in the plain",
+                "letter": "z",
+                "param": "fill",
+                "range": [
+                  100,
+                  20000
+                ]
+              }
+            ],
+            "references": [
+              "McKinnon, W. B. et al. 2016, Nature 534, 82: convection in a volatile nitrogen-ice-rich layer drives Pluto's geological vigour. doi:10.1038/nature18289"
+            ],
+            "shown": "share = D/Z",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "h": 1.2320000000000002e-13,
+                  "s": 0.88,
+                  "x": 0.005,
+                  "y": 0.7142857142857143
+                }
+              ],
+              "explain": {
+                "curious": "Starlight breaks methane high up, and the bits stick together and drift down as a fine brown soot. It falls more slowly than dust in a tidy room.",
+                "science": "Haze is made as fast as light can break methane."
+              },
+              "formula": "h = k * s\ny = x / (x + c)",
+              "inputs": {
+                "c": {
+                  "kind": "model.half",
+                  "name": "the methane share at which half the haze is red-brown",
+                  "unit": "1"
+                },
+                "k": {
+                  "kind": "icy.haze_per_light",
+                  "name": "haze made for each joule of starlight",
+                  "unit": "kg J-1"
+                },
+                "s": {
+                  "kind": "icy.sunlight",
+                  "name": "starlight where the world is",
+                  "unit": "W m-2"
+                },
+                "x": {
+                  "kind": "icy.air_share",
+                  "name": "how much of the air is methane",
+                  "unit": "1"
+                }
+              },
+              "name": "How fast haze settles from a cold methane air",
+              "outputs": {
+                "h": {
+                  "kind": "icy.haze_rate",
+                  "name": "haze reaching the ground",
+                  "unit": "kg m-2 s-1"
+                },
+                "y": {
+                  "kind": "icy.air_share",
+                  "name": "how much of it is red-brown stuff; the rest is white frost of simpler gases",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.icarus.2016.09.030",
+                "text": "Gao, P. et al. 2017, Icarus 287, 116: constraints on the microphysics of Pluto's photochemical haze from New Horizons observations",
+                "where": "scaled from Pluto's 1.2e-13 kg on each square metre a second; Triton's haze is mostly frozen simple gases as its methane is scarce and its high air cold (Ohno et al. 2021); the half-way share is a choice between the two (fudge IF3-haze)"
+              }
+            },
+            "id": "sse.icy.haze_fall",
+            "inputs": [
+              {
+                "letter": "s",
+                "port": "sunlight"
+              },
+              {
+                "letter": "x",
+                "port": "methane"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "h",
+                "port": "fall"
+              },
+              {
+                "letter": "y",
+                "port": "dark"
+              }
+            ],
+            "params": [
+              {
+                "default": 1.4e-13,
+                "description": "haze made for each joule of starlight",
+                "letter": "k",
+                "param": "made",
+                "range": [
+                  1e-16,
+                  1e-10
+                ]
+              },
+              {
+                "default": 0.002,
+                "description": "the methane share at which half the haze is red-brown",
+                "letter": "c",
+                "param": "half",
+                "range": [
+                  1e-6,
+                  1
+                ]
+              }
+            ],
+            "references": [
+              "Gao, P. et al. 2017, Icarus 287, 116: constraints on the microphysics of Pluto's photochemical haze from New Horizons observations. doi:10.1016/j.icarus.2016.09.030",
+              "Ohno, K., Zhang, X., Tazaki, R. and Okuzumi, S. 2021, Astrophysical Journal 912, 37: haze formation on Triton. doi:10.3847/1538-4357/abee82"
+            ],
+            "shown": "F = k S, tholin = x/(x + x_half)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "h": 1.2e-13,
+                  "q": 3.1045614035087717e-7,
+                  "y": 0.7
+                }
+              ],
+              "explain": {
+                "curious": "Nitrogen ice churns like porridge, slowly, so Pluto's heart is always clean.",
+                "science": "What falls in one turnover, stirred through the ice that turned over."
+              },
+              "formula": "q = min(h * y * t / (r * z), 1)",
+              "inputs": {
+                "h": {
+                  "kind": "icy.haze_rate",
+                  "name": "haze reaching the ground",
+                  "unit": "kg m-2 s-1"
+                },
+                "r": {
+                  "kind": "body.density",
+                  "name": "how dense the ice is",
+                  "unit": "kg m-3"
+                },
+                "t": {
+                  "kind": "icy.time_step",
+                  "name": "how long the ice takes to turn over",
+                  "unit": "s"
+                },
+                "y": {
+                  "kind": "icy.air_share",
+                  "name": "how much of it is red-brown stuff",
+                  "unit": "1"
+                },
+                "z": {
+                  "kind": "icy.ice_thickness",
+                  "name": "how deep the ice stands",
+                  "unit": "m"
+                }
+              },
+              "name": "How dark haze makes ice that keeps turning over",
+              "outputs": {
+                "q": {
+                  "kind": "icy.haze_share",
+                  "name": "how much of the ice's top is dark haze",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1038/nature18289",
+                "text": "McKinnon, W. B. et al. 2016, Nature 534, 82: convection in a volatile nitrogen-ice-rich layer drives Pluto's geological vigour",
+                "where": "Pluto's plain makes itself a new top every half million years or so. What goes down is taken not to come back (fudge IF3-plain-haze)"
+              }
+            },
+            "id": "sse.icy.plain_haze",
+            "inputs": [
+              {
+                "letter": "h",
+                "port": "fall"
+              },
+              {
+                "letter": "y",
+                "port": "dark"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "q",
+                "port": "share"
+              }
+            ],
+            "params": [
+              {
+                "default": 15800000000000.0,
+                "description": "how long the ice takes to turn over",
+                "letter": "t",
+                "param": "turnover",
+                "range": [
+                  10000000000.0,
+                  1e+18
+                ]
+              },
+              {
+                "default": 950.0,
+                "description": "how dense the ice is",
+                "letter": "r",
+                "param": "density",
+                "range": [
+                  300,
+                  2000
+                ]
+              },
+              {
+                "default": 4500.0,
+                "description": "how deep the ice stands",
+                "letter": "z",
+                "param": "fill",
+                "range": [
+                  100,
+                  20000
+                ]
+              }
+            ],
+            "references": [
+              "McKinnon, W. B. et al. 2016, Nature 534, 82: convection in a volatile nitrogen-ice-rich layer drives Pluto's geological vigour. doi:10.1038/nature18289"
+            ],
+            "shown": "share = F·tholin·τ/(ρ Z)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "sb": "constants/sigma_SB"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "d": 7800000000.0,
+                  "h": 1.2e-13,
+                  "k": 3.955894368557464,
+                  "l": 250000.0,
+                  "m": 1384.5630289951123,
+                  "n": 0.000936,
+                  "t": 37.4,
+                  "u": 0.028,
+                  "w": 0.016,
+                  "x": 0.005
+                }
+              ],
+              "explain": {
+                "curious": "Each Pluto winter, which lasts over a century, lays down frost deeper than a person is tall and buries the year's soot.",
+                "science": "Ground in the dark sheds heat, and frost forms just fast enough to make it up."
+              },
+              "formula": "m = e * sb * t ^ 4 * d / 2 / l\nk = m * x * w / u\nn = h * d",
+              "inputs": {
+                "d": {
+                  "kind": "icy.time_step",
+                  "name": "how long its year is",
+                  "unit": "s"
+                },
+                "e": {
+                  "kind": "model.shine",
+                  "name": "how well the ice sheds heat",
+                  "unit": "1"
+                },
+                "h": {
+                  "kind": "icy.haze_rate",
+                  "name": "haze reaching the ground",
+                  "unit": "kg m-2 s-1"
+                },
+                "l": {
+                  "kind": "icy.latent_heat",
+                  "name": "heat it takes to turn the ice to gas",
+                  "unit": "J kg-1"
+                },
+                "sb": {
+                  "kind": "constant.sigma_SB",
+                  "name": "Stefan-Boltzmann constant",
+                  "unit": "W m-2 K-4"
+                },
+                "t": {
+                  "kind": "climate.surface_temperature",
+                  "name": "where the air's main gas freezes",
+                  "unit": "K"
+                },
+                "u": {
+                  "kind": "material.molar_mass",
+                  "name": "how heavy the main gas's molecule is",
+                  "unit": "kg mol-1"
+                },
+                "w": {
+                  "kind": "material.molar_mass",
+                  "name": "how heavy a methane molecule is",
+                  "unit": "kg mol-1"
+                },
+                "x": {
+                  "kind": "icy.air_share",
+                  "name": "how much of the air is methane",
+                  "unit": "1"
+                }
+              },
+              "name": "What a winter's frost leaves on cold ground",
+              "outputs": {
+                "k": {
+                  "kind": "icy.methane_left",
+                  "name": "methane frost it leaves when the rest has gone",
+                  "unit": "kg m-2"
+                },
+                "m": {
+                  "kind": "icy.ice_mass",
+                  "name": "frost laid on each square metre in half a year of night",
+                  "unit": "kg m-2"
+                },
+                "n": {
+                  "kind": "icy.haze_mass",
+                  "name": "haze that falls there in the same year",
+                  "unit": "kg m-2"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.icarus.2016.07.023",
+                "text": "Binzel, R. P. et al. 2017, Icarus 287, 30: climate zones on Pluto and Charon",
+                "where": "half a year of dark at the freezing point; the methane that freezes with the nitrogen leaves last, so it is what the spring ground shows"
+              }
+            },
+            "id": "sse.icy.winter_ice",
+            "inputs": [
+              {
+                "letter": "t",
+                "port": "frost"
+              },
+              {
+                "letter": "d",
+                "port": "year"
+              },
+              {
+                "letter": "l",
+                "port": "latent"
+              },
+              {
+                "letter": "u",
+                "port": "gas"
+              },
+              {
+                "letter": "x",
+                "port": "methane"
+              },
+              {
+                "letter": "h",
+                "port": "fall"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "m",
+                "port": "winter"
+              },
+              {
+                "letter": "k",
+                "port": "left"
+              },
+              {
+                "letter": "n",
+                "port": "haze"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.8,
+                "description": "how well the ice sheds heat",
+                "letter": "e",
+                "param": "shine",
+                "range": [
+                  0.1,
+                  1
+                ]
+              },
+              {
+                "default": "sheet/ch4/molar_mass",
+                "description": "how heavy a methane molecule is",
+                "letter": "w",
+                "param": "methane_mass",
+                "range": [
+                  0.016,
+                  0.0161
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "latent",
+                "says": "the heat"
+              },
+              {
+                "port": "gas",
+                "says": "the molecule's mass"
+              }
+            ],
+            "references": [
+              "Binzel, R. P. et al. 2017, Icarus 287, 30: climate zones on Pluto and Charon. doi:10.1016/j.icarus.2016.07.023"
+            ],
+            "shown": "m = εσT⁴(year/2)/L, left = m x μ_CH4/μ, haze = F year",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "o": 2.09,
+                  "s": 0.6,
+                  "y": 0.25404202575144336
+                }
+              ],
+              "explain": {
+                "curious": "Pluto leans so far that its winter nights reach within thirty degrees of its waist. Only the belt between never has one, and that is where the soot stays.",
+                "science": "The Sun stays down while it stands further past the waist than the place is from its pole."
+              },
+              "formula": "c = min(sqrt(max(1 - s * s, 0)) / max(abs(sin(o)), 1 / 32 / 32), 1)\ny = 2 / pi * atan2(sqrt(1 - c * c), c)",
+              "inputs": {
+                "o": {
+                  "kind": "icy.latitude",
+                  "name": "how far the world leans",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "icy.sine",
+                  "name": "sine of how far from its waist the place is, either way",
+                  "unit": "1"
+                }
+              },
+              "name": "How much of its year a place spends in winter's night",
+              "outputs": {
+                "y": {
+                  "kind": "icy.dark_year",
+                  "name": "1 where half the year is one night, 0 where the Sun rises every day",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.icarus.2016.07.023",
+                "text": "Binzel, R. P. et al. 2017, Icarus 287, 30: climate zones on Pluto and Charon",
+                "where": "a round orbit, and a Sun that is a point"
+              }
+            },
+            "id": "sse.icy.winter_night",
+            "inputs": [
+              {
+                "letter": "s",
+                "port": "north"
+              },
+              {
+                "letter": "o",
+                "port": "lean"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "y",
+                "port": "night"
+              }
+            ],
+            "references": [
+              "Binzel, R. P. et al. 2017, Icarus 287, 30: climate zones on Pluto and Charon. doi:10.1016/j.icarus.2016.07.023"
+            ],
+            "shown": "share = (2/π) acos(cos φ/|sin ε|), against half a year",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "a": 0.04257169613226709,
+                  "r": 1188000.0,
+                  "x": 300000.0
+                }
+              ],
+              "explain": {
+                "curious": "The other half of Pluto's heart is a thin white coat on rough land, laid by the breath of the ice plain next to it.",
+                "science": "A plume that lays down its frost as it goes thins out by the same share over each stretch."
+              },
+              "formula": "a = exp(-x / (r * b))",
+              "inputs": {
+                "b": {
+                  "kind": "model.reach",
+                  "name": "how far it reaches, against the world's size",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "body.radius",
+                  "name": "how big the world is",
+                  "unit": "m"
+                },
+                "x": {
+                  "kind": "icy.ground_reach",
+                  "name": "how far from the plain the place is, on the side its turning carries it",
+                  "unit": "m"
+                }
+              },
+              "name": "How far bright frost reaches from an ice plain",
+              "outputs": {
+                "a": {
+                  "kind": "icy.ground_part",
+                  "name": "its frost against a whole winter's",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1029/2019JE006120",
+                "text": "Bertrand, T. et al. 2020, Journal of Geophysical Research: Planets 125, e2019JE006120: Pluto's beating heart regulates the atmospheric circulation: results from high-resolution and multiyear numerical climate simulations",
+                "where": "air rising off the plain blows back against the world's turning, sweeping warmth and soot to one side and leaving frost on the other; how far it reaches is read from Pluto's bright eastern land (fudge IF3-apron)"
+              }
+            },
+            "id": "sse.icy.plain_apron",
+            "inputs": [
+              {
+                "letter": "x",
+                "port": "away"
+              },
+              {
+                "letter": "r",
+                "port": "radius"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "a",
+                "port": "frost"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.08,
+                "description": "how far it reaches, against the world's size",
+                "letter": "b",
+                "param": "reach",
+                "range": [
+                  0.01,
+                  3
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "radius",
+                "says": "the radius"
+              }
+            ],
+            "references": [
+              "Bertrand, T. et al. 2020, Journal of Geophysical Research: Planets 125, e2019JE006120: Pluto's beating heart regulates the atmospheric circulation: results from high-resolution and multiyear numerical climate simulations. doi:10.1029/2019JE006120"
+            ],
+            "shown": "a = exp(−x/(b R))",
+            "version": "1.0.0"
+          }
+        ],
+        "family": "sse.icy",
+        "format": "sse.formulas/1"
+      },
+      {
         "about": "Pulsating stars (XO19, exotic objects design 15.2 to 15.4): the heat valves, the period from the star's own density, and the light curve. Physics blocks whose maths is a formula (ND3b).",
         "atoms": [
           {
@@ -133553,6 +137440,580 @@
         "range": null
       },
       {
+        "description": "whether an air is the vapour of ice on the ground: above 0 and it is",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.air_from_ice",
+        "range": null
+      },
+      {
+        "description": "how much of an air is one gas",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.air_share",
+        "range": null
+      },
+      {
+        "description": "how deep a crack cuts",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.crack_depth",
+        "range": null
+      },
+      {
+        "description": "how much of half a year is night",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.dark_year",
+        "range": null
+      },
+      {
+        "description": "one part of a direction, from -1 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.direction_part",
+        "range": null
+      },
+      {
+        "description": "how many times its own mass a dust grain throws up when it hits",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.ejecta_yield",
+        "range": null
+      },
+      {
+        "description": "how much a planet's pull gathers passing dust",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.focus",
+        "range": null
+      },
+      {
+        "description": "how much of the dust meets a moon head on",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.forward_share",
+        "range": null
+      },
+      {
+        "description": "how much of the ground",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.ground_part",
+        "range": null
+      },
+      {
+        "description": "how far along the ground",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.ground_reach",
+        "range": null
+      },
+      {
+        "description": "haze on each square metre",
+        "dim": [
+          -2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.haze_mass",
+        "range": null
+      },
+      {
+        "description": "how fast haze settles on the ground",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.haze_rate",
+        "range": null
+      },
+      {
+        "description": "how much of the ice's top is dark haze",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.haze_share",
+        "range": null
+      },
+      {
+        "description": "how far a molecule of vapour jumps before it lands again",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.hop",
+        "range": null
+      },
+      {
+        "description": "a molecule's jump against the size of its world",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.hop_share",
+        "range": null
+      },
+      {
+        "description": "how hard a planet pulls: its mass times G",
+        "dim": [
+          3,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.host_pull",
+        "range": null
+      },
+      {
+        "description": "how much ice lies on each square metre",
+        "dim": [
+          -2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.ice_mass",
+        "range": null
+      },
+      {
+        "description": "how fast ice leaves or reaches the ground",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.ice_rate",
+        "range": null
+      },
+      {
+        "description": "how thick ice lies",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.ice_thickness",
+        "range": null
+      },
+      {
+        "description": "heat it takes to turn ice to gas",
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.latent_heat",
+        "range": null
+      },
+      {
+        "description": "how far north or south a place is, as an angle",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.latitude",
+        "range": null
+      },
+      {
+        "description": "methane frost left on each square metre",
+        "dim": [
+          -2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.methane_left",
+        "range": null
+      },
+      {
+        "description": "how many small moons there are",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.moon_count",
+        "range": null
+      },
+      {
+        "description": "how wide a small moon is",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.moon_width",
+        "range": null
+      },
+      {
+        "description": "how easily cracks open: 1 or more and they do",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.opens",
+        "range": null
+      },
+      {
+        "description": "how far the dust's orbit is tipped from the moon's: half a turn is straight against it",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.orbit_tilt",
+        "range": null
+      },
+      {
+        "description": "how far round from a given direction a place is, as a cosine",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.place_cosine",
+        "range": null
+      },
+      {
+        "description": "how much of a world a plain of ice covers",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.plain_part",
+        "range": null
+      },
+      {
+        "description": "a pull against the tide's own measure",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.pull_share",
+        "range": null
+      },
+      {
+        "description": "how much of the light it reflects",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.reflects",
+        "range": null
+      },
+      {
+        "description": "a direction's sine",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.sine",
+        "range": null
+      },
+      {
+        "description": "how strongly a planet's bulge and inner moons turn the orbits outside them",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.squash",
+        "range": null
+      },
+      {
+        "description": "how much of the ground a stain makes up",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.stain_share",
+        "range": null
+      },
+      {
+        "description": "how far a stain reaches from its crack",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.stain_width",
+        "range": null
+      },
+      {
+        "description": "how hard ice is pulled apart",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.stress",
+        "range": null
+      },
+      {
+        "description": "how far the ground rises and falls each orbit",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.stretch",
+        "range": null
+      },
+      {
+        "description": "starlight where the world is",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.sunlight",
+        "range": null
+      },
+      {
+        "description": "how high the star stands, as a cosine",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.sunlit",
+        "range": null
+      },
+      {
+        "description": "how many times bigger a swarm was than now",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.swarm_times",
+        "range": null
+      },
+      {
+        "description": "how big a face a moon or a swarm of moons turns to the dust",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.target_area",
+        "range": null
+      },
+      {
+        "description": "how long one step of the ground's history is",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "icy.time_step",
+        "range": null
+      },
+      {
         "description": "the sine of the impact angle, nought for head on",
         "dim": [
           0,
@@ -150910,6 +155371,21 @@
       },
       {
         "dim": [
+          3,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "m3_s2",
+        "offset": 0.0,
+        "scale": 1.0,
+        "symbol": "m³/s²"
+      },
+      {
+        "dim": [
           1,
           1,
           -2,
@@ -150982,6 +155458,21 @@
         "offset": 0.0,
         "scale": 1.0,
         "symbol": "kg/m²/s"
+      },
+      {
+        "dim": [
+          -2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "kg_m2",
+        "offset": 0.0,
+        "scale": 1.0,
+        "symbol": "kg/m²"
       }
     ]
   },
