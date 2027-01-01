@@ -4,6 +4,7 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
+  "sideEffects": false,
   "description": "The one client API every SSE4 interface uses: view contract, screen documents, intents, seats and the session. GM and player apps alike.",
   "exports": {
     ".": "./src/index.ts",

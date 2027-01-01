@@ -6,7 +6,7 @@ import { POI_SCAN, sayNumber, spotBeside, type DesignGroup, type GroundSpot, typ
 import { RIVER_BANK_SLOPE, type River } from "./ground-rivers.ts";
 import { settleDam, type DamWork } from "./settle-dam.ts";
 import { PEAKS_REACH, peaksRound } from "./settle-peaks.ts";
-import { floorFromRefusal, heightAt, patchKeys, readPatch, type Patch } from "./surface-patch.ts";
+import { floorFromRefusal, heightAt, isLiquid, patchKeys, readPatch, type Patch } from "./surface-patch.ts";
 
 type Thing = DesignGroup["things"][number];
 export type SetReader = Pick<ViewSession, "groundCharacter" | "surfaceTilesAt" | "readDams">;
@@ -128,7 +128,7 @@ export function levellest(p: Patch, within_m: number, over_m: number, keep?: { x
   };
   const wet = (x: number, y: number) => {
     const at = (v: number) => Math.min(p.n - 1, Math.max(0, Math.round((v + p.half_m) / p.step_m)));
-    return p.cover[at(y) * p.n + at(x)] === 1;
+    return isLiquid(p.cover[at(y) * p.n + at(x)]!);
   };
   const was = slopeAt(0, 0);
   let best = { x: 0, y: 0, slope: was, was };
@@ -173,7 +173,7 @@ export function craterOn(p: Patch, least_m: number, most_m: number): Bowl | null
   const ring = Array.from({ length: 12 }, (_, i) => [Math.cos((i * Math.PI) / 6), Math.sin((i * Math.PI) / 6)] as const);
   const wet = (x: number, y: number) => {
     const at = (v: number) => Math.min(p.n - 1, Math.max(0, Math.round((v + p.half_m) / p.step_m)));
-    return p.cover[at(y) * p.n + at(x)] === 1;
+    return isLiquid(p.cover[at(y) * p.n + at(x)]!);
   };
   let best: (Bowl & { v: number }) | null = null;
   for (let r = least_m; r <= most_m; r *= 1.15) {
@@ -221,7 +221,7 @@ export async function patchRound(k: Pick<SetReader, "surfaceTilesAt">, system: s
 }
 
 /** The region scan with nothing smaller than itself listed: only its rivers are read here, and the landforms cost most of the time. */
-const RIVERS_ONLY = { ...POI_SCAN, min_size_m: POI_SCAN.radius_m };
+export const RIVERS_ONLY = { ...POI_SCAN, min_size_m: POI_SCAN.radius_m };
 
 /** The nearest point of a flowing river within a region scan of a place, and how far off it is, m. */
 export async function nearestRiver(k: Pick<SetReader, "groundCharacter">, system: string, body: string, radius_m: number, at: GroundSpot): Promise<{ at: GroundSpot; off_m: number } | null> {

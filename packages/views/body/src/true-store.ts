@@ -4,8 +4,8 @@
 // faces the main view wears, finer ground and all, and a world either reads is never read again by the other. Before
 // this the card built its own picture from the level-0 tiles with a renderer of its own (Alex, 2 Dec: Callisto's card
 // globe "should be identical" to the main view).
-import { plumeFacts, readRoughAir, readRoughFace, readSeaGlint, readTrueFace, readTrueShape, withFinerSteps, type AirFlow, type AirShape, type CloudDecks, type FaceReader, type GlintReader, type PlumeFacts, type SeaGlint, type ShapeReader, type TrueShape, type TrueTexture } from "../../../renderer/src/index.ts";
-import { inSlices, PICTURE_DRAWN, reachStart, type SurfaceTile, type ViewContext } from "../../../ui-contract/src/index.ts";
+import { plumeFacts, readRoughAir, readRoughFace, readSeaGlint, readTrueFace, readTrueShape, withFinerSteps, laidBytes, type AnyTile, type Composite, type LaidTile, type AirFlow, type AirShape, type CloudDecks, type FaceReader, type GlintReader, type PlumeFacts, type SeaGlint, type ShapeReader, type TrueShape, type TrueTexture } from "../../../renderer/src/index.ts";
+import { countPictures, inSlices, PICTURE_DRAWN, reachStart, type SurfaceTile, type ViewContext } from "../../../ui-contract/src/index.ts";
 import { dropFiner, finerTiles } from "./finer-tiles.ts";
 import { campaignAt, seasonKey } from "./ground-season.ts";
 
@@ -68,15 +68,48 @@ export function onTrue(key: string, f: () => void): () => void {
   };
 }
 
-/** Steps whose picture is `now`'s with finer tiles over it. */
-const finer = <T extends TrueTexture>(now: T, fine: readonly SurfaceTile[]): Promise<T> => inSlices(withFinerSteps(now, fine));
+/** Face pictures with finer tiles laid over them, by the ones they were laid over: the last laying of each. */
+const laidOver = new WeakMap<Composite, { fine: string; out: Promise<TrueTexture> }>();
+/**
+ * `now`'s picture with finer tiles over it. A world's face and the ground under its clouds are often the same faces:
+ * they are laid once and shared (MEM1; each was laid for itself, and held twice).
+ */
+async function finer<T extends TrueTexture>(now: T, fine: readonly AnyTile[]): Promise<T> {
+  if (!now.faces) return now;
+  const key = fine.map((t) => `${t.key.face}/${t.key.level}/${t.key.x}/${t.key.y}:${t.hash}`).join("|");
+  let on = laidOver.get(now.faces);
+  if (on?.fine !== key) laidOver.set(now.faces, (on = { fine: key, out: inSlices(withFinerSteps(now, fine)) }));
+  const { faces } = await on.out;
+  return faces === now.faces ? now : { ...now, faces: faces! };
+}
+
+// What the worlds' looks hold, counted in the page's one picture budget. Never dropped here: they are what is drawn.
+countPictures("true", () => {
+  const seen = new Set<Composite>();
+  let n = 0;
+  const add = (t?: TrueTexture | string) => {
+    if (!t || typeof t === "string") return;
+    n += t.data.byteLength;
+    if (t.faces && !seen.has(t.faces)) (seen.add(t.faces), (n += laidBytes(t.faces.tiles)));
+  };
+  for (const t of trueSurfaces.values()) add(t);
+  for (const t of trueRough.values()) add(t);
+  for (const a of trueAirs.values()) (add(a.ground), add(a.clouds));
+  return n;
+});
+
+/** The tiles a world's look is laid from now, as it holds them; none for a look with no ground of its own. */
+export function laidTiles(key: string): readonly LaidTile[] {
+  const t = trueSurfaces.get(key);
+  return (trueAirs.get(key)?.ground?.faces ?? (t && typeof t !== "string" ? t.faces : undefined))?.tiles ?? [];
+}
 
 /**
  * Lays finer tiles (VP3 part 2) over a world's face and over the ground under its clouds, between the page's frames
  * (OB8). Either is laid again if the world's look has changed meanwhile; the new ones are given back, null for one that
  * is as it was.
  */
-export async function layFiner(key: string, fine: readonly SurfaceTile[]): Promise<{ face: TrueTexture | null; air: TrueAir | null }> {
+export async function layFiner(key: string, fine: readonly AnyTile[]): Promise<{ face: TrueTexture | null; air: TrueAir | null }> {
   const out: { face: TrueTexture | null; air: TrueAir | null } = { face: null, air: null };
   if (!fine.length) return out;
   for (;;) {

@@ -110,7 +110,8 @@ export async function findSite(session: ViewSession, world: { address: string; r
     const k = Math.floor(n / points.length);
     const a = 2 * Math.PI * keyedShare(`${seed}/${p.id}/${k}`);
     // Off its edge for a small thing; for one as wide as a county, part of the way out.
-    const off = Math.min(60_000, Math.max(1500, 0.55 * p.size_m)) * (0.9 + 0.35 * k);
+    // A lake or a sea is gone all the way round, or the spot is in it.
+    const off = Math.min(/^(lake|sea|inland-sea|bay|gulf)$/.test(p.kind) ? Infinity : 60_000, Math.max(1500, 0.55 * p.size_m)) * (0.9 + 0.35 * k);
     const t = spotBeside({ lat_deg: p.lat_deg, lon_deg: p.lon_deg }, world.radius_m, off * Math.sin(a), off * Math.cos(a));
     const j = await session.planDescent({ system: system!, body: world.address, lat_deg: t.lat_deg, lon_deg: t.lon_deg, lander: "capsule" }).catch(() => null);
     const s = j?.ok ? j.plan.site : null;

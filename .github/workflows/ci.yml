@@ -262,8 +262,12 @@ jobs:
       - run: node tests/ui/base-maker.e2e.mjs --screens ui-screens/base-maker
       # A drop ship brings a vehicle down, lets it go and leaves without it, a player's screen watching.
       - run: node tests/ui/drop-ship.e2e.mjs --screens ui-screens/drop-ship
+      # A helicopter flown by hand past where the ground used to end, and why one stays down on the Moon.
+      - run: node tests/ui/flying.e2e.mjs --screens ui-screens/flying
       - run: node tests/ui/base-afloat.e2e.mjs --screens ui-screens/base-afloat
       - run: node tests/ui/base-yard.e2e.mjs --screens ui-screens/base-yard
+      # A base by a lake has a dock and boats afloat, and never stands in the liquid; an older base gains vehicles as it grows.
+      - run: node tests/ui/base-shore.e2e.mjs --screens ui-screens/base-shore
       - run: node tests/ui/local-galaxy.e2e.mjs --screens ui-screens/local-galaxy
       - run: node tests/ui/star-engines.e2e.mjs --screens ui-screens/star-engines
       - run: node tests/ui/lenses.e2e.mjs chromium firefox --screens ui-screens
@@ -351,6 +355,8 @@ jobs:
       - run: node tests/ui/ship-states.e2e.mjs --screens ui-screens/ship-states
       # Ships attached to one another and let go (AT1), from a ship's card.
       - run: node tests/ui/attach-ships.e2e.mjs --screens ui-screens/attach-ships
+      # Doors craft go through (DK1): added in the Shipyard, opened and shut, and craft held inside where they fit.
+      - run: node tests/ui/doors.e2e.mjs --screens ui-screens/doors
       # Megastructures (MG1): put at a world by hand, worked out, drawn, set to a chain and taken back.
       - run: node tests/ui/megastructures.e2e.mjs --screens ui-screens/megastructures
       # The players see those ships in their own 3D view (P3D1), as they know them.
@@ -479,10 +485,13 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - uses: actions/download-artifact@v4
-        with: { name: used-site, path: site/assets }
+        # Where it was built: the source maps name their sources from there.
+        with: { name: used-site, path: packages/shell/dist/assets }
       - uses: actions/download-artifact@v4
         with: { pattern: "used-[0-9]", path: used, merge-multiple: true }
-      - run: node tests/ui/used-map.mjs used site used-map.json
+      - run: node tests/ui/used-map.mjs used packages/shell/dist used-map.json
+      # Also in the log, so past pull requests can be tried against it: base64 -d | gunzip.
+      - run: echo "MAP $(gzip -9c used-map.json | base64 -w0)"
       - uses: actions/upload-artifact@v4
         with: { name: used-map, path: used-map.json, retention-days: 30 }
 

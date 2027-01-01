@@ -348,3 +348,75 @@ test("the rest after the smoothed edges went is not foretold from what the card 
   for (let i = 0; i < 10; i++) r.frame(6, (t += 30), 60);
   assert.ok(r.ratio(true) < 2, "but a card still that slow is believed");
 });
+
+/** A view standing still: one rest after another change at `t`, as the stage draws it, until it is sharp. The card takes
+ * `cost` ms at one pixel a point for a whole picture (its share for a smaller one); `told`: it says so. */
+function stand(r: TrueRun, t: number, cost: number, told = true): { t: number; begun: number; ratio: number; scale: number } {
+  r.moved(t);
+  t += 600;
+  let begun = 1;
+  while (begun < 20) {
+    const step = r.rest.next(t);
+    if (!step) break;
+    const ms = cost * (r.ratio(true) * r.settings(true).render_scale) ** 2;
+    t += Math.max(16.7, ms);
+    r.rest.done(t, 1);
+    if (r.rested(told ? ms : null)) (r.rest.held(), begun++);
+  }
+  return { t, begun, ratio: r.ratio(true), scale: r.settings(true).render_scale };
+}
+
+test("a view that stops after a slow spell finds out at rest that the device is quick, and is drawn whole", async () => {
+  for (const told of [true, false]) {
+    const { r } = await run(0.2);
+    // The page is held up: frames 90 ms apart, whatever the card does, until the quality has gone down.
+    let t = 0;
+    while (r.settings().render_scale > 0.5 && t < 120_000) r.frame(90, (t += 90), null);
+    assert.equal(r.settings().render_scale, 0.5, "the spell took it to half");
+    const level = r.status().level;
+    const s = stand(r, t, 5, told);
+    assert.equal(s.scale, 1, `told ${told}: whole again`);
+    assert.equal(s.ratio, 2, `told ${told}: and at the screen's own sharpness`);
+    assert.equal(r.rest.state, "sharp", "it comes to an end");
+    assert.ok(s.begun <= 4);
+    assert.equal(r.status().level, level, "what it draws moving is the governor's alone");
+    // A lone change redraws it as sharp, and the next rest starts so.
+    assert.equal(stand(r, s.t, 5, told).begun, 1);
+  }
+});
+
+test("a rest foretold too dear is drawn again at what its own frames allow (AMD 890M: 22.5 ms moving, 28 at full rest)", async () => {
+  const { r } = await run(1, "auto", 1.5);
+  let t = 0;
+  for (let i = 0; i < 20; i++) r.frame(22.5, (t += 30), 45);
+  assert.ok(r.ratio(true) < 1.5, "foretold near 100 ms");
+  const s = stand(r, t, 12.4);
+  assert.equal(s.ratio, 1.5);
+  assert.equal(s.begun, 2);
+  for (let i = 0; i < 20; i++) r.frame(22.5, (t = Math.max(t, s.t) + 30), 45);
+  assert.equal(r.ratio(true), 1.5, "and after the next drag at once");
+});
+
+test("slow rests seen before the card first told its time do not hold it soft once it tells", async () => {
+  const { r } = await run(0.2);
+  let t = 1000;
+  for (let n = 0; n < 3; n++) {
+    t += 600;
+    for (let k = 0; k < 4; k++) (r.rest.next(t), r.rest.done(t, 1), (t += 900));
+    r.moved(t);
+  }
+  assert.equal(r.ratio(true), 1);
+  for (let i = 0; i < 6; i++) r.frame(16, (t += 16), 4);
+  assert.equal(r.ratio(true), 2);
+});
+
+test("a device slow in itself is not drawn sharper at rest than it moves", async () => {
+  for (const [speed, cost, told] of [[0.2, 700, true], [4, 700, false], [null, 60, false]] as const) {
+    const { r } = await run(speed);
+    let t = 0;
+    for (let i = 0; i < 200; i++) r.frame(cost, (t += cost), told ? cost : null);
+    const [scale, ratio] = [r.settings(true).render_scale, r.ratio(true)];
+    const s = stand(r, t, cost, told);
+    assert.deepEqual([s.begun, s.scale, s.ratio], [1, scale, ratio], `${speed} ${cost}`);
+  }
+});

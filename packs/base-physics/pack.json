@@ -3957,6 +3957,444 @@
       },
       {
         "format": "sse.flow/1",
+        "hook": "vehicle.fly",
+        "id": "sse.base.small-flight",
+        "inputs": [
+          {
+            "kind": "fly.vehicle_mass",
+            "name": "vehicle_mass"
+          },
+          {
+            "kind": "fly.gravity",
+            "name": "gravity"
+          },
+          {
+            "kind": "fly.air_density",
+            "name": "air_density"
+          },
+          {
+            "kind": "fly.air_pressure",
+            "name": "air_pressure"
+          },
+          {
+            "kind": "fly.blade_area",
+            "name": "blade_area"
+          },
+          {
+            "kind": "fly.disc_area",
+            "name": "disc_area"
+          },
+          {
+            "kind": "fly.tip_speed",
+            "name": "tip_speed"
+          },
+          {
+            "kind": "fly.sweep_share",
+            "name": "sweep_share"
+          },
+          {
+            "kind": "fly.lift_coefficient",
+            "name": "lift_coefficient"
+          },
+          {
+            "kind": "fly.flight_power",
+            "name": "flight_power"
+          },
+          {
+            "kind": "fly.figure_of_merit",
+            "name": "figure_of_merit"
+          },
+          {
+            "kind": "fly.jet_thrust",
+            "name": "jet_thrust"
+          },
+          {
+            "kind": "fly.drag_area",
+            "name": "drag_area"
+          },
+          {
+            "kind": "fly.steady_speed",
+            "name": "steady_speed"
+          },
+          {
+            "kind": "fly.exhaust_speed",
+            "name": "exhaust_speed"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.fly.lift_and_hover",
+            "id": "lift"
+          },
+          {
+            "atom": "sse.fly.level_flight",
+            "id": "level"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "lift.weight",
+            "kind": "fly.weight"
+          },
+          {
+            "from": "lift.tip_speed_here",
+            "kind": "fly.tip_speed_here"
+          },
+          {
+            "from": "lift.most_lift",
+            "kind": "fly.most_lift"
+          },
+          {
+            "from": "lift.hover_power",
+            "kind": "fly.hover_power"
+          },
+          {
+            "from": "level.top_speed",
+            "kind": "fly.top_speed"
+          },
+          {
+            "from": "level.level_push",
+            "kind": "fly.level_push"
+          },
+          {
+            "from": "level.climb_speed",
+            "kind": "fly.climb_speed"
+          },
+          {
+            "from": "level.jet_burn",
+            "kind": "fly.jet_burn"
+          }
+        ],
+        "starts": [
+          "picture.drawn"
+        ],
+        "tests": [
+          {
+            "expect": {
+              "fly.hover_power": {
+                "tol": 50000.0,
+                "unit": "w",
+                "value": 1360000.0
+              },
+              "fly.most_lift": {
+                "tol": 4000.0,
+                "unit": "n",
+                "value": 128000.0
+              },
+              "fly.top_speed": {
+                "tol": 6.0,
+                "unit": "m_s",
+                "value": 77.0
+              }
+            },
+            "inputs": {
+              "air_density": {
+                "unit": "kg_m3",
+                "value": 1.225
+              },
+              "air_pressure": {
+                "unit": "pa",
+                "value": 100000.0
+              },
+              "blade_area": {
+                "unit": "m2",
+                "value": 17.3
+              },
+              "disc_area": {
+                "unit": "m2",
+                "value": 210.0
+              },
+              "drag_area": {
+                "unit": "m2",
+                "value": 3.3
+              },
+              "exhaust_speed": {
+                "unit": "m_s",
+                "value": 0.0
+              },
+              "figure_of_merit": {
+                "unit": "one",
+                "value": 0.72
+              },
+              "flight_power": {
+                "unit": "w",
+                "value": 2800000.0
+              },
+              "gravity": {
+                "unit": "m_s2",
+                "value": 9.8
+              },
+              "jet_thrust": {
+                "unit": "n",
+                "value": 0.0
+              },
+              "lift_coefficient": {
+                "unit": "one",
+                "value": 0.85
+              },
+              "steady_speed": {
+                "unit": "m_s",
+                "value": 82.0
+              },
+              "sweep_share": {
+                "unit": "one",
+                "value": 0.3333333333333333
+              },
+              "tip_speed": {
+                "unit": "m_s",
+                "value": 221.0
+              },
+              "vehicle_mass": {
+                "unit": "kg",
+                "value": 8000.0
+              }
+            },
+            "name": "A ten-seat helicopter of 8 tonnes on Earth: it lifts 12 to 14 tonnes, hovers on half its 2.8 MW, and does 70 to 80 m/s"
+          },
+          {
+            "expect": {
+              "fly.hover_power": {
+                "tol": 8.0,
+                "unit": "w",
+                "value": 194.0
+              },
+              "fly.most_lift": {
+                "tol": 0.4,
+                "unit": "n",
+                "value": 8.6
+              }
+            },
+            "inputs": {
+              "air_density": {
+                "unit": "kg_m3",
+                "value": 0.017
+              },
+              "air_pressure": {
+                "unit": "pa",
+                "value": 650.0
+              },
+              "blade_area": {
+                "unit": "m2",
+                "value": 0.17
+              },
+              "disc_area": {
+                "unit": "m2",
+                "value": 1.15
+              },
+              "drag_area": {
+                "unit": "m2",
+                "value": 0.03
+              },
+              "exhaust_speed": {
+                "unit": "m_s",
+                "value": 0.0
+              },
+              "figure_of_merit": {
+                "unit": "one",
+                "value": 0.45
+              },
+              "flight_power": {
+                "unit": "w",
+                "value": 350.0
+              },
+              "gravity": {
+                "unit": "m_s2",
+                "value": 3.71
+              },
+              "jet_thrust": {
+                "unit": "n",
+                "value": 0.0
+              },
+              "lift_coefficient": {
+                "unit": "one",
+                "value": 0.7
+              },
+              "steady_speed": {
+                "unit": "m_s",
+                "value": 10.0
+              },
+              "sweep_share": {
+                "unit": "one",
+                "value": 0.3333333333333333
+              },
+              "tip_speed": {
+                "unit": "m_s",
+                "value": 160.0
+              },
+              "vehicle_mass": {
+                "unit": "kg",
+                "value": 1.8
+              }
+            },
+            "name": "Ingenuity on Mars: its 1.8 kg is close to all its blades can hold up"
+          },
+          {
+            "expect": {
+              "fly.most_lift": {
+                "tol": 0.1,
+                "unit": "n",
+                "value": 0.0
+              }
+            },
+            "inputs": {
+              "air_density": {
+                "unit": "kg_m3",
+                "value": 0.0
+              },
+              "air_pressure": {
+                "unit": "pa",
+                "value": 0.0
+              },
+              "blade_area": {
+                "unit": "m2",
+                "value": 17.3
+              },
+              "disc_area": {
+                "unit": "m2",
+                "value": 210.0
+              },
+              "drag_area": {
+                "unit": "m2",
+                "value": 3.3
+              },
+              "exhaust_speed": {
+                "unit": "m_s",
+                "value": 0.0
+              },
+              "figure_of_merit": {
+                "unit": "one",
+                "value": 0.72
+              },
+              "flight_power": {
+                "unit": "w",
+                "value": 2800000.0
+              },
+              "gravity": {
+                "unit": "m_s2",
+                "value": 1.62
+              },
+              "jet_thrust": {
+                "unit": "n",
+                "value": 0.0
+              },
+              "lift_coefficient": {
+                "unit": "one",
+                "value": 0.85
+              },
+              "steady_speed": {
+                "unit": "m_s",
+                "value": 82.0
+              },
+              "sweep_share": {
+                "unit": "one",
+                "value": 0.3333333333333333
+              },
+              "tip_speed": {
+                "unit": "m_s",
+                "value": 221.0
+              },
+              "vehicle_mass": {
+                "unit": "kg",
+                "value": 8000.0
+              }
+            },
+            "name": "The same ten-seat helicopter with no air: nothing holds it up"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.vehicle_mass",
+            "to": "lift.vehicle_mass"
+          },
+          {
+            "from": "in.gravity",
+            "to": "lift.gravity"
+          },
+          {
+            "from": "in.air_density",
+            "to": "lift.air_density"
+          },
+          {
+            "from": "in.air_pressure",
+            "to": "lift.air_pressure"
+          },
+          {
+            "from": "in.blade_area",
+            "to": "lift.blade_area"
+          },
+          {
+            "from": "in.disc_area",
+            "to": "lift.disc_area"
+          },
+          {
+            "from": "in.tip_speed",
+            "to": "lift.tip_speed"
+          },
+          {
+            "from": "in.sweep_share",
+            "to": "lift.sweep_share"
+          },
+          {
+            "from": "in.lift_coefficient",
+            "to": "lift.lift_coefficient"
+          },
+          {
+            "from": "in.flight_power",
+            "to": "lift.flight_power"
+          },
+          {
+            "from": "in.figure_of_merit",
+            "to": "lift.figure_of_merit"
+          },
+          {
+            "from": "in.jet_thrust",
+            "to": "lift.jet_thrust"
+          },
+          {
+            "from": "lift.weight",
+            "to": "level.weight"
+          },
+          {
+            "from": "lift.most_lift",
+            "to": "level.most_lift"
+          },
+          {
+            "from": "in.air_density",
+            "to": "level.air_density"
+          },
+          {
+            "from": "in.drag_area",
+            "to": "level.drag_area"
+          },
+          {
+            "from": "in.flight_power",
+            "to": "level.flight_power"
+          },
+          {
+            "from": "in.figure_of_merit",
+            "to": "level.figure_of_merit"
+          },
+          {
+            "from": "lift.hover_power",
+            "to": "level.hover_power"
+          },
+          {
+            "from": "in.jet_thrust",
+            "to": "level.jet_thrust"
+          },
+          {
+            "from": "in.steady_speed",
+            "to": "level.steady_speed"
+          },
+          {
+            "from": "in.exhaust_speed",
+            "to": "level.exhaust_speed"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
         "hook": "star.main_sequence",
         "id": "sse.base.star-main-sequence",
         "inputs": [
@@ -116032,6 +116470,550 @@
         ],
         "family": "float",
         "format": "sse.formulas/1"
+      },
+      {
+        "about": "Physics blocks whose maths is a formula: a small craft held up by turning blades, beating wings or jets (track GV). The craft's figures come from its own design, and the gravity and the air from the world it flies in; the flow sse.base.small-flight joins them.",
+        "atoms": [
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 210.0,
+                  "C": 0.85,
+                  "F": 0.72,
+                  "H": 1344153.626336445,
+                  "J": 0.0,
+                  "L": 127875.93186514007,
+                  "P": 2800000.0,
+                  "S": 17.3,
+                  "V": 221.0,
+                  "W": 78400.0,
+                  "g": 9.8,
+                  "k": 0.3333333333333333,
+                  "m": 8000.0,
+                  "p": 100000.0,
+                  "r": 1.225,
+                  "tolerance": 1e-6,
+                  "u": 221.0
+                },
+                {
+                  "A": 1.15,
+                  "C": 0.7,
+                  "F": 0.45,
+                  "H": 193.94059765010468,
+                  "J": 0.0,
+                  "L": 8.631466666666666,
+                  "P": 350.0,
+                  "S": 0.17,
+                  "V": 160.0,
+                  "W": 6.678,
+                  "g": 3.71,
+                  "k": 0.3333333333333333,
+                  "m": 1.8,
+                  "p": 650.0,
+                  "r": 0.017,
+                  "tolerance": 1e-6,
+                  "u": 160.0
+                },
+                {
+                  "A": 0.0,
+                  "C": 0.0,
+                  "F": 0.7,
+                  "H": 0.0,
+                  "J": 1200.0,
+                  "L": 1200.0,
+                  "P": 0.0,
+                  "S": 0.0,
+                  "V": 0.0,
+                  "W": 340.20000000000005,
+                  "g": 1.62,
+                  "k": 0.3333333333333333,
+                  "m": 210.0,
+                  "p": 0.0,
+                  "r": 0.0,
+                  "tolerance": 1e-6,
+                  "u": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "A helicopter stays up by throwing air down. Thin air needs big fast blades, and no air at all gives them nothing to throw, so on the Moon only a jet will do.",
+                "science": "Blade element theory gives the most lift, momentum theory the power: an ideal disc needs W^(3/2)/√(2ρA), and a real one that over its figure of merit. Beating wings are taken as the disc they sweep, with the mean square of a sine for their speed (Ellington 1984). The air's own buoyancy, the ground's cushion and the height's thinner air are left out."
+              },
+              "formula": "W = m * g\nu = min(V, M * sqrt(G * p / max(a, r)))\nq = 2 * max(a, r) * max(d, A)\ny = (P * F / q) ^ (1 / 3)\nL = min(r * S * k * u * u * C / 2, q * y * y) + J\nR = max(0, W - J)\nH = R * sqrt(R / q) / F",
+              "inputs": {
+                "A": {
+                  "kind": "fly.disc_area",
+                  "name": "size of the ring of air they sweep",
+                  "unit": "m2"
+                },
+                "C": {
+                  "kind": "fly.lift_coefficient",
+                  "name": "most lift a blade makes, over the air's push on it",
+                  "unit": "1"
+                },
+                "F": {
+                  "kind": "fly.figure_of_merit",
+                  "name": "share of that power that goes into holding it up",
+                  "unit": "1"
+                },
+                "G": {
+                  "kind": "fly.heat_ratio",
+                  "name": "how stiffly this air springs back when squeezed",
+                  "unit": "1"
+                },
+                "J": {
+                  "kind": "fly.jet_thrust",
+                  "name": "push of its jets, all together",
+                  "unit": "N"
+                },
+                "M": {
+                  "kind": "fly.tip_mach",
+                  "name": "most of the speed of sound a tip may reach",
+                  "unit": "1"
+                },
+                "P": {
+                  "kind": "fly.flight_power",
+                  "name": "power its engines or motors give the blades",
+                  "unit": "W"
+                },
+                "S": {
+                  "kind": "fly.blade_area",
+                  "name": "size of its blades or wings, all together",
+                  "unit": "m2"
+                },
+                "V": {
+                  "kind": "fly.tip_speed",
+                  "name": "fastest their tips are driven",
+                  "unit": "m s-1"
+                },
+                "a": {
+                  "kind": "model.least_air_density",
+                  "name": "floor that keeps the sums finite with no air",
+                  "unit": "kg m-3"
+                },
+                "d": {
+                  "kind": "model.least_disc",
+                  "name": "floor for a craft with no blades",
+                  "unit": "m2"
+                },
+                "g": {
+                  "kind": "fly.gravity",
+                  "name": "pull of the world's gravity",
+                  "unit": "m s-2"
+                },
+                "k": {
+                  "kind": "fly.sweep_share",
+                  "name": "mean of the air's speed squared along a blade, over that at its tip: a third for one that turns, a sixth for a wing that beats",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "fly.vehicle_mass",
+                  "name": "mass of the craft and all it carries",
+                  "unit": "kg"
+                },
+                "p": {
+                  "kind": "fly.air_pressure",
+                  "name": "pressure of that air",
+                  "unit": "Pa"
+                },
+                "r": {
+                  "kind": "fly.air_density",
+                  "name": "density of the air it flies in",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "What a small craft's blades, wings and jets can hold up in this air, and the power it takes to hover",
+              "outputs": {
+                "H": {
+                  "kind": "fly.hover_power",
+                  "name": "power it takes to hang still",
+                  "unit": "W"
+                },
+                "L": {
+                  "kind": "fly.most_lift",
+                  "name": "most it can hold up",
+                  "unit": "N"
+                },
+                "W": {
+                  "kind": "fly.weight",
+                  "name": "what must be held up",
+                  "unit": "N"
+                },
+                "u": {
+                  "kind": "fly.tip_speed_here",
+                  "name": "how fast its tips can go in this air",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "text": "Leishman 2006, Principles of Helicopter Aerodynamics, 2nd edition",
+                "url": "https://www.cambridge.org/9780521858601",
+                "where": "chapters 2, 3 and 5"
+              }
+            },
+            "id": "sse.fly.lift_and_hover",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "vehicle_mass"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "r",
+                "port": "air_density"
+              },
+              {
+                "letter": "p",
+                "port": "air_pressure"
+              },
+              {
+                "letter": "S",
+                "port": "blade_area"
+              },
+              {
+                "letter": "A",
+                "port": "disc_area"
+              },
+              {
+                "letter": "V",
+                "port": "tip_speed"
+              },
+              {
+                "letter": "k",
+                "port": "sweep_share"
+              },
+              {
+                "letter": "C",
+                "port": "lift_coefficient"
+              },
+              {
+                "letter": "P",
+                "port": "flight_power"
+              },
+              {
+                "letter": "F",
+                "port": "figure_of_merit"
+              },
+              {
+                "letter": "J",
+                "port": "jet_thrust"
+              }
+            ],
+            "models": {
+              "a": {
+                "grade": "assumed",
+                "source": "guard: far below what the thinnest air does",
+                "value": 1e-9
+              },
+              "d": {
+                "grade": "assumed",
+                "source": "guard: a craft with no blades sweeps nothing",
+                "value": 1e-6
+              }
+            },
+            "outputs": [
+              {
+                "letter": "W",
+                "port": "weight"
+              },
+              {
+                "letter": "u",
+                "port": "tip_speed_here"
+              },
+              {
+                "letter": "L",
+                "port": "most_lift"
+              },
+              {
+                "letter": "H",
+                "port": "hover_power"
+              }
+            ],
+            "params": [
+              {
+                "default": 1.3,
+                "description": "How stiffly this air springs back when it is squeezed: 1.4 for air like ours, 1.3 for carbon dioxide or methane, 1.67 for helium.",
+                "letter": "G",
+                "param": "heat_ratio",
+                "range": [
+                  1.05,
+                  1.67
+                ]
+              },
+              {
+                "default": 0.85,
+                "description": "How near the speed of sound a blade's tip may go before the air tears off it.",
+                "letter": "M",
+                "param": "tip_mach",
+                "range": [
+                  0.5,
+                  1.0
+                ]
+              }
+            ],
+            "references": [
+              "Leishman, J. G. 2006, Principles of Helicopter Aerodynamics, 2nd edition, Cambridge University Press, chapters 2, 3 and 5: the momentum of the air a rotor drives down, the lift of its blades, and forward flight. https://www.cambridge.org/9780521858601",
+              "Ellington, C. P. 1984, The aerodynamics of hovering insect flight. V. A vortex theory, Philosophical Transactions of the Royal Society B 305, 115: beating wings hold a body up as a disc that drives air down does. https://doi.org/10.1098/rstb.1984.0053",
+              "Koning, W. J. F. 2024, Mars Helicopter Ingenuity Rotor Geometry, NASA/TM-20240001510: its rotors' size. https://rotorcraft.arc.nasa.gov/Publications/files/NASA-TM-20240001510.pdf"
+            ],
+            "shown": "L = min(½ρ S k u² C_L, (P F √(2ρA))^⅔) + J, P_hover = (W − J)^(3/2)/(F √(2ρA))",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 1.2885616671629623,
+                  "D": 3.3,
+                  "F": 0.72,
+                  "H": 1344153.626336445,
+                  "J": 0.0,
+                  "L": 127875.93186514007,
+                  "N": 82.0,
+                  "P": 2800000.0,
+                  "Q": 0.0,
+                  "W": 78400.0,
+                  "c": 13.370017717318362,
+                  "e": 0.0,
+                  "r": 1.225,
+                  "tolerance": 1e-6,
+                  "v": 82.0
+                },
+                {
+                  "A": 0.818910837308068,
+                  "D": 0.03,
+                  "F": 0.45,
+                  "H": 193.94059765010468,
+                  "J": 0.0,
+                  "L": 8.631466666666666,
+                  "N": 10.0,
+                  "P": 350.0,
+                  "Q": 0.0,
+                  "W": 6.678,
+                  "c": 5.0,
+                  "e": 0.0,
+                  "r": 0.017,
+                  "tolerance": 1e-6,
+                  "v": 10.0
+                },
+                {
+                  "A": 3.3826181174709413,
+                  "D": 1.0,
+                  "F": 0.7,
+                  "H": 0.0,
+                  "J": 1200.0,
+                  "L": 1200.0,
+                  "N": 20.0,
+                  "P": 0.0,
+                  "Q": 0.11731034482758622,
+                  "W": 340.20000000000005,
+                  "c": 10.0,
+                  "e": 2900.0,
+                  "r": 0.0,
+                  "tolerance": 1e-6,
+                  "v": 20.0
+                }
+              ],
+              "explain": {
+                "curious": "To go forward a small craft leans, and spends some of its lift on pushing. What is left after holding itself up is all the hurry it has.",
+                "science": "Lift leaned over until its upright part equals the weight leaves √(L² − W²) to push level. At top speed the parasite drag of a helicopter takes a little under half its power, the blades and the lift the rest. With no air only its handling limits it."
+              },
+              "formula": "X = sqrt(max(0, L * L - W * W))\nk = max(a, r * D / 2)\nv = min(N, min(sqrt(X / k), ((s * P + J * N) / k) ^ (1 / 3)))\nA = X / W\nc = min(N / 2, (max(0, P - H) * F + J * N / 2) / W)\nQ = min(W, J) / max(b, e)",
+              "inputs": {
+                "D": {
+                  "kind": "fly.drag_area",
+                  "name": "size of a flat plate the air would hold back as hard as it",
+                  "unit": "m2"
+                },
+                "F": {
+                  "kind": "fly.figure_of_merit",
+                  "name": "share of that power that goes into holding it up",
+                  "unit": "1"
+                },
+                "H": {
+                  "kind": "fly.hover_power",
+                  "name": "power it takes to hang still",
+                  "unit": "W"
+                },
+                "J": {
+                  "kind": "fly.jet_thrust",
+                  "name": "push of its jets, all together",
+                  "unit": "N"
+                },
+                "L": {
+                  "kind": "fly.most_lift",
+                  "name": "most it can hold up",
+                  "unit": "N"
+                },
+                "N": {
+                  "kind": "fly.steady_speed",
+                  "name": "fastest it can be flown and kept steady",
+                  "unit": "m s-1"
+                },
+                "P": {
+                  "kind": "fly.flight_power",
+                  "name": "power its engines or motors give the blades",
+                  "unit": "W"
+                },
+                "W": {
+                  "kind": "fly.weight",
+                  "name": "what must be held up",
+                  "unit": "N"
+                },
+                "a": {
+                  "kind": "model.least_air_hold",
+                  "name": "floor that keeps the root finite with no air",
+                  "unit": "kg m-1"
+                },
+                "b": {
+                  "kind": "model.least_exhaust",
+                  "name": "floor for a craft with no jets",
+                  "unit": "m s-1"
+                },
+                "e": {
+                  "kind": "fly.exhaust_speed",
+                  "name": "speed its jets throw what they burn",
+                  "unit": "m s-1"
+                },
+                "r": {
+                  "kind": "fly.air_density",
+                  "name": "density of the air it flies in",
+                  "unit": "kg m-3"
+                },
+                "s": {
+                  "kind": "fly.power_against_air",
+                  "name": "share of its power left to push the air aside at top speed",
+                  "unit": "1"
+                }
+              },
+              "name": "How fast a small craft flies and climbs, how hard it can push level, and what its jets burn",
+              "outputs": {
+                "A": {
+                  "kind": "fly.level_push",
+                  "name": "how hard it can push level while it holds itself up, over its weight",
+                  "unit": "1"
+                },
+                "Q": {
+                  "kind": "fly.jet_burn",
+                  "name": "what its jets burn to hold it up",
+                  "unit": "kg s-1"
+                },
+                "c": {
+                  "kind": "fly.climb_speed",
+                  "name": "fastest it climbs",
+                  "unit": "m s-1"
+                },
+                "v": {
+                  "kind": "fly.top_speed",
+                  "name": "fastest it goes on the level",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "text": "Leishman 2006, Principles of Helicopter Aerodynamics, 2nd edition",
+                "url": "https://www.cambridge.org/9780521858601",
+                "where": "chapters 2, 3 and 5"
+              }
+            },
+            "id": "sse.fly.level_flight",
+            "inputs": [
+              {
+                "letter": "W",
+                "port": "weight"
+              },
+              {
+                "letter": "L",
+                "port": "most_lift"
+              },
+              {
+                "letter": "r",
+                "port": "air_density"
+              },
+              {
+                "letter": "D",
+                "port": "drag_area"
+              },
+              {
+                "letter": "P",
+                "port": "flight_power"
+              },
+              {
+                "letter": "F",
+                "port": "figure_of_merit"
+              },
+              {
+                "letter": "H",
+                "port": "hover_power"
+              },
+              {
+                "letter": "J",
+                "port": "jet_thrust"
+              },
+              {
+                "letter": "N",
+                "port": "steady_speed"
+              },
+              {
+                "letter": "e",
+                "port": "exhaust_speed"
+              }
+            ],
+            "models": {
+              "a": {
+                "grade": "assumed",
+                "source": "guard: far below what the thinnest air does",
+                "value": 1e-9
+              },
+              "b": {
+                "grade": "assumed",
+                "source": "guard: a craft with no jets burns nothing in them",
+                "value": 1.0
+              }
+            },
+            "outputs": [
+              {
+                "letter": "v",
+                "port": "top_speed"
+              },
+              {
+                "letter": "A",
+                "port": "level_push"
+              },
+              {
+                "letter": "c",
+                "port": "climb_speed"
+              },
+              {
+                "letter": "Q",
+                "port": "jet_burn"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.45,
+                "description": "How much of its power is left at top speed to push the air aside, after holding it up and turning its blades.",
+                "letter": "s",
+                "param": "power_against_air",
+                "range": [
+                  0.2,
+                  0.7
+                ]
+              }
+            ],
+            "references": [
+              "Leishman, J. G. 2006, Principles of Helicopter Aerodynamics, 2nd edition, Cambridge University Press, chapters 2, 3 and 5: the momentum of the air a rotor drives down, the lift of its blades, and forward flight. https://www.cambridge.org/9780521858601"
+            ],
+            "shown": "v = min(v_steady, [√(L² − W²)/½ρD]^½, [(sP + J v_steady)/½ρD]^⅓)",
+            "version": "1.0.0"
+          }
+        ],
+        "family": "fly",
+        "format": "sse.formulas/1"
       }
     ],
     "quantity_kinds": [
@@ -125637,6 +126619,328 @@
           0
         ],
         "id": "float.wave_period",
+        "range": null
+      },
+      {
+        "description": "density of the air it flies in",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.air_density",
+        "range": null
+      },
+      {
+        "description": "pressure of that air",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.air_pressure",
+        "range": null
+      },
+      {
+        "description": "size of its blades or wings, all together",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.blade_area",
+        "range": null
+      },
+      {
+        "description": "fastest it climbs",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.climb_speed",
+        "range": null
+      },
+      {
+        "description": "size of the ring of air they sweep",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.disc_area",
+        "range": null
+      },
+      {
+        "description": "size of a flat plate the air would hold back as hard as it",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.drag_area",
+        "range": null
+      },
+      {
+        "description": "speed its jets throw what they burn",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.exhaust_speed",
+        "range": null
+      },
+      {
+        "description": "share of that power that goes into holding it up",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.figure_of_merit",
+        "range": null
+      },
+      {
+        "description": "power its engines or motors give the blades",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.flight_power",
+        "range": null
+      },
+      {
+        "description": "pull of the world's gravity",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.gravity",
+        "range": null
+      },
+      {
+        "description": "power it takes to hang still",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.hover_power",
+        "range": null
+      },
+      {
+        "description": "what its jets burn to hold it up",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.jet_burn",
+        "range": null
+      },
+      {
+        "description": "push of its jets, all together",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.jet_thrust",
+        "range": null
+      },
+      {
+        "description": "how hard it can push level while it holds itself up, over its weight",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.level_push",
+        "range": null
+      },
+      {
+        "description": "most lift a blade makes, over the air's push on it",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.lift_coefficient",
+        "range": null
+      },
+      {
+        "description": "most it can hold up",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.most_lift",
+        "range": null
+      },
+      {
+        "description": "fastest it can be flown and kept steady",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.steady_speed",
+        "range": null
+      },
+      {
+        "description": "mean of the air's speed squared along a blade, over that at its tip: a third for one that turns, a sixth for a wing that beats",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.sweep_share",
+        "range": null
+      },
+      {
+        "description": "fastest their tips are driven",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.tip_speed",
+        "range": null
+      },
+      {
+        "description": "how fast its tips can go in this air",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.tip_speed_here",
+        "range": null
+      },
+      {
+        "description": "fastest it goes on the level",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.top_speed",
+        "range": null
+      },
+      {
+        "description": "mass of the craft and all it carries",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.vehicle_mass",
+        "range": null
+      },
+      {
+        "description": "what must be held up",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.weight",
         "range": null
       },
       {

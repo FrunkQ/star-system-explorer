@@ -51,6 +51,11 @@ test("the meter reads the mean column, less out of the slice, and the same by sa
   assert.ok(Math.abs(all / (sum(c.dark.holds) / EXTENT ** 2) - 1) < 0.05, `${all}`);
   const slab = { at: [0, 0, 0] as [number, number, number], toward: [0, 0, -1] as [number, number, number], sigma: 8 };
   assert.ok(strandMeter(c.dark, view, slab) * 4 * Math.PI < 0.5 * all);
+  // What the level below has taken over is not read: half gone reads half way, and nothing is left of a fade round it all.
+  const fade = (inside: number, radius = 10 * EXTENT) => strandMeter(c.dark, view, null, 1, { centre: [0, 0, 0], radius, inside }) * 4 * Math.PI;
+  assert.equal(fade(0), 0);
+  assert.ok(Math.abs(fade(0.5) / all - 0.5) < 1e-9);
+  assert.ok(fade(0, EXTENT / 4) > 0 && fade(0, EXTENT / 4) < all);
 });
 
 test("the life mark holds each galaxy's safe stars once, and none past the faces", () => {
