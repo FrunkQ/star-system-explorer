@@ -163,6 +163,15 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.icy.shell_stretch", Reach::Follows(&[])),
     // Icy faces: a floating shell cracked by its daily tide.
     ("sse.icy.moon_lean", Reach::Follows(&[])),
+    // Icy faces: air that is its own ice's vapour.
+    ("sse.icy.air_from_ice", Reach::Follows(&[])),
+    ("sse.icy.haze_fall", Reach::Follows(&[])),
+    ("sse.icy.ice_store", Reach::Follows(&[])),
+    ("sse.icy.plain_apron", Reach::Follows(&[])),
+    ("sse.icy.plain_haze", Reach::Follows(&[])),
+    ("sse.icy.plain_share", Reach::Follows(&[])),
+    ("sse.icy.winter_ice", Reach::Follows(&["sigma_SB"])),
+    ("sse.icy.winter_night", Reach::Follows(&[])),
     // RB5: laws that had slipped into Rust, held in force where the engine runs them.
     ("sse.orbit.pair_eccentricity", Reach::Follows(&[])),
     ("sse.orbit.separation_after_drain", Reach::Follows(&[])),

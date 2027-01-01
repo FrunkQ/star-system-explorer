@@ -498,6 +498,7 @@
     "top_layer": {
      "hops": {"rows": 36, "steps": 960, "hours": 24, "least_hop": 0.2, "most_hop": 2.0},
      "cracks": {"shells_apart": 3.0, "opens_at": 1.0, "runs_on": 0.75, "slowest_m_s": 0.8, "fastest_m_s": 200.0, "shortest": 0.3, "longest": 2.0, "slipped": 0.5, "most": 240},
+     "frozen_air": {"rows": 90, "plain_grain_um": 10000.0, "winter_grain_um": 200.0, "haze_grain_um": 1.0, "smoother_than": 0.4, "shore_m": 150.0, "why": "Nitrogen ice on Pluto and Triton is clear and coarse, about a centimetre across; winter frost is a fine snow. Pluto's plain is the only ground on it as smooth as 0.4 of its roughest and low (fudge register: IF3-plain-edge, IF3-grains)."},
      "materials": [
       {
        "role": "ice",

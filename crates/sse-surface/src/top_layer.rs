@@ -67,6 +67,10 @@ pub struct TopLayerSettings {
     /// ([`crate::tide_cracks`]); none: none are.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cracks: Option<crate::tide_cracks::CrackSettings>,
+    /// IF3: how the ground of a world whose air is its own ice's breath is
+    /// laid out ([`crate::frozen_air`]); none: it is not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frozen_air: Option<crate::frozen_air::FrozenAirSettings>,
     /// Dark dust falling in from space, kg m⁻² s⁻¹: the lag block's
     /// `dark_infall`, read from it.
     #[serde(skip)]

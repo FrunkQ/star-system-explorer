@@ -303,6 +303,7 @@ export const FACTS = {
   "story.rumour": { shape: "text", stability: "settling", describes: "a rumour players may hear" },
   "surface.charted": { shape: "number", unit: "m", stability: "settling", describes: "size of the smallest feature already charted (catalogued worlds)" },
   "surface.class": { shape: "text", stability: "settling", describes: "a pack's surface word; a label" },
+  "surface.ground_age": { shape: "number", unit: "s", stability: "settling", describes: "how long ago the ground was last made anew, where craters date it" },
   "surface.has_sea": { shape: "flag", stability: "settling", describes: "has a sea, open or frozen over" },
   "surface.heights": { shape: "text", stability: "settling", describes: "id of a real world's measured heights in the measured-ground table" },
   "surface.ice_fraction": { shape: "number", unit: "1", stability: "settled", describes: "share of the surface under ice" },

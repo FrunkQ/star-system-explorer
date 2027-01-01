@@ -129,7 +129,7 @@ fn every_record_key_is_the_envelopes_or_added_beside_it() {
         &mut k,
         serde_json::json!({"op":"resolved_system","system":SOL,"core_steps":true}),
     );
-    const BESIDE: [&str; 12] = [
+    const BESIDE: [&str; 13] = [
         "sea",
         "sea_gone",
         "plumes",
@@ -140,6 +140,7 @@ fn every_record_key_is_the_envelopes_or_added_beside_it() {
         "tide_cracks",
         "radiation",
         "ice_ground",
+        "frozen_air",
         "top_layer",
         "stains",
     ];

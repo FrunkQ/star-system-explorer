@@ -218,6 +218,9 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
         sse_surface::outer_dust::outer_dust(&me, &[far], 5.68e26, None).unwrap();
         let europa = [1.898e27, 4.8e22, 1.5608e6, 6.709e8, 0.0094, 1.315];
         sse_surface::tide_cracks::daily(europa, 1.69, "").unwrap();
+        // IF3: a cold world whose air is its own ice's breath.
+        let cold = [38.0, 37.4, 0.62, 0.87, 0.005, 7.8e9, 2.5e5, 0.028];
+        sse_surface::frozen_air::chain(cold, 1.1, "").unwrap();
         // TS2: the climate of a world with lakes and no ocean.
         titans_sea();
         // ND2: the colour of a star whose air is known.
@@ -243,7 +246,7 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
 fn every_kernel_start_point_runs_the_flows_that_declare_it() {
     let packs = packs();
     let want = declared(&packs);
-    // Absolute: the twenty-seven flows the kernel runs itself, by name.
+    // Absolute: the twenty-eight flows the kernel runs itself, by name.
     let pair = |a: &str, b: &str| (a.to_string(), format!("sse.{b}"));
     assert_eq!(
         want,
@@ -272,6 +275,7 @@ fn every_kernel_start_point_runs_the_flows_that_declare_it() {
             pair("world.placed", "base.planet-climate"),
             pair("world.placed", "base.star-main-sequence"),
             pair("world.resolved", "base.body-magnetism"),
+            pair("world.resolved", "base.frozen-air"),
             pair("world.resolved", "base.moon-dust"),
             pair("world.resolved", "base.moon-tides"),
             pair("world.resolved", "base.tide-cracks"),

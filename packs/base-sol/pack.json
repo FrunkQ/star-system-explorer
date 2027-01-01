@@ -1390,6 +1390,12 @@
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "surface.heights": {
+         "v": "pluto",
+         "unit": "heights",
+         "src": "schenk2018-pluto",
+         "note": "measured heights (New Horizons elevation, 300 m, the 45% of Pluto its one pass saw) come from packs/base-sol/ground/ground.json; finer than the map, generated ground fills in"
         }
        }
       },
@@ -2689,6 +2695,12 @@
          "src": "tyler1989",
          "note": "about 1e-4 by volume, at the vapour-pressure equilibrium with the ice"
         },
+        "surface.ground_age": {
+         "v": 315576000000000.0,
+         "unit": "s",
+         "src": "schenkzahnle2007",
+         "note": "under 50 million years everywhere and probably under 10 million: it has hardly any craters"
+        },
         "spin.model": {
          "v": "iau-wgccre:triton",
          "unit": "model",
@@ -3648,6 +3660,19 @@
        "text": "Saunders, R. S. et al. 1992, J. Geophys. Res. 97(E8), 13067: Magellan mission summary (radar images of 98% of Venus)",
        "status": "unverified",
        "doi": "10.1029/92JE01397"
+      },
+      {
+       "id": "schenk2018-pluto",
+       "text": "Schenk, P. M. et al. 2018, Icarus 314, 400: Basins, fractures and volcanoes: global cartography and topography of Pluto from New Horizons; map: USGS Astrogeology Pluto New Horizons Global DEM 300m (public domain)",
+       "status": "exists",
+       "doi": "10.1016/j.icarus.2018.06.008",
+       "url": "https://astrogeology.usgs.gov/search/map/pluto_new_horizons_lorri_mvic_global_dem_300m"
+      },
+      {
+       "id": "schenkzahnle2007",
+       "text": "Schenk, P. M. and Zahnle, K. 2007, Icarus 192, 135: on the negligible surface age of Triton",
+       "status": "exists",
+       "doi": "10.1016/j.icarus.2007.07.004"
       },
       {
        "id": "sentinel2",

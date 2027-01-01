@@ -1991,6 +1991,25 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("icy.stretch", "how far the ground rises and falls each orbit"),
     // Icy faces: a floating shell cracked by its daily tide.
     ("icy.squash", "how strongly a planet's bulge and inner moons turn the orbits outside them"),
+    // Icy faces: air that is its own ice's vapour.
+    ("icy.air_from_ice", "whether an air is the vapour of ice on the ground: above 0 and it is"),
+    ("icy.air_share", "how much of an air is one gas"),
+    ("icy.ground_part", "how much of the ground"),
+    ("icy.ground_reach", "how far along the ground"),
+    ("icy.haze_rate", "how fast haze settles on the ground"),
+    ("icy.haze_share", "how much of the ice's top is dark haze"),
+    ("icy.ice_mass", "how much ice lies on each square metre"),
+    ("icy.ice_thickness", "how thick ice lies"),
+    ("icy.latent_heat", "heat it takes to turn ice to gas"),
+    ("icy.sine", "a direction's sine"),
+    ("icy.sunlight", "starlight where the world is"),
+    // Icy faces: air that is its own ice's vapour.
+    ("icy.frost_haze", "how much of a spring ground's top is dark haze"),
+    ("icy.plain_part", "how much of a world a plain of ice covers"),
+    // Icy faces: air that is its own ice's vapour.
+    ("icy.dark_year", "how much of half a year is night"),
+    ("icy.haze_mass", "haze on each square metre"),
+    ("icy.methane_left", "methane frost left on each square metre"),
     // RB5: laws moved out of Rust (rays, streaks, overhangs, vents, vortices, star pairs).
     ("material.tensile_strength", "the rock's tensile strength at the scale of a landform"),
     ("orbit.closest_separation", "the nearest two stars of a pair may ever come"),
@@ -2566,6 +2585,9 @@ pub fn units() -> Vec<sse_core::quantity::Unit> {
         unit("hz", "Hz", [0, 0, -1, 0, 0, 0, 0]),
         unit("j_kg_k", "J/kg/K", [2, 0, -2, 0, -1, 0, 0]),
         unit("kg_m2_sec", "kg/m²/s", [-2, 1, -1, 0, 0, 0, 0]),
+        // IF3: a molecule's weight, and ice lying on the ground.
+        unit("kg_mol", "kg/mol", [0, 1, 0, 0, 0, -1, 0]),
+        unit("kg_m2", "kg/m²", [-2, 1, 0, 0, 0, 0, 0]),
     ]
 }
 

@@ -2334,6 +2334,804 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.icy.air_from_ice",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "ground",
+     "letter": "t"
+    },
+    {
+     "port": "frost",
+     "letter": "f"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "breath",
+     "letter": "y"
+    }
+   ],
+   "params": [
+    {
+     "param": "margin",
+     "letter": "m",
+     "default": 5.0,
+     "range": [
+      0.5,
+      20
+     ],
+     "description": "how far above freezing the ground may be on average and still keep ice in its cold places"
+    }
+   ],
+   "references": [
+    "Bertrand, T. and Forget, F. 2016, Nature 540, 86: observed glacier and volatile distribution on Pluto from atmosphere-topography processes. doi:10.1038/nature19337"
+   ],
+   "shown": "y = (T_frost + m − T)/m, kept to 0…1",
+   "equation": {
+    "name": "Whether a thin air is the breath of its own ice",
+    "formula": "y = clamp((f + m - t) / m, 0, 1)",
+    "inputs": {
+     "t": {
+      "kind": "climate.surface_temperature",
+      "unit": "K",
+      "name": "how warm the ground is"
+     },
+     "f": {
+      "kind": "climate.surface_temperature",
+      "unit": "K",
+      "name": "where the air's main gas freezes at the air's own pressure"
+     },
+     "m": {
+      "kind": "climate.surface_temperature",
+      "unit": "K",
+      "name": "how far above freezing the ground may be on average and still keep ice in its cold places"
+     }
+    },
+    "outputs": {
+     "y": {
+      "kind": "icy.air_from_ice",
+      "unit": "1",
+      "name": "above 0: the gas lies frozen on the ground, and the air is what rises off it"
+     }
+    },
+    "source": {
+     "text": "Bertrand, T. and Forget, F. 2016, Nature 540, 86: observed glacier and volatile distribution on Pluto from atmosphere-topography processes",
+     "doi": "10.1038/nature19337",
+     "where": "a world whose average ground is within a few degrees of its air's freezing point must keep that gas as ice somewhere; the five degrees is a choice (fudge IF3-margin)"
+    },
+    "explain": {
+     "curious": "Pluto's air is nitrogen that rose off nitrogen ice. Cool the ice and the air falls back as frost.",
+     "science": "Ice and its own vapour agree on one pressure for each temperature."
+    },
+    "examples": [
+     {
+      "t": 39.0,
+      "f": 37.4,
+      "y": 0.6799999999999997
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.icy.ice_store",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "gravity",
+     "letter": "g"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "mass",
+     "letter": "m"
+    },
+    {
+     "port": "depth",
+     "letter": "d"
+    }
+   ],
+   "params": [
+    {
+     "param": "as_air",
+     "letter": "p",
+     "default": 110000.0,
+     "range": [
+      1000.0,
+      10000000.0
+     ],
+     "description": "how hard it would press if it were all air"
+    },
+    {
+     "param": "density",
+     "letter": "r",
+     "default": 950.0,
+     "range": [
+      300,
+      2000
+     ],
+     "description": "how dense the ice is"
+    }
+   ],
+   "positive": [
+    {
+     "port": "gravity",
+     "says": "the gravity"
+    }
+   ],
+   "references": [
+    "Glein, C. R. and Waite, J. H. 2018, Icarus 313, 79: primordial N2 provides a cosmochemical explanation for the existence of Sputnik Planitia, Pluto. doi:10.1016/j.icarus.2018.05.007"
+   ],
+   "shown": "D = P/(g ρ)",
+   "equation": {
+    "name": "How much of its air's gas a cold world keeps as ice",
+    "formula": "m = p / g\nd = m / r",
+    "inputs": {
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "how hard the world pulls"
+     },
+     "p": {
+      "kind": "atmosphere.surface_pressure",
+      "unit": "Pa",
+      "name": "how hard it would press if it were all air"
+     },
+     "r": {
+      "kind": "body.density",
+      "unit": "kg m-3",
+      "name": "how dense the ice is"
+     }
+    },
+    "outputs": {
+     "m": {
+      "kind": "icy.ice_mass",
+      "unit": "kg m-2",
+      "name": "ice for each square metre, if it were spread evenly"
+     },
+     "d": {
+      "kind": "icy.ice_thickness",
+      "unit": "m",
+      "name": "how deep that would lie"
+     }
+    },
+    "source": {
+     "text": "Glein, C. R. and Waite, J. H. 2018, Icarus 313, 79: primordial N2 provides a cosmochemical explanation for the existence of Sputnik Planitia, Pluto",
+     "doi": "10.1016/j.icarus.2018.05.007",
+     "where": "Pluto's great ice plain holds nitrogen worth an air of about 0.4 to 3 bar; the middle of that is used for every world whose air is its own ice's vapour (fudge IF3-store)"
+    },
+    "explain": {
+     "curious": "All of Pluto's nitrogen ice, turned to gas, would press about as hard as our own air does.",
+     "science": "An air's weight on each square metre is its pressure over gravity."
+    },
+    "examples": [
+     {
+      "g": 0.62,
+      "m": 177419.35483870967,
+      "d": 186.7572156196944
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.icy.plain_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "depth",
+     "letter": "d"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "share",
+     "letter": "a"
+    }
+   ],
+   "params": [
+    {
+     "param": "fill",
+     "letter": "z",
+     "default": 4500.0,
+     "range": [
+      100,
+      20000
+     ],
+     "description": "how deep the ice stands in the plain"
+    }
+   ],
+   "references": [
+    "McKinnon, W. B. et al. 2016, Nature 534, 82: convection in a volatile nitrogen-ice-rich layer drives Pluto's geological vigour. doi:10.1038/nature18289"
+   ],
+   "shown": "share = D/Z",
+   "equation": {
+    "name": "How much of a world its great ice plain covers",
+    "formula": "a = min(d / z, 1)",
+    "inputs": {
+     "d": {
+      "kind": "icy.ice_thickness",
+      "unit": "m",
+      "name": "how deep the ice would lie spread evenly"
+     },
+     "z": {
+      "kind": "icy.ice_thickness",
+      "unit": "m",
+      "name": "how deep the ice stands in the plain"
+     }
+    },
+    "outputs": {
+     "a": {
+      "kind": "icy.plain_part",
+      "unit": "1",
+      "name": "how much of the world the plain covers"
+     }
+    },
+    "source": {
+     "text": "McKinnon, W. B. et al. 2016, Nature 534, 82: convection in a volatile nitrogen-ice-rich layer drives Pluto's geological vigour",
+     "doi": "10.1038/nature18289",
+     "where": "for a measured map, which shows the top of the ice and not its floor: Pluto's plain is three to six kilometres deep (fudge IF3-fill). Made ground needs no such figure: its hollows are filled until the ice runs out"
+    },
+    "explain": {
+     "curious": "Ice that flows pools in the lowest ground, as water would.",
+     "science": "The same ice, heaped where it is deep instead of spread evenly."
+    },
+    "examples": [
+     {
+      "d": 190.0,
+      "a": 0.042222222222222223
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.icy.haze_fall",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "sunlight",
+     "letter": "s"
+    },
+    {
+     "port": "methane",
+     "letter": "x"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "fall",
+     "letter": "h"
+    },
+    {
+     "port": "dark",
+     "letter": "y"
+    }
+   ],
+   "params": [
+    {
+     "param": "made",
+     "letter": "k",
+     "default": 1.4e-13,
+     "range": [
+      1e-16,
+      1e-10
+     ],
+     "description": "haze made for each joule of starlight"
+    },
+    {
+     "param": "half",
+     "letter": "c",
+     "default": 0.002,
+     "range": [
+      1e-06,
+      1
+     ],
+     "description": "the methane share at which half the haze is red-brown"
+    }
+   ],
+   "references": [
+    "Gao, P. et al. 2017, Icarus 287, 116: constraints on the microphysics of Pluto's photochemical haze from New Horizons observations. doi:10.1016/j.icarus.2016.09.030",
+    "Ohno, K., Zhang, X., Tazaki, R. and Okuzumi, S. 2021, Astrophysical Journal 912, 37: haze formation on Triton. doi:10.3847/1538-4357/abee82"
+   ],
+   "shown": "F = k S, tholin = x/(x + x_half)",
+   "equation": {
+    "name": "How fast haze settles from a cold methane air",
+    "formula": "h = k * s\ny = x / (x + c)",
+    "inputs": {
+     "s": {
+      "kind": "icy.sunlight",
+      "unit": "W m-2",
+      "name": "starlight where the world is"
+     },
+     "x": {
+      "kind": "icy.air_share",
+      "unit": "1",
+      "name": "how much of the air is methane"
+     },
+     "k": {
+      "kind": "icy.haze_per_light",
+      "unit": "kg J-1",
+      "name": "haze made for each joule of starlight"
+     },
+     "c": {
+      "kind": "model.half",
+      "unit": "1",
+      "name": "the methane share at which half the haze is red-brown"
+     }
+    },
+    "outputs": {
+     "h": {
+      "kind": "icy.haze_rate",
+      "unit": "kg m-2 s-1",
+      "name": "haze reaching the ground"
+     },
+     "y": {
+      "kind": "icy.air_share",
+      "unit": "1",
+      "name": "how much of it is red-brown stuff; the rest is white frost of simpler gases"
+     }
+    },
+    "source": {
+     "text": "Gao, P. et al. 2017, Icarus 287, 116: constraints on the microphysics of Pluto's photochemical haze from New Horizons observations",
+     "doi": "10.1016/j.icarus.2016.09.030",
+     "where": "scaled from Pluto's 1.2e-13 kg on each square metre a second; Triton's haze is mostly frozen simple gases as its methane is scarce and its high air cold (Ohno et al. 2021); the half-way share is a choice between the two (fudge IF3-haze)"
+    },
+    "explain": {
+     "curious": "Starlight breaks methane high up, and the bits stick together and drift down as a fine brown soot. It falls more slowly than dust in a tidy room.",
+     "science": "Haze is made as fast as light can break methane."
+    },
+    "examples": [
+     {
+      "s": 0.88,
+      "x": 0.005,
+      "h": 1.2320000000000002e-13,
+      "y": 0.7142857142857143
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.icy.plain_haze",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "fall",
+     "letter": "h"
+    },
+    {
+     "port": "dark",
+     "letter": "y"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "share",
+     "letter": "q"
+    }
+   ],
+   "params": [
+    {
+     "param": "turnover",
+     "letter": "t",
+     "default": 15800000000000.0,
+     "range": [
+      10000000000.0,
+      1e+18
+     ],
+     "description": "how long the ice takes to turn over"
+    },
+    {
+     "param": "density",
+     "letter": "r",
+     "default": 950.0,
+     "range": [
+      300,
+      2000
+     ],
+     "description": "how dense the ice is"
+    },
+    {
+     "param": "fill",
+     "letter": "z",
+     "default": 4500.0,
+     "range": [
+      100,
+      20000
+     ],
+     "description": "how deep the ice stands"
+    }
+   ],
+   "references": [
+    "McKinnon, W. B. et al. 2016, Nature 534, 82: convection in a volatile nitrogen-ice-rich layer drives Pluto's geological vigour. doi:10.1038/nature18289"
+   ],
+   "shown": "share = F·tholin·τ/(ρ Z)",
+   "equation": {
+    "name": "How dark haze makes ice that keeps turning over",
+    "formula": "q = min(h * y * t / (r * z), 1)",
+    "inputs": {
+     "h": {
+      "kind": "icy.haze_rate",
+      "unit": "kg m-2 s-1",
+      "name": "haze reaching the ground"
+     },
+     "y": {
+      "kind": "icy.air_share",
+      "unit": "1",
+      "name": "how much of it is red-brown stuff"
+     },
+     "t": {
+      "kind": "icy.time_step",
+      "unit": "s",
+      "name": "how long the ice takes to turn over"
+     },
+     "r": {
+      "kind": "body.density",
+      "unit": "kg m-3",
+      "name": "how dense the ice is"
+     },
+     "z": {
+      "kind": "icy.ice_thickness",
+      "unit": "m",
+      "name": "how deep the ice stands"
+     }
+    },
+    "outputs": {
+     "q": {
+      "kind": "icy.haze_share",
+      "unit": "1",
+      "name": "how much of the ice's top is dark haze"
+     }
+    },
+    "source": {
+     "text": "McKinnon, W. B. et al. 2016, Nature 534, 82: convection in a volatile nitrogen-ice-rich layer drives Pluto's geological vigour",
+     "doi": "10.1038/nature18289",
+     "where": "Pluto's plain makes itself a new top every half million years or so. What goes down is taken not to come back (fudge IF3-plain-haze)"
+    },
+    "explain": {
+     "curious": "Nitrogen ice churns like porridge, slowly, so Pluto's heart is always clean.",
+     "science": "What falls in one turnover, stirred through the ice that turned over."
+    },
+    "examples": [
+     {
+      "h": 1.2e-13,
+      "y": 0.7,
+      "q": 3.1045614035087717e-07
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.icy.winter_ice",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "frost",
+     "letter": "t"
+    },
+    {
+     "port": "year",
+     "letter": "d"
+    },
+    {
+     "port": "latent",
+     "letter": "l"
+    },
+    {
+     "port": "gas",
+     "letter": "u"
+    },
+    {
+     "port": "methane",
+     "letter": "x"
+    },
+    {
+     "port": "fall",
+     "letter": "h"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "winter",
+     "letter": "m"
+    },
+    {
+     "port": "left",
+     "letter": "k"
+    },
+    {
+     "port": "haze",
+     "letter": "n"
+    }
+   ],
+   "constants": {
+    "sb": "constants/sigma_SB"
+   },
+   "params": [
+    {
+     "param": "shine",
+     "letter": "e",
+     "default": 0.8,
+     "range": [
+      0.1,
+      1
+     ],
+     "description": "how well the ice sheds heat"
+    },
+    {
+     "param": "methane_mass",
+     "letter": "w",
+     "default": "sheet/ch4/molar_mass",
+     "range": [
+      0.016,
+      0.0161
+     ],
+     "description": "how heavy a methane molecule is"
+    }
+   ],
+   "positive": [
+    {
+     "port": "latent",
+     "says": "the heat"
+    },
+    {
+     "port": "gas",
+     "says": "the molecule's mass"
+    }
+   ],
+   "references": [
+    "Binzel, R. P. et al. 2017, Icarus 287, 30: climate zones on Pluto and Charon. doi:10.1016/j.icarus.2016.07.023"
+   ],
+   "shown": "m = εσT⁴(year/2)/L, left = m x μ_CH4/μ, haze = F year",
+   "equation": {
+    "name": "What a winter's frost leaves on cold ground",
+    "formula": "m = e * sb * t ^ 4 * d / 2 / l\nk = m * x * w / u\nn = h * d",
+    "inputs": {
+     "t": {
+      "kind": "climate.surface_temperature",
+      "unit": "K",
+      "name": "where the air's main gas freezes"
+     },
+     "d": {
+      "kind": "icy.time_step",
+      "unit": "s",
+      "name": "how long its year is"
+     },
+     "l": {
+      "kind": "icy.latent_heat",
+      "unit": "J kg-1",
+      "name": "heat it takes to turn the ice to gas"
+     },
+     "u": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "how heavy the main gas's molecule is"
+     },
+     "x": {
+      "kind": "icy.air_share",
+      "unit": "1",
+      "name": "how much of the air is methane"
+     },
+     "h": {
+      "kind": "icy.haze_rate",
+      "unit": "kg m-2 s-1",
+      "name": "haze reaching the ground"
+     },
+     "sb": {
+      "kind": "constant.sigma_SB",
+      "unit": "W m-2 K-4",
+      "name": "Stefan-Boltzmann constant"
+     },
+     "e": {
+      "kind": "model.shine",
+      "unit": "1",
+      "name": "how well the ice sheds heat"
+     },
+     "w": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "how heavy a methane molecule is"
+     }
+    },
+    "outputs": {
+     "m": {
+      "kind": "icy.ice_mass",
+      "unit": "kg m-2",
+      "name": "frost laid on each square metre in half a year of night"
+     },
+     "k": {
+      "kind": "icy.methane_left",
+      "unit": "kg m-2",
+      "name": "methane frost it leaves when the rest has gone"
+     },
+     "n": {
+      "kind": "icy.haze_mass",
+      "unit": "kg m-2",
+      "name": "haze that falls there in the same year"
+     }
+    },
+    "source": {
+     "text": "Binzel, R. P. et al. 2017, Icarus 287, 30: climate zones on Pluto and Charon",
+     "doi": "10.1016/j.icarus.2016.07.023",
+     "where": "half a year of dark at the freezing point; the methane that freezes with the nitrogen leaves last, so it is what the spring ground shows"
+    },
+    "explain": {
+     "curious": "Each Pluto winter, which lasts over a century, lays down frost deeper than a person is tall and buries the year's soot.",
+     "science": "Ground in the dark sheds heat, and frost forms just fast enough to make it up."
+    },
+    "examples": [
+     {
+      "t": 37.4,
+      "d": 7800000000.0,
+      "l": 250000.0,
+      "u": 0.028,
+      "x": 0.005,
+      "h": 1.2e-13,
+      "w": 0.016,
+      "m": 1384.5630289951123,
+      "k": 3.955894368557464,
+      "n": 0.000936
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.icy.winter_night",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "north",
+     "letter": "s"
+    },
+    {
+     "port": "lean",
+     "letter": "o"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "night",
+     "letter": "y"
+    }
+   ],
+   "references": [
+    "Binzel, R. P. et al. 2017, Icarus 287, 30: climate zones on Pluto and Charon. doi:10.1016/j.icarus.2016.07.023"
+   ],
+   "shown": "share = (2/π) acos(cos φ/|sin ε|), against half a year",
+   "equation": {
+    "name": "How much of its year a place spends in winter's night",
+    "formula": "c = min(sqrt(max(1 - s * s, 0)) / max(abs(sin(o)), 1 / 32 / 32), 1)\ny = 2 / pi * atan2(sqrt(1 - c * c), c)",
+    "inputs": {
+     "s": {
+      "kind": "icy.sine",
+      "unit": "1",
+      "name": "sine of how far from its waist the place is, either way"
+     },
+     "o": {
+      "kind": "icy.latitude",
+      "unit": "1",
+      "name": "how far the world leans"
+     }
+    },
+    "outputs": {
+     "y": {
+      "kind": "icy.dark_year",
+      "unit": "1",
+      "name": "1 where half the year is one night, 0 where the Sun rises every day"
+     }
+    },
+    "source": {
+     "text": "Binzel, R. P. et al. 2017, Icarus 287, 30: climate zones on Pluto and Charon",
+     "doi": "10.1016/j.icarus.2016.07.023",
+     "where": "a round orbit, and a Sun that is a point"
+    },
+    "explain": {
+     "curious": "Pluto leans so far that its winter nights reach within thirty degrees of its waist. Only the belt between never has one, and that is where the soot stays.",
+     "science": "The Sun stays down while it stands further past the waist than the place is from its pole."
+    },
+    "examples": [
+     {
+      "s": 0.6,
+      "o": 2.09,
+      "y": 0.25404202575144336
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.icy.plain_apron",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "away",
+     "letter": "x"
+    },
+    {
+     "port": "radius",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "frost",
+     "letter": "a"
+    }
+   ],
+   "params": [
+    {
+     "param": "reach",
+     "letter": "b",
+     "default": 0.08,
+     "range": [
+      0.01,
+      3
+     ],
+     "description": "how far it reaches, against the world's size"
+    }
+   ],
+   "positive": [
+    {
+     "port": "radius",
+     "says": "the radius"
+    }
+   ],
+   "references": [
+    "Bertrand, T. et al. 2020, Journal of Geophysical Research: Planets 125, e2019JE006120: Pluto's beating heart regulates the atmospheric circulation: results from high-resolution and multiyear numerical climate simulations. doi:10.1029/2019JE006120"
+   ],
+   "shown": "a = exp(−x/(b R))",
+   "equation": {
+    "name": "How far bright frost reaches from an ice plain",
+    "formula": "a = exp(-x / (r * b))",
+    "inputs": {
+     "x": {
+      "kind": "icy.ground_reach",
+      "unit": "m",
+      "name": "how far from the plain the place is, on the side its turning carries it"
+     },
+     "r": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "how big the world is"
+     },
+     "b": {
+      "kind": "model.reach",
+      "unit": "1",
+      "name": "how far it reaches, against the world's size"
+     }
+    },
+    "outputs": {
+     "a": {
+      "kind": "icy.ground_part",
+      "unit": "1",
+      "name": "its frost against a whole winter's"
+     }
+    },
+    "source": {
+     "text": "Bertrand, T. et al. 2020, Journal of Geophysical Research: Planets 125, e2019JE006120: Pluto's beating heart regulates the atmospheric circulation: results from high-resolution and multiyear numerical climate simulations",
+     "doi": "10.1029/2019JE006120",
+     "where": "air rising off the plain blows back against the world's turning, sweeping warmth and soot to one side and leaving frost on the other; how far it reaches is read from Pluto's bright eastern land (fudge IF3-apron)"
+    },
+    "explain": {
+     "curious": "The other half of Pluto's heart is a thin white coat on rough land, laid by the breath of the ice plain next to it.",
+     "science": "A plume that lays down its frost as it goes thins out by the same share over each stretch."
+    },
+    "examples": [
+     {
+      "x": 300000.0,
+      "r": 1188000.0,
+      "a": 0.04257169613226709
+     }
+    ]
+   }
   }
  ]
 }

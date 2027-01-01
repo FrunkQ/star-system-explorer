@@ -232,7 +232,7 @@ impl IceHops {
     pub fn rgb(&self, dc: [f64; 3], open_s: f64) -> [f64; 3] {
         let pi = core::f64::consts::PI;
         let (rows, cols) = (self.rows, 2 * self.rows);
-        let dc = self.ragged(dc);
+        let dc = ragged(self.key, pi / rows as f64, dc);
         let y = ((sse_core::sphere::latitude(dc) / pi + 0.5) * rows as f64 - 0.5)
             .clamp(0.0, (rows - 1) as f64);
         let mut x = m::atan2(dc[1], dc[0]) / (2.0 * pi) * cols as f64 - 0.5;
@@ -250,31 +250,30 @@ impl IceHops {
         self.rgb[k.min(SHADES)]
     }
 
-    /// A place read up to about a cell away: the ground's own unevenness
-    /// makes the edge of a dark patch ragged below the map's cells (fudge
-    /// register: `if1-ragged-edge`).
-    // plumbing: shifts where the map is read by smooth noise.
-    fn ragged(&self, dc: [f64; 3]) -> [f64; 3] {
-        let cell = core::f64::consts::PI / self.rows as f64;
-        let mut v = dc;
-        for (k, x) in v.iter_mut().enumerate() {
-            let mut size = 1.0;
-            for oct in 0..5u32 {
-                let p = dc.map(|c| c / (4.0 * cell * size));
-                let n = crate::atlas::value_noise(self.key ^ ((k as u64 + 1) << 40), oct, p);
-                *x += n * 1.2 * cell * size;
-                size *= 0.5;
-            }
-        }
-        let l = m::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-        v.map(|x| x / l)
-    }
-
     /// Dust's share of the top of the old ground, lowest and highest.
     pub fn span(&self) -> (f64, f64) {
         let f = |g: fn(f64, f64) -> f64, a: f64| self.share.iter().copied().fold(a, g);
         (f(f64::min, 1.0), f(f64::max, 0.0))
     }
+}
+
+/// A place read up to about a cell away: the ground's own unevenness
+/// makes the edge of a dark patch ragged below the map's cells (fudge
+/// register: `if1-ragged-edge`).
+// plumbing: shifts where the map is read by smooth noise.
+pub(crate) fn ragged(key: u64, cell: f64, dc: [f64; 3]) -> [f64; 3] {
+    let mut v = dc;
+    for (k, x) in v.iter_mut().enumerate() {
+        let mut size = 1.0;
+        for oct in 0..5u32 {
+            let p = dc.map(|c| c / (4.0 * cell * size));
+            let n = crate::atlas::value_noise(key ^ ((k as u64 + 1) << 40), oct, p);
+            *x += n * 1.2 * cell * size;
+            size *= 0.5;
+        }
+    }
+    let l = m::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    v.map(|x| x / l)
 }
 
 /// The settled map of one world from its survey's inputs.

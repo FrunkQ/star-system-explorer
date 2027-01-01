@@ -333,6 +333,7 @@
     {"id": "story.rumour", "shape": "text", "stability": "settling", "describes": "a rumour players may hear"},
     {"id": "surface.charted", "shape": "number", "unit": "m", "on": ["body"], "stability": "settling", "describes": "size of the smallest feature already charted (catalogued worlds)"},
     {"id": "surface.class", "shape": "text", "on": ["body"], "stability": "settling", "describes": "a pack's surface word; a label"},
+    {"id": "surface.ground_age", "shape": "number", "unit": "s", "on": ["body"], "stability": "settling", "describes": "how long ago the ground was last made anew, where craters date it"},
     {"id": "surface.heights", "shape": "text", "on": ["body"], "stability": "settling", "describes": "id of a real world's measured heights in the measured-ground table", "owner": "real ground"},
     {"id": "surface.has_sea", "shape": "flag", "on": ["body"], "stability": "settling", "describes": "has a sea, open or frozen over"},
     {"id": "surface.ice_fraction", "shape": "number", "unit": "1", "on": ["body"], "stability": "settled", "describes": "share of the surface under ice"},

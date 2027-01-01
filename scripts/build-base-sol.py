@@ -243,9 +243,12 @@ MOON_SURFACE = {
         "atmosphere.main": val("n2", "substance", "marquesoliveira2022", note="nitrogen with a trace of methane, by volume"),
         "atmosphere.composition.n2": val(0.9999, "1", "tyler1989", note="by volume; carbon monoxide left out (not read)"),
         "atmosphere.composition.ch4": val(1e-4, "1", "tyler1989", note="about 1e-4 by volume, at the vapour-pressure equilibrium with the ice"),
+        "surface.ground_age": val(1.0e7 * 31557600.0, "s", "schenkzahnle2007", note="under 50 million years everywhere and probably under 10 million: it has hardly any craters"),
     },
 }
 MOON_SURFACE_SOURCES = [
+    {"id": "schenkzahnle2007", "text": "Schenk, P. M. and Zahnle, K. 2007, Icarus 192, 135: on the negligible surface age of Triton",
+     "status": "exists", "doi": "10.1016/j.icarus.2007.07.004"},
     {"id": "jacobson2022", "text": "Jacobson, R. A. 2022, AJ 164, 199: the orbits of the main Saturnian satellites, the Saturnian system gravity field, and the orientation of Saturn's pole (Phoebe's orbit and mass; figures read through Wikipedia's table, 1 Jan 2027)",
      "status": "unverified", "doi": "10.3847/1538-3881/ac90c9"},
     {"id": "rambaux2020", "text": "Rambaux, N. and Castillo-Rogez, J. C. 2020, A&A 643, L10: Phoebe's differentiated interior from refined shape analysis (mean radius; read through Wikipedia's table, 1 Jan 2027)",
@@ -753,6 +756,7 @@ HEIGHTS = {
     "mars": ("smith2001-mola", "MGS MOLA global elevation, 463 m"),
     "mercury": ("becker2016-messenger-dem", "MESSENGER global elevation, 665 m"),
     "moon": ("smith2010-lola", "LRO LOLA global elevation, 118 m"),
+    "pluto": ("schenk2018-pluto", "New Horizons elevation, 300 m, the 45% of Pluto its one pass saw"),
     "venus": ("ford-pettengill1992", "Magellan global topography, 4.6 km"),
 }
 HEIGHTS_SOURCES = [
@@ -764,6 +768,8 @@ HEIGHTS_SOURCES = [
      "status": "unverified", "url": "https://astrogeology.usgs.gov/search/map/mercury_messenger_global_dem_665m"},
     {"id": "ford-pettengill1992", "text": "Ford, P. G. and Pettengill, G. H. 1992, J. Geophys. Res. 97(E8), 13103: Venus topography and kilometer-scale slopes; map: USGS Astrogeology Venus Magellan Global Topography 4641m (public domain)",
      "status": "unverified", "doi": "10.1029/92JE01085", "url": "https://astrogeology.usgs.gov/search/map/venus_magellan_global_topography_4641m"},
+    {"id": "schenk2018-pluto", "text": "Schenk, P. M. et al. 2018, Icarus 314, 400: Basins, fractures and volcanoes: global cartography and topography of Pluto from New Horizons; map: USGS Astrogeology Pluto New Horizons Global DEM 300m (public domain)",
+     "status": "exists", "doi": "10.1016/j.icarus.2018.06.008", "url": "https://astrogeology.usgs.gov/search/map/pluto_new_horizons_lorri_mvic_global_dem_300m"},
     {"id": "terrain-tiles", "text": "Terrain Tiles on the AWS Registry of Open Data (Tilezen joerd): ETOPO1 (NOAA) and GMTED2010 and SRTM (courtesy of the U.S. Geological Survey), public domain sources at the zooms used",
      "status": "verified", "url": "https://registry.opendata.aws/terrain-tiles/"},
 ]

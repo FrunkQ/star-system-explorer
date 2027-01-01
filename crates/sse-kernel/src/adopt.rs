@@ -2832,6 +2832,13 @@ pub(crate) fn ground_opts(
     if opts.star_distance_au.is_none() {
         opts.star_distance_au = star_distance_au(bodies, b);
     }
+    // IF4: when its ground was last made anew, where its record says.
+    if opts.ground_age_s.is_none() {
+        opts.ground_age_s = facts
+            .get(&b.address)
+            .and_then(|r| r.get("surface.ground_age"))
+            .and_then(as_f64);
+    }
     // PQ12: fresh ice from its own and its siblings' plumes.
     if opts.fresh_ice_kg_m2_s.is_none() {
         opts.fresh_ice_kg_m2_s = fresh_ice_of(bodies, envelopes, b, seed).map(|x| x.kg_m2_s);
@@ -3978,7 +3985,21 @@ pub(crate) fn resolved_system(
                         orbit_ground(&s, &facts, &bodies, &envelopes, b, seed, shift_gyr);
                     if let Ok(g) = ground.as_ref() {
                         let a = &g.atlas;
-                        let st = sse_surface::stains::stains_of(b, e, a);
+                        let mut st = sse_surface::stains::stains_of(b, e, a);
+                        // IF3: the tiles themselves carry its soot, place by place.
+                        if let Some(fa) = a.frozen_air() {
+                            st.retain(|x| x.kind != "tholin");
+                            v["frozen_air"] = serde_json::json!({
+                                "gas": fa.gas,
+                                "level_m": fa.level_m,
+                                "plain_share": fa.plain_share,
+                                "chain": fa.chain,
+                                "plain_650_550_450": fa.plain,
+                                "frost_650_550_450": fa.land_at(1.0),
+                                "belt_650_550_450": fa.land_at(0.0),
+                                "why": [fa.say()],
+                            });
+                        }
                         if !st.is_empty() {
                             v["stains"] = serde_json::to_value(st).expect("plain data");
                         }
