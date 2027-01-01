@@ -5,12 +5,13 @@
 // and the HUD line says the aurora is at its true brightness (Alex 9 Dec 2026: Eye over Long; a longer shutter brings it out). Seen from
 // above and edge-on, both drawn. Mars (no field facts in the fixture, thin CO2 air) draws none and says why. From the ground on Earth near the oval at night (desk), the Land screen names the same oval and
 // lines and its true brightness. Nothing is written.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { go, openCard, view, pinClock } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve } from "./harness.mjs";
 import { trueOnly } from "./true.mjs";
+keepGlobe();
 
 trueOnly();
 

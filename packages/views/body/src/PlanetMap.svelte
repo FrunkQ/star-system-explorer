@@ -5,10 +5,12 @@
   together: points of interest (the survey register's places, the climate's extremes among them), climate zones (the
   kernel's per-place zones, coloured, with a key) and ocean currents (OC1, warm red, cold blue dashed, arrows with the
   flow). A press on a point says what it is and why. Read-only; nothing here works anything out (planet-map.ts).
+  Chart 2D and Chart 3D are this one drawing (Alex, 1 Jan 2027: "the globe at world level showing the same currents and
+  points of interest"): with `round` the same marks, switches and key are laid over the globe as it is turned.
   OC1's currents diagram lived in its own CurrentsMap until this map took it in, so a current is drawn one way.
 -->
 <script lang="ts">
-  import { stormAt, stormMarks, stormName, type StormMark } from "../../../ui-contract/src/index.ts";
+  import { placeOnGlobe, stormAt, stormMarks, stormName, type StormMark } from "../../../ui-contract/src/index.ts";
   import { currentKinds, currentTone, MAP_OVERLAYS, poiOrder, poisFromLandmarks, poiWords, worldMapPixels, zoneColour, type ClimateSummary, type CurrentLine, type Globe, type Landmark, type MapOverlay, type PointOfInterest } from "../../../ui-contract/src/index.ts";
 
   let {
@@ -24,6 +26,7 @@
     giant = false,
     mark = null,
     onpress,
+    round = null,
   }: {
     globe: Globe;
     climate: ClimateSummary | null;
@@ -43,12 +46,22 @@
     mark?: { lat: number; lon: number } | null;
     /** A press on any place: bare ground, sea, a point of interest or a storm's mark. */
     onpress?: (at: { lat: number; lon: number; label?: string; storm?: string }) => void;
+    /** Over the globe instead of on a sheet: how it is turned, its picture's side and its radius, CSS pixels. */
+    round?: { lon: number; lat: number; size: number; radius: number } | null;
   } = $props();
 
   const W = 360;
   const H = 180;
-  const x = (lon: number) => lon + 180;
   const y = (lat: number) => 90 - lat;
+  /** CSS pixels to one of the drawing's units over the globe, so its marks are the size they have on the sheet. */
+  const UNIT = 2.4;
+  /** Where a place falls on the drawing; null on the globe's far side. */
+  const place = (lat: number, lon: number): { x: number; y: number } | null => {
+    if (!round) return { x: lon + 180, y: y(lat) };
+    const p = placeOnGlobe(lat, lon, round.lon, round.lat);
+    return p ? { x: (p.x * round.radius) / UNIT, y: (-p.y * round.radius) / UNIT } : null;
+  };
+  const box = $derived(round ? `${-round.size / 2 / UNIT} ${-round.size / 2 / UNIT} ${round.size / UNIT} ${round.size / UNIT}` : `0 0 ${W} ${H}`);
   const zones = $derived(climate?.zones ?? null);
   const currents = $derived<CurrentLine[]>(climate?.currents ?? []);
   const has = (o: MapOverlay) => on.includes(o);
@@ -81,21 +94,22 @@
     cx.putImageData(img, 0, 0);
   });
 
-  // A line crossing the map's edge at ±180° is cut there, not drawn across.
+  // A line crossing the map's edge at ±180° is cut there, not drawn across; over the globe it is cut at the limb.
   function paths(l: Pick<CurrentLine, "points">): string[] {
     const out: string[] = [];
     let d = "";
     let prev: number | null = null;
     for (const [la, lo] of l.points) {
-      if (d && prev !== null && Math.abs(lo - prev) > 180) {
+      const at = place(la, lo);
+      if (d && (!at || (!round && prev !== null && Math.abs(lo - prev) > 180))) {
         out.push(d);
         d = "";
       }
-      d += `${d ? "L" : "M"}${x(lo)} ${y(la)} `;
+      if (at) d += `${d ? "L" : "M"}${at.x} ${at.y} `;
       prev = lo;
     }
     if (d) out.push(d);
-    return out;
+    return out.filter((q) => q.includes("L"));
   }
   // A current right round the world is drawn in lengths of thirty degrees, an arrow at the end of each.
   const lengths = (l: CurrentLine) => l.points.flatMap((_, i) => (i % 3 === 0 && i + 1 < l.points.length ? paths({ points: l.points.slice(i, i + 4) }) : []));
@@ -137,16 +151,16 @@
   const pct = (s: number) => (s >= 0.995 ? "all" : s < 0.005 ? "under 1%" : `${Math.round(s * 100)}%`);
 </script>
 
-<figure class="planet-map" data-planet-map data-currents={has("currents") ? drawn.length : 0} data-overlays={on.join(" ")}>
+<figure class="planet-map" class:round={!!round} data-planet-map={round ? "globe" : "flat"} data-currents={has("currents") ? drawn.length : 0} data-overlays={on.join(" ")}>
   <div class="switches" role="group" aria-label="What the map of {label} shows">
     {#each offered as o (o.id)}
       <button type="button" class="switch" class:on={has(o.id)} aria-pressed={has(o.id)} data-overlay={o.id} onclick={() => flip(o.id)}>{o.label}</button>
     {/each}
   </div>
-  <div class="frame">
-    <canvas bind:this={canvas} aria-hidden="true"></canvas>
+  <div class="frame" style:width={round ? `${round.size}px` : undefined} style:height={round ? `${round.size}px` : undefined}>
+    {#if !round}<canvas bind:this={canvas} aria-hidden="true"></canvas>{/if}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (a press anywhere tells the weather there; the points and storms are buttons of their own, and the globe takes Enter) -->
-    <svg viewBox="0 0 {W} {H}" class:pressable={!!onpress} role="group" onclick={press} data-map-press aria-label="Map of {label}{on.length ? `: ${MAP_OVERLAYS.filter((o) => has(o.id)).map((o) => o.label.toLowerCase()).join(", ")}` : ""}">
+    <svg viewBox={box} class:pressable={!!onpress && !round} role="group" onclick={round ? undefined : press} data-map-press={round ? undefined : ""} aria-label="{round ? "Marks on the globe of" : "Map of"} {label}{on.length ? `: ${MAP_OVERLAYS.filter((o) => has(o.id)).map((o) => o.label.toLowerCase()).join(", ")}` : ""}">
       <defs>
         {#each ["warm", "cold", "mild"] as t (t)}
           <marker id="pm-cur-{t}" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
@@ -154,7 +168,7 @@
           </marker>
         {/each}
       </defs>
-      {#each [-60, -30, 0, 30, 60] as la (la)}<line x1="0" x2={W} y1={y(la)} y2={y(la)} class={la === 0 ? "eq" : "grid"} />{/each}
+      {#if !round}{#each [-60, -30, 0, 30, 60] as la (la)}<line x1="0" x2={W} y1={y(la)} y2={y(la)} class={la === 0 ? "eq" : "grid"} />{/each}{/if}
       {#if has("currents")}
         {#each drawn as c, i (`under-${i}`)}{#each c.d as d, k (k)}<path {d} class="under" />{/each}{/each}
         {#each drawn as c, i (c.l.gyre + c.l.part + i)}
@@ -165,26 +179,28 @@
       {/if}
       {#if has("places")}
         {#each points as q (q.p.id)}
-          <g class="poi" class:climate={q.climate} class:picked={picked === q.p.id} data-poi={q.p.id} transform="translate({x(q.p.lon_deg)} {y(q.p.lat_deg)})">
+          {@const at = place(q.p.lat_deg, q.p.lon_deg)}
+          {#if at}<g class="poi" class:climate={q.climate} class:picked={picked === q.p.id} data-poi={q.p.id} transform="translate({at.x} {at.y})">
             <!-- A press target bigger than the mark. -->
             <circle r="6" class="hit" role="button" tabindex="0" aria-label={poiWords(q.p)} onclick={(e) => (e.stopPropagation(), pressPoi(q.p))} onkeydown={byKey(() => pressPoi(q.p))} />
             {#if q.climate}<path d="M0 -3 L3 0 L0 3 L-3 0 z" class="mark" />{:else}<circle r="1.8" class="mark" />{/if}
             {#if q.climate || q.l.remarkable.length || q.p.from === "place"}<text x="4" y="1.5" class="name">{poiWords(q.p)}</text>{/if}
-          </g>
+          </g>{/if}
         {/each}
       {/if}
       {#if has("storms")}
         {#each stormy as q (q.s.id)}
+          {@const at = place(q.at.lat, q.at.lon)}
           {#each q.d as d, k (k)}<path {d} class="track halo" /><path {d} class="track" />{/each}
-          <g class="stormy" data-storm={q.s.id} transform="translate({x(q.at.lon)} {y(q.at.lat)})">
+          {#if at}<g class="stormy" data-storm={q.s.id} transform="translate({at.x} {at.y})">
             <circle r="6" class="hit" role="button" tabindex="0" aria-label={stormName(q.s.kind)} onclick={(e) => (e.stopPropagation(), pressStorm(q))} onkeydown={byKey(() => pressStorm(q))} />
             <path d="M-3.4 -0.6 A3.4 3.4 0 0 1 2 -2.8 M3.4 0.6 A3.4 3.4 0 0 1 -2 2.8" class="swirl halo" />
             <path d="M-3.4 -0.6 A3.4 3.4 0 0 1 2 -2.8 M3.4 0.6 A3.4 3.4 0 0 1 -2 2.8" class="swirl" />
             <circle r="1.1" class="mark" />
-          </g>
+          </g>{/if}
         {/each}
       {/if}
-      {#if mark}<g class="here" data-map-mark transform="translate({x(mark.lon)} {y(mark.lat)})"><circle r="3.4" /><path d="M-5 0H-2 M2 0H5 M0 -5V-2 M0 2V5" /></g>{/if}
+      {#if mark && !round}<g class="here" data-map-mark transform="translate({mark.lon + 180} {y(mark.lat)})"><circle r="3.4" /><path d="M-5 0H-2 M2 0H5 M0 -5V-2 M0 2V5" /></g>{/if}
     </svg>
   </div>
   {#if pick && has("places")}
@@ -248,6 +264,81 @@
     width: 100%;
     height: 100%;
     display: block;
+  }
+  /* Over the globe: the marks lie on its picture and let a turn through; the switches and the key stand beside it. */
+  .round {
+    position: absolute;
+    inset: 12px 24px 12px 72px;
+    margin: 0;
+    z-index: 2;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .round .frame {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    aspect-ratio: auto;
+    background: none;
+  }
+  .round svg {
+    overflow: visible;
+  }
+  .round .switches {
+    flex-direction: column;
+    align-items: flex-start;
+    margin: 0;
+    z-index: 1;
+  }
+  .round .switch,
+  .round .hit,
+  .round .key li {
+    pointer-events: auto;
+  }
+  .round .switch:not(.on) {
+    background: var(--sse-ground);
+  }
+  .round .said,
+  .round figcaption {
+    box-sizing: border-box;
+    width: 150px;
+    margin: 0;
+    padding: 4px 6px;
+    background: var(--sse-ground);
+    z-index: 1;
+  }
+  .round figcaption,
+  .round .key {
+    flex-direction: column;
+  }
+  /* What the key cannot say in a word is on the flat map. */
+  .round figcaption > .muted,
+  .round figcaption:empty {
+    display: none;
+  }
+  @media (max-width: 760px) {
+    .round {
+      inset: 12px;
+    }
+    .round .switches {
+      flex-direction: row;
+    }
+    .round .said,
+    .round figcaption {
+      width: 100%;
+      margin-top: auto;
+    }
+    .round figcaption,
+    .round .key {
+      flex-direction: row;
+    }
+    .round .said + figcaption {
+      margin-top: 0;
+    }
   }
   .grid {
     stroke: var(--sse-grid);

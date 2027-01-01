@@ -1,7 +1,7 @@
 // The detail ladder's GPU node against its processor twin (VP6): each noise kind drawn into a float target and read
 // back, then compared pixel by pixel with ladderAt. Built and run by tests/ui/ladder-gpu.e2e.mjs.
 import { FloatType, Mesh, NearestFilter, OrthographicCamera, PlaneGeometry, RGBAFormat, RenderTarget, Scene } from "three";
-import { MeshBasicNodeMaterial, WebGPURenderer } from "three/webgpu";
+import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, WebGPURenderer } from "three/webgpu";
 import { float, uv, vec3, vec4 } from "three/tsl";
 import { ladderNode } from "../../../packages/renderer/src/ladder-node.ts";
 import { ladderAt, ladderLayer, resolveLayer, rungs, type NoiseKind, type ResolvedLayer } from "../../../packages/renderer/src/ladder.ts";
@@ -12,10 +12,11 @@ import { dropLayer, layFaces } from "../../../packages/renderer/src/lay-faces-gp
 import { cubeTexture, floor, normalize, sRGBTransferEOTF, uniform } from "three/tsl";
 import { DirectionalLight, PerspectiveCamera, SphereGeometry, Vector3 } from "three";
 import { ringLookNode } from "../../../packages/renderer/src/ring-look-gpu.ts";
+import { makeShade } from "../../../packages/renderer/src/gpu-shade.ts";
 import { ringLook } from "../../../packages/renderer/src/rings.ts";
 import type { SurfaceTile } from "../../../packages/ui-contract/src/index.ts";
 
-type Out = { ring?: { levels: number; brightest: number }; backend?: string; rungs?: number; results?: Record<string, { maxErr: number; maxVal: number }>; bake?: { colourErr: number; normalErr: number; tiltMax: number; lit: number; dark: number; longest: number }; part?: { partErr: number; moved: number; kept: boolean; drawn: unknown }; kept?: { remade: number; both: boolean; after: boolean }; patch?: { colourErr: number; weightErr: number; normalErr: number; tiltMax: number; texels: number; rim: { colourErr: number; between: number } }; error?: string };
+type Out = { veil?: { clear: number; half: number; want: number }; ring?: { levels: number; brightest: number }; backend?: string; rungs?: number; results?: Record<string, { maxErr: number; maxVal: number }>; bake?: { colourErr: number; normalErr: number; tiltMax: number; lit: number; dark: number; longest: number }; part?: { partErr: number; moved: number; kept: boolean; drawn: unknown }; kept?: { remade: number; both: boolean; after: boolean }; patch?: { colourErr: number; weightErr: number; normalErr: number; tiltMax: number; texels: number; rim: { colourErr: number; between: number } }; error?: string };
 
 /** Made-up deep tiles (level 6, 64 samples) round a point: rolling hills a few hundred metres high. */
 function deepTiles(toward: [number, number, number]): SurfaceTile[] {
@@ -156,6 +157,28 @@ const normalize3 = (v: [number, number, number]): [number, number, number] => {
         }
       }
       look.dispose();
+    }
+    // A world's haze layer gives back its own share of the star's light and nothing more: none at all where it is clear.
+    {
+      const shade = makeShade();
+      const toStar = [0.6, 0, 0.8] as const;
+      shade.set({ rel: [0, 0, 0], radius: 1, toStar: [...toStar] });
+      const light = new DirectionalLight(0xffffff, 3);
+      light.position.set(...toStar);
+      const cam = new OrthographicCamera(-0.1, 0.1, 0.1, -0.1, 0.1, 5);
+      cam.position.z = 3;
+      const rt = new RenderTarget(9, 9, { type: FloatType, format: RGBAFormat, minFilter: NearestFilter, magFilter: NearestFilter });
+      const middle = async (share: number) => {
+        const m = new MeshStandardNodeMaterial({ roughness: 1, metalness: 0 });
+        m.colorNode = vec4(share, share, share, 1);
+        shade.veil(m);
+        const scene = new Scene();
+        scene.add(new Mesh(new SphereGeometry(1, 128, 96), m), light);
+        r.setRenderTarget(rt);
+        await r.renderAsync(scene, cam);
+        return ((await r.readRenderTargetPixelsAsync(rt, 4, 4, 1, 1)) as Float32Array)[0]!;
+      };
+      out.veil = { clear: await middle(0), half: await middle(0.5), want: (0.5 * 3 * toStar[2]) / Math.PI };
     }
     // VP3: bake the made-up world's faces, read the cubes back along a grid of directions, compare with the processor.
     {

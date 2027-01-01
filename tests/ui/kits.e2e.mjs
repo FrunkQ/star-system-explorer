@@ -104,6 +104,17 @@ try {
   await desktop.keyboard.press("b");
   await desktop.waitForFunction((b) => document.querySelector("[data-player-atlas] article[data-atlas-page] h1")?.textContent === b, before, { timeout: 5000 });
 
+  // AT17: the role's brand is the paper its book is on. A built-in logo from the role card, in the screen's own ink.
+  await rc.locator("summary").filter({ hasText: "More" }).click();
+  await rc.locator("[data-role-brand]").fill("Kelido Haulage");
+  await rc.locator("[data-role-brand]").blur();
+  await rc.getByRole("combobox", { name: "Logo" }).selectOption("kelido");
+  await atlas.locator('[data-letterhead] [role="img"][aria-label="Kelido Haulage"]').waitFor({ timeout: 20000 });
+  assert.match(await atlas.locator("[data-letterhead]").innerText(), /Kelido Haulage/i);
+  assert.equal(await atlas.locator("[data-letterhead] pre").count(), 0, "the chosen logo replaces the one drawn in text");
+  await desktop.locator("[data-brand] .mono").waitFor();
+  await shot(desktop, "kit-hauler-brand-desktop");
+
   assert.deepEqual(errors, []);
   await browser.close();
   console.log("kits e2e: ok");

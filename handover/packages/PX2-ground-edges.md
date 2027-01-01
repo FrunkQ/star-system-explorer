@@ -36,6 +36,23 @@ governor is told nothing of it: moving, the view draws what it did, and climbs b
 - The first frame of such a rest is drawn at the rest's size too: the mean's pictures are cleared when their size changes.
 - What it does not bring back at rest is what a lower tier leaves out (trees at Light): the ground is not rebuilt at rest.
 - Tests: `sharp.test.ts`, the last four; the first three are red without the mend.
+- PC, 1 Jan 2027, one run each, 35906802d against 1c1db4e7c: after a slow spell the old one rested at 0.85 of full detail (0.6 at
+  the Cape on the AMD, 2774x1700 at Starbase); the new one whole at 3264x2000 at both pads on both cards, 3 to 5 s after stopping,
+  with no blank frame. Frame times under a drag are alike.
+- Rain keeps the Cape's picture moving with the clock stopped, so it never rests on a wet day (15 July 1969). Measure on 1 April 2026.
+
+## Trees gone for the visit after one busy spell (1 Jan 2027)
+Three steps down inside a minute count as a hot device and cap the quality until the page is loaded again (`HeatWatch`). A page
+that holds its frames up makes the same three steps. Seen on the PC at the Cape in rain: after a 25 s hold-up both cards were
+"Lowered to Light for this visit", as hot, with the card at 5 to 19 ms (RTX 4070) and 6 to 16 ms (AMD 890M). A step is now no sign of heat where the card kept the budget by its own clock since the last one (`TrueRun.frame`, `page`).
+A card over the budget, and a device that cannot say, count as before.
+
+That alone left the picture where the spell put it (PC, 7dc0a6b90: Light at half size for the 90 s watched): a step up waited for
+frames well under the budget, under 10 ms of 17, and what the ground's governor is told is the page's own work, 12 to 15 ms at
+any level. So on the ground a frame within the budget counts towards a step up, and the card's own time, scaled to the richer
+level, says whether it would stay there: under 0.85 of the two budgets past which the governor hears the card at all (`HEARD`).
+The card's time only ever allows a step up, never causes one down. Each try that does not last still doubles the wait. A phone whose processor alone is hot, with a card that tells its time, is no longer capped: it
+steps down and climbs as its frames allow.
 
 ## Traps
 - With more than one look a pixel a number carried from a shape's corners can be read off its face, far past every corner's
