@@ -372,6 +372,7 @@ export const FACT_FAMILIES = {
   "budget.*": { shape: "number", unit: "1", stability: "internal", describes: "a budget count left (collapse)" },
   "campaign.tag_decl.**": { shape: "text", stability: "internal", describes: "a campaign's own tag declaration (JSON text)" },
   "campaign.tag_group.**": { shape: "text", stability: "internal", describes: "a campaign's own tag group (JSON text)" },
+  "campaign.tag_look.**": { shape: "text", stability: "internal", describes: "what the GM gave a tag group, or a pack's own tag, to carry: its colour, its image (JSON text)" },
   "claim.*": { shape: "number", unit: "1", stability: "settled", describes: "a claim on one budget stock" },
   "classic.**": { shape: "any", stability: "internal", describes: "the SSE3 classic scheme's own derived features (labels only, never physics inputs)" },
   "gm.life.*": { shape: "flag", stability: "settling", describes: "the GM pinned whether life is or was alive" },

@@ -22,7 +22,7 @@ Nothing goes by name. A world with a field, air and a star's wind has them in it
 - Drawing: one march through the layer for orbit and ground (`gpu-aurora-march.ts`), its shape in `aurora-curtains.ts` with a processor twin the meter and the tests read. Light is conserved: curtains take from the even glow.
 - Camera: a camera records the true brightness and colour; only Human eye greys it. Nothing is brightened. `finish.ts` keeps a picture lifted past `HALF_LIFTS` in whole floats where the device can.
 
-- Grain: each look marches in few steps; the grain that hides them is steady in motion and turned for each look of the mean at rest. From the ground it takes twice the steps (`SKY_STEPS`). In rain the ground view never comes to rest, so a faint grain stays there.
+- Grain: each look marches in few steps; the grain that hides them is steady in motion and turned for each look of the mean at rest. From the ground it takes twice the steps (`SKY_STEPS`).
 
 ## Evidence
 - Strong storm: 38 times the power, oval 50 to 63 degrees against 62 to 70 in the calm (`storms_and_curtains`).
@@ -31,8 +31,18 @@ Nothing goes by name. A world with a field, air and a star's wind has them in it
 - Looked at in Chromium (WebGL2, software): Earth from orbit calm and in the storm of 4 August 2026, from the ground at 57 N 98 W, and Jupiter. Pictures: project files `sse4/handover-screens/AU3-screens/`.
 
 ## Not done
-- Not yet looked at on a real graphics card or timed there.
 - Curtains sway on the view's clock but do not break up in a substorm.
 - Sol's star throws few ejections at Earth (one in the 3.7 years looked through), for only flares of 1e24 J and more are listed. Real minor storms come from weaker ones.
 
 Golden: `contract.jsonl` moves in one answer, `read_field`, whose wind-driven ovals gain `curtains`; no other number in it changes. Reach files added for the three blocks.
+
+## On the RTX 4070 (1 Jan 2027)
+Main at 977744ed in Chrome on WebGPU. Curtains and rays show from the ground and from orbit, with no shader errors. From the ground a frame took about 15 ms facing the aurora and 16 ms facing away; from orbit the card took about 7 ms over it and 6.5 ms over the day side. Different scenery each time, so the aurora's own cost is only known to be small.
+
+Two faults showed, both mended after:
+- A fine diagonal hatch in the brightest glow from the ground. A look cuts across the finest rays, and with the storm's real layers 48 steps left the sum moving by up to a fifth with where the steps fell. 96 leave a thousandth, and on the card the glow is then as smooth as empty sky. Orbit keeps 24: 48 looked the same there. A first mend, averaging each ray over its step, did not cure it on the card and was taken out.
+- Cost, with 48 steps from orbit and 96 from the ground: 3.4 ms a frame from orbit (1600x1000), and roughly 3 to 6 ms from the ground at 2560x1440. An earlier 0.2 ms was wrong, the card not being the limit then. So the march now works out a curtain's stretches and rays only inside a curtain, looks for curtains only where one can hang (`REACH`), and takes no steps on a side with no length. The picture from orbit is the same to 1 in 255.
+- A faint ripple stays along the ribbons from orbit at four times magnification. More steps do not change it; its cause is not known.
+- Even beads along some curtains from orbit, the same with five times the steps, so a fault of the shape: one ray wave stood out alone. Four waves that wander more take the place of three (fudge F-AU6).
+
+The steps have a test (`aurora.test.ts`, seen red at 48: 17.8 %). The beads have none: that is a judgement of a picture.
