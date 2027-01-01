@@ -398,6 +398,13 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         o["can_land"] = serde_json::to_value(v).expect("plain");
         o["figures"] = serde_json::to_value(&craft.figures).expect("plain");
     }
+    // Where its gas bag would hold it up instead, whether or not it can land (LA5).
+    if let Some((craft, _)) = &a.lander.parts {
+        let held = crate::ascent::held_over(&craft.figures, air, &cover, g, ground_m);
+        if let Some(h) = held {
+            o["held_up"] = serde_json::json!({"words": h.words(&body.label, ground_m), "held": h});
+        }
+    }
     if let Some(rough) = a.rough {
         let r = ride(&d.ride, &w, &lander, &out.telemetry, rough);
         o["ride"] = serde_json::to_value(r).expect("plain");

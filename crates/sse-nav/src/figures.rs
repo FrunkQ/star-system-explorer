@@ -13,6 +13,7 @@
 //! silhouettes are counted on one grid of small boxes, so parts inside each
 //! other are counted once.
 
+use crate::balloon::Bag;
 use crate::build::{as_built, BuiltPart, Palette, Recipe, Totals};
 use crate::part::Part;
 use crate::sums::Stores;
@@ -230,6 +231,9 @@ pub struct Figures {
     /// The part that comes home on its own shield and parachutes, the rest left behind to burn.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub home: Option<Home>,
+    /// A bag of light gas, packed away until it is filled (LA5).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bag: Option<Bag>,
     /// Driven over the ground, or held up by an air (`vehicle.moves` of its design says the second).
     pub drives: bool,
     pub flies: bool,
@@ -524,6 +528,12 @@ const FOLDED: &[&str] = &[
     "decoration",
 ];
 
+/// The figure that makes a part a gas bag: the molar mass of what fills it, g/mol.
+const LIFTS: &str = "gas_molar_g";
+fn lifts(p: &Part) -> bool {
+    p.figures.contains_key(LIFTS)
+}
+
 /// The grid: slices along it, and boxes across it each way.
 const ALONG: usize = 72;
 const ACROSS: usize = 40;
@@ -757,7 +767,7 @@ pub fn figures(
     let placed = layout(r, palette);
     let mut hull: Vec<&Placed> = placed
         .iter()
-        .filter(|q| !FOLDED.contains(&q.part.kind.as_str()))
+        .filter(|q| !FOLDED.contains(&q.part.kind.as_str()) && !lifts(&q.part))
         .collect();
     // An open frame with nothing on it that is not one is its own body.
     if hull.is_empty() {
@@ -794,8 +804,26 @@ pub fn figures(
     let mut faces: Vec<HeatFace> = vec![];
     let mut wheels = None;
     let mut home = None;
+    let mut bag: Option<Bag> = None;
     for q in &placed {
         let fig = |k: &str| q.part.figures.get(k).map(|f| f.v);
+        // Several bags lift as one as big as all of them, of the first one's gas.
+        if let Some(molar_g) = fig(LIFTS) {
+            let volume_m3 = crate::build::shape_volume(&q.part.shape);
+            match &mut bag {
+                Some(b) => b.volume_m3 += volume_m3,
+                None => {
+                    bag = Some(Bag {
+                        name: q.part.name.clone(),
+                        volume_m3,
+                        gas_molar_kg: molar_g / 1000.0,
+                        hotter_k: fig("gas_hotter_k").unwrap_or(0.0),
+                        over_pa: fig("gas_over_pa").unwrap_or(0.0),
+                        most_k: fig("cloth_most_k"),
+                    })
+                }
+            }
+        }
         // A hull that carries its own tiles and its own wheels, folded away until it lands.
         if let Some(limit) = fig("belly_heat_w_m2") {
             faces.push(HeatFace {
@@ -1016,6 +1044,7 @@ pub fn figures(
         shape_only: r.structure_t.is_some_and(|t| t > 0.0),
         capsule,
         home,
+        bag,
         drives: legs.2 >= 3,
         flies: false,
         parts_missing,
@@ -1045,6 +1074,7 @@ impl Figures {
         let middle = [long / 2.0, 0.0, 0.0];
         let share = long / self.length_m.max(1e-9);
         Some(Figures {
+            bag: None,
             name: c.name.clone(),
             dry_kg: c.kg,
             propellant_kg: 0.0,
