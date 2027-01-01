@@ -26,5 +26,5 @@ Thread "Tag worlds with features physics finds". Alex, 1 Jan 2027: features' tag
 - The form's units come from `flowDoc(...).dims`, the packs' own declarations: a flow that has not run has no values to read them from.
 
 ## Checks
-- The core golden did not move; two new files in `tests/golden/reach/G` name the two blocks.
+- `time.json` moves in its `manifest` line alone: base-time names one more op. The core golden did not move; two new files in `tests/golden/reach/G` name the two blocks.
 - `crates/sse-kernel/src/flow_tags_tests.rs`, `a_tag_block_holds_above_its_limit...` in `sse-logic`, `packages/ui-contract/test/tags.test.ts`, `tests/ui/flow-tags.e2e.mjs`.
