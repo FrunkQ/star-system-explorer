@@ -120,16 +120,41 @@ test("remembered per desk (TM6): a desk's own value first, else the latest anywh
   const { deskLevelOf, recallForDesk, keepForDesk } = await import("../src/desk.ts");
   assert.equal(deskLevelOf("system"), "system");
   assert.equal(deskLevelOf("workshop"), null);
-  const store = new Map<string, string>([["view", "latest"], ["desk.run.system.view", "run-system"], ["depth", "science"]]);
+  const store = new Map<string, string>([["view", "latest"], ["desk.run.system.view", "run-system"], ["depth", "science"], ["view-by-level", "1"]]);
   const load = (k: string) => store.get(k) ?? null;
   assert.deepEqual(recallForDesk(load, "run", "view", "system"), { value: "run-system", own: true });
   assert.deepEqual(recallForDesk(load, "run", "view", "world"), { value: "latest", own: false });
   assert.deepEqual(recallForDesk(load, "build", "view", "system"), { value: "latest", own: false });
   assert.deepEqual(recallForDesk(load, "run", "view", null), { value: "latest", own: false }, "the Workshop has no level: the plain key");
   assert.deepEqual(recallForDesk(load, "explore", "depth"), { value: "science", own: false });
-  assert.deepEqual(keepForDesk("run", "view", "world"), ["desk.run.world.view", "view"]);
+  assert.deepEqual(keepForDesk("run", "view", "world"), ["desk.run.world.view", "desk.run.view", "view"]);
   assert.deepEqual(keepForDesk("run", "view", null), ["view"]);
   assert.deepEqual(keepForDesk("build", "depth"), ["desk.build.depth", "depth"]);
+});
+
+test("one view follows through every level unless each level keeps its own", async () => {
+  const { recallForDesk, keepForDesk, viewByLevel, VIEW_BY_LEVEL } = await import("../src/desk.ts");
+  const store = new Map<string, string>();
+  const load = (k: string) => store.get(k) ?? null;
+  const pick = (level: "web" | "system", v: string) => keepForDesk("explore", "view", level, viewByLevel(load)).forEach((k) => store.set(k, v));
+  const at = (level: "web" | "system" | "world", desk: "explore" | "run" = "explore") => recallForDesk(load, desk, "view", level).value;
+  assert.equal(viewByLevel(load), false, "off until asked for");
+  pick("web", "true");
+  assert.deepEqual([at("web"), at("system"), at("world")], ["true", "true", "true"]);
+  pick("system", "chart");
+  assert.equal(at("web"), "chart", "the latest pick, everywhere");
+  store.set(VIEW_BY_LEVEL, "1");
+  pick("web", "true");
+  pick("system", "3d");
+  assert.deepEqual([at("web"), at("system")], ["true", "3d"]);
+  store.set(VIEW_BY_LEVEL, "");
+  pick("system", "3d");
+  assert.equal(at("web"), "3d", "off again: one view");
+  store.set(VIEW_BY_LEVEL, "1");
+  assert.equal(at("web"), "true", "each level's own is still there when it comes back");
+  store.set(VIEW_BY_LEVEL, "");
+  store.set("desk.run.view", "wireframe");
+  assert.deepEqual([at("web", "run"), at("web")], ["wireframe", "3d"], "each desk has its own one view");
 });
 
 test("the ruler opens by desk and level (top-level 12.1), and keeps the GM's span", async () => {

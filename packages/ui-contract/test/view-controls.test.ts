@@ -8,10 +8,10 @@ const system: ViewControlsSpec = { styles: { chart: true, "3d": true, true: WHY_
 
 test("every option is listed in the same order; what a view cannot do says why", () => {
   const o = viewOptions(system, { style: "chart", seen: "tilted" });
-  assert.deepEqual(o.styles.map((x) => x.label), ["Chart", "3D", "True", "Wireframe"]);
+  assert.deepEqual(o.styles.map((x) => x.label), ["Chart 2D", "True", "Wireframe"], "Chart says it is flat; 3D is its other face, not an entry");
   assert.deepEqual(o.seen.map((x) => x.label), ["Above", "Tilted", "Edge-on", "Free"]);
-  assert.equal(o.styles[2]!.unavailable, WHY_TRUE_HELD);
-  assert.match(o.styles[3]!.unavailable!, /not drawn here yet/);
+  assert.equal(o.styles[1]!.unavailable, WHY_TRUE_HELD);
+  assert.match(o.styles[2]!.unavailable!, /not drawn here yet/);
   assert.deepEqual(o.shown, { style: "chart", seen: "above", scale: "readable", hud: true, sky: true, behind: null, band: "visible", framed: 0, exposure: "eye", skyLight: "lifted", ev: 0, relief: 1, wire: "lines", camera: { mode: "auto", comp_ev: 0, shutter_s: 1 / 125 } }, "a flat chart is seen from above");
   assert.ok(o.seen.every((x) => !x.unavailable), "turning a flat chart is offered when it has 3D");
 });
@@ -27,7 +27,7 @@ test("turning a flat chart makes it 3D; a fixed view on 3D stays 3D", () => {
 test("Chart laid in space (18.10): three styles, Above the flat page, turned the old 3D; a kept 3D is Chart turned", () => {
   const web: ViewControlsSpec = { styles: { chart: true, true: true, wireframe: true }, flat: true, chartTurns: true, scale: { readable: true, real: true }, hud: true };
   const flat = viewOptions(web, { style: "chart", seen: "tilted" });
-  assert.deepEqual(flat.styles.map((x) => x.label), ["Chart", "True", "Wireframe"], "no 3D entry: the Style chip has three");
+  assert.deepEqual(flat.styles.map((x) => x.label), ["Chart 2D", "True", "Wireframe"], "no 3D entry: the Style chip has three");
   assert.equal(flat.shown.seen, "above", "Chart opens on the flat page");
   assert.ok(flat.seen.every((x) => !x.unavailable), "and can be turned from it");
   assert.equal(chartIsTurned(web, { style: "chart", seen: "tilted" }), false);
@@ -41,8 +41,11 @@ test("Chart laid in space (18.10): three styles, Above the flat page, turned the
   assert.ok(chartIsTurned(web, tilted));
   assert.equal(t.shown.scale, "readable");
   assert.equal(viewOptions(web, { ...tilted, scale: "real" }).shown.scale, "real", "Real is drawn turned or flat");
-  // Chart pressed again keeps it turned; Above lays it flat.
-  assert.deepEqual(pickStyle(tilted, "chart", "chart", web), tilted);
+  assert.equal(t.styles[0]!.label, "Chart 3D");
+  // Chart pressed again lays it flat, and again turns it; Above lays it flat too.
+  const pressed = pickStyle(tilted, "chart", "chart", web);
+  assert.equal(viewOptions(web, pressed).styles[0]!.label, "Chart 2D");
+  assert.ok(chartIsTurned(web, pickStyle(pressed, "chart", "chart", web)));
   const back = pickSeen(web, tilted, "above");
   assert.equal(back.style, "chart");
   assert.equal(viewOptions(web, back).shown.seen, "above");
@@ -51,6 +54,27 @@ test("Chart laid in space (18.10): three styles, Above the flat page, turned the
   assert.equal(chartIsTurned(web, { style: "3d", seen: "above" }), false, "3D seen from above is the flat page");
   // True and Wireframe turn as before.
   assert.equal(pickSeen(web, { style: "true", seen: "tilted" }, "above").style, "true");
+});
+
+test("Chart pressed again turns it in 3D, and again lays it flat, by one rule at every level (Alex, 1 Jan 2027)", () => {
+  const flat = pickStyle({ style: "true", seen: "free", hud: false }, "chart", "true", system);
+  assert.equal(flat.style, "chart", "from another style it opens flat");
+  assert.equal(viewOptions(system, flat).chartCycles, true);
+  const turned = pickStyle(flat, "chart", "chart", system);
+  assert.deepEqual([turned.style, turned.seen, turned.hud], ["3d", "tilted", false], "turned it is tilted, and the rest of the choice is kept");
+  const o = viewOptions(system, turned);
+  assert.deepEqual([o.styles[0]!.label, o.styleEntry, o.shown.style], ["Chart 3D", "chart", "3d"]);
+  assert.equal(pickStyle(turned, "chart", "3d", system).style, "chart");
+  // Only one face: a press changes nothing, and the button says why where there is a reason.
+  const page = flatChart("This is a slice");
+  const c = { style: "chart", seen: "tilted" } as const;
+  assert.deepEqual(pickStyle(c, "chart", "chart", page), c);
+  assert.match(viewOptions(page, c).styles[0]!.hint!, /This is a slice/);
+  // A players' part that draws only the turned chart still offers Chart.
+  const seat: ViewControlsSpec = { styles: { chart: "Its own part", "3d": true, wireframe: true } };
+  const s = viewOptions(seat, { style: "wireframe", seen: "free" });
+  assert.equal(s.styles[0]!.unavailable, undefined);
+  assert.equal(viewOptions(seat, pickStyle({ style: "wireframe", seen: "free" }, "chart", "wireframe", seat)).shown.style, "3d");
 });
 
 test("picking a fixed Seen from reframes, even the one shown; Free keeps the hands' view (Alex, 24 Nov)", () => {
