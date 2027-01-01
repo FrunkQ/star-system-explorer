@@ -446,14 +446,18 @@
   let landerPick = $state<string>(`design:${DEFAULT_LANDERS.air}`);
   // Designs that can be flown down (a design with `lander` figures): the campaign's packs' first, then the app's own.
   let flown = $state.raw<ShipDesign[]>([]);
+  // Every other design with parts: the kernel works out from them whether it can land (LA1).
+  let others = $state.raw<ShipDesign[]>([]);
   /** The designs have been asked for and answered, with some or with none. */
   let flownRead = $state(false);
   $effect(() => {
     if (watching || !ctx) return;
     const base = ctx.session.stack().base;
     void readPartsFile().then((f) => {
-      const all = [...packDesigns(base).map((x) => x.design), ...(f?.designs ?? [])].filter((d) => d.lander && "build" in d.made);
-      flown = all.filter((d, i) => all.findIndex((x) => x.id === d.id) === i);
+      const all = [...packDesigns(base).map((x) => x.design), ...(f?.designs ?? [])].filter((d) => "build" in d.made);
+      const once = [...new Map([...all].reverse().map((d) => [d.id, d] as const)).values()].reverse();
+      flown = once.filter((d) => d.lander);
+      others = once.filter((d) => !d.lander).sort((a, b) => (a.name ?? a.id).localeCompare(b.name ?? b.id));
       flownRead = true;
     });
   });
@@ -482,7 +486,7 @@
     const d = landerOverhead(flown, overhead, setFound);
     if (d) landerPick = `design:${d.id}`;
   });
-  const flownPick = $derived(flown.find((d) => `design:${d.id}` === landerPick) ?? null);
+  const flownPick = $derived([...flown, ...others].find((d) => `design:${d.id}` === landerPick) ?? null);
   // A link's craft that is not among the designs (one of a pack not loaded, or a craft no longer offered).
   $effect(() => {
     if (!flownRead || !world || flownPick || !landerPick.startsWith("design:")) return;
@@ -491,8 +495,10 @@
   });
   /** A design is picked and its figures are still on their way: nothing is planned or drawn as another craft meanwhile. */
   const landerDue = $derived(!watching && landerPick.startsWith("design:") && !flownRead);
-  const landerKey = $derived(watching ? JSON.stringify(show?.lander ?? "capsule") : landerPick === "party" && partyHere ? JSON.stringify(partyLander(partyHere)) : flownPick ? JSON.stringify(flownPick.lander) : JSON.stringify("capsule"));
+  const landerKey = $derived(watching ? JSON.stringify(show?.lander ?? "capsule") : landerPick === "party" && partyHere ? JSON.stringify(partyLander(partyHere)) : flownPick ? JSON.stringify({ design: flownPick.id, ...(flownPick.lander?.carries_kg ? { carries_kg: flownPick.lander.carries_kg } : {}) }) : JSON.stringify("capsule"));
   let plan = $state<DescentPlan | null>(null);
+  /** What is flown down, as every later ask and the players' screens give it: the design's own landing figures, or those its parts came to. */
+  const flies = (): string | Record<string, unknown> => flownPick?.lander ?? (flownPick && plan ? plan.lander : (JSON.parse(landerKey) as string | Record<string, unknown>));
   let planning = $state(false);
   let planFailed = $state<string | null>(null);
   let pgen = 0;
@@ -804,7 +810,7 @@
     // What it raised stays known while its dust settles.
     if (phase !== "down") raises = null;
     if (!flying || !s || !sub || !p || !reads) return;
-    const [lander, deck] = untrack(() => [JSON.parse(landerKey) as string | Record<string, unknown>, JSON.parse(deckText) as LandingDeck | null]);
+    const [lander, deck] = untrack(() => [flies(), JSON.parse(deckText) as LandingDeck | null]);
     void (async () => {
       let rough = told ?? [];
       if (!watching && !dry) {
@@ -1648,7 +1654,7 @@
   function turnNow(): number {
     if (!armsHeld || !flip) return landerTurn;
     const end = flightTel.at(-1)?.t_s ?? 0;
-    const [from, to] = [litAt === null ? end - 6 : litAt - flip.s / 2, end - 1];
+    const [from, to] = [litAt === null ? end - 6 : litAt + flip.s / 2, end - 1];
     const k = Math.min(1, Math.max(0, (flyT - from) / Math.max(0.1, to - from)));
     return 270 + (ARMS_TURN - 270) * k * k * (3 - 2 * k);
   }
@@ -2637,7 +2643,7 @@
     const middle = spotOf(t.rest.at_m);
     const body = subject.address;
     const name = plan.lander.name;
-    const r = await reads.planDescent({ system, body, lat_deg: middle[0], lon_deg: middle[1], lander: JSON.parse(landerKey) as string | Record<string, unknown>, blast });
+    const r = await reads.planDescent({ system, body, lat_deg: middle[0], lon_deg: middle[1], lander: flies(), blast });
     if (g !== scarGen || !r.ok || !r.plan.blast) return;
     const shapes = scarShapes(r.plan.blast, middle, feetAt(footing, landerH, landerTurn, t.rest.at_m, t.rest.slope).map(spotOf), blast.feet?.width_m ?? 0);
     if (!shapes.length) return;
@@ -3937,7 +3943,7 @@
       body: subject.address,
       label: subject.label,
       site: { lat_deg: site.lat, lon_deg: site.lon, label: site.label },
-      lander: JSON.parse(landerKey) as string | Record<string, unknown>,
+      lander: flies(),
       ...(flownPick ? { design: flownPick.id } : {}),
       phase: p,
       flight_s: flightS,
@@ -4910,7 +4916,7 @@
     if (arriving) return `Coming down over ${fmtLat(arriving.lat)}, ${fmtLon(arriving.lon)} at ${fmtM(arriving.height_m)}: reading the ground there.`;
     if (!tiles) return `Reading ${subject.label}'s surface…`;
     if (choosing) {
-      const where = site ? `${site.label || "This spot"}, ${fmtLat(site.lat)}, ${fmtLon(site.lon)}: ${plan ? (DESCENT_VERDICT_WORDS[plan.verdict] ?? plan.verdict) : planning ? "planning the descent" : "chosen"}.` : watching ? `The game master is choosing where to land on ${subject.label}.` : `Where to land on ${subject.label}: pick a landmark, or press anywhere on the map.`;
+      const where = site ? `${site.label || "This spot"}, ${fmtLat(site.lat)}, ${fmtLon(site.lon)}: ${plan ? (plan.can_land?.can === "unknown" ? "Not known yet whether it can land" : (DESCENT_VERDICT_WORDS[plan.verdict] ?? plan.verdict)) : planning ? "planning the descent" : "chosen"}.` : watching ? `The game master is choosing where to land on ${subject.label}.` : `Where to land on ${subject.label}: pick a landmark, or press anywhere on the map.`;
       return `${where} The scale holds along the equator.`;
     }
     const at = site ? `${site.label ? `${site.label}, ` : ""}${fmtLat(site.lat)}, ${fmtLon(site.lon)}` : subject.label;
@@ -5007,7 +5013,8 @@
         <label class="lander">Lander
           <select bind:value={landerPick} onchange={() => (landerChosen = true)} data-lander>
             {#if partyHere}<option value="party">{partyHere.name} (the party's ship)</option>{/if}
-            {#each flown as d (d.id)}<option value="design:{d.id}">{d.name ?? d.id}</option>{/each}
+            <optgroup label="Landers">{#each flown as d (d.id)}<option value="design:{d.id}">{d.name ?? d.id}</option>{/each}</optgroup>
+            {#if others.length}<optgroup label="Any other craft">{#each others as d (d.id)}<option value="design:{d.id}">{d.name ?? d.id}</option>{/each}</optgroup>{/if}
           </select>
         </label>
         {#if catching.found}<label class="lander"><input type="checkbox" bind:checked={catching.on} data-caught /> Caught by a tower's arms</label>{/if}
@@ -5024,7 +5031,8 @@
       {#if planning}<p class="quiet">Planning the descent…</p>{/if}
       {#if planFailed}<p class="quiet">{planFailed}</p>{/if}
       {#if plan}
-        <p class="says {worst}"><strong>{DESCENT_VERDICT_WORDS[plan.verdict] ?? plan.verdict}</strong>: {plan.descent.outcome.method.replace(/-/g, " ")}, {fmtT(plan.descent.outcome.duration_s)} from {fmtM(plan.entry.altitude_m)} up, peak {plan.descent.outcome.peak_g.toFixed(1)} g.</p>
+        {#if plan.can_land}<p class="says {plan.can_land.can === "yes" ? "ok" : plan.can_land.can === "no" ? "danger" : "caution"}" data-can-land={plan.can_land.can}>{plan.can_land.words}</p>{/if}
+        <p class="says {worst}">{plan.can_land?.can === "unknown" ? "Flown on only what its pack gives: " : ""}<strong>{DESCENT_VERDICT_WORDS[plan.verdict] ?? plan.verdict}</strong>: {plan.descent.outcome.method.replace(/-/g, " ")}, {fmtT(plan.descent.outcome.duration_s)} from {fmtM(plan.entry.altitude_m)} up, peak {plan.descent.outcome.peak_g.toFixed(1)} g.</p>
         <ul class="hazards">
           {#each plan.hazards as z (z.kind)}<li class={z.level} data-hazard={z.kind} data-level={z.level}><span class="lv">{z.level}</span> {z.kind}: {z.why}</li>{/each}
         </ul>

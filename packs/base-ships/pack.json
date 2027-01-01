@@ -187,6 +187,12 @@
             "src": "nasa-lifting-bodies",
             "check": "unverified"
           },
+          "landing": {
+            "belly_l_over_d": 0.35,
+            "swivel_deg": 7.0,
+            "base_touchdown_m_s": 10.0,
+            "why": "what no part says yet (LA1, fudge register): the lift for each unit of drag of a round hull held belly first, as the Starship figures already here have it; how far an engine swivels where its part does not say, about what the big engines of the 1960s to now do (5 to 10 degrees, from memory, unverified); and the hardest a craft may come down on its own blunt shield, as the stock crew capsule"
+          },
           "legs": {
             "max_touchdown_m_s": 3.0,
             "why": "the Apollo lunar module's legs took about 3 m/s straight down (10 ft/s)",

@@ -95,8 +95,8 @@ pub struct Lander {
     /// in place of base first on its tail: how it is drawn.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     pub belly_down: bool,
-    /// It falls belly first and turns onto its tail as its engines light, as
-    /// Starship does. Absent: it keeps one face to the wind all the way.
+    /// It falls belly first; its engines light and swing it onto its tail, as
+    /// Starship's do. Absent: it keeps one face to the wind all the way.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flip: Option<Flip>,
     /// Engines of its own it changes over to for the last stretch, high up
@@ -140,7 +140,7 @@ impl HighEngines {
 /// The turn from belly to tail, and what the air has to push on after it.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Flip {
-    /// How long the turn takes, s.
+    /// How long the turn takes, s, from the moment its engines light.
     pub s: f64,
     pub area_m2: f64,
     pub cd: f64,
@@ -253,6 +253,9 @@ pub struct Deck {
     /// Its top above the ground it stands on, m.
     #[serde(default)]
     pub height_m: f64,
+    /// It takes hold of what comes down (a tower's arms): the craft needs nothing of its own to stand on.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub catches: bool,
 }
 
 impl Deck {
@@ -683,6 +686,7 @@ fn fly(
     let mut chute_open = false;
     let mut chute_t = 0.0;
     let mut burning = false;
+    let mut lit_t = 0.0;
     let mut chute_cut = false;
     let mut peak_drag: f64 = 0.0;
     let mut drag_peaked = false;
@@ -716,7 +720,20 @@ fn fly(
         let (rho, a_snd) = (w.air)(h.max(ground));
         let mach = speed / a_snd.max(1e-6);
         let qdyn = 0.5 * rho * speed * speed;
-        let cd_a_body = if burning { cd_a_tail } else { cd_a_belly };
+        // Its engines swing it onto its tail first, pushing along it as it turns and no harder than it weighs.
+        let turn_s = v.flip.as_ref().map_or(0.0, |f| f.s);
+        let turning = burning && fuel > 0.0 && t - lit_t < turn_s;
+        let (turned, cd_a_body) = if turning {
+            let [h, c] = crate::sums::run(
+                "sse.flight.turned_so_far",
+                &[t - lit_t, turn_s, cd_a_belly, cd_a_tail],
+            );
+            (h, c)
+        } else if burning {
+            (1.0, cd_a_tail)
+        } else {
+            (0.0, cd_a_belly)
+        };
         // Parachute.
         if let Some(c) = &v.chute {
             if !chute_open
@@ -794,9 +811,12 @@ fn fly(
                 } else {
                     (1.0, 0.0)
                 };
+                // It goes on falling while it turns.
+                let lead = lead + down * turn_s;
                 let due = z <= lead + if waits { stop_v } else { stop * slope };
                 if ready && due && speed > 0.5 * v.touchdown_m_s {
                     burning = true;
+                    lit_t = t;
                     if v.jettison_kg > 0.0 {
                         mass = (mass - v.jettison_kg).max(fuel + 1.0);
                     }
@@ -852,6 +872,14 @@ fn fly(
                 a_along = ax * m::cos(gamma) + az * m::sin(gamma);
                 a_normal = -ax * m::sin(gamma) + az * m::cos(gamma);
                 a_cmd = m::sqrt(ax * ax + az * az);
+                if turning {
+                    // From across the wind, nose ahead, round to where the guidance would have it push.
+                    let side = gamma + m::PI / 2.0;
+                    let along = side + turned * (m::atan2(az, ax) - side) - gamma;
+                    a_cmd = g.min(a_max);
+                    a_along = a_cmd * m::cos(along);
+                    a_normal = a_cmd * m::sin(along);
+                }
             } else if burning && fuel <= 0.0 && !said_dry {
                 said_dry = true;
                 events.push(DescentEvent {

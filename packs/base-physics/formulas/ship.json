@@ -2053,6 +2053,91 @@
    }
   },
   {
+   "id": "sse.ship.solid_gyration",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "length",
+     "letter": "L"
+    },
+    {
+     "port": "radius",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "gyration",
+     "letter": "k"
+    }
+   ],
+   "checks": [
+    {
+     "port": "length",
+     "min": 0,
+     "finite": true,
+     "says": "the length must be zero or more, got {}"
+    },
+    {
+     "port": "radius",
+     "min": 0,
+     "finite": true,
+     "says": "the radius must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Halliday, D., Resnick, R. and Walker, J. 2018, Fundamentals of Physics, 11th edn, Wiley, table 10-2 (a solid cylinder about its central diameter). https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856"
+   ],
+   "shown": "k = √(L²/12 + r²/4)",
+   "equation": {
+    "name": "How far out the weight of a round part lies, end over end",
+    "formula": "k = sqrt(L * L / 12 + r * r / 4)",
+    "inputs": {
+     "L": {
+      "kind": "ship.part_length",
+      "unit": "m",
+      "name": "its length"
+     },
+     "r": {
+      "kind": "ship.part_radius",
+      "unit": "m",
+      "name": "its radius"
+     }
+    },
+    "outputs": {
+     "k": {
+      "kind": "ship.gyration_radius",
+      "unit": "m",
+      "name": "radius of gyration about a line across its middle"
+     }
+    },
+    "source": {
+     "text": "Halliday, Resnick and Walker 2018, Fundamentals of Physics",
+     "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856",
+     "where": "table 10-2"
+    },
+    "explain": {
+     "curious": "A long stick is hard to twirl end over end, a short fat one is easy. This one number says how hard.",
+     "science": "The moment of inertia of an even solid cylinder about a line across its middle is M(L²/12 + r²/4), and k² is that over M. A hollow tank's skin lies a little further out, so its true figure is a little larger."
+    },
+    "examples": [
+     {
+      "L": 50.0,
+      "r": 4.5,
+      "k": 14.608074251362954,
+      "tolerance": 1e-12
+     },
+     {
+      "L": 0.0,
+      "r": 2.0,
+      "k": 1.0,
+      "tolerance": 1e-12
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.ship.turn_momentum",
    "version": "1.0.0",
    "cost": "trivial",

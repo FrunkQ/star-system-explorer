@@ -40111,6 +40111,13 @@
      "src": "spacex-starship",
      "mark": "cited",
      "why": "the ship's published tankful"
+    },
+    "max_heat_flux_w_m2": {
+     "v": 77400,
+     "unit": "W/m2",
+     "src": "ours",
+     "mark": "derived",
+     "why": "a bare stainless hull glowing at 1,143 K, the usual limit of 304 steel heated now and then in air (870 C), at an emissivity of 0.8 for oxidised steel: both from memory, unverified"
     }
    },
    "points": [
@@ -40543,6 +40550,13 @@
      "src": "geometry",
      "mark": "derived",
      "why": "worked out from its outline"
+    },
+    "max_heat_flux_w_m2": {
+     "v": 1500000,
+     "unit": "W/m2",
+     "src": "ours",
+     "mark": "authored",
+     "why": "our guess: the tiles and the blanket under them come back from orbit whole; SpaceX has not published what they take"
     }
    },
    "points": [
@@ -40955,6 +40969,13 @@
      "src": "spacex-starship",
      "mark": "cited",
      "why": "the booster's published tankful"
+    },
+    "max_heat_flux_w_m2": {
+     "v": 77400,
+     "unit": "W/m2",
+     "src": "ours",
+     "mark": "derived",
+     "why": "a bare stainless hull glowing at 1,143 K, the usual limit of 304 steel heated now and then in air (870 C), at an emissivity of 0.8 for oxidised steel: both from memory, unverified"
     }
    },
    "points": [
@@ -41705,6 +41726,13 @@
      "mark": "cited",
      "why": "327 s at sea level; SpaceX has not published the figure for this engine",
      "check": "unverified"
+    },
+    "swivel_deg": {
+     "v": 15,
+     "unit": "deg",
+     "src": "ours",
+     "mark": "authored",
+     "why": "about 15 degrees, as SpaceX has said of the engine; from memory, unverified"
     }
    },
    "points": [
@@ -41882,6 +41910,13 @@
      "mark": "cited",
      "why": "380 s with no air round it; SpaceX has not published the figure for this engine",
      "check": "unverified"
+    },
+    "swivel_deg": {
+     "v": 0,
+     "unit": "deg",
+     "src": "ours",
+     "mark": "authored",
+     "why": "fixed in its mount"
     }
    },
    "points": [

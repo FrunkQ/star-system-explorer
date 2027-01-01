@@ -420,6 +420,9 @@ pub const DECLARED: &[(&str, Reach)] = &[
     // Flight (TV7): closed forms.
     ("sse.flight.braking_distance", Reach::Follows(&[])),
     ("sse.flight.braking_in_air", Reach::Follows(&[])),
+    ("sse.flight.turn_over", Reach::Follows(&[])),
+    ("sse.flight.turned_so_far", Reach::Follows(&[])),
+    ("sse.ship.solid_gyration", Reach::Follows(&[])),
     ("sse.flight.burn_time", Reach::Follows(&[])),
     ("sse.flight.burn_and_brake", Reach::Follows(&[])),
     ("sse.flight.two_burns", Reach::Follows(&[])),

@@ -76655,6 +76655,91 @@
               {
                 "finite": true,
                 "min": 0,
+                "port": "length",
+                "says": "the length must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "radius",
+                "says": "the radius must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 50.0,
+                  "k": 14.608074251362954,
+                  "r": 4.5,
+                  "tolerance": 1e-12
+                },
+                {
+                  "L": 0.0,
+                  "k": 1.0,
+                  "r": 2.0,
+                  "tolerance": 1e-12
+                }
+              ],
+              "explain": {
+                "curious": "A long stick is hard to twirl end over end, a short fat one is easy. This one number says how hard.",
+                "science": "The moment of inertia of an even solid cylinder about a line across its middle is M(L²/12 + r²/4), and k² is that over M. A hollow tank's skin lies a little further out, so its true figure is a little larger."
+              },
+              "formula": "k = sqrt(L * L / 12 + r * r / 4)",
+              "inputs": {
+                "L": {
+                  "kind": "ship.part_length",
+                  "name": "its length",
+                  "unit": "m"
+                },
+                "r": {
+                  "kind": "ship.part_radius",
+                  "name": "its radius",
+                  "unit": "m"
+                }
+              },
+              "name": "How far out the weight of a round part lies, end over end",
+              "outputs": {
+                "k": {
+                  "kind": "ship.gyration_radius",
+                  "name": "radius of gyration about a line across its middle",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "text": "Halliday, Resnick and Walker 2018, Fundamentals of Physics",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856",
+                "where": "table 10-2"
+              }
+            },
+            "id": "sse.ship.solid_gyration",
+            "inputs": [
+              {
+                "letter": "L",
+                "port": "length"
+              },
+              {
+                "letter": "r",
+                "port": "radius"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "k",
+                "port": "gyration"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2018, Fundamentals of Physics, 11th edn, Wiley, table 10-2 (a solid cylinder about its central diameter). https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856"
+            ],
+            "shown": "k = √(L²/12 + r²/4)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
                 "port": "spin_rate",
                 "says": "spin rate must be zero or more, got {}"
               },
@@ -95511,6 +95596,290 @@
               "Allen, H. J. and Eggers, A. J. 1958, A study of the motion and aerodynamic heating of ballistic missiles entering the Earth's atmosphere at high supersonic speeds, NACA Report 1381 (a body's speed through the air with its weight left out beside the drag). https://ntrs.nasa.gov/citations/19930091020"
             ],
             "shown": "s = v exp(−column / 2B), column = z (R − r) / ln(R / r), w = √(2 B g / R)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "inertia",
+                "says": "the moment of inertia must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "push",
+                "says": "the push must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "engine_swivel",
+                "says": "the swivel of the engines must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "lever_arm",
+                "says": "the distance from the engines to the middle of mass must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "turn_angle",
+                "says": "the angle to turn through must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 1.5707963267948966,
+                  "F": 2000000.0,
+                  "I": 45000000.0,
+                  "b": 20.0,
+                  "g": 0.25,
+                  "s": 5.345186620751251,
+                  "tolerance": 1e-12
+                },
+                {
+                  "A": 1.5,
+                  "F": 2000000.0,
+                  "I": 45000000.0,
+                  "b": 20.0,
+                  "g": 0.0,
+                  "s": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "A falling ship tips upright by pointing its engines a little to one side, then to the other to stop the swing. A long heavy ship takes longer; engines that swivel further make it quicker.",
+                "science": "Engines swivelled by g push across the craft with F sin g, at a lever arm b from the middle of its mass, a torque of F b sin g. It speeds the swing up over half the angle and slows it over the other half, so A/2 = (1/2)(torque/I)(s/2)². The swivel is taken as instant, and the air's own push on the turning hull and any flaps are left out. No torque gives 0, said so by the reader."
+              },
+              "formula": "q = F * sin(g) * b\ns = if q <= 0 then 0 else 2 * sqrt(A * I / q)",
+              "inputs": {
+                "A": {
+                  "kind": "flight.turn_angle",
+                  "name": "angle to turn through, radians",
+                  "unit": "1"
+                },
+                "F": {
+                  "kind": "flight.engine_push",
+                  "name": "push of the engines that turn it",
+                  "unit": "N"
+                },
+                "I": {
+                  "kind": "ship.turn_inertia",
+                  "name": "moment of inertia end over end",
+                  "unit": "kg m2"
+                },
+                "b": {
+                  "kind": "flight.lever_arm",
+                  "name": "from the engines to the middle of its mass",
+                  "unit": "m"
+                },
+                "g": {
+                  "kind": "flight.engine_swivel",
+                  "name": "how far they swivel, radians",
+                  "unit": "1"
+                }
+              },
+              "name": "How long a craft takes to swing round on its engines",
+              "outputs": {
+                "s": {
+                  "kind": "flight.turn_time",
+                  "name": "time from rest to rest",
+                  "unit": "s"
+                }
+              },
+              "source": {
+                "text": "Halliday, Resnick and Walker 2018, Fundamentals of Physics",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856",
+                "where": "chapter 10, put together here"
+              }
+            },
+            "id": "sse.flight.turn_over",
+            "inputs": [
+              {
+                "letter": "I",
+                "port": "inertia"
+              },
+              {
+                "letter": "F",
+                "port": "push"
+              },
+              {
+                "letter": "g",
+                "port": "engine_swivel"
+              },
+              {
+                "letter": "b",
+                "port": "lever_arm"
+              },
+              {
+                "letter": "A",
+                "port": "turn_angle"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "s",
+                "port": "turn_time"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2018, Fundamentals of Physics, 11th edn, Wiley, chapter 10 (torque, and turning at a steady angular acceleration). https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856"
+            ],
+            "shown": "s = 2 √(A I / (F b sin g))",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "time_into_turn",
+                "says": "the time since the turn began must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "turn_time",
+                "says": "the time the turn takes must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "side_drag_area",
+                "says": "the drag area side on must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "end_drag_area",
+                "says": "the drag area end on must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "b": 750.0,
+                  "c": 723.8906796513713,
+                  "e": 64.0,
+                  "h": 0.125,
+                  "s": 4.0,
+                  "t": 1.0,
+                  "tolerance": 1e-12
+                },
+                {
+                  "b": 750.0,
+                  "c": 407.00000000000006,
+                  "e": 64.0,
+                  "h": 0.5,
+                  "s": 4.0,
+                  "t": 2.0,
+                  "tolerance": 1e-12
+                },
+                {
+                  "b": 750.0,
+                  "c": 90.10932034862866,
+                  "e": 64.0,
+                  "h": 0.875,
+                  "s": 4.0,
+                  "t": 3.0,
+                  "tolerance": 1e-12
+                },
+                {
+                  "b": 750.0,
+                  "c": 64.0,
+                  "e": 64.0,
+                  "h": 1,
+                  "s": 4.0,
+                  "t": 9.0,
+                  "tolerance": 1e-12
+                }
+              ],
+              "explain": {
+                "curious": "It starts slowly, swings fastest half way round and stops as it stands up. All the while it shows the air less and less of itself, so the air holds it up less.",
+                "science": "A steady torque one way for half the time and the other way for the rest gives an angle that grows as the square of the time, then eases in the same way. Side-on drag goes with the square of the wind's share across the hull, cos² of the angle turned."
+              },
+              "formula": "x = if s <= 0 then 1 else min(1, t / s)\nh = if x < 1 / 2 then 2 * x * x else 1 - 2 * (1 - x) * (1 - x)\nk = cos(pi / 2 * h)\nc = e + (b - e) * k * k",
+              "inputs": {
+                "b": {
+                  "kind": "flight.drag_area",
+                  "name": "drag coefficient times area, side on",
+                  "unit": "m2"
+                },
+                "e": {
+                  "kind": "flight.drag_area",
+                  "name": "drag coefficient times area, end on",
+                  "unit": "m2"
+                },
+                "s": {
+                  "kind": "flight.turn_time",
+                  "name": "time the whole turn takes",
+                  "unit": "s"
+                },
+                "t": {
+                  "kind": "flight.time_into_turn",
+                  "name": "time since the turn began",
+                  "unit": "s"
+                }
+              },
+              "name": "How far a craft has swung from its side onto its end, and what the air has to push on",
+              "outputs": {
+                "c": {
+                  "kind": "flight.drag_area",
+                  "name": "drag coefficient times area now",
+                  "unit": "m2"
+                },
+                "h": {
+                  "kind": "flight.turned_share",
+                  "name": "share of the quarter turn done",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Halliday, Resnick and Walker 2018, Fundamentals of Physics",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856",
+                "where": "chapter 10, with the cross-flow principle"
+              }
+            },
+            "id": "sse.flight.turned_so_far",
+            "inputs": [
+              {
+                "letter": "t",
+                "port": "time_into_turn"
+              },
+              {
+                "letter": "s",
+                "port": "turn_time"
+              },
+              {
+                "letter": "b",
+                "port": "side_drag_area"
+              },
+              {
+                "letter": "e",
+                "port": "end_drag_area"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "h",
+                "port": "turned_share"
+              },
+              {
+                "letter": "c",
+                "port": "drag_area_now"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2018, Fundamentals of Physics, 11th edn, Wiley, chapter 10 (turning at a steady angular acceleration). https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856",
+              "Hoerner, S. F. 1965, Fluid-Dynamic Drag, chapter 3 (the cross-flow principle: a long body's drag across the wind goes with the square of the wind's share across it)"
+            ],
+            "shown": "h = 2x², then 1 − 2(1 − x)²; c = e + (b − e) cos²(hπ/2), x = t/s",
             "version": "1.0.0"
           },
           {
@@ -126508,6 +126877,20 @@
         "range": null
       },
       {
+        "description": "drag coefficient times the area it is counted on",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.drag_area",
+        "range": null
+      },
+      {
         "description": "slowing the air gives a craft as it starts to brake",
         "dim": [
           1,
@@ -126533,6 +126916,34 @@
           0
         ],
         "id": "flight.eddy_size",
+        "range": null
+      },
+      {
+        "description": "push of the engines that turn a craft",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.engine_push",
+        "range": null
+      },
+      {
+        "description": "how far engines swivel in their mounts, radians",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.engine_swivel",
         "range": null
       },
       {
@@ -126673,6 +127084,20 @@
           0
         ],
         "id": "flight.levelling_time",
+        "range": null
+      },
+      {
+        "description": "distance from where a push acts to the middle of a craft's mass",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.lever_arm",
         "range": null
       },
       {
@@ -126970,6 +127395,20 @@
         "range": null
       },
       {
+        "description": "time since a craft began to turn",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.time_into_turn",
+        "range": null
+      },
+      {
         "description": "time since a push started",
         "dim": [
           0,
@@ -126981,6 +127420,48 @@
           0
         ],
         "id": "flight.time_since",
+        "range": null
+      },
+      {
+        "description": "angle a craft turns through, radians",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.turn_angle",
+        "range": null
+      },
+      {
+        "description": "time a craft takes to turn, from rest to rest",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.turn_time",
+        "range": null
+      },
+      {
+        "description": "share of a turn that is done",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.turned_share",
         "range": null
       },
       {
@@ -141789,6 +142270,34 @@
           0
         ],
         "id": "ship.packed_density",
+        "range": null
+      },
+      {
+        "description": "length of a part of a ship",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.part_length",
+        "range": null
+      },
+      {
+        "description": "radius of a part of a ship",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.part_radius",
         "range": null
       },
       {
