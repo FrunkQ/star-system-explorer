@@ -132,6 +132,8 @@ pub struct Prepared {
     pub(crate) flashes_per_min: std::cell::OnceCell<[f64; 2]>,
     /// The laws of lifted air, held.
     pub(crate) lift: std::cell::OnceCell<formations::Lift>,
+    /// Whether its wind ever lifts dust ([`formations::dust_rises`]).
+    pub(crate) dust_rises: std::cell::OnceCell<bool>,
     /// Where the chemical deck sits ([`circulation::deck_place`]).
     deck: std::cell::OnceCell<(usize, Option<(f64, f64)>)>,
 }
@@ -550,6 +552,7 @@ impl RuleBlock {
             eddies: Default::default(),
             flashes_per_min: Default::default(),
             lift: Default::default(),
+            dust_rises: Default::default(),
             deck: Default::default(),
         }
     }

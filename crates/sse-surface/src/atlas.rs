@@ -275,12 +275,20 @@ pub struct Atlas {
     fresh_ice_kg_m2_s: f64,
     /// PQ10a: the top layer of open airless ice (None: PQ12's two-material lag).
     top_layer: Option<Box<crate::top_layer::LayerTable>>,
+    /// IF1: where ice that hops left dark dust behind, where it does.
+    ice_hops: Option<Box<crate::ice_hops::IceHops>>,
+    /// IF2: lines the daily tide cracks in a floating shell.
+    tide_cracks: Option<Box<crate::tide_cracks::TideCracks>>,
+    /// IF3: the ground of a world whose air is the breath of its own ice.
+    frozen_air: Option<Box<crate::frozen_air::FrozenAir>>,
     /// GU3b: what the landform table's stamps read (None: no stamps).
     stamp_kit: Option<std::sync::Arc<stamps::StampKit>>,
     /// GU3b: coarse land and decided cells kept across tile builds.
     stamp_cache: std::sync::Arc<std::sync::Mutex<stamps::StampCache>>,
     /// L7: a real world's measured heights (None: generated ground only).
     measured: Option<std::sync::Arc<crate::measured::Measured>>,
+    /// IF3: what lifts generated ground to the measured map's own mean where the map leaves part of its world out, m.
+    unseen_lift_m: f64,
     /// L7: how the fill finer than the measured map is scaled (the measured-ground table's `fill`).
     fill: crate::measured::FillRule,
     /// How tall the fill is at a wavelength on ground of a steepness, by that rule.
@@ -1014,9 +1022,13 @@ impl Atlas {
             renewal_age_myr: None,
             fresh_ice_kg_m2_s: 0.0,
             top_layer: None,
+            ice_hops: None,
+            tide_cracks: None,
+            frozen_air: None,
             stamp_kit: None,
             stamp_cache: Default::default(),
             measured: None,
+            unseen_lift_m: 0.0,
             fill_law: crate::laws::unseen_height(&fill),
             pits: vec![],
             fill,
@@ -1048,6 +1060,7 @@ impl Atlas {
         }
         self.measured = m;
         self.lay_pits();
+        self.unseen_lift_m = self.unseen_lift();
         // RV1: the map holds the real valleys; the drawn ones go.
         if self.measured.is_some() {
             if let Some(ps) = &mut self.plates {
@@ -1057,6 +1070,29 @@ impl Atlas {
             }
         }
         self
+    }
+
+    /// IF3: the map's mean height less the generated ground's, so that the two meet level where a part map ends.
+    // plumbing: two means over a lattice of places spread evenly over the world.
+    fn unseen_lift(&self) -> f64 {
+        const PLACES: usize = 1024;
+        let Some(mw) = self.measured.as_ref().filter(|mw| mw.has_unseen()) else {
+            return 0.0;
+        };
+        let (mut map, mut seen, mut made) = (0.0, 0.0, 0.0);
+        for k in 0..PLACES {
+            let d = sse_core::sphere::even_place(k, PLACES);
+            let w = mw.seen(d);
+            map += w * mw.height(d, 0);
+            seen += w;
+            made += self.generated_height(d, 0, &mut PlateCorners::default()).0;
+        }
+        map / f64::max(seen, 1.0) - made / PLACES as f64
+    }
+
+    /// IF3: whether the map never reached a place, so its ground there is generated, features of every size and all.
+    pub fn unseen_at(&self, d: [f64; 3]) -> bool {
+        self.measured.as_ref().is_some_and(|mw| mw.seen(d) < 0.5)
     }
 
     /// L7: the measured heights, if this is a real world's atlas.
@@ -1144,6 +1180,9 @@ impl Atlas {
         if !self.fills_at(c.d_km, c.dir) {
             return false;
         }
+        if self.unseen_at(c.dir) {
+            return true;
+        }
         let (Some(mw), Some(ip), Some(at_km)) = (&self.measured, &self.impacts, self.resolved_km())
         else {
             return true;
@@ -1166,10 +1205,11 @@ impl Atlas {
     /// L7b: the same for a feature centred at a direction: where it reaches a patch of finer measured ground, only below
     /// what the patch resolves, as the patch holds the real ones.
     pub fn fills_at(&self, size_km: f64, d: [f64; 3]) -> bool {
-        self.fills(size_km)
-            && self
-                .resolved_near_km(size_km, d)
-                .is_none_or(|r| size_km < r)
+        self.unseen_at(d)
+            || self.fills(size_km)
+                && self
+                    .resolved_near_km(size_km, d)
+                    .is_none_or(|r| size_km < r)
     }
 
     /// [`Self::fills_at`] for a feature placed by latitude and longitude, degrees.
@@ -1230,7 +1270,7 @@ impl Atlas {
                         .orogeny
                         .last()
                         .map(|o| o.0)
-                        .unwrap_or(c.born_myr)
+                        .unwrap_or(f64::NEG_INFINITY)
                         .max(c.born_myr);
                     (history.epoch_myr - last).max(0.0)
                 })
@@ -1488,6 +1528,101 @@ impl Atlas {
         self
     }
 
+    /// IF1: ice that hops from warm ground to cold, where it does, over the
+    /// top layer's own materials. Call after `with_top_layer`.
+    pub fn with_ice_hops(
+        mut self,
+        s: &SurfaceSettings,
+        body: &crate::Body,
+        env: &crate::SurfaceEnvelope,
+        opts: &crate::survey::SurveyOptions,
+        seed: &Seed,
+    ) -> Self {
+        let age_s = self.epoch_myr as f64 * 1.0e6 * sse_core::sheet::YR_JULIAN;
+        self.ice_hops = self
+            .airless
+            .then(|| crate::ice_hops::of_world(s, body, env, opts, age_s))
+            .flatten()
+            .map(Box::new);
+        self.tide_cracks = self
+            .airless
+            .then(|| crate::tide_cracks::of_world(s, body, env, opts.belt_w_m2, opts.plasma, seed))
+            .flatten()
+            .map(Box::new);
+        self
+    }
+
+    /// IF3: the ground of a world whose air is the breath of its own ice, from
+    /// the finished land and its climate.
+    // plumbing: gathers the land's heights over the whole world at a coarse step.
+    pub fn with_frozen_air(
+        mut self,
+        s: &SurfaceSettings,
+        c: &sse_climate::conditions::Conditions,
+    ) -> Self {
+        const STEPS: i64 = 64;
+        if !self.airless || s.top_layer.frozen_air.is_none() {
+            return self;
+        }
+        let Some((chain, gas)) = crate::frozen_air::of_climate(&s.climate, c) else {
+            return self;
+        };
+        let mut spots = vec![];
+        for face in 0..6u8 {
+            let Some(key) = TileKey::new(face, 0, 0, 0) else {
+                continue;
+            };
+            let g = self.tile_ground(key, STEPS);
+            for (k, h) in g.height.iter().enumerate() {
+                let at = |i: usize| -1.0 + 2.0 * (i as f64 + 0.5) / STEPS as f64;
+                let (u, v) = (at(k % STEPS as usize), at(k / STEPS as usize));
+                let (a, b) = (m::tan(u * m::PI / 4.0), m::tan(v * m::PI / 4.0));
+                let (a, b) = (a * a, b * b);
+                let dir = direction(face, u, v);
+                spots.push(crate::frozen_air::Spot {
+                    dir,
+                    area: (1.0 + a) * (1.0 + b) / m::pow(1.0 + a + b, 1.5),
+                    height_m: *h,
+                    rough: self.seen_rough(dir),
+                });
+            }
+        }
+        let w = crate::frozen_air::Ground {
+            chain,
+            gas,
+            lean_rad: c.obliquity_deg.to_radians(),
+            radius_m: self.radius_m,
+            spots: &spots,
+            measured: self.measured.is_some(),
+            key: crate::place_hash::fnv1a32(&format!("{}#frozen-air", c.address)) as u64,
+        };
+        self.frozen_air = crate::frozen_air::FrozenAir::new(&s.top_layer, &w).map(Box::new);
+        // Made ground now stands at the ice's top where it filled.
+        self.ground_cache = Default::default();
+        self
+    }
+
+    /// IF3: how rough measured ground is, 0 to 1; None where no map reaches.
+    fn seen_rough(&self, d: [f64; 3]) -> Option<f64> {
+        let mw = self.measured.as_ref()?;
+        (mw.seen(d) >= 0.5).then(|| mw.crater_share(d))
+    }
+
+    /// IF3: the ground of a world whose air is the breath of its own ice.
+    pub fn frozen_air(&self) -> Option<&crate::frozen_air::FrozenAir> {
+        self.frozen_air.as_deref()
+    }
+
+    /// IF3: a finished height with the ice that fills low ground on it.
+    pub(crate) fn iced(&self, h: f64) -> f64 {
+        self.frozen_air.as_ref().map_or(h, |f| f.filled(h))
+    }
+
+    /// IF2: the lines its daily tide cracked, if it has any.
+    pub fn tide_cracks(&self) -> Option<&crate::tide_cracks::TideCracks> {
+        self.tide_cracks.as_deref()
+    }
+
     /// SW1: weather bare ground by its exposure age.
     /// GU3b: stamp the landform table's features the fact floor's tiles can
     /// carry into the heights, read through the settings in force.
@@ -1679,7 +1814,12 @@ impl Atlas {
                 self.fresh_ice_kg_m2_s.to_bits(),
                 &self.weathering
             ),
-            (&self.top_layer, &self.stamp_kit),
+            (
+                &self.top_layer,
+                &self.ice_hops,
+                &self.tide_cracks,
+                &self.stamp_kit
+            ),
         );
         h.text(&rest);
         let mut bytes = rest.len();
@@ -2084,8 +2224,30 @@ impl Atlas {
         last: &mut PlateCorners,
     ) -> (f64, crate::sketch::Point) {
         if let Some(mw) = &self.measured {
-            return self.measured_height(mw, d, octaves);
+            let seen = mw.seen(d);
+            if seen >= 1.0 {
+                return self.measured_height(mw, d, octaves);
+            }
+            let (made, mut p) = self.generated_height(d, octaves, last);
+            let mut h = made + self.unseen_lift_m;
+            if seen > 0.0 {
+                let (map, q) = self.measured_height(mw, d, octaves);
+                h += (map - h) * seen;
+                p = q;
+            }
+            p.height_m = h;
+            return (h, p);
         }
+        self.generated_height(d, octaves, last)
+    }
+
+    /// The generated ground's own height, measured map or not.
+    fn generated_height(
+        &self,
+        d: [f64; 3],
+        octaves: u32,
+        last: &mut PlateCorners,
+    ) -> (f64, crate::sketch::Point) {
         // The plate history sets all three of the sketch's values, so a
         // plate world never works the sketch out (KR5).
         let p = if let Some(ps) = &self.plates {
@@ -2912,12 +3074,13 @@ impl Atlas {
         let mut mat_override: Option<u8> = None;
         // Ocean floor is young everywhere on a plate world; the plate
         // history (S2) writes real crust ages.
+        let whole = self.regime_age_myr;
         let a = if let Some((ps, pc)) = plate_cell {
             ps.age_myr[pc]
         } else if style == "plates" && liquid {
-            self.regime_age_myr.min(200.0)
+            whole.min(200.0)
         } else {
-            self.regime_age_myr
+            whole
         };
         // L7: on a real world the drawn plate history knows nothing of the measured map, so its land's rock and age
         // follow the map instead (fudge L7-geology): ground smoother than a share of the world's roughest is laid
@@ -2932,7 +3095,7 @@ impl Atlas {
                     1
                 };
                 cov = 0;
-                self.regime_age_myr
+                whole
             }
             _ => a,
         };
@@ -3106,6 +3269,7 @@ impl Atlas {
                 }
                 h = self.carved_last(d, h, oct);
                 h = lands.settled(pools_at((i + 1) as usize, (j + 1) as usize), d, rk, h);
+                h = self.iced(h);
                 if let Some(c) = deck {
                     let (al, ch) = c.at_with(d, rk, &storms);
                     p.albedo = al;
@@ -3333,6 +3497,12 @@ impl Atlas {
         // RB5: the marks' laws, held for the whole tile.
         let plume_law = vents.and_then(|_| sse_physics::law("sse.surface.plume_deposit").ok());
         let streak_laws = crate::streaks::StreakLaws::take();
+        let line_blocks = self.tide_cracks.as_ref().map(|c| {
+            let wide = self.spacing_m(key.level);
+            near_blocks(key, s, c.pieces.len(), |k| {
+                (c.pieces[k].mid, c.cut(k, wide, self.radius_m))
+            })
+        });
         let plume_blocks = near_blocks(key, s, vents.map_or(0, |v| v.1.vents.len()), |k| {
             let (vs, v) = vents.expect("counted");
             let reach = crate::vents::reach_m(vs, &v.vents[k]);
@@ -3484,7 +3654,23 @@ impl Atlas {
                 let bare_now = COVERS[cover[k] as usize] == "none" || frost.is_some();
                 let ice_now = MATERIALS[material[k] as usize] == "ice";
                 let mut top = [0u16; 3];
-                if let (true, Some(tl)) = (
+                if let (true, Some(fa)) = (
+                    bare_now && ice_now && self.airless,
+                    self.frozen_air.as_deref(),
+                ) {
+                    // IF3: its air's own ice, the soot that settles on it and
+                    // the frost lying now, which is drawn here and not again.
+                    let lies = frost.take().map_or(0.0, |f| f.0);
+                    let rgb = fa.rgb(dc, h, self.seen_rough(dc), lies);
+                    for (t, v) in top.iter_mut().zip(rgb) {
+                        *t = m::round(v.clamp(0.0, 1.0) * 1000.0) as u16;
+                    }
+                    al = rgb[1];
+                    cover[k] = 0;
+                    if let Some(x) = snow.last_mut() {
+                        *x = 0;
+                    }
+                } else if let (true, Some(tl)) = (
                     bare_now && ice_now && self.airless,
                     self.top_layer.as_deref(),
                 ) {
@@ -3492,7 +3678,17 @@ impl Atlas {
                     // the ice and what radiation made of it. Stains already on
                     // the ice (S7) scale it as they scaled clean ice.
                     let go = crate::ice_ground::ground_optics();
-                    let rgb = tl.rgb(open_s(), dc[1]);
+                    let rgb = match &self.ice_hops {
+                        Some(h) => h.rgb(dc, open_s()),
+                        None => tl.rgb(open_s(), dc[1]),
+                    };
+                    let rgb = match (&self.tide_cracks, &line_blocks) {
+                        (Some(c), Some(b)) => {
+                            let near = b.at(i + 1, j + 1);
+                            c.paint(dc, near, rgb, self.spacing_m(key.level), self.radius_m)
+                        }
+                        _ => rgb,
+                    };
                     let k = if go.ice > 0.0 { al / go.ice } else { 1.0 };
                     for (t, v) in top.iter_mut().zip(rgb) {
                         *t = m::round((v * k).clamp(0.0, 1.0) * 1000.0) as u16;
@@ -4086,8 +4282,10 @@ const RENEWAL_AGE_STEPS: u32 = 400;
 /// renews it (the mean is then the whole life, and the regime's age stands).
 fn renewal_mean_age_myr(field: &crate::impacts::CraterField) -> Option<f64> {
     let epoch = field.epoch_myr();
+    // IF4: no ground is older than its record says.
+    let dated = field.dated.map(|t| epoch - t);
     if epoch <= 0.0 || field.renewal_kept(0.0) >= 1.0 {
-        return None;
+        return dated;
     }
     // Midpoint sum in u = sqrt(a / epoch) so short renewal times (Io's
     // million years) are resolved as well as Europa's tens of millions.
@@ -4099,7 +4297,7 @@ fn renewal_mean_age_myr(field: &crate::impacts::CraterField) -> Option<f64> {
         // da = 2 epoch u du
         sum += field.renewal_kept(epoch - a) * 2.0 * epoch * u / n as f64;
     }
-    Some(sum)
+    Some(dated.map_or(sum, |a| sum.min(a)))
 }
 
 /// Average a child tile 2 × 2 onto its quarter of the parent: returns the
@@ -4172,6 +4370,7 @@ impl Heights<'_> {
         }
         h = a.carved_last(d, h, a.octaves_at(self.level));
         h = lands.settled(lands.pools.iter(), d, rk, h);
+        h = a.iced(h);
         if let Some(c) = a.regime_layer.as_ref().and_then(|r| r.clouds.as_ref()) {
             h += c.at(d, rk).1;
         }

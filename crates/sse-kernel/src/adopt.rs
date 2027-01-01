@@ -2875,9 +2875,20 @@ pub(crate) fn ground_opts(
     if opts.star_distance_au.is_none() {
         opts.star_distance_au = star_distance_au(bodies, b);
     }
+    // IF4: when its ground was last made anew, where its record says.
+    if opts.ground_age_s.is_none() {
+        opts.ground_age_s = facts
+            .get(&b.address)
+            .and_then(|r| r.get("surface.ground_age"))
+            .and_then(as_f64);
+    }
     // PQ12: fresh ice from its own and its siblings' plumes.
     if opts.fresh_ice_kg_m2_s.is_none() {
         opts.fresh_ice_kg_m2_s = fresh_ice_of(bodies, envelopes, b, seed).map(|x| x.kg_m2_s);
+    }
+    // IF1: dark dust from space and from the small moons outside it.
+    if opts.outer_dust.is_none() {
+        opts.outer_dust = outer_dust_of(facts, bodies, b);
     }
     // PQ10a and PQ10c: the field's particles into its top layer, by face.
     if opts.belt_w_m2.is_none() || opts.plasma.is_none() {
@@ -2901,6 +2912,72 @@ pub(crate) fn ground_opts(
             opts.moons = moons;
         }
     }
+}
+
+/// IF1: the dark dust landing on a moon, from space and from its planet's
+/// outer small moons: the ones in the record, and the swarm its planet's
+/// record counts (`moons.swarm_count` at least `moons.swarm_width` wide).
+/// None for a world that goes round a star.
+pub(crate) fn outer_dust_of(
+    facts: &Facts,
+    bodies: &[sse_surface::Body],
+    b: &sse_surface::Body,
+) -> Option<sse_surface::outer_dust::OuterDust> {
+    let host = b.address.parent()?;
+    let num = |a: &Address, k: &str| facts.get(a)?.get(k).and_then(as_f64);
+    let host_kg = b
+        .orbit
+        .as_ref()
+        .filter(|o| o.host_msun < sse_surface::weathering::STAR_MSUN)?
+        .host_msun
+        * M_SUN_KG;
+    fn moon<'a>(
+        facts: &Facts,
+        body: &'a sse_surface::Body,
+    ) -> sse_surface::outer_dust::DustMoon<'a> {
+        let lean = facts
+            .get(&body.address)
+            .and_then(|r| r.get("orbit.inclination"));
+        let tilt_rad = lean.and_then(as_f64).unwrap_or(0.0);
+        sse_surface::outer_dust::DustMoon { body, tilt_rad }
+    }
+    let others: Vec<_> = bodies
+        .iter()
+        .filter(|x| x.address != b.address && x.address.parent().as_ref() == Some(&host))
+        .filter(|x| x.pressure_bar < sse_surface::weathering::AIR_STOPS_BAR)
+        .map(|x| moon(facts, x))
+        .collect();
+    let swarm = num(&host, "moons.swarm_count")
+        .zip(num(&host, "moons.swarm_width"))
+        .map(|(count, width_m)| sse_surface::outer_dust::Swarm { count, width_m });
+    let me = moon(facts, b);
+    let mut out = sse_surface::outer_dust::outer_dust(&me, &others, host_kg, swarm)?;
+    // The plane its orbit keeps to on average, between its planet's waist
+    // and its planet's path round the star: the seasons it has.
+    let planet_lean = num(&host, "body.obliquity").unwrap_or(0.0);
+    let star_kg = host.parent().and_then(|x| num(&x, "body.mass"));
+    let inner: f64 = others
+        .iter()
+        .filter(|x| x.distance_m() < me.distance_m())
+        .map(|x| 0.5 * x.mass_kg() / host_kg * x.distance_m() * x.distance_m())
+        .sum();
+    let bulge =
+        num(&host, "body.j2").unwrap_or(0.0) * num(&host, "body.radius").map_or(0.0, |r| r * r);
+    out.sun_tilt_rad = match (num(&host, "orbit.semi_major_axis"), star_kg) {
+        (Some(a), Some(star)) => {
+            let x = [
+                planet_lean,
+                bulge + inner,
+                me.distance_m(),
+                a,
+                host_kg,
+                star,
+            ];
+            sse_physics::run("sse.icy.moon_lean", &x).map_or(planet_lean, |o| o[0])
+        }
+        _ => planet_lean,
+    };
+    Some(out)
 }
 
 /// L5: a world's kept vents (level `vent`, `<body>/feature:vent@f.i.j`),
@@ -3845,6 +3922,10 @@ pub(crate) fn resolved_system(
                 if let Some(fi) = &fresh {
                     v["fresh_ice"] = serde_json::to_value(fi).expect("plain data");
                 }
+                // IF1: dark dust from its planet's outer moons, where it tells.
+                if let Some(d) = outer_dust_of(&facts, &bodies, b).filter(|d| !d.why.is_empty()) {
+                    v["outer_dust"] = serde_json::to_value(d).expect("plain data");
+                }
                 // PQ10a: the energy its host's belts put into its top layer.
                 let belt = crate::radiation::belt_power_at(
                     &bodies,
@@ -3861,6 +3942,23 @@ pub(crate) fn resolved_system(
                         "cold_ions_trailing_kg_m2_s": p.cold_ions_trailing_kg_m2_s,
                         "why": [p.why],
                     });
+                }
+                // IF2: lines the daily tide cracks in a floating shell.
+                if b.pressure_bar < sse_surface::weathering::AIR_STOPS_BAR {
+                    let w = belt.as_ref().map(|x| x.layer_w_m2);
+                    let p = belt.as_ref().map(|x| x.plasma());
+                    if let Some(c) = sse_surface::tide_cracks::of_world(&s, b, e, w, p, seed) {
+                        v["tide_cracks"] = serde_json::json!({
+                            "rise_m": 3.0 * c.daily.stretch_m,
+                            "pull_pa": c.daily.pull_pa * c.daily.peak,
+                            "depth_m": c.daily.depth_m,
+                            "opens": c.daily.opens,
+                            "lines": c.lines(),
+                            "stain_m": c.reach_m,
+                            "stain_red_share": c.changed,
+                            "why": [c.say()],
+                        });
+                    }
                 }
                 // IG1: why its bare ground is ice, where it is.
                 if let Some(ig) =
@@ -3930,7 +4028,21 @@ pub(crate) fn resolved_system(
                         orbit_ground(&s, &facts, &bodies, &envelopes, b, seed, shift_gyr);
                     if let Ok(g) = ground.as_ref() {
                         let a = &g.atlas;
-                        let st = sse_surface::stains::stains_of(b, e, a);
+                        let mut st = sse_surface::stains::stains_of(b, e, a);
+                        // IF3: the tiles themselves carry its soot, place by place.
+                        if let Some(fa) = a.frozen_air() {
+                            st.retain(|x| x.kind != "tholin");
+                            v["frozen_air"] = serde_json::json!({
+                                "gas": fa.gas,
+                                "level_m": fa.level_m,
+                                "plain_share": fa.plain_share,
+                                "chain": fa.chain,
+                                "plain_650_550_450": fa.plain,
+                                "frost_650_550_450": fa.land_at(1.0),
+                                "belt_650_550_450": fa.land_at(0.0),
+                                "why": [fa.say()],
+                            });
+                        }
                         if !st.is_empty() {
                             v["stains"] = serde_json::to_value(st).expect("plain data");
                         }

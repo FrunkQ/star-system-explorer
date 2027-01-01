@@ -2003,6 +2003,54 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("ground.relief_share", "how tall bumps are against the world's whole relief"),
     ("ground.steepness", "how steep the ground's bumps are, as height over width"),
     ("ground.wavelength", "how far it is from one bump of the ground to the next"),
+    // Icy faces: dark dust and ice that hops.
+    ("icy.ejecta_yield", "how many times its own mass a dust grain throws up when it hits"),
+    ("icy.focus", "how much a planet's pull gathers passing dust"),
+    ("icy.forward_share", "how much of the dust meets a moon head on"),
+    ("icy.hop", "how far a molecule of vapour jumps before it lands again"),
+    ("icy.hop_share", "a molecule's jump against the size of its world"),
+    ("icy.host_pull", "how hard a planet pulls: its mass times G"),
+    ("icy.ice_rate", "how fast ice leaves or reaches the ground"),
+    ("icy.moon_count", "how many small moons there are"),
+    ("icy.moon_width", "how wide a small moon is"),
+    ("icy.orbit_tilt", "how far the dust's orbit is tipped from the moon's: half a turn is straight against it"),
+    ("icy.place_cosine", "how far round from a given direction a place is, as a cosine"),
+    ("icy.reflects", "how much of the light it reflects"),
+    ("icy.sunlit", "how high the star stands, as a cosine"),
+    ("icy.target_area", "how big a face a moon or a swarm of moons turns to the dust"),
+    ("icy.time_step", "how long one step of the ground's history is"),
+    // Icy faces: dark dust and ice that hops.
+    ("icy.swarm_times", "how many times bigger a swarm was than now"),
+    // Icy faces: dark dust and ice that hops.
+    ("icy.latitude", "how far north or south a place is, as an angle"),
+    // Icy faces: a floating shell cracked by its daily tide.
+    ("icy.crack_depth", "how deep a crack cuts"),
+    ("icy.direction_part", "one part of a direction, from -1 to 1"),
+    ("icy.opens", "how easily cracks open: 1 or more and they do"),
+    ("icy.pull_share", "a pull against the tide's own measure"),
+    ("icy.stain_share", "how much of the ground a stain makes up"),
+    ("icy.stain_width", "how far a stain reaches from its crack"),
+    ("icy.stress", "how hard ice is pulled apart"),
+    ("icy.stretch", "how far the ground rises and falls each orbit"),
+    // Icy faces: a floating shell cracked by its daily tide.
+    ("icy.squash", "how strongly a planet's bulge and inner moons turn the orbits outside them"),
+    // Icy faces: air that is its own ice's vapour.
+    ("icy.air_from_ice", "whether an air is the vapour of ice on the ground: above 0 and it is"),
+    ("icy.air_share", "how much of an air is one gas"),
+    ("icy.ground_part", "how much of the ground"),
+    ("icy.ground_reach", "how far along the ground"),
+    ("icy.haze_rate", "how fast haze settles on the ground"),
+    ("icy.haze_share", "how much of the ice's top is dark haze"),
+    ("icy.ice_mass", "how much ice lies on each square metre"),
+    ("icy.ice_thickness", "how thick ice lies"),
+    ("icy.latent_heat", "heat it takes to turn ice to gas"),
+    ("icy.sine", "a direction's sine"),
+    ("icy.sunlight", "starlight where the world is"),
+    // Icy faces: air that is its own ice's vapour.
+    ("icy.plain_part", "how much of a world a plain of ice covers"),
+    ("icy.dark_year", "how much of half a year is night"),
+    ("icy.haze_mass", "haze on each square metre"),
+    ("icy.methane_left", "methane frost left on each square metre"),
     // RB5: laws moved out of Rust (rays, streaks, overhangs, vents, vortices, star pairs).
     ("material.tensile_strength", "the rock's tensile strength at the scale of a landform"),
     ("orbit.closest_separation", "the nearest two stars of a pair may ever come"),
@@ -2587,11 +2635,16 @@ pub fn units() -> Vec<sse_core::quantity::Unit> {
         unit("n_m", "N/m", [0, 1, -2, 0, 0, 0, 0]),
         unit("kg_m2_s", "kg m²/s", [2, 1, -1, 0, 0, 0, 0]),
         unit("kg_s", "kg/s", [0, 1, -1, 0, 0, 0, 0]),
+        // IF1: a planet's pull (its mass times G).
+        unit("m3_s2", "m³/s²", [3, 0, -2, 0, 0, 0, 0]),
         unit("n", "N", [1, 1, -2, 0, 0, 0, 0]),
         unit("j_kg", "J/kg", [2, 0, -2, 0, 0, 0, 0]),
         unit("hz", "Hz", [0, 0, -1, 0, 0, 0, 0]),
         unit("j_kg_k", "J/kg/K", [2, 0, -2, 0, -1, 0, 0]),
         unit("kg_m2_sec", "kg/m²/s", [-2, 1, -1, 0, 0, 0, 0]),
+        // IF3: a molecule's weight, and ice lying on the ground.
+        unit("kg_mol", "kg/mol", [0, 1, 0, 0, 0, -1, 0]),
+        unit("kg_m2", "kg/m²", [-2, 1, 0, 0, 0, 0, 0]),
     ]
 }
 
