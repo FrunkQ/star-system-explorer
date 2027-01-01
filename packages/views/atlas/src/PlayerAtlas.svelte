@@ -8,13 +8,15 @@
 -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { SHIPPED_NOTE_SETS, controlOn, drawingOf, withLetterhead, withMargin, withVoice, buildPage, atlasContents, resolveEdition, DEFAULT_EDITION, type ContentsLine, type PlayerContext, type PlayerScene, type AtlasPage as Page } from "../../../ui-contract/src/index.ts";
+  import { SHIPPED_NOTE_SETS, controlOn, drawingOf, withLetterhead, withMargin, withVoice, buildPage, readBook, atlasContents, resolveEdition, DEFAULT_EDITION, type ContentsLine, type PlayerContext, type PlayerScene, type AtlasPage as Page } from "../../../ui-contract/src/index.ts";
   import AtlasPage from "./AtlasPage.svelte";
   import AtlasPrint from "./AtlasPrint.svelte";
   import AtlasDevice from "./AtlasDevice.svelte";
   import KitControl from "../../../chart-grammar/src/KitControl.svelte";
 
-  let { ctx, scene }: { ctx: PlayerContext; scene: PlayerScene } = $props();
+  let { ctx, scene: told }: { ctx: PlayerContext; scene: PlayerScene } = $props();
+  // What this seat was sent, and what follows from it (worked.ts).
+  const scene = $derived(readBook(told));
 
   const edition = $derived.by(() => {
     try {
@@ -43,12 +45,14 @@
   });
 
   const clearance = $derived(scene.audience === "everyone" ? "THE TABLE" : scene.audience.toUpperCase());
+  // The role's own brand, as the GM set it on its card.
+  const brand = $derived(ctx.brand?.() ?? null);
   const footer = $derived(`${edition.name} · ${place}`);
   const dressed = (a: string): Page | null => {
     const p = buildPage(scene, a, edition, { vocab, depth });
     if (!p) return null;
     const voiced = withVoice(p, scene, edition, { vocab, depth });
-    return withMargin(withLetterhead(voiced, edition, { clearance, date: "", place, pages: lines.length }), scene, edition, SHIPPED_NOTE_SETS, { vocab, depth, order });
+    return withMargin(withLetterhead(voiced, edition, { ...(brand ? { brand } : {}), clearance, date: "", place, pages: lines.length }), scene, edition, SHIPPED_NOTE_SETS, { vocab, depth, order });
   };
   const page = $derived(address ? dressed(address) : null);
 

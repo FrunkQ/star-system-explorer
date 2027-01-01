@@ -2,10 +2,11 @@
 // added as a file, Make a system opens Samsa, "Find a place for Samsa VI colony" finds jungle, a valley that holds a dam and a storm on its way, and "Put something here" offers the
 // pack's own set of sites and puts them down in one press, The Metamorphosis and the drop ship in orbit and the rest on the ground.
 // Usage: node tests/ui/bug-hunt.e2e.mjs [--screens DIR]
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { desk, go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const shot = shooter(screens, { settle: 1500 });
@@ -118,8 +119,8 @@ try {
   await go(page, "postcards");
   const cards = page.locator('[data-postcard-row="set:fan.another-bug-hunt.postcards"] [data-postcard-tile]');
   await cards.first().waitFor({ timeout: 60000 });
-  assert.equal(await cards.count(), 9, "the hidden one too: this is the game master's wall");
-  assert.equal(await page.locator('[data-postcard-row="set:fan.another-bug-hunt.postcards"] [data-postcard-press] img').count(), 9, "each with its picture");
+  assert.equal(await cards.count(), 10, "the hidden one too: this is the game master's wall");
+  assert.equal(await page.locator('[data-postcard-row="set:fan.another-bug-hunt.postcards"] [data-postcard-press] img').count(), 10, "each with its picture");
   await shot(page, "5-postcards");
   await cards.filter({ hasText: "The Metamorphosis" }).click();
   await page.locator("[data-postcard-drawn]").first().waitFor({ timeout: 90000 });

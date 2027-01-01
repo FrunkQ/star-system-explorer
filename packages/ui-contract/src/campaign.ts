@@ -68,6 +68,8 @@ export interface CampaignSave {
     layouts?: import("./screen.ts").ScreenDoc[];
     /** How the campaign's old screens look (tube.ts; older saves have none: green and red). */
     old_screens?: import("./tube.ts").OldScreens;
+    /** False: films don't say how fast they run (speed-mark.ts; none kept: they do). */
+    speed_marks?: boolean;
     /** What a reopening could not read (a newer kind of bookmark, layout or playbook), carried forward untouched. */
     unread?: { bookmarks?: Json[]; layouts?: Json[]; playbook?: Json; drafts?: Json[] };
     /** Whose work is in the campaign (credits.ts): pasted or imported content, and systems' authors. */

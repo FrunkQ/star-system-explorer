@@ -2584,6 +2584,182 @@
       },
       {
         "format": "sse.flow/1",
+        "hook": "world.landform_seas",
+        "id": "sse.base.landform-seas",
+        "inputs": [
+          {
+            "kind": "surface.hollow_share",
+            "name": "hollow_share"
+          },
+          {
+            "kind": "planet.surface_temperature",
+            "name": "temperature"
+          },
+          {
+            "kind": "atmosphere.surface_pressure",
+            "name": "air_pressure"
+          },
+          {
+            "kind": "material.lowest_liquid_temperature",
+            "name": "lowest_liquid"
+          },
+          {
+            "kind": "material.critical_temperature",
+            "name": "critical_temperature"
+          },
+          {
+            "kind": "material.vapour_pressure",
+            "name": "vapour_pressure"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.surface.lies_liquid",
+            "id": "lies"
+          },
+          {
+            "atom": "sse.surface.hollows_filled",
+            "id": "filled"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "lies.lies",
+            "kind": "surface.lies_liquid"
+          },
+          {
+            "from": "filled.sea_share",
+            "kind": "planet.ocean_fraction"
+          }
+        ],
+        "starts": [
+          {
+            "at": "climate.asked",
+            "when": {
+              "above": 0,
+              "field": "surface.hollow_share",
+              "if": "range"
+            }
+          }
+        ],
+        "tests": [
+          {
+            "expect": {
+              "planet.ocean_fraction": {
+                "tol": 1e-12,
+                "unit": "one",
+                "value": 0.0106
+              },
+              "surface.lies_liquid": {
+                "tol": 0,
+                "unit": "one",
+                "value": 1.0
+              }
+            },
+            "inputs": {
+              "air_pressure": {
+                "unit": "pa",
+                "value": 146700.0
+              },
+              "critical_temperature": {
+                "unit": "k",
+                "value": 190.6
+              },
+              "hollow_share": {
+                "unit": "one",
+                "value": 0.0106
+              },
+              "lowest_liquid": {
+                "unit": "k",
+                "value": 90.7
+              },
+              "temperature": {
+                "unit": "k",
+                "value": 93.7
+              },
+              "vapour_pressure": {
+                "unit": "pa",
+                "value": 16000.0
+              }
+            },
+            "name": "Titan's methane lies liquid at 93.7 K, and its hollows are seas"
+          },
+          {
+            "expect": {
+              "planet.ocean_fraction": {
+                "tol": 1e-12,
+                "unit": "one",
+                "value": 0.0
+              },
+              "surface.lies_liquid": {
+                "tol": 0,
+                "unit": "one",
+                "value": 0.0
+              }
+            },
+            "inputs": {
+              "air_pressure": {
+                "unit": "pa",
+                "value": 146700.0
+              },
+              "critical_temperature": {
+                "unit": "k",
+                "value": 190.6
+              },
+              "hollow_share": {
+                "unit": "one",
+                "value": 0.0106
+              },
+              "lowest_liquid": {
+                "unit": "k",
+                "value": 90.7
+              },
+              "temperature": {
+                "unit": "k",
+                "value": 130.0
+              },
+              "vapour_pressure": {
+                "unit": "pa",
+                "value": 367000.0
+              }
+            },
+            "name": "The same hollows on a warmer Titan are dry: methane boils under its air"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.temperature",
+            "to": "lies.temperature"
+          },
+          {
+            "from": "in.lowest_liquid",
+            "to": "lies.lowest_liquid"
+          },
+          {
+            "from": "in.critical_temperature",
+            "to": "lies.critical_temperature"
+          },
+          {
+            "from": "in.vapour_pressure",
+            "to": "lies.vapour_pressure"
+          },
+          {
+            "from": "in.air_pressure",
+            "to": "lies.air_pressure"
+          },
+          {
+            "from": "in.hollow_share",
+            "to": "filled.hollow_share"
+          },
+          {
+            "from": "lies.lies",
+            "to": "filled.lies"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
         "hook": "star.mirror_engine",
         "id": "sse.base.mirror-engine",
         "inputs": [
@@ -3952,6 +4128,444 @@
           {
             "from": "in.vessel_shape",
             "to": "wall.vessel_shape"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
+        "hook": "vehicle.fly",
+        "id": "sse.base.small-flight",
+        "inputs": [
+          {
+            "kind": "fly.vehicle_mass",
+            "name": "vehicle_mass"
+          },
+          {
+            "kind": "fly.gravity",
+            "name": "gravity"
+          },
+          {
+            "kind": "fly.air_density",
+            "name": "air_density"
+          },
+          {
+            "kind": "fly.air_pressure",
+            "name": "air_pressure"
+          },
+          {
+            "kind": "fly.blade_area",
+            "name": "blade_area"
+          },
+          {
+            "kind": "fly.disc_area",
+            "name": "disc_area"
+          },
+          {
+            "kind": "fly.tip_speed",
+            "name": "tip_speed"
+          },
+          {
+            "kind": "fly.sweep_share",
+            "name": "sweep_share"
+          },
+          {
+            "kind": "fly.lift_coefficient",
+            "name": "lift_coefficient"
+          },
+          {
+            "kind": "fly.flight_power",
+            "name": "flight_power"
+          },
+          {
+            "kind": "fly.figure_of_merit",
+            "name": "figure_of_merit"
+          },
+          {
+            "kind": "fly.jet_thrust",
+            "name": "jet_thrust"
+          },
+          {
+            "kind": "fly.drag_area",
+            "name": "drag_area"
+          },
+          {
+            "kind": "fly.steady_speed",
+            "name": "steady_speed"
+          },
+          {
+            "kind": "fly.exhaust_speed",
+            "name": "exhaust_speed"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.fly.lift_and_hover",
+            "id": "lift"
+          },
+          {
+            "atom": "sse.fly.level_flight",
+            "id": "level"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "lift.weight",
+            "kind": "fly.weight"
+          },
+          {
+            "from": "lift.tip_speed_here",
+            "kind": "fly.tip_speed_here"
+          },
+          {
+            "from": "lift.most_lift",
+            "kind": "fly.most_lift"
+          },
+          {
+            "from": "lift.hover_power",
+            "kind": "fly.hover_power"
+          },
+          {
+            "from": "level.top_speed",
+            "kind": "fly.top_speed"
+          },
+          {
+            "from": "level.level_push",
+            "kind": "fly.level_push"
+          },
+          {
+            "from": "level.climb_speed",
+            "kind": "fly.climb_speed"
+          },
+          {
+            "from": "level.jet_burn",
+            "kind": "fly.jet_burn"
+          }
+        ],
+        "starts": [
+          "picture.drawn"
+        ],
+        "tests": [
+          {
+            "expect": {
+              "fly.hover_power": {
+                "tol": 50000.0,
+                "unit": "w",
+                "value": 1360000.0
+              },
+              "fly.most_lift": {
+                "tol": 4000.0,
+                "unit": "n",
+                "value": 128000.0
+              },
+              "fly.top_speed": {
+                "tol": 6.0,
+                "unit": "m_s",
+                "value": 77.0
+              }
+            },
+            "inputs": {
+              "air_density": {
+                "unit": "kg_m3",
+                "value": 1.225
+              },
+              "air_pressure": {
+                "unit": "pa",
+                "value": 100000.0
+              },
+              "blade_area": {
+                "unit": "m2",
+                "value": 17.3
+              },
+              "disc_area": {
+                "unit": "m2",
+                "value": 210.0
+              },
+              "drag_area": {
+                "unit": "m2",
+                "value": 3.3
+              },
+              "exhaust_speed": {
+                "unit": "m_s",
+                "value": 0.0
+              },
+              "figure_of_merit": {
+                "unit": "one",
+                "value": 0.72
+              },
+              "flight_power": {
+                "unit": "w",
+                "value": 2800000.0
+              },
+              "gravity": {
+                "unit": "m_s2",
+                "value": 9.8
+              },
+              "jet_thrust": {
+                "unit": "n",
+                "value": 0.0
+              },
+              "lift_coefficient": {
+                "unit": "one",
+                "value": 0.85
+              },
+              "steady_speed": {
+                "unit": "m_s",
+                "value": 82.0
+              },
+              "sweep_share": {
+                "unit": "one",
+                "value": 0.3333333333333333
+              },
+              "tip_speed": {
+                "unit": "m_s",
+                "value": 221.0
+              },
+              "vehicle_mass": {
+                "unit": "kg",
+                "value": 8000.0
+              }
+            },
+            "name": "A ten-seat helicopter of 8 tonnes on Earth: it lifts 12 to 14 tonnes, hovers on half its 2.8 MW, and does 70 to 80 m/s"
+          },
+          {
+            "expect": {
+              "fly.hover_power": {
+                "tol": 8.0,
+                "unit": "w",
+                "value": 194.0
+              },
+              "fly.most_lift": {
+                "tol": 0.4,
+                "unit": "n",
+                "value": 8.6
+              }
+            },
+            "inputs": {
+              "air_density": {
+                "unit": "kg_m3",
+                "value": 0.017
+              },
+              "air_pressure": {
+                "unit": "pa",
+                "value": 650.0
+              },
+              "blade_area": {
+                "unit": "m2",
+                "value": 0.17
+              },
+              "disc_area": {
+                "unit": "m2",
+                "value": 1.15
+              },
+              "drag_area": {
+                "unit": "m2",
+                "value": 0.03
+              },
+              "exhaust_speed": {
+                "unit": "m_s",
+                "value": 0.0
+              },
+              "figure_of_merit": {
+                "unit": "one",
+                "value": 0.45
+              },
+              "flight_power": {
+                "unit": "w",
+                "value": 350.0
+              },
+              "gravity": {
+                "unit": "m_s2",
+                "value": 3.71
+              },
+              "jet_thrust": {
+                "unit": "n",
+                "value": 0.0
+              },
+              "lift_coefficient": {
+                "unit": "one",
+                "value": 0.7
+              },
+              "steady_speed": {
+                "unit": "m_s",
+                "value": 10.0
+              },
+              "sweep_share": {
+                "unit": "one",
+                "value": 0.3333333333333333
+              },
+              "tip_speed": {
+                "unit": "m_s",
+                "value": 160.0
+              },
+              "vehicle_mass": {
+                "unit": "kg",
+                "value": 1.8
+              }
+            },
+            "name": "Ingenuity on Mars: its 1.8 kg is close to all its blades can hold up"
+          },
+          {
+            "expect": {
+              "fly.most_lift": {
+                "tol": 0.1,
+                "unit": "n",
+                "value": 0.0
+              }
+            },
+            "inputs": {
+              "air_density": {
+                "unit": "kg_m3",
+                "value": 0.0
+              },
+              "air_pressure": {
+                "unit": "pa",
+                "value": 0.0
+              },
+              "blade_area": {
+                "unit": "m2",
+                "value": 17.3
+              },
+              "disc_area": {
+                "unit": "m2",
+                "value": 210.0
+              },
+              "drag_area": {
+                "unit": "m2",
+                "value": 3.3
+              },
+              "exhaust_speed": {
+                "unit": "m_s",
+                "value": 0.0
+              },
+              "figure_of_merit": {
+                "unit": "one",
+                "value": 0.72
+              },
+              "flight_power": {
+                "unit": "w",
+                "value": 2800000.0
+              },
+              "gravity": {
+                "unit": "m_s2",
+                "value": 1.62
+              },
+              "jet_thrust": {
+                "unit": "n",
+                "value": 0.0
+              },
+              "lift_coefficient": {
+                "unit": "one",
+                "value": 0.85
+              },
+              "steady_speed": {
+                "unit": "m_s",
+                "value": 82.0
+              },
+              "sweep_share": {
+                "unit": "one",
+                "value": 0.3333333333333333
+              },
+              "tip_speed": {
+                "unit": "m_s",
+                "value": 221.0
+              },
+              "vehicle_mass": {
+                "unit": "kg",
+                "value": 8000.0
+              }
+            },
+            "name": "The same ten-seat helicopter with no air: nothing holds it up"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.vehicle_mass",
+            "to": "lift.vehicle_mass"
+          },
+          {
+            "from": "in.gravity",
+            "to": "lift.gravity"
+          },
+          {
+            "from": "in.air_density",
+            "to": "lift.air_density"
+          },
+          {
+            "from": "in.air_pressure",
+            "to": "lift.air_pressure"
+          },
+          {
+            "from": "in.blade_area",
+            "to": "lift.blade_area"
+          },
+          {
+            "from": "in.disc_area",
+            "to": "lift.disc_area"
+          },
+          {
+            "from": "in.tip_speed",
+            "to": "lift.tip_speed"
+          },
+          {
+            "from": "in.sweep_share",
+            "to": "lift.sweep_share"
+          },
+          {
+            "from": "in.lift_coefficient",
+            "to": "lift.lift_coefficient"
+          },
+          {
+            "from": "in.flight_power",
+            "to": "lift.flight_power"
+          },
+          {
+            "from": "in.figure_of_merit",
+            "to": "lift.figure_of_merit"
+          },
+          {
+            "from": "in.jet_thrust",
+            "to": "lift.jet_thrust"
+          },
+          {
+            "from": "lift.weight",
+            "to": "level.weight"
+          },
+          {
+            "from": "lift.most_lift",
+            "to": "level.most_lift"
+          },
+          {
+            "from": "in.air_density",
+            "to": "level.air_density"
+          },
+          {
+            "from": "in.drag_area",
+            "to": "level.drag_area"
+          },
+          {
+            "from": "in.flight_power",
+            "to": "level.flight_power"
+          },
+          {
+            "from": "in.figure_of_merit",
+            "to": "level.figure_of_merit"
+          },
+          {
+            "from": "lift.hover_power",
+            "to": "level.hover_power"
+          },
+          {
+            "from": "in.jet_thrust",
+            "to": "level.jet_thrust"
+          },
+          {
+            "from": "in.steady_speed",
+            "to": "level.steady_speed"
+          },
+          {
+            "from": "in.exhaust_speed",
+            "to": "level.exhaust_speed"
           }
         ]
       },
@@ -38211,6 +38825,198 @@
             ],
             "shown": "s = B τ / C",
             "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 1.0,
+                  "T": 93.7,
+                  "T_crit": 190.0,
+                  "T_low": 90.0,
+                  "p": 146700.0,
+                  "p_v": 16000.0
+                },
+                {
+                  "L": 0.0,
+                  "T": 80.0,
+                  "T_crit": 190.0,
+                  "T_low": 90.0,
+                  "p": 146700.0,
+                  "p_v": 2000.0
+                },
+                {
+                  "L": 0.0,
+                  "T": 130.0,
+                  "T_crit": 190.0,
+                  "T_low": 90.0,
+                  "p": 146700.0,
+                  "p_v": 367000.0
+                },
+                {
+                  "L": 0.0,
+                  "T": 288.0,
+                  "T_crit": 126.2,
+                  "T_low": 63.2,
+                  "p": 101300.0,
+                  "p_v": 1000.0
+                }
+              ],
+              "explain": {
+                "curious": "A lake needs ground that is not so cold that it freezes, not so warm that it boils away, and enough air on top to hold it down. On Titan that is methane; on Earth it is water.",
+                "science": "A pure liquid is stable above its triple point and below its critical point while its saturation vapour pressure is no more than the pressure on it. A mixture's lower vapour pressure is left out: Titan's methane holds dissolved nitrogen and ethane."
+              },
+              "formula": "L = if T >= T_low and T < T_crit and p_v <= p then 1 else 0",
+              "inputs": {
+                "T": {
+                  "kind": "planet.surface_temperature",
+                  "name": "temperature of the ground",
+                  "unit": "K"
+                },
+                "T_crit": {
+                  "kind": "material.critical_temperature",
+                  "name": "warmest it is ever a liquid",
+                  "unit": "K"
+                },
+                "T_low": {
+                  "kind": "material.lowest_liquid_temperature",
+                  "name": "coldest this substance is ever a liquid (its triple point; 0 for helium)",
+                  "unit": "K"
+                },
+                "p": {
+                  "kind": "atmosphere.surface_pressure",
+                  "name": "pressure of the air on the ground",
+                  "unit": "Pa"
+                },
+                "p_v": {
+                  "kind": "material.vapour_pressure",
+                  "name": "pressure of its own vapour at that temperature",
+                  "unit": "Pa"
+                }
+              },
+              "name": "Whether a gas of the air can lie on the ground as a liquid",
+              "outputs": {
+                "L": {
+                  "kind": "surface.lies_liquid",
+                  "name": "1 where it lies as a liquid, 0 where it can't",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Atkins, P. and de Paula, J. 2014, Atkins' Physical Chemistry, 10th edn",
+                "url": "https://global.oup.com/academic/product/atkins-physical-chemistry-9780199697403",
+                "where": "chapter 4: phase diagrams of pure substances"
+              }
+            },
+            "id": "sse.surface.lies_liquid",
+            "inputs": [
+              {
+                "letter": "T",
+                "port": "temperature"
+              },
+              {
+                "letter": "T_low",
+                "port": "lowest_liquid"
+              },
+              {
+                "letter": "T_crit",
+                "port": "critical_temperature"
+              },
+              {
+                "letter": "p_v",
+                "port": "vapour_pressure"
+              },
+              {
+                "letter": "p",
+                "port": "air_pressure"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "L",
+                "port": "lies"
+              }
+            ],
+            "references": [
+              "Atkins, P. and de Paula, J. 2014, Atkins' Physical Chemistry, 10th edn, Oxford University Press, chapter 4: phase boundaries, the triple point, boiling at an outside pressure and the critical point. https://global.oup.com/academic/product/atkins-physical-chemistry-9780199697403"
+            ],
+            "shown": "L = 1 where T_low ≤ T < T_crit and p_v ≤ p, else 0",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 1.0,
+                  "f": 0.0106,
+                  "h": 0.0106
+                },
+                {
+                  "L": 0.0,
+                  "f": 0.0,
+                  "h": 0.0106
+                },
+                {
+                  "L": 1.0,
+                  "f": 1.0,
+                  "h": 1.2
+                }
+              ],
+              "explain": {
+                "curious": "A world with no ocean can still have lakes, each in its own hollow. The weather only needs to know how much open liquid there is to dry from.",
+                "science": "The hollows are the ground's landforms, each filled to its rim; the climate counts them as sea when a gas of the air is a liquid there. Lakes that stand part empty are left out: change h or this block for a drier world."
+              },
+              "formula": "f = clamp(h * L, 0, 1)",
+              "inputs": {
+                "L": {
+                  "kind": "surface.lies_liquid",
+                  "name": "1 where a gas of the air lies liquid there, 0 where none does",
+                  "unit": "1"
+                },
+                "h": {
+                  "kind": "surface.hollow_share",
+                  "name": "share of the ground lying in lake hollows",
+                  "unit": "1"
+                }
+              },
+              "name": "How much of a world its lakes cover",
+              "outputs": {
+                "f": {
+                  "kind": "planet.ocean_fraction",
+                  "name": "share of the world under open liquid",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1146/annurev-earth-060115-012247",
+                "text": "Hayes, A. G. 2016, Annual Review of Earth and Planetary Sciences 44, 57",
+                "where": "the area of Titan's lakes and seas"
+              }
+            },
+            "id": "sse.surface.hollows_filled",
+            "inputs": [
+              {
+                "letter": "h",
+                "port": "hollow_share"
+              },
+              {
+                "letter": "L",
+                "port": "lies"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "f",
+                "port": "sea_share"
+              }
+            ],
+            "references": [
+              "Hayes, A. G. 2016, The Lakes and Seas of Titan, Annual Review of Earth and Planetary Sciences 44, 57: the lakes and seas cover about 1 percent of Titan. doi:10.1146/annurev-earth-060115-012247"
+            ],
+            "shown": "f = h L",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.surface",
@@ -55309,6 +56115,490 @@
               "Newell, P. T., Sotirelis, T. and Wing, S. 2009, Diffuse, monoenergetic, and broadband aurora: the global precipitation budget, J. Geophys. Res. 114, A09207: although number flux peaks on the dayside, the energy flux into the air peaks on the night side. doi:10.1029/2009JA014326"
             ],
             "shown": "δ = f (π/2 − λ);  b",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "max": 1,
+                "min": 0,
+                "port": "oxygen_share",
+                "says": "oxygen's share of the air must be between 0 and 1, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "f": 0.21,
+                  "k": 0.9345794392523364,
+                  "m": 0.13084112149532712,
+                  "o": 0.1308411214953271
+                },
+                {
+                  "f": 0.01,
+                  "k": 0.9966777408637874,
+                  "m": 0.00664451827242525,
+                  "o": 0.0066445182724252485
+                }
+              ],
+              "explain": {
+                "curious": "An aurora's green and red come from single oxygen atoms, not from the pairs we breathe. High up, harsh sunlight splits the pairs, so an air with oxygen in it has loose atoms to glow.",
+                "science": "A fixed fraction of O2 photodissociated at auroral heights; each molecule split adds one particle, so all shares are renormalised."
+              },
+              "formula": "k = 1 / (1 + f * split)\no = 2 * f * split * k\nm = f * (1 - split) * k",
+              "inputs": {
+                "f": {
+                  "kind": "atmosphere.oxygen_share",
+                  "name": "oxygen's share of the air's molecules lower down",
+                  "unit": "1"
+                },
+                "split": {
+                  "kind": "model.oxygen_split_share",
+                  "name": "share of the oxygen molecules sunlight has split where aurorae glow",
+                  "unit": "1"
+                }
+              },
+              "name": "How much of the oxygen high up is single atoms",
+              "outputs": {
+                "k": {
+                  "kind": "aurora.gas_thinning",
+                  "name": "what every other gas's share is multiplied by, for the extra particles",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "aurora.oxygen_molecule_share",
+                  "name": "oxygen molecules' share of the high air",
+                  "unit": "1"
+                },
+                "o": {
+                  "kind": "aurora.oxygen_atom_share",
+                  "name": "single oxygen atoms' share of the high air",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "NOAA, NASA, USAF 1976, U.S. Standard Atmosphere 1976, NOAA-S/T 76-1562",
+                "url": "https://ntrs.nasa.gov/citations/19770009539",
+                "where": "table VIII"
+              }
+            },
+            "id": "sse.glow.split_oxygen",
+            "inputs": [
+              {
+                "letter": "f",
+                "port": "oxygen_share"
+              }
+            ],
+            "models": {
+              "split": {
+                "grade": "assumed",
+                "source": "where Earth's aurora glows, half the oxygen particles are single atoms (12 % O beside 12 % O2, 110 km, U.S. Standard Atmosphere 1976), so a third of the molecules are split; taken for every world whatever its star's ultraviolet (fudge register F-AU5)",
+                "value": 0.3333333333333333
+              }
+            },
+            "outputs": [
+              {
+                "letter": "o",
+                "port": "atom_share"
+              },
+              {
+                "letter": "m",
+                "port": "molecule_share"
+              },
+              {
+                "letter": "k",
+                "port": "thinning"
+              }
+            ],
+            "references": [
+              "NOAA, NASA, USAF 1976, U.S. Standard Atmosphere 1976, NOAA-S/T 76-1562: number densities of N2, O2 and O by height, table VIII. https://ntrs.nasa.gov/citations/19770009539"
+            ],
+            "shown": "o = 2 f s / (1 + f s);  m = f (1 − s) / (1 + f s)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "drive",
+                "says": "the drive must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 1.0,
+                  "c": 2.666666666666667,
+                  "n": 3.0,
+                  "s": 0.16,
+                  "w": 0.02
+                },
+                {
+                  "D": 1000.0,
+                  "c": 10.166666666666666,
+                  "n": 3.0,
+                  "s": 0.61,
+                  "w": 0.02
+                }
+              ],
+              "explain": {
+                "curious": "Most of an aurora is a faint even glow. A smaller part comes down in narrow curtains, and because it is squeezed into so little sky those are what you see. When the star's wind blows hard the curtains take a bigger share and blaze.",
+                "science": "The energy flux of discrete precipitation as a power of the driving, shared over n arcs of a fixed fraction of the oval's width; the contrast is the arcs' mean energy flux over the oval's."
+              },
+              "formula": "s = min(quiet_share * D ^ growth, most)\nw = width_share\nn = count\nc = s / (n * w)",
+              "inputs": {
+                "D": {
+                  "kind": "aurora.drive",
+                  "name": "power coming down over the power on a quiet day",
+                  "unit": "1"
+                },
+                "count": {
+                  "kind": "model.aurora_curtain_count",
+                  "name": "curtains side by side across the oval",
+                  "unit": "1"
+                },
+                "growth": {
+                  "kind": "model.aurora_curtain_growth",
+                  "name": "power of the drive the curtains' share grows by",
+                  "unit": "1"
+                },
+                "most": {
+                  "kind": "model.aurora_most_curtain_share",
+                  "name": "the largest share curtains take",
+                  "unit": "1"
+                },
+                "quiet_share": {
+                  "kind": "model.aurora_quiet_curtain_share",
+                  "name": "share of a quiet day's power that comes down in curtains",
+                  "unit": "1"
+                },
+                "width_share": {
+                  "kind": "model.aurora_curtain_width_share",
+                  "name": "one curtain's width as a share of the oval's",
+                  "unit": "1"
+                }
+              },
+              "name": "How much of an aurora gathers into bright curtains, and how much brighter they are",
+              "outputs": {
+                "c": {
+                  "kind": "aurora.curtain_contrast",
+                  "name": "how much brighter a curtain is than the oval's mean",
+                  "unit": "1"
+                },
+                "n": {
+                  "kind": "aurora.curtain_count",
+                  "name": "curtains side by side across the oval",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "aurora.curtain_share",
+                  "name": "share of the oval's power that comes down in curtains",
+                  "unit": "1"
+                },
+                "w": {
+                  "kind": "aurora.curtain_width",
+                  "name": "one curtain's width over the oval's width",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1029/2009JA014326",
+                "text": "Newell, P. T., Sotirelis, T. and Wing, S. 2009, J. Geophys. Res. 114, A09207",
+                "where": "abstract"
+              }
+            },
+            "id": "sse.glow.curtains",
+            "inputs": [
+              {
+                "letter": "D",
+                "port": "drive"
+              }
+            ],
+            "models": {
+              "count": {
+                "grade": "assumed",
+                "source": "arcs side by side across the oval, a stand-in (fudge register F-AU3)",
+                "value": 3.0
+              },
+              "growth": {
+                "grade": "derived",
+                "source": "Newell, Sotirelis and Wing 2009, abstract: with high driving the diffuse aurora carries three times as much and is 71% of the whole, so the whole is 0.84 x 3 / 0.71 = 3.55 times as strong and the arcs' share is 29%: ln(0.28/0.16) / ln(3.55), with their 15% and 13%",
+                "value": 0.442
+              },
+              "most": {
+                "grade": "derived",
+                "source": "Mukhopadhyay et al. 2022, abstract: the arcs' sources give up to 61% of the hemisphere's power while the wind drives hard",
+                "value": 0.61
+              },
+              "quiet_share": {
+                "grade": "measured",
+                "source": "Newell, Sotirelis and Wing 2009, abstract: with low driving 84% of the energy comes down as diffuse aurora, leaving 16% for the arcs (10% monoenergetic, 6% broadband)",
+                "value": 0.16
+              },
+              "width_share": {
+                "grade": "assumed",
+                "source": "steady arcs on Earth are 18 km wide (standard deviation 9 km, 3126 arcs, Knudsen et al. 2001) in an oval about 900 km across; the ratio is taken for every world (fudge register F-AU3)",
+                "value": 0.02
+              }
+            },
+            "outputs": [
+              {
+                "letter": "s",
+                "port": "curtain_share"
+              },
+              {
+                "letter": "w",
+                "port": "curtain_width"
+              },
+              {
+                "letter": "n",
+                "port": "curtain_count"
+              },
+              {
+                "letter": "c",
+                "port": "curtain_contrast"
+              }
+            ],
+            "references": [
+              "Newell, P. T., Sotirelis, T. and Wing, S. 2009, Diffuse, monoenergetic, and broadband aurora: the global precipitation budget, J. Geophys. Res. 114, A09207: the diffuse aurora carries 84% of the energy with low driving and 71% with high; arcs (monoenergetic and broadband) the rest. doi:10.1029/2009JA014326",
+              "Knudsen, D. J., Donovan, E. F., Cogger, L. L., Jackel, B. and Shaw, W. D. 2001, Width and structure of mesoscale optical auroral arcs, Geophys. Res. Lett. 28, 705: 3126 steady arcs average 18 km wide, standard deviation 9 km, with Gaussian profiles. doi:10.1029/2000GL011969",
+              "Mukhopadhyay, A. et al. 2022, Global driving of auroral precipitation: 1. Balance of sources, J. Geophys. Res. Space Physics 127: arcs' sources give up to 61% of the hemispheric power in active conditions. doi:10.1029/2022JA030323"
+            ],
+            "shown": "s = min(s₀ D^g, s_max);  c = s / (n w)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "ejection_mass",
+                "says": "the ejection's mass must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "wind_speed",
+                "says": "wind speed must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "wind_density",
+                "says": "wind density must be zero or more, got {}"
+              }
+            ],
+            "constants": {
+              "au": "sheet/au"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 16000000000000.0,
+                  "T": 50989.04857125039,
+                  "d": 150000000000.0,
+                  "h": 0.5235987755982988,
+                  "rho": 3.0896903925949566e-20,
+                  "rw": 8e-21,
+                  "v": 1000000.0,
+                  "vs": 1000000.0,
+                  "vw": 450000.0
+                },
+                {
+                  "M": 1000000000000.0,
+                  "T": 214393.68577819667,
+                  "d": 300000000000.0,
+                  "h": 0.5235987755982988,
+                  "rho": 2e-21,
+                  "rw": 2e-21,
+                  "v": 400000.0,
+                  "vs": 450000.0,
+                  "vw": 450000.0
+                }
+              ],
+              "explain": {
+                "curious": "Now and then a star throws out a billion tonnes of hot gas. When it catches up with the everyday wind it ploughs it into a dense wall. If that wall hits a planet, the planet's magnetic bubble is squashed and the aurora blazes for hours.",
+                "science": "The denser of the swept-up wind behind a shock of Mach number (v − v_w)/c_f and the ejection's own mass spread over its cone and depth; the storm lasts one depth at the ejection's speed."
+              },
+              "formula": "W = thick * au * (d / au) ^ spread\nmach = max((v - vw) / fast, 1)\njump = squeeze * mach * mach / (mach * mach + ease)\nown = M / (2 * pi * (1 - cos(h)) * d * d * W)\nrho = max(jump * rw, own)\nvs = max(v, vw)\nT = W / vs",
+              "inputs": {
+                "M": {
+                  "kind": "ejection.mass",
+                  "name": "mass the star threw out",
+                  "unit": "kg"
+                },
+                "au": {
+                  "kind": "constant.au",
+                  "name": "astronomical unit",
+                  "unit": "m"
+                },
+                "d": {
+                  "kind": "orbit.distance",
+                  "name": "how far the world is from the star",
+                  "unit": "m"
+                },
+                "ease": {
+                  "kind": "model.shock_ease",
+                  "name": "how slowly a shock nears that most",
+                  "unit": "1"
+                },
+                "fast": {
+                  "kind": "model.wind_wave_speed",
+                  "name": "speed of a pressure wave in the wind",
+                  "unit": "m s-1"
+                },
+                "h": {
+                  "kind": "ejection.half_width",
+                  "name": "half the angle of its cone, radians",
+                  "unit": "1"
+                },
+                "rw": {
+                  "kind": "wind.density",
+                  "name": "mass density of the everyday wind here",
+                  "unit": "kg m-3"
+                },
+                "spread": {
+                  "kind": "model.ejection_depth_power",
+                  "name": "power of distance the depth grows by",
+                  "unit": "1"
+                },
+                "squeeze": {
+                  "kind": "model.shock_most_squeeze",
+                  "name": "the most a shock squeezes the wind",
+                  "unit": "1"
+                },
+                "thick": {
+                  "kind": "model.ejection_depth",
+                  "name": "an ejection's depth at 1 au, in astronomical units",
+                  "unit": "1"
+                },
+                "v": {
+                  "kind": "ejection.speed",
+                  "name": "how fast it travels",
+                  "unit": "m s-1"
+                },
+                "vw": {
+                  "kind": "wind.speed",
+                  "name": "speed of the star's everyday wind here",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "What the wind is like while a star's ejection blows past",
+              "outputs": {
+                "T": {
+                  "kind": "ejection.passing_time",
+                  "name": "how long the ejection takes to blow past",
+                  "unit": "s"
+                },
+                "rho": {
+                  "kind": "wind.density",
+                  "name": "mass density of the wind in the storm",
+                  "unit": "kg m-3"
+                },
+                "vs": {
+                  "kind": "wind.speed",
+                  "name": "speed of the wind in the storm",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.pss.2004.09.023",
+                "text": "Liu, Y., Richardson, J. D. and Belcher, J. W. 2005, Planet. Space Sci. 53, 3",
+                "where": "abstract"
+              }
+            },
+            "id": "sse.glow.storm_wind",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "ejection_mass"
+              },
+              {
+                "letter": "v",
+                "port": "ejection_speed"
+              },
+              {
+                "letter": "h",
+                "port": "half_width"
+              },
+              {
+                "letter": "d",
+                "port": "distance"
+              },
+              {
+                "letter": "vw",
+                "port": "wind_speed"
+              },
+              {
+                "letter": "rw",
+                "port": "wind_density"
+              }
+            ],
+            "models": {
+              "ease": {
+                "grade": "derived",
+                "source": "2 / (γ − 1) with γ = 5/3, in the Rankine-Hugoniot density jump",
+                "value": 3.0
+              },
+              "fast": {
+                "grade": "assumed",
+                "source": "speed of a fast magnetosonic wave in the solar wind near the Earth, about 60 km/s, taken at every distance and star (fudge register F-AU4)",
+                "value": 60000.0
+              },
+              "spread": {
+                "grade": "measured",
+                "source": "Liu, Richardson and Belcher 2005, abstract: that depth grows as distance to the 0.92, from 0.3 to 5.4 au",
+                "value": 0.92
+              },
+              "squeeze": {
+                "grade": "derived",
+                "source": "the most a strong shock squeezes a gas whose particles only move: (γ + 1) / (γ − 1) with γ = 5/3",
+                "value": 4.0
+              },
+              "thick": {
+                "grade": "measured",
+                "source": "Liu, Richardson and Belcher 2005, abstract: ejections near the Earth average 0.34 au from front to back",
+                "value": 0.34
+              }
+            },
+            "outputs": [
+              {
+                "letter": "rho",
+                "port": "storm_density"
+              },
+              {
+                "letter": "vs",
+                "port": "storm_speed"
+              },
+              {
+                "letter": "T",
+                "port": "storm_lasts"
+              }
+            ],
+            "positive": [
+              {
+                "port": "ejection_speed",
+                "says": "ejection speed"
+              },
+              {
+                "port": "half_width",
+                "says": "the ejection's half-width"
+              },
+              {
+                "port": "distance",
+                "says": "distance"
+              }
+            ],
+            "references": [
+              "Liu, Y., Richardson, J. D. and Belcher, J. W. 2005, A statistical study of the properties of interplanetary coronal mass ejections from 0.3 to 5.4 AU, Planet. Space Sci. 53, 3: their depth grows as R^0.92 and averages 0.34 au near the Earth. doi:10.1016/j.pss.2004.09.023",
+              "Kivelson, M. G. and Russell, C. T. (eds) 1995, Introduction to Space Physics, Cambridge University Press: the density jump across a shock, at most 4 for a monatomic gas. https://www.cambridge.org/core/books/introduction-to-space-physics/BA017948E00BF032AA06D8D2BFD8062F"
+            ],
+            "shown": "ρ = max(4𝓜²/(𝓜²+3) ρ_w, M / (Ω d² W)),  𝓜 = (v − v_w)/c_f,  W = 0.34 au (d/au)^0.92;  T = W / v",
             "version": "1.0.0"
           },
           {
@@ -116546,6 +117836,550 @@
         ],
         "family": "float",
         "format": "sse.formulas/1"
+      },
+      {
+        "about": "Physics blocks whose maths is a formula: a small craft held up by turning blades, beating wings or jets (track GV). The craft's figures come from its own design, and the gravity and the air from the world it flies in; the flow sse.base.small-flight joins them.",
+        "atoms": [
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 210.0,
+                  "C": 0.85,
+                  "F": 0.72,
+                  "H": 1344153.626336445,
+                  "J": 0.0,
+                  "L": 127875.93186514007,
+                  "P": 2800000.0,
+                  "S": 17.3,
+                  "V": 221.0,
+                  "W": 78400.0,
+                  "g": 9.8,
+                  "k": 0.3333333333333333,
+                  "m": 8000.0,
+                  "p": 100000.0,
+                  "r": 1.225,
+                  "tolerance": 1e-6,
+                  "u": 221.0
+                },
+                {
+                  "A": 1.15,
+                  "C": 0.7,
+                  "F": 0.45,
+                  "H": 193.94059765010468,
+                  "J": 0.0,
+                  "L": 8.631466666666666,
+                  "P": 350.0,
+                  "S": 0.17,
+                  "V": 160.0,
+                  "W": 6.678,
+                  "g": 3.71,
+                  "k": 0.3333333333333333,
+                  "m": 1.8,
+                  "p": 650.0,
+                  "r": 0.017,
+                  "tolerance": 1e-6,
+                  "u": 160.0
+                },
+                {
+                  "A": 0.0,
+                  "C": 0.0,
+                  "F": 0.7,
+                  "H": 0.0,
+                  "J": 1200.0,
+                  "L": 1200.0,
+                  "P": 0.0,
+                  "S": 0.0,
+                  "V": 0.0,
+                  "W": 340.20000000000005,
+                  "g": 1.62,
+                  "k": 0.3333333333333333,
+                  "m": 210.0,
+                  "p": 0.0,
+                  "r": 0.0,
+                  "tolerance": 1e-6,
+                  "u": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "A helicopter stays up by throwing air down. Thin air needs big fast blades, and no air at all gives them nothing to throw, so on the Moon only a jet will do.",
+                "science": "Blade element theory gives the most lift, momentum theory the power: an ideal disc needs W^(3/2)/√(2ρA), and a real one that over its figure of merit. Beating wings are taken as the disc they sweep, with the mean square of a sine for their speed (Ellington 1984). The air's own buoyancy, the ground's cushion and the height's thinner air are left out."
+              },
+              "formula": "W = m * g\nu = min(V, M * sqrt(G * p / max(a, r)))\nq = 2 * max(a, r) * max(d, A)\ny = (P * F / q) ^ (1 / 3)\nL = min(r * S * k * u * u * C / 2, q * y * y) + J\nR = max(0, W - J)\nH = R * sqrt(R / q) / F",
+              "inputs": {
+                "A": {
+                  "kind": "fly.disc_area",
+                  "name": "size of the ring of air they sweep",
+                  "unit": "m2"
+                },
+                "C": {
+                  "kind": "fly.lift_coefficient",
+                  "name": "most lift a blade makes, over the air's push on it",
+                  "unit": "1"
+                },
+                "F": {
+                  "kind": "fly.figure_of_merit",
+                  "name": "share of that power that goes into holding it up",
+                  "unit": "1"
+                },
+                "G": {
+                  "kind": "fly.heat_ratio",
+                  "name": "how stiffly this air springs back when squeezed",
+                  "unit": "1"
+                },
+                "J": {
+                  "kind": "fly.jet_thrust",
+                  "name": "push of its jets, all together",
+                  "unit": "N"
+                },
+                "M": {
+                  "kind": "fly.tip_mach",
+                  "name": "most of the speed of sound a tip may reach",
+                  "unit": "1"
+                },
+                "P": {
+                  "kind": "fly.flight_power",
+                  "name": "power its engines or motors give the blades",
+                  "unit": "W"
+                },
+                "S": {
+                  "kind": "fly.blade_area",
+                  "name": "size of its blades or wings, all together",
+                  "unit": "m2"
+                },
+                "V": {
+                  "kind": "fly.tip_speed",
+                  "name": "fastest their tips are driven",
+                  "unit": "m s-1"
+                },
+                "a": {
+                  "kind": "model.least_air_density",
+                  "name": "floor that keeps the sums finite with no air",
+                  "unit": "kg m-3"
+                },
+                "d": {
+                  "kind": "model.least_disc",
+                  "name": "floor for a craft with no blades",
+                  "unit": "m2"
+                },
+                "g": {
+                  "kind": "fly.gravity",
+                  "name": "pull of the world's gravity",
+                  "unit": "m s-2"
+                },
+                "k": {
+                  "kind": "fly.sweep_share",
+                  "name": "mean of the air's speed squared along a blade, over that at its tip: a third for one that turns, a sixth for a wing that beats",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "fly.vehicle_mass",
+                  "name": "mass of the craft and all it carries",
+                  "unit": "kg"
+                },
+                "p": {
+                  "kind": "fly.air_pressure",
+                  "name": "pressure of that air",
+                  "unit": "Pa"
+                },
+                "r": {
+                  "kind": "fly.air_density",
+                  "name": "density of the air it flies in",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "What a small craft's blades, wings and jets can hold up in this air, and the power it takes to hover",
+              "outputs": {
+                "H": {
+                  "kind": "fly.hover_power",
+                  "name": "power it takes to hang still",
+                  "unit": "W"
+                },
+                "L": {
+                  "kind": "fly.most_lift",
+                  "name": "most it can hold up",
+                  "unit": "N"
+                },
+                "W": {
+                  "kind": "fly.weight",
+                  "name": "what must be held up",
+                  "unit": "N"
+                },
+                "u": {
+                  "kind": "fly.tip_speed_here",
+                  "name": "how fast its tips can go in this air",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "text": "Leishman 2006, Principles of Helicopter Aerodynamics, 2nd edition",
+                "url": "https://www.cambridge.org/9780521858601",
+                "where": "chapters 2, 3 and 5"
+              }
+            },
+            "id": "sse.fly.lift_and_hover",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "vehicle_mass"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "r",
+                "port": "air_density"
+              },
+              {
+                "letter": "p",
+                "port": "air_pressure"
+              },
+              {
+                "letter": "S",
+                "port": "blade_area"
+              },
+              {
+                "letter": "A",
+                "port": "disc_area"
+              },
+              {
+                "letter": "V",
+                "port": "tip_speed"
+              },
+              {
+                "letter": "k",
+                "port": "sweep_share"
+              },
+              {
+                "letter": "C",
+                "port": "lift_coefficient"
+              },
+              {
+                "letter": "P",
+                "port": "flight_power"
+              },
+              {
+                "letter": "F",
+                "port": "figure_of_merit"
+              },
+              {
+                "letter": "J",
+                "port": "jet_thrust"
+              }
+            ],
+            "models": {
+              "a": {
+                "grade": "assumed",
+                "source": "guard: far below what the thinnest air does",
+                "value": 1e-9
+              },
+              "d": {
+                "grade": "assumed",
+                "source": "guard: a craft with no blades sweeps nothing",
+                "value": 1e-6
+              }
+            },
+            "outputs": [
+              {
+                "letter": "W",
+                "port": "weight"
+              },
+              {
+                "letter": "u",
+                "port": "tip_speed_here"
+              },
+              {
+                "letter": "L",
+                "port": "most_lift"
+              },
+              {
+                "letter": "H",
+                "port": "hover_power"
+              }
+            ],
+            "params": [
+              {
+                "default": 1.3,
+                "description": "How stiffly this air springs back when it is squeezed: 1.4 for air like ours, 1.3 for carbon dioxide or methane, 1.67 for helium.",
+                "letter": "G",
+                "param": "heat_ratio",
+                "range": [
+                  1.05,
+                  1.67
+                ]
+              },
+              {
+                "default": 0.85,
+                "description": "How near the speed of sound a blade's tip may go before the air tears off it.",
+                "letter": "M",
+                "param": "tip_mach",
+                "range": [
+                  0.5,
+                  1.0
+                ]
+              }
+            ],
+            "references": [
+              "Leishman, J. G. 2006, Principles of Helicopter Aerodynamics, 2nd edition, Cambridge University Press, chapters 2, 3 and 5: the momentum of the air a rotor drives down, the lift of its blades, and forward flight. https://www.cambridge.org/9780521858601",
+              "Ellington, C. P. 1984, The aerodynamics of hovering insect flight. V. A vortex theory, Philosophical Transactions of the Royal Society B 305, 115: beating wings hold a body up as a disc that drives air down does. https://doi.org/10.1098/rstb.1984.0053",
+              "Koning, W. J. F. 2024, Mars Helicopter Ingenuity Rotor Geometry, NASA/TM-20240001510: its rotors' size. https://rotorcraft.arc.nasa.gov/Publications/files/NASA-TM-20240001510.pdf"
+            ],
+            "shown": "L = min(½ρ S k u² C_L, (P F √(2ρA))^⅔) + J, P_hover = (W − J)^(3/2)/(F √(2ρA))",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 1.2885616671629623,
+                  "D": 3.3,
+                  "F": 0.72,
+                  "H": 1344153.626336445,
+                  "J": 0.0,
+                  "L": 127875.93186514007,
+                  "N": 82.0,
+                  "P": 2800000.0,
+                  "Q": 0.0,
+                  "W": 78400.0,
+                  "c": 13.370017717318362,
+                  "e": 0.0,
+                  "r": 1.225,
+                  "tolerance": 1e-6,
+                  "v": 82.0
+                },
+                {
+                  "A": 0.818910837308068,
+                  "D": 0.03,
+                  "F": 0.45,
+                  "H": 193.94059765010468,
+                  "J": 0.0,
+                  "L": 8.631466666666666,
+                  "N": 10.0,
+                  "P": 350.0,
+                  "Q": 0.0,
+                  "W": 6.678,
+                  "c": 5.0,
+                  "e": 0.0,
+                  "r": 0.017,
+                  "tolerance": 1e-6,
+                  "v": 10.0
+                },
+                {
+                  "A": 3.3826181174709413,
+                  "D": 1.0,
+                  "F": 0.7,
+                  "H": 0.0,
+                  "J": 1200.0,
+                  "L": 1200.0,
+                  "N": 20.0,
+                  "P": 0.0,
+                  "Q": 0.11731034482758622,
+                  "W": 340.20000000000005,
+                  "c": 10.0,
+                  "e": 2900.0,
+                  "r": 0.0,
+                  "tolerance": 1e-6,
+                  "v": 20.0
+                }
+              ],
+              "explain": {
+                "curious": "To go forward a small craft leans, and spends some of its lift on pushing. What is left after holding itself up is all the hurry it has.",
+                "science": "Lift leaned over until its upright part equals the weight leaves √(L² − W²) to push level. At top speed the parasite drag of a helicopter takes a little under half its power, the blades and the lift the rest. With no air only its handling limits it."
+              },
+              "formula": "X = sqrt(max(0, L * L - W * W))\nk = max(a, r * D / 2)\nv = min(N, min(sqrt(X / k), ((s * P + J * N) / k) ^ (1 / 3)))\nA = X / W\nc = min(N / 2, (max(0, P - H) * F + J * N / 2) / W)\nQ = min(W, J) / max(b, e)",
+              "inputs": {
+                "D": {
+                  "kind": "fly.drag_area",
+                  "name": "size of a flat plate the air would hold back as hard as it",
+                  "unit": "m2"
+                },
+                "F": {
+                  "kind": "fly.figure_of_merit",
+                  "name": "share of that power that goes into holding it up",
+                  "unit": "1"
+                },
+                "H": {
+                  "kind": "fly.hover_power",
+                  "name": "power it takes to hang still",
+                  "unit": "W"
+                },
+                "J": {
+                  "kind": "fly.jet_thrust",
+                  "name": "push of its jets, all together",
+                  "unit": "N"
+                },
+                "L": {
+                  "kind": "fly.most_lift",
+                  "name": "most it can hold up",
+                  "unit": "N"
+                },
+                "N": {
+                  "kind": "fly.steady_speed",
+                  "name": "fastest it can be flown and kept steady",
+                  "unit": "m s-1"
+                },
+                "P": {
+                  "kind": "fly.flight_power",
+                  "name": "power its engines or motors give the blades",
+                  "unit": "W"
+                },
+                "W": {
+                  "kind": "fly.weight",
+                  "name": "what must be held up",
+                  "unit": "N"
+                },
+                "a": {
+                  "kind": "model.least_air_hold",
+                  "name": "floor that keeps the root finite with no air",
+                  "unit": "kg m-1"
+                },
+                "b": {
+                  "kind": "model.least_exhaust",
+                  "name": "floor for a craft with no jets",
+                  "unit": "m s-1"
+                },
+                "e": {
+                  "kind": "fly.exhaust_speed",
+                  "name": "speed its jets throw what they burn",
+                  "unit": "m s-1"
+                },
+                "r": {
+                  "kind": "fly.air_density",
+                  "name": "density of the air it flies in",
+                  "unit": "kg m-3"
+                },
+                "s": {
+                  "kind": "fly.power_against_air",
+                  "name": "share of its power left to push the air aside at top speed",
+                  "unit": "1"
+                }
+              },
+              "name": "How fast a small craft flies and climbs, how hard it can push level, and what its jets burn",
+              "outputs": {
+                "A": {
+                  "kind": "fly.level_push",
+                  "name": "how hard it can push level while it holds itself up, over its weight",
+                  "unit": "1"
+                },
+                "Q": {
+                  "kind": "fly.jet_burn",
+                  "name": "what its jets burn to hold it up",
+                  "unit": "kg s-1"
+                },
+                "c": {
+                  "kind": "fly.climb_speed",
+                  "name": "fastest it climbs",
+                  "unit": "m s-1"
+                },
+                "v": {
+                  "kind": "fly.top_speed",
+                  "name": "fastest it goes on the level",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "text": "Leishman 2006, Principles of Helicopter Aerodynamics, 2nd edition",
+                "url": "https://www.cambridge.org/9780521858601",
+                "where": "chapters 2, 3 and 5"
+              }
+            },
+            "id": "sse.fly.level_flight",
+            "inputs": [
+              {
+                "letter": "W",
+                "port": "weight"
+              },
+              {
+                "letter": "L",
+                "port": "most_lift"
+              },
+              {
+                "letter": "r",
+                "port": "air_density"
+              },
+              {
+                "letter": "D",
+                "port": "drag_area"
+              },
+              {
+                "letter": "P",
+                "port": "flight_power"
+              },
+              {
+                "letter": "F",
+                "port": "figure_of_merit"
+              },
+              {
+                "letter": "H",
+                "port": "hover_power"
+              },
+              {
+                "letter": "J",
+                "port": "jet_thrust"
+              },
+              {
+                "letter": "N",
+                "port": "steady_speed"
+              },
+              {
+                "letter": "e",
+                "port": "exhaust_speed"
+              }
+            ],
+            "models": {
+              "a": {
+                "grade": "assumed",
+                "source": "guard: far below what the thinnest air does",
+                "value": 1e-9
+              },
+              "b": {
+                "grade": "assumed",
+                "source": "guard: a craft with no jets burns nothing in them",
+                "value": 1.0
+              }
+            },
+            "outputs": [
+              {
+                "letter": "v",
+                "port": "top_speed"
+              },
+              {
+                "letter": "A",
+                "port": "level_push"
+              },
+              {
+                "letter": "c",
+                "port": "climb_speed"
+              },
+              {
+                "letter": "Q",
+                "port": "jet_burn"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.45,
+                "description": "How much of its power is left at top speed to push the air aside, after holding it up and turning its blades.",
+                "letter": "s",
+                "param": "power_against_air",
+                "range": [
+                  0.2,
+                  0.7
+                ]
+              }
+            ],
+            "references": [
+              "Leishman, J. G. 2006, Principles of Helicopter Aerodynamics, 2nd edition, Cambridge University Press, chapters 2, 3 and 5: the momentum of the air a rotor drives down, the lift of its blades, and forward flight. https://www.cambridge.org/9780521858601"
+            ],
+            "shown": "v = min(v_steady, [√(L² − W²)/½ρD]^½, [(sP + J v_steady)/½ρD]^⅓)",
+            "version": "1.0.0"
+          }
+        ],
+        "family": "fly",
+        "format": "sse.formulas/1"
       }
     ],
     "quantity_kinds": [
@@ -117362,6 +119196,20 @@
         "range": null
       },
       {
+        "description": "oxygen's share of an air's molecules",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.oxygen_share",
+        "range": null
+      },
+      {
         "description": "mean mass of one particle of a gas",
         "dim": [
           0,
@@ -117698,6 +119546,76 @@
         "range": null
       },
       {
+        "description": "how much brighter an auroral curtain is than its oval's mean",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "aurora.curtain_contrast",
+        "range": null
+      },
+      {
+        "description": "auroral curtains side by side across an oval",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "aurora.curtain_count",
+        "range": null
+      },
+      {
+        "description": "share of an auroral oval's power that comes down in narrow bright curtains",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "aurora.curtain_share",
+        "range": null
+      },
+      {
+        "description": "one auroral curtain's width over its oval's width",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "aurora.curtain_width",
+        "range": null
+      },
+      {
+        "description": "power an aurora's driver brings down, over what it brings on a quiet day",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "aurora.drive",
+        "range": null
+      },
+      {
         "description": "energy of the electrons raining into the air along the field lines",
         "dim": [
           2,
@@ -117740,6 +119658,20 @@
         "range": null
       },
       {
+        "description": "what the other gases' shares are multiplied by once some oxygen is split",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "aurora.gas_thinning",
+        "range": null
+      },
+      {
         "description": "magnetic latitude at which a field line comes down to the surface",
         "dim": [
           0,
@@ -117779,6 +119711,34 @@
           0
         ],
         "id": "aurora.night_shift",
+        "range": null
+      },
+      {
+        "description": "single oxygen atoms' share of the high air where aurorae glow",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "aurora.oxygen_atom_share",
+        "range": null
+      },
+      {
+        "description": "oxygen molecules' share of the high air where aurorae glow",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "aurora.oxygen_molecule_share",
         "range": null
       },
       {
@@ -124124,6 +126084,62 @@
         "range": null
       },
       {
+        "description": "half the angle of the cone a star's ejection fills, radians",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ejection.half_width",
+        "range": null
+      },
+      {
+        "description": "mass a star throws out in one ejection",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ejection.mass",
+        "range": null
+      },
+      {
+        "description": "how long a star's ejection takes to blow past a world",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ejection.passing_time",
+        "range": null
+      },
+      {
+        "description": "speed a star's ejection travels at",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ejection.speed",
+        "range": null
+      },
+      {
         "description": "mass share of a material that is oxygen bound to one element's oxide",
         "dim": [
           0,
@@ -126235,6 +128251,328 @@
           0
         ],
         "id": "float.wave_period",
+        "range": null
+      },
+      {
+        "description": "density of the air it flies in",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.air_density",
+        "range": null
+      },
+      {
+        "description": "pressure of that air",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.air_pressure",
+        "range": null
+      },
+      {
+        "description": "size of its blades or wings, all together",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.blade_area",
+        "range": null
+      },
+      {
+        "description": "fastest it climbs",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.climb_speed",
+        "range": null
+      },
+      {
+        "description": "size of the ring of air they sweep",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.disc_area",
+        "range": null
+      },
+      {
+        "description": "size of a flat plate the air would hold back as hard as it",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.drag_area",
+        "range": null
+      },
+      {
+        "description": "speed its jets throw what they burn",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.exhaust_speed",
+        "range": null
+      },
+      {
+        "description": "share of that power that goes into holding it up",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.figure_of_merit",
+        "range": null
+      },
+      {
+        "description": "power its engines or motors give the blades",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.flight_power",
+        "range": null
+      },
+      {
+        "description": "pull of the world's gravity",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.gravity",
+        "range": null
+      },
+      {
+        "description": "power it takes to hang still",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.hover_power",
+        "range": null
+      },
+      {
+        "description": "what its jets burn to hold it up",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.jet_burn",
+        "range": null
+      },
+      {
+        "description": "push of its jets, all together",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.jet_thrust",
+        "range": null
+      },
+      {
+        "description": "how hard it can push level while it holds itself up, over its weight",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.level_push",
+        "range": null
+      },
+      {
+        "description": "most lift a blade makes, over the air's push on it",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.lift_coefficient",
+        "range": null
+      },
+      {
+        "description": "most it can hold up",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.most_lift",
+        "range": null
+      },
+      {
+        "description": "fastest it can be flown and kept steady",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.steady_speed",
+        "range": null
+      },
+      {
+        "description": "mean of the air's speed squared along a blade, over that at its tip: a third for one that turns, a sixth for a wing that beats",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.sweep_share",
+        "range": null
+      },
+      {
+        "description": "fastest their tips are driven",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.tip_speed",
+        "range": null
+      },
+      {
+        "description": "how fast its tips can go in this air",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.tip_speed_here",
+        "range": null
+      },
+      {
+        "description": "fastest it goes on the level",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.top_speed",
+        "range": null
+      },
+      {
+        "description": "mass of the craft and all it carries",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.vehicle_mass",
+        "range": null
+      },
+      {
+        "description": "what must be held up",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fly.weight",
         "range": null
       },
       {
@@ -133311,6 +135649,20 @@
           0
         ],
         "id": "material.latent_heat",
+        "range": null
+      },
+      {
+        "description": "coldest a substance is ever a liquid",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "material.lowest_liquid_temperature",
         "range": null
       },
       {
@@ -143474,6 +145826,20 @@
         "range": null
       },
       {
+        "description": "share of the ground lying in lake hollows, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.hollow_share",
+        "range": null
+      },
+      {
         "description": "depth of open ice an airless world loses over its age",
         "dim": [
           1,
@@ -143681,6 +146047,20 @@
           0
         ],
         "id": "surface.layer_supply_total",
+        "range": null
+      },
+      {
+        "description": "whether a gas of the air lies on the ground as a liquid: 1 yes, 0 no",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.lies_liquid",
         "range": null
       },
       {

@@ -262,8 +262,12 @@ jobs:
       - run: node tests/ui/base-maker.e2e.mjs --screens ui-screens/base-maker
       # A drop ship brings a vehicle down, lets it go and leaves without it, a player's screen watching.
       - run: node tests/ui/drop-ship.e2e.mjs --screens ui-screens/drop-ship
+      # A helicopter flown by hand past where the ground used to end, and why one stays down on the Moon.
+      - run: node tests/ui/flying.e2e.mjs --screens ui-screens/flying
       - run: node tests/ui/base-afloat.e2e.mjs --screens ui-screens/base-afloat
       - run: node tests/ui/base-yard.e2e.mjs --screens ui-screens/base-yard
+      # A base by a lake has a dock and boats afloat, and never stands in the liquid; an older base gains vehicles as it grows.
+      - run: node tests/ui/base-shore.e2e.mjs --screens ui-screens/base-shore
       - run: node tests/ui/local-galaxy.e2e.mjs --screens ui-screens/local-galaxy
       - run: node tests/ui/star-engines.e2e.mjs --screens ui-screens/star-engines
       - run: node tests/ui/lenses.e2e.mjs chromium firefox --screens ui-screens
@@ -398,7 +402,7 @@ jobs:
             tests: body-pictures bookmarks chart-feel clip cluster delivery editing embed foam galaxy galaxy-names galaxy3d groundworks hollows known-replay known takeoff
             expected: ""
           - group: 2
-            tests: bug-hunt find-anywhere for-all-mankind landing-table listen mag pack-systems page-turn party picker place-notes place playbook power reference replay run-through view-controls
+            tests: bug-hunt catch find-anywhere for-all-mankind landing-table listen mag pack-systems page-turn party picker place-notes place playbook power reference replay run-through view-controls
             expected: "object-menu|Build object selector and menus"
           - group: 3
             tests: postcard-press rename route scenarios sector ship-display ships-with-faces starship-to-mars start stations steer stirred-folds story surface surface-map switchboard system-edit table voyage weather-card window

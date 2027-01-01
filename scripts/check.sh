@@ -59,6 +59,7 @@ python3 -I scripts/build-corona-carriers.py --check
 node scripts/for-all-mankind/stacks.mjs --check
 node scripts/for-all-mankind/rock.mjs --check
 python3 -I scripts/for-all-mankind/build_craft.py --check
+node scripts/base-round.mjs --check
 python3 -I scripts/for-all-mankind/build_timeline.py --check
 python3 -I scripts/starship-to-mars/build_craft.py --check
 python3 -I scripts/starship-to-mars/build_timeline.py --check
@@ -70,6 +71,8 @@ node scripts/build-missions-set.mjs --check
 # So do the Journeys of For All Mankind and Starship to Mars, for each flight chosen (TL8).
 node scripts/build-missions-set.mjs --check --pack=for-all-mankind
 node scripts/build-missions-set.mjs --check --pack=starship-to-mars
+# Its Flight 16 set: launch, orbit and catch, each going on to the next (LP6).
+node scripts/spaceflight/flight-16-cards.mjs --check
 # MP22 closed: no typed constant or material number anywhere outside the sheet.
 python3 scripts/test-audit-matter.py >/dev/null
 python3 scripts/audit-matter.py --closed

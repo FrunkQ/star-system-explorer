@@ -58,6 +58,11 @@ export interface ShadeState {
    * light of a cloud deck's tops, `CloudLight`). Once per material.
    */
   wear(m: NodeMaterial, wet?: N, cloud?: CloudLight): void;
+  /**
+   * Give a world's haze layer (gpu.ts `cloudMat`) this world's shadows. Its light is its own reflectance and nothing
+   * more, as a cloud deck's is: a solid's gloss laid 4% of the star's light over the clearest sky.
+   */
+  veil(m: NodeMaterial): void;
   /** The ring material's light: the world's shadow across it, times `scale` (the ring's own lighting). */
   ringLight(): N;
   readonly uRingScale: { value: number };
@@ -223,6 +228,19 @@ export function makeShade(): ShadeState {
     }
   }
 
+  /** Haze (`veil`): what it scatters back, evenly, and no gloss of a surface it does not have. */
+  class Veiled extends PhysicalLightingModel {
+    direct(args: N) {
+      const p = local();
+      const mu0 = max(dot(normalView, args.lightDirection), 0);
+      args.reflectedLight.directDiffuse.addAssign(args.lightColor.mul(pastCasters(p)).mul(ringPass(p)).mul(mu0).mul(diffuseColor.rgb).mul(1 / Math.PI));
+    }
+    indirectDiffuse(builder: N) {
+      builder.context.reflectedLight.indirectDiffuse.addAssign(builder.context.irradiance.mul(diffuseColor.rgb).mul(1 / Math.PI));
+    }
+    indirectSpecular() {}
+  }
+
   return {
     uRingScale,
     set(o) {
@@ -256,6 +274,10 @@ export function makeShade(): ShadeState {
     },
     wear(m, wet, cloud) {
       (m as unknown as { setupLightingModel: () => unknown }).setupLightingModel = () => new Shadowed(wet ?? null, cloud ?? null);
+      m.needsUpdate = true;
+    },
+    veil(m) {
+      (m as unknown as { setupLightingModel: () => unknown }).setupLightingModel = () => new Veiled();
       m.needsUpdate = true;
     },
     ringLight() {

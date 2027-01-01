@@ -86,3 +86,20 @@ test("an autosave that finishes after another campaign was kept to open is refus
   await pruneKeptPacks();
   assert.ok(idb().has(k.export.events.sha256) && idb().has(k.stack.added[0].sha256), "a later clean-up lets the reload decide");
 });
+
+test("a save's record and its state are of one moment: a change landing between the two is in both", async () => {
+  const { recordOf } = await import("../../packages/shell/src/campaign-store.ts");
+  let events = 46;
+  let lands = 1;
+  const session = {
+    stateHash: async () => `state of ${events}`,
+    // A change lands just after the record has been read, as a scan's points did (surface-map e2e, 1 Jan 2027).
+    exportChronicle: async () => {
+      const read = { ok: true as const, export: { events } };
+      if (lands-- > 0) events++;
+      return read;
+    },
+  };
+  assert.deepEqual(await recordOf(session), { record: { ok: true, export: { events: 47 } }, state_hash: "state of 47" });
+  assert.equal(await recordOf({ stateHash: session.stateHash, exportChronicle: async () => ({ ok: false as const }) }), null);
+});

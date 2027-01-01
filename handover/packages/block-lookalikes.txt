@@ -86,3 +86,4 @@ crates/sse-kernel/src/glow.rs::sky_glow sse.climate.sky_glow one name for two th
 crates/sse-kernel/src/ops/maps.rs::sky_glow sse.climate.sky_glow the same, as the page asks for it
 crates/sse-cosmos/src/feed.rs::stands_up sse.float.stands_up one name for two things: turns a galaxy's disc upright in its frame; the block is a floating hull's stiffness
 crates/sse-nav/src/base.rs::held_up sse.float.held_up picks the gas that fills a base floating in air; the block is a liquid's lift on what is under it
+crates/sse-weather/src/giants.rs::storm_wind sse.glow.storm_wind one name for two things: the winds round a giant planet's own storm, from its stream function; the block is the star's wind while an ejection blows past a world
