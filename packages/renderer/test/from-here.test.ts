@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { drawHung, standOff } from "../src/afloat-picture.ts";
-import { deckAround, drawInside, levelAt, lightHere, lightWords, longExposure, pressureAt, readFromHere, skyTable, type FromHere, type FromHereLevel, type Rgb } from "../src/from-here.ts";
+import { deckAround, drawInside, fallsPast, strokesPast, levelAt, lightHere, lightWords, longExposure, pressureAt, readFromHere, skyTable, type FromHere, type FromHereLevel, type Rgb } from "../src/from-here.ts";
 
 const grey = (v: number): Rgb => [v, v, v];
 const level = (p_bar: number, z_m: number, sun: number, sky: number, glow: number): FromHereLevel => ({
@@ -115,4 +115,18 @@ test("what floats there is drawn over the air behind it, lit from the sun's side
   const out = new Uint8ClampedArray(w * h * 4).fill(10);
   drawHung(fh, 0.7, 0.7, { yaw: 0, pitch: 0, fov: 1, sun: [0, -0.7, 0.7], sun_radius: 0.001, exposure: "as-lit" }, [{ model: huge as never, at: [0, 3000, -800] }], w, h, out);
   assert.ok(Math.abs(out[4 * (20 * w + 30)]! - 10) <= 1);
+});
+
+test("ammonia snow goes by under its deck until it dries, and nowhere else", () => {
+  const fh = column();
+  const row = (height_m: number, left: number) => ({ height_m, width_m: 8e-4, fall_m_s: 2, extinction_m: 1e-3, flake: 1, left });
+  fh.decks[0]!.falls = { of: "ammonia", kind: "snow", share: 0.2, way: { base_m: 5e3, dries_m: 3e3, rows: [row(5e3, 1), row(3e3, 0)] } } as NonNullable<FromHere["decks"][0]["falls"]>;
+  const at = (z: number) => fh.levels.length && fallsPast(fh, pressureAt(fh, z));
+  const past = at(4e3);
+  assert.ok(past && past.kind === "snow" && past.of === "ammonia");
+  assert.equal(at(8e3), null, "in the deck itself");
+  assert.equal(at(2e3), null, "under where it dries up");
+  const near = strokesPast(past, { yaw: 0, pitch: 0, fov: 1 }, 1, 800, 600);
+  assert.ok(near.length > 0);
+  assert.deepEqual(near, strokesPast(past, { yaw: 0, pitch: 0, fov: 1 }, 1, 800, 600), "the same moment draws the same flakes");
 });

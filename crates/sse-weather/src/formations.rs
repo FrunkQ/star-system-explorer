@@ -236,7 +236,7 @@ fn seed() -> Seed {
 }
 
 /// Counter for day `k` in lane `lane`: unit draws use `base .. base + 64`.
-fn slot(lane: u64, k: i64) -> u64 {
+pub(crate) fn slot(lane: u64, k: i64) -> u64 {
     let day = (k + (1i64 << 35)).max(0) as u64 & ((1u64 << 36) - 1);
     ((lane << 36) | day) << 6
 }
@@ -246,7 +246,7 @@ fn nrm(d: &Draws, i: u64) -> f64 {
     d.normal((1u64 << 61) | (i & ((1u64 << 60) - 1)))
 }
 
-fn draws(c: &Conditions, stream: &str) -> Draws {
+pub(crate) fn draws(c: &Conditions, stream: &str) -> Draws {
     Draws::new(
         seed(),
         c.address.clone(),
@@ -782,7 +782,7 @@ pub fn imprint(
             // A cap where the air forced up the peak reaches its condensable's saturation (PQ20): whatever the
             // world's rain, so Mars's great shields wear their water-ice caps as Earth's peaks do.
             if height > fs.orography.cap_cloud_m
-                && lifted_saturates(s, c, p, lat, cell.temp_offset_k, height)
+                && lifted_saturates(s, c, p, lat, cell.temp_offset_k, 1.0, height)
             {
                 let l = &mut cell.layers[1];
                 l.cloud_cover = l.cloud_cover.max(0.6);
@@ -899,7 +899,7 @@ pub fn imprint(
     // What falls: snow where it is freezing.
     if cell.precip_mm_day > 0.0 && c.liquid.as_deref() == Some("water") {
         let t = t_at(p, c, lat, p.phase) + cell.temp_offset_k - 0.0065 * height.max(0.0);
-        cell.precip_kind = falls_as(t, &cell.precip_kind).into();
+        cell.precip_kind = falls_as(t, sse_core::sheet::T0C, &cell.precip_kind).into();
     }
 }
 
@@ -913,9 +913,10 @@ pub fn amounts_to_something(kind: &str, mm_day: f64) -> bool {
     kind == "virga" || mm_day > TRACE_MM_DAY
 }
 
-/// Water falling at `t_k`: snow where it is freezing, else as it left the cloud.
-pub fn falls_as(t_k: f64, kind: &str) -> &'static str {
-    if t_k < sse_core::sheet::T0C {
+/// What falls where it is `t_k`, of something that melts at `melt_k`: snow where it is freezing, else as it left the
+/// cloud, whatever the liquid ("methane rain" is rain: its name is said apart).
+pub fn falls_as(t_k: f64, melt_k: f64, kind: &str) -> &'static str {
+    if t_k < melt_k {
         "snow"
     } else if kind == "drizzle" {
         "drizzle"
@@ -981,6 +982,7 @@ pub fn lifted_saturates(
     p: &Prepared,
     lat: f64,
     offset_k: f64,
+    damp: f64,
     height_m: f64,
 ) -> bool {
     let Some(cond) = p.cond.as_ref() else {
@@ -997,7 +999,7 @@ pub fn lifted_saturates(
     let t0 = t_at(p, c, lat, p.phase) + offset_k;
     let p0 = c.pressure_bar * 1.0e5;
     let x = if c.liquid.as_deref() == Some(sub.name.as_str()) {
-        s.climate.supply.humidity_over_liquid * sse_climate::ebm::p_sat(sub, t0) / p0
+        damp * s.climate.supply.humidity_over_liquid * sse_climate::ebm::p_sat(sub, t0) / p0
     } else {
         c.gases.get(&sub.gas).copied().unwrap_or(0.0)
     };

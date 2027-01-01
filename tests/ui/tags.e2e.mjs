@@ -4,6 +4,8 @@
 // the tags in use with their counts. A whole group is lit on the chart, each tag in its own colour with a key, on a
 // ship as well as on worlds, and still in 3D. Your tags renames, colours, regroups and removes; an automatic tag made
 // from a rule puts itself on what fits, and Undo takes it back. A pack of them can be saved.
+// A tag carries a picture (TG16): added on the card, it stands on its chip, in the key and beside what is lit; a group's
+// colour and picture are its tags' until one has its own; a player's screen has a tag's picture once it knows the tag.
 // Usage: node tests/ui/tags.e2e.mjs [--screens DIR]
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
@@ -66,6 +68,27 @@ try {
   await page.waitForSelector(`[data-tags="${w2}"]`);
   await put("Blue Fleet", "Owner");
 
+  // A flag for it, one press from its slip: it stands on the chip in place of the dot.
+  const flag = async (n) => ({ name: `${n}.png`, mimeType: "image/png", buffer: Buffer.from((await page.evaluate((hue) => {
+    const c = Object.assign(document.createElement("canvas"), { width: 90, height: 60 });
+    const g = c.getContext("2d");
+    g.fillStyle = `hsl(${hue} 65% 40%)`;
+    g.fillRect(0, 0, 90, 60);
+    g.strokeStyle = "#fff";
+    g.lineWidth = 5;
+    g.beginPath();
+    g.arc(45, 30, 17, 0, 7);
+    g.stroke();
+    return c.toDataURL("image/png");
+  }, n === "Blue" ? 215 : 8)).split(",")[1], "base64") });
+  await tags.locator('[data-by="gm"]', { hasText: "Blue Fleet" }).click();
+  const slip = page.locator("[data-tag-slip]");
+  await slip.locator("[data-tag-image]").click();
+  await slip.locator("[data-logo-file]").setInputFiles(await flag("Blue"));
+  await tags.locator('[data-by="gm"] [data-tag-picture]').waitFor({ timeout: 30000 });
+  await slip.locator("[data-tag-image]").click();
+  await shot(page, "2c-card-with-a-flag");
+
   // A ship carries the same tag: put on from its own card.
   await drive(page, "add_construct", { at: at("Saturn") });
   const form = page.locator("[data-add-construct]");
@@ -119,7 +142,25 @@ try {
   assert.match(g2, /drop-shadow/);
   assert.notEqual(g1, g2, "each owner in its own colour");
   assert.equal(await page.evaluate((x) => getComputedStyle(document.querySelector(`svg [data-ship="${x}"]`)).filter, ship), g2, "a ship is lit as its owner's worlds are");
+  // Its flag is in the key and beside both things that carry it; the other owner has a dot.
+  assert.equal(await key.locator("[data-tag-picture]").count(), 1);
+  await page.waitForFunction(([a, b]) => [a, b].every((x) => document.querySelector(`[data-lit-flag="${x}"]`)?.style.display === ""), [w2, ship], { timeout: 30000 });
+  assert.equal(await page.locator('[data-lit-flag]:not([data-lit-flag^="in:"]) [data-tag-picture]').count(), 2);
   await shot(page, "5-owners-lit");
+  // The category keeps its names, then its colours, off the map, from the key; the flag stays.
+  const beside = (a) => page.locator(`[data-lit-flag="${a}"]`);
+  assert.match(await beside(w2).innerText(), /Blue Fleet/);
+  await key.locator('[data-tag-mute="names"]').click();
+  await page.waitForFunction((a) => document.querySelector(`[data-lit-flag="${a}"]`)?.textContent.trim() === "", w2, { timeout: 30000 });
+  await key.locator('[data-tag-mute="colours"]').click();
+  await page.waitForFunction((a) => getComputedStyle(document.querySelector(`svg .body[data-address="${a}"]`)).filter === "none", w2, { timeout: 30000 });
+  assert.equal(await beside(w2).locator("[data-tag-picture]").count(), 1);
+  assert.equal(await beside(w1).count(), 0, "a tag with no flag and no name says nothing");
+  await shot(page, "5c-names-and-colours-muted");
+  await key.locator('[data-tag-mute="colours"]').click();
+  await key.locator('[data-tag-mute="names"]').click(); // at once: neither press is lost
+  await page.waitForFunction((a) => getComputedStyle(document.querySelector(`svg .body[data-address="${a}"]`)).filter !== "none", w2, { timeout: 30000 });
+  await page.waitForFunction((a) => /Crimson|Red/.test(document.querySelector(`[data-lit-flag="${a}"]`)?.textContent ?? ""), w1, { timeout: 30000 });
   // In 3D, on the same worlds' pins.
   await view(page, "View style", "3D");
   const pin = (a) => page.evaluate((x) => { const d = document.querySelector(`.pin[data-address="${x}"] .dot`); return d && getComputedStyle(d).boxShadow; }, a);
@@ -141,6 +182,21 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-your-tags] [aria-label="Name of Crimson Syndicate"]'), null, { timeout: 30000 });
   await row.locator("[data-tag-colour]").evaluate((el) => ((el.value = "#00aa55"), el.dispatchEvent(new Event("change", { bubbles: true }))));
   await page.waitForFunction(() => document.querySelector('[data-your-tags] [aria-label="Colour of Crimson Syndicate"]')?.value === "#00aa55", null, { timeout: 30000 });
+
+  // The whole group in white: a tag with a colour of its own keeps it, until told to use the group's.
+  const change = (at, v) => at.evaluate((el, x) => ((el.value = x), el.dispatchEvent(new Event("change", { bubbles: true }))), v);
+  const block = mine.locator('[data-tag-group-block="owner"]');
+  const colourOf = (who, v) => page.waitForFunction(([w, x]) => document.querySelector(`[data-your-tags] [aria-label="Colour of ${w}"]`)?.value === x, [who, v], { timeout: 30000 });
+  await change(block.locator('[data-tag-look="group:owner"] [data-tag-colour]'), "#ffffff");
+  await colourOf("Owner", "#ffffff");
+  await colourOf("Crimson Syndicate", "#00aa55");
+  await row.locator("[data-tag-colour-back]").click();
+  await colourOf("Crimson Syndicate", "#ffffff");
+  await block.locator('[data-tag-look="group:owner"] [data-tag-image]').click();
+  await block.locator("[data-logo-file]").setInputFiles(await flag("Red"));
+  await row.locator("[data-tag-picture]").waitFor({ timeout: 30000 });
+  await shot(page, "6a-a-group-and-its-tags");
+  await block.locator('[data-tag-look="group:owner"] [data-tag-image]').click();
 
   // An automatic tag of the GM's own: it puts itself on what fits.
   await mine.locator("[data-rule-new]").click();
@@ -188,6 +244,7 @@ try {
   await drive(page, "light_tags", { group: "owner" });
   await systems();
   await page.waitForFunction(() => getComputedStyle(document.querySelector("svg [data-system] > :not(text, .stalk)") ?? document.body).filter.includes("drop-shadow"), null, { timeout: 30000 });
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-lit-flag^="in:"]')].some((e) => e.style.display === ""), null, { timeout: 30000 });
   await shot(page, "8-systems-lit");
 
   // With a role at the table, a tag can be told to that role alone; "Only you" takes every such word back.
@@ -213,6 +270,50 @@ try {
   await page.locator('[data-tag-known="gm"]').click();
   await tags.locator('[data-tag-role][aria-pressed="false"]').waitFor({ timeout: 30000 });
   assert.match(await blue.innerText(), /Blue Fleet\s*only you/);
+
+  // A player's screen: nothing of the tag until it is told, then its name with its flag.
+  await go(page, "switchboard");
+  const link = await page.locator("[data-players-link]").first().getAttribute("data-players-link");
+  const player = await page.context().newPage();
+  await player.addInitScript(() => {
+    window.__heard = [];
+    const Room = BroadcastChannel.prototype.addEventListener;
+    BroadcastChannel.prototype.addEventListener = function (t, f, ...o) {
+      if (t === "message") Room.call(this, t, (e) => window.__heard.push(e.data?.t));
+      return Room.call(this, t, f, ...o);
+    };
+  });
+  await player.goto(link);
+  await player.waitForSelector("footer[data-link='live'][data-state-hash]:not([data-state-hash=''])", { timeout: 60000 });
+  assert.ok(!(await player.evaluate(() => window.__heard)).includes("pictures"), "no picture goes before the tag is known");
+  await go(page, "system");
+  await page.locator('svg .body[aria-label^="Tarn"] .hit').first().click();
+  if (!(await page.locator('[data-tag-known="all"]').count())) await blue.click();
+  await page.locator('[data-tag-known="all"]').click();
+  await player.waitForFunction(() => window.__heard.includes("pictures"), null, { timeout: 30000 });
+  await player.getByRole("button", { name: /Tarn/ }).first().click().catch(() => {});
+  await shot(player, "10-a-player");
+  await player.locator('ul.tags li', { hasText: "Blue Fleet" }).locator("[data-tag-picture]").waitFor({ timeout: 30000 });
+  // Muted names: the flag alone, there too.
+  await drive(page, "light_tags", { group: "owner" });
+  await page.locator('[data-lit-key] [data-tag-mute="names"]').click();
+  await player.waitForFunction(() => [...document.querySelectorAll("ul.tags li")].some((l) => l.querySelector("[data-tag-picture]") && !l.textContent.trim()), null, { timeout: 30000 });
+  await shot(player, "11-a-player-names-muted");
+  // The group unticked for this world: it is on no card, no map and no player's screen; ticked again, it is back.
+  await go(page, "tags");
+  await page.locator('[data-your-tags] [data-tag-group-on="owner"]').click();
+  await player.waitForFunction(() => !document.querySelector("ul.tags [data-tag-picture]"), null, { timeout: 30000 });
+  await page.waitForFunction(() => !document.querySelector('[data-tag-group-block="owner"]') && !document.querySelector('[data-light-group="owner"]'), null, { timeout: 30000 });
+  await shot(page, "12-a-group-turned-off");
+  await go(page, "system");
+  assert.equal(await page.locator("[data-lit-key]").count(), 0);
+  await page.locator('svg .body[aria-label^="Tarn"] .hit').first().click();
+  await page.locator("[data-tags]").first().waitFor({ timeout: 30000 });
+  assert.equal(await tags.locator("[data-tag]", { hasText: "Blue Fleet" }).count(), 0);
+  await go(page, "tags");
+  await page.locator('[data-your-tags] [data-tag-group-on="owner"]').click();
+  await player.waitForFunction(() => document.querySelector("ul.tags [data-tag-picture]"), null, { timeout: 30000 });
+  await player.close();
   assert.deepEqual(errors, []);
   console.log("tags e2e: a tag typed, told to everyone or to one role, and taken off; a pack's label with why, held off and put back; found by #; a group lit in each tag's colour; renamed, coloured and removed in Your tags; an automatic tag made and undone; saved as a pack");
 } catch (e) {

@@ -34,5 +34,5 @@ Thread "Let users add and manage tags". Alex, 30 Dec 2026: Mr. Wagyu "has a good
 - `tests/ui/tags.e2e.mjs` (the whole of it on the real Solar System), `packages/ui-contract/test/tags.test.ts`, `tags_tests.rs`, and the contract area `tags`.
 
 ## Not done
-- A player's copy of a tag they know names its group's id.
+- A pack's tag still names its group to a player who knows it; the campaign's own no longer do (TG16).
 - A tag typed in a what-if goes to the what-if; the list reads the main line, so it shows once the what-if is kept.

@@ -6,10 +6,12 @@ import { Vector3, Vector4 } from "three";
 import type { Node } from "three/webgpu";
 import { If, Loop, abs, acos, clamp, cos, dot, exp, float, floor, fract, length, max, min, mix, normalize, screenCoordinate, select, sin, smoothstep, sqrt, uniform, vec2, vec3 } from "three/tsl";
 import type { AuroraDrawLayer } from "./aurora.ts";
-import { CURTAINS_MAX, FOLDS, FWHM, LINES_MAX, MARCH_STEPS, OVALS_MAX, RAYS, SPREAD, STRETCHES, SWAY, WANDER, ovalsOf } from "./aurora-curtains.ts";
+import { CURTAINS_MAX, FOLDS, FWHM, LINES_MAX, MARCH_STEPS, OVALS_MAX, RAYS, REACH, SPREAD, STRETCHES, SWAY, WANDER, ovalsOf } from "./aurora-curtains.ts";
 
 type F = Node<"float">;
 type V3 = Node<"vec3">;
+/** A curtain is followed this many of its bell's widths out: past it, under a five-thousandth of its peak. */
+const EDGE = 4.2;
 
 export interface AuroraMarch {
   /** The layers, the magnetic axis and the way to the star, both in the frame the look is given in. False: nothing to draw. */
@@ -73,7 +75,10 @@ export function makeAuroraMarch(steps = MARCH_STEPS): AuroraMarch {
     // A grain in place of the bands even steps would leave: steady while things move, turned for each look at rest.
     const grain = fract(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))).mul(52.9829189).add(uTurn)).toVar();
     const was = O.map(() => float(-1).toVar());
-    Loop({ start: 0, end: topD.greaterThan(0).select(steps * 2, 0).toInt(), type: "int", condition: "<" }, ({ i }: { i: Node<"int"> }) => {
+    // A side with no length takes no steps (from the ground the near one never has any).
+    const from0 = z0.equal(a0).select(steps, 0).toInt();
+    const to1 = topD.greaterThan(0).select(z1.equal(a1).select(steps, steps * 2), 0).toInt();
+    Loop({ start: from0, end: to1, type: "int", condition: "<" }, ({ i }: { i: Node<"int"> }) => {
       const fi = float(i);
       const side = floor(fi.div(steps));
       const first = fi.sub(side.mul(steps)).toVar();
@@ -105,31 +110,41 @@ export function makeAuroraMarch(steps = MARCH_STEPS): AuroraMarch {
                 const c0 = from(f).toVar();
                 const t = c0.div(o.width.div(FWHM));
                 glow.assign(float(1).sub(o.share).mul(exp(t.mul(t).mul(-0.5))));
-                // Curtains only near their oval: the rest of the sky costs nothing more.
-                If(o.count.greaterThan(0.5).and(abs(c0).lessThan(o.width.mul(1.3))), () => {
+                // Curtains only where one can hang: the rest of the sky costs nothing more.
+                If(o.count.greaterThan(0.5).and(abs(c0).lessThan(o.width.mul(REACH).add(o.curtain.add(px).mul(3)))), () => {
                   let g: V3 = f;
                   for (const w of FOLDS) g = g.add(vec3(...w.to).mul(o.width.mul(w.a).mul(sin(dot(f, vec3(...w.dir)).mul(float(w.k).div(o.width)).add(w.p)))));
                   const c = from(g).toVar();
-                  // Across the curtain: as wide as the steps since the last place need to run smoothly into each other, and a pixel.
-                  const gap = select(first.lessThan(0.5).or(was[k]!.lessThan(-0.99)), float(0), abs(c.sub(was[k]!))).mul(1.1);
+                  // Across the curtain: half the step since the last place, and a pixel.
+                  const gap = select(first.lessThan(0.5).or(was[k]!.lessThan(-0.99)), float(0), abs(c.sub(was[k]!))).mul(0.5);
                   was[k]!.assign(c);
                   const blur = sqrt(gap.mul(gap).add(px.mul(px))).toVar();
                   const wide = sqrt(o.curtain.mul(o.curtain).add(blur.mul(blur).mul((FWHM * FWHM) / 4))).toVar();
-                  let rays: F = float(1);
-                  for (const w of RAYS) {
-                    const kr = float(w.k).div(o.curtain);
-                    const ks = kr.mul(px);
-                    rays = rays.mul(float(1).add(exp(ks.mul(ks).mul(-0.5)).mul(w.a).mul(sin(dot(f, vec3(...w.dir)).mul(kr).add(sin(dot(f, vec3(...STRETCHES[0]!.dir)).mul(kr.div(SWAY.over))).mul(SWAY.by))))));
-                  }
+                  const along0 = dot(f, vec3(...STRETCHES[0]!.dir)).toVar();
+                  const along1 = dot(f, vec3(...STRETCHES[1]!.dir)).toVar();
                   const ribbons = float(0).toVar();
                   for (let j = 0; j < CURTAINS_MAX; j++) {
-                    const at = o.width.mul(float(j + 0.5).div(o.count).sub(0.5).mul(SPREAD).add(sin(dot(f, vec3(...STRETCHES[1]!.dir)).mul(float(1.7).div(o.width)).add(2.4 * j)).mul(WANDER)));
-                    let m2: F = float(1);
-                    for (const w of STRETCHES) m2 = m2.mul(sin(dot(f, vec3(...w.dir)).mul(float(w.k).div(o.width)).add(1.9 * j + w.k)).mul(w.a).add(1));
-                    const x = c.sub(at).div(wide.div(FWHM));
-                    ribbons.addAssign(select(o.count.greaterThan(j + 0.5), m2.mul(exp(x.mul(x).mul(-0.5))), float(0)));
+                    const at = o.width.mul(float(j + 0.5).div(o.count).sub(0.5).mul(SPREAD).add(sin(along1.mul(float(1.7).div(o.width)).add(2.4 * j)).mul(WANDER)));
+                    const x = c.sub(at).div(wide.div(FWHM)).toVar();
+                    // A curtain is thin: most places are in none, and need neither its stretches nor its rays.
+                    If(o.count.greaterThan(j + 0.5).and(abs(x).lessThan(EDGE)), () => {
+                      let m2: F = float(1);
+                      STRETCHES.forEach((w, n2) => {
+                        m2 = m2.mul(sin((n2 ? along1 : along0).mul(float(w.k).div(o.width)).add(1.9 * j + w.k)).mul(w.a).add(1));
+                      });
+                      ribbons.addAssign(m2.mul(exp(x.mul(x).mul(-0.5))));
+                    });
                   }
-                  glow.addAssign(o.contrast.mul(o.curtain.div(wide)).mul(rays).mul(ribbons));
+                  If(ribbons.greaterThan(0), () => {
+                    let rays: F = float(1);
+                    for (const w of RAYS) {
+                      const kr = float(w.k).div(o.curtain);
+                      const ks = kr.mul(px);
+                      const swings = along0.mul(kr.div(SWAY.over));
+                      rays = rays.mul(float(1).add(exp(ks.mul(ks).mul(-0.5)).mul(w.a).mul(sin(dot(f, vec3(...w.dir)).mul(kr).add(sin(swings).mul(SWAY.by))))));
+                    }
+                    glow.addAssign(o.contrast.mul(o.curtain.div(wide)).mul(rays).mul(ribbons));
+                  });
                 });
                 glow.mulAssign(o.bias.mul(cosPhi).add(1));
               });
