@@ -4,6 +4,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stackPalette, type Part } from "../../ui-contract/src/index.ts";
+import { Vector3 } from "three";
+import { inBay, litBays } from "../src/bay-light.ts";
 import { dockPlaces, skinOf, usualPlace } from "../src/berth.ts";
 import { doorAsBuilt, doorLimits, doorStates, leafOf, takesDoor, usualDoor, withoutDoors, type BuiltDoor, type DoorSide } from "../src/doors.ts";
 import { movingHits } from "../src/moving-hits.ts";
@@ -247,6 +249,9 @@ test("a garage's own gate is a door: shut until somebody opens it, clear when it
       // A dome leans in so far that its gate is too narrow for one.
       assert.equal(rover.fits, style === "dome" ? "no" : "in", `${say}: ${rover.wants_m} by ${d.clear_m}`);
     }
+  // The indoor lights find its room too.
+  const [bay] = litBays(model([{ key: "g", part: "room-garage", turn_deg: 90 } as BuiltPart]).placed);
+  assert.ok(bay && inBay(bay.room, new Vector3(1.5, 0, 0)) && !inBay(bay.room, new Vector3(1.5, 0, 9)));
   // None under soil, or grown and not built.
   assert.equal(doorPlaces(model([{ key: "g", part: "room-garage", cover_m: 2 } as BuiltPart])).length, 0);
 });

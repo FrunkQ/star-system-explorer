@@ -7,9 +7,10 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { EVERYONE, BUILTIN_LOGOS, resolveDelivery, SHIPPED_NOTE_SETS, pickBanners, controlOn, withLetterhead, withMargin, withVoice, withSources, withGmCopy, drawingOf, type ControlSet, placeNoteOf, firstSentence, cardFieldsOf, showReference, type HowKnown, type FactRow, atlasHtml, chapterOf, pageText, buildPage, atlasContents, resolveEdition, DEFAULT_EDITION, SHIPPED_EDITIONS, type ContentsLine, type PlayerScene, type ViewContext, type SystemScene } from "../../../ui-contract/src/index.ts";
+  import { EVERYONE, resolveDelivery, SHIPPED_NOTE_SETS, pickBanners, controlOn, withLetterhead, withMargin, withVoice, withSources, withGmCopy, drawingOf, type ControlSet, placeNoteOf, firstSentence, cardFieldsOf, showReference, type HowKnown, type FactRow, atlasHtml, chapterOf, pageText, buildPage, readBook, bookFact, atlasContents, resolveEdition, DEFAULT_EDITION, SHIPPED_EDITIONS, type ContentsLine, type PlayerScene, type ViewContext, type SystemScene } from "../../../ui-contract/src/index.ts";
   import type { AtlasHost } from "./index.svelte.ts";
   import Segmented from "../../../chart-grammar/src/Segmented.svelte";
+  import LogoPicker, { type PickedLogo } from "../../../chart-grammar/src/LogoPicker.svelte";
   import AtlasPage from "./AtlasPage.svelte";
   import AtlasPrint from "./AtlasPrint.svelte";
   import AtlasPrintView from "./AtlasPrintView.svelte";
@@ -40,7 +41,9 @@
   const look = $derived(host.lookCss(edition.look));
 
   // The audience's own scene for this system, read again when the record moves or the audience changes.
-  let book = $state<PlayerScene | null>(null);
+  let told = $state<PlayerScene | null>(null);
+  // What that audience knows, and what follows from it (worked.ts); the GM's card is read on the GM's copy alone.
+  const book = $derived(told ? readBook(told, scene) : null);
   let failed = $state<string | null>(null);
   let gen = 0;
   $effect(() => {
@@ -51,7 +54,7 @@
     const g = ++gen;
     ctx.session.scene(sys, { audience: aud, at_yr: at }).then((r) => {
       if (g !== gen) return;
-      book = r.ok ? r.scene : null;
+      told = r.ok ? r.scene : null;
       failed = r.ok ? null : r.message;
     });
   });
@@ -67,7 +70,7 @@
     const g = ++tgen;
     if (audience !== "gm") return void (tableBook = null);
     ctx.session.scene(sys, { audience: EVERYONE, at_yr: at }).then((r) => {
-      if (g === tgen) tableBook = r.ok ? r.scene : null;
+      if (g === tgen) tableBook = r.ok ? readBook(r.scene) : null;
     });
   });
   let gmNotes = $state<Record<string, string[]>>({});
@@ -107,12 +110,9 @@
   const footer = $derived(`${edition.name} · ${titleOf(lines[0]?.address ?? null)} · as known to ${audienceWords}, ${date}`);
 
   // Letterhead (AT6): whose paper the page is on. On a player's screen it is the role's brand (AT9); the GM browsing
-  // may try a built-in logo, else the placeholder logo drawn in text from the edition's fallback name.
-  let paperOf = $state("");
-  const brand = $derived.by(() => {
-    const b = BUILTIN_LOGOS.find((l) => l.id === paperOf);
-    return b ? { name: b.name, logo: b.logo, ...(b.mono ? { mono: true } : {}) } : host.brand?.(shownAudience);
-  });
+  // may try a built-in logo or one of their own, else the placeholder logo drawn in text from the edition's fallback name.
+  let paperOf = $state<PickedLogo | null>(null);
+  const brand = $derived(paperOf ?? host.brand?.(shownAudience));
   const letterhead = $derived({
     ...(brand ? { brand } : {}),
     clearance: shownAudience === "gm" ? "GM EYES ONLY" : audienceWords.toUpperCase(),
@@ -139,7 +139,8 @@
   // the kernel's own explanation, its lens at the reader's depth and its first reference: the method, never an input,
   // so a seat's note names only what its page already says.
   const gmFact = (a: string, field: string) => {
-    const facts = scene.subjects.find((s) => s.address === a)?.facts ?? [];
+    const at = bookFact(book, a, field)?.of ?? a;
+    const facts = scene.subjects.find((s) => s.address === at)?.facts ?? [];
     for (const c of cardFieldsOf(field)) {
       const f = facts.find((x) => x.field === c || x.kernel?.field === c);
       if (f) return f;
@@ -152,9 +153,11 @@
   const FROM: Record<string, string> = { authored: "Set by the GM", catalogued: "From a catalogue", derived: "Worked out from the physics", resolved: "Resolved for this universe", fixture: "From a sample" };
   const givenTo = $derived(shownAudience === EVERYONE ? "the table" : audienceWords);
   function howOf(a: string, field: string): HowKnown | undefined {
+    const worked = bookFact(book, a, field)?.worked;
+    if (worked) return { source: `Worked out from ${worked}` };
     const f = gmFact(a, field);
     const rung = rungs[`${shownAudience}|${a}`];
-    const source = shownAudience === "gm" ? (f?.why ? FROM.derived! : (FROM[f?.source ?? "resolved"] ?? FROM.resolved!)) : rung ? `${rung}, given to ${givenTo}` : `Given to ${givenTo}`;
+    const source = shownAudience === "gm" ? (f?.why ? FROM.derived! : f ? (FROM[f.source ?? "resolved"] ?? FROM.resolved!) : "Held in the campaign's record") : rung ? `${rung}, given to ${givenTo}` : `Given to ${givenTo}`;
     const r = reasons[reasonKey(a, field)];
     return { source, ...(r?.reason ? { reason: r.reason } : {}), ...(r?.cite ? { cite: r.cite } : {}) };
   }
@@ -403,12 +406,7 @@
     <span class="gapfill"></span>
     <Segmented label="Seen by" options={audiences} value={audience} onchange={(v) => (audience = v)} slide />
     {#if edition.letterhead.use !== "none"}
-      <label class="paper">Letterhead
-        <select bind:value={paperOf}>
-          <option value="">{brand && !paperOf ? brand.name : "Drawn in text"}</option>
-          {#each BUILTIN_LOGOS as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
-        </select>
-      </label>
+      <LogoPicker label="Letterhead" none={brand && !paperOf ? brand.name : "Drawn in text"} value={paperOf?.logo ?? ""} onpick={(l) => (paperOf = l)} />
     {/if}
     {#if on("print") && kitSet}<KitControl set={kitSet} words="Print" hotkey="P" onclick={printThisPage} disabled={!page} label="Print this page" />
     {:else if on("print")}<button type="button" class="printnow" onclick={printThisPage} disabled={!page}>Print this page</button>
@@ -525,21 +523,6 @@
   }
   .fold {
     display: none;
-  }
-  .paper {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    font-size: 13px;
-    color: var(--sse-ink-muted);
-  }
-  .paper select {
-    font: inherit;
-    color: var(--sse-ink);
-    background: var(--sse-ground);
-    border: 1px solid var(--sse-line);
-    border-radius: var(--sse-radius);
-    padding: 4px 6px;
   }
   .printnow,
   .printmore {
@@ -671,6 +654,16 @@
     font-style: italic;
   }
   @container atlas (max-width: 760px) {
+    /* Five editions on a phone: the names take two lines rather than run off the side. */
+    .bar :global(.seg) {
+      max-width: 100%;
+    }
+    .bar :global(.seg button) {
+      padding: 0 7px;
+      min-width: 0;
+      font-size: 12px;
+      line-height: 1.15;
+    }
     .spread {
       grid-template-columns: minmax(0, 1fr);
     }
