@@ -129,7 +129,7 @@ fn upper_air(
     let k_b = sse_physics::constant_or_shipped("k_B")?;
     let m_u = sse_physics::constant_or_shipped("m_u")?;
     let avogadro = r_gas / k_b;
-    let star_k = crate::life::star_teff(b, b.age_gyr * 1.0e3 * crate::life::MYR_S);
+    let star_k = crate::life::star_teff_now(b);
     let c = sse_surface::climate::conditions(ss, b, env, &Default::default()).0;
     let above = sse_surface::air_above::AirAbove::of(&air, &ss.cover, &ss.climate, &c, star_k)?;
     let h = r_gas * air.t_surface_k / (air.molar_kg * g);
