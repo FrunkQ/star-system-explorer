@@ -977,7 +977,9 @@ export class Session implements ViewSession {
   /** Writes begun on the first kernel, waiting their turn on the picture kernel, and those asked but not yet begun. */
   readonly #follows: Array<() => Promise<unknown>> = [];
   #owed = 0;
-  #drawing = false;
+  #following = false;
+  /** Reads on the picture kernel now: one, or as many as it has workers (`KernelClient.workers`). */
+  #drawing = 0;
   readonly #pending: Intent[] = [];
   readonly #listeners: AppliedListener[] = [];
   #grantedViews: readonly string[] = [];
@@ -1304,16 +1306,27 @@ export class Session implements ViewSession {
 
   /** Start the next ask on each kernel that is free. */
   #pump(): void {
-    if (this.#pictures && !this.#drawing) {
+    const workers = this.#pictures?.workers ?? 0;
+    // A read being worked out by others doesn't hold a write up: it is answered for the world as changed.
+    if (this.#pictures && !this.#following && (workers || !this.#drawing)) {
       const follow = this.#follows.shift();
-      const next: Turn | undefined = follow ? async () => void (await follow()) : this.#owed ? undefined : this.#nextPicture();
-      if (next) {
-        this.#drawing = true;
-        void next(this.#pictures).finally(() => {
-          this.#drawing = false;
+      if (follow) {
+        this.#following = true;
+        void follow().finally(() => {
+          this.#following = false;
           this.#pump();
         });
       }
+    }
+    while (this.#pictures && !this.#following && !this.#owed && this.#drawing < Math.max(1, workers)) {
+      // One place is kept for a world: the sky never fills them all.
+      const next = this.#nextPicture(!this.#drawing || this.#drawing + 1 < workers);
+      if (!next) break;
+      this.#drawing++;
+      void next(this.#pictures).finally(() => {
+        this.#drawing--;
+        this.#pump();
+      });
     }
     if (this.#running) return;
     const next = this.#nextAsk();
@@ -1353,10 +1366,10 @@ export class Session implements ViewSession {
   }
 
   /** The next world picture read, else the backdrop's once every other lane is quiet. */
-  #nextPicture(): Turn | undefined {
+  #nextPicture(sky = true): Turn | undefined {
     const [urgent, normal, pictures, backdrop] = this.#lanes;
     const next = pictures.shift();
-    if (next || !backdrop.length || this.#running || urgent.length || normal.length) return next;
+    if (next || !sky || !backdrop.length || this.#running || urgent.length || normal.length) return next;
     // The backdrop waits a moment after another ask, so a chain of asks (a world's picture) keeps its place.
     const wait = this.#aboveDone + BACKDROP_GAP_MS - performance.now();
     if (wait <= 0) return backdrop.shift();

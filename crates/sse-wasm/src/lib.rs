@@ -51,6 +51,7 @@ pub fn provide_on_demand(path: &str, bytes: Vec<u8>) -> String {
 pub struct Kernel {
     kernel: sse_kernel::Kernel,
     lane: Vec<sse_kernel::lane::Segment>,
+    ticket: u32,
 }
 
 #[wasm_bindgen]
@@ -61,6 +62,7 @@ impl Kernel {
         Kernel {
             kernel: sse_kernel::Kernel::new(),
             lane: vec![],
+            ticket: 0,
         }
     }
     /// KR2: the kept-results store's byte budget, set by the host from the
@@ -96,5 +98,44 @@ impl Kernel {
             .get_mut(i)
             .map(|s| std::mem::take(&mut s.bytes))
             .unwrap_or_default()
+    }
+
+    // Several kernels (`sse_kernel::pool`): this one asks, the rest work.
+    /// As `handle` or `handle_lane`, but the slow parts may be given out as jobs: then no answer yet, and `ticket` is
+    /// the one to ask again with when `job_done` names it.
+    pub fn ask(&mut self, request: &str, lane: bool, ticket: Option<u32>) -> Option<String> {
+        match self.kernel.ask(request, lane, ticket) {
+            sse_kernel::pool::Asked::Answer(text, segs) => {
+                self.lane = segs;
+                Some(text)
+            }
+            sse_kernel::pool::Asked::Waiting(n) => {
+                self.ticket = n;
+                None
+            }
+        }
+    }
+    pub fn ticket(&self) -> u32 {
+        self.ticket
+    }
+    pub fn workers_wanted(&self) -> usize {
+        self.kernel.workers_wanted()
+    }
+    pub fn next_job(&mut self, worker: u32) -> Option<Vec<u8>> {
+        self.kernel.next_job(worker)
+    }
+    pub fn job_done(&mut self, worker: u32, made: &[u8]) -> Vec<u32> {
+        self.kernel.job_done(worker, made)
+    }
+    pub fn worker_gone(&mut self, worker: u32) -> Vec<u32> {
+        self.kernel.worker_gone(worker)
+    }
+    /// How the work went (`sse_kernel::pool::Went`), as JSON.
+    pub fn went(&self) -> String {
+        serde_json::json!(self.kernel.went()).to_string()
+    }
+    /// On a worker: a job in, its result out.
+    pub fn run_job(&mut self, job: &[u8]) -> Vec<u8> {
+        self.kernel.run_job(job)
     }
 }

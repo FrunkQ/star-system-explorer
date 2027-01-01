@@ -13,7 +13,7 @@ use crate::plates::{PlateHistory, PlateSettings};
 use crate::sketch::SurveyState;
 use crate::survey::{Survey, SurveyOptions};
 use crate::{Body, EnvelopeSettings, SurfaceEnvelope, SurfaceSettings};
-use sse_core::Seed;
+use sse_core::{time::YEAR_S, Seed};
 use sse_kept::{Key, Keyed, Stage, Weigh};
 use std::borrow::Cow;
 
@@ -92,6 +92,9 @@ impl Stage for Envelope {
     const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out = |(s, b)| crate::envelope_fresh(*s, b);
 }
 
+/// The grain atlas dates lie on ([`crate::detail::orbit_epoch_gyr`]): a thousand Julian years, in seconds.
+const GRAIN_S: i64 = 1000 * YEAR_S;
+
 /// The record of a world's one ground atlas (track GA): the stack's
 /// settings, the detail level (Orbit, the one every screen reads; Survey,
 /// the refined run asked for by name), the world, its seed, the date already
@@ -108,7 +111,7 @@ pub struct AtlasAsk<'a> {
     pub seed: &'a Seed,
     /// Gyr on the world's own axis, already snapped: build the record with
     /// [`AtlasAsk::new`], which snaps.
-    epoch_gyr: f64,
+    pub(crate) epoch_gyr: f64,
     opts: Cow<'a, SurveyOptions>,
     /// L7: the world's measured heights, by id (`None`: generated ground).
     pub measured: Option<&'a str>,
@@ -146,6 +149,38 @@ impl<'a> AtlasAsk<'a> {
             opts,
             measured,
         }
+    }
+
+    /// The record's date in whole seconds: it lies on the grain, a thousand Julian years, so nothing is lost.
+    pub fn at_s(&self) -> i64 {
+        let grains = sse_core::math::round(self.epoch_gyr * 1.0e6) as i64;
+        grains.saturating_mul(GRAIN_S)
+    }
+
+    /// The record at a date in seconds: [`AtlasAsk::at_s`]'s gives the same record back, bit for bit.
+    pub fn at(
+        settings: &'a SurfaceSettings,
+        level: Level,
+        body: &'a Body,
+        seed: &'a Seed,
+        at_s: i64,
+        opts: &'a SurveyOptions,
+        measured: Option<&'a str>,
+    ) -> Self {
+        let grains = at_s / GRAIN_S;
+        Self::new(
+            settings,
+            level,
+            body,
+            seed,
+            grains as f64 / 1.0e6,
+            opts,
+            measured,
+        )
+    }
+
+    pub fn opts(&self) -> &SurveyOptions {
+        &self.opts
     }
 }
 
@@ -447,32 +482,55 @@ impl Weigh for GrownMap {
     }
 }
 
+/// A channel of a tile, as its little-endian bytes and back.
+pub trait Channel {
+    /// Its bytes, leaving it empty.
+    fn take(&mut self) -> Vec<u8>;
+    fn put(&mut self, bytes: &[u8]);
+}
+macro_rules! channel {
+    ($($t:ty),+) => {$(
+        impl Channel for Vec<$t> {
+            fn take(&mut self) -> Vec<u8> {
+                std::mem::take(self).iter().flat_map(|x| x.to_le_bytes()).collect()
+            }
+            fn put(&mut self, bytes: &[u8]) {
+                let (all, _) = bytes.as_chunks();
+                *self = all.iter().map(|x| <$t>::from_le_bytes(*x)).collect();
+            }
+        }
+    )+};
+}
+channel!(u8, u16, u32, i32);
+
+/// `$then!` of every channel of a tile: the one list of them, in the order they are packed.
+macro_rules! channels {
+    ($then:ident, $tile:expr) => {
+        $then!($tile; elevation_dm material cover slope_ddeg surface_age_myr albedo flow wetness deposit structure
+            colour maturity snow dust sand plume_s plume_so2 top_rgb lake_dm)
+    };
+}
+
+impl Tile {
+    /// Its channels by name.
+    pub fn channels(&mut self) -> Vec<(&'static str, &mut dyn Channel)> {
+        macro_rules! lend {
+            ($t:expr; $($c:ident)*) => { vec![$((stringify!($c), &mut $t.$c as &mut dyn Channel)),*] };
+        }
+        channels!(lend, self)
+    }
+}
+
 impl Weigh for Tile {
     /// The channels' own bytes (the tile is held as raw numbers; base64 and
     /// JSON are made only for the reply).
     fn bytes(&self) -> usize {
-        let v = |n: usize, w: usize| n * w;
+        macro_rules! weigh {
+            ($t:expr; $($c:ident)*) => { 0 $(+ size_of_val(&$t.$c[..]))* };
+        }
         std::mem::size_of::<Tile>()
-            + v(self.elevation_dm.len(), 4)
-            + self.material.len()
-            + self.cover.len()
-            + v(self.slope_ddeg.len(), 2)
-            + v(self.surface_age_myr.len(), 4)
-            + v(self.albedo.len(), 2)
+            + channels!(weigh, self)
             + self.tags.iter().map(String::len).sum::<usize>()
-            + self.flow.len()
-            + self.wetness.len()
-            + self.deposit.len()
-            + self.structure.len()
-            + v(self.colour.len(), 4)
-            + self.maturity.len()
-            + self.snow.len()
-            + self.dust.len()
-            + self.sand.len()
-            + self.plume_s.len()
-            + self.plume_so2.len()
-            + v(self.top_rgb.len(), 2)
-            + v(self.lake_dm.len(), 4)
             + self.pending.iter().map(String::len).sum::<usize>()
             + self.hash.len()
     }
@@ -496,8 +554,9 @@ impl Weigh for Tile {
 #[derive(serde::Serialize)]
 pub struct TileAsk<'a> {
     from: Option<Key>,
+    /// None only in a record made to name a tile ([`TileAsk::key_in`]), which is never worked out.
     #[serde(skip)]
-    atlas: &'a Atlas,
+    atlas: Option<&'a Atlas>,
     key: TileKey,
     state: SurveyState,
     season: Option<f64>,
@@ -522,7 +581,7 @@ impl<'a> TileAsk<'a> {
         let s = survey.as_ref().map_err(Clone::clone)?;
         Ok(TileAsk {
             from: survey.key(),
-            atlas: &s.atlas,
+            atlas: Some(&s.atlas),
             key,
             state,
             season,
@@ -541,12 +600,30 @@ impl<'a> TileAsk<'a> {
     ) -> Self {
         TileAsk {
             from: Some(from),
-            atlas,
+            atlas: Some(atlas),
             key,
             state,
             season,
             samples: None,
         }
+    }
+
+    /// The key a tile is kept under, from its atlas's key alone: known before the atlas is worked out.
+    pub fn key_in(
+        atlas: Key,
+        key: TileKey,
+        state: SurveyState,
+        season: Option<f64>,
+        samples: Option<u32>,
+    ) -> Option<Key> {
+        sse_kept::key::<AtlasTile>(&TileAsk {
+            from: Some(atlas),
+            atlas: None,
+            key,
+            state,
+            season,
+            samples,
+        })
     }
 }
 
@@ -562,8 +639,10 @@ impl Stage for AtlasTile {
     const HANDED_OVER: bool = true;
     type Ask<'a> = TileAsk<'a>;
     type Out = Result<Tile, Refusal>;
-    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out =
-        |a| a.atlas.tile_in_samples(a.key, a.state, a.season, a.samples);
+    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out = |a| {
+        let atlas = a.atlas.expect("a tile is worked out from its atlas");
+        atlas.tile_in_samples(a.key, a.state, a.season, a.samples)
+    };
 }
 
 /// A tile, from the store.
