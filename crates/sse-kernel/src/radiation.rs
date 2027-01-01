@@ -144,6 +144,7 @@ pub(crate) fn belt_power_at(
                 gm_m3_s2: env.gravity_m_s2 * m::pow(host.radius_earth * R_EARTH, 2.0),
                 radial_diffusion_d0_per_s: 0.0,
                 polarity: 0.0,
+                calm_wind: None,
             };
             // A planet's field read, from the kernel's store (stage
             // `field.read`, KR2): a pure function of the planet and settings.

@@ -77,7 +77,7 @@ try {
         if (r.id === "eye" || r.id === "mid-ir") await shot(gm, `ln1-gm-true-${r.id}`);
       }
       // Both corner panels open above their own button and close on ×, a press elsewhere and Escape (Alex, 23 Nov).
-      for (const [cls, name, button] of [["light", "What the colours mean", /^Colours:/], ["sound", "Sound", /Sound/]]) {
+      for (const [cls, name, button] of [["light", "What the colours mean", /^Colours:/], ["sound", "Sound", /^Sound (on|off)$/]]) {
         const c = gm.locator(`.ruler-side .${cls}`);
         const toggle = c.getByRole("button", { name: button });
         const group = gm.getByRole("group", { name });

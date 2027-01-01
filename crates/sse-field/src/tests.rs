@@ -39,6 +39,7 @@ fn body(address: &str, r: f64, mom: f64, d_au: f64) -> Body {
         gm_m3_s2: 0.0,
         radial_diffusion_d0_per_s: 0.0,
         polarity: 0.0,
+        calm_wind: None,
     }
 }
 
@@ -612,6 +613,84 @@ fn aurorae_shine_in_their_air_s_own_lines() {
     let og = r.aurora.as_ref().unwrap().ovals[0].glow.as_ref().unwrap();
     assert!(og.power_w > 0.0 && og.emissions.is_empty());
     assert!(r.stand_ins.iter().any(|s| s.contains("no upper air")));
+}
+
+/// AU3: an oval's light gathers into curtains, a star's storm brightens it
+/// and brings it toward the equator, and only while it blows past; an air of
+/// any world with oxygen has loose atoms high up.
+#[test]
+fn storms_and_curtains() {
+    let set = sheet();
+    let all = solar_system(&set, 1.672_621_923_69e-27).unwrap();
+    let e = all.iter().find(|b| b.read.address == "sol/earth").unwrap();
+    let quiet = &e.read.aurora.as_ref().unwrap().ovals[0];
+    let c = quiet.curtains.unwrap();
+    // Newell et al. 2009: 16 % of a quiet day's energy is in the arcs.
+    assert!((c.share - 0.16).abs() < 1e-12, "{c:?}");
+    // Knudsen et al. 2001: 18 km wide, standard deviation 9 km.
+    let km = c.width_deg * m::PI / 180.0 * e.body.radius_m / 1e3;
+    assert!((9.0..=27.0).contains(&km), "{km}");
+    // The arcs and the even glow together carry the whole power.
+    let back = c.contrast * c.count * c.width_deg / quiet.width_deg;
+    assert!((back - c.share).abs() < 1e-9, "{back} {c:?}");
+
+    // A fast, heavy ejection: a billion tonnes and more at 1500 km/s.
+    let hit = |arrived_s: f64| Ejection {
+        speed_m_s: 1.5e6,
+        mass_kg: 1.6e13,
+        half_width_rad: 0.52,
+        arrived_s,
+    };
+    let au = 1.495_978_707e11;
+    let wind = e.body.wind;
+    assert_eq!(storm_of(&wind, au, &[]).unwrap(), None);
+    assert_eq!(storm_of(&wind, au, &[hit(-60.0)]).unwrap(), None);
+    let s = storm_of(&wind, au, &[hit(3600.0)]).unwrap().unwrap();
+    // 0.34 au at 1500 km/s: nine hours and a half.
+    assert!((8.0..=11.0).contains(&(s.lasts_s / 3600.0)), "{s:?}");
+    assert_eq!(storm_of(&wind, au, &[hit(s.lasts_s + 1.0)]).unwrap(), None);
+    assert!(s.wind.density_kg_m3 > 3.0 * wind.density_kg_m3);
+    // A slow, thin one pushes no harder than the wind and changes nothing.
+    let puff = Ejection {
+        speed_m_s: 2e5,
+        mass_kg: 1e9,
+        ..hit(60.0)
+    };
+    assert_eq!(storm_of(&wind, au, &[puff]).unwrap(), None);
+
+    let mut b = e.body.clone();
+    b.calm_wind = Some(std::mem::replace(&mut b.wind, s.wind));
+    let r = read(&b, &set).unwrap();
+    let o = &r.aurora.as_ref().unwrap().ovals[0];
+    let (p, q) = (
+        o.glow.as_ref().unwrap().power_w,
+        quiet.glow.as_ref().unwrap().power_w,
+    );
+    assert!((20.0..=1000.0).contains(&(p / q)), "{}", p / q);
+    assert!(
+        o.edges_deg[0] < quiet.edges_deg[0] - 2.0,
+        "{:?}",
+        o.edges_deg
+    );
+    assert!(r.obstacle.standoff_radii < e.read.obstacle.standoff_radii);
+    assert!(o.curtains.unwrap().share > 0.4);
+    assert!(r.why.iter().any(|w| w.starts_with("A storm")));
+    println!(
+        "storm: {:.1}x power, edges {:?} (quiet {:?}), nose {:.1}",
+        p / q,
+        o.edges_deg,
+        quiet.edges_deg,
+        r.obstacle.standoff_radii
+    );
+
+    let low =
+        [("n2", 0.78), ("o2", 0.21), ("ar", 0.01), ("other", 0.0)].map(|(k, v)| (k.to_string(), v));
+    let high = glow::high_gases(&low.into_iter().collect()).unwrap();
+    let of = |g: &str| high.iter().find(|x| x.matter == g).map_or(0.0, |x| x.share);
+    assert!((high.iter().map(|g| g.share).sum::<f64>() - 1.0).abs() < 1e-9);
+    assert!((0.10..=0.15).contains(&of("o")) && (0.10..=0.15).contains(&of("o2")));
+    let none = glow::high_gases(&[("co2".to_string(), 1.0)].into_iter().collect()).unwrap();
+    assert!(none.iter().all(|g| g.matter == "co2" && g.share == 1.0));
 }
 
 /// PL0 (plasma design section 7): measure only. The belt's electron energy
