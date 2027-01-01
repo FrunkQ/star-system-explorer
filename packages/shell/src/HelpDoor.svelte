@@ -127,6 +127,7 @@
       <dt>Ctrl+C, Ctrl+X, Ctrl+V</dt><dd>Copy the selected body with everything that orbits it; cut a pasted body; paste a copied body (Edit desk)</dd>
       <dt>Ctrl+Z, Ctrl+Shift+Z</dt><dd>Undo, redo (each is a new correction on the chart's history)</dd>
       <dt>why?</dt><dd>On any value: where it came from, at three depths (Curious, Science, Engine); "Open the flow" puts its physics on the bench</dd>
+      <dt>S</dt><dd>Big screen: change what the table sees without leaving where you are; then Enter shows this view, 1 to 9 your presets, H hides it</dd>
       <dt>B</dt><dd>Keep a postcard: keep where you are and how you are looking, or go back to one</dd>
       <dt>P</dt><dd>Chart or Physics: the flow editor and change requests</dd>
       <dt>V, E, R</dt><dd>Desk: Explore (look), Edit (change), Play (the table)</dd>

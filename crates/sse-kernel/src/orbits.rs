@@ -2,8 +2,7 @@
 //! the chart room for human-scale time).
 //!
 //! `orbits_at`: each body with an `orbit.semi_major_axis` and a host mass
-//! gets its position local to its host (f64 metres, the host's reference
-//! plane as z = 0) at each asked time, from Kepler's equation solved by a
+//! gets its position local to its host (f64 metres, in the system's frame) at each asked time, from Kepler's equation solved by a
 //! fixed number of Newton steps (deterministic on every device). A body
 //! with no dated phase (`orbit.mean_anomaly_at_epoch`) takes one from the
 //! universe's keyed draw on its address, labelled `resolved`: the same on
@@ -39,6 +38,10 @@ pub const CAMPAIGN_NOW_FIELD: &str = "campaign.now";
 pub const CAMPAIGN_CALENDARS: &str = "time.campaign_calendars";
 pub const CAMPAIGN_CALENDARS_FIELD: &str = "campaign.calendars";
 
+pub(crate) mod planes;
+#[cfg(test)]
+mod planes_tests;
+
 use sse_core::body::{num, Facts};
 type Points = BTreeMap<Address, [f64; 3]>;
 
@@ -48,7 +51,8 @@ pub struct At {
     pub at_s: i64,
     /// Position relative to the host, metres.
     pub r_m: [f64; 3],
-    /// Longitude in the host's reference plane, degrees in [0, 360).
+    /// Longitude in the plane its orbit is kept to (a planet's the system's,
+    /// a moon's its planet's: `planes`), degrees in [0, 360).
     pub phase_deg: f64,
     /// Position from the barycentre of the whole hierarchy it belongs to, metres.
     pub sys_m: [f64; 3],
@@ -130,8 +134,15 @@ struct Orbit {
     m0: f64,
     /// The date of `m0`, on the whole-second axis (TP1: never a double).
     epoch: UniverseTime,
-    /// R3(-node) R1(-inc) R3(-peri), rows x, y, z by perifocal (x, y).
+    /// Where the ellipse's own x and y point, rows x, y, z: R3(-node)
+    /// R1(-inc) R3(-peri) on the plane its elements are read on (`planes`).
     rot: [[f64; 2]; 3],
+    /// Its inclination, node and argument of periapsis as its record has them.
+    said: [Option<f64>; 3],
+    /// The pole of the plane it is kept to; None for the system's own.
+    pole: Option<[f64; 3]>,
+    /// Its phase is the one its model had the day a hand took over.
+    phase_from_model: bool,
     mass: f64,
     source: &'static str,
     measured: Option<Measured>,
@@ -231,10 +242,15 @@ impl Measured {
     /// The orbit it is on at `t` by the model: a, e, inclination, node,
     /// argument of periapsis and mean anomaly.
     fn elements_at(&self, t: i64) -> Option<[f64; 6]> {
+        let (r, v) = self.state_at(t)?;
+        elements_from_state(r, v, self.mu)
+    }
+    /// Where the model has it at `t`, and how it moves there.
+    fn state_at(&self, t: i64) -> Option<([f64; 3], [f64; 3])> {
         let dt = 60;
         let (r0, r1) = (self.model_at(t - dt)?.0, self.model_at(t + dt)?.0);
         let v = scale(sub(r1, r0), 1.0 / (2 * dt) as f64);
-        elements_from_state(self.model_at(t)?.0, v, self.mu)
+        Some((self.model_at(t)?.0, v))
     }
     /// `measured` inside the span, `plausible` outside it, none once an
     /// orbit set by hand has taken over.
@@ -258,6 +274,10 @@ impl Measured {
         let jd = crate::motion::jd(t, self.anchor);
         if self.series.covers(jd) {
             return Some((self.series.position_m(jd), "measured"));
+        }
+        // A measured moon's own ellipse runs on past its span, turning as it did.
+        if self.series.runs_on() {
+            return Some((self.series.position_m(jd), "plausible"));
         }
         let p = if jd < self.series.from_jd {
             self.before.get_or_init(|| self.fit(self.series.from_jd))
@@ -395,18 +415,37 @@ fn unit(v: [f64; 3]) -> Option<[f64; 3]> {
     (r > 0.0 && r.is_finite()).then(|| scale(v, 1.0 / r))
 }
 
+/// An orbit's ascending node on the frame's plane, from its pole (the
+/// frame's x for an orbit in that plane).
+fn node_of(normal: [f64; 3]) -> [f64; 3] {
+    unit(cross([0.0, 0.0, 1.0], normal)).unwrap_or([1.0, 0.0, 0.0])
+}
+
+/// The spin axis of a world tipped by `tilt` from its orbit's pole, toward
+/// its orbit's node.
+// plumbing: one arrow leant toward another.
+fn tipped(normal: [f64; 3], tilt: f64) -> Option<[f64; 3]> {
+    unit(add(
+        scale(normal, m::cos(tilt)),
+        scale(node_of(normal), m::sin(tilt)),
+    ))
+}
+
 impl Orbit {
     /// The body's own axes at `t` (x toward longitude 0 on its equator, z its
     /// north pole) and the rule that gave them; `n` is its mean motion.
     /// A held model wins, except for a locked body whose place is not
     /// measured at `t`: a dated model would turn its face away from where
     /// the host is drawn, so the lock turns it to its host instead.
+    /// So it is for a moon on a fitted orbit at any date: the tides follow
+    /// the orbit, while its published turning is a straight line that drifts
+    /// off it (Phobos by 17 degrees in 2090).
     fn axes_at(&self, n: f64, t: i64) -> Option<([[f64; 3]; 2], &'static str)> {
         let s = &self.spin;
         let measured = self
             .measured
             .as_ref()
-            .is_some_and(|ms| ms.label(t) == Some("measured"));
+            .is_some_and(|ms| ms.label(t) == Some("measured") && !ms.series.runs_on());
         if let Some((id, anchor)) = &s.model {
             if !s.locked || measured {
                 if let Some(x) = crate::motion::axes(id, t, *anchor) {
@@ -414,20 +453,30 @@ impl Orbit {
                 }
             }
         }
-        let px = [self.rot[0][0], self.rot[1][0], self.rot[2][0]];
-        let py = [self.rot[0][1], self.rot[1][1], self.rot[2][1]];
+        // Locked, it keeps its face to where its model has it, not to where
+        // its own elements would.
+        let on = self
+            .measured
+            .as_ref()
+            .filter(|ms| s.locked && ms.holds(t))
+            .and_then(|ms| ms.elements_at(t));
+        let (rot, mean) = match on {
+            Some([_, _, inc, node, peri, mean]) => (rotation(inc, node, peri), mean),
+            None => (
+                self.rot,
+                self.m0 + UniverseTime::seconds(t).angle_since(self.epoch, n),
+            ),
+        };
+        let px = [rot[0][0], rot[1][0], rot[2][0]];
+        let py = [rot[0][1], rot[1][1], rot[2][1]];
         let normal = unit(cross(px, py))?;
         // The orbit's ascending node on the frame's plane (the frame's x for
         // an orbit in that plane); the spin axis tips toward it.
-        let node = unit(cross([0.0, 0.0, 1.0], normal)).unwrap_or([1.0, 0.0, 0.0]);
-        let pole = unit(add(
-            scale(normal, m::cos(s.tilt)),
-            scale(node, m::sin(s.tilt)),
-        ))?;
+        let node = node_of(normal);
+        let pole = tipped(normal, s.tilt)?;
         if s.locked {
             // One face to the host's mean direction (the mean anomaly, so
             // an eccentric orbit shows its libration in longitude).
-            let mean = self.m0 + UniverseTime::seconds(t).angle_since(self.epoch, n);
             let to_host = scale(add(scale(px, m::cos(mean)), scale(py, m::sin(mean))), -1.0);
             let x = unit(sub(to_host, scale(pole, dot(to_host, pole))))?;
             return Some(([x, pole], "locked"));
@@ -598,9 +647,15 @@ impl<'a> Tree<'a> {
                 };
                 // A measured body is placed from its host's centre directly
                 // (its model already holds the inner bodies' pull); a plain
-                // orbit goes round the barycentre of what lies inside it.
-                let x = match self.orbits[&c].measured.as_ref().and_then(|ms| ms.at(t)) {
-                    Some((v, _)) => v,
+                // orbit goes round the barycentre of what lies inside it, as
+                // the models of Pluto's small moons do.
+                let x = match self.orbits[&c]
+                    .measured
+                    .as_ref()
+                    .and_then(|ms| Some((ms.at(t)?.0, ms.series.round_inside)))
+                {
+                    Some((v, true)) => add(b, v),
+                    Some((v, false)) => v,
                     None => add(b, self.orbits[&c].rel(*n, t)),
                 };
                 cen.insert(c.clone(), b);
@@ -962,7 +1017,10 @@ pub fn orbits_at(
                 let hp = pos[&o.host];
                 let [x, y, z] = sub(me, hp);
                 let turned = o.axes_at(*n, t);
-                let mut ph = m::atan2(y, x) * (180.0 / m::PI);
+                let [u, v, _] = o
+                    .pole
+                    .map_or([x, y, z], |p| sse_time::moons::off_plane(p, [x, y, z]));
+                let mut ph = m::atan2(v, u) * (180.0 / m::PI);
                 if ph < 0.0 {
                     ph += 360.0;
                 }
@@ -1227,14 +1285,13 @@ fn read_orbits(facts: &Facts, system: &Address, seed: Option<&Seed>) -> Read {
                 continue;
             }
         };
-        let angle = |field: &str, i: usize| {
-            row.get(field)
-                .and_then(num)
-                .unwrap_or_else(|| taken.map_or(0.0, |(_, el)| el[i]))
-        };
-        let inc = angle("orbit.inclination", 2);
-        let node = angle("orbit.ascending_node", 3);
-        let peri = angle("orbit.argument_of_periapsis", 4);
+        let said = [
+            "orbit.inclination",
+            "orbit.ascending_node",
+            "orbit.argument_of_periapsis",
+        ]
+        .map(|f| row.get(f).and_then(num));
+        let angle = |i: usize| said[i].unwrap_or_else(|| taken.map_or(0.0, |(_, el)| el[i + 2]));
         host_mass.insert(h.clone(), mh);
         orbits.insert(
             a.clone(),
@@ -1244,7 +1301,10 @@ fn read_orbits(facts: &Facts, system: &Address, seed: Option<&Seed>) -> Read {
                 e,
                 m0,
                 epoch,
-                rot: rotation(inc, node, peri),
+                rot: rotation(angle(0), angle(1), angle(2)),
+                said,
+                pole: None,
+                phase_from_model: from_model.is_some(),
                 mass,
                 source,
                 measured,
@@ -1252,6 +1312,7 @@ fn read_orbits(facts: &Facts, system: &Address, seed: Option<&Seed>) -> Read {
             },
         );
     }
+    planes::settle(facts, &mut orbits);
     (out, orbits, host_mass, notes)
 }
 
@@ -1420,6 +1481,16 @@ pub fn rehost(
     let (rp, _) = state(&fr[2].0);
     let v = scale(sub(rp, rm), 1.0 / (2.0 * dt as f64));
     let mu = G * mu_mass;
+    // Its elements are written on the plane they will be read on.
+    let size = match keep {
+        Keep::Tidy => Some(norm(r)),
+        Keep::Motion => elements_from_state(r, v, mu).map(|el| el[0]),
+    };
+    let mut there = orbits;
+    there.remove(body);
+    let pole = size.and_then(|a_m| planes::plane_of(facts, &there, to, body, a_m));
+    let on = |x: [f64; 3]| pole.map_or(x, |p| sse_time::moons::off_plane(p, x));
+    let (r, v) = (on(r), on(v));
     let el = match keep {
         Keep::Tidy => {
             let rn = norm(r);

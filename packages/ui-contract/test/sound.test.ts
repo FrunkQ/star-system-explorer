@@ -86,10 +86,14 @@ test("the shipped recipe is valid; a recipe outside its schema is rejected", () 
   assert.match(bad({ nodes: recipe.nodes.map((n: { id: string }) => (n.id === "tone" ? { ...n, wave: "noise" } : n)) }).join(), /wave must be one of/);
 });
 
-test("sound is off unless explicitly on; bad settings fall back", () => {
-  assert.equal(readSound(null).on, false);
-  assert.equal(readSound("{not json").on, false);
-  assert.equal(readSound(JSON.stringify({ on: "yes" })).on, false);
+// It was off until turned on, until 31 Dec 2026: Alex, "all real shots should have audo in game".
+test("sound is on until it is muted; bad settings fall back", () => {
+  assert.equal(readSound(null).on, true);
+  assert.equal(readSound("{not json").on, true);
+  assert.equal(readSound(JSON.stringify({ v: 2, on: false })).on, false, "a mute is kept");
+  assert.equal(readSound(JSON.stringify({ on: false })).on, true, "off was only how an older page began");
+  assert.equal(readSound(null).tones, false, "the orbit tones are asked for");
+  assert.equal(readSound(JSON.stringify({ on: true })).tones, true, "whoever had them on keeps them");
   assert.equal(readSound(JSON.stringify({ on: true, dial: 4, mixer: { music: 9 } })).dial, 1);
   assert.equal(readSound(JSON.stringify({ mixer: { music: 9 } })).mixer.music, 0.35);
   assert.equal(readSound(null, "basic").tier, "basic");
