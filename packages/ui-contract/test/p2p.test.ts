@@ -445,8 +445,7 @@ test("a tag's picture goes to a screen that knows the tag, once, and never befor
     const room = memoryRoom();
     const gk = kernel();
     const gm = await Session.open(gk.client, gmSeat(), universe, [base, playerData], gk.scratch);
-    const version = await gm.kernelVersion();
-    const host = new GmHost(gm, room.hub("gm"), { run: "run-1", kernel: version, app: "test-app", universe, packs: [base, playerData], opening_hash: await gm.stateHash(), clock_yr: facts.at_yr });
+    const host = await plainHost(gm, room.hub("gm"), [base, playerData]);
     const png = (s: string) => `data:image/png;base64,${s}=`;
     const asked: string[] = [];
     host.pictureOf = async (ref) => (asked.push(ref), png(ref.slice(6)));
@@ -464,7 +463,7 @@ test("a tag's picture goes to a screen that knows the tag, once, and never befor
       const k = kernel();
       return Session.open(k.client, tableSeat(), m.universe, m.packs, k.scratch);
     };
-    const p = new PlayerReplica(ear, open, { kernel: version, app: "test-app", now: () => 0 });
+    const p = new PlayerReplica(ear, open, { kernel: await gm.kernelVersion(), app: "a", now: () => 0 });
     p.join();
     await until(() => p.status.state === "live", "phone live");
     await inStep(host, "phone", p, "the phone in step");

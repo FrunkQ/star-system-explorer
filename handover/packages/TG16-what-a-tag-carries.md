@@ -8,6 +8,7 @@ Thread "Give tags colours, flags and more". Alex, 1 Jan 2027 11:32 UTC: "politic
 - Players (`copy.rs`): a tag they know goes to them wearing what it carries, with no word of its group. `audience_copy` names the pictures those tags carry and no others; the GM's machine sends each screen each picture once (`p2p.ts`, message `pictures`).
 - Importer: V3's tag categories arrive as groups with their colours. A V3 save holds only the categories its GM changed, so the shipped ones come from a table (`v3-tags.json`, `shipped_categories`). Only a category that a kept tag belongs to is made.
 - Screens: one helper set in `packages/ui-contract/src/tags.ts` (`tagColour`, `tagImage`, `carried` for any kind), one mark (`TagMark.svelte`: the picture, else a dot) and one editor (`TagLook.svelte`: colour, image, back to the group's) used by the card and Your tags. The slip on a card lists what else carries the tag. Your tags stands each group over its tags. Lit on the map, a flag sits beside each mark whose tag has one.
+- Fixed on the way: a player's card kept the words a tag had when the screen opened. `ScreenRuntime` now reads the words and looks as they are, so a tag renamed or recoloured changes there too.
 
 ## Settled here
 - A group's colour is now the colour of its tags. Before, it marked the group only and its tags took palette colours; no pack we ship colours a group, so nothing changed colour.
