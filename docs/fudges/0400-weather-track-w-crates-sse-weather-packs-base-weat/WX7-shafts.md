@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| WX7-shafts. `deepest`, `fallingAir` in `packages/renderer/src/ground-weather.ts`; `SHAFT_STREAKS`, `dropsOn` in `gpu-weather.ts`; `shaftsOn` in `from-here.ts` | Shafts of rain and virga hang under the deepest lumps of the cloud pattern as drawn, with depths spread as an exponential; they are summed on a few upright rings round the eye, and streaked by noise that is looks only | The kernel says how much of the cloud rains, not which lumps | Shafts from the cloud's own rising and sinking air | stand-in |
