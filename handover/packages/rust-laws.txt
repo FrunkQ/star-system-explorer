@@ -545,6 +545,7 @@ crates/sse-time/src/star.rs::star_with
 crates/sse-trigger/src/lib.rs::watched
 crates/sse-air/src/bands.rs plumbing 2 grew 2026-12-28: reads the sheet's pair rows and lays them out by the kelvin; reads between two kept values of a glow's shares
 crates/sse-air/src/gases.rs plumbing 4 grew 2026-12-28: a gas's pressure curve, and how it dissolves in water, laid out by the kelvin from the data sheet; the curve read forwards and backwards
+crates/sse-air/src/high.rs plumbing 4 grew 2027-01-01: reads the sheet's starlight and ozone rows, and reads between two levels of an air or two measured stars (HA1); the laws are seven blocks, sse.air.*
 crates/sse-air/src/rock.rs plumbing 1 grew 2026-12-27: halves the span where the blocks for what rock takes and gives back agree
 crates/sse-atoms/src/hurley/mod.rs plumbing 1
 crates/sse-climate/src/air_heat.rs plumbing 1 grew 2026-12-31: the mean molar mass of an air's gases by their shares (EV2)
@@ -641,6 +642,7 @@ crates/sse-nav/src/pair.rs plumbing 3 grew 2026-12-27: turning a way about a lin
 crates/sse-nav/src/star_burns.rs plumbing 2 grew 2026-12-27: a speed written as a share of light's or as way covered per second aboard, there and back; the burns are blocks
 crates/sse-record/src/groundlay.rs plumbing 6 grew 2026-12-28: geometry of a dug or filled shape: a unit vector, a place as a direction, the cap round a line, the distance to it, the fade at its side, the distance to a pair of ruts beside it
 crates/sse-sky/src/glow.rs plumbing 1
+crates/sse-surface/src/air_above.rs plumbing 2 grew 2027-01-01: reads between two levels of an air, and the straight line of sse.surface.air_column read backward (HA1)
 crates/sse-surface/src/air_mass.rs plumbing 1 grew 2026-12-30: solves the balance of land and sea air over the grid, a row at a time; how far air is carried is sse.surface.air_mass_reach (SE1)
 crates/sse-surface/src/atlas.rs plumbing 29 grew 2026-12-30: a tile's heights and covers alone, for a reader of nothing else; the cube-face grid, which features touch a tile, slopes between samples, rounding for storing, and the scattered drawn form of worn pits with its scaling (how tall they stand is sse.crater.pit_height), where a lake or a kind of rock ends between two plate cells (L7i), how a coast wanders between them, its sizes and the bound on coarser ground (L7k, a fudge row), and whether finished ground stands below the sea (L7n); the laws are blocks
 crates/sse-surface/src/caves.rs plumbing 3 grew 2026-12-27: walks the cells round a site and reads a key back to a place; the laws are blocks

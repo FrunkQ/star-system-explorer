@@ -15,8 +15,6 @@ use sse_nav::figures::AbilityRules;
 use sse_nav::landing::{comes_down, push_kept, Can, Craft, There, Way};
 use sse_surface::site::{site_over, SiteLimits};
 
-/// Gas constant, J/(mol K).
-const R_GAS: f64 = sse_core::sheet::R_GAS;
 /// Highest entry interface searched for, m.
 const TOP_SEARCH_M: f64 = 1.0e6;
 /// Entry height on an airless world, m above the site.
@@ -134,27 +132,16 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
     let rep = site_over(&sv.atlas, a.lat_deg, a.lon_deg, &limits, &|d, h| {
         works.over(d, h)
     });
-    let cover = sse_surface::settings().cover.clone();
     let g = sv.envelope.gravity_m_s2;
     // Over a sea the craft meets its surface, or its ice: never the air worked out down at its floor.
     let ground_m = rep.surface_m + a.deck.map_or(0.0, |k| k.height_m);
     let radius = sv.atlas.radius_m;
     let air = &layers.air;
-    let molar = air.molar_kg.max(1e-4);
-    let r_spec = R_GAS / molar;
-    let gamma = if air.cp_j_kg_k > r_spec {
-        air.cp_j_kg_k / (air.cp_j_kg_k - r_spec)
-    } else {
-        1.4
-    };
     let has_air = air.pressure_bar > 0.0;
+    let over = crate::ascent::air_over(&sv, layers, crate::life::star_teff_of(&body, &sv.atlas));
     let air_fn = |z: f64| -> (f64, f64) {
-        if !has_air {
-            return (0.0, 0.0);
-        }
-        let (t, p_bar) = air.profile(&cover, g, z);
-        let t = t.max(1.0);
-        (p_bar * 1.0e5 / (r_spec * t), m::sqrt(gamma * r_spec * t))
+        let a = over(z);
+        (a.density_kg_m3, a.sound_m_s)
     };
     let k = heating_k(d, &air.gas);
     let w = World {
