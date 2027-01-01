@@ -1,1 +1,0 @@
-{"key": "doi:10.1016/j.icarus.2016.08.012", "citation": "10.1016/j.icarus.2016.08.012", "doi": ["10.1016/j.icarus.2016.08.012"], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-climate/src/stages.rs"], "claims": ["Some(\"10.1016/j.icarus.2016.08.012\"),"], "tier": 3}

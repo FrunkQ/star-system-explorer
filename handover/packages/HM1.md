@@ -151,3 +151,18 @@ Ground temperatures in kelvin, run: before that change, with it on 0.2.4, and wi
 Threeworld's temperature is worked out, not stated: no source we could read gives one.
 
 All sixteen cards were taken again and laid beside the old: the framing is the same, Adrian is still green with dark red streaks in a new pattern, and the flights take as long. Adrian's close-up first ran out of time, because the picture was asked for before the globe had drawn the day's weather; `build-hail-mary-postcards.mjs` now waits for it.
+
+## The Liberator mended, and four more from Blake's 7 (blakes-7 0.1.3, 31 Dec 2026)
+
+Alex, 31 Dec: the Liberator "does not have green nozzles", the rear "is halved - not thirded", and the London, Space Command, the pursuit ship and the Scorpio go in the same pack.
+
+- **Liberator**: plain caps on the pods; the ball ringed about its two sides, halved by one level band. Her length, weight and push are unchanged.
+- **New parts** are forms written in `build-blakes-7-pack.py`. `piece()` is a one-size part; `plate()` in `command_parts()` lays a plate on a tube bent into a wheel. A form's `ring` is always ten sides round its tube, too coarse for a rim seen close, so the rim is 48 straight lengths. An `outline` must go round its own origin once, or its corners fly off.
+- **Patches in one detail must not overlap**: they lie at one height and flicker into each other.
+- **Sizes** and where they come from: the pack's README. Weights are the kernel's own sums; `blakes_7_pack.rs` holds `nav_ships` to them for every ship.
+- Space Command turns once in 15 s for 1 g at the rim floor; "still" is its second state.
+- **Lights**: only the Liberator says none. The other four leave the setting out: since it also lights the rooms (PR 1575), none would put Space Command's windows out.
+- **Shipyard**: Example ships now lists a pack's stations beside its ships; keeping one keeps it a station.
+- **The New Year picture is a postcard in the pack** (Alex, 31 Dec: "put it as a postcard in the b7 pack. that shot, at that time"). `postcard-press.e2e.mjs --pack blakes-7` presses it from a campaign that has only the pack.
+- **Sizes** (Alex, 31 Dec: "have the size comparison"): the pack's page "How big are they?" and the postcard "All five, side by side". The ships' orbits are worked out from places set in metres round one point 500 km up, camera and Sun on the same side so that none shades another.
+- **Trap, not mended**: a card whose camera is about a world and level with its horizon is refused ("its camera does not read"), because `checkPose` in `pose.ts` compares up with the way to the world's centre even when the camera has its own direction. Mending that check alone opens the card on a black picture, so something after it makes the same mistake. Make the card about a ship instead. A card that carries ships and is about a world goes wrong a second way: on arrival `aboutShip` in `arrive.ts` moves the camera's distance from the world onto the ship, so it stands thousands of kilometres off. The New Year card was made about the Earth and is kept about Space Command for that reason, the eye and the view unchanged.
