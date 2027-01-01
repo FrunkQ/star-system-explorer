@@ -3,7 +3,7 @@
 // the sensor sees it; this file only points a camera (a gnomonic projection,
 // geometry) and puts words to the numbers. No physics here.
 import { sayNumber } from "./figures.ts";
-import { phaseAt } from "./picture-clock.ts";
+import { orbitWay } from "./orbit-way.ts";
 import type { SystemScene } from "./scene.ts";
 
 export interface WindowAsk {
@@ -81,14 +81,14 @@ export function windowFroms(scene: SystemScene, planets: readonly { address: str
 }
 
 /**
- * A moon's place from its planet's centre at `t_s`, au in the ecliptic frame: its distance and phase in its planet's
- * plane, turned on at the phase's own rate (the System 3D chart's rule, `phaseAt`), so the two agree on where it is.
+ * A moon's place from its planet's centre at `t_s`, au in the ecliptic frame: its distance, and the way to it round its
+ * own orbit's plane (the System 3D chart's rule, `orbitWay`), so the two agree on where it is.
  */
 export function moonOffset(scene: SystemScene, address: string, t_s: number): [number, number, number] | null {
   const o = scene.subjects.find((s) => s.address === address)?.orbit;
   if (!o || !(o.a_au > 0)) return null;
-  const t = (phaseAt(o.phase_deg, o.at_s ?? t_s, o.period_s, t_s) * Math.PI) / 180;
-  return [o.a_au * Math.cos(t), o.a_au * Math.sin(t), 0];
+  const w = orbitWay(o, t_s);
+  return [o.a_au * w[0], o.a_au * w[1], o.a_au * w[2]];
 }
 
 export const SENSORS: readonly { id: string; label: string }[] = [

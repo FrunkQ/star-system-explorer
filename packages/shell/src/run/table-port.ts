@@ -39,6 +39,7 @@ export function tablePort(share: Share, live: () => Shown, seatCtx?: SeatContext
     start: () => share.start(live()),
     links: (role) => share.links(role),
     live,
+    waits: () => share.waits,
     ...(goes ? { goes } : {}),
     ...(own ? { own } : {}),
     ...(seatCtx ? { seats: seatPort(share, seatCtx) } : {}),

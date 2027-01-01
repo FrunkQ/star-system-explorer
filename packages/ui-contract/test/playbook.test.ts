@@ -1,9 +1,10 @@
 // The Playbook (PB3): chapters, pages, sections and presets; fire, and press again to go back.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addChapter, addPage, addPreset, addSection, emptyPlaybook, findPage, findPreset, fire, isUp, movePreset, movePresetToPage, playbookFrom, presetWords, presetsInView, removePart, removePreset, rename, updatePreset, type Preset } from "../src/playbook.ts";
+import { addChapter, addPage, addPreset, addSection, emptyPlaybook, findPage, findPreset, fire, isUp, keepTable, movePreset, movePresetToPage, playbookFrom, presetWords, presetsInView, removePart, removePreset, rename, updatePreset, type Preset } from "../src/playbook.ts";
 import { emptyBoard, resolve, send, type Board } from "../src/board.ts";
-import { makeCard } from "../src/bookmark.ts";
+import { sendOf } from "../src/seat.ts";
+import { makeCard, makePlaceCard } from "../src/bookmark.ts";
 
 const bm = [makeCard([], { scope: "u:k/sys:tarn", now_yr: 1, instrument: "sse.workspace.gm.body", selected: "u:k/sys:tarn/iv" }, "Tarn IV", "Globe")];
 const title = (b: Board, role: string) => {
@@ -126,4 +127,37 @@ test("Read aloud on screens (PB6): words over what the role shows, or with the p
   const e = fire(emptyBoard({ scope: "k" }), both, bm);
   assert.equal("say" in resolve(e, "bridge").shown ? (resolve(e, "bridge").shown as { say?: string }).say : null, "Look.");
   assert.deepEqual(playbookFrom(JSON.parse(JSON.stringify(addPreset(emptyPlaybook(), "s1", loud).pb))).chapters[0]!.pages[0]!.sections[0]!.presets[0]!.steps, loud.steps);
+});
+
+test("one preset sets every screen, and pressing it again puts back what was there", () => {
+  const cards = [...bm, makePlaceCard(bm, { scope: "u:k/sys:tarn", instrument: "sse.workspace.gm", selected: null }, "Tarn")];
+  const p: Preset = { id: "k9", title: "Approach", to: "everyone", steps: [{ table: { lines: { everyone: { bookmark: "b2" }, telescope: { bookmark: "b1" }, helm: { hold: "plain" } } } }] };
+  let b = send(emptyBoard({ scope: "u:k/sys:kestrel", title: "Kestrel" }), "role:bridge", { scope: "u:k/sys:kestrel", title: "Bridge" });
+  b = send(b, "everyone", { scope: "u:k/sys:kestrel", title: "A layer" });
+  const was = b;
+  b = fire(b, p, cards);
+  assert.deepEqual(["telescope", "bridge", "helm", ""].map((r) => title(b, r)), ["Tarn IV, Globe", "Tarn", "held", "Tarn"], "a role not named goes with Everyone");
+  assert.ok(isUp(b, p));
+  const other: Preset = { ...p, id: "k10", steps: [{ table: { lines: { everyone: { bookmark: "b1" } } } }] };
+  const c = fire(b, other, cards);
+  assert.ok(isUp(c, other) && !isUp(c, p));
+  assert.deepEqual(fire(c, other, cards), b, "from one to the next and back");
+  assert.deepEqual(fire(b, p, cards), was);
+  // A send since: the preset is no longer up, so its key sets the table again.
+  const moved = send(b, "role:telescope", { scope: "u:k/sys:kestrel", title: "Elsewhere" });
+  assert.ok(!isUp(moved, p));
+  assert.equal(title(fire(moved, p, cards), "telescope"), "Tarn IV, Globe");
+  assert.deepEqual(playbookFrom(JSON.parse(JSON.stringify(addPreset(emptyPlaybook(), "s1", p).pb))), addPreset(emptyPlaybook(), "s1", p).pb);
+});
+
+test("keep what is on every screen now, and fire it back", () => {
+  let b = emptyBoard({ scope: "u:k/sys:tarn", title: "Tarn", instrument: "sse.workspace.gm", selected: null });
+  b = send(b, "role:telescope", { ...sendOf(bm[0]!), title: "Tarn IV, Globe" });
+  const k = keepTable(b, ["table", "telescope"], bm)!;
+  assert.deepEqual(Object.keys(k.step.table.lines), ["everyone", "telescope"]);
+  assert.deepEqual(k.step.table.lines.telescope, { bookmark: "b1" }, "a postcard already kept is used again");
+  assert.equal(k.bookmarks.length, 2);
+  const p: Preset = { id: "k1", title: "Now", to: "everyone", steps: [k.step] };
+  const later = fire(emptyBoard({ scope: "u:k/sys:kestrel" }), p, k.bookmarks);
+  for (const r of ["", "telescope"]) assert.equal(title(later, r), title(b, r));
 });

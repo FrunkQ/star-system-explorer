@@ -12,7 +12,7 @@
 // the site's own weather's; --sky orbit lays the banks the world was drawn with from orbit. `--stills` holds the film at each moment and takes one picture there, before any take (0.2@pad: from that camera, held from then on); with no --takes, only those.
 // `--craft starship-v3` films that craft coming down to its tower's arms in place of a rocket leaving; its cameras are the landing's.
 // `--no-encode` keeps the pictures in DIR/<take>/ and makes no video, so a graphics card is not held while one is made.
-// Writes DIR/<take>.mp4, DIR/<take>.json (each picture's `data-film-now`), DIR/still-<u>.jpg and DIR/report.json, which
+// Writes DIR/<take>.mp4 with its sound (docs/film-sound.md), DIR/<take>.wav, DIR/<take>.json (each picture's `data-film-now`), DIR/still-<u>.jpg and DIR/report.json, which
 // says how many points the 3D was drawn at (`drawn`): 3840x2160 at the sizes above. One page, closed at the end.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -22,6 +22,7 @@ import { createRequire } from "node:module";
 import "../../tests/ui/chart-first.mjs";
 import { serve, startAt } from "../../tests/ui/harness.mjs";
 import { go, more, view } from "../../tests/ui/nav.mjs";
+import { FilmSound } from "./film-sound.mjs";
 import { GPU_ARGS } from "./match-frame.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -226,6 +227,7 @@ try {
     await put(of.pace, 1);
     await wind(0);
     const records = [];
+    const sound = new FilmSound(page);
     for (let k = 0; k < (300 * fps) / every; k++) {
       if (k) await wind((1000 / fps) * every);
       const s = await now();
@@ -234,13 +236,19 @@ try {
       await wind(0);
       const name = `${String(k).padStart(5, "0")}.jpg`;
       records.push({ file: name, ...(await picture(join(dir, name))) });
+      await sound.take((k * every) / fps);
       if (k % 100 === 0) log(take, k, "u", s.u?.toFixed(3), s.shot, `${Math.round(s.altitude_m ?? -1)} m`, s.canvas, s.quality);
     }
     writeFileSync(join(out, `${take}.json`), JSON.stringify(records));
     report.takes[take] = records.length;
     log(take, records.length, "pictures");
-    if (flag("--no-encode")) continue;
+    const length_s = (records.length * every) / fps;
+    if (flag("--no-encode")) {
+      sound.save(join(out, take), length_s);
+      continue;
+    }
     execFileSync(arg("--ffmpeg", "ffmpeg"), ["-y", "-loglevel", "error", "-framerate", String(fps / every), "-i", join(dir, "%05d.jpg"), "-c:v", "libx264", "-crf", "16", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", join(out, `${take}.mp4`)]);
+    sound.save(join(out, take), length_s, join(out, `${take}.mp4`), arg("--ffmpeg", "ffmpeg"));
     if (!flag("--keep")) rmSync(dir, { recursive: true });
   }
 } catch (e) {
