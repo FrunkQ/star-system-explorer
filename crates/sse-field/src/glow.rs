@@ -80,6 +80,39 @@ pub struct UpperAir {
     pub source: String,
 }
 
+/// The gases high up from an air's gases lower down (shares of molecules):
+/// the same, but for the oxygen sunlight has split into single atoms, which
+/// give the green and red lines (block `sse.glow.split_oxygen`).
+pub fn high_gases(low: &std::collections::BTreeMap<String, f64>) -> Result<Vec<GasShare>, String> {
+    let all: f64 = low.values().filter(|x| **x > 0.0).sum();
+    let share = |g: &str| low.get(g).map_or(0.0, |x| x.max(0.0)) / all;
+    if all <= 0.0 {
+        return Ok(vec![]);
+    }
+    let o = run("sse.glow.split_oxygen", &[share("o2")])?;
+    let mut out: Vec<GasShare> = low
+        .keys()
+        // A gas the sheet has no weight for ("other") is left out.
+        .filter(|g| sheet().gas_molar_mass_kg_mol(g).is_some())
+        .map(|g| GasShare {
+            matter: g.clone(),
+            share: match g.as_str() {
+                "o2" => o[1],
+                "o" => share(g) * o[2] + o[0],
+                _ => share(g) * o[2],
+            },
+        })
+        .filter(|g| g.share > 0.0)
+        .collect();
+    if o[0] > 0.0 && !low.contains_key("o") {
+        out.push(GasShare {
+            matter: "o".into(),
+            share: o[0],
+        });
+    }
+    Ok(out)
+}
+
 /// One line of an aurora.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Emission {

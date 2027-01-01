@@ -669,7 +669,7 @@ export interface ViewSession {
    * and with `from_s`, `to_s` and `samples` that many samples. Read only. */
   readLightCurve(ask: { stars: Json[]; seed?: string; at_s?: number; from_s?: number; to_s?: number; samples?: number }): Promise<{ ok: true; stars: Json[] } | { ok: false; code: string; message: string }>;
   /** What stops the wind at each body, and its field (read only): `fixture: "solar-system"` or handed `bodies`. */
-  readField(ask: { fixture?: string; bodies?: Json[]; system?: string; branch?: string }): Promise<{ ok: true; bodies: Json[] } | { ok: false; code: string; message: string }>;
+  readField(ask: { fixture?: string; bodies?: Json[]; system?: string; branch?: string; storms?: { world: string; speed_m_s: number; mass_kg: number; half_width_rad: number; arrived_s: number }[] }): Promise<{ ok: true; bodies: Json[] } | { ok: false; code: string; message: string }>;
   /** SB2: one member of a belt, ring or cloud resolved into a definite body (kernel `small_body`): by `member` address,
    * or `cloud` and `rank` (1 the largest); with neither, the notable bodies formation made. `r_au` sets where an icy
    * body's activity is worked out (where its orbit puts it, the answer's `place`, when left out). Nothing is stored; the same body comes back every time. */
@@ -2493,7 +2493,7 @@ export class Session implements ViewSession {
     return r.type === "ring_structure_is" ? { ok: true, ring: (r as unknown as { ring: Json }).ring } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async readField(ask: { fixture?: string; bodies?: Json[]; system?: string; branch?: string }): Promise<{ ok: true; bodies: Json[] } | { ok: false; code: string; message: string }> {
+  async readField(ask: { fixture?: string; bodies?: Json[]; system?: string; branch?: string; storms?: { world: string; speed_m_s: number; mass_kg: number; half_width_rad: number; arrived_s: number }[] }): Promise<{ ok: true; bodies: Json[] } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "read_field", ...ask } as Json);
     return r.type === "field_read" ? { ok: true, bodies: (r as unknown as { bodies: Json[] }).bodies } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }

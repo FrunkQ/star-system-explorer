@@ -1002,6 +1002,7 @@ What stops the wind at each body (MF6 part 1): for each of `bodies` (radius, dip
 | `fixture` | text | optional |  |
 | `system` | address | optional | An adopted system: every planet read from its facts, each with a `glance` (what holds off the wind, bubble size, shielded or not, the ground's dose as a share of open space, belt extent, and whether the field is measured, computed, none or unresolved). |
 | `at_s` | date (universe seconds) | optional |  |
+| `storms` | list of StormAt | optional | Of an adopted system: the star's ejections that have reached its worlds (`read_activity` says which and when). While one blows past, its wind stands in for the everyday one, so the world's bubble shrinks and its aurora brightens and spreads; that world's answer carries the `storm`, with how long it lasts. |
 | `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
 ## `read_composition`
