@@ -278,6 +278,57 @@ test("the wind's oval sits toward midnight and is three times brighter there tha
   assert.ok(Math.abs(sum / 360 - 1) < 1e-12);
 });
 
+// AU3: the light laid out in curtains (aurora-curtains.ts, the processor twin of gpu-aurora-march.ts).
+test("curtains gather the oval's light and keep its amount, stand out near, and blur to an even band from far", async () => {
+  const { auroraAlong, ovalLight, ovalsOf, midnightOf } = await import("../src/aurora-curtains.ts");
+  const deg = Math.PI / 180;
+  const layer = { colatitude_rad: 23 * deg, width_rad: 8.8 * deg, diffuse: false, curtains: { share: 0.4, width_rad: 0.02 * 8.8 * deg, count: 3 }, radius: 1 + 110 / 6371, thickness: 30 / 6371, rgb: [0, 1, 0] as [number, number, number] };
+  const even = { ...layer, curtains: undefined as never };
+  const axis = [0, 0, 1];
+  const sun = [1, 0, 0];
+  const mid = midnightOf(axis, sun);
+  const [o] = ovalsOf([layer]).ovals;
+  const [e] = ovalsOf([even]).ovals;
+  const at = (c: number, l: number) => [Math.sin(c) * Math.cos(l), Math.sin(c) * Math.sin(l), Math.cos(c)];
+  const over = (of: typeof o, seen: number) => {
+    const all: number[] = [];
+    let sum = 0;
+    for (let l = 0; l < 360; l += 3) for (let c = 8; c < 38; c += 0.05) {
+      const v = ovalLight(of!, axis, mid, at(c * deg, l * deg), seen);
+      all.push(v);
+      sum += v * Math.sin(c * deg);
+    }
+    return { sum, most: Math.max(...all) };
+  };
+  const near = over(o, 0);
+  const far = over(o, 0.03);
+  const flat = over(e, 0);
+  assert.ok(Math.abs(near.sum / flat.sum - 1) < 0.1, `light kept: ${near.sum / flat.sum}`);
+  assert.ok(Math.abs(far.sum / flat.sum - 1) < 0.1, `and kept from far: ${far.sum / flat.sum}`);
+  assert.ok(near.most > 6 * flat.most, `curtains stand out: ${near.most} over ${flat.most}`);
+  assert.ok(far.most < 0.4 * near.most, `and blur from far: ${far.most} against ${near.most}`);
+  // Straight down through the layer a look gathers its face-on light, whatever its depth.
+  const p = at(23 * deg, 180 * deg);
+  const down = auroraAlong([even], axis, sun, p.map((x) => x * 1.2), p.map((x) => -x));
+  assert.ok(Math.abs(down[1] - 1) < 0.06, `face-on light ${down}`);
+  // Nothing through the world, and nothing by day.
+  assert.ok(auroraAlong([even], axis, sun, [0, 0, -3], [0, 0, 1])[1] < 1e-6);
+  const noon = at(23 * deg, 0);
+  assert.equal(auroraAlong([even], axis, sun, noon.map((x) => x * 1.2), noon.map((x) => -x))[1], 0);
+});
+
+test("a camera keeps the colour of faint light, an eye loses it, and both keep its brightness", () => {
+  const p = plan("earth-handed");
+  const lum = (x: [number, number, number]) => 0.2126 * x[0] + 0.7152 * x[1] + 0.0722 * x[2];
+  const sat = (x: [number, number, number]) => (Math.max(...x) - Math.min(...x)) / Math.max(...x);
+  const camera = exposeAurora(p, 6.371e6, "camera", 6, SUN_LUX)!;
+  const eye = exposeAurora(p, 6.371e6, "eye", 6, SUN_LUX)!;
+  assert.equal(camera.lift, 1);
+  assert.ok(Math.abs(lum(camera.layers[0]!.rgb) / lum(eye.layers[0]!.rgb) - 1) < 1e-9);
+  assert.ok(sat(camera.layers[0]!.rgb) > sat(eye.layers[0]!.rgb));
+  assert.deepEqual(camera.layers[0]!.rgb.map((x) => x / camera.layers[0]!.rgb[1]), p.layers[0]!.rgb.map((x) => x / p.layers[0]!.rgb[1]));
+});
+
 test("the shells add light and never cover: a clear canvas stays clear round the globe", async () => {
   const { makeAurora } = await import("../src/gpu-aurora.ts");
   const { OneFactor, ZeroFactor } = await import("three");

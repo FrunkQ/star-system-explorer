@@ -28,6 +28,29 @@ export type Axes = [number, number, number, number, number, number, number, numb
 export const SQUARE: Axes = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
 /** One part of a build: a palette part, resized, clipped to another (none for the root), turned and painted. */
+/** How a stage comes home on its own engines to a tower's arms. How many of its engines burn is counted from its middle out. */
+export interface ComesHome {
+  /** What it keeps in its tanks on the way up, tonnes, and the share of its engines' full push it climbs on (missing: all). */
+  keep_t: number;
+  push?: number;
+  /** How long it drifts before it burns back, and how long it takes from its letting go to the arms (missing: as long as burns least). */
+  wait_s?: number;
+  takes_s?: number;
+  burn: number;
+  /** The engines it lands on, in turn: each lot hands over once it falls no faster than `to_m_s`. */
+  land: { count: number; to_m_s?: number }[];
+  least_thrust: number;
+  /** How it meets the air, tail first. */
+  area_m2: number;
+  cd: number;
+  nose_radius_m: number;
+  heat_limit_w_cm2: number;
+  g_limit: number;
+  touchdown_m_s: number;
+  /** What the arms hold it by, over its nozzles, metres. */
+  held_m: number;
+}
+
 export interface BuiltPart {
   key: string;
   part: string;
@@ -70,6 +93,11 @@ export interface BuiltPart {
   /** On a rocket's way up it lets go by itself, with all that is clipped to it: so many seconds after the second stage
    * lights, or once the air no longer heats what it covers (an escape tower, a fairing, a ring between two stages). */
   lets_go?: { after_s?: number; name?: string };
+  /** A stage that flies back to its pad once it is let go, and how (stage-home.ts). */
+  comes_home?: ComesHome;
+  /** It has nothing to stand on and comes down into a tower's arms: how far up it they take it (over its lowest point, m),
+   *  and the design of the rocket it flies up on, which the pad is sized for. */
+  caught?: { held_m: number; rocket: string };
   /** No running light is put on it, wherever the slider stands, and it has no lit windows: its makers have no use for light. A picture value. */
   unlit?: boolean;
   /** What a tank holds (a base-nav fuel id); missing is the ship's first fuel. */

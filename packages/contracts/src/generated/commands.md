@@ -1002,6 +1002,7 @@ What stops the wind at each body (MF6 part 1): for each of `bodies` (radius, dip
 | `fixture` | text | optional |  |
 | `system` | address | optional | An adopted system: every planet read from its facts, each with a `glance` (what holds off the wind, bubble size, shielded or not, the ground's dose as a share of open space, belt extent, and whether the field is measured, computed, none or unresolved). |
 | `at_s` | date (universe seconds) | optional |  |
+| `storms` | list of StormAt | optional | Of an adopted system: the star's ejections that have reached its worlds (`read_activity` says which and when). While one blows past, its wind stands in for the everyday one, so the world's bubble shrinks and its aurora brightens and spreads; that world's answer carries the `storm`, with how long it lasts. |
 | `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
 ## `read_composition`
@@ -2711,7 +2712,7 @@ TV2: where a construct is in its flights at `at_s`, read from its flight log on 
 
 ## `ships_at`
 
-TV3: every ship in a system at `at_s` (ship flight design section 7): each construct with a flight log on the record, and each log held with `hold_flights`, placed by one closed-form read of its log. A read only: nothing about a ship depends on whether it was asked for. With `audience` (absent: the GM), players get the constructs their scene of the system shows, and held logs marked public.
+TV3: every ship in a system at `at_s` (ship flight design section 7): each construct with a flight log on the record, and each log held with `hold_flights`, placed by one closed-form read of its log. A read only: nothing about a ship depends on whether it was asked for. With `audience` (absent: the GM), players get the constructs their scene of the system shows, and held logs marked public. `follow` names a craft of the held logs to be listed by itself where it is, with its place beside its world, and not counted among those gathered there.
 
 - light, reads; needs seat; settling
 - Answers: `ships_are`
@@ -2724,6 +2725,7 @@ TV3: every ship in a system at `at_s` (ship flight design section 7): each const
 | `fixture` | text | optional |  |
 | `nav` | NavSystem | optional |  |
 | `system` | address | optional |  |
+| `follow` | text | optional |  |
 
 ## `hold_flights`
 
