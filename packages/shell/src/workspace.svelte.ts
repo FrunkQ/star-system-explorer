@@ -38,6 +38,7 @@ export function createWorkspace(age_yr: number): Workspace {
     },
     litTags: null,
     litResource: null,
+    litRefuel: null,
     selection: null,
     // The session clock, sse.clock/2 (clock.ts): every time the screens keep, in whole seconds. The years below are
     // read from it, never kept beside it, so nothing can drift.

@@ -4,7 +4,7 @@
 // Usage: node tests/ui/resources.e2e.mjs [--screens DIR]
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { view } from "./nav.mjs";
+import { chooseDesk, more, view } from "./nav.mjs";
 import { chromium, cli, collectErrors, drive, serve, shooter, startAt } from "./harness.mjs";
 
 const { screens } = cli();
@@ -67,6 +67,36 @@ try {
   assert.match(await map.locator("[data-ore-said]").innerText(), /Lava flood: each tonne of its ore holds about .* of nickel.* of platinum/);
   await map.scrollIntoViewIfNeeded();
   await shot(page, "4-earth-likely-mines");
+
+  // RF2: an ice hauler at Jupiter. Its card names the worlds that hold what it burns, and lights them.
+  await drive(page, "screen", { screen: "system" });
+  await more(page, "Campaign…");
+  const od = page.getByRole("dialog", { name: "Campaign" });
+  for (const pack of ["starship-parts", "longburn-fleet"]) {
+    await od.getByLabel("File", { exact: true }).setInputFiles(`store-packs/${pack}/pack.json`);
+    await od.locator("[data-pack-check]").waitFor({ timeout: 60000 });
+    await od.getByRole("button", { name: "Add it to this campaign" }).click();
+    await od.getByText(/^Added\./).waitFor({ timeout: 60000 });
+  }
+  await od.getByRole("button", { name: "Close", exact: true }).click();
+  await chooseDesk(page, "Edit");
+  await drive(page, "add_construct", { at: jupiter });
+  const form = page.locator("[data-add-construct]");
+  await form.locator('[data-construct-design$="sse.longburn-fleet.ice-hauler"]').click({ timeout: 60000 });
+  await form.locator("[data-construct-name]").fill("Cold Comfort");
+  await form.locator("[data-construct-add]").click();
+  await form.waitFor({ state: "hidden", timeout: 30000 });
+  const refuel = page.locator("[data-ship-card] [data-refuel]");
+  await refuel.locator("[data-refuel-open]").click({ timeout: 60000 });
+  await refuel.locator("[data-refuel-way], [data-refuel-none], [role=alert]").first().waitFor({ timeout: 60000 });
+  console.log("refuel card:", (await refuel.innerText()).replace(/\s+/g, " "));
+  assert.match(await refuel.innerText(), /Europa/);
+  await refuel.scrollIntoViewIfNeeded();
+  await shot(page, "5-ship-card");
+  await refuel.locator("[data-refuel-light]").click();
+  await page.waitForFunction(() => /Where Cold Comfort can refuel/.test(document.querySelector("[data-lit-key]")?.textContent ?? ""), null, { timeout: 30000 });
+  assert.match(await key.innerText(), /Full tanks\s*\d/);
+  await shot(page, "6-refuel-lit");
   assert.deepEqual(errors, []);
   console.log("resources e2e: amounts on the card in words, lit on the map by how much there is, likely mines on the world's own map");
 } catch (e) {

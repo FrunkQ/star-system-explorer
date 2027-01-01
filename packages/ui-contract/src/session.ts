@@ -696,8 +696,8 @@ export interface ViewSession {
   knownTo(address: string, field?: string, at_s?: bigint): Promise<{ ok: true; value: import("./known.ts").KnownTo } | { ok: false; code: string; message: string }>;
   /** TG10: every tag on everything in the campaign, why, and who knows it (kernel `tags_in`). GM only. */
   tagsIn?(scope?: string): Promise<{ ok: true; tags: import("./tags.ts").TagsRead } | { ok: false; message: string }>;
-  /** RF1: what each world of a system (or one of them) holds that could be taken (kernel `read_inventory`). GM only. */
-  inventory?(system: string, body?: string): Promise<{ ok: true; worlds: import("./resources.ts").WorldResources[] } | { ok: false; message: string }>;
+  /** RF1: what each world of a system (or one of them) holds that could be taken (kernel `read_inventory`); with a ship, whether it could fill its tanks there instead. GM only. */
+  inventory?(system: string, body?: string, ship?: import("./route.ts").NavShip | string): Promise<{ ok: true; worlds: import("./resources.ts").WorldResources[] } | { ok: false; message: string }>;
   /** TG10: the words for every tag this seat's packs and its copy of the campaign name, by tag id: what a player reads. */
   tagWords?(): Promise<Record<string, string>>;
   /** TG10: name, colour, group or take off the list one of the campaign's own tags (kernel `edit_tag`); what is left out stays. */
@@ -2538,9 +2538,9 @@ export class Session implements ViewSession {
     return r.type === "tags_read" ? { ok: true, tags: (r as unknown as { tags: import("./tags.ts").TagsRead }).tags } : { ok: false, message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async inventory(system: string, body?: string): Promise<{ ok: true; worlds: import("./resources.ts").WorldResources[] } | { ok: false; message: string }> {
+  async inventory(system: string, body?: string, ship?: import("./route.ts").NavShip | string): Promise<{ ok: true; worlds: import("./resources.ts").WorldResources[] } | { ok: false; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, message: "only the game master reads what every world holds" };
-    const r = await this.#call({ op: "read_inventory", system, ...(body ? { body } : {}) } as Json);
+    const r = await this.#call({ op: "read_inventory", system, ...(body ? { body } : {}), ...(ship ? { ship, kinds: ["h2o"] } : {}) } as Json);
     return r.type === "inventory_read" ? { ok: true, worlds: (r as unknown as { bodies: import("./resources.ts").WorldResources[] }).bodies } : { ok: false, message: String(r.message ?? JSON.stringify(r)) };
   }
 

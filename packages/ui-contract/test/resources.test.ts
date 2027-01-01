@@ -1,7 +1,7 @@
 // RF1: what a world holds, in words and as marks on the map.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { amountWords, litResource, resourceFamilies, siteHolds, sitesToShow, type OrePlace, type WorldResources } from "../src/resources.ts";
+import { amountWords, litRefuel, litResource, refuelWhyNot, refuelWords, resourceFamilies, siteHolds, sitesToShow, type OrePlace, type WorldResources } from "../src/resources.ts";
 
 const w = (body: string, held: number, more: object = {}): WorldResources => ({ body, label: body, kinds: [{ id: "iron", name: "Iron", family: "Metals", held_kg: held, ...more }, { id: "metal", name: "All of it", held_kg: 9 }] });
 
@@ -34,4 +34,15 @@ test("a site says what a tonne of its ore holds, and no kind crowds out the rest
   const shown = sitesToShow([...many, p("z", "ice-shadowed", 1, [])], 12);
   assert.equal(shown.length, 13);
   assert.equal(shown[12]!.id, "z");
+});
+
+test("where a ship can refuel: worlds under how, lit by full or some, and those not known apart from those that can't", () => {
+  const r = (body: string, answer: "yes" | "some" | "unknown" | "no", words: string): WorldResources => ({ ...w(body, 1), refuel: { answer, words, most_kg: 0, full_kg: 1 } });
+  const all = [r("a", "yes", "ice"), r("b", "some", "air"), r("c", "yes", "ice"), r("d", "no", "needs a scoop"), r("e", "no", "no water"), r("f", "no", "needs a scoop"), r("g", "unknown", "nothing says")];
+  assert.deepEqual(refuelWords(all).map((x) => [x.how, x.worlds.map((y) => y.body)]), [["ice", ["a", "c"]], ["air", ["b"]]]);
+  assert.equal(refuelWhyNot(all), "needs a scoop");
+  const m = litRefuel(all, "Long Haul");
+  assert.equal(m.title, "Where Long Haul can refuel");
+  assert.deepEqual(m.key.map((k) => [k.label, k.count]), [["Full tanks", 2], ["Some fuel", 1], ["Not known", 1]]);
+  assert.deepEqual([...m.marks.keys()], ["a", "c", "b"]);
 });

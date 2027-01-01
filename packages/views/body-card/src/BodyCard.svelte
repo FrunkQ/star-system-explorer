@@ -13,6 +13,7 @@
   import NameCard from "./NameCard.svelte";
   import Tags from "./Tags.svelte";
   import Resources from "./Resources.svelte";
+  import Refuel from "./Refuel.svelte";
   import { Pictures } from "../../pictures/src/index.ts";
   import { craftModel } from "../../../renderer/src/index.ts";
   // Imported, not loaded on demand: the player screens already hold it (the party ship's picture), and a dynamic
@@ -424,6 +425,7 @@
         {#if beside}<p><button type="button" class="names-open" onclick={beside} data-go-beside data-world-read={underReady ? "" : undefined}>{shipNow?.aloft ? "See it in the air" : "See it in orbit"} ›</button></p>{/if}
         {#if shipNow.source === "record"}{#key shipNow.construct}<Tags {ctx} address={shipNow.construct} label={shipNow.name || shipNow.construct} />{/key}{/if}
         {#if craft}
+          {#key craft.address}<Refuel {ctx} system={scene.system} {craft} name={shipNow.name || "This ship"} />{/key}
           <div class="craft-rows">
           {#key craft.address}<StateRow session={ctx.session} construct={craft} way={stateWay(ws.desk, ctx.session.seat.authority === "gm")} now_s={ws.time?.now_s} tick={ws.revision} bind:standing={craftStanding} bind:design={craftDesign} />{/key}
           {#if shipNow}{#key craft.address}<AttachRow session={ctx.session} system={scene.system} ship={shipNow} ships={ctx.ships?.()?.now.ships ?? []} way={stateWay(ws.desk, ctx.session.seat.authority === "gm")} />{/key}{#if ["set", "begin"].includes(stateWay(ws.desk, ctx.session.seat.authority === "gm"))}{#key craft.address}<HoldRow session={ctx.session} system={scene.system} construct={craft} ship={shipNow} standing={craftStanding?.state ?? null} subjects={scene.subjects} /><TowRow session={ctx.session} system={scene.system} construct={craft} ship={shipNow} ships={ctx.ships?.()?.now.ships ?? []} standing={craftStanding?.state ?? null} /><DestroyRow {ctx} system={scene.system} ship={shipNow} ships={ctx.ships?.()?.now.ships ?? []} />{/key}{/if}{/if}

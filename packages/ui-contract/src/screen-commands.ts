@@ -108,6 +108,8 @@ export interface ScreenSeat {
   lightTags(lit: import("./tags.ts").LitTags | null): Ran;
   /** Light every world here holding some of a resource; null turns it off. */
   lightResource(kind: string | null): Ran;
+  /** Light every world here where a ship can fill its tanks; null turns it off. */
+  lightRefuel(ship: string | null): Ran;
   openJourney(): void;
   // Desk, depth, lens, look.
   desk(d: Desk): void;
@@ -416,6 +418,12 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
     words: "Light up every world of this system that holds some of a resource, brightest where there is most. Say none to turn it off.",
     args: [text("resource", "The resource's id, such as iron, water or platinum.", { optional: true })],
     run: (s, a) => s.lightResource(opt(a, "resource") ?? null),
+  },
+  {
+    id: "light_refuel",
+    words: "Light up every world of this system where a ship can fill its tanks, from what it burns, what it can make fuel with and what each world holds. Say none to turn it off.",
+    args: [address("ship", "The ship.", { optional: true })],
+    run: (s, a) => s.lightRefuel(opt(a, "ship") ?? null),
   },
   { id: "journey", words: "The Grand Zoom: one continuous zoom from the cosmic web down to the place in front.", args: [], run: (s) => s.openJourney() },
   {

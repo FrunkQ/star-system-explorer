@@ -22,6 +22,16 @@ export interface WorldResources {
   body: string;
   label: string;
   kinds: ResourceAmount[];
+  /** Asked with a ship (RF2): whether it could fill its tanks here. */
+  refuel?: RefuelHere;
+}
+
+/** Whether a ship can fill its tanks at a world, and how, or why not. */
+export interface RefuelHere {
+  answer: "yes" | "some" | "unknown" | "no";
+  words: string;
+  most_kg: number;
+  full_kg: number;
 }
 
 /** One place an ore or ice gathered (`survey.holdings.places`). */
@@ -77,6 +87,33 @@ export function litResource(worlds: readonly WorldResources[], kind: string): Li
   const dark = have.filter((h) => h.k.known === false && !h.k.out_of_reach && !some(h.k)).length;
   if (dark) key.push({ tag: `${kind}-unknown`, label: "Not known", colour: "transparent", count: dark });
   return { title: have[0] ? named(have[0].k) : kind, key, marks };
+}
+
+const ANSWERS = [
+  ["yes", "Full tanks", TONES[0]],
+  ["some", "Some fuel", TONES[1]],
+] as const;
+
+/** Every world where a ship can fill its tanks (RF2). */
+export function litRefuel(worlds: readonly WorldResources[], name: string): LitMarks {
+  const at = (a: string) => worlds.filter((w) => w.refuel?.answer === a);
+  const key: LitMarks["key"] = ANSWERS.map(([a, label, colour]) => ({ tag: `refuel-${a}`, label, colour: colour as string, count: at(a).length })).filter((k) => k.count > 0);
+  const dark = at("unknown").length;
+  if (dark) key.push({ tag: "refuel-unknown", label: "Not known", colour: "transparent", count: dark });
+  return { title: `Where ${name} can refuel`, key, marks: new Map(ANSWERS.flatMap(([a, , colour]) => at(a).map((w) => [w.body, [colour]] as [string, string[]]))) };
+}
+
+/** The same in words for the ship's card: each way of refuelling with its worlds, then what nothing says, then why not elsewhere. */
+export function refuelWords(worlds: readonly WorldResources[]): { how: string; worlds: WorldResources[] }[] {
+  const by = new Map<string, WorldResources[]>();
+  for (const w of worlds) if (w.refuel && w.refuel.answer !== "no" && w.refuel.answer !== "unknown") by.set(w.refuel.words, [...(by.get(w.refuel.words) ?? []), w]);
+  return [...by].map(([how, worlds]) => ({ how, worlds }));
+}
+/** Why it cannot refuel anywhere here, commonest reason first. */
+export function refuelWhyNot(worlds: readonly WorldResources[]): string | null {
+  const n = new Map<string, number>();
+  for (const w of worlds) if (w.refuel?.answer === "no") n.set(w.refuel.words, (n.get(w.refuel.words) ?? 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null;
 }
 
 /** What each kind of site is, in plain words, and what the globe's key calls it. */
