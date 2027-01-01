@@ -378,13 +378,13 @@
   /**
    * The world rail's In space: the system's 3D view framed on the world, where it truly is with its neighbours and the
    * stars behind (ERISE3; 9 Dec 2026 the Moon's world view was its globe alone, so Earth could not be framed from it). A
-   * flat chart turns to True, a picture like the Globe beside it; the view's own rest of the system does the rest.
+   * flat chart is turned (Chart 3D); any other style is kept, as the view follows through every level.
    */
   async function inSpace() {
     const w = ws.selection;
     if (!w) return;
     const v = ws.view ?? DEFAULT_VIEW;
-    if (v.style !== "3d" && v.style !== "true") setView({ ...v, style: "true", seen: v.seen === "above" ? "tilted" : v.seen });
+    if (v.style === "chart") setView({ ...v, style: "3d", seen: v.seen === "above" ? "tilted" : v.seen });
     for (let i = 0; i < 4; i++) await tick();
     ws.frameAsk = { id: w, n: ++frameAsks };
   }

@@ -1,10 +1,11 @@
 // WX0 in a real browser, against the built shell (scripts/build-shell.sh first). Usage: node tests/ui/weather-card.e2e.mjs
 // [--screens <dir>]. The weather on the card: press a place on the globe, a place, a named point and a storm's mark on
 // the world map, and a landing site; each gives the Weather section for that spot on the one card, and it closes again.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const server = await serve();

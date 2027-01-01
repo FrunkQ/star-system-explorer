@@ -9,8 +9,18 @@ const choice = (style) => JSON.stringify({ style, seen: "tilted", scale: "readab
 let kept = choice("chart");
 /** Keep 3D instead, for the pages opened from here on: a test of the turned picture that need not draw it in True. */
 export const keep3D = () => void (kept = choice("3d"));
-const keepChart = (view) => {
+/**
+ * The world turned (Chart 3D, its globe) with the other levels flat, for the pages opened from here on: a test of the
+ * globe that picks its world on the system's flat chart. A viewer has this by More > View > By level.
+ */
+let globe = null;
+export const keepGlobe = () => void (globe = choice("3d"));
+const keepChart = ([view, world]) => {
   try {
+    if (world && localStorage.getItem("sse4.view-by-level") === null) {
+      localStorage.setItem("sse4.view-by-level", "1");
+      for (const d of ["explore", "build", "run"]) for (const l of ["web", "cluster", "galaxy", "local", "system", "world", "site"]) localStorage.setItem(`sse4.desk.${d}.${l}.view`, l === "world" ? world : view);
+    }
     if (localStorage.getItem("sse4.view") === null) localStorage.setItem("sse4.view", view);
   } catch {
     /* no storage here (an opaque origin): nothing to keep */
@@ -20,7 +30,7 @@ const patched = new WeakSet();
 function patchContext(ctx) {
   if (patched.has(ctx)) return ctx;
   patched.add(ctx);
-  void ctx.addInitScript(keepChart, kept);
+  void ctx.addInitScript(keepChart, [kept, globe]);
   return ctx;
 }
 for (const type of [pw.chromium, pw.firefox, pw.webkit]) {

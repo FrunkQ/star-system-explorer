@@ -516,6 +516,10 @@ export function pickStyle(choice: ViewChoice, style: ViewStyle, shown?: ViewStyl
   }
   return { ...choice, style };
 }
+/** A screen's own press that shows its flat chart ("Show the map"), or turns it when that is what shows. */
+export function pickChart(choice: ViewChoice, spec: ViewControlsSpec): ViewChoice {
+  return viewOptions(spec, choice).chartFace === "flat" ? pickStyle(choice, "chart", "chart", spec) : { ...choice, style: "chart" };
+}
 /** A recalled view choice with the device's Wireframe look and detail laid over it (one look everywhere, like the lens). */
 export function withDeviceWire(c: ViewChoice, kept: string | null | undefined, detail?: string | null): ViewChoice {
   if (detail) c = { ...c, wireDetail: readWireDetail(detail) };
