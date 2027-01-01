@@ -275,3 +275,17 @@ export function headingDeg(v: V3 | undefined): number | null {
   const s = Math.hypot(v[0], v[1]);
   return s > 0 ? (Math.atan2(v[1], v[0]) * 180) / Math.PI : null;
 }
+
+/** A door another craft can go through, as `doors_of` answers it (sse-nav doors.rs). */
+export interface DoorThere {
+  /** The key of the part it is in, and that part. */
+  key: string;
+  part: string;
+  stands: { open: boolean; moving?: { to_open: boolean; there_s: number } };
+  /** It opens by itself for a craft that comes. */
+  visitors: boolean;
+  /** Its part turns by itself now, so nothing goes in. */
+  turns: boolean;
+  /** For a visitor: whether it goes in, stands part of the way out, or does not go through; null where either is not measured. */
+  fit?: { goes: "in" | "part" | "no"; out_m: number; wants_m: [number, number]; holds: number } | null;
+}

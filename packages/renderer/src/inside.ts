@@ -14,6 +14,8 @@ export interface DoorPlace extends DockPlace {
   key: string;
   side: DoorSide;
   shut: boolean;
+  /** It opens by itself for a craft that comes. */
+  visitors: boolean;
   /** The clear way in, metres: wide (along the ship, in a side) and high (or across). */
   clear_m: [number, number];
   /** The room behind it, in the part's own metres. */
@@ -52,7 +54,7 @@ export function doorPlaces(m: SpaceModel): DoorPlace[] {
     const leaf = m.placed.find((x) => leafOf(x.key) === q.key);
     const moved = !!leaf && !same(m.pose?.moved.get(leaf.key), m.pose?.moved.get(q.key));
     const name = q.part.name;
-    return [{ id: `${q.key}-door`.toLowerCase().replace(/[^a-z0-9_-]/g, "_"), label: q.built.door ? `Inside: ${name}, ${WORDS[room.door.side]}` : `Inside: ${name}`, at: at(middle), facing: way(o), place: "inside", key: q.key, side: room.door.side, shut: builtShut(q.built) !== moved, clear_m: [size(open.u), size(open.v)], room }];
+    return [{ id: `${q.key}-door`.toLowerCase().replace(/[^a-z0-9_-]/g, "_"), label: q.built.door ? `Inside: ${name}, ${WORDS[room.door.side]}` : `Inside: ${name}`, at: at(middle), facing: way(o), place: "inside", key: q.key, side: room.door.side, visitors: q.built.visitors !== false, shut: builtShut(q.built) !== moved, clear_m: [size(open.u), size(open.v)], room }];
   });
   const twice = new Set(out.map((d) => d.label).filter((l, i, a) => a.indexOf(l) !== i));
   for (const d of out) if (twice.has(d.label)) d.label += `, ${Math.round(d.at[0])} m along`;
@@ -86,7 +88,7 @@ export interface Within {
   berth: Berth;
 }
 
-interface Plane {
+export interface Plane {
   n: V3;
   d: number;
 }
@@ -99,15 +101,9 @@ const box = (tri: ArrayLike<number>, put: (p: V3) => V3): [V3, V3] => {
   return [lo, hi];
 };
 
-/** Where `held` stands behind a door of `carrier`: the way round asked for, or the first that fits best, clear of what is `within`. */
-export function insideOf(carrier: SpaceModel, at: DoorPlace, held: SpaceModel, within: readonly Within[] = [], asked: InWay | null = null): Inside {
-  const q = carrier.placed.find((x) => x.key === at.key)!;
-  const { room } = at;
-  const { o, u, v, open } = room;
-  const level = room.floor_m !== null;
-  // How far out the door's face is, along its own way out.
-  const face = o[0] < 0 ? 0 : room.face_m;
-  // The room and the opening, each as the planes it lies behind, in the part's own metres.
+/** A room and its opening as the flats each lies behind, in the part's own metres; `rim` is what goes round the opening besides its four edges. */
+export function flatsOf(room: DoorRoom): { walls: Plane[]; rim: Plane[]; face: number } {
+  const { o } = room;
   const walls: Plane[] = [{ n: [1, 0, 0], d: room.to_m }, { n: [-1, 0, 0], d: -room.from_m }];
   room.hall.forEach((a, i) => {
     const b = room.hall[(i + 1) % room.hall.length]!;
@@ -116,12 +112,19 @@ export function insideOf(carrier: SpaceModel, at: DoorPlace, held: SpaceModel, w
     const n: V3 = [0, (b[1] - a[1]) / l, -(b[0] - a[0]) / l];
     walls.push({ n, d: n[1] * a[0] + n[2] * a[1] });
   });
-  const mid = (open.u[0] + open.u[1]) / 2;
-  const hole: Plane[] = [{ n: u, d: open.u[1] }, { n: neg(u), d: -open.u[0] }, { n: v, d: open.v[1] }, { n: neg(v), d: -open.v[0] }];
-  // In an end the opening is cut to the round of the hull too.
-  if (o[0]) hole.push(...walls.slice(2));
+  // In an end the opening is cut to the round of the hull too. Its face is counted along its own way out.
+  return { walls, rim: o[0] ? walls.slice(2) : [], face: o[0] < 0 ? 0 : room.face_m };
+}
 
-  const skin = skinOf(held).tri;
+/** Where `held` stands behind a door of `carrier`: the way round asked for, or the first that fits best, clear of what is `within`. */
+export function insideOf(carrier: SpaceModel, at: DoorPlace, held: SpaceModel, within: readonly Within[] = [], asked: InWay | null = null, skin: ArrayLike<number> = skinOf(held).tri): Inside {
+  const q = carrier.placed.find((x) => x.key === at.key)!;
+  const { room } = at;
+  const { o, u, v, open } = room;
+  const level = room.floor_m !== null;
+  const { walls, rim, face } = flatsOf(room);
+  const mid = (open.u[0] + open.u[1]) / 2;
+  const hole: Plane[] = [{ n: u, d: open.u[1] }, { n: neg(u), d: -open.u[0] }, { n: v, d: open.v[1] }, { n: neg(v), d: -open.v[0] }, ...rim];
   const others = within.map((w) => {
     const z = cross(w.berth.x, w.berth.y);
     const inPart = intoPart(carrier, q);

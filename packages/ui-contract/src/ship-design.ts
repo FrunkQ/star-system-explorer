@@ -46,6 +46,29 @@ export interface ShipDesign {
   model?: string;
   /** Its named states (YD19): mounts joined, released or let out, poses, spin, and the changes between them. */
   states?: ShipState[];
+  /** What its build measures, and its doors (renderer door-sizes.ts), written when it is kept; none: not known yet. */
+  sizes?: DesignSizes;
+}
+
+/** A door's clear way in and the room behind it, in the door's own directions (along the opening, up it, out through it).
+ * Mirrors sse-nav `doors::Doorway`. */
+export interface Doorway {
+  /** From and to along the opening, then from and to up it, metres. */
+  open_m: [number, number, number, number];
+  face_m: number;
+  floor_m?: number;
+  /** The flats the room lies behind: each one's way out, and how far out it is. */
+  walls: [number, number, number, number][];
+  rim?: [number, number, number, number][];
+  /** The states its part turns by itself in, so nothing goes in. */
+  turns_in?: string[];
+}
+/** What a design measures. Mirrors sse-nav `doors::Sizes`. */
+export interface DesignSizes {
+  /** Long, wide and high over everything, metres, by state id; under "" for a design with no states. */
+  across_m: Record<string, [number, number, number]>;
+  /** By the key of the part each door is in. */
+  doors?: Record<string, Doorway>;
 }
 
 /** One named state of a ship (YD19, Shipyard design section 21). Mirrors sse-nav `states::State`. */
@@ -197,6 +220,39 @@ export function craftStateOf(v: unknown): CraftState | null {
 export function changeProgress(c: CraftState | null, now_s: number): number {
   if (!c?.from || c.since_s === undefined || !c.s || c.s <= 0) return 1;
   return Math.min(1, Math.max(0, (now_s - c.since_s) / c.s));
+}
+
+/** The fact its doors are kept in once they are asked to open or shut one by one (DK2). */
+export const DOORS_FIELD = "construct.doors";
+
+/** One door as it was last asked to stand (mirrors sse-nav `doors::Asked`): it wins over the craft's state, for as long as it stands in the state it was asked in. */
+export interface DoorAsk {
+  open: boolean;
+  /** When it began, seconds from the universe's present, and how long it takes. */
+  since_s: number;
+  s: number;
+  in?: string;
+}
+
+/** How a craft's doors that were asked by themselves stand at `now_s`, by the part each is in, and when the next has finished.
+ * One on its way is drawn as it was until it is there. `state` is the state the craft stands in, if its design has any. */
+export function doorsStand(v: unknown, state: string | null, now_s: number): { poses: Record<string, "open" | "shut">; due_s: number } {
+  const poses: Record<string, "open" | "shut"> = {};
+  let due_s = Infinity;
+  for (const [key, x] of Object.entries((v && typeof v === "object" && !Array.isArray(v) ? v : {}) as Record<string, Partial<Record<keyof DoorAsk, unknown>> | null>)) {
+    if (!x || typeof x.open !== "boolean" || (x.in ?? null) !== state) continue;
+    const there_s = Number(x.since_s) + Number(x.s);
+    if (now_s < there_s) due_s = Math.min(due_s, there_s);
+    poses[key] = x.open === now_s >= there_s ? "open" : "shut";
+  }
+  return { poses, due_s };
+}
+
+/** A build, and the state it is drawn in, with these doors open or shut whatever either says. */
+export function withDoorsAs<B extends { parts: readonly { key: string }[] }>(build: B, state: ShipState | null, poses: Readonly<Record<string, "open" | "shut">>): { build: B; state: ShipState | null } {
+  if (!Object.keys(poses).length) return { build, state };
+  const parts = build.parts.map((p) => (poses[p.key] ? { ...p, shut: poses[p.key] === "shut" } : p));
+  return { build: { ...build, parts }, state: state && { ...state, poses: { ...state.poses, ...Object.fromEntries(Object.entries(poses).filter(([k]) => parts.some((p) => p.key === k))) } } };
 }
 
 /** A state's name as a screen says it. */

@@ -545,7 +545,7 @@
   }
   function removeDoor(keys: string[]) {
     push();
-    edit(keys, ({ door: _d, shut: _s, ...own }) => own);
+    edit(keys, ({ door: _d, shut: _s, visitors: _v, ...own }) => own);
     ownStates = withoutDoors(ownStates, keys, recipe.parts.some((b) => b.door));
     if (!ownStates.some((s) => s.id === shownState)) shownState = ownStates[0]?.id ?? null;
   }
@@ -1226,6 +1226,7 @@
 {#snippet stands(b: BuiltPart, keys: string[])}
   <div class="seg" role="group" aria-label="The door in the state shown">{#each DOOR_POSES as p (p)}<button type="button" aria-pressed={doorShut(b) === (p === "shut")} onclick={() => standDoor(keys, p)} data-door-stands={p}>{p === "open" ? "Open" : "Shut"}</button>{/each}</div>
   <p class="note">{shownState ? `Open or shut in the state shown: ${stateName(states.find((s) => s.id === shownState) ?? { id: shownState })}. ` : ""}Attach another craft to this one and it can stand inside, if its own size fits.</p>
+  <label class="check"><input type="checkbox" checked={b.visitors !== false} onchange={(e) => { const on = e.currentTarget.checked; push(); edit(keys, ({ visitors: _v, ...own }) => (on ? own : { ...own, visitors: false })); }} data-door-visitors /> Opens by itself for a craft that comes</label>
 {/snippet}
 
 <svelte:document onpointermove={docMove} onpointerup={docUp} onkeydown={key} />

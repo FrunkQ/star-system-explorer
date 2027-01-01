@@ -626,6 +626,7 @@ crates/sse-nav/src/blast.rs plumbing 1 grew 2026-12-28: rings of ground added up
 crates/sse-nav/src/breakup.rs plumbing 1 grew 2026-12-27: DS1, the push at which the load block reaches the strength block's answer, the block turned round
 crates/sse-nav/src/build.rs plumbing 1
 crates/sse-nav/src/descent.rs plumbing 3 grew 2026-12-27: how a craft rides rough air: a round face's width, the band it is in, units; its laws are four sse.flight blocks. The way in from orbit: the angle of an ellipse
+crates/sse-nav/src/doors.rs plumbing 1 grew 2027-01-01: lays a craft's box against the flats of a door and its room, as the renderer's insideOf does; no law of physics (DK2)
 crates/sse-nav/src/float.rs plumbing 16 grew 2026-12-31: a leaning hull cut in slices and summed (geometry), searches by halves for how deep it sits and how much ballast it needs, masses taken together, and stepping the blocks' forces in time; every law of floating is a block (sse.float.*)
 crates/sse-nav/src/docks.rs plumbing 3 grew 2026-12-28: MG1, where a structure's docks stand: a direction square to a pole, a point placed round an axis, and carried round it at a steady rate; the speeds it leaves with and where it goes are blocks
 crates/sse-nav/src/flightlog.rs plumbing 2 grew 2026-12-31: reads a kept path, and a kept height, between two of their points

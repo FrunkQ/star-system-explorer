@@ -3018,6 +3018,36 @@ DS1: how near a craft's hull is to coming apart: every joint between two parts, 
 | `outside_pa` | number | optional | The pressure round it, Pa; absent: none, in space. |
 | `at_s` | date (universe seconds) | required |  |
 
+## `doors_of`
+
+DK2: a craft's or a building's doors that another can go through, as they stand at `at_s`: open, shut or moving, and whether each opens by itself for a visitor. With `visitor`, how that craft goes behind each, from the sizes kept on the two designs; `fit` is null where either is not known yet, which is never a no. Who is inside now is not counted here.
+
+- light, reads; needs seat; settling
+- Answers: `doors_are`
+- Edge: one pass over a build's parts, and a door's walls each way round
+
+| argument | type | | what |
+|---|---|---|---|
+| `address` | address | required |  |
+| `visitor` | text | optional |  |
+| `at_s` | date (universe seconds) | required |  |
+
+## `ask_door`
+
+DK2: ask one door to open or shut, nothing else on the craft moving. It takes its own time; `there_s` is when it is done. For a visitor (`visitor: true`) a door the game master keeps shut answers `granted: false` with the reason in words, and nothing is written; one that stands that way already, or is on its way, writes nothing either.
+
+- light, writes (shared); touches system, flights, record; needs gm; settling
+- Answers: `door_asked`
+- Edge: one universe event
+
+| argument | type | | what |
+|---|---|---|---|
+| `address` | address | required |  |
+| `door` | text | required | The key of the part it is in. |
+| `open` | true or false | required |  |
+| `visitor` | true or false | optional |  |
+| `at_s` | date (universe seconds) | required |  |
+
 ## `destroy_craft`
 
 DS1: the game master destroys a craft at `at_s`. `cause` is how: `hull` (it gives way at its weakest joint, under `push_m_s2` or as if pushed just that far), `self_destruct` (charges on its tanks and joints). What it holds goes off where fuel and what burns it both spill. Craft attached to it are let go first. The break is worked out once and written as one fact, the same for everybody; players see the craft as they last knew it until `told`. `amend_break` takes it back.

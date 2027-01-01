@@ -113,6 +113,8 @@ export interface BuiltPart {
    * state says otherwise. A garage's own gate is such a door too, and is shut unless this says false. */
   door?: BuiltDoor;
   shut?: boolean;
+  /** Its door, or gate, opens by itself for a craft that comes to dock or park, unless this is false. */
+  visitors?: boolean;
   /** A landing marking: the number painted in its ring, for a place with more than one pad. */
   number?: number;
   /** A drive whose figures its part does not give yet (a tech advance's): the push and exhaust speed stated by the

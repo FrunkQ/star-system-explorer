@@ -534,6 +534,7 @@ def carried_dropship():
 def dunlin():
     """The light drop ship to fly: the Kittiwake's own recipe with every distance shortened, and the light parts in it."""
     d = json.loads(json.dumps(next(x for x in json.loads((ROOT / "packs/base-parts/pack.json").read_text(encoding="utf-8"))["provides"]["other"]["designs"] if x["id"] == "kittiwake")))
+    d.pop("sizes", None)  # its own are for its own build, and this one is smaller
     name = "Dunlin light drop ship"
     swap = {"armour-hold": "light-drop-hold", "belly-tiles": "light-drop-tiles", "pod-tiles": "light-drop-pod-tiles", "folding-foot": "light-drop-foot",
             "engine-particle-bed": "gas-core-pod", "floodlight": "landing-lamp"}

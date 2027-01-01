@@ -970,7 +970,11 @@ fixture?: string, nav?: unknown, system?: string, at_s: bigint, } | { "op": "poi
 /**
  * The pressure round it, Pa; absent: none, in space.
  */
-outside_pa?: number, at_s: bigint, } | { "op": "destroy_craft", address: string, cause: string, at_m: { [key in string]?: [number, number, number] }, push_m_s2?: number, outside_pa?: number, 
+outside_pa?: number, at_s: bigint, } | { "op": "doors_of", address: string, visitor?: string, at_s: bigint, } | { "op": "ask_door", address: string, 
+/**
+ * The key of the part it is in.
+ */
+door: string, open: boolean, visitor?: boolean, at_s: bigint, } | { "op": "destroy_craft", address: string, cause: string, at_m: { [key in string]?: [number, number, number] }, push_m_s2?: number, outside_pa?: number, 
 /**
  * Which way it points, where the record does not say.
  */

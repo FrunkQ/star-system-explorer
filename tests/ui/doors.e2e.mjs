@@ -6,7 +6,7 @@
 // big, by how much, and is held outside.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { desk as chooseDesk, go, more } from "./nav.mjs";
+import { desk as chooseDesk, go, kernelAsk, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness.mjs";
 
 const { screens } = cli();
@@ -90,6 +90,9 @@ try {
   await door.locator('[data-door-opens="ramp"]').click();
   await door.locator("[data-door-long]").fill("2");
   assert.match(await door.locator("[data-door-long] + output").innerText(), /^2(\.0)? m$/);
+  const visitors = door.locator("[data-door-visitors]");
+  assert.equal(await visitors.isChecked(), true, "a door opens for a craft that comes until it is told not to");
+  await visitors.uncheck();
   await shot(page, "5-door-added");
   await b.locator('.states [data-state="doors-shut"]').click();
   assert.equal(await door.locator('[data-door-stands="shut"]').getAttribute("aria-pressed"), "true");
@@ -133,7 +136,21 @@ try {
   assert.doesNotMatch(await card.innerText(), /not checked/);
   await shot(page, "7-inside");
   await put("dunnock", "Skiff Two");
+  // One door is shut by itself from the row, in its own minute; the next craft to come has it open again.
+  const workers = page.workers();
+  const kernel = [workers.find((w) => /kernel/.test(w.url()))];
+  const now = async () => (await kernelAsk(kernel, { op: "campaign_now" })).at_s;
+  const mother = (await kernelAsk(kernel, { op: "ships_at", system: address.replace(/\/body:.*/, ""), at_s: Number(await now()) })).ships.find((s) => s.name === "Mother").construct;
+  const after = async (s) => (await kernelAsk(kernel, { op: "doors_of", address: mother, at_s: Number(await now()) + s })).doors[0].stands.open;
+  assert.equal(await after(0), true);
+  await row.locator("[data-attach-to]").waitFor({ timeout: 60000 });
+  await row.locator("[data-attach-to]").selectOption({ label: "Mother" });
+  await row.locator('[data-attach-door="open"]').click({ timeout: 60000 });
+  await row.getByText(/The door is shutting: /).waitFor({ timeout: 30000 });
+  assert.equal(await after(64 * 2), false, "it shuts, by itself");
   await hold("skiff-two", "in");
+  assert.equal(await after(64 * 2), true, "and opens for the one that comes");
+  step("a door shuts by itself and opens for a craft that comes");
   await put("kittiwake", "Drop One");
   assert.match(await hold("drop-one", "no"), /Too big for the door: it wants .* by .*, and the door is 22 m by 8 m/);
   assert.match(await card.locator(".prose").first().innerText(), /outside Mother/i);

@@ -16,7 +16,7 @@
   import DockRow from "./DockRow.svelte";
   import LineRow from "./LineRow.svelte";
   import PumpRow from "./PumpRow.svelte";
-  import { sayNumber, sayText, type FormHere, type ShipNow, type StateWay, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { sayNumber, sayText, spanWords, type FormHere, type ShipNow, type StateWay, type ViewSession } from "../../../ui-contract/src/index.ts";
   import { berthOf, dockPlaces, doorPlaces, IN_WAYS, insideOf, insidePort, type DoorPlace, type InWay, type Within, hangingHeading, headingId, HEADINGS, spotsAlong, steadiestWay, usualPlace, WAYS_ROUND, type DockPlace, type SpaceModel } from "../../../renderer/src/index.ts";
   import { comes, endsOf, secondsNow, spinHeading, turnsAlone, usualLine } from "./join.ts";
 
@@ -82,6 +82,8 @@
   });
   $effect(() => {
     const [a, b] = [ship.construct, to];
+    void moved;
+    const chosen = untrack(() => onId);
     built = null;
     unbuilt = null;
     round = null;
@@ -101,8 +103,8 @@
       byId = usualPlace(owns).id;
       // A free door, else the first free side, else the first free spot along one.
       const free = [...ons, ...spotsAlong(carrier, own, usualPlace(owns))].filter((p) => !taken(b, p.id));
-      // An open door it fits right through comes before both.
-      const room = rooms.find((p) => !p.shut && ((f) => f.fits === "in" && !f.full)(insideOf(carrier, p, own, inRoom(within, p))));
+      // An open door it fits right through, or one that opens for it, comes before both.
+      const room = rooms.find((p) => p.id === chosen) ?? [...rooms].sort((p, q) => Number(p.shut) - Number(q.shut)).find((p) => (!p.shut || p.visitors) && ((f) => f.fits === "in" && !f.full)(insideOf(carrier, p, own, inRoom(within, p))));
       onId = (room ?? free.find((p) => p.door_m) ?? free.find((p) => p.place === "outside") ?? free[0] ?? usualPlace(ons)).id;
     });
     return () => (on = false);
@@ -144,6 +146,19 @@
   const comeMin = $derived(come_min ?? (way === "begin" ? 10 : 0));
   const carrier = $derived(ships.find((s) => s.construct === to));
   const far_m = $derived(ship.near && carrier?.near && fit ? Math.hypot(...ship.near.r_m.map((x, i) => x - carrier.near!.r_m[i]!)) : 0);
+  /** Counts the doors asked for here, so that the builds are read again. */
+  let moved = $state(0);
+  /** Just the door it goes in by: the rest of the carrier stays as it is. */
+  const moveDoor = (open: boolean) =>
+    write(async (now) => {
+      if (!room || !session.askDoor) return null;
+      const at_s = secondsNow(now);
+      const r = await session.askDoor({ address: to, door: room.key, open, at_s });
+      if (!r.ok) return r.message;
+      if (!r.granted) return r.why ?? null;
+      moved++;
+      return r.there_s !== undefined && r.there_s > at_s ? `The door is ${open ? "opening" : "shutting"}: ${spanWords(r.there_s - at_s)}.` : null;
+    });
   const attach = () =>
     write(async (now) => {
       if (!built || !at || !by || !fit) return null;
@@ -163,6 +178,8 @@
         heading: (turns && holder && spinHeading(holder, on, at_s)) || { of: steady.of, x: steady.x, y: steady.y },
         ...(ends && made ? { ends, made } : {}),
       });
+      // A door that opens for visitors does so as it comes, also one just now shutting; one that stands open stays so.
+      if (r.ok && room && goesIn && room.visitors) await session.askDoor?.({ address: to, door: room.key, open: true, visitor: true, at_s });
       if (r.ok) to = "";
       return r.ok ? null : r.message;
     });
@@ -258,7 +275,8 @@
             {:else if inside.full}No room is left inside. It would be held outside, against the door.
             {:else if inside.fits === "part"}It goes through the door and stands {metres(inside.out_m)} out of it, so the door cannot shut.
             {:else}It fits inside. It wants {metres(inside.wants_m[0])} by {metres(inside.wants_m[1])}, and the door is {metres(room.clear_m[0])} by {metres(room.clear_m[1])}.{/if}
-            {#if room.shut && goesIn}The door is shut now. Open it from {named(to)}'s card.{/if}</p>{/if}
+            {#if goesIn}{#if room.shut}The door is shut now{room.visitors ? " and opens as it comes" : " and is kept shut"}.{/if}
+            {#if session.askDoor && !(inside.fits === "part" && !room.shut && inRoom(built?.within ?? [], room).length)}<button type="button" disabled={busy} onclick={() => moveDoor(room.shut)} data-attach-door={room.shut ? "shut" : "open"}>{room.shut ? "Open it now" : "Shut it"}</button>{/if}{/if}</p>{/if}
           {#if fit && fit.gap_m > 0.3}<p class="muted" data-attach-gap>Their hulls touch before the doors meet, so it is held {sayText(fit.gap_m, "length", { class: "ship" })} off.</p>{/if}
         {:else if unbuilt}<p class="muted">{unbuilt} has no build to measure. Give it a design first.</p>{/if}
       {/if}
