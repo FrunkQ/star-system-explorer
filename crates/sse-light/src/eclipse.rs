@@ -94,11 +94,13 @@ fn sub(a: &[f64; 3], b: &[f64; 3]) -> [f64; 3] {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
 
+// plumbing: how long an arrow is
 fn len(a: &[f64; 3]) -> f64 {
     m::sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2])
 }
 
 /// The angle between two directions, good when it is tiny.
+// plumbing: geometry
 fn angle(a: &[f64; 3], b: &[f64; 3]) -> f64 {
     let c = [
         a[1] * b[2] - a[2] * b[1],
@@ -151,7 +153,7 @@ fn seen_from(ask: &EclipseAsk, p: &[f64; 3], flow: &Started) -> Result<(f64, [f6
 
 /// The sky's light left, look by look.
 // plumbing: adds up the air along each look with the blocks in force
-fn sky_left(ask: &EclipseAsk, air: &SkyAir, flow: &Started) -> Result<SkyLeft, String> {
+fn sky_shares(ask: &EclipseAsk, air: &SkyAir, flow: &Started) -> Result<SkyLeft, String> {
     let weigh = sse_physics::block(WEIGHT).ok_or("the sight weight block is missing")?;
     let (r0, h0) = (ask.world_radius_m, air.scale_height_m);
     let up: Vec<f64> = UP_DEG.iter().map(|d| m::sin(d * m::PI / 180.0)).collect();
@@ -304,7 +306,7 @@ pub fn eclipse(ask: &EclipseAsk) -> Result<Eclipse, String> {
     }
     let flow: Arc<Started> = starts::base("sse-light.star-covered", starts::PICTURE_DRAWN, LEFT);
     let (covered, light) = seen_from(ask, &[0.0; 3], &flow)?;
-    let sky = air.map(|a| sky_left(ask, a, &flow)).transpose()?;
+    let sky = air.map(|a| sky_shares(ask, a, &flow)).transpose()?;
     let crown = sse_physics::block(CORONA).ok_or("the corona block is missing")?;
     let mut corona = vec![];
     for r in CORONA_AT {
@@ -335,15 +337,17 @@ pub fn eclipse(ask: &EclipseAsk) -> Result<Eclipse, String> {
         ));
     }
     let mut references: Vec<Reference> = vec![];
-    for id in [
-        "sse.shadow.apparent_discs",
-        "sse.shade.disc_overlap",
-        "sse.shadow.light_left",
-        WEIGHT,
-        "sse.shadow.sky_left",
-        CORONA,
+    // The blocks the two flows and the looks run.
+    use sse_physics::block;
+    for b in [
+        block("sse.shadow.apparent_discs"),
+        block("sse.shade.disc_overlap"),
+        block("sse.shadow.light_left"),
+        block(WEIGHT),
+        block("sse.shadow.sky_left"),
+        block(CORONA),
     ] {
-        for r in sse_physics::block(id).map_or(vec![], |b| b.decl().references.clone()) {
+        for r in b.map_or(vec![], |b| b.decl().references.clone()) {
             if !references.contains(&r) {
                 references.push(r);
             }
