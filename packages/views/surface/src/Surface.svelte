@@ -65,7 +65,7 @@
   import { commitEdit, deskTries, PLANT_FACTS, PLANT_GROWTHS, PLANT_SHAPES, plantShapesOf } from "../../../ui-contract/src/index.ts";
   import { caveNear as caveAt, HOLLOW_START, HOLLOW_TOOLS, hollowMade, hollowSays, hollowShape, isHollowTool, type CaveLine, type HollowTool } from "../../../ui-contract/src/index.ts";
   import HollowLines from "./HollowLines.svelte";
-  import { LANDING_MARK, WHEEL_TRACKS, roundTo, scarSays, type GroundShape, type LandingScar, bowed, dugFor, floodPlaces, toldDams, madeGround, oneWork, spotBeside, commitGroundwork, commitGroundworks, damSays, damShape, damThrough, lakeSide, type Dam, type DamWater, GROUND_TOOLS, nextGroundworkId, rockSays, secondsNotAfter, newestOnly, spotSays, toolShape, type GroundTool, type Groundwork, type GroundworkDraft } from "../../../ui-contract/src/index.ts";
+  import { LANDING_MARK, WHEEL_TRACKS, roundTo, skyLightOf, scarSays, type GroundShape, type LandingScar, bowed, dugFor, floodPlaces, toldDams, madeGround, oneWork, spotBeside, commitGroundwork, commitGroundworks, damSays, damShape, damThrough, lakeSide, type Dam, type DamWater, GROUND_TOOLS, nextGroundworkId, rockSays, secondsNotAfter, newestOnly, spotSays, toolShape, type GroundTool, type Groundwork, type GroundworkDraft } from "../../../ui-contract/src/index.ts";
   import GroundSpot from "./GroundSpot.svelte";
   import GroundTools from "./GroundTools.svelte";
   import { runOn, Takeoff } from "./takeoff.svelte.ts";
@@ -3690,6 +3690,8 @@
     const sky = shellOver(shed, world.orbit_m, star, sunLux(world.host_lsun, world.orbit_m, world.star_k), starFilmed !== null);
     return sky ? { sky, turn } : null;
   });
+  /** The system's narrow worlds on their own, while the stars are still being read. */
+  const worldPoints = $derived(others.points.length ? { key: others.points.map((x) => `${x.id}${x.dir.map((v) => Math.round(v * 1e5))}${roundTo(x.light[1], 3)}`).join(), dirs: new Float32Array(others.points.flatMap((x) => [...x.dir])), light: new Float32Array(others.points.flatMap((x) => [...x.light])) } : null);
   const starsAlone = $derived(siteStars && others.points.length ? { dirs: siteStars.dirs.subarray(0, siteStars.dirs.length - others.points.length * 3), light: siteStars.light.subarray(0, siteStars.light.length - others.points.length * 3) } : siteStars);
   /** The night sky's light on level ground, the shell's and the other worlds' in it. */
   const nightLight = (lux: number): [number, number, number] => {
@@ -3787,6 +3789,7 @@
       return g / luxUnit;
     } : undefined;
     const seen = (open: number) => {
+      coronaHeld = 1;
       if (cave && "n" in cave(sun)) return open;
       const dark = others.eclipse?.total;
       const e = inView.reduce((v, x) => holdWorld(v, x.face, x.half, 6, sun[2]! > 0 && !dark), open);
@@ -3796,7 +3799,7 @@
       if (off - r > Math.atan(Math.tan(Math.PI / 6) * Math.hypot(1, aspect)) || Math.asin(Math.max(-1, Math.min(1, sun[2]!))) < -r) return e;
       const T = [0, 0, 0];
       sunThrough(ga, Math.max(0, eye[2]!), Math.max(0, sun[2]!), T);
-      if (dark) return holdCorona(e, coronaAt(others.eclipse!, CORONA_WHITE_AT) * trueDisc(Math.max(r, 1e-4)) * T[1]!);
+      if (dark) return forCorona(e, holdCorona(e, coronaAt(others.eclipse!, CORONA_WHITE_AT) * trueDisc(Math.max(r, 1e-4)) * T[1]!));
       return holdDisc(e, discRadiance(Math.max(r, 1e-4)) * T[1]!, r);
     };
     // Ground hot enough to glow is light the meter reads too; under a deck it is over the share the picture is opened by.
@@ -3808,11 +3811,14 @@
     const shade = deck ? { sun: (l: ViewSample) => deck.ground.sun(eye[0]! + l.d[0]! * l.hit!.dist_m, eye[1]! + l.d[1]! * l.hit!.dist_m, l.hit!.z_m), sky: deck.ground.sky } : undefined;
     return seen(adaptedExposureView(ga, 6, sun, eye[2]!, looks, lux, lampAt, stars, pools, glowAt, skyLightAlong(lux), deck?.seen, glow * opened, shade, others.eclipse));
   };
+  /** How far the last reading was held down for a hidden star's corona. Auto draws the stars as if it were not: the planets beside an eclipsed Sun are seen with its corona. */
+  let coronaHeld = 1;
+  const forCorona = (open: number, held: number) => ((coronaHeld = open / held), held);
   /** With no air to read, the exposure held for what hangs in view: a world wide enough to show its face, or a hidden star's corona. */
   const airlessHold = (fwd: readonly number[], aspect: number, sun_z: number, open: number) => {
     const dark = others.eclipse?.total;
     const e = others.looks(fwd, (60 * Math.PI) / 180, aspect, () => 1).reduce((v, x) => holdWorld(v, x.face, x.half, 6, sun_z > 0 && !dark), open);
-    return dark && sun_z > 0 ? holdCorona(e, coronaAt(others.eclipse!, CORONA_WHITE_AT) * trueDisc(Math.asin(sunSine))) : e;
+    return forCorona(e, dark && sun_z > 0 ? holdCorona(e, coronaAt(others.eclipse!, CORONA_WHITE_AT) * trueDisc(Math.asin(sunSine))) : e);
   };
   // The aurora's plan for this world (aurora.ts), and its words as last drawn. Long exposure, the default in every True
   // view (Alex, 24 Nov), until VP1's shared Exposure control carries the choice here.
@@ -4509,7 +4515,7 @@
       // The amount on the view controls (design 3.7, stops) scales what the eye adapts to.
       exposure: (seenExposure = lookNow === "true" ? cameraOn(deckExposed(eyeL[2], airNow ? topOverClear(airNow, skyHere, sunL[2], eyeL[2], starLight[1]) : 1, airNow ? glowOver(airNow, glowNow?.[1] ?? 0, sunL[2], eyeL[2], starLight[1]) : 0) * Math.min(airNow ? eyeIn(airNow, eyeL, over ? over.turn(fwd) : fwd, w / Math.max(1, h), sunL, lampList, luxUnit, flashTime) : airlessHold(fwd, w / Math.max(1, h), sunL[2], adaptedExposure(6, { sun_z: sunL[2], tau_green: air ? air.zenith_depth[1] : 0, radius_m: world.radius_m, scale_height_m: air?.scale_height_m ?? 8000 })), hullLight > 0 ? HULL_GREY / hullLight : Infinity, !airNow && lampSeen > 0 ? 0.18 / lampSeen : Infinity)) : 6),
       ...(lampList.length ? { lights: lampList, lux_per_unit: luxUnit } : {}),
-      ...(lookNow === "true" && siteStars ? { stars: siteStars } : {}),
+      ...(lookNow === "true" && (siteStars ?? worldPoints) ? { stars: (siteStars ?? worldPoints)!, ...(skyLightOf(shown.camera.mode) === "lifted" ? { star_lift: coronaHeld } : {}) } : {}),
       ...(lookNow === "true" ? { worlds: others.drawn(f.height / (2 * Math.tan(((lens?.fov_deg ?? 60) * Math.PI) / 360)), linear(thermalColour(world.star_k, world.star_left))), eclipse: others.eclipse, ...(others.eclipse && starLive ? { corona_round: cycleActivity(starLive) } : {}) } : {}),
       ...(lookNow === "true" && siteDome ? { skyDome: siteDome } : {}),
       ...(lookNow === "true" && siteShell ? { shell: siteShell } : {}),

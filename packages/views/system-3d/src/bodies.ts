@@ -109,7 +109,7 @@ function lightOf(s: SceneSubject): { luminosity_w?: number; bond_albedo?: number
     return typeof f?.value === "number" && f.value >= 0 ? f.value : null;
   };
   const l = v("luminosity_sun");
-  const a = v("albedo");
+  const a = v("albedo") ?? s.bond_albedo ?? null;
   return { ...(l !== null && l > 0 ? { luminosity_w: l * constant("L_sun") } : {}), ...(a !== null && a <= 1 ? { bond_albedo: a } : {}) };
 }
 

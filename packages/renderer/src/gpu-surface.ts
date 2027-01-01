@@ -198,6 +198,8 @@ export interface SurfaceFrame {
   eclipse?: EclipseLight | null;
   /** How round the star's corona is, 0 to 1 (star-corona.ts `cycleActivity`); round when absent. */
   corona_round?: number;
+  /** True look: how many times over the stars are drawn, for an eye held down by a corona alone (fudge register, EC3-camera-holds). 1 when absent. */
+  star_lift?: number;
   /** True look: the night sky's light on level ground per unit sunlight, red, green, blue (night-sky.ts `nightSkyOnGround`). */
   starSky?: [number, number, number];
   /** True look: the ground's mean reflectance round the site, for the light it bounces into shadows (LT2); absent: 0.18. */
@@ -1863,7 +1865,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       const dotInk = new Color(vectorSpotColour(f.ink));
       uSpotInk.value.set(dotInk.r, dotInk.g, dotInk.b);
       uSpotEye.value.set(asked.eye[0], asked.eye[1], asked.eye[2]);
-      uStarScale.value = 1 / dotAngle(pxAngle, f.ratio ?? 1, rs) ** 2;
+      uStarScale.value = (f.star_lift ?? 1) / dotAngle(pxAngle, f.ratio ?? 1, rs) ** 2;
       stars.position.set(0, 0, 0);
       renderer.setClearColor(isTrue ? 0x000000 : bg, 1);
       for (const s of order) {
