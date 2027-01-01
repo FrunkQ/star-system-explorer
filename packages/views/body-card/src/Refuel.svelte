@@ -3,15 +3,20 @@
   matches their resource"): the worlds under how each would do it, those nothing is known of, and one press to light them.
 -->
 <script lang="ts">
-  import { navFor, refuelWhyNot, refuelWords, type PlayerSubject, type ViewContext, type WorldResources } from "../../../ui-contract/src/index.ts";
+  import { navFor, REFUEL_SHORTLIST, refuelNearest, refuelWhyNot, refuelWords, type PlayerSubject, type ShipNow, type SystemScene, type ViewContext, type WorldResources } from "../../../ui-contract/src/index.ts";
 
-  let { ctx, system, craft, name }: { ctx: ViewContext; system: string; craft: PlayerSubject; name: string } = $props();
+  let { ctx, scene, ship, craft, name }: { ctx: ViewContext; scene: SystemScene; ship: ShipNow; craft: PlayerSubject; name: string } = $props();
+
+  const system = $derived(scene.system);
 
   const ws = $derived(ctx.workspace);
   let open = $state(false);
   let worlds = $state.raw<WorldResources[] | null>(null);
   let why = $state<string | null>(null);
-  const ways = $derived(worlds ? refuelWords(worlds) : []);
+  /** All of them, or only the nearest few that have what it needs. */
+  let all = $state(false);
+  const places = $derived(worlds ? refuelNearest(scene, worlds, { with: ship.near?.with ?? ship.with, r_m: ship.r_m }) : []);
+  const ways = $derived(refuelWords(all ? places : places.slice(0, REFUEL_SHORTLIST)));
   const dark = $derived(worlds?.filter((w) => w.refuel?.answer === "unknown") ?? []);
   const on = $derived(ws.litRefuel === craft.address);
 
@@ -39,8 +44,10 @@
       {:else if !worlds}<p class="quiet">Matching its fuel to what each world holds…</p>
       {:else}
         {#if ways.length}
+          {#if !all && places.length > REFUEL_SHORTLIST}<p class="quiet">The nearest {REFUEL_SHORTLIST} with what it burns:</p>{/if}
           <dl>{#each ways as w (w.how)}<dt>{w.how[0]?.toUpperCase()}{w.how.slice(1)}</dt><dd data-refuel-way>{w.worlds.map((x) => x.label).join(", ")}</dd>{/each}</dl>
-          {#if ctx.lightRefuel}<button type="button" class="fold" aria-pressed={on} data-refuel-light onclick={() => ctx.lightRefuel?.(on ? null : craft.address)}>{on ? "Turn off the lights" : "Light them up on the map ›"}</button>{/if}
+          {#if places.length > REFUEL_SHORTLIST}<button type="button" class="fold" data-refuel-all onclick={() => (all = !all)}>{all ? "Only the nearest" : `All ${places.length} places ›`}</button>{/if}
+          {#if ctx.lightRefuel}<button type="button" class="fold" aria-pressed={on} data-refuel-light onclick={() => ctx.lightRefuel?.(on ? null : craft.address)}>{on ? "Turn off the lights" : "Light them all up on the map ›"}</button>{/if}
         {:else}<p data-refuel-none>{name} can't refuel from any world here: {refuelWhyNot(worlds) ?? "nothing is known of them"}.</p>{/if}
         {#if dark.length}<p class="quiet" data-refuel-dark>Not known: {dark.map((x) => x.label).join(", ")}.</p>{/if}
       {/if}

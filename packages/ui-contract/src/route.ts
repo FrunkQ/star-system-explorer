@@ -315,7 +315,7 @@ export function navFromScene(scene: SystemScene, ports: readonly string[] = [], 
   bodies.sort((a, b) => a.a_au - b.a_au);
   if (skipped.length) notes.push(`Left out (no mass on the chart): ${skipped.join(", ")}.`);
   const moons = scene.subjects.filter((s) => s.kind === "moon").length;
-  if (moons) notes.push(`${moons} moon${moons === 1 ? "" : "s"} not offered: courses run between planets for now, and arrive in a parking orbit around them.`);
+  if (moons) notes.push(`${moons} moon${moons === 1 ? "" : "s"} not offered here: a course to a moon needs the system itself, not the chart's numbers.`);
   notes.push("Orbits are taken as flat (one plane), since the chart has no inclinations.");
   const belts = scene.subjects.filter((s) => s.kind === "belt" && !!s.band_au).map((s) => ({ name: s.label, a_in_au: s.band_au![0], a_out_au: s.band_au![1] }));
   return {

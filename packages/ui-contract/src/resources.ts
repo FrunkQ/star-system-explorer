@@ -1,6 +1,8 @@
 // What a world holds that a base or a ship could take (RF1): the kernel's `read_inventory` and the survey's ore sites,
 // as the card, the lit map and the globe say them. Nothing here works an amount out.
 import { say, sayNumber } from "./figures.ts";
+import { AU_M } from "./orbits.ts";
+import type { SystemScene } from "./scene.ts";
 import type { LitMarks } from "./tags.ts";
 
 /** One kind of matter at one world, as `read_inventory` gives it. */
@@ -108,6 +110,33 @@ export function refuelWords(worlds: readonly WorldResources[]): { how: string; w
   const by = new Map<string, WorldResources[]>();
   for (const w of worlds) if (w.refuel && w.refuel.answer !== "no" && w.refuel.answer !== "unknown") by.set(w.refuel.words, [...(by.get(w.refuel.words) ?? []), w]);
   return [...by].map(([how, worlds]) => ({ how, worlds }));
+}
+/** Most places a ship's card names for filling up, until asked for the rest (Alex, 1 Jan 2027: "a shortlist of no more than half a dozen"). */
+export const REFUEL_SHORTLIST = 6;
+/**
+ * The places a ship can fill up at, the ones worth going to first: full tanks before some fuel, then the nearest: those
+ * round the planet it is at by how far out they are, then the rest by how far their paths round the star are from it.
+ */
+export function refuelNearest(scene: Pick<SystemScene, "subjects">, worlds: readonly WorldResources[], ship: { with?: string; r_m: readonly number[] }): WorldResources[] {
+  const of = new Map(scene.subjects.map((s) => [s.address, s]));
+  const star = scene.subjects.find((s) => !s.parent)?.address;
+  const placed = (a: string | undefined): { round: string; star_au: number; out_au: number } | null => {
+    let s = a ? of.get(a) : undefined;
+    let out_au = 0;
+    while (s?.parent && s.parent !== star) [out_au, s] = [s.orbit?.a_au ?? 0, of.get(s.parent)];
+    return s && s.address !== star ? { round: s.address, star_au: s.orbit?.a_au ?? 0, out_au } : null;
+  };
+  const here = placed(ship.with) ?? { round: "", star_au: Math.hypot(...ship.r_m) / AU_M, out_au: 0 };
+  const far = (w: WorldResources): number[] => {
+    const p = placed(w.body);
+    const near = p?.round === here.round;
+    return [w.refuel?.answer === "yes" ? 0 : 1, near ? 0 : 1, !p ? Infinity : near ? Math.abs(p.out_au - here.out_au) : Math.abs(p.star_au - here.star_au), p?.out_au ?? 0];
+  };
+  return worlds
+    .filter((w) => w.refuel?.answer === "yes" || w.refuel?.answer === "some")
+    .map((w) => ({ w, k: far(w) }))
+    .sort((a, b) => a.k.map((x, i) => (x === b.k[i] ? 0 : x - b.k[i]!)).find((d) => d !== 0) ?? 0)
+    .map((x) => x.w);
 }
 /** Why it cannot refuel anywhere here, commonest reason first. */
 export function refuelWhyNot(worlds: readonly WorldResources[]): string | null {

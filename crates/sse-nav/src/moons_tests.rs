@@ -308,3 +308,29 @@ fn cheapest_of_a_trip_from_a_moon_helps_itself_to_the_moons_motion() {
     );
     assert!(a < 0.6 * b, "{a} {b}");
 }
+
+#[test]
+fn only_the_nearest_few_places_are_tried_for_fuel() {
+    let (s, sys) = (settings(), with_moons());
+    let ship = s.ships["nuclear-thermal"].clone();
+    let o = crate::voyage::Options {
+        minimise: crate::voyage::Minimise::Fuel,
+        gambles: false,
+        settings: crate::voyage::VoyageSettings::default(),
+    };
+    let list = crate::insystem::shortlist(&sys, &ship, &o, ["Ganymede", "Titan"], true);
+    assert!(
+        (1..=crate::insystem::SHORTLIST).contains(&list.len()),
+        "{list:?}"
+    );
+    // Its own planet's moons come first, and no planet takes the whole list.
+    let round = |a: &String| sys.body(a).map(|b| sys.planet_of(b).name.clone());
+    assert_eq!(round(&list[0]).as_deref(), Some("Jupiter"), "{list:?}");
+    for p in ["Jupiter", "Saturn"] {
+        let n = list
+            .iter()
+            .filter(|a| round(a).as_deref() == Some(p))
+            .count();
+        assert!(n <= 2, "{p}: {list:?}");
+    }
+}

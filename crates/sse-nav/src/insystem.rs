@@ -389,55 +389,95 @@ pub fn plan_in_system(
     t0_s: f64,
     o: &Options,
 ) -> Result<(Voyage, Vec<VoyageSystem>), Vec<String>> {
-    // Without moons but the ones named; then, where that cannot be flown, with those the ship could fill up at.
-    let first = in_system_by(nav, sys, ship, from, goal, t0_s, o, &[]);
-    let (Err(_), Goal::To(to), false) = (&first, goal, o.settings.in_system.direct) else {
-        return first;
+    let (Goal::To(to), false) = (goal, o.settings.in_system.direct) else {
+        return in_system_by(nav, sys, ship, from, goal, t0_s, o, None);
     };
-    let stops = filling_moons(sys, ship, o, &[from, to]);
-    if stops.is_empty() {
+    // The planets worth a stop; then, where that cannot be flown, moons too.
+    let stops = shortlist(sys, ship, o, [from, to], false);
+    let first = in_system_by(nav, sys, ship, from, goal, t0_s, o, Some(&stops));
+    if first.is_ok() || sys.near.is_empty() {
         return first;
     }
-    in_system_by(nav, sys, ship, from, goal, t0_s, o, &stops).or(first)
+    let stops = shortlist(sys, ship, o, [from, to], true);
+    in_system_by(nav, sys, ship, from, goal, t0_s, o, Some(&stops)).or(first)
 }
 
-/// Most moons tried as places to fill up on the way.
-const FILLING_MOONS: usize = 4;
+/// Most places tried for filling up on the way (Alex, 1 Jan 2027: "a shortlist
+/// of no more than half a dozen").
+pub(crate) const SHORTLIST: usize = 6;
+/// Most of them round any one planet, so one giant's moons never fill the list.
+const ROUND_ONE: usize = 2;
 
-/// The moons of the planets at a voyage's ends where this ship can fill its
-/// tanks, the easiest to leave first.
-fn filling_moons<'a>(sys: &'a NavSystem, ship: &Ship, o: &Options, ends: &[&str]) -> Vec<&'a str> {
+/// The places worth stopping at to fill the tanks: those that can fill them
+/// before those that only help, then the least out of the way between the two
+/// ends, the nearest to the start, and the easiest to climb away from.
+pub(crate) fn shortlist(
+    sys: &NavSystem,
+    ship: &Ship,
+    o: &Options,
+    ends: [&str; 2],
+    moons: bool,
+) -> Vec<String> {
+    use crate::refuel::Answer;
     use sse_core::order::Order as _;
-    let planets: Vec<&str> = ends
-        .iter()
-        .filter_map(|e| sys.body(e))
-        .map(|b| sys.planet_of(b).address.as_str())
-        .collect();
-    let rules = &o.settings.refuel;
+    let near: Vec<&str> = sys.near.iter().map(|x| x.body.address.as_str()).collect();
+    let all = places_with(
+        sys,
+        &o.settings.in_system,
+        if moons { &near } else { &ends },
+    );
     let empty = Ship {
         propellant_t: Some(0.0),
         ..ship.clone()
     };
-    let mut out: Vec<(f64, &str)> = sys
-        .near
+    let end = |e: &str| {
+        let id = sys.body(e).map_or(e, |b| b.address.as_str());
+        let at = all
+            .iter()
+            .find(|p| p.id == id || p.name == id || belt_id(&p.name) == id);
+        (id.to_string(), at.map_or(0.0, |p| p.xyz_pc[0]))
+    };
+    let [(from, a), (to, b)] = ends.map(end);
+    let mut out: Vec<(bool, [f64; 3], String, &VoyageSystem)> = all
         .iter()
-        .filter(|x| planets.contains(&x.planet.as_str()))
-        .filter(|x| {
-            let here = places_with(sys, &o.settings.in_system, &[&x.body.address]);
-            here.iter()
-                .find(|p| p.id == x.body.address)
-                .is_some_and(|p| {
-                    matches!(
-                        rules.fill_at(&empty, p, None).answer,
-                        crate::refuel::Answer::Yes
-                    )
-                })
+        .filter(|p| p.id != from && p.id != to)
+        .filter_map(|p| {
+            let fills = match o.settings.refuel.fill_at(&empty, p, None).answer {
+                Answer::Yes => false,
+                Answer::Some => true,
+                _ => return None,
+            };
+            let x = p.xyz_pc[0];
+            let out_of_the_way = (x - a).abs() + (x - b).abs() - (a - b).abs();
+            let body = sys.body(&p.id);
+            let climb = body.map_or(0.0, |b| b.mu() / b.radius_m.max(1.0));
+            let round = body.map_or(p.id.clone(), |b| sys.planet_of(b).address.clone());
+            // The same planet's places tie: a rounding crumb must not split them.
+            let out_of_the_way = if out_of_the_way < 1e-9 * (a + b) {
+                0.0
+            } else {
+                out_of_the_way
+            };
+            Some((fills, [out_of_the_way, (x - a).abs(), climb], round, p))
         })
-        .map(|x| (x.body.mu() / x.body.radius_m, x.body.address.as_str()))
         .collect();
-    out.order_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(b.1)));
-    out.truncate(FILLING_MOONS);
-    out.into_iter().map(|x| x.1).collect()
+    out.order_by(|p, q| {
+        p.0.cmp(&q.0)
+            .then(p.1[0].total_cmp(&q.1[0]))
+            .then(p.1[1].total_cmp(&q.1[1]))
+            .then(p.1[2].total_cmp(&q.1[2]))
+            .then(p.3.id.cmp(&q.3.id))
+    });
+    let mut picked: Vec<(String, String)> = vec![];
+    for (_, _, round, p) in out {
+        if picked.len() == SHORTLIST {
+            break;
+        }
+        if picked.iter().filter(|x| x.0 == round).count() < ROUND_ONE {
+            picked.push((round, p.id.clone()));
+        }
+    }
+    picked.into_iter().map(|x| x.1).collect()
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -449,14 +489,14 @@ fn in_system_by(
     goal: &Goal,
     t0_s: f64,
     o: &Options,
-    stops: &[&str],
+    stops: Option<&[String]>,
 ) -> Result<(Voyage, Vec<VoyageSystem>), Vec<String>> {
     let set = &o.settings.in_system;
     let mut named = vec![from];
     if let Goal::To(t) = goal {
         named.push(t);
     }
-    named.extend(stops);
+    named.extend(stops.into_iter().flatten().map(String::as_str));
     let mut ps = places_with(sys, set, &named);
     // Accept a body's name for convenience, as plan_route does.
     let resolve = |x: &str| -> String {
@@ -477,18 +517,12 @@ fn in_system_by(
             home: *home,
         },
     };
-    if set.direct {
-        // Only the two ends: the search can find nothing but the one leg.
-        let ends = [
-            resolve(from),
-            match &goal {
-                Goal::To(t) => t.clone(),
-                Goal::NearestUnvisited { .. } => String::new(),
-            },
-        ];
-        if !ends[1].is_empty() {
-            ps.retain(|p| ends.contains(&p.id));
-        }
+    if let (Goal::To(t), true) = (&goal, set.direct || stops.is_some()) {
+        // Only the two ends, and the places worth a stop on the way: with none,
+        // the search can find nothing but the one leg.
+        let start = resolve(from);
+        let worth = |id: &String| stops.is_some_and(|s| s.contains(id));
+        ps.retain(|p| p.id == start || p.id == *t || worth(&p.id));
     }
     let prefer = match o.minimise {
         crate::voyage::Minimise::Fuel => Prefer::SaveFuel,

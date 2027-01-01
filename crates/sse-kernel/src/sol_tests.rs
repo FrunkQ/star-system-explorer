@@ -4243,13 +4243,18 @@ fn a_route_refuels_and_resupplies_out_of_the_world_it_stops_at() {
 /// with and ending round the moon itself.
 #[test]
 fn a_round_stops_at_moons_and_fills_up_at_one() {
-    let mut more: Vec<serde_json::Value> = ["base-nav", "base-resources", "base-manifest"]
-        .iter()
-        .map(|n| {
-            let at = root().join(format!("packs/{n}/pack.json"));
-            serde_json::from_str(&std::fs::read_to_string(at).unwrap()).unwrap()
-        })
-        .collect();
+    let mut more: Vec<serde_json::Value> = [
+        "base-nav",
+        "base-resources",
+        "base-manifest",
+        "base-ship-roles",
+    ]
+    .iter()
+    .map(|n| {
+        let at = root().join(format!("packs/{n}/pack.json"));
+        serde_json::from_str(&std::fs::read_to_string(at).unwrap()).unwrap()
+    })
+    .collect();
     more.push(serde_json::json!({
         "format": "sse.pack/2", "id": "test.tug", "version": "0.1.0", "kind": ["game-system"],
         "kernel_range": "^0.1", "licence": "Apache-2.0",
@@ -4314,4 +4319,41 @@ fn a_round_stops_at_moons_and_fills_up_at_one() {
         "{:.2500}",
         r["voyage"]["refusals"]
     );
+
+    // A repeating round leaves from where the ship is, never from its last stop.
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "create", "template": "test.tug", "under": SOL, "name": "Round", "at_s": 0}),
+    );
+    let round = r["address"].as_str().unwrap().to_string();
+    for (kind, v) in [
+        ("orders.home", ganymede.clone()),
+        (
+            "orders.stops",
+            serde_json::json!([{"to": europa, "do": "refuel"}, {"to": titan}]),
+        ),
+        ("orders.repeat", serde_json::json!("loop")),
+        ("orders.horizon", serde_json::json!(1)),
+        ("orders.ship_role", serde_json::json!("route")),
+    ] {
+        let r = send(
+            &mut k,
+            serde_json::json!({"op": "set_kept", "address": round, "kind": kind, "value": v, "at_s": t0}),
+        );
+        assert_eq!(r["type"], "kept_set", "{r:.900}");
+    }
+    let a = send(
+        &mut k,
+        serde_json::json!({"op": "attach_program", "address": round, "program": "route", "at_s": t0}),
+    );
+    let now = send(
+        &mut k,
+        serde_json::json!({"op": "set_campaign_now", "at_s": t0}),
+    );
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "record", "address": round}),
+    );
+    let from = format!("from {}", ganymede.as_str().unwrap());
+    assert!(r.to_string().contains(&from), "{a:.900} {now:.1500}");
 }

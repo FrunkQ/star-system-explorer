@@ -28,7 +28,7 @@ craft at Titan. Aimed at Titan now (`build_timeline.py`); `the_timeline_flies` c
 1.2 million km on arrival.
 
 **Limits.**
-- A voyage still can't be planned to a moon. A planned leg in a log that names one is flown to its planet, as before.
+- A voyage couldn't be planned to a moon here; it can since RF4 (`RF4-rounds-to-moons.md`).
 - A craft logged on an arc to a moon goes round the star between its ends, as every logged arc does.
 - An address given to a craft made under an imported moon holds that moon's key, and players shown the craft get its
   address. Not new, and not shown on screen.
