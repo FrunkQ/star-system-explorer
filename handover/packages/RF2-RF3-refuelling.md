@@ -39,7 +39,7 @@ yes to all five steps. 19:15 UTC: one master element list, "just adding data to 
 - A jump drive's fuel counts for the answer, and is not put in its tank by a stop.
 - Two ships at one world: if the earlier plan is called off after the later one was made, the later total is not recounted.
 - A ship does not choose where to go, or make a detour for fuel: that is ship roles that pick (RO4), with the economy in 4.1.
-- Phobos and Deimos are offered as ice because their low density is read so (fudge row `rf2-refuelling.md`).
+- Phobos and Deimos are offered as ice because their low density is read so (fudge row `rf2-phobos-ice.md`).
 
 Checks: see the pull request. Kernel tests `a_ship_refuels_where_a_world_holds_what_it_burns`, `a_route_refuels_and_resupplies_out_of_the_world_it_stops_at`;
 browser test `tests/ui/resources.e2e.mjs`; pictures `sse4/handover-screens/RF3-screens/`.
