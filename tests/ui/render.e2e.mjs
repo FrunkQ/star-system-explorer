@@ -103,10 +103,13 @@ try {
     const colours = {};
     for (const t of ["gpu-basic", "canvas", "text"]) {
       await drawOn(gm, t);
-      await gm.waitForFunction((t) => {
-        const el = document.querySelector("[data-body] [data-tier]");
-        return el && (el.getAttribute("data-tier") === t || (t === "gpu-basic" && el.getAttribute("data-tier") === "canvas")) && Number(el.getAttribute("data-frames")) > 0;
-      }, t, { timeout: 15000 });
+      // A device with no GPU may stand in with the canvas; the PC may not, and its canvas would be the page's old tier.
+      await gm
+        .waitForFunction(({ t, standIn }) => {
+          const el = document.querySelector("[data-body] [data-tier]");
+          return el && (el.getAttribute("data-tier") === t || (standIn && el.getAttribute("data-tier") === "canvas")) && Number(el.getAttribute("data-frames")) > 0;
+        }, { t, standIn: t === "gpu-basic" && !TRUE }, { timeout: 15000 })
+        .catch(async () => assert.fail(`${t}: asked for and never drawn:${await told()}`));
       // The new canvas is in place a moment before its first frame says so: read the tier once the two agree.
       await gm
         .waitForFunction(() => {
