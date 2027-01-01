@@ -340,3 +340,26 @@ test("the shells add light and never cover: a clear canvas stays clear round the
   }
   a.dispose();
 });
+
+test("a look from the ground takes enough steps that where they fall does not show", async () => {
+  const { auroraAlong, SKY_STEPS } = await import("../src/aurora-curtains.ts");
+  // Earth in the storm of 4 August 2026 from 57° N, 98° W: the real card drew a hatch here at 48 steps.
+  const oval = { colatitude_rad: 0.5028, width_rad: 0.18816, diffuse: false, night_shift_rad: 0.10056, midnight_bias: 0.5, curtains: { share: 0.3426, width_rad: 0.003763, count: 3, contrast: 1 } };
+  const layers = [
+    { ...oval, radius: 1.0173442, thickness: 0.0038612, rgb: [5.29e-9, 2.365e-8, 0] },
+    { ...oval, radius: 1.031663, thickness: 0.0339468, rgb: [2.33e-10, 0, 0] },
+  ] as Parameters<typeof auroraAlong>[0];
+  const axis = [0.16088, 0.5563661, 0.8152136];
+  const sun = [0, Math.cos(1.2217), -Math.sin(1.2217)];
+  const D = Math.PI / 180;
+  let worst = 0;
+  for (const el of [35, 42, 50, 62])
+    for (const az of [-30, -10, 0, 10, 20, 30]) {
+      const d = [Math.sin(az * D) * Math.cos(el * D), Math.cos(az * D) * Math.cos(el * D), Math.sin(el * D)];
+      const g = [0.06, 0.19, 0.31, 0.44, 0.56, 0.69, 0.81, 0.94].map((at) => auroraAlong(layers, axis, sun, [0, 0, 1], d, SKY_STEPS, at)[1]);
+      const mean = g.reduce((a, b) => a + b) / g.length;
+      assert.ok(mean > 0, `light at ${el}°, ${az}°`);
+      worst = Math.max(worst, (Math.max(...g) - Math.min(...g)) / mean);
+    }
+  assert.ok(worst < 0.01, `the sum moves by ${(100 * worst).toFixed(1)} % with where its steps fall`);
+});

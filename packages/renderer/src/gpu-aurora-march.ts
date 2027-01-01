@@ -72,7 +72,6 @@ export function makeAuroraMarch(steps = MARCH_STEPS): AuroraMarch {
     const sum = vec3(0, 0, 0).toVar();
     // A grain in place of the bands even steps would leave: steady while things move, turned for each look at rest.
     const grain = fract(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))).mul(52.9829189).add(uTurn)).toVar();
-    const stood = vec3(0, 0, 0).toVar();
     const was = O.map(() => float(-1).toVar());
     Loop({ start: 0, end: topD.greaterThan(0).select(steps * 2, 0).toInt(), type: "int", condition: "<" }, ({ i }: { i: Node<"int"> }) => {
       const fi = float(i);
@@ -97,9 +96,6 @@ export function makeAuroraMarch(steps = MARCH_STEPS): AuroraMarch {
           const f = qp.add(vec3(uAxis).mul(sgn.mul(sqrt(max(float(1).sub(dot(qp, qp)), 0))))).toVar();
           const cosPhi = dot(qp, uMid).div(max(length(qp), 1e-6)).toVar();
           const px = seen(s).toVar();
-          // How far over the ground since the last step: none at the first, and none where the look runs along the field.
-          const gone = select(first.lessThan(0.5).or(dot(stood, stood).lessThan(0.5)), vec3(0, 0, 0), f.sub(stood)).toVar();
-          stood.assign(f);
           O.forEach((o, k) => {
             If(o.on.greaterThan(0.5), () => {
               const glow = float(1).toVar();
@@ -114,8 +110,8 @@ export function makeAuroraMarch(steps = MARCH_STEPS): AuroraMarch {
                   let g: V3 = f;
                   for (const w of FOLDS) g = g.add(vec3(...w.to).mul(o.width.mul(w.a).mul(sin(dot(f, vec3(...w.dir)).mul(float(w.k).div(o.width)).add(w.p)))));
                   const c = from(g).toVar();
-                  // Across the curtain: as wide as the steps since the last place need to run smoothly into each other, and a pixel.
-                  const gap = select(first.lessThan(0.5).or(was[k]!.lessThan(-0.99)), float(0), abs(c.sub(was[k]!))).mul(1.1);
+                  // Across the curtain: half the step since the last place, and a pixel.
+                  const gap = select(first.lessThan(0.5).or(was[k]!.lessThan(-0.99)), float(0), abs(c.sub(was[k]!))).mul(0.5);
                   was[k]!.assign(c);
                   const blur = sqrt(gap.mul(gap).add(px.mul(px))).toVar();
                   const wide = sqrt(o.curtain.mul(o.curtain).add(blur.mul(blur).mul((FWHM * FWHM) / 4))).toVar();
@@ -125,9 +121,7 @@ export function makeAuroraMarch(steps = MARCH_STEPS): AuroraMarch {
                     const ks = kr.mul(px);
                     const bend = kr.div(SWAY.over);
                     const swings = dot(f, vec3(...STRETCHES[0]!.dir)).mul(bend);
-                    // A ray's mean over the step across it: a wave's, over a stretch of x radians, falls as exp(-x²/24).
-                    const across = dot(gone, vec3(...w.dir)).mul(kr).add(dot(gone, vec3(...STRETCHES[0]!.dir)).mul(bend).mul(cos(swings)).mul(SWAY.by));
-                    rays = rays.mul(float(1).add(exp(ks.mul(ks).mul(-0.5).sub(across.mul(across).div(24))).mul(w.a).mul(sin(dot(f, vec3(...w.dir)).mul(kr).add(sin(swings).mul(SWAY.by))))));
+                    rays = rays.mul(float(1).add(exp(ks.mul(ks).mul(-0.5)).mul(w.a).mul(sin(dot(f, vec3(...w.dir)).mul(kr).add(sin(swings).mul(SWAY.by))))));
                   }
                   const ribbons = float(0).toVar();
                   for (let j = 0; j < CURTAINS_MAX; j++) {

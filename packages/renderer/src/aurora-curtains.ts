@@ -11,9 +11,10 @@ export const OVALS_MAX = 2;
 export const LINES_MAX = 4;
 export const CURTAINS_MAX = 4;
 /** Steps a look takes through the glowing air, on each side of its lowest point. */
-export const MARCH_STEPS = 24;
-/** From the ground a curtain fills much of the sky and its rays stand over the eye, so each look takes more. */
-export const SKY_STEPS = 48;
+export const MARCH_STEPS = 48;
+/** From the ground a look cuts across a curtain's finest rays, so it takes more: at 48 the sum moved by a fifth with where
+ * the steps fell, and the picture was hatched. */
+export const SKY_STEPS = 96;
 
 /**
  * A line's light by height is Chapman's layer, exp(−y − e^(−y)) with y heights over the layer's depth: sharp below,
@@ -189,14 +190,14 @@ export const nightShare = (sunUp: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-/** The aurora's light along a look, in the layers' own units: `p` the eye, `d` the look, `axis` and `toSun` in one frame (the globe's or a site's). */
-export function auroraAlong(layers: readonly AuroraDrawLayer[], axis: V, toSun: V, p: V, d: V, steps = MARCH_STEPS): [number, number, number] {
+/** The aurora's light along a look, in the layers' own units (`grain`: where in each step it is read, 0 to 1): `p` the eye, `d` the look, `axis` and `toSun` in one frame (the globe's or a site's). */
+export function auroraAlong(layers: readonly AuroraDrawLayer[], axis: V, toSun: V, p: V, d: V, steps = MARCH_STEPS, grain = 0.5): [number, number, number] {
   const { ovals, low, high } = ovalsOf(layers);
   const out: [number, number, number] = [0, 0, 0];
   const mid = midnightOf(axis, toSun);
   for (const [a, z] of ovals.length ? stretches(p, d, low, high) : [])
     for (let i = 0; i < steps; i++) {
-      const u = (i + 0.5) / steps;
+      const u = (i + grain) / steps;
       const s = a + (z - a) * u * u;
       const ds = Math.abs(z - a) * 2 * u / steps;
       const q = [0, 1, 2].map((j) => p[j]! + d[j]! * s);
