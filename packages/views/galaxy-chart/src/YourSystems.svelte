@@ -14,7 +14,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
-  import type { NearStar } from "../../../renderer/src/index.ts";
+  import { type LevelPicture, type NearStar, wayPlace, type WayPlace } from "../../../renderer/src/index.ts";
   import { NamesHere } from "../../reference/src/index.ts";
   import { YOUR_SYSTEMS_CONTROLS } from "./controls.ts";
   import HomeCell from "./HomeCell.svelte";
@@ -307,11 +307,21 @@
     ];
   });
   const known = $derived(new Set([...(local?.stars ?? []).map((s) => s.address), ...all.map((x) => x.system)]));
+  // Where in our galaxy the centre stands, for the wheel to go on out to it (UR5b). A map whose unit is no length has no place there.
+  let place = $state.raw<WayPlace | null>(null);
+  $effect(() => {
+    const c = centre?.system;
+    void ctx.workspace.revision;
+    if (!c || !ctx.picture || hexSize === null) return void (place = null);
+    const asked = ctx.session.want(`way:place:${c}`, 1, () => wayPlace(ctx.session, c));
+    void asked.answer.then((p) => p && centre?.system === c && (place = p));
+    return asked.drop;
+  });
   let metered = $state.raw<CameraMetered | null>(null);
   let times = $state(1);
   let light = $state(false);
   const sky = $derived<MapSky | null>(
-    style === "true" && centre?.position
+    centre?.position
       ? {
           session: ctx.session,
           centre: centre.system,
@@ -324,6 +334,8 @@
           onmetered: (m) => ((metered = m), (ctx.workspace.metered = m)),
           ontimes: (t) => (times = t),
           onport: (p) => onport?.(p),
+          picture: (ctx.picture as LevelPicture | undefined) ?? null,
+          place,
         }
       : null,
   );
@@ -495,7 +507,7 @@
 <div class="ys" data-your-systems={listed ? all.length : "reading"}>
   <!-- The picture (the one frame): the map, edge to edge; everything said or set about it is in the card. -->
   <div class="picture">
-    {#if placed.length || canPlace || fieldStars.length || mapSystems.length}
+    {#if placed.length || canPlace || fieldStars.length || mapSystems.length || sky}
       <LocalMap
         systems={mapSystems}
         {routes}

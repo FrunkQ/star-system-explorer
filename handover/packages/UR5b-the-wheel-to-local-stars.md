@@ -1,0 +1,33 @@
+# UR5b: the wheel goes on from our galaxy to the stars round home
+
+1 Jan 2027, thread "Put every level on one engine". After UR4e. Design sections 0, 18.1, 18.2, 18.4 (named UR5b: a UR5a log exists).
+
+**What it does.** On the GM's screen one turn of the wheel now goes from the whole web to the campaign's own systems and back, in
+True, Wireframe and Chart. The five top levels share one picture, one set of level widths and one hand.
+
+- The wheel in our galaxy closes on the campaign's own system (`wayPlace`), not on the centre, and no longer stops at a few kpc.
+  On a drawing that place is marked "Your systems".
+- **True**: Local stars sits in the one picture. The stars of its sky are asked for on the way in. The galaxy's gas and glow stay
+  behind the near stars and fade as the camera goes in among them. The picture leans over on the way, since the sky's north is
+  the galaxy frame's down.
+- **Chart and Wireframe**: the star map is a page of the one picture, and is drawn at any width, its grid ruled wider as it goes out.
+- The turn that came in from the galaxy goes on to the centre system wherever the hand is; after a pause the wheel goes to what is
+  under the hand, as before.
+- `starMapFrame`, `orbitIn` (`renderer/src/stage/level-picture.ts`): a place in space on the star map's own axes, once, for all.
+
+**Removed.** The star map's own wheel, drag and pinch code, and `dragTurn`: the shared hand does it (so a phone can pinch the chart,
+and a turned map may be seen from underneath, as in True). Its jump to the galaxy's screen past the last notch is only for a map
+with no place in our galaxy.
+
+**Checks.** `local-galaxy.e2e.mjs` wheels out to the galaxy and back in Wireframe and Chart on every run. Unit: level widths, frames,
+the leaning hand, the far exposure. Pictures: project files `sse4/handover-screens/UR5b-screens/`.
+
+**Traps**
+- Above the disc in the galaxy is below it on the sky's map: pitch changes sign at the join, and nothing else may be turned.
+- `LocalMap` has two cameras: `own` in parsecs (True's) and `page` in map units (the drawings').
+- With no sky read yet the near stars alone must not set the exposure, or each one burns out.
+
+**Not done.** Local stars to System is UR6. A map whose unit is no length has no place in the galaxy, so the wheel ends there.
+Players' screens have no live upper levels. **Not looked at:** a real graphics card, a phone.
+
+Fudges UR5b-behind, UR5b-lean, UR5b-among.

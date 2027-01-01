@@ -3641,12 +3641,12 @@
     crossing = to;
     // It is home the wheel goes in to and out from, whatever galaxy was picked on the way.
     if (cellHalo(ws.selection)) ws.select(null);
-    goPlace({ scale, system, ...(to === "web" ? { id: WHOLE_WEB_ID } : to === "filament" ? { id: FILAMENT_WEB_ID } : to === "galaxy" ? { id: "home" } : {}) });
+    goPlace({ scale, system, ...(to === "local" ? { screen: LOCAL_GALAXY_SCREEN } : to === "web" ? { id: WHOLE_WEB_ID } : to === "filament" ? { id: FILAMENT_WEB_ID } : to === "galaxy" ? { id: "home" } : {}) });
     return true;
   }
   $effect(() => {
     // Gone somewhere else than the wheel was going: its picture does not stay on.
-    const there = !!crossing && LEVEL_SCALE[crossing] === railScale && ws.screen !== LOCAL_GALAXY_SCREEN;
+    const there = !!crossing && LEVEL_SCALE[crossing] === railScale && (crossing === "local") === (ws.screen === LOCAL_GALAXY_SCREEN);
     if (!there) (crossing = null), levelPicture?.drop();
   });
   $effect(() => () => levelPicture?.dispose());

@@ -78,7 +78,9 @@ export function togetherAs(parts: readonly Drawn[]): { scene: StageScene; camera
     return (scene.lightClouds ?? []).map((c) => ({ ...c, scale: c.scale * ev, alpha: (c.alpha ?? 1) * light }));
   });
   const shown = parts.filter((p) => p.light > 0);
-  const { finish: _own, lightClouds: _its, ...base } = front.scene;
+  const { finish: _own, lightClouds: _its, stars: _sky, ...base } = front.scene;
+  // The sky behind, of whichever has one, as far up as its level is.
+  const sky = [...shown].reverse().find((p) => p.scene.stars);
   return {
     scene: {
       ...base,
@@ -86,6 +88,7 @@ export function togetherAs(parts: readonly Drawn[]): { scene: StageScene; camera
       rings: shown.flatMap((p) => p.scene.rings ?? []),
       dots: shown.flatMap((p) => (p.scene.dots ?? []).map((d) => (d.glow === undefined || p.light >= 1 ? d : { ...d, glow: d.glow * p.light }))),
       ...(lightClouds.length ? { lightClouds } : {}),
+      ...(sky ? { stars: { ...sky.scene.stars!, gain: (sky.scene.stars!.gain ?? 1) * sky.light, dome_weight: (sky.scene.stars!.dome_weight ?? 1) * (sky.scene.stars!.dome_gain === undefined ? 1 : sky.light) } } : {}),
       ...(finish ? { finish } : {}),
     },
     // Nothing of a level's light hides anything, so the depths only have to hold every level's.

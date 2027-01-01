@@ -7,7 +7,8 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { camAxes, createStage, holdCam, NO_LIGHT, domeFor, localField, localLight, orbitCamEye, orbitOfPose, poseOfOrbit, skyDome, skyGainOf, wayMeter, type NearStar, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
+  import type { EyeAt, LevelPicture, WayPlace } from "../../../renderer/src/index.ts";
+  import { camAxes, createStage, holdCam, NO_LIGHT, domeFor, starMapFrame, localField, localLight, orbitCamEye, orbitIn, orbitOfPose, poseOfOrbit, skyDome, skyGainOf, wayMeter, type NearStar, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
   import { GALAXY_TRUE } from "../../../renderer/src/recipes.ts";
   import { constant, exposureScale, eyeAdapts, meteredAt, pictureFrame, pictureNow, SKY_STEPS, skyStore, type CameraMetered, type CameraSetting, type KeptSky, type SkyLight, type ViewPort, type ViewSession } from "../../../ui-contract/src/index.ts";
 
@@ -36,6 +37,10 @@
     onmetered,
     ontimes,
     onport,
+    picture = null,
+    place = null,
+    onarrive,
+    onmet,
   }: {
     session: ViewSession;
     /** The system the map is centred on: whose sky it is, and what the camera's pose is about. */
@@ -71,6 +76,14 @@
     /** Told how many times longer the neighbourhood's own exposure is than the sky's behind it. */
     ontimes?: (times: number) => void;
     onport?: (p: ViewPort | null) => void;
+    /** The one picture behind the levels (renderer stage/level-picture.ts), in place of a canvas of its own: the wheel then
+     * goes on out to our galaxy, where it is known where in it this is (`place`). */
+    picture?: LevelPicture | null;
+    place?: Pick<WayPlace, "pc"> | null;
+    /** The wheel brought the camera here from our galaxy. */
+    onarrive?: (c: OrbitCam, at: Vec3) => void;
+    /** It is coming here from another level, as the picture tells it. */
+    onmet?: (at: EyeAt) => void;
   } = $props();
 
   let kept = $state.raw<KeptSky | null>(null);
@@ -100,14 +113,34 @@
     const h = holdCam(c).held!;
     return { ...c, held: { ...h, eye: [h.eye[0] + from[0], h.eye[1] + from[1], h.eye[2] + from[2]] } };
   };
+  // This frame in our galaxy's: the sky's axes at the place (ui-contract sky-axes.ts), parsecs about it.
+  const inGalaxy = $derived(place ? starMapFrame(place.pc) : null);
+  let coming = $state.raw<{ eye: Vec3; look: Vec3 } | null>(null);
+  $effect(() => {
+    const [c, f] = [coming, inGalaxy];
+    if (!c || !f) return;
+    const { cam, lift } = orbitIn(f, c);
+    untrack(() => onarrive?.(cam, [0, 0, lift]));
+    coming = null;
+  });
   const poseFrame = () => ({ about: centre, m_per_unit: PC_M, fovY: fov, frame: "still" as const });
 
   $effect(() => {
     const el = canvas?.parentElement;
     if (!canvas || !el) return;
+    const seat = untrack(() => picture)?.sit(el, {
+      level: "local",
+      frame: () => inGalaxy,
+      look: () => [cam.pan[0] + from[0], cam.pan[1] + from[1], from[2]],
+      goal: () => null,
+      centre: () => middle,
+      arrive: (at) => ((coming = at), onmet?.(at)),
+    });
     const st = createStage({
       host: el,
-      canvas,
+      ...(seat ? { shared: seat } : { canvas }),
+      // Over from our galaxy once it stands where that one did, with its stars.
+      busy: () => !!coming || !kept,
       size: () => ({ width, height }),
       pixelRatio: "rest",
       fallback: "none",
@@ -134,7 +167,7 @@
           return c;
         },
       },
-      onstatus: (s) => (s.backend === "webgpu" || s.backend === "webgl2") && ongpu(true),
+      onstatus: (s) => (s.backend === "webgpu" || s.backend === "webgl2" ? ongpu(true) : seat && s.backend === "canvas2d" && ongpu(false)),
     });
     stage = st;
     st.setQuality({ recipe: GALAXY_TRUE, source: "render.galaxy" });
@@ -219,7 +252,7 @@
   const DARK = new Float32Array(3);
 </script>
 
-<canvas bind:this={canvas} style:background={NO_LIGHT} aria-hidden="true" data-local-sky={kept?.done ? (dome ? "whole" : "stars") : kept ? "coming" : "none"} data-local-stars={field.near.n} data-local-beyond={field.all.n - field.near.n}></canvas>
+<canvas bind:this={canvas} hidden={!!picture} style:background={NO_LIGHT} aria-hidden="true" data-local-sky={kept?.done ? (dome ? "whole" : "stars") : kept ? "coming" : "none"} data-local-stars={field.near.n} data-local-beyond={field.all.n - field.near.n}></canvas>
 
 <style>
   canvas {

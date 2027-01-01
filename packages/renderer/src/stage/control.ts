@@ -124,7 +124,11 @@ export function camAxes(o: OrbitCam): { f: Vec3; u: Vec3; r: Vec3 } {
  * the limit, as the views without a roll need.
  */
 export function turnCam(from: OrbitCam, dx: number, dy: number, lim: Pick<CamLimits, "pitch">): OrbitCam {
-  if (lim.pitch < Math.PI / 2) return { ...from, yaw: from.yaw - dx * TURN_PER_PX, pitch: clamp(from.pitch + dy * TURN_PER_PX, -lim.pitch, lim.pitch) };
+  if (lim.pitch < Math.PI / 2) {
+    // A picture leaning over turns the way the hand goes across it all the same.
+    const [c, s] = from.roll ? [Math.cos(from.roll), Math.sin(from.roll)] : [1, 0];
+    return { ...from, yaw: from.yaw - (dx * c + dy * s) * TURN_PER_PX, pitch: clamp(from.pitch + (dy * c - dx * s) * TURN_PER_PX, -lim.pitch, lim.pitch) };
+  }
   const n0: Vec3 = [Math.cos(from.pitch) * Math.cos(from.yaw), Math.cos(from.pitch) * Math.sin(from.yaw), Math.sin(from.pitch)];
   let f: Vec3 = [-n0[0], -n0[1], -n0[2]];
   let u = unit(upOfRoll(f, from.roll ?? 0));

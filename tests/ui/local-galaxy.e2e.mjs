@@ -21,7 +21,7 @@ try {
   const shot = async (n) => {
     if (!screens) return;
     mkdirSync(screens, { recursive: true });
-    await page.locator(".ys").first().screenshot({ path: `${screens}/${n}.png` });
+    await page.locator(".ys, .gal").first().screenshot({ path: `${screens}/${n}.png` });
   };
   await page.goto(`http://localhost:${port}/#chart`);
   await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
@@ -212,7 +212,26 @@ try {
   await page.waitForFunction(() => document.querySelector(".ys [data-grid]")?.classList.contains("vector-glow"), null, { timeout: 10000 });
   assert.equal(await map.locator("[data-grid]").getAttribute("data-grid-fade"), "soft");
   await shot("5b-vector");
+  // UR5b: one turn of the wheel goes out from here to the galaxy's own level and back in, in Wireframe and on the chart.
+  const wheelTo = async (way, there) => {
+    const b = await page.locator("[data-level-page], [data-level-picture]").first().boundingBox();
+    await page.mouse.move(b.x + b.width * 0.4, b.y + b.height * 0.6);
+    for (let i = 0; i < 90 && !(await page.locator(there).count()); i++) (await page.mouse.wheel(0, way === "in" ? -120 : 120), await page.waitForTimeout(120));
+    await page.locator(there).first().waitFor({ timeout: 60000 });
+    await page.waitForFunction(() => document.querySelector("[data-between-levels]")?.hidden, null, { timeout: 60000 });
+  };
+  const here = ".ys [data-level-page='local'] [data-system]";
+  await wheelTo("out", "[data-galaxy-3d] [data-place-mark]");
+  await wheelTo("in", here);
   await view(page, "View style", "Chart");
+  await wheelTo("out", ".gal [data-level-page='galaxy'] [data-place-mark]");
+  await shot("5c-wheel-out-to-the-galaxy");
+  await wheelTo("in", here);
+  assert.equal(await page.locator("[data-level-page]").count(), 1, "one page at a time");
+  // It comes in on the campaign's own systems: the first of them is on the page.
+  const [mark, sheet] = [await ys.locator("svg a.sys").first().boundingBox(), await map.boundingBox()];
+  assert.ok(mark.x > sheet.x && mark.x < sheet.x + sheet.width && mark.y > sheet.y && mark.y < sheet.y + sheet.height, "the campaign's own systems are on the page");
+  await map.dispatchEvent("dblclick");
 
   // Link the two, then take the link away.
   await ys.locator(`li:has(b:text("Anchor")) [data-link-from]`).first().click();
