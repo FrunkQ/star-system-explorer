@@ -2,7 +2,7 @@
 // Usage: node tests/ui/any-ship.e2e.mjs [--screens <dir>]
 //
 // The answers themselves are figures_tests.rs's; this asks that the Land screen offers every craft and says them.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { go, more, pinClock } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const dir = mkdtempSync(join(tmpdir(), "any-ship-"));

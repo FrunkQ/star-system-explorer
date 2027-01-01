@@ -2,7 +2,7 @@
 // Usage: node tests/ui/afloat.e2e.mjs [--screens <dir>]
 // The game master stands Sea Dragon in the open sea with no pad: it floats on its own hull with its engine far under,
 // rides the waves, and leaves. Then Apollo's command module comes down on the Pacific, and a lander on a barge. How it floats and climbs is the kernel's (afloat_tests.rs), the riding float-ride.test.ts's.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { more, pinClock } from "./nav.mjs";
 import { chromium, cli, collectErrors, drive, startAt, serve, shooter } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const pack = join(mkdtempSync(join(tmpdir(), "afloat-")), "parts.json");
