@@ -334,15 +334,15 @@ impl<'a> LandAsk<'a> {
         }
     }
 
+    /// The date in seconds.
+    fn age_s(&self) -> f64 {
+        self.epoch_gyr * crate::GYR_S
+    }
+
     /// The Orbit atlas's own plate run, from the store: never run a second time for the weather.
     fn plates(&self) -> std::sync::Arc<PlateHistory> {
         let orbit = crate::detail::orbit_settings(self.settings);
         plates(&orbit.plates, self.envelope, self.seed, self.epoch_gyr)
-    }
-
-    /// The record's date in seconds on the world's own axis.
-    fn date_s(&self) -> f64 {
-        self.epoch_gyr * crate::GYR_S
     }
 }
 
@@ -360,7 +360,7 @@ impl Stage for Land {
             a.envelope,
             a.seed,
             a.oceans,
-            a.date_s(),
+            a.age_s(),
             &Default::default(),
             &|| a.plates(),
             measured_of(a.measured).ok().flatten().as_deref(),
@@ -401,7 +401,7 @@ impl BroadMap {
             None => Heights::Grown(sse_kept::get::<GrownLand>(ask)),
         };
         let (s, env) = (ask.settings, ask.envelope);
-        let lakes = crate::climate::LandformSeas::of(s, env, ask.seed, ask.oceans, ask.date_s());
+        let lakes = crate::climate::LandformSeas::of(s, env, ask.seed, ask.oceans, ask.age_s());
         Ok(BroadMap { heights, lakes })
     }
 
