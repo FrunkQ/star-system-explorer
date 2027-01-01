@@ -1954,6 +1954,8 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("surface.ocean_volume", "how much sea it has, in Earth's oceans"),
     ("surface.plume_strength", "how strongly it erupts, 0 to 1"),
     ("surface.sea_cover", "how much of the world the sea covers, 0 to 1"),
+    ("surface.lies_liquid", "whether a gas of the air lies on the ground as a liquid: 1 yes, 0 no"),
+    ("surface.hollow_share", "share of the ground lying in lake hollows, 0 to 1"),
     ("surface.wave_depth", "how deep the season's warmth sinks, in metres"),
     ("surface.year_seconds", "how long the year is, in seconds"),
     // RB6 surface: stains, cores, plumes, air and ground temperatures, seas.
@@ -2369,6 +2371,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("hydrosphere.dissolving_warmth", "heat a gas sets free as it dissolves, over the gas constant"),
     ("hydrosphere.most_dissolved_share", "the most of a water's molecules a gas can be, however hard it is pressed"),
     ("material.critical_temperature", "temperature above which a substance has no liquid"),
+    ("material.lowest_liquid_temperature", "coldest a substance is ever a liquid"),
     ("atmosphere.molar_heat_capacity", "heat to warm a mole of an air by one kelvin"),
     ("air.column_heat_capacity", "the air column's heat capacity (J m-2 K-1)"),
     ("air.density", "the air's density (kg m-3)"),
