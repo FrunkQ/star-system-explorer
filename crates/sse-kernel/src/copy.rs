@@ -454,8 +454,11 @@ impl Kernel {
         };
         // Facts told as something else (`sse_observe::known::Cover`): a value
         // shown that was ever given as a cover there.
-        let whose_covers = [sse_observe::view::EVERYONE, whose.audience.as_str()]
-            .map(|w| sse_observe::known::told_field(w, ""));
+        let whose_covers: Vec<String> = [sse_observe::view::EVERYONE]
+            .into_iter()
+            .chain(sse_core::access::members(&whose.audience))
+            .map(|w| sse_observe::known::told_field(w, ""))
+            .collect();
         let mut covered: BTreeSet<(&Address, &str)> = BTreeSet::new();
         for (a, facts) in u
             .chronicle
@@ -684,9 +687,7 @@ impl Kernel {
                             && BUILT_ROUND.iter().any(|p| f.starts_with(p))))
                     && names.knows(f)
                     && !sse_observe::THE_GMS_DOING.contains(&f)
-                    && main
-                        .get(a, &sse_observe::known::except_field(&whose.audience, f))
-                        .is_none()
+                    && !excepted(&main, a, &whose.audience, f)
                     && !told
                         .get(a)
                         .is_some_and(|s| s.facts.iter().any(|x| x.field == f && x.band.is_some()));
@@ -1622,6 +1623,13 @@ fn same_note(x: &SceneNote, n: &sse_record::Note) -> bool {
     x.at_s == n.at_s && x.text == n.text && x.by == n.by
 }
 
+/// Has the GM set by hand who knows this one fact, for `audience` or any role
+/// it joins: kept from one of them, it is not drawn for the rest unasked.
+fn excepted(s: &State, a: &Address, audience: &str, f: &str) -> bool {
+    sse_core::access::members(audience)
+        .any(|w| s.get(a, &sse_observe::known::except_field(w, f)).is_some())
+}
+
 /// Where each system they know of stands among the galaxy's stars, and the
 /// star their sky has there: the one the galaxy drew in that place, with the
 /// system's own laid over it as far as they have been told of it or the
@@ -1664,10 +1672,9 @@ fn seats_among_the_stars(
         {
             for f in slot::READS {
                 let shown = s.facts.iter().find(|x| x.field == f);
-                let hand = sse_observe::known::except_field(audience, f);
                 let v = match shown {
                     Some(x) => x.value.as_ref(),
-                    None if main.get(a, &hand).is_some() => None,
+                    None if excepted(main, a, audience, f) => None,
                     // A star the GM made has only the facts they gave it.
                     None if !grew.contains(a) => main.get(a, f),
                     None => made.get(&(a, f)).copied(),

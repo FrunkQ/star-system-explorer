@@ -444,6 +444,25 @@ pub fn build_scene_through(
     scope: &Address,
     lens: Option<&str>,
 ) -> Result<Scene, String> {
+    // CN2: a screen playing several roles sees what any of them does.
+    if audience.contains(sse_core::access::JOIN) {
+        let mut all: BTreeMap<Address, SceneSubject> = BTreeMap::new();
+        for who in sse_core::access::members(audience) {
+            for s in build_scene_through(inp, who, scope, lens)?.subjects {
+                match all.get_mut(&s.address) {
+                    Some(had) => also_knows(inp, had, s),
+                    None => {
+                        all.insert(s.address.clone(), s);
+                    }
+                }
+            }
+        }
+        return Ok(Scene {
+            audience: audience.into(),
+            scope: scope.clone(),
+            subjects: all.into_values().collect(),
+        });
+    }
     let gm = gm_view(inp.disclosure);
     let hidden = gm_only_view();
     let forced = match lens {
@@ -483,6 +502,56 @@ pub fn build_scene_through(
         scope: scope.clone(),
         subjects,
     })
+}
+
+/// Adds to `had`, one audience's knowledge of a thing, what another knows of
+/// it. Of one fact told two ways the fuller telling stays: the true value, then
+/// a value (what they are told instead), then a range, then a placeholder.
+fn also_knows(inp: &SceneInput, had: &mut SceneSubject, more: SceneSubject) {
+    let truth = inp.state.facts.get(&had.address);
+    let fuller = |f: &SceneFact| match (&f.value, f.band) {
+        (Some(v), _) if truth.and_then(|t| t.get(&f.field)) == Some(v) => 3,
+        (Some(_), _) => 2,
+        (None, Some(_)) => 1,
+        (None, None) => 0,
+    };
+    let tiers = |id: &str| inp.views.get(id).map_or(0, |v| v.show_tiers.len());
+    if tiers(&more.view) > tiers(&had.view) {
+        had.view = more.view;
+    }
+    for f in more.facts {
+        match had.facts.iter_mut().find(|x| x.field == f.field) {
+            Some(x) if fuller(&f) > fuller(x) => *x = f,
+            Some(_) => {}
+            None => had.facts.push(f),
+        }
+    }
+    had.facts.order_by(|x, y| x.field.cmp(&y.field));
+    // The marker stands only where every role that knows the thing has it.
+    had.undisclosed &= more.undisclosed;
+    let tags: BTreeSet<String> = had.tags.drain(..).chain(more.tags).collect();
+    had.tags = tags.into_iter().collect();
+    for n in more.notes {
+        let same = |x: &&mut SceneNote| x.at_s == n.at_s && x.by == n.by && x.text == n.text;
+        match had.notes.iter_mut().find(same) {
+            Some(x) => {
+                x.tags.extend(
+                    n.tags
+                        .into_iter()
+                        .filter(|t| !x.tags.contains(t))
+                        .collect::<Vec<_>>(),
+                );
+                x.links.extend(
+                    n.links
+                        .into_iter()
+                        .filter(|a| !x.links.contains(a))
+                        .collect::<Vec<_>>(),
+                );
+            }
+            None => had.notes.push(n),
+        }
+    }
+    had.notes.order_by_key(|n| n.at_s);
 }
 
 /// What changed between two scenes (the payload of a `subscribe` stream).

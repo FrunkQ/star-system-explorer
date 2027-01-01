@@ -853,6 +853,116 @@ fn a_tag_told_to_one_role_is_in_no_other_copy() {
     assert!(!has("gunner") && !has("everyone"));
 }
 
+/// CN2: a screen that plays two roles sees what either of them does and not a
+/// word more, on the GM's machine and on its own; each role's own knowledge is
+/// as it was, and a reveal names one role, never both as one.
+#[test]
+fn a_screen_playing_two_roles_knows_what_either_knows_and_no_more() {
+    let mut k = kernel();
+    set(
+        &mut k,
+        json!({"address": TARN, "audience": "gunner", "landmark": "known"}),
+    );
+    let wreck = |k: &mut Kernel, name: &str| {
+        done(
+            k,
+            json!({"op":"create","under":TARN,"name":name,"at_s":0,"known":"gm_only",
+                "design":{"id":"wreck","kind":"wreck","label":"Wreck"}}),
+            "created",
+        )["address"]
+            .clone()
+    };
+    let (a, b) = (wreck(&mut k, "Grey Tide"), wreck(&mut k, "Night Courier"));
+    wreck(&mut k, "Sallow Hand");
+    for (at, who) in [(&a, "navigator"), (&b, "gunner")] {
+        set(
+            &mut k,
+            json!({"address": at, "audience": who, "landmark": "known"}),
+        );
+    }
+    for q in [
+        json!({"op":"add_note","address":TARN,"text":"For the navigator","by":"gm","audience":["navigator"],"at_s":5}),
+        json!({"op":"set_link","id":"lane","a":TARN,"b":a,"kind":"lane","name":"Grey lane","audience":["navigator"],"at_s":0}),
+    ] {
+        let r = send(&mut k, q.clone());
+        assert_ne!(r["type"], "error", "{q}: {r}");
+    }
+    let both = "gunner+navigator";
+    let (g, n, all) = (
+        scene(&mut k, "gunner", "u:kestrel"),
+        scene(&mut k, "navigator", "u:kestrel"),
+        scene(&mut k, both, "u:kestrel"),
+    );
+    let of = |s: &J, a: &J| {
+        s["subjects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["address"] == *a)
+            .cloned()
+    };
+    let list = |x: &Option<J>, f: &str| {
+        x.as_ref()
+            .and_then(|x| x[f].as_array().cloned())
+            .unwrap_or_default()
+    };
+    let mut seen = 0;
+    for s in all["subjects"].as_array().unwrap() {
+        let parts = [of(&g, &s["address"]), of(&n, &s["address"])];
+        assert!(parts.iter().any(Option::is_some), "neither knows {s}");
+        for what in ["facts", "tags", "notes"] {
+            for x in list(&Some(s.clone()), what) {
+                let told = parts.iter().any(|p| list(p, what).contains(&x));
+                assert!(told, "neither was told {x}");
+            }
+            // And nothing either was told of is lost, but for the fuller telling.
+            for x in parts.iter().flat_map(|p| list(p, what)) {
+                let same = |y: &J| *y == x || (what == "facts" && y["field"] == x["field"]);
+                assert!(list(&Some(s.clone()), what).iter().any(same), "{x} is lost");
+            }
+        }
+        seen += 1;
+    }
+    for s in [&g, &n] {
+        for x in s["subjects"].as_array().unwrap() {
+            assert!(of(&all, &x["address"]).is_some(), "{x} is lost");
+        }
+    }
+    assert!(seen > 2 && of(&all, &a).is_some() && of(&all, &b).is_some());
+    assert!(of(&g, &a).is_none() && of(&n, &b).is_none());
+    // Where one knows Tarn and the other has heard of it, its values are told.
+    assert_eq!(
+        of(&all, &json!(TARN)).unwrap()["view"],
+        of(&g, &json!(TARN)).unwrap()["view"]
+    );
+
+    let copy = made(&mut k, json!({"audience": both}))["copy"].clone();
+    let words = readable(&copy);
+    for (w, there) in [
+        ("Grey Tide", true),
+        ("Night Courier", true),
+        ("For the navigator", true),
+        ("Grey lane", true),
+        ("Sallow", false),
+    ] {
+        assert_eq!(words.contains(w), there, "{w}");
+    }
+    let mut p = tarn_screen();
+    take(&mut p, &copy);
+    let theirs = scene(&mut p, both, "u:kestrel");
+    assert_eq!(
+        theirs["subjects"],
+        all["subjects"],
+        "{:?}",
+        differ(&all, &theirs)
+    );
+    let r = send(
+        &mut k,
+        json!({"op":"set_known","address":TARN,"audience":both,"landmark":"known","at_s":0}),
+    );
+    assert_eq!(r["code"], "bad_audience", "{r}");
+}
+
 /// What the GM says grows on a world is seen by those standing on it, and is
 /// no word of theirs before. Anything else they set there stays as it was.
 #[test]
