@@ -688,6 +688,8 @@ struct Way {
     tip_deg: f64,
     loft: f64,
     drift: bool,
+    /// It climbs straight up until the air is thinner than this, Pa: 0 tips as soon as it is clear of its tower.
+    thin_pa: f64,
 }
 
 /// Where a climb that drifts has got to.
@@ -919,6 +921,11 @@ impl Flight<'_> {
 
     /// Burn time left and to the wanted speed: walk the stages still to burn.
     fn time_to_go(&self, live: &[Live], mass: f64, t: f64, need: f64) -> f64 {
+        self.burn_to(live, mass, t, need).0
+    }
+
+    /// That time, and the speed still missing once all of it has burned.
+    fn burn_to(&self, live: &[Live], mass: f64, t: f64, need: f64) -> (f64, f64) {
         let (mut left, mut time, mut mass) = (need, 0.0, mass);
         for (k, l) in live.iter().enumerate() {
             if l.gone {
@@ -939,7 +946,7 @@ impl Flight<'_> {
                 let ve = f / flow;
                 let dv = sums::stage_dv(ve, mass, mass - l.fuel);
                 if dv >= left {
-                    return time + sums::burn_time(left, ve, mass, f);
+                    return (time + sums::burn_time(left, ve, mass, f), 0.0);
                 }
                 left -= dv;
                 time += l.fuel / flow;
@@ -947,7 +954,29 @@ impl Flight<'_> {
             mass -= l.fuel + self.v.stages[k].keep_kg + self.v.stages[k].dry_kg;
             time += self.gap(k + 1);
         }
-        time
+        (time, left)
+    }
+
+    /// Whether all its propellant, burned with no air and no weight, would take it to its orbit's speed: if not, no way up can.
+    // plumbing: the stages' own speeds added up by the block for each, against the speed the ground gives it.
+    fn could_reach(&self) -> bool {
+        let r = self.s.radius_m + self.target_m;
+        let mu = self.s.gravity_m_s2 * self.s.radius_m * self.s.radius_m;
+        let [_, _, wanted] = ask(&self.laws.orbit, &[r, self.s.spin_m_s.max(1.0), 0.0, mu]);
+        let need = wanted - self.s.spin_m_s;
+        self.burn_to(&self.full(), self.v.mass_kg(), 0.0, need).1 <= 0.0
+    }
+
+    /// Its stages before the engines light.
+    fn full(&self) -> Vec<Live> {
+        let of = |x: &Stage| Live {
+            fuel: x.propellant_kg - x.keep_kg,
+            engines: x.engines.iter().map(|e| lit(self.p, e)).collect(),
+            sheds: x.sheds.clone(),
+            lit_at: f64::INFINITY,
+            gone: false,
+        };
+        self.v.stages.iter().map(of).collect()
     }
 
     fn gap(&self, k: usize) -> f64 {
@@ -961,17 +990,7 @@ impl Flight<'_> {
     fn fly(&self, way: Way, dt0: f64, log: bool) -> Ascent {
         let (p, s, v) = (self.p, self.s, self.v);
         let mut out = Ascent::default();
-        let mut live: Vec<Live> = v
-            .stages
-            .iter()
-            .map(|x| Live {
-                fuel: x.propellant_kg - x.keep_kg,
-                engines: x.engines.iter().map(|e| lit(p, e)).collect(),
-                sheds: x.sheds.clone(),
-                lit_at: f64::INFINITY,
-                gone: false,
-            })
-            .collect();
+        let mut live = self.full();
         let face = core::f64::consts::PI * v.width_m * v.width_m / 4.0;
         let point = [Taper {
             from_m: 0.0,
@@ -1183,7 +1202,8 @@ impl Flight<'_> {
                 a.q * cd * face / mass
             };
             // Where to point.
-            let want = if held || z < clear {
+            let want = if held || z < clear || way.thin_pa > 0.0 && a.air.pressure_pa > way.thin_pa
+            {
                 up
             } else if drift == Drift::Drifting {
                 // Nose brought level while it drifts, as far off the wind as it can
@@ -1239,14 +1259,28 @@ impl Flight<'_> {
                     say(
                         t,
                         "clear",
-                        format!("clear of the tower at {:.0} m/s, tipping over", a.va),
+                        if way.thin_pa > 0.0 {
+                            format!(
+                                "straight up through the thick air, tipping over at {:.0} km and {:.0} m/s",
+                                z / 1000.0,
+                                a.va
+                            )
+                        } else {
+                            format!("clear of the tower at {:.0} m/s, tipping over", a.va)
+                        },
                     );
                 }
                 if a.path <= up - tip {
                     following = true;
                     phase = "turn";
                 }
-                up - tip
+                if way.thin_pa > 0.0 {
+                    // Fast by now: it leans out of the wind only as far as its body can bear.
+                    let off = p.side_load_pa / a.q.max(1.0);
+                    (up - tip).clamp(a.path - off, a.path + off)
+                } else {
+                    up - tip
+                }
             };
             pitch += (want - pitch).clamp(-turn * dt, turn * dt);
             // Marks along the way.
@@ -1635,36 +1669,58 @@ pub fn ascend_from(
     // the tower grows into a wide one), lofts and drifting or not, then
     // closing in on the best.
     let ends = p.tips_deg.map(m::ln);
-    let place = |x: [f64; 2], drift: bool| Way {
+    let way = |x: [f64; 2], drift: bool, thin_pa: f64| Way {
         tip_deg: m::exp(ends[0] + x[0].clamp(0.0, 1.0) * (ends[1] - ends[0])),
         loft: x[1].clamp(0.0, 1.0) * p.loft_max,
         drift,
+        thin_pa,
     };
     // Every trial that got there, so that one that only just did can give way.
     let mut there: Vec<(f64, [f64; 2], bool)> = vec![];
-    let mut try_at = |x: [f64; 2], d: bool| {
-        let w = worth(&f.fly(place(x, d), p.trial_step_s, false).outcome, full);
+    let mut try_at = |x: [f64; 2], d: bool, thin_pa: f64| {
+        let w = worth(
+            &f.fly(way(x, d, thin_pa), p.trial_step_s, false).outcome,
+            full,
+        );
         if w > 1.0 {
             there.push((w, x, d));
         }
         w
     };
-    // The best straight up, and the best that drifts.
-    let mut tops = [([0.0, 0.0], f64::NEG_INFINITY); 2];
-    for d in [false, true] {
-        for i in 0..=LOOK[0] {
-            for k in 0..=LOOK[1] {
-                let x = [
-                    f64::from(i) / f64::from(LOOK[0]),
-                    f64::from(k) / f64::from(LOOK[1]),
-                ];
-                let w = try_at(x, d);
-                if w > tops[usize::from(d)].1 {
-                    tops[usize::from(d)] = (x, w);
+    // The best that burns all the way, and the best that drifts.
+    let mut look = |thin_pa: f64| {
+        let mut tops = [([0.0, 0.0], f64::NEG_INFINITY); 2];
+        for d in [false, true] {
+            for i in 0..=LOOK[0] {
+                for k in 0..=LOOK[1] {
+                    let x = [
+                        f64::from(i) / f64::from(LOOK[0]),
+                        f64::from(k) / f64::from(LOOK[1]),
+                    ];
+                    let w = try_at(x, d, thin_pa);
+                    if w > tops[usize::from(d)].1 {
+                        tops[usize::from(d)] = (x, w);
+                    }
                 }
             }
         }
+        tops
+    };
+    let got = |tops: &[([f64; 2], f64); 2]| tops[0].1.max(tops[1].1);
+    let mut tops = look(0.0);
+    // From deep in thick air the turn has to wait: gravity would have it over on its side before it is out.
+    // So where nothing that tips at once gets there, it looks at going straight up first, until the air is this thin.
+    let mut thin_pa = 0.0;
+    if airy && got(&tops) < 1.0 && f.could_reach() {
+        for k in THINNER {
+            let pa = air.rows[0].pressure_pa * m::exp(-k);
+            let t = look(pa);
+            if got(&t) > got(&tops) {
+                (tops, thin_pa) = (t, pa);
+            }
+        }
     }
+    let place = |x: [f64; 2], drift: bool| way(x, drift, thin_pa);
     let mut close_in = |drift: bool| -> [f64; 2] {
         let (mut best, mut score) = tops[usize::from(drift)];
         let mut step = LOOK.map(|n| 0.5 / f64::from(n));
@@ -1683,7 +1739,7 @@ pub fn ascend_from(
             ];
             for d in WAYS {
                 let x = core::array::from_fn(|i| (at[i] + d[i] * step[i]).clamp(0.0, 1.0));
-                let w = try_at(x, drift);
+                let w = try_at(x, drift, thin_pa);
                 if w > score {
                     (best, score) = (x, w);
                 }
@@ -1729,6 +1785,8 @@ pub fn ascend_from(
 /// The coarse look's steps over tips and lofts, and how often it then closes in.
 const LOOK: [u32; 2] = [12, 4];
 const CLOSER: u32 = 12;
+/// How much thinner than at the start the air is where a climb straight up may tip over, as powers of e.
+const THINNER: [f64; 6] = [1.0, 2.0, 3.0, 4.0, 6.0, 8.0];
 /// A hair's difference in steering: a sixteenth of the coarse look's step over tips.
 const HAIR: f64 = 1.0 / 192.0;
 

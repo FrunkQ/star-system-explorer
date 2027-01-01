@@ -16,6 +16,7 @@ examples". Say "liquid", not "water".
 | LA6 parachutes on any craft, a shield and shell dropped on the way, airbags and a sky crane; Pathfinder and Curiosity as they came in | built, in PR 1570 | [log](../packages/LA6-onto-mars.md) |
 | LA7 blades that hold a craft up, and rockets in the last metre; Dragonfly, Soyuz, Shenzhou | built, in PR 1570 | [log](../packages/LA7-blades-and-last-rockets.md) |
 | LA8 a late, hard last burn for any craft that lands on rockets, its engines pushed past full for a moment | built, in PR 1570 | [log](../packages/LA8-last-blast.md) |
+| LA9 the way down through air that turns with its world, and climbs out of deep air | built, next PR after 1570 | [log](../packages/LA9-turning-air-and-deep-starts.md) |
 
 The Saturn V leaves the Moon and Mercury too: the LA7 log, at its end.
 

@@ -1590,6 +1590,10 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("flight.most_slowing", "the hardest a craft may be slowed"),
     ("flight.cushion_evenness", "a cushion's mean push as it squashes, over its hardest"),
     ("flight.cushion_speed", "the fastest a craft may meet the ground on a cushion"),
+    // A way in through air that turns with its world (LA9).
+    ("flight.air_turning", "how fast a world and its air turn along a craft's way, radians a second"),
+    ("flight.turning_along", "push a turning world's air gives a craft along its way"),
+    ("flight.turning_across", "push a turning world's air gives a craft square to its way"),
     // A craft that stops in one short, hard burn (LA8).
     ("flight.settle_speed", "speed a craft settles onto the ground at"),
     ("flight.blast_slowing", "how hard a last burn slows a craft, its weight taken off"),

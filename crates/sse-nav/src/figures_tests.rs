@@ -142,6 +142,7 @@ fn come(parts: &ShipParts, b: &Craft, w: At, said: Option<EntryState>, held: boo
         air: &air,
         sutton_graves_k: k,
         surface_wind_m_s: 0.0,
+        spin_m_s: 0.0,
     };
     let e = EntryState {
         altitude_m: top,

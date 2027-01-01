@@ -231,12 +231,16 @@ pub struct World<'a> {
     /// Sutton–Graves constant for this gas, kg^½ m⁻¹.
     pub sutton_graves_k: f64,
     pub surface_wind_m_s: f64,
+    /// How fast the ground goes round along the way in, at the reference radius, m/s: its air goes with it (LA9).
+    /// Zero: still air, or an entry whose speed is already the one through the air.
+    pub spin_m_s: f64,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct EntryState {
     /// Above the reference radius, m.
     pub altitude_m: f64,
+    /// Seen from the stars.
     pub speed_m_s: f64,
     /// Below the horizon is negative.
     pub flight_path_deg: f64,
@@ -817,6 +821,25 @@ fn level_lift(speed: f64, gamma: f64, r: f64, g: f64, drag: f64) -> f64 {
     share
 }
 
+/// What air that turns at `turns` (radians a second along the way) adds to a flight through it, m/s²: along its way,
+/// and square to it, upward (`sse.flight.turning_air`).
+fn turning_air(turns: f64, speed: f64, gamma: f64, r: f64) -> [f64; 2] {
+    if turns == 0.0 {
+        return [0.0, 0.0];
+    }
+    crate::sums::run("sse.flight.turning_air", &[turns, speed, gamma, r])
+}
+
+/// An entry's speed and slant as the turning air meets them: the air's own speed up there taken off the level part.
+// plumbing: geometry of moving over a turning ball, as the climb's `around` has it
+fn through_the_air(turns: f64, r: f64, speed: f64, gamma: f64) -> (f64, f64) {
+    if turns == 0.0 {
+        return (speed, gamma);
+    }
+    let (u, w) = (speed * m::cos(gamma) - turns * r, speed * m::sin(gamma));
+    (m::hypot(u, w), m::atan2(w, u.abs()))
+}
+
 /// Fly one descent. `from_orbit`: the engines may light at the entry interface,
 /// not only once the air has done most of the braking.
 fn fly(
@@ -829,8 +852,14 @@ fn fly(
     let r0 = w.radius_m;
     let g_at = |h: f64| w.gravity_m_s2 * (r0 / (r0 + h)) * (r0 / (r0 + h));
     let mut h = entry.altitude_m;
-    let mut speed = entry.speed_m_s;
-    let mut gamma = entry.flight_path_deg.to_radians();
+    // All of it is flown as the air sees it, and the air goes round with the world.
+    let turns = w.spin_m_s / r0;
+    let (mut speed, mut gamma) = through_the_air(
+        turns,
+        r0 + h,
+        entry.speed_m_s,
+        entry.flight_path_deg.to_radians(),
+    );
     let mut x = 0.0;
     let mut t = 0.0;
     let mut mass = v.mass_kg;
@@ -859,9 +888,13 @@ fn fly(
         text: format!(
             "entry interface at {:.0} km, {:.2} km/s, {:.1}° below the horizon",
             h / 1000.0,
-            speed / 1000.0,
+            entry.speed_m_s / 1000.0,
             -entry.flight_path_deg
-        ),
+        ) + &if turns == 0.0 {
+            String::new()
+        } else {
+            format!(", {:.2} km/s through the turning air", speed / 1000.0)
+        },
     }];
     let mut tel = vec![];
     let mut closing = vec![];
@@ -1123,7 +1156,8 @@ fn fly(
             if burning && (on_air || fuel > 0.0) {
                 let (u, w) = (speed * m::cos(gamma), speed * m::sin(gamma));
                 let r = r0 + h;
-                let g_eff = (g - u * u / r).max(0.0);
+                let [_, lifts] = turning_air(turns, u, 0.0, r);
+                let g_eff = (g - u * u / r - lifts).max(0.0);
                 // Descent-rate target: fall no faster than a braking profile at
                 // most of the spare thrust allows, and never slower than half the
                 // touchdown speed.
@@ -1261,11 +1295,12 @@ fn fly(
         let lift_k = if burning {
             0.0
         } else if v.steered {
+            let [_, lifts] = turning_air(turns, speed, 0.0, r0 + h);
             level_lift(
                 speed,
                 gamma,
                 r0 + h,
-                g_at(h),
+                (g_at(h) - lifts).max(0.0),
                 0.5 * rho * speed * speed * cd_a / mass,
             )
             .clamp(-v.lift_to_drag, v.lift_to_drag)
@@ -1277,9 +1312,10 @@ fn fly(
             let drag = 0.5 * rho * sp * sp * cd_a / mass;
             let g = g_at(h);
             let r = r0 + h;
-            let acc = -drag + a_along - g * m::sin(ga);
+            let [along, across] = turning_air(turns, sp, ga, r);
+            let acc = -drag + a_along - g * m::sin(ga) + along;
             let dga = if sp > 1.0 {
-                (sp / r - g / sp) * m::cos(ga) + a_normal / sp + lift_k * drag / sp
+                (sp / r - g / sp) * m::cos(ga) + (a_normal + across) / sp + lift_k * drag / sp
             } else {
                 0.0
             };

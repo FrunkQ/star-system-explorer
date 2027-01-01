@@ -157,6 +157,11 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         air: &air_fn,
         sutton_graves_k: k,
         surface_wind_m_s: 0.0,
+        // It comes in heading east.
+        spin_m_s: sv.climate.as_ref().map_or(0.0, |c| {
+            let h = c.climate.conditions.rotation_hours;
+            sse_nav::ascent::spin_along(radius, h * 3600.0, a.lat_deg, 90.0)
+        }),
     };
     let way = match a.entry {
         Some(e) => Way::Said(e.clone()),

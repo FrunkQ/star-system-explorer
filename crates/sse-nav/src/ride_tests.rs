@@ -35,6 +35,7 @@ fn a_storm_rocks_a_craft_and_empty_space_does_not() {
         air: &AIR,
         sutton_graves_k: 1.7e-4,
         surface_wind_m_s: 0.0,
+        spin_m_s: 0.0,
     };
     let storm = [RoughAir {
         from_m: 0.0,
