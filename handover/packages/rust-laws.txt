@@ -213,6 +213,7 @@ crates/sse-hazard/src/lib.rs::edge
 crates/sse-hazard/src/lib.rs::on_shell
 crates/sse-hazard/src/lib.rs::pick
 crates/sse-kernel/src/adopt.rs::drawn_tilt_deg
+crates/sse-kernel/src/clock.rs plumbing 1 grew 2027-01-01: W-season, a date as the weather counts days, the whole days as integers so none are lost to rounding
 crates/sse-kernel/src/conventions.rs::angles
 crates/sse-kernel/src/conventions.rs::axes
 crates/sse-kernel/src/conventions.rs::norm

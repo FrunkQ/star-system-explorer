@@ -23,3 +23,4 @@ One sum for both. The kernel asks the orbit for the phase from northern spring a
 ## Left
 
 The phase comes from the orbit as it is pulled about at the date, against a perihelion held still. For Saturn that is out by up to 4 degrees of season. The ground reads the same sum, so mending it moves stored ground answers: a package of its own.
+- Mended after the first CI run: the date was turned into a decimal number of seconds, which the ledger of dates (`sse-core/tests/float_dates.rs`) refuses. `clock::weather_day` counts whole days as integers, then adds the part of a day.

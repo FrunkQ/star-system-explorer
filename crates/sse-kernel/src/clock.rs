@@ -152,3 +152,13 @@ pub fn timeless_set(
     };
     Event::new(body).map_err(|e| format!("{e}"))
 }
+
+// plumbing: a date as the weather counts it; the whole days are counted as integers, so none are lost to rounding.
+/// Days from the universe's origin to a date, as the weather op's `day`.
+pub(crate) fn weather_day(at_s: i64) -> f64 {
+    let (days, rest) = (at_s.div_euclid(DAY_S), at_s.rem_euclid(DAY_S));
+    days as f64 + rest as f64 / DAY_S as f64
+}
+
+/// Seconds in a day, whole.
+const DAY_S: i64 = 86_400;

@@ -245,8 +245,9 @@ impl Kernel {
         let at = system.parse().ok()?;
         let ma = *crate::orbits::year_mean_anomalies(&w.facts, &at, at_s, Some(&u.seed))
             .get(&b.address)?;
-        let day = at_s as f64 / sse_core::sheet::DAY;
-        Some(day - sse_climate::ebm::year_phase_at(&c, ma) * c.year_days)
+        Some(
+            crate::clock::weather_day(at_s) - sse_climate::ebm::year_phase_at(&c, ma) * c.year_days,
+        )
     }
 
     pub(crate) fn survey_surface(&mut self, a: args::SurveySurface) -> Result<Response, Response> {

@@ -95,7 +95,7 @@ fn the_weathers_spring_falls_on_the_real_equinox() {
             let (c, _, b, _, _, w) = k.body_weather(sys, &a, Some(at(days)), false).unwrap();
             let year = c["year_days"].as_f64().unwrap();
             let spring = k.spring_day(sys, &b, &c, &w, at(days)).unwrap();
-            let off = spring - at(equinox) as f64 / DAY;
+            let off = spring - crate::clock::weather_day(at(equinox));
             let off = off - (off / year).round() * year;
             eprintln!("{name} asked {days}: northern spring {off:+.2} days from the published");
             if off.abs() >= tol {
@@ -120,7 +120,7 @@ fn earths_polar_vortex_keeps_to_the_winter_pole() {
         let r = crate::sol_tests::send(
             &mut k,
             serde_json::json!({"op":"weather","want":"systems","system":crate::sol_tests::SOL,"body":a,
-                "at_s":t,"day":t as f64 / DAY}),
+                "at_s":t,"day":crate::clock::weather_day(t)}),
         );
         let ids: Vec<&str> = r["data"]
             .as_array()
