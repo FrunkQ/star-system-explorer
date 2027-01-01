@@ -746,9 +746,11 @@ export class GmHost {
   /** Whose copy a screen has: its audience, through its lens, with the ground of the world it is shown a landing on. */
   #whose(p: Peer): Whose {
     const shown = this.#shownTo(p);
-    const ground = shown && "scope" in shown ? groundGrant(shown, () => true) : null;
-    const lens = this.#seatOf(p)?.lens;
-    return { audience: this.#audience(p), ...(lens ? { lens } : {}), ...(ground ? { grounds: [ground.body] } : {}) };
+    const seat = this.#seatOf(p);
+    // A tab of its console is opened on the screen itself, so the ground it shows goes with the copy too (CN1).
+    const grounds = [...new Set([shown, ...(seat?.console ?? []).map((e) => e.shown)].flatMap((s) => (s && "scope" in s ? (groundGrant(s, () => true)?.body ?? []) : [])))];
+    const lens = seat?.lens;
+    return { audience: this.#audience(p), ...(lens ? { lens } : {}), ...(grounds.length ? { grounds } : {}) };
   }
 
   /** What a screen is told besides its copy: its own seat, the party's ship and the layouts it may be asked to wear. */

@@ -121,6 +121,8 @@ mod flying_burn_tests;
 #[cfg(test)]
 mod flying_tests;
 #[cfg(test)]
+mod followed_flight_tests;
+#[cfg(test)]
 mod for_all_mankind_tests;
 #[cfg(test)]
 mod form_tests;

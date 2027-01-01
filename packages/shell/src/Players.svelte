@@ -17,6 +17,9 @@
   import FillScreen from "./FillScreen.svelte";
   import SeatFrame from "./players/SeatFrame.svelte";
   import { tagPictures } from "../../chart-grammar/src/tag-pictures.ts";
+  import ConsoleTabs from "./players/ConsoleTabs.svelte";
+  import ConsoleList from "./players/ConsoleList.svelte";
+  import { seenKeys, type ConsoleEntry } from "../../ui-contract/src/index.ts";
   import Journey from "./journey/Journey.svelte";
   import { findIndex, lastOf, DEFAULT_VIEW, seatLevel, systemFromPlayer, type SeatFill, type ViewChoice } from "../../ui-contract/src/index.ts";
   import { screenJourney, travelKey } from "../../ui-contract/src/index.ts";
@@ -279,6 +282,41 @@
   /** What a request asks for, in words. */
   const askWords = (i: OwnRequest["intent"]) => (i.kind !== "set_value" ? i.kind : i.field === STATE_FIELD ? (craftStateOf(i.value)?.state ?? "a change of state").replaceAll("-", " ") : `"${i.value}"`);
   const seatId = new URLSearchParams(location.search).get("seat") ?? "table";
+  // This role's console (CN1): its tabs, the one open and, in a tag's list, the thing opened from it.
+  let tabs = $state.raw<readonly ConsoleEntry[]>([]);
+  let open = $state.raw<{ tab: string; row?: string } | null>(null);
+  let sentKey: string | null = null;
+  let turn: string | undefined;
+  let follow: () => void = () => {};
+  const seenAt = () => `${screenKey(room, new URLSearchParams(location.search).get("part"))}.console.${seatId}`;
+  let seen = $state.raw<ReadonlySet<string>>(readSeen());
+  function readSeen(): Set<string> {
+    try {
+      return new Set(JSON.parse(sessionStorage.getItem(seenAt()) ?? "[]") as string[]);
+    } catch {
+      return new Set();
+    }
+  }
+  function markSeen(e: ConsoleEntry) {
+    const keys = seenKeys(e);
+    if (keys.every((k) => seen.has(k))) return;
+    seen = new Set([...seen, ...keys]);
+    try {
+      sessionStorage.setItem(seenAt(), JSON.stringify([...seen]));
+    } catch {
+      /* a private window: it lasts this visit */
+    }
+  }
+  function openTab(tab: string | null, row?: string) {
+    const e = tabs.find((x) => x.id === tab);
+    open = e ? { tab: e.id, ...(row !== undefined ? { row } : {}) } : null;
+    if (e) markSeen(e);
+    // Opened again, a travelogue plays again.
+    travelEnded = "";
+    follow();
+  }
+  /** The tag's list in front, when one is open and nothing has been opened from it. */
+  const listOpen = $derived(open && open.row === undefined ? (tabs.find((x) => x.id === open!.tab && x.rows) ?? null) : null);
   // The seat's join key from its link: without it the game master's machine joins this screen as the table.
   const seatKey = seatKeyOf(location.hash);
   // This screen (Switchboard, PB1): an id kept in this tab, so a reload comes back as the same screen, and a name the
@@ -329,7 +367,27 @@
   // A window the GM opened on one of their own displays (PB9) says so: the board marks it "this computer".
   const hello = { id: screenId, name: screenName, role: seatId, ...(new URLSearchParams(location.search).get("clean") === "1" ? { output: true } : {}), ...(new URLSearchParams(location.search).get("local") === "1" ? { local: true } : {}) };
   // What this screen is shown: its own line if the GM gave it one, else its seat's, else the table's.
-  const shownFor = (r: PlayerReplica) => r.shown();
+  // A tab of its console the player opened (CN1) is in front of that until the game master shows something else.
+  const shownFor = (r: PlayerReplica): Shown | undefined => {
+    const s = r.shown();
+    const seat = r.seats().find((x) => x.id === seatId);
+    tabs = seat?.console ?? [];
+    const key = JSON.stringify(s ?? null);
+    const again = !!seat?.turn && !!turn && seat.turn !== turn;
+    turn = seat?.turn;
+    if (key !== sentKey || again) {
+      sentKey = key;
+      const t = s && "scope" in s ? tabs.find((x) => x.id === s.console) : undefined;
+      open = t ? { tab: t.id } : null;
+      if (t) markSeen(t);
+    }
+    const tab = open ? tabs.find((x) => x.id === open!.tab) : undefined;
+    const row = open?.row !== undefined ? tab?.rows?.find((x) => x.address === open!.row) : undefined;
+    // Taken off while it was open: back to what the game master shows.
+    if (open && (!tab || (open.row !== undefined && !row?.shown))) open = null;
+    const mine = open ? (open.row !== undefined ? row!.shown : tab!.shown) : undefined;
+    return mine && s && "scope" in s && "scope" in mine ? { ...mine, ...(s.freedom ? { freedom: s.freedom } : {}) } : s;
+  };
   if (isSealed) {
     const id = `player-${Math.random().toString(36).slice(2, 10)}`;
     void roomHub(id).then((hub) => {
@@ -463,6 +521,7 @@
         }
         if (session && screenDoc) void refresh();
       };
+      follow = () => replica.onUpdate();
       replica.join(hello, seatKey);
       // Ask again until the GM answers (the GM's page may open after this one).
       const ask = setInterval(() => (link.state === "joining" ? replica.join(hello, seatKey) : clearInterval(ask)), 1500);
@@ -772,7 +831,11 @@
       {#snippet sound()}
         {#if scene}<div class="soundbar"><SoundControl scene={orbitScene(scene.scope, voicesFromPlayers(scene))} key="sound.players" /></div>{/if}
       {/snippet}
+      {#snippet tabstrip()}
+        {#if tabs.length}<ConsoleTabs {tabs} open={open?.tab ?? null} {seen} locked={readOnly} onopen={openTab} />{/if}
+      {/snippet}
       {@render stage()}
+      {#if listOpen && !standBy}<ConsoleList entry={listOpen} onopen={(a) => openTab(listOpen!.id, a)} />{/if}
     </SeatFrame>
   {/if}
   {#if travelling && travelSent}

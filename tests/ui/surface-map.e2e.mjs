@@ -110,6 +110,8 @@ try {
   }
   // Back to a place already seen: the tiles are kept, so it is quick.
   await gm.locator("[data-map-open]").click();
+  // The scan round this landing adds its own points to the record: let it, or the state read below is not the last one.
+  await gm.waitForFunction(() => /found within/.test(document.querySelector("[data-map-scan-says]")?.textContent ?? ""), null, { timeout: 60000 });
   await gm.locator("[data-map-world]").click();
   const back = gm.locator("[data-surface-map] [data-poi-row]").nth(2);
   const t2 = Date.now();
