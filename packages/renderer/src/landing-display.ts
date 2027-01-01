@@ -293,3 +293,13 @@ export function reliefRange(p: Pick<Patch, "n" | "half_m" | "step_m" | "height_m
 }
 /** How far round the site its hills are judged high or low by. */
 export const RELIEF_WITHIN_M = 40e3;
+
+/**
+ * A figure that runs keeps its places: 38.0 between 38.1 and 37.9, or its text jumps sideways at every whole number.
+ * Its thousands are counted with their commas in: "1,520 km" has all its figures already.
+ */
+export const keptPlaces = (text: string, sig: number): string =>
+  text.replace(/^([-−]?)(\d[\d,]*)(?:\.(\d+))?/, (_, sign: string, whole: string, part = "") => {
+    const places = Math.max(part.length, sig - whole.replaceAll(",", "").length);
+    return sign + whole + (places > 0 ? `.${part.padEnd(places, "0")}` : "");
+  });

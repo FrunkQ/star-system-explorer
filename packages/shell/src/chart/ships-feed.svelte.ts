@@ -161,9 +161,11 @@ export class ShipsFeed {
 
   /** Every ship at the date asked and, where one is on its way then, `NEXT_S` later. */
   async #readPair(w: Want): Promise<[Awaited<ReturnType<NonNullable<ViewSession["shipsAt"]>>>, ShipsAt | null]> {
-    const r = await w.s.shipsAt!({ at_s: w.at_s, system: w.system });
-    if (!r.ok || !(r.ships.ships.some((x) => x.source === "record" && x.kind === "course" && x.near) || r.ships.elsewhere.some((x) => x.near))) return [r, null];
-    const n = await w.s.shipsAt!({ at_s: w.at_s + NEXT_S, system: w.system });
+    // A craft of the history pack's going round a world is one of a count there, unless it is the one followed.
+    const ask = { system: w.system, ...(w.followed && this.#rows?.some((x) => x.construct === w.followed) ? { follow: w.followed } : {}) };
+    const r = await w.s.shipsAt!({ ...ask, at_s: w.at_s });
+    if (!r.ok || !(r.ships.ships.some((x) => (x.source === "record" || x.construct === w.followed) && x.kind === "course" && x.near) || r.ships.elsewhere.some((x) => x.near))) return [r, null];
+    const n = await w.s.shipsAt!({ ...ask, at_s: w.at_s + NEXT_S });
     return [r, n.ok ? n.ships : null];
   }
 
@@ -222,6 +224,7 @@ export class ShipsFeed {
     if (!this.#rows || !this.#read || this.#holding) return;
     const need = logsAlive(this.#rows, at_s, ALIVE_MARGIN_S)
       .filter((r) => !this.#fetched.has(r.construct) && !this.#missing.has(r.construct))
+      .sort((a, b) => Number(b.construct === this.#asked?.followed) - Number(a.construct === this.#asked?.followed))
       .slice(0, FETCH_ROUND);
     if (!need.length) return;
     this.#holding = true;

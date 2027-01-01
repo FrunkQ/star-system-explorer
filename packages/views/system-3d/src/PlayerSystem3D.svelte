@@ -131,7 +131,7 @@
     labels={ctx.params.labels !== false}
     distanceNote=", positions round each ring spread for display"
     onport={(p) => (port = p)}
-    {...shownView ? { seen: shownView.seen, realScale: shownView.scale === "real", hud: shownView.hud, reframe: shownView.framed, long: shownView.exposure === "long", skyLight: shownView.skyLight, ev: shownView.ev, wire: shownView.style === "wireframe" ? shownView.wire : null } : {}}
+    {...shownView ? { seen: shownView.seen, realScale: shownView.scale === "real", hud: shownView.hud, reframe: shownView.framed, long: shownView.exposure === "long", eyes: shownView.camera.mode === "eye", skyLight: shownView.skyLight, ev: shownView.ev, wire: shownView.style === "wireframe" ? shownView.wire : null } : {}}
   />
   {/if}
   <div class="over">
