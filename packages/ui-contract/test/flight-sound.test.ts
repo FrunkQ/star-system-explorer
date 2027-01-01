@@ -155,6 +155,25 @@ test("a stage watched on its way home is heard from where it is, not where the r
   assert.ok(loud("stage-0") > loud() + 20, `${loud("stage-0")} against ${loud()}`);
 });
 
+test("beside a ship just down, her cooling metal is picked out over a storm's rain and leaves", () => {
+  const ship = landerSound({ name: "Lander", mass_kg: 20000, area_m2: 25, engine: { thrust_n: 330000, isp_s: 300 } }, 17);
+  const falls = { kind: "rain", of: "water", rate_mm_h: 21, width_m: 0.0019, largest_m: 0.0068, fall_m_s: 6.3, count_m3: 268, extinction_m: 1e-3, splash: 5, splash_height_m: 0.01, density_kg_m3: 997, viscosity_pa_s: 1e-3 } as HeardPlace["falls"];
+  const plants = [{ part: "tall", share: 1, height_m: 27, leaf_m: 0.3 }] as unknown as HeardPlace["plants"];
+  // How far the loudest few moments stand over the usual one, in the pitches a tick has.
+  const clear = (d: number) => {
+    const y = part(play({ ...at(ship), falls, plants }, 12, (t) => ({ wind_m_s: 21, woods: { closure: 0.46, canopy_m: 35 }, flight: flight({ ear: [d, 0, 2], at: [0, 0, 2], burn: [t < 1 ? 0.6 : 0] }) })), 3, 12);
+    const k = 1 - Math.exp((-2 * Math.PI * 2000) / RATE);
+    let [lo, lo2] = [0, 0];
+    const z = y.map((v) => ((lo += k * (v - lo)), (lo2 += k * (v - lo - lo2)), v - lo - lo2));
+    const at5ms: number[] = [];
+    for (let i = 0; i + 220 < z.length; i += 220) at5ms.push(loud(z.subarray(i, i + 220)));
+    at5ms.sort((a, b) => a - b);
+    return at5ms[at5ms.length - 5]! - at5ms[at5ms.length >> 1]!;
+  };
+  assert.ok(clear(10) > 9, `${clear(10).toFixed(1)} dB clear at 10 m`);
+  assert.ok(clear(150) < clear(10) - 3, `${clear(150).toFixed(1)} dB at 150 m`);
+});
+
 test("an engine opened past its rated push stands out, and one within it plays as before", () => {
   const ship = landerSound({ name: "Lander", mass_kg: 20000, area_m2: 25, engine: { thrust_n: 330000, isp_s: 300 } }, 17);
   const burn = (b: number) => loud(part(play(at(ship), 4, () => ({ flight: flight({ ear: [16, 0, 2], burn: [b] }) })), 2, 4));

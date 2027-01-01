@@ -33,6 +33,8 @@ right - not manually manipulated and added"; "we want general reuasble systems".
 - **The close strike** stands about 7 dB over the rain and trees.
 - **The last hard blast was held down** by the cap on a layer's height. An engine opened past its rated push now stands
   out; within it nothing changed, so the Saturn V's engines are as Alex approved them.
+- **Nobody could pick out the cooling ticks** 10 m from her. The rain and leaves were as in the approved mix; the ticks were
+  about 13 dB under it. They are now level with it, and fade with distance as before.
 - **The app's own master is 0.85**, as a close strike's wave stood 1.2 dB over its samples.
 
 Checked: `flight-sound.test.ts` and `woods-round.test.ts`; the woods in the running app at the film's own place.

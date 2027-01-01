@@ -62,6 +62,8 @@ export const LEVELS = {
   /** Alongside something faster than sound its noise is left behind: this much quieter by three times that speed. */
   outrun_db: 32,
   hull: 1.7,
+  /** Hot bells ticking as they cool, heard from outside within 15 m: plain over rain and leaves (Alex, 30 Dec 2026: "cooling tink-tink"). */
+  tink: 1.9,
   /** No layer's whole height passes these, however deep its notes: the full roar aboard, and the last hard blast outside. */
   most_db: { aboard: -13, outside: -8 },
 } as const;
@@ -320,7 +322,7 @@ export class FlightMix {
     if (this.tickIn > 0) return;
     this.tickIn = (0.5 + r()) * (1.5 / ticksPer_s(this.t - this.burned));
     const g = 0.45 + 0.55 * r();
-    const loud = (aboard ? 0.25 : 0.12 + 0.3 * g * g) * (aboard ? 1 : share);
+    const loud = aboard ? 0.25 : LEVELS.tink * g * share;
     const kind = r() < 0.8 ? "tick" : "ping";
     const pan = r() * 0.8 - 0.4;
     out.push({ kind, strength: 0.5, after_s: late, gain: loud, pan });
