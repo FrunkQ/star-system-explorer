@@ -31,6 +31,7 @@
       "name": "Water",
       "matter": "h2o",
       "reach": "surface",
+      "family": "Ices and the rest",
       "label": {
        "tag": "resource.water",
        "min_kg": 1e+18
@@ -42,6 +43,7 @@
       "name": "Hydrogen",
       "matter": "h",
       "reach": "envelope",
+      "family": "Gases",
       "label": {
        "tag": "resource.hydrogen",
        "min_kg": 1e+20
@@ -53,11 +55,140 @@
       "name": "Helium-3",
       "matter": "he3",
       "reach": "envelope",
+      "family": "Gases",
       "label": {
        "tag": "resource.helium-3",
        "min_kg": 1000000000000.0
       },
       "about": "helium-3 in a giant's envelope, at the birth cloud's isotope share (at least a million tonnes)"
+     },
+     {
+      "id": "iron",
+      "name": "Iron",
+      "matter": "fe",
+      "reach": "surface",
+      "family": "Metals",
+      "about": "for steel, hulls and buildings"
+     },
+     {
+      "id": "nickel",
+      "name": "Nickel",
+      "matter": "ni",
+      "reach": "surface",
+      "family": "Metals",
+      "about": "for alloys that stand heat and cold"
+     },
+     {
+      "id": "aluminium",
+      "name": "Aluminium",
+      "matter": "al",
+      "reach": "surface",
+      "family": "Metals",
+      "about": "for light frames and tanks"
+     },
+     {
+      "id": "titanium",
+      "name": "Titanium",
+      "matter": "ti",
+      "reach": "surface",
+      "family": "Metals",
+      "about": "for strong, light parts that stay hot"
+     },
+     {
+      "id": "copper",
+      "name": "Copper",
+      "matter": "cu",
+      "reach": "surface",
+      "family": "Metals",
+      "about": "for wire, motors and coolers"
+     },
+     {
+      "id": "platinum",
+      "name": "Platinum",
+      "matter": "pt",
+      "reach": "surface",
+      "family": "Metals",
+      "about": "for fuel cells and catalysts"
+     },
+     {
+      "id": "iridium",
+      "name": "Iridium",
+      "matter": "ir",
+      "reach": "surface",
+      "family": "Metals",
+      "about": "for crucibles, and parts nothing else survives"
+     },
+     {
+      "id": "gold",
+      "name": "Gold",
+      "matter": "au",
+      "reach": "surface",
+      "family": "Metals",
+      "about": "for contacts, mirrors and money"
+     },
+     {
+      "id": "uranium",
+      "name": "Uranium",
+      "matter": "u",
+      "reach": "surface",
+      "family": "Metals",
+      "about": "for fission reactors"
+     },
+     {
+      "id": "lithium",
+      "name": "Lithium",
+      "matter": "li",
+      "reach": "surface",
+      "family": "Metals",
+      "about": "for batteries, and for breeding tritium"
+     },
+     {
+      "id": "carbon",
+      "name": "Carbon",
+      "matter": "c",
+      "reach": "surface",
+      "family": "Ices and the rest",
+      "about": "for plastics, food and soil"
+     },
+     {
+      "id": "ammonia",
+      "name": "Ammonia",
+      "matter": "nh3",
+      "reach": "surface",
+      "family": "Ices and the rest",
+      "about": "for fertiliser, coolant and propellant"
+     },
+     {
+      "id": "methane",
+      "name": "Methane",
+      "matter": "ch4",
+      "reach": "surface",
+      "family": "Gases",
+      "about": "a rocket fuel, burned with oxygen"
+     },
+     {
+      "id": "oxygen",
+      "name": "Oxygen gas",
+      "matter": "o2",
+      "reach": "air",
+      "family": "Gases",
+      "about": "to breathe, and to burn fuel with"
+     },
+     {
+      "id": "nitrogen",
+      "name": "Nitrogen gas",
+      "matter": "n2",
+      "reach": "air",
+      "family": "Gases",
+      "about": "to fill out the air people breathe"
+     },
+     {
+      "id": "carbon-dioxide",
+      "name": "Carbon dioxide",
+      "matter": "co2",
+      "reach": "air",
+      "family": "Gases",
+      "about": "turned into methane or oxygen where there is power"
      }
     ]
    },

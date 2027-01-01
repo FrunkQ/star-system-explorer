@@ -731,6 +731,13 @@ fn inventories_say_what_is_there_and_what_is_not_known() {
     // Earth's air is 5.1e18 kg, three quarters nitrogen by mass.
     let n2 = at("Earth", "n2")["kg"].as_f64().unwrap();
     assert!((n2 / 3.9e18 - 1.0).abs() < 0.05, "Earth's nitrogen {n2}");
+    // A giant's iron lies under its gas: no one digs it, and nobody says what
+    // its air is made of beyond hydrogen and helium.
+    let fe = at("Jupiter", "fe");
+    assert_eq!(fe["out_of_reach"], true, "{fe}");
+    assert_eq!(fe["kg"].as_f64(), Some(0.0), "{fe}");
+    assert!(at("Earth", "fe")["out_of_reach"].is_null());
+    assert_eq!(at("Jupiter", "ch4")["known"], false);
     assert!(at("Titan", "ch4")["kg"].as_f64().unwrap() > 1.0e17);
     assert!(at("Mars", "co2")["kg"].as_f64().unwrap() > 1.0e16);
 }
@@ -772,24 +779,26 @@ fn iron_the_core_left_is_in_the_rock() {
 #[test]
 fn shadowed_ice_and_impact_platinum_are_counted() {
     let mut k = open_sol(&[]);
-    let mercury = composition(&mut k, "Mercury", "orbit")["address"].clone();
-    let s = send(
-        &mut k,
-        serde_json::json!({"op":"survey_surface","system":SOL,"body":mercury,"limit":0}),
-    );
-    let h = &s["survey"]["holdings"];
-    let held = |kind: &str, id: &str| {
-        h["kinds"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|x| x["kind"] == kind)
-            .flat_map(|x| x["elements"].as_array().unwrap())
-            .find(|e| e["id"] == id)
-            .map_or(0.0, |e| e["kg"].as_f64().unwrap())
-    };
-    assert!(held("ice-shadowed", "h2o") > 1.0e9, "{h}");
-    assert!(held("nickel-impact", "pt") > 0.0 && held("nickel-impact", "ir") > 0.0);
+    for name in ["Mercury", "Moon"] {
+        let body = composition(&mut k, name, "orbit")["address"].clone();
+        let s = send(
+            &mut k,
+            serde_json::json!({"op":"survey_surface","system":SOL,"body":body,"limit":0}),
+        );
+        let h = &s["survey"]["holdings"];
+        let held = |kind: &str, id: &str| {
+            h["kinds"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|x| x["kind"] == kind)
+                .flat_map(|x| x["elements"].as_array().unwrap())
+                .find(|e| e["id"] == id)
+                .map_or(0.0, |e| e["kg"].as_f64().unwrap())
+        };
+        assert!(held("ice-shadowed", "h2o") > 1.0e9, "{name} {s:.400}");
+        assert!(held("nickel-impact", "pt") > 0.0 && held("nickel-impact", "ir") > 0.0);
+    }
 }
 
 /// MP8: Earth's deposits hold real kilograms drawn from its crust. The ore
@@ -835,6 +844,19 @@ fn earths_deposits_hold_its_porphyry_copper() {
             .unwrap_or(0.0)
     };
     let arc = kind("copper-arc");
+    // RF1: the arc's provinces are places with a latitude, and add up to it.
+    let places: Vec<&serde_json::Value> = h["places"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|p| p["kind"] == "copper-arc")
+        .collect();
+    let sum: f64 = places
+        .iter()
+        .map(|p| p["elements"][0]["kg"].as_f64().unwrap())
+        .sum();
+    assert!(places.len() > 1 && places.iter().all(|p| p["lat_deg"].is_f64()));
+    assert!((sum / held(&arc, "cu") - 1.0).abs() < 1e-9, "{sum}");
     let cu = held(&arc, "cu");
     // Kesler and Wilkinson 2008: about 1.7e11 t (1.7e14 kg). Within 35%:
     // with Earth's measured core share (32.5%, SOL4) the mantle, and so the

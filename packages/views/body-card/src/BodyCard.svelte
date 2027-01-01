@@ -12,6 +12,7 @@
   import Explain from "./Explain.svelte";
   import NameCard from "./NameCard.svelte";
   import Tags from "./Tags.svelte";
+  import Resources from "./Resources.svelte";
   import { Pictures } from "../../pictures/src/index.ts";
   import { craftModel } from "../../../renderer/src/index.ts";
   // Imported, not loaded on demand: the player screens already hold it (the party ship's picture), and a dynamic
@@ -370,6 +371,7 @@
         {/snippet}
       </Pictures>
       {#key subject.address}<Tags {ctx} address={subject.address} label={subject.label} {cls} />{/key}
+      {#if subject.kind !== "star"}<Resources {ctx} system={scene.system} address={subject.address} label={subject.label} />{/if}
       <!-- The handles (track ED): what you can set, one row; Build moves them, Explore shows them; Run has none. -->
       {#if ws.desk !== "run" && ctx.session.seat.authority === "gm"}<Handles {ctx} {scene} {subject} below={facts} />{:else}{@render facts()}{/if}
       {#if own.length}

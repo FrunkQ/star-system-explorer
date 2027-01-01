@@ -1,0 +1,81 @@
+// What worlds hold (RF1), in a real browser against the built shell (scripts/build-shell.sh first).
+// A world's card says about how much of each resource is within reach, and "not known" where nothing says; pressing one
+// lights every world here that has it, strongest where there is most; the globe marks the likely mines.
+// Usage: node tests/ui/resources.e2e.mjs [--screens DIR]
+import "./chart-first.mjs";
+import assert from "node:assert/strict";
+import { view } from "./nav.mjs";
+import { chromium, cli, collectErrors, drive, serve, shooter, startAt } from "./harness.mjs";
+
+const { screens } = cli();
+const server = await serve();
+const shot = shooter(screens, { settle: 400 });
+let failed = false;
+let browser;
+try {
+  browser = await chromium.launch();
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: screens ? 2 : 1 })).newPage();
+  const errors = collectErrors(page);
+  await startAt(page, server.base, "sol");
+  await page.waitForSelector('svg .body[aria-label^="Mars"]', { timeout: 60000 });
+  const at = (n) => page.evaluate((n) => document.querySelector(`svg .body[aria-label^="${n}"]`)?.getAttribute("data-address"), n);
+  const [mars, earth, jupiter] = [await at("Mars"), await at("Earth"), await at("Jupiter")];
+  const said = async (a, id) => (await page.locator(`[data-resources="${a}"] [data-resource="${id}"] b`).innerText()).trim();
+
+  // Folded until asked for; then amounts in words.
+  await drive(page, "select", { address: mars });
+  const card = page.locator(`[data-resources="${mars}"]`);
+  await card.waitFor({ timeout: 30000 });
+  assert.equal(await card.locator("[data-resource]").count(), 0);
+  await card.locator("[data-resources-open]").click();
+  await card.locator('[data-resource="iron"]').waitFor({ timeout: 30000 });
+  assert.match(await said(mars, "iron"), /^about .* tonnes$/);
+  await card.scrollIntoViewIfNeeded();
+  await shot(page, "1-mars-card");
+
+  // It stays open from world to world. Nothing says what Mars's polar ice comes to, so its water is not "none".
+  assert.doesNotMatch(await said(mars, "water"), /none/);
+  await drive(page, "select", { address: jupiter });
+  await page.locator(`[data-resources="${jupiter}"] [data-resource="hydrogen"]`).waitFor({ timeout: 30000 });
+  assert.match(await said(jupiter, "hydrogen"), /tonnes$/);
+  assert.equal(await said(jupiter, "iron"), "out of reach");
+
+  // Pressing one lights it on the map, with a key; lighting another takes its place; the same press turns it off.
+  await page.locator(`[data-resources="${jupiter}"] [data-resource="hydrogen"]`).click();
+  const key = page.locator("[data-lit-key]");
+  await key.waitFor({ timeout: 30000 });
+  assert.match(await key.innerText(), /Hydrogen[\s\S]*Most\s*\d/);
+  await shot(page, "2-hydrogen-lit");
+  await drive(page, "light_resource", { resource: "iron" });
+  await page.waitForFunction(() => /Iron/.test(document.querySelector("[data-lit-key]")?.textContent ?? ""), null, { timeout: 30000 });
+  assert.equal(await key.count(), 1);
+  await shot(page, "3-iron-lit");
+  await key.locator("[data-lit-off]").click();
+  await key.waitFor({ state: "detached" });
+
+  // The world's own map: where its ore likely is, each site saying what a tonne of it holds.
+  await drive(page, "select", { address: earth });
+  await drive(page, "screen", { screen: "body" });
+  await page.locator("[data-planet-map]").first().waitFor({ state: "attached", timeout: 60000 });
+  await view(page, "View style", "Chart");
+  const map = page.locator("[data-planet-map='flat']");
+  await map.locator('[data-overlay="ores"]').waitFor({ timeout: 60000 });
+  await map.locator('[data-overlay="ores"]').click();
+  assert.ok((await map.locator("[data-ore]").count()) > 3);
+  await map.locator('[data-ore-kind="nickel-flood"] .hit').first().click({ force: true });
+  assert.match(await map.locator("[data-ore-said]").innerText(), /Lava flood: each tonne of its ore holds about .* of nickel.* of platinum/);
+  await map.scrollIntoViewIfNeeded();
+  await shot(page, "4-earth-likely-mines");
+  assert.deepEqual(errors, []);
+  console.log("resources e2e: amounts on the card in words, lit on the map by how much there is, likely mines on the world's own map");
+} catch (e) {
+  failed = true;
+  console.error(e);
+  const p = browser?.contexts()[0]?.pages()[0];
+  console.error("card says:", await p?.locator("[data-resources]").allInnerTexts().catch(() => ""));
+  if (screens && p) await p.screenshot({ path: `${screens}/failed.png` });
+} finally {
+  await browser?.close();
+  await server.close?.();
+}
+process.exit(failed ? 1 : 0);

@@ -220,6 +220,8 @@ export interface Workspace {
   tags?: import("./tags.ts").TagsRead | null;
   /** The tag or group lit on the map now (the `light_tags` command); null: none. */
   litTags?: import("./tags.ts").LitTags | null;
+  /** RF1: the resource lit on the map now (the `light_resource` command), by its kind's id; null: none. */
+  litResource?: string | null;
   /** Values applied by intents in this session, keyed "address#field", shown until scenes come from the kernel. */
   applied: Record<string, { value: Json; display: string; event_id: string }>;
   /** Bumped whenever an intent is applied, so views can refresh history. */
@@ -323,6 +325,8 @@ export interface ViewContext {
   startChain?(a: import("./own-chains.ts").ChainAsk): void;
   /** TG10: light a tag or a whole group on the map, or turn it off (the `light_tags` command). */
   lightTags?(lit: import("./tags.ts").LitTags | null): void;
+  /** RF1: light every world here that holds some of a resource, or turn it off (the `light_resource` command). */
+  lightResource?(kind: string | null): void;
   /** TG10: open Find on a search ("#water"), as the card's "Find others" does (the `find` command). */
   find?(query: string): void;
   /** CT4: work a world out from the start again (the `redo_world` command). */

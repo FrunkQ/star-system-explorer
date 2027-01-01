@@ -382,7 +382,7 @@ export interface ViewSession {
    * remarkable first, the climate's extremes among them, at most `places` of them), and with `under`, the climate as
    * it is at that date of its star's life (`faceUnder`), on the same ground.
    */
-  surveyClimate(system: string, body: string, opts?: { places?: number; under?: import("./living.ts").DateUnder; branch?: string }): Promise<{ ok: true; climate: import("./climate.ts").ClimateSummary; places?: import("./landing.ts").Landmark[] } | { ok: false; code: string; message: string }>;
+  surveyClimate(system: string, body: string, opts?: { places?: number; under?: import("./living.ts").DateUnder; branch?: string }): Promise<{ ok: true; climate: import("./climate.ts").ClimateSummary; places?: import("./landing.ts").Landmark[]; ores?: import("./resources.ts").OrePlace[] } | { ok: false; code: string; message: string }>;
   /** A world's heat books over its life (track HF's screen): the quick survey's envelope with its core history, the same numbers that drive the world, and the climate's sunlight books (HV2b); GM only. */
   surveyHeat(system: string, body: string, branch?: string): Promise<{ ok: true; envelope: import("./heat-flow.ts").HeatEnvelope; sunlight: import("./heat-flow.ts").Sunlight | null } | { ok: false; code: string; message: string }>;
   /** The open universe as a document to keep (U10, kernel `export_chronicle`); GM only. */
@@ -696,6 +696,8 @@ export interface ViewSession {
   knownTo(address: string, field?: string, at_s?: bigint): Promise<{ ok: true; value: import("./known.ts").KnownTo } | { ok: false; code: string; message: string }>;
   /** TG10: every tag on everything in the campaign, why, and who knows it (kernel `tags_in`). GM only. */
   tagsIn?(scope?: string): Promise<{ ok: true; tags: import("./tags.ts").TagsRead } | { ok: false; message: string }>;
+  /** RF1: what each world of a system (or one of them) holds that could be taken (kernel `read_inventory`). GM only. */
+  inventory?(system: string, body?: string): Promise<{ ok: true; worlds: import("./resources.ts").WorldResources[] } | { ok: false; message: string }>;
   /** TG10: the words for every tag this seat's packs and its copy of the campaign name, by tag id: what a player reads. */
   tagWords?(): Promise<Record<string, string>>;
   /** TG10: name, colour, group or take off the list one of the campaign's own tags (kernel `edit_tag`); what is left out stays. */
@@ -2137,14 +2139,14 @@ export class Session implements ViewSession {
     return r.type === "hop_planned" ? { ok: true, plan: (r as unknown as { hop: import("./hop.ts").HopPlan }).hop } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async surveyClimate(system: string, body: string, opts?: { places?: number; under?: import("./living.ts").DateUnder; branch?: string }): Promise<{ ok: true; climate: import("./climate.ts").ClimateSummary; places?: import("./landing.ts").Landmark[] } | { ok: false; code: string; message: string }> {
+  async surveyClimate(system: string, body: string, opts?: { places?: number; under?: import("./living.ts").DateUnder; branch?: string }): Promise<{ ok: true; climate: import("./climate.ts").ClimateSummary; places?: import("./landing.ts").Landmark[]; ores?: import("./resources.ts").OrePlace[] } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master surveys a world" };
     // quick: the Orbit level, the same world the globe shows. The register (a kept reading of the same atlas) only when
     // the planet map wants its places: the climate and heat panels read none.
     const places = Math.max(0, Math.round(opts?.places ?? 0));
     const r = await this.#call({ op: "survey_surface", system, body, quick: true, limit: Math.max(1, places), register: places > 0, ...opts?.under, ...(opts?.branch ? { branch: opts.branch } : {}) });
     if (r.type !== "surface_surveyed") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
-    const sv = (r as unknown as { survey?: { climate?: import("./climate.ts").ClimateSummary; register?: { features?: import("./landing.ts").Landmark[]; renames?: { feature: string; name: string; restore?: boolean }[] } } }).survey;
+    const sv = (r as unknown as { survey?: { climate?: import("./climate.ts").ClimateSummary; register?: { features?: import("./landing.ts").Landmark[]; renames?: { feature: string; name: string; restore?: boolean }[] }; holdings?: { places?: import("./resources.ts").OrePlace[] } } }).survey;
     const c = sv?.climate;
     if (!c) return { ok: false, code: "no_climate", message: "this world has no climate in its survey" };
     if (!places) return { ok: true, climate: c };
@@ -2155,7 +2157,7 @@ export class Session implements ViewSession {
       const n = named.get(f.id);
       return n ? { ...f, name: n } : f;
     });
-    return { ok: true, climate: c, places: list };
+    return { ok: true, climate: c, places: list, ores: sv?.holdings?.places ?? [] };
   }
 
   async surveyHeat(system: string, body: string, branch?: string): Promise<{ ok: true; envelope: import("./heat-flow.ts").HeatEnvelope; sunlight: import("./heat-flow.ts").Sunlight | null } | { ok: false; code: string; message: string }> {
@@ -2534,6 +2536,12 @@ export class Session implements ViewSession {
     if (this.seat.authority !== "gm") return { ok: false, message: "only the game master reads every tag" };
     const r = await this.#call({ op: "tags_in", ...(scope ? { scope } : {}) } as Json);
     return r.type === "tags_read" ? { ok: true, tags: (r as unknown as { tags: import("./tags.ts").TagsRead }).tags } : { ok: false, message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async inventory(system: string, body?: string): Promise<{ ok: true; worlds: import("./resources.ts").WorldResources[] } | { ok: false; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, message: "only the game master reads what every world holds" };
+    const r = await this.#call({ op: "read_inventory", system, ...(body ? { body } : {}) } as Json);
+    return r.type === "inventory_read" ? { ok: true, worlds: (r as unknown as { bodies: import("./resources.ts").WorldResources[] }).bodies } : { ok: false, message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async tagWords(): Promise<Record<string, string>> {

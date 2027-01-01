@@ -10,7 +10,7 @@
   OC1's currents diagram lived in its own CurrentsMap until this map took it in, so a current is drawn one way.
 -->
 <script lang="ts">
-  import { placeOnGlobe, stormAt, stormMarks, stormName, type StormMark } from "../../../ui-contract/src/index.ts";
+  import { placeOnGlobe, siteHolds, siteName, sitesToShow, type OrePlace, stormAt, stormMarks, stormName, type StormMark } from "../../../ui-contract/src/index.ts";
   import { currentKinds, currentTone, MAP_OVERLAYS, poiOrder, poisFromLandmarks, poiWords, worldMapPixels, zoneColour, type ClimateSummary, type CurrentLine, type Globe, type Landmark, type MapOverlay, type PointOfInterest } from "../../../ui-contract/src/index.ts";
 
   let {
@@ -18,6 +18,7 @@
     climate,
     places,
     made = [],
+    ores = [],
     measured = false,
     on = $bindable<MapOverlay[]>(["zones", "currents"]),
     label,
@@ -34,6 +35,8 @@
     places?: readonly Landmark[] | null;
     /** What is on the world's record: hand-made places (NAV5) and kept features (R3). */
     made?: readonly PointOfInterest[];
+    /** Where ore or ice gathered (RF1), from the same survey as the places. */
+    ores?: readonly OrePlace[];
     /** The world's ground is measured (no made-up names shown; points-of-interest.ts). */
     measured?: boolean;
     on?: MapOverlay[];
@@ -73,7 +76,7 @@
       return { s, at, d: ahead.length ? paths({ points: [[at.lat, at.lon], ...ahead.map((p) => [p[1], p[2]] as [number, number])] }) : [] };
     }),
   );
-  const offered = $derived(MAP_OVERLAYS.filter((o) => (o.id === "places" ? !!places : o.id === "zones" ? !!zones?.areas.length : o.id === "storms" ? stormy.length > 0 : currents.length > 0)));
+  const offered = $derived(MAP_OVERLAYS.filter((o) => (o.id === "places" ? !!places : o.id === "zones" ? !!zones?.areas.length : o.id === "storms" ? stormy.length > 0 : o.id === "ores" ? ores.length > 0 : currents.length > 0)));
   function flip(o: MapOverlay) {
     on = has(o) ? on.filter((x) => x !== o) : [...on, o];
   }
@@ -140,6 +143,12 @@
     picked = picked === p.id ? null : p.id;
     if (picked) onpress?.({ lat: p.lat_deg, lon: p.lon_deg, label: poiWords(p) });
   }
+  const sites = $derived(has("ores") ? sitesToShow(ores) : []);
+  function pressSite(p: OrePlace) {
+    picked = picked === p.id ? null : p.id;
+    if (picked) onpress?.({ lat: p.lat_deg, lon: p.lon_deg, label: siteName(p.kind) });
+  }
+  const site = $derived(sites.find((p) => p.id === picked) ?? null);
   const pressStorm = (q: (typeof stormy)[number]) => onpress?.({ ...q.at, storm: q.s.id });
   const byKey = (f: () => void) => (e: KeyboardEvent) => {
     if (e.key !== "Enter" && e.key !== " ") return;
@@ -188,6 +197,13 @@
           </g>{/if}
         {/each}
       {/if}
+      {#each sites as p (p.id)}
+        {@const at = place(p.lat_deg, p.lon_deg)}
+        {#if at}<g class="ore" class:ice={p.kind === "ice-shadowed"} class:picked={picked === p.id} data-ore={p.id} data-ore-kind={p.kind} transform="translate({at.x} {at.y})">
+          <circle r="6" class="hit" role="button" tabindex="0" aria-label={siteName(p.kind)} onclick={(e) => (e.stopPropagation(), pressSite(p))} onkeydown={byKey(() => pressSite(p))} />
+          <path d="M-2.2 -2.2H2.2V2.2H-2.2z" class="mark" />
+        </g>{/if}
+      {/each}
       {#if has("storms")}
         {#each stormy as q (q.s.id)}
           {@const at = place(q.at.lat, q.at.lon)}
@@ -206,6 +222,7 @@
   {#if pick && has("places")}
     <p class="said" data-poi-said={pick.p.id}><b>{poiWords(pick.p)}</b>{#if pick.l.remarkable.length && !pick.climate} ({pick.l.remarkable.join(", ")}){/if}{#if pick.l.cause}: {pick.l.cause}{/if}</p>
   {/if}
+  {#if site}<p class="said" data-ore-said={site.id}><b>{siteName(site.kind)}</b>: {siteHolds(site)}.</p>{/if}
   <figcaption>
     {#if has("zones") && zones?.areas.length}
       <ul class="key" data-zone-key>
@@ -431,6 +448,16 @@
     fill: var(--sse-ink);
     stroke: var(--sse-ground);
     stroke-width: 0.6;
+  }
+  .ore .mark {
+    fill: #ffb000;
+  }
+  .ore.ice .mark {
+    fill: #9fd4ff;
+  }
+  .ore.picked .mark {
+    stroke: var(--sse-ink);
+    stroke-width: 1.2;
   }
   .poi.climate .mark {
     fill: var(--sse-accent-ink);

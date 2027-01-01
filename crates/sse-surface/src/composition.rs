@@ -250,6 +250,10 @@ pub struct Bulk {
     /// A gas envelope of hydrogen and helium, kg (MP8c).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub gas_kg: f64,
+    /// Its gas hides any ground (`sse_core::body::deep_envelope`): its rock,
+    /// metal and ice lie under it, and none of them is a crust to dig.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub buried: bool,
     /// Each gas of the air by substance, kg, where its mix is known.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub gases: BTreeMap<String, f64>,
@@ -355,6 +359,7 @@ impl Bulk {
             ice_kg: outer_ice_kg(mass, water, surface_water),
             air_kg: air,
             gas_kg: 0.0,
+            buried: b.deep_envelope,
             gases: gas_masses(&b.air, air),
             other_sea,
             metal_is_core: true,
@@ -669,7 +674,7 @@ pub fn compose(
     let silicate_kg = bulk.rock_kg;
     let crust_fraction = if level != Level::Survey {
         None
-    } else if silicate_kg > 0.0 && bulk.radius_m > 0.0 {
+    } else if !bulk.buried && silicate_kg > 0.0 && bulk.radius_m > 0.0 {
         let v = sse_physics::run(
             "sse.composition.crust_fraction",
             &[bulk.radius_m, silicate_kg],
@@ -681,7 +686,7 @@ pub fn compose(
     // The part of a world that never separated keeps its elements mixed
     // evenly, so a crust's depth of it holds them all.
     let skin = match crust_fraction {
-        Some(_) if bulk.radius_m > 0.0 => sse_physics::run(
+        Some(_) if !bulk.buried && bulk.radius_m > 0.0 => sse_physics::run(
             "sse.composition.unsorted_skin",
             &[
                 bulk.radius_m,
@@ -730,7 +735,7 @@ pub fn compose(
                     (0.0, 0.0)
                 };
                 let air = air + kg[5];
-                let ice = if bulk.water_kg > 0.0 {
+                let ice = if !bulk.buried && bulk.water_kg > 0.0 {
                     (kg[3] * bulk.ice_kg / bulk.water_kg).min(kg[3] - sea)
                 } else {
                     0.0
@@ -822,11 +827,15 @@ pub struct Holding {
     pub elements: Vec<Held>,
 }
 
-/// One point deposit's share (an impact melt sheet, a cold trap).
+/// One place's share: a point deposit (an impact melt sheet, a cold trap) or
+/// a province, plate cells of one kind that touch, at its middle.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct PlaceHolding {
     pub id: String,
     pub kind: String,
+    pub lat_deg: f64,
+    pub lon_deg: f64,
+    pub footprint_km2: f64,
     pub elements: Vec<Held>,
 }
 
@@ -850,6 +859,46 @@ pub struct Holdings {
     pub crust: Vec<CrustSplit>,
     pub references: Vec<String>,
     pub stand_ins: Vec<String>,
+}
+
+/// Plate cells of one deposit kind that touch make one province: its cells,
+/// and the cell nearest its middle. Largest first.
+// plumbing: groups touching cells of a grid, no law of nature
+fn provinces(grid: &crate::plates::Grid, cells: &[u8], code: u8) -> Vec<(usize, usize)> {
+    let mut seen = vec![false; cells.len()];
+    let mut out = vec![];
+    for start in 0..cells.len().min(grid.len()) {
+        if seen[start] || cells[start] != code {
+            continue;
+        }
+        seen[start] = true;
+        let mut group = vec![start];
+        let mut at = 0;
+        while at < group.len() {
+            for c in grid.neighbours(group[at]) {
+                if c < cells.len() && !seen[c] && cells[c] == code {
+                    seen[c] = true;
+                    group.push(c);
+                }
+            }
+            at += 1;
+        }
+        let mut sum = [0.0; 3];
+        for c in &group {
+            for (k, x) in sum.iter_mut().enumerate() {
+                *x += grid.dirs[*c][k];
+            }
+        }
+        let near = |c: &usize| (0..3).map(|k| sum[k] * grid.dirs[*c][k]).sum::<f64>();
+        let middle = group
+            .iter()
+            .copied()
+            .reduce(|a, b| if near(&b) > near(&a) { b } else { a })
+            .unwrap_or(start);
+        out.push((group.len(), middle));
+    }
+    out.order_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    out
 }
 
 /// MP8: what a world's deposits hold, drawn from its crust (Survey
@@ -893,6 +942,7 @@ pub fn holdings(
             0.0
         }
     };
+    let grid = (layers.cell_n > 0).then(|| crate::plates::Grid::new(layers.cell_n));
     // Footprints: plate cells and point discs, per kind.
     let mut kinds: Vec<Holding> = vec![];
     let mut places: Vec<PlaceHolding> = vec![];
@@ -927,8 +977,25 @@ pub fn holdings(
             places.push(PlaceHolding {
                 id: d.id.clone(),
                 kind: kind.clone(),
+                lat_deg: d.lat_deg,
+                lon_deg: d.lon_deg,
+                footprint_km2: disc(d) / 1.0e6,
                 elements: held(disc(d))?,
             });
+        }
+        if let (Some(grid), true) = (&grid, cells > 0) {
+            for (n, middle) in provinces(grid, &layers.cell_deposit, code) {
+                let (lat_deg, lon_deg) = sse_core::sphere::lat_lon(grid.dirs[middle]);
+                let area = n as f64 * cell_area;
+                places.push(PlaceHolding {
+                    id: format!("{kind}@cell-{middle}"),
+                    kind: kind.clone(),
+                    lat_deg,
+                    lon_deg,
+                    footprint_km2: area / 1.0e6,
+                    elements: held(area)?,
+                });
+            }
         }
         kinds.push(Holding {
             kind: kind.clone(),
@@ -966,6 +1033,9 @@ pub fn holdings(
         places.push(PlaceHolding {
             id: d.id.clone(),
             kind: COLD_TRAP.into(),
+            lat_deg: d.lat_deg,
+            lon_deg: d.lon_deg,
+            footprint_km2: m2 / 1.0e6,
             elements: ice_of(kg),
         });
     }

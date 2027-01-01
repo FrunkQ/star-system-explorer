@@ -66,6 +66,10 @@ pub struct Kind {
     pub matter: Option<String>,
     #[serde(default)]
     pub reach: Reach,
+    /// The heading it is listed under (metals, ices and liquids, gases); none:
+    /// counted for its label or a pack's own use, and not listed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub family: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub about: Option<String>,
     /// TG8 part 2: the `resource.*` label a place carries while it holds
@@ -272,16 +276,14 @@ fn substance(c: &Composition, k: &Kind, id: &str, sheet: &sse_reference::Referen
         Reach::Crust | Reach::Envelope => (0.0, false),
     };
     let airs = matches!(k.reach, Reach::Air | Reach::Surface | Reach::Whole);
+    let unread = airs && (b.air_kg > 0.0 || b.buried) && b.gases.is_empty();
     Counted {
         kg,
         by: serde_json::json!({"air_kg": air, "sea_kg": sea}),
         note: (!counted)
             .then(|| "counted only in the air and the sea".to_string())
-            .or_else(|| {
-                (airs && b.air_kg > 0.0 && b.gases.is_empty())
-                    .then(|| "nothing says what this air is made of".to_string())
-            }),
-        more_unknown: !counted || (airs && b.air_kg > 0.0 && b.gases.is_empty()),
+            .or_else(|| unread.then(|| "nothing says what this air is made of".to_string())),
+        more_unknown: !counted || unread,
     }
 }
 
@@ -298,6 +300,7 @@ fn amount(
         "name": k.name,
         "matter": k.matter,
         "reach": k.reach,
+        "family": k.family,
     });
     let mut o = base.as_object().cloned().unwrap_or_default();
     let unknown = |m: Material| c.bulk.unknown.contains(&m);
@@ -306,7 +309,8 @@ fn amount(
         None => Counted::none("a made good: nothing natural, only stock".into()),
         Some("h2o") => {
             let b = &c.bulk;
-            let (sea, ice) = (b.surface_water_kg, b.ice_kg);
+            let ice = if b.buried { 0.0 } else { b.ice_kg };
+            let sea = b.surface_water_kg;
             let vapour = b.gases.get("h2o").copied().unwrap_or(0.0);
             let kg = match k.reach {
                 Reach::Sea => sea,
@@ -366,7 +370,10 @@ fn amount(
                     kg: k.reach.of(&r),
                     by: serde_json::to_value(&r).unwrap_or_default(),
                     note: dark.then(|| {
-                        format!("nothing says how much {id} went into this world's solids")
+                        format!(
+                            "nothing says how much {} went into this world's solids",
+                            k.name.as_deref().unwrap_or(id).to_lowercase()
+                        )
                     }),
                     more_unknown: dark,
                 }
@@ -384,6 +391,10 @@ fn amount(
         more_unknown,
     } = got;
     let known = !more_unknown || kg > 0.0;
+    // What a giant's solids hold is there, under more gas than anything digs through.
+    if kg <= 0.0 && solids && c.bulk.buried && k.reach != Reach::Whole && k.matter.is_some() {
+        o.insert("out_of_reach".into(), true.into());
+    }
     o.insert("known".into(), known.into());
     if known && more_unknown {
         o.insert("at_least".into(), true.into());
@@ -447,6 +458,7 @@ pub(crate) fn read(
                         name: None,
                         matter: Some(id.clone()),
                         reach: Reach::Surface,
+                        family: None,
                         about: None,
                         label: None,
                     });

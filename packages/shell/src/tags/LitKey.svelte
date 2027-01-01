@@ -1,15 +1,14 @@
 <!--
-  Tags lit on the map (TG10; Alex, 30 Dec 2026: highlight a tag category, such as ownership, and see it on the map in
+  Tags, or a resource (RF1), lit on the map (TG10; Alex, 30 Dec 2026: highlight a tag category, such as ownership, and see it on the map in
   each tag's colour, as SSE3 did). It marks whatever is drawn for each thing (a world, a ship, a station, a whole system
   on the map of systems) wherever a view says which thing it is, and shows the key. Presentation only: nothing here is
   sent or kept, and players' screens never have it.
 -->
 <script lang="ts">
-  import { litMarks, litSystems, type LitTags, type TagsRead } from "../../../ui-contract/src/index.ts";
+  import { litSystems, type LitMarks } from "../../../ui-contract/src/index.ts";
 
-  let { tags, lit, systems, onoff }: { tags: TagsRead; lit: LitTags; systems: readonly string[]; onoff: () => void } = $props();
+  let { marks: m, systems, onoff }: { marks: LitMarks; systems: readonly string[]; onoff: () => void } = $props();
 
-  const m = $derived(litMarks(tags, lit));
   const css = $derived.by(() => {
     const q = (a: string) => `"${CSS.escape(a)}"`;
     // A drawn mark is outlined in the colour and glows; a pin in 3D, which draws nothing itself, is ringed. Two tags of one group: a ring each.
@@ -35,7 +34,7 @@
   });
 </script>
 
-<aside class="key" aria-label="Tags lit on the map" data-lit-key>
+<aside class="key" aria-label="{m.title} lit on the map" data-lit-key>
   <p><b>{m.title}</b><button type="button" onclick={onoff} aria-label="Turn off {m.title}" title="Turn it off" data-lit-off>×</button></p>
   <ul>
     {#each m.key as k (k.tag)}<li data-lit-tag-key={k.tag}><i style:background={k.colour} aria-hidden="true"></i>{k.label}<span>{k.count}</span></li>

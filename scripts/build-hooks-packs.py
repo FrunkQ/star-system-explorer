@@ -229,6 +229,27 @@ write("packs/world-hooks/pack.json", pack(
 # label a place carries while it holds enough. Read off held amounts
 # (natural - extracted + stock, X3j), so a mined-out rock loses its label by
 # itself. Thresholds are label choices, not physics: round numbers, said so.
+# What a place lists (RF1): matter a base could dig, pump or scoop, under the
+# heading it shows. Their amounts need no threshold; the four below carry labels.
+LISTED = [
+    ("iron", "Iron", "fe", "surface", "Metals", "for steel, hulls and buildings"),
+    ("nickel", "Nickel", "ni", "surface", "Metals", "for alloys that stand heat and cold"),
+    ("aluminium", "Aluminium", "al", "surface", "Metals", "for light frames and tanks"),
+    ("titanium", "Titanium", "ti", "surface", "Metals", "for strong, light parts that stay hot"),
+    ("copper", "Copper", "cu", "surface", "Metals", "for wire, motors and coolers"),
+    ("platinum", "Platinum", "pt", "surface", "Metals", "for fuel cells and catalysts"),
+    ("iridium", "Iridium", "ir", "surface", "Metals", "for crucibles, and parts nothing else survives"),
+    ("gold", "Gold", "au", "surface", "Metals", "for contacts, mirrors and money"),
+    ("uranium", "Uranium", "u", "surface", "Metals", "for fission reactors"),
+    ("lithium", "Lithium", "li", "surface", "Metals", "for batteries, and for breeding tritium"),
+    ("carbon", "Carbon", "c", "surface", "Ices and the rest", "for plastics, food and soil"),
+    ("ammonia", "Ammonia", "nh3", "surface", "Ices and the rest", "for fertiliser, coolant and propellant"),
+    ("methane", "Methane", "ch4", "surface", "Gases", "a rocket fuel, burned with oxygen"),
+    ("oxygen", "Oxygen gas", "o2", "air", "Gases", "to breathe, and to burn fuel with"),
+    ("nitrogen", "Nitrogen gas", "n2", "air", "Gases", "to fill out the air people breathe"),
+    ("carbon-dioxide", "Carbon dioxide", "co2", "air", "Gases", "turned into methane or oxygen where there is power"),
+]
+FAMILY = {"water": "Ices and the rest", "hydrogen": "Gases", "helium-3": "Gases"}
 RESOURCES = [
     ("metal", "Iron and nickel", "fe", "whole", {"min_per_kg": 0.4},
      "resource.metal-rich", "metal-rich", "at least 40% iron by mass, as Mercury (Earth is about 32%): an iron world or the core of a broken one"),
@@ -244,8 +265,9 @@ resource_doc = {
     "licence": "Apache-2.0",
     "provides": {"other": {
         "about": {"label": "Resources", "text": "What a world holds that a ship could take: kinds counted off its composition, kept on the books (mined out, stocked), and a label while enough is left."},
-        "resources": {"kinds": [{"id": i, "name": n, "matter": m, "reach": r, "label": {"tag": t, **th}, "about": a}
-                                for i, n, m, r, th, t, _, a in RESOURCES]},
+        "resources": {"kinds": [{"id": i, "name": n, "matter": m, "reach": r, **({"family": FAMILY[i]} if i in FAMILY else {}), "label": {"tag": t, **th}, "about": a}
+                                for i, n, m, r, th, t, _, a in RESOURCES]
+                               + [{"id": i, "name": n, "matter": m, "reach": r, "family": f, "about": a} for i, n, m, r, f, a in LISTED]},
         "tags": {"about": "Tags this pack names (tags design, TG1): labels only, never an input to physics.",
                  "groups": [{"id": "resource", "label": "Resources", "about": "What a place holds that can be taken: read off held amounts, so it goes when mined out.", "applies_to": ["body"]}],
                  "tags": [{"id": t, "label": l, "group": "resource", "about": a, "source": "derived", "tier": "surveyed"}
@@ -255,4 +277,4 @@ resource_doc = {
 out = ROOT / "packs/base-resources/pack.json"
 out.parent.mkdir(parents=True, exist_ok=True)
 out.write_text(json.dumps(resource_doc, indent=1, ensure_ascii=False) + "\n")
-print(f"wrote {out}: {len(RESOURCES)} kinds")
+print(f"wrote {out}: {len(RESOURCES) + len(LISTED)} kinds")
