@@ -187,7 +187,7 @@ export type { WorldStack, WorldShell, WorldRegion, WorldFeature, LadderLine, Wor
 export { direction as cubeDirection, faceOf, sampleAt, sampleColour, bareColour, liquidBody, liquidSurface, frostAt, dustyFrostAt, globeStats, viewToWorld, MATERIALS as SURFACE_MATERIALS, COVERS as SURFACE_COVERS, edgeNoise, naturalDirection, naturalEdge, sampleNatural, globeCellAngle, NATURAL_WARP, ROUGHNESS, softenGround, softenGroundSteps, SOFT_GROUND_CELLS, unpackTile, plantsLeave, topHeight, waterDepth } from "./globe.ts";
 export type { SurfaceTile, Globe, LiquidOptics } from "./globe.ts";
 export { drain, inSlices, SLICE_MS, SLICE_SHARE } from "./steps.ts";
-export { R_EARTH_KM, R_JUPITER_KM, R_SUN_KM, checkReferences, itemFromReference, itemFromSubject, radiusKm, reachKm, starColour, tempFromBV, layoutLineup, layoutPortraits, PORTRAIT_LABEL_PX, canvasScale, sizeWords, scaleBar, formatKmLength } from "./compare.ts";
+export { R_EARTH_KM, R_JUPITER_KM, R_SUN_KM, checkReferences, itemFromReference, itemFromSubject, radiusKm, reachKm, starColour, starColourWord, tempFromBV, layoutLineup, layoutPortraits, PORTRAIT_LABEL_PX, canvasScale, sizeWords, scaleBar, formatKmLength } from "./compare.ts";
 export type { ReferenceObject, ReferenceDoc, CompareItem, Placed, Lineup, Portraits, SolDoc } from "./compare.ts";
 export { separation, distanceWords, lightWords, C_KM_S } from "./measure.ts";
 export type { Separation } from "./measure.ts";
@@ -407,6 +407,6 @@ export type { PageKindHolds } from "./page-kind.ts";
 export { keptPlan, planDraftFaults, planDrawn, planKind, planTells, settlePlan } from "./plan-kind.ts";
 export type { DraftStep, PlanHere, PlanWorld } from "./plan-kind.ts";
 export { fieldText, readField, readYmd } from "./field-text.ts";
-export { CAMPAIGN_TAGS, declOf, findWords, groupAsk, groupOf, keepRule, knownWords, litChoices, litMarks, litSystems, newTagId, offers, ownRules, packName, plainTag, ruleWords, removeTag, sameLit, sameTag, saidOf, setTag, setTagKnown, tagColour, tagCounts, tagForFlow, tagLabel, tagRoles, tagsAsPack, tagsWithin, typeTag, tagWhyWords, tellRole, TAG_PALETTE } from "./tags.ts";
-export type { LitMarks, LitTags, TagDecl, TagGroup, TagKnown, TagOffer, TagOn, TagRole, TagsRead, TagThing } from "./tags.ts";
+export { CAMPAIGN_TAGS, declOf, findWords, groupAsk, groupOf, keepRule, knownWords, litChoices, litMarks, litSystems, newTagId, offers, ownRules, packName, plainTag, ruleWords, removeTag, sameLit, sameTag, saidOf, setTag, setTagKnown, tagColour, tagCounts, tagLabel, tagRoles, tagsAsPack, tagsWithin, typeTag, tagWhyWords, tellRole, TAG_PALETTE, TAG_IMAGE, carried, dressTag, badgesOfSystems, canLight, groupOff, shownTags, turnGroup, wholeRead, TAG_OFF, muteGroup, mutesIn, tagMutes, TAG_MUTE, TAG_MUTES, imageRefs, packLook, refPicture, tagImage, tagForFlow } from "./tags.ts";
+export type { LitMarks, LitTags, TagDecl, TagGroup, TagKnown, TagOffer, TagOn, TagRole, TagsRead, TagThing, TagPicture, LitBadge, TagMute, Dressed, Carries } from "./tags.ts";
 export type { OwnRule } from "./own-tag-rules.ts";

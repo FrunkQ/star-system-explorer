@@ -156,3 +156,24 @@ fn a_shipped_flow_that_names_a_tag_nobody_declares_is_refused() {
     let r = send(&mut k, json!({"op": "load_stack", "packs": [base, toy]}));
     assert_eq!(r["type"], "stack_loaded", "{r}");
 }
+
+/// A tag block added to one of the app's own flows, as a GM adds it on the
+/// Physics screen: the kernel runs that flow itself at its start point, with
+/// the tag block in it, and what the flow works out is the same.
+#[test]
+fn a_block_may_be_added_to_a_flow_the_kernel_runs_itself() {
+    let mut k = open_sol(&[]);
+    load(&mut k, vec![]);
+    let was = read(&mut k);
+    load(
+        &mut k,
+        vec![json!({"flow": "sse.base.moon-tides", "edits": [
+            {"do": "add_node", "id": "found", "atom": "tag.add",
+             "params": {"above": 1e12}, "config": {"tag": "pulled", "unit": "W"}},
+            {"do": "wire", "from": "heat.power", "to": "found.value"}]})],
+    );
+    let r = read(&mut k);
+    assert_eq!(r["facts"], was["facts"]);
+    let t = tags(&mut k);
+    assert!(!carrying(&t, "pulled").is_empty(), "{t}");
+}

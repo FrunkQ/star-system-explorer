@@ -5,7 +5,10 @@
 -->
 <script lang="ts">
   import { dateWords, defaultCalendarAt, fromPackCalendar } from "../../../chart-grammar/src/index.ts";
-  import { ageYears, PRESENT_S, deskTries, groupOf, packName, knownWords, litMarks, offers, sameLit, setTag, setTagKnown, tagColour, tagCounts, tagLabel, typeTag, tagRoles, tagWhyWords, tellRole, declOf, type TagKnown, type TagOn, type TagRole, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { deskTries, groupOf, packName, knownWords, litMarks, offers, plainTag, sameLit, setTag, setTagKnown, tagColour, tagCounts, tagLabel, typeTag, tagRoles, tagImage, tagWhyWords, tellRole, declOf, type TagKnown, type TagOn, type TagRole, type ViewContext, ageYears, PRESENT_S } from "../../../ui-contract/src/index.ts";
+
+  import TagLook from "../../../chart-grammar/src/TagLook.svelte";
+  import TagMark from "../../../chart-grammar/src/TagMark.svelte";
 
   let { ctx, address, label, cls = "" }: { ctx: ViewContext; address: string; label: string; cls?: string } = $props();
 
@@ -71,6 +74,16 @@
   const knownAs = (t: TagOn): TagKnown => (!t.set_tier ? "pack" : t.tier === read!.tiers[0] ? "all" : "gm");
   const flowName = (id: string) => id.replace(/^(?:sse\.base|local)\./, "").replace(/[-_]/g, " ");
   const calendar = $derived(ws.pack_calendar ? fromPackCalendar(ws.pack_calendar, ws.birth_s ?? null) : ws.time ? defaultCalendarAt(ws.time.epoch_s, ws.birth_s ?? null) : null);
+  /** Everything else that carries the open tag, those of this system first. */
+  const sysOf = (a: string) => a.split("/").slice(0, 2).join("/");
+  const MOST = 12;
+  const kin = $derived.by(() => {
+    if (!read || !front) return [];
+    const here = sysOf(address);
+    const all = Object.entries(read.things).filter(([a, t]) => a !== address && t.on.some((x) => x.tag === front.tag));
+    return all.map(([a, t]) => ({ a, name: t.name ?? plainTag(a.slice(a.lastIndexOf(":") + 1).replace(/^@/, "")), near: sysOf(a) === here })).sort((x, y) => Number(y.near) - Number(x.near) || x.name.localeCompare(y.name));
+  });
+  const go = (k: { a: string; near: boolean }) => (k.near || !ctx.goPlace ? ws.select(k.a) : ctx.goPlace({ scale: "system", system: sysOf(k.a) }));
   const pack = (t: TagOn) => {
     const d = declOf(read!, t.tag)?.pack;
     return d === "campaign.yours" ? "an automatic tag of yours" : packName(ctx.session.stack().base, d) ?? "a pack";
@@ -83,7 +96,7 @@
     <div class="chips" role="toolbar" tabindex="-1" aria-label="Tags on {label}" onkeydown={along}>
       {#each on as t, i (t.tag)}
         <button type="button" class="chip" tabindex={i === Math.min(stop, last) ? 0 : -1} onfocus={() => (stop = i)} class:auto={t.by !== "gm"} aria-expanded={open === t.tag} aria-controls="{uid}-slip" style:--c={tagColour(read, t.tag)} data-tag={t.tag} data-by={t.by} onclick={() => ((open = open === t.tag ? null : t.tag), (why = null))}>
-          <i aria-hidden="true"></i>{tagLabel(read, t.tag)}{#if knownWords(read, t) === "only you"}{" "}<span class="quiet">{some(t) ? "some players" : "only you"}</span>{/if}
+          <TagMark colour={tagColour(read, t.tag)} picture={tagImage(read, t.tag)} />{tagLabel(read, t.tag)}{#if knownWords(read, t) === "only you"}{" "}<span class="quiet">{some(t) ? "some players" : "only you"}</span>{/if}
         </button>
       {/each}
       {#if edits}<button type="button" class="chip add" tabindex={stop >= last ? 0 : -1} onfocus={() => (stop = on.length)} aria-label={adding ? "Done adding tags" : "Add a tag"} aria-expanded={adding} data-tag-add onclick={() => ((adding = !adding), (why = null), adding && queueMicrotask(() => box?.focus()))}>{adding ? "Done" : on.length ? "+" : "+ Add a tag"}</button>{/if}
@@ -93,6 +106,7 @@
       {@const d = declOf(read, front.tag)}
       {@const n = tagCounts(read).get(front.tag) ?? 0}
       <div class="slip" id="{uid}-slip" data-tag-slip={front.tag}>
+        {#if tagImage(read, front.tag)}<p class="flag"><TagMark colour="" picture={tagImage(read, front.tag)} size={56} /></p>{/if}
         <p><b>{tagLabel(read, front.tag)}</b>{#if g}{" "}<span class="quiet">{g.label}</span>{/if}</p>
         {#if d?.about}<p>{d.about}</p>{/if}
         {#if front.by === "rule"}
@@ -100,6 +114,7 @@
         {:else if front.by === "flow"}
           <p class="quiet" data-tag-why>Found by the flow {flowName(front.flow!)}{front.at_s !== undefined && calendar ? `, for ${dateWords(ageYears(BigInt(Math.trunc(front.at_s)), ws.birth_s ?? PRESENT_S), calendar)}` : ""}.{#if tagWhyWords(front.why, cls, front.dim)}{" "}Here, {tagWhyWords(front.why, cls, front.dim)}.{/if}{#if edits}{" "}<button type="button" class="link" data-tag-flow={front.flow} onclick={() => ws.openFlow(front!.flow!, { thing: address, label })}>Open the flow</button>{/if}</p>
         {:else}<p class="quiet" data-tag-why>You put this on.</p>{/if}
+        {#if edits}{#key front.tag}<TagLook {read} of={{ tag: front.tag }} session={ctx.session} disabled={busy} />{/key}{/if}
         {#if edits}
           <div class="row" role="group" aria-label="Who knows {label} is tagged {tagLabel(read, front.tag)}">
             <span class="quiet">Who knows</span>
@@ -116,6 +131,12 @@
           {/if}
           {#if knownAs(front) === "pack" && !["only you", "everyone"].includes(knownWords(read, front))}<p class="quiet">Known to {knownWords(read, front)}.</p>{/if}
         {:else}<p class="quiet">Known to {knownWords(read, front)}.</p>{/if}
+        {#if kin.length}
+          <details data-tag-things>
+            <summary>On {kin.length + 1} things</summary>
+            <ul>{#each kin.slice(0, MOST) as k (k.a)}<li><button type="button" class="link" data-tag-thing={k.a} onclick={() => go(k)}>{k.name}</button>{#if !k.near}{" "}<span class="quiet">in another system</span>{/if}</li>{/each}</ul>
+          </details>
+        {/if}
         <div class="row">
           {#if edits}<button type="button" disabled={busy} data-tag-off onclick={() => off(front)}>{front.by === "gm" ? "Take it off" : "Hold it off here"}</button>{/if}
           {#if ctx.find && n > 1}<button type="button" data-tag-find onclick={() => ctx.find!(`#${tagLabel(read!, front.tag)}`)}>Find others ({n - 1})</button>{/if}
@@ -141,7 +162,7 @@
         {/if}
       </form>
       {#if list.length}
-        <div class="chips" aria-label="Tags you can put on">{#each list as t (t.id)}<button type="button" class="chip offer" style:--c={t.colour} disabled={busy} data-tag-offer={t.id} title={t.group} onclick={() => put(t.label, t.id)}><i aria-hidden="true"></i>{t.label}</button>{/each}</div>
+        <div class="chips" aria-label="Tags you can put on">{#each list as t (t.id)}<button type="button" class="chip offer" style:--c={t.colour} disabled={busy} data-tag-offer={t.id} title={t.group} onclick={() => put(t.label, t.id)}><TagMark colour={t.colour} picture={tagImage(read, t.id)} />{t.label}</button>{/each}</div>
       {/if}
       <p class="quiet">A new tag starts as known to only you.</p>
     {/if}
@@ -207,7 +228,8 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    border: 1.5px solid var(--c, var(--sse-rule));
+    /* A little ink in it, so a white tag has an edge on paper. */
+    border: 1.5px solid color-mix(in srgb, var(--c, var(--sse-rule)) 80%, var(--sse-ink));
     border-radius: 999px;
   }
   .chip.auto {
@@ -216,11 +238,17 @@
   .chip.add {
     border: 1px solid var(--sse-rule);
   }
-  .chip i {
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background: var(--c);
+  .flag {
+    line-height: 0;
+  }
+  details ul {
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  summary {
+    cursor: pointer;
+    color: var(--sse-ink-muted);
   }
   .slip {
     display: grid;

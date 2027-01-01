@@ -4,10 +4,15 @@
 //! more. Every pack that uses tags declares them in `provides.other.tags`:
 //!
 //! ```text
-//! groups: [{ id, label, about?, colour?, applies_to?: [..], exclusive?: bool }]
+//! groups: [{ id, label, about?, colour?, carries?, applies_to?: [..], exclusive?: bool }]
 //! tags:   [{ id, label, about?, group?, source?: authored | derived | either,
-//!            tier?, colour? }]
+//!            tier?, colour?, carries? }]
 //! ```
+//!
+//! A group's `colour` and whatever it `carries` are the defaults of the tags
+//! in it; a tag's own win (TG16, Alex 1 Jan 2027). `carries` is open: a kind
+//! of attachment (`image` today) to what it is, in words or a reference. The
+//! campaign may dress any group and any pack's tag (`LOOK_*`).
 //!
 //! Every tag a rule, sifter, template, trigger, program, data view,
 //! disclosure entry, tag grant, lens or code sheet names must be declared
@@ -29,6 +34,13 @@ pub const RESERVED_KEPT_PREFIX: &str = "economy.";
 pub const CAMPAIGN_FIELD: &str = "campaign.tag_decl.";
 /// The record field prefix that holds the campaign's own tag groups.
 pub const CAMPAIGN_GROUP: &str = "campaign.tag_group.";
+/// The record field prefixes that hold what the campaign's GM gave a group,
+/// or a pack's own tag, to carry: a `Look`, laid over its declaration.
+pub const LOOK_GROUP: &str = "campaign.tag_look.group.";
+pub const LOOK_TAG: &str = "campaign.tag_look.tag.";
+/// The attachment that is a picture: `asset:<id>` (kept with the campaign),
+/// `builtin:<id>` (ships with the app) or a pack's own small data URI.
+pub const IMAGE: &str = "image";
 /// Record event kind of a campaign declaration.
 pub const CAMPAIGN_KIND: &str = "tag.declared";
 
@@ -55,6 +67,8 @@ pub struct TagGroup {
     pub about: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub colour: Option<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub carries: BTreeMap<String, String>,
     /// Where the tag is offered (body, system, construct, actor, note...);
     /// not where it may exist.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -95,10 +109,99 @@ pub struct TagDecl {
     pub tier: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub colour: Option<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub carries: BTreeMap<String, String>,
     /// The campaign's own tag the GM took off the list (TG10): no longer on
     /// offer, though a thing still carrying it keeps its label.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub gone: bool,
+}
+
+/// What a group or a tag carries: its colour, and anything else by kind.
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct Look {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub colour: Option<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub carries: BTreeMap<String, String>,
+}
+
+impl Look {
+    /// This look where it says something, `under` where it does not.
+    pub fn over(mut self, under: &Look) -> Look {
+        if self.colour.is_none() {
+            self.colour.clone_from(&under.colour);
+        }
+        for (k, v) in &under.carries {
+            self.carries.entry(k.clone()).or_insert_with(|| v.clone());
+        }
+        self
+    }
+
+    /// A change the GM made: an empty text clears what was said.
+    pub fn change(
+        &mut self,
+        colour: Option<String>,
+        carries: Option<BTreeMap<String, String>>,
+    ) -> Result<(), String> {
+        const KINDS: usize = 16;
+        const LONG: usize = 400;
+        if let Some(c) = colour {
+            let hex = c.strip_prefix('#').unwrap_or("");
+            self.colour = if c.is_empty() {
+                None
+            } else if hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+                Some(c.to_ascii_lowercase())
+            } else {
+                return Err(format!("colour {c:?} is not #rrggbb"));
+            };
+        }
+        for (k, v) in carries.unwrap_or_default() {
+            let plain = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-';
+            if k.is_empty() || k.len() > 32 || !k.bytes().all(plain) {
+                return Err(format!("{k:?} is no kind of thing a tag carries"));
+            }
+            if v.is_empty() {
+                self.carries.remove(&k);
+                continue;
+            }
+            if v.chars().count() > LONG || v.chars().any(char::is_control) {
+                return Err(format!("what a tag carries is {LONG} letters at most"));
+            }
+            if k == IMAGE && !v.starts_with("asset:") && !v.starts_with("builtin:") {
+                return Err("a tag's image is asset:<id> or builtin:<id>".into());
+            }
+            self.carries.insert(k, v);
+        }
+        if self.carries.len() > KINDS {
+            return Err(format!("a tag carries {KINDS} kinds of thing at most"));
+        }
+        Ok(())
+    }
+}
+
+impl TagDecl {
+    pub fn look(&self) -> Look {
+        Look {
+            colour: self.colour.clone(),
+            carries: self.carries.clone(),
+        }
+    }
+    pub fn wear(&mut self, l: Look) {
+        (self.colour, self.carries) = (l.colour, l.carries);
+    }
+}
+
+impl TagGroup {
+    pub fn look(&self) -> Look {
+        Look {
+            colour: self.colour.clone(),
+            carries: self.carries.clone(),
+        }
+    }
+    pub fn wear(&mut self, l: Look) {
+        (self.colour, self.carries) = (l.colour, l.carries);
+    }
 }
 
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
@@ -137,6 +240,13 @@ impl TagSet {
         let named = self.tags.get(tag).and_then(|(_, d)| d.group.clone());
         let g = named.or_else(|| tag.split_once('.').map(|(g, _)| g.to_string()))?;
         self.groups.get(&g).map(|(_, g)| g)
+    }
+
+    /// What a tag carries: its own, else its group's.
+    pub fn look_of(&self, tag: &str) -> Look {
+        let own = self.tags.get(tag).map(|(_, d)| d.look());
+        let group = self.group_of(tag).map(TagGroup::look);
+        own.unwrap_or_default().over(&group.unwrap_or_default())
     }
 
     pub fn declared(&self, tag: &str) -> bool {

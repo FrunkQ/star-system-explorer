@@ -1895,6 +1895,81 @@
       },
       {
         "format": "sse.flow/1",
+        "hook": "eclipse.sky",
+        "id": "sse.base.eclipse-sky",
+        "inputs": [
+          {
+            "kind": "shadow.sky_direct",
+            "name": "sky_direct"
+          },
+          {
+            "kind": "shadow.sky_mean",
+            "name": "sky_mean"
+          },
+          {
+            "kind": "atmosphere.scattering_depth",
+            "name": "optical_depth"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.shadow.sky_left",
+            "id": "sky"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "sky.sky_left",
+            "kind": "shadow.sky_left"
+          }
+        ],
+        "starts": [
+          "picture.drawn"
+        ],
+        "tests": [
+          {
+            "expect": {
+              "shadow.sky_left": {
+                "tol": 1e-12,
+                "unit": "one",
+                "value": 1
+              }
+            },
+            "inputs": {
+              "optical_depth": {
+                "unit": "one",
+                "value": 0.1
+              },
+              "sky_direct": {
+                "unit": "one",
+                "value": 1
+              },
+              "sky_mean": {
+                "unit": "one",
+                "value": 1
+              }
+            },
+            "name": "no eclipse: the sky keeps its light"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.sky_direct",
+            "to": "sky.sky_direct"
+          },
+          {
+            "from": "in.sky_mean",
+            "to": "sky.sky_mean"
+          },
+          {
+            "from": "in.optical_depth",
+            "to": "sky.optical_depth"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
         "hook": "galaxy.turning",
         "id": "sse.base.galaxy-turning",
         "inputs": [
@@ -4812,6 +4887,146 @@
           {
             "from": "in.exhaust_speed",
             "to": "level.exhaust_speed"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
+        "hook": "star.covered",
+        "id": "sse.base.star-covered",
+        "inputs": [
+          {
+            "kind": "star.radius",
+            "name": "star_radius"
+          },
+          {
+            "kind": "shadow.star_distance",
+            "name": "star_distance"
+          },
+          {
+            "kind": "body.radius",
+            "name": "body_radius"
+          },
+          {
+            "kind": "shadow.body_distance",
+            "name": "body_distance"
+          },
+          {
+            "kind": "shadow.apparent_separation",
+            "name": "separation"
+          },
+          {
+            "kind": "shadow.umbra_light",
+            "name": "umbra_light"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.shadow.apparent_discs",
+            "id": "discs"
+          },
+          {
+            "atom": "sse.shade.disc_overlap",
+            "id": "cover"
+          },
+          {
+            "atom": "sse.shadow.light_left",
+            "id": "left"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "cover.covered_share",
+            "kind": "shadow.covered_share"
+          },
+          {
+            "from": "left.light_left",
+            "kind": "shadow.light_left"
+          }
+        ],
+        "starts": [
+          "picture.drawn"
+        ],
+        "tests": [
+          {
+            "expect": {
+              "shadow.covered_share": {
+                "tol": 1e-12,
+                "unit": "one",
+                "value": 1
+              },
+              "shadow.light_left": {
+                "tol": 1e-12,
+                "unit": "one",
+                "value": 0
+              }
+            },
+            "inputs": {
+              "body_distance": {
+                "unit": "m",
+                "value": 352000000.0
+              },
+              "body_radius": {
+                "unit": "m",
+                "value": 1737400.0
+              },
+              "separation": {
+                "unit": "one",
+                "value": 0.0
+              },
+              "star_distance": {
+                "unit": "m",
+                "value": 151800000000.0
+              },
+              "star_radius": {
+                "unit": "m",
+                "value": 695700000.0
+              },
+              "umbra_light": {
+                "unit": "one",
+                "value": 0
+              }
+            },
+            "name": "Luxor, 2 August 2027: the Moon hides the whole Sun"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.star_radius",
+            "to": "discs.star_radius"
+          },
+          {
+            "from": "in.star_distance",
+            "to": "discs.star_distance"
+          },
+          {
+            "from": "in.body_radius",
+            "to": "discs.body_radius"
+          },
+          {
+            "from": "in.body_distance",
+            "to": "discs.body_distance"
+          },
+          {
+            "from": "in.separation",
+            "to": "discs.separation"
+          },
+          {
+            "from": "discs.radius_ratio",
+            "to": "cover.radius_ratio"
+          },
+          {
+            "from": "discs.separation_ratio",
+            "to": "cover.separation_ratio"
+          },
+          {
+            "from": "cover.covered_share",
+            "to": "left.covered_share"
+          },
+          {
+            "from": "in.umbra_light",
+            "to": "left.umbra_light"
           }
         ]
       },
@@ -22788,7 +23003,7 @@
         "format": "sse.formulas/1"
       },
       {
-        "about": "Light inside a world's shadow (VP-L3): starlight bent through the limb of its air, reddened along the grazing path and spread out by the bending.",
+        "about": "Shadows and the light in them (VP-L3, GS-E): starlight bent through the limb of a world's air into its shadow, and how much of a star's light and of the sky's is left where a body stands in front of the star.",
         "atoms": [
           {
             "checks": [
@@ -23064,6 +23279,618 @@
               "Baum, W. A. and Code, A. D. 1953, A photometric observation of the occultation of sigma Arietis by Jupiter, AJ 58, 108: in an exponential atmosphere of scale height H a ray grazing at radius r is bent by θ = ν √(2πr/H), ν the refractivity at its lowest point, and the light behind is spread out by the factor 1 / (1 + D θ/H) at distance D. doi:10.1086/106829"
             ],
             "shown": "φ = 1 / (1 + D θ / H)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "star_radius",
+                "says": "star radius must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "star_distance",
+                "says": "star distance must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "body_radius",
+                "says": "body radius must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "body_distance",
+                "says": "body distance must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "separation",
+                "says": "separation must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 151800000000.0,
+                  "R": 700000000.0,
+                  "d": 352000000.0,
+                  "k": 1.0719648521991092,
+                  "r": 1740000.0,
+                  "theta": 0.0,
+                  "x": 0.0
+                },
+                {
+                  "D": 150000000000.0,
+                  "R": 700000000.0,
+                  "d": 400000000.0,
+                  "k": 0.932142413548545,
+                  "r": 1740000.0,
+                  "theta": 0.002,
+                  "x": 0.4285698730062745
+                },
+                {
+                  "D": 150000000000.0,
+                  "R": 700000000.0,
+                  "d": 384000000.0,
+                  "k": 3.5715809723721565,
+                  "r": 6400000.0,
+                  "theta": 0.01,
+                  "x": 2.1428493650313727
+                }
+              ],
+              "explain": {
+                "curious": "The Moon is 400 times smaller than the Sun and 400 times nearer, so the two look the same size. Move the Moon a little further off and it no longer hides the whole Sun: a ring of light is left.",
+                "science": "Angular radii are the arcsines of radius over distance. Their ratio and the separation over the star's angular radius are what the covered share depends on; the sky is taken as flat across the discs."
+              },
+              "formula": "a = asin(min(R / D, 1))\nk = asin(min(r / d, 1)) / a\nx = theta / a",
+              "inputs": {
+                "D": {
+                  "kind": "shadow.star_distance",
+                  "name": "how far the star is from where you stand",
+                  "unit": "m"
+                },
+                "R": {
+                  "kind": "star.radius",
+                  "name": "the star's radius",
+                  "unit": "m"
+                },
+                "d": {
+                  "kind": "shadow.body_distance",
+                  "name": "how far that body is from where you stand",
+                  "unit": "m"
+                },
+                "r": {
+                  "kind": "body.radius",
+                  "name": "the radius of the body in front",
+                  "unit": "m"
+                },
+                "theta": {
+                  "kind": "shadow.apparent_separation",
+                  "name": "angle in the sky between their middles, in radians",
+                  "unit": "1"
+                }
+              },
+              "name": "How big a body looks beside its star, and how far off its middle",
+              "outputs": {
+                "k": {
+                  "kind": "shadow.radius_ratio",
+                  "name": "how wide the body looks over how wide the star looks",
+                  "unit": "1"
+                },
+                "x": {
+                  "kind": "shadow.separation_ratio",
+                  "name": "how far apart their middles look, over the star's apparent radius",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Winn, J. N. 2010, Transits and Occultations, in Exoplanets, ed. S. Seager, University of Arizona Press",
+                "url": "https://arxiv.org/abs/1001.2010",
+                "where": "section 2"
+              }
+            },
+            "id": "sse.shadow.apparent_discs",
+            "inputs": [
+              {
+                "letter": "R",
+                "port": "star_radius"
+              },
+              {
+                "letter": "D",
+                "port": "star_distance"
+              },
+              {
+                "letter": "r",
+                "port": "body_radius"
+              },
+              {
+                "letter": "d",
+                "port": "body_distance"
+              },
+              {
+                "letter": "theta",
+                "port": "separation"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "k",
+                "port": "radius_ratio"
+              },
+              {
+                "letter": "x",
+                "port": "separation_ratio"
+              }
+            ],
+            "references": [
+              "Winn, J. N. 2010, Transits and Occultations, in Exoplanets, ed. S. Seager, University of Arizona Press: section 2: a transit's depth and shape follow from the two discs' radius ratio and the distance between their centres. https://arxiv.org/abs/1001.2010"
+            ],
+            "shown": "k = asin(r/d) / asin(R/D), x = θ / asin(R/D)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "max": 1,
+                "min": 0,
+                "port": "covered_share",
+                "says": "covered share must be between 0 and 1, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "umbra_light",
+                "says": "umbra light must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 1.0,
+                  "f": 0.0,
+                  "u": 0.0
+                },
+                {
+                  "L": 0.5,
+                  "f": 0.5,
+                  "u": 0.0
+                },
+                {
+                  "L": 0.0,
+                  "f": 1.0,
+                  "u": 0.0
+                },
+                {
+                  "L": 0.0002,
+                  "f": 1.0,
+                  "u": 0.0002
+                }
+              ],
+              "explain": {
+                "curious": "Half the Sun hidden leaves half its light. You would hardly notice: the eye adjusts. Only the last sliver going turns day into night.",
+                "science": "Uniform source: limb darkening is left out, which makes the last moments of a partial eclipse up to about twice too bright. Light refracted through the occulter's air replaces the star's where the disc is covered."
+              },
+              "formula": "L = 1 - f + f * u",
+              "inputs": {
+                "f": {
+                  "kind": "shadow.covered_share",
+                  "name": "share of the star's face that is hidden",
+                  "unit": "1"
+                },
+                "u": {
+                  "kind": "shadow.umbra_light",
+                  "name": "light the body's air bends into its full shadow, over the star's own",
+                  "unit": "1"
+                }
+              },
+              "name": "How much of a star's light is left when a body stands in front of it",
+              "outputs": {
+                "L": {
+                  "kind": "shadow.light_left",
+                  "name": "share of the star's light that still arrives",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Winn, J. N. 2010, Transits and Occultations, in Exoplanets, ed. S. Seager, University of Arizona Press",
+                "url": "https://arxiv.org/abs/1001.2010",
+                "where": "section 2.3"
+              }
+            },
+            "id": "sse.shadow.light_left",
+            "inputs": [
+              {
+                "letter": "f",
+                "port": "covered_share"
+              },
+              {
+                "letter": "u",
+                "port": "umbra_light"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "L",
+                "port": "light_left"
+              }
+            ],
+            "references": [
+              "Winn, J. N. 2010, Transits and Occultations, in Exoplanets, ed. S. Seager, University of Arizona Press: equation 22 and section 2.3: the light lost is the covered share of an evenly bright disc. https://arxiv.org/abs/1001.2010"
+            ],
+            "shown": "L = 1 − f + f u",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "scale_height",
+                "says": "scale height must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "optical_depth",
+                "says": "optical depth must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "air_between",
+                "says": "air between must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "H": 8000.0,
+                  "X": 0.0,
+                  "tau": 0.1,
+                  "w": 1.0,
+                  "z": 0.0
+                },
+                {
+                  "H": 8000.0,
+                  "X": 0.632,
+                  "tau": 0.1,
+                  "w": 0.34534892370015224,
+                  "z": 8000.0
+                },
+                {
+                  "H": 8000.0,
+                  "X": 10.0,
+                  "tau": 0.24,
+                  "w": 0.05502322005640723,
+                  "z": 4000.0
+                }
+              ],
+              "explain": {
+                "curious": "Under a total eclipse the sky low down all round glows like a sunset: that far air is outside the shadow and still in sunlight. Its blue is lost on the long way to you, so it looks orange.",
+                "science": "Single scattering in an exponential air: the scatterers at height z go as exp(-z/H), and their light is dimmed by exp(-tau X) on the way. Dimming of the star's light on its way to each piece of air is taken as the same along the look."
+              },
+              "formula": "w = exp(-z / H - tau * X)",
+              "inputs": {
+                "H": {
+                  "kind": "atmosphere.scale_height",
+                  "name": "height over which the air thins by e",
+                  "unit": "m"
+                },
+                "X": {
+                  "kind": "shadow.air_between",
+                  "name": "air between you and it, in whole columns straight up",
+                  "unit": "1"
+                },
+                "tau": {
+                  "kind": "atmosphere.scattering_depth",
+                  "name": "the air's optical depth straight up, in this colour",
+                  "unit": "1"
+                },
+                "z": {
+                  "kind": "shadow.air_height",
+                  "name": "height of that piece of air over the ground",
+                  "unit": "m"
+                }
+              },
+              "name": "How much a piece of air along a look adds to the sky there",
+              "outputs": {
+                "w": {
+                  "kind": "shadow.sight_weight",
+                  "name": "its weight in the sky's light",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Shaw, G. E. 1978, Sky radiance during a total solar eclipse: a theoretical model, Applied Optics 17, 272",
+                "url": "https://opg.optica.org/ao/abstract.cfm?uri=ao-17-2-272",
+                "where": "section II"
+              }
+            },
+            "id": "sse.shadow.sight_weight",
+            "inputs": [
+              {
+                "letter": "z",
+                "port": "height"
+              },
+              {
+                "letter": "H",
+                "port": "scale_height"
+              },
+              {
+                "letter": "tau",
+                "port": "optical_depth"
+              },
+              {
+                "letter": "X",
+                "port": "air_between"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "w",
+                "port": "weight"
+              }
+            ],
+            "references": [
+              "Shaw, G. E. 1978, Sky radiance during a total solar eclipse: a theoretical model, Applied Optics 17, 272: the sky's light is summed along the line of sight, each piece of air lit by what the shadow leaves it. https://opg.optica.org/ao/abstract.cfm?uri=ao-17-2-272"
+            ],
+            "shown": "w = e^(−z/H − τ X)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "sky_direct",
+                "says": "direct sky share must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "sky_mean",
+                "says": "mean sky share must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "optical_depth",
+                "says": "optical depth must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "S": 1.0,
+                  "a": 1.0,
+                  "b": 1.0,
+                  "tau": 0.2,
+                  "tolerance": 1e-9
+                },
+                {
+                  "S": 0.00004837418035959518,
+                  "a": 0.0,
+                  "b": 0.001,
+                  "tau": 0.1,
+                  "tolerance": 1e-9
+                },
+                {
+                  "S": 0.5,
+                  "a": 0.5,
+                  "b": 0.4,
+                  "tau": 0.0,
+                  "tolerance": 1e-9
+                },
+                {
+                  "S": 0.00011983992689953304,
+                  "a": 0.00001,
+                  "b": 0.001,
+                  "tau": 0.24,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "Even deep in the Moon's shadow the sky is not black. Light from the bright air beyond the shadow's edge is scattered in from all round, so it looks like deep dusk.",
+                "science": "The share of light scattered again on its way out of a slab of optical depth tau is 1 - (1 - exp(-tau))/tau; that share takes the sky's mean light, the rest the light left on the look itself. Scattering beyond the second order is left out."
+              },
+              "formula": "m = if tau > 1 / (32 * 32 * 32) then 1 - (1 - exp(-tau)) / tau else tau / 2\nS = a + m * (b - a)",
+              "inputs": {
+                "a": {
+                  "kind": "shadow.sky_direct",
+                  "name": "share of starlight left on the air along this look",
+                  "unit": "1"
+                },
+                "b": {
+                  "kind": "shadow.sky_mean",
+                  "name": "share left over the whole sky's light",
+                  "unit": "1"
+                },
+                "tau": {
+                  "kind": "atmosphere.scattering_depth",
+                  "name": "the air's optical depth straight up, in this colour",
+                  "unit": "1"
+                }
+              },
+              "name": "How much of the sky's brightness is left in an eclipse",
+              "outputs": {
+                "S": {
+                  "kind": "shadow.sky_left",
+                  "name": "share of the sky's brightness left there",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Shaw, G. E. 1978, Sky radiance during a total solar eclipse: a theoretical model, Applied Optics 17, 272",
+                "url": "https://opg.optica.org/ao/abstract.cfm?uri=ao-17-2-272",
+                "where": "section II"
+              }
+            },
+            "id": "sse.shadow.sky_left",
+            "inputs": [
+              {
+                "letter": "a",
+                "port": "sky_direct"
+              },
+              {
+                "letter": "b",
+                "port": "sky_mean"
+              },
+              {
+                "letter": "tau",
+                "port": "optical_depth"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "S",
+                "port": "sky_left"
+              }
+            ],
+            "references": [
+              "Shaw, G. E. 1978, Sky radiance during a total solar eclipse: a theoretical model, Applied Optics 17, 272: in totality the sky overhead is lit by second scattering of light from air outside the shadow. https://opg.optica.org/ao/abstract.cfm?uri=ao-17-2-272",
+              "Shaw, G. E. 1975, Sky brightness and polarization during the 1973 African eclipse, Applied Optics 14, 388: measured: overhead the sky falls by a factor of about 10^4 in totality. https://opg.optica.org/ao/abstract.cfm?uri=ao-14-2-388"
+            ],
+            "shown": "S = a + m (b − a), m = 1 − (1 − e^(−τ)) / τ",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 1,
+                "port": "distance",
+                "says": "distance must be one stellar radius or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "B": 4.0432e-6,
+                  "r": 1.0
+                },
+                {
+                  "B": 1.0531089890277606e-7,
+                  "r": 1.5
+                },
+                {
+                  "B": 4.0643789567791646e-9,
+                  "r": 3.0
+                }
+              ],
+              "explain": {
+                "curious": "The Sun's pale crown is always there, a million times fainter than its face. Only when something hides the whole face can you see it.",
+                "science": "Baumbach's fit to ten eclipses' photometry, K and F corona together, averaged round the disc. Used for every star until the kernel has a coronal density model."
+              },
+              "formula": "B = millionth * (a * r ^ (-5 / 2) + b * r ^ (-7) + c * r ^ (-17))",
+              "inputs": {
+                "a": {
+                  "kind": "model.corona_far",
+                  "name": "the far corona's share",
+                  "unit": "1"
+                },
+                "b": {
+                  "kind": "model.corona_middle",
+                  "name": "the middle corona's share",
+                  "unit": "1"
+                },
+                "c": {
+                  "kind": "model.corona_near",
+                  "name": "the share close to the edge",
+                  "unit": "1"
+                },
+                "millionth": {
+                  "kind": "model.millionth",
+                  "name": "a millionth",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "shadow.corona_distance",
+                  "name": "distance from the star's middle, in its radii",
+                  "unit": "1"
+                }
+              },
+              "name": "How bright a star's corona looks beside its hidden disc",
+              "outputs": {
+                "B": {
+                  "kind": "shadow.corona_brightness",
+                  "name": "brightness over the middle brightness of the star's disc",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Baumbach, S. 1937, Strahlung, Ergiebigkeit und Elektronendichte der Sonnenkorona, Astronomische Nachrichten 263, 121",
+                "url": "https://ui.adsabs.harvard.edu/abs/1937AN....263..121B",
+                "where": "the brightness law"
+              }
+            },
+            "id": "sse.shadow.corona_brightness",
+            "inputs": [
+              {
+                "letter": "r",
+                "port": "distance"
+              }
+            ],
+            "models": {
+              "millionth": {
+                "grade": "derived",
+                "source": "one in a million",
+                "value": 1e-6
+              }
+            },
+            "outputs": [
+              {
+                "letter": "B",
+                "port": "brightness"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.0532,
+                "description": "millionths of the disc's brightness in the slow r^-2.5 fall (Baumbach 1937: 0.0532)",
+                "letter": "a",
+                "param": "a",
+                "range": [
+                  0.0,
+                  20.0
+                ]
+              },
+              {
+                "default": 1.425,
+                "description": "millionths in the r^-7 fall (1.425)",
+                "letter": "b",
+                "param": "b",
+                "range": [
+                  0.0,
+                  20.0
+                ]
+              },
+              {
+                "default": 2.565,
+                "description": "millionths in the r^-17 fall, close to the edge (2.565)",
+                "letter": "c",
+                "param": "c",
+                "range": [
+                  0.0,
+                  20.0
+                ]
+              }
+            ],
+            "references": [
+              "Baumbach, S. 1937, Strahlung, Ergiebigkeit und Elektronendichte der Sonnenkorona, Astronomische Nachrichten 263, 121: I/I_sun = 1e-6 (0.0532 r^-2.5 + 1.425 r^-7 + 2.565 r^-17), from eclipse photographs. Unverified: from the standard form of the fit. https://ui.adsabs.harvard.edu/abs/1937AN....263..121B"
+            ],
+            "shown": "B = 10⁻⁶ (0.0532 r^−2.5 + 1.425 r^−7 + 2.565 r^−17)",
             "version": "1.0.0"
           }
         ],
@@ -80291,6 +81118,7 @@
                 {
                   "F": 0.43,
                   "L": 540000.0,
+                  "S": 7.962962962962964e-7,
                   "W": 0.007962962962962963,
                   "Ws": 294.0,
                   "r": 0.00002,
@@ -80303,7 +81131,7 @@
                 "curious": "A giant's clouds form only as fast as its inner heat can carry away the heat they give out as they freeze, and they snow out within hours. So a giant with little heat of its own, like Uranus, keeps only a thin veil of cloud whatever gas it holds, and the gas above shows its colour.",
                 "science": "In a steady state the condensate made equals the snow and rain leaving the cloud base, and the latent heat that precipitation carries down cannot exceed the planetary heat flux: ρ_p V_T L < F. With the cloud column σ_c turning into precipitation on the autoconversion time τ_c→p, σ_c ≤ F τ_c→p / L. Ackerman and Marley's column is the supply-limited cloud of a fresh updraft (storms); the mean is the smaller of the two."
               },
-              "formula": "W = min(Ws, F * tc / L)\ntau = 3 * W / (2 * rho * r)",
+              "formula": "W = min(Ws, F * tc / L)\ntau = 3 * W / (2 * rho * r)\nS = W / tc",
               "inputs": {
                 "F": {
                   "kind": "body.internal_heat_flux",
@@ -80338,6 +81166,11 @@
               },
               "name": "How much cloud a giant keeps, on average",
               "outputs": {
+                "S": {
+                  "kind": "weather.snow_out",
+                  "name": "what falls out of the cloud, averaged over time and place",
+                  "unit": "kg m-2 s-1"
+                },
                 "W": {
                   "kind": "weather.condensed_column",
                   "name": "cloud kept above each square metre, averaged over time and place",
@@ -80386,6 +81219,10 @@
               {
                 "letter": "tau",
                 "port": "optical_depth"
+              },
+              {
+                "letter": "S",
+                "port": "snow_out"
               }
             ],
             "params": [
@@ -80404,7 +81241,7 @@
               "Ge, H., Li, C. et al. 2024, Heat-flux-limited cloud activity and vertical mixing in giant planet atmospheres with an application to Uranus and Neptune, Planetary Science Journal (read 1 Dec 2026: section 2.1, eqs 3 to 8). doi:10.3847/psj/ad0ed3",
               "Toledo, D., Rannou, P. et al. 2025, Methane precipitation in ice giant atmospheres, A&A (abstract read 1 Dec 2026: methane cloud opacity at 0.8 µm about 0.19 for Uranus and 0.35 for Neptune from a microphysical model). doi:10.1051/0004-6361/202452521"
             ],
-            "shown": "W = min(W_supply, F τ_c→p / L), τ = 3W / (2 ρ_p r_eff)",
+            "shown": "W = min(W_supply, F τ_c→p / L), τ = 3W / (2 ρ_p r_eff), S = W / τ_c→p",
             "version": "1.0.0"
           },
           {
@@ -81856,6 +82693,1224 @@
               "Atlas, D. 1953, Optical extinction by rainfall, J. Meteorol. 10, 486: drops far wider than light's waves take out twice their shadow (unverified). doi:10.1175/1520-0469(1953)010<0486:OEBR>2.0.CO;2"
             ],
             "shown": "κ = 3 R / (d v); n = 6 R / (π d³ v)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "viscosity",
+                "says": "the air's viscosity must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "air_specific_heat",
+                "says": "the air's heat capacity must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "molar_mass",
+                "says": "molar mass must be more than zero, got {}"
+              }
+            ],
+            "constants": {
+              "R": "sheet/R_gas"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 0.029,
+                  "cp": 1000.0,
+                  "k": 0.024450876169256824,
+                  "mu": 0.000018
+                }
+              ],
+              "explain": {
+                "curious": "Hydrogen air steals warmth several times faster than ours does: its light molecules carry heat quickly.",
+                "science": "Eucken's relation between a gas's viscosity and its conductivity, with the energy of spin and shaking carried more slowly than that of flight."
+              },
+              "formula": "k = mu * (cp + 5 / 4 * R / M)",
+              "inputs": {
+                "M": {
+                  "kind": "material.molar_mass",
+                  "name": "mean molar mass of the air",
+                  "unit": "kg mol-1"
+                },
+                "R": {
+                  "kind": "constant.R_gas",
+                  "name": "the gas constant",
+                  "unit": "J mol-1 K-1"
+                },
+                "cp": {
+                  "kind": "air.specific_heat",
+                  "name": "the air's heat capacity",
+                  "unit": "J kg-1 K-1"
+                },
+                "mu": {
+                  "kind": "atmosphere.viscosity",
+                  "name": "the air's viscosity",
+                  "unit": "Pa s"
+                }
+              },
+              "name": "How well the air carries heat",
+              "outputs": {
+                "k": {
+                  "kind": "air.thermal_conductivity",
+                  "name": "how well the air carries heat",
+                  "unit": "W m-1 K-1"
+                }
+              },
+              "source": {
+                "text": "Poling, Prausnitz and O'Connell 2001, The Properties of Gases and Liquids, McGraw-Hill",
+                "url": "https://www.accessengineeringlibrary.com/content/book/9780070116825",
+                "where": "Eucken's relation, section 10-3"
+              }
+            },
+            "id": "sse.air.gas_conductivity",
+            "inputs": [
+              {
+                "letter": "mu",
+                "port": "viscosity"
+              },
+              {
+                "letter": "cp",
+                "port": "air_specific_heat"
+              },
+              {
+                "letter": "M",
+                "port": "molar_mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "k",
+                "port": "thermal_conductivity"
+              }
+            ],
+            "references": [
+              "Poling, B. E., Prausnitz, J. M. and O'Connell, J. P. 2001, The Properties of Gases and Liquids, 5th edn, McGraw-Hill, chapters 10 and 11. ISBN 978-0-07-011682-5, https://www.accessengineeringlibrary.com/content/book/9780070116825"
+            ],
+            "shown": "k = μ (c_p + 5R / 4M)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "temperature_number",
+                "says": "temperature must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "pressure_bar",
+                "says": "pressure must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "air_molar_mass_g",
+                "says": "the air's molar mass must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "vapour_molar_mass_g",
+                "says": "the vapour's molar mass must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "air_diameter",
+                "says": "the air's diameter must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "vapour_diameter",
+                "says": "the vapour's diameter must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "air_well_depth",
+                "says": "the air's well depth must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "vapour_well_depth",
+                "says": "the vapour's well depth must be more than zero, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 0.000021681897480703983,
+                  "Ma": 29.0,
+                  "Mv": 18.0,
+                  "T": 298.0,
+                  "a1": 1.06036,
+                  "a2": 0.193,
+                  "a3": 1.03587,
+                  "a4": 1.76474,
+                  "b1": 0.1561,
+                  "b2": 0.47635,
+                  "b3": 1.52996,
+                  "b4": 3.89411,
+                  "c0": 2.66e-7,
+                  "ea": 79.0,
+                  "ev": 809.1,
+                  "p": 1.0,
+                  "sa": 3.7,
+                  "sv": 2.641
+                }
+              ],
+              "explain": {
+                "curious": "Thin air lets a smell or a mist spread fast; thick air holds it back. So drops dry slowly where the air is dense.",
+                "science": "Chapman-Enskog for two Lennard-Jones gases, with the collision integral of Neufeld et al. (1972) and the usual mixing rules. Polar vapours such as water spread a little faster than this says."
+              },
+              "formula": "s = (sa + sv) / 2\nm = 2 / (1 / Ma + 1 / Mv)\nts = T / sqrt(ea * ev)\nom = a1 * ts ^ (-b1) + a2 * exp(-b2 * ts) + a3 * exp(-b3 * ts) + a4 * exp(-b4 * ts)\nD = c0 * T ^ (3 / 2) / (p * sqrt(m) * s * s * om)",
+              "inputs": {
+                "Ma": {
+                  "kind": "air.molar_mass_g",
+                  "name": "the air's molar mass, in grams per mole",
+                  "unit": "1"
+                },
+                "Mv": {
+                  "kind": "air.molar_mass_g",
+                  "name": "the vapour's molar mass, in grams per mole",
+                  "unit": "1"
+                },
+                "T": {
+                  "kind": "air.temperature_number",
+                  "name": "the air's temperature, in kelvin",
+                  "unit": "1"
+                },
+                "a1": {
+                  "kind": "model.neufeld_a",
+                  "name": "Neufeld's coefficient A for spreading",
+                  "unit": "1"
+                },
+                "a2": {
+                  "kind": "model.neufeld_c",
+                  "name": "Neufeld's coefficient C for spreading",
+                  "unit": "1"
+                },
+                "a3": {
+                  "kind": "model.neufeld_e",
+                  "name": "Neufeld's coefficient E for spreading",
+                  "unit": "1"
+                },
+                "a4": {
+                  "kind": "model.neufeld_g",
+                  "name": "Neufeld's coefficient G for spreading",
+                  "unit": "1"
+                },
+                "b1": {
+                  "kind": "model.neufeld_b",
+                  "name": "Neufeld's coefficient B for spreading",
+                  "unit": "1"
+                },
+                "b2": {
+                  "kind": "model.neufeld_d",
+                  "name": "Neufeld's coefficient D for spreading",
+                  "unit": "1"
+                },
+                "b3": {
+                  "kind": "model.neufeld_f",
+                  "name": "Neufeld's coefficient F for spreading",
+                  "unit": "1"
+                },
+                "b4": {
+                  "kind": "model.neufeld_h",
+                  "name": "Neufeld's coefficient H for spreading",
+                  "unit": "1"
+                },
+                "c0": {
+                  "kind": "model.chapman_enskog_spread",
+                  "name": "the Chapman-Enskog constant for spreading",
+                  "unit": "1"
+                },
+                "ea": {
+                  "kind": "air.lj_well_depth",
+                  "name": "the air's Lennard-Jones well depth over Boltzmann's constant, in kelvin",
+                  "unit": "1"
+                },
+                "ev": {
+                  "kind": "air.lj_well_depth",
+                  "name": "the vapour's well depth over Boltzmann's constant, in kelvin",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "air.pressure_bar",
+                  "name": "the air's pressure, in bar",
+                  "unit": "1"
+                },
+                "sa": {
+                  "kind": "air.lj_sigma_angstrom",
+                  "name": "the air's Lennard-Jones diameter, in angstroms",
+                  "unit": "1"
+                },
+                "sv": {
+                  "kind": "air.lj_sigma_angstrom",
+                  "name": "the vapour's Lennard-Jones diameter, in angstroms",
+                  "unit": "1"
+                }
+              },
+              "name": "How fast a vapour spreads through air",
+              "outputs": {
+                "D": {
+                  "kind": "air.vapour_diffusivity_number",
+                  "name": "how fast the vapour spreads through the air, in m²/s (the fit is written in its own units)",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Poling, Prausnitz and O'Connell 2001, The Properties of Gases and Liquids, McGraw-Hill",
+                "url": "https://www.accessengineeringlibrary.com/content/book/9780070116825",
+                "where": "eqs. 11-3.2 to 11-3.6"
+              }
+            },
+            "id": "sse.air.vapour_diffusivity",
+            "inputs": [
+              {
+                "letter": "T",
+                "port": "temperature_number"
+              },
+              {
+                "letter": "p",
+                "port": "pressure_bar"
+              },
+              {
+                "letter": "Ma",
+                "port": "air_molar_mass_g"
+              },
+              {
+                "letter": "Mv",
+                "port": "vapour_molar_mass_g"
+              },
+              {
+                "letter": "sa",
+                "port": "air_diameter"
+              },
+              {
+                "letter": "sv",
+                "port": "vapour_diameter"
+              },
+              {
+                "letter": "ea",
+                "port": "air_well_depth"
+              },
+              {
+                "letter": "ev",
+                "port": "vapour_well_depth"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "D",
+                "port": "diffusivity"
+              }
+            ],
+            "params": [
+              {
+                "default": 1.06036,
+                "description": "Neufeld et al.'s (1972) coefficient A of the collision integral for spreading",
+                "letter": "a1",
+                "param": "neufeld_a",
+                "range": [
+                  0.9,
+                  1.2
+                ]
+              },
+              {
+                "default": 0.1561,
+                "description": "Neufeld et al.'s (1972) coefficient B of the collision integral for spreading",
+                "letter": "b1",
+                "param": "neufeld_b",
+                "range": [
+                  0.1,
+                  0.2
+                ]
+              },
+              {
+                "default": 0.193,
+                "description": "Neufeld et al.'s (1972) coefficient C of the collision integral for spreading",
+                "letter": "a2",
+                "param": "neufeld_c",
+                "range": [
+                  0.1,
+                  0.3
+                ]
+              },
+              {
+                "default": 0.47635,
+                "description": "Neufeld et al.'s (1972) coefficient D of the collision integral for spreading",
+                "letter": "b2",
+                "param": "neufeld_d",
+                "range": [
+                  0.3,
+                  0.6
+                ]
+              },
+              {
+                "default": 1.03587,
+                "description": "Neufeld et al.'s (1972) coefficient E of the collision integral for spreading",
+                "letter": "a3",
+                "param": "neufeld_e",
+                "range": [
+                  0.9,
+                  1.2
+                ]
+              },
+              {
+                "default": 1.52996,
+                "description": "Neufeld et al.'s (1972) coefficient F of the collision integral for spreading",
+                "letter": "b3",
+                "param": "neufeld_f",
+                "range": [
+                  1.2,
+                  1.8
+                ]
+              },
+              {
+                "default": 1.76474,
+                "description": "Neufeld et al.'s (1972) coefficient G of the collision integral for spreading",
+                "letter": "a4",
+                "param": "neufeld_g",
+                "range": [
+                  1.5,
+                  2.0
+                ]
+              },
+              {
+                "default": 3.89411,
+                "description": "Neufeld et al.'s (1972) coefficient H of the collision integral for spreading",
+                "letter": "b4",
+                "param": "neufeld_h",
+                "range": [
+                  3.5,
+                  4.3
+                ]
+              },
+              {
+                "default": 2.66e-7,
+                "description": "the Chapman-Enskog constant in m2/s for M in g/mol, T in K, p in bar and sigma in angstroms",
+                "letter": "c0",
+                "param": "chapman_enskog",
+                "range": [
+                  2.6e-7,
+                  2.7e-7
+                ]
+              }
+            ],
+            "references": [
+              "Neufeld, P. D., Janzen, A. R. and Aziz, R. A. 1972, The Journal of Chemical Physics 57, 1100: empirical equations to calculate 16 of the transport collision integrals for the Lennard-Jones (12-6) potential. doi:10.1063/1.1678363",
+              "Poling, B. E., Prausnitz, J. M. and O'Connell, J. P. 2001, The Properties of Gases and Liquids, 5th edn, McGraw-Hill, chapters 10 and 11. ISBN 978-0-07-011682-5, https://www.accessengineeringlibrary.com/content/book/9780070116825"
+            ],
+            "shown": "D = 2.66e−7 T^3/2 / (p √M_av σ² Ω(T*)), M_av = 2 / (1/M_a + 1/M_v), σ = (σ_a + σ_v)/2, T* = T / √(ε_a ε_v)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "latent_heat",
+                "says": "latent heat must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "liquid_density",
+                "says": "density must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "molar_mass",
+                "says": "molar mass must be more than zero, got {}"
+              }
+            ],
+            "constants": {
+              "NA": "sheet/N_A"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 510000.0,
+                  "M": 0.016,
+                  "c": 0.16,
+                  "rho": 422.0,
+                  "sigma": 0.013698977514394214
+                }
+              ],
+              "explain": {
+                "curious": "A liquid that is hard to boil has a strong skin, because the same pull between its molecules does both jobs.",
+                "science": "A molecule at the surface has fewer neighbours than one inside, so it lacks a share of the heat that would free it. Used only for a liquid whose surface tension nobody put on the data sheet."
+              },
+              "formula": "a = (M / (rho * NA)) ^ (1 / 3)\nsigma = c * L * rho * a",
+              "inputs": {
+                "L": {
+                  "kind": "material.latent_heat",
+                  "name": "heat to boil off a kilogram",
+                  "unit": "J kg-1"
+                },
+                "M": {
+                  "kind": "material.molar_mass",
+                  "name": "the liquid's molar mass",
+                  "unit": "kg mol-1"
+                },
+                "NA": {
+                  "kind": "constant.N_A",
+                  "name": "Avogadro's number",
+                  "unit": "mol-1"
+                },
+                "c": {
+                  "kind": "model.surface_share",
+                  "name": "share of its boiling heat a molecule lacks at the surface",
+                  "unit": "1"
+                },
+                "rho": {
+                  "kind": "material.density",
+                  "name": "the liquid's density",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "How strong a liquid's skin is, from its boiling heat",
+              "outputs": {
+                "sigma": {
+                  "kind": "material.surface_tension",
+                  "name": "the liquid's surface tension",
+                  "unit": "N m-1"
+                }
+              },
+              "source": {
+                "doi": "10.1002/andp.18862651211",
+                "text": "Stefan 1886",
+                "where": "the surface energy as a share of the heat of boiling"
+              }
+            },
+            "id": "sse.matter.surface_tension_from_heat",
+            "inputs": [
+              {
+                "letter": "L",
+                "port": "latent_heat"
+              },
+              {
+                "letter": "rho",
+                "port": "liquid_density"
+              },
+              {
+                "letter": "M",
+                "port": "molar_mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "sigma",
+                "port": "surface_tension"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.16,
+                "description": "the share of a molecule's boiling heat that it lacks at the surface (argon, nitrogen and methane lie close to it; water, with its hydrogen bonds, holds 0.10)",
+                "letter": "c",
+                "param": "surface_share",
+                "range": [
+                  0.05,
+                  0.3
+                ]
+              }
+            ],
+            "references": [
+              "Stefan, J. 1886, Ueber die Beziehung zwischen den Theorien der Capillarität und der Verdampfung, Annalen der Physik 265, 655 (unverified): a molecule at the surface lacks a fixed share of the heat that boils it off. doi:10.1002/andp.18862651211"
+            ],
+            "shown": "σ = c L ρ a, a = (M / ρ N_A)^1/3",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "drop_width",
+                "says": "the width must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "port": "reynolds",
+                "says": "the Reynolds number must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "air_density",
+                "says": "air density must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "viscosity",
+                "says": "viscosity must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "thermal_conductivity",
+                "says": "conductivity must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "diffusivity",
+                "says": "diffusivity must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "temperature",
+                "says": "temperature must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "port": "vapour_pressure",
+                "says": "vapour pressure must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "saturation_pressure",
+                "says": "saturation pressure must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "latent_heat",
+                "says": "latent heat must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "molar_mass",
+                "says": "molar mass must be more than zero, got {}"
+              }
+            ],
+            "constants": {
+              "R": "sheet/R_gas"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 0.000022,
+                  "L": 2500000.0,
+                  "M": 0.018,
+                  "Re": 560.0,
+                  "Sh": 14.390125910428168,
+                  "T": 290.0,
+                  "d": 0.0015,
+                  "es": 1940.0,
+                  "ev": 970.0,
+                  "k": 0.025,
+                  "me": 3.6737405130487034e-9,
+                  "mu": 0.000018,
+                  "rhoa": 1.2,
+                  "v0": 0.78,
+                  "v1": 0.308,
+                  "v2": 0.108,
+                  "v3": 1.4
+                }
+              ],
+              "explain": {
+                "curious": "Rain that falls into dry air can vanish before it lands. The drop chills itself as it dries, like sweat on skin, which slows it down.",
+                "science": "Heat has to reach the drop as fast as the vapour carries it off, so the two are solved together (one step about the air's own temperature). In very dry, hot air this falls a little short of the full answer. Falling fast thins the still air round the drop and speeds both."
+              },
+              "formula": "X = sqrt(Re) * (mu / (rhoa * D)) ^ (1 / 3)\nSh = 2 * max(v0 + v1 * X, 1 + v2 * min(X, v3) ^ 2)\nF = (L * M / (R * T) - 1) * L / (k * T) + R * T / (M * D * es)\nme = max(pi * d * Sh * (1 - ev / es) / F, 0)",
+              "inputs": {
+                "D": {
+                  "kind": "air.vapour_diffusivity",
+                  "name": "how fast the vapour spreads through the air",
+                  "unit": "m2 s-1"
+                },
+                "L": {
+                  "kind": "material.latent_heat",
+                  "name": "heat to turn a kilogram of it to vapour",
+                  "unit": "J kg-1"
+                },
+                "M": {
+                  "kind": "material.molar_mass",
+                  "name": "the vapour's molar mass",
+                  "unit": "kg mol-1"
+                },
+                "R": {
+                  "kind": "constant.R_gas",
+                  "name": "the gas constant",
+                  "unit": "J mol-1 K-1"
+                },
+                "Re": {
+                  "kind": "weather.drop_reynolds",
+                  "name": "its Reynolds number as it falls",
+                  "unit": "1"
+                },
+                "T": {
+                  "kind": "atmosphere.temperature",
+                  "name": "the air's temperature",
+                  "unit": "K"
+                },
+                "d": {
+                  "kind": "weather.drop_width",
+                  "name": "the drop's or flake's width",
+                  "unit": "m"
+                },
+                "es": {
+                  "kind": "weather.vapour_pressure_pa",
+                  "name": "pressure of the vapour that would fill the air",
+                  "unit": "Pa"
+                },
+                "ev": {
+                  "kind": "weather.vapour_pressure_pa",
+                  "name": "pressure of the vapour already in the air",
+                  "unit": "Pa"
+                },
+                "k": {
+                  "kind": "air.thermal_conductivity",
+                  "name": "how well the air carries heat",
+                  "unit": "W m-1 K-1"
+                },
+                "mu": {
+                  "kind": "atmosphere.viscosity",
+                  "name": "the air's viscosity",
+                  "unit": "Pa s"
+                },
+                "rhoa": {
+                  "kind": "atmosphere.density",
+                  "name": "density of the air",
+                  "unit": "kg m-3"
+                },
+                "v0": {
+                  "kind": "model.ventilation",
+                  "name": "the part of a fast drop's trade that does not grow with speed",
+                  "unit": "1"
+                },
+                "v1": {
+                  "kind": "model.ventilation",
+                  "name": "how a fast drop's trade grows with its speed",
+                  "unit": "1"
+                },
+                "v2": {
+                  "kind": "model.ventilation",
+                  "name": "how a slow drop's trade grows with its speed",
+                  "unit": "1"
+                },
+                "v3": {
+                  "kind": "model.ventilation",
+                  "name": "where the slow law gives way to the fast one",
+                  "unit": "1"
+                }
+              },
+              "name": "How fast a falling drop or flake dries",
+              "outputs": {
+                "Sh": {
+                  "kind": "weather.ventilation",
+                  "name": "how much faster it trades heat and vapour for falling (2 at rest)",
+                  "unit": "1"
+                },
+                "me": {
+                  "kind": "weather.drop_mass_rate",
+                  "name": "how fast it dries away",
+                  "unit": "kg s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1029/2020JE006653",
+                "text": "Mason 1971, The Physics of Clouds; Loftus and Wordsworth 2021",
+                "where": "a drop's drying with the cold it makes for itself"
+              }
+            },
+            "id": "sse.weather.drop_dries",
+            "inputs": [
+              {
+                "letter": "d",
+                "port": "drop_width"
+              },
+              {
+                "letter": "Re",
+                "port": "reynolds"
+              },
+              {
+                "letter": "rhoa",
+                "port": "air_density"
+              },
+              {
+                "letter": "mu",
+                "port": "viscosity"
+              },
+              {
+                "letter": "k",
+                "port": "thermal_conductivity"
+              },
+              {
+                "letter": "D",
+                "port": "diffusivity"
+              },
+              {
+                "letter": "T",
+                "port": "temperature"
+              },
+              {
+                "letter": "ev",
+                "port": "vapour_pressure"
+              },
+              {
+                "letter": "es",
+                "port": "saturation_pressure"
+              },
+              {
+                "letter": "L",
+                "port": "latent_heat"
+              },
+              {
+                "letter": "M",
+                "port": "molar_mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "me",
+                "port": "mass_loss"
+              },
+              {
+                "letter": "Sh",
+                "port": "ventilation"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.78,
+                "description": "ventilation of a fast drop: the part that does not grow with speed (Beard and Pruppacher 1971)",
+                "letter": "v0",
+                "param": "ventilation_base",
+                "range": [
+                  0.5,
+                  1.0
+                ]
+              },
+              {
+                "default": 0.308,
+                "description": "how the trade of a fast drop grows with its speed (Beard and Pruppacher 1971)",
+                "letter": "v1",
+                "param": "ventilation_slope",
+                "range": [
+                  0.2,
+                  0.4
+                ]
+              },
+              {
+                "default": 0.108,
+                "description": "how the trade of a slow drop grows with the square of its speed (Beard and Pruppacher 1971)",
+                "letter": "v2",
+                "param": "ventilation_slow",
+                "range": [
+                  0.05,
+                  0.2
+                ]
+              },
+              {
+                "default": 1.4,
+                "description": "where the slow law gives way to the fast one (Beard and Pruppacher 1971)",
+                "letter": "v3",
+                "param": "ventilation_change",
+                "range": [
+                  1.0,
+                  2.0
+                ]
+              }
+            ],
+            "references": [
+              "Mason, B. J. 1971, The Physics of Clouds, second edition, Clarendon Press, chapter 5 (unverified): a drop's growth or drying by heat and vapour together. ISBN 978-0-19-851603-3",
+              "Beard, K. V. and Pruppacher, H. R. 1971, A wind tunnel investigation of the rate of evaporation of small water drops falling at terminal velocity in air, J. Atmos. Sci. 28, 1455 (read through Loftus and Wordsworth 2021, eq. 12). doi:10.1175/1520-0469(1971)028<1455:AWTIOT>2.0.CO;2",
+              "Loftus, K. and Wordsworth, R. D. 2021, The physics of falling raindrops in diverse planetary atmospheres, J. Geophys. Res. Planets 126, e2020JE006653. arXiv:2102.09570, doi:10.1029/2020JE006653"
+            ],
+            "shown": "ṁ = π d Sh (1 − e/e_s) / [(L M/RT − 1) L/(k T) + R T/(M D e_s)]; X = √Re (μ/ρD)^1/3; Sh = 2 max(0.78 + 0.308 X, 1 + 0.108 min(X, 1.4)²)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "drop_width",
+                "says": "the width must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "port": "ventilation",
+                "says": "ventilation must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "thermal_conductivity",
+                "says": "conductivity must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "diffusivity",
+                "says": "diffusivity must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "temperature",
+                "says": "temperature must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "melting_temperature",
+                "says": "the melting point must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "port": "vapour_pressure",
+                "says": "vapour pressure must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "port": "melting_vapour_pressure",
+                "says": "vapour pressure must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "latent_heat",
+                "says": "latent heat must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "latent_fusion",
+                "says": "the heat of melting must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "molar_mass",
+                "says": "molar mass must be more than zero, got {}"
+              }
+            ],
+            "constants": {
+              "R": "sheet/R_gas"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 0.000022,
+                  "L": 2500000.0,
+                  "Lf": 330000.0,
+                  "M": 0.018,
+                  "Sh": 10.0,
+                  "T": 275.0,
+                  "Tm": 273.0,
+                  "d": 0.0038,
+                  "em": 600.0,
+                  "ev": 650.0,
+                  "k": 0.024,
+                  "mm": 2.5253547299454533e-8
+                }
+              ],
+              "explain": {
+                "curious": "Snow can reach the ground in air a few degrees above freezing, most of all in dry air: the flake cools itself by drying, and melting takes time.",
+                "science": "The warm air feeds heat to the flake, and damp air feeds more as its vapour condenses on the ice; dry air takes heat away. What is left over melts it."
+              },
+              "formula": "mm = max(pi * d * Sh * (k * (T - Tm) - L * D * M * (em - ev) / (R * Tm)) / Lf, 0)",
+              "inputs": {
+                "D": {
+                  "kind": "air.vapour_diffusivity",
+                  "name": "how fast the vapour spreads through the air",
+                  "unit": "m2 s-1"
+                },
+                "L": {
+                  "kind": "material.latent_heat",
+                  "name": "heat to turn a kilogram of the melt to vapour",
+                  "unit": "J kg-1"
+                },
+                "Lf": {
+                  "kind": "material.latent_heat",
+                  "name": "heat to melt a kilogram of it",
+                  "unit": "J kg-1"
+                },
+                "M": {
+                  "kind": "material.molar_mass",
+                  "name": "the vapour's molar mass",
+                  "unit": "kg mol-1"
+                },
+                "R": {
+                  "kind": "constant.R_gas",
+                  "name": "the gas constant",
+                  "unit": "J mol-1 K-1"
+                },
+                "Sh": {
+                  "kind": "weather.ventilation",
+                  "name": "how much faster it trades heat and vapour for falling",
+                  "unit": "1"
+                },
+                "T": {
+                  "kind": "atmosphere.temperature",
+                  "name": "the air's temperature",
+                  "unit": "K"
+                },
+                "Tm": {
+                  "kind": "atmosphere.temperature",
+                  "name": "where the ice melts",
+                  "unit": "K"
+                },
+                "d": {
+                  "kind": "weather.drop_width",
+                  "name": "the flake's width",
+                  "unit": "m"
+                },
+                "em": {
+                  "kind": "weather.vapour_pressure_pa",
+                  "name": "pressure of the vapour over melting ice",
+                  "unit": "Pa"
+                },
+                "ev": {
+                  "kind": "weather.vapour_pressure_pa",
+                  "name": "pressure of the vapour already in the air",
+                  "unit": "Pa"
+                },
+                "k": {
+                  "kind": "air.thermal_conductivity",
+                  "name": "how well the air carries heat",
+                  "unit": "W m-1 K-1"
+                }
+              },
+              "name": "How fast a falling flake melts",
+              "outputs": {
+                "mm": {
+                  "kind": "weather.drop_mass_rate",
+                  "name": "how fast it melts",
+                  "unit": "kg s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1002/qj.49708235207",
+                "text": "Mason 1956",
+                "where": "the heat balance of a melting stone"
+              }
+            },
+            "id": "sse.weather.flake_melts",
+            "inputs": [
+              {
+                "letter": "d",
+                "port": "drop_width"
+              },
+              {
+                "letter": "Sh",
+                "port": "ventilation"
+              },
+              {
+                "letter": "k",
+                "port": "thermal_conductivity"
+              },
+              {
+                "letter": "D",
+                "port": "diffusivity"
+              },
+              {
+                "letter": "T",
+                "port": "temperature"
+              },
+              {
+                "letter": "Tm",
+                "port": "melting_temperature"
+              },
+              {
+                "letter": "ev",
+                "port": "vapour_pressure"
+              },
+              {
+                "letter": "em",
+                "port": "melting_vapour_pressure"
+              },
+              {
+                "letter": "L",
+                "port": "latent_heat"
+              },
+              {
+                "letter": "Lf",
+                "port": "latent_fusion"
+              },
+              {
+                "letter": "M",
+                "port": "molar_mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "mm",
+                "port": "melt_rate"
+              }
+            ],
+            "references": [
+              "Mason, B. J. 1956, On the melting of hailstones, Q. J. R. Meteorol. Soc. 82, 209 (unverified): heat from the air and from its vapour melts a falling stone. doi:10.1002/qj.49708235207",
+              "Beard, K. V. and Pruppacher, H. R. 1971, A wind tunnel investigation of the rate of evaporation of small water drops falling at terminal velocity in air, J. Atmos. Sci. 28, 1455 (read through Loftus and Wordsworth 2021, eq. 12). doi:10.1175/1520-0469(1971)028<1455:AWTIOT>2.0.CO;2"
+            ],
+            "shown": "ṁ = π d Sh [k (T − T_m) − L D M (e_m − e)/(R T_m)] / L_f",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "air_specific_heat",
+                "says": "the air's heat capacity must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "port": "pressure",
+                "says": "the air's pressure must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "gravity",
+                "says": "gravity must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "latent_heat",
+                "says": "latent heat must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "liquid_density",
+                "says": "the liquid's density must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "port": "storm_warms",
+                "says": "the warming must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 0.004,
+                  "L": 2500000.0,
+                  "cp": 1000.0,
+                  "dT": 0.5,
+                  "g": 5.0,
+                  "p": 100000.0,
+                  "rho": 1000.0
+                }
+              ],
+              "explain": {
+                "curious": "On Titan it hardly ever rains, and then it pours: years of slow drying off the ground come down in a single storm.",
+                "science": "Every kilogram that rains out leaves its heat in the air, and once the air is that much warmer nothing rises through it any more, so the storm ends. Where the ground gives up its liquid slowly, a place then waits for the next: the wait is this depth over the mean rain."
+              },
+              "formula": "D = cp * p * dT / (g * L * rho)",
+              "inputs": {
+                "L": {
+                  "kind": "material.latent_heat",
+                  "name": "heat a kilogram of vapour gives up as it turns to liquid",
+                  "unit": "J kg-1"
+                },
+                "cp": {
+                  "kind": "air.specific_heat",
+                  "name": "the air's heat capacity",
+                  "unit": "J kg-1 K-1"
+                },
+                "dT": {
+                  "kind": "weather.storm_warms",
+                  "name": "how much a storm warms the air before it has run itself out",
+                  "unit": "K"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "gravity at the ground",
+                  "unit": "m s-2"
+                },
+                "p": {
+                  "kind": "atmosphere.surface_pressure",
+                  "name": "the air's pressure at the ground",
+                  "unit": "Pa"
+                },
+                "rho": {
+                  "kind": "material.density",
+                  "name": "density of the liquid",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "How much rain one storm leaves",
+              "outputs": {
+                "D": {
+                  "kind": "weather.rain_depth",
+                  "name": "depth of liquid one storm leaves",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1038/s41586-021-03919-z",
+                "text": "Heat balance of a column of air; Seeley and Wordsworth 2021",
+                "where": "the heat a storm's rain gives the air it rises through"
+              }
+            },
+            "id": "sse.weather.storm_rain",
+            "inputs": [
+              {
+                "letter": "cp",
+                "port": "air_specific_heat"
+              },
+              {
+                "letter": "p",
+                "port": "pressure"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "L",
+                "port": "latent_heat"
+              },
+              {
+                "letter": "rho",
+                "port": "liquid_density"
+              },
+              {
+                "letter": "dT",
+                "port": "storm_warms"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "D",
+                "port": "depth"
+              }
+            ],
+            "references": [
+              "Seeley, J. T. and Wordsworth, R. D. 2021, Episodic deluges in simulated hothouse climates, Nature 599, 74 (unverified): rain gathers into rare outbursts where the air takes long to get ready for the next. doi:10.1038/s41586-021-03919-z",
+              "Hueso, R. and Sánchez-Lavega, A. 2006, Methane storms on Saturn's moon Titan, Nature 442, 428 (unverified): modelled storms leave up to about 110 kg/m2 of methane. doi:10.1038/nature04933"
+            ],
+            "shown": "D = c_p (p/g) ΔT / (L ρ)",
             "version": "1.0.0"
           },
           {
@@ -118779,6 +120834,20 @@
         "range": null
       },
       {
+        "description": "how well an air carries heat (W/m/K)",
+        "dim": [
+          1,
+          1,
+          -3,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "air.thermal_conductivity",
+        "range": null
+      },
+      {
         "description": "the deepest the thermals reach (m)",
         "dim": [
           1,
@@ -118790,6 +120859,34 @@
           0
         ],
         "id": "air.thermal_depth",
+        "range": null
+      },
+      {
+        "description": "how fast a vapour spreads through an air (m²/s)",
+        "dim": [
+          2,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.vapour_diffusivity",
+        "range": null
+      },
+      {
+        "description": "how fast a vapour spreads through an air, in m²/s (the fit is written in its own units)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.vapour_diffusivity_number",
         "range": null
       },
       {
@@ -119336,6 +121433,20 @@
           0
         ],
         "id": "atmosphere.scale_height",
+        "range": null
+      },
+      {
+        "description": "an air's optical depth straight up in one colour",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.scattering_depth",
         "range": null
       },
       {
@@ -141525,6 +143636,90 @@
         "range": null
       },
       {
+        "description": "air between an eye and a point, in whole columns straight up",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shadow.air_between",
+        "range": null
+      },
+      {
+        "description": "height of a piece of air over the ground",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shadow.air_height",
+        "range": null
+      },
+      {
+        "description": "angle in the sky between two bodies' middles",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shadow.apparent_separation",
+        "range": null
+      },
+      {
+        "description": "distance from a point to the body in front of its star",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shadow.body_distance",
+        "range": null
+      },
+      {
+        "description": "a corona's brightness over the star's disc",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shadow.corona_brightness",
+        "range": null
+      },
+      {
+        "description": "distance from a star's middle, in its radii",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shadow.corona_distance",
+        "range": null
+      },
+      {
         "description": "share of a world's sunlit disc a body in front of it covers",
         "dim": [
           0,
@@ -141564,6 +143759,20 @@
           0
         ],
         "id": "shadow.half_width_ratio",
+        "range": null
+      },
+      {
+        "description": "share of a star's light that still arrives past the bodies in front of it",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shadow.light_left",
         "range": null
       },
       {
@@ -141623,6 +143832,76 @@
         "range": null
       },
       {
+        "description": "how much a piece of air along a look adds to the sky's light",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shadow.sight_weight",
+        "range": null
+      },
+      {
+        "description": "share of starlight left on the air along one look",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shadow.sky_direct",
+        "range": null
+      },
+      {
+        "description": "share of the sky's brightness left in an eclipse",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shadow.sky_left",
+        "range": null
+      },
+      {
+        "description": "share of starlight left over the whole sky's light",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shadow.sky_mean",
+        "range": null
+      },
+      {
+        "description": "distance from a point to the star lighting it",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shadow.star_distance",
+        "range": null
+      },
+      {
         "description": "sine of the star's height above a ring's plane",
         "dim": [
           0,
@@ -141634,6 +143913,20 @@
           0
         ],
         "id": "shadow.sun_elevation_sine",
+        "range": null
+      },
+      {
+        "description": "light a body's air bends into its full shadow, over the star's own",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shadow.umbra_light",
         "range": null
       },
       {
@@ -148167,6 +150460,20 @@
         "range": null
       },
       {
+        "description": "how fast a falling drop or flake dries away or melts (kg/s)",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.drop_mass_rate",
+        "range": null
+      },
+      {
         "description": "a falling drop's Reynolds number in the air",
         "dim": [
           0,
@@ -148545,6 +150852,20 @@
         "range": null
       },
       {
+        "description": "depth of liquid one storm leaves (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.rain_depth",
+        "range": null
+      },
+      {
         "description": "rain, in millimetres a day",
         "dim": [
           0,
@@ -148629,6 +150950,20 @@
         "range": null
       },
       {
+        "description": "what falls out of a cloud, averaged over time and place (kg/m²/s)",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.snow_out",
+        "range": null
+      },
+      {
         "description": "the strength of a source over a reference source",
         "dim": [
           0,
@@ -148696,6 +151031,20 @@
           0
         ],
         "id": "weather.stir_horizon",
+        "range": null
+      },
+      {
+        "description": "how much a storm warms its air before it runs out (K)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "weather.storm_warms",
         "range": null
       },
       {
@@ -148794,6 +151143,20 @@
           0
         ],
         "id": "weather.vapour_pressure_pa",
+        "range": null
+      },
+      {
+        "description": "how much faster a falling drop trades heat and vapour than still air lets it: 2 at rest",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.ventilation",
         "range": null
       },
       {

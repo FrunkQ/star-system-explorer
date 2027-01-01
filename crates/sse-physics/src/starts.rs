@@ -486,8 +486,8 @@ pub fn started(
     kind: &str,
     shipped: &sse_pack::ResolvedStack,
 ) -> Result<Started, String> {
-    let atoms = crate::registry();
     let p = in_force();
+    let atoms = p.blocks().flow_registry();
     let held = |flow: Flow, atoms| Started {
         flow,
         at,

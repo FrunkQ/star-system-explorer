@@ -9,6 +9,8 @@ Thread "Tag worlds with features physics finds". Alex, 1 Jan 2027: features' tag
 - `tags_in` takes `at_s` (the campaign's now without one). A flow's tag is `by: "flow"` with `flow`, `at_s` and `why`.
 - A flow that only tags and publishes nothing starts like any other.
 - A pack's flow may name only a tag some pack declares. The campaign's own flows name the campaign's own tags, whose list is in the record.
+- **A flow the kernel runs itself may hold the kernel's blocks.** Before, a `logic.*` or `tag.*` block added to one of the app's own flows at a start point (the tides, a world's field) stopped the kernel: it was compiled with them and run without them. `Blocks::flow_registry` carries what it was compiled against.
+- Joined with TG16: a tag typed in the flow editor is looked for in groups turned off too, since off is for the eye only.
 - Flow editor: a tag block reads "Add tag: Long year"; "Add a tag from this" and "Change this tag" draft it (`TagForm.svelte`); it says whether it is on for the world on the bench. Card: "Found by the flow ..., for <date>", with a way to the flow.
 
 ## Settled here
