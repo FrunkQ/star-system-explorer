@@ -249,6 +249,10 @@ try {
   await page.evaluate(() => window.__letShipSums());
   await page.waitForTimeout(2500);
   assert.equal(await yard.locator("[data-name]").inputValue(), "Liberator", "the craft pressed before the catalogue ship arrived is still the one open");
+  // A pack's station opens in the Shipyard too, turning as it was made to (until 31 Dec 2026 only its ships were listed).
+  await yard.locator("[data-example-ships]").click();
+  await page.locator('[data-catalogue-ship="pack:fan.blakes-7.space-command"]').click();
+  await page.waitForFunction(() => document.querySelector("[data-builder] [data-name]")?.value === "Federation Space Command", null, { timeout: 30000 });
 
   // Pages of your own (PP2), on the Edit desk. Off it there is only the way there.
   await go(page, "about-pack");
