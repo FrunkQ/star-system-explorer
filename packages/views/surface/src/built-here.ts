@@ -81,6 +81,9 @@ export async function whoLanded(session: Pick<ViewSession, "knownTo">, party: st
 
 import type { AirWay, HeldThere, ShipState } from "../../../ui-contract/src/index.ts";
 
+/** A design's own lander, as the descent sums take it. */
+export type Lander = Record<string, unknown> & { name: string; mass_kg: number; area_m2: number };
+
 /** Something afloat in a world's air, and what its model is rebuilt from (none: it has a level, and no picture). */
 export interface Afloat {
   id: string;
@@ -93,6 +96,10 @@ export interface Afloat {
   held?: HeldThere & { design: string; stands: ShipState | null };
   /** On its way down into the air, or up out of it (DV1): `p_bar` is then nothing, `z_m` where it is at the date asked. */
   goes?: AirWay;
+  /** It stays there on its engines, with nothing let down (DV1): how hard the air presses on its hull, its makers' rating being 1. */
+  stays?: { strain: number };
+  /** What it is flown down as. */
+  lander?: Lander;
   /** The states of a craft that flies belly down. */
   belly?: ShipState[];
   /** What is docked with it there. */
@@ -111,12 +118,12 @@ export async function afloatIn(session: ViewSession, a: { system: string; body: 
     return builtFrom(session, c, c ? navShipOf(factOf(c, "construct.nav_ship"), a.choices) : null);
   };
   /** What a craft is drawn from, and how it flies. */
-  const craftOf = async (id: string): Promise<Pick<Afloat, "model" | "belly">> => {
+  const craftOf = async (id: string): Promise<Pick<Afloat, "model" | "belly" | "lander">> => {
     const c = subjects.find((x) => x.address === id);
     const ref = c ? designRefOf(factOf(c, DESIGN_FIELD)) : undefined;
     const d = ref ? (await designById(session as Parameters<typeof designById>[0], ref))?.design : undefined;
-    const lands = (d as { lander?: { belly_down?: boolean } } | undefined)?.lander;
-    return { model: await modelOf(id), ...(lands?.belly_down ? { belly: d?.states ?? [] } : {}) };
+    const lands = (d as { lander?: Lander & { belly_down?: boolean } } | undefined)?.lander;
+    return { model: await modelOf(id), ...(lands ? { lander: lands } : {}), ...(lands?.belly_down ? { belly: d?.states ?? [] } : {}) };
   };
   const going = ships.ships.ships.flatMap((s) => {
     const air = s.construct === a.goes?.id ? a.goes.way : s.with === a.body ? s.hop?.air : undefined;
@@ -125,6 +132,8 @@ export async function afloatIn(session: ViewSession, a: { system: string; body: 
   const ways = going.map(async ({ s, air }): Promise<Afloat> => ({ id: s.construct, name: s.name, p_bar: Number.NaN, z_m: heightOn(air.path, air.gone_s), lat_deg: s.hop?.lat_deg ?? 0, ...(await craftOf(s.construct)), goes: air }));
   const floating = await Promise.all(
     here.filter(({ s }) => s.construct !== a.goes?.id).map(async ({ s, at }): Promise<Afloat> => {
+      // Nothing let down: a craft that dived there and stays on its engines.
+      if (at.held && !(at.held.line.length_m > 0)) return { id: s.construct, name: s.name, p_bar: at.p_bar, z_m: at.z_m, lat_deg: at.lat_deg, ...(await craftOf(s.construct)), stays: { strain: at.strain ?? 0 } };
       const c = subjects.find((x) => x.address === s.construct);
       const moored = ships.ships.ships.filter((x) => x.kind === "docked" && x.with === s.construct && x.construct !== a.goes?.id);
       const docked = await Promise.all(moored.map(async (x) => ({ id: x.construct, name: x.name, ...(await craftOf(x.construct)) })));

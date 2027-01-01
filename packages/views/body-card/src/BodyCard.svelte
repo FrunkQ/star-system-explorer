@@ -424,7 +424,7 @@
             </dd>
           {/if}
         </dl>
-        {#if beside}<p><button type="button" class="names-open" onclick={beside} data-go-beside data-world-read={underReady ? "" : undefined}>{shipNow?.aloft ? "See it in the air" : "See it in orbit"} ›</button></p>{/if}
+        {#if beside}<p><button type="button" class="names-open" onclick={beside} data-go-beside data-world-read={underReady ? "" : undefined}>{shipNow && inAir(ctx.ships?.()?.now.ships, shipNow.construct) ? "See it in the air" : "See it in orbit"} ›</button></p>{/if}
         {#if shipNow.source === "record"}{#key shipNow.construct}<Tags {ctx} address={shipNow.construct} label={shipNow.name || shipNow.construct} />{/key}{/if}
         {#if craft}
           {#key craft.address}<Refuel {ctx} {scene} ship={shipNow} {craft} name={shipNow.name || "This ship"} /><Orders {ctx} {scene} ship={shipNow} />{/key}

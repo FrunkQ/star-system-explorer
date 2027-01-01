@@ -450,6 +450,7 @@ fn overpressure_is_a_value_a_rule_can_start_on() {
         .iter()
         .find(|s| s["construct"] == json!(ship))
         .unwrap();
+    assert!(now["aloft"]["strain"].as_f64().unwrap() > 1.0, "{now}");
     assert!(now["broken"].is_null() && now["kind"] == "aloft", "{now}");
 }
 

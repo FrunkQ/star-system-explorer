@@ -1,8 +1,8 @@
 // A craft going down through a world's air, or up out of it (DV1), and what is docked with a station afloat: what each is
 // drawn as in the view from inside that air, and where beside the eye.
 import { levelAt, pressureAt, standOff, toEast, type BellyShip, type BuiltModel, type FromHere, type Hung, type PosedShip } from "../../../renderer/src/index.ts";
-import { airFilm, heightOn, type AirFilm, type AirWay } from "../../../ui-contract/src/index.ts";
-import type { Afloat } from "./built-here.ts";
+import { airFilm, constant, heightOn, type AirFilm, type AirWay } from "../../../ui-contract/src/index.ts";
+import type { Afloat, Lander } from "./built-here.ts";
 
 type V3 = [number, number, number];
 /** Which way a craft that flies belly down points, clockwise from north: across the picture and a little towards the eye, so its side and its nose show. */
@@ -89,6 +89,30 @@ const CLOSE = 0.55;
 const LOOKS_AT = 0.26;
 const ease = (k: number) => k * k * (3 - 2 * k);
 const share = (k: number) => Math.max(0, Math.min(1, k));
+
+/** A craft by itself with the eye beside it, where it stays on its engines. */
+export function drawnThere(f: Flyer, over_m: number): Hung[] {
+  const tall = Math.max(tallOf(f), wideOf(f) * 0.7);
+  const [, north, foot] = standOff({ bounds: [[0, 0, 0], [tall, 0, 0]] });
+  return [flown(f, [0, north, foot + tall / 2 + over_m])];
+}
+
+/** A hull pressed harder than this many times its rating is heard no louder (fudge register, DV3-creak). */
+const CREAKS_MOST = 1.8;
+/** What is heard of a craft in the air: how thin that air is beside the ground's, how hard her engines work to hold her, and what her hull bears. */
+export function heardThere(a: { fh: FromHere; p_bar: number; ground_kg_m3: number; lander: Lander; strain: number }): { thinner: number; burn: number; load: number } {
+  const { levels } = a.fh;
+  const here = levelAt(a.fh, a.p_bar);
+  // What the air weighs is what it presses more by, lower down: how hard the world pulls, from the column itself.
+  const i = Math.max(0, Math.min(levels.length - 2, levels.findIndex((l) => l.p_bar >= a.p_bar) - 1));
+  const [u, d] = [levels[i]!, levels[i + 1]!];
+  const pull = ((d.p_bar - u.p_bar) * 1e5) / (Math.sqrt(u.density_kg_m3 * d.density_kg_m3) * Math.max(1, u.z_m - d.z_m));
+  const engine = a.lander["engine"] as { thrust_n?: number; vacuum_thrust_n?: number } | undefined;
+  const most_n = engine?.thrust_n || engine?.vacuum_thrust_n || 0;
+  const g_limit = typeof a.lander["g_limit"] === "number" ? a.lander["g_limit"] : null;
+  const holds = g_limit ? pull / (g_limit * constant("g0")) : 0;
+  return { thinner: a.ground_kg_m3 > 0 ? here.density_kg_m3 / a.ground_kg_m3 : 0, burn: most_n > 0 ? Math.min(1, (a.lander.mass_kg * pull) / most_n) : 0, load: Math.min(CREAKS_MOST, Math.max(holds, a.strain)) };
+}
 
 /** A craft on its way with the eye beside it, and its station if that is near: what is drawn, from the eye. */
 export function drawnGoing(a: { fh: FromHere; way: AirWay; t_s: number; craft: Flyer; station: { model: BuiltModel; z_m: number } | null }): Hung[] {

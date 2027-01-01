@@ -89,7 +89,7 @@ export interface ShipNow {
   /** On a world's ground (the campaign's own ships): where, the place it stands at, and what wrecked it, if it lies there a wreck. */
   ground?: { lat_deg: number; lon_deg: number; place?: string; wrecked?: string; faces_deg?: number; buried?: number };
   /** Afloat in a world's air (BM4): over what, and at what level, the wind having carried it there by this date. */
-  aloft?: { lat_deg: number; lon_deg: number; p_bar: number; z_m: number; implausible?: string; /** Held up on its engines with a line let down (HL1), not afloat. */ held?: import("./hang-line.ts").HeldThere };
+  aloft?: { lat_deg: number; lon_deg: number; p_bar: number; z_m: number; implausible?: string; /** How hard the air presses on the hull of a craft that dived there, its makers' rating being 1. */ strain?: number; /** Held up on its engines with a line let down (HL1), not afloat. */ held?: import("./hang-line.ts").HeldThere };
   /** On its way over a world's ground from one spot to another (HP1): over what now, how high, and where it comes down. */
   hop?: { lat_deg: number; lon_deg: number; height_m: number; to_lat_deg: number; to_lon_deg: number; left_s: number; /** Down into the world's air, or up out of it (DV1). */ air?: import("./air-way.ts").AirWay };
   words: string;

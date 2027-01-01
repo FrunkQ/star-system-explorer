@@ -10,9 +10,9 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { bellyShip, builtModel, createStage, drawGlares, drawHung, nameInk, type NameInk, type SeenLamp, LOOK_DOWN, standOff, readFromHere, skyTable, drawInside, type Stage, type StageFrame, levelAt, pressureAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type OrbitCam, type SkyTable, type BuildRecipe, type BuiltModel } from "../../../renderer/src/index.ts";
-  import { AIR_FILM_S, pictureNow, readPartsFile, say, sayNumber, shipChoices, type PartsPalette, type LineHangs, type ViewSession, stackPalette } from "../../../ui-contract/src/index.ts";
+  import { AIR_FILM_S, heightOn, pictureNow, readPartsFile, say, sayNumber, shipChoices, type PartsPalette, type LineHangs, type ViewSession, stackPalette } from "../../../ui-contract/src/index.ts";
   import { afloatIn, type Afloat } from "./built-here.ts";
-  import { berth, drawnGoing, flown, goingOf, stationOn, type Flyer, type Going } from "./air-going.ts";
+  import { berth, drawnGoing, drawnThere, flown, heardThere, goingOf, stationOn, type Flyer, type Going } from "./air-going.ts";
   import { heldEye, paintHeld, rideEye, RIDE_S, type HeldAir, type HeldSeat, type HeldThing } from "./held-view.ts";
   import { AIR_FOV, heldPose, poseLook, readHeld, sunHeight } from "./held-read.ts";
   import HeldPanel from "./HeldPanel.svelte";
@@ -279,8 +279,37 @@
   const clockS = (): number => ((began ||= performance.now()), (performance.now() - began) / 1000);
   // What it sounds like aboard her: the thin air going by, and her hull as the jolts load it.
   let groundAir = $state.raw<SoundAir | null>(null);
+  /** One flying there on its engines, with no line: on its way, or staying at its depth. A film of it is sped up, so it is not heard. */
+  const flies = $derived(besideOne?.lander && !film && (besideOne.goes || besideOne.stays) ? besideOne : null);
   $effect(() => {
-    const x = held;
+    const [air, x, f] = [groundAir, flies, fh];
+    if (!air || !x || !f) return;
+    const l = x.lander!;
+    const [w, began_s] = [x.goes, clockS()];
+    const deep = w ? Math.min(pressureAt(f, Math.min(...w.path.map((p) => p[2]))), f.ends_bar) : x.p_bar;
+    hearHere({
+      key: `${x.id}/flies`,
+      air,
+      falls: null,
+      lightning: null,
+      craft: landerSound(l as Parameters<typeof landerSound>[0], Math.sqrt(l.area_m2)),
+      plants: null,
+      now: () => {
+        const time_s = clockS();
+        // Between two readings of the page's clock it goes on as it was going.
+        const t = w ? w.gone_s + (flashing ? time_s - began_s : 0) : 0;
+        const z = w ? heightOn(w.path, t) : x.z_m;
+        const p_bar = Math.min(pressureAt(f, z), f.ends_bar);
+        const v_m_s = w && flashing ? Math.abs(heightOn(w.path, t + 1) - z) : 0;
+        const h = heardThere({ fh: f, p_bar, ground_kg_m3: air.density_kg_m3, lander: l, strain: w ? ((w.strain ?? 0) * p_bar) / deep : x.stays!.strain });
+        const at = [0, 0, 0] as const;
+        return { time_s, wind_m_s: 0, under_cloud: false, rate: 1, flight: { t_s: time_s, at, ear: at, heard: "aboard", burn: [h.burn], mass_kg: l.mass_kg, speed_m_s: v_m_s, thinner: h.thinner, ear_thinner: h.thinner, g: 1, load: h.load } };
+      },
+    });
+    return () => hearHere(null);
+  });
+  $effect(() => {
+    const x = held ?? flies;
     groundAir = null;
     if (!x) return;
     let on = true;
@@ -374,6 +403,11 @@
       const to = goes.to ? afloat.find((q) => q.id === goes.to) : undefined;
       const base = to && modelOf(to);
       const drawn = craft ? drawHung(fh, station, mu0, view, drawnGoing({ fh, way: goes, t_s: goneS, craft, station: to && base ? { model: base, z_m: to.z_m } : null }), f.width, f.height, img.data) : { pixels: 0, lamps: [] };
+      canvas!.dataset.afloatPixels = String(drawn.pixels);
+      lampsSeen = drawn.lamps;
+    } else if (besideOne?.stays) {
+      const craft = flyerOf(besideOne);
+      const drawn = craft ? drawHung(fh, station, mu0, view, drawnThere(craft, levelAt(fh, besideOne.p_bar).z_m - levelAt(fh, station).z_m), f.width, f.height, img.data) : { pixels: 0, lamps: [] };
       canvas!.dataset.afloatPixels = String(drawn.pixels);
       lampsSeen = drawn.lamps;
     } else if (besideOne && model) {
@@ -511,6 +545,7 @@
           <p data-godown-light>{mu0 > 0 ? lightWords(light) : "Night: only the air's own glow"}{inDeck ? ` · inside the ${inDeck.condensate} cloud` : ""}</p>
           {#if flying}<p class="sped" data-godown-sped>Sinking, sped up</p>{/if}
           {#if goes && besideOne}<p data-godown-goes={goes.way}>{besideOne.name} {filming || !film ? (goes.way === "down" ? "going down" : "climbing out") : "is there"}{filming && times > 1 ? ` · ×${sayNumber(times, 2)}` : ""}</p>{/if}
+          {#if besideOne?.stays}<p data-godown-stays>{besideOne.name} holds itself up on its engines{besideOne.stays.strain > 1 ? `. Its hull creaks: ${sayNumber(besideOne.stays.strain, 2)} times what its makers say it stands` : ""}</p>{/if}
           {#if beyondMeasured}<p class="mark" title={fh.stretched_why.join("; ")} data-godown-stretched>Below measured data</p>{/if}
         </div>
       </div>
@@ -541,7 +576,7 @@
           {#each floats as x (x.id)}
             <g class="tick afloat" class:on={x.id === beside} role="button" tabindex="-1" aria-label="Go beside {x.name}" onpointerdown={(e) => e.stopPropagation()} onclick={() => goBeside(x)} onkeydown={() => {}} data-afloat={x.id}>
               <path d="M8 {yOf(x.p_bar) - 5} a4 4 0 1 1 0.01 0 M8 {yOf(x.p_bar) - 5} v5" />
-              <title>{x.name}, afloat at {fmtP(x.p_bar)} bar: press to go beside it</title>
+              <title>{x.name}, {x.stays ? "on its engines" : "afloat"} at {fmtP(x.p_bar)} bar: press to go beside it</title>
             </g>
           {/each}
           <circle cx="20" cy={yOf(station)} r="6" class="handle" data-handle />

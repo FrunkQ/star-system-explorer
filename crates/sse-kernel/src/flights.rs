@@ -1561,6 +1561,17 @@ fn hop_json(p: &Piece, at_s: i64) -> Option<serde_json::Value> {
     Some(out)
 }
 
+/// The kept strain of a craft's hull at a second, when the record has one: its makers' rating is 1.
+fn strain_at(record: &Chronicle, c: &Address, at_s: i64) -> Option<f64> {
+    match record
+        .state_at(UniverseTime::seconds(at_s))
+        .get(c, "hull.strain")?
+    {
+        Value::Float(x) if *x > 0.0 => Some(*x),
+        _ => None,
+    }
+}
+
 /// Where in a world's air something afloat is by now (BM4): over what
 /// latitude and longitude, and at what level.
 fn aloft_json(p: &Piece, at_s: i64) -> Option<serde_json::Value> {
@@ -2326,12 +2337,27 @@ pub(crate) fn ships_at(
                 .and_then(|p| aloft_json(p, at_s))
             {
                 v["aloft"] = a;
+                // How hard that air presses on a craft that dived there, for what its makers say it stands (DV1).
+                if let Some(x) = strain_at(&u.record, &c, at_s) {
+                    v["aloft"]["strain"] = x.into();
+                }
             }
             if let Some(h) = piece
                 .filter(|_| at.kind == "hop")
                 .and_then(|p| hop_json(p, at_s))
             {
                 v["hop"] = h;
+                // At the bottom of a dive or a climb: the record has it from when it got there.
+                if let (Some(p), Some(way)) = (piece, v["hop"]["air"]["way"].as_str()) {
+                    let there = if way == "up" {
+                        Some(p.from_s - 1)
+                    } else {
+                        p.to_s
+                    };
+                    if let Some(x) = there.and_then(|t| strain_at(&u.record, &c, t)) {
+                        v["hop"]["air"]["strain"] = x.into();
+                    }
+                }
             }
             if at.kind == "orbit" && !vague {
                 if let Some(n) = near_json(&at, at.with.as_deref(), at_s, &eph) {

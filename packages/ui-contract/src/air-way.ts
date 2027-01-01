@@ -12,6 +12,8 @@ export interface AirWay {
   path: [number, number, number][];
   /** The station it docks with at the bottom. */
   to?: string;
+  /** How hard the air presses on its hull at the bottom, its makers' rating being 1. */
+  strain?: number;
 }
 
 /** What is gone to, to see a craft that is in a world's air: itself, or the thing afloat it is docked with. Undefined: it is not in any. */
