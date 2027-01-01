@@ -558,7 +558,7 @@ impl Kernel {
             Some(v) => Some(
                 match v.get("height_m").and_then(serde_json::Value::as_f64) {
                     Some(h) => ascent::Aloft::At(h),
-                    None => ascent::Aloft::Craft(self.flies(v, at_s)?),
+                    None => ascent::Aloft::Craft(Box::new(self.flies(v, at_s)?)),
                 },
             ),
         };

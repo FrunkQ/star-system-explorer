@@ -36,6 +36,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import forms  # noqa: E402  (its folder is not on the path under -I)
 from form_kit import ORBITER_WINGS  # noqa: E402
+import balloons
 import starship  # noqa: E402
 import rover  # noqa: E402
 import rovers_mars  # noqa: E402
@@ -929,7 +930,7 @@ def studies():
                 "about": "Robert Truax's 1962 design at Aerojet: 150 m tall and 23 m across, floated out and launched from the sea, to put about 550 t in orbit. Never built or flown.",
                 "stack": [{"no": 1, "stage": "sd-stage-1", "count": 1}, {"no": 2, "stage": "sd-stage-2", "count": 1}]}]
     return {"about": "Rockets designed but never flown, built from the same kind of parts as the flown ones. Authored by scripts/spaceflight/build_craft.py.",
-            "sources": {"sea-dragon": src}, "parts": forms.dress(parts), "rockets": rockets}
+            "sources": {"sea-dragon": src}, "parts": forms.dress(parts) + balloons.parts(pt), "rockets": rockets}
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1088,6 +1089,7 @@ def main():
     index = dict(starship.BY_JCAT)
     fit_engines(families)
     families += starship.designs()
+    families += balloons.designs()
     families += rover.designs(B, design) + rovers_mars.designs(B, design)
     fam_ids = {d["id"] for d in families}
     unknown_words = {}

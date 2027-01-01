@@ -12,7 +12,11 @@ examples". Say "liquid", not "water".
 | LA2 the turn from belly to tail, worked out from its weight, its engines and how far they swivel; they light first | built, in PR 1570 with LA1 | [log](../packages/LA2-turning.md) |
 | LA3 a runway landing flown: glide, flare, touchdown and roll, for any craft with wings and wheels | built, goes up after 1570 | [log](../packages/LA3-runway.md) |
 | LA4 capsules on their own shields and parachutes, small ones first, the rest of the craft left behind | built, goes up with LA3 | [log](../packages/LA4-capsules.md) |
-| LA5 other ways down: airbags, braking rockets, sky crane, rotors | not started | |
+| LA5 balloons: how high any gas bag holds its craft in any air, and a launch from there | built but for the Take off screen, which waits for PR 1582 | [log](../packages/LA5-balloons.md) |
+| LA6 other ways down: airbags, braking rockets, sky crane, rotors, and parachutes any craft can carry | not started | |
+
+Known gap: the Saturn V leaving the Moon or Mercury ends short of orbit. Its first stage is far too strong there and it
+overshoots.
 
 Floating, splashdowns and launches from a liquid belong to the thread "Float and launch craft on water". It reads
 `crates/sse-nav/src/figures.rs` (outline, closed volume, middle of mass full and empty) and owns the liquid branch of the

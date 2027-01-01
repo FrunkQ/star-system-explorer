@@ -4514,6 +4514,151 @@
     },
     {
      "format": "sse.design/1",
+     "id": "air-launch-balloon",
+     "name": "Rocket under a gas bag",
+     "class": "ship",
+     "year": 2026,
+     "about": "A small two-stage rocket hung under a bag of helium: a study of ours, never built. On Venus it could not leave the ground, where the air presses about 90 times as hard as ours. Let go from about 54 km up, where the air is about as warm as a summer's day, it reaches orbit.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Rocket under a gas bag",
+       "fuels": [
+        "kerosene-oxygen"
+       ],
+       "parts": [
+        {
+         "key": "s1",
+         "part": "air-launch-stage-1"
+        },
+        {
+         "key": "e1",
+         "part": "air-launch-engine-1",
+         "on": "s1",
+         "place": "behind",
+         "ring_m": 0.42,
+         "clock_deg": 0.0,
+         "sym": "e",
+         "mass_in": "s1"
+        },
+        {
+         "key": "e2",
+         "part": "air-launch-engine-1",
+         "on": "s1",
+         "place": "behind",
+         "ring_m": 0.42,
+         "clock_deg": 45.0,
+         "sym": "e",
+         "mass_in": "s1"
+        },
+        {
+         "key": "e3",
+         "part": "air-launch-engine-1",
+         "on": "s1",
+         "place": "behind",
+         "ring_m": 0.42,
+         "clock_deg": 90.0,
+         "sym": "e",
+         "mass_in": "s1"
+        },
+        {
+         "key": "e4",
+         "part": "air-launch-engine-1",
+         "on": "s1",
+         "place": "behind",
+         "ring_m": 0.42,
+         "clock_deg": 135.0,
+         "sym": "e",
+         "mass_in": "s1"
+        },
+        {
+         "key": "e5",
+         "part": "air-launch-engine-1",
+         "on": "s1",
+         "place": "behind",
+         "ring_m": 0.42,
+         "clock_deg": 180.0,
+         "sym": "e",
+         "mass_in": "s1"
+        },
+        {
+         "key": "e6",
+         "part": "air-launch-engine-1",
+         "on": "s1",
+         "place": "behind",
+         "ring_m": 0.42,
+         "clock_deg": 225.0,
+         "sym": "e",
+         "mass_in": "s1"
+        },
+        {
+         "key": "e7",
+         "part": "air-launch-engine-1",
+         "on": "s1",
+         "place": "behind",
+         "ring_m": 0.42,
+         "clock_deg": 270.0,
+         "sym": "e",
+         "mass_in": "s1"
+        },
+        {
+         "key": "e8",
+         "part": "air-launch-engine-1",
+         "on": "s1",
+         "place": "behind",
+         "ring_m": 0.42,
+         "clock_deg": 315.0,
+         "sym": "e",
+         "mass_in": "s1"
+        },
+        {
+         "key": "e9",
+         "part": "air-launch-engine-1",
+         "on": "s1",
+         "place": "behind",
+         "mass_in": "s1"
+        },
+        {
+         "key": "s2",
+         "part": "air-launch-stage-2",
+         "on": "s1",
+         "place": "front"
+        },
+        {
+         "key": "v1",
+         "part": "air-launch-engine-2",
+         "on": "s2",
+         "place": "behind",
+         "mass_in": "s2"
+        },
+        {
+         "key": "load",
+         "part": "air-launch-load",
+         "on": "s2",
+         "place": "front"
+        },
+        {
+         "key": "line",
+         "part": "air-launch-line",
+         "on": "load",
+         "place": "front",
+         "lets_go": {
+          "name": "the gas bag"
+         }
+        },
+        {
+         "key": "bag",
+         "part": "air-launch-bag",
+         "on": "line",
+         "place": "front"
+        }
+       ],
+       "crew": 0
+      }
+     }
+    },
+    {
+     "format": "sse.design/1",
      "id": "lunar-roving-vehicle",
      "name": "Lunar Roving Vehicle",
      "class": "vehicle",

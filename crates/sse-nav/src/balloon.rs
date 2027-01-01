@@ -100,7 +100,8 @@ pub fn held(
         n
     };
     let at_ground = air(ground_m);
-    if !(net(ground_m) > 0.0) {
+    let spare = net(ground_m);
+    if spare <= 0.0 || spare.is_nan() {
         return Held::TooHeavy {
             lifts_kg: (at_ground.density_kg_m3 * b.volume_m3 - gas(&at_ground)).max(0.0),
             weighs_kg: hung_kg,

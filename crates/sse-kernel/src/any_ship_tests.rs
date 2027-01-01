@@ -54,7 +54,7 @@ fn hold(p: &mut J, id: &str) {
 }
 
 /// The spaceflight pack in force, and the pack itself.
-fn with_spaceflight(k: &mut crate::Kernel) -> J {
+pub(crate) fn with_spaceflight(k: &mut crate::Kernel) -> J {
     let mut p = pack("store-packs/spaceflight-parts/pack.json");
     hold(&mut p, "spaceflight-parts");
     let r = send(k, json!({"op":"load_stack","packs":[p]}));

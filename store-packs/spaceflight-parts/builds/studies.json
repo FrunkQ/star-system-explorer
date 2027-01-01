@@ -1181,6 +1181,573 @@
     ],
     "why": "estimated: one very large pressure-fed bell"
    }
+  },
+  {
+   "id": "air-launch-bag",
+   "name": "Gas bag, 32 m across",
+   "kind": "shell",
+   "alone": false,
+   "figures": {
+    "mass_t": {
+     "v": 0.9651,
+     "unit": "t",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "a study of ours, never built: 0.3 kg of coated cloth to the square metre"
+    },
+    "gas_molar_g": {
+     "v": 4.0026,
+     "unit": "g/mol",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "a study of ours, never built: filled with helium"
+    },
+    "cloth_most_k": {
+     "v": 400,
+     "unit": "K",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "a study of ours, never built: coated cloth keeps its strength to about here; Venus's ground is at 735 K"
+    }
+   },
+   "points": [
+    {
+     "id": "base",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 32.0,
+    "radius_m": 16.0,
+    "profile": [
+     [
+      0,
+      0.0
+     ],
+     [
+      0.05,
+      0.44
+     ],
+     [
+      0.15,
+      0.71
+     ],
+     [
+      0.3,
+      0.92
+     ],
+     [
+      0.5,
+      1.0
+     ],
+     [
+      0.7,
+      0.92
+     ],
+     [
+      0.85,
+      0.71
+     ],
+     [
+      0.95,
+      0.44
+     ],
+     [
+      1,
+      0.0
+     ]
+    ],
+    "shape_src": "a study of ours, never built: sized to its load"
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "a study's figures"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 2026,
+   "year_src": "the year it was drawn"
+  },
+  {
+   "id": "air-launch-line",
+   "name": "Line to the bag, 20 m",
+   "kind": "truss",
+   "alone": false,
+   "figures": {
+    "mass_t": {
+     "v": 0.05,
+     "unit": "t",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "a study of ours, never built: a strong line and what lets it go"
+    }
+   },
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      20,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "truss",
+    "length_m": 20.0,
+    "radius_m": 0.05,
+    "shape_src": "a study of ours, never built: sized to its load"
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "a study's figures"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 2026,
+   "year_src": "the year it was drawn"
+  },
+  {
+   "id": "air-launch-stage-1",
+   "name": "Air launch first stage",
+   "kind": "stage",
+   "alone": true,
+   "figures": {
+    "dry_t": {
+     "v": 0.95,
+     "unit": "t",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "a study of ours, never built: about an Electron's"
+    },
+    "propellant_t": {
+     "v": 9.25,
+     "unit": "t",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "a study of ours, never built: about an Electron's"
+    }
+   },
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 1.2,
+     "lines": [
+      "propellant",
+      "power"
+     ],
+     "at": [
+      12.0,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 1.2,
+     "lines": [
+      "propellant",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 12.0,
+    "radius_m": 0.6,
+    "shape_src": "a study of ours, never built: sized to its load"
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "a study's figures"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 2026,
+   "year_src": "the year it was drawn"
+  },
+  {
+   "id": "air-launch-stage-2",
+   "name": "Air launch second stage",
+   "kind": "stage",
+   "alone": true,
+   "figures": {
+    "dry_t": {
+     "v": 0.25,
+     "unit": "t",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "a study of ours, never built: about an Electron's"
+    },
+    "propellant_t": {
+     "v": 2.05,
+     "unit": "t",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "a study of ours, never built: about an Electron's"
+    }
+   },
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 1.2,
+     "lines": [
+      "propellant",
+      "power"
+     ],
+     "at": [
+      3.0,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 1.2,
+     "lines": [
+      "propellant",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 3.0,
+    "radius_m": 0.6,
+    "shape_src": "a study of ours, never built: sized to its load"
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "a study's figures"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 2026,
+   "year_src": "the year it was drawn"
+  },
+  {
+   "id": "air-launch-load",
+   "name": "Sample capsule",
+   "kind": "shell",
+   "alone": false,
+   "figures": {
+    "mass_t": {
+     "v": 0.1,
+     "unit": "t",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "a study of ours, never built: what it brings up"
+    }
+   },
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 1.2,
+     "lines": [
+      "propellant",
+      "power"
+     ],
+     "at": [
+      1.6,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 1.2,
+     "lines": [
+      "propellant",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 1.6,
+    "radius_m": 0.6,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      0.4,
+      0.8
+     ],
+     [
+      1,
+      0.1
+     ]
+    ],
+    "shape_src": "a study of ours, never built: sized to its load"
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "a study's figures"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 2026,
+   "year_src": "the year it was drawn"
+  },
+  {
+   "id": "air-launch-engine-1",
+   "name": "Air launch engine",
+   "kind": "engine",
+   "alone": false,
+   "figures": {
+    "thrust_n": {
+     "v": 24000,
+     "unit": "N",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "a study of ours, never built: about one of an Electron's engines, with no air round it"
+    },
+    "exhaust_km_s": {
+     "v": 3.0499,
+     "unit": "km s-1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "a study of ours, never built: 311 s with no air round it"
+    },
+    "thrust_sea_n": {
+     "v": 21000,
+     "unit": "N",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "a study of ours, never built: the same in Earth's air at the ground"
+    },
+    "exhaust_sea_km_s": {
+     "v": 2.8439,
+     "unit": "km s-1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "a study of ours, never built: 290 s there"
+    }
+   },
+   "points": [
+    {
+     "id": "mount",
+     "place": "front",
+     "size_m": 0.15,
+     "lines": [
+      "propellant",
+      "power"
+     ],
+     "at": [
+      0.5,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 0.5,
+    "radius_m": 0.15,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      0.7,
+      0.45
+     ],
+     [
+      1,
+      0.35
+     ]
+    ],
+    "shape_src": "a study of ours, never built: sized to its load"
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "a study's figures"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 2026,
+   "year_src": "the year it was drawn"
+  },
+  {
+   "id": "air-launch-engine-2",
+   "name": "Air launch engine, long bell",
+   "kind": "engine",
+   "alone": false,
+   "figures": {
+    "thrust_n": {
+     "v": 25800,
+     "unit": "N",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "a study of ours, never built: about one of an Electron's engines, with no air round it"
+    },
+    "exhaust_km_s": {
+     "v": 3.3637,
+     "unit": "km s-1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "a study of ours, never built: 343 s with no air round it"
+    }
+   },
+   "points": [
+    {
+     "id": "mount",
+     "place": "front",
+     "size_m": 0.45,
+     "lines": [
+      "propellant",
+      "power"
+     ],
+     "at": [
+      1.0,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 1.0,
+    "radius_m": 0.45,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      0.7,
+      0.45
+     ],
+     [
+      1,
+      0.35
+     ]
+    ],
+    "shape_src": "a study of ours, never built: sized to its load"
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "a study's figures"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 2026,
+   "year_src": "the year it was drawn"
   }
  ],
  "rockets": [

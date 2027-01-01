@@ -29,7 +29,7 @@ pub(crate) struct Ask<'a> {
 /// Where a launch from the air begins.
 pub(crate) enum Aloft {
     At(f64),
-    Craft(crate::descent::Flies),
+    Craft(Box<crate::descent::Flies>),
 }
 
 /// Highest a balloon is looked for, m: where the air is thinner than this none has ever hung, kg/m³.

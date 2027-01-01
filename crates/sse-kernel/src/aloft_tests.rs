@@ -28,3 +28,16 @@ fn venus_is_left_from_the_air_and_not_from_the_ground() {
     assert_ne!(ground["ascent"]["verdict"], "orbit", "{ground}");
     assert_eq!(air["ascent"]["verdict"], "orbit", "{air}");
 }
+
+/// The ready craft: a rocket the size of an Electron under a gas bag. Nothing but its sizes and weights is said.
+#[test]
+fn a_rocket_under_a_gas_bag_goes_from_where_it_hangs() {
+    let mut k = crate::Kernel::new();
+    crate::any_ship_tests::with_spaceflight(&mut k);
+    for (on, orbit) in [("Venus", true), ("Mars", false)] {
+        let a = up(&mut k, on, Some(json!({"design":"air-launch-balloon"})));
+        println!("{on}: {} {}", a["ascent"]["aloft"], a["ascent"]["verdict"]);
+        println!("{}", a["message"]);
+        assert_eq!(a["ascent"]["verdict"] == "orbit", orbit, "{on}: {a}");
+    }
+}
