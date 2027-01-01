@@ -35,6 +35,8 @@ right - not manually manipulated and added"; "we want general reuasble systems".
   out; within it nothing changed, so the Saturn V's engines are as Alex approved them.
 - **Nobody could pick out the cooling ticks** 10 m from her. The rain and leaves were as in the approved mix; the ticks were
   about 13 dB under it. They are now level with it, and fade with distance as before.
+- **Alex, on hearing it** (1 Jan 2027): "Sound is okay - not really hearing any thunder or the tink-tink at the end - the
+  storm is a bit too loud". Rain, wind and leaves are halved, on the ground and on the hull, and thunder is doubled.
 - **The app's own master is 0.85**, as a close strike's wave stood 1.2 dB over its samples.
 
 Checked: `flight-sound.test.ts` and `woods-round.test.ts`; the woods in the running app at the film's own place.

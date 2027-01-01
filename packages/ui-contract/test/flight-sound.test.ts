@@ -174,6 +174,19 @@ test("beside a ship just down, her cooling metal is picked out over a storm's ra
   assert.ok(clear(150) < clear(10) - 3, `${clear(150).toFixed(1)} dB at 150 m`);
 });
 
+test("a storm keeps low, and thunder stands clear of it", () => {
+  const falls = { kind: "rain", of: "water", rate_mm_h: 21, width_m: 0.0019, largest_m: 0.0068, fall_m_s: 6.3, count_m3: 268, extinction_m: 1e-3, splash: 5, splash_height_m: 0.01, density_kg_m3: 997, viscosity_pa_s: 1e-3 } as HeardPlace["falls"];
+  const plants = [{ part: "tall", share: 1, height_m: 27, leaf_m: 0.3 }] as unknown as HeardPlace["plants"];
+  // One storm whose nearest strike in the first minute lies a few kilometres off.
+  const lightning: FlashAsk = { key: "storm", rate_m2_s: 8.7e-11, reach_m: 30000, cloud_m: 2500, widest_m: 600000 };
+  const near = flashesBetween(lightning, 1.5, 40).map((f) => ({ f, d: howFar(f, 2500)(2) })).sort((a, b) => a.d - b.d)[0]!;
+  const due = near.f.at_s + near.d / soundSpeed(EARTH);
+  const y = (storm: FlashAsk | null) => play({ ...at(null), falls, plants, lightning: storm }, Math.ceil(due) + 3, () => ({ wind_m_s: 21, woods: { closure: 0.46, canopy_m: 35 }, flight: null, up_m: 2 }));
+  const [bed, all] = [y(null), y(lightning)].map((s) => loud(part(s, due, due + 2)));
+  assert.ok(bed! < -27, `${bed!.toFixed(1)} dB of rain, wind and leaves`);
+  assert.ok(all! > bed! + 5, `${near.d.toFixed(0)} m off: ${all!.toFixed(1)} over ${bed!.toFixed(1)} dB`);
+});
+
 test("an engine opened past its rated push stands out, and one within it plays as before", () => {
   const ship = landerSound({ name: "Lander", mass_kg: 20000, area_m2: 25, engine: { thrust_n: 330000, isp_s: 300 } }, 17);
   const burn = (b: number) => loud(part(play(at(ship), 4, () => ({ flight: flight({ ear: [16, 0, 2], burn: [b] }) })), 2, 4));

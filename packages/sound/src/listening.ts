@@ -22,10 +22,10 @@ const [AHEAD_S, HANDS_S] = [1.5, 0.2];
 const [SAME_M, MISSED_S] = [100, 3];
 /** Nothing is waited for longer than this, s. */
 const WAITS_S = 120;
-/** The weather's levels: rain and wind sit low under an engine, thunder well over both (Alex's mix, 30 Dec 2026). */
-const WEATHER = { wind: 0.12, rain: 0.3, thunder: 1.1 } as const;
+/** The weather's levels: rain and wind sit low under an engine, thunder well over both (Alex, 30 Dec 2026 and 1 Jan 2027). */
+const WEATHER = { wind: 0.06, rain: 0.15, thunder: 2.2 } as const;
 /** A hull lets more of a crash by than its walls alone would: it shakes the whole of her (MIX: plainly heard on the way down, Alex, 30 Dec 2026). */
-const SHAKEN = { ...WALL, share: 4 * WALL.share };
+const SHAKEN = { ...WALL, share: 3.6 * WALL.share };
 const SAID: Record<HullKind, string> = { tick: "hot metal ticking", ping: "hot metal pinging", crack: "a crack in the hull", creak: "the frame creaking", groan: "the frame groaning", bang: "a bang through the frame" };
 /** Two loops of rain: on open ground, and on the hull round the listener. */
 const [OPEN, ON_HULL] = [1, 2] as const;

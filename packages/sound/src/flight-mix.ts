@@ -58,7 +58,7 @@ export const LEVELS = {
   /** The air she tears, from alongside, and never over the last figure. */
   rush: { true_db: 100, play_db: -21, most_db: -26 },
   /** Leaves: a storm in a rain forest, and never so loud that they hide the engines. */
-  leaves: { true_db: 66, play_db: -25, most_db: -22 },
+  leaves: { true_db: 66, play_db: -31, most_db: -29 },
   /** Alongside something faster than sound its noise is left behind: this much quieter by three times that speed. */
   outrun_db: 32,
   hull: 1.7,
