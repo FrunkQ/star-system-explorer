@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `crates/sse-light/src/eclipse.rs` (EC3), the sky in an eclipse | Starlight is taken as equally strong along each look before the shadow; light scattered twice is the sky's own mean as the air one scale height up receives it, and light scattered three times or more is left out | A full sum is slow, and this gives the overhead sky in totality within a factor of two of what was measured in 1973, and a little bluer, as in 2017 (Shaw and Shaw 2026, doi 10.1364/AO.582020) | A spherical multiple-scattering sum with the shadow in it (Emde and Mayer 2007) | estimate, checked against measurement |
